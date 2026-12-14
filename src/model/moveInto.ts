@@ -5,10 +5,11 @@ import type { Rect2 } from './geometry'
 import { newId } from './ids'
 import { insideShape } from './insideEnds'
 import { sheetKept } from './layerSheet'
+import { placesMoved } from './shapeDiffers'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, Layer, NodeItem, SubDiagram, Vec2 } from './types'
 import { freePlace, holds, idOf, nameOf, sameLayer, STEP, wayFor } from './unwrap'
 import type { UnwrapHints } from './unwrap'
-import { LIMITS } from './validate'
+import { LIMITS, WORLD } from './validate'
 import { followNewIds } from './decisionsFollow'
 import { crossTo, followInScenarios, leadAbove, rolesRead, ROUNDS, storeRolesLost } from './wrap'
 import type { RolesRead, WrapPlan } from './wrap'
@@ -337,7 +338,7 @@ function carryOut(content: Pick<DiagramContent, 'layers' | 'groundLayerId' | 'no
   const shapeId = (id: ID): ID => shapeAfter.get(id) ?? id
   for (const shape of going) {
     const id = shapeId(shape.id)
-    const inside: NodeItem = { ...shape, id, layerId: onto(shape), position: shifted(shape.position) }
+    const inside: NodeItem = { ...shape, id, layerId: onto(shape), position: shifted(shape.position), ...(shape.later && moved ? { later: placesMoved(shape.later, newIds.move, WORLD) } : {}) }
     if (has(roles.nodes, id)) inside.factory = { ...shape.factory, role: roles.nodes[id] }
     inner.nodes[id] = inside
     delete content.nodes[shape.id]

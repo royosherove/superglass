@@ -67,62 +67,13 @@ import { MARK_THENS, MARK_WAYS, MOVIE_LIMITS, MOVIE_MODES, MOVIE_SHAPES, MOVIE_S
 import type { CameraMark, MarkAt, MarkFrame, MarkOrbit, MarkView, Movie, MovieAngle, PlaysRun, PlaysStory } from './movie'
 import { canBeLater, cleanPhases, readItemPhases, readPhases } from './phases'
 import type { FieldReader } from './phases'
+import { LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, readDiffers, unknownInPlace } from './shapeDiffers'
+import type { DifferFields } from './shapeDiffers'
 import { isCopiedShapeId } from '../packs/id'
 import { keepFirstStartView, startViewOf } from './startView'
+import { STEP_SHAPE_LISTS, type StepShapeList } from './stepFields'
 import { asTextSizeField, TEXT_SIZE_BOUNDS, TEXT_SIZE_FIELD } from './textSize'
-import type {
-  AnchorSide,
-  ArchDocument,
-  AutoColor,
-  CameraPose,
-  Color,
-  DiagramContent,
-  DocSettings,
-  EdgeEnd,
-  InsidePlace,
-  EdgeFactory,
-  EdgeFlow,
-  EdgeItem,
-  EdgeRef,
-  EdgeStyle,
-  HomeLoop,
-  Explanation,
-  FactoryDoc,
-  FactoryRun,
-  ID,
-  LaterShape,
-  Layer,
-  NodeFactory,
-  NodeItem,
-  NodeRef,
-  NodeSim,
-  NodeStyle,
-  Phase,
-  RecordedFacts,
-  RunItem,
-  RunMark,
-  RunSpan,
-  RunSummary,
-  RunTotals,
-  SavedView,
-  Scenario,
-  ScenarioChange,
-  ScenarioCheck,
-  ScenarioClock,
-  ScenarioStart,
-  ScenarioStep,
-  ShapeKind,
-  SimSettings,
-  Size3,
-  StationTotals,
-  StepHop,
-  SubDiagram,
-  TimeSplit,
-  Vec2,
-  WhatIf,
-  WorkKind,
-  WorkMark,
-} from './types'
+import type { AnchorSide, ArchDocument, AutoColor, CameraPose, Color, DiagramContent, DocSettings, EdgeEnd, EdgeFactory, EdgeFlow, EdgeItem, EdgeRef, EdgeStyle, Explanation, FactoryDoc, FactoryRun, HomeLoop, ID, InsidePlace, KindChoice, LaterShape, Layer, NodeFactory, NodeItem, NodeRef, NodeSim, NodeStyle, Phase, RecordedFacts, RunItem, RunMark, RunSpan, RunSummary, RunTotals, SavedView, Scenario, ScenarioChange, ScenarioCheck, ScenarioClock, ScenarioStart, ScenarioStep, ShapeKind, SimSettings, Size3, StationTotals, StepHop, SubDiagram, TimeSplit, Vec2, WhatIf, WorkKind, WorkMark } from './types'
 
 /**
  * Reading and writing documents safely.
@@ -1416,7 +1367,7 @@ function buildNode(
     else r.warn(`${noSuchLayer('layer', 'layerId', layerReference)}; moved it to the ground layer.`)
   }
 
-  const label = r.required('label', text(LIMITS.label, 'label'), '')
+  const label = r.required('label', OWN_FIELD.label, '')
   const position = r.child('position', 'the position of a shape')
   const lift = r.required('lift', number(-EXTENT, EXTENT), 0)
   // A size and a style that are settled already are not read at all: what the file says of them described the
@@ -1435,16 +1386,15 @@ function buildNode(
     kind: look.kind,
     label,
     position: {
-      x: position.required('x', number(-WORLD, WORLD), 0),
-      z: position.required('z', number(-WORLD, WORLD), 0),
+      x: position.required('x', OWN_FIELD.place, 0),
+      z: position.required('z', OWN_FIELD.place, 0),
     },
     lift,
     size: size
       ? {
-          width: size.required('width', number(1, EXTENT), look.size.width),
-          depth: size.required('depth', number(1, EXTENT), look.size.depth),
-          // Free text is flat: a height of 0 is legitimate.
-          height: size.required('height', number(0, EXTENT), look.size.height),
+          width: size.required('width', OWN_FIELD.width, look.size.width),
+          depth: size.required('depth', OWN_FIELD.depth, look.size.depth),
+          height: size.required('height', OWN_FIELD.height, look.size.height),
         }
       : { ...look.size },
     rotation,
@@ -1505,7 +1455,7 @@ function buildNode(
   const endPoint = r.optional('endPoint', boolean)
   if (endPoint !== undefined) node.endPoint = endPoint
   readItemPhases(r, node)
-  readLater(r, node, (key) => report.unknownProperty(LATER_NOUN, key))
+  readLater(r, node, (noun, key) => report.unknownProperty(noun, key))
 
   position.finish()
   size?.finish()
@@ -1514,63 +1464,114 @@ function buildNode(
   return node
 }
 
-/** What a shape says under `later`, one of them, in the words of a repair. */
-const LATER_NOUN = 'a change of shape'
+/**
+ * How a shape's own place, name and size are read from a file. Each bound stands here once: for the shape
+ * itself, which is mended, and for what the shape says of a later phase, which is not.
+ */
+const OWN_FIELD = {
+  place: number(-WORLD, WORLD),
+  label: text(LIMITS.label, 'label'),
+  width: number(1, EXTENT),
+  depth: number(1, EXTENT),
+  // Free text is flat: a height of 0 is legitimate.
+  height: number(0, EXTENT),
+}
 
-/** Why a change of shape cannot stand as it is written: said once for a shape, for one change and for several. */
+/** The value that the reader of a shape's own field takes as it is written, with nothing to say. Undefined for one that it would mend or refuse. */
+function unmended<T>(read: Coerce<T>): (value: unknown) => T | undefined {
+  return (value) => {
+    const got = read(value)
+    return got.ok && got.note === undefined ? got.value : undefined
+  }
+}
+
+/** What a shape may say of its own fields from a later phase on: each as the shape's own reader takes it, and never mended. */
+const LATER_FIELDS: DifferFields = {
+  place: unmended(OWN_FIELD.place),
+  label: unmended(OWN_FIELD.label),
+  size: { width: unmended(OWN_FIELD.width), depth: unmended(OWN_FIELD.depth), height: unmended(OWN_FIELD.height) },
+  colour: unmended(color),
+}
+
+/** What a shape says under `later`, one of them, and the place inside one, in the words of a repair. */
+const LATER_NOUN = 'a change of a shape from a phase on'
+const LATER_PLACE_NOUN = 'the position of a shape from a phase on'
+
+/** Hears each key that nobody knows, with what it is on. */
+type UnknownKey = (noun: string, key: string) => void
+
+/** Why something that a shape says of a later phase cannot stand as it is written: said once for a shape, for one and for several. */
 const LATER_FAULTS = {
-  object: ['1 change of shape was not written as an object; removed it', (n: number) => `${n} changes of shape were not written as objects; removed them`],
-  phase: ['1 change of shape did not name its phase; removed it', (n: number) => `${n} changes of shape did not name their phase; removed them`],
-  which: ['1 change of shape did not say exactly one of "concept" and "kind"; removed it', (n: number) => `${n} changes of shape did not say exactly one of "concept" and "kind"; removed them`],
+  object: ['1 change from a phase on was not written as an object; removed it', (n: number) => `${n} changes from a phase on were not written as objects; removed them`],
+  phase: ['1 change from a phase on did not name its phase; removed it', (n: number) => `${n} changes from a phase on did not name their phase; removed them`],
+  nothing: ['1 change from a phase on said nothing that changes; removed it', (n: number) => `${n} changes from a phase on said nothing that changes; removed them`],
+  both: ['1 change from a phase on named both a ready-made shape and an outline; kept neither', (n: number) => `${n} changes from a phase on named both a ready-made shape and an outline; kept neither`],
   concept: ['1 change of shape named a ready-made shape that is not known; removed it', (n: number) => `${n} changes of shape named ready-made shapes that are not known; removed them`],
   kind: ['1 change of shape named no outline that a shape can change into; removed it', (n: number) => `${n} changes of shape named no outline that a shape can change into; removed them`],
   zone: ['1 change of shape was into a zone, which is one shape in every phase; removed it', (n: number) => `${n} changes of shape were into a zone, which is one shape in every phase; removed them`],
+  place: ['1 place from a phase on was not written as two numbers, x and z, within the bounds of a drawing; removed it', (n: number) => `${n} places from a phase on were not written as two numbers, x and z, within the bounds of a drawing; removed them`],
 } as const
 
 type LaterFault = keyof typeof LATER_FAULTS
 
-/** One change of shape as written: the change, or why it cannot stand. `unknownKey` hears each key of it that nobody knows. */
-function laterRead(written: unknown, unknownKey: (key: string) => void): LaterShape | LaterFault {
-  if (!isRecord(written)) return 'object'
-  const known: readonly string[] = LATER_KEYS
-  for (const key of Object.keys(written)) if (!known.includes(key)) unknownKey(key)
-  const from = own(written, 'from')
+/** The change of shape that an entry writes: the change, why it cannot stand, or undefined where it writes none. */
+function laterChoice(written: Raw): KindChoice | LaterFault | undefined {
   const conceptId = own(written, 'concept')
   const kind = own(written, 'kind')
-  if (typeof from !== 'string') return 'phase'
-  if ((conceptId === undefined) === (kind === undefined)) return 'which'
-  if (kind !== undefined) return typeof kind === 'string' && canBeLater({ kind: kind as ShapeKind }) ? { from, kind: kind as ShapeKind } : 'kind'
+  if (conceptId !== undefined && kind !== undefined) return 'both'
+  if (kind !== undefined) return typeof kind === 'string' && canBeLater({ kind: kind as ShapeKind }) ? { kind: kind as ShapeKind } : 'kind'
+  if (conceptId === undefined) return undefined
   const read = concept(conceptId)
   if (!read.ok) return 'concept'
-  return canBeLater({ concept: read.value }) ? { from, concept: read.value } : 'zone'
+  return canBeLater({ concept: read.value }) ? { concept: read.value } : 'zone'
+}
+
+/**
+ * One entry as written, checked key by key: what stands of it, and why each thing that does not stand cannot.
+ * A change of shape that falls leaves a place beside it standing, and a place that falls leaves the change of
+ * shape. `unknownKey` hears each key of it that nobody knows, and each inside its place.
+ */
+function laterRead(written: unknown, unknownKey: UnknownKey): { entry?: LaterShape; faults: LaterFault[] } {
+  if (!isRecord(written)) return { faults: ['object'] }
+  for (const key of Object.keys(written)) if (!LATER_KEYS.includes(key)) unknownKey(LATER_NOUN, key)
+  for (const key of unknownInPlace(written)) unknownKey(LATER_PLACE_NOUN, key)
+  const from = own(written, 'from')
+  if (typeof from !== 'string') return { faults: ['phase'] }
+  const choice = laterChoice(written)
+  const { differs, fell } = readDiffers(written, LATER_LETS_IN, LATER_FIELDS)
+  const faults: LaterFault[] = [...(typeof choice === 'string' ? [choice] : []), ...fell.map((): LaterFault => 'place')]
+  const entry = laterEntry(from, typeof choice === 'string' ? undefined : choice, differs)
+  return entry ? { entry, faults } : { faults: faults.length > 0 ? faults : ['nothing'] }
 }
 
 /**
  * THE ONE READER of what is written under `later` of a shape, for a file and for whoever else hands a shape as
- * written: the first `LIMITS.phases` of a list are read and no more; a change stays that is an object, names a
- * phase by a text and says one of a ready-made shape that a shape may name and an outline that a shape can
- * change into. A zone keeps none. Each kind of repair is said once for the shape, with its count; whether the
- * phase exists is `cleanPhases`' to say. The shape is always kept.
+ * written: the first `LIMITS.phases` of a list are read and no more; an entry stays that is an object, names a
+ * phase by a text and says at least one thing that stands: one of a ready-made shape that a shape may name and
+ * an outline that a shape can change into, or a place that is two numbers within the bounds of a shape's own
+ * place. A place is never mended. A zone keeps none. Each kind of repair is said once for the shape, with its
+ * count; whether the phase exists is `cleanPhases`' to say. The shape is always kept.
  */
-export function readLater(r: Pick<FieldReader, 'peek' | 'warn'>, node: NodeItem, unknownKey: (key: string) => void = () => undefined): void {
+export function readLater(r: Pick<FieldReader, 'peek' | 'warn'>, node: NodeItem, unknownKey: UnknownKey = () => undefined): void {
   const written = r.peek('later')
   if (written === undefined) return
   if (!Array.isArray(written)) {
-    r.warn('its changes of shape were not written as a list; ignored them.')
+    r.warn('its changes from a phase on were not written as a list; ignored them.')
     return
   }
-  if (written.length > LIMITS.phases) r.warn(`it had more than ${LIMITS.phases} changes of shape; read the first ${LIMITS.phases}.`)
+  if (written.length > LIMITS.phases) r.warn(`it had more than ${LIMITS.phases} changes from a phase on; read the first ${LIMITS.phases}.`)
   // Never more of it than is read: a list may only claim to be long.
   const read = Array.from({ length: Math.min(written.length, LIMITS.phases) }, (_, index) => laterRead(written[index], unknownKey))
   if (node.kind === 'zone') {
-    if (read.length > 0) r.warn(read.length === 1 ? 'a zone is one shape in every phase; removed its change of shape.' : `a zone is one shape in every phase; removed its ${read.length} changes of shape.`)
+    if (read.length > 0) r.warn(read.length === 1 ? 'a zone is the same in every phase; removed its change from a phase on.' : `a zone is the same in every phase; removed its ${read.length} changes from a phase on.`)
     return
   }
+  const faults = read.flatMap((one) => one.faults)
   for (const [fault, [one, several]] of Object.entries(LATER_FAULTS)) {
-    const fell = read.filter((change) => change === fault).length
+    const fell = faults.filter((why) => why === fault).length
     if (fell > 0) r.warn(`${fell === 1 ? one : several(fell)}.`)
   }
-  const later = read.filter((change): change is LaterShape => typeof change !== 'string')
+  const later = read.flatMap((one) => one.entry ?? [])
   if (later.length > 0) node.later = later
 }
 
@@ -2361,12 +2362,15 @@ function buildStep(report: Report, scenario: string, raw: Raw, id: ID, to: Point
   else if (again === true && hops.some((hop) => hop.diagram !== undefined)) r.warn('"startsAgain" was ignored: the step is inside the diagram of a shape, and the work starts again only at a shape of the main diagram.')
   else if (again === true) step.startsAgain = true
   else if (again !== undefined && again !== false) r.warn(`"startsAgain" was ${describe(again)}, not true; ignored.`)
-  // The shapes that come onto the stage with the step: one that is not there is dropped, the list stays (an
-  // empty one too: it says "this step brings nothing", which is not the same as saying nothing).
-  const written = r.peek('shows')
-  if (written !== undefined) {
-    if (!Array.isArray(written)) r.warn(`"shows" was ${describe(written)}, not a list of shapes; ignored.`)
-    else {
+  // What reads each list of shapes of a step: the list to keep, or nothing where what is written is no list.
+  const listReaders: { [K in StepShapeList]: (written: unknown) => ScenarioStep[K] | undefined } = {
+    // The shapes that come onto the stage with the step: one that is not there is dropped, the list stays (an
+    // empty one too: it says "this step brings nothing", which is not the same as saying nothing).
+    shows: (written) => {
+      if (!Array.isArray(written)) {
+        r.warn(`"shows" was ${describe(written)}, not a list of shapes; ignored.`)
+        return undefined
+      }
       const most = FACTORY_LIMITS.shows
       if (written.length > most) r.warn(`had ${count(written.length)} shapes to bring onto the stage; kept the first ${count(most)}.`)
       const shows: NodeRef[] = []
@@ -2383,9 +2387,15 @@ function buildStep(report: Report, scenario: string, raw: Raw, id: ID, to: Point
         if (found.ok) shows.push(found.ref)
         else r.warn(`shape ${index + 1} of "shows" was removed: ${found.why}.`)
       }
-      step.shows = shows
-    }
+      return shows
+    },
   }
+  const readList = <K extends StepShapeList>(key: K): void => {
+    const written = r.peek(key)
+    const list = written === undefined ? undefined : listReaders[key](written)
+    if (list !== undefined) step[key] = list
+  }
+  STEP_SHAPE_LISTS.forEach((key) => readList(key))
   // The camera of the step: the whole diagram, or a pose, read by the reader of a saved view's (`readPose`).
   const shot = r.peek('shot')
   if (shot === 'whole') step.shot = 'whole'
@@ -4065,9 +4075,6 @@ const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 
 const VIEW_KEYS = keysOf<SavedView>()(['id', 'name', 'pose', 'start'])
 const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoom'])
 const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
-/** Every key of a change of shape, whichever of the two it says. */
-type LaterKey = LaterShape extends infer Each ? (Each extends unknown ? keyof Each : never) : never
-const LATER_KEYS = keysOf<Record<LaterKey, unknown>>()(['from', 'concept', 'kind'])
 const VEC2_KEYS = keysOf<Vec2>()(['x', 'z'])
 const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
 const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode'])
@@ -4223,13 +4230,13 @@ function orderedNode(node: NodeItem): NodeItem {
 }
 
 /**
- * A shape's changes of shape as a file holds them: as many as a file keeps, each by its own keys in one order
- * and a text under each, whatever else is there. No list and an empty one are not written.
+ * What a shape says of later phases as a file holds it: as many entries as a file keeps, each as `laterWritten`
+ * writes it. No list and an empty one are not written.
  */
 function writtenLater(later: unknown): LaterShape[] | undefined {
   if (!Array.isArray(later)) return undefined
-  const written = later.slice(0, LIMITS.phases).filter(isRecord).map((change) => Object.fromEntries(LATER_KEYS.filter((key) => typeof change[key] === 'string').map((key) => [key, change[key]])))
-  return written.length > 0 ? (written as LaterShape[]) : undefined
+  const written = later.slice(0, LIMITS.phases).flatMap((entry) => laterWritten(entry) ?? [])
+  return written.length > 0 ? written : undefined
 }
 
 function orderedEnd(end: EdgeEnd): EdgeEnd {

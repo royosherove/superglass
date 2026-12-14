@@ -21,6 +21,16 @@ describe('the sheet of the card that says what a shape is', () => {
     expect(declarations(CSS, part).get('overflow-wrap')).toBe('anywhere')
   })
 
+  it('gives a card that ends in the line of the dots a least width in the card’s own letters: 200 px and more at rest, less than the widest card, never more than its corner allows; the line itself still widens no card', () => {
+    const card = declarations(CSS, '.whatis:has(> .whatis__dots)')
+    const letter = Number(/^(\d+)px$/.exec(declarations(TOKENS, ':root').get('--text-sm') ?? '')?.[1])
+    expect(card.get('min-width')).toBe('min(var(--whatis-least), var(--whatis-widest, var(--whatis-least)))')
+    expect(ems(card.get('--whatis-least')) * letter).toBeGreaterThanOrEqual(200)
+    expect(ems(card.get('--whatis-least'))).toBeLessThan(ems(declarations(CSS, '.whatis').get('--whatis-width')))
+    // That the line then reads in two lines at the most is seen in the running app: 216 px wide, two lines.
+    expect(declarations(CSS, '.whatis__dots').get('contain')).toBe('inline-size')
+  })
+
   it.each([720, 1080])('lets a person’s words take a quarter of a stage %i px high in front of an audience, and no more', (stage) => {
     const words = declarations(CSS, '[data-audience] > .whatis__words')
     const letter = Number(/^(\d+)px$/.exec(String((audienceSizes(stage) as Record<string, unknown>)['--whatis-name']))?.[1])

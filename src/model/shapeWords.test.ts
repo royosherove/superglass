@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AWS_CONCEPTS, CONCEPTS, createNode, KINDS } from './defaults'
-import { conceptSentence, kindName, kindSentence } from './shapeWords'
+import { conceptSentence, fromLibrary, kindName, kindSentence, namesItsKind } from './shapeWords'
 import type { ShapeKind } from './types'
 
 const layerId = 'l'
@@ -76,5 +76,18 @@ describe('what a shape is, in words', () => {
 
       expect(kindSentence(made({ kind })), kind).toMatch(/[.!?…]$/)
     }
+  })
+
+  it('a shape was made from a shape of the Library where the catalogue has its concept, and is a plain outline where not', () => {
+    expect(fromLibrary(made({ concept: 'ephemeral-agent' }))).toBe(true)
+    expect(fromLibrary(made({ kind: 'cylinder' }))).toBe(false)
+    expect(fromLibrary(made({ concept: 'not-in-the-catalogue' }))).toBe(false)
+  })
+
+  it('a name says no more than the kind where the two are the same, capitals aside', () => {
+    const agent = made({ concept: 'ephemeral-agent' })
+
+    expect(namesItsKind('ephemeral AGENT', agent)).toBe(true)
+    expect(namesItsKind('Coding agent', agent)).toBe(false)
   })
 })

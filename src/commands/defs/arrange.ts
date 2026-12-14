@@ -5,6 +5,7 @@ import { blocksOf } from '../../model/group'
 import type { ArchDocument, ID, NodeItem, Vec2 } from '../../model/types'
 import { bridge } from '../../scene/bridge'
 import { looksDownTheUpright } from '../../scene/handles/heightStand'
+import { placeRefused } from '../../scene/handles/laterShape'
 import { layResizedTogether } from '../../scene/handles/layResized'
 import { resizeTogether } from '../../scene/handles/resizeMath'
 import { nodeReacts } from '../../scene/interaction/reach'
@@ -107,7 +108,13 @@ function asOne(moves: ReadonlyMap<ID, Vec2>, blocks: readonly NodeItem[][]): voi
   }
 }
 
+/**
+ * Sends the shapes of the blocks to their places, in one step. Where one of them, locked or not, is drawn at a
+ * place that it says of a later phase, nothing is written and a message says where it is moved: the places are
+ * worked out from where the file has every shape, and that one is not seen there.
+ */
 function move(positions: Positions, blocks: readonly NodeItem[][]): void {
+  if (placeRefused(blocks.flat().map((node) => node.id), 'move')) return
   const doc = currentDoc()
   const places = { ...positions }
   // A block that may not be changed stays, whole: each of its shapes is sent to the place it has.

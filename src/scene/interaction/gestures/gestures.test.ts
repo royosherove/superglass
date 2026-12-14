@@ -26,6 +26,8 @@ import { dotWasPulled } from '../view/dotsLearned'
 import { createConnectGesture } from './connect'
 import { createMarqueeGesture } from './marquee'
 import { createMoveGesture } from './move'
+import { thereIn } from '../../../model/phases'
+import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixtureMoved } from '../../../model/phasesFixture'
 import { createPlaceGesture } from './place'
 
 /**
@@ -2143,5 +2145,59 @@ describe('in a drawing with no group', () => {
     box.move(at(400, 60))
     box.release(at(400, 60))
     expect(useUI.getState().selection).toEqual({ nodeIds: ['a', 'b'], edgeIds: ['ab'] })
+  })
+})
+
+describe('dragging a shape that the stage draws at a place that it says of a later phase', () => {
+  const REVIEW = FIXTURE_MOVED.shape
+  const REFUSED = 'From “Pilot” on this shape stands in another place. Show an earlier phase to move it.'
+  const said = (): string[] => useUI.getState().toasts.map((toast) => toast.message)
+  const hold = (phase: ID | null): void => useUI.getState().holdPhase(phase === null ? null : { phase, ...thereIn(doc(), phase, null) })
+  const drag = (mods: Partial<Mods> = {}): void => {
+    const { x, z } = pos(REVIEW)
+    const g = createMoveGesture(press(x, z, mods), REVIEW, null)
+    g.move(at(x + 60, z + 40, mods))
+    g.move(at(x + 80, z + 40, mods))
+    g.release(at(x + 80, z + 40, mods))
+  }
+  beforeEach(() => {
+    useDoc.getState().setDocument(phasesFixtureMoved())
+    useUI.setState({ activeLayerId: doc().groundLayerId })
+  })
+  afterEach(() => {
+    hold(null)
+    useDoc.getState().setPhaseForNew(null)
+  })
+
+  it('moves nothing while that phase is shown: it selects the shape, writes nothing, makes no step of Undo and says why once', () => {
+    hold(FIXTURE_PHASES.pilot)
+    const before = doc()
+    drag()
+    expect(selected()).toEqual([REVIEW])
+    expect(doc()).toBe(before)
+    expect(history()).toBe(0)
+    expect(said()).toEqual([REFUSED])
+  })
+
+  it('moves it with an earlier phase shown, in one step of Undo', () => {
+    hold(FIXTURE_PHASES.today)
+    const start = { ...pos(REVIEW) }
+    drag()
+    expect(pos(REVIEW)).not.toEqual(start)
+    expect(history()).toBe(1)
+    expect(said()).not.toContain(REFUSED)
+  })
+
+  it('with the key that copies held, makes a copy that stands at that place as its own and drags the copy', () => {
+    hold(FIXTURE_PHASES.pilot)
+    useDoc.getState().setPhaseForNew(FIXTURE_PHASES.pilot)
+    const original = doc().nodes[REVIEW]
+    drag({ alt: true })
+    const [copy] = selected().map((id) => doc().nodes[id])
+    expect(copy.id).not.toBe(REVIEW)
+    expect(copy).toMatchObject({ phase: FIXTURE_PHASES.pilot, position: { x: FIXTURE_MOVED.later[0].position.x + 80, z: FIXTURE_MOVED.later[0].position.z + 40 } })
+    expect(copy.later).toBeUndefined()
+    expect(doc().nodes[REVIEW]).toBe(original)
+    expect(said()).not.toContain(REFUSED)
   })
 })

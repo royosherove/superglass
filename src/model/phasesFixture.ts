@@ -115,6 +115,16 @@ export function phasesFixtureTurned(): ArchDocument {
   return doc
 }
 
+/** The shape of Today that `phasesFixtureMoved` moves, and where it stands from Pilot on: one step south of its row, where nothing else stands. */
+export const FIXTURE_MOVED = { shape: 'n_review', later: [{ from: PILOT, position: { x: 0.5 * PITCH, z: 1.5 * PITCH } }] } as const
+
+/** The drawing in three phases in which "Review", a shape of Today, stands in another place from Pilot on. */
+export function phasesFixtureMoved(): ArchDocument {
+  const doc = phasesFixture()
+  doc.nodes[FIXTURE_MOVED.shape].later = FIXTURE_MOVED.later.map((entry) => ({ ...entry, position: { ...entry.position } }))
+  return doc
+}
+
 export function phasesFixture(): ArchDocument {
   const doc = createDocument('Ticket to pull request in three phases')
   const line = createLayer('The line', 0, 'l_line')

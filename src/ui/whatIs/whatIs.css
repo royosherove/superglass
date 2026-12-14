@@ -101,8 +101,13 @@
   font-weight: 600;
 }
 
+/* The kind of the shape, on a line of its own under the name: as small as the sentence, in the quiet colour of the card's small lines. */
+.whatis__kind {
+  color: var(--text-muted);
+}
+
 /*
- * A name is any text a person typed (Basic's head is the shape's own name; the row says the diagram's): a word
+ * A name is any text a person typed (the head is the shape's own name; the row says the diagram's): a word
  * longer than the card is broken at the card's edge, never drawn on over the stage.
  */
 .whatis__name,
@@ -286,6 +291,16 @@ button.whatis__more:focus-visible {
  */
 .whatis__dots {
   contain: inline-size;
+}
+
+/*
+ * So a card that ends in that line has a least width, in the card's own letters: a plain box that nothing joins
+ * says a short name over the line, which then reads in two lines at the most and not one word a line. Never
+ * wider than the card may be in its corner.
+ */
+.whatis:has(> .whatis__dots) {
+  --whatis-least: 18em;
+  min-width: min(var(--whatis-least), var(--whatis-widest, var(--whatis-least)));
 }
 
 /*

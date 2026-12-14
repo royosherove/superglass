@@ -3,7 +3,9 @@ import { rectCenter, snap } from './geometry'
 import type { Rect2 } from './geometry'
 import { groupCopies } from './group'
 import { copyMarks, copyShape } from './phases'
+import { placeMoved, placesMoved } from './shapeDiffers'
 import type { ArchDocument, DiagramContent, DocSettings, EdgeItem, Explanation, ID, NodeItem, Vec2 } from './types'
+import { WORLD } from './validate'
 
 /**
  * How copies of shapes are laid into a diagram: the one rule of a copy. Paste, Duplicate and every other copy
@@ -76,12 +78,15 @@ export function layCopies(doc: ArchDocument, into: DiagramContent, fragment: Fra
   const copies: NodeItem[] = []
   for (const source of fragment.nodes) {
     const copy: NodeItem = JSON.parse(JSON.stringify(source))
+    if (place.offset) {
+      copy.position = placeMoved(copy.position, place.offset, WORLD)
+      // Beside its original in every phase: the places that it says of later phases go the same distance.
+      if (copy.later) copy.later = placesMoved(copy.later, place.offset, WORLD)
+    }
     copyShape(doc, copy, place.inHand)
     copy.id = place.id('n')
     if (place.layerId) copy.layerId = place.layerId
     else if (!into.layers.some((l) => l.id === copy.layerId)) copy.layerId = place.fallbackLayerId
-    copy.position.x += place.offset?.x ?? 0
-    copy.position.z += place.offset?.z ?? 0
     map.set(source.id, copy.id)
     into.nodes[copy.id] = copy
     copies.push(copy)

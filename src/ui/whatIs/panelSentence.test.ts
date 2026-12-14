@@ -33,7 +33,7 @@ describe('the side panel’s sentence and the card’s', () => {
     }
   })
 
-  it('a plain outline has a sentence on the card and none in the panel', () => {
+  it('a plain outline has a sentence about its outline and none in the panel', () => {
     const box = createNode({ id: 'shape', layerId: 'l', kind: 'box' })
 
     expect(selectionHint([box], [])).toBe('')

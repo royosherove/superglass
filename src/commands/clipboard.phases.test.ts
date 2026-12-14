@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { shapeAsOf, thereIn } from '../model/phases'
-import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixture, phasesFixtureTurned } from '../model/phasesFixture'
+import { FIXTURE_MOVED, FIXTURE_PHASES, FIXTURE_TURNED, phasesFixture, phasesFixtureMoved, phasesFixtureTurned } from '../model/phasesFixture'
 import type { EdgeItem, ID, NodeItem } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { lookOf as look, readAgain, READ_AS_WRITTEN } from '../testing/readAgain'
@@ -391,5 +391,61 @@ describe('a copy of a shape that is another shape from a later phase on', () => 
     })
     expect(pasteText(text)).toBe(true)
     expect(made().map((copy) => [copy.label, copy.later])).toEqual([['Review', undefined]])
+  })
+})
+
+describe('a copy of a shape that stands in another place from a later phase on', () => {
+  const REVIEW = FIXTURE_MOVED.shape
+  const [{ position: FROM_PILOT }] = FIXTURE_MOVED.later
+  const ROADS: Array<[road: string, copy: () => unknown]> = [
+    ['Duplicate', () => duplicateSelection()],
+    ['Paste of the text on the clipboard', () => pasteText(copySelection()!)],
+  ]
+  /** How far a copy stands from where its original stands. */
+  const distance = (copy: NodeItem, from = node(REVIEW).position) => ({ x: copy.position.x - from.x, z: copy.position.z - from.z })
+
+  beforeEach(() => {
+    resetApp(phasesFixtureMoved())
+    clearClipboard()
+  })
+  afterEach(() => takeInHand(null))
+
+  it.each(ROADS)('%s with no phase in hand, and with the first, makes a shape that stands beside its original in every phase; one Undo takes it away', async (_road, copy) => {
+    for (const inHand of [null, TODAY]) {
+      takeInHand(inHand)
+      select([REVIEW])
+      await copy()
+      const [made1] = made()
+      const by = distance(made1)
+      expect(made1.later).toEqual([{ from: PILOT, position: { x: FROM_PILOT.x + by.x, z: FROM_PILOT.z + by.z } }])
+      expect(node(REVIEW).later).toEqual(FIXTURE_MOVED.later)
+      expect(readAgain(doc())).toMatchObject(READ_AS_WRITTEN)
+      useDoc.getState().undo()
+      expect(Object.keys(doc().nodes)).not.toContain(made1.id)
+    }
+  })
+
+  it.each(ROADS)('%s with that phase in hand makes a shape that comes in with the phase and stands, from its start, beside where its original stands then', async (_road, copy) => {
+    select([REVIEW])
+    await copy()
+    const by = distance(made()[0])
+    useDoc.getState().undo()
+    takeInHand(PILOT)
+    select([REVIEW])
+    await copy()
+    const [made1] = made()
+    const from = distance(made1, FROM_PILOT)
+    expect([made1.phase, made1.later, from]).toEqual([PILOT, undefined, { x: expect.closeTo(by.x, 6), z: expect.closeTo(by.z, 6) }])
+    expect(readAgain(doc())).toMatchObject(READ_AS_WRITTEN)
+  })
+
+  it('reads of a pasted text a place that is two numbers within the bounds, and no name, size or colour', () => {
+    select([REVIEW])
+    const text = JSON.parse(copySelection()!) as { nodes: Array<Record<string, unknown>> }
+    const laterOf = (later: unknown): unknown => parseFragment(JSON.stringify({ ...text, nodes: text.nodes.map((written) => ({ ...written, later })) }))?.nodes[0].later
+    expect(laterOf(FIXTURE_MOVED.later)).toEqual(FIXTURE_MOVED.later)
+    expect(laterOf([{ from: PILOT, position: FROM_PILOT, label: 'Read', size: { width: 9 }, style: { fill: '#112233' } }])).toEqual(FIXTURE_MOVED.later)
+    const none: unknown[] = ['here', 7, null, true, [1, 2], { x: 1 }, { x: '1', z: 2 }, { x: 1, z: null }, { x: 1_000_001, z: 0 }, JSON.parse('{"__proto__":{"x":1,"z":2}}')]
+    for (const position of none) expect(laterOf([{ from: PILOT, position }])).toBeUndefined()
   })
 })

@@ -5,10 +5,12 @@ import type { Rect2 } from './geometry'
 import { newId } from './ids'
 import { docAsOf, layPhases, phasesOf, ranksOf, thereAsOf, thereIn } from './phases'
 import type { MarkWrite } from './phases'
+import { placesMoved } from './shapeDiffers'
+import { shapeListsTurned } from './stepFields'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, Layer, NodeItem, Scenario, ScenarioStep, SubDiagram, Vec2 } from './types'
 import { applyUnwrap, freePlace, idOf, nameOf, planUnwrap, sameLayer, STEP, unwrapRefusal } from './unwrap'
 import type { UnwrapPlan } from './unwrap'
-import { FACTORY_LIMITS, LIMITS } from './validate'
+import { FACTORY_LIMITS, LIMITS, WORLD } from './validate'
 
 /**
  * Inserting a block: a small diagram of its own (a part of a factory) lands in a diagram that exists, in free
@@ -276,7 +278,7 @@ function diagramOf(block: Block, onto: ReadonlyMap<ID, Layer>, holderLayer: Laye
   const layers = [...new Set([...onto.values()])].map((layer) => ({ ...layer }))
   const nodes: Record<ID, NodeItem> = {}
   for (const node of Object.values(block.doc.nodes)) {
-    nodes[node.id] = { ...structuredClone(node), layerId: (onto.get(node.layerId) ?? holderLayer).id, position: shifted(node.position) }
+    nodes[node.id] = { ...structuredClone(node), layerId: (onto.get(node.layerId) ?? holderLayer).id, position: shifted(node.position), ...(node.later ? { later: placesMoved(node.later, move, WORLD) } : {}) }
   }
   const edges: Record<ID, EdgeItem> = {}
   for (const edge of Object.values(block.doc.edges)) {
@@ -304,7 +306,7 @@ function carried(step: ScenarioStep, diagram: ID): ScenarioStep {
   const inBlock = <T extends { diagram?: ID }>(ref: T): T => ({ ...ref, diagram })
   const next: ScenarioStep = { ...structuredClone(step), id: newId('st'), hops: step.hops.map(inBlock) }
   if (step.at) next.at = inBlock(step.at)
-  if (step.shows) next.shows = step.shows.map(inBlock)
+  Object.assign(next, shapeListsTurned(step, inBlock))
   // A camera chosen for the block's own document looks at nothing here.
   delete next.shot
   return next

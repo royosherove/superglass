@@ -4,6 +4,7 @@ import { leftEmptyTold } from '../../model/layersLeft'
 import { inSeveralPhases, phasesOf } from '../../model/phases'
 import type { ID } from '../../model/types'
 import { canReopenPrevious } from '../../persistence'
+import { placeRefused } from '../../scene/handles/laterShape'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { nameLeads } from '../../ui/chrome/leanPlace'
@@ -59,6 +60,7 @@ function nudge(direction: ScreenDirection, factor: number): void {
     toast(`Locked shapes stay where they are. Unlock them${keyHint('edit.lock')} to move them.`)
     return
   }
+  if (placeRefused(movable.map((shape) => shape.id), 'move')) return
   const step = (doc.settings.snapToGrid ? Math.max(1, doc.settings.gridSize) : 1) * factor
   const axis = directionVector(direction)
   const moves = planMoves(doc, shiftedPositions(movable, { x: axis.x * step, z: axis.z * step }))

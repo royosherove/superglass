@@ -34,7 +34,7 @@ beforeEach(() => {
 })
 
 describe('the card of a shape that holds a diagram inside: a card a person can go into', () => {
-  const CI = ['Ephemeral agent', 'Spins up for one task, then goes away.']
+  const CI = ['CI pipeline', 'Spins up for one task, then goes away.']
   const row = () => card()?.querySelector<HTMLElement>('.whatis__inside') ?? null
   /** An event of the pointer on a part of the card, as the page sends it. */
   const fire = (target: Element | null, type: string, init: MouseEventInit = {}): MouseEvent => {
@@ -730,7 +730,7 @@ describe('the card of a shape that holds a diagram inside: a card a person can g
   describe('in Basic', () => {
     beforeEach(() => now({ appMode: 'basic' }))
 
-    it('is headed by the name of the shape’s kind over its sentence, and shows the row', () => {
+    it('is headed by the name of the shape over the sentence of its kind, and shows the row', () => {
       pointAt('ci')
       rest()
 
@@ -738,13 +738,13 @@ describe('the card of a shape that holds a diagram inside: a card a person can g
       expect(row()?.textContent).toMatch(/^Inside CI2 shapesClick to open/)
     })
 
-    it('says a name of two lines whole, on one line: in what the card is called and on its row', () => {
+    it('says a name of two lines whole, on one line: at its head, in what the card is called and on its row', () => {
       act(() => useDoc.setState(({ doc }) => ({ doc: { ...doc, nodes: { ...doc.nodes, ci: { ...doc.nodes.ci, label: 'DECISION\nMODEL' } } } })))
 
       pointAt('ci')
       rest()
 
-      expect(says()).toEqual(CI)
+      expect(says()).toEqual(['DECISION MODEL', CI[1]])
       expect(card()?.getAttribute('aria-label')).toBe('What DECISION MODEL is')
       expect(row()?.getAttribute('aria-label')).toContain('DECISION MODEL')
     })

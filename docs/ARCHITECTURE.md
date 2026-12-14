@@ -3687,15 +3687,17 @@ window" says which file holds what.
 ### 4.29 The card that says what a shape is
 
 Somebody in the room points and asks "what is that?". In both interfaces, in every view, a small card answers: the
-name of the shape's kind and the one sentence about it. For a shape that holds a diagram inside, in BOTH
+shape's own name, under it the name of its kind and the one sentence about that kind (a plain box or ellipse
+says its name alone). For a shape that holds a diagram inside, in BOTH
 interfaces, the card also shows a row with a small picture of that diagram, and a click on that row goes inside
 (`InsideRow.tsx`, `src/ui/diagramPicture`); in the 3D view the pointer's card shows the row without the picture,
 because the small 3D model next to the shape shows the diagram, and keeps the picture only while someone presents
 or a run plays, when no model comes (`showsPicture` of `when.ts`). A connector of Basic has a card only where it
 shows an explanation or a decision names it.
 
-- **Where it lives** (`src/ui/whatIs`, mounted by `src/App.tsx`). The words are `kindName` and `kindSentence`
-  of `src/model/shapeWords.ts`, their one place; the side panel's header reads its sentence from the same
+- **Where it lives** (`src/ui/whatIs`, mounted by `src/App.tsx`). The head is `headOf` of `facts.ts`: the shape's name
+  as a row of a list says a name (`rowName` of `src/drop/words.ts`), then, for a shape made from a shape of the
+  Library (`fromLibrary`), `kindName` and `kindSentence` of `src/model/shapeWords.ts`, their one place; the side panel's header reads its sentence from the same
   file. A shape that is a named product says, in the place of the kind's sentence, the two sentences of
   `src/model/productFacts.ts` and links to its maker's page (`ProductSays.tsx`, drawn by the renderer of an
   explanation). The card is of the page and not of the scene, so it is in no picture and no clip; it never takes the
@@ -3801,7 +3803,7 @@ As of a phase is a state of the window; the engine knows no phase: a run as of a
 | a phase | `changes?` | What is different in the numbers from this phase on, in the form of a what-if's changes: "Review: 6 at once". Each holds for the whole run: none has a `from` or an `until`. At most 40. |
 | a shape, a connector | `phase?` | The id of the phase it comes in with. Absent: it is there from the first. The first phase is never written. |
 | a shape, a connector | `until?` | The id of the phase it is gone from. Absent: it stays. Always a phase after the one it comes in with. |
-| a shape | `later?` | What the shape is from a later phase on: a list of `{ from, concept }` (a ready-made shape) or `{ from, kind }` (a basic outline), one for a phase at the most, in the order of the phases. The other fields say what the shape is in the first phase it is in; how it looks later is worked out, not stored. Absent: it is one shape in every phase. |
+| a shape | `later?` | How the shape differs from a later phase on: a list of entries, one for a phase at the most, in the order of the phases. An entry says `from` and at least one of two things: a change of shape, `concept` (a ready-made shape) or `kind` (a basic outline), never both; and `position`, an x and a z, where the shape stands from that phase on. `shapeAsOf` lays each entry whole: first its change of shape, then its place. The other fields say what the shape is in the first phase it is in; how it looks later is worked out, not stored. Absent: it is the same in every phase. |
 
 The two fields are on the shapes and connectors of every diagram, also of a diagram inside a shape; a phase's id
 is the document's.
@@ -3810,9 +3812,14 @@ is the document's.
 every other repair is: a `phase` or an `until` that names no phase is dropped; a `phase` that names the first
 phase is dropped; an `until` that is not after its `phase` is dropped; a second name alike gets a number ("Pilot
 2"); of more than 12 phases the first 12 are kept; a change that cannot be read is dropped, and a change's `from`
-and `until` are dropped. Of a shape's `later`, a change is dropped that is from no phase between the one the shape
-comes in with and the one it is gone from, that is a second one for its phase, that makes the shape what it
-already is, or that names no ready-made shape or outline a shape can change into; a zone keeps none. The file's
+and `until` are dropped. Of a shape's `later`, an entry is dropped that is from no phase between the one the shape
+comes in with and the one it is gone from. Two entries of one phase become one, key by key: what both say is as
+the first written says it, and a sentence says so only where something of a later one is lost. What is left is checked key by
+key: a change of shape is dropped that makes the shape what it already is, that names both a ready-made shape and
+an outline, or that names none a shape can change into; a place is dropped, never mended, that is not two numbers
+within the bounds of a shape's own place, or that is where the shape stands just before; a key inside a place
+that nobody knows is left out and said, as under a shape's own place; an entry that is left
+saying nothing is dropped; a zone keeps none. The file's
 version does not move.
 
 **Changing the list.** Only removing a phase can delete a shape or a connector, and it says which before it does:
@@ -3841,10 +3848,15 @@ version does not move.
 - What is drawn while a phase is in hand comes in with that phase, and so does a copy, duplicated or pasted
   (`copyMarks`): it keeps a "gone from" that is still later. With no phase in hand a copy keeps what its original
   says; one pasted into another drawing loses a phase that drawing has not. A Paste after a Cut is a copy like
-  every other. A copy of a shape is then settled (`copyShape`): a change of shape from the phase it now comes
-  in with, or an earlier one, is laid into the copy, which keeps the later ones, so it is the shape drawn there.
-  `layPhases` settles every such shape the same way after a mark, a move and a removal, and a removal's plan
-  counts the changes of shape that go (`shapeChangesGone`). A shape made to
+  every other. A copy of a shape is then settled (`copyShape`): an entry of its `later` from the phase it now
+  comes in with, or an earlier one, is laid whole into the copy, first its change of shape, then its place
+  (`withDiffers`, `src/model/shapeDiffers.ts`); the copy keeps the later ones, so it is the shape drawn there. A
+  copy laid at a distance moves the places of its `later` by that distance, each kept within the bounds of a
+  shape's own place (`placesMoved`); so does what comes out of an unwrapped shape, what goes into a shape and a
+  block that lands.
+  `layPhases` settles every such shape the same way after a mark, a move and a removal. Where a removed phase
+  and the phase that takes its place both hold an entry of a shape, the two become one, key by key (`asOne`). A
+  removal's plan counts the changes of shape and the places that go (`shapeChangesGone`, `placesGone`). A shape made to
   hold other shapes, and a zone that "Put in…" draws round shapes, comes in with the earliest of them. What comes
   out of an unwrapped shape comes in with the later of its own phase and that shape's, and is gone from the
   earlier of the two: it is there in the phases it was there in, and in no other.
@@ -3870,21 +3882,24 @@ main diagram and in every diagram inside; what the scenarios say of those things
 it (a story's step that loses its last hop keeps its caption); then the `changes` of every phase up to and
 including this one are laid in order, a later phase winning over an earlier one. A change of a thing that is not
 there is passed over. Before the changes are laid, each shape is what `shapeAsOf(doc, shape, phaseId)` answers: the
-shape itself, or a copy on which every change of its `later` up to this phase is laid in order by `become`, the
-rule of "Change shape…". A document with
+shape itself, or a copy on which every entry of its `later` up to this phase is laid whole in order: its change
+of shape by `become`, the rule of "Change shape…", then its place. A document with
 no phases, and a word that is no phase's id, answer the document itself.
 
 On the stage a shape is what `shapeOnStage` answers (src/store/shapeOnStage.ts: `shapeAsOf` for the phase that
 holds the stage, the shape of the file itself where none does), and the connectors are routed from the document
 with those shapes (`withShapesOnStage`). The document of the store stays the file: showing a phase writes
-nothing, and every edit goes to the shape of the file.
+nothing, and every edit goes to the shape of the file. While a shape is drawn at a place that an entry of its
+`later` says, a handle, a drag and the arrow keys write nothing and say that an earlier phase is the place to
+resize, turn or move it (`otherPlaceAmong`, src/scene/handles/laterShape.ts).
 
 `newsOf(doc, phaseId)` is what a phase brings: what comes (there as of this phase and not as of the one before),
 what leaves (the other way round; the first phase takes nothing away) and the phase's own changes, each by the
 name a person reads.
 
 **The whole drawing is the factory of no phase** as soon as one thing is gone from a phase, a phase changes a
-number or a shape is another shape from a later phase on: the file then holds the old way and the new way at once
+number or a shape is another shape or stands in another place from a later phase on: the file then holds the old
+way and the new way at once
 (`isNoMoment`). Whoever shows or runs the whole
 drawing of such a document says so in words.
 

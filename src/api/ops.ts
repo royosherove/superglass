@@ -59,6 +59,7 @@ import type { HomeLoopCounts, HomeLoopTrip, LeftMember } from '../model/homeLoop
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { reversedInPlace } from '../model/reverse'
 import { markStartView, startViewOf } from '../model/startView'
+import { STEP_SHAPE_LISTS, type StepShapeList } from '../model/stepFields'
 import { readingOrder } from '../commands/navigate'
 import { changeMark } from '../workMark/marked'
 import type { MarkChange } from '../workMark/marked'
@@ -4621,7 +4622,7 @@ function readSteps(c: Context, value: unknown, scope: Scope, inside: Inside, alo
     const notes = f.text('notes', { max: SAY_MAX, kept: 'label' })
     const again = f.peek('startsAgain')
     if (again !== undefined && typeof again !== 'boolean') c.fail(`"${field}.startsAgain" must be true (${STARTS_AGAIN_MEANS}), or false or null to take it off, not ${show(again)}.`)
-    const showing = f.peek('shows')
+    const lists = new Map<StepShapeList, unknown>(STEP_SHAPE_LISTS.map((key) => [key, f.peek(key)]))
     const shot = readShot(c, f, field)
     const id = f.text('id')
     f.finish()
@@ -4639,16 +4640,25 @@ function readSteps(c: Context, value: unknown, scope: Scope, inside: Inside, alo
     // A step of a whole list is held here; one laid alone where it is laid, with the connectors it keeps (./steps.ts).
     const refused = alone ? null : startsAgainRefused(step, field)
     if (refused) c.fail(refused)
-    if (showing !== undefined) {
-      if (!Array.isArray(showing)) return c.fail(`"${field}.shows" must be a list of the shapes that come onto the stage with this step (ids, or what is written on them), not ${show(showing)}.`)
-      if (showing.length > MAX_SHOWS) c.fail(`"${field}.shows" holds ${showing.length} shapes; a step brings ${MAX_SHOWS} onto the stage at most.`)
-      const shows: NodeRef[] = []
-      showing.forEach((reference, i) => {
-        const ref = readNodeRef(c, reference, `${field}.shows[${i}]`, where, inside)
-        if (!shows.some((one) => one.node === ref.node && one.diagram === ref.diagram)) shows.push(ref)
-      })
-      if (shows.length > 0) step.shows = shows
+    // What reads each list of shapes of a step: the list to lay, or nothing where it names no shape.
+    const listReaders: { [K in StepShapeList]: (written: unknown) => ScenarioStep[K] | undefined } = {
+      shows: (showing) => {
+        if (!Array.isArray(showing)) return c.fail(`"${field}.shows" must be a list of the shapes that come onto the stage with this step (ids, or what is written on them), not ${show(showing)}.`)
+        if (showing.length > MAX_SHOWS) c.fail(`"${field}.shows" holds ${showing.length} shapes; a step brings ${MAX_SHOWS} onto the stage at most.`)
+        const shows: NodeRef[] = []
+        showing.forEach((reference, i) => {
+          const ref = readNodeRef(c, reference, `${field}.shows[${i}]`, where, inside)
+          if (!shows.some((one) => one.node === ref.node && one.diagram === ref.diagram)) shows.push(ref)
+        })
+        return shows.length > 0 ? shows : undefined
+      },
     }
+    const readList = <K extends StepShapeList>(key: K): void => {
+      const written = lists.get(key)
+      const list = written === undefined ? undefined : listReaders[key](written)
+      if (list !== undefined) step[key] = list
+    }
+    STEP_SHAPE_LISTS.forEach((key) => readList(key))
     if (shot !== undefined) step.shot = shot
     return { step, id }
   })

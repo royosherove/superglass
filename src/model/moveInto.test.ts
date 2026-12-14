@@ -187,6 +187,19 @@ describe('a connector between a shape that goes and the target', () => {
 })
 
 describe('shapes that go together', () => {
+  it('carry the place that one says of a later phase as far as the block is carried', () => {
+    const doc = yard()
+    doc.phases = [
+      { id: 'p_now', name: 'Now' },
+      { id: 'p_next', name: 'Next' },
+    ]
+    doc.nodes.a.later = [{ from: 'p_next', position: { x: 0, z: 900 } }]
+    const { next, ids } = moved(doc, ['a', 'b'], 't', { grid: 40 })
+    expect(ids.move).not.toEqual({ x: 0, z: 0 })
+    expect(inside(next, 't').nodes.a.later).toEqual([{ from: 'p_next', position: { x: ids.move.x, z: 900 + ids.move.z } }])
+    expect(doc.nodes.a.later).toEqual([{ from: 'p_next', position: { x: 0, z: 900 } }])
+  })
+
   it('take the connector between them, its bend points moved with the block, to a free place on the grid', () => {
     const doc = yard()
     const { next, plan, ids } = moved(doc, ['a', 'b'], 't', { grid: 40 })

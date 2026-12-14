@@ -131,7 +131,7 @@ describe('hostile words under what a shape is from a later phase on', () => {
     drawing.nodes.n_build.later = claims
     const { doc, warnings } = parseDocument(drawing)
     soundAndNothingElse(doc, warnings)
-    expect(warnings).toEqual(['Shape "n_build": it had more than 12 changes of shape; read the first 12.', 'Shape "n_build": 12 changes of shape were not written as objects; removed them.'])
+    expect(warnings).toEqual(['Shape "n_build": it had more than 12 changes from a phase on; read the first 12.', 'Shape "n_build": 12 changes from a phase on were not written as objects; removed them.'])
   })
 
   it('five hundred shapes that each write twelve changes in a drawing of twelve phases: a sound drawing, and no more sentences than a reading says', () => {

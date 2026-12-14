@@ -5,6 +5,8 @@ import { CONCEPTS } from '../../model/defaults'
 import { leftEmptySentence, leftEmptyTold } from '../../model/layersLeft'
 import { cancelActiveGesture } from '../../scene/interaction'
 import { footprintBounds } from '../../model/geometry'
+import { thereIn } from '../../model/phases'
+import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixtureMoved } from '../../model/phasesFixture'
 import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
 import { FACTORY_VIEWS, useUI } from '../../store/uiStore'
@@ -370,6 +372,27 @@ describe('Enter in the simple UI', () => {
 })
 
 describe('nudge', () => {
+  it.each(['ArrowRight', 'Shift+ArrowDown'])('moves nothing with %s while a shape is drawn at a place that it says of a later phase, and says why; with an earlier phase shown it moves', (key) => {
+    resetApp(phasesFixtureMoved())
+    useUI.setState({ appMode: 'factory', factoryView: 'phases' })
+    const hold = (phase: string): void => {
+      useUI.getState().showPhase(phase)
+      useUI.getState().holdPhase({ phase, ...thereIn(doc(), phase, null) })
+    }
+    select([FIXTURE_MOVED.shape, 'n_build'])
+    hold(FIXTURE_PHASES.scale)
+    const before = doc()
+    press(key)
+    expect(doc()).toBe(before)
+    expect(useDoc.getState().past).toHaveLength(0)
+    expect(toasts()).toEqual(['From “Pilot” on this shape stands in another place. Show an earlier phase to move it.'])
+    hold(FIXTURE_PHASES.today)
+    press(key)
+    expect(position(FIXTURE_MOVED.shape)).not.toEqual(before.nodes[FIXTURE_MOVED.shape].position)
+    useUI.getState().showPhase(null)
+    useUI.getState().holdPhase(null)
+  })
+
   it('moves the selection one grid step, or five with Shift', () => {
     select(['a'])
     press('ArrowRight')

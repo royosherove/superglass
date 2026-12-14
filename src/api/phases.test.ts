@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument } from '../model/defaults'
-import { phasesOf } from '../model/phases'
-import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixture, phasesFixtureTurned } from '../model/phasesFixture'
+import { docAsOf, phasesOf } from '../model/phases'
+import { FIXTURE_MOVED, FIXTURE_PHASES, FIXTURE_TURNED, phasesFixture, phasesFixtureMoved, phasesFixtureTurned } from '../model/phasesFixture'
 import type { ArchDocument } from '../model/types'
 import { LIMITS } from '../model/validate'
 import { quickestOf } from '../testing/time'
@@ -234,6 +234,22 @@ describe('removePhase', () => {
     expect(results[0]).toMatchObject({ op: 'removePhase', id: PILOT })
     expect(results[0].say).toMatch(/^Removed the phase p_pilot “Pilot”\. \d+ shapes and connectors that came in with it come in with p_scale “Scale” now\. \d+ shapes? (or|and) connectors? that (was|were) gone from it (is|are) gone from p_scale “Scale” now\. .*Nothing was deleted\.$/)
     expect(results[0].removedShapes).toBeUndefined()
+  })
+
+  it('says the moves from a phase on that went with the phase, each shape by its id and name, and nothing of them where none went', () => {
+    const start = phasesFixtureMoved()
+    start.nodes.n_build.later = [{ from: SCALE, position: { x: 0, z: 480 } }]
+    const last = applied(start, [{ op: 'removePhase', phase: SCALE }])
+    expect(last.results[0].say).toContain(' 1 move from a phase on went with it: n_build "Build". Nothing was deleted.')
+    expect(Object.keys(last.results[0]).sort()).toEqual(['id', 'op', 'say'])
+    expect(applied(phasesFixtureMoved(), [{ op: 'removePhase', phase: SCALE }]).results[0].say).not.toContain('from a phase on')
+  })
+
+  it('reads a shape that stands in another place from a later phase on where that phase draws it, and says nothing else new of it', () => {
+    const [moved, plain, standsThere] = [phasesFixtureMoved(), phasesFixture(), phasesFixture()].map((doc) => ({ ...doc, id: 'd_one' }))
+    standsThere.nodes[FIXTURE_MOVED.shape].position = { ...FIXTURE_MOVED.later[0].position }
+    expect(describeDocument(docAsOf(moved, TODAY))).toBe(describeDocument(docAsOf(plain, TODAY)))
+    for (const phase of [PILOT, SCALE]) expect(describeDocument(docAsOf(moved, phase))).toBe(describeDocument(docAsOf(standsThere, phase)))
   })
 
   it('says the changes of shape that went with the phase, each shape by its id and name, and nothing of them where none went', () => {

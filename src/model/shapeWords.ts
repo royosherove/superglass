@@ -4,7 +4,8 @@ import type { NodeItem, ShapeKind } from './types'
 /**
  * What a shape is, in words: the name of its kind and the one sentence about it. The one place for both. The
  * side panel's header says the sentence of the concept the selected shape was made from; the card that answers
- * "what is that?" (src/ui/whatIs) says the kind's name and a sentence for every shape that has one.
+ * "what is that?" (src/ui/whatIs) is headed by the shape's own name and says the kind and its sentence under it
+ * for a shape that was made from a shape of the Library.
  */
 
 /** A shape as far as its kind goes: what it was made from. */
@@ -23,10 +24,16 @@ export function asSentence(line: string): string {
   return /[.!?…]$/.test(words) ? words : `${words}.`
 }
 
+/** True for a shape that was made from a shape of the Library: the catalogue has its concept. Every other shape is a plain outline. */
+export const fromLibrary = (node: Pick<NodeItem, 'concept'>): boolean => conceptById(node.concept) !== undefined
+
 /** What a shape is called as a kind: the name of the concept it was made from, else the name of its outline. */
 export function kindName(node: Made): string {
   return conceptById(node.concept)?.name ?? KINDS[node.kind].name
 }
+
+/** True where a name, said on one line, says no more than the kind of its shape, capitals aside ("webhook" on a Webhook). */
+export const namesItsKind = (nameOnOneLine: string, node: Made): boolean => nameOnOneLine.toLowerCase() === kindName(node).toLowerCase()
 
 /**
  * The one sentence the catalogue says of the concept a shape was made from ("Spins up for one task, then goes

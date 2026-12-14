@@ -7,8 +7,10 @@ import { followNewIds } from './decisionsFollow'
 import { newId } from './ids'
 import { sheetKept } from './layerSheet'
 import { boundByHolder } from './phases'
+import { placesMoved } from './shapeDiffers'
+import { STEP_SHAPE_LISTS } from './stepFields'
 import type { ArchDocument, DiagramContent, EdgeEnd, EdgeItem, EdgeRef, ID, Layer, NodeItem, NodeRef, ScenarioChange, SubDiagram, Vec2 } from './types'
-import { LIMITS } from './validate'
+import { LIMITS, WORLD } from './validate'
 import { sideToward, waysInto } from './wrap'
 
 /**
@@ -366,7 +368,7 @@ export function applyUnwrap(doc: ArchDocument, content: DiagramContent, diagramI
   for (const one of plan.shapes) {
     const node = inner.nodes[one.from]
     if (!node) continue
-    content.nodes[one.id] = { ...node, id: one.id, layerId: one.layerId, position: shifted(node.position) }
+    content.nodes[one.id] = { ...node, id: one.id, layerId: one.layerId, position: shifted(node.position), ...(node.later && plan.moved ? { later: placesMoved(node.later, plan.move, WORLD) } : {}) }
   }
   for (const one of plan.edges) {
     const edge = inner.edges[one.from]
@@ -444,7 +446,7 @@ function followInScenarios(doc: ArchDocument, diagramId: ID | null, plan: Unwrap
     for (const step of list(scenario.steps)) {
       for (const hop of list(step.hops)) link(hop)
       shape(step.at)
-      for (const ref of list(step.shows)) shape(ref)
+      for (const field of STEP_SHAPE_LISTS) for (const ref of list<NodeRef>(step[field])) shape(ref)
     }
     for (const entry of list(scenario.changes)) change(entry)
     for (const check of list(scenario.expects)) shape(check.at)

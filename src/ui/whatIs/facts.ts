@@ -1,7 +1,8 @@
+import { rowName } from '../../drop/words'
 import { explanationOf } from '../../model/explanation'
 import { decidedAbout } from '../decisions/card'
 import { connectorIn, joinedBy, shapeIn } from '../../model/neighbours'
-import { kindName, kindSentence } from '../../model/shapeWords'
+import { fromLibrary, kindName, kindSentence, namesItsKind } from '../../model/shapeWords'
 import type { ArchDocument, EdgeItem, ID, NodeItem } from '../../model/types'
 import { waitSource } from '../../scene/factory/waitSource'
 import { modelInHand } from '../../scene/miniature/state'
@@ -62,14 +63,18 @@ export function factsNow(): WhatIsFacts {
 }
 
 /**
- * How the card of a shape is headed, in both interfaces: by the name of its kind over the kind's one sentence,
- * where the kind has a sentence; else by the shape's own name alone, whole (a name of two lines on one): a text,
- * a sticky note and a picture have no sentence. A named product says its two sentences in the place of that one
- * sentence, under the same name (./ProductSays.tsx).
+ * How the card of a shape is headed, in both interfaces: by the shape's own name as a row says a name (on one
+ * line, cut where it is long: ../../drop/words.ts), or by the name of its kind where it has no name. A shape made
+ * from a shape of the Library says the name of its kind under its own, unless its name says that kind already,
+ * and then the kind's one sentence. A plain outline says its name alone: neither the word of an outline nor what
+ * an outline is for tells what a person drew. '' for a part that the head does not have. A named product says
+ * its two sentences in the place of that one sentence (./ProductSays.tsx).
  */
-export function headOf(shape: NodeItem): { name: string; sentence: string } {
-  const sentence = kindSentence(shape)
-  return { name: sentence !== '' ? kindName(shape) : shapeName(shape), sentence }
+export function headOf(shape: NodeItem): { name: string; kind: string; sentence: string } {
+  const kind = kindName(shape)
+  const name = rowName(shape.label, kind)
+  const made = fromLibrary(shape)
+  return { name, kind: made && !namesItsKind(name, shape) ? kind : '', sentence: made ? kindSentence(shape) : '' }
 }
 
 /**

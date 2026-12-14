@@ -1,4 +1,5 @@
 import type { Movie } from './movie'
+import type { ShapeDiffers } from './shapeDiffers'
 
 /**
  * Superglass document model.
@@ -123,8 +124,12 @@ export interface NodeSim {
 /** What a shape is made as: a ready-made shape of the catalogue, or a basic outline. */
 export type KindChoice = { concept: string } | { kind: ShapeKind }
 
-/** From the phase `from` on a shape is another shape: a ready-made one or a basic outline, never both. */
-export type LaterShape = { from: ID } & KindChoice
+/**
+ * From the phase `from` on a shape differs from what it is just before: it is another shape (a ready-made one or
+ * a basic outline, never both), or it differs in what `ShapeDiffers` names, or both. It says at least one thing
+ * beside `from`.
+ */
+export type LaterShape = { from: ID } & ShapeDiffers & (KindChoice | { concept?: undefined; kind?: undefined })
 
 export interface NodeItem {
   id: ID
@@ -189,7 +194,7 @@ export interface NodeItem {
   phase?: ID
   /** The phase this shape is gone from: not there as of it nor after. Absent: it stays. */
   until?: ID
-  /** What this shape is from a later phase on, in the order of the phases, one entry a phase at the most. Absent: it is one shape in every phase. Never stored empty. */
+  /** How this shape differs from a later phase on, in the order of the phases, one entry a phase at the most, each from what the shape is just before. Absent: it is the same in every phase. Never stored empty. */
   later?: LaterShape[]
 }
 

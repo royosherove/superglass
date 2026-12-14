@@ -468,3 +468,19 @@ describe('a block that comes in with a phase, on the example in three phases', (
     })
   })
 })
+
+describe('a block in which a shape says where it stands from a later phase on', () => {
+  it('lands with that place carried as far as the shape is carried', () => {
+    const line = ticketLine()
+    line.phases = [
+      { id: 'p_now', name: 'Now' },
+      { id: 'p_next', name: 'Next' },
+    ]
+    const block = part('deploy')
+    const says = Object.values(block.doc.nodes).find((shape) => shape.kind !== 'zone')!
+    says.later = [{ from: 'p_next', position: { x: says.position.x + 7, z: says.position.z + 900 } }]
+    const { doc, plan } = inserted(line, block, { after: 'n_main' })
+    const landed = doc.nodes[plan.unwrap.shapes.find((one) => one.from === says.id)!.id]
+    expect(landed.later).toEqual([{ from: 'p_next', position: { x: landed.position.x + 7, z: landed.position.z + 900 } }])
+  })
+})

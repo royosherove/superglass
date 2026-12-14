@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { layCopies } from './copy'
 import type { Fragment } from './copy'
 import { createDocument, createNode } from './defaults'
-import { boundByHolder, layPhases, layRemoval, phasesOf, planRemovePhase, planSetPhaseOf, planSetPhases, shapeAsOf } from './phases'
+import { boundByHolder, docAsOf, layPhases, layRemoval, phasesOf, planRemovePhase, planSetPhaseOf, planSetPhases, shapeAsOf } from './phases'
 import type { MergeInto } from './phases'
 import { lookOf as look, readAgain, READ_AS_WRITTEN } from '../testing/readAgain'
 import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixtureTurned } from './phasesFixture'
@@ -277,5 +277,102 @@ describe('a shape that comes out of the shape that held it', () => {
     expect(doc.nodes[REVIEW].phase).toBe(PILOT)
     expect(doc.nodes[REVIEW].later).toEqual([QUEUE])
     expect(looks(doc, REVIEW, [PILOT, SCALE])).toEqual(before)
+  })
+})
+
+/** Where "Review" stands from a later phase on in these rows: one step south of its row, and two. */
+const SOUTH = { x: 120, z: 360 }
+const FAR_SOUTH = { x: 120, z: 600 }
+
+describe('a shape that stands in another place from a later phase on', () => {
+  it('is, copied with that phase in hand, a shape that stands there from its start', () => {
+    const doc = reviewSaying({ ...DATABASE, position: SOUTH }, { from: SCALE, position: FAR_SOUTH })
+    const original = structuredClone(doc.nodes[REVIEW])
+    const copy = copyOfReview(doc, PILOT)
+    expect(copy.position).toEqual(SOUTH)
+    expect(copy.concept).toBe('database')
+    expect(copy.later).toEqual([{ from: SCALE, position: FAR_SOUTH }])
+    expect(doc.nodes[REVIEW]).toEqual(original)
+    expectKeptTrue(doc)
+  })
+
+  it('stands there from its start once it comes in with that phase, and keeps the places of the phases after', () => {
+    const doc = reviewSaying({ from: PILOT, position: SOUTH }, { from: SCALE, position: FAR_SOUTH })
+    mark(doc, { phase: PILOT })
+    expect(doc.nodes[REVIEW].position).toEqual(SOUTH)
+    expect(doc.nodes[REVIEW].later).toEqual([{ from: SCALE, position: FAR_SOUTH }])
+    mark(doc, { phase: SCALE })
+    expect(doc.nodes[REVIEW].position).toEqual(FAR_SOUTH)
+    expect(doc.nodes[REVIEW].later).toBeUndefined()
+    expectKeptTrue(doc)
+  })
+
+  it('keeps the place of an entry whose change of shape is what the shape is already, and loses a place where it stands already', () => {
+    const doc = reviewSaying({ from: PILOT, concept: 'reviewer', position: SOUTH }, { from: SCALE, concept: 'database', position: SOUTH })
+    mark(doc, { until: null })
+    expect(doc.nodes[REVIEW].later).toEqual([{ from: PILOT, position: SOUTH }, { from: SCALE, concept: 'database' }])
+    expectKeptTrue(doc)
+  })
+
+  it('loses an entry that says the place where the shape stands and nothing else', () => {
+    const doc = reviewSaying({ from: PILOT, position: { ...phasesFixtureTurned().nodes[REVIEW].position } })
+    mark(doc, { until: null })
+    expect(doc.nodes[REVIEW].later).toBeUndefined()
+  })
+
+  it('where a removed phase and the phase that takes its place both say something, the two are one, key by key, and no change of shape is counted as gone', () => {
+    const before = reviewSaying(DATABASE, { from: SCALE, position: SOUTH })
+    expect(removed(before, SCALE, 'before')).toEqual({ changes: 0, shapes: [] })
+    expect(before.nodes[REVIEW].later).toEqual([{ from: PILOT, concept: 'database', position: SOUTH }])
+    const after = reviewSaying({ from: PILOT, position: SOUTH }, { from: SCALE, concept: 'queue', position: FAR_SOUTH })
+    expect(removed(after, PILOT, 'after')).toEqual({ changes: 0, shapes: [] })
+    expect(after.nodes[REVIEW].later).toEqual([{ from: SCALE, concept: 'queue', position: FAR_SOUTH }])
+    for (const doc of [before, after]) expectKeptTrue(doc)
+  })
+
+  it('counts one change of shape as gone where both phases say one, and keeps the place of the one that loses', () => {
+    const doc = reviewSaying({ ...DATABASE, position: SOUTH }, QUEUE)
+    expect(removed(doc, SCALE, 'before')).toEqual({ changes: 1, shapes: ['Review'] })
+    expect(doc.nodes[REVIEW].later).toEqual([{ from: PILOT, concept: 'queue', position: SOUTH }])
+  })
+
+  it('a place that goes with a removed phase is not counted as a change of shape', () => {
+    const doc = reviewSaying({ from: SCALE, position: SOUTH })
+    expect(removed(doc, SCALE)).toEqual({ changes: 0, shapes: [] })
+    expect(doc.nodes[REVIEW].later).toBeUndefined()
+  })
+
+  it('copied at a distance, stands at that distance from its original in every phase, and the original is not written', () => {
+    const [by, from] = [{ x: 24, z: -48 }, { from: PILOT, position: SOUTH }]
+    for (const inHand of [null, TODAY]) {
+      const doc = reviewSaying({ ...from }, { from: SCALE, concept: 'database', position: FAR_SOUTH })
+      const original = structuredClone(doc.nodes[REVIEW])
+      const { nodeIds } = layCopies(doc, doc, { nodes: [doc.nodes[REVIEW]], edges: [] }, { fallbackLayerId: doc.groundLayerId, inHand, offset: by, id: (prefix) => `${prefix}_far` })
+      const copy = doc.nodes[nodeIds[0]]
+      const moved = (at: { x: number; z: number }) => ({ x: at.x + by.x, z: at.z + by.z })
+      expect(copy.position).toEqual(moved(original.position))
+      expect(copy.later).toEqual([{ from: PILOT, position: moved(SOUTH) }, { from: SCALE, concept: 'database', position: moved(FAR_SOUTH) }])
+      expect(doc.nodes[REVIEW]).toEqual(original)
+      expectKeptTrue(doc)
+    }
+    const doc = reviewSaying({ ...from })
+    const { nodeIds } = layCopies(doc, doc, { nodes: [doc.nodes[REVIEW]], edges: [] }, { fallbackLayerId: doc.groundLayerId, inHand: PILOT, offset: by, id: (prefix) => `${prefix}_far` })
+    expect([doc.nodes[nodeIds[0]].position, doc.nodes[nodeIds[0]].later]).toEqual([{ x: SOUTH.x + by.x, z: SOUTH.z + by.z }, undefined])
+  })
+
+  it('is the shape itself before the phase of its entry, and from that phase on the same shape at the place of the entry', () => {
+    const doc = reviewSaying({ from: PILOT, position: SOUTH })
+    expect(shapeAsOf(doc, doc.nodes[REVIEW], TODAY)).toBe(doc.nodes[REVIEW])
+    for (const phase of [PILOT, SCALE]) expect(shapeAsOf(doc, doc.nodes[REVIEW], phase)).toEqual({ ...doc.nodes[REVIEW], position: SOUTH })
+  })
+
+  it('is, as of every phase, drawn as the same entry without the place draws it, and from the phase of the entry on at its place', () => {
+    const [placed, plain] = [reviewSaying({ ...DATABASE, position: SOUTH }), reviewSaying(DATABASE)]
+    const butLater = (shape: NodeItem, position = shape.position): NodeItem => ({ ...shape, later: undefined, position })
+    for (const phase of [TODAY, PILOT, SCALE]) {
+      const at = phase === TODAY ? undefined : SOUTH
+      expect(butLater(shapeAsOf(placed, placed.nodes[REVIEW], phase))).toEqual(butLater(shapeAsOf(plain, plain.nodes[REVIEW], phase), at))
+      expect(butLater(docAsOf(placed, phase).nodes[REVIEW])).toEqual(butLater(docAsOf(plain, phase).nodes[REVIEW], at))
+    }
   })
 })

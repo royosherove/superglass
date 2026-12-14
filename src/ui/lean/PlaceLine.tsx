@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { nameOnOneLine, saidName } from '../../drop/words'
 import { BASIC_SAYS, OUT, pressedShape } from '../../factory/words/leanLines'
-import { kindName } from '../../model/shapeWords'
+import { kindName, namesItsKind } from '../../model/shapeWords'
 import type { NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -119,7 +119,7 @@ function usePressedShape(): NodeItem | undefined {
  */
 function pressedSays(shape: NodeItem): string {
   const kind = kindName(shape)
-  const carriesItsKind = nameOnOneLine(shape.label).toLowerCase() === kind.toLowerCase()
+  const carriesItsKind = namesItsKind(nameOnOneLine(shape.label), shape)
   return pressedShape(saidName(shape.label, ''), carriesItsKind ? '' : kind)
 }
 

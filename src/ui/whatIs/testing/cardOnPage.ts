@@ -20,14 +20,15 @@ import { WhatIsCard } from '../WhatIsCard'
  * the scene tell of them. One place, so that each file of tests holds one part of what the card does.
  */
 
-export const AGENT = ['Ephemeral agent', 'Spins up for one task, then goes away.']
-export const BOX = ['Box', 'A sharp-cornered block.']
+/** The head of the agent's card and of the box's, as `says` reads it: the agent is made from Ephemeral agent, the box is a plain outline. */
+export const AGENT = ['Coding agent', 'Spins up for one task, then goes away.']
+export const BOX = ['A box', '']
 
 let host: HTMLDivElement
 let root: Root
 
 export const card = () => document.querySelector<HTMLElement>('.whatis')
-/** What the card says: the kind's name and the sentence; null while there is no card. */
+/** What the card says: the name at its head and the sentence, '' where it has none; null while there is no card. */
 export const says = (): string[] | null => {
   const shown = card()
   return shown ? [shown.querySelector('.whatis__name')?.textContent ?? '', shown.querySelector('.whatis__sentence')?.textContent ?? ''] : null

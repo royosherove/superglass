@@ -3,13 +3,13 @@ import { newsOf, noSuchPhase, planRemovePhase } from '../../model/phases'
 import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixture, phasesFixtureTurned } from '../../model/phasesFixture'
 import type { PhaseNewsList } from '../../model/phases'
 import { expectNameSaidSafely, UNSEEN_NAME, UNSEEN_NAME_SAID } from '../../testing/namesSaid'
-import { allOfPhaseShows, atTheEnd, changedInEveryPhaseSays, comesInWith, everythingOf, firstCard, firstCardFromTheFirst, fromTheFirstSays, goneFrom, nameOfPhase, showingWhereComes, showingWhereStill, leftAsItWas, mergeInto, movedInEveryPhaseSays, NAME_ROOM_ALONE, newsLine, nextName, nowAlways, nowComeInWith, nowGoneFrom, placeLine, plannedOffer, refusalSays, removalSays, removeTitle, shapeChangesGo, removedSays, shortName, staysBeforeSays, storyDoesNotFit, TITLES, undoBringsBack, undoPutsBack, willBeDeleted, WINDOW } from './words'
+import { allOfPhaseShows, atTheEnd, changedInEveryPhaseSays, comesInWith, everythingOf, firstCard, firstCardFromTheFirst, fromTheFirstSays, goneFrom, nameOfPhase, showingWhereComes, showingWhereStill, leftAsItWas, mergeInto, movedInEveryPhaseSays, placesGo, NAME_ROOM_ALONE, newsLine, nextName, nowAlways, nowComeInWith, nowGoneFrom, placeLine, plannedOffer, refusalSays, removalSays, removeTitle, shapeChangesGo, removedSays, shortName, staysBeforeSays, storyDoesNotFit, TITLES, undoBringsBack, undoPutsBack, willBeDeleted, WINDOW } from './words'
 
 const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
 const NO_NEWS = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [] }
 /** A removal that changes nothing: a case names the counts it is about. */
 const NOTHING_DELETED: PhaseNewsList = { shapes: [], connectors: [] }
-const NO_COUNTS = { comeLater: 0, comeSooner: 0, leaveLater: 0, leaveSooner: 0, noLongerLeave: 0, changesGone: 0, shapeChangesGone: { changes: 0, shapes: [] }, deleted: NOTHING_DELETED }
+const NO_COUNTS = { comeLater: 0, comeSooner: 0, leaveLater: 0, leaveSooner: 0, noLongerLeave: 0, changesGone: 0, shapeChangesGone: { changes: 0, shapes: [] }, placesGone: { places: 0, shapes: [] }, deleted: NOTHING_DELETED }
 const thing = (id: string) => ({ id, diagram: null, name: id })
 
 describe('the words of the phases’ bar', () => {
@@ -223,6 +223,14 @@ describe('the words of the phases’ bar', () => {
     const last = removalSays('Scale', plan, newsOf(doc, SCALE), undefined, 'Pilot').at(-1)
     expect(last?.endsWith(`: “${within}”.`)).toBe(true)
     expect([count(last, opens), count(last, closes)]).toEqual([1, 1])
+  })
+
+  it('says the moves from a phase on that will be lost after the changes of shape, counted, with the shapes by name where they are few, and nothing where none is lost', () => {
+    expect(placesGo({ places: 0, shapes: [] })).toBeUndefined()
+    expect(placesGo({ places: 1, shapes: [thing('Build')] })).toBe('1 move from a phase on will be lost: “Build”.')
+    expect(placesGo({ places: 3, shapes: [thing('Build'), thing('Review')] })).toBe('3 moves from a phase on will be lost: “Build”, “Review”.')
+    const plan = { ...NO_COUNTS, shapeChangesGone: { changes: 1, shapes: [thing('Review')] }, placesGone: { places: 1, shapes: [thing('Build')] } }
+    expect(removalSays('Scale', plan, NO_NEWS, undefined, 'Pilot')).toEqual(['1 change of shape will be lost: “Review”.', '1 move from a phase on will be lost: “Build”.'])
   })
 
   it('says a name with each mark that is not seen written out by its number', () => {

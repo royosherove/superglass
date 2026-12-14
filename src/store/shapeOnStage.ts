@@ -1,11 +1,11 @@
-import { phasesOf, shapeAsOf } from '../model/phases'
+import { anotherSortFrom, placeSaidFrom, shapeAsOf } from '../model/phases'
 import type { ArchDocument, ID, NodeItem, Phase } from '../model/types'
 import { useDoc } from './docStore'
 import { useUI } from './uiStore'
 
 /*
- * A shape as the stage draws it now. A shape may say that it is another shape from a later phase on; while that
- * phase holds the stage, the stage draws it so, as an export of that phase does. The document of the store stays
+ * A shape as the stage draws it now. A shape may say that it is another shape, or stands in another place, from
+ * a later phase on; while that phase holds the stage, the stage draws it so, as an export of that phase does. The document of the store stays
  * the file: nothing here writes it, and every edit goes to the shape of the file.
  *
  * Whoever draws, frames or picks a shape on the stage asks here, and nobody outside the model reads what a
@@ -16,20 +16,27 @@ const phaseHeld = (): ID | null => useUI.getState().phaseHolds?.phase ?? null
 
 /**
  * That shape as the stage draws it: the shape of the file itself, the same object, where no phase holds the
- * stage, where the shape says no later change and as of a phase before its first; else the shape as of the
- * phase that holds the stage (the model's `shapeAsOf`).
+ * stage, where the shape says nothing of later phases and as of a phase before its first entry; else the shape
+ * as of the phase that holds the stage (the model's `shapeAsOf`).
  */
 export function shapeOnStage(doc: ArchDocument, shape: NodeItem): NodeItem {
   return shapeAsOf(doc, shape, phaseHeld())
 }
 
 /**
- * The phase from which on the stage draws that shape as another shape than the file's: the first phase, in
- * their order, as of which it is another. Undefined where the stage draws the shape of the file.
+ * The phase from which on the stage draws that shape as another sort of shape than the file's: the first phase,
+ * in their order, as of which it is another. Undefined where the stage draws the sort of the file.
  */
 export function anotherShapeFrom(doc: ArchDocument, shape: NodeItem): Phase | undefined {
-  if (shapeOnStage(doc, shape) === shape) return undefined
-  return phasesOf(doc).find((phase) => shapeAsOf(doc, shape, phase.id) !== shape)
+  return anotherSortFrom(doc, shape, phaseHeld())
+}
+
+/**
+ * The phase from which on the stage draws that shape at a place that the shape says of a later phase: the
+ * first, in their order, up to the phase that holds the stage. Undefined where it stands where the file has it.
+ */
+export function otherPlaceFrom(doc: ArchDocument, shape: NodeItem): Phase | undefined {
+  return placeSaidFrom(doc, shape, phaseHeld())
 }
 
 /** What was last answered for a document, and the shapes that were another in it: whoever keeps what it read by the document's own object reads once. */
@@ -37,12 +44,12 @@ const answered = new WeakMap<ArchDocument, { phase: ID; another: readonly NodeIt
 
 /**
  * The document of the store with every shape as the stage draws it, for whoever takes the drawing whole (the
- * connectors, the pointer). The document itself where no shape is another; else a copy in which those shapes
- * alone differ. Unlike `docOnStage` it leaves nothing out and lays no number of a phase: the stage hides what
+ * connectors, the pointer). The document itself where every shape is drawn as the file has it; else a copy in
+ * which the other shapes alone differ. Unlike `docOnStage` it leaves nothing out and lays no number of a phase: the stage hides what
  * is not there by itself.
  *
  * The same document and phase give the same object, and so does another phase in which the same shapes are the
- * same other shapes: a press that changes no shape changes nothing here. Asked of its own answer it answers
+ * same other shapes at the same places: a press that changes no shape changes nothing here. Asked of its own answer it answers
  * that: no change is laid a second time.
  */
 export function withShapesOnStage(doc: ArchDocument): ArchDocument {

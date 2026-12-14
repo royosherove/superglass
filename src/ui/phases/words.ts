@@ -400,6 +400,15 @@ export function shapeChangesGo({ changes, shapes }: PhaseRemoval['shapeChangesGo
   return `${changes} ${changes === 1 ? 'change' : 'changes'} of shape will be lost${byName(shapes)}.`
 }
 
+/**
+ * The places of a later phase that are lost with a removed phase, said as the changes of shape are.
+ * "1 move from a phase on will be lost: “Build”." Nothing where none is lost.
+ */
+export function placesGo({ places, shapes }: PhaseRemoval['placesGone']): string | undefined {
+  if (places === 0) return undefined
+  return `${places} ${places === 1 ? 'move' : 'moves'} from a phase on will be lost${byName(shapes)}.`
+}
+
 /** What is gone from no phase any more: gone from the removed LAST phase, or only in the removed one (it would be in no phase). */
 function noLongerGone(name: string, plan: PhaseRemoval, news: PhaseNews, after: string | undefined, before: string | undefined): string {
   if (after === undefined) return `${listed(news.leaves, plan.noLongerLeave).things} gone from ${nameInMarks(name)} will be gone from no phase.`
@@ -430,6 +439,8 @@ export function removalSays(name: string, plan: PhaseRemoval, news: PhaseNews, a
   if (plan.changesGone > 0) says.push(`${plan.changesGone} changed ${plan.changesGone === 1 ? 'number' : 'numbers'} of ${nameInMarks(name)} will be lost.`)
   const shapeChanges = shapeChangesGo(plan.shapeChangesGone)
   if (shapeChanges) says.push(shapeChanges)
+  const places = placesGo(plan.placesGone)
+  if (places) says.push(places)
   if (says.length === 0) says.push(`Nothing comes in with ${nameInMarks(name)} and nothing is gone from it.`)
   return says
 }

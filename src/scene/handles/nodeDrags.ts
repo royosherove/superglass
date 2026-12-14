@@ -13,7 +13,7 @@ import { closestOnAxis, heightsFromDrag, liftTravel, snappedTravel } from './axi
 import { releaseBesideMoved } from './bendRemoval'
 import { beginHandleDrag } from './drag'
 import { FRAME, useHandleState } from './handleStore'
-import { resizeRefused } from './laterShape'
+import { placeRefusedAtHandle, resizeRefused } from './laterShape'
 import { layResizedTogether } from './layResized'
 import { zonePassengers } from './moveSet'
 import { planePoint, rayAt, snapStep } from './pointer'
@@ -53,7 +53,7 @@ export function axisCursor(at: Vec3, axis: Vec3): string {
 export function startResize(e: ThreeEvent<PointerEvent>, nodeId: ID, handle: ResizeHandle, cursor: string): void {
   const doc = useDoc.getState().doc
   const start = doc.nodes[nodeId]
-  if (!start || resizeRefused(e, [nodeId], `resize:${handle.id}`, cursor)) return
+  if (!start || resizeRefused(e, [nodeId], `resize:${handle.id}`, cursor) || placeRefusedAtHandle(e, [nodeId], 'resize', `resize:${handle.id}`, 'resize', cursor)) return
   // Handles sit on the top face, so that is the plane the pointer is followed on.
   const planeY = nodeTopY(doc, start)
   const from = resizeHandlePoint(start, handle)
@@ -89,7 +89,7 @@ export function startResize(e: ThreeEvent<PointerEvent>, nodeId: ID, handle: Res
 export function startRotate(e: ThreeEvent<PointerEvent>, nodeId: ID, cursor: string): void {
   const doc = useDoc.getState().doc
   const start = doc.nodes[nodeId]
-  if (!start) return
+  if (!start || placeRefusedAtHandle(e, [nodeId], 'turn', 'rotate', 'rotate', cursor)) return
   const planeY = nodeTopY(doc, start)
   const centre = start.position
   const down = planePoint(e.clientX, e.clientY, planeY)
@@ -135,7 +135,7 @@ function shapesAtPress(nodeIds: readonly ID[]): NodeItem[] {
  */
 export function startHeight(e: ThreeEvent<PointerEvent>, nodeIds: readonly ID[], at: Vec3, cursor: string): void {
   const starts = shapesAtPress(nodeIds)
-  if (starts.length === 0 || resizeRefused(e, nodeIds, 'height', cursor)) return
+  if (starts.length === 0 || resizeRefused(e, nodeIds, 'height', cursor) || placeRefusedAtHandle(e, nodeIds, 'resize', 'height', 'resize', cursor)) return
   const heights = starts.map((n) => n.size.height)
   const { x, z } = at
   const grabY = screenToVertical(e.clientX, e.clientY, x, z)
@@ -169,7 +169,7 @@ export function startHeight(e: ThreeEvent<PointerEvent>, nodeIds: readonly ID[],
 export function startGroupResize(e: ThreeEvent<PointerEvent>, nodeIds: readonly ID[], corner: ResizeHandle, cursor: string): void {
   const starts = shapesAtPress(nodeIds)
   const box = footprintUnion(starts)
-  if (!box) return
+  if (!box || placeRefusedAtHandle(e, nodeIds, 'resize', `${FRAME}:${corner.id}`, 'resize', cursor)) return
   const { doc } = useDoc.getState()
   const planeY = layerElevation(doc, starts[0].layerId)
   const from = { x: corner.x > 0 ? box.maxX : box.minX, z: corner.z > 0 ? box.maxZ : box.minZ }
@@ -340,7 +340,7 @@ export function startAxisMove(
   const direction: Vec3 = axis === 'x' ? { x: 1, y: 0, z: 0 } : { x: 0, y: 0, z: 1 }
   const downRay = rayAt(e.clientX, e.clientY)
   const grab = downRay ? closestOnAxis(downRay, origin, direction) : null
-  if (!option.ready || grab === null) return
+  if (!option.ready || placeRefusedAtHandle(e, nodeIds, 'move', `axis:${axis}`, 'move', cursor) || grab === null) return
 
   beginHandleDrag(e, {
     handleId: `axis:${axis}`,
@@ -365,7 +365,7 @@ export function startAxisMove(
 export function startPlaneMove(e: ThreeEvent<PointerEvent>, nodeIds: readonly ID[], origin: Vec3): void {
   const option = optionOnGizmo(nodeIds)
   const down = planePoint(e.clientX, e.clientY, origin.y)
-  if (!option.ready || !down) return
+  if (!option.ready || placeRefusedAtHandle(e, nodeIds, 'move', 'axis:plane', 'move', 'move') || !down) return
 
   beginHandleDrag(e, {
     handleId: 'axis:plane',

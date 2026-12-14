@@ -26,7 +26,7 @@ theCardOnAPage()
 const WORDS = 'Never merges. The runbook (wiki.example.com)'
 
 describe('the card of a shape that shows an explanation', () => {
-  it('says the person’s own words under what the shape is: the kind’s name, its sentence, then the words', () => {
+  it('says the person’s own words under what the shape is: its name, its kind, the kind’s sentence, then the words', () => {
     explain(['agent'])
 
     pointAt('agent')
@@ -34,7 +34,7 @@ describe('the card of a shape that shows an explanation', () => {
 
     expect(says()).toEqual(AGENT)
     expect(words()).toBe(WORDS)
-    expect([...(card()?.children ?? [])].map((part) => part.className)).toEqual(['whatis__name', 'whatis__sentence', 'whatis__words'])
+    expect([...(card()?.children ?? [])].map((part) => part.className)).toEqual(['whatis__name', 'whatis__kind', 'whatis__sentence', 'whatis__words'])
   })
 
   it('shows no words for a shape that shows no explanation: the card is what it was', () => {
@@ -88,7 +88,7 @@ describe('the card of a shape that shows an explanation', () => {
     pointAt('agent')
     rest()
 
-    expect(card()?.querySelector('.whatis__name, .whatis__sentence')).toBeNull()
+    expect(card()?.querySelector('.whatis__name, .whatis__kind, .whatis__sentence')).toBeNull()
     expect(words()).toBe('Never merges alone.')
   })
 
@@ -110,7 +110,7 @@ describe('the card of a shape that shows an explanation', () => {
     pointAt('agent')
     rest()
 
-    expect([...(card()?.children ?? [])].map((part) => part.className)).toEqual(['whatis__name', 'whatis__sentence', 'whatis__words', 'whatis__inside'])
+    expect([...(card()?.children ?? [])].map((part) => part.className)).toEqual(['whatis__name', 'whatis__kind', 'whatis__sentence', 'whatis__words', 'whatis__inside'])
   })
 
   it('shows the words under the shape a walk by keys arrived at', () => {

@@ -4,6 +4,7 @@ import { trailOf } from '../model/diagrams'
 import { BUILT_IN_SCENARIOS, DEFAULT_FACTORY_DOC, factoryOf, hasLoad, scenarioIdFromOutside, scenariosOf } from '../model/factory'
 import type { Tone } from '../model/factory'
 import { notMeantToRun } from '../model/notMeantToRun'
+import { STEP_NO_RUN_READS, stepWithout, type StepNoRunReads } from '../model/stepFields'
 import type { ArchDocument, DiagramContent, EdgeRef, FactoryRun, ID, NodeItem, NodeRef, RunSummary, Scenario, ScenarioChange, ScenarioStart, Seconds, StationId, WhatIf } from '../model/types'
 import { bridge } from '../scene/bridge'
 import { browserKey, readItem, writeItem } from '../store/browserMemory'
@@ -728,10 +729,10 @@ function scenarioKey(scenario: Scenario): ScenarioKey {
   const own = JSON.stringify({
     load,
     starts: (starts ?? []).map(({ label: _label, ...start }) => start),
-    steps: (steps ?? []).map(({ say: _say, title: _title, notes: _notes, shot: _shot, shows: _shows, hops, ...step }) => ({
-      ...step,
-      hops: (hops ?? []).map(({ label: _label, ...hop }) => hop),
-    })),
+    steps: (steps ?? []).map((step) => {
+      const { hops, ...read } = stepWithout(step, STEP_NO_RUN_READS)
+      return { ...read, hops: (hops ?? []).map(({ label: _label, ...hop }) => hop) }
+    }),
     changes: (changes ?? []).map(({ say: _say, ...change }) => change),
     expects,
     clock,
@@ -1116,10 +1117,10 @@ function loadKey(scenario: Scenario): string {
     key = JSON.stringify({
       load,
       starts: (starts ?? []).map(({ label: _label, ...start }) => start),
-      steps: (steps ?? []).map(({ say: _say, title: _title, notes: _notes, shot: _shot, shows: _shows, hops, ...step }) => ({
-        ...step,
-        hops: (hops ?? []).map(({ label: _label, ...hop }) => hop),
-      })),
+      steps: (steps ?? []).map((step) => {
+        const { hops, ...read } = stepWithout(step, STEP_NO_RUN_READS)
+        return { ...read, hops: (hops ?? []).map(({ label: _label, ...hop }) => hop) }
+      }),
       clock,
       ...rest,
     })
@@ -2618,11 +2619,12 @@ function withWords(ran: Scenario, scenario: Scenario): { scenario: Scenario; ste
     const said = now.get(step.id)
     if (!said) return step
     const hops = said.hops.length === step.hops.length && said.hops.some((hop, index) => hop.label !== step.hops[index].label)
-    if (said.say === step.say && said.title === step.title && said.notes === step.notes && sameWords(said.shot, step.shot) && sameWords(said.shows, step.shows) && !hops) return step
+    if (STEP_NO_RUN_READS.every((key) => sameWords(said[key], step[key])) && !hops) return step
     stepsDiffer = true
     if (hops) named = true
-    const { title: _title, notes: _notes, shot: _shot, shows: _shows, ...rest } = step
-    const next: Scenario['steps'][number] = { ...rest, say: said.say }
+    // The caption, which every step holds, keeps its place; the others are taken off and laid after the rest.
+    const next: Scenario['steps'][number] = { ...step }
+    for (const key of STEP_NO_RUN_READS) if (key !== 'say') delete next[key]
     if (hops) {
       next.hops = step.hops.map((hop, index) => {
         const { label: _label, ...bare } = hop
@@ -2630,10 +2632,10 @@ function withWords(ran: Scenario, scenario: Scenario): { scenario: Scenario; ste
         return label === undefined ? bare : { ...bare, label }
       })
     }
-    if (said.title !== undefined) next.title = said.title
-    if (said.notes !== undefined) next.notes = said.notes
-    if (said.shot !== undefined) next.shot = said.shot
-    if (said.shows !== undefined) next.shows = said.shows
+    const lay = <K extends StepNoRunReads>(key: K): void => {
+      if (said[key] !== undefined) next[key] = said[key]
+    }
+    STEP_NO_RUN_READS.forEach((key) => lay(key))
     return next
   })
   // The scenario's own starts come first in the record's copy; what was sent by hand follows them.

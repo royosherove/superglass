@@ -469,8 +469,9 @@ function Card({ at }: { at: ShapeAt }) {
     <Portal>
       <div ref={ref} className="whatis" data-by={at.by} data-audience={presenting ? '' : undefined} style={{ ...style, ...cardSizes(presenting, lowered) }} {...goneInto}>
         <StopRows node={at.node} />
-        {/* The card of a wait says what the shape is: the kind's sentence is said once. */}
+        {/* The card of a wait says what the shape is: its name, its kind and the kind's sentence are said once. */}
         {!at.underWait && <strong className="whatis__name">{head.name}</strong>}
+        {!at.underWait && head.kind !== '' && <span className="whatis__kind">{head.kind}</span>}
         {product ? <ProductSays product={product} /> : !at.underWait && head.sentence !== '' && <span className="whatis__sentence">{head.sentence}</span>}
         <Words shows={shape.explainedBy} item={item} by={at.by} />
         <DecisionLines item={item} />
@@ -485,7 +486,8 @@ function Card({ at }: { at: ShapeAt }) {
 /**
  * The card that says what a shape is (for showing a drawing to an audience, where somebody points
  * and asks "what is that?"). In both interfaces, in every view: where the pointer has rested on a shape for as long
- * as a tooltip waits, a small card says the name of the shape's kind and the one sentence about it;
+ * as a tooltip waits, a small card says the shape's name, the name of its kind and the one sentence about it
+ * (`headOf` of ./facts.ts: a plain box or ellipse says its name alone);
  * a person who walks the shapes by keys (Tab, Alt with an arrow) gets the same card for the shape they
  * arrived at. It stands in the corner of the stage nearest to its shape, or beside the shape for a person who
  * chose that in Settings (`useCardPlace`). While someone presents it is as large as a caption. A shape that is a named product says, in the

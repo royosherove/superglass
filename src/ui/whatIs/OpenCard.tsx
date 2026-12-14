@@ -139,7 +139,7 @@ function Opened({ item, name, by, close, onSize }: { item: WhatIsItem; name: str
   const shape = useDoc((s) => ('node' in item ? shapeIn(s.doc.nodes, item.node) : undefined))
   const shows = useDoc((s) => ('node' in item ? shape : connectorIn(s.doc.edges, item.connector))?.explainedBy)
   const presenting = useUI((s) => s.presenting)
-  const head = shape ? headOf(shape) : { name, sentence: '' }
+  const head = shape ? headOf(shape) : { name, kind: '', sentence: '' }
   const product = productOf(shape)
   // In front of a room every card is the pointer's, whoever opened this one.
   const hand = presenting ? 'pointer' : by
@@ -151,6 +151,7 @@ function Opened({ item, name, by, close, onSize }: { item: WhatIsItem; name: str
     // It can hold the keyboard itself: a click on its words leaves the keys with the card, not with the panel around it.
     <div ref={face} className="whatis-face whatis-open__card" tabIndex={-1} data-audience={presenting ? '' : undefined} style={cardSizes(presenting)} {...buttons} {...(presenting ? thePointersAlone(close) : { onKeyDown: keepPlainKeys })}>
       <strong className="whatis__name">{head.name}</strong>
+      {head.kind !== '' && <span className="whatis__kind">{head.kind}</span>}
       {product ? <ProductSays product={product} /> : head.sentence !== '' && <span className="whatis__sentence">{head.sentence}</span>}
       {'connector' in item && <LineSays connector={item.connector} />}
       <AllWords shows={shows} keyboard={presenting ? 'none' : hand === 'pointer' ? 'starts' : 'stops'} />

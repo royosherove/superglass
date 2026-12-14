@@ -3,10 +3,10 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { docAsOf, thereIn } from '../model/phases'
-import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixtureTurned } from '../model/phasesFixture'
+import { FIXTURE_MOVED, FIXTURE_PHASES, FIXTURE_TURNED, phasesFixtureMoved, phasesFixtureTurned } from '../model/phasesFixture'
 import type { ID, NodeItem } from '../model/types'
 import { useDoc } from './docStore'
-import { anotherShapeFrom, shapeOnStage, useDocWithShapesOnStage, useShapeOnStage, withShapesOnStage } from './shapeOnStage'
+import { anotherShapeFrom, otherPlaceFrom, shapeOnStage, useDocWithShapesOnStage, useShapeOnStage, withShapesOnStage } from './shapeOnStage'
 import { useUI } from './uiStore'
 
 /*
@@ -157,5 +157,48 @@ describe('a press on a phase', () => {
     expect(seen).toHaveLength(2)
     expect(seen[1]).toBe(withShapesOnStage(doc()))
     act(() => root.unmount())
+  })
+})
+
+describe('a shape that stands in another place from a later phase on, as the stage draws it', () => {
+  const SOUTH = FIXTURE_MOVED.later[0].position
+  beforeEach(() => useDoc.getState().setDocument(phasesFixtureMoved()))
+
+  it('stands where the file has it with no phase and with the first phase on the stage, and at the place of its entry while a later phase holds the stage', () => {
+    expect(shapeOnStage(doc(), review())).toBe(review())
+    hold(FIXTURE_PHASES.today)
+    expect(shapeOnStage(doc(), review())).toBe(review())
+    expect(withShapesOnStage(doc())).toBe(doc())
+    hold(FIXTURE_PHASES.pilot)
+    expect(shapeOnStage(doc(), review())).toEqual({ ...review(), position: SOUTH })
+  })
+
+  it('is handed to the connectors and the pointer in a document in which it alone differs', () => {
+    hold(FIXTURE_PHASES.pilot)
+    const drawn = withShapesOnStage(doc())
+    expect(drawn.nodes[REVIEW]).toBe(shapeOnStage(doc(), review()))
+    expect(drawn.nodes[REVIEW].position).toEqual(SOUTH)
+    for (const shape of Object.values(doc().nodes)) if (shape.id !== REVIEW) expect(drawn.nodes[shape.id]).toBe(shape)
+    expect(drawn.edges).toBe(doc().edges)
+  })
+
+  it('is the same shape in the same document after a press on a later phase that says no place of its own', () => {
+    hold(FIXTURE_PHASES.pilot)
+    const [shape, drawn] = [shapeOnStage(doc(), review()), withShapesOnStage(doc())]
+    hold(FIXTURE_PHASES.scale)
+    expect(shapeOnStage(doc(), review())).toBe(shape)
+    expect(withShapesOnStage(doc())).toBe(drawn)
+  })
+
+  it('says from which phase on it stands at a place of an entry, and is no other shape for that', () => {
+    expect(otherPlaceFrom(doc(), review())).toBeUndefined()
+    hold(FIXTURE_PHASES.today)
+    expect(otherPlaceFrom(doc(), review())).toBeUndefined()
+    for (const phase of [FIXTURE_PHASES.pilot, FIXTURE_PHASES.scale]) {
+      hold(phase)
+      expect(otherPlaceFrom(doc(), review())?.name).toBe('Pilot')
+      expect(anotherShapeFrom(doc(), review())).toBeUndefined()
+      expect(otherPlaceFrom(doc(), doc().nodes.n_build)).toBeUndefined()
+    }
   })
 })

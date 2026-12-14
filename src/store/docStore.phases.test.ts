@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { applyMoveInto, readyMoveInto } from '../model/moveInto'
 import { docAsOf, noSuchPhase, phasesOf, shapeAsOf, thereIn } from '../model/phases'
-import { FIXTURE_INSIDE, FIXTURE_PHASES, FIXTURE_TURNED, phasesFixture, phasesFixtureTurned } from '../model/phasesFixture'
+import { FIXTURE_INSIDE, FIXTURE_MOVED, FIXTURE_PHASES, FIXTURE_TURNED, phasesFixture, phasesFixtureMoved, phasesFixtureTurned } from '../model/phasesFixture'
 import { buildFragment, parseFragment, retargetFragment, serializeFragment } from '../commands/fragment'
 import type { ArchDocument, ID } from '../model/types'
 import { applyUnwrap, planUnwrap } from '../model/unwrap'
@@ -369,5 +369,30 @@ describe('a shape that is another shape from a later phase on, in the store', ()
     const before = s().doc
     s().setPhaseForNew(PILOT)
     expect(s().doc).toBe(before)
+  })
+})
+
+describe('a shape that stands in another place from a later phase on, in the store', () => {
+  const REVIEW = FIXTURE_MOVED.shape
+  const [{ position: FROM_PILOT }] = FIXTURE_MOVED.later
+  const expectNoRepair = (): void => expect(readAgain(s().doc)).toMatchObject(READ_AS_WRITTEN)
+
+  beforeEach(() => s().setDocument(phasesFixtureMoved()))
+
+  it('“Comes in with” the phase of the place makes it stand there from its start, in one undo step', () => {
+    const before = oneStep(() => s().setPhaseOf({ nodes: [REVIEW], edges: [] }, { phase: PILOT }))
+    expect([s().doc.nodes[REVIEW].position, s().doc.nodes[REVIEW].phase, s().doc.nodes[REVIEW].later]).toEqual([FROM_PILOT, PILOT, undefined])
+    expectNoRepair()
+    undone(before)
+  })
+
+  it('a phase removed into the phase after keeps the place from that phase on, and “Gone from” the phase of the place takes the place with it, each in one undo step', () => {
+    const before = oneStep(() => s().removePhase(PILOT, 'after'))
+    expect(s().doc.nodes[REVIEW].later).toEqual([{ from: SCALE, position: FROM_PILOT }])
+    expectNoRepair()
+    undone(before)
+    oneStep(() => s().setPhaseOf({ nodes: [REVIEW], edges: [] }, { until: PILOT }))
+    expect(s().doc.nodes[REVIEW].later).toBeUndefined()
+    expectNoRepair()
   })
 })

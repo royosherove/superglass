@@ -132,7 +132,7 @@ test('T1: rest on “failed”: a card says what the connector is and shows the 
   const atTheCorner = Math.round(arrived.x) === Math.round(stood.x) && Math.round(arrived.y) === Math.round(stood.y)
   const liesOnItsShape = shape.x > arrived.x && shape.x < arrived.x + arrived.width && shape.y > arrived.y && shape.y < arrived.y + arrived.height
   expect(liesOnItsShape, 'the card of arrival lies on the shape gone to').toBe(false)
-  expect(atTheCorner || Math.abs(arrived.y - shape.y) < 120, `the card of arrival stands at ${Math.round(arrived.x)},${Math.round(arrived.y)}: neither at the pressed card's corner (${Math.round(stood.x)},${Math.round(stood.y)}) nor at its shape (${Math.round(shape.x)},${Math.round(shape.y)})`).toBe(true)
+  expect(atTheCorner || Math.abs(arrived.y - shape.y) < 140, `the card of arrival stands at ${Math.round(arrived.x)},${Math.round(arrived.y)}: neither at the pressed card's corner (${Math.round(stood.x)},${Math.round(stood.y)}) nor at its shape (${Math.round(shape.x)},${Math.round(shape.y)})`).toBe(true)
   // The keyboard is in it, and no way leads back to the connector.
   expect(await page.evaluate(() => document.querySelector('.whatis-open__card')?.contains(document.activeElement) ?? false)).toBe(true)
   await expect(openCard(page).locator('button.neighbours__back')).toHaveCount(0)

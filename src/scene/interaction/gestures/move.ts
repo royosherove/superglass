@@ -10,6 +10,7 @@ import { isNodeShown } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
 import { closestOnAxis } from '../../handles/axisMath'
 import { giveBackBesideMoved, movedShapeSays } from '../../handles/bendRemoval'
+import { placeRefused } from '../../handles/laterShape'
 import { activeGrid, sayEdgeOnMove } from '../create'
 import { standingHeight } from '../footprint'
 import type { Gesture } from '../gesture'
@@ -179,6 +180,11 @@ export function createMoveGesture(
     const planeY = grabY === null ? base : Math.max(base, Math.min(top, grabY))
     const follow = ids.includes(nodeId) ? followFrom(press, grabbed.position, planeY) : null
     if (!follow) {
+      dead = true
+      return
+    }
+    // A copy has the place of the phase in hand as its own, so a drag that makes copies is never refused.
+    if (!duplicate && placeRefused(ids, 'move')) {
       dead = true
       return
     }

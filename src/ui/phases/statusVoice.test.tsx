@@ -217,6 +217,13 @@ describe('a move made with a later phase in hand, and how the app says it', () =
     expect(movedInEveryPhase(doc(), doc(), PILOT)).toEqual([])
   })
 
+  it('does not say of a shape that says where it stands from a later phase on that it has one place', () => {
+    act(() => useDoc.getState().apply((draft) => void (draft.nodes.n_review.later = [{ from: SCALE, position: { x: 0, z: 0 } }])))
+    const was = doc()
+    act(() => ['n_review', 'n_build'].forEach(shift))
+    expect(movedInEveryPhase(was, doc(), PILOT)).toEqual(['n_build'])
+  })
+
   it('leaves a shape that the step also resized to the resize: a handle’s drag sets its middle at another place, and that is no move', () => {
     const was = doc()
     const { position, size } = was.nodes.n_review

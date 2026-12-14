@@ -5,6 +5,7 @@ import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createEdge, createNode } from '../../model/defaults'
 import { newSubDiagram } from '../../model/diagrams'
+import { kindSentence } from '../../model/shapeWords'
 import type { NodeItem } from '../../model/types'
 import { sayViewOut } from '../../peek/peeked'
 import { bridge, pointerRay, worldToScreen } from '../../scene/bridge'
@@ -18,6 +19,7 @@ import { useUI } from '../../store/uiStore'
 import type { UIState } from '../../store/uiStore'
 import type { Box } from '../kit/placement'
 import { HOVER_DELAY } from '../kit/Tooltip'
+import { headOf } from './facts'
 import { USUAL_STAY_MS } from './staysFor'
 import { leastOf } from './onStage'
 import { audienceSizes } from './sizes'
@@ -40,7 +42,7 @@ vi.mock('../diagramPicture/usePicture', () => ({ loadPictureMaker: async () => (
 theCardOnAPage()
 
 describe('the card on pointing', () => {
-  it('comes when the pointer has rested on a shape for as long as a tooltip waits, with the kind’s name and its sentence', () => {
+  it('comes when the pointer has rested on a shape for as long as a tooltip waits, with the shape’s name and the sentence of its kind', () => {
     pointAt('agent')
     wait(HOVER_DELAY - 1)
     expect(says()).toBeNull()
@@ -174,7 +176,7 @@ describe('the card on pointing', () => {
     expect(says()).toBeNull()
   })
 
-  it('is in Basic for a shape that shows no explanation and holds no diagram inside: the name of its kind over its sentence', () => {
+  it('is in Basic for a shape that shows no explanation and holds no diagram inside: its name over the sentence of its kind', () => {
     now({ appMode: 'basic' })
 
     pointAt('agent')
@@ -183,7 +185,7 @@ describe('the card on pointing', () => {
     expect(says()).toEqual(AGENT)
   })
 
-  it('is in Basic for a shape that shows an explanation: under the name of its kind and its sentence, the person’s own words', () => {
+  it('is in Basic for a shape that shows an explanation: under its name and the sentence of its kind, the person’s own words', () => {
     now({ appMode: 'basic' })
     explain(['agent'])
 
@@ -654,5 +656,49 @@ describe('the card while someone presents', () => {
 
     expect(card()?.style.getPropertyValue('--whatis-name')).toBe('')
     expect(card()?.style.getPropertyValue('--whatis-sentence')).toBe('')
+  })
+})
+
+describe('how the card of a shape is headed', () => {
+  const shaped = (from: Partial<NodeItem>) => createNode({ id: 'shape', layerId: 'l', ...from })
+  const sentenceOf = (concept: string) => kindSentence({ concept, kind: 'box' })
+
+  it.each([
+    ['a shape of the Library with a name of its own', { concept: 'gateway', label: 'Load balancer' }, { name: 'Load balancer', kind: 'API gateway', sentence: 'The front door for requests.' }],
+    ['a shape that still carries the name of its kind, capitals aside', { concept: 'webhook', label: 'webhook' }, { name: 'webhook', kind: '', sentence: sentenceOf('webhook') }],
+    ['a shape that wears the shorter name the Library laid it under', { concept: 'azure-front-door', label: 'Front Door' }, { name: 'Front Door', kind: 'Azure Front Door', sentence: sentenceOf('azure-front-door') }],
+    ['a shape of the Library with no name', { concept: 'gateway', label: '' }, { name: 'API gateway', kind: '', sentence: 'The front door for requests.' }],
+    ['a named product with a name of its own', { concept: 'openclaw', label: 'Our helper' }, { name: 'Our helper', kind: 'OpenClaw', sentence: sentenceOf('openclaw') }],
+    ['a plain box with a name', { kind: 'box', label: 'A box' }, { name: 'A box', kind: '', sentence: '' }],
+    ['a plain box with no name', { kind: 'box', label: '' }, { name: 'Box', kind: '', sentence: '' }],
+    ['a plain box named by the word of its outline', { kind: 'box', label: 'Box' }, { name: 'Box', kind: '', sentence: '' }],
+    ['a text', { kind: 'text', label: 'Some words' }, { name: 'Some words', kind: '', sentence: '' }],
+    ['a shape whose concept the catalogue does not have', { concept: 'not-in-the-catalogue', kind: 'cylinder', label: 'Mine' }, { name: 'Mine', kind: '', sentence: '' }],
+  ] as const)('%s', (_shape, from, head) => {
+    expect(headOf(shaped(from))).toEqual(head)
+  })
+
+  it('says a name on one line, without a mark that turns the direction or a mark of no width, cut where it is long; a name of blanks alone gives the kind', () => {
+    const turnsDirection = String.fromCodePoint(0x202e)
+    const noWidth = String.fromCodePoint(0x200b)
+    const headed = (label: string) => headOf(shaped({ kind: 'box', label })).name
+
+    expect(headed('Two\nlines')).toBe('Two lines')
+    expect(headed(`A${turnsDirection}b${noWidth}c`)).toBe('Abc')
+    expect(headed('x'.repeat(10_000))).toBe(`${'x'.repeat(79)}…`)
+    expect(headed(' \n\t ')).toBe('Box')
+  })
+
+  it('draws the kind right under the name, and no kind and no sentence for a plain box', () => {
+    pointAt('agent')
+    rest()
+    const kind = card()?.querySelector('.whatis__name')?.nextElementSibling
+
+    expect([kind?.className, kind?.textContent]).toEqual(['whatis__kind', 'Ephemeral agent'])
+
+    pointAt('box')
+    rest()
+
+    expect(card()?.querySelectorAll('.whatis__kind, .whatis__sentence')).toHaveLength(0)
   })
 })

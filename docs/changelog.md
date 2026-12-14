@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A drawing file can say where a shape stands from a later phase on: add "position" with an x and a z to an entry
+  of the shape's "later". With that phase shown the shape, its name, its frame and its lines are drawn there, in
+  2D, in 3D and in the SVG of that phase.
+- The card of a shape is now headed by the shape's own name, with its kind in small letters under it where the
+  two differ. A plain box, ellipse or other basic outline shows its name alone.
 - `superglass open` and the tool `open_in_browser` open no second browser tab for a diagram that is already a
   tab in the open app: they say that it is there, and a click on its tab shows it.
 - In a PowerPoint, PDF or SVG export, a connector between two shapes that stand one over the other on different
@@ -44,7 +49,7 @@
 - A zone's title no longer has a dark band behind it when it is drawn small: the edge round its letters is now the
   colour of the zone's floor, on the stage and in pictures.
 - On a plain diagram (Basic), rest the pointer on a shape and its card appears in the nearest corner, as in AI
-  factory: the name of its kind, one sentence about it and a small map of the shapes it connects to. Press a
+  factory: its name, its kind, one sentence about it and a small map of the shapes it connects to. Press a
   neighbour in the map to go there.
 - In the 2D view, when you drag a dot with Ctrl (Cmd on a Mac) held onto another shape to make a loop, rest
   there for a moment: the shapes that the loop would run over move aside, so you see the result before you let

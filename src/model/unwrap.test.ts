@@ -392,6 +392,19 @@ describe('layers (U2)', () => {
 })
 
 describe('where the shapes stand (U3)', () => {
+  it('carries the place that a shape inside says of a later phase as far as the block is carried', () => {
+    const doc = drawn()
+    doc.phases = [
+      { id: 'p_now', name: 'Now' },
+      { id: 'p_next', name: 'Next' },
+    ]
+    doc.diagrams!.g.nodes.mid.later = [{ from: 'p_next', position: { x: 300, z: 900 } }]
+    const { next, plan } = unwrapped(doc)
+    expect(plan.moved).toBe(true)
+    expect(next.nodes.mid.later).toEqual([{ from: 'p_next', position: { x: 300 + plan.move.x, z: 900 + plan.move.z } }])
+    expect(doc.diagrams!.g.nodes.mid.later).toEqual([{ from: 'p_next', position: { x: 300, z: 900 } }])
+  })
+
   it('moves a diagram drawn inside as one block to the free place nearest to where the shape stood, its connectors and their bend points with it', () => {
     const doc = drawn()
     const { next, plan } = unwrapped(doc)

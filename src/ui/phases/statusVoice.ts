@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useRun } from '../../factory/runStore'
 import { phaseForNew } from '../../commands/context'
-import { drawnBefore, isNoMoment, phasesOf } from '../../model/phases'
+import { drawnBefore, isNoMoment, phasesOf, saysLaterPlace } from '../../model/phases'
 import type { ArchDocument, EdgeItem, ID, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -77,8 +77,9 @@ function sameStyle(was: NodeItem['style'] | EdgeItem['style'], now: NodeItem['st
 /**
  * The shapes of the open diagram that stand at another place than they did and were there as of a phase before
  * the one in hand: a shape has one place, so such a move is of every phase and not of that phase alone. None
- * with no later phase in hand, for another drawing or diagram, and for a shape that came in with the phase in
- * hand: its move changes no phase before. A shape that the step also made larger or smaller did not move: a
+ * with no later phase in hand, for another drawing or diagram, for a shape that came in with the phase in
+ * hand (its move changes no phase before) and for a shape that says where it stands from a later phase on (it
+ * has more than one place). A shape that the step also made larger or smaller did not move: a
  * handle's drag sets its middle at another place, and its resize is said (`changedInEveryPhase`).
  */
 export function movedInEveryPhase(was: ArchDocument, now: ArchDocument, inHand: ID | undefined): ID[] {
@@ -90,7 +91,7 @@ export function movedInEveryPhase(was: ArchDocument, now: ArchDocument, inHand: 
   })
   if (moved.length === 0) return []
   const before = drawnBefore(now, inHand)
-  return moved.filter((id) => before.some((there) => there.shapes.includes(id)))
+  return moved.filter((id) => !saysLaterPlace(now.nodes[id]) && before.some((there) => there.shapes.includes(id)))
 }
 
 /** The shapes and the connectors that a step changed. */

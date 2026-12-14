@@ -174,6 +174,11 @@ function removalSaid(removed: Phase, plan: PhaseRemoval, around: { before?: Phas
     const { named, more } = firstSaid(shapes)
     says.push(`${changes} ${changes === 1 ? 'change of shape' : 'changes of shape'} went with it: ${named}${more > 0 ? ` and ${more} more` : ''}.`)
   }
+  const { places, shapes: stoodElsewhere } = plan.placesGone
+  if (places > 0) {
+    const { named, more } = firstSaid(stoodElsewhere)
+    says.push(`${places} ${places === 1 ? 'move' : 'moves'} from a phase on went with it: ${named}${more > 0 ? ` and ${more} more` : ''}.`)
+  }
   const deleted = [...plan.deleted.shapes, ...plan.deleted.connectors]
   if (deleted.length === 0) says.push('Nothing was deleted.')
   else {

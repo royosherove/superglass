@@ -751,7 +751,7 @@ from the first phase and stays. `until` takes a later phase than `phase`. A word
 with the phases there are and the nearest name.
 
 `explanation` is words of your own about the shape: what its card shows when the pointer rests on it, under the
-sentence of its kind, and what the side panel shows under "Explanation". By hand it is "Add an explanation…"
+name of the shape, and what the side panel shows under "Explanation". By hand it is "Add an explanation…"
 (right-click the shape). It is a text of 4,000 characters at the most, written as a person types it in that
 dialog: `**strong**`, `*emphasis*`, `` `code` ``, `# ` a heading, `- ` or `1. ` a list, an empty line between
 paragraphs. A table is not drawn: its lines show as they are written. Two things a person can put there and an operation cannot: a link (`[the docs](https://example.com/)`

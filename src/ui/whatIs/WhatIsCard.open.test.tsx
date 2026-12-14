@@ -58,7 +58,8 @@ describe('the card that is open', () => {
 
     expect(open()?.getAttribute('aria-label')).toBe('What Coding agent is')
     expect(open()?.contains(document.activeElement)).toBe(true)
-    expect(open()?.querySelector('.whatis__name')?.textContent).toBe('Ephemeral agent')
+    expect(open()?.querySelector('.whatis__name')?.textContent).toBe('Coding agent')
+    expect(open()?.querySelector('.whatis__kind')?.textContent).toBe('Ephemeral agent')
     expect(open()?.querySelector('.whatis__sentence')?.textContent).toBe('Spins up for one task, then goes away.')
     expect(open()?.querySelector('.whatis__all')?.textContent).toBe('Never merges. The runbook (wiki.example.com)')
     expect(open()?.querySelector('.whatis__keys')?.textContent).toBe('Tab walks what can be pressed, Esc closes')

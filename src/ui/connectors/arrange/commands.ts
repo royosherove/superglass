@@ -5,6 +5,7 @@ import { runCommand, shortcutLabel } from '../../../commands/registry'
 import { isNodeEditable, layerById } from '../../../model/layers'
 import { isLoop } from '../../../model/loopLogic'
 import type { EdgeItem, ID, NodeItem } from '../../../model/types'
+import { placeRefused } from '../../../scene/handles/laterShape'
 import { landedInView } from '../../../scene/layerMotion/landing'
 import { stageSeen } from '../../../scene/layerMotion/seen'
 import { useDoc } from '../../../store/docStore'
@@ -135,6 +136,20 @@ function heldBy(ids: readonly ID[]): HeldBy {
   return ids.every((id) => doc.nodes[id].locked || lockedLayers.has(doc.nodes[id].layerId)) ? 'lock' : 'other'
 }
 
+/**
+ * True where one of the shapes that a press arranges, locked or not, is drawn at a place that it says of a later
+ * phase: the plan is made from where the file has every shape, and that one is not seen there. Nothing is
+ * arranged then, and the message says where the shape is moved (scene/handles/laterShape.ts).
+ */
+function standsElsewhere(arranged: readonly ID[]): boolean {
+  return placeRefused(arranged, 'move')
+}
+
+/** Every shape a person can reach, a locked one too: what a press arranges where it arranges all there is. */
+function reachableIds(among: (nodes: NodeItem[]) => NodeItem[] = (nodes) => nodes): ID[] {
+  return among(reachableNodes()).map((node) => node.id)
+}
+
 export function arrangeShapes(direction: LayoutDirection): void {
   if (whyNotArrange()) return
   const doc = currentDoc()
@@ -164,6 +179,8 @@ export function arrangeShapes(direction: LayoutDirection): void {
     toast(arrangedFacts({ handMade: 0, through: 0, stayed: selected.length - free }))
     return
   }
+  // Everything is every shape a person can reach; a selection, and what "Show only" shows, is those shapes.
+  if (standsElsewhere(everything && !shownOnly ? reachableIds() : asked)) return
   const reach = new Set(reachableEdges().map((edge) => edge.id))
   let whole = everything && !shownOnly
   let plan = planArrangement(doc, { direction, selection: whole ? null : asked, movable, reach })
@@ -266,6 +283,7 @@ export function arrangeLayer(direction: LayoutDirection): void {
       : onLayerInHand(Object.values(doc.nodes))
           .filter((node) => node.kind !== 'zone' && isNodeShown(node.id))
           .map((node) => node.id)
+  if (standsElsewhere(shown ?? reachableIds(onLayerInHand))) return
   const plan = planArrangement(doc, { direction, selection: shown, layer: activeLayerId, movable, reach })
   const name = shortName((layerById(doc, activeLayerId)?.name ?? '').trim(), NAME_ROOM_ALONE)
   const undo = shortcutLabel('edit.undo')

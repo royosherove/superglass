@@ -77,13 +77,14 @@ describe('the card of a shape that is a named product', () => {
     expect(paragraphs()[0]).toBe(OPENCLAW.is)
   })
 
-  it('in Basic is headed by the product’s name whatever the shape is called, and says the product’s part under it', () => {
+  it('in Basic is headed by the name of the shape with the product’s name under it, and says the product’s part', () => {
     now({ appMode: 'basic' })
     lay('openclaw', 'Our helper')
 
     restOnLaid()
 
-    expect(card()?.querySelector('.whatis__name')?.textContent).toBe('OpenClaw')
+    expect(card()?.querySelector('.whatis__name')?.textContent).toBe('Our helper')
+    expect(card()?.querySelector('.whatis__kind')?.textContent).toBe('OpenClaw')
     expect(paragraphs()[0]).toBe(OPENCLAW.is)
   })
 
@@ -153,12 +154,12 @@ describe('the card of a shape that is no named product', () => {
     expect([links(), card()?.getAttribute('role')]).toEqual([[], 'tooltip'])
   })
 
-  it.each(['x-mine.openclaw', 'not-in-the-catalogue', 'constructor'])('has no product’s part where the concept is %s: Basic has the card of its kind for it', (concept) => {
+  it.each(['x-mine.openclaw', 'not-in-the-catalogue', 'constructor'])('has no product’s part where the concept is %s: the shape is a plain outline, and its card in Basic says its name alone', (concept) => {
     now({ appMode: 'basic' })
     lay(concept)
 
     restOnLaid()
 
-    expect(parts()).toEqual(['whatis__name', 'whatis__sentence'])
+    expect(parts()).toEqual(['whatis__name'])
   })
 })

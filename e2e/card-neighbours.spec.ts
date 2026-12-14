@@ -329,9 +329,9 @@ test.describe('travelling from the card', () => {
     }
 
     // The card of "Reviewer" gives way to its shape and leaves the stage under the pointer; the card of "Reviewer" that
-    // comes from "Coding agent" puts the tile "Reviewer agent" there. The second press of the first pair goes down once
-    // that is so.
-    for (const [from, meets] of [['Main branch', 'the stage'], ['Coding agent', 'the tile “Reviewer agent”']] as const) {
+    // comes from "Coding agent" puts one of its own tiles there (which one follows the height of the card's head). The
+    // second press of the first pair goes down once that is so.
+    for (const [from, meets] of [['Main branch', 'the stage'], ['Coding agent', 'a tile of that card']] as const) {
       // A second press that waits for the card goes down several exchanges with the page after the first, and on a busy
       // machine those alone can take the half second. A pair that the page heard so says nothing of a double click: it
       // is made again with the second press sent, whatever the page is busy with.
@@ -342,7 +342,8 @@ test.describe('travelling from the card', () => {
         if (gaps.length === 0) {
           await restOn(page, from)
           await pressOn(page, reviewer)
-          await expect.poll(noted, `the first press opens the card of “Reviewer”, with ${meets} under the pointer`).toMatchObject({ card: 'Reviewer', under: meets })
+          const under = meets === 'the stage' ? meets : expect.stringMatching(/^the tile “.+”$/)
+          await expect.poll(noted, `the first press opens the card of “Reviewer”, with ${meets} under the pointer`).toMatchObject({ card: 'Reviewer', under })
           await page.mouse.down()
           await page.mouse.up()
         } else {
@@ -369,10 +370,12 @@ test.describe('travelling from the card', () => {
     }
 
     // A press that comes later is a press: the tile that stands under the pointer now is gone to.
+    const next = (await noted()).under?.match(/^the tile “(.+)”$/)?.[1]
+    expect(next, 'a tile of the card of “Reviewer” lies under the pointer').toBeTruthy()
     await page.mouse.down()
     await page.mouse.up()
-    await expect(middle(page)).toHaveText('Reviewer agent')
-    expect((await now(page)).selected).toEqual(['Reviewer agent'])
+    await expect(middle(page)).toHaveText(next!)
+    expect((await now(page)).selected).toEqual([next])
     expect(errors).toEqual([])
   })
 })

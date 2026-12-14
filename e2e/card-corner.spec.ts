@@ -203,8 +203,8 @@ for (const [name, query] of Object.entries(INTERFACES)) {
 
 /**
  * The simple interface on a plain diagram, as a new person meets it: the pointer rests on a regular shape, one
- * that holds no diagram inside. Its card stands in the corner of the stage nearest to it, with the name of its
- * kind, one sentence and the small map; the hand goes to a neighbour in the map and a press goes there. Answers
+ * that holds no diagram inside. Its card stands in the corner of the stage nearest to it, with its name, the
+ * sentence of its kind and the small map; the hand goes to a neighbour in the map and a press goes there. Answers
  * what the page complained of.
  */
 async function cardOfARegularShape(page: Page, mode: '2d' | '3d'): Promise<string[]> {
@@ -222,7 +222,7 @@ async function cardOfARegularShape(page: Page, mode: '2d' | '3d'): Promise<strin
   return errors
 }
 
-test('on a plain diagram the card of a regular shape comes in the corner nearest to it, with the name of its kind, its sentence and its neighbours; a press on a neighbour goes there; no card comes on a shape that was just pressed; Beside the shape puts it beside the pointer', async ({ page }) => {
+test('on a plain diagram the card of a regular shape comes in the corner nearest to it, with its name, the sentence of its kind and its neighbours; a press on a neighbour goes there; no card comes on a shape that was just pressed; Beside the shape puts it beside the pointer', async ({ page }) => {
   test.slow()
   const errors = await cardOfARegularShape(page, '2d')
 
@@ -319,7 +319,41 @@ test('on a plain diagram no card of a regular shape comes while a person works: 
   expect(errors).toEqual([])
 })
 
-test('on a plain diagram in the 3D view the card of a regular shape comes in the corner nearest to it, with the name of its kind, its sentence and its neighbours; a press on a neighbour goes there', async ({ page }) => {
+test('on a plain diagram in the 3D view the card of a regular shape comes in the corner nearest to it, with its name, the sentence of its kind and its neighbours; a press on a neighbour goes there', async ({ page }) => {
   test.slow()
   expect(await cardOfARegularShape(page, '3d')).toEqual([])
+})
+
+test('the card of a shape is headed by the name of the shape, with its kind under it in small and the sentence of the kind; a plain outline says its name alone; a shape that still carries the name of its kind says it once', async ({ page }) => {
+  test.slow()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await keepsNothing(page)
+  const card = page.locator('.whatis')
+  const letters = (part: string): Promise<number> => card.locator(part).evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+  /** A plain diagram in the simple interface opens on an example and the pointer comes to rest on one of its shapes: its card stands still. */
+  const restIn = async (sample: string, id: string): Promise<string[]> => {
+    const errors = await openApp(page, `app=basic&sample=${sample}&mode=2d&shell=lean`)
+    await restOn(page, id, bodyOnPage)
+    await cardBox(page)
+    return errors
+  }
+
+  // A shape of the Library with a name of its own: "Load balancer", made from API gateway.
+  const errors = await restIn('release-in-steps', 'n_balancer')
+  await expect(card.locator('.whatis__name')).toHaveText('Load balancer')
+  await expect(card.locator('.whatis__name + .whatis__kind')).toHaveText('API gateway')
+  await expect(card.locator('.whatis__sentence')).toHaveText('The front door for requests.')
+  expect(await letters('.whatis__kind')).toBeLessThan(await letters('.whatis__name'))
+
+  // A plain rounded box: its name, and nothing about its outline.
+  errors.push(...(await restIn('tiny', 'n_a')))
+  await expect(card.locator('.whatis__name')).toHaveText('Client')
+  await expect(card.locator('.whatis__kind, .whatis__sentence')).toHaveCount(0)
+
+  // A shape that nobody renamed: the name of its kind once, over the sentence.
+  errors.push(...(await restIn('ai-software-factory', TOP_LEFT)))
+  await expect(card.locator('.whatis__name')).toHaveText('Webhook')
+  await expect(card.locator('.whatis__kind')).toHaveCount(0)
+  await expect(card.locator('.whatis__sentence')).not.toBeEmpty()
+  expect(errors).toEqual([])
 })

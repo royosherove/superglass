@@ -50,15 +50,15 @@ travels only where the phase has a shape and a connector, with the numbers that 
 every other view, and with "All phases at once", a run, a story and the numbers of Simulate and Observe are of
 every phase at once. While such a run is on the stage and the phase in hand leaves something out, the status bar
 says "This run is of all phases at once." It says so too wherever a thing is gone from a phase, a phase
-changes a number, or a shape is another shape from a later phase on.
+changes a number, or a shape is another shape or stands in another place from a later phase on.
 
 ## Say when a thing comes and goes
 
 - **Draw it in its phase.** Where the window stands, what you draw while a phase is in hand comes in with that
   phase: a shape, a connector, a block and a copy (Duplicate, Paste, a drag with Alt held, or Option on a Mac). With
   "All phases at once", and in Bottleneck and Movie, what you draw is there from the first phase; a copy
-  keeps what its original says. A copy of a shape that is another shape from the phase in hand on is the shape
-  you see.
+  keeps what its original says. A copy of a shape that is another shape, or stands in another place, from the
+  phase in hand on is the shape you see, beside where you see it.
 - **Choose for what is selected.** While shapes or connectors are selected, the window shows two fields, "Comes in
   with" and "Gone from" ("it stays": gone from no phase), in place of what the phase brings, its number, "Roadmap"
   and "Present". One choice is one step of Undo for the whole selection, and "Gone from" takes a later phase than
@@ -80,6 +80,13 @@ changes a number, or a shape is another shape from a later phase on.
   comes in with the phase in hand.
 - **A shape has one place, name, size and look.** A change of one shows in every phase. With a later phase in hand
   the status bar says so the first time: '"Review" moved in every phase: a shape has one place.'
+- **A drawing file can give a shape another place from a later phase on.** In the file, add "position" with an
+  "x" and a "z" to an entry of the shape's "later", beside "from", the id of the phase:
+  `"later": [{ "from": "p_pilot", "position": { "x": 120, "z": 360 } }]`. With that phase shown, and with every
+  phase after it until one gives another place, the shape, its name, its frame and its lines are drawn there, on
+  the stage and in the pictures of that phase. "All phases at once" draws it where it starts. To move such a
+  shape, to turn or resize it with its handles, to align it, space it evenly or arrange it with others, show an
+  earlier phase.
 
 ## Rename, reorder and remove a phase
 

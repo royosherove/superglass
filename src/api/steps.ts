@@ -4,6 +4,7 @@ import { stationAt } from '../factory/engine/toldSteps'
 import { hopsInWords, shapeName } from '../factory/story/captions'
 import { insertSteps, removeSteps } from '../factory/story/path'
 import { nameNow } from '../factory/words/callWaits'
+import { STEP_SHAPE_LISTS, type StepShapeList } from '../model/stepFields'
 import type { ArchDocument, ID, Scenario, ScenarioStep, WhatIf } from '../model/types'
 import { FACTORY_LIMITS } from '../model/validate'
 import { describeScenario, leftBy } from './factoryText'
@@ -218,6 +219,9 @@ function indexAfter(steps: readonly ScenarioStep[], after: ID | null | undefined
 /** The fields of a step as an operation writes them, by the field of the stored step each one replaces. */
 const storedKey = (field: string): string => (field === 'hop' ? 'hops' : field)
 
+/** A step's lists of shapes, as a sentence names each. */
+const SHAPE_LIST_WORDS: Record<StepShapeList, string> = { shows: 'shown shapes' }
+
 /** What a stored step keeps, as a sentence names it; "say" and "id" are said in words of their own. */
 const KEPT_WORDS: Array<[key: keyof ScenarioStep, words: string]> = [
   ['hops', 'connectors'],
@@ -225,7 +229,7 @@ const KEPT_WORDS: Array<[key: keyof ScenarioStep, words: string]> = [
   ['at', 'shape pointed at'],
   ['notes', 'notes'],
   ['shot', 'camera'],
-  ['shows', 'shown shapes'],
+  ...STEP_SHAPE_LISTS.map((key): [key: keyof ScenarioStep, words: string] => [key, SHAPE_LIST_WORDS[key]]),
   ['startsAgain', 'start of the work again'],
 ]
 
