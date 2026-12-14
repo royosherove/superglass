@@ -5,6 +5,7 @@ import { readParts } from '../../solid/parts'
 import { conceptById, createDocument, createEdge, createLayer, createNode, DEFAULT_SETTINGS, KINDS } from '../../model/defaults'
 import { COVER_LIMITS } from '../../model/cover'
 import { TODAY_LIMITS, TODAY_NUMBERS, type Today } from '../../model/today'
+import { asTextSizeField } from '../../model/textSize'
 import { flattenToRoot } from '../../model/diagrams'
 import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, FactoryDoc, HomeLoop, ID, Layer, NodeFactory, NodeItem, RunSummary, ScenarioStep, ShapeKind, SubDiagram } from '../../model/types'
 import { EXPLAIN_LIMITS, pictureOf } from '../../model/explanationRead'
@@ -456,6 +457,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
     shapeTheme: 'fixture-theme',
     dimLevel: 0.4,
     connectorFontSize: 16,
+    shapeFontSize: 20,
     sim: { speed: 2, maxPackets: 50, seed: 42, showCounters: true },
   },
   factory: FACTORY_DOC,
@@ -1447,10 +1449,11 @@ export function problems(doc: ArchDocument): string[] {
 
   content(doc, '')
 
-  if (plain(doc.settings, 'settings', ['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'sim'], ['dimLevel', 'connectorFontSize'], true)) {
+  if (plain(doc.settings, 'settings', ['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'sim'], ['dimLevel', 'connectorFontSize', 'shapeFontSize'], true)) {
     const s = doc.settings
     if ('dimLevel' in s) check(num(s.dimLevel, 0.1, 0.9), 'the level of the step back')
     if ('connectorFontSize' in s) check(num(s.connectorFontSize, 1, 1000), 'the size of the text on connectors')
+    if ('shapeFontSize' in s) check(typeof s.shapeFontSize === 'number' && asTextSizeField(s.shapeFontSize) === s.shapeFontSize, 'the size of the text on shapes, as the field of that size writes it')
     check(typeof s.shapeTheme === 'string' && THEME_ID.test(s.shapeTheme) && !(s.shapeTheme in Object.prototype), 'shape theme')
     check(hex(s.background), 'background')
     check(num(s.layerSpacing, 0, 2000), 'layer spacing')

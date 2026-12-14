@@ -1,6 +1,7 @@
 import { CLASSIC_THEME, isFormerFill, isOfficialArt, isOutsideSet, isShapeTheme, isUnknownSet } from '../art/registry'
 import { labelOnBackground } from './colors'
 import { conceptById, conceptLook } from './defaults'
+import { scaledFontSize } from './textSize'
 import type { ArchDocument, ID, NodeItem, NodeStyle } from './types'
 
 /**
@@ -18,18 +19,6 @@ export function shapeThemeOf(doc: ArchDocument): string {
 }
 
 const STYLE_KEYS: Array<keyof NodeStyle> = ['fill', 'stroke', 'strokeWidth', 'textColor', 'bold', 'italic', 'opacity']
-
-/**
- * The size of a name carries over in proportion, like the size of the shape: a look whose names are set
- * larger (captions under pictures) enlarges a name the user made bigger by the same factor, and the way back
- * gives the old size again. Values land on halves when they are that close, so a round trip is exact.
- */
-function scaledFontSize(current: number, was: number, becomes: number): number {
-  if (!(was > 0) || was === becomes) return current
-  const scaled = (current * becomes) / was
-  const half = Math.round(scaled * 2) / 2
-  return Math.abs(scaled - half) < 0.02 ? half : Math.round(scaled * 100) / 100
-}
 
 function sameValue(a: unknown, b: unknown): boolean {
   return typeof a === 'string' && typeof b === 'string' ? a.toLowerCase() === b.toLowerCase() : a === b
@@ -61,6 +50,8 @@ export function restyleNode(node: NodeItem, from: string, to: string): NodeItem 
     const setsOwn = key === 'fill' && (strange || isFormerFill(from, style.fill))
     if (setsOwn || sameValue(style[key], before.style[key])) (style as Record<string, unknown>)[key] = after.style[key]
   }
+  // The size of a name carries over in proportion, like the size of the shape: a look whose names are set larger
+  // (captions under pictures) enlarges a name the user made bigger by the same factor.
   style.fontSize = scaledFontSize(node.style.fontSize, before.style.fontSize, after.style.fontSize)
   const next: NodeItem = {
     ...node,

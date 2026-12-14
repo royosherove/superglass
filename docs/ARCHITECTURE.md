@@ -1733,8 +1733,18 @@ end, which takes it in hand, and a drag.
   connector that says none (`settings.connectorFontSize`), and where neither does the size is 13.
   `connectorTextSize` in `src/model/textSize.ts` answers it, and whatever draws, measures, exports or checks a
   label asks there: the stage, the label's editor, where a pointer finds the label, the flat exports and the
-  check. The bounds of a text size, 1 to 1000, stand beside it. A copied piece keeps the size of a connector and
-  of a shape's name by those bounds (`parseEdge` and `nodeStyle` in `src/commands/fragment.ts`). Reset to
+  check. The bounds of a text size, 1 to 1000, stand beside it. So a connector follows its drawing when it is
+  drawn. A shape goes on saying its own size (`style.fontSize`): it is resized when the number of its drawing
+  changes (`settings.shapeFontSize`, 15 where the drawing says none), by the one function `withShapeTextSize` in
+  the same file, which sizes every text on every shape of the document in the same share. A file's number is
+  kept where the field of a text size could have written it: 6 to 200 at one decimal (`TEXT_SIZE_FIELD` in the
+  same file, which the field asks too). One with more decimals is rounded to one, and any other is left out with
+  a sentence, so the drawing stands at 15 and the field shows a number that it can write. The store's action
+  (`setShapeTextSize`) writes nothing where the new number would bring a text that stands inside the bounds to
+  one of them (`boundMetBy` in the same file): it answers which bound, the part of Settings says one sentence
+  that names the number that stands, and the field shows that number again. A copied piece keeps
+  the size of a connector and of a shape's name by those bounds (`parseEdge` and `nodeStyle` in
+  `src/commands/fragment.ts`). Reset to
   defaults in Settings writes no drawing: the part of the drawing's size answers it with `KEPT_IN_THE_DRAWING`
   (`src/ui/settings/part.ts`). Where a label larger than 13 lies on a shape, the sentence of the check also
   names the property that says the size. The plate keeps its padding and its corner at every size; in the

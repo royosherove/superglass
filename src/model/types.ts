@@ -337,6 +337,11 @@ export interface DocSettings {
   dimLevel?: number
   /** The size of the text on every connector that says none of its own, in world units. Absent: the usual one (src/model/textSize.ts). */
   connectorFontSize?: number
+  /**
+   * The size of the name on a plain box, in world units: the number by which every text on the shapes of this
+   * drawing was last sized together (src/model/textSize.ts). Each shape goes on saying its own size. Absent: the usual one.
+   */
+  shapeFontSize?: number
   sim: SimSettings
 }
 

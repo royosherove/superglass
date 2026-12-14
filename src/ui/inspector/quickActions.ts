@@ -5,6 +5,7 @@ import { similarNodes } from '../../model/diagrams'
 import type { SimilarBy } from '../../model/diagrams'
 import { isNodeEditable } from '../../model/layers'
 import { drawnInHand } from '../../model/phases'
+import { TEXT_SIZE_FIELD } from '../../model/textSize'
 import type { Color, ID, NodeItem } from '../../model/types'
 import { goInsideByPress } from '../linked/goInside'
 import { useDoc } from '../../store/docStore'
@@ -54,9 +55,12 @@ function selectedEdgeIds(): ID[] {
 
 /* -------------------------------------------------------------- text size */
 
-/** What the text size field accepts: a little beyond both ends of the ladder (`FONT_STEPS` of commands/styleOps.ts). */
-export const FONT_SIZE_MIN = 6
-export const FONT_SIZE_MAX = 200
+/**
+ * What the text size field accepts: a little beyond both ends of the ladder (`FONT_STEPS` of commands/styleOps.ts).
+ * The two numbers stand once, in the model, where the reader of a file asks them too.
+ */
+export const FONT_SIZE_MIN = TEXT_SIZE_FIELD.least
+export const FONT_SIZE_MAX = TEXT_SIZE_FIELD.most
 
 function changeFontSize(direction: 1 | -1): void {
   const ids = selectedNodeIds()

@@ -14,6 +14,7 @@ import { shapesInOrder, takePack } from '../packs/take'
 import type { PackTaken } from '../packs/take'
 import { markWritten } from './formatMarks'
 import { newId } from './ids'
+import { SHAPE_TEXT_SIZE } from './textSize'
 import type {
   ArchDocument,
   Color,
@@ -118,7 +119,7 @@ export const DEFAULT_NODE_STYLE: NodeStyle = {
   stroke: 'auto',
   strokeWidth: 2,
   textColor: 'auto',
-  fontSize: 15,
+  fontSize: SHAPE_TEXT_SIZE,
   bold: true,
   italic: false,
   opacity: 1,

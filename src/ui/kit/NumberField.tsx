@@ -12,7 +12,7 @@ export interface NumberFieldProps {
   value: number | null
   /**
    * Called with a committed value (clamped to min / max, rounded to `precision`): on Enter, on blur,
-   * on ↑ / ↓ and while scrubbing the label. Not called on every keystroke.
+   * on ↑ / ↓ (unless `arrowsType`) and while scrubbing the label. Not called on every keystroke.
    */
   onChange: (value: number) => void
   /** Before the first change of a label scrub or of a held ↑ / ↓. Start an undo group here. */
@@ -23,6 +23,11 @@ export interface NumberFieldProps {
   max?: number
   /** Amount for ↑ / ↓ and per pixel of scrubbing. Shift ×10, Alt ×0.1. Default 1. */
   step?: number
+  /**
+   * ↑ / ↓ change the number in the field as typing does and commit nothing: Enter or blur commits it once, and
+   * Esc takes it back. For a value whose every commit is costly or rounds. Default false: each press commits.
+   */
+  arrowsType?: boolean
   /** Most decimals kept and shown. Default: those of `step`, but at least 2. Pass 0 for whole numbers. */
   precision?: number
   /** Unit shown after the number: '°', 'px', '%'. */
@@ -62,6 +67,7 @@ export function NumberField({
   min = -Infinity,
   max = Infinity,
   step = 1,
+  arrowsType = false,
   precision = Math.max(decimalsOf(step), 2),
   suffix,
   label,
@@ -96,9 +102,10 @@ export function NumberField({
   /** True from focus until the first key or click: a click that only focused the field selects everything. */
   const freshFocus = useRef(false)
 
+  // After every render: a number that the owner did not take is not the last one, the one shown is.
   useLayoutEffect(() => {
     last.current = value
-  }, [value])
+  })
   useLayoutEffect(() => {
     if (!selectAfterRender.current) return
     selectAfterRender.current = false
@@ -155,13 +162,19 @@ export function NumberField({
       e.stopPropagation()
       const base = draft !== null ? (parseNumber(draft) ?? last.current) : last.current
       if (base === null) return
+      const stepped = base + (e.key === 'ArrowUp' ? 1 : -1) * step * (e.shiftKey ? 10 : e.altKey ? 0.1 : 1)
+      selectAfterRender.current = true
+      if (arrowsType) {
+        // The step is typed, not committed: it stands in the field as a number typed there would.
+        setDraft(formatNumber(roundTo(clamp(stepped, min, max), precision), precision))
+        return
+      }
       if (!stepping.current) {
         stepping.current = true
         onChangeStart?.()
       }
       setDraft(null)
-      emit(base + (e.key === 'ArrowUp' ? 1 : -1) * step * (e.shiftKey ? 10 : e.altKey ? 0.1 : 1))
-      selectAfterRender.current = true
+      emit(stepped)
     }
   }
 

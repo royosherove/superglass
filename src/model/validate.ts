@@ -68,7 +68,7 @@ import { canBeLater, cleanPhases, readItemPhases, readPhases } from './phases'
 import type { FieldReader } from './phases'
 import { isCopiedShapeId } from '../packs/id'
 import { keepFirstStartView, startViewOf } from './startView'
-import { TEXT_SIZE_BOUNDS } from './textSize'
+import { asTextSizeField, TEXT_SIZE_BOUNDS, TEXT_SIZE_FIELD } from './textSize'
 import type {
   AnchorSide,
   ArchDocument,
@@ -510,6 +510,19 @@ function whole(min: number, max: number): Coerce<number> {
 const dimSetting: Coerce<number | typeof DIM_AUTO> = (value) => (value === DIM_AUTO ? { ok: true, value } : number(DIM_LEVEL.least, DIM_LEVEL.most)(value))
 /** The size of a text: of the name of a shape, of the text on a connector, of the text on the connectors of a drawing. */
 const textSize = number(TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most)
+/**
+ * The size that a drawing says for the text on its shapes: a number that the field of that size could have
+ * written. One with more decimals than the field shows is rounded to them, and one that the field does not take
+ * is left out: the drawing then stands at the usual size, and the next number typed resizes every text by a
+ * share that the field can take back.
+ */
+const asTheFieldWrites: Coerce<number> = (value) => {
+  const read = number(-Infinity, Infinity)(value)
+  if (!read.ok) return read
+  const written = asTextSizeField(read.value)
+  if (written === undefined) return { ok: false, note: `was ${describe(value)}, not a number from ${TEXT_SIZE_FIELD.least} to ${TEXT_SIZE_FIELD.most}` }
+  return written === read.value ? read : { ok: true, value: written, note: `was ${read.value}, rounded to ${written}` }
+}
 
 const boolean: Coerce<boolean> = (value) => {
   if (typeof value === 'boolean') return { ok: true, value }
@@ -1927,6 +1940,8 @@ function buildSettings(report: Report, top: Reader): DocSettings {
   const shapeTheme = r.optional('shapeTheme', shapeThemeId) ?? d.shapeTheme
   const dimLevel = r.optional('dimLevel', dimSetting)
   const connectorFontSize = r.optional('connectorFontSize', textSize)
+  // Read and kept, and nothing more: no shape is resized by what a file says for its drawing.
+  const shapeFontSize = r.optional('shapeFontSize', asTheFieldWrites)
   const s = r.child('sim', 'the data flow settings')
   const sim: SimSettings = {
     speed: s.required('speed', number(0.01, 100), d.sim.speed),
@@ -1938,6 +1953,7 @@ function buildSettings(report: Report, top: Reader): DocSettings {
   const settings: DocSettings = { background, layerSpacing, showLayerPlanes, showGrid, showShadows, gridSize, snapToGrid, labelMode, shapeTheme, sim }
   if (typeof dimLevel === 'number') settings.dimLevel = dimLevel
   put(settings, 'connectorFontSize', connectorFontSize)
+  put(settings, 'shapeFontSize', shapeFontSize)
   r.finish(settings)
   return settings
 }
@@ -4030,7 +4046,7 @@ type SavedDocument = Omit<ArchDocument, 'openDiagramId' | 'trail'>
 // of the main diagram; then the diagrams inside its shapes, each in the same order.
 const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name', 'settings', 'factory', 'explanations', 'decisions', 'cover', 'phases', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'diagrams', 'files'])
 const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops'])
-const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'sim'])
+const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'sim'])
 const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 'showCounters'])
 const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly'])
 const VIEW_KEYS = keysOf<SavedView>()(['id', 'name', 'pose', 'start'])

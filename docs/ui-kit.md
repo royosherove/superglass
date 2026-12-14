@@ -624,10 +624,11 @@ the typing.
 | Prop | Type | Default | |
 | --- | --- | --- | --- |
 | `value` | `number \| null` | required | `null` = no single value: shows the placeholder. |
-| `onChange` | `(value: number) => void` | required | A committed value, clamped to `min` / `max` and rounded to `precision`. |
+| `onChange` | `(value: number) => void` | required | A committed value, clamped to `min` / `max` and rounded to `precision`. Where the owner leaves `value` as it was, the field shows `value` again and steps from it. |
 | `onChangeStart`, `onChangeEnd` | `() => void` | | Bracket a label scrub and a held ↑ / ↓ (one undo step). |
 | `min`, `max` | `number` | none | |
 | `step` | `number` | `1` | For ↑ / ↓ and per pixel of scrubbing. Shift ×10, Alt ×0.1. |
+| `arrowsType` | `boolean` | `false` | ↑ / ↓ change the number in the field as typing does and commit nothing: Enter or blur commits it once, Esc takes it back. |
 | `precision` | `number` | decimals of `step`, at least 2 | Most decimals kept and shown. `0` for whole numbers. |
 | `suffix` | `string` | | Unit after the number: `'°'`, `'px'`. |
 | `label` | `string` | | A letter or two in front (`'W'`). Drag it sideways to scrub the value. |

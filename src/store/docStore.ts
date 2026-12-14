@@ -25,6 +25,8 @@ import type { MarksPlanned, MergeInto, PhaseInput, PhasesPlanned, RemovalPlanned
 import { asDrawn, stageGapsOf, withStageGaps } from '../model/stageGaps'
 import type { StageGaps } from '../model/stageGaps'
 import { markStartView } from '../model/startView'
+import { boundMetBy, withShapeTextSize } from '../model/textSize'
+import type { TextSizeBound } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import { applyInsert, isRefusal, landedBy, planInsert } from '../model/block'
 import type { Block, InsertAt, InsertHints } from '../model/block'
@@ -74,7 +76,11 @@ export const HISTORY_LIMIT = 200
 
 export type { Fragment }
 
-export type SettingsPatch = Partial<Omit<DocSettings, 'sim'>> & { sim?: Partial<SimSettings> }
+/**
+ * What `updateSettings` lays. The size of the text on shapes is not among it: that number changes together with
+ * the shapes, by `setShapeTextSize` alone.
+ */
+export type SettingsPatch = Partial<Omit<DocSettings, 'sim' | 'shapeFontSize'>> & { sim?: Partial<SimSettings> }
 
 export interface DocState {
   doc: ArchDocument
@@ -124,6 +130,14 @@ export interface DocState {
    * re-skinned; nothing else changes. See model/themes.ts.
    */
   setShapeTheme: (themeId: string) => void
+  /**
+   * Sets the size of the text on the shapes of the drawing, as the size of the name on a plain box, and sizes
+   * every text on every shape of the document in the same share (model/textSize.ts): one undo step. Nothing is
+   * written where the drawing says that number already. Nothing is written either where the change would bring
+   * a text that stands inside the bounds of a text size to one of them: the answer then names that bound, and is
+   * null otherwise.
+   */
+  setShapeTextSize: (size: number) => TextSizeBound | null
   markSaved: () => void
 
   /* layers */
@@ -801,6 +815,22 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
       if (next.diagrams) d.diagrams = next.diagrams
       if (next.trail) d.trail = next.trail
     })
+  },
+
+  setShapeTextSize: (size) => {
+    const current = get().doc
+    const met = boundMetBy(current, size)
+    if (met) return met
+    const next = withShapeTextSize(current, size)
+    if (next === current) return null
+    get().apply((d) => {
+      if (next.settings.shapeFontSize === undefined) delete d.settings.shapeFontSize
+      else d.settings.shapeFontSize = next.settings.shapeFontSize
+      d.nodes = next.nodes
+      if (next.diagrams) d.diagrams = next.diagrams
+      if (next.trail) d.trail = next.trail
+    })
+    return null
   },
 
   markSaved: () => {

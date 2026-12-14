@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- You can set the size of the text on shapes for a whole drawing: in Settings, under Look. 15 is the usual size;
+  type 20 and every name, title and note grows by a third. If a number would make some text too small or too
+  large to keep its proportions, the drawing stays as it is and a message suggests a nearer number.
 - A loop can carry two texts: double-click its arch or the dashed line under it in the 3D view, or either half of
   its line in the 2D view, and type. Agents set them with `outLabel` and `backLabel` in `addLoop` and `updateLoop`.
   A saved SVG, PDF or deck shows both. In the 2D view and in a saved file each text stands just before the
