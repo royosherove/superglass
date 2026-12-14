@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- In a folder you set for the chat, the agent is now told not to read a large file whole, such as an HTML page
+  with fonts or pictures written into it: it is told to search the file for what you ask and to read it in
+  parts.
+- In the Basic interface, the Flow menu now has Phases: add phases to a drawing there, or show, hide and move the
+  window Phases. In the simple UI the same rows are under More.
 - In Settings, on the Look tab, the two text sizes of a drawing now open when you press the heading Text sizes in
   this drawing, and the three choices for the 3D view when you press the heading In the 3D view, so the whole tab
   shows without scrolling.

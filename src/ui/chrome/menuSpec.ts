@@ -157,8 +157,12 @@ const rescue = (id: string, fallback: string): CommandEntry => ({ ...cmd(id, fal
  * exists (never shown dead), and from then on it reads as the menu says, whatever the registry titles it.
  */
 const later = (id: string, title: string): CommandEntry => ({ ...cmd(id, title, title), optional: true })
-/** The submenu of the Factory menu that holds the ways to phases from a view in which nothing of them stands over the stage. */
+/** The submenu that holds the ways to phases: in the Factory menu, and in the Flow menu of the Basic interface. */
 export const PHASES_MENU = 'Phases'
+/** Its first row in both menus: the way to a drawing's first phases and, once it has them, to choosing one with the arrow keys. Titled by its command. */
+const PHASE_START = extra('phase.start', PHASE_TITLES.start)
+/** Its rows of the phases' window in both menus, each titled by its command: of the two that show and hide the window, the one that can run. */
+const PHASE_WINDOW_ROWS = [rescue('phase.window', PHASE_WINDOW.show.title), rescue('phase.windowHide', PHASE_WINDOW.hide.title), rescue('phase.windowMove', PHASE_WINDOW.move.title), rescue('phase.windowHome', PHASE_WINDOW.home.title)]
 /** The submenu of the Factory menu that holds the steps of a piece of work: not "Steps", which the menu says of a scenario's. */
 export const STEPPING_MENU = 'Step a piece of work'
 /** The submenu of the Insert menu that holds what is brought in from a file. */
@@ -672,6 +676,9 @@ const FLOW: MenuSpec = {
     cmd('flow.counters', 'Show packet counters'),
     cmd('flow.liveFeed', 'Connect a live feed'),
     sep,
+    // Phases, one level down: the rows of the Factory menu but the roadmap's, which is a sheet of the AI factory interface.
+    sub(PHASES_MENU, [PHASE_START, ...PHASE_WINDOW_ROWS]),
+    sep,
     // A breakpoint pauses the data flow as a packet arrives at its shape (src/ui/breakpoints): on the selected
     // shapes, by the registry's title, which says what a press will do, and the way to clear them all. A
     // greyed one says why: a person who opens this menu with nothing selected is told what to do first.
@@ -712,9 +719,9 @@ const FACTORY: MenuSpec = {
       sub(MORE_VIEWS, [list('addedViews')]),
     ]),
     // The phases' window stands where a phase holds the stage (src/ui/phases/hold.ts): from every view these rows
-    // are the way to a drawing's first phases, to the roadmap's sheet and to the phases' window. Each is titled by its command;
-    // the window's row is the one of its two commands that can run.
-    sub(PHASES_MENU, [extra('phase.start', PHASE_TITLES.start), extra('roadmap.show', ROADMAP_TITLE), { ...extra('phase.window', PHASE_WINDOW.show.title), whenAvailable: true }, { ...extra('phase.windowHide', PHASE_WINDOW.hide.title), whenAvailable: true }, { ...extra('phase.windowMove', PHASE_WINDOW.move.title), whenAvailable: true }, { ...extra('phase.windowHome', PHASE_WINDOW.home.title), whenAvailable: true }]),
+    // are the way to a drawing's first phases, to the roadmap's sheet and to the phases' window. Basic's Flow menu
+    // has the same rows, declared once above, but the roadmap's.
+    sub(PHASES_MENU, [PHASE_START, extra('roadmap.show', ROADMAP_TITLE), ...PHASE_WINDOW_ROWS]),
     sep,
     sub('Scenario', [
       extra('scenario.pick', 'Choose a scenario'),

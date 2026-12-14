@@ -109,6 +109,18 @@ const fromThisPath: CommandRow = { command: 'scenario.fromHere', words: MORE_ROW
 const shapesShow: SourceRow = { source: 'lenses', words: SHAPES_SHOW }
 /** The set of pictures the shapes are drawn in, under the owner's word for it: the menus' own list of the sets, the drawing's own ticked, and the step to the next one, which wears its key. */
 const iconSet: ListRow = { words: MORE_ROWS.iconSet, rows: [{ source: 'shapeThemes' }, { command: 'theme.next', words: MORE_ROWS.nextIconSet }] }
+/** Phases, by the six commands that make, name, move and remove them: each under its own title, and a greyed one says why. In Phases and in Basic. */
+const phasesChanged: ListRow = { words: MORE_ROWS.phases, rows: [{ command: 'phase.start' }, { command: 'phase.add' }, { command: 'phase.rename' }, { command: 'phase.earlier' }, { command: 'phase.later' }, { command: 'phase.remove' }] }
+/** The phases' window, by the rows of it that can run now: the list is there only while one can. In Phases and in Basic. */
+const phasesWindow: ListRow = {
+  words: MORE_ROWS.phasesWindow,
+  rows: [
+    { command: 'phase.window', whileItCanRun: true },
+    { command: 'phase.windowHide', whileItCanRun: true },
+    { command: 'phase.windowMove', whileItCanRun: true },
+    { command: 'phase.windowHome', whileItCanRun: true },
+  ],
+}
 
 /**
  * The scenario in hand, by the name its picker lists it by, over the command that chooses one. Build's place
@@ -166,18 +178,10 @@ export const MORE_OF: Readonly<Partial<Record<Place, PlaceRows>>> = {
     own: [
       // The roadmap, by the classic UI's word for it.
       under(ROADMAP_BUTTON),
-      { words: MORE_ROWS.phases, rows: [{ command: 'phase.start' }, { command: 'phase.add' }, { command: 'phase.rename' }, { command: 'phase.earlier' }, { command: 'phase.later' }, { command: 'phase.remove' }] },
+      phasesChanged,
       { command: 'view.showOnlySelection', words: MORE_ROWS.phaseShows, whileItCanRun: true },
       { command: 'deliver.case', words: MORE_ROWS.businessCase },
-      {
-        words: MORE_ROWS.phasesWindow,
-        rows: [
-          { command: 'phase.window', whileItCanRun: true },
-          { command: 'phase.windowHide', whileItCanRun: true },
-          { command: 'phase.windowMove', whileItCanRun: true },
-          { command: 'phase.windowHome', whileItCanRun: true },
-        ],
-      },
+      phasesWindow,
     ],
   },
   movie: { own: [{ command: 'factory.present.spotlight', words: MORE_ROWS.spotlight }] },
@@ -186,6 +190,9 @@ export const MORE_OF: Readonly<Partial<Record<Place, PlaceRows>>> = {
     own: [
       { command: 'flow.counters', words: MORE_ROWS.counters },
       { words: MORE_ROWS.savedViews, rows: [{ command: 'view.saveView' }, { source: 'savedViews' }] },
+      // A drawing has phases in Basic too: the two small lists of the place Phases.
+      phasesChanged,
+      phasesWindow,
     ],
   },
 }

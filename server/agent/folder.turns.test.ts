@@ -313,6 +313,8 @@ const argsOf = (answer: string): string[] => JSON.parse(/^ARGS (.*)$/m.exec(answ
 const said = (written: string): string => (written.length > 80 ? `${written.slice(0, 79)}…` : written)
 
 const IN_A_FOLDER = 'You were started in a folder of the person\'s, named in the context block.'
+/** How the agent is told to read a large file of the folder: the end of that sentence of its standing instructions. */
+const IN_PARTS = 'search it for what the message asks and read it in parts.'
 
 describe('a turn that names a folder', () => {
   it('the agent is started in the folder a turn names, and the server writes nothing there', async () => {
@@ -421,11 +423,13 @@ describe('a turn that names a folder', () => {
     const args = argsOf(there)
     expect(args[args.indexOf('--system') + 1]).toContain(IN_A_FOLDER)
     expect(args[args.indexOf('--system') + 1]).not.toContain('no files')
+    expect(args[args.indexOf('--system') + 1]).toContain(IN_PARTS)
     expect(there).toContain(`You were started in the folder ${JSON.stringify(checkout)} of the person's computer.`)
 
     const nowhere = textOf(await turn('f8-none', { message: 'fake:echo' }))
     expect(argsOf(nowhere)[argsOf(nowhere).indexOf('--system') + 1]).toContain('You have no shell, no files and no web here, and you need none.')
     expect(nowhere).not.toContain('started in a folder')
+    expect(nowhere).not.toContain(IN_PARTS)
     expect(nowhere).not.toContain('You were started in the folder')
   })
 

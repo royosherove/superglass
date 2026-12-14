@@ -124,7 +124,10 @@ describe('the one table of the rows of “More”', () => {
     ])
     expect(own('movie')).toEqual(['Spotlight while presenting'])
     expect(moreRows(BASIC_PLACE).pages.map(written)).toEqual(['Layers, all of them', 'Properties | With nothing pressed: speed and packet limit'])
-    expect(own(BASIC_PLACE)).toEqual(['Packet counters', 'Saved views as slides > <view.saveView>, [savedViews]'])
+    // Basic has the two small lists of phases that the place Phases has, to the letter, after its own two rows.
+    expect(own(BASIC_PLACE)).toEqual(['Packet counters', 'Saved views as slides > <view.saveView>, [savedViews]', own('phases')[2], own('phases')[5]])
+    // Each of the two stands once, and both places read it.
+    expect(MORE_OF[BASIC_PLACE]!.own.slice(2).map((row) => MORE_OF.phases!.own.indexOf(row))).toEqual([1, 4])
     // The six second lines stand once each in the words' file; "Properties" has one in Build and in Basic alone.
     expect(Object.values(MORE_SAYS)).toHaveLength(6)
     expect(EIGHT.filter((place) => moreRows(place).pages[1].says !== undefined)).toEqual(['build', BASIC_PLACE])

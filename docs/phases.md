@@ -17,8 +17,9 @@ phase shown, and what you draw now comes in with it. On a drawing with no shape,
 the plan, and a shape's "Status" ("Built", "Planned", "Someone else's") is what is true today: neither sets the
 other, and a card over the drawing then offers to have the shapes with the status "Planned" come in with "Next".
 
-In the Basic interface, choose "Add phases to this drawing" in the list of commands, Ctrl+K (Cmd+K on a Mac): it
-makes the same two phases where you are.
+In the Basic interface, choose Flow, Phases, "Add phases to this drawing"; in the simple UI it is under More,
+"Rename, add, move and remove phases". The list of commands, Ctrl+K (Cmd+K on a Mac), has it too. It makes the
+same two phases where you are.
 
 ## See the drawing as of a phase
 

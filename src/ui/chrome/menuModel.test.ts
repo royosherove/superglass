@@ -14,7 +14,7 @@ import { SET_TEAM_ID } from '../teams/ids'
 import { toMenuItems } from './menuItems'
 import { commandIdsIn, menusOnBar, resolveMenu } from './menuModel'
 import type { CommandLookup, CommandRow, FactoryPlace, MenuContext, MenuRow, SubmenuRow } from './menuModel'
-import { FACTORY_MENUS, FROM_A_FILE, MENUS, menusFor, staticCommandIds, STEPPING_MENU, VIEWS_MENU } from './menuSpec'
+import { FACTORY_MENUS, FROM_A_FILE, MENUS, menusFor, PHASES_MENU, staticCommandIds, STEPPING_MENU, VIEWS_MENU } from './menuSpec'
 import type { MenuEntry, MenuSpec } from './menuSpec'
 
 const POSE: CameraPose = { position: [0, 100, 100], target: [0, 0, 0], projection: 'perspective', zoom: 1 }
@@ -78,14 +78,16 @@ describe('menu spec', () => {
     for (const ns of namespaces) {
       // `factory`: the two interfaces, which View > Interface offers in Basic too (it is the way back).
       // `run`: "Open a recorded run…" in File (docs/traces.md), a row of AI factory alone: Basic never shows it.
-      expect(['file', 'edit', 'select', 'tool', 'insert', 'arrange', 'style', 'edge', 'layer', 'view', 'theme', 'diagram', 'flow', 'agent', 'help', 'factory', 'run', 'extend', 'stage', 'shape', 'debug', 'visited', 'suggest', 'tabs', 'flags', 'startEnd', 'settings', 'voice']).toContain(ns)
+      expect(['file', 'edit', 'select', 'tool', 'insert', 'arrange', 'style', 'edge', 'layer', 'view', 'theme', 'diagram', 'flow', 'agent', 'help', 'factory', 'run', 'extend', 'stage', 'shape', 'debug', 'visited', 'suggest', 'tabs', 'flags', 'startEnd', 'settings', 'voice', 'phase']).toContain(ns)
     }
     expect(staticCommandIds().filter((id) => id.startsWith('run.'))).toEqual(['run.open'])
     // `extend`: "Extensions" in File, a row that waits for its command.
     expect(staticCommandIds().filter((id) => id.startsWith('extend.'))).toEqual(['extend.manage'])
     // `stage`: "Open the right-click menu" in View > Canvas, the one row that says the canvas has a menu of its own.
     expect(staticCommandIds().filter((id) => id.startsWith('stage.'))).toEqual(['stage.menu'])
-    // `debug`: a breakpoint's two rows at the foot of Flow: it pauses Basic's data flow too.
+    // `phase`: the way to a drawing’s first phases and the four rows of the phases’ window, under "Phases" in Flow: a drawing has phases in both interfaces.
+    expect(staticCommandIds().filter((id) => id.startsWith('phase.'))).toEqual(['phase.start', 'phase.window', 'phase.windowHide', 'phase.windowMove', 'phase.windowHome'])
+    // `debug`: a breakpoint’s two rows at the foot of Flow: it pauses Basic’s data flow too.
     expect(staticCommandIds().filter((id) => id.startsWith('debug.'))).toEqual(['debug.breakpoint', 'debug.breakpoints.clearAll'])
     // `startEnd`: "Set start point" and "Set end point" under one row, "Start and end points", the last of Flow: a sign in both interfaces (src/ui/startEnd).
     expect(staticCommandIds().filter((id) => id.startsWith('startEnd.'))).toEqual(['startEnd.start', 'startEnd.end'])
@@ -645,14 +647,15 @@ describe('diagrams inside shapes, diving and layer focus', () => {
     })
   })
 
+  // The kit's menu metrics (styles/kit.css): 26px rows, 9px for a separator and its margins, 4px padding at
+  // each end. The menu hangs below the 44px top bar and stays 8px clear of the bottom of the window.
+  const ROW = 26
+  const SEPARATOR = 9
+  const heightOf = (rows: MenuRow[]) => rows.reduce((sum, row) => sum + (row.type === 'separator' ? SEPARATOR : ROW), 8)
+  const everything = MENUS.flatMap((spec) => staticCommandIds(spec.entries)).map((id) => command(id))
+  const ROOM = 720 - 44 - 8
+
   it('keeps every menu of the bar inside a 720px-tall window with every command registered: View with a row to spare, Edit to the pixel', () => {
-    // The kit's menu metrics (styles/kit.css): 26px rows, 9px for a separator and its margins, 4px padding at
-    // each end. The menu hangs below the 44px top bar and stays 8px clear of the bottom of the window.
-    const ROW = 26
-    const SEPARATOR = 9
-    const heightOf = (rows: MenuRow[]) => rows.reduce((sum, row) => sum + (row.type === 'separator' ? SEPARATOR : ROW), 8)
-    const everything = MENUS.flatMap((spec) => staticCommandIds(spec.entries)).map((id) => command(id))
-    const ROOM = 720 - 44 - 8
     const view = resolveMenu(menu('view'), context(everything))
     expect(heightOf(view)).toBeLessThanOrEqual(ROOM)
     // The same room for every menu on the bar. Edit fills it since "Options…" stands under "Rename":
@@ -662,6 +665,16 @@ describe('diagrams inside shapes, diving and layer focus', () => {
       expect(heightOf(rows), spec.label).toBeLessThanOrEqual(ROOM)
     }
     expect(heightOf(resolveMenu(menu('edit'), context(everything)))).toBe(ROOM)
+  })
+
+  it('keeps Flow with its row "Phases" inside that window, and the small list of phases, which opens beside its row, with all five of its rows', () => {
+    const flow = resolveMenu(menu('flow'), context(everything))
+    expect(heightOf(flow)).toBe(330)
+    const at = flow.findIndex((row) => row.type === 'submenu' && row.title === PHASES_MENU)
+    const phases = flow[at] as SubmenuRow
+    expect(heightOf(phases.rows)).toBe(138)
+    // The small list begins level with its row, so it ends no lower than the rows above it and its own height.
+    expect(heightOf(flow.slice(0, at)) + heightOf(phases.rows)).toBeLessThanOrEqual(ROOM)
   })
 })
 
@@ -904,6 +917,46 @@ describe('dynamic lists', () => {
     expect(views).toHaveLength(9)
     expect(views[0]).toMatchObject({ id: 'view.saved.1', title: 'Angle 1', chord: 'Alt+1', enabled: true })
     expect(views[8]).toMatchObject({ id: 'view.saved.9', title: 'Angle 9', enabled: false })
+  })
+})
+
+describe('the rows of phases under "Phases", in the menu of each interface', () => {
+  const WINDOW = ['phase.window', 'phase.windowHide', 'phase.windowMove', 'phase.windowHome']
+  const phasesOf = (specs: MenuSpec[], id: string): MenuEntry[] => {
+    const entry = specs.find((spec) => spec.id === id)!.entries.find((one) => one.type === 'submenu' && one.label === PHASES_MENU)
+    return entry?.type === 'submenu' ? entry.entries : []
+  }
+  /** The rows under "Phases" in Basic's Flow as a person meets them, by their commands; null: no row "Phases". */
+  const met = (commands: Command[]): string[] | null => {
+    const row = resolveMenu(menu('flow'), context(commands)).find((one) => one.type === 'submenu' && one.title === PHASES_MENU)
+    return row?.type === 'submenu' ? row.rows.map((one) => (one.type === 'command' ? one.id : one.type)) : null
+  }
+  const resting = { enabled: () => false }
+
+  it('in the Factory menu: the way to the first phases, the roadmap, then the four rows of the phases’ window', () => {
+    expect(staticCommandIds(phasesOf(FACTORY_MENUS, 'factory'))).toEqual(['phase.start', 'roadmap.show', ...WINDOW])
+  })
+
+  it('in Basic’s Flow: the same rows but the roadmap’s, each the very row of the Factory menu; one row of Flow under a line of its own, after the live feed and above the breakpoints', () => {
+    const inFlow = phasesOf(MENUS, 'flow')
+    expect(staticCommandIds(inFlow)).toEqual(['phase.start', ...WINDOW])
+    const inFactory = phasesOf(FACTORY_MENUS, 'factory')
+    for (const row of inFlow) expect(inFactory.some((one) => one === row), row.type === 'command' ? row.id : row.type).toBe(true)
+    const rows = menu('flow').map((entry) => (entry.type === 'command' ? entry.id : entry.type === 'submenu' ? entry.label : entry.type))
+    const at = rows.indexOf(PHASES_MENU)
+    expect(rows.slice(at - 2, at + 3)).toEqual(['flow.liveFeed', 'separator', PHASES_MENU, 'separator', 'debug.breakpoint'])
+    // One level down only: no menu of Basic has a row of phases among its own rows.
+    for (const spec of MENUS) expect(spec.entries.filter((entry) => entry.type === 'command' && entry.id.startsWith('phase.')), spec.label).toEqual([])
+  })
+
+  it('in Basic’s Flow: "Phases" is a row only while a row under it is, and under it stand the rows that can run now, never a grey one', () => {
+    expect(met([])).toBeNull()
+    // A drawing with no phases has no window to show, hide or move.
+    expect(met([command('phase.start'), ...WINDOW.map((id) => command(id, resting))])).toEqual(['phase.start'])
+    // With phases and the window in sight where it stands: the row that hides it, never the row that shows it beside.
+    expect(met([command('phase.start'), command('phase.window', resting), command('phase.windowHide'), command('phase.windowMove'), command('phase.windowHome', resting)])).toEqual(['phase.start', 'phase.windowHide', 'phase.windowMove'])
+    // Put away after it was moved: the row that shows it and the row that returns it to its place.
+    expect(met([command('phase.start'), command('phase.window'), command('phase.windowHide', resting), command('phase.windowMove'), command('phase.windowHome')])).toEqual(['phase.start', 'phase.window', 'phase.windowMove', 'phase.windowHome'])
   })
 })
 

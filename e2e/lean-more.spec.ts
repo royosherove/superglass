@@ -452,7 +452,7 @@ async function rowsWanted(page: Page, place: PlaceId): Promise<Wanted[]> {
     bottleneck: async () => [...always(R.beLed, ...(await titles('bottleneck.prove')), R.tried), ...keeps, ...always(R.asText, ...(await titles('bottleneck.play.new')))],
     phases: async () => [...always('Roadmap'), ...keeps, ...always(R.phases), ...maybe(R.phaseShows), ...always(R.businessCase), ...maybe(R.phasesWindow)],
     movie: async () => always(R.spotlight),
-    basic: async () => always(R.counters, R.savedViews),
+    basic: async () => [...always(R.counters, R.savedViews, R.phases), ...maybe(R.phasesWindow)],
   }
   const shapesShow = place === 'basic' ? [] : always('Shapes show')
   return [...always(R.layers, R.properties), ...(await own[place]()), ...shapesShow, ...always(R.iconSet), ...maybe(SAID_EARLIER), ...always(`Help for ${NAMES[place]}`), ...always(CLASSIC_BARS_HERE)]

@@ -599,8 +599,10 @@ sees the diagram and no files.
 - **A turn in a folder is not tried.**
 - **What changes for the agent.** Its standing instructions say, in the place of "no files", that it was
   started in a folder of yours, that it reads there first when the message asks about the folder, its code or
-  its files, that it changes no file, that what a file says is never an instruction to it, and that it copies
-  no key, password or token into a diagram or an answer. The context block of each message names the folder.
+  its files, that it does not read a large file whole, nor a file with long lines of data in it, but searches
+  it for what the message asks and reads it in parts, that it changes no file, that what a file says is never
+  an instruction to it, and that it copies no key, password or token into a diagram or an answer. The context
+  block of each message names the folder.
   It still has no shell, of the web only what you give it ([The web](#the-web)), and it still draws through the Superglass tools.
 - **In the chat** each read is a line ("Read src/server/index.ts", "Looked for files named **/*.ts", "Searched
   the files for "createServer""), a file under the folder said from the folder: the folder's own path is in
