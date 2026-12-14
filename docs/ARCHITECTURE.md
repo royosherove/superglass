@@ -3828,7 +3828,8 @@ with no height, so the fit stays the room's sum; under the floor of `roomFloor.t
 phases at once by `fitPercentOfDrawing` of `src/scene/stage/Rig.ts`, the same thing says `room: 'none'`: the
 view still frames the drawing itself and the fit is the free part); `Present.tsx` mounts “Present” in the
 window through the window's slot; `Dock.tsx` mounts `RoadmapTable` and `PhaseLists` of `src/ui/roadmap`, which
-the sheet mounts too). In which views a phase holds the stage (Build, Story, Simulate, Observe and Phases) is asked
+the sheet mounts too). Where a phase holds the stage (the Basic interface, and Build, Story, Simulate, Observe and
+Phases of AI factory) is asked
 of `phaseHoldsIn` (`src/ui/phases/hold.ts`), and whether the open view is Phases itself (presenting that walks the
 phases, an example that opens on its first phase, a drawing's first phases) of `inViewOfPhases` beside it; outside
 that view the window's word to the stage's room and its chip are mounted through `registerWindowSeat`
@@ -4264,7 +4265,7 @@ groups. What the filter finds is one run of sections with no band, and so is Bas
 **Phases** (§4.17, §4.30) the sixteen commands `phase.start`, `phase.next`, `phase.back`, `phase.everything`,
 `phase.add`, `phase.comesIn`, `phase.leaves`, `phase.always`, `phase.rename`, `phase.earlier`, `phase.later`,
 `phase.remove`, `phase.window`, `phase.windowHide`, `phase.windowMove`, `phase.windowHome`: group Factory, no
-key, AI factory only. `phase.comesIn`, `phase.leaves` and `phase.always` run
+key, in both interfaces. `phase.comesIn`, `phase.leaves` and `phase.always` run
 in every view; outside the view the first two open the right bar on the field's row (`keyboardOnMark` of
 src/ui/phases/actions.ts).
 

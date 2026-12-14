@@ -9,7 +9,7 @@ import { NOT_WHILE_PRESENTING, SHOW_HINT, SHOW_KEYWORDS, SHOW_TITLE } from './wo
 /**
  * The roadmap's one command, with no chord: it opens the sheet (./RoadmapSheet.tsx), or brings the table up where
  * a place shows it in the sheet's stead (./show.ts), and on a drawing with no phases says so. Before a room the sheet is not the place (it covers the drawing): the command rests there.
- * It is AI factory's, where phases show: Basic's list of commands is as it was.
+ * It is AI factory's, where a run gives a phase its numbers: in Basic it is grey and says so.
  */
 
 export function roadmapCommands(): CommandDef[] {

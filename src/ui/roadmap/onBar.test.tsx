@@ -215,3 +215,37 @@ describe('the command “Show the roadmap”', () => {
     expect(commandMeta('roadmap.show')?.only).toBe('factory')
   })
 })
+
+describe('the roadmap’s parts of the phases’ window in Basic, where the roadmap rests', () => {
+  const parts = () => (
+    <>
+      {part('roadmap.number').render()}
+      {part('roadmap.open').render()}
+    </>
+  )
+
+  it('draw no number and no button “Roadmap”, and both again back in AI factory', async () => {
+    hold(SCALE)
+    await draw(parts())
+    expect(number()!.textContent).toBe('Lead time 6 h, was 1.5 days (better)')
+    expect(host.querySelector('[data-roadmap="open"]')).not.toBeNull()
+    act(() => useUI.setState({ appMode: 'basic' }))
+    expect(host.innerHTML).toBe('')
+    act(() => useUI.setState({ appMode: 'factory' }))
+    hold(SCALE)
+    expect(number()).not.toBeNull()
+    expect(host.querySelector('[data-roadmap="open"]')).not.toBeNull()
+  })
+
+  it('tell no fact of a phase there, and say to whoever drew one that it reads otherwise when the interface changes', () => {
+    const heard = vi.fn()
+    const stop = onPhaseFactChanged(heard)
+    expect(phaseFact(SCALE)?.say).toBe('Lead time 6 h, was 1.5 days (better)')
+    useUI.setState({ appMode: 'basic' })
+    expect(phaseFact(SCALE)).toBeNull()
+    expect(heard).toHaveBeenCalledTimes(1)
+    useUI.setState({ appMode: 'factory' })
+    expect(phaseFact(SCALE)?.say).toBe('Lead time 6 h, was 1.5 days (better)')
+    stop()
+  })
+})

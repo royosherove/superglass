@@ -39,7 +39,7 @@ type Take = () => void
 
 let parts: readonly BarPart[] = []
 let seat: WindowSeat | null = null
-let teller: ((phaseId: ID) => PhaseFact) | null = null
+let teller: ((phaseId: ID) => PhaseFact | null) | null = null
 let closing: { name: string; render: () => ReactNode } | null = null
 const listeners = new Set<() => void>()
 
@@ -82,15 +82,15 @@ export function windowSeat(): WindowSeat | null {
   return seat
 }
 
-/** Registers who tells a phase's one fact: it answers a sentence in EVERY state (the number, "Working out…", or why there is none). */
-export function registerPhaseFact(tell: (phaseId: ID) => PhaseFact): Take {
+/** Registers who tells a phase's one fact: it answers a sentence in EVERY state (the number, "Working out…", or why there is none), and null where it tells none. */
+export function registerPhaseFact(tell: (phaseId: ID) => PhaseFact | null): Take {
   teller = tell
   return () => {
     if (teller === tell) teller = null
   }
 }
 
-/** The one short fact of a phase. Null ONLY when nobody is registered to tell it. */
+/** The one short fact of a phase. Null when nobody is registered to tell it, and where its teller tells none. */
 export function phaseFact(phaseId: ID): PhaseFact | null {
   return teller ? teller(phaseId) : null
 }

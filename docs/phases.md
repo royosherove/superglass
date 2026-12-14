@@ -17,10 +17,13 @@ phase shown, and what you draw now comes in with it. On a drawing with no shape,
 the plan, and a shape's "Status" ("Built", "Planned", "Someone else's") is what is true today: neither sets the
 other, and a card over the drawing then offers to have the shapes with the status "Planned" come in with "Next".
 
+In the Basic interface, choose "Add phases to this drawing" in the list of commands, Ctrl+K (Cmd+K on a Mac): it
+makes the same two phases where you are.
+
 ## See the drawing as of a phase
 
-In Build, Story, Simulate, Observe and the view "Phases", a drawing with phases has one window at the top of the
-drawing, named "Phases". The phase in hand is the same in all five.
+In the Basic interface, and in Build, Story, Simulate, Observe and the view "Phases" of AI factory, a drawing with
+phases has one window at the top of the drawing, named "Phases". The phase in hand is the same in all of them.
 
 - **The phases by name.** Press a name to take that phase in hand: the drawing is shown, counted and checked as of
   it. What comes in later is not drawn, and neither is what is gone by then. The two arrows beside the names,
@@ -31,16 +34,17 @@ drawing, named "Phases". The phase in hand is the same in all five.
 - **The phase in hand** is not in the file and not undone: the browser tab keeps it through a reload.
 - **What the phase brings**, in one line under the names: "Pilot: 6 new, 1 taken away". The first phase says what
   the drawing starts with: "Today: 5 shapes and 4 connectors".
-- **The story in hand.** A story belongs to no phase, and a step of it may cross a connector that a phase leaves
-  out: the window then says so and names a story that fits, if one does. "Switch to that story" takes it, and
-  pressing a phase takes it by itself where no other can be meant.
+- **The story in hand**, in AI factory. A story belongs to no phase, and a step of it may cross a connector that
+  a phase leaves out: the window then says so and names a story that fits, if one does. "Switch to that story"
+  takes it, and pressing a phase takes it by itself where no other can be meant.
 - **Keys.** While the names have the keyboard, the arrow keys choose a phase and Shift+Enter renames it. "Next
   phase" and "Previous phase" in the list of commands put the keyboard there; Escape gives it back.
 - **The x** hides the window in every view, and "Show phases" at the top of the drawing brings it back. Drag the
   window by its top to move it; press its top twice to put it back. This browser keeps both, for every drawing.
 
-In Bottleneck and Movie every phase is drawn and nothing of phases stands over the drawing; so too in the Basic
-interface. In "Phases", with a phase in hand, Play (Space) runs the drawing as of that phase: work starts and
+In Bottleneck and Movie every phase is drawn and nothing of phases stands over the drawing. In the Basic interface
+the window shows no numbers and no "Roadmap", and Play (Space) sends data only where the phase in hand has a shape
+and a connector. In "Phases", with a phase in hand, Play (Space) runs the drawing as of that phase: work starts and
 travels only where the phase has a shape and a connector, with the numbers that the phases up to it change. In
 every other view, and with "All phases at once", a run, a story and the numbers of Simulate and Observe are of
 every phase at once. While such a run is on the stage and the phase in hand leaves something out, the status bar
@@ -51,7 +55,7 @@ changes a number.
 
 - **Draw it in its phase.** Where the window stands, what you draw while a phase is in hand comes in with that
   phase: a shape, a connector, a block and a copy (Duplicate, Paste, a drag with Alt held, or Option on a Mac). With
-  "All phases at once", and in Bottleneck, Movie and Basic, what you draw is there from the first phase; a copy
+  "All phases at once", and in Bottleneck and Movie, what you draw is there from the first phase; a copy
   keeps what its original says.
 - **Choose for what is selected.** While shapes or connectors are selected, the window shows two fields, "Comes in
   with" and "Gone from" ("it stays": gone from no phase), in place of what the phase brings, its number, "Roadmap"
@@ -68,7 +72,7 @@ changes a number.
 - **Delete with a later phase in hand** leaves what was there in an earlier phase: the thing is gone from the
   phase in hand and stays in the phases before, and a message says so: '"Ticket" is gone from "Scale". It stays in
   earlier phases.' What came in with the phase in hand itself is deleted. Both are one step of Undo.
-- **Delete with "All phases at once"** or the first phase in hand, and in Bottleneck, Movie and Basic, takes a
+- **Delete with "All phases at once"** or the first phase in hand, and in Bottleneck and Movie, takes a
   thing out of every phase; where it was drawn in more than one, the message says "from every phase".
 - **Cut with a later phase in hand** takes a thing out as Delete does. **Paste** always makes a new thing, which
   comes in with the phase in hand.

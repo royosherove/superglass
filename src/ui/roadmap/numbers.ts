@@ -7,6 +7,7 @@ import { phasesOf } from '../../model/phases'
 import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import type { UIState } from '../../store/uiStore'
 
 /**
  * THE ROADMAP'S NUMBERS IN THE WINDOW, worked out off the frame and held: the rows of ALL phases, so that a
@@ -90,9 +91,14 @@ async function workOut(plan: RoadmapPlan): Promise<void> {
   useRoadmapNumbers.setState({ roadmap: roadmapOf(plan, plan.phases.map((ask) => ran.get(ask.key) ?? null)), working: false, asked: null })
 }
 
-/** True while somebody can ask for a phase's number: the drawing has phases and AI factory is on (the bar, the chip, the sheet and the plate are its own). */
+/** Where the roadmap is at work: in AI factory. In Basic it rests: no number is worked out, and its parts of the phases' window draw nothing. The one reader of that. */
+export function roadmapAtWork(ui: Pick<UIState, 'appMode'>): boolean {
+  return ui.appMode === 'factory'
+}
+
+/** True while somebody can ask for a phase's number: the drawing has phases and the roadmap is at work (the bar, the chip, the sheet and the plate are its own). */
 function wanted(): boolean {
-  return phasesOf(useDoc.getState().doc).length > 0 && useUI.getState().appMode === 'factory'
+  return phasesOf(useDoc.getState().doc).length > 0 && roadmapAtWork(useUI.getState())
 }
 
 /** Reads the rows again now: at once for whoever cannot wait (a test, the sheet as it opens on a drawing nobody watched). */

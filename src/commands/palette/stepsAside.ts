@@ -737,7 +737,16 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     when: 'whether or not the other can run',
     upTo: ['phases', 'phases view'],
     from: 'phases',
+    inBasicToo: true,
     why: 'The view of the phases is what the two words name: the command that goes to it leads, and the command that gives a drawing its phases, which is asked for by them too (./alsoSaid.ts), stands right under it. AND THE WORD ALONE IS THE VIEW’S NAME: that command was once titled by it (src/commands/oldTitles.ts keeps a renamed command findable by its old title), and a title typed to the letter would lead: it steps aside for the view’s command there too. From the word whole, and no further than the two.',
+  },
+  {
+    aside: 'phase.start',
+    for: 'roadmap.show',
+    when: 'whether or not the other can run',
+    upTo: ['roadmap'],
+    inBasicToo: true,
+    why: 'In Basic the command of the roadmap rests, greyed, and the commands of the phases can run: the word “roadmap” would lead with the command that gives a drawing its phases, and Enter would change the drawing where the typing asked for a look. The command of the roadmap leads as it did and says where it belongs; the other stands right under it.',
   },
   {
     aside: 'whatIs.open',

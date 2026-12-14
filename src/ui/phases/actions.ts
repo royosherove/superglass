@@ -11,7 +11,7 @@ import { useUI } from '../../store/uiStore'
 import { ABOUT_FOLD } from '../aws/standsFor/open'
 import { unfold } from '../factory/build/panel/fieldParts'
 import { FACTORY_VIEW_INFO } from '../factory/views'
-import { inViewOfPhases, phaseHoldsIn, VIEW_OF_PHASES } from './hold'
+import { firstPhasesStayHere, inViewOfPhases, phaseHoldsIn, VIEW_OF_PHASES } from './hold'
 import { askRemoval, freshSettled, keyboardOnBar, MARK_ROW, nameFresh, rename, showFirstCard } from './store'
 import type { Mark } from './store'
 import { placeWindow, showWindow, usePhasesWindow } from './windowKept'
@@ -51,10 +51,10 @@ function toViewOfPhases(): void {
 }
 
 /**
- * `phase.start`: on a drawing with no phases, in the view "Phases" (its card says what phases are), makes the
- * first two as one undo step and puts the first card up: the second is in hand, so that what is drawn next comes
- * in with it; on a drawing with no shape the FIRST is, so that today's factory is drawn into it. On a drawing
- * that has phases it puts the keyboard on the bar, where a phase holds the stage.
+ * `phase.start`: on a drawing with no phases, in the view "Phases" (its card says what phases are) or, in Basic,
+ * where the person is, makes the first two as one undo step and puts the first card up: the second is in hand,
+ * so that what is drawn next comes in with it; on a drawing with no shape the FIRST is, so that today's factory
+ * is drawn into it. On a drawing that has phases it puts the keyboard on the bar, where a phase holds the stage.
  */
 export function startPhases(): void {
   if (phasesOf(currentDoc()).length > 0) {
@@ -62,7 +62,7 @@ export function startPhases(): void {
     keyboardOnBar()
     return
   }
-  toViewOfPhases()
+  if (!firstPhasesStayHere(useUI.getState())) toViewOfPhases()
   const nothingDrawn = Object.keys(currentDoc().nodes).length === 0
   const ids = setPhases(FIRST_NAMES.map((name) => ({ name })))
   if (!ids) return

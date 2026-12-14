@@ -7,7 +7,7 @@ import { FIXTURE_INSIDE, FIXTURE_PHASES, phasesFixture } from '../../model/phase
 import { useDoc } from '../../store/docStore'
 import { isEdgeShown, isNodeShown } from '../../store/selectors'
 import { FACTORY_VIEWS, useUI } from '../../store/uiStore'
-import { arrived, firstNotThere, holdsFor, inViewOfPhases, nearestWith, phaseOnStage, startHolding, whereItIs } from './hold'
+import { arrived, firstNotThere, firstPhasesStayHere, holdsFor, inViewOfPhases, nearestWith, phaseOnStage, startHolding, whereItIs } from './hold'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -117,7 +117,7 @@ describe('where a phase holds the stage', () => {
     expect(inViewOfPhases({ appMode: 'basic', factoryView: 'phases' })).toBe(false)
   })
 
-  it('holds the stage in Build, Story, Simulate and Observe as in the view Phases, with the phase that a new thing comes in with, and in none of Bottleneck, Movie and Basic', () => {
+  it('holds the stage in Build, Story, Simulate and Observe as in the view Phases, with the phase that a new thing comes in with, and in neither Bottleneck nor Movie', () => {
     ui().showPhase(PILOT)
     const inTheView = holdsFor(doc(), { appMode: 'factory', factoryView: 'phases', phaseAt: PILOT })
     for (const view of ['build', 'story', 'simulate', 'observe'] as const) {
@@ -132,9 +132,6 @@ describe('where a phase holds the stage', () => {
       expect(ui().shownNodeIds, view).toBeNull()
       expect(useDoc.getState().phaseForNew, view).toBeNull()
     }
-    ui().setFactoryView('build')
-    useUI.setState({ appMode: 'basic' })
-    expect(ui().phaseHolds).toBeNull()
   })
 
   it('keeps one phase in hand from view to view: chosen in Build it is in hand in Story, Simulate, Observe and the view Phases, and back', () => {
@@ -165,11 +162,52 @@ describe('where a phase holds the stage', () => {
     useUI.setState({ presenting: false })
   })
 
-  it('holds nothing in Basic: the whole drawing shows', () => {
-    ui().showPhase(TODAY)
-    useUI.setState({ appMode: 'basic' })
+  it('holds the stage in Basic as in the view Phases, with the phase that a new thing comes in with, whatever view AI factory was left in; with all phases at once the whole drawing shows there', () => {
+    ui().showPhase(PILOT)
+    const inTheView = holdsFor(doc(), { appMode: 'factory', factoryView: 'phases', phaseAt: PILOT })
+    for (const view of FACTORY_VIEWS) {
+      useUI.setState({ appMode: 'factory' })
+      ui().setFactoryView(view)
+      useUI.setState({ appMode: 'basic' })
+      expect(ui().phaseHolds, view).toEqual(inTheView)
+      expect(ui().shownNodeIds, view).toEqual(inTheView?.shapes)
+      expect(useDoc.getState().phaseForNew, view).toBe(PILOT)
+    }
+    ui().showPhase(null)
     expect(ui().phaseHolds).toBeNull()
     expect(ui().shownNodeIds).toBeNull()
+    expect(useDoc.getState().phaseForNew).toBeNull()
+  })
+
+  it('keeps one phase in hand from Basic to AI factory and back: chosen in Basic it is in hand in Build, and what is chosen in Build is in hand in Basic, with no message', () => {
+    useUI.setState({ appMode: 'basic' })
+    ui().showPhase(SCALE)
+    expect(ui().phaseHolds?.phase).toBe(SCALE)
+    useUI.setState({ appMode: 'factory' })
+    ui().setFactoryView('build')
+    expect(ui().phaseAt).toBe(SCALE)
+    expect(ui().phaseHolds?.phase).toBe(SCALE)
+    ui().showPhase(TODAY)
+    useUI.setState({ appMode: 'basic' })
+    expect(ui().phaseAt).toBe(TODAY)
+    expect(sorted(ui().shownNodeIds)).toEqual(sorted(OF_TODAY))
+    expect(ui().toasts).toEqual([])
+  })
+
+  it('draws every phase while presenting from Basic, and the phase in hand holds the stage again when presenting ends', () => {
+    ui().showPhase(PILOT)
+    useUI.setState({ appMode: 'basic' })
+    useUI.setState({ presenting: true })
+    expect(ui().phaseHolds).toBeNull()
+    expect(ui().shownNodeIds).toBeNull()
+    expect(ui().phaseAt).toBe(PILOT)
+    useUI.setState({ presenting: false })
+    expect(ui().phaseHolds?.phase).toBe(PILOT)
+  })
+
+  it('makes the first phases of a drawing where the person is in Basic, and in the view Phases in AI factory', () => {
+    expect(firstPhasesStayHere({ appMode: 'basic' })).toBe(true)
+    expect(firstPhasesStayHere({ appMode: 'factory' })).toBe(false)
   })
 
   it('answers null for a phase the drawing has not', () => {
@@ -279,6 +317,17 @@ describe('what is drawn while a phase is in hand', () => {
     ui().showPhase(PILOT)
     ui().showPhase(null)
     expect(useDoc.getState().phaseForNew).toBeNull()
+  })
+
+  it('comes in with “Pilot” when it is drawn in Basic with “Pilot” in hand: gone as of “Today” and back as of “Pilot”', () => {
+    useUI.setState({ appMode: 'basic' })
+    ui().showPhase(PILOT)
+    const id = useDoc.getState().addNode({ kind: 'box', label: 'Drawn in Basic', layerId: 'l_line' })
+    expect(doc().nodes[id].phase).toBe(PILOT)
+    ui().showPhase(TODAY)
+    expect(isNodeShown(id)).toBe(false)
+    ui().showPhase(PILOT)
+    expect(isNodeShown(id)).toBe(true)
   })
 })
 

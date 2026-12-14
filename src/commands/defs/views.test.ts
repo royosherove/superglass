@@ -403,15 +403,17 @@ describe('the palette, with the views’ commands in it', () => {
     const factory = paletteRows(allCommands(), '').filter((row): row is PaletteItem => row.type === 'command' && row.command.group === 'Factory')
     const shared = allCommands().filter((command) => command.group === 'Factory' && !command.hidden && viewOfCommand(command.id) === null)
     expect(factory.map((row) => row.command.id)).toEqual(shared.map((command) => command.id))
-    // Those that go to AI factory can run (the two interfaces and every view that is on the strip); the rest
-    // say whose they are. "Present", which presents Basic's drawing too, is filed under View there.
+    // Those that go to AI factory can run (the two interfaces and every view that is on the strip), and so can the
+    // command that gives a drawing its first phases, which is Basic's too; the rest say whose they are, and the
+    // commands of the phases why they wait. "Present", which presents Basic's drawing too, is filed under View there.
     expect(factory.filter((row) => row.enabled).map((row) => row.command.id)).toEqual([
+      'phase.start',
       'factory.interface.basic',
       'factory.interface.factory',
       ...FACTORY_VIEWS.map((view) => `factory.view.${view}`),
     ])
     expect(paletteRows(allCommands(), '').find((row) => row.type === 'command' && row.command.id === 'factory.present')).toMatchObject({ enabled: true, groupName: 'View' })
-    for (const row of factory.filter((r) => !r.enabled)) expect(row, row.command.id).toMatchObject({ blocked: true, hint: FACTORY_ONLY })
+    for (const row of factory.filter((r) => !r.enabled && !r.command.id.startsWith('phase.'))) expect(row, row.command.id).toMatchObject({ blocked: true, hint: FACTORY_ONLY })
     for (const view of loaded()) {
       for (const command of ownCommands(view)) {
         expect(found(command.title).map((row) => row.command.id), `“${command.title}” in Basic`).not.toContain(command.id)

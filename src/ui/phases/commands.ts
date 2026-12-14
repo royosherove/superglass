@@ -1,8 +1,7 @@
 import { currentDoc } from '../../commands/context'
-import { inFactory } from '../../commands/interface'
-import { forgetCommandMeta, splitDefs } from '../../commands/meta'
+import { splitDefs } from '../../commands/meta'
 import type { CommandDef } from '../../commands/meta'
-import { getCommand, registerCommands, unregisterCommands } from '../../commands/registry'
+import { getCommand, registerCommands } from '../../commands/registry'
 import { phasesOf } from '../../model/phases'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -18,7 +17,7 @@ import { AT_THE_FIRST, AT_THE_LAST, HINTS, KEYWORDS, NOTHING_SELECTED, NO_PHASES
  * Home, End and Shift+Enter (F2 too) work while it has the keyboard, and "Next phase" and "Previous phase" from the list of
  * commands put the keyboard there. A command that cannot run says why.
  *
- * IN BASIC THE COMMANDS DO NOT EXIST: Basic stays what it is, to the count of its list of commands.
+ * ONE LIST FOR BOTH INTERFACES: in Basic the commands are those of AI factory, with the same words and reasons.
  */
 
 const PHASE_START = 'phase.start'
@@ -26,7 +25,6 @@ const PHASE_WINDOW = 'phase.window'
 const PHASE_WINDOW_HIDE = 'phase.windowHide'
 const PHASE_WINDOW_MOVE = 'phase.windowMove'
 const PHASE_WINDOW_HOME = 'phase.windowHome'
-const IDS = [PHASE_WINDOW, PHASE_WINDOW_HIDE, PHASE_WINDOW_MOVE, PHASE_WINDOW_HOME, PHASE_START, 'phase.next', 'phase.back', 'phase.everything', 'phase.add', 'phase.comesIn', 'phase.leaves', 'phase.always', 'phase.rename', 'phase.earlier', 'phase.later', 'phase.remove']
 
 function hasPhases(): boolean {
   return phasesOf(currentDoc()).length > 0
@@ -110,16 +108,6 @@ function defs(): CommandDef[] {
   ]
 }
 
-/** Brings the registry in line with the interface: the commands come with AI factory and go with Basic. */
-function followInterface(): void {
-  const there = getCommand(PHASE_START) !== undefined
-  if (inFactory() && !there) registerCommands(splitDefs(defs()))
-  else if (!inFactory() && there) {
-    unregisterCommands(IDS)
-    forgetCommandMeta(IDS)
-  }
-}
-
 /**
  * A command that is named by what it will do is named again, where it stands in the list, when that is another
  * thing: `phase.start` when the drawing gets its first phases or loses its last.
@@ -132,20 +120,17 @@ function namedAgain(def: CommandDef): void {
 let following = false
 
 /**
- * The commands for the app's list (`commandDefs`): there in AI factory, not in Basic. From the first time the
- * list is built they follow the interface and the drawing, and the stage is held to the phase in hand (./hold.ts).
+ * The commands for the app's list (`commandDefs`), in both interfaces. From the first time the list is built
+ * they follow the drawing, and the stage is held to the phase in hand (./hold.ts).
  */
 export function phaseCommands(): CommandDef[] {
   if (!following) {
     following = true
-    useUI.subscribe((now, before) => {
-      if (now.appMode !== before.appMode) followInterface()
-    })
     useDoc.subscribe((now, before) => {
       if (now.doc.phases !== before.doc.phases) namedAgain(startDef())
     })
     startHolding()
     startWalking()
   }
-  return inFactory() ? defs() : []
+  return defs()
 }

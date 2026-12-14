@@ -1,9 +1,10 @@
+import { useUI } from '../../store/uiStore'
 import { phaseFactChanged, registerBarPart, registerClosingSlide, registerPhaseFact } from '../phases/barParts'
 import { BarNumber, RoadmapButton } from './BarParts'
 import { useRoadmapChoice } from './choice'
 import { ClosingTable } from './ClosingTable'
 import { phaseFactNow } from './fact'
-import { useRoadmapNumbers } from './numbers'
+import { roadmapAtWork, useRoadmapNumbers } from './numbers'
 import { SHEET_TITLE } from './words'
 
 /**
@@ -16,9 +17,13 @@ import { SHEET_TITLE } from './words'
 export function mountOnBar(): void {
   registerBarPart({ id: 'roadmap.number', order: 10, render: () => <BarNumber /> })
   registerBarPart({ id: 'roadmap.open', order: 20, render: () => <RoadmapButton /> })
-  registerPhaseFact(phaseFactNow)
-  // The fact changes by itself, when the numbers stand and when another number is chosen: whoever drew it hears of it.
+  registerPhaseFact((phase) => (roadmapAtWork(useUI.getState()) ? phaseFactNow(phase) : null))
+  // The fact changes by itself, when the numbers stand, when another number is chosen and where the roadmap rests
+  // or is at work again: whoever drew it hears of it.
   useRoadmapNumbers.subscribe(phaseFactChanged)
   useRoadmapChoice.subscribe(phaseFactChanged)
+  useUI.subscribe((now, before) => {
+    if (roadmapAtWork(now) !== roadmapAtWork(before)) phaseFactChanged()
+  })
   registerClosingSlide(SHEET_TITLE, () => <ClosingTable />)
 }

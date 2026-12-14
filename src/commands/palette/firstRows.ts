@@ -1151,7 +1151,7 @@ const THE_ROADMAPS_OWN_WORD = 'the command of the roadmap leads once its word is
 const THE_ROADMAP: FirstRows[] = [
   { typed: 'roadmap', state: 'B0', first: ['roadmap.show'], rule: THE_ROADMAPS_OWN_WORD },
   { typed: 'roadmap', state: 'SIM', first: ['roadmap.show'], rule: THE_ROADMAPS_OWN_WORD },
-  { typed: 'roadmap', state: 'BASIC', first: ['roadmap.show'], greyed: ['roadmap.show'], whole: true, rule: THE_ROADMAPS_OWN_WORD },
+  { typed: 'roadmap', state: 'BASIC', first: ['roadmap.show', 'phase.start'], greyed: ['roadmap.show'], rule: THE_ROADMAPS_OWN_WORD },
   { typed: 'show the roadmap', state: 'B0', first: ['roadmap.show'], rule: THE_ROADMAPS_OWN_WORD },
 ]
 
@@ -1166,7 +1166,7 @@ const THE_ROADMAPS_PHRASES: FirstRows[] = [
   { typed: 'timeline', state: 'STORY', first: ['factory.dock', 'roadmap.show'], greyed: ['factory.dock'], rule: UNDER_WHAT_LED_FOR_THE_ROADMAP },
   { typed: 'timeline', state: 'OBSERVE', first: ['observe.trace', 'roadmap.show'], rule: UNDER_WHAT_LED_FOR_THE_ROADMAP },
   { typed: 'timeline', state: 'BOTTLENECK', first: ['factory.dock', 'roadmap.show'], greyed: ['factory.dock'], rule: UNDER_WHAT_LED_FOR_THE_ROADMAP },
-  { typed: 'timeline', state: 'BASIC', first: ['factory.view.observe', 'roadmap.show'], greyed: ['roadmap.show'], rule: UNDER_WHAT_LED_FOR_THE_ROADMAP },
+  { typed: 'timeline', state: 'BASIC', first: ['factory.view.observe', 'phase.start'], rule: UNDER_WHAT_LED_FOR_THE_ROADMAP },
   { typed: 'what changes', state: 'B0', first: ['run.compare', 'roadmap.show'], greyed: ['run.compare'], rule: UNDER_WHAT_LED_FOR_THE_ROADMAP },
   { typed: 'what changes', state: 'SIM', first: ['simulate.whatIf.keep', 'roadmap.show'], greyed: ['simulate.whatIf.keep'], rule: UNDER_WHAT_LED_FOR_THE_ROADMAP },
   { typed: 'what changes', state: 'STORY', first: ['run.compare', 'roadmap.show'], greyed: ['run.compare'], rule: UNDER_WHAT_LED_FOR_THE_ROADMAP },

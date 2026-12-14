@@ -17,7 +17,7 @@ const IN_BUILD = 'sample=ticket-in-three-phases&mode=2d'
 const EXAMPLE = `${IN_BUILD}&view=phases`
 const bar = (page: Page) => page.getByTestId('phase-bar')
 /** Everything phases ever drew over the stage: the bar's band, the bar, the chip of the other views, the plate before a room. */
-const overStage = (page: Page) => page.locator('.ph-band, [data-testid="phase-bar"], [data-testid="phase-chip"], [data-testid="phase-plate"]')
+const overStage = (page: Page) => page.locator('.ph-band, [data-testid="phase-bar"], [data-testid="phases-chip"], [data-testid="phase-plate"]')
 const tab = (page: Page, name: string) => page.locator('.factory-tabs [role="tab"]', { hasText: new RegExp(`^${name}$`) })
 const statusLine = (page: Page) => page.locator('.chrome-status__hint')
 /** One of the two rows of the options, "Comes in with" or "Gone from", set to a phase by its name: a press on the field, a press on the name. */
@@ -1060,8 +1060,8 @@ test('shapes that come into the drawing above it are brought clear of the bar', 
   }
 })
 
-test('in Basic nothing of phases is drawn and the whole drawing shows', async ({ page }) => {
-  await openApp(page, `app=basic&${IN_BUILD}`)
+test('in Basic nothing of phases is drawn over a drawing with no phases, and the whole drawing shows', async ({ page }) => {
+  await openApp(page, 'app=basic&sample=tiny&mode=2d')
   await expect(overStage(page)).toHaveCount(0)
   expect((await stage(page)).shown).toBeNull()
 })

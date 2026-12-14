@@ -47,8 +47,9 @@ import './phases.css'
  * IN THAT LINE'S PLACE, while something is selected, the two fields "Comes in with" and "Gone from" of it (one row
  * for the other: the window is as tall with a selection as without, and nothing under it steps); and, when they
  * apply, the story's line and the first card. In every other view the stage shows every phase and NOTHING of phases stands
- * over it. What a run on the stage is of is said in the status line in every view, this one too (./statusVoice.ts):
- * the window is as tall with a run as without. A drawing with no phases, Basic, the
+ * over it. IN BASIC it is the same window; what is of a run of AI factory (the roadmap's number and button, "Present", the
+ * story's line) is not drawn there, each by its own part. What a run on the stage is of is said in the status line in every
+ * view of AI factory, this one too (./statusVoice.ts): the window is as tall with a run as without. A drawing with no phases, the
  * hidden interface: nothing is drawn, but while presenting from the view "Phases": there the phase on the
  * stage is named on a plate (./Plate.tsx). OUTSIDE THAT VIEW the window's seat is drawn here too (`Seat`): the
  * view "Phases" stands the same two things in its own card.
@@ -65,7 +66,6 @@ import './phases.css'
  */
 
 export function PhaseBar({ hidden = false }: { hidden?: boolean }) {
-  const inFactory = useUI((s) => s.appMode === 'factory')
   const holds = useUI(phaseHoldsIn)
   const walked = useUI(inViewOfPhases)
   const showUI = useUI((s) => s.showUI)
@@ -75,7 +75,7 @@ export function PhaseBar({ hidden = false }: { hidden?: boolean }) {
   const renaming = usePhaseBar((s) => phases?.find((phase) => phase.id === s.renaming))
   const fresh = usePhaseBar((s) => s.fresh?.phase)
   const has = phases !== undefined && phases.length > 0
-  const drawn = inFactory && !hidden && holds && has
+  const drawn = !hidden && holds && has
   const bar = drawn && showUI && !away
   // The phase that "+" made closes the step of its press where its name's field is left (`NameField`). Where that
   // field is not drawn at all (the window put away or hidden, another view, another phase's name asked for, the

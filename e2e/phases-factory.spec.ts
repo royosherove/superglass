@@ -55,7 +55,7 @@ const marksOf = (page: Page, id: string) =>
 const toasts = (page: Page) => page.evaluate(() => (window.__app.useUI.getState() as unknown as { toasts: Array<{ message: string }> }).toasts.map((toast) => toast.message))
 
 for (const [ui, shell] of INTERFACES) {
-  test(`in ${ui} a drawing with phases has the window Phases in Build, Story, Simulate and Observe; a press on a phase shows the drawing as of it; the phase stays in hand from view to view and in the view Phases; Bottleneck and Basic draw every phase`, async ({ page }) => {
+  test(`in ${ui} a drawing with phases has the window Phases in Build, Story, Simulate and Observe; a press on a phase shows the drawing as of it; the phase stays in hand from view to view and in the view Phases; Bottleneck draws every phase, and Basic shows the drawing as of the phase in hand`, async ({ page }) => {
     await page.setViewportSize(SIZES[0])
     const errors = await openApp(page, EXAMPLE + shell)
     await expect(bar(page)).toBeVisible()
@@ -87,8 +87,8 @@ for (const [ui, shell] of INTERFACES) {
 
     await page.keyboard.press('Shift+0')
     await expect.poll(async () => (await now(page)).interface).toBe('basic')
-    await expect(overStage(page)).toHaveCount(0)
-    expect((await now(page)).shown).toBeNull()
+    await expect(phase(page, 'Pilot')).toHaveAttribute('aria-checked', 'true')
+    expect(await now(page)).toMatchObject({ inHand: 'Pilot', shown: ofPilot })
     expect(errors).toEqual([])
   })
 

@@ -72,15 +72,26 @@ afterEach(() => {
 })
 
 describe('when the bar is drawn', () => {
-  it('is not drawn on a drawing with no phases', () => {
+  it('is not drawn on a drawing with no phases, in AI factory and in Basic: nothing of phases stands over it, nor the chip of a window that was put away', () => {
+    const take = registerWindowSeat({ room: () => <i data-testid="seat-room" />, away: () => <b data-testid="seat-away" /> })
+    act(() => putWindowAway())
     act(() => useDoc.getState().setDocument(createDocument()))
     expect(host.innerHTML).toBe('')
-  })
-
-  it('is not drawn in Basic, nor while the interface is hidden, nor while the stage is taken (`hidden`)', () => {
     act(() => useUI.setState({ appMode: 'basic' }))
     expect(host.innerHTML).toBe('')
-    act(() => useUI.setState({ appMode: 'factory', showUI: false }))
+    act(() => showWindow())
+    take()
+  })
+
+  it('is drawn in Basic on a drawing with phases as in AI factory, whatever view AI factory was left in; not while the interface is hidden, nor while the stage is taken (`hidden`)', () => {
+    act(() => useUI.setState({ appMode: 'basic', factoryView: 'bottleneck' }))
+    expect(find('phase-bar')).not.toBeNull()
+    expect(radios().map((radio) => radio.textContent)).toEqual(['Today', 'Pilot', 'Scale'])
+    act(() => radios()[1].click())
+    expect([ui().phaseAt, ui().appMode]).toEqual([PILOT, 'basic'])
+    act(() => useUI.setState({ showUI: false }))
+    expect(host.innerHTML).toBe('')
+    act(() => useUI.setState({ appMode: 'factory', factoryView: 'phases' }))
     expect(host.innerHTML).toBe('')
     act(() => useUI.setState({ showUI: true }))
     act(() => root.render(<PhaseBar hidden />))
@@ -149,6 +160,19 @@ describe('when the bar is drawn', () => {
     act(() => useUI.setState({ factoryView: 'phases' }))
     expect([find('seat-room'), find('seat-away')]).toEqual([null, null])
     act(() => showWindow())
+    take()
+  })
+
+  it('in Basic draws the window’s seat as in Build: its word to the stage’s room, and the chip in the window’s band while the window is put away', () => {
+    const take = registerWindowSeat({ room: () => <i data-testid="seat-room" />, away: (phases) => <b data-testid="seat-away">{phases.length}</b> })
+    act(() => useUI.setState({ appMode: 'basic' }))
+    expect(find('seat-room')).not.toBeNull()
+    expect(find('seat-away')).toBeNull()
+    act(() => putWindowAway())
+    expect(find('phase-bar')).toBeNull()
+    expect(find('seat-away')?.closest('.ph-band')).not.toBeNull()
+    act(() => showWindow())
+    expect(find('phase-bar')).not.toBeNull()
     take()
   })
 
@@ -283,6 +307,17 @@ describe('what the bar does', () => {
     expect(find('phase-story')).toBeNull()
     act(() => useUI.getState().setScenario('s_ticket'))
     expect(find('phase-story')?.textContent).toBe('The story “A ticket, from the board to production” has steps that cannot happen in “Scale”. “Scale: a pipeline deploys the change” fits.')
+  })
+
+  it('says no line about a story in Basic, which shows none, and the line again back in AI factory', () => {
+    act(() => radios()[2].click())
+    act(() => useUI.getState().setScenario('s_ticket'))
+    expect(find('phase-story')).not.toBeNull()
+    act(() => useUI.setState({ appMode: 'basic' }))
+    expect(find('phase-bar')).not.toBeNull()
+    expect([find('phase-story'), find('phase-story-fits')]).toEqual([null, null])
+    act(() => useUI.setState({ appMode: 'factory' }))
+    expect(find('phase-story')).not.toBeNull()
   })
 
   it('takes the story that fits in hand by one press beside that line, and the line goes', () => {

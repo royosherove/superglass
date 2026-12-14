@@ -11,7 +11,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { comeInWith } from './actions'
 import { usePhaseBar } from './store'
-import { atTheEnd } from './words'
+import { atTheEnd, NO_PHASES } from './words'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -43,11 +43,47 @@ describe('the phases’ commands', () => {
     expect(mine.filter((command) => (command.keys ?? []).length > 0)).toEqual([])
   })
 
-  it('do not exist in Basic, and come back with AI factory', () => {
+  it('are the same sixteen in Basic, each with the title, the hint and the keywords that it has in AI factory', () => {
+    const said = () => allCommands().flatMap((command) => (command.id.startsWith('phase.') ? [[command.id, command.title, command.keywords, commandHint(command.id)]] : []))
+    const inFactory = said()
     useUI.setState({ appMode: 'basic' })
-    expect(allCommands().filter((command) => command.id.startsWith('phase.'))).toEqual([])
-    useUI.setState({ appMode: 'factory' })
-    expect(allCommands().filter((command) => command.id.startsWith('phase.')).length).toBe(IDS.length)
+    expect(said()).toEqual(inFactory)
+    expect(said().map(([id]) => id)).toEqual(IDS)
+  })
+
+  it('in Basic on a drawing with no phases only “Add phases to this drawing” can run: the other fifteen are grey and say that the drawing has no phases yet', () => {
+    start(sampleDocument())
+    useUI.setState({ appMode: 'basic' })
+    const mine = allCommands().filter((command) => command.id.startsWith('phase.'))
+    expect(mine.filter((command) => isEnabled(command)).map((command) => [command.id, command.title])).toEqual([['phase.start', 'Add phases to this drawing']])
+    for (const id of IDS.filter((one) => one !== 'phase.start')) expect(commandUnavailable(id), id).toBe(NO_PHASES)
+  })
+
+  it('“Add phases to this drawing” in Basic makes Today and Next as ONE undo step, takes Next in hand, puts the first card up and stays in Basic, in the view that AI factory was left in', () => {
+    start(sampleDocument())
+    useUI.setState({ appMode: 'basic', factoryView: 'build' })
+    const before = doc()
+    const steps = useDoc.getState().past.length
+    runCommand('phase.start')
+    expect(names()).toEqual(['Today', 'Next'])
+    expect(useDoc.getState().past.length).toBe(steps + 1)
+    expect([ui().appMode, ui().factoryView]).toEqual(['basic', 'build'])
+    expect(ui().phaseAt).toBe(phasesOf(doc())[1].id)
+    expect(ui().phaseHolds?.phase).toBe(phasesOf(doc())[1].id)
+    expect(usePhaseBar.getState().card).toBe(doc().id)
+    useDoc.getState().undo()
+    expect(doc()).toEqual(before)
+    expect([ui().appMode, ui().factoryView]).toEqual(['basic', 'build'])
+  })
+
+  it('the commands of the window and of the phase in hand run where the person is in Basic: none changes the interface or the view that AI factory was left in', () => {
+    useUI.setState({ appMode: 'basic', factoryView: 'bottleneck' })
+    for (const id of ['phase.next', 'phase.next', 'phase.back', 'phase.everything', 'phase.windowHide', 'phase.window', 'phase.windowMove', 'phase.start']) {
+      expect(runCommand(id), id).toBe(true)
+      expect([id, ui().appMode, ui().factoryView]).toEqual([id, 'basic', 'bottleneck'])
+    }
+    runCommand('phase.next')
+    expect(ui().phaseHolds?.phase).toBe(TODAY)
   })
 
   it('“Add phases to this drawing” makes Today and Next as ONE undo step, takes Next in hand and puts the first card up', () => {

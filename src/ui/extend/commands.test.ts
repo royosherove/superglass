@@ -68,25 +68,22 @@ describe('the commands of extensions', () => {
     expect(useExtendUi.getState().pick).toBe(true)
   })
 
-  it('are there in Basic as in AI factory, and open File, Extensions there: of the commands that leave with AI factory these two are none', () => {
+  it('are there in Basic as in AI factory, and open File, Extensions there: they do not leave with AI factory, as “Put in…” does', () => {
     const inFactory = allCommands().length
     startInBasic()
     expect([extendCommands().map((def) => def.id), there()]).toEqual([['extend.manage', 'extend.addFile'], ['extend.manage', 'extend.addFile']])
-    // Seventeen leave with AI factory: "Put in…" (src/ui/putIn) and the sixteen of the phases (src/ui/phases): the
-    // twelve, and the four of their window.
-    expect(allCommands().length).toBe(inFactory - 17)
+    // One leaves with AI factory: "Put in…" (src/ui/putIn).
+    expect(allCommands().length).toBe(inFactory - 1)
     expect(runCommand('extend.manage')).toBe(true)
     expect(useUI.getState().dialog).toBe('extensions')
   })
 
-  it('are the last two of the app’s own list in Basic too, and the commands that come with AI factory stand after them', () => {
+  it('are the last two of the app’s own list in Basic too, and the command that comes with AI factory stands after them', () => {
     startInBasic()
     expect(allCommands().slice(-2).map((command) => command.id)).toEqual(['extend.manage', 'extend.addFile'])
     useUI.setState({ appMode: 'factory' })
-    // After them come the commands that come with AI factory: the one of src/ui/putIn.
-    // And after those the sixteen of the phases (src/ui/phases), the four of their window last.
-    const phases = ['phase.start', 'phase.next', 'phase.back', 'phase.everything', 'phase.add', 'phase.comesIn', 'phase.leaves', 'phase.always', 'phase.rename', 'phase.earlier', 'phase.later', 'phase.remove', 'phase.window', 'phase.windowHide', 'phase.windowMove', 'phase.windowHome']
-    expect(allCommands().slice(-19).map((command) => command.id)).toEqual(['extend.manage', 'extend.addFile', 'shape.putIn', ...phases])
+    // After them comes the command that comes with AI factory: the one of src/ui/putIn.
+    expect(allCommands().slice(-3).map((command) => command.id)).toEqual(['extend.manage', 'extend.addFile', 'shape.putIn'])
   })
 
   it('File names the row once, as a row that waits for its command', () => {

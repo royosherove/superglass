@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Phases now show in the Basic interface too. A drawing with phases has the window Phases at the top: press a
+  phase to see the drawing as of it. To add phases there, press Ctrl+K (Cmd+K on a Mac) and choose Add phases to
+  this drawing.
 - When a whole group is selected, Properties is titled Group of 3 shapes, and in Basic the status bar reads:
   Group of 3 shapes. Drag to move it. Align, Space evenly and Make the same size leave a whole group as it is:
   ungroup first to line up its shapes.

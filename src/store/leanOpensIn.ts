@@ -7,7 +7,7 @@ import type { AppMode } from './uiStore'
  * WHICH OF THE APP'S TWO INTERFACES THE SIMPLE UI (UI-v2) IS IN. In the simple UI a person works on a plain
  * diagram, Basic, unless they ask for AI factory: a browser that never was in the simple UI comes to Basic, by
  * the page's start or by the switch from the classic UI (but for a switch made while a phase holds the stage:
- * the phase is kept, and with it AI factory). From then on this browser keeps which of the two the
+ * the phase is kept, and with it the interface the person is in). From then on this browser keeps which of the two the
  * simple UI was last in, under a key of the simple UI's own, written as the simple UI goes to one and as a
  * person leaves it: a page that starts in the simple UI opens there, and a switch between the classic UI and
  * the simple one keeps the place a person is in.
@@ -68,8 +68,8 @@ export function openLeanInterface(named: NamedByAddress): () => void {
 /**
  * A person's switch brought the simple UI: the first time in this browser to Basic, and every later time the
  * place a person is in is kept. Before a room nothing moves: what is shown there is what the simple UI is in.
- * Nor where a phase holds the stage: a person who looks at the drawing as of one of its phases keeps that phase,
- * which Basic does not show.
+ * Nor where a phase holds the stage: a person who looks at the drawing as of one of its phases keeps that phase
+ * and the interface they are in.
  */
 export function leanCameBySwitch(): void {
   const { presenting, phaseHolds } = useUI.getState()

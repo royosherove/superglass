@@ -19,13 +19,13 @@ import { allOfPhaseShows, comesInWith, everythingOf, goneFrom, showingWhereComes
  * the interface changes, and hands the answer to the store (`useUI.holdPhase`, the only writer of the phase's
  * set). It writes no clause of what is there as of a phase: that is the model's one rule.
  *
- * WHERE A PHASE HOLDS: in the views of AI factory that `HOLDS_IN` names, and nowhere else: `phaseHoldsIn` is the
- * ONE reader of that, and nothing else in the phases' and the roadmap's folders names a view. Everywhere else
- * `phaseHolds` is null and the stage shows every phase, whatever is in hand. The phase in hand is one: chosen in
- * one of those views it is in hand in the others, and back where a phase holds it is as it was. While presenting
- * from another view than "Phases" no phase holds: the story is told on a stage with every phase drawn. What is
- * drawn while a phase holds comes in with it (`useDoc.phaseForNew`); what is drawn anywhere else is there from
- * the first phase.
+ * WHERE A PHASE HOLDS: in Basic and in the views of AI factory that `HOLDS_IN` names, and nowhere else:
+ * `phaseHoldsIn` is the ONE reader of that, and nothing else in the phases' and the roadmap's folders names a
+ * view. Everywhere else `phaseHolds` is null and the stage shows every phase, whatever is in hand. The phase in
+ * hand is one: chosen in one of those places it is in hand in the others, and back where a phase holds it is as
+ * it was. While presenting from anywhere but the view "Phases" no phase holds: the stage shows every phase.
+ * What is drawn while a phase holds comes in with it (`useDoc.phaseForNew`); what is drawn anywhere else is
+ * there from the first phase.
  */
 
 type Where = Pick<UIState, 'appMode' | 'factoryView' | 'phaseAt'> & Partial<Pick<UIState, 'presenting'>>
@@ -35,9 +35,17 @@ const HOLDS_IN: readonly AnyView[] = ['phases', 'build', 'story', 'simulate', 'o
 /** The view "show this phase" goes to from a view in which no phase holds. */
 export const VIEW_OF_PHASES: FactoryView = 'phases'
 
-/** Whether a phase holds the stage where the person is: the one reader of where that is. */
+/** Whether a phase holds the stage where the person is: the one reader of where that is. In Basic it does, whatever view AI factory was left in. */
 export function phaseHoldsIn(ui: Pick<UIState, 'appMode' | 'factoryView'>): boolean {
-  return ui.appMode === 'factory' && HOLDS_IN.includes(ui.factoryView)
+  return ui.appMode === 'basic' || HOLDS_IN.includes(ui.factoryView)
+}
+
+/**
+ * Whether the first phases of a drawing are made where the person is: in Basic, which has no view to go to. In
+ * AI factory they are made in the view "Phases", whose card says what phases are.
+ */
+export function firstPhasesStayHere(ui: Pick<UIState, 'appMode'>): boolean {
+  return ui.appMode === 'basic'
 }
 
 /**
@@ -59,7 +67,7 @@ export function openTabPressed(): void {
   if (inViewOfPhases(useUI.getState()) && phasesOf(useDoc.getState().doc).length > 0) showWindow()
 }
 
-/** The phase in hand, where a phase holds the stage. None while presenting from another view than "Phases": that tells a story, on every phase. */
+/** The phase in hand, where a phase holds the stage. None while presenting from anywhere but the view "Phases": that shows the saved views or tells a story, on every phase. */
 function phaseToHold(doc: ArchDocument, ui: Where): Phase | undefined {
   if (!phaseHoldsIn(ui) || ui.phaseAt === null || (ui.presenting && !inViewOfPhases(ui))) return undefined
   return phasesOf(doc).find((phase) => phase.id === ui.phaseAt)
