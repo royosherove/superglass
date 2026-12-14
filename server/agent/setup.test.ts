@@ -290,13 +290,13 @@ describe('the list of that server, on a person\'s own machine', () => {
 
   it('says of each agent how it signs in, which way would be used now, and the lines to copy', async () => {
     const rows = await rowsOf()
-    expect(rows.keyed).toEqual({ id: 'keyed', name: 'Agent keyed', installed: true, version: process.version, signIn: ['login', 'key'], signInBy: 'key', how: { key: keyLine('FAKE_AGENT_KEY') } })
-    expect(rows.other).toEqual({ id: 'other', name: 'Agent other', installed: true, version: process.version, signIn: ['login'], signInBy: 'login', how: {} })
-    expect(rows.ghost).toEqual({ id: 'ghost', name: 'Agent ghost', installed: false, note: 'Get it from nowhere.', signIn: ['login'], signInBy: 'login', how: {} })
+    expect(rows.keyed).toEqual({ id: 'keyed', name: 'Agent keyed', installed: true, version: process.version, inFolder: true, signIn: ['login', 'key'], signInBy: 'key', how: { key: keyLine('FAKE_AGENT_KEY') } })
+    expect(rows.other).toEqual({ id: 'other', name: 'Agent other', installed: true, version: process.version, inFolder: true, signIn: ['login'], signInBy: 'login', how: {} })
+    expect(rows.ghost).toEqual({ id: 'ghost', name: 'Agent ghost', installed: false, note: 'Get it from nowhere.', inFolder: true, signIn: ['login'], signInBy: 'login', how: {} })
   })
 
   it('says that nobody is signed in only where the program\'s own login is what would be used', async () => {
-    const row = { id: 'locked', name: 'Agent locked', installed: true, version: 'locked 1.0', signIn: ['login', 'key'], untested: true, how: { key: keyLine('LOCKED_AGENT_KEY') } }
+    const row = { id: 'locked', name: 'Agent locked', installed: true, version: 'locked 1.0', inFolder: true, signIn: ['login', 'key'], untested: true, how: { key: keyLine('LOCKED_AGENT_KEY') } }
     expect((await rowsOf()).locked).toEqual({ ...row, signInBy: 'login', signedOut: true, note: LOCKED_NOTE })
     process.env.LOCKED_AGENT_KEY = LOCKED_KEY
     try {

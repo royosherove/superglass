@@ -219,7 +219,7 @@ describe('GET /api/agent/harnesses', () => {
     const { body } = await call('GET', '/api/agent/harnesses')
     expect(body.pictures).toBe(true)
     expect(body.configError).toBeUndefined()
-    for (const entry of body.harnesses) expect(Object.keys(entry).sort(), entry.id).toEqual(['how', 'id', 'installed', 'name', 'signIn', 'signInBy', 'version'])
+    for (const entry of body.harnesses) expect(Object.keys(entry).sort(), entry.id).toEqual(['how', 'id', 'inFolder', 'installed', 'name', 'signIn', 'signInBy', 'version'])
     expect(body.harnesses.map((entry: { id: string }) => entry.id).sort()).toEqual(['claude', 'codex', 'fake', 'fake-text', 'gemini', 'kiro'])
   })
 })

@@ -445,6 +445,30 @@ describe('the Connect tool between its two clicks', () => {
   })
 })
 
+describe('a connector pulled out of a dot', () => {
+  /** A connector is pulled out of a dot of `sourceId` and the stage says that a release now would end it on `targetId`. */
+  function pulledOver(sourceId: string, targetId: string | null): void {
+    act(() => {
+      useUI.setState({ tool: 'select', gesture: 'connect' })
+      useVisuals.setState({ connection: { sourceId, targetId, from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 } } })
+    })
+  }
+
+  afterEach(() => act(() => useVisuals.setState({ connection: null })))
+
+  it('names the zone while the stage says that a release would end the connector on it, and no shape that is no zone', () => {
+    const [a, b, c] = diagram()
+    act(() => useDoc.getState().updateNodes([c], { kind: 'zone', label: 'Team' }))
+    act(() => root.render(<StatusBar />))
+    pulledOver(a, c)
+    expect(hint()).toBe('Release to connect to "Team". Esc cancels.')
+    pulledOver(a, b)
+    expect(hint()).toMatch(/^Release on a shape to connect\. Release on empty space to choose a shape to connect to\./)
+    pulledOver(a, null)
+    expect(hint()).toMatch(/^Release on a shape to connect\. Release on empty space to choose a shape to connect to\./)
+  })
+})
+
 describe('the live-feed sentence (the specification, 2.10)', () => {
   it('stands in the hint’s place for six seconds after the first live event shown in AI factory, once', () => {
     vi.useFakeTimers()

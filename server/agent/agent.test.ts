@@ -246,7 +246,7 @@ describe('GET /api/agent/harnesses', () => {
     expect(ids).toEqual(expect.arrayContaining(['claude', 'kiro', 'codex', 'gemini', 'fake', 'fake-text', 'ghost']))
     const byId = Object.fromEntries(body.harnesses.map((harness: { id: string }) => [harness.id, harness]))
     expect(byId.fake).toMatchObject({ name: 'Fake agent', installed: true, version: process.version })
-    expect(byId.ghost).toEqual({ id: 'ghost', name: 'Ghost', installed: false, note: 'Get it from nowhere.', signIn: ['login'], signInBy: 'login', how: {} })
+    expect(byId.ghost).toEqual({ id: 'ghost', name: 'Ghost', installed: false, note: 'Get it from nowhere.', inFolder: true, signIn: ['login'], signInBy: 'login', how: {} })
     expect(byId.claude.name).toBe('Claude Code')
     for (const id of ['claude', 'kiro', 'codex', 'gemini']) {
       if (!byId[id].installed) expect(byId[id].note).toMatch(/^Install /)

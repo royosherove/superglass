@@ -101,6 +101,11 @@ export interface HintContext {
    */
   firstTakesLoop?: boolean
   /**
+   * While a connector pulled out of a connection dot is over a zone that would take it: the name of that zone.
+   * Absent over a shape, over empty space and while none is pulled.
+   */
+  pulledOntoZone?: string
+  /**
    * The selection is being added to from the keyboard (`select.add`): the keys that walk from shape to shape
    * add the one they arrive at instead of replacing what is selected. It is a mode, so the bar must say so.
    */
@@ -191,6 +196,9 @@ function gestureHint(gesture: GestureKind, ctx: HintContext, keys: KeyNames): st
       // the list of shapes, is what a drag from a connection dot gives. A second click on the shape the first
       // was on makes a loop, which nothing else on the stage says. A zone takes none: on one the hint promises none.
       if (ctx.tool === 'connect') return `Release on, or click, the shape to connect to.${ctx.firstTakesLoop === false ? '' : ' Click the same shape again to connect it to itself.'} Esc cancels.`
+      // Over a zone a release connects to the zone, where over empty space it opens the list of shapes: the two
+      // look alike under the pointer, so the line names what takes the connector.
+      if (ctx.pulledOntoZone !== undefined) return `Release to connect to ${zoneSays(ctx.pulledOntoZone)}. Esc cancels.`
       // A drag from a dot is also how a loop is made, with the key held at the press: said here, where the dot is
       // in hand, in both views, and only where the shape can have one.
       return `Release on a shape to connect. Release on empty space to choose a shape to connect to.${ctx.firstTakesLoop !== false ? ` ${keys.mod} + drag a dot makes a loop.` : ''}`
@@ -244,6 +252,11 @@ function shortened(name: string, limit: number): string {
 export function loopShapeSays(name: string): string {
   const short = shortened(name, LOOP_NAME_LIMIT)
   return short === '' ? 'a shape' : `"${short}"`
+}
+
+/** A zone as a sentence names it: as a shape of a loop is named, and "this zone" where it has no name. */
+function zoneSays(name: string): string {
+  return name.trim() === '' ? 'this zone' : loopShapeSays(name)
 }
 
 /**

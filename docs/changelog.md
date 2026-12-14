@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Drag a connector from a shape onto a zone to connect the two. Over a shape inside the zone, the connector still
+  goes to that shape. The end of a connector can be dragged onto a zone too.
+- For scripts: the list of agents (`GET /api/agent/harnesses`) now says for each agent whether a message that
+  names a folder starts it in that folder: `inFolder`, true or false.
+- On Windows, a chat no longer takes your AppData folder, or a folder inside it, as its folder: it asks for a
+  project folder outside AppData.
 - When Superglass is started from inside an agent session (a terminal that Claude Code opened, a task that it
   ran), the agent in the chat is no longer handed the variables by which that session marks itself. Everything
   else that you set for your agent still reaches it.

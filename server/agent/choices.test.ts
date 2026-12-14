@@ -438,7 +438,7 @@ describe('GET /api/agent/harnesses for an agent nobody is signed in to', () => {
       clock.on(DETECT_ANEW_FOR_MS)
       const { body } = await call('GET', '/api/agent/harnesses?refresh=1')
       const kiro = body.harnesses.find((harness: { id: string }) => harness.id === 'kiro')
-      expect(kiro).toEqual({ id: 'kiro', name: 'Kiro CLI', installed: true, version: 'kiro-cli 9.9.9', note: 'Not signed in yet: run "kiro-cli login" in a terminal, then try again.', signedOut: true, pictureNote: 'Kiro CLI may answer without seeing a picture: nobody has tried it, and the chat cannot show whether it looked.', signIn: ['login'], signInBy: 'login', untested: true, how: { login: 'kiro-cli login' } })
+      expect(kiro).toEqual({ id: 'kiro', name: 'Kiro CLI', installed: true, version: 'kiro-cli 9.9.9', note: 'Not signed in yet: run "kiro-cli login" in a terminal, then try again.', signedOut: true, inFolder: false, pictureNote: 'Kiro CLI may answer without seeing a picture: nobody has tried it, and the chat cannot show whether it looked.', signIn: ['login'], signInBy: 'login', untested: true, how: { login: 'kiro-cli login' } })
       // No other harness says it: not one that is not installed, and not one whose note is of another kind.
       expect(body.harnesses.filter((harness: { signedOut?: unknown }) => harness.signedOut !== undefined).map((harness: { id: string }) => harness.id)).toEqual(['kiro'])
     } finally {

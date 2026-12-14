@@ -28,7 +28,7 @@ import { useFromTheFirstNotice, useMovedInEveryPhaseNotice, useRunOfAllVoice } f
 import { connectorsThere } from '../phases/there'
 import { useWatchHint } from '../runWatch/useWatchHint'
 import { shapeName } from '../wrap/words'
-import { useFirstTakesLoop } from './connectionStart'
+import { useFirstTakesLoop, useZoneAimedAt } from './connectionStart'
 import { contextHint, startsDrawing, statusHint } from './hints'
 import type { ConnectorHandle, HintContext } from './hints'
 import { keyNames } from './keyNames'
@@ -161,6 +161,7 @@ function useHintContext(): HintContext {
   const dropInto = useDropInto(dropBarSentence)
   // A zone takes no loop: where a connection starts from one, the Connect tool's hint promises none.
   const firstTakesLoop = useFirstTakesLoop()
+  const pulledOntoZone = useZoneAimedAt()
   const total = useDoc((s) => size(s.doc.nodes))
   // What "Showing only 2 of 5" is counted against while a phase holds the stage: the shapes that are there as of it.
   const there = useUI((s) => s.phaseHolds?.shapes.length)
@@ -223,6 +224,7 @@ function useHintContext(): HintContext {
     layerCarry,
     dropInto,
     firstTakesLoop,
+    pulledOntoZone,
     adding,
     // Read from the registry, so the bar names the same keys as the menus and the cheat sheet.
     commandKeys: { open: shortcutLabel('diagram.open'), add: shortcutLabel('select.add'), rename: shortcutLabel('edit.text'), showAll: shortcutLabel('view.showAll'), delete: shortcutLabel('edit.delete') },

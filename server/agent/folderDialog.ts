@@ -14,9 +14,11 @@ import { KILL_AFTER_MS } from './process'
  *
  * What is run is the system's own program for it, from a fixed list of arguments in which no word comes from a
  * request, and never through a shell (`dialogPrograms`). One dialog is open at a time, and one that nobody
- * answers is ended after five minutes. What was run and how it ended is said in the server's log, in one line
- * that never holds the path. The path that comes back is a text like a typed one: the server holds it against
- * its rules for a folder when a message names it (./folder.ts), as it does a typed one.
+ * answers is ended after five minutes. A dialog is over when its program has ended, whatever that program
+ * started and left behind, and a few seconds after this server ended it at the latest. What was run and how
+ * it ended is said in the server's log, in one line that never holds the path. The path that comes back is a
+ * text like a typed one: the server holds it against its rules for a folder when a message names it
+ * (./folder.ts), as it does a typed one.
  */
 
 /** What the dialog says above its folders, on every system. No quote and no backslash: it stands inside each system's own quotes. */
@@ -24,6 +26,9 @@ const PROMPT = 'Choose the folder the agent works in'
 
 /** How long a dialog may stay open before the server ends its program. */
 export const OPEN_AT_MOST_MS = 5 * 60 * 1000
+
+/** How long what a program wrote in its last moment is waited for after the program has ended, where something that it started keeps its outputs open. */
+export const LAST_OUTPUT_WITHIN_MS = 1500
 
 /** How much of what a program writes is kept: a path is at most `MOST_PATH` characters, of up to four bytes each. */
 const MOST_OUTPUT = 4 * MOST_PATH
@@ -118,7 +123,9 @@ export type DialogRunner = (program: string, args: readonly string[]) => Running
 /**
  * Starts the program from its argument list, with no shell, where the server itself stands and with what the
  * server itself was started with, but for the keys: a dialog needs none (`withoutKeys`). Its window is not
- * hidden (`windowsHide`): on Windows that would hide the dialog with it.
+ * hidden (`windowsHide`): on Windows that would hide the dialog with it. The program's end is the dialog's:
+ * what it wrote is handed on when its outputs are shut, or `LAST_OUTPUT_WITHIN_MS` after its end where something
+ * else still holds them, and the outputs are then let go.
  */
 export const runDialogProgram: DialogRunner = (program, args) => {
   const child = spawn(program, [...args], { shell: false, stdio: ['ignore', 'pipe', 'pipe'], env: withoutKeys(process.env) })
@@ -131,11 +138,20 @@ export const runDialogProgram: DialogRunner = (program, args) => {
     if (errors.length < MOST_OUTPUT) errors += chunk
   })
   let force: ReturnType<typeof setTimeout> | null = null
+  let late: ReturnType<typeof setTimeout> | null = null
   const ended = new Promise<DialogExit>((resolve) => {
     child.once('error', (error: NodeJS.ErrnoException) => resolve({ code: null, output, errors, notStarted: error.code ?? error.message }))
-    child.once('close', (code) => resolve({ code, output, errors }))
+    child.once('exit', (code) => {
+      const settle = (): void => resolve({ code, output, errors })
+      child.once('close', settle)
+      late = setTimeout(settle, LAST_OUTPUT_WITHIN_MS)
+      late.unref()
+    })
   }).finally(() => {
     if (force) clearTimeout(force)
+    if (late) clearTimeout(late)
+    child.stdout.destroy()
+    child.stderr.destroy()
   })
   return {
     ended,
@@ -198,11 +214,14 @@ export function createFolderDialog(parts: Partial<DialogParts> = {}): FolderDial
   let isOpen = false
   /** Why this server ended the open dialog's program itself, where it did. */
   let endedBecause: string | null = null
+  /** Answers the open dialog as one that this server ended, where its program does not end when it is ended. */
+  let giveUp = (): void => undefined
 
   const endOpen = (because: string): void => {
     if (running === null) return
     endedBecause = because
     running.end()
+    setTimeout(giveUp, KILL_AFTER_MS + LAST_OUTPUT_WITHIN_MS).unref()
   }
 
   /** Tries the system's programs in their order, until one starts. */
@@ -213,14 +232,17 @@ export function createFolderDialog(parts: Partial<DialogParts> = {}): FolderDial
       endedBecause = null
       running = run(program.program, program.args)
       const bound = setTimeout(() => endOpen(`after ${Math.round(openAtMostMs / 1000)} s with no answer`), openAtMostMs)
-      const exit = await running.ended
+      const givenUp = new Promise<null>((resolve) => {
+        giveUp = () => resolve(null)
+      })
+      const exit = await Promise.race([running.ended, givenUp])
       clearTimeout(bound)
       running = null
-      if (exit.notStarted !== undefined) {
+      if (exit?.notStarted !== undefined) {
         notHere.push(`${program.name} could not be started (${exit.notStarted})`)
         continue
       }
-      if (endedBecause !== null) {
+      if (exit === null || endedBecause !== null) {
         log(`Folder dialog: ${ran}: ended by this server ${endedBecause}.`)
         return { dialog: 'closed' }
       }

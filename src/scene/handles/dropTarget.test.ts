@@ -13,7 +13,7 @@ import { nameRoom } from '../nodes/labelLayout'
 import type { NameRoom } from '../nodes/labelLayout'
 import type { Ray3 } from './axisMath'
 import { ATTACH_PX, attachmentPoint } from './attach'
-import { findLanding, findSlide, pickDropHit, pickDropTarget, rayEntry, rayExits, rayReachesNode, standingHeight } from './dropTarget'
+import { findLanding, findSlide, pickAimedHit, pickDropHit, pickDropTarget, rayEntry, rayExits, rayReachesNode, standingHeight } from './dropTarget'
 import type { DotsAsked, LandingOptions } from './dropTarget'
 
 const ROBOT = readFileSync(fileURLToPath(new URL('../../art/testing/robot.svg', import.meta.url)), 'utf8')
@@ -254,6 +254,71 @@ describe('where a dragged end lands', () => {
     expect(findLanding(doc, down(70, 20), options({ otherId: 'above' }))?.node.id).toBe('box')
     // Nor does a near miss of the other end catch its edge.
     expect(findLanding(ground(), down(40, -45), options({ otherId: 'box' }))).toBeNull()
+  })
+
+  describe('with zones let through', () => {
+    const withZones = (patch: Partial<LandingOptions> = {}): LandingOptions => options({ accept: any, ...patch })
+
+    it('a shape comes first, by everything it has: a zone under it or round it changes no landing on a shape', () => {
+      const doc = ground()
+      // On the box: its middle, its sides. Just off it. On the diamond beside it.
+      for (const [x, z] of [[0, 0], [40, -35], [40, -22], [-75, -14], [75, 5], [40, -45], [84, 10], [200, 0], [230, 10]]) {
+        const onShape = findLanding(doc, down(x, z), options())
+        expect(onShape, `at ${x}, ${z}`).not.toBeNull()
+        expect(findLanding(doc, down(x, z), withZones()), `at ${x}, ${z}`).toEqual(onShape)
+      }
+    })
+
+    it('only where no shape is found the zone takes the end: over its middle automatically, elsewhere on the frame beside the pointer', () => {
+      const doc = ground()
+      expect(findLanding(doc, down(-120, -70), withZones())).toEqual({ node: doc.nodes.zone, attachment: { side: 'auto' } })
+      // On its ground near the west frame, and just off that frame: the west side, level with the pointer.
+      for (const x of [-280, -306]) {
+        const found = findLanding(doc, down(x, -150), withZones({ snap: false }))
+        expect(found?.node.id).toBe('zone')
+        expect(found?.attachment.side).toBe('w')
+        const at = found!.attachment.side === 'auto' ? null : attachmentPoint(doc.nodes.zone, found!.attachment.side, found!.attachment.offset)
+        expect(at?.x).toBeCloseTo(-300, 0)
+        expect(at?.z).toBeCloseTo(-150, 0)
+      }
+      // Farther off the frame than the catch reaches: empty space.
+      expect(findLanding(doc, down(-330, -150), withZones())).toBeNull()
+    })
+
+    it('of zones that lie in each other the innermost under the pointer takes the end, whichever was made first', () => {
+      const inner = () => createNode({ id: 'inner', layerId: 'l', kind: 'zone', x: -200, z: -110, size: { width: 140, depth: 120 } })
+      const first = ground()
+      const last = ground()
+      first.nodes = { inner: { ...inner(), layerId: first.nodes.zone.layerId }, ...first.nodes }
+      last.nodes = { ...last.nodes, inner: { ...inner(), layerId: last.nodes.zone.layerId } }
+      for (const doc of [first, last]) {
+        expect(findLanding(doc, down(-200, -110), withZones())?.node.id).toBe('inner')
+        expect(pickDropTarget(doc, down(-200, -110), any)?.id).toBe('inner')
+      }
+    })
+
+    it('the shape at the other end still hides what is behind it: a zone under it takes nothing', () => {
+      const doc = sample()
+      expect(findLanding(doc, down(0, 0), withZones({ otherId: 'above' }))).toBeNull()
+      expect(findLanding(ground(), down(0, 0), withZones({ otherId: 'box' }))).toBeNull()
+      // Beside the box at the other end the zone is in plain view.
+      expect(findLanding(ground(), down(-120, -70), withZones({ otherId: 'box' }))?.node.id).toBe('zone')
+    })
+
+    it('a zone at the other end takes no end on its own ground, and a shape that stands in it still does', () => {
+      const doc = ground()
+      expect(findLanding(doc, down(-120, -70), withZones({ otherId: 'zone' }))).toBeNull()
+      expect(findLanding(doc, down(40, -35), withZones({ otherId: 'zone' }))?.node.id).toBe('box')
+    })
+
+    it('in the 3D view a shape seen through the foot of the near wall of its zone is still the shape', () => {
+      const doc = ground()
+      // From low in front of the zone: the ray comes in through its south side, under its top, on its way to the box.
+      const low = toward({ x: 0, y: 3, z: 1000 }, { x: 0, y: 1, z: 40 })
+      expect(pickDropTarget(doc, low, any)?.id).toBe('zone')
+      expect(pickAimedHit(doc, low, any)?.node.id).toBe('box')
+      expect(findLanding(doc, low, withZones())?.node.id).toBe('box')
+    })
   })
 
   it('goes through what the caller rules out: a zone is empty space', () => {

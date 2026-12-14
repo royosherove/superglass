@@ -174,7 +174,7 @@ describe('in the AI factory interface, a connector drawn by hand looks like what
     expect(edge.style).toEqual(look)
   })
 
-  it.each(cases.filter(([to]) => to !== 'zone'))('pulled out of a connection dot onto a %s it is %s', (to, _what, look) => {
+  it.each(cases)('pulled out of a connection dot onto a %s it is %s', (to, _what, look) => {
     const edge = pull('agent', 'e', to)
     expect(edge.target.nodeId).toBe(to)
     expect(edge.style).toEqual(look)
@@ -460,7 +460,7 @@ describe('in the AI factory interface, a connector made by hand carries data whe
     expectDataFlow(edge, carries)
   })
 
-  it.each(drawn.filter(([, to]) => to !== 'zone'))('pulled out of a connection dot onto a shape, %s', (_what, to, role, carries) => {
+  it.each(drawn)('pulled out of a connection dot onto a shape, %s', (_what, to, role, carries) => {
     const edge = pull('agent', 'e', to)
     expect(defaultLinkRole(doc(), edge)).toBe(role)
     expectDataFlow(edge, carries)
@@ -883,7 +883,8 @@ describe('in the Basic interface, a connector drawn by hand is as it always was'
     const clicked = clickDot(from, 's')
     expectDataFlow(clicked, true)
     expect(clicked.style).toEqual(DEFAULT_EDGE_STYLE)
-    const pulled = pullOut(from, 'e', [centre(from).x + 200, centre(from).z - 200])
+    // Up and to the right of each of them the layer is empty: clear of the zone, which would take the connector.
+    const pulled = pullOut(from, 'e', [centre(from).x + 200, centre(from).z - 150])
     expectDataFlow(pulled, true)
     expect(pulled.style).toEqual(DEFAULT_EDGE_STYLE)
   })

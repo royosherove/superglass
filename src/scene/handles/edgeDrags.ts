@@ -2,14 +2,14 @@ import type { ThreeEvent } from '@react-three/fiber'
 import { isCompassSide } from '../../geometry/outline'
 import { getRoutes, ROUTE_METRICS } from '../../geometry/routing'
 import { edgeAttachY, snap } from '../../model/geometry'
-import type { ArchDocument, EdgeEnd, ID, NodeItem, Vec2, Vec3 } from '../../model/types'
+import type { ArchDocument, EdgeEnd, ID, Vec2, Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
-import { isLayerInert, isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { routeWith } from '../../ui/connectors/handling/loops'
 import { bridge, worldToScreen } from '../bridge'
 import { endCarry, landCarried } from '../interaction/carry'
 import { rayToPolyline } from '../interaction/pick'
+import { takesEndFrom } from '../interaction/takesEnd'
 import { nameRoom } from '../nodes/labelLayout'
 import { hiddenOnStage } from '../stage/sheets/floorView'
 import { attachmentPoint, endFor, sameEnd } from './attach'
@@ -18,14 +18,13 @@ import type { Ray3 } from './axisMath'
 import { giveBackBesideEnd, movedEndSays, sameWaypoints, writeBends } from './bendRemoval'
 import { beginHandleDrag } from './drag'
 import type { DragInput } from './drag'
-import { findSlide, pickDropHit } from './dropTarget'
+import { findSlide, pickAimedHit } from './dropTarget'
 import type { Landing } from './dropTarget'
 import { useHandleState } from './handleStore'
 import type { BendInHand } from './handleStore'
 import { PLANE_BLIND_SINE } from './metrics'
 import { pixelScale, planePoint, rayAt, snapStep } from './pointer'
 import { sightLine } from './screenSpace'
-import { layerResponds } from './targets'
 import {
   allOnLine,
   insertIndexAt,
@@ -133,13 +132,11 @@ export function startEndDrag(e: ThreeEvent<PointerEvent>, edgeId: ID, end: 'sour
   const pickedUpAt = end === 'source' ? route.points[0] : route.points[route.points.length - 1]
   const own = doc.nodes[original.nodeId]
 
-  // Zones are backdrops: a drop inside one is a drop on empty space (they are connected with the Connect tool),
-  // which is also how dragging a new connector from a connection dot treats them. Shapes on a layer that does
-  // not react (hidden, locked, out of focus, ghosted by the dive) and shapes that "show only" has taken off the
-  // stage are not there at all: the end goes through them to whatever is behind, so it can be dropped on the
-  // layer the camera has dived to.
-  const accepts = (d: ArchDocument, n: NodeItem) =>
-    n.kind !== 'zone' && layerResponds(d, isLayerInert, n.layerId) && isNodeShown(n.id)
+  // A zone takes the end as a shape does, after every shape that is no zone; the zone that the shape at the
+  // other end stands in is empty space, which is also how a new connector pulled out of a connection dot treats
+  // it (`takesEndFrom`). Shapes on a layer that does not react (hidden, locked, out of focus, ghosted by the
+  // dive) and shapes that "show only" has taken off the stage are not there at all: the end goes through them
+  // to whatever is behind, so it can be dropped on the layer the camera has dived to.
 
   // The handle is taken hold of anywhere within its reach, and it is the handle that is put somewhere: the
   // pointer keeps its place on it, so the end does not jump to the pointer when the drag starts.
@@ -172,7 +169,7 @@ export function startEndDrag(e: ThreeEvent<PointerEvent>, edgeId: ID, end: 'sour
   // wall (`findSlide`); `wall` is the side that wall belongs to, null for an end in plain view.
   const homeRay = rayAt(home.x, home.y)
   const behind =
-    own && homeRay && original.nodeId !== otherId && accepts(doc, own)
+    own && homeRay && original.nodeId !== otherId && takesEndFrom(doc, otherId)(own)
       ? findSlide(doc, homeRay, own, pickedUpAt.y, { snap: false, scaleAt: pixelScale })
       : null
   const wall =
@@ -200,7 +197,7 @@ export function startEndDrag(e: ThreeEvent<PointerEvent>, edgeId: ID, end: 'sour
       const ray = rayAt(x, y)
       if (!ray) return
       const now = useDoc.getState().doc
-      const accept = (n: NodeItem) => accepts(now, n)
+      const accept = takesEndFrom(now, otherId)
       let found: Landing | null = null
       // Back where it was picked up, the end is where it was: nobody puts a handle down on the very same pixel.
       const back = Math.hypot(x - home.x, y - home.y) <= HOME_PX
@@ -212,14 +209,14 @@ export function startEndDrag(e: ThreeEvent<PointerEvent>, edgeId: ID, end: 'sour
         // Its own wall at the back, unless another shape stands in front of it where the pointer is: that one
         // is what is pointed at.
         let slid: Landing | null = null
-        if (mine && wall && (pickDropHit(now, ray, accept)?.node.id ?? mine.id) === mine.id) {
+        if (mine && wall && (pickAimedHit(now, ray, accept)?.node.id ?? mine.id) === mine.id) {
           const along = findSlide(now, ray, mine, pickedUpAt.y, { ...how, current: { nodeId: mine.id, side: wall } })
           if (along?.attachment.side === wall) slid = along
         }
         found = landCarried(now, ray, { x, y }, { accept, otherId, current: landing ?? original, ...how }, slid)
       }
       landing = found && !sameSpot(found) ? endFor(found.node, found.attachment) : null
-      goesBack = back || found ? null : pickDropHit(now, ray, accept)?.node.id === otherId ? 'otherEnd' : 'noShape'
+      goesBack = back || found ? null : pickAimedHit(now, ray, accept)?.node.id === otherId ? 'otherEnd' : 'noShape'
       const attach = landing ?? original
       // The connector as it will be if the end is let go now: its end there, without the bend points beside it
       // that would make the line loop back on itself (rule D).

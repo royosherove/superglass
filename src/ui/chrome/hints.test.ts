@@ -323,6 +323,30 @@ describe('contextHint', () => {
     })
   })
 
+  describe('a connector that is dragged from a dot over a zone that takes it', () => {
+    const over = (pulledOntoZone: string, patch: Partial<HintContext> = {}) => contextHint(ctx({ gesture: 'connect', firstTakesLoop: true, pulledOntoZone, ...patch }))
+
+    it('names the zone that a release connects to, in one sentence, in both views', () => {
+      expect(over('Team')).toBe('Release to connect to "Team". Esc cancels.')
+      expect(over('Team', { viewMode: '3d' })).toBe(over('Team', { viewMode: '2d' }))
+    })
+
+    it('is 120 letters at the most with the longest name, which is cut', () => {
+      const long = over('The whole platform team of the second floor and their guests')
+      expect(long).toBe('Release to connect to "The whole platform team…". Esc cancels.')
+      expect(long.length).toBeLessThanOrEqual(120)
+    })
+
+    it('says "this zone" of a zone with no name', () => {
+      expect(over('')).toBe('Release to connect to this zone. Esc cancels.')
+      expect(over('  ')).toBe('Release to connect to this zone. Esc cancels.')
+    })
+
+    it('leaves the sentence of the Connect tool as it is, over a zone too', () => {
+      expect(over('Team', { tool: 'connect' })).toBe(contextHint(ctx({ tool: 'connect', gesture: 'connect', firstTakesLoop: true })))
+    })
+  })
+
   describe('the Connect tool after its first click', () => {
     const waits = (firstTakesLoop?: boolean) => contextHint(ctx({ tool: 'connect', gesture: 'connect', firstTakesLoop }))
     const WITH_THE_LOOP = 'Release on, or click, the shape to connect to. Click the same shape again to connect it to itself. Esc cancels.'

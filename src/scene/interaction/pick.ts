@@ -2,6 +2,7 @@ import { pointInOutline } from '../../geometry/outline'
 import { nodeBaseY, unrotateLocal } from '../../model/geometry'
 import { visibleNodes } from '../../model/layers'
 import type { ArchDocument, ID, NodeItem, Vec2, Vec3 } from '../../model/types'
+import { innerOfZones, shapeBeforeZone } from '../handles/underPointer'
 import { nameRoom } from '../nodes/labelLayout'
 import { floorAlong } from '../stage/sheets/solid'
 import { outlineOf, standingHeight } from './footprint'
@@ -129,27 +130,28 @@ export function rayToPolyline(ray: Ray3, points: readonly Vec3[]): Approach | nu
 
 /**
  * The shape a connection would land on: the nearest one along the ray among those `accept` lets through.
- * A zone only counts when no ordinary shape is under the pointer: zones are see-through backdrops, and the
- * shape visible through one is what is being aimed at (the same rule the connector end handles follow).
+ * A zone only counts when no ordinary shape is under the pointer, and of zones that lie in each other the
+ * innermost: zones are see-through backdrops, and the shape visible through one is what is being aimed at
+ * (handles/underPointer.ts says the rule, and the connector end handles follow it too).
  */
 export function pickNode(doc: ArchDocument, ray: Ray3, accept: (node: NodeItem) => boolean): NodeItem | null {
-  let best: NodeItem | null = null
-  let bestT = Infinity
   // What lies behind a layer's solid sheet cannot be seen, so it is not aimed at (null with no such sheet).
   const floor = floorAlong(doc, ray)
-  for (const node of visibleNodes(doc)) {
-    if (!accept(node)) continue
-    const t = rayHitsNode(ray, node, nodeBaseY(doc, node))
-    if (t === null || (floor !== null && t > floor)) continue
-    const bestIsZone = best?.kind === 'zone'
-    const isZone = node.kind === 'zone'
-    // Among equals the nearer wins, and on a tie the later one (drawn on top).
-    if (best === null || (bestIsZone && !isZone) || (bestIsZone === isZone && t <= bestT)) {
-      best = node
-      bestT = t
+  return shapeBeforeZone((among) => {
+    let best: NodeItem | null = null
+    let bestT = Infinity
+    for (const node of visibleNodes(doc)) {
+      if (!among(node) || !accept(node)) continue
+      const t = rayHitsNode(ray, node, nodeBaseY(doc, node))
+      if (t === null || (floor !== null && t > floor)) continue
+      // Among equals the nearer wins, and on a tie the later one (drawn on top).
+      if (best === null || (innerOfZones(doc, node, best) ?? t <= bestT)) {
+        best = node
+        bestT = t
+      }
     }
-  }
-  return best
+    return best
+  })
 }
 
 /**

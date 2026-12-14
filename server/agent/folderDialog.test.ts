@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createFolderDialog, dialogPrograms, dialogRefusal, OPEN_AT_MOST_MS, runDialogProgram } from './folderDialog'
+import { createFolderDialog, dialogPrograms, dialogRefusal, LAST_OUTPUT_WITHIN_MS, OPEN_AT_MOST_MS, runDialogProgram } from './folderDialog'
+import { KILL_AFTER_MS } from './process'
 import { standInRunner } from './folderDialogStandIn'
 import type { Started } from './folderDialogStandIn'
+import type { DialogAnswer, DialogRunner } from './folderDialog'
 
 /**
  * The computer's own folder dialog (./folderDialog.ts), with a stand-in in place of every program
@@ -9,16 +11,48 @@ import type { Started } from './folderDialogStandIn'
  * very Node with a script of their own.
  */
 
-/** A dialog on a system, with the stand-in runner's starts and the log's lines kept. */
-function dialogOn(platform: NodeJS.Platform, env: NodeJS.ProcessEnv = {}) {
+/** A dialog on a system, with the stand-in runner's starts and the log's lines kept. Where its programs are `deaf`, none ends when the server ends it. */
+function dialogOn(platform: NodeJS.Platform, env: NodeJS.ProcessEnv = {}, deaf = false) {
   const starts: Started[] = []
   const lines: string[] = []
-  return { starts, lines, dialog: createFolderDialog({ platform, env, run: standInRunner(starts), log: (line) => lines.push(line) }) }
+  return { starts, lines, dialog: createFolderDialog({ platform, env, run: standInRunner(starts, { deaf }), log: (line) => lines.push(line) }) }
 }
+
+/** How long after the server ended a dialog's program the dialog is answered at the latest, whether or not the program ended. */
+const GIVEN_UP_AFTER_MS = KILL_AFTER_MS + LAST_OUTPUT_WITHIN_MS
 
 const SCREEN = { DISPLAY: ':0' }
 const PROMPT = 'Choose the folder the agent works in'
 const whole = (programs: ReturnType<typeof dialogPrograms>): string[][] => programs.map(({ program, args }) => [program, ...args])
+
+/** How long what a stand-in program leaves behind keeps the program's outputs open, before it ends by itself. */
+const HOLDS_MS = 15_000
+/** A case that starts such a program may take this long: on a runner that waits for the outputs it fails by its ratio, not by its time. */
+const HOLDER_CASE_MS = 2 * HOLDS_MS
+
+/**
+ * The script of a stand-in program that leaves something behind: it starts this very Node once more, which
+ * keeps the program's output and error output open for `HOLDS_MS` and then ends by itself, and writes a folder
+ * and a word as an error. Then it ends with 0 at once; where it `stays`, only when it is ended, or by itself
+ * after `HOLDS_MS`.
+ */
+const leavesAHolder = (stays = false): string =>
+  [
+    `require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => undefined, ${HOLDS_MS})'], { stdio: ['ignore', 'inherit', 'inherit'] }).unref()`,
+    `process.stdout.write('/work/shop\\n')`,
+    `process.stderr.write('said')`,
+    stays ? `setTimeout(() => undefined, ${HOLDS_MS})` : '',
+  ].join('\n')
+
+/** The answer came long before what holds the outputs ended: that lives many times longer than the answer took. */
+const expectAnsweredWhileHeld = (askedAt: number): void => expect(HOLDS_MS / (Date.now() - askedAt)).toBeGreaterThan(3)
+
+/** A dialog whose every program is this very Node with the next of the scripts (none left: one that writes nothing and ends with 0), and the log's lines kept. */
+function dialogOfScripts(scripts: string[], openAtMostMs = OPEN_AT_MOST_MS) {
+  const lines: string[] = []
+  const run: DialogRunner = () => runDialogProgram(process.execPath, ['-e', scripts.shift() ?? ''])
+  return { lines, dialog: createFolderDialog({ platform: 'linux', env: SCREEN, run, log: (line) => lines.push(line), openAtMostMs }) }
+}
 
 afterEach(() => {
   vi.useRealTimers()
@@ -173,6 +207,66 @@ describe('the bounds of the dialog', () => {
     expect(lines).toEqual(['Folder dialog: ran osascript (2 fixed arguments): ended by this server when nobody waited for it any more.'])
   })
 
+  it('a dialog whose program has ended is answered, and another may open, while something that the program started still holds its outputs', async () => {
+    const { dialog, lines } = dialogOfScripts([leavesAHolder()])
+    const askedAt = Date.now()
+    expect(await dialog.open()).toEqual({ dialog: 'chosen', folder: '/work/shop' })
+    expectAnsweredWhileHeld(askedAt)
+    expect(lines).toEqual(['Folder dialog: ran zenity (3 fixed arguments): exit code 0, a folder was chosen.'])
+    const again = dialog.open()
+    expect(again).not.toBeNull()
+    expect(await again).toEqual({ dialog: 'closed' })
+  }, HOLDER_CASE_MS)
+
+  it('a dialog that the server ends is answered "closed", and another may open, while something that its program started still holds its outputs', async () => {
+    const { dialog, lines } = dialogOfScripts([leavesAHolder(true)], 600)
+    const askedAt = Date.now()
+    expect(await dialog.open()).toEqual({ dialog: 'closed' })
+    expectAnsweredWhileHeld(askedAt)
+    expect(lines).toEqual(['Folder dialog: ran zenity (3 fixed arguments): ended by this server after 1 s with no answer.'])
+    const again = dialog.open()
+    expect(again).not.toBeNull()
+    expect(await again).toEqual({ dialog: 'closed' })
+  }, HOLDER_CASE_MS)
+
+  it('a dialog whose program does not end when the server ends it is answered "closed" a fixed time later, and not a moment before, and then another may open', async () => {
+    vi.useFakeTimers()
+    const { dialog, starts, lines } = dialogOn('darwin', {}, true)
+    let answer: DialogAnswer | undefined
+    void dialog.open()?.then((came) => {
+      answer = came
+    })
+    await vi.advanceTimersByTimeAsync(OPEN_AT_MOST_MS)
+    expect(starts[0].endedByServer).toBe(true)
+    await vi.advanceTimersByTimeAsync(GIVEN_UP_AFTER_MS - 1)
+    expect(answer).toBeUndefined()
+    expect(dialog.open()).toBeNull()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(answer).toEqual({ dialog: 'closed' })
+    expect(lines).toEqual(['Folder dialog: ran osascript (2 fixed arguments): ended by this server after 300 s with no answer.'])
+    expect(dialog.open()).not.toBeNull()
+  })
+
+  it('a program that ends long after the server gave it up changes nothing of the dialog that is open by then', async () => {
+    vi.useFakeTimers()
+    const { dialog, starts, lines } = dialogOn('darwin', {}, true)
+    void dialog.open()
+    dialog.close()
+    await vi.advanceTimersByTimeAsync(GIVEN_UP_AFTER_MS)
+    const nobodyWaited = 'Folder dialog: ran osascript (2 fixed arguments): ended by this server when nobody waited for it any more.'
+    expect(lines).toEqual([nobodyWaited])
+    const next = dialog.open()
+    expect(next).not.toBeNull()
+    starts[0].finish({ output: '/Users/you/late/\n' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(lines).toEqual([nobodyWaited])
+    dialog.close()
+    expect(starts[1].endedByServer).toBe(true)
+    starts[1].finish({ code: null })
+    expect(await next).toEqual({ dialog: 'closed' })
+    expect(lines).toEqual([nobodyWaited, nobodyWaited])
+  })
+
   it('closing with no dialog open does nothing', () => {
     const { dialog, starts } = dialogOn('darwin')
     dialog.close()
@@ -227,6 +321,12 @@ describe('the runner of the system\'s program', () => {
   it('says that a program is not on this computer', async () => {
     expect(await runDialogProgram('arch3d-no-such-dialog-program', []).ended).toMatchObject({ code: null, notStarted: 'ENOENT' })
   })
+
+  it('hands on what a program wrote and how it ended once the program has ended, while something that it started still holds its outputs', async () => {
+    const askedAt = Date.now()
+    expect(await runDialogProgram(process.execPath, ['-e', leavesAHolder()]).ended).toEqual({ code: 0, output: '/work/shop\n', errors: 'said' })
+    expectAnsweredWhileHeld(askedAt)
+  }, HOLDER_CASE_MS)
 
   it('ends a program that it is asked to end', async () => {
     const running = runDialogProgram(process.execPath, ['-e', 'setInterval(() => undefined, 1000)'])

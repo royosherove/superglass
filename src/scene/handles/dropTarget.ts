@@ -13,6 +13,7 @@ import { ATTACH_PX, attachmentAtLocal, attachmentOnSide } from './attach'
 import type { Attachment } from './attach'
 import type { Ray3 } from './axisMath'
 import { SLIDE_REACH_PX } from './metrics'
+import { innerOfZones, shapeBeforeZone } from './underPointer'
 
 /**
  * Which shape a connector end would land on if dropped where the pointer is, and where on it. Pure: works on the
@@ -164,21 +165,35 @@ export interface DropHit {
   local: Vec2
 }
 
-/** The nearest shape along the ray among those `accept` lets through, with where the ray enters it; or null. */
+/**
+ * The nearest shape along the ray among those `accept` lets through, with where the ray enters it; or null.
+ * Of two zones that lie in each other the inner one, however near the outer is.
+ */
 export function pickDropHit(doc: ArchDocument, ray: Ray3, accept: (node: NodeItem) => boolean): DropHit | null {
   let best: DropHit | null = null
   // No further than a layer's solid sheet, when the ray meets one: what lies behind it cannot be seen, so nothing lands on it.
-  let bestT = floorAlong(doc, ray) ?? Infinity
+  const floor = floorAlong(doc, ray) ?? Infinity
+  let bestT = floor
   for (const node of visibleNodes(doc)) {
     if (!accept(node)) continue
     const entry = rayEntry(ray, node, nodeBaseY(doc, node))
+    if (entry === null || entry.t > floor) continue
     // On a tie the later shape wins: it is drawn on top.
-    if (entry !== null && entry.t <= bestT) {
+    if ((best && innerOfZones(doc, node, best.node)) ?? entry.t <= bestT) {
       best = { node, local: entry.local }
       bestT = entry.t
     }
   }
   return best
+}
+
+/**
+ * What an end is aimed at: `pickDropHit` by the rule of what is under the pointer (underPointer.ts). A shape
+ * that is no zone comes before any zone, also where the ray comes into the zone first, as through its near wall
+ * in the 3D view.
+ */
+export function pickAimedHit(doc: ArchDocument, ray: Ray3, accept: (node: NodeItem) => boolean): DropHit | null {
+  return shapeBeforeZone((among) => pickDropHit(doc, ray, (node) => among(node) && accept(node)))
 }
 
 /** The shape a drop would land on: the nearest one along the ray among those `accept` lets through, or null. */
@@ -199,7 +214,10 @@ export interface Landing {
 }
 
 export interface LandingOptions {
-  /** Shapes an end may attach to at all (not zones, not on a layer that does not respond, not hidden). */
+  /**
+   * Shapes an end may attach to at all (not on a layer that does not respond, not hidden). A zone that is let
+   * through has its turn after every shape that is no zone (`findLanding`).
+   */
   accept: (node: NodeItem) => boolean
   /**
    * The shape at the connector's other end. Never a target (a connector cannot run from a shape to itself), but
@@ -309,8 +327,21 @@ function nearestOnOutline(outline: readonly Vec2[], p: Vec2): Vec2 {
  * it is with no dots up: a drop just outside a neighbour, under its name or on a dot of it lands there. Over
  * the MIDDLE of another shape that shape has the end, whatever dot is drawn there: the middle is the shape as
  * a whole, and where a quick drop goes.
+ *
+ * A zone is a backdrop, so all of this is asked of the shapes that are no zones first, and only where they
+ * give no landing of the zones: on its frame, its title or its empty ground a zone takes the end as a shape
+ * does, and of zones that lie in each other the innermost (underPointer.ts). A shape under the pointer that
+ * takes no end, the one at the other end, still hides the zone behind it.
  */
 export function findLanding(doc: ArchDocument, ray: Ray3, options: LandingOptions): Landing | null {
+  return shapeBeforeZone((among, inFront) => {
+    if (pickDropHit(doc, ray, (node) => inFront(node) && options.accept(node))) return null
+    return landingAmong(doc, ray, { ...options, accept: (node) => among(node) && options.accept(node) })
+  })
+}
+
+/** `findLanding` among the shapes that `options.accept` lets through, all of one turn. */
+function landingAmong(doc: ArchDocument, ray: Ray3, options: LandingOptions): Landing | null {
   const dots = options.snap ? options.dots : undefined
   if (!dots) return landingOnShape(doc, ray, options)
   const takesEnd = (node: NodeItem): boolean => node.id !== options.otherId && options.accept(node)

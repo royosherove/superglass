@@ -15,8 +15,11 @@ export interface Started {
   finish: (exit?: Partial<DialogExit>) => void
 }
 
-/** A runner that starts nothing: every start is kept in `starts`, in the order they came. */
-export function standInRunner(starts: Started[]): DialogRunner {
+/**
+ * A runner that starts nothing: every start is kept in `starts`, in the order they came. Where it is `deaf`, a
+ * program that the server ends does not end: it ends only when the case says how.
+ */
+export function standInRunner(starts: Started[], { deaf = false } = {}): DialogRunner {
   return (program, args) => {
     let settle: (exit: DialogExit) => void = () => undefined
     const ended = new Promise<DialogExit>((resolve) => {
@@ -28,7 +31,7 @@ export function standInRunner(starts: Started[]): DialogRunner {
       ended,
       end: () => {
         start.endedByServer = true
-        start.finish({ code: null })
+        if (!deaf) start.finish({ code: null })
       },
     }
   }

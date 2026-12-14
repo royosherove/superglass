@@ -14,3 +14,15 @@ export function useFirstTakesLoop(): boolean | undefined {
     return first && takesLoop(first)
   })
 }
+
+/**
+ * The name of the zone that the connection being drawn would end on if it were let go now; undefined over a
+ * shape that is no zone, over empty space and while no connection is drawn.
+ */
+export function useZoneAimedAt(): string | undefined {
+  const targetId = useVisuals((s) => s.connection?.targetId)
+  return useDoc((s) => {
+    const target = targetId ? s.doc.nodes[targetId] : undefined
+    return target?.kind === 'zone' ? target.label : undefined
+  })
+}

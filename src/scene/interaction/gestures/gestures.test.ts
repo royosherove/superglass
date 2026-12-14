@@ -5,6 +5,7 @@ import { registerShapeTheme } from '../../../art'
 import { getRoutes } from '../../../geometry/routing'
 import { createDocument, createEdge, createLayer, createNode } from '../../../model/defaults'
 import type { NewNodeInput } from '../../../model/defaults'
+import { zoneOfNode } from '../../../model/factory'
 import type { ArchDocument, ID } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
@@ -12,6 +13,7 @@ import { bridge } from '../../bridge'
 import { resetDive, stepDive } from '../../layerDive'
 import { nameRoom } from '../../nodes/labelLayout'
 import { keepArmed } from '../armed'
+import { attachmentPoint } from '../../handles/attach'
 import { connectToItself, previewNode } from '../create'
 import { DOT_SIDES } from '../dots'
 import type { DotSide } from '../dots'
@@ -1035,15 +1037,101 @@ describe('connecting from a dot', () => {
     expect(waitingPull()).toBeNull()
   })
 
-  it('a zone is not a target: a drop inside one is a drop on empty space', () => {
-    load([...ROW, { id: 'zone', kind: 'zone', x: 300, z: 400, size: { width: 400, depth: 300 } }])
-    const g = from('s')
-    g.move(at(300, 400))
-    expect(useVisuals.getState().connection?.targetId).toBeNull()
-    g.release(at(300, 400))
-    sameAgain()
-    expect(doc().nodes[selected()[0]].position).toEqual({ x: 300, z: 400 })
-    expect(Object.keys(doc().nodes)).toHaveLength(5)
+  describe('onto a zone', () => {
+    /** The row of boxes, a zone below them and a small box that stands in it, clear of its middle. */
+    const ZONE: NodeSpec = { id: 'zone', kind: 'zone', x: 300, z: 400, size: { width: 400, depth: 300 } }
+    const IN_ZONE: NodeSpec = { id: 'in', x: 420, z: 490, size: { width: 80, depth: 60 } }
+    beforeEach(() => load([...ROW, ZONE, IN_ZONE]))
+    const made = () => Object.values(doc().edges)
+    const target = () => useVisuals.getState().connection?.targetId
+
+    it('let go over the middle of a zone it ends on the zone, attached automatically: one undo step, the connector in hand, no list of shapes', () => {
+      const g = from('s')
+      g.move(at(300, 400))
+      expect(target()).toBe('zone')
+      g.release(at(300, 400))
+      expect(made()).toHaveLength(1)
+      expect(made()[0]).toMatchObject({ source: { nodeId: 'a', side: 's' }, target: { nodeId: 'zone', side: 'auto' } })
+      expect(useUI.getState().selection.edgeIds).toEqual([made()[0].id])
+      expect(waitingPull()).toBeNull()
+      expect(Object.keys(doc().nodes)).toHaveLength(5)
+      expect(history()).toBe(1)
+      useDoc.getState().undo()
+      expect(made()).toEqual([])
+    })
+
+    it.each([
+      ['on its ground near the west frame', 112, 430, 'w', { x: 100, z: 430 }],
+      ['on its title, in from its north-west corner', 170, 262, 'n', { x: 170, z: 250 }],
+      ['just off its south frame', 260, 558, 's', { x: 260, z: 550 }],
+    ] as const)('let go %s it stands on the frame beside the pointer, on that side at that place', (_where, x, y, side, place) => {
+      const g = from('s')
+      g.move(at(x, y, { mod: true }))
+      expect(target()).toBe('zone')
+      g.release(at(x, y, { mod: true }))
+      const end = made()[0].target
+      expect(end).toMatchObject({ nodeId: 'zone', side })
+      const stands = attachmentPoint(doc().nodes.zone, side, end.offset ?? 0)
+      expect(stands.x).toBeCloseTo(place.x, 0)
+      expect(stands.z).toBeCloseTo(place.z, 0)
+    })
+
+    it('let go on a shape that stands in the zone it ends on that shape, and no connector goes to the zone', () => {
+      const g = from('s')
+      g.move(at(420, 490))
+      expect(target()).toBe('in')
+      g.release(at(420, 490))
+      expect(made().map((edge) => edge.target.nodeId)).toEqual(['in'])
+    })
+
+    it('what wears the look of the target is what a release takes: the zone on its ground, the shape on the shape, never one for the other', () => {
+      for (const [x, y, takes] of [[300, 400, 'zone'], [420, 490, 'in'], [380, 470, 'in'], [330, 430, 'zone']] as const) {
+        load([...ROW, ZONE, IN_ZONE])
+        const g = from('s')
+        g.move(at(x, y))
+        expect([target(), useVisuals.getState().carriedTo?.nodeId], `at ${x}, ${y}`).toEqual([takes, takes])
+        g.release(at(x, y))
+        expect(made().map((edge) => edge.target.nodeId), `at ${x}, ${y}`).toEqual([takes])
+      }
+    })
+
+    it('from a dot of a shape that stands in a zone, the ground of that zone and of a zone round it is empty space: the list of shapes opens, and the chosen shape lands in the zone, joined', () => {
+      load([...ROW, { id: 'round', kind: 'zone', x: 300, z: 400, size: { width: 700, depth: 500 } }, ZONE, IN_ZONE])
+      for (const [x, y, zone] of [[250, 330, 'zone'], [40, 400, 'round']] as const) {
+        const g = createConnectGesture(press(470, 490), { nodeId: 'in', side: 'e' })
+        g.move(at(x, y))
+        expect(target()).toBeNull()
+        g.release(at(x, y))
+        expect(made().filter((edge) => edge.target.nodeId === zone || edge.target.nodeId === 'round')).toEqual([])
+        expect(waitingPull()).toMatchObject({ sourceId: 'in', side: 'e' })
+        const id = sameAgain()!
+        expect(zoneOfNode(doc(), doc().nodes[id])?.id).toBe(zone)
+        expect(made().some((edge) => edge.source.nodeId === 'in' && edge.target.nodeId === id)).toBe(true)
+      }
+    })
+
+    it('out of a dot of a zone it ends on a zone beside it and on a zone that stands in it; the zone it stands in is empty space, and back on itself it makes nothing', () => {
+      const zones: NodeSpec[] = [
+        { id: 'round', kind: 'zone', x: 0, z: 0, size: { width: 1200, depth: 900 } },
+        { id: 'first', kind: 'zone', x: 0, z: 0, size: { width: 400, depth: 300 } },
+        { id: 'within', kind: 'zone', x: 100, z: 60, size: { width: 120, depth: 100 } },
+        { id: 'beside', kind: 'zone', x: 420, z: 0, size: { width: 200, depth: 200 } },
+      ]
+      const lands = (x: number, y: number): string | undefined => {
+        load(zones)
+        const g = createConnectGesture(press(214, 0), { nodeId: 'first', side: 'e' })
+        g.move(at(300, 200))
+        g.move(at(x, y))
+        g.release(at(x, y))
+        return made()[0]?.target.nodeId
+      }
+      expect(lands(420, 0)).toBe('beside')
+      expect(lands(100, 60)).toBe('within')
+      expect(lands(-100, -60)).toBeUndefined()
+      expect(waitingPull()).toBeNull()
+      expect(lands(0, -350)).toBeUndefined()
+      expect(waitingPull()).toMatchObject({ sourceId: 'first', side: 'e' })
+    })
   })
 
   it('reaches shapes on other layers, but not content that does not react', () => {
@@ -1089,6 +1177,14 @@ describe('a pull out of a dot is counted, for the sentence that teaches the dots
     const g = from('e')
     g.move(at(300, 10))
     g.release(at(300, 10))
+    expect(dotWasPulled).toHaveBeenCalledTimes(1)
+  })
+
+  it('a drag let go on a zone counts once', () => {
+    load([...ROW, { id: 'zone', kind: 'zone', x: 300, z: 400, size: { width: 400, depth: 300 } }])
+    const g = from('s')
+    g.move(at(300, 400))
+    g.release(at(300, 400))
     expect(dotWasPulled).toHaveBeenCalledTimes(1)
   })
 
@@ -1370,6 +1466,26 @@ describe('the Connect tool', () => {
     g.move(at(300, 400))
     g.release(at(300, 400))
     expect(Object.values(doc().edges).some((e) => e.target.nodeId === 'zone')).toBe(true)
+  })
+
+  it('of zones that lie in each other it connects to the inner one under the pointer, whichever was made first', () => {
+    const outer: NodeSpec = { id: 'outer', kind: 'zone', x: 300, z: 400, size: { width: 500, depth: 400 } }
+    const inner: NodeSpec = { id: 'inner', kind: 'zone', x: 300, z: 400, size: { width: 200, depth: 150 } }
+    for (const zones of [[outer, inner], [inner, outer]]) {
+      load([...ROW, ...zones])
+      const g = start()
+      g.move(at(300, 400))
+      g.release(at(300, 400))
+      expect(Object.values(doc().edges).map((edge) => edge.target.nodeId)).toEqual(['inner'])
+    }
+  })
+
+  it('from a shape onto the zone it stands in it still connects: the tool looks through no zone', () => {
+    load([{ id: 'zone', kind: 'zone', x: 0, z: 0, size: { width: 600, depth: 400 } }, { id: 'a', x: 0, z: 0 }])
+    const g = start()
+    g.move(at(-250, -150))
+    g.release(at(-250, -150))
+    expect(Object.values(doc().edges).map((edge) => [edge.source.nodeId, edge.target.nodeId])).toEqual([['a', 'zone']])
   })
 
   it('looks through a shape on an inert layer to the one underneath', () => {

@@ -165,6 +165,22 @@ describe('pickNode', () => {
     expect(pickNode(doc, down(0, 0), (n) => n.id !== 'box')?.id).toBe('upZone')
   })
 
+  it('of zones that lie in each other takes the innermost under the pointer, whichever was made first', () => {
+    const outer = { id: 'outer', kind: 'zone', x: 0, z: 0, size: { width: 800, depth: 600 } } as const
+    const inner = { id: 'inner', kind: 'zone', x: 100, z: 50, size: { width: 300, depth: 200 } } as const
+    for (const nested of [docWith([outer, inner]), docWith([inner, outer])]) {
+      expect(pickNode(nested, down(100, 50), any)?.id).toBe('inner')
+      // Beside the inner zone, on the ground of the outer one alone.
+      expect(pickNode(nested, down(-300, -200), any)?.id).toBe('outer')
+    }
+  })
+
+  it('takes a shape seen through the foot of the near wall of its zone: a zone is met as low as it is stored', () => {
+    // From low in front of the zone: the ray comes in through its south side, under its top, on its way to the box.
+    const low = ray({ x: 0, y: 3, z: 1000 }, { x: 0, y: 1, z: 40 })
+    expect(pickNode(doc, low, (n) => n.layerId === 'base')?.id).toBe('box')
+  })
+
   it('ignores hidden layers and what the filter rejects', () => {
     const hidden: ArchDocument = { ...doc, layers: doc.layers.map((l) => (l.id === 'upper' ? { ...l, visible: false } : l)) }
     expect(pickNode(hidden, down(300, 300), any)?.id).toBe('tall')

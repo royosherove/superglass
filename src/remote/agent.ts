@@ -43,6 +43,8 @@ export interface AgentHarness {
   efforts?: AgentOption[]
   /** One sentence from the server on what it is given in a folder of the person's, when its recipe says one. */
   folderNote?: string
+  /** Whether the server starts its program in the folder that a turn names. Absent where the server does not say it (an older server). */
+  inFolder?: boolean
   /** True when a turn may ask the server to give it some of the web (docs/agent.md, "The web"). */
   web?: true
   /** One sentence from the server for a person who sends it a picture, where the chat cannot show whether it looked. */
@@ -449,6 +451,7 @@ export function parseHarnessList(body: unknown): AgentHarnessList {
     if (efforts) harness.efforts = efforts
     const folderNote = text(entry.folderNote)
     if (folderNote) harness.folderNote = folderNote
+    if (typeof entry.inFolder === 'boolean') harness.inFolder = entry.inFolder
     if (entry.web === true) harness.web = true
     const pictureNote = text(entry.pictureNote)
     if (pictureNote) harness.pictureNote = pictureNote

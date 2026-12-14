@@ -7,7 +7,9 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { startServer } from '../app'
 import type { RunningServer } from '../app'
+import { homeFolders, startFolder } from './folder'
 import { becomesProgram, NODE_OPTIONS_CARRIED } from './folderRule'
+import { loadConfig } from './harnesses'
 import { SCRATCH_PREFIX } from './index'
 
 /**
@@ -721,6 +723,35 @@ describe('GET /api/agent/harnesses', () => {
     // Nothing of where anything is leaves the server: no folder of this file's, not the server's own.
     const whole = JSON.stringify(body)
     for (const folder of [root, tmpdir(), SCRATCH_PREFIX]) expect(whole).not.toContain(folder)
+  })
+
+  /** What the list says of each agent as `inFolder`, by the agent's id. */
+  const saidInFolder = async (): Promise<Record<string, unknown>> =>
+    Object.fromEntries((await call('GET', '/api/agent/harnesses')).body.harnesses.map((harness: { id: string; inFolder?: unknown }) => [harness.id, harness.inFolder]))
+
+  it('says of every agent, as true or false, whether a turn that names a folder starts its program there', async () => {
+    expect(await saidInFolder()).toEqual({
+      claude: true,
+      kiro: false,
+      codex: false,
+      gemini: false,
+      fake: true,
+      'fake-text': true,
+      'fake-files': false,
+      'fake-environment': true,
+      ...(REGROUPS === null ? {} : { 'fake-regroups': true }),
+    })
+  })
+
+  // No turn is sent here: each recipe of the list, the built-in ones too, is handed to the check of a turn's folder as data.
+  it('says false of exactly the agents for which a turn that names a good folder is refused', async () => {
+    const said = await saidInFolder()
+    const { harnesses } = await loadConfig(path.join(root, 'diagrams', 'agent.json'))
+    expect(harnesses.map((recipe) => recipe.id).sort()).toEqual(Object.keys(said).sort())
+    for (const recipe of harnesses) {
+      const answer = await startFolder(checkout, { tutorial: false, thisComputerOnly: true, recipe, homes: homeFolders() })
+      expect(answer, recipe.id).toMatchObject(said[recipe.id] === true ? { folder: checkout } : { code: 'harness-no-folder' })
+    }
   })
 })
 

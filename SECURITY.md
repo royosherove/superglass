@@ -118,7 +118,8 @@ folder with three tools that read:
 `~/.claude`. Every tool that writes a file or runs a command is denied by name, and so is every tool of the
 web but the one that the row "Web" gives for that message (`WebFetch`; at "The whole web" `WebSearch` too).
 Your own hooks are off; hooks that an administrator manages are not. Some folders are always refused: your home folder
-and the folders above it, the places where programs keep keys and settings, and the system's own places. A
+and the folders above it, the places where programs keep keys and settings (the folders in your home folder
+whose names begin with a dot, Library, and AppData on Windows), and the system's own places. A
 server that other computers can reach refuses every folder. This road is not tried with a whole message.
 
 **Kiro CLI, Codex CLI and Gemini CLI** have recipes of their own. Kiro CLI trusts the chat's Superglass tools

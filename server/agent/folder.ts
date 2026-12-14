@@ -7,6 +7,7 @@ import { keepsKeys, refusedByAny, SYSTEM_PLACES, veryFolder, withoutDataVolume, 
 import type { Checked, FolderIs, RefusedAs, RefusedPlaces } from './folderRule'
 import { expandHome } from './harnesses'
 import type { HarnessRecipe } from './harnesses'
+import { notInFolder } from './inFolder'
 
 /**
  * The folder a turn asks the agent to be started in (docs/agent.md, "The folder the agent works in").
@@ -47,6 +48,8 @@ export interface FolderAsk {
   recipe: Pick<HarnessRecipe, 'name' | 'files' | 'inFolder'>
   /** The home folders of the user who runs the server (`homeFolders`): what `~` means first. */
   homes: readonly string[]
+  /** The system whose rule the folder is held against; left out, the one this server runs on. */
+  platform?: NodeJS.Platform
 }
 
 /** The longest text that is read as a path at all. */
@@ -68,14 +71,18 @@ const NOT_TAKEN: Record<RefusedAs, string> = {
   // The person did choose one project: it stands where a Mac's cloud folders are kept, and the way on is another.
   library:
     'is your Library folder or inside it, where programs keep keys and settings. If iCloud Drive, Dropbox, OneDrive or Google Drive keeps the project there, work in a copy or a clone outside Library.',
+  appdata: 'is your AppData folder or inside it, where programs keep keys and settings. Choose the folder of a project outside AppData.',
   system: `is the system's own place, not a project's: what running programs hold, their keys among it, can be read there. ${ONE_PROJECT}`,
 }
 
 const refusal = (status: number, code: FolderRefusal['code'], error: string): FolderRefusal => ({ status, code, error })
 
+/** The system this server runs on: read here alone, and handed on as a value. */
+const runsOn = (): NodeJS.Platform => process.platform
+
 /** A folder as the file system knows it now; one that is not there, or cannot be asked about, by its path alone. */
 async function folderIs(folder: string): Promise<FolderIs> {
-  const named = { path: withoutDataVolume(folder, process.platform) }
+  const named = { path: withoutDataVolume(folder, runsOn()) }
   try {
     const { dev, ino } = await stat(folder, { bigint: true })
     return { ...named, dev, ino }
@@ -85,16 +92,16 @@ async function folderIs(folder: string): Promise<FolderIs> {
 }
 
 /** The places no turn is started in, as they are at this moment: asked anew at every check, since a link or a mount can change them. */
-async function refusedPlaces(home: string): Promise<RefusedPlaces> {
+async function refusedPlaces(home: string, platform: NodeJS.Platform): Promise<RefusedPlaces> {
   const real = await realpath(home).catch(() => path.resolve(home))
-  const kept = (await readdir(real).catch(() => [])).filter(keepsKeys).map((name) => path.join(real, name))
+  const kept = (await readdir(real).catch(() => [])).filter((name) => keepsKeys(name, platform)).map((name) => path.join(real, name))
   const [homes, keys, system] = await Promise.all([withThoseAbove(real), kept, SYSTEM_PLACES].map((folders) => Promise.all(folders.map(folderIs))))
   return { home: homes, keys, system }
 }
 
 /** The places no turn is started in, for every home folder the user has. */
-function placesOf(homes: readonly string[]): Promise<RefusedPlaces[]> {
-  return Promise.all(homes.map(refusedPlaces))
+function placesOf(homes: readonly string[], platform: NodeJS.Platform): Promise<RefusedPlaces[]> {
+  return Promise.all(homes.map((home) => refusedPlaces(home, platform)))
 }
 
 /** The folder at a real path, then each folder above it up to the root, as the file system knows them now. */
@@ -147,8 +154,8 @@ export function folderChanged(written: string): string {
  * answer: the launcher, which stands in the folder, holds where it stands against what is answered here
  * (./startInFolder.ts), so the places listed here are the ones it is handed.
  */
-export async function folderAtStart(folder: TurnFolder, homes: readonly string[]): Promise<string | Checked> {
-  const places = await placesOf(homes)
+export async function folderAtStart(folder: TurnFolder, homes: readonly string[], platform: NodeJS.Platform = runsOn()): Promise<string | Checked> {
+  const places = await placesOf(homes, platform)
   let now: string
   try {
     now = await realpath(folder.real)
@@ -161,7 +168,7 @@ export async function folderAtStart(folder: TurnFolder, homes: readonly string[]
     () => chainOf(now),
     () => null,
   )
-  return chain !== null && veryFolder(folder.is, chain[0]) && refusedByAny(chain, places) === null ? { folder: chain[0], places } : folderChanged(folder.written)
+  return chain !== null && veryFolder(folder.is, chain[0]) && refusedByAny(chain, places, platform) === null ? { folder: chain[0], places } : folderChanged(folder.written)
 }
 
 /**
@@ -178,10 +185,10 @@ export async function startFolder(written: unknown, ask: FolderAsk): Promise<Fol
   const { recipe } = ask
   const cannot = `${recipe.name} cannot work in a folder of yours yet`
   const instead = 'Choose another agent, or empty the field Folder.'
-  if (recipe.inFolder === false) {
+  if (notInFolder(recipe) === 'own-shell') {
     return refusal(422, 'harness-no-folder', `${cannot}: it has a shell of its own, which no folder holds in, and nobody has tried it with a whole turn. ${instead}`)
   }
-  if (recipe.files !== undefined && recipe.files.length > 0) {
+  if (notInFolder(recipe) === 'needs-files') {
     return refusal(422, 'harness-no-folder', `${cannot}: it finds the ${NAME.display} tools through a file in the folder it is started in, and this server writes nothing into your folders. ${instead}`)
   }
 
@@ -210,9 +217,10 @@ export async function startFolder(written: unknown, ask: FolderAsk): Promise<Fol
 
   // Rule H, by what the folder and each folder above it are at this look. What the folder itself is goes with
   // the turn: the look before the start knows it again by that.
-  const places = await placesOf(ask.homes)
+  const platform = ask.platform ?? runsOn()
+  const places = await placesOf(ask.homes, platform)
   const chain = await chainOf(real)
-  const refused = refusedByAny(chain, places)
+  const refused = refusedByAny(chain, places, platform)
   if (refused !== null) return refusal(403, 'folder-too-wide', `"${said}" ${NOT_TAKEN[refused]}`)
   return { folder: real, written: said, is: chain[0] }
 }

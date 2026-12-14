@@ -313,6 +313,23 @@ describe('reading what the server sends', () => {
     expect(list).toEqual({ default: 'b', harnesses: [{ id: 'b', name: 'B', installed: true }, { id: 'a', name: 'a', installed: false }] })
   })
 
+  it('keeps whether an agent is started in a folder only where the server said true or false', () => {
+    const sent = [
+      { id: 'yes', installed: true, inFolder: true },
+      { id: 'no', installed: true, inFolder: false },
+      { id: 'silent', installed: true },
+      { id: 'text', installed: true, inFolder: 'true' },
+      { id: 'number', installed: true, inFolder: 0 },
+    ]
+    expect(parseHarnessList({ harnesses: sent }).harnesses).toEqual([
+      { id: 'yes', name: 'yes', installed: true, inFolder: true },
+      { id: 'no', name: 'no', installed: true, inFolder: false },
+      { id: 'silent', name: 'silent', installed: true },
+      { id: 'text', name: 'text', installed: true },
+      { id: 'number', name: 'number', installed: true },
+    ])
+  })
+
   it('takes of what the server says of setting an agent up the two lines to run in a terminal, and nothing else of it', () => {
     const how = { install: 'fetch-agent --get faraway', login: 'faraway hello', key: 'export FARAWAY_KEY=<your key>' }
     const sent = [

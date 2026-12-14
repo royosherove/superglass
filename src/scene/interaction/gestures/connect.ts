@@ -21,6 +21,7 @@ import { dragThreshold, planePoint, rayAt, travelled } from '../pointer'
 import type { PointerSample, PressInfo } from '../pointer'
 import { askWhichShape } from '../pullWaits'
 import { nodeReacts } from '../reach'
+import { takesEndFrom } from '../takesEnd'
 import { useVisuals } from '../visuals'
 import { GRAB_PX } from '../view/dotTake'
 import { dotWasPulled } from '../view/dotsLearned'
@@ -71,11 +72,14 @@ function landPulled(make: () => void): void {
 /**
  * Drawing a connection from a shape.
  *
- * From a connection dot (Select tool): drag to another shape to connect to it, drop on empty space to choose
- * the shape that goes there from the list of shapes (../pullWaits.ts), or just click the dot to add a shape like
- * its own next to the shape on that side. Brought back onto the shape it left it is a loop, a connector from
- * the shape to itself, once the pointer is farther from where it was pressed than a dot reaches (`GRAB_PX`):
- * nearer, a pull that is given up where it began does what it always did. A zone takes no loop. While it is
+ * From a connection dot (Select tool): drag to another shape or to a zone to connect to it, drop on empty space
+ * to choose the shape that goes there from the list of shapes (../pullWaits.ts), or just click the dot to add a
+ * shape like its own next to the shape on that side. A zone takes the connector on its frame, its title and its
+ * empty ground, and a shape that stands in it comes first; the zone that the pull's own shape stands in is empty
+ * space, so a drop there adds a shape in that zone (`takesEndFrom`). Brought back onto the shape it left it is a
+ * loop, a connector from the shape to itself, once the pointer is farther from where it was pressed than a dot
+ * reaches (`GRAB_PX`): nearer, a pull that is given up where it began does what it always did. A zone takes no
+ * loop. While it is
  * pulled the connector is drawn as the connector it will be (`pulledConnector`). The connector leaves
  * from the dot's side and lands where it is dropped (ARCHITECTURE.md 4.14): near the edge of the other shape
  * it attaches to that side at that point, over its middle automatically, and a dot of the other shape takes it
@@ -114,10 +118,9 @@ export function createConnectGesture(press: PressInfo, source: ConnectSource): G
     const ray = rayAt(p.clientX, p.clientY)
     // A connection lands only on what reacts: never on a shape of a locked, out-of-focus or ghosted layer, nor
     // on one that "show only" has taken off the stage.
-    // Dropping from a dot inside a zone adds a shape there: zones are only connected to with the Connect tool.
-    const under = ray
-      ? pickNode(doc, ray, (n) => nodeReacts(doc, n) && (side === null || n.kind !== 'zone' || n.id === src.id))
-      : null
+    // Dropping from a dot inside a zone adds a shape there: only the Connect tool connects a shape to its own zone.
+    const takes = side === null ? (n: NodeItem) => nodeReacts(doc, n) : takesEndFrom(doc, src.id)
+    const under = ray ? pickNode(doc, ray, takes) : null
     overSource = under?.id === src.id
     // Back on the shape it left the shape is the target of a loop: from a dot once the pointer is out of a dot's
     // reach of where it was pressed, with the Connect tool once the first click is done.
@@ -130,7 +133,7 @@ export function createConnectGesture(press: PressInfo, source: ConnectSource): G
       let found: Landing | null = null
       if (ray && !overSource) {
         found = landCarried(doc, ray, { x: p.clientX, y: p.clientY }, {
-          accept: (n) => n.kind !== 'zone' && nodeReacts(doc, n),
+          accept: takes,
           otherId: src.id,
           snap: !p.mods.mod,
           scaleAt: pixelScale,

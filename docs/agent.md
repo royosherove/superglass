@@ -527,7 +527,8 @@ sees the diagram and no files.
   or `~/code/project` for the home folder of the user who runs the server), be there, be a folder, and be one
   that user can read; a link is followed, and the agent is started in the folder it leads to. Never taken:
   the root, the home folder and every folder that holds it; a folder directly in the home folder whose name
-  begins with a dot (`~/.ssh`, `~/.aws`, `~/.config`), `~/Library`, and anything inside those; and the
+  begins with a dot (`~/.ssh`, `~/.aws`, `~/.config`), `~/Library`, on Windows `AppData` in the home folder
+  (not tried on a Windows computer), and anything inside those; and the
   system's own places with everything inside them, `/proc`, `/sys`, `/dev` and `/run` (so a disk that a Linux
   desktop mounts under `/run/media` is not taken either). A folder is known by what it is, not by its name
   alone: it and each folder above it are held against those places by device and inode as well as by the real
@@ -587,7 +588,8 @@ sees the diagram and no files.
   a command, and no sub-agents ([Harnesses](#harnesses) says how it is held). Codex CLI, Kiro CLI and Gemini CLI are refused in a
   sentence, and so is a harness of your own whose recipe has `files`; any other harness of your own is started
   in the folder with its own arguments and does there what its recipe lets it do. No field of `agent.json` says
-  anything about a folder.
+  anything about a folder: `GET /api/agent/harnesses` says of each harness whether it is started in one
+  (`inFolder`).
 - **A turn in a folder is not tried.**
 - **What changes for the agent.** Its standing instructions say, in the place of "no files", that it was
   started in a folder of yours, that it reads there first when the message asks about the folder, its code or
@@ -1063,17 +1065,17 @@ rest of the API: of web pages, only the app this server serves is answered (safe
 ```json
 { "default": "claude",
   "harnesses": [
-    { "id": "claude", "name": "Claude Code", "installed": true, "version": "2.1.330 (Claude Code)", "web": true,
+    { "id": "claude", "name": "Claude Code", "installed": true, "version": "2.1.330 (Claude Code)", "inFolder": true, "web": true,
       "models": [{ "id": "fable", "name": "Fable" }, { "id": "opus", "name": "Opus" }, { "id": "sonnet", "name": "Sonnet" }],
       "efforts": [{ "id": "low", "name": "Low" }, { "id": "medium", "name": "Medium" }, { "id": "high", "name": "High" },
                   { "id": "xhigh", "name": "Extra high" }, { "id": "max", "name": "Max" }],
       "signIn": ["login", "key", "bedrock"], "signInBy": "login",
       "how": { "install": "npm install -g @anthropic-ai/claude-code", "login": "claude", "key": "export ANTHROPIC_API_KEY=<your key>" } },
-    { "id": "kiro", "name": "Kiro CLI", "installed": true, "version": "kiro-cli 3.5.0", "signedOut": true,
+    { "id": "kiro", "name": "Kiro CLI", "installed": true, "version": "kiro-cli 3.5.0", "signedOut": true, "inFolder": false,
       "note": "Not signed in yet: run \"kiro-cli login\" in a terminal, then try again.",
       "pictureNote": "Kiro CLI may answer without seeing a picture: nobody has tried it, and the chat cannot show whether it looked.",
       "signIn": ["login"], "signInBy": "login", "untested": true, "how": { "login": "kiro-cli login" } },
-    { "id": "codex", "name": "Codex CLI", "installed": false, "note": "Install Codex CLI (npm install -g @openai/codex), then run \"codex login\".",
+    { "id": "codex", "name": "Codex CLI", "installed": false, "inFolder": false, "note": "Install Codex CLI (npm install -g @openai/codex), then run \"codex login\".",
       "pictureNote": "Codex CLI may answer without seeing a picture: nobody has tried it, and the chat cannot show whether it looked.",
       "signIn": ["login"], "signInBy": "login", "untested": true, "how": { "install": "npm install -g @openai/codex", "login": "codex login" } } ],
   "tutorials": true, "keepsChats": true, "pictures": true, "folders": true, "place": "this-computer", "keys": false }
@@ -1087,7 +1089,10 @@ started in ([The folder the agent works in](#the-folder-the-agent-works-in)); a 
 can reach (`--host`) does not say it, and refuses every folder. A harness that is given something of its own
 in such a folder says so in one sentence, `folderNote` (Claude Code: "Claude Code is given tools that read files
 and none that changes one or runs a command. This was written from its documentation: nobody has tried it with
-a whole turn yet."). Nothing else about a folder is in the answer: never a path. `"web": true` on a harness says
+a whole turn yet."). `"inFolder": true` on a harness says that a turn about a diagram may name a folder for it:
+the server then starts its program in that folder, once the folder has passed its checks. `"inFolder": false`
+says that such a turn is refused in a sentence. A server that other computers can reach says false of every
+harness. Nothing else about a folder is in the answer: never a path. `"web": true` on a harness says
 that a turn may ask for some of the web for it (`web` of a turn, below; [The web](#the-web)); a harness without
 the word is given none, and the chat greys its row. A server that other computers can reach says it of no
 harness. `"pictures": true` says that a
@@ -1149,7 +1154,8 @@ the event stream.
   whole path), `422 harness-no-folder` (the harness cannot work in a folder: Codex CLI, and every harness whose
   recipe has `files`), `422 folder-not-found` (nothing there, a file, or a folder the server's user cannot
   read), `403 folder-too-wide` (the root, the home folder or a folder that holds it; a folder directly in the
-  home folder whose name begins with a dot, `Library` there, and what is inside them; `/proc`, `/sys`, `/dev`,
+  home folder whose name begins with a dot, `Library` there, on Windows `AppData` there, and what is inside
+  them; `/proc`, `/sys`, `/dev`,
   `/run` and what is inside them). Each answer is
   `{ "error": "<one sentence>", "code": "…" }`. [The folder the agent works in](#the-folder-the-agent-works-in)
   has the rest.
@@ -1913,7 +1919,9 @@ that are not served from this machine. On top of that:
     taken, under whichever name they are reached. ""…" is your Library folder or inside it, where programs
     keep keys and settings. If iCloud Drive, Dropbox, OneDrive or Google Drive keeps the project there, work
     in a copy or a clone outside Library.": `Library` in the home folder and what is inside, where a Mac keeps
-    cloud folders too.
+    cloud folders too. ""…" is your AppData folder or inside it, where programs keep keys and settings. Choose
+    the folder of a project outside AppData.": on Windows, `AppData` in the home folder and what is inside,
+    however its capitals are written.
     ""…" is the system's own place, not a project's: what
     running programs hold, their keys among it, can be read there. Choose the folder of one project.": `/proc`,
     `/sys`, `/dev`, `/run` and what is inside them are never taken either.

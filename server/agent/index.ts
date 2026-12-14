@@ -30,6 +30,7 @@ import type { TurnFolder } from './folder'
 import { createFolderDialog, DIALOG_IS_OPEN, dialogRefusal } from './folderDialog'
 import { chooseOption, commandOf, CONFIG_FILE, detect, expandHome, fill, fillJson, loadConfig, MCP_SERVER, NAMED_AT_START, stripAnsi, toolsKey, uses } from './harnesses'
 import type { AgentConfig, AgentLimits, Chosen, HarnessRecipe, HarnessStatus, PlaceValues } from './harnesses'
+import { listedInFolder } from './inFolder'
 import { CHAT_ID, CHAT_ID_SAID, createKeeper, nameOnDisk, namesDiagram, reasonOf } from './kept'
 import type { KeptItem, LiveChat, SaidTurn } from './kept'
 import { askedPictures, bytesOf, copiesToGo, placesAsked, readCopy, readPictures, removeCopies, weightAsBase64, writeCopies } from './pictures'
@@ -1350,6 +1351,8 @@ export function createAgentService(context: AgentContext): AgentService {
             ...(recipe?.effort ? { efforts: recipe.effort.options.map(({ id, name }) => ({ id, name })) } : {}),
             // What it is given in a folder of the person's, in the recipe's own sentence. Never a path.
             ...(recipe?.inFolder && recipe.inFolder.note !== undefined ? { folderNote: recipe.inFolder.note } : {}),
+            // Whether a turn that names a folder starts its program there: said of every agent, true or false, so a no is told from an older server's silence.
+            inFolder: listedInFolder(recipe, context.thisComputerOnly === true),
             // That a turn may ask for some of the web for it ("links", "web"): a tab offers the choice where it finds this, and says why not where it
             // does not. A server that other computers can reach says it of no agent, and refuses such a turn.
             ...(recipe?.web && context.thisComputerOnly === true ? { web: true } : {}),

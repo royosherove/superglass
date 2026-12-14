@@ -31,9 +31,10 @@ export interface RefusedPlaces {
 
 /**
  * Why a folder is not taken. 'library' is 'keys' for the home folder's Library and what is inside: refused alike,
- * and told apart because a Mac's cloud folders stand there too, so its sentence says another thing.
+ * and told apart because a Mac's cloud folders stand there too, so its sentence says another thing. 'appdata' is
+ * 'keys' for the home folder's AppData on Windows and what is inside: its sentence names it.
  */
-export type RefusedAs = 'holds-home' | 'keys' | 'library' | 'system'
+export type RefusedAs = 'holds-home' | 'keys' | 'library' | 'appdata' | 'system'
 
 /**
  * The system's own places, where what running programs hold can be read (a process's environment under `/proc`,
@@ -45,6 +46,18 @@ export const SYSTEM_PLACES: readonly string[] = ['/proc', '/sys', '/dev', '/run'
 const DATA_VOLUME = '/System/Volumes/Data'
 /** The folder of a Mac's home folder, beside the ones whose names begin with a dot, where programs keep keys and settings. */
 const SETTINGS_FOLDER = 'Library'
+/** The folder of a home folder on Windows where programs keep keys and settings. Windows takes any capitals for it. */
+const APP_DATA = 'AppData'
+
+/** True on Windows for the name of that folder, however its capitals are written. */
+function isAppData(name: string, platform?: NodeJS.Platform): boolean {
+  return platform === 'win32' && name.toLowerCase() === APP_DATA.toLowerCase()
+}
+
+/** The last name of a path as its system writes paths: Windows has a drive letter and a separator of its own, on whichever machine this is asked. */
+function lastName(folder: string, platform?: NodeJS.Platform): string {
+  return (platform === 'win32' ? path.win32 : path).basename(folder)
+}
 
 /** A real path with a Mac's second name of the disk taken off its front; on every other system the path as it is. */
 export function withoutDataVolume(real: string, platform: NodeJS.Platform): string {
@@ -59,9 +72,12 @@ export function withThoseAbove(folder: string): string[] {
   return above === folder ? [folder] : [folder, ...withThoseAbove(above)]
 }
 
-/** True for the name of a folder directly in the home folder in which programs keep keys and settings. */
-export function keepsKeys(name: string): boolean {
-  return name.startsWith('.') || name === SETTINGS_FOLDER
+/**
+ * True for the name of a folder directly in the home folder in which programs keep keys and settings. `platform`
+ * is the system the folder is on: with none handed, the names of every system alone are known.
+ */
+export function keepsKeys(name: string, platform?: NodeJS.Platform): boolean {
+  return name.startsWith('.') || name === SETTINGS_FOLDER || isAppData(name, platform)
 }
 
 /** True when two are one folder: one path, or one device and inode (an inode of 0 is a file system that gave none). */
@@ -92,30 +108,32 @@ function among(folder: FolderIs, places: readonly FolderIs[]): boolean {
 
 /**
  * Why a folder is not taken, or null where it is. `chain` is the folder first, then each folder above it up to
- * the root, in that order; a dot folder directly in the home folder is refused by its name too, whether or not
- * `places` lists it.
+ * the root, in that order; a folder directly in the home folder whose name keeps keys (`keepsKeys`, on the
+ * system `platform`) is refused by its name too, whether or not `places` lists it.
  */
-export function refusedAs(chain: readonly FolderIs[], places: RefusedPlaces): RefusedAs | null {
+export function refusedAs(chain: readonly FolderIs[], places: RefusedPlaces, platform?: NodeJS.Platform): RefusedAs | null {
   const [folder] = chain
   const [home] = places.home
   if (folder === undefined || among(folder, places.home)) return 'holds-home'
   if (chain.some((part) => among(part, places.system))) return 'system'
   // Directly in the home folder: the folder above it in the chain is the home folder, under whichever name.
-  const inHome = (part: FolderIs, index: number): boolean => home !== undefined && index + 1 < chain.length && same(chain[index + 1], home) && keepsKeys(path.basename(part.path))
+  const inHome = (part: FolderIs, index: number): boolean => home !== undefined && index + 1 < chain.length && same(chain[index + 1], home) && keepsKeys(lastName(part.path, platform), platform)
   const kept = chain.find((part, index) => among(part, places.keys) || inHome(part, index))
   if (kept === undefined) return null
   // By the name the place is listed under: on a disk that ignores case the folder may be spelled otherwise.
   const listed = places.keys.find((place) => same(kept, place)) ?? kept
-  return path.basename(listed.path) === SETTINGS_FOLDER ? 'library' : 'keys'
+  const name = lastName(listed.path, platform)
+  if (isAppData(name, platform)) return 'appdata'
+  return name === SETTINGS_FOLDER ? 'library' : 'keys'
 }
 
 /**
  * Why a folder is not taken where the user has more than one home folder (what `HOME` says, and the system's own
  * record of the user, where they differ): the first reason the places of any of them give, or null.
  */
-export function refusedByAny(chain: readonly FolderIs[], each: readonly RefusedPlaces[]): RefusedAs | null {
+export function refusedByAny(chain: readonly FolderIs[], each: readonly RefusedPlaces[], platform?: NodeJS.Platform): RefusedAs | null {
   for (const places of each) {
-    const refused = refusedAs(chain, places)
+    const refused = refusedAs(chain, places, platform)
     if (refused !== null) return refused
   }
   return null
@@ -134,7 +152,7 @@ export interface Checked {
 /**
  * True when a process stands where the check was made: `chain` is the folder it stands in, then each folder
  * above it up to the root; that folder is the very one the check took (`veryFolder`), and the rule takes it as
- * it stands now.
+ * it stands now. No system is handed to the rule: the launcher is never used on Windows (`becomesProgram`).
  */
 export function standsWhereChecked(chain: readonly FolderIs[], checked: Checked): boolean {
   const [stands] = chain
