@@ -2910,8 +2910,8 @@ In the app, "My shapes" in the Insert menu shows the icons of each pack.
 **Settings**, Ctrl+Comma (Cmd+Comma on a Mac), under **Icon packs**, lists what is installed: the icon sets and packs that come with
 Superglass, your packs, and the icon sets you added ([extensions.md](extensions.md), "An icon set"). Each group
 shows its folder, with a button that copies the path, and the tab says how to add more. "Install from an
-address…" there takes the address of a folder of packs on GitHub, shows what would be installed and installs
-the packs you tick. In the list of commands, Ctrl+K (Cmd+K on a Mac), type "icon pack".
+address…" there takes the address of a repository on GitHub, or of a folder of packs in one, shows what
+would be installed and installs the packs you tick. In the list of commands, Ctrl+K (Cmd+K on a Mac), type "icon pack".
 
 - **With the small file `superglass-pack.json`** a pack says what it is: `{ "format": "superglass-pack", "version": 1,
   "name": "Hello pack", "about": "…", "release": "1.0.0", "brings": { "icons": { "contract": 1 } } }`. Its
@@ -2990,7 +2990,7 @@ content="1">`); without the mark the app asks nothing.
 
 | Route | Does | Refuses |
 | --- | --- | --- |
-| `GET /api/packs` | `{ "folder", "shipped", "extensions", "packs": [{ "id", "name", "about", "release", "from", "mark", "icons": [name], "shapes": [id], "left": [sentence], "faults": [sentence] }], "left": [sentence], "unread": sentence or null }`, in the order of the folders' names. `folder` is the full path of `packs/`, whether it is there or not (the server makes it when it starts, and leaves whatever stands under that name). `shipped` is the full path of the folder that holds the packs and icon sets the app comes with, or `null` where this installation has no such folder. `extensions` is the full path of the workspace's `extensions/`, whether it is there or not: what a person adds in File, Extensions is kept there. The listing's own `left` says what of `packs/` itself is no pack: `3 pictures lie loose in "packs". Put them in a folder of their own: the folder's name is the pack's name.`; more than 10,000 names. `unread` is `null`, or says why no pack is read and what to do: `"packs" of this workspace is a link, not a folder of its own: no pack is read. Give it another name or take it away, then start Superglass again: it makes the folder.` (or `a file`), or `"packs" of this workspace cannot be listed: no pack is read. Give yourself the right to read that folder, then open this list again.` `from` is `null` for a pack that was copied in or installed from a folder; for a pack installed from a GitHub address it is `{ "host", "owner", "repo", "folder", "asked", "commit", "at" }`: the repository, the folder in it, the branch, tag or commit named after `@` (or `null`; the commit for a pack that the app's own page installed), the full commit and the time of the install, for as long as the pack's files are the ones that were installed. `mark` moves when a file of the pack changes. `shapes` names the shapes that were read and taken. `left` says what was left and why (a pack's folder that cannot be listed says so there); a pack with a sentence in `faults` brings nothing. Each list holds 12 sentences, then `and {n} more.`; a sentence holds 1,000 characters, and one that was cut ends in `…` | `403` for a page that is not this server's own (below) |
+| `GET /api/packs` | `{ "folder", "shipped", "extensions", "packs": [{ "id", "name", "about", "release", "from", "mark", "icons": [name], "shapes": [id], "left": [sentence], "faults": [sentence] }], "left": [sentence], "unread": sentence or null }`, in the order of the folders' names. `folder` is the full path of `packs/`, whether it is there or not (the server makes it when it starts, and leaves whatever stands under that name). `shipped` is the full path of the folder that holds the packs and icon sets the app comes with, or `null` where this installation has no such folder. `extensions` is the full path of the workspace's `extensions/`, whether it is there or not: what a person adds in File, Extensions is kept there. The listing's own `left` says what of `packs/` itself is no pack: `3 pictures lie loose in "packs". Put them in a folder of their own: the folder's name is the pack's name.`; more than 10,000 names. `unread` is `null`, or says why no pack is read and what to do: `"packs" of this workspace is a link, not a folder of its own: no pack is read. Give it another name or take it away, then start Superglass again: it makes the folder.` (or `a file`), or `"packs" of this workspace cannot be listed: no pack is read. Give yourself the right to read that folder, then open this list again.` `from` is `null` for a pack that was copied in or installed from a folder; for a pack installed from a GitHub address it is `{ "host", "owner", "repo", "folder", "asked", "commit", "at" }`: the repository, the folder in it (`""` for a pack that came from a whole repository), the branch, tag or commit named after `@` (or `null`; the commit for a pack that the app's own page installed), the full commit and the time of the install, for as long as the pack's files are the ones that were installed. `mark` moves when a file of the pack changes. `shapes` names the shapes that were read and taken. `left` says what was left and why (a pack's folder that cannot be listed says so there); a pack with a sentence in `faults` brings nothing. Each list holds 12 sentences, then `and {n} more.`; a sentence holds 1,000 characters, and one that was cut ends in `…` | `403` for a page that is not this server's own (below) |
 | `GET /api/packs/:id/icons?name=A&name=B` | `{ "icons": [{ "name", "svg" }] }`: the text of the pictures asked for, each once, in the order asked. A name is looked up in the pack's own list and is never part of a path: one that is not of the list is simply not in the answer | `400` for more than 24 names: `One request hands 24 pictures at the most, and this one names 25: ask for the rest in a request of its own.`; `404` `There is no pack "nope" in the folder "packs" of this workspace.` |
 | `GET /api/packs/:id/shapes?name=A&name=B` | `{ "shapes": [{ "id", "text", "picture" }] }`: the shapes asked for, each once, in the order asked. `text` is the shape's file as the server read it, `picture` whether the shape has a picture of its own. The picture's text is handed, and its file read, only with `&svg=1`: `svg` is then that text, or `null` where the file cannot be read. Without it a shape with a picture has no `svg`; a shape with none says `"svg": null` either way. An id is looked up in the pack's own list and is never part of a path: one that is not of the list is simply not in the answer | `400` for more than 24 names: `One request hands 24 shapes at the most, and this one names 25: ask for the rest in a request of its own.`; `404` for a pack that is not there, as above |
 
@@ -3013,16 +3013,17 @@ pack), so such a page cannot tell a pack that is there from one that is not.
 The second installs packs that the first one showed.
 
 **The first request** is `{ "address": "owner/repo/folder" }` and no other field. The
-address is the text that `superglass pack install` takes for one folder on GitHub ([cli.md](cli.md)):
-`owner/repo/folder`, with `@` and a branch, a tag or a commit after it where one is meant, or the address
-that GitHub shows for the folder. The server reads the address as the command does, downloads the zip file
-of the repository once ([SECURITY.md](../SECURITY.md), "Packs from GitHub"), looks at the one folder in
-memory and answers what an install would do. It writes nothing. For the second request it keeps in memory
+address is the text that `superglass pack install` takes for one folder on GitHub or for a whole repository
+([cli.md](cli.md)): `owner/repo/folder` or `owner/repo`, with `@` and a branch, a tag or a commit after it
+where one is meant, or the address that GitHub shows for it. The server reads the address as the command
+does, downloads the zip file of the repository once ([SECURITY.md](../SECURITY.md), "Packs from GitHub"),
+looks at the folder or at the packs of the whole repository in memory and answers what an install would do. It writes nothing. For the second request it keeps in memory
 the commit and what it said of each pack: 8 answers at the most, each for 10 minutes.
 
 - `200 { "from", "folder", "commit", "into", "said", "notLookedAt", "packs", "word" }`. `from` is the repository as
   the command prints it (`github.com/owner/repo`, with `@` and the branch, the tag or the commit where the
-  address names one), `folder` the folder that the address names, `commit` the commit of the zip file with
+  address names one), `folder` the folder that the address names (`""` for a whole repository, whose packs
+  stand in `packs` by name), `commit` the commit of the zip file with
   all its 40 digits, and `into` the full path of `packs/` of the workspace. `said` holds a sentence for each
   thing the server has to say beside the packs, and `notLookedAt` counts the folders that it did not look
   at. Each of `packs` is the card of a pack as `superglass pack install --json` prints it (`id`, `name`,
@@ -3068,8 +3069,7 @@ Both requests:
   `pack-install-needs-the-app`; `415` `needs-json`; `413` `request-too-large`; `400` `bad-request` for a
   body that is neither request; `422`
   `refused-address` with `rule`, for a text that is not the address of a folder on GitHub (a path of this
-  computer is one: `local-path`), and `no-folder` for an address that names a repository and no folder in
-  it; for the second request `409` `not-shown` (the server keeps no answer for the word: it was used, is
+  computer is one: `local-path`); for the second request `409` `not-shown` (the server keeps no answer for the word: it was used, is
   older than 10 minutes, or was never given) and `409` `not-as-shown` (a pack named is not one that the
   answer would install, or not with that `does`); `409` `no-plan` (`packs/` of the workspace is a link or a
   file, or holds too many names) and `busy`
@@ -3077,7 +3077,8 @@ Both requests:
   (`not-reached`, `not-public`, `not-found`, `host-said`, `sends-on`, `wrong-type`, `packed`, `too-large`,
   `too-many-pieces`), where the zip file is not read (`too-many-files`, `long-name`, `too-much`,
   `not-a-zip`, `cut-short`, `not-as-made`, `lies`, `no-commit`), where the repository has no such folder
-  (`missing`) and where GitHub sent another commit than the one named or shown (`other-commit`); for the
+  (`missing`), holds no pack (`no-pack`) or is one pack whose name cannot be the id of a pack (`no-id`), and
+  where GitHub sent another commit than the one named or shown (`other-commit`); for the
   second request `409` `not-as-shown` again (what an install would do with a pack named has changed since
   the first answer) and `409` `not-written` (above); `500` `failed`. Every refusal before `not-written` in
   this list means that no pack was installed. Of

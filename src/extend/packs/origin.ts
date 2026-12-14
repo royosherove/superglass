@@ -60,7 +60,7 @@ export interface OriginFile {
 export interface PackOrigin {
   /** The repository, and what was asked for after "@". */
   from: PackSource
-  /** The folder of the repository that the address named, its names with a slash between them. */
+  /** The folder of the repository that the address named, its names with a slash between them; the empty text where it named the repository alone. */
   folder: string
   /** The commit that was read, by all its digits in lower case. */
   commit: string
@@ -137,11 +137,11 @@ function sourceOf(raw: Raw, faults: string[]): PackSource | null {
   return null
 }
 
-/** The folder a note names, where an address of this repository could name it and writes it the same. */
+/** The folder a note names, where an address of this repository could name it and writes it the same; the empty text where the pack came from the top of the repository. */
 function folderOf(raw: Raw, { owner, repo }: PackSource, faults: string[]): string | null {
   const folder = own(raw, 'folder')
-  const read = typeof folder === 'string' ? readPackAddresses([`${owner}/${repo}/${folder}`]) : null
-  if (read && !('refused' in read) && read.folders.length === 1 && read.folders[0] === folder) return read.folders[0]
+  const read = typeof folder === 'string' ? readPackAddresses([`${owner}/${repo}${folder === '' ? '' : `/${folder}`}`]) : null
+  if (read && !('refused' in read) && read.folders.length <= 1 && (read.folders[0] ?? '') === folder) return folder
   faults.push(`"folder" must be a folder of the repository, written as an address names one; it is ${describe(folder)}.`)
   return null
 }
@@ -208,7 +208,7 @@ export function readOrigin(text: string): OriginRead {
   const commit = commitOf(raw, faults)
   const at = timeOf(raw, faults)
   const files = filesOf(own(raw, 'files'), faults)
-  if (!from || !folder || !commit || !at || faults.length > 0) return { ok: false, faults: capProblems(faults) }
+  if (!from || folder === null || !commit || !at || faults.length > 0) return { ok: false, faults: capProblems(faults) }
   return { ok: true, origin: { from, folder, commit, at, files } }
 }
 
@@ -228,7 +228,7 @@ export function partsOf({ from, folder, commit, at }: PackOrigin): PackFrom {
   return { host: from.host, owner: from.owner, repo: from.repo, folder, asked: from.ref, commit, at }
 }
 
-/** Where a pack came from, in one line of the app's own words: the repository, the folder, the commit by its first digits and the day. */
+/** Where a pack came from, in one line of the app's own words: the repository, the folder where one was named, the commit by its first digits and the day. */
 export function originSaid({ host, owner, repo, folder, commit, at }: PackFrom): string {
-  return `From ${sourceSaid({ host, owner, repo, ref: null, refIs: 'none' })}, folder ${inMarks(folder)}, commit ${commit.slice(0, 7)}, installed on ${at.slice(0, 10)}.`
+  return `From ${sourceSaid({ host, owner, repo, ref: null, refIs: 'none' })}${folder === '' ? '' : `, folder ${inMarks(folder)}`}, commit ${commit.slice(0, 7)}, installed on ${at.slice(0, 10)}.`
 }

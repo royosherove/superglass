@@ -347,7 +347,7 @@ describe('add more', () => {
       return found!
     })
     await answered()
-    expect([dialog.querySelector('.k-dialog__title')?.textContent, document.activeElement?.getAttribute('aria-label'), (document.activeElement as HTMLInputElement).value]).toEqual(['Install packs from GitHub', 'Address of a folder of packs', ''])
+    expect([dialog.querySelector('.k-dialog__title')?.textContent, document.activeElement?.getAttribute('aria-label'), (document.activeElement as HTMLInputElement).value]).toEqual(['Install packs from GitHub', 'Address on GitHub', ''])
     expect([...dialog.querySelectorAll('.k-dialog__foot button')].map((one) => one.textContent)).toEqual(['Not now', 'Look'])
     press([...dialog.querySelectorAll<HTMLButtonElement>('.k-dialog__foot button')][0])
     expect([document.querySelector('.k-dialog.pack-install'), document.activeElement?.textContent, useUI.getState().dialog, asked.length - before]).toEqual([null, 'Install from an address…', 'settings', 0])

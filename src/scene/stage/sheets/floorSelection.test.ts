@@ -8,7 +8,7 @@ import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { bridge } from '../../bridge'
 import { resetDive } from '../../layerDive'
-import { sheetRectOf } from '../bounds'
+import { stackSheet } from './sheetBox'
 import { stageView } from '../viewState'
 import { floorsKey, followFloors, hiddenAmong } from './floorSelection'
 import type { FloorEyes } from './floorSelection'
@@ -160,7 +160,7 @@ describe('the keyboard’s reach (Tab, the arrow keys, "Select all") with the st
   /** A camera straight above the middle of the stack, looking down, as the stage's. */
   beforeEach(() => {
     const doc = useDoc.getState().doc
-    const rect = sheetRectOf(doc)
+    const rect = stackSheet(doc)
     const x = (rect.minX + rect.maxX) / 2
     const z = (rect.minZ + rect.maxZ) / 2
     const camera = new PerspectiveCamera(40, 16 / 9, 1, 100000)

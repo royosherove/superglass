@@ -27,6 +27,7 @@ import { useHandleState } from '../handles/handleStore'
 import { startLabelDrag } from '../handles/labelDrag'
 import { pixelScale } from '../handles/pointer'
 import { alongTheStack } from '../layerCarry/carry'
+import { nameOnRay } from '../stage/sheets/tabHit'
 import { keepArmed, pressKeepsArmed } from './armed'
 import { addBoxAt, layerPointAt, sayNoSpot } from './create'
 import type { DotSide } from './dots'
@@ -42,7 +43,7 @@ import { createMarqueeGesture, emptyPressIsClick } from './gestures/marquee'
 import { createMoveGesture } from './gestures/move'
 import { createPlaceGesture, dropArmedShape } from './gestures/place'
 import { isModifierKey } from './keys'
-import { frontmostHover, rayToPolyline, shapeInFrontOf, shapeKeepsPointer } from './pick'
+import { frontmostHover, pickNode, rayHitsNode, rayToPolyline, shapeInFrontOf, shapeKeepsPointer } from './pick'
 import { dragThreshold, isPrimaryPress, modsOf, planePoint, pressOf, rayAt, sampleOf, travelled } from './pointer'
 import type { Mods, PointerSample, PressInfo } from './pointer'
 import { edgeReacts, nodeReacts } from './reach'
@@ -388,11 +389,11 @@ function refreshDotHost(): void {
 }
 
 /**
- * True when the piece of work or the shape under the pointer, and not that connector, would take a press where
- * the pointer is now.
+ * True when the piece of work, the shape or the name of a layer under the pointer, and not that connector, would
+ * take a press where the pointer is now.
  */
 function covered(edgeId: ID): boolean {
-  return pointer.known && (workCovers(edgeId) || shapeCovers(edgeId, pointer.x, pointer.y))
+  return pointer.known && (workCovers(edgeId) || shapeCovers(edgeId, pointer.x, pointer.y) || nameCovers(pointer.x, pointer.y))
 }
 
 function publishHover(): void {
@@ -458,6 +459,28 @@ function shapeCovers(edgeId: ID, clientX: number, clientY: number): boolean {
     // The name under a shape counts like its body, where the scene says the pointer is on that shape.
     (n) => enteredNodes.has(n.id),
   )
+}
+
+/**
+ * True when the pointer is on the name of a layer there: on the plate of its name tab itself, with no shape in
+ * front of the plate. A connector's line can run across a name on the screen (a name hangs outside its sheet,
+ * over the room of the layers under it), and the scene then finds the connector's pick area a hair before the
+ * plate. On the plate the press is the name's, as the hand cursor there says: a connector is not hovered, lit or
+ * pressed there and lets the press through to the name. Beside the plate, in the few pixels by which a tab
+ * forgives a near miss, the connector is what it is everywhere. Where a shape stands in front of the name, the
+ * shape is what is seen and the name covers nothing. A name tab that takes no pointer (the Hand tool, in front
+ * of a room, the flat view) says no plate (stage/sheets/tabHit.ts `nameOnRay`).
+ */
+function nameCovers(clientX: number, clientY: number): boolean {
+  const ray = rayAt(clientX, clientY)
+  const name = ray && nameOnRay(ray)
+  if (!ray || !name) return false
+  const doc = getDoc()
+  const front = pickNode(doc, ray, (n) => nodeReacts(doc, n))
+  // A zone is a see-through backdrop: a name behind one is seen.
+  if (!front || front.kind === 'zone') return true
+  const met = rayHitsNode(ray, front, nodeBaseY(doc, front))
+  return met === null || met >= name.distance
 }
 
 /** A connector as the rules for what covers it need it: the pointer ray, its line, and what is drawn of it. */
@@ -674,9 +697,9 @@ export function edgePointerDown(e: ThreeEvent<PointerEvent>, edgeId: ID): void {
   const doc = getDoc()
   const edge = doc.edges[edgeId]
   if (!edge || stageBusy(ui) || ui.tool !== 'select') return
-  // Not there for the pointer, or under a shape or a piece of work where the pointer is: the press goes on to
-  // what is behind.
-  if (!edgeReacts(doc, edge) || workCovers(edgeId) || shapeCovers(edgeId, native.clientX, native.clientY)) return
+  // Not there for the pointer, or under a shape, a piece of work or the name of a layer where the pointer is: the
+  // press goes on to what is behind.
+  if (!edgeReacts(doc, edge) || workCovers(edgeId) || shapeCovers(edgeId, native.clientX, native.clientY) || nameCovers(native.clientX, native.clientY)) return
   e.stopPropagation()
   claim(native)
   if (active) return
@@ -850,7 +873,7 @@ export function edgeDoubleClick(e: ThreeEvent<MouseEvent>, edgeId: ID): void {
   const doc = getDoc()
   const edge = doc.edges[edgeId]
   if (!edge || stageBusy(ui) || ui.tool !== 'select' || !edgeReacts(doc, edge)) return
-  if (workCovers(edgeId) || shapeCovers(edgeId, native.clientX, native.clientY)) return
+  if (workCovers(edgeId) || shapeCovers(edgeId, native.clientX, native.clientY) || nameCovers(native.clientX, native.clientY)) return
   e.stopPropagation()
   claim(native)
   if (ui.editing || active) return

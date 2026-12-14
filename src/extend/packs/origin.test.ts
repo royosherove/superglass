@@ -145,12 +145,19 @@ describe('the note of where a pack came from', () => {
 
   it('takes the folder only as an address names a folder inside a repository: one to four names, none with a dot first', () => {
     for (const folder of ['uml', 'packs/uml', 'a/b/c/d', 'My.Pack_2', 'tree/main/uml']) expect(faultsOf(note({ folder })), folder).toEqual([])
-    const refused = ['', '/', 'a/b/c/d/e', '.hidden', 'packs/.git', '../packs', 'uml/', '/uml', 'a//b', 'uml@main', 'uml?raw=1', 'uml#top', 'my pack', 'a\\b', 'x'.repeat(81), 7, null, ['uml']]
+    const refused = ['/', ' ', 'a/b/c/d/e', '.hidden', 'packs/.git', '../packs', 'uml/', '/uml', 'a//b', 'uml@main', 'uml?raw=1', 'uml#top', 'my pack', 'a\\b', 'x'.repeat(81), 7, null, ['uml']]
     for (const folder of refused) {
       expect(faultsOf(note({ folder })), String(folder)).toEqual([expect.stringMatching(/^"folder" must be a folder of the repository, written as an address names one; it is /)])
     }
     const { folder: _folder, ...without } = JSON.parse(written())
     expect(faultsOf(JSON.stringify(without))).toEqual(['"folder" must be a folder of the repository, written as an address names one; it is not there.'])
+  })
+
+  it('takes the empty text as the folder of a pack that came from the top of a repository: the note is written, read back and said with no folder', () => {
+    const top = { ...ORIGIN, folder: '' }
+    const text = writeOrigin(top)
+    expect(text === null ? null : readOrigin(text)).toEqual({ ok: true, origin: top })
+    expect(originSaid(partsOf(top))).toBe('From github.com/acme/icons, commit 1a2b3c4, installed on 2026-12-06.')
   })
 
   it('refuses a note whose owner, repository, folder, asked or commit holds a mark of a terminal, a line break or 10,000 letters', () => {

@@ -2,12 +2,14 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createDocument, createLayer } from '../../model/defaults'
 import type { ID } from '../../model/types'
 import { ARRIVE_MS, LEAVE_MS } from '../liveChanges'
-import type { LayerCame, LayerWent, Slide, StackChanges } from './changes'
+import { DURATION } from '../stage/constants'
+import type { LayerCame, LayersBack, LayerWent, Slide, StackChanges } from './changes'
 import { FIELD, fieldAt, inPlace } from './field'
 import {
   beginLayerMotion,
   layerMotionActive,
   layerMotionFrame,
+  layerSlides,
   layersToGo,
   nodeRise,
   onLayerMotion,
@@ -325,5 +327,110 @@ describe('a stack that closes when the shapes of an act have landed', () => {
     layerMotionFrame(1100 + TRAVEL_MS)
     layerMotionFrame(1100 + TRAVEL_MS * 2)
     expect([nodeRise('a'), sheetSlide('top'), nodeRise('b')]).toEqual([0, 0, 0])
+  })
+})
+
+describe('a layer that comes back onto the stage', () => {
+  /** The layer "top" with the shapes "a" and "b" on it, from 900 over their places. */
+  const top: LayersBack & { height: number } = { layers: ['top'], shapes: ['a', 'b'], height: 900 }
+
+  /** Layers come back at `now` and the stage draws its first frame of it in the same moment. */
+  function back(now: number, returns: LayersBack & { height: number }, withTheView = false): boolean {
+    const began = beginLayerMotion({ travels: [], returns, withTheView }, now)
+    layerMotionFrame(now)
+    return began
+  }
+
+  it('comes down from that height, its sheet and the shapes on it by one clock, and stands at its place when the time a shape takes is up', () => {
+    expect(back(1000, top)).toBe(true)
+    expect([sheetSlide('top', 1000), nodeRise('a', 1000), nodeRise('b', 1000)]).toEqual([900, 900, 900])
+    const half = sheetSlide('top', 1000 + TRAVEL_MS / 2)
+    expect(half).toBeGreaterThan(0)
+    expect(half).toBeLessThan(900)
+    expect([nodeRise('a', 1000 + TRAVEL_MS / 2), nodeRise('b', 1000 + TRAVEL_MS / 2)]).toEqual([half, half])
+    expect([sheetSlide('top', 1000 + TRAVEL_MS), nodeRise('a', 1000 + TRAVEL_MS), nodeRise('b', 1000 + TRAVEL_MS)]).toEqual([0, 0, 0])
+  })
+
+  it('is at no later moment higher than at the one before', () => {
+    back(1000, top)
+    const heights = Array.from({ length: 35 }, (_, step) => sheetSlide('top', 1000 + (step * TRAVEL_MS) / 34))
+    for (let step = 1; step < heights.length; step++) expect(heights[step]).toBeLessThanOrEqual(heights[step - 1])
+    expect([heights[0], heights[34]]).toEqual([900, 0])
+  })
+
+  it('spends none of its time before the first frame that draws it, however late that frame comes', () => {
+    beginLayerMotion({ travels: [], returns: top }, 1000)
+    layerMotionFrame(1090)
+    expect(sheetSlide('top', 1090)).toBe(900)
+    expect(sheetSlide('top', 1090 + TRAVEL_MS)).toBe(0)
+  })
+
+  it('left no place: no mark is drawn for its shapes and none of them counts as sent to another layer', () => {
+    back(1000, top)
+    expect(travelsNow()).toEqual([])
+    expect([placeLeft('a', 1000), layersToGo('a', 1000)]).toEqual([null, 0])
+  })
+
+  it('keeps the stage in motion until a frame has drawn the layer at rest', () => {
+    back(1000, top)
+    expect(layerMotionActive()).toBe(true)
+    expect(layerMotionFrame(1000 + TRAVEL_MS / 2)).toBe(true)
+    expect(layerMotionFrame(1000 + TRAVEL_MS)).toBe(true)
+    expect(layerMotionActive()).toBe(true)
+    expect(layerMotionFrame(1000 + TRAVEL_MS + 16)).toBe(false)
+    expect(layerMotionActive()).toBe(false)
+  })
+
+  it('takes the time of the camera where the view goes with it, and lands with it', () => {
+    back(1000, top, true)
+    expect(sheetSlide('top', 1000 + TRAVEL_MS)).toBeGreaterThan(0)
+    expect(nodeRise('a', 1000 + TRAVEL_MS)).toBe(sheetSlide('top', 1000 + TRAVEL_MS))
+    expect([sheetSlide('top', 1000 + DURATION.fit * 1000), nodeRise('a', 1000 + DURATION.fit * 1000)]).toEqual([0, 0])
+  })
+
+  it('brings layers that come back together down by one clock', () => {
+    back(1000, { layers: ['mid', 'top'], shapes: ['a', 'b'], height: 900 })
+    const at = 1000 + TRAVEL_MS / 3
+    expect(sheetSlide('mid', at)).toBe(sheetSlide('top', at))
+    expect(nodeRise('a', at)).toBe(sheetSlide('top', at))
+  })
+
+  it('stands at its end at once when another layer comes back while it is on its way, and that one sets out by itself', () => {
+    back(1000, top)
+    expect(back(1100, { layers: ['mid'], shapes: ['c'], height: 500 })).toBe(true)
+    expect([sheetSlide('top', 1100), nodeRise('a', 1100), nodeRise('b', 1100)]).toEqual([0, 0, 0])
+    expect([sheetSlide('mid', 1100), nodeRise('c', 1100)]).toEqual([500, 500])
+    expect(sheetSlide('mid', 1100 + TRAVEL_MS)).toBe(0)
+  })
+
+  it('stands at its end at once as well when what comes back next has nothing to show', () => {
+    back(1000, top)
+    expect(back(1100, { layers: [], shapes: [], height: 0 })).toBe(true)
+    expect([sheetSlide('top', 1100), nodeRise('a', 1100)]).toEqual([0, 0])
+    expect(layerMotionFrame(1116)).toBe(false)
+    expect(layerMotionActive()).toBe(false)
+  })
+
+  it('lets a shape that is sent to another layer during the glide go on from where the eye has it', () => {
+    back(1000, top)
+    const seen = nodeRise('a', 1100)
+    expect(seen).toBeGreaterThan(0)
+    beginLayerMotion({ travels: [{ id: 'a', from: 480, to: 240, layers: -1 }] }, 1100)
+    expect(nodeRise('a', 1100)).toBe(seen + 240)
+    expect(nodeRise('b', 1100)).toBe(seen)
+  })
+
+  it('says whether a layer is on its way, from the return until the frame that finds it landed, and tells whoever listens in that frame', () => {
+    const told: boolean[] = []
+    const stop = onLayerMotion(() => told.push(layerSlides('top')))
+    beginLayerMotion({ travels: [], returns: top }, 1000)
+    expect(layerSlides('top')).toBe(true)
+    expect(layerSlides('mid')).toBe(false)
+    layerMotionFrame(1000)
+    layerMotionFrame(1000 + TRAVEL_MS / 2)
+    expect(layerSlides('top')).toBe(true)
+    layerMotionFrame(1000 + TRAVEL_MS)
+    expect(told).toEqual([true, false])
+    stop()
   })
 })

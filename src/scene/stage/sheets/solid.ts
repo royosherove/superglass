@@ -1,9 +1,9 @@
 import { layerElevation } from '../../../model/layers'
 import type { ArchDocument, ID, Vec3 } from '../../../model/types'
 import { isLayerCutAway, layerPresence } from '../../layerDive'
-import { sheetRectOf } from '../bounds'
 import { stageView } from '../viewState'
 import { solidity } from './palette'
+import { layerSheet } from './sheetBox'
 
 /**
  * Solid sheets, for whoever has to know what one hides (a layer can be made opaque).
@@ -82,13 +82,13 @@ export function floorAlong(doc: ArchDocument, ray: SheetRay, stage: SheetStage =
   if (!hasFloor(doc)) return null
   const floors = hidingSheets(doc, stage)
   if (floors.length === 0 || Math.abs(ray.direction.y) < 1e-9) return null
-  const rect = sheetRectOf(doc)
   let first: number | null = null
   for (const id of floors) {
     const t = (layerElevation(doc, id) - SHEET_DROP - ray.origin.y) / ray.direction.y
     if (!(t > 0) || (first !== null && t >= first)) continue
     const x = ray.origin.x + ray.direction.x * t
     const z = ray.origin.z + ray.direction.z * t
+    const rect = layerSheet(doc, id)
     if (x >= rect.minX && x <= rect.maxX && z >= rect.minZ && z <= rect.maxZ) first = t
   }
   return first
@@ -104,7 +104,6 @@ export function shownThrough(doc: ArchDocument, eye: Vec3, point: Vec3, stage: S
   if (!doc.settings.showLayerPlanes || stage.flat > 1 - HIDES_FROM) return 1
   const rise = point.y - eye.y
   if (Math.abs(rise) < 1e-9) return 1
-  let rect: ReturnType<typeof sheetRectOf> | null = null
   let through = 1
   for (const layer of doc.layers) {
     const cover = layer.visible && !stage.cutAway(layer.id) ? solidity(layer.solid) * stage.presence(layer.id) : 0
@@ -112,7 +111,7 @@ export function shownThrough(doc: ArchDocument, eye: Vec3, point: Vec3, stage: S
     const t = (layerElevation(doc, layer.id) - SHEET_DROP - eye.y) / rise
     // A hair short of the point itself, as for a floor: what stands on a sheet is not under it.
     if (!(t > 0) || t >= 1 - 1e-6) continue
-    rect ??= sheetRectOf(doc)
+    const rect = layerSheet(doc, layer.id)
     const x = eye.x + (point.x - eye.x) * t
     const z = eye.z + (point.z - eye.z) * t
     if (x >= rect.minX && x <= rect.maxX && z >= rect.minZ && z <= rect.maxZ) through *= 1 - Math.min(1, cover)

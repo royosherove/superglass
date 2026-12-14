@@ -321,26 +321,58 @@ async function folderOf(reading: Reading, named: readonly Named[], folder: strin
   return held
 }
 
+/** A zip that can be read: its names as GitHub writes them, the commit it was made of, and where its directory begins. */
+async function listed(zip: Blob): Promise<{ named: Named[]; commit: string; directory: number } | ArchiveRefusal> {
+  if (zip.size > ARCHIVE_LIMITS.zipBytes) return 'too-large'
+  const directory = await directoryOf(zip, ANY_NAME)
+  if (!directory.ok) return WHY_UNLISTED[directory.why]
+  if (directory.entries.some((entry) => entry.name.length > ZIP_LIMITS.nameBytes)) return 'long-name'
+  const named = namedAsGitHubDoes(directory.entries)
+  if (!named) return 'not-as-made'
+  const commit = commitOf(directory.comment)
+  return commit === null ? 'no-commit' : { named, commit, directory: directory.at }
+}
+
 /**
  * Reads the zip of a repository for the folders named (`''` is the top of the repository). Each folder is a
  * list of parts that the reader of an address passed; a folder that the zip does not hold is said for that
  * folder alone.
  */
 export async function readArchive(zip: Blob, folders: readonly string[]): Promise<ArchiveRead> {
-  if (zip.size > ARCHIVE_LIMITS.zipBytes) return { ok: false, why: 'too-large' }
-  const directory = await directoryOf(zip, ANY_NAME)
-  if (!directory.ok) return { ok: false, why: WHY_UNLISTED[directory.why] }
-  if (directory.entries.some((entry) => entry.name.length > ZIP_LIMITS.nameBytes)) return { ok: false, why: 'long-name' }
-  const named = namedAsGitHubDoes(directory.entries)
-  if (!named) return { ok: false, why: 'not-as-made' }
-  const commit = commitOf(directory.comment)
-  if (commit === null) return { ok: false, why: 'no-commit' }
-  const reading: Reading = { zip, directory: directory.at, unpacked: 0, packed: 0, done: new Map() }
+  const list = await listed(zip)
+  if (typeof list === 'string') return { ok: false, why: list }
+  const reading: Reading = { zip, directory: list.directory, unpacked: 0, packed: 0, done: new Map() }
   const read: ArchiveFolder[] = []
   for (const folder of folders) {
-    const held = await folderOf(reading, named, folder)
+    const held = await folderOf(reading, list.named, folder)
     if (typeof held === 'string') return { ok: false, why: held }
     read.push(held)
   }
-  return { ok: true, commit, folders: read }
+  return { ok: true, commit: list.commit, folders: read }
+}
+
+/** The folder at the top of a repository whose folders are looked at for packs as the folders of the top are. */
+export const PACKS_OF_TOP = 'packs'
+
+export type ArchiveTop =
+  | { ok: true; commit: string; /** True where a name of a pack file stands at the top: the repository is one pack. */ own: boolean; /** The folders that hold one, as `readArchive` is asked for each. */ folders: string[] }
+  | { ok: false; why: ArchiveRefusal }
+
+/**
+ * Reads the top of a repository by the names of its zip alone; nothing is unpacked. It says whether a name of
+ * a pack file stands at the top, and which folders have one at their own top: the folders of the top and the
+ * folders of its folder `packs`, in the order of their names. What a name stands for is the word of the
+ * reading that follows.
+ */
+export async function readArchiveTop(zip: Blob): Promise<ArchiveTop> {
+  const list = await listed(zip)
+  if (typeof list === 'string') return { ok: false, why: list }
+  const names = list.named.map(({ parts }) => parts.slice(1))
+  const isPackFile = (name: string | undefined): boolean => name !== undefined && PACK_FILES_READ.includes(name)
+  const folders = new Set<string>()
+  for (const [first, second, third] of names) {
+    if (isPackFile(second)) folders.add(first)
+    if (first === PACKS_OF_TOP && isPackFile(third)) folders.add(`${first}/${second}`)
+  }
+  return { ok: true, commit: list.commit, own: names.some(([first]) => isPackFile(first)), folders: [...folders].sort() }
 }

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- `superglass pack install` takes a whole repository, such as
+  `superglass pack install royosherove/superglass-extra-shapes`: it lists every pack in it, and you type y for
+  all or the numbers of the ones you want. In Settings, Icon packs, the dialog that installs from an address
+  takes a repository too.
+- In the 3D view, a layer that you bring back from the list Layers hidden here now glides in from the top, and
+  the view backs off just far enough to show it. When the layer already fits, the view stays where it is.
+- In the 3D view, a click on a layer's name takes that layer in hand where a connector's line runs across the
+  name too.
+- In the 3D view, each layer sheet is now as large as the shapes on that layer need, not as large as the whole
+  drawing. To make all sheets the same size again, open Settings, Look, and choose The whole drawing under In 3D,
+  a layer sheet fits.
 - A PowerPoint export can use the font of your deck: add `--option fontFace=Calibri` to `superglass export`, or
   `"fontFace": "Calibri"` to the options of `export_diagram`.
 - After you reload the page, or go on with a chat from History, the chat says again which folder the agent works

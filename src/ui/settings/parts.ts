@@ -11,6 +11,7 @@ import { LOOP_ARCH_PART } from './LoopArchPart'
 import type { SettingsPart } from './part'
 import { MARKER_PART } from './MarkerPart'
 import { PointerPart } from './PointerPart'
+import { SHEET_FIT_PART } from './SheetFitPart'
 import { onScrollChange, resetScroll, scrollInUse } from './scrollChoices'
 import { flagChoice, onFlagChoiceChange, resetFlagChoice } from './startEndChoices'
 import { START_END_TITLE, StartEndPart, StartEndShown } from './StartEndPart'
@@ -60,6 +61,7 @@ export const SETTINGS_PARTS: readonly SettingsPart[] = [
     onChange: onFlagChoiceChange,
   },
   LAYER_NAMES_PART,
+  SHEET_FIT_PART,
   LOOP_ARCH_PART,
   CARD_STAY_PART,
   TEXT_SIZE_PART,

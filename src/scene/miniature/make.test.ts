@@ -61,7 +61,7 @@ describe('the small model of a diagram inside a shape', () => {
     const model = await made()
     expect(build).toHaveBeenCalledTimes(1)
     expect(build.mock.calls[0][0].edges).toEqual({})
-    expect(build.mock.calls[0][1]).toEqual({ labels: false })
+    expect(build.mock.calls[0][1]).toEqual({ labels: false, sheetsOfOneSize: true })
     expect(model.shapes).toBe(Object.keys(inside.nodes).length)
     expect(model.group.getObjectByName('Connectors')).toBeUndefined()
     // The shapes of "Inside an agent" lie hundreds of units apart: the model is as wide as the diagram, not a hundredth of it.

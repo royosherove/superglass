@@ -7,7 +7,7 @@ import { DURATION } from '../stage/constants'
 import { FIRST_FRAME, LONGEST_FRAME } from '../stage/rig/Motion'
 import { PULSE_MS } from '../stage/sheets/pulse'
 import { wallClock } from '../stage/sheets/wallClock'
-import type { LayerChanges, LayerWent, StackChanges } from './changes'
+import type { LayerChanges, LayersBack, LayerWent, StackChanges } from './changes'
 import { fieldAt, inPlace } from './field'
 import type { FieldLook } from './field'
 
@@ -50,6 +50,11 @@ import type { FieldLook } from './field'
  * All of it by the same clock and the same frame's moment as the shapes; a sheet reads `sheetField` and
  * `sheetSlide` in its frame callback (scene/stage/sheets/LayerSheet.tsx), and React reads `sheetsOnTheirWay`
  * for the sheets it must draw lit or a moment longer (scene/LayerSheets.tsx).
+ *
+ * AND A LAYER THAT COMES BACK: one that was hidden in this window and is on the stage again comes down from over
+ * the top edge of the stage (./fromTheTop.ts says from how high). Its sheet slides and the shapes on it ride, from
+ * one height and by the time of a send: nothing new reads it. One return at a time: the next layer that comes
+ * back finds one that is still on its way and puts it at its end at once (`landReturns`).
  *
  * AND A STACK THAT CLOSES AFTER A SEND (the last shape of a layer, sent on, "travels and
  * the emptied layer goes as it leaves"). Where the layer a shape left goes in the same act and the layer it
@@ -114,7 +119,12 @@ interface Course {
    * under it (`closing` of `beginLayerMotion`). Left out where nothing waits.
    */
   waits?: number
+  /** The course of a layer that comes back onto the stage, or of a shape on it: the next return puts it at its end at once. */
+  returns?: true
 }
+
+/** Layers that come back onto the stage, and the height over their places they come down from, in units of the diagram. */
+export type LayersReturn = LayersBack & { height: number }
 
 /**
  * How a shape goes where a hand's hold changes or ends. `spring`: the layer let go, or nothing is sent: quick,
@@ -301,6 +311,15 @@ export function sheetSlide(layerId: ID, now: number = seenAt): number {
   return over(layerId, now, sliding)
 }
 
+/**
+ * Whether a layer is on its way to its height: its sheet slides for a change of the stack, or the layer comes back
+ * onto the stage. In the frame the stage last drew, where no other moment is named; the listeners of
+ * `onLayerMotion` are told in the frame that finds it landed, and find it at rest.
+ */
+export function layerSlides(layerId: ID, now: number = seenAt): boolean {
+  return courseOf(layerId, now, sliding) !== undefined
+}
+
 /** The sheets that form and the ones that leave, for `useSyncExternalStore`: the same object until one begins or ends. */
 export function sheetsOnTheirWay(): SheetsOnTheirWay {
   return onTheirWay
@@ -333,6 +352,24 @@ function setOutAfter(id: ID, by: number, act: Act, on: Map<ID, Course>): void {
   setOut(id, 0, 0, 0, null, act, on)
   const course = on.get(id) ?? { rise: 0, layers: 0, leftAt: null, at: null, joined: false, withTheView: act.withTheView }
   on.set(id, { ...course, waits: by })
+}
+
+/**
+ * Sets a layer that comes back (or a shape on it, where `on` is the shapes' map) out from so far over its place:
+ * a slide like any other, marked so that the next return ends it. Answers as `setOut` does.
+ */
+function setOutBack(id: ID, height: number, act: Act, on: Map<ID, Course>): boolean {
+  const began = setOut(id, height, 0, 0, null, act, on)
+  const course = on.get(id)
+  if (course) course.returns = true
+  return began
+}
+
+/** Puts what an earlier return still has on its way at its end at once. Answers whether anything was. */
+function landReturns(on: Map<ID, Course>): boolean {
+  let landed = false
+  for (const [id, course] of on) if (course.returns) landed = on.delete(id)
+  return landed
 }
 
 /** Puts a shape on a course that came from a hand, from so far over where it is bound; none where it is drawn there already. */
@@ -439,10 +476,18 @@ function openAndClose({ came, gone }: StackChanges, atTheirSize: boolean, now: n
  * the act made form at their size, out of the outline of a layer to be that stood on the stage when the act
  * came. `withTheView`: the view follows the act, and its courses take the camera's time. `closing`: how the
  * stack closes once the shapes of this act have landed: its layers and the shapes on them stand where the act
- * found them until then (`setOutAfter`). Returns whether anything began, or ended because the act put it back.
+ * found them until then (`setOutAfter`). `returns`: layers that were hidden in this window are on the stage
+ * again: they and the shapes on them come down from that height, and what an earlier return still has on its way
+ * stands at its end. Returns whether anything began, or ended because the act put it back.
  */
 export function beginLayerMotion(
-  changes: LayerChanges & { stack?: StackChanges | null; inPlace?: boolean; withTheView?: boolean; closing?: Pick<StackChanges, 'slides' | 'rides'> | null },
+  changes: LayerChanges & {
+    stack?: StackChanges | null
+    inPlace?: boolean
+    withTheView?: boolean
+    closing?: Pick<StackChanges, 'slides' | 'rides'> | null
+    returns?: LayersReturn | null
+  },
   now: number = wallClock(),
 ): boolean {
   let shapes = false
@@ -461,6 +506,13 @@ export function beginLayerMotion(
     for (const { id, from, to } of closing.rides) setOutAfter(id, from - to, act, courses)
     for (const { id, from, to } of closing.slides) setOutAfter(id, from - to, act, sliding)
     slid = slid || closing.rides.length + closing.slides.length > 0
+  }
+  const returns = changes.returns
+  if (returns) {
+    shapes = landReturns(courses) || shapes
+    slid = landReturns(sliding) || slid
+    for (const id of returns.shapes) shapes = setOutBack(id, returns.height, act, courses) || shapes
+    for (const id of returns.layers) slid = setOutBack(id, returns.height, act, sliding) || slid
   }
   // The act moved the place under a shape a hand let go of: how far over its NEW place it is drawn is said with the act, not by the next frame.
   noteShapesInHand(now)

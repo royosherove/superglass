@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createDocument, createLayer, createNode } from '../../../model/defaults'
 import { layerElevation } from '../../../model/layers'
 import type { ArchDocument } from '../../../model/types'
-import { sheetRectOf } from '../bounds'
+import { layerSheet } from './sheetBox'
 import { ACTIVE, floorTone, INACTIVE, sheetColors, solidFill, solidity } from './palette'
 import { floorAlong, hasFloor, hiddenByFloor, HIDES_FROM, hidingSheets, keepsOut, SHEET_DROP, shownThrough } from './solid'
 import type { SheetStage } from './solid'
@@ -109,6 +109,35 @@ describe('the wash of a sheet, from glass to a floor', () => {
   })
 })
 
+describe('a narrow floor over a wide layer', () => {
+  /** The base holds two shapes far apart; the floor "mid" one shape at their middle: its sheet is the narrow one. */
+  function narrowFloor(): ArchDocument {
+    const doc = sample({ mid: 1 })
+    doc.nodes.on_base.position = { x: -1500, z: 0 }
+    const far = createNode({ id: 'far', layerId: 'base', x: 1500, z: 0 })
+    doc.nodes[far.id] = far
+    return doc
+  }
+  const eyeOver = (x: number) => ({ x, y: 5000, z: 0 })
+  const onBase = (doc: ArchDocument, x: number) => ({ x, y: layerElevation(doc, 'base') + 10, z: 0 })
+
+  it('hides a point under its own sheet, and the ray to it meets the floor', () => {
+    const doc = narrowFloor()
+    expect(layerSheet(doc, 'mid').maxX).toBeLessThan(1000)
+    expect(floorAlong(doc, { origin: eyeOver(0), direction: { x: 0, y: -1, z: 0 } }, STAGE)).toBeCloseTo(5000 - layerElevation(doc, 'mid') + SHEET_DROP, 6)
+    expect(shownThrough(doc, eyeOver(0), onBase(doc, 0), STAGE)).toBe(0)
+    expect(hiddenByFloor(doc, eyeOver(0), onBase(doc, 0), STAGE)).toBe(true)
+  })
+
+  it('hides nothing beside its sheet: a point of the wide layer under it stands free, and the ray to it meets no floor', () => {
+    const doc = narrowFloor()
+    expect(layerSheet(doc, 'base').maxX).toBeGreaterThan(1400)
+    expect(floorAlong(doc, { origin: eyeOver(1400), direction: { x: 0, y: -1, z: 0 } }, STAGE)).toBeNull()
+    expect(shownThrough(doc, eyeOver(1400), onBase(doc, 1400), STAGE)).toBe(1)
+    expect(hiddenByFloor(doc, eyeOver(1400), onBase(doc, 1400), STAGE)).toBe(false)
+  })
+})
+
 describe('what a floor hides', () => {
   it('is a floor only when solid all the way, shown, drawn and fully there', () => {
     expect(hidingSheets(sample(), STAGE)).toEqual([])
@@ -142,7 +171,7 @@ describe('what a floor hides', () => {
 
   it('hides from above what lies under it, and nothing on it or over it', () => {
     const doc = sample({ mid: 1 })
-    const rect = sheetRectOf(doc)
+    const rect = layerSheet(doc, 'mid')
     const centre = { x: (rect.minX + rect.maxX) / 2, z: (rect.minZ + rect.maxZ) / 2 }
     const eye = { x: centre.x, y: 5000, z: centre.z }
     const at = (layer: string, lift = 0) => ({ x: centre.x, y: layerElevation(doc, layer) + lift, z: centre.z })
@@ -156,7 +185,7 @@ describe('what a floor hides', () => {
 
   it('says how much the sheets in between let through: all with none, nothing behind a floor, a product in between', () => {
     const centreOf = (doc: ArchDocument) => {
-      const rect = sheetRectOf(doc)
+      const rect = layerSheet(doc, 'mid')
       return { x: (rect.minX + rect.maxX) / 2, z: (rect.minZ + rect.maxZ) / 2 }
     }
     const through = (doc: ArchDocument, layer: string, stage = STAGE) => {
@@ -186,7 +215,7 @@ describe('what a floor hides', () => {
     expect(through(sample({ mid: 1 }), 'base', { ...STAGE, presence: () => 0.5 })).toBeCloseTo(0.5, 9)
     // Only where the sheet lies between the two: an eye far out to the side sees in under its edge.
     const doc = sample({ mid: 0.75 })
-    const rect = sheetRectOf(doc)
+    const rect = layerSheet(doc, 'mid')
     const base = layerElevation(doc, 'base')
     const side = { x: rect.maxX + (rect.maxX - rect.minX) * 4, y: base + 220, z: (rect.minZ + rect.maxZ) / 2 }
     expect(shownThrough(doc, side, { x: rect.maxX - 1, y: base + 5, z: side.z }, STAGE)).toBe(1)
@@ -194,7 +223,7 @@ describe('what a floor hides', () => {
 
   it('hides only where the sheet lies between the eye and the thing', () => {
     const doc = sample({ mid: 1 })
-    const rect = sheetRectOf(doc)
+    const rect = layerSheet(doc, 'mid')
     const width = rect.maxX - rect.minX
     const centreZ = (rect.minZ + rect.maxZ) / 2
     const base = layerElevation(doc, 'base')
@@ -210,7 +239,7 @@ describe('what a floor hides', () => {
 
   it('says how far along a ray the first floor is', () => {
     const doc = sample({ mid: 1, top: 1 })
-    const rect = sheetRectOf(doc)
+    const rect = layerSheet(doc, 'mid')
     const origin = { x: (rect.minX + rect.maxX) / 2, y: layerElevation(doc, 'top') + 1000, z: (rect.minZ + rect.maxZ) / 2 }
     const down = { x: 0, y: -1, z: 0 }
     expect(floorAlong(doc, { origin, direction: down }, STAGE)).toBeCloseTo(1000 + SHEET_DROP, 6)

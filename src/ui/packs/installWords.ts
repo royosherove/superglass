@@ -6,8 +6,8 @@ export const TITLE = 'Install packs from GitHub'
 const PACKS_FOLDER = 'packs'
 
 /** The field's name, and the sentence under it that says what to write. */
-export const ADDRESS = 'Address of a folder of packs'
-export const HOW_TO_WRITE = 'Write owner/repo/folder, or paste the address that GitHub shows for the folder.'
+export const ADDRESS = 'Address on GitHub'
+export const HOW_TO_WRITE = 'Write owner/repo, or owner/repo/folder for one folder, or paste the address that GitHub shows.'
 
 /** The buttons of the foot, and what the one that asks reads while it is answered. */
 export const NOT_NOW = 'Not now'
@@ -17,14 +17,14 @@ export const INSTALL = 'Install'
 export const INSTALLING = 'Installing'
 
 /** Said while the server is asked. */
-export const LOOKING_SAYS = 'Looking at the folder on GitHub. This can take up to a minute.'
+export const LOOKING_SAYS = 'Looking on GitHub. This can take up to a minute.'
 export const INSTALLING_SAYS = 'Installing. This goes on if you close the dialog.'
 
 /** Said where what came is no answer of the server, or nothing came; after an install also how to see what it did. */
 export const NOT_ANSWERED = 'The server did not answer. Try again.'
 export const SEE_WHAT_WAS_INSTALLED = 'Look at the address again to see what was installed.'
 
-/** The line over the rows: the repository and the folder stand between its parts, each as the server wrote it. */
+/** The line over the rows: the repository and the folder stand between its parts, each as the server wrote it; where the address named no folder, the repository alone. */
 export const CAME_FROM = { before: 'From ', between: ', folder ', after: ':' }
 
 /** What stands before the name of a pack in a row that has no tick box. */

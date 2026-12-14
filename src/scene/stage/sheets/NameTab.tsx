@@ -13,12 +13,13 @@ import { displayText, needsSystemFont } from '../../nodes/labelText'
 import { followLabelView, isTurned, labelHeading, labelSide, lowView, textFacing } from '../../nodes/labelView'
 import { SystemText } from '../../nodes/systemText'
 import { WordsWhenRead } from '../../nodes/WordsWhenRead'
+import { askHand } from '../handCursor'
 import { stageView } from '../viewState'
 import { followLayerPress } from './layerCut'
 import { noRaycast } from './noRaycast'
 import { TabEye } from './TabEye'
 import { TabPin } from './TabPin'
-import { showAndActivate, CLICK_SLOP, hitReach, noteMenuPress, onAnotherPlate, onTab, registerPlate, setTabUnderPointer, tabResponds } from './tabHit'
+import { showAndActivate, CLICK_SLOP, hitReach, noteMenuPress, onAnotherPlate, onTab, registerName, registerPlate, setTabUnderPointer, tabResponds } from './tabHit'
 import { insetFrame, spanInside, TAB, tabLabel, tabSlide, roughTabWidth } from './tabSlide'
 import type { ClipPoint } from './tabSlide'
 
@@ -167,8 +168,10 @@ function pixelsAlong(at: THREE.Vector3, dx: number, dy: number, dz: number, came
  *
  * Clicking it makes its layer the active one. The tab is the one part of a sheet that takes the pointer; the
  * sheets themselves do not, so the tab of a lower layer can be clicked through the sheets above it. A shape
- * in front of the tab takes the press first, as anything nearer the camera does. The faint tab of a layer the
- * camera has dived through takes it too: that click is how the layer is brought back (see `tabResponds`).
+ * in front of the tab takes the press first, as anything nearer the camera does. A connector whose line runs
+ * across the plate does not: on the plate the press is the name's (scene/interaction/controller.ts, `nameCovers`).
+ * The faint tab of a layer the camera has dived through takes it too: that click is how the layer is brought
+ * back (see `tabResponds`).
  *
  * A press that is held (hold.ts) shows only this layer and the ones beneath it for as long as it lasts, and a
  * pin stands beside the tab then: letting go on it keeps that view (layerCut.ts, TabPin.tsx). Letting go of
@@ -196,15 +199,15 @@ function Tab({ layerId, label, font, rect, offset, run, fill, hoverFill, textCol
   useEffect(() => () => geometry.dispose(), [geometry])
   useEffect(() => onWidth(width), [onWidth, width])
 
-  // The tab can be clicked; say so. (An empty value hands the cursor back to whatever the stage element asks for.)
+  // The tab can be clicked; say so. The hand is asked for and this asking taken back (../handCursor.ts): the tab
+  // lets go a moment after the pointer has left it, and by then the hand may be that of what the pointer went on to.
   // The camera rig wants to know as well: zooming in at a tab is a closer look at its layer.
   useEffect(() => {
     if (!hovered) return
-    const canvas = store.getState().gl.domElement
-    canvas.style.cursor = 'pointer'
+    const handBack = askHand(store.getState().gl.domElement)
     setTabUnderPointer(layerId, true)
     return () => {
-      canvas.style.cursor = ''
+      handBack()
       setTabUnderPointer(layerId, false)
     }
   }, [hovered, store, layerId])
@@ -310,15 +313,21 @@ function Tab({ layerId, label, font, rect, offset, run, fill, hoverFill, textCol
   })
 
   // Tabs that lie close together (the stack seen from above) reach over each other with their forgiving edges:
-  // each says where its own plate is, so that a press on a name goes to that name.
-  useEffect(
-    () =>
-      registerPlate(layerId, (raycaster) => {
-        if (!sensor.current || !tabResponds(layerId, stageView.flat)) return false
-        return meetPlane(sensor.current, raycaster) !== null && onTab(inTab.x, inTab.y, width, HEIGHT, 0, 0)
-      }),
-    [layerId, width],
-  )
+  // each says where its own plate is, so that a press on a name goes to that name. The stage hears it too, with
+  // how far along the ray the plate lies: on the plate a connector lets the press through to the name.
+  useEffect(() => {
+    const meets = (raycaster: THREE.Raycaster): number | null => {
+      if (!sensor.current || !tabResponds(layerId, stageView.flat)) return null
+      const distance = meetPlane(sensor.current, raycaster)
+      return distance !== null && onTab(inTab.x, inTab.y, width, HEIGHT, 0, 0) ? distance : null
+    }
+    const forgetPlate = registerPlate(layerId, (raycaster) => meets(raycaster) !== null)
+    const forgetName = registerName(layerId, meets)
+    return () => {
+      forgetPlate()
+      forgetName()
+    }
+  }, [layerId, width])
 
   /**
    * The tab's own hit test, in place of a mesh to raycast against: where the pointer's ray meets the tab's

@@ -7,12 +7,13 @@ import { withRim } from '../../inside/rimBox'
 import { fadeDistances, withoutCut } from '../../layerDive'
 import { TURN_MARGIN } from '../../nodes/labelView'
 import * as THREE from 'three'
-import { boxCorners, fitBox, groundLevel, sheetRectOf, visibleElevations } from '../bounds'
+import { boxCorners, fitBox, groundLevel, visibleElevations } from '../bounds'
 import { BAR_CORNER, BAR_ROOM, FIT_PADDING, FULL_TAN, MAX_FIT_SCALE, MAX_SCALE, MIN_SCALE } from '../constants'
 import { shapesFramedAlone, shapesInSight } from '../fitNow'
 import { clamp, frameCorners, partFrame, scaleForDistance, targetAtScale, viewHolds, viewProjector } from '../math'
 import type { Framing, Placement, StagePart, Viewport } from '../math'
 import { nameTabsOnStage } from '../sheets/nameTabs'
+import { layerSheet } from '../sheets/sheetBox'
 import { roughTabWidth, TAB, tabGrowthLimit, tabLabel } from '../sheets/tabSlide'
 import { shownSet } from './dive'
 import { largestScale, scaleOnGround } from './keep'
@@ -105,16 +106,16 @@ const BARS_BACK_OFF = 0.6
  * the reader's left, `fromNorth` at the north-east one), as wide as its name and grown as far as it may be.
  */
 function tabUnderBars(doc: ArchDocument, view: Placement, viewport: Viewport, tanHalf: number | null, fromNorth: boolean): boolean {
-  const rect = sheetRectOf(doc)
   const side = fromNorth ? -1 : 1
-  const cornerX = fromNorth ? rect.maxX : rect.minX
-  const edgeZ = fromNorth ? rect.minZ : rect.maxZ
   const project = viewProjector(view, viewport, tanHalf)
   const point = new THREE.Vector3()
   // Tabs of sheets on one plane queue up along the edge (scene/LayerSheets.tsx).
   const queued = new Map<number, number>()
   for (const layer of doc.layers) {
     if (!layer.visible) continue
+    const rect = layerSheet(doc, layer.id)
+    const cornerX = fromNorth ? rect.maxX : rect.minX
+    const edgeZ = fromNorth ? rect.minZ : rect.maxZ
     const y = layerElevation(doc, layer.id)
     const offset = queued.get(y) ?? 0
     const width = roughTabWidth(tabLabel(layer.name))

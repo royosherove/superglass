@@ -7,18 +7,19 @@ import type { ID, Layer } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { useNameTabsOnStage } from '../ui/settings/layerNameChoices'
+import { useSheetFit } from '../ui/settings/sheetFitChoices'
 import { flatStageSpeaksNow } from '../ui/layerSign/speaks'
 import { standAbout } from './layerMotion/field'
 import { followLayerMotion } from './layerMotion/follow'
 import { layerMotionFrame, onLayerMotion, sheetField, sheetSlide, sheetsOnTheirWay } from './layerMotion/motion'
 import { TravelMarks } from './layerMotion/TravelMarks'
-import { sheetRectOf } from './stage/bounds'
 import { pageIsFilm } from './stage/cubeShown'
 import { followFloors } from './stage/sheets/floorSelection'
 import { GridPlane } from './stage/sheets/GridPlane'
 import { followCut } from './stage/sheets/layerCut'
 import { LayerSheet } from './stage/sheets/LayerSheet'
 import { followActiveLayer, onLayerInHand } from './stage/sheets/pulse'
+import { layerSheet } from './stage/sheets/sheetBox'
 import { endStepBack, isSteppingBack, keepStepBackFor, startStepBack } from './stage/sheets/stepBack'
 import { TAB } from './stage/sheets/tabSlide'
 import { stageView } from './stage/viewState'
@@ -68,7 +69,9 @@ const noTab = { tabOffset: 0, tabRun: 0, onTabWidth: () => {} }
 export function LayerSheets() {
   const layers = useDoc((s) => s.doc.layers)
   const elevations = useDoc(useShallow((s) => s.doc.layers.map((l) => layerElevation(s.doc, l.id))))
-  const rect = useDoc(useShallow((s) => sheetRectOf(s.doc)))
+  // What a sheet fits is a person's choice (Settings): when it turns the boxes are asked anew.
+  useSheetFit()
+  const rects = useDoc(useShallow((s) => s.doc.layers.map((l) => layerSheet(s.doc, l.id))))
   const background = useDoc((s) => s.doc.settings.background)
   const showSheets = useDoc((s) => s.doc.settings.showLayerPlanes)
   // The names of the layers stay without the sheets, unless a person switched that off in Settings.
@@ -186,7 +189,7 @@ export function LayerSheets() {
             <LayerSheet
               key={layer.id}
               {...sheetOf(layer)}
-              rect={rect}
+              rect={rects[index]}
               elevation={elevation}
               background={background}
               active={editing && layer.id === activeLayerId}
@@ -208,7 +211,7 @@ export function LayerSheets() {
           key={`leaving:${layer.id}`}
           {...sheetOf(layer)}
           {...noTab}
-          rect={sheetRectOf(doc)}
+          rect={layerSheet(doc, layer.id)}
           elevation={layerElevation(doc, layer.id)}
           background={doc.settings.background}
           active={false}
@@ -224,7 +227,7 @@ export function LayerSheets() {
         {showGrid && active && !film && (
           <GridPlane
             layerId={active.id}
-            rect={rect}
+            rect={rects[activeIndex]}
             step={gridSize}
             background={background}
             elevation={activeElevation}

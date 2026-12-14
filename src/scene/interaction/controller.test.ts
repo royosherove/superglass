@@ -25,6 +25,7 @@ import type { CameraApi } from '../bridge'
 import { openDiagramOf } from '../diagramTransition'
 import { pullAt, startEndDrag, startLinePull } from '../handles/edgeDrags'
 import { noteNamesUnder } from '../names'
+import { registerName } from '../stage/sheets/tabHit'
 import {
   attachInteraction,
   claimPointer,
@@ -3275,5 +3276,192 @@ describe('the line of a loop under a press', () => {
     useUI.setState({ presenting: true })
     click(300, 503)
     expect(picked()).toBeNull()
+  })
+})
+
+describe('the name of a layer where a connector runs across it', () => {
+  // The connector from 'a' to 'b' runs along z = 0 from x = 80 to x = 220. The name of a layer lies across it on
+  // the screen: its plate from x = 130 to x = 170 and from y = -8 to y = 8, on the plane the shapes stand on.
+  // The scene finds the connector a hair before the name, and the name within eight pixels of its plate too.
+  const onPlate = (x: number, y: number): boolean => x >= 130 && x <= 170 && Math.abs(y) <= 8
+  let forgetName = () => {}
+  /** The presses that the name took. */
+  let named: PointerEvent[] = []
+
+  type Pressed = (e: ThreeEvent<PointerEvent>) => void
+  /** The name's own press (NameTab.tsx): the main button's is the name's, and nothing behind it hears of it. */
+  const name: Pressed = (e) => {
+    named.push(e.nativeEvent)
+    if (e.nativeEvent.button !== 0) return
+    e.stopPropagation()
+    claimPointer(e)
+  }
+  const connector =
+    (id: ID): Pressed =>
+    (e) =>
+      edgePointerDown(e, id)
+  const shape =
+    (id: ID): Pressed =>
+    (e) =>
+      nodePointerDown(e, id)
+  /** What lies under the pointer, nearest first, called the way react-three-fiber calls it: each hears of the press unless one in front of it has stopped it. */
+  function under(...objects: Pressed[]): (e: Event) => void {
+    return (e) => {
+      if (e.type !== 'pointerdown') return
+      let stopped = false
+      for (const object of objects) {
+        if (stopped) return
+        const stopPropagation = vi.fn(() => {
+          stopped = true
+        })
+        handed.push({ stopPropagation })
+        object({ nativeEvent: e, stopPropagation } as unknown as ThreeEvent<PointerEvent>)
+      }
+    }
+  }
+
+  beforeEach(() => {
+    named = []
+    // The plate lies 5000 along the pointer's ray, which comes straight down from that high.
+    forgetName = registerName('upper', (raycaster) => (onPlate(raycaster.ray.origin.x, raycaster.ray.origin.z) ? 5000 : null))
+  })
+  afterEach(() => {
+    edgePointerLeave('ab')
+    forgetName()
+  })
+
+  it('a press on the name is the name\'s: the connector is not selected, no end of it is taken hold of and its line is not pulled', () => {
+    select(['b'])
+    scene = under(connector('ab'), name)
+    click(150, 3)
+    expect(named).toHaveLength(1)
+    expect(handed[0].stopPropagation).not.toHaveBeenCalled()
+    expect(ui().selection).toEqual({ nodeIds: ['b'], edgeIds: [] })
+    expect(startEndDrag).not.toHaveBeenCalled()
+    expect(startLinePull).not.toHaveBeenCalled()
+    // Dead on the line, and on the last pixels of the plate, too.
+    click(150, 0)
+    click(130, -8)
+    expect(named).toHaveLength(3)
+    expect(ui().selection).toEqual({ nodeIds: ['b'], edgeIds: [] })
+    expect(useDoc.getState().past).toHaveLength(0)
+  })
+
+  it('a drag that begins on the name is the name\'s: it pulls no line, moves nothing and draws no box', () => {
+    vi.mocked(startLinePull).mockReturnValue(true)
+    scene = under(connector('ab'), name)
+    pressAndDrag(150, 3, 200, 90)
+    expect(named).toHaveLength(1)
+    expect(ui().gesture).toBeNull()
+    expect(useVisuals.getState().marquee).toBeNull()
+    fire('pointerup', 200, 90)
+    expect(startLinePull).not.toHaveBeenCalled()
+    expect(ui().selection).toEqual({ nodeIds: [], edgeIds: [] })
+    expect(useDoc.getState().past).toHaveLength(0)
+  })
+
+  it('beside the name the connector takes the press as it did, within the reach of the name\'s edge and beyond it', () => {
+    scene = under(connector('ab'), name)
+    // Six pixels past the end of the plate: the scene still finds the name there, behind the connector.
+    click(176, 3)
+    expect(named).toEqual([])
+    expect(ui().selection).toEqual({ nodeIds: [], edgeIds: ['ab'] })
+    ui().clearSelection()
+    scene = onConnector('ab')
+    click(100, 0)
+    expect(ui().selection).toEqual({ nodeIds: [], edgeIds: ['ab'] })
+    // A drag there pulls the line as ever.
+    ui().clearSelection()
+    vi.mocked(startLinePull).mockClear()
+    vi.mocked(startLinePull).mockReturnValue(true)
+    scene = under(connector('ab'), name)
+    pressAndDrag(176, 3, 200, 90)
+    fire('pointerup', 200, 90)
+    expect(startLinePull).toHaveBeenCalledTimes(1)
+    expect(named).toEqual([])
+  })
+
+  it('the connector is not lit, and says nothing of a pull, while the pointer is on the name; beside the name it is and does', () => {
+    vi.mocked(pullAt).mockReturnValue({ kind: 'slide', axis: 'x', at: { x: 150, y: 0, z: 0 }, leg: 0, station: 70 })
+    edgePointerEnter('ab')
+    fire('pointermove', 150, 3)
+    expect(ui().hoveredEdgeId).toBeNull()
+    expect(useVisuals.getState().pullCursor).toBeNull()
+    fire('pointermove', 176, 3)
+    expect(ui().hoveredEdgeId).toBe('ab')
+    expect(useVisuals.getState().pullCursor).toBe('ns-resize')
+    fire('pointermove', 160, -2)
+    expect(ui().hoveredEdgeId).toBeNull()
+    expect(useVisuals.getState().pullCursor).toBeNull()
+  })
+
+  it('a double click on the name opens nothing of the connector and selects nothing', () => {
+    scene = (e) => (e.type === 'pointerdown' ? under(connector('ab'), name)(e) : edgeDoubleClick(three(e as MouseEvent), 'ab'))
+    doubleClick(150, 3)
+    expect(named).toHaveLength(2)
+    expect(ui().dialog).toBeNull()
+    expect(ui().editing).toBeNull()
+    expect(ui().selection).toEqual({ nodeIds: [], edgeIds: [] })
+    expect(shapeCount()).toBe(3)
+    // Beside the name the double click opens the connector's options as ever.
+    doubleClick(176, 3)
+    expect(ui().dialog).toBe(OPTIONS)
+    expect(ui().selection).toMatchObject({ nodeIds: [], edgeIds: ['ab'] })
+  })
+
+  it('over a shape and over an empty place the name takes the press, as it did: it is the nearer of the two', () => {
+    select(['b'])
+    scene = under(name, shape('a'))
+    click(0, 0)
+    expect(named).toHaveLength(1)
+    expect(selected()).toEqual(['b'])
+    scene = under(name)
+    pressAndDrag(...EMPTY, 760, 760)
+    expect(ui().gesture).toBeNull()
+    expect(useVisuals.getState().marquee).toBeNull()
+    fire('pointerup', 760, 760)
+    expect(named).toHaveLength(2)
+    expect(selected()).toEqual(['b'])
+  })
+
+  it('where a shape stands between the connector and the name, the shape is what is seen there and not the name: the connector keeps its press', () => {
+    load(
+      [...SHAPES, { id: 'c', x: 300, z: 300 }, { id: 'far', x: 600, z: 300, layerId: 'upper' }],
+      [['over', 'up', 'far']],
+    )
+    // The connector of the upper layer runs along z = 300 over the shape 'c', and under 'c' lies a name.
+    const forget = registerName('base', (raycaster) => (Math.abs(raycaster.ray.origin.x - 300) <= 30 && Math.abs(raycaster.ray.origin.z - 300) <= 8 ? 5001 : null))
+    try {
+      scene = under(connector('over'), shape('c'), name)
+      click(300, 300)
+      expect(named).toEqual([])
+      expect(ui().selection).toEqual({ nodeIds: [], edgeIds: ['over'] })
+    } finally {
+      forget()
+    }
+  })
+
+  it('the other button, the Hand tool and the Connect tool are as they were on a name over a connector: the connector lets the press through', () => {
+    scene = under(connector('ab'), name)
+    click(150, 3, { button: 2, buttons: 2 })
+    expect(handed[0].stopPropagation).not.toHaveBeenCalled()
+    expect(named).toHaveLength(1)
+    ui().setTool('hand')
+    click(150, 3)
+    expect(handed[2].stopPropagation).not.toHaveBeenCalled()
+    ui().setTool('connect')
+    click(150, 3)
+    expect(handed[4].stopPropagation).not.toHaveBeenCalled()
+    expect(named).toHaveLength(3)
+    expect(ui().selection).toEqual({ nodeIds: [], edgeIds: [] })
+    expect(ui().gesture).toBeNull()
+    expect(useDoc.getState().past).toHaveLength(0)
+  })
+
+  it('a name that has gone covers nothing: the connector takes the press where the name lay', () => {
+    forgetName()
+    scene = onConnector('ab')
+    click(150, 3)
+    expect(ui().selection).toEqual({ nodeIds: [], edgeIds: ['ab'] })
   })
 })

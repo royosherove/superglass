@@ -74,6 +74,7 @@ describe('the one door to what the browser remembers, held by the sources', () =
       'src/ui/settings/layerNameChoices.ts',
       'src/ui/settings/loopArchChoices.ts',
       'src/ui/settings/scrollChoices.ts',
+      'src/ui/settings/sheetFitChoices.ts',
       'src/ui/settings/textSizeChoices.ts',
       'src/ui/settings/zoneWallChoices.ts',
     ])

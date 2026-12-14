@@ -135,13 +135,18 @@ export function footprintUnion(nodes: Iterable<NodeItem>): Rect2 | null {
   return out
 }
 
+/** The margin a layer sheet keeps around the shapes it holds. */
+export const SHEET_MARGIN = 120
+
+/** The least width of the one sheet around all the shapes of a drawing; its least depth is 0.6 of it. */
+export const LEAST_SHEET = 640
+
 /**
- * The rectangle every layer sheet should cover so the sheets line up into a tidy stack:
- * the union of all nodes on all layers, padded, never smaller than `minSize`, snapped outward to the grid.
+ * The sheet around a footprint: padded, never smaller than `minSize` wide and 0.6 of it deep about its middle,
+ * snapped outward to the grid. Around nothing: `minSize` square about the origin.
  */
-export function sheetRect(doc: ArchDocument, padding = 120, minSize = 640): Rect2 {
-  const u = footprintUnion(Object.values(doc.nodes))
-  const grid = Math.max(1, doc.settings.gridSize)
+export function sheetAround(u: Rect2 | null, gridSize: number, padding = SHEET_MARGIN, minSize = LEAST_SHEET): Rect2 {
+  const grid = Math.max(1, gridSize)
   let r: Rect2 = u
     ? { minX: u.minX - padding, maxX: u.maxX + padding, minZ: u.minZ - padding, maxZ: u.maxZ + padding }
     : { minX: -minSize / 2, maxX: minSize / 2, minZ: -minSize / 2, maxZ: minSize / 2 }
@@ -156,6 +161,14 @@ export function sheetRect(doc: ArchDocument, padding = 120, minSize = 640): Rect
     minZ: Math.floor(r.minZ / grid) * grid,
     maxZ: Math.ceil(r.maxZ / grid) * grid,
   }
+}
+
+/**
+ * The rectangle every layer sheet should cover so the sheets line up into a tidy stack:
+ * the union of all nodes on all layers, padded, never smaller than `minSize`, snapped outward to the grid.
+ */
+export function sheetRect(doc: ArchDocument, padding = SHEET_MARGIN, minSize = LEAST_SHEET): Rect2 {
+  return sheetAround(footprintUnion(Object.values(doc.nodes)), doc.settings.gridSize, padding, minSize)
 }
 
 export interface Box3 {

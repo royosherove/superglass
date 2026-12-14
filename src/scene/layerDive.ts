@@ -1,6 +1,6 @@
-import { sheetRect } from '../model/geometry'
 import { layerElevation } from '../model/layers'
 import type { ArchDocument, ID, Layer } from '../model/types'
+import { stackSheet } from './stage/sheets/sheetBox'
 import { stepBackShare } from './stage/sheets/stepBack'
 
 /**
@@ -88,7 +88,7 @@ interface Optics {
  * exactly fills the view is `fill / (2 · tanHalfFov)`.
  */
 function sheetFill(doc: ArchDocument, optics: Optics): number {
-  const rect = sheetRect(doc)
+  const rect = stackSheet(doc)
   return Math.max((rect.maxX - rect.minX) / optics.aspect, rect.maxZ - rect.minZ)
 }
 

@@ -4,7 +4,6 @@ import { LOOK_LIMITS } from './look'
 import type { MemoryPack } from './look'
 import { SHOWN_AT_MOST, SHOWN_FOR_MS, forget, installSent, keepShown, offeredTo, offersOf, shownFor, stillAsShown } from './installShown'
 import type { Offer, Offered, Shown } from './installShown'
-import { namesFolders } from './lookAddress'
 
 /** What the server keeps of a plan for the word that its answer hands out, and how a request is held against it. */
 
@@ -14,7 +13,7 @@ const HERE = '/a/workspace'
 
 function shownOf(...offered: Offered[]): Shown {
   const download = readPackAddresses(['octo/shapes/uml@0123456789abcdef0123456789abcdef01234567'])
-  if ('refused' in download || !namesFolders(download)) throw new Error('the address of the rows is not read')
+  if ('refused' in download) throw new Error('the address of the rows is not read')
   return { workspace: HERE, download, from: 'github.com/octo/shapes@main', offered }
 }
 

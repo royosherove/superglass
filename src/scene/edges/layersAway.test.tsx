@@ -7,6 +7,7 @@ import { createDocument, createLayer } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
 import { useUI } from '../../store/uiStore'
 import { CUT_MS } from '../layerDive'
+import { beginLayerMotion, layerMotionFrame, resetLayerMotion, TRAVEL_MS } from '../layerMotion/motion'
 import { useLayersAway } from './layersAway'
 
 /**
@@ -45,6 +46,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root.unmount())
+  resetLayerMotion()
   act(() => useUI.setState({ layerCutId: null, layerCutHeldId: null, asideLayerIds: [] }))
   vi.useRealTimers()
   globalThis.IS_REACT_ACT_ENVIRONMENT = undefined
@@ -134,5 +136,35 @@ describe('the layers hidden here', () => {
     expect(away()).toEqual(['b'])
     act(() => vi.advanceTimersByTime(1))
     expect(away()).toEqual([])
+  })
+
+  it('stay away until a layer that glides back in has landed, and no longer: the frame that finds it landed lets them go', () => {
+    act(() => root.render(<Probe doc={stack()} />))
+    act(() => useUI.getState().setLayersAside(['b']))
+    act(() => {
+      useUI.getState().setLayersAside([])
+      beginLayerMotion({ travels: [], returns: { layers: ['b'], shapes: ['on b'], height: 900 } }, 1000)
+    })
+    layerMotionFrame(1000)
+    act(() => vi.advanceTimersByTime(CUT_MS))
+    expect(away()).toEqual(['b'])
+    act(() => void layerMotionFrame(1000 + TRAVEL_MS - 1))
+    expect(away()).toEqual(['b'])
+    act(() => void layerMotionFrame(1000 + TRAVEL_MS))
+    expect(away()).toEqual([])
+  })
+
+  it('are let go when a glide is put at its end before its time, as the next layer that comes back does', () => {
+    act(() => root.render(<Probe doc={stack()} />))
+    act(() => useUI.getState().setLayersAside(['b', 'c']))
+    act(() => {
+      useUI.getState().setLayersAside(['c'])
+      beginLayerMotion({ travels: [], returns: { layers: ['b'], shapes: ['on b'], height: 900 } }, 1000)
+    })
+    layerMotionFrame(1000)
+    act(() => vi.advanceTimersByTime(CUT_MS))
+    expect([...away()].sort()).toEqual(['b', 'c'])
+    act(() => resetLayerMotion())
+    expect(away()).toEqual(['c'])
   })
 })

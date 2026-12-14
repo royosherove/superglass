@@ -237,18 +237,18 @@ describe('the address of a pack\'s repository, read by its text', () => {
     }
   })
 
-  it('makes the folder\'s name: lower case, hyphens, 30 at the most; none where it cannot stand in a shape\'s id', () => {
-    expect(folderOf(taken('acme/icons'))).toBe('acme-icons')
-    expect(folderOf(taken('Acme/My_Icons.v2'))).toBe('acme-my-icons-v2')
-    const cut = folderOf(taken('Microsoft/fluentui-system-icons'))
-    expect(cut).toBe('microsoft-fluentui-system-icon')
+  it('makes the id of a pack that is a whole repository: its name in lower case, hyphens, 30 at the most; none where it cannot stand in a shape\'s id', () => {
+    expect(folderOf(taken('acme/icons'))).toBe('icons')
+    expect(folderOf(taken('Acme/My.Icons_2'))).toBe('my-icons-2')
+    const cut = folderOf(taken('Microsoft/fluentui-system-icons-for-every-app'))
+    expect(cut).toBe('fluentui-system-icons-for-ever')
     expect(cut).toHaveLength(30)
     expect(canNameShapes(cut ?? '')).toBe(true)
-    expect(folderOf(taken('_acme/icons'))).toBeNull()
-    expect(folderOf(taken('-acme/icons'))).toBeNull()
+    expect(folderOf(taken('acme/_x'))).toBeNull()
+    expect(folderOf({ repo: '-x' })).toBeNull()
     // It looks nothing up: the name it makes can be one of a pack that comes with the app.
-    expect(folderOf(taken('ci/cd'))).toBe('ci-cd')
-    expect(SHIPPED_PACKS.map((pack) => pack.id)).toContain('ci-cd')
+    expect(folderOf(taken('acme/Cloud'))).toBe('cloud')
+    expect(SHIPPED_PACKS.map((pack) => pack.id)).toContain('cloud')
   })
 })
 

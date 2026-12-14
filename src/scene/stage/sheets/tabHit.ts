@@ -1,5 +1,5 @@
-import type { Raycaster } from 'three'
-import type { ID } from '../../../model/types'
+import { Raycaster } from 'three'
+import type { ID, Vec3 } from '../../../model/types'
 import { getDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import type { UIState } from '../../../store/uiStore'
@@ -92,6 +92,37 @@ export function onAnotherPlate(layerId: ID, raycaster: Raycaster): boolean {
     if (id !== layerId && covers(raycaster)) return true
   }
   return false
+}
+
+const names = new Map<ID, (raycaster: Raycaster) => number | null>()
+const asked = new Raycaster()
+
+/**
+ * A tab says how far along a ray its plate itself is met, its forgiving edges left out: null where the ray
+ * misses the plate, and while the tab takes no pointer. Returns the call that takes it back.
+ */
+export function registerName(layerId: ID, meets: (raycaster: Raycaster) => number | null): () => void {
+  names.set(layerId, meets)
+  return () => {
+    if (names.get(layerId) === meets) names.delete(layerId)
+  }
+}
+
+/**
+ * The name that a ray lands on: the layer whose plate the ray meets, and how far along the ray; of plates that
+ * lie one behind the other, the nearer. Null where it lands on no plate. The stage asks for a press and for the
+ * pointer at rest: on the plate of a name the press is the name's, although a connector's line runs across it
+ * there (scene/interaction/controller.ts, `nameCovers`).
+ */
+export function nameOnRay(ray: { origin: Vec3; direction: Vec3 }): { layerId: ID; distance: number } | null {
+  asked.ray.origin.set(ray.origin.x, ray.origin.y, ray.origin.z)
+  asked.ray.direction.set(ray.direction.x, ray.direction.y, ray.direction.z)
+  let found: { layerId: ID; distance: number } | null = null
+  for (const [layerId, meets] of names) {
+    const distance = meets(asked)
+    if (distance !== null && (found === null || distance < found.distance)) found = { layerId, distance }
+  }
+  return found
 }
 
 /** The parts of the editor's state that decide whether name tabs react to the pointer. */

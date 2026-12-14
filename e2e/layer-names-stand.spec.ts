@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { openApp, viewAtRest } from './helpers.ts'
+import { sheetsOfOneSize } from './sheetFit.ts'
 
 /**
  * In the 3D view the names of the layers stay readable as the camera goes round a drawing, comes down to its level
@@ -229,6 +230,8 @@ async function pressesLand(page: Page, seen: Name[], where: string): Promise<voi
 for (const [name, query] of Object.entries(INTERFACES)) {
   test.describe(`in the ${name} interface`, () => {
     test('the names of the layers read left to right, the right way up, from eight sides, from above and from below, and a press on a name where it is drawn takes its layer in hand', async ({ page }) => {
+      // The names are held one above the other, at the corner that sheets of one size share.
+      await sheetsOfOneSize(page)
       await openApp(page, query)
       await namesAtRest(page)
       const home = await viewNow(page)
@@ -294,6 +297,8 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     })
 
     test('looked down on, the names lie along the edge of their own sheet that is nearest the camera and read left to right from eight sides, and change edge at one step of a slow turn', async ({ page }) => {
+      // The names are held apart, with letters of their full height, where sheets of one size hang them.
+      await sheetsOfOneSize(page)
       await openApp(page, query)
       await namesAtRest(page)
       const home = await viewNow(page)

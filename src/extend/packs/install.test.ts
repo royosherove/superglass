@@ -84,8 +84,8 @@ describe('asking what an install would do', () => {
   })
 
   it('knows the two refusals that are about the typed text', () => {
-    const marked = ['refused-address', 'no-folder', 'busy', 'too-many', 'not-reached', null].filter((code) => refusesTheAddress({ refused: true, code, says: 'x' }))
-    expect(marked).toEqual(['refused-address', 'no-folder'])
+    const marked = ['refused-address', 'no-pack', 'busy', 'too-many', 'not-reached', null].filter((code) => refusesTheAddress({ refused: true, code, says: 'x' }))
+    expect(marked).toEqual(['refused-address'])
   })
 
   it('answers null where the asker ended the request, and the request ends with it', async () => {

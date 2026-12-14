@@ -240,7 +240,6 @@ describe('superglass pack install <address>', () => {
 
   const STANDS = (kind: string): string => `is the name of a ${kind} in this folder. For a folder of this computer, put ./ before its path. For a pack on GitHub, paste the address that GitHub shows for the folder.`
   const NEITHER = "Start the folder's path with ./, / or ~, such as ./shapes/uml. For a pack on GitHub, write owner/repo/folder, or paste the address that GitHub shows for the folder."
-  const NO_FOLDER = (written: string): string => `This address names a repository and no folder in it. Add the pack's folder: ${written}, or paste the address that GitHub shows for the folder.`
 
   it('never asks GitHub for a name that stands in the folder where the command runs, and says both ways to write it', async () => {
     const workspace = fresh('ws')
@@ -271,8 +270,6 @@ describe('superglass pack install <address>', () => {
     ['half an address', ['https://github.com/octo'], EXIT.usage, `"https://github.com/octo": ${NEITHER}`],
     ['an address of another host, in the words of the reader of addresses', ['https://gitlab.com/octo/shapes/tree/main/uml'], EXIT.usage, '"https://gitlab.com/octo/shapes/tree/main/uml" is not taken as the address of a pack. The address names another host. A pack is taken from github.com alone.'],
     ['an address with a space', ['octo/shapes/my uml'], EXIT.usage, '"octo/shapes/my uml" is not taken as the address of a pack. The address has a space, a line break or a character that is not a plain letter, digit or sign'],
-    ['a repository with no folder', ['octo/shapes'], EXIT.usage, NO_FOLDER('octo/shapes/<folder>')],
-    ['a repository at a branch with no folder', ['https://github.com/octo/shapes/tree/main'], EXIT.usage, NO_FOLDER('octo/shapes/<folder>@main')],
     ['a second address', [UML, 'octo/shapes/er'], EXIT.usage, ''],
     ['--json with neither --yes nor --dry-run', [UML, '--json'], EXIT.usage, '--json'],
     ['a path that is too long for one', ['m'.repeat(5000)], EXIT.usage, "Write the folder's path on one line of 4,096 characters at the most"],
@@ -470,7 +467,6 @@ describe('superglass pack install <address>', () => {
     ['a branch after one address and none after the other', [UML, 'octo/shapes/bpmn'], MIXED],
     ['a pasted address of a branch beside a short one with no branch', ['https://github.com/octo/shapes/tree/main/uml', 'octo/shapes/bpmn'], MIXED],
     ['thirteen addresses', Array.from({ length: 13 }, (_, nth) => `octo/shapes/pack-${nth}`), 'One install takes 12 addresses at the most.'],
-    ['a repository with no folder beside a folder of it', ['octo/shapes/uml', 'octo/shapes'], "One of these addresses names a repository and no folder in it. Add the pack's folder: octo/shapes/<folder>, or paste the address that GitHub shows for the folder."],
     ['a folder of this computer beside an address', ['octo/shapes/uml', './a'], '"./a" is a folder of this computer, and the other words are addresses on GitHub. Run the command once for the folder and once for the addresses.'],
     ['two folders of this computer', ['./a', '~/b'], 'One install takes one folder of this computer, and "./a" and "~/b" are two. Run the command once for each.'],
     ['a word among several that is no address', ['octo/shapes/uml', 'hello'], `"hello": ${NEITHER}`],
@@ -684,19 +680,22 @@ describe('superglass pack install <address>', () => {
     expect([ran.code, ran.said[1].split('\n').at(-1), packsIn(workspace)]).toEqual([EXIT.ok, `  ${NAME.display} comes with a pack "cloud" of its own. This one is installed beside it, in packs/, and changes nothing of it.`, ['cloud']])
   })
 
-  it('gives one example in its help, docs/cli.md and the README: the folder uml of the repository of extra shapes, which it installs', async () => {
+  it('gives two examples in its help and docs/cli.md, the folder uml of the repository of extra shapes and that repository whole, and the first in the README: it installs each', async () => {
     const { repository } = JSON.parse(fs.readFileSync(path.join(CHECKOUT, 'package.json'), 'utf8')) as { repository: { url: string } }
     const [owner, repo] = repository.url.replace(/\.git$/, '').split('/').slice(-2)
     const pages = [packCommands[0].help, ...['docs/cli.md', 'README.md'].map((page) => fs.readFileSync(path.join(CHECKOUT, page), 'utf8'))]
     // Every address that a page hands to the command: what follows it and begins with a letter or a digit.
     const examples = pages.map((page) => [...new Set([...page.matchAll(/pack install ([A-Za-z0-9][^\s`]*)/g)].map(([, address]) => address))])
-    const [[example]] = examples
-    expect(examples).toEqual(pages.map(() => [example]))
+    const [[example, whole]] = examples
+    expect(examples).toEqual([[example, whole], [example, whole], [example]])
     expect(readPackAddresses([example])).toMatchObject({ owner, repo: `${repo}-extra-shapes`, ref: null, folders: ['uml'] })
+    expect(readPackAddresses([whole])).toMatchObject({ owner, repo: `${repo}-extra-shapes`, ref: null, folders: [] })
 
-    // The repository that every row is served holds a folder of that name.
-    const ran = await install([example, '--dir', fresh('ws'), '--yes'])
-    expect([ran.code, ran.out.split('\n').at(-2)]).toEqual([EXIT.ok, 'Installed "uml".'])
+    // The repository that every row is served holds a folder of that name, and no other pack.
+    for (const address of [example, whole]) {
+      const ran = await install([address, '--dir', fresh('ws'), '--yes'])
+      expect([address, ran.code, ran.out.split('\n').at(-2)]).toEqual([address, EXIT.ok, 'Installed "uml".'])
+    }
   })
 
   it('gives one line of several folders in its help and docs/cli.md: uml and bpmn of the repository of extra shapes, which it installs with one request', async () => {
@@ -887,5 +886,146 @@ describe('superglass pack install <address> keeps where a pack came from', () =>
     fs.writeFileSync(origin(workspace), 'a file')
     const byFolder = await said(HELLO, '--dir', workspace, '--yes')
     expect([byFolder.installed, byFolder.originNotKept]).toEqual([['hello'], []])
+  })
+})
+
+describe('superglass pack install <owner>/<repository>', () => {
+  const REPOSITORY = 'octo/shapes@main'
+  const HEAD_OF_ALL = `From github.com/octo/shapes@main, commit ${COMMIT}:`
+  const IDS = ['aws', 'bpmn', 'c4', 'er', 'flow', 'uml']
+  /** A repository of code with six packs: four in folders at its top and two in its folder packs. */
+  const SIX: Held = { 'README.md': 'a page', 'logo.svg': SVG, '.github': { workflows: { 'check.yml': 'on: push' } }, docs: { 'a.svg': SVG }, src: { icons: { 'b.svg': SVG } }, uml: treeOf(HELLO), er: treeOf(HELLO), c4: treeOf(HELLO), aws: treeOf(HELLO), packs: { flow: treeOf(HELLO), bpmn: treeOf(HELLO), notes: { 'a.txt': 'a note' } } }
+  const CARD = (id: string): string => `"${id}": "Hello pack", release "1.0.0"`
+  /** The first line of each card of a list, with the number before it where it has one. */
+  const cards = (out: string): string[] => out.split('\n').filter((line) => line.endsWith(CARD('').slice(2)))
+  const numbered = (ids: readonly string[]): string[] => ids.map((id, at) => `${at + 1}. ${CARD(id)}`)
+  const CHOOSE = (count: string, workspace: string): string => `err Install ${count} into "${path.join(workspace, 'packs')}"? Type y and Enter.\nOnly some: type their numbers and Enter.\nAnything else: nothing is installed.`
+  const DONE = (count: number): string => `${count} packs installed. If the app is open, go back to its window: it shows the packs.`
+
+  beforeEach(async () => {
+    await serveRepository(SIX)
+  })
+
+  it('lists every pack of the repository by name, each under its number, asks one question, and installs them all at a y with one request', async () => {
+    const workspace = fresh('ws')
+    const ran = await install([REPOSITORY, '--dir', workspace], 'y')
+    expect([ran.code, ran.said[0], ran.out.split('\n')[0], cards(ran.out), ran.said[2]]).toEqual([EXIT.ok, `err ${DOWNLOADING}`, HEAD_OF_ALL, numbered(IDS), CHOOSE('all 6', workspace)])
+    // A folder that holds no pack file is named nowhere.
+    expect(ran.out).not.toMatch(/\b(docs|src|notes)\b|\.github/)
+    expect([packsIn(workspace), ran.out.split('\n').at(-1), requests()]).toEqual([IDS, DONE(6), ONE_REQUEST])
+    expect(outside.handed.map((handed) => [handed.length, handed[2], handed[3]])).toEqual([[4, undefined, 'zip']])
+
+    // Each pack keeps that it came from the repository, with no folder; the list of packs says so.
+    expect(IDS.map((id) => noteOf(workspace, id).folder)).toEqual(IDS.map(() => ''))
+    const list = await pack(['list', '--dir', workspace])
+    expect(list.out.split('\n').filter((line) => line.startsWith('  From '))).toEqual(IDS.map(() => expect.stringMatching(new RegExp(`^  From github\\.com/octo/shapes, commit ${COMMIT.slice(0, 7)}, installed on \\d{4}-\\d\\d-\\d\\d\\.$`))))
+
+    const again = await install([REPOSITORY, '--dir', workspace], 'y')
+    expect([again.code, cards(again.out), again.out.split('\n').at(-1)]).toEqual([EXIT.ok, IDS.map(CARD), 'Nothing to install: every pack is installed already.'])
+  })
+
+  it.each(['2 4', '4,2', ' 2, 4 ,'])('installs only the packs whose numbers were typed, in the order of the list, and ends 0: %j', async (typed) => {
+    const workspace = fresh('ws')
+    const ran = await install([REPOSITORY, '--dir', workspace], typed)
+    expect([ran.code, packsIn(workspace), ran.out.split('\n').slice(-3), requests()]).toEqual([EXIT.ok, ['bpmn', 'er'], ['Installed "bpmn".', 'Installed "er".', DONE(2)], ONE_REQUEST])
+  })
+
+  it('takes yes as y under the numbered list, and --yes with no question', async () => {
+    const [typed, option] = [fresh('ws'), fresh('ws')]
+    expect([(await install([REPOSITORY, '--dir', typed], 'yes')).code, packsIn(typed)]).toEqual([EXIT.ok, IDS])
+    const ran = await install([REPOSITORY, '--dir', option, '--yes'])
+    expect([ran.code, cards(ran.out), ran.said.filter((text) => text.startsWith('err ')), packsIn(option)]).toEqual([EXIT.ok, numbered(IDS), [`err ${DOWNLOADING}`], IDS])
+  })
+
+  it('writes nothing before the yes: after a dry run, every line that is no yes and no terminal, the workspace, the home and the temporary folder hold what they held', async () => {
+    const workspace = fresh('ws')
+    const held = [lies(home), lies(temporary)]
+    const dry = await install([REPOSITORY, '--dir', workspace, '--dry-run'])
+    expect([dry.code, cards(dry.out), dry.out.split('\n').slice(-2)]).toEqual([EXIT.ok, numbered(IDS), ['Nothing was installed: this was a dry run.', `To install from the commit that was shown, run your line again without --dry-run and with this address in place of yours: octo/shapes@${COMMIT}`]])
+    const escape = String.fromCharCode(27)
+    const noes = ['', 'n', 'no', '2 7', '0', '01', '+1', '1e1', 'y 1', '1 1.5', '1'.repeat(10_000), `2${escape}[2J`, `${escape}[A`]
+    for (const answer of noes) {
+      const no = await install([REPOSITORY, '--dir', workspace], answer)
+      expect([answer.slice(0, 20), no.code, no.out.split('\n').at(-1)]).toEqual([answer.slice(0, 20), EXIT.refused, 'Nothing was installed.'])
+    }
+    const nobody = await install([REPOSITORY, '--dir', workspace])
+    expect([nobody.code, nobody.out.split('\n').slice(-2)]).toEqual([EXIT.refused, ['Nothing was installed: there is no terminal to ask at.', 'Run it again with --yes to install without the question.']])
+    expect([lies(workspace), lies(home), lies(temporary)]).toEqual([[], ...held])
+    // One request a run, each through the one way out with no part of its own, and none after the answer.
+    expect(outside.handed.map((handed) => [handed.length, handed[2], handed[3]])).toEqual(Array.from({ length: noes.length + 2 }, () => [4, undefined, 'zip']))
+  })
+
+  it('installs the commit that a dry run showed when its address is typed', async () => {
+    const workspace = fresh('ws')
+    const ran = await install([`octo/shapes@${COMMIT}`, '--dir', workspace], '6')
+    expect([ran.code, ran.out.split('\n')[0], packsIn(workspace), standIn.got.map((got) => got.path)]).toEqual([EXIT.ok, `From github.com/octo/shapes@${COMMIT}, commit ${COMMIT}:`, ['uml'], [`/octo/shapes/zip/${COMMIT}`]])
+  })
+
+  it('asks the question of one pack where --only names the packs, and says an id that the repository does not hold', async () => {
+    const workspace = fresh('ws')
+    const ran = await install([REPOSITORY, '--dir', workspace, '--only', 'uml'], 'y')
+    expect([ran.code, cards(ran.out), ran.said[2], packsIn(workspace)]).toEqual([EXIT.ok, [CARD('uml')], `err Install this pack into "${path.join(workspace, 'packs')}"?\nType y and Enter (anything else: nothing is installed).`, ['uml']])
+    const unknown = await install([REPOSITORY, '--dir', workspace, '--only', 'x', '--yes'])
+    expect([unknown.code, unknown.err.split('\n').at(-1)]).toEqual([EXIT.notFound, `${NAME.command}: This repository holds no pack "x". It holds: ${IDS.map((id) => `"${id}"`).join(', ')}.`])
+  })
+
+  it('says with --yes --json where the packs came from as the repository, with no folder', async () => {
+    const workspace = fresh('ws')
+    const ran = await install([REPOSITORY, '--dir', workspace, '--yes', '--json'])
+    expect([ran.code, ran.err]).toEqual([EXIT.ok, ''])
+    expect(JSON.parse(ran.out)).toMatchObject({ from: 'octo/shapes@main', commit: COMMIT, asked: 'yes', installed: IDS, notInstalled: [] })
+  })
+
+  it('numbers only what an install would write, and asks the question of one pack where one is left', async () => {
+    const workspace = await workspaceWith('uml')
+    await serveRepository({ uml: treeOf(HELLO), bpmn: treeOf(HELLO), er: treeOf(HELLO) })
+    const two = await install([REPOSITORY, '--dir', workspace], '2')
+    expect([two.code, cards(two.out), two.said[2], packsIn(workspace)]).toEqual([EXIT.ok, [`1. ${CARD('bpmn')}`, `2. ${CARD('er')}`, CARD('uml')], CHOOSE('both', workspace), ['er', 'uml']])
+    const one = await install([REPOSITORY, '--dir', workspace], 'y')
+    expect([one.code, cards(one.out), one.said[2].split('\n')[0], packsIn(workspace)]).toEqual([EXIT.ok, IDS.filter((id) => ['bpmn', 'er', 'uml'].includes(id)).map(CARD), `err Install this pack into "${path.join(workspace, 'packs')}"?`, ['bpmn', 'er', 'uml']])
+  })
+
+  it('installs a repository that is one pack under the id that its name gives, with the question of one pack, and says where the name gives none', async () => {
+    await serveRepository({ ...treeOf(HELLO), uml: treeOf(HELLO), packs: { er: treeOf(HELLO) } })
+    const workspace = fresh('ws')
+    const ran = await install(['octo/My.Icons_2', '--dir', workspace], 'y')
+    expect([ran.code, ran.out.split('\n').slice(0, 2), ran.said[2].split('\n')[0], packsIn(workspace), noteOf(workspace, 'my-icons-2').folder]).toEqual([EXIT.ok, [`From github.com/octo/My.Icons_2, commit ${COMMIT}:`, CARD('my-icons-2')], `err Install this pack into "${path.join(workspace, 'packs')}"?`, ['my-icons-2'], ''])
+    const nameless = await install(['octo/_x', '--dir', workspace, '--yes'])
+    expect([nameless.code, nameless.err.split('\n').at(-1), packsIn(workspace)]).toEqual([EXIT.refused, `${NAME.command}: The repository octo/_x is one pack and would be installed under its own name, but the id of a pack begins with a letter or a digit, so nothing was installed.`, ['my-icons-2']])
+  })
+
+  it('says of a repository that holds no pack how a folder is written, shows nothing and writes nothing', async () => {
+    await serveRepository({ 'README.md': 'a page', 'a.svg': SVG, icons: { 'b.svg': SVG }, src: { deep: treeOf(HELLO) } })
+    const workspace = fresh('ws')
+    const ran = await install(['octo/shapes', '--dir', workspace, '--yes'])
+    expect([ran.code, ran.out, ran.err.split('\n').at(-1), lies(workspace)]).toEqual([EXIT.notFound, '', `${NAME.command}: The repository octo/shapes holds no pack at its top, in a folder there or in a folder of its folder "packs": write the pack's folder, octo/shapes/<folder>.`, []])
+  })
+
+  it('lists 12 packs of 14, says how many more there are, and ends 4 after it installed the 12', async () => {
+    const names = Array.from({ length: 14 }, (_, at) => `p${String(at).padStart(2, '0')}`)
+    await serveRepository(Object.fromEntries(names.map((name) => [name, treeOf(HELLO)])))
+    const workspace = fresh('ws')
+    const ran = await install([REPOSITORY, '--dir', workspace], 'y')
+    expect([ran.code, cards(ran.out), ran.said[2].split('\n')[0], packsIn(workspace)]).toEqual([EXIT.refused, numbered(names.slice(0, 12)), CHOOSE('all 12', workspace).split('\n')[0], names.slice(0, 12)])
+    expect(ran.out).toContain('2 more folders were not read: one install takes 12 packs. Install them from their own folders.')
+  })
+
+  it('takes one of two packs that a disk holds under one name, at the top and in the folder packs, and gives the other no number', async () => {
+    await serveRepository({ uml: treeOf(HELLO), packs: { uml: treeOf(HELLO), bpmn: treeOf(HELLO) } })
+    const workspace = fresh('ws')
+    const ran = await install([REPOSITORY, '--dir', workspace], 'y')
+    expect([cards(ran.out), packsIn(workspace)]).toEqual([[`1. ${CARD('bpmn')}`, `2. ${CARD('uml')}`], ['bpmn', 'uml']])
+    expect(ran.out).toContain('This repository holds another pack "uml", which a disk keeps under the same name, so this pack is not taken.')
+  })
+
+  it('reads the repository beside a folder of it as the repository, and never asks GitHub for a name that stands where the command runs', async () => {
+    const workspace = fresh('ws')
+    const ran = await install(['octo/shapes/uml@main', REPOSITORY, '--dir', workspace, '--dry-run'])
+    expect([ran.code, ran.out.split('\n')[0], cards(ran.out), requests()]).toEqual([EXIT.ok, HEAD_OF_ALL, numbered(IDS), ONE_REQUEST])
+    standIn.reset()
+    const cwd = fresh('cwd')
+    fs.mkdirSync(path.join(cwd, 'octo', 'shapes'), { recursive: true })
+    const stands = await install(['octo/shapes', '--dir', workspace, '--yes'], undefined, cwd)
+    expect([stands.code, stands.err, requests()]).toEqual([EXIT.usage, expect.stringContaining('"octo/shapes" is the name of a folder in this folder.'), NO_REQUEST])
   })
 })

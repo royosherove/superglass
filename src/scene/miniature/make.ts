@@ -70,7 +70,7 @@ function trayUnder(box: Box3, background: string): Mesh {
 
 /** The model of a diagram: its shapes, sheets and base as the 3D export makes them, its connectors as lines, on a tray. */
 function assemble(inside: ArchDocument, { buildModel, GLB_SCALE }: Export): Model {
-  const built = buildModel({ ...inside, edges: {} }, { labels: false })
+  const built = buildModel({ ...inside, edges: {} }, { labels: false, sheetsOfOneSize: true })
   const group = new Group()
   // The export is in metres; the model is in the diagram's own units.
   const body = new Group()

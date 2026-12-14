@@ -4,7 +4,7 @@ import { lanesOf } from '../../lanes'
 import type { ArchDocument, ID } from '../../model/types'
 import { laidHere } from '../../ui/lanes/memory'
 import { NO_TEAM_LANE, teamLanes } from '../../ui/lanes/teams'
-import { sheetRectOf } from '../stage/bounds'
+import { stackSheet } from '../stage/sheets/sheetBox'
 import { lanesToDraw } from './laneRules'
 import type { DrawnLane } from './laneRules'
 
@@ -31,5 +31,5 @@ export function lanesOnStage(doc: ArchDocument, shown: readonly ID[] | null): Dr
   const onStage = shown === null ? null : new Set(shown)
   const standing = lanesOf(doc, (node) => (!node.locked && open.has(node.layerId) && (onStage === null || onStage.has(node.id)) ? laneOf(node) : null), lanes)
   const lowestFirst = shownSheets(doc).map((sheet) => sheet.id)
-  return lanesToDraw(standing, sheetRectOf(doc), lowestFirst, (key) => (key === NO_TEAM_LANE ? null : (lanes.find((lane) => lane.key === key)?.title ?? null)))
+  return lanesToDraw(standing, stackSheet(doc), lowestFirst, (key) => (key === NO_TEAM_LANE ? null : (lanes.find((lane) => lane.key === key)?.title ?? null)))
 }

@@ -245,6 +245,19 @@ describe('buildModel', () => {
     dispose()
   })
 
+  it('each sheet is as large as the shapes of its own layer need; asked for sheets of one size, every sheet is as large as the whole stack', () => {
+    const doc = sampleDocument()
+    const widthOf = (root: THREE.Object3D, name: string) => new THREE.Box3().setFromObject(named(root, name)).getSize(new THREE.Vector3()).x
+    const sheets = doc.layers.filter((layer) => layer.visible).map((layer) => `${layer.name} sheet`)
+    expect(sheets.length).toBeGreaterThan(1)
+    const own = buildModel(doc, { sheets: true })
+    expect(new Set(sheets.map((name) => widthOf(own.root, name).toFixed(6))).size).toBeGreaterThan(1)
+    const one = buildModel(doc, { sheets: true, sheetsOfOneSize: true })
+    expect(new Set(sheets.map((name) => widthOf(one.root, name).toFixed(6))).size).toBe(1)
+    own.dispose()
+    one.dispose()
+  })
+
   it('follows the sheets and base options, and the stage’s own setting by default', () => {
     const doc = sampleDocument()
     const plain = buildModel(doc, { sheets: false, base: false })

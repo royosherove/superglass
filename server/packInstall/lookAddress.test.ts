@@ -2,14 +2,16 @@ import type { ServerResponse } from 'node:http'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ARCHIVE_SAYS } from '../../src/extend/packs/archive'
 import { readPackAddresses } from '../../src/extend/packs/source'
+import type { PackDownload } from '../../src/extend/packs/source'
 import { TECH } from '../../src/name.mjs'
 import { COMMIT, repositoryZip } from '../../src/solid/model/testing/repositoryZip'
+import type { Held } from '../../src/solid/model/testing/repositoryZip'
 import { MOST_BYTES } from '../outside'
 import type { OutsideAnswer } from '../outside'
 import { startStandIn } from '../outsideStandIn'
 import type { StandIn } from '../outsideStandIn'
-import { lookAtAddress, namesFolders } from './lookAddress'
-import type { FoldersNamed } from './lookAddress'
+import { addressOf, lookAtAddress, namedIn, TOP } from './lookAddress'
+import type { AddressLook } from './lookAddress'
 import { HELLO } from './testing/laid'
 import { treeOf } from './testing/trees'
 
@@ -59,10 +61,10 @@ function serve(status: number, headers: Record<string, string>, body: string | B
   })
 }
 
-/** The addresses of folders of one repository, as the reader of addresses answers them. */
-function asked(typed: readonly string[]): FoldersNamed {
+/** The addresses of folders of one repository, or of the repository itself, as the reader of addresses answers them. */
+function asked(typed: readonly string[]): PackDownload {
   const download = readPackAddresses(typed)
-  if ('refused' in download || !namesFolders(download)) throw new Error('not the addresses of folders')
+  if ('refused' in download) throw new Error('not the addresses of folders of one repository')
   return download
 }
 
@@ -151,12 +153,31 @@ describe('lookAtAddress', () => {
     expect('refused' in unnamed ? unnamed.said : unnamed.commit).toBe(longer)
   })
 
-  it('is handed addresses that name a folder or several: the top of a repository names none, alone or beside a folder', () => {
-    const some = (typed: string[]): boolean => {
-      const download = readPackAddresses(typed)
-      return !('refused' in download) && namesFolders(download)
-    }
-    expect([some(['octo/shapes/uml']), some(['octo/shapes/uml', 'octo/shapes/er']), some(['octo/shapes']), some(['https://github.com/octo/shapes/tree/main']), some(['octo/shapes/uml', 'octo/shapes'])]).toEqual([true, true, false, false, false])
+  const serveZip = async (holds: Held): Promise<void> => serve(200, { 'content-type': 'application/zip' }, Buffer.from(await (await repositoryZip(holds)).arrayBuffer()))
+  const packsOf = (answer: AddressLook): unknown => ('refused' in answer ? answer : answer.looks.map(({ several, packs }) => [several, packs.map((pack) => pack.row.id)]))
+
+  it('looks at the top of a repository where the addresses name no folder, alone or beside a folder of it: one look of the folders that hold a pack file, with one request', async () => {
+    await serveZip({ uml: treeOf(HELLO), packs: { bpmn: treeOf(HELLO) }, docs: { 'a.txt': 'a page' } })
+    for (const typed of [['octo/shapes@main'], ['https://github.com/octo/shapes/tree/main'], ['octo/shapes/uml@main', 'octo/shapes@main']]) expect(packsOf(await look(...typed)), typed.join(' ')).toEqual([[true, ['bpmn', 'uml']]])
+    expect([standIn.dialled.length, standIn.got.map((got) => got.path), outside.handed.length]).toEqual([3, Array.from({ length: 3 }, () => '/octo/shapes/zip/main'), 3])
+  })
+
+  it('takes a repository with a pack file at its top as one pack, under the id that its name gives, and says where the name gives none', async () => {
+    await serveZip({ ...treeOf(HELLO), uml: treeOf(HELLO) })
+    expect(packsOf(await look('octo/My.Icons_2'))).toEqual([[false, ['my-icons-2']]])
+    expect(await look('octo/_x')).toEqual({ refused: 'no-id', said: 'The repository octo/_x is one pack and would be installed under its own name, but the id of a pack begins with a letter or a digit, so nothing was installed.' })
+  })
+
+  it('says of a repository that holds no pack where one is looked for, and how a folder is written', async () => {
+    await serveZip({ 'README.md': 'a page', src: { 'a.svg': '<svg/>' }, more: { deep: treeOf(HELLO) } })
+    expect(await look('octo/shapes@main')).toEqual({ refused: 'no-pack', said: 'The repository octo/shapes holds no pack at its top, in a folder there or in a folder of its folder "packs": write the pack\'s folder, octo/shapes/<folder>@main.' })
+  })
+
+  it('writes the address of a top with no folder, so that the reader of addresses reads it back as the top at that commit', () => {
+    const top = asked(['octo/shapes@main'])
+    expect([namedIn(top), addressOf(top, TOP), addressOf(asked(['octo/shapes']), TOP), addressOf(top, 'uml')]).toEqual([[''], 'octo/shapes@main', 'octo/shapes', 'octo/shapes/uml@main'])
+    expect(readPackAddresses([addressOf({ ...top, ref: COMMIT }, TOP)])).toMatchObject({ owner: 'octo', repo: 'shapes', folders: [], refIs: 'commit', ref: COMMIT })
+    expect(namedIn(asked(['octo/shapes/uml', 'octo/shapes/er']))).toEqual(['uml', 'er'])
   })
 
   it('looks at every folder that was named with one request for one zip, and answers in the order they were named', async () => {

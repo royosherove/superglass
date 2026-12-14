@@ -4,7 +4,7 @@ import type { Held } from '../../solid/model/testing/repositoryZip'
 import { directoryOf, ZIP_LIMITS } from '../../solid/model/zip'
 import { endRecord, textBytes, watched, zipHalves, zipOf } from '../../solid/model/testing/zipFile'
 import type { Packed } from '../../solid/model/testing/zipFile'
-import { ARCHIVE_LIMITS, ARCHIVE_SAYS, readArchive } from './archive'
+import { ARCHIVE_LIMITS, ARCHIVE_SAYS, readArchive, readArchiveTop } from './archive'
 import type { ArchiveFolder, ArchiveRead } from './archive'
 import { PACK_FILE, PACK_LIMITS } from './manifest'
 import { judgeEntries } from './tree'
@@ -440,5 +440,35 @@ describe('what is no zip of a repository at all', () => {
     ['a file packed in a way that is neither stored nor deflate', zipOfEntries([{ name: `${TOP}/icons/a.svg`, bytes: textBytes(SVG), says: SVG.length, packing: 12 }]), 'not-as-made'],
   ])('%s', async (_, zip, why) => {
     expect(await readArchive(zip, [''])).toEqual({ ok: false, why })
+  })
+})
+
+describe('the top of a repository is read by the names of its zip alone', () => {
+  const PACK = { [PACK_FILE]: '{}', icons: { 'a.svg': SVG } }
+  const CODE: Held = { 'README.md': 'a page', 'a.svg': SVG, icons: { 'b.svg': SVG }, docs: { 'c.svg': SVG }, src: { deep: PACK } }
+
+  it('says the folders that hold a pack file at their own top: the folders of the top and those of its folder packs, by name', async () => {
+    const top = await readArchiveTop(await repositoryZip({ ...CODE, uml: PACK, '.github': PACK, packs: { aws: PACK, notes: { 'a.txt': 'a note' }, deep: { er: PACK } } }))
+    expect(top).toEqual({ ok: true, commit: COMMIT, own: false, folders: ['.github', 'packs/aws', 'uml'] })
+  })
+
+  it('says that a name of a pack file stands at the top, whatever stands under it', async () => {
+    for (const holds of [{ ...CODE, ...PACK }, { ...CODE, [PACK_FILE]: { 'a.txt': 'a folder of that name' } }, { [PACK_FILE]: { link: 'README.md' } }]) expect(await readArchiveTop(await repositoryZip(holds))).toMatchObject({ own: true })
+    expect(await readArchiveTop(await repositoryZip(CODE))).toEqual({ ok: true, commit: COMMIT, own: false, folders: [] })
+  })
+
+  it('unpacks nothing: no byte of a file is asked for', async () => {
+    const zip = await repositoryZip({ ...CODE, uml: PACK, packs: { aws: PACK } })
+    const directory = await directoryOf(zip)
+    if (!directory.ok) throw new Error(directory.why)
+    const { file, asked } = watched(zip)
+    expect(await readArchiveTop(file)).toMatchObject({ folders: ['packs/aws', 'uml'] })
+    expect(asked.filter(([at]) => at < directory.at && at > 0)).toEqual([])
+  })
+
+  it('refuses a zip as the reading of its folders does', async () => {
+    const noCommit = await repositoryZip(CODE, 'no commit')
+    expect(await readArchiveTop(noCommit)).toEqual(await readArchive(noCommit, ['']))
+    expect(await readArchiveTop(new Blob(['no zip at all']))).toEqual({ ok: false, why: 'not-a-zip' })
   })
 })

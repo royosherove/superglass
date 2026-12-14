@@ -6,7 +6,7 @@ import { filmSecond, filmTimes } from '../factory/movie/times'
 import type { FilmTimes } from '../factory/movie/times'
 import { getRoutes } from '../geometry/routing'
 import { parseHex } from '../model/colors'
-import { contentBounds, DEG2RAD, sheetRect } from '../model/geometry'
+import { contentBounds, DEG2RAD } from '../model/geometry'
 import { layerElevation, visibleNodes } from '../model/layers'
 import type { MovieShape } from '../model/movie'
 import type { ArchDocument, CameraPose } from '../model/types'
@@ -18,6 +18,7 @@ import { cameraAt, planPath } from '../scene/movie/path'
 import type { PathPlan } from '../scene/movie/path'
 import { framing as filmFraming, poseOnStage } from '../scene/movie/views'
 import type { FilmFraming } from '../scene/movie/views'
+import { layerSheet } from '../scene/stage/sheets/sheetBox'
 import { flowStandsDown } from '../sim/runtime'
 import { flowEngine, prerollFlow, restoreFlow, snapshotFlow, useSim } from '../sim/simStore'
 import { buildTopology } from '../sim/topology'
@@ -671,7 +672,6 @@ export function diveStops(
   const layers = doc.layers.filter((layer) => layer.visible).reverse()
   const fades = fadeDistances(doc, optics)
   const slope = Math.cos(tilt * DEG2RAD)
-  const sheet = sheetRect(doc)
   const shapes = visibleNodes(doc)
   let aim = { x: over.x, z: over.z }
   const stops: DiveStop[] = []
@@ -705,6 +705,7 @@ export function diveStops(
     const reach = distance * optics.tanHalfFov * Math.min(optics.aspect, 1 / slope)
     const inside = (value: number, low: number, high: number) =>
       high - low <= 2 * reach ? (low + high) / 2 : clamp(value, low + reach, high - reach)
+    const sheet = layerSheet(doc, layer.id)
     stops.push({ target: [inside(aim.x, sheet.minX, sheet.maxX), height, inside(aim.z, sheet.minZ, sheet.maxZ)], distance })
   })
   return stops
@@ -723,7 +724,7 @@ const OPENING_REACH = 0.84
 export function diveOverview(doc: ArchDocument, heading: number, optics: DiveOptics, tilt = DIVE_TILT): DiveStop | null {
   const top = [...doc.layers].reverse().find((layer) => layer.visible)
   if (!top) return null
-  const sheet = sheetRect(doc)
+  const sheet = layerSheet(doc, top.id)
   const centre = { x: (sheet.minX + sheet.maxX) / 2, z: (sheet.minZ + sheet.maxZ) / 2 }
   // The camera's axes at this heading and tilt (see `divePose`): it sits `back` from what it looks at.
   const sinTilt = Math.sin(tilt * DEG2RAD)

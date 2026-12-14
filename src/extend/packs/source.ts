@@ -349,15 +349,15 @@ export function sourceSaid(source: PackSource): string {
 }
 
 /**
- * The name of the folder a pack from this source goes into, which is the pack's id: the two names in lower
- * case with a hyphen between them, every other sign a hyphen, `FOLDER_MOST` characters at the most. Null where
- * no drawing could keep a shape under it. Pure, so nothing is looked up: it can make the name of a pack that
- * comes with the app (`ci/cd` makes "ci-cd"), and two repositories can make one name; whoever writes a folder
- * asks what stands there first.
+ * The id of a pack that is a whole repository, which is the name of the folder it goes into: the repository's
+ * name in lower case, every sign that is no letter and no digit a hyphen, `FOLDER_MOST` characters at the
+ * most. Null where no drawing could keep a shape under it. Pure, so nothing is looked up: it can make the name
+ * of a pack that comes with the app, and two repositories can make one name; whoever writes a folder asks what
+ * stands there first.
  */
-export function folderOf(source: PackSource): string | null {
-  const joined = `${source.owner}-${source.repo}`.toLowerCase().slice(0, FOLDER_MOST)
+export function folderOf({ repo }: Pick<PackSource, 'repo'>): string | null {
+  const cut = repo.toLowerCase().slice(0, FOLDER_MOST)
   let name = ''
-  for (let at = 0; at < joined.length; at += 1) name += isLetterOrDigit(joined.charCodeAt(at)) ? joined[at] : '-'
+  for (let at = 0; at < cut.length; at += 1) name += isLetterOrDigit(cut.charCodeAt(at)) ? cut[at] : '-'
   return canNameShapes(name) ? name : null
 }

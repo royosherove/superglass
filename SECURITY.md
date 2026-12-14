@@ -332,13 +332,13 @@ folder is yours alone.
   did not download that copy. The server's log gets one line for each download and each check: the host and what came of
   it, never the rest of the address.
 - **Packs from GitHub.** `superglass pack install` calls outside only when you run it with the address of a
-  folder on GitHub. It then asks `codeload.github.com` once, for one zip file of that repository. It sends the
+  repository on GitHub, or of a folder in one. It then asks `codeload.github.com` once, for one zip file of that repository. It sends the
   address and that Superglass asks, and nothing else: no login, no token, no cookie. It follows no redirect,
   takes 10 MB at the most and waits 60 seconds at the most. The zip file stays in memory and nothing of it is
   run: its packs are read as the packs of a folder are, and written only after your yes. A name that is also
   a folder or a file where you run the command is never asked of GitHub. The server asks the same host in
   the same way, within the same bounds, for two requests of the app's own page (`POST /api/pack-install`).
-  The first hands it the address of a folder on GitHub: the server answers what an install would do, with a
+  The first hands it such an address: the server answers what an install would do, with a
   random word for that answer, and writes nothing. The second names that word and the packs to install: the
   server asks the same host once more, for the commit that the first answer showed, and writes only the
   packs that the request names, and only where an install would still do with each what the first answer
@@ -466,7 +466,7 @@ refused. The app reads each picture and draws it again itself, so a script or a 
 the app's page.
 
 `superglass pack install` shows each pack first and writes nothing until you say yes, for a folder of this
-computer and for a folder on GitHub alike. With no
+computer and for an address on GitHub alike. With no
 terminal to ask at, it installs only with `--yes`. When it writes from a folder, it reads every file again without
 following a link, and installs a pack only if every file is the same as when it showed the pack. A pack
 with the name of one that is already in `packs/` is left out unless you add `--replace`; two names that

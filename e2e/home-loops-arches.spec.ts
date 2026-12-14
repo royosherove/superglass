@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { homeLoopCount, homeLoopHeights, homeLoopReach, homeLoopTravellers, openApp, ui, viewAtRest, wayBackAsArch } from './helpers.ts'
+import type { OnPage } from './helpers.ts'
 import { PLAY_KEY, pressChord } from './keys.ts'
+import { sheetsOfOneSize } from './sheetFit.ts'
 
 /**
  * Loops in the 3D view: each is its arch, from the top of its end to the top of its home, and its shadow: a thin
@@ -222,7 +224,7 @@ type Point = [x: number, y: number, z: number]
 
 /**
  * The arch of a drawn loop, point after point: the pieces of its line, after any that lie flat at its lowest
- * height. With them where its middle point is on the page.
+ * height. With them its middle point, and where each point is on the page.
  */
 const archOf = (page: Page, id: string) =>
   page.evaluate((loopId) => {
@@ -244,8 +246,127 @@ const archOf = (page: Page, id: string) =>
       return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height }
     }
     const [x, y, z] = points[Math.floor(points.length / 2)]
-    return { points: points as Point[], middle: [x, y, z] as Point, middleOnPage: onPage(x, y, z) }
+    return { points: points as Point[], middle: [x, y, z] as Point, onPage: points.map(([x, y, z]) => onPage(x, y, z)) }
   }, id)
+
+/** The name of a layer takes a press this many pixels beyond the edges of its plate: `HIT_SLOP` of src/scene/stage/sheets/tabHit.ts, which only the page can load. */
+const NAME_REACH_PX = 8
+
+/** A part of the scene, as far as the walk below reads it. */
+interface Part {
+  name: string
+  visible: boolean
+  parent: Part | null
+  matrixWorld: unknown
+  userData: { layerId: string; width: number; height: number }
+  updateWorldMatrix(parents: boolean, children: boolean): void
+}
+
+/**
+ * What a press on the stage can land on beside a line, as the page lays it right now: the body of every shape
+ * that the stage draws, by the eight corners of its box on the page, and the plate of the name of every layer
+ * that stands there, by its four corners on the page, round it. And of each of the places asked, whether it is
+ * on the bare stage: no bar, card or button of the page lies over it.
+ */
+const standsOnPage = (page: Page, places: OnPage[]) =>
+  page.evaluate((places) => {
+    const { bridge, useDoc } = window.__app
+    const { scene, camera, gl } = bridge.root!
+    camera.updateMatrixWorld()
+    const stage = gl.domElement.getBoundingClientRect()
+    const cornerOnPage = (of: Part, x: number, y: number, z: number): OnPage => {
+      const v = camera.position.clone().set(x, y, z).applyMatrix4(of.matrixWorld).project(camera)
+      return { x: stage.left + ((v.x + 1) / 2) * stage.width, y: stage.top + ((1 - v.y) / 2) * stage.height }
+    }
+    const { nodes, layers } = useDoc.getState().doc as { nodes: Record<string, { id: string; size: { width: number; height: number; depth: number } }>; layers: { id: string; name: string }[] }
+    const shapes: OnPage[][] = []
+    for (const { id, size } of Object.values(nodes)) {
+      const drawn: Part | undefined = scene.getObjectByName(`node:${id}`)
+      if (!drawn) continue
+      drawn.updateWorldMatrix(true, false)
+      // A shape stands on the middle of its base.
+      shapes.push([-0.5, 0.5].flatMap((x) => [0, 1].flatMap((y) => [-0.5, 0.5].map((z) => cornerOnPage(drawn, x * size.width, y * size.height, z * size.depth)))))
+    }
+    const names: { layerId: string; name: string; corners: OnPage[] }[] = []
+    scene.traverse((part: Part) => {
+      if (part.name !== 'sheet-tab') return
+      for (let up: Part | null = part; up; up = up.parent) if (!up.visible) return
+      part.updateWorldMatrix(true, false)
+      const { layerId, width, height } = part.userData
+      const corners = [cornerOnPage(part, 0, 0, 0), cornerOnPage(part, width, 0, 0), cornerOnPage(part, width, height, 0), cornerOnPage(part, 0, height, 0)]
+      names.push({ layerId, name: layers.find((layer) => layer.id === layerId)?.name ?? '', corners })
+    })
+    return { shapes, names, bare: places.map(({ x, y }) => document.elementFromPoint(x, y) === gl.domElement) }
+  }, places)
+
+/** The box on the page that holds some places there: its left, top, right and bottom. */
+type Box = [left: number, top: number, right: number, bottom: number]
+
+const boxOf = (corners: OnPage[]): Box => [Math.min(...corners.map(({ x }) => x)), Math.min(...corners.map(({ y }) => y)), Math.max(...corners.map(({ x }) => x)), Math.max(...corners.map(({ y }) => y))]
+
+/** How far a place on the page is outside a box there: nothing while it is in the box. */
+const outside = ({ x, y }: OnPage, [left, top, right, bottom]: Box): number => Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom))
+
+/** How far a place on the page is inside a plate there, from its nearest edge: less than nothing outside it. The corners go round the plate, either way. */
+function inside({ x, y }: OnPage, corners: OnPage[]): number {
+  const besides = corners.map((from, at) => {
+    const to = corners[(at + 1) % corners.length]
+    return ((to.x - from.x) * (y - from.y) - (to.y - from.y) * (x - from.x)) / Math.hypot(to.x - from.x, to.y - from.y)
+  })
+  return Math.max(Math.min(...besides), Math.min(...besides.map((beside) => -beside)))
+}
+
+/**
+ * Where a press finds the arch of a loop and nothing else: the point of the arch nearest its middle that is on
+ * the bare stage and clear of the body of every shape and of the name of every layer, as the page lays them:
+ * further from the box of each than twice the reach of a name, for a plate lies aslant on the page and at a
+ * corner its reach along its two edges adds up. With it the place `off` pixels off the arch there, on its
+ * outer side.
+ */
+async function clearOnArch(page: Page, id: string, off: number): Promise<{ at: OnPage; over: OnPage }> {
+  const { onPage } = await archOf(page, id)
+  const { shapes, names, bare } = await standsOnPage(page, onPage)
+  const boxes = [...shapes, ...names.map(({ corners }) => corners)].map(boxOf)
+  const middle = Math.floor(onPage.length / 2)
+  // The two feet of the arch stand on shapes: the points between them.
+  const clear = onPage.map((_, at) => at).filter((at) => at > 0 && at < onPage.length - 1 && bare[at] && boxes.every((box) => outside(onPage[at], box) > 2 * NAME_REACH_PX))
+  expect(clear.length, `points of the arch of ${id} that are clear of every shape and of the name of every layer`).toBeGreaterThan(0)
+  const nearest = clear.reduce((one, other) => (Math.abs(other - middle) < Math.abs(one - middle) ? other : one))
+  const [before, at, after] = [onPage[nearest - 1], onPage[nearest], onPage[nearest + 1]]
+  // Off the arch across its line there, away from the middle between its two feet.
+  const [alongX, alongY] = [after.x - before.x, after.y - before.y]
+  const [fromFeetX, fromFeetY] = [at.x - (onPage[0].x + onPage[onPage.length - 1].x) / 2, at.y - (onPage[0].y + onPage[onPage.length - 1].y) / 2]
+  const outer = (Math.sign(alongX * fromFeetY - alongY * fromFeetX) * off) / Math.hypot(alongX, alongY)
+  return { at, over: { x: at.x - alongY * outer, y: at.y + alongX * outer } }
+}
+
+/**
+ * Where the arch of a loop runs across the name of a layer on the page: of the places along the arch, a pixel
+ * apart, that are on the plate of a name, on the bare stage and on no shape, the one deepest in its plate, with
+ * the layer of that name. Null where the arch runs across no name.
+ */
+async function acrossName(page: Page, id: string): Promise<{ at: OnPage; layerId: string; name: string } | null> {
+  const { onPage } = await archOf(page, id)
+  const along = onPage.slice(1).flatMap((to, piece) => {
+    const from = onPage[piece]
+    const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y))
+    return Array.from({ length: steps }, (_, step) => ({ x: from.x + ((to.x - from.x) * step) / steps, y: from.y + ((to.y - from.y) * step) / steps }))
+  })
+  const { shapes, names, bare } = await standsOnPage(page, along)
+  const bodies = shapes.map(boxOf)
+  let found: { at: OnPage; layerId: string; name: string } | null = null
+  let deepest = 0
+  for (const [place, at] of along.entries()) {
+    if (!bare[place] || bodies.some((body) => outside(at, body) === 0)) continue
+    for (const { layerId, name, corners } of names) {
+      const depth = inside(at, corners)
+      if (depth <= deepest) continue
+      deepest = depth
+      found = { at, layerId, name }
+    }
+  }
+  return found
+}
 
 /** How far a place is beside the straight line between two others, seen from above: more than nothing on one side of it, less on the other. */
 function aside([x, , z]: Point, [fromX, , fromZ]: Point, [toX, , toZ]: Point): number {
@@ -279,7 +400,8 @@ function leanOf(arch: Point[]): number {
   return (Math.atan2(beside(middle, from, to), middle[1] - (from[1] + share * (to[1] - from[1]))) * 180) / Math.PI
 }
 
-test('in the 3D view the arch of a loop stands upright on its layer, in the example Every email, filtered, answered, and between two layers', async ({ page }) => {
+/** The arch of a loop stands upright on its layer, in the example Every email, filtered, answered, and between two layers. */
+async function archesStandUpright(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 800 })
   const errors = await openApp(page, 'sample=emails-filtered&mode=3d')
   await viewAtRest(page)
@@ -323,7 +445,7 @@ test('in the 3D view the arch of a loop stands upright on its layer, in the exam
 
   /** The arch of the loop stands upright, its shadow lies beside it as a curve, and a click finds it where it stands. */
   const standsUpright = async (id: string, tops: 'level' | 'unlike') => {
-    const { points, middle, middleOnPage } = await archOf(page, id)
+    const { points, middle } = await archOf(page, id)
     const shadow = await shadowOf(page, id)
     const floor = shadow.wayOutEnd[1]
     const [leaves, lands] = [points[0], points[points.length - 1]]
@@ -345,12 +467,13 @@ test('in the 3D view the arch of a loop stands upright on its layer, in the exam
     expect(sides.every((side) => side * sides[0] > 0)).toBe(true)
     expect(Math.max(...sides.map(Math.abs))).toBeGreaterThan(5)
 
-    // A click on the middle of the arch picks the loop; a click over it, further off than the reach of a click, picks none.
-    await page.mouse.click(middleOnPage.x, middleOnPage.y)
+    // A click on the arch, about its middle, where no shape and no name of a layer stands, picks the loop; a click over it, further off than the reach of a click, picks none.
+    const { at, over } = await clearOnArch(page, id, 18)
+    await page.mouse.click(at.x, at.y)
     await expect.poll(picked).toBe(id)
     await page.keyboard.press('Escape')
     await expect.poll(picked).toBeNull()
-    await page.mouse.click(middleOnPage.x, middleOnPage.y - 18)
+    await page.mouse.click(over.x, over.y)
     await viewAtRest(page)
     expect(await picked()).toBeNull()
     await page.keyboard.press('Escape')
@@ -360,6 +483,46 @@ test('in the 3D view the arch of a loop stands upright on its layer, in the exam
   await standsUpright(await layByHand('n_mailbox', 'n_agent', 1), 'level')
   // From "Mailbox" on "The intake" to "Conversation" on "People", the layer above.
   await standsUpright(await layByHand('n_mailbox', 'n_conversation', 2), 'unlike')
+  expect(errors).toEqual([])
+}
+
+test('in the 3D view the arch of a loop stands upright on its layer, in the example Every email, filtered, answered, and between two layers', async ({ page }) => {
+  await archesStandUpright(page)
+})
+
+test('in the 3D view the arch of a loop stands upright on its layer, in the example Every email, filtered, answered, and between two layers, with layer sheets of one size', async ({ page }) => {
+  await sheetsOfOneSize(page)
+  await archesStandUpright(page)
+})
+
+test('in the 3D view a click on the arch of a loop where it runs across the name of a layer takes that layer in hand and picks no loop', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'sample=emails-filtered&mode=3d')
+  await viewAtRest(page)
+  const picked = () => ui<string | null>(page, 'pickedHomeLoopId')
+  const inHand = () => ui<string>(page, 'activeLayerId')
+
+  // A loop on the layer "The intake", from "Mailbox" to "Email agent": on the page its arch runs across the name of "People", the layer above, which hangs at the corner of its own sheet.
+  await page.evaluate(() => {
+    const { useUI, runCommand } = window.__app
+    useUI.getState().select({ nodeIds: ['n_mailbox', 'n_agent'], edgeIds: [] })
+    runCommand('insert.homeLoop')
+  })
+  await expect.poll(() => homeLoopCount(page)).toBe(1)
+  await viewAtRest(page)
+  const id = await picked()
+  expect(id).not.toBeNull()
+  await page.keyboard.press('Escape')
+  await expect.poll(picked).toBeNull()
+
+  const across = await acrossName(page, id!)
+  expect(across, 'a place where the arch runs across the name of a layer').not.toBeNull()
+  const { at, layerId, name } = across!
+  expect(await inHand(), `the layer in hand before the click on the name of "${name}"`).not.toBe(layerId)
+  await page.mouse.click(at.x, at.y)
+  await expect.poll(inHand, { message: `the layer in hand after the click on the name of "${name}"` }).toBe(layerId)
+  await viewAtRest(page)
+  expect(await picked()).toBeNull()
   expect(errors).toEqual([])
 })
 

@@ -120,6 +120,7 @@ const SAYS = {
   more: (count: number): string => `${formatCount(count)} more ${count === 1 ? 'folder was' : 'folders were'} not read: one install takes ${LOOK_LIMITS.packs} packs. Install ${count === 1 ? 'it from its own folder' : 'them from their own folders'}.`,
   cutAtTop: `This folder holds more than ${formatCount(PACK_LIMITS.names)} names at its top, so it was not looked at.`,
   twin: (first: string): string => `Another pack of this folder, ${describe(first)}, has the same name on a disk that does not tell capitals or two forms of a letter apart, so this pack is not taken.`,
+  twinInRepository: (first: string): string => `This repository holds another pack ${describe(first)}, which a disk keeps under the same name, so this pack is not taken.`,
   twinElsewhere: (first: string): string => `Another folder that was named holds a pack ${describe(first)}, which a disk keeps under the same name, so this pack is not taken.`,
   stopped: (count: number): string => `One install reads ${LOOK_LIMITS.bytes / MB} MB: ${formatCount(count)} ${count === 1 ? 'folder was' : 'folders were'} not read.`,
   /** Of memory a file past its bound is handed as one byte over, whatever it weighs: the sentence names the bound alone. */
@@ -252,11 +253,12 @@ function packIn<E extends LookEntry, F extends string | null>(folder: F, id: str
 /**
  * The pack of a folder under `id`, unless this install has taken a pack that a disk would hold under the same
  * name (`onADisk`): then it is refused before a file of it is read. `elsewhere` holds the names that folders
- * looked at before this one took. Null where it would take the look past its bytes.
+ * looked at before this one took, and `here` says a pack of the same name that lies where this one does. Null
+ * where it would take the look past its bytes.
  */
-function packOnce<E extends LookEntry, F extends string | null>(folder: F, id: string, held: () => Handed<E>, taken: Taken, elsewhere: ReadonlySet<string>): LookedOf<E, F> | null {
+function packOnce<E extends LookEntry, F extends string | null>(folder: F, id: string, held: () => Handed<E>, taken: Taken, elsewhere: ReadonlySet<string>, here: (first: string) => string = SAYS.twin): LookedOf<E, F> | null {
   const first = taken.names.get(onADisk(id))
-  const twin = elsewhere.has(onADisk(id)) ? SAYS.twinElsewhere : SAYS.twin
+  const twin = elsewhere.has(onADisk(id)) ? SAYS.twinElsewhere : here
   const pack = first === undefined ? packIn(folder, id, held(), taken) : refusedPack<E, F>(id, folder, null, twin(first))
   if (pack?.row.faults.length === 0) taken.names.set(onADisk(id), id)
   return pack
@@ -275,12 +277,12 @@ export function enteredOf<T extends { name: string }>(folders: readonly T[], mos
  * disk would hold as one folder (`onADisk`) are never both taken: the first by name that has no fault is, and
  * the other is refused before a file of it is read.
  */
-function packsInside<E extends LookEntry, F extends string | null>(held: Entered<E, F>, most: number, taken: Taken): Omit<Looked<LookedOf<E, F>>, 'several'> & { stopped: number; twinsOfEarlier: number } {
+function packsInside<E extends LookEntry, F extends string | null>(held: Pick<Entered<E, F>, 'entries' | 'inside'>, most: number, taken: Taken, twin?: (first: string) => string): Omit<Looked<LookedOf<E, F>>, 'several'> & { stopped: number; twinsOfEarlier: number } {
   const { named, entered } = enteredOf(held.inside, most)
   const earlier = new Set(taken.names.keys())
   const packs: LookedOf<E, F>[] = []
   for (const { name, folder, enter } of entered) {
-    const pack = packOnce(folder, name, enter, taken, earlier)
+    const pack = packOnce(folder, name, enter, taken, earlier, twin)
     if (!pack) break
     packs.push(pack)
   }
@@ -326,6 +328,15 @@ export function lookIn<E extends LookEntry, F extends string | null>(held: Enter
   // The folder is one pack: every name that this install holds was taken by a folder before it.
   const own = packOnce(held.folder, id, () => held, taken, new Set(taken.names.keys()))
   return own ? { ...NO_PACK, packs: [own] } : { ...NO_PACK, notLookedAt: 1, said: [SAYS.stopped(1)] }
+}
+
+/**
+ * What the top of a repository that is no pack holds for an install: `inside` are its folders that hold a pack
+ * file, and each is one pack. They are entered, bound and said as the folders of a folder of packs are.
+ */
+export function packsOfTop<E extends LookEntry>(inside: Entered<E, null>['inside'], taken: Taken): Looked<LookedOf<E, null>> {
+  const { stopped: _stopped, twinsOfEarlier: _twins, ...packs } = packsInside({ entries: [], inside }, LOOK_LIMITS.packs, taken, SAYS.twinInRepository)
+  return { several: true, ...packs }
 }
 
 /** A folder of this computer as a look enters it. */

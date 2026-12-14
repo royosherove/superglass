@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { openApp, viewAtRest } from './helpers.ts'
+import { sheetsOfOneSize } from './sheetFit.ts'
 
 /**
  * A layer's sheet can be made partly solid (the slider of the sheet in the Layers pane). What lies under such a
@@ -132,6 +133,8 @@ const makeSheets = (page: Page, solid: number, only?: string): Promise<void> =>
 const apart = (a: Reading, b: Reading): number => Math.abs(a.red - b.red) + Math.abs(a.green - b.green) + Math.abs(a.blue - b.blue)
 
 test('under a layer sheet that is partly solid a zone is drawn as smooth as under the glass sheet, and a sheet at 100% still hides it', async ({ page }) => {
+  // The patch of the zone lies under the one sheet around all the shapes: sheets of one size.
+  await sheetsOfOneSize(page)
   const errors = await openApp(page, 'sample=agent-platform-2027&mode=3d')
   await viewAtRest(page)
   const patch = await boxAt(page, ON_THE_ZONE)

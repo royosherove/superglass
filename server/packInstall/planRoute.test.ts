@@ -372,11 +372,44 @@ describe('POST /api/pack-install reads the address as the command does', () => {
     expect(text).not.toContain('u'.repeat(200))
   })
 
-  it('refuses an address that names a repository and no folder with the sentence of the command', async () => {
-    const { status, body } = await ask('octo/shapes@main')
-    const error = "This address names a repository and no folder in it. Add the pack's folder: octo/shapes/<folder>@main, or paste the address that GitHub shows for the folder."
-    expect([status, body]).toEqual([422, { error, code: 'no-folder' }])
-    nothingLookedAt()
+  it('answers of an address that names a repository and no folder the packs of the whole repository, by name, with the empty text as its folder, and writes nothing', async () => {
+    await serveRepository({ 'README.md': 'a page', docs: { 'a.txt': 'a page' }, uml: TREE, cloud: TREE, packs: { bpmn: TREE } })
+    await writesNothing(async () => {
+      const { status, body } = await ask('octo/shapes@main')
+      expect([status, Object.keys(body)]).toEqual([200, ['from', 'folder', 'commit', 'into', 'said', 'notLookedAt', 'packs', 'word']])
+      expect(body).toMatchObject({ ...where(''), said: [], notLookedAt: 0 })
+      // A pack under an id that a pack of the app has is left out here, as for a folder.
+      expect((body.packs as Tick[]).map(({ id, does }) => [id, does])).toEqual([['bpmn', 'install'], ['cloud', 'left-out'], ['uml', 'install']])
+    })
+    expect(requests()).toEqual(ONE_REQUEST)
+  })
+
+  it('installs of a whole repository only what was shown and ticked, from the zip of the commit that was shown, and keeps that no folder was named', async () => {
+    await serveRepository({ uml: TREE, er: TREE, packs: { bpmn: TREE } })
+    const { word, ticks } = await shown('octo/shapes@main')
+    expect(ticks.map(({ id }) => id)).toEqual(['bpmn', 'er', 'uml'])
+    const { status, body } = await write(word, [ticks[2], ticks[0]])
+    expect([status, body]).toEqual([200, { ...where(''), installed: ['bpmn', 'uml'], replaced: [], notInstalled: [], originNotKept: [] }])
+    expect([standing(), standIn.got.map((got) => got.path)]).toEqual([['bpmn', 'uml'], [ZIP_PATH, AT_COMMIT]])
+    expect(JSON.parse(fs.readFileSync(path.join(packs, '.origin', 'uml.json'), 'utf8'))).toMatchObject({ owner: 'octo', repo: 'shapes', folder: '', commit: COMMIT })
+  })
+
+  it('writes nothing where the repository of the second zip is one pack, or no longer holds a pack that was ticked', async () => {
+    await serveRepository({ uml: TREE, er: TREE })
+    for (const second of [{ ...TREE, uml: TREE, er: TREE }, { er: TREE }]) {
+      const { word, ticks } = await shown('octo/shapes@main')
+      await serveRepository(second)
+      await writesNothing(async () => expect(await write(word, ticks)).toMatchObject({ status: 409, body: NOT_AS_SHOWN }))
+      await serveRepository({ uml: TREE, er: TREE })
+    }
+  })
+
+  it.each<[string, Held, string, string, string]>([
+    ['holds no pack where one is looked for', { 'README.md': 'a page', src: { deep: TREE } }, 'octo/shapes@main', 'no-pack', 'The repository octo/shapes holds no pack at its top, in a folder there or in a folder of its folder "packs": write the pack\'s folder, octo/shapes/<folder>@main.'],
+    ['is one pack and has a name that gives no id', TREE, 'octo/_x', 'no-id', 'The repository octo/_x is one pack and would be installed under its own name, but the id of a pack begins with a letter or a digit, so nothing was installed.'],
+  ])('says in the sentence of the command that a repository %s', async (_, repository, address, code, error) => {
+    await serveRepository(repository)
+    await writesNothing(async () => expect(await ask(address)).toMatchObject({ status: 502, body: { error, code } }))
   })
 
   it('says before GitHub is asked that the packs of the workspace are no folder of their own', async () => {
@@ -542,7 +575,7 @@ describe('POST /api/pack-install writes nothing and keeps to its own limits', ()
 
   it('begins as many looks a minute and an hour as a server downloads linked diagrams, and counts only a look that went out', async () => {
     const [minute, hour] = AT_MOST
-    for (let refused = 0; refused < minute.most + 2; refused += 1) expect((await ask('octo/shapes')).status).toBe(422)
+    for (let refused = 0; refused < minute.most + 2; refused += 1) expect((await ask('https://gitlab.com/octo/shapes/tree/main/uml')).status).toBe(422)
     for (let look = 0; look < minute.most; look += 1) expect((await ask()).status).toBe(200)
     const seventh = await ask()
     expect([seventh.status, seventh.body]).toEqual([429, { error: `This server looks at ${minute.most} packs on GitHub a minute at the most. Try again in a minute.`, code: 'too-many' }])

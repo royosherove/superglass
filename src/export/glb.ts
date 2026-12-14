@@ -16,7 +16,7 @@ import { ZONE_WALL, zoneWallStrength } from '../geometry/zoneWall'
 import { inkFor, isDark, mix, resolveStroke, resolveTextColor } from '../model/colors'
 import { KINDS } from '../model/defaults'
 import { openDiagramName } from '../model/diagrams'
-import { nodeRotationY, sheetRect } from '../model/geometry'
+import { nodeRotationY } from '../model/geometry'
 import { layerElevation, visibleEdges } from '../model/layers'
 import type { ArchDocument, EdgeItem, ID, Layer, NodeItem } from '../model/types'
 import { layoutEdge } from '../scene/edges/layout'
@@ -35,6 +35,7 @@ import {
 } from '../scene/nodes/labelLayout'
 import { STACK_STEP, stackRank } from '../scene/nodes/stacking'
 import { fitScale, fontVariant, LINE_HEIGHT, MIN_FIT } from '../scene/nodes/textFit'
+import { layerSheet, stackSheet } from '../scene/stage/sheets/sheetBox'
 import { barSeat } from '../ui/connectors/look/barFacing'
 
 /**
@@ -63,6 +64,11 @@ export interface GlbOptions {
   sheets?: boolean
   /** Include text: shape labels, connector labels and layer names. Default true. */
   labels?: boolean
+  /**
+   * Draw every sheet as large as the whole stack of sheets, whatever a sheet fits on the stage: for a model that
+   * is a small sign of a drawing. Default false: each sheet as the stage draws it.
+   */
+  sheetsOfOneSize?: boolean
   /**
    * Include a base plate in the diagram's background colour under the lowest layer. A model has no background
    * of its own, and "automatic" ink was picked to read against the diagram's: the plate brings it along, so
@@ -924,8 +930,8 @@ function buildEdge(kit: Kit, edge: EdgeItem, route: RoutedEdge, sheets: readonly
 }
 
 /** A layer's sheet: a thin pane of tinted glass under the layer's plane, with the layer's name on a tab at its north-west corner. */
-function buildSheet(kit: Kit, layer: Layer, withName: boolean): THREE.Object3D[] {
-  const rect = sheetRect(kit.doc)
+function buildSheet(kit: Kit, layer: Layer, withName: boolean, ofOneSize: boolean): THREE.Object3D[] {
+  const rect = ofOneSize ? stackSheet(kit.doc) : layerSheet(kit.doc, layer.id)
   const width = rect.maxX - rect.minX
   const depth = rect.maxZ - rect.minZ
   const out: THREE.Object3D[] = []
@@ -982,7 +988,7 @@ export function buildModel(
   const kit = createKit(doc, options.labels !== false ? paint : null, images, models)
   const withSheets = options.sheets ?? doc.settings.showLayerPlanes
   // "Show only": what is out of sight on the stage is left out of the model. The sheets and the base keep the
-  // size they have on the stage, which is the size of the whole diagram.
+  // size they have on the stage, which reads the whole diagram and not what is shown.
   const shown = options.shownNodeIds && options.shownNodeIds.length > 0 ? new Set(options.shownNodeIds) : null
   const isShown = (nodeId: ID) => shown === null || shown.has(nodeId)
   const root = new THREE.Group()
@@ -991,7 +997,7 @@ export function buildModel(
 
   const layers = doc.layers.filter((layer) => layer.visible)
   if (withBase && layers.length > 0) {
-    const rect = sheetRect(doc)
+    const rect = stackSheet(doc)
     const lowest = Math.min(...layers.map((layer) => layerElevation(doc, layer.id)))
     const geometry = scaled(
       new THREE.BoxGeometry(rect.maxX - rect.minX + BASE_MARGIN * 2, BASE_THICKNESS, rect.maxZ - rect.minZ + BASE_MARGIN * 2),
@@ -1007,7 +1013,7 @@ export function buildModel(
     const group = new THREE.Group()
     group.name = `Layer ${layer.name}`
     at(group, 0, layerElevation(doc, layer.id), 0)
-    if (withSheets) for (const part of buildSheet(kit, layer, layers.length > 1)) group.add(part)
+    if (withSheets) for (const part of buildSheet(kit, layer, layers.length > 1, options.sheetsOfOneSize === true)) group.add(part)
     for (const node of Object.values(doc.nodes)) {
       if (node.layerId === layer.id && isShown(node.id)) group.add(buildNode(kit, node))
     }

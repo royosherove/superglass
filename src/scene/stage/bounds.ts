@@ -2,12 +2,13 @@ import * as THREE from 'three'
 import { layoutHomeLoops, ringPoint, ringRun } from '../../geometry/homeLoopLayout'
 import type { LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { getRoutes } from '../../geometry/routing'
-import { boxAround, contentBounds, nodeBaseY, sheetRect, unrotateLocal } from '../../model/geometry'
+import { boxAround, contentBounds, nodeBaseY, unrotateLocal } from '../../model/geometry'
 import type { Box3, Rect2 } from '../../model/geometry'
 import { layerElevation, visibleEdges, visibleNodes } from '../../model/layers'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { nameOnStage } from '../nodes/labelLayout'
 import { nameTabsOnStage } from './sheets/nameTabs'
+import { layerSheet, stackSheet } from './sheets/sheetBox'
 
 /**
  * What the stage needs to know about where the document's content is: boxes to frame, to clip against, to cast
@@ -21,18 +22,6 @@ import { nameTabsOnStage } from './sheets/nameTabs'
 export const TAB_REACH = 34
 
 const NO_LAYERS: ReadonlySet<ID> = new Set()
-
-const sheetCache = new WeakMap<ArchDocument, Rect2>()
-
-/** `sheetRect(doc)`, computed once per document object: it walks every node and several callers want it per frame. */
-export function sheetRectOf(doc: ArchDocument): Rect2 {
-  let rect = sheetCache.get(doc)
-  if (!rect) {
-    rect = sheetRect(doc)
-    sheetCache.set(doc, rect)
-  }
-  return rect
-}
 
 /** Elevations of the visible layers, bottom → top. */
 export function visibleElevations(doc: ArchDocument): number[] {
@@ -63,7 +52,10 @@ export function boxCorners(box: Box3): THREE.Vector3[] {
 function sheetsBox(doc: ArchDocument, fromNorth: boolean): Box3 | null {
   const elevations = visibleElevations(doc)
   if (elevations.length === 0) return null
-  const r = sheetRectOf(doc)
+  const r = stackSheet(
+    doc,
+    doc.layers.filter((layer) => layer.visible),
+  )
   return {
     min: { x: r.minX, y: Math.min(...elevations), z: r.minZ - (fromNorth ? TAB_REACH : 0) },
     max: { x: r.maxX, y: Math.max(...elevations), z: r.maxZ + (fromNorth ? 0 : TAB_REACH) },
@@ -279,7 +271,8 @@ export function fitBox(
   return sheets ? boxAround([box, sheets]) : box
 }
 
-const clipCache = new WeakMap<ArchDocument, { corners: THREE.Vector3[]; reach: number }>()
+/** Kept by the box of the stack: another object for another document, and for the same one once its sheets are fitted another way. */
+const clipCache = new WeakMap<Rect2, { corners: THREE.Vector3[]; reach: number }>()
 
 /**
  * Corners of a generous box around everything the scene may draw (content, every layer's sheet, handles and
@@ -287,9 +280,9 @@ const clipCache = new WeakMap<ArchDocument, { corners: THREE.Vector3[]; reach: n
  * this box, which is what keeps depth precision good from 2 % to 1600 % zoom.
  */
 export function clipVolume(doc: ArchDocument): { corners: THREE.Vector3[]; reach: number } {
-  let volume = clipCache.get(doc)
+  const r = stackSheet(doc)
+  let volume = clipCache.get(r)
   if (volume) return volume
-  const r = sheetRectOf(doc)
   const elevations = doc.layers.map((l) => layerElevation(doc, l.id))
   // The name tabs hang from the south edges or from the north ones, depending on where the camera is.
   const sheets: Box3 = {
@@ -299,7 +292,7 @@ export function clipVolume(doc: ArchDocument): { corners: THREE.Vector3[]; reach
   const box = boxAround([contentBounds(doc), sheets])
   const size = Math.hypot(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z)
   volume = { corners: boxCorners(box), reach: 400 + size * 0.25 }
-  clipCache.set(doc, volume)
+  clipCache.set(r, volume)
   return volume
 }
 
@@ -452,13 +445,13 @@ export function pickDistance(doc: ArchDocument, origin: THREE.Vector3, direction
 
   if (opts.dive) {
     // The first solid sheet the ray passes through.
-    const rect = sheetRectOf(doc)
     for (const layer of doc.layers) {
       if (!layer.visible || ghosts.has(layer.id)) continue
       const t = toLayer(layer.id)
       if (t <= 1e-6 || (best !== null && t >= best)) continue
       const x = origin.x + direction.x * t
       const z = origin.z + direction.z * t
+      const rect = layerSheet(doc, layer.id)
       if (x >= rect.minX && x <= rect.maxX && z >= rect.minZ && z <= rect.maxZ) best = t
     }
     if (best !== null) return best

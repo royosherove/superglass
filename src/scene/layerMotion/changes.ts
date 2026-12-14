@@ -1,7 +1,7 @@
 import { footprintUnion, nodeBaseY } from '../../model/geometry'
 import { layerElevation, layerStorey, visibleNodes } from '../../model/layers'
 import type { ArchDocument, ID, Layer, NodeItem, Vec2 } from '../../model/types'
-import { sheetRectOf } from '../stage/bounds'
+import { layerSheet } from '../stage/sheets/sheetBox'
 
 /**
  * What an act changed about the layers of the diagram on the stage, as far as the eye is shown it on its way
@@ -16,6 +16,9 @@ import { sheetRectOf } from '../stage/bounds'
  * itself, so that a layer made for a shape is seen being made, and a layer that is removed is seen
  * going: the layers that came, the ones that went, and the layers and
  * shapes that stand at another height because of it.
+ *
+ * And one answer that no act of the document gives: `layersBack`, what is seen coming when layers that were
+ * hidden in this window are brought back.
  */
 
 /** A shape that names another layer than it did. */
@@ -141,7 +144,7 @@ function originOf(home: ArchDocument, other: ArchDocument, layerId: ID): Vec2 {
   const on = Object.values(home.nodes).filter((node) => node.layerId === layerId)
   const changedLayer = on.filter((node) => other.nodes[node.id] !== undefined)
   const about = changedLayer.length > 0 ? changedLayer : on.length > 0 ? on : sentPast(home, other, layerId)
-  const around = footprintUnion(about) ?? sheetRectOf(home)
+  const around = footprintUnion(about) ?? layerSheet(home, layerId)
   return { x: (around.minX + around.maxX) / 2, z: (around.minZ + around.maxZ) / 2 }
 }
 
@@ -181,4 +184,22 @@ export function stackChanges(before: ArchDocument, after: ArchDocument): StackCh
   }
   if (came.length === 0 && gone.length === 0 && slides.length === 0) return null
   return { came, gone, slides, rides: slides.length > 0 ? ridesOf(before, after) : [] }
+}
+
+/** Layers that are on the stage again after they were hidden in this window, as far as the eye is shown them coming. */
+export interface LayersBack {
+  /** The layers that came back and are shown, bottom to top. */
+  layers: ID[]
+  /** Every shape that is drawn on one of them. */
+  shapes: ID[]
+}
+
+/**
+ * What is seen coming when these layers are brought back. Pure. A layer whose eye is closed comes back with
+ * nothing to see, and a layer the drawing does not have is none.
+ */
+export function layersBack(doc: ArchDocument, layerIds: readonly ID[]): LayersBack {
+  const layers = doc.layers.filter((layer) => layer.visible && layerIds.includes(layer.id)).map((layer) => layer.id)
+  if (layers.length === 0) return { layers, shapes: [] }
+  return { layers, shapes: visibleNodes(doc).filter((node) => layers.includes(node.layerId)).map((node) => node.id) }
 }

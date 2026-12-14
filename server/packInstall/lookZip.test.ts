@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { ARCHIVE_SAYS, readArchive } from '../../src/extend/packs/archive'
+import { ARCHIVE_SAYS, readArchive, readArchiveTop } from '../../src/extend/packs/archive'
 import { PACK_FILE, PACK_LIMITS } from '../../src/extend/packs/manifest'
 import { COMMIT, repositoryZip } from '../../src/solid/model/testing/repositoryZip'
 import type { Held } from '../../src/solid/model/testing/repositoryZip'
@@ -18,7 +18,7 @@ import { treeOf } from './testing/trees'
 // Every reading of a zip is the reader's own; a row counts what it was asked for.
 vi.mock('../../src/extend/packs/archive', async (original) => {
   const actual = await original<typeof import('../../src/extend/packs/archive')>()
-  return { ...actual, readArchive: vi.fn(actual.readArchive) }
+  return { ...actual, readArchive: vi.fn(actual.readArchive), readArchiveTop: vi.fn(actual.readArchiveTop) }
 })
 
 /** The id that these rows give a pack at the top of a repository, and the name of the folder that a repository is laid in. */
@@ -38,6 +38,7 @@ afterAll(() => {
 
 afterEach(() => {
   vi.mocked(readArchive).mockClear()
+  vi.mocked(readArchiveTop).mockClear()
 })
 
 /** A pack of one picture that says its name. */
@@ -61,8 +62,8 @@ const idsOf = (look: ZipFolderLook): string[] => ('refused' in look ? [look.refu
 const faultsOf = (look: ZipFolderLook): string[][] => ('refused' in look ? [] : look.packs.map(({ row }) => row.faults))
 const saidBy = (look: ZipFolderLook): string[] => ('refused' in look ? [look.refused] : look.said)
 
-async function zipLook(repository: Held, folders: string[]): Promise<ZipFolderLook[]> {
-  const look = await lookAtZip(await repositoryZip(repository), folders, TOP_ID)
+async function zipLook(repository: Held, folders: string[], topId: string | null = TOP_ID): Promise<ZipFolderLook[]> {
+  const look = await lookAtZip(await repositoryZip(repository), folders, topId)
   if ('refused' in look) throw new Error(`refused: ${look.refused}`)
   expect(look.commit).toBe(COMMIT)
   return look.folders
@@ -72,7 +73,8 @@ async function zipLook(repository: Held, folders: string[]): Promise<ZipFolderLo
 async function both(repository: Held, named: string): Promise<{ disk: unknown; zip: unknown }> {
   made += 1
   const disk = lookAt(path.join(lay(path.join(root, `case-${made}`, TOP_ID), repository), ...named.split('/')))
-  const [zip] = await zipLook(repository, [named])
+  // The top of a repository is looked at where no folder is named.
+  const [zip] = await zipLook(repository, named === '' ? [] : [named])
   if ('refused' in disk || 'refused' in zip) throw new Error('the folder was not looked at')
   return { disk: said(disk), zip: said(zip) }
 }
@@ -126,8 +128,8 @@ describe('one tree, laid in a folder and made a zip, is looked at the same', () 
 
   it.each<[string, Held]>([
     ['one pack', pack('Top')],
-    ['a folder of packs', { a: pack('A'), b: pack('B'), 'README.md': 'a page' }],
-  ])('the top of a repository is looked at as any folder, under the id that the caller hands: %s', async (_, repository) => {
+    ['folders that each hold a pack file', { a: pack('A'), b: pack('B'), 'README.md': 'a page' }],
+  ])('the top of a repository, for which no folder is named, is looked at as a folder of this computer that holds the same: %s', async (_, repository) => {
     const { disk, zip } = await both(repository, '')
     expect(zip).toEqual(disk)
   })
@@ -226,5 +228,60 @@ describe('the bounds of one install are one, however many folders were named', (
   it('a folder of packs whose packs all have the names of packs that were taken before is still a folder of packs', async () => {
     const looks = await zipLook({ one: { uml: pack('First') }, two: { UML: pack('Second') } }, ['one', 'two'])
     expect(looks.map((look) => ['refused' in look ? null : look.several, idsOf(look), faultsOf(look).map((faults) => faults.length)])).toEqual([[true, ['uml'], [0]], [true, ['UML'], [1]]])
+  })
+})
+
+describe('the top of a repository', () => {
+  /** What a repository of code holds beside its packs: pictures, and folders with none of a pack's files or with pictures alone. */
+  const CODE: Held = { 'README.md': 'a page', 'logo.svg': SVG, '.github': { workflows: { 'check.yml': 'on: push' } }, docs: { 'a.svg': SVG }, src: { icons: { 'b.svg': SVG } } }
+  const readings = (): unknown => [vi.mocked(readArchiveTop).mock.calls.length, ...vi.mocked(readArchive).mock.calls.map(([, folders]) => folders)]
+
+  it('holds the packs of the folders that hold a pack file, at the top and in its folder packs, in one order by their names; no other folder is a row or a sentence', async () => {
+    const [look] = await zipLook({ ...CODE, zeta: pack('Zeta'), uml: pack('UML'), packs: { aws: pack('AWS'), notes: { 'a.svg': SVG }, deep: { er: pack('ER') } } }, [])
+    expect('refused' in look ? look : [look.several, idsOf(look), look.packs.map(({ card }) => card.name), look.said, look.passed, look.notLookedAt]).toEqual([true, ['aws', 'uml', 'zeta'], ['AWS', 'UML', 'Zeta'], [], 0, 0])
+    expect(readings()).toEqual([1, ['packs/aws', 'uml', 'zeta']])
+  })
+
+  it('is one pack where a pack file lies at the top, under the id that the caller hands: the folders inside are not looked at for packs', async () => {
+    const [look] = await zipLook({ ...pack('Top'), uml: pack('UML'), packs: { aws: pack('AWS') } }, [])
+    expect('refused' in look ? look : [look.several, idsOf(look)]).toEqual([false, [TOP_ID]])
+    expect(readings()).toEqual([1, ['']])
+  })
+
+  it('is refused where it is one pack and the caller has no id for it, before a file is unpacked', async () => {
+    expect(await zipLook(pack('Top'), [], null)).toEqual([{ refused: 'no-id' }])
+    expect(readings()).toEqual([1])
+  })
+
+  it.each<[string, Held]>([
+    ['pictures and shapes of its own and no pack file', { ...CODE, icons: { 'a.svg': SVG }, shapes: { 'thing.json': '{"name":"Thing"}' } }],
+    ['a pack file two folders down alone', { more: { deep: pack('Deep') } }],
+  ])('holds no pack: %s', async (_, repository) => {
+    expect(await zipLook(repository, [])).toEqual([{ refused: 'no-pack' }])
+    expect(readings()).toEqual([1])
+  })
+
+  it('lists 12 packs of 300, read in one reading of the zip, and says how many more hold a pack file', async () => {
+    const [look] = await zipLook({ ...CODE, ...numbered(13, pack), packs: numbered(287, pack, 'q') }, [])
+    expect([idsOf(look), saidBy(look)]).toEqual([Array.from({ length: LOOK_LIMITS.packs }, (_, at) => `p${String(at).padStart(3, '0')}`), ['288 more folders were not read: one install takes 12 packs. Install them from their own folders.']])
+    expect(readings()).toEqual([1, Array.from({ length: LOOK_LIMITS.packs }, (_, at) => `p${String(at).padStart(3, '0')}`)])
+  })
+
+  it('unpacks and counts no file of a folder that holds no pack file', async () => {
+    const pictures = Object.fromEntries(Array.from({ length: 40 }, (_, at) => [`i${at}.svg`, PACK_LIMITS.svgBytes]))
+    const [look] = await zipLook({ a: pack('A'), heavy: { icons: pictures }, more: { icons: pictures }, icons: pictures }, [])
+    expect([idsOf(look), saidBy(look)]).toEqual([['a'], []])
+  })
+
+  it('never takes two packs that a disk holds under one name: the first by name is taken, and the other says that the repository holds it', async () => {
+    const [look] = await zipLook({ uml: pack('At the top'), UML: pack('In capitals'), packs: { uml: pack('In packs') } }, [])
+    const twin = 'This repository holds another pack "UML", which a disk keeps under the same name, so this pack is not taken.'
+    expect([idsOf(look), faultsOf(look)]).toEqual([['UML', 'uml', 'uml'], [[], [twin], [twin]]])
+  })
+
+  it('passes over a folder with a pack file whose name no pack can have, and counts it', async () => {
+    const [look] = await zipLook(HOSTILE, [])
+    expect(JSON.stringify(look)).not.toContain('\\u001b')
+    expect('refused' in look ? look : [idsOf(look), look.passed, look.unseen]).toEqual([['C:', 'a|b', 'ends.', 'good'], 2, 1])
   })
 })

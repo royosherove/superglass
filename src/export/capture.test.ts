@@ -11,6 +11,7 @@ import { CAPTION_GAP, captionBlock, nameOnStage } from '../scene/nodes/labelLayo
 import { wordsComingMark } from '../scene/nodes/wordsComing'
 import { boxCorners, loopsBox } from '../scene/stage/bounds'
 import { keepLayerNames } from '../scene/stage/sheets/nameTabs'
+import { layerSheet } from '../scene/stage/sheets/sheetBox'
 import { roughTabWidth, TAB, tabLabel } from '../scene/stage/sheets/tabSlide'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
@@ -665,7 +666,7 @@ describe('stagePoints', () => {
     ['from under the stack, from the south', 0, -20],
     ['from under the stack, from the west', 270, -20],
   ])('keeps the names of the lowest and the top layer, which stand then, inside the frame of a camera that looks %s', (_, side, down) => {
-    const rect = onStage()
+    onStage()
     const doc = useDoc.getState().doc
     const camera = cameraFrom(side, down)
     const framed = stagePoints({ camera, stage }).map((point) => seen(point, camera))
@@ -673,7 +674,8 @@ describe('stagePoints', () => {
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion)
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion)
     for (const layer of [doc.layers[0], doc.layers.at(-1)!]) {
-      // The name stands on the edge of its sheet at the south-west corner and faces the camera, grown until it can be read.
+      // The name stands on the edge of its own sheet at the south-west corner and faces the camera, grown until it can be read.
+      const rect = layerSheet(doc, layer.id)
       const foot = new THREE.Vector3(rect.minX, layerElevation(doc, layer.id), rect.maxZ)
       const depth = foot.clone().sub(camera.position).dot(camera.getWorldDirection(new THREE.Vector3()))
       const pixels = stage.height / (2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))
@@ -690,14 +692,15 @@ describe('stagePoints', () => {
     ['east', 90],
     ['west', 270],
   ])('keeps the names of the lowest and the top layer, which lie along the %s edge then, inside the frame of a camera that looks down on the stack from there', (_, side) => {
-    const rect = onStage()
+    onStage()
     const doc = useDoc.getState().doc
     const camera = cameraFrom(side, 35)
     const framed = stagePoints({ camera, stage }).map((point) => seen(point, camera))
     const frame = { left: Math.min(...framed.map((p) => p.x)), right: Math.max(...framed.map((p) => p.x)), bottom: Math.min(...framed.map((p) => p.y)), top: Math.max(...framed.map((p) => p.y)) }
-    // Out of the sheet across that edge, and along it from the corner to the reader's left.
+    // Out of its own sheet across that edge, and along it from the corner to the reader's left.
     const out = side === 90 ? 1 : -1
     for (const layer of [doc.layers[0], doc.layers.at(-1)!]) {
+      const rect = layerSheet(doc, layer.id)
       const corner = new THREE.Vector3(out > 0 ? rect.maxX : rect.minX, layerElevation(doc, layer.id), out > 0 ? rect.maxZ : rect.minZ)
       const depth = corner.clone().sub(camera.position).dot(camera.getWorldDirection(new THREE.Vector3()))
       const pixels = stage.height / (2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))

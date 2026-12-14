@@ -14,11 +14,11 @@ import { isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { captionIsBare, stageBars } from '../factory/stageText'
 import { nodeRise } from '../layerMotion/motion'
-import { sheetRectOf } from '../stage/bounds'
 import { nameOf } from '../stage/sheets/layerCut'
 import { noRaycast } from '../stage/sheets/noRaycast'
 import { plateAndInk, sheetColors } from '../stage/sheets/palette'
 import { prefersReducedMotion } from '../stage/sheets/pulse'
+import { layerSheet, stackSheet } from '../stage/sheets/sheetBox'
 import { SHEET_DROP } from '../stage/sheets/solid'
 import { wallClock } from '../stage/sheets/wallClock'
 import { carryPull, useLayerCarry } from './carry'
@@ -165,13 +165,18 @@ function Plates({ doc, plan }: { doc: ArchDocument; plan: LayerCarry['plan'] }) 
   follow()
   useFrame(follow)
   const warmthOf = (plate: Plate) => (): number => (aheadNow().some((one) => samePlate(one, plate)) ? (carryPull()?.share ?? 0) : 0)
-  const rect = sheetRectOf(doc)
   // A plate of a plan that has just come stays on the stage, at no strength, through the commit before its turn.
   const shown = [...kept.inTime, ...[...ahead, ...plates].filter((plate) => !kept.inTime.some((one) => samePlate(one.plate, plate))).map(notHeld)]
   return shown.map((inTime) => {
     const key = keyOf(inTime.plate)
-    return <Sheet key={key} inTime={inTime} rect={rect} background={doc.settings.background} warmth={warmthOf(inTime.plate)} onDrawn={(strength) => drawn.current.set(key, strength)} />
+    return <Sheet key={key} inTime={inTime} rect={plateBox(doc, inTime.plate)} background={doc.settings.background} warmth={warmthOf(inTime.plate)} onDrawn={(strength) => drawn.current.set(key, strength)} />
   })
+}
+
+/** Where a plate lies in plan: on the sheet of the layer at its height, and for a layer that letting go would make, over the whole stack. */
+function plateBox(doc: ArchDocument, plate: Plate): Rect2 {
+  const layer = plate.toBe ? undefined : doc.layers.find((one) => layerElevation(doc, one.id) === plate.height)
+  return layer ? layerSheet(doc, layer.id) : stackSheet(doc)
 }
 
 /** The corners of a shape's body where it stands now: its outline at its foot and at its top. */

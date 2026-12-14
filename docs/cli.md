@@ -608,6 +608,13 @@ does not have one of the folders, the command names it and installs nothing.
 
     superglass pack install royosherove/superglass-extra-shapes/uml royosherove/superglass-extra-shapes/bpmn --dir ./diagrams
 
+To choose from a whole repository, write its address with no folder: `owner/repo`. The command lists every
+pack it finds in the folders at the top of the repository and in the folders of its folder `packs`, by name,
+with a number before each one it can install. Type `y` to install them all, or the numbers of the ones you
+want, such as `2 4`. A repository that is one pack itself is installed under its own name, in small letters.
+
+    superglass pack install royosherove/superglass-extra-shapes --dir ./diagrams
+
 - A name that is also a folder or a file where you run the command is not asked of GitHub: put `./` before
   it to install the folder, or paste the address from GitHub.
 - `--dry-run` prints the list and installs nothing. `--yes` installs without the question. `--only a,b`
@@ -639,8 +646,8 @@ does not have one of the folders, the command names it and installs nothing.
 
 - A workspace holds 20 packs: a 21st is not installed. To make room, take one out with
   `superglass pack remove`.
-- One install takes 12 packs and 16 MB, for all the folders of one line together. Of a folder with more
-  packs it takes the first by name. Install the others from their own folders.
+- One install takes 12 packs and 16 MB, for all the folders of one line together. Of a folder or a
+  repository with more packs it takes the first by name. Install the others from their own folders.
 - Install, list and remove work on the workspace that every command uses
   ([Where a command works](#where-a-command-works-server-folder-or-file)): the folder of `--dir`, else the
   workspace of the app that runs on this computer, else `./diagrams`. A server on another computer is
@@ -649,11 +656,12 @@ does not have one of the folders, the command names it and installs nothing.
   - 0: every pack you asked for is installed, or it was a dry run.
   - 1: a write failed, or the folder is a link or a file.
   - 2: the command line is wrong, what you typed is neither a path that starts with `./`, `/` or `~` nor
-    the address of a folder on GitHub, or the addresses name more than one repository or branch.
-  - 3: the folder, the workspace or a pack of `--only` is not there, or GitHub has no such repository, branch
-    or folder.
+    an address on GitHub, or the addresses name more than one repository or branch.
+  - 3: the folder, the workspace or a pack of `--only` is not there, GitHub has no such repository, branch
+    or folder, or the repository holds no pack where the command looks for one.
   - 4: you said no, nobody could be asked, a pack was left out, a folder was passed over because its name
-    cannot be shown on one line, the app is on another computer, or what GitHub sent was not taken.
+    cannot be shown on one line, a repository that is one pack has a name that cannot be the id of a pack,
+    the app is on another computer, or what GitHub sent was not taken.
   - 5: GitHub was not reached, did not answer in time, or answered with an error.
 - Installing packs was tested on Linux only.
 

@@ -6,7 +6,7 @@ import type { ArchDocument, NodeItem } from '../../../model/types'
 import { pickDropHit, pickDropTarget } from '../../handles/dropTarget'
 import { pickNode } from '../../interaction/pick'
 import { resetDive } from '../../layerDive'
-import { sheetRectOf } from '../bounds'
+import { stackSheet } from './sheetBox'
 import { stageView } from '../viewState'
 import { edgeThroughSheets, pointThroughSheets, pointUnderFloor } from './floorView'
 import { floorAlong } from './solid'
@@ -47,7 +47,7 @@ function down(doc: ArchDocument) {
 
 /** A camera straight above the middle of the stack, looking down. */
 function above<T extends PerspectiveCamera | OrthographicCamera>(camera: T, doc: ArchDocument): T {
-  const rect = sheetRectOf(doc)
+  const rect = stackSheet(doc)
   const x = (rect.minX + rect.maxX) / 2
   const z = (rect.minZ + rect.maxZ) / 2
   camera.position.set(x, layerElevation(doc, 'top') + 3000, z)
@@ -164,7 +164,7 @@ describe('under a floor', () => {
 
   it('a camera that looks in from the side, under the sheet, still sees what stands there', () => {
     const doc = sample({ mid: 1 })
-    const rect = sheetRectOf(doc)
+    const rect = stackSheet(doc)
     const camera = new PerspectiveCamera(35, 1.6, 1, 100000)
     const base = layerElevation(doc, 'base')
     camera.position.set(rect.maxX + 3000, base + 100, (rect.minZ + rect.maxZ) / 2)

@@ -1,16 +1,21 @@
-import { readArchive } from '../../src/extend/packs/archive'
+import { readArchive, readArchiveTop } from '../../src/extend/packs/archive'
 import type { ArchiveEntry, ArchiveFolder, ArchiveRefusal } from '../../src/extend/packs/archive'
 import { smallFileOf } from '../../src/extend/packs/tree'
-import { enteredOf, lookIn, LOOK_LIMITS, nothingTaken, notRead } from './look'
+import { enteredOf, lookIn, LOOK_LIMITS, nothingTaken, notRead, packsOfTop } from './look'
 import type { Entered, Looked, MemoryPack } from './look'
 
 /**
  * A look at the zip of a repository for the folders that were named: the commit the zip was made of and, for
  * each folder, what a look at the same files in a folder of this computer answers (`lookIn`).
  *
+ * - WHERE NO FOLDER WAS NAMED, THE TOP OF THE REPOSITORY IS LOOKED AT. A pack file at the top makes the
+ *   repository one pack, and its folders are not looked at for packs. Without one, its packs are the folders
+ *   that hold a pack file: the folders of the top and the folders of its folder `packs`, in one order by their
+ *   names. A folder without a pack file is no pack there, and no file of it is unpacked.
  * - THE ZIP IS READ TWICE AT THE MOST, in memory: once for the folders that were named, and once more for the
- *   folders inside them that a look enters. So one install unpacks no more than twice what one reading of a zip
- *   unpacks. Where a reading refuses the zip, its word is the whole answer.
+ *   folders inside them that a look enters; for the top, once for its names alone and once for its packs. So
+ *   one install unpacks no more than twice what one reading of a zip unpacks. Where a reading refuses the zip,
+ *   its word is the whole answer.
  * - THE BOUNDS OF ONE INSTALL ARE ONE, however many folders were named: its packs and its bytes are counted
  *   over all of them, in the order they were named. An install has as many places as it takes packs. A named
  *   folder with a small file takes one; one without takes one for each folder inside it that is asked of the
@@ -20,8 +25,11 @@ import type { Entered, Looked, MemoryPack } from './look'
  *   object, and a name reaches a sentence only as the look of a folder shows one.
  */
 
-/** What one named folder holds for an install; `missing` where the repository has no such folder. */
-export type ZipFolderLook = Looked<MemoryPack> | { refused: 'missing' }
+/**
+ * What one named folder holds for an install; `missing` where the repository has no such folder. Of the top:
+ * `no-pack` where it holds no pack, and `no-id` where it is one pack and its repository's name gives no id.
+ */
+export type ZipFolderLook = Looked<MemoryPack> | { refused: 'missing' | 'no-pack' | 'no-id' }
 
 export type ZipLook = { commit: string; folders: ZipFolderLook[] } | { refused: ArchiveRefusal }
 
@@ -39,11 +47,8 @@ function inMemory(held: ArchiveFolder, read: ReadonlyMap<string, ArchiveFolder>)
   return { ...handed(held.entries), folder: null, inside: held.folders.map((name) => ({ name, folder: null, enter: () => handed(read.get(name)?.entries ?? []) })) }
 }
 
-/**
- * Looks at the zip of a repository for the folders named (`''` is the top of the repository, whose pack gets
- * the id `topId`). The answers stand in the order of the folders.
- */
-export async function lookAtZip(zip: Blob, folders: readonly string[], topId: string): Promise<ZipLook> {
+/** Looks at the zip of a repository for the folders named (`''` is the top of the repository, whose pack gets the id `topId`). The answers stand in the order of the folders. */
+async function lookAtFolders(zip: Blob, folders: readonly string[], topId = ''): Promise<ZipLook> {
   const named = await readArchive(zip, folders)
   if (!named.ok) return { refused: named.why }
   let places: number = LOOK_LIMITS.packs
@@ -71,4 +76,33 @@ export async function lookAtZip(zip: Blob, folders: readonly string[], topId: st
     return lookIn(inMemory(held, entered), idOf(folders[at], topId), inside.length, taken)
   })
   return { commit: named.commit, folders: looks }
+}
+
+/** The name of a folder that holds a pack file: the last part of what the zip is asked for. */
+const nameOf = (folder: string): string => folder.slice(folder.lastIndexOf('/') + 1)
+
+/** By the names of two folders as the reader of a zip orders names; of two of one name, the one that is asked for by the shorter path, which lies at the top. */
+const byName = (a: { name: string; folder: string }, b: { name: string; folder: string }): number => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.folder.length - b.folder.length)
+
+/** Looks at the top of a repository: the one pack that it is, under `id`, or the packs in its folders that hold a pack file. */
+async function lookAtTop(zip: Blob, id: string | null): Promise<ZipLook> {
+  const top = await readArchiveTop(zip)
+  if (!top.ok) return { refused: top.why }
+  if (top.own) return id === null ? { commit: top.commit, folders: [{ refused: 'no-id' }] } : lookAtFolders(zip, [''], id)
+  if (top.folders.length === 0) return { commit: top.commit, folders: [{ refused: 'no-pack' }] }
+  const named = top.folders.map((folder) => ({ folder, name: nameOf(folder) })).sort(byName)
+  const { entered } = enteredOf(named, LOOK_LIMITS.packs)
+  const read = entered.length > 0 ? await readArchive(zip, entered.map(({ folder }) => folder)) : null
+  if (read && !read.ok) return { refused: read.why }
+  const held = new Map(entered.map((pack, at) => [pack, read?.folders[at]]))
+  return { commit: top.commit, folders: [packsOfTop(named.map((pack) => ({ name: pack.name, folder: null, enter: () => handed(held.get(pack)?.entries ?? []) })), nothingTaken())] }
+}
+
+/**
+ * Looks at the zip of a repository for the folders named, and answers in their order. Where none is named, the
+ * one answer is of the top of the repository; `topId` is the id of the pack that the repository is where its
+ * top holds a pack file, null where its name gives none.
+ */
+export async function lookAtZip(zip: Blob, folders: readonly string[], topId: string | null): Promise<ZipLook> {
+  return folders.length === 0 ? lookAtTop(zip, topId) : lookAtFolders(zip, folders)
 }

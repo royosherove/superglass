@@ -25,11 +25,12 @@ import {
   pickNode,
   shadowVolume,
   shapesBox,
-  sheetRectOf,
   TAB_REACH,
   visibleElevations,
 } from './bounds'
 import { keepLayerNames } from './sheets/nameTabs'
+import { layerSheet } from './sheets/sheetBox'
+import { fitSheetsToOwnShapes } from './sheets/sheetFit'
 
 // The layout of the loops is counted, and answers what it always answers.
 vi.mock('../../geometry/homeLoopLayout', async (original) => {
@@ -43,7 +44,10 @@ vi.mock('../../model/layerRoom', async (original) => {
   return { ...real, layerHeights: vi.fn(real.layerHeights) }
 })
 
-afterEach(() => keepLayerNames(true))
+afterEach(() => {
+  keepLayerNames(true)
+  fitSheetsToOwnShapes(true)
+})
 
 /** Two layers 240 apart: a box and a tall cylinder on the ground, a box on the upper layer. */
 function twoLayers(): ArchDocument {
@@ -61,11 +65,57 @@ function twoLayers(): ArchDocument {
   return doc
 }
 
-describe('sheet rectangle cache', () => {
-  it('is the model’s sheet rectangle, computed once per document', () => {
+describe('each layer sheet around its own shapes: a wide ground under a narrow upper layer', () => {
+  /** `twoLayers` with the cylinder of the ground far to the east. */
+  function wideGround(): ArchDocument {
     const doc = twoLayers()
-    expect(sheetRectOf(doc)).toEqual(sheetRect(doc))
-    expect(sheetRectOf(doc)).toBe(sheetRectOf(doc))
+    doc.nodes.b.position = { x: 3000, z: 100 }
+    return doc
+  }
+  const withTheGroundHidden = (doc: ArchDocument): ArchDocument => ({ ...doc, layers: doc.layers.map((layer, index) => (index === 0 ? { ...layer, visible: false } : layer)) })
+  const plan = (box: ReturnType<typeof fitBox>) => [box.min.x, box.max.x, box.min.z, box.max.z]
+
+  it('the fit holds the sheets of the layers that show: all of them as the one sheet did, and with the wide layer hidden the narrow sheet with its tab and no more', () => {
+    const doc = wideGround()
+    const one = sheetRect(doc)
+    expect(plan(fitBox(doc, undefined, true))).toEqual([one.minX, one.maxX, one.minZ, one.maxZ + TAB_REACH])
+    const hidden = withTheGroundHidden(doc)
+    const upper = layerSheet(hidden, 'l_upper')
+    expect(upper.maxX).toBeLessThan(1000)
+    expect(plan(fitBox(hidden, undefined, true))).toEqual([upper.minX, upper.maxX, upper.minZ, upper.maxZ + TAB_REACH])
+  })
+
+  it('with every sheet as large as the whole drawing the fit holds the one sheet, a layer hidden or not, as it always did', () => {
+    fitSheetsToOwnShapes(false)
+    const hidden = withTheGroundHidden(wideGround())
+    const one = sheetRect(hidden)
+    expect(plan(fitBox(hidden, undefined, true))).toEqual([one.minX, one.maxX, one.minZ, one.maxZ + TAB_REACH])
+  })
+
+  it('the clip of the camera is kept for a document and reckoned anew when the choice turns under it', () => {
+    // A least sheet that reaches past the one sheet around all the shapes: the stack is another box each way.
+    const doc = twoLayers()
+    doc.nodes.a.size = { ...doc.nodes.a.size, width: 40, depth: 40 }
+    delete doc.nodes.b
+    doc.nodes.c.position = { x: 2000, z: 0 }
+    const west = (volume: ReturnType<typeof clipVolume>) => Math.min(...volume.corners.map((corner) => corner.x))
+    const own = clipVolume(doc)
+    expect(clipVolume(doc)).toBe(own)
+    expect(west(own)).toBe(-160)
+    fitSheetsToOwnShapes(false)
+    expect(west(clipVolume(doc))).toBe(-140)
+    fitSheetsToOwnShapes(true)
+    expect(west(clipVolume(doc))).toBe(-160)
+  })
+
+  it('while diving, empty space under the pointer is a sheet only where that sheet lies: beside the narrow sheet the ray goes on to the wide one under it', () => {
+    const doc = wideGround()
+    const down = new THREE.Vector3(0, -1, 0)
+    const dive = { activeLayerId: doc.layers[0].id, dive: true }
+    // Over the upper sheet, beside its one shape: the upper sheet, 240 up.
+    expect(pickDistance(doc, new THREE.Vector3(150, 1000, 120), down, dive)).toBeCloseTo(1000 - 240, 6)
+    // East of the upper sheet, over the ground's: the ground.
+    expect(pickDistance(doc, new THREE.Vector3(2000, 1000, 120), down, dive)).toBeCloseTo(1000, 6)
   })
 })
 

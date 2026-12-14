@@ -4,7 +4,7 @@ import { hideRun, restorePlayback, snapshotPlayback, useRun } from '../factory'
 import { FIT_MARGIN } from '../geometry/fitMargin'
 import { getRoutes } from '../geometry/routing'
 import { isDark, isHexColor, parseHex, toHex } from '../model/colors'
-import { contentBounds, nodeBaseY, sheetRect } from '../model/geometry'
+import { contentBounds, nodeBaseY } from '../model/geometry'
 import { layerElevation, visibleEdges, visibleNodes } from '../model/layers'
 import type { ArchDocument, ID } from '../model/types'
 import { bridge } from '../scene/bridge'
@@ -16,6 +16,7 @@ import { isLowView, labelSide, lowView, sideOf, viewOf } from '../scene/nodes/la
 import { wordsComingSince } from '../scene/nodes/wordsComing'
 import { boxCorners, loopsBox } from '../scene/stage/bounds'
 import { nameTabsOnStage } from '../scene/stage/sheets/nameTabs'
+import { layerSheet } from '../scene/stage/sheets/sheetBox'
 import { roughTabWidth, TAB, tabLabel } from '../scene/stage/sheets/tabSlide'
 import { stillOnStage, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
@@ -335,10 +336,10 @@ export function framedPoints(
   const loops = loopsBox(drawn, only)
   if (loops) points.push(...boxCorners(loops))
   if (withSheets) {
-    const rect = sheetRect(doc)
     for (const layer of drawn.layers) {
       if (!layer.visible) continue
       const y = layerElevation(doc, layer.id)
+      const rect = layerSheet(doc, layer.id)
       for (const x of [rect.minX, rect.maxX]) {
         for (const z of [rect.minZ, rect.maxZ]) points.push(new THREE.Vector3(x, y, z))
       }
@@ -373,11 +374,11 @@ export function stagePoints(tabsSeenBy?: {
   // that are shown, the sheets are cut by the frame already and stay what they are there: the ground.)
   if (stackDrawn && shownIds !== null && tabsSeenBy?.turning) {
     const { camera, turning } = tabsSeenBy
-    const rect = sheetRect(doc)
     const corner = new THREE.Vector3()
     withSheets = doc.layers.every((layer) => {
       if (!layer.visible || absent.has(layer.id)) return true
       const y = layerElevation(doc, layer.id)
+      const rect = layerSheet(doc, layer.id)
       return [rect.minX, rect.maxX].every((x) =>
         [rect.minZ, rect.maxZ].every((z) => {
           const far = reachInFrame(corner.set(x, y, z), camera, turning)
@@ -393,16 +394,16 @@ export function stagePoints(tabsSeenBy?: {
   // that the name can still be read: the south and the north edge are counted, or the east and the west one for
   // a camera on those sides. A camera that goes round sees it on every edge: all four are counted.
   // Seen from near level or from below it stands on the edge instead and faces the camera (the low view).
-  const rect = sheetRect(doc)
   const { camera, stage, turning } = tabsSeenBy
   const view = viewOf(camera)
   const standing = view !== null && isLowView(view.elevation, lowView())
   const sideways = view !== null && sideOf(view, labelSide()) % 2 === 1
-  const growth = tabGrowth(camera, stage, rect, standing)
-  const reach = TAB.height * growth
   for (const layer of doc.layers) {
     if (!layer.visible || absent.has(layer.id)) continue
     const y = layerElevation(doc, layer.id)
+    const rect = layerSheet(doc, layer.id)
+    const growth = tabGrowth(camera, stage, rect, standing)
+    const reach = TAB.height * growth
     if (standing) points.push(...standingTabPoints(camera, rect, y, roughTabWidth(tabLabel(layer.name)) * growth, reach, turning !== undefined))
     else {
       for (const [beyondX, beyondZ] of turning ? [[0, reach], [reach, 0]] : sideways ? [[reach, 0]] : [[0, reach]]) {

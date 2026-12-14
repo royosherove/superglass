@@ -12,6 +12,7 @@ import { shapeCorners } from '../hereMarker/corners'
 import { isPrimaryPress } from '../interaction/pointer'
 import { personZooms, viewMovedSinceHand, viewOnlyZoomedSinceHand } from '../interaction/viewAtHand'
 import { pageIsFilm } from '../stage/cubeShown'
+import { askHand } from '../stage/handCursor'
 import { prefersReducedMotion } from '../stage/sheets/pulse'
 import { stageView } from '../stage/viewState'
 import { graphicsEpoch } from '../stageSurface'
@@ -177,6 +178,8 @@ export function Miniature() {
     let pointer = 'mouse'
     /** Where the hand last moved the pointer to. */
     let hand: Hand | null = null
+    /** Takes back the hand cursor that the model asked for; null while the pointer is not on it. */
+    let handBack: (() => void) | null = null
     /** A zoom has carried the standing model, and the pointer at rest has not been asked since. */
     let carried = false
     let over: ID | null = null
@@ -211,8 +214,10 @@ export function Miniature() {
     }
     const says = (onModel: boolean) => {
       sayOfModel({ pointerOn: onModel })
-      // An empty value hands the cursor back to whatever the stage asks for.
-      canvas.style.cursor = onModel ? 'pointer' : ''
+      // The hand is asked for while the pointer is on the model, and this asking taken back when it leaves: a
+      // name tab that the pointer crossed on its way here lets go of its own a moment later (../stage/handCursor.ts).
+      handBack?.()
+      handBack = onModel ? askHand(canvas) : null
       if (onModel) hands(true)
     }
     const stand = (next: Raised | null) => {

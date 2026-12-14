@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto'
+import type { PackDownload } from '../../src/extend/packs/source'
 import { sha256Of } from '../linkedCopies'
 import { LOOK_LIMITS } from './look'
 import type { MemoryPack } from './look'
 import { NOT_TRIED } from './lookAddress'
-import type { FoldersNamed } from './lookAddress'
 import { startInstall, writePack } from './write'
 import type { CameFrom, Planned } from './write'
 
@@ -47,8 +47,8 @@ export interface Offer {
 export interface Shown {
   /** The workspace that the plan was made for: the word is good there and nowhere else. */
   workspace: string
-  /** The folder at the commit of the plan, as the reader of addresses wrote it. */
-  download: FoldersNamed
+  /** The folder, or the repository whole, at the commit of the plan, as the reader of addresses wrote it. */
+  download: PackDownload
   /** Where the packs come from, as the plan answered it. */
   from: string
   offered: Offered[]

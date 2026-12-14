@@ -1,4 +1,5 @@
 import { chooseLayerNames, layerNamesAtDefault, onLayerNamesChange, resetLayerNames, useLayerNamesShown } from './layerNameChoices'
+import { NoRows } from './NoRows'
 import type { SettingsPart } from './part'
 import { ShownSwitch } from './ShownSwitch'
 
@@ -8,11 +9,6 @@ const LAYER_NAMES_TITLE = 'Layer names when sheets are hidden'
 /** What stands beside the heading: the switch that keeps the names of the layers on the stage while the sheets are hidden. */
 function LayerNamesShown() {
   return <ShownSwitch of={LAYER_NAMES_TITLE} shown={useLayerNamesShown()} onChange={chooseLayerNames} />
-}
-
-/** Nothing stands under the heading's line: the switch is the whole of the part. */
-function NoRows() {
-  return null
 }
 
 /** The part "Layer names when sheets are hidden" of Settings: one line, its heading and its switch. */

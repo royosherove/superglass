@@ -296,7 +296,7 @@ describe('the fade is latched to the user\'s zooming', () => {
   })
 
   it('(a) a layer that holds the selection stays solid however far the user zooms in at it, and afterwards', () => {
-    const doc = stack()
+    let doc = stack()
     const pinned = pinnedLayers(doc, { ...NOTHING, selection: { nodeIds: ['top_0'], edgeIds: [] }, activeLayerId: 'top' })
     expect([...pinned]).toEqual(['top'])
     settle(doc, overview(doc), { clean: true })
@@ -310,6 +310,8 @@ describe('the fade is latched to the user\'s zooming', () => {
     const far = createNode({ id: 'far', layerId: 'top', x: 4000, z: 0 })
     doc.nodes[far.id] = far
     doc.settings.layerSpacing = 500
+    // An edit is a new document: what is kept for the old one is not asked again.
+    doc = { ...doc }
     settle(doc, deep(doc), {})
     expect(ghostedLayerIds()).toEqual([])
     // only the next zoom-in fades it

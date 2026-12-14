@@ -7,7 +7,8 @@ import { useUI } from '../../../store/uiStore'
 import { presenceTargets } from '../../layerDive'
 import { captionBlock, CAPTION_GAP } from '../../nodes/labelLayout'
 import * as THREE from 'three'
-import { boxCorners, fitBox, sheetRectOf } from '../bounds'
+import { boxCorners, fitBox } from '../bounds'
+import { stackSheet } from '../sheets/sheetBox'
 import { BAR_CORNER, BAR_ROOM, FIT_PADDING, FULL_TAN, ISO_AZIMUTH, ISO_POLAR, MAX_FIT_SCALE } from '../constants'
 import { distanceForScale, frameCorners, viewProjector } from '../math'
 import { keepLayerNames } from '../sheets/nameTabs'
@@ -127,7 +128,7 @@ describe('3D: no layer name is left under the view bars', () => {
    * south-west corner, or the north-east one once the tabs have gone round (`north`).
    */
   const cornerUnderBars = (framing: { target: THREE.Vector3; scale: number }, azimuth: number, north = Math.cos(azimuth) < 0, stage = STAGE) => {
-    const rect = sheetRectOf(useDoc.getState().doc)
+    const rect = stackSheet(useDoc.getState().doc)
     const corner = new THREE.Vector3(north ? rect.maxX : rect.minX, 0, north ? rect.minZ : rect.maxZ)
     const at = viewProjector({ ...framing, azimuth, polar: ISO_POLAR }, stage, FULL_TAN)(corner)
     return at !== null && at.x > stage.width - BAR_CORNER.width && at.y > stage.height - BAR_CORNER.height

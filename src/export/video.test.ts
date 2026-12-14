@@ -1,11 +1,13 @@
 import * as THREE from 'three'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import { layerElevation } from '../model/layers'
 import { loadSample } from '../samples'
 import type { ArchDocument, CameraPose } from '../model/types'
 import { sheetRect } from '../model/geometry'
 import { fadeDistances, presenceTargets, revealTargets } from '../scene/layerDive'
+import { layerSheet } from '../scene/stage/sheets/sheetBox'
+import { fitSheetsToOwnShapes } from '../scene/stage/sheets/sheetFit'
 import {
   createGifWriter,
   DIVE_TILT,
@@ -29,6 +31,10 @@ import type { DiveOptics, DiveStop, Gifenc, VideoContext } from './video'
 
 const IN_3D: VideoContext = { viewMode: '3d', hasFlow: true, canDive: true }
 const IN_2D: VideoContext = { viewMode: '2d', hasFlow: false, canDive: true }
+
+// The rows of a dive hold its stops against the one sheet around all the shapes: every sheet as large as the whole drawing.
+beforeEach(() => fitSheetsToOwnShapes(false))
+afterEach(() => fitSheetsToOwnShapes(true))
 
 describe('planVideo', () => {
   it('fills in the defaults for video', () => {
@@ -392,6 +398,17 @@ describe('diveStops', () => {
     const stops = diveStops(doc, { x: 90, z: 40 }, LENS)
     expect([stops[0].target[0], stops[0].target[2]]).toEqual([b.position.x, b.position.z])
     expect([stops[1].target[0], stops[1].target[2]]).toEqual([c.position.x, c.position.z])
+  })
+
+  it('with each sheet around its own shapes, a stop on a narrow layer under a wide one takes in the whole sheet of that layer and is centred on it', () => {
+    fitSheetsToOwnShapes(true)
+    const { doc, middle, bottom } = tower()
+    const stops = diveStops(doc, { x: 90, z: 40 }, LENS)
+    for (const [index, layer] of [middle, bottom].entries()) {
+      const sheet = layerSheet(doc, layer.id)
+      expect(sheet.maxX - sheet.minX).toBeLessThan(1000)
+      expect([stops[index].target[0], stops[index].target[2]]).toEqual([(sheet.minX + sheet.maxX) / 2, (sheet.minZ + sheet.maxZ) / 2])
+    }
   })
 
   it('keeps the middle of the frame inside the sheet when the shape it follows is out at the edge', () => {

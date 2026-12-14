@@ -1,15 +1,20 @@
 import { revealNodes } from '../../commands/context'
 import { inFactory } from '../../commands/interface'
+import { useRun } from '../../factory/runStore'
 import type { ArchDocument, ID } from '../../model/types'
+import { getDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { stageOnPage, worldToScreen } from '../bridge'
+import { bridge, stageOnPage, worldToScreen } from '../bridge'
+import type { StageOnPage } from '../bridge'
 import { useLayerCarry } from '../layerCarry/carry'
 import { cubeCornerOf, freeNow, legendCornerOf } from '../stage/freeNow'
-import { drawnAtRest } from '../stage/Rig'
+import { drawnAtRest, framingOnItsWay } from '../stage/Rig'
+import { cameraHand } from '../stage/rig/hand'
 import { takenCorners } from '../stage/rig/keep'
 import { onActOver, prefersReducedMotion } from '../stage/sheets/pulse'
-import { layerChanges, sameDiagram, stackChanges, stackUnclosed } from './changes'
-import type { StackChanges, Travel } from './changes'
+import { layerChanges, layersBack, sameDiagram, stackChanges, stackUnclosed } from './changes'
+import type { LayersBack, StackChanges, Travel } from './changes'
+import { heightOverTheTop, layerPoints } from './fromTheTop'
 import { landedInView } from './landing'
 import type { StageSeen } from './landing'
 import { beginLayerMotion, layerMotionActive, resetLayerMotion } from './motion'
@@ -30,6 +35,11 @@ import { beginLayerMotion, layerMotionActive, resetLayerMotion } from './motion'
  * through, so the camera is asked here and by no door (`viewFollows`). Only of a send that a person's hand made
  * (`hearHands`): an agent's move that the server puts on the stage is an act like any other here, and it moves
  * nobody's view.
+ *
+ * AND A LAYER THAT COMES BACK IS HEARD HERE: one that was hidden in this window with nothing saved
+ * (`useUI.asideLayerIds`) is no act of the document, so the set is heard, once and here, whichever door brought
+ * the layer back: the list "Layers hidden here", "Show everything", an agent. The layer glides in from the top
+ * (`layersReturn`), and for a person's hand the view makes its least move to show it.
  */
 
 /** Nothing moves by itself in a picture or a clip, while a shape explodes or collapses, or for a person who asked for less motion. */
@@ -117,12 +127,19 @@ function hearHands(): { atWork: () => boolean; stop: () => void } {
   }
 }
 
+/** A view of the stage as the function that says where it draws a point, in pixels from the stage's top left-hand corner: null where it draws it nowhere (behind the lens). */
+function drawnBy(onPage: typeof worldToScreen, stage: StageOnPage): StageSeen['draws'] {
+  const corner = stage.toPage(0, 0)
+  return (point) => {
+    const at = onPage(point)
+    return at && !at.behind ? { x: at.x - corner.x, y: at.y - corner.y } : null
+  }
+}
+
 /** The stage as ./landing.ts reads it: as the camera will draw it once a move of its own that is under way is over. Null where there is no stage. */
 function stageSeen(): StageSeen | null {
   const stage = stageOnPage()
   if (!stage) return null
-  const corner = stage.toPage(0, 0)
-  const onPage = drawnAtRest() ?? worldToScreen
   const { showUI, exporting, viewMode } = useUI.getState()
   return {
     width: stage.width,
@@ -132,11 +149,14 @@ function stageSeen(): StageSeen | null {
     // in the 3D view while the interface shows, the legend's, the view cube's).
     free: freeNow(true),
     corners: takenCorners(stage, showUI && !exporting && viewMode === '3d', [legendCornerOf(stage), cubeCornerOf(stage)]),
-    draws: (point) => {
-      const at = onPage(point)
-      return at && !at.behind ? { x: at.x - corner.x, y: at.y - corner.y } : null
-    },
+    draws: drawnBy(drawnAtRest() ?? worldToScreen, stage),
   }
+}
+
+/** Whether the camera is to be asked for these shapes: one of them does not stand whole in view (./landing.ts). */
+function outOfView(doc: ArchDocument, ids: readonly ID[]): boolean {
+  const stage = stageSeen()
+  return ids.length > 0 && stage !== null && !landedInView(doc, ids, stage)
 }
 
 /**
@@ -148,12 +168,66 @@ function stageSeen(): StageSeen | null {
  * camera has set out, so that the shapes travel by its time.
  */
 function viewFollows(doc: ArchDocument, sent: readonly ID[]): boolean {
-  if (sent.length === 0 || !inFactory()) return false
-  const stage = stageSeen()
-  if (!stage || landedInView(doc, sent, stage)) return false
+  if (!inFactory() || !outOfView(doc, sent)) return false
   revealNodes(sent)
   // On its way now: it set out for them, or was still on a move of its own that goes on to them.
   return drawnAtRest() !== null
+}
+
+/**
+ * The view shows the shapes of layers that a person brought back, by the camera's least move (`fit` with `least`:
+ * a slide where that is enough, a step back only where the room cannot hold them, never closer), in Basic and in
+ * the AI factory interface alike. The camera is asked only where one of them does not stand whole in view: for a
+ * layer that fits, the view stays exactly where it is. Answers whether the camera has set out, so that the layer
+ * glides by its time.
+ */
+function viewShows(doc: ArchDocument, shapes: readonly ID[]): boolean {
+  if (!outOfView(doc, shapes)) return false
+  bridge.camera?.fit(shapes, { least: true })
+  return framingOnItsWay()
+}
+
+/** Whether the camera is nobody's: no story and no run holds the view (stage/rig/hand.ts). */
+function viewIsFree(): boolean {
+  return cameraHand(useRun.getState(), inFactory(), useUI.getState().exporting) === 'free'
+}
+
+/**
+ * From how high the layers that come back glide in: from just over the top edge of the stage, as the view is now
+ * and as a move of the camera that is under way will leave it, so that the first frame shows nothing of them
+ * (./fromTheTop.ts). Null where there is no top to come from: in the flat view, and in the 3D view looking
+ * straight down.
+ */
+function topOver(doc: ArchDocument, back: LayersBack): number | null {
+  const stage = stageOnPage()
+  if (!stage || useUI.getState().viewMode !== '3d') return null
+  const atRest = drawnAtRest()
+  const views = [worldToScreen, ...(atRest ? [atRest] : [])].map((onPage) => ({ width: stage.width, height: stage.height, draws: drawnBy(onPage, stage) }))
+  return heightOverTheTop(layerPoints(doc, back), views)
+}
+
+/** What a return with nothing to glide still does: it puts a layer that an earlier return has on its way at its end. */
+const NOTHING_GLIDES = { layers: [], shapes: [], height: 0 }
+
+/**
+ * Layers that were hidden in this window are on the stage again: they glide in from the top, on one clock, each
+ * sheet with the shapes on it. `byHand`: a person brought them back, and the view makes its least move to show
+ * them, at the same time; a return that no hand made moves nobody's view. `shown`: the diagram the last act left
+ * on the stage: where the stage was given to another one, the set was emptied for it and nothing comes back.
+ *
+ * The layers come back where they stand, as they always did, where nothing moves by itself (`mayMove`), while a
+ * story or a run holds the view, and where there is no top to come from. Answers whether a frame is wanted.
+ */
+function layersReturn(ids: readonly ID[], shown: ArchDocument, byHand: boolean): boolean {
+  const doc = getDoc()
+  if (!sameDiagram(shown, doc)) return false
+  const back = layersBack(doc, ids)
+  const free = viewIsFree()
+  // Asked whether the layers may glide or not: with less motion asked the camera goes at once.
+  const withTheView = byHand && free && viewShows(doc, back.shapes)
+  if (!mayMove() || !free) return false
+  const height = topOver(doc, back)
+  return beginLayerMotion({ travels: [], returns: height === null ? NOTHING_GLIDES : { ...back, height }, withTheView })
 }
 
 /**
@@ -175,23 +249,28 @@ function answerScripts(): void {
 export function followLayerMotion(redraw: () => void): () => void {
   const carries = hearCarries()
   const hands = hearHands()
+  let shown = getDoc()
   const stopActs = onActOver(({ before, after }) => {
+    shown = after
     const act = actShown(before, after)
     // Asked whether the shapes may travel or not: with less motion asked the camera goes at once, and the shapes are in view all the same.
     const withTheView = hands.atWork() && viewFollows(after, act.travels.map((travel) => travel.id))
     if (!mayMove() || !sameDiagram(before, after)) resetLayerMotion()
     else if (beginLayerMotion({ ...act, withTheView, inPlace: carries.leftAnOutline() })) redraw()
   })
-  // A capture or an explode that begins in the middle of a travel finds every shape at its place.
-  const stopCaptures = useUI.subscribe((state, prev) => {
+  const stopUI = useUI.subscribe((state, prev) => {
+    // A capture or an explode that begins in the middle of a travel finds every shape at its place.
     const captureBegan = state.exporting && !prev.exporting
     const explodeBegan = state.diagramTransition !== null && prev.diagramTransition === null
     if (captureBegan || explodeBegan) resetLayerMotion()
+    if (state.asideLayerIds === prev.asideLayerIds) return
+    const back = prev.asideLayerIds.filter((id) => !state.asideLayerIds.includes(id))
+    if (back.length > 0 && layersReturn(back, shown, hands.atWork())) redraw()
   })
   answerScripts()
   return () => {
     stopActs()
-    stopCaptures()
+    stopUI()
     carries.stop()
     hands.stop()
     resetLayerMotion()

@@ -121,7 +121,7 @@ afterEach(async () => {
 
 describe('the dialog “Install packs from GitHub”', () => {
   it('opens empty with the keyboard in its field, one sentence under it and “Look” greyed until something is typed', () => {
-    expect([document.activeElement === field(), field().value, dialog()!.querySelector('.pack-install__hint')?.textContent, foot()]).toEqual([true, '', 'Write owner/repo/folder, or paste the address that GitHub shows for the folder.', ['Not now', 'Look (greyed)']])
+    expect([document.activeElement === field(), field().value, dialog()!.querySelector('.pack-install__hint')?.textContent, foot()]).toEqual([true, '', 'Write owner/repo, or owner/repo/folder for one folder, or paste the address that GitHub shows.', ['Not now', 'Look (greyed)']])
     expect(field().getAttribute('aria-describedby')).toBe(dialog()!.querySelector('.pack-install__hint')?.id)
   })
 
@@ -144,12 +144,18 @@ describe('the dialog “Install packs from GitHub”', () => {
     answers.push(planOf(FOUR))
     type('octo/shapes/sets')
     press(button('Look'))
-    expect([said('status'), foot(), button('Looking').disabled]).toEqual([['Looking at the folder on GitHub. This can take up to a minute.'], ['Not now', 'Looking (greyed)'], false])
+    expect([said('status'), foot(), button('Looking').disabled]).toEqual([['Looking on GitHub. This can take up to a minute.'], ['Not now', 'Looking (greyed)'], false])
     press(button('Looking'))
     newLine()
     expect(sent).toHaveLength(1)
     await letGo()
     expect([said('status'), foot()]).toEqual([[], ['Not now', 'Look', 'Install']])
+  })
+
+  it('names the repository alone over the list where the answer names no folder: the packs of a whole repository', async () => {
+    const whole = planOf(FOUR)
+    await looked({ ...whole, body: { ...whole.body, folder: '' } })
+    expect([dialog()!.querySelector('.pack-install__from')?.textContent, dialog()!.querySelector('.pack-install__from code'), rows().length]).toEqual(['From github.com/octo/shapes@main:', null, FOUR.length])
   })
 
   it('lists a row for each pack in the order of the answer: one that would be installed is ticked, one that would replace a pack is not, and one that is installed already or left out has no tick box and says why', async () => {
@@ -280,7 +286,7 @@ describe('the dialog “Install packs from GitHub”', () => {
 
   it.each<[string, Answer, string, boolean]>([
     ['a text that is no address of a folder on GitHub marks the field', refusal(422, 'refused-address', 'This is not the address of a folder on GitHub.'), 'This is not the address of a folder on GitHub.', true],
-    ['an address that names no folder marks the field', refusal(422, 'no-folder', 'Name a folder of the repository.'), 'Name a folder of the repository.', true],
+    ['a repository that holds no pack marks nothing', refusal(502, 'no-pack', 'The repository holds no pack.'), 'The repository holds no pack.', false],
     ['another look under way marks nothing', refusal(409, 'busy', 'Another address is being looked at.'), 'Another address is being looked at.', false],
     ['too many looks mark nothing', refusal(429, 'too-many', 'That is 6 looks in a minute. Wait a little.'), 'That is 6 looks in a minute. Wait a little.', false],
     ['GitHub not reached marks nothing', refusal(502, 'not-reached', 'GitHub could not be reached.'), 'GitHub could not be reached.', false],

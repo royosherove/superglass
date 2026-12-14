@@ -174,8 +174,12 @@ export default function InstallDialog() {
           <p className="pack-install__from">
             {CAME_FROM.before}
             <span>{plan.from}</span>
-            {CAME_FROM.between}
-            <code>{plan.folder}</code>
+            {plan.folder !== '' && (
+              <>
+                {CAME_FROM.between}
+                <code>{plan.folder}</code>
+              </>
+            )}
             {CAME_FROM.after}
           </p>
           <ul ref={rows} className="pack-install__rows" onKeyDownCapture={newLineTicksNothing}>

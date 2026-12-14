@@ -264,7 +264,7 @@ describe('what SECURITY.md says of a pack from GitHub', () => {
   })
 
   it('says when the command calls outside, what it sends, and that nothing of what comes is run', () => {
-    expect(said).toContain('calls outside only when you run it with the address of a folder on GitHub')
+    expect(said).toContain('calls outside only when you run it with the address of a repository on GitHub, or of a folder in one')
     expect(said).toContain('no login, no token, no cookie')
     expect(said).toContain('It follows no redirect')
     expect(said).toContain('nothing of it is run')

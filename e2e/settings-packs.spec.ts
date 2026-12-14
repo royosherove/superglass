@@ -136,7 +136,7 @@ async function openPacksOf(page: Page, query: string, listed: Listed): Promise<s
 
 /** The dialog "Install packs from GitHub", which stands over Settings, its one field and a button of its foot by its whole name. */
 const installer = (page: Page): Locator => page.locator('.k-dialog.pack-install')
-const addressField = (page: Page): Locator => installer(page).getByRole('textbox', { name: 'Address of a folder of packs', exact: true })
+const addressField = (page: Page): Locator => installer(page).getByRole('textbox', { name: 'Address on GitHub', exact: true })
 const footButton = (page: Page, name: string): Locator => installer(page).locator('.k-dialog__foot').getByRole('button', { name, exact: true })
 const ticks = (page: Page): Locator => installer(page).getByRole('checkbox')
 /** The rows of the list as they read: the parts of each, a bar between them. */
@@ -511,6 +511,22 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       expect(await page.evaluate(() => (window as unknown as { hits: number }).hits)).toBe(0)
     })
 
+    test('the dialog takes the address of a repository: the line over the list names no folder, the packs stand in the order of the answer with their ticks, and Install sends the ticked ones', async ({ page }) => {
+      const plan = [planned('aws', 'AWS', 'install'), planned('bpmn', 'BPMN', 'replace', { replaces: 'bpmn' }), planned('c4', 'C4 model', 'left-out', { why: OWN_C4 }), planned('er', 'ER', 'install'), planned('uml', 'UML', 'same')]
+      const listed: Listed = { packs: [] }
+      const installs = installsOf({ status: 200, json: { ...planOf(plan).json, folder: '' } }, { status: 200, json: { ...didOf(['aws', 'er']), folder: '' } })
+      await openInstaller(page, query, listed, installs)
+      await expect(installer(page).locator('.pack-install__hint')).toHaveText('Write owner/repo, or owner/repo/folder for one folder, or paste the address that GitHub shows.')
+      await lookAt(page, 'octo/shapes@main')
+      await expect(ticks(page).first()).toBeFocused()
+      await expect(installer(page).locator('.pack-install__from')).toHaveText('From github.com/octo/shapes@main:')
+      expect((await planRows(page)).map((row) => row.split(' | ')[0])).toEqual(['“AWS”', '“BPMN”', 'Pack “C4 model”', '“ER”', 'Pack “UML”'])
+      expect(await ticks(page).evaluateAll((all) => all.map((tick) => [tick.closest('label')?.textContent, (tick as HTMLInputElement).checked]))).toEqual([['“AWS”', true], ['“BPMN”', false], ['“ER”', true]])
+      listed.packs = [inWorkspace('aws', 'AWS'), inWorkspace('er', 'ER')]
+      await footButton(page, 'Install').press('Enter')
+      await expect.poll(() => installs.sent).toEqual([{ address: 'octo/shapes@main' }, { word: WORD, write: [{ id: 'aws', does: 'install' }, { id: 'er', does: 'install' }] }])
+    })
+
     test('each refusal is the server’s own sentence under the field, and the field keeps what was typed', async ({ page }) => {
       const NOT_AN_ADDRESS = '"not an address" is not the address of a folder on GitHub.'
       const BUSY = 'Another address is being looked at. Try again when it has ended.'
@@ -535,7 +551,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       const installs = installsOf({ ...planOf(FOUR), wait: new Promise((over) => (answerNow = over)) })
       await openInstaller(page, query, { packs: [] }, installs)
       await lookAt(page, 'octo/shapes/sets')
-      await expect(saidAs(page, 'status')).toHaveText(['Looking at the folder on GitHub. This can take up to a minute.'])
+      await expect(saidAs(page, 'status')).toHaveText(['Looking on GitHub. This can take up to a minute.'])
       await expect(footButton(page, 'Looking')).toHaveAttribute('aria-disabled', 'true')
       await page.keyboard.press('Escape')
       await expect(installer(page)).toBeHidden()

@@ -512,6 +512,8 @@ for no frame itself.
   of its two ends.
 - Clicking a layer's **name tab** on the stage (3D view) makes that layer active. Tabs are pickable; sheets are
   not, so a tab on a lower layer can be clicked "through" the sheets above it as long as no shape is in front.
+  Where a connector's line runs across a tab on the screen, a press on the tab's plate is the tab's: the
+  connector is not lit there and lets the press through (`nameCovers`, `scene/interaction/controller.ts`).
   A tab hangs from the edge of its sheet nearest the camera at the reader's left-hand corner, so its name runs
   left to right from every side: the south edge at the south-west corner as a diagram opens, then a quarter
   turn round the sheet for each side the camera goes round, to the east edge at the south-east corner, the
@@ -1073,6 +1075,12 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   person's answer. What is about the sheet itself (the grid, the floors, a sheet that forms, the 3D model) still
   asks `showLayerPlanes`. Tests: `nameTabs.test.ts` beside the code, `scene/LayerSheets.test.tsx`,
   `scene/stage/layerNamesTurn.test.ts`, and `e2e/layer-names.spec.ts`.
+- **Each layer sheet lies around the shapes of its own layer.** Where a sheet lies is answered in one file,
+  `scene/stage/sheets/sheetBox.ts`: `layerSheet` gives the box of one layer's sheet, around the shapes of that
+  layer, and `stackSheet` the box that holds every sheet. What draws, hides or is pressed by one sheet asks the
+  first; a fit, the camera's clip and the base of a 3D model ask the second. A person can make every sheet as
+  large as the whole drawing in Settings; that choice is kept in their browser, never in a drawing, so a picture
+  made by the server has each sheet around its own shapes.
 - **In the 3D view one trip of a loop stands as its arch and the other lies dashed on the floor: one function,
   `archedTrip` of `scene/homeLoops/arched.ts`, says which.** As the app opens it is the way out. Which one is a
   person's own choice (Settings, Look), kept in the browser (`src/ui/settings/loopArchChoices.ts`), never in a
@@ -2079,7 +2087,10 @@ A person, by a command or through the agent, shows only the shapes they want to 
   cube in the 3D view. Each row is a button that brings its layer back by `bringLayerBack`. Whether the list
   stands is answered in one place, `layersListed`: a layer of the drawing is hidden here, the interface is
   shown, nobody presents and no picture is being made. The list, the status bar and the chip of the simple UI
-  read that answer, so while the list stands it alone says which layers are hidden here.
+  read that answer, so while the list stands it alone says which layers are hidden here. A layer that comes
+  back glides down from over the top edge of the 3D view, its sheet and its shapes on one course of
+  `src/scene/layerMotion/motion.ts`. `follow.ts` in that folder hears the return and begins the course, and
+  when a person brought the layer back it asks the camera for its least move that shows the layer.
 
 ### 4.18 The tool rail: factory families first
 

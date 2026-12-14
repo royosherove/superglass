@@ -9,6 +9,7 @@ import type { ViewMode, ViewPreset } from '../../store/uiStore'
 import { useTutorial } from '../../tutorials/store'
 import { gesturesInUse } from '../../ui/settings/choices'
 import { onLayerNamesChange } from '../../ui/settings/layerNameChoices'
+import { onSheetFitChange } from '../../ui/settings/sheetFitChoices'
 import { bridge, stageOnPage } from '../bridge'
 import type { CameraApi, FitOptions } from '../bridge'
 import { groundLevel } from './bounds'
@@ -421,8 +422,11 @@ export class Rig implements InputHost {
       // changes what a fit holds, as a switch of the sheets does: a kept view is owed it, a framing of the rig's is made afresh.
       onLayerNamesChange(() => {
         if (this.mode !== '3d' || useDoc.getState().doc.settings.showLayerPlanes) return
-        if (this.keptView) this.keptView.arrived = true
-        else if (this.autoFit) this.followArrival(null)
+        this.fitHoldsAnother()
+      }),
+      // A person chose what a layer sheet fits (Settings): in the 3D view the stack of sheets is another box.
+      onSheetFitChange(() => {
+        if (this.mode === '3d') this.fitHoldsAnother()
       }),
     )
 
@@ -910,6 +914,12 @@ export class Rig implements InputHost {
   private onGround(view: Placement): number {
     const lens = this.mode === '3d' && this.projection === 'perspective'
     return scaleOnGround(view, this.camera.viewport.height, lens ? FULL_TAN : null, groundLevel(withoutCut(getDoc())))
+  }
+
+  /** What a fit holds is another box though no edit made it so: a kept view is owed it once it is home, a framing of the rig's is made afresh. */
+  private fitHoldsAnother(): void {
+    if (this.keptView) this.keptView.arrived = true
+    else if (this.autoFit) this.followArrival(null)
   }
 
   /**

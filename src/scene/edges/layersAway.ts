@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { ArchDocument, ID } from '../../model/types'
 import { useUI } from '../../store/uiStore'
 import { CUT_MS, layersAboveCut } from '../layerDive'
+import { layerSlides, onLayerMotion } from '../layerMotion/motion'
 import { cutLayerOf } from '../stage/sheets/layerCut'
 
 /**
@@ -12,7 +13,9 @@ import { cutLayerOf } from '../stage/sheets/layerCut'
  *
  * A layer stays in the set for `CUT_MS` after it is let go. A whole connector is as faint as the weaker of its
  * two layers, and a layer that returns begins at nothing: without the wait the half of the connector that was
- * seen all along would go out with the layer that comes back.
+ * seen all along would go out with the layer that comes back. And a layer that glides back in from the top of
+ * the stage (scene/layerMotion) stays in the set until it has landed: the connector is whole from the frame
+ * that finds the layer at its place, and never reaches up to a layer that is still coming down.
  */
 
 const NONE: readonly ID[] = []
@@ -41,8 +44,20 @@ export function useLayersAway(doc: Pick<ArchDocument, 'layers'>): ReadonlySet<ID
   }
   useEffect(() => {
     if (kept === NONE) return
-    const timer = setTimeout(() => setKept(NONE), CUT_MS)
-    return () => clearTimeout(timer)
+    // Let go once the layers have had the time to come back whole and none of them is still on its way: the later of the two.
+    let whole = false
+    const letGoOnceBack = () => {
+      if (whole && !kept.some((id) => layerSlides(id))) setKept(NONE)
+    }
+    const timer = setTimeout(() => {
+      whole = true
+      letGoOnceBack()
+    }, CUT_MS)
+    const stop = onLayerMotion(letGoOnceBack)
+    return () => {
+      clearTimeout(timer)
+      stop()
+    }
   }, [kept])
   return useMemo(() => new Set([...away, ...late]), [away, late])
 }

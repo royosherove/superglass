@@ -122,7 +122,7 @@ function refusalOf(fields: Raw | null): Refused {
 }
 
 /** Whether a refusal is about the text that was typed: the server's reader of addresses did not take it. */
-export const refusesTheAddress = ({ code }: Refused): boolean => code === 'refused-address' || code === 'no-folder'
+export const refusesTheAddress = ({ code }: Refused): boolean => code === 'refused-address'
 
 /** What the route answered a request, as it parsed; null where the asker ended the request through `signal`. Never rejects. */
 async function send(body: unknown, signal?: AbortSignal): Promise<{ status: number; fields: Raw | null } | null> {

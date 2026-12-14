@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import { dropEmptyLayers } from '../../model/layersLeft'
 import type { ArchDocument, ID, Layer } from '../../model/types'
-import { sheetRectOf } from '../stage/bounds'
-import { layerChanges, stackChanges, stackUnclosed } from './changes'
+import { stackSheet } from '../stage/sheets/sheetBox'
+import { layerChanges, layersBack, stackChanges, stackUnclosed } from './changes'
 
 /** A stack of three layers, 240 apart, the lowest at 0: "low" stands on the lowest, "mid" on the middle one. */
 function stack(): ArchDocument {
@@ -137,7 +137,7 @@ function placed(): ArchDocument {
 
 /** The middle of the sheets' rectangle of a document. */
 function middleOfSheets(doc: ArchDocument): { x: number; z: number } {
-  const rect = sheetRectOf(doc)
+  const rect = stackSheet(doc)
   return { x: (rect.minX + rect.maxX) / 2, z: (rect.minZ + rect.maxZ) / 2 }
 }
 
@@ -339,5 +339,17 @@ describe('the stack before it closed over the layers an act took away', () => {
     const before = sent(stack(), 'mid', 'top')
     const after = { ...sent(before, 'mid', 'new'), layers: [before.layers[0], before.layers[1], createLayer('New', 3, 'new')] }
     expect(stackUnclosed(before, after).layers.map((layer) => layer.id)).toEqual(['base', 'mid', 'top', 'new'])
+  })
+})
+
+describe('the layers that are on the stage again after they were hidden in this window', () => {
+  it('names each of them that is shown, in the order of the stack, and every shape that is drawn on one', () => {
+    const doc = stack()
+    expect(layersBack(doc, ['mid', 'base'])).toEqual({ layers: ['base', 'mid'], shapes: ['low', 'mid'] })
+    expect(layersBack(doc, ['mid'])).toEqual({ layers: ['mid'], shapes: ['mid'] })
+  })
+
+  it('names nothing for a layer whose eye is closed, nor for one the drawing does not have: nothing of it is seen coming', () => {
+    expect(layersBack(hidden(stack(), 'mid'), ['mid', 'no layer of this drawing'])).toEqual({ layers: [], shapes: [] })
   })
 })
