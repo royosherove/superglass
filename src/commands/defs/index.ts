@@ -17,6 +17,7 @@ import { helpCommands } from './help'
 import { homeLoopCommands } from './homeLoop'
 import { customCommands } from './custom'
 import { insertCommands } from './insert'
+import { layerRaiseCommands } from './layerRaise'
 import { layerCommands } from './layers'
 import { loopCommands } from './loop'
 import { modeCommands } from './modes'
@@ -128,6 +129,7 @@ export function commandDefs(): CommandDef[] {
     // "Loop: while … is true": what a selected loop says of itself, by keys.
     ...loopCommands(),
     ...layerCommands(),
+    ...layerRaiseCommands(),
     ...viewCommands(),
     // The canvas's own: the view a drawing opens with.
     ...canvasCommands(),

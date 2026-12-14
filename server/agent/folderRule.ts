@@ -25,7 +25,7 @@ export interface RefusedPlaces {
   home: readonly FolderIs[]
   /** Where programs keep keys and settings: not taken, nor anything inside. */
   keys: readonly FolderIs[]
-  /** The system's own places: not taken, nor anything inside. */
+  /** The system's own places: none is taken, nor anything inside one, but for a folder inside a place where projects are kept too (`HOLD_PROJECTS`). */
   system: readonly FolderIs[]
 }
 
@@ -37,10 +37,16 @@ export interface RefusedPlaces {
 export type RefusedAs = 'holds-home' | 'keys' | 'library' | 'appdata' | 'system'
 
 /**
- * The system's own places, where what running programs hold can be read (a process's environment under `/proc`,
- * a session's sockets and keys under `/run`). A system that has none of a name loses nothing by it.
+ * The system's own places that are refused with everything inside them: where what running programs hold can be
+ * read (a process's environment under `/proc`, a session's sockets and keys under `/run`), and where the system
+ * keeps its settings and its programs. `/private/etc` is the folder that `/etc` leads to on a Mac; the last two
+ * are of Windows. A system that has none of a name loses nothing by it.
  */
-export const SYSTEM_PLACES: readonly string[] = ['/proc', '/sys', '/dev', '/run']
+const WITH_ALL_INSIDE: readonly string[] = ['/proc', '/sys', '/dev', '/run', '/etc', '/private/etc', '/usr', '/bin', '/sbin', '/lib', '/boot', 'C:\\Windows', 'C:\\Program Files']
+/** The system's own places where projects are kept too: each is refused itself, and a folder inside it is a folder like any other. `/private/var` is the folder that `/var` leads to on a Mac. */
+const HOLD_PROJECTS: readonly string[] = ['/var', '/private/var', '/var/www', '/opt', '/srv']
+/** Every place of the system's own, by the names the disk is asked for. */
+export const SYSTEM_PLACES: readonly string[] = [...WITH_ALL_INSIDE, ...HOLD_PROJECTS]
 
 /** The second name a Mac has for its disk: what stands under it stands at the root too, and no link says so. */
 const DATA_VOLUME = '/System/Volumes/Data'
@@ -115,7 +121,8 @@ export function refusedAs(chain: readonly FolderIs[], places: RefusedPlaces, pla
   const [folder] = chain
   const [home] = places.home
   if (folder === undefined || among(folder, places.home)) return 'holds-home'
-  if (chain.some((part) => among(part, places.system))) return 'system'
+  // By the name a place is listed under: one that holds projects refuses the folder that it is, and no folder inside it.
+  if (among(folder, places.system) || chain.some((part) => among(part, places.system.filter((place) => !HOLD_PROJECTS.includes(place.path))))) return 'system'
   // Directly in the home folder: the folder above it in the chain is the home folder, under whichever name.
   const inHome = (part: FolderIs, index: number): boolean => home !== undefined && index + 1 < chain.length && same(chain[index + 1], home) && keepsKeys(lastName(part.path, platform), platform)
   const kept = chain.find((part, index) => among(part, places.keys) || inHome(part, index))

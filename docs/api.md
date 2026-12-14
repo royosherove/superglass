@@ -1402,7 +1402,8 @@ Tidies a diagram: arranges the shapes of every layer (or of one: `layer`) as a f
   down towards the viewer. A shape lines up with its partners on the other layers: a database sits straight
   below the service that uses it. (With `direction: "down"` the bands sit side by side instead.)
 - Several shapes of one layer that are tied to the same place (four triggers that feed one orchestrator on the
-  layer below) stand side by side along their band, around that place, never stacked across it.
+  layer below) stand side by side along their band, around that place, never stacked across it. A neighbour
+  that has a place to itself keeps it, and the group moves aside.
 - When one layer is arranged, the others stay as they are: besides lining up with its partners, the layer moves
   clear of every shape on the layers that stay, so nothing lands on anything in the 2D view.
 - A zone and the shapes inside it are arranged as one thing: the shapes among themselves, the zone fitted around

@@ -491,6 +491,8 @@ const KEYS: Record<string, string[]> = {
   'layer.delete.inHand': ['Backspace', 'Delete'],
   'layer.spreadMore': ['Alt+='],
   'layer.spreadLess': ['Alt+-'],
+  'layer.raise': ['Alt+Shift+]'],
+  'layer.letDown': ['Alt+Shift+['],
   'layer.sheetSolid': ['Alt+O'],
   'layer.sheetOutline': [],
   'layer.sheetsSeeThrough': [],
@@ -880,7 +882,7 @@ describe('default keys', () => {
     }
   })
 
-  it('repeat on a held key only for nudge, pan, orbit, zoom, spread and the steps of a scenario', () => {
+  it('repeat on a held key only for nudge, pan, orbit, zoom, spread, raising a layer and the steps of a scenario', () => {
     const repeating = allCommands()
       .filter((c) => c.repeat)
       .map((c) => c.id.replace(/\.(left|right|up|down)$/, ''))
@@ -888,6 +890,8 @@ describe('default keys', () => {
       [
         'edit.nudge',
         'edit.nudgeBig',
+        'layer.letDown',
+        'layer.raise',
         'layer.spreadLess',
         'layer.spreadMore',
         // Holding the apostrophe or the semicolon walks through a scenario. Their Page Down and Page Up twins

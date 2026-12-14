@@ -202,6 +202,14 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: 'Whatever names the previous layer walks to the layer below; Enter recoloured the layer in hand. On the lowest layer there is none: the walk leads greyed and Enter does nothing.',
   },
   {
+    aside: 'layer.letDown',
+    for: 'layer.reorderDown',
+    when: 'whether or not the other can run',
+    upTo: ['layer down'],
+    inBasicToo: true,
+    why: '"layer down" asks for the order of the stack: "Move layer down" led for it before "Let layer down" came, whose title holds both words and is shorter, so it took the first row where neither can run (the bottom layer in hand). "let down" finds "Let layer down" alone.',
+  },
+  {
     aside: 'layer.rename',
     for: 'edit.text',
     when: 'while the other can run',

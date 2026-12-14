@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument, createLayer, createNode } from '../model/defaults'
 import { layerElevation } from '../model/layers'
+import { withStageGaps } from '../model/stageGaps'
 import type { ArchDocument } from '../model/types'
 import {
   CUT_MS,
@@ -115,6 +116,18 @@ describe('presenceTargets', () => {
     // now the middle layer is the lowest visible one
     expect(fadeDistances(doc, OPTICS).has('middle')).toBe(false)
     expect(presenceTargets(doc, above(doc, 1)).get('middle')).toBe(1)
+  })
+
+  it('fades a layer that stands higher by room under it, and the layers that ride on it, as it fades them with none: the same camera, the same presence and the same reveal', () => {
+    const drawn = stack()
+    const raised = withStageGaps(drawn, { middle: 900 })
+    expect(layerElevation(raised, 'top')).toBe(layerElevation(drawn, 'top') + 900)
+    const top = fadeDistances(drawn, OPTICS).get('top')!
+    for (const distance of [top.start * 1.2, (top.start + top.end) / 2, top.end, 400, 50]) {
+      const camera = above(drawn, distance)
+      expect([...presenceTargets(raised, camera)], `presence from ${distance} over the top layer`).toEqual([...presenceTargets(drawn, camera)])
+      expect([...revealTargets(raised, camera)], `reveal from ${distance} over the top layer`).toEqual([...revealTargets(drawn, camera)])
+    }
   })
 
   it('fades nothing when looking level or up, or when the stack is collapsed', () => {

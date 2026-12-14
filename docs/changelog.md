@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Layout keeps a shape straight above or below the shape it connects to on the next layer when it has that
+  place to itself. Shapes that share a place stand side by side and move aside together.
+- Raise a layer in the 3D view to look under it: with a layer active, Alt+Shift+] (Option+Shift+] on a Mac)
+  moves it up together with the layers above it, and Alt+Shift+[ (Option+Shift+[ on a Mac) lets it down again.
+  It only changes how you look at the drawing: nothing is saved, Undo does not count it, and a reload puts
+  every layer back. Both are in the list of commands as Raise layer and Let layer down.
+- The chat and `superglass describe` do not work in a folder of the system: `/etc`, `/usr`, `/bin`, `/sbin`,
+  `/lib` and `/boot` with everything in them, and `/var`, `/opt` and `/srv` themselves. A project inside `/opt`,
+  `/srv` or `/var` is taken like any other folder.
 - You can arrange one layer and leave the rest of a drawing where it is. Click a shape on the layer, right-click
   the empty stage and choose Auto arrange, then Arrange this layer left to right (or top to bottom). Its shapes
   line up with the shapes they connect to on other layers. In the advanced UI the same two rows are in the menu

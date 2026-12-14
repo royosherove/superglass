@@ -1,0 +1,303 @@
+// @vitest-environment jsdom
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { layerElevation } from '../../model/layers'
+import { ROOM_FULL_FROM } from '../../model/layerRoom'
+import { GAP_MAX } from '../../model/stageGaps'
+import { bringLayerBack, setLayersAside } from '../../remote/viewReach'
+import { loadSample, SAMPLES } from '../../samples'
+import { useDoc } from '../../store/docStore'
+import { commandUnavailable } from '../meta'
+import { getCommand, installHotkeys, isEnabled, runCommand } from '../registry'
+import { registerAllCommands } from './index'
+import { LET_LAYER_DOWN, RAISE_LAYER, raiseStep } from './layerRaise'
+import { ONE_LAYER, SWITCH_TO_3D } from './reasons'
+import { doc, press, resetApp, sampleDocument, toasts, ui } from './testkit'
+
+/*
+ * "Raise layer" and "Let layer down" on the real stores and the real registry: three layers, bottom to top
+ * Base, Mid and Top, in the 3D view with Mid active unless a case says otherwise.
+ */
+
+vi.mock('../../export', async () => (await import('./standIns')).exportStandIn())
+vi.mock('../../persistence', async () => (await import('./standIns')).persistenceStandIn())
+vi.mock('../../scene/interaction', async () => (await import('./standIns')).interactionStandIn())
+
+let uninstall = () => {}
+
+beforeAll(() => {
+  registerAllCommands()
+  uninstall = installHotkeys(window)
+})
+
+afterAll(() => uninstall())
+
+beforeEach(() => {
+  resetApp()
+  ui().setViewMode('3d')
+  ui().setActiveLayer('mid')
+})
+
+const RAISE_KEY = 'Alt+Shift+]'
+const LET_DOWN_KEY = 'Alt+Shift+['
+const store = () => useDoc.getState()
+const room = () => ({ ...store().layerGaps() })
+const heights = () => doc().layers.map((layer) => layerElevation(doc(), layer.id))
+/** One step at the Spread of the drawing on the stage. */
+const step = () => raiseStep(doc().settings.layerSpacing)
+/** What the greyed row of a command says; null where the command can run. */
+const reason = (id: string) => (isEnabled(getCommand(id)!) ? null : commandUnavailable(id))
+const setSpread = (spread: number) => store().apply((draft) => void (draft.settings.layerSpacing = spread), { history: false })
+
+describe('one step of a raise', () => {
+  it('is the room that shows as one Spread: the Spread itself where room counts in full, and under that the room that shows as one Spread there', () => {
+    expect([0, 40, 80, 120, 600].map(raiseStep)).toEqual([ROOM_FULL_FROM, ROOM_FULL_FROM, 80, 120, 600])
+    for (const spread of [40, 80, 120, 600]) {
+      setSpread(spread)
+      const [, mid] = heights()
+      runCommand(RAISE_LAYER)
+      expect(heights()[1] - mid, `at a Spread of ${spread}`).toBeCloseTo(spread, 9)
+      store().lowerAllLayers()
+    }
+  })
+})
+
+describe('Raise layer and Let layer down', () => {
+  it('raises the active layer by one step with every layer above it, by the same distance; nothing beneath it moves', () => {
+    const [base, mid, top] = heights()
+    runCommand(RAISE_LAYER)
+    expect(room()).toEqual({ mid: step() })
+    expect(heights()).toEqual([base, mid + step(), top + step()])
+    runCommand(RAISE_LAYER)
+    expect(heights()).toEqual([base, mid + 2 * step(), top + 2 * step()])
+  })
+
+  it('lets it down by one step, and a last step that is shorter is what is left: never lower than where the drawing puts it', () => {
+    const before = heights()
+    store().setLayerGap('mid', 1.5 * step())
+    runCommand(LET_LAYER_DOWN)
+    expect(room()).toEqual({ mid: 0.5 * step() })
+    runCommand(LET_LAYER_DOWN)
+    expect(room()).toEqual({})
+    expect(heights()).toEqual(before)
+    expect(runCommand(LET_LAYER_DOWN)).toBe(false)
+    expect(heights()).toEqual(before)
+  })
+
+  it('stops at the most room a layer takes: the last step is what is left', () => {
+    store().setLayerGap('mid', GAP_MAX - 10)
+    runCommand(RAISE_LAYER)
+    expect(room()).toEqual({ mid: GAP_MAX })
+    expect(runCommand(RAISE_LAYER)).toBe(false)
+    expect(room()).toEqual({ mid: GAP_MAX })
+  })
+
+  it('has both keys, pressed by the keyboard, and a held key repeats', () => {
+    press(RAISE_KEY)
+    expect(room()).toEqual({ mid: step() })
+    press(RAISE_KEY, document.body, { repeat: true })
+    expect(room()).toEqual({ mid: 2 * step() })
+    press(LET_DOWN_KEY, document.body, { repeat: true })
+    press(LET_DOWN_KEY)
+    expect(room()).toEqual({})
+  })
+
+  it('runs by the place of the key: on a Mac, Option and Shift with a bracket type a quotation mark, and the layer still goes up and comes down', () => {
+    press(RAISE_KEY, document.body, { key: '\u2019' })
+    expect(room()).toEqual({ mid: step() })
+    press(LET_DOWN_KEY, document.body, { key: '\u201d' })
+    expect(room()).toEqual({})
+  })
+
+  it.each([
+    ['a locked layer', () => store().updateLayer('mid', { locked: true })],
+    ['a layer whose eye is closed', () => store().updateLayer('mid', { visible: false })],
+  ])('raises %s like any other', (_which, make) => {
+    make()
+    const [base, mid, top] = heights()
+    runCommand(RAISE_LAYER)
+    expect(heights()).toEqual([base, mid + step(), top + step()])
+    runCommand(LET_LAYER_DOWN)
+    expect(heights()).toEqual([base, mid, top])
+  })
+})
+
+describe('a raise is a way of looking', () => {
+  it.each([false, true])('is no step of Undo or Redo, leaves the drawing as it is and the unsaved mark as it was (unsaved: %s)', (unsaved) => {
+    store().updateNode('a', { label: 'Renamed' })
+    store().updateNode('a', { label: 'Renamed twice' })
+    store().undo()
+    useDoc.setState({ dirty: unsaved })
+    const { past, future } = store()
+    const drawing = JSON.stringify(doc())
+    runCommand(RAISE_LAYER)
+    runCommand(RAISE_LAYER)
+    runCommand(LET_LAYER_DOWN)
+    expect(store().past).toBe(past)
+    expect(store().future).toBe(future)
+    expect(store().dirty).toBe(unsaved)
+    expect(JSON.stringify(doc())).toBe(drawing)
+    expect(room()).toEqual({ mid: step() })
+  })
+
+  it('is left alone by Undo and Redo, which act on the drawing as ever, and is kept through an edit', () => {
+    store().updateNode('a', { label: 'Renamed' })
+    runCommand(RAISE_LAYER)
+    store().undo()
+    expect([doc().nodes.a.label, room()]).toEqual(['Client', { mid: step() }])
+    store().redo()
+    expect([doc().nodes.a.label, room()]).toEqual(['Renamed', { mid: step() }])
+    store().updateNode('b', { label: 'Edited' })
+    expect(room()).toEqual({ mid: step() })
+  })
+
+  it('is gone with another document, and inside a diagram of a shape that is opened or left', () => {
+    runCommand(RAISE_LAYER)
+    store().setDocument(sampleDocument())
+    expect(room()).toEqual({})
+    ui().setActiveLayer('mid')
+    runCommand(RAISE_LAYER)
+    store().createSubDiagram('a')
+    expect(store().enterDiagram('a')).toBe(true)
+    expect(room()).toEqual({})
+    store().exitDiagram()
+    expect(room()).toEqual({})
+  })
+
+  it('is not touched by the Spread: "Spread layers apart" and "Bring layers closer" leave the room as it was', () => {
+    runCommand(RAISE_LAYER)
+    const laid = room()
+    runCommand('layer.spreadMore')
+    expect(room()).toEqual(laid)
+    runCommand('layer.spreadLess')
+    runCommand('layer.spreadLess')
+    expect(room()).toEqual(laid)
+  })
+
+  it('is not lowered by "Show everything"', () => {
+    runCommand(RAISE_LAYER)
+    ui().showOnly(['a'])
+    expect(runCommand('view.showAll')).toBe(true)
+    expect(room()).toEqual({ mid: step() })
+  })
+
+  it('keeps its room while a layer is hidden in this window and when that layer is brought back', () => {
+    runCommand(RAISE_LAYER)
+    const raised = heights()
+    setLayersAside(['mid'])
+    expect([room(), heights()]).toEqual([{ mid: step() }, raised])
+    bringLayerBack('mid')
+    expect([room(), heights()]).toEqual([{ mid: step() }, raised])
+    setLayersAside(['base'])
+    bringLayerBack('base')
+    expect([room(), heights()]).toEqual([{ mid: step() }, raised])
+  })
+
+  it('lays nothing on a drawing that no command raised: every example stands on the stage as the very drawing, with no room', () => {
+    for (const { id } of SAMPLES) {
+      const example = loadSample(id)!
+      store().setDocument(example)
+      expect(room(), id).toEqual({})
+      expect(Object.getOwnPropertySymbols(doc()), id).toEqual([])
+    }
+  })
+})
+
+describe('where a press can do nothing the command is grey, says why, and its key moves nothing', () => {
+  const unmoved = (key: string) => {
+    const before = room()
+    press(key)
+    expect(room()).toEqual(before)
+  }
+
+  it('in the flat view, both: a raise that was laid stays laid and unseen', () => {
+    runCommand(RAISE_LAYER)
+    ui().setViewMode('2d')
+    expect([reason(RAISE_LAYER), reason(LET_LAYER_DOWN)]).toEqual([SWITCH_TO_3D, SWITCH_TO_3D])
+    unmoved(RAISE_KEY)
+    unmoved(LET_DOWN_KEY)
+    expect(room()).toEqual({ mid: step() })
+  })
+
+  it('Raise layer in a drawing of one layer', () => {
+    const one = sampleDocument()
+    one.layers = [one.layers[0]]
+    for (const id of Object.keys(one.nodes)) one.nodes[id].layerId = 'base'
+    resetApp(one)
+    ui().setViewMode('3d')
+    expect(reason(RAISE_LAYER)).toBe(ONE_LAYER)
+    unmoved(RAISE_KEY)
+  })
+
+  it('Raise layer on the bottom layer, which is the lowest of the stack whichever layer is the ground', () => {
+    ui().setActiveLayer('base')
+    expect(reason(RAISE_LAYER)).toBe('The bottom layer stays where it is. Raise a layer above it')
+    unmoved(RAISE_KEY)
+    store().apply((draft) => void (draft.groundLayerId = 'mid'), { history: false })
+    expect(reason(RAISE_LAYER)).toBe('The bottom layer stays where it is. Raise a layer above it')
+    ui().setActiveLayer('mid')
+    expect(reason(RAISE_LAYER)).toBeNull()
+  })
+
+  it('both with the Spread at 0, where a raise would not show', () => {
+    runCommand(RAISE_LAYER)
+    setSpread(0)
+    expect([reason(RAISE_LAYER), reason(LET_LAYER_DOWN)]).toEqual(['Spread the layers apart first', 'Spread the layers apart first'])
+    unmoved(RAISE_KEY)
+    unmoved(LET_DOWN_KEY)
+  })
+
+  it('Raise layer on a layer that is as high as it goes', () => {
+    store().setLayerGap('mid', GAP_MAX)
+    expect(reason(RAISE_LAYER)).toBe('This layer is as high as it goes')
+    unmoved(RAISE_KEY)
+    expect(reason(LET_LAYER_DOWN)).toBeNull()
+  })
+
+  it('Let layer down on a layer that is not raised', () => {
+    expect(reason(LET_LAYER_DOWN)).toBe('This layer is not raised')
+    unmoved(LET_DOWN_KEY)
+    ui().setActiveLayer('base')
+    expect(reason(LET_LAYER_DOWN)).toBe('This layer is not raised')
+  })
+
+  it('Let layer down on a layer that stands higher only because a layer beneath it is raised: it names that layer', () => {
+    runCommand(RAISE_LAYER)
+    ui().setActiveLayer('top')
+    expect(reason(LET_LAYER_DOWN)).toBe('“Top” rests on “Mid”. Let that layer down')
+    unmoved(LET_DOWN_KEY)
+    // The layer beneath a raised one rests on nothing.
+    ui().setActiveLayer('base')
+    expect(reason(LET_LAYER_DOWN)).toBe('This layer is not raised')
+  })
+
+  it('both while a person presents: the keys are silent in front of a room', () => {
+    ui().setPresenting(true)
+    expect(ui().presenting).toBe(true)
+    unmoved(RAISE_KEY)
+    ui().setPresenting(false)
+    press(RAISE_KEY)
+    ui().setPresenting(true)
+    unmoved(LET_DOWN_KEY)
+    ui().setPresenting(false)
+    expect(room()).toEqual({ mid: step() })
+  })
+})
+
+describe('what each press says where nothing in sight would', () => {
+  it('says nothing while the Layers panel is open, as a move of shapes to another layer says nothing there', () => {
+    runCommand(RAISE_LAYER)
+    expect(toasts()).toEqual([])
+  })
+
+  it('says the layer and its room once at each press while the panel is closed: one message stands, and the last letting down says that the layer is down again', () => {
+    ui().togglePanel('layers')
+    expect(ui().panels.layers).toBe(false)
+    runCommand(RAISE_LAYER)
+    expect(toasts()).toEqual([`Mid raised ${step()}`])
+    runCommand(RAISE_LAYER)
+    expect(toasts()).toEqual([`Mid raised ${2 * step()}`])
+    runCommand(LET_LAYER_DOWN)
+    runCommand(LET_LAYER_DOWN)
+    expect(toasts()).toEqual(['Mid is down again'])
+  })
+})

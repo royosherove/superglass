@@ -1,4 +1,5 @@
-import type { Layer } from '../../model/types'
+import type { ID, Layer } from '../../model/types'
+import { shortName } from '../phases/words'
 
 /** The short facts at the right of the status bar, as plain phrases. Pure, so the wording can be tested. */
 
@@ -45,12 +46,50 @@ export function asideLabel(layersAside: number): string {
   return `${plural(layersAside, 'layer')} hidden here`
 }
 
+/** What a layer is called in a fact: its name, or the words for one that has none. */
+function nameOf(layer: Pick<Layer, 'name'>): string {
+  return layer.name.trim() || 'Unnamed layer'
+}
+
+/** A layer that stands higher in the 3D view by room of its own under it: its name and that room, in units of the drawing. */
+export interface Raised {
+  name: string
+  room: number
+}
+
+/** The most letters of a layer's name that the fact of a raised layer shows. */
+const RAISED_NAME_ROOM = 24
+
+/**
+ * The layers that are raised, bottom to top: those with room of their own under them. A layer that only rides
+ * on a raised one is none of them. `room`: the room under layers, by the layer's id.
+ */
+export function raisedOf(layers: readonly Pick<Layer, 'id' | 'name'>[], room: Readonly<Record<ID, number>>): Raised[] {
+  return layers.flatMap((layer) => (room[layer.id] > 0 ? [{ name: nameOf(layer), room: room[layer.id] }] : []))
+}
+
+/** The layers that are raised, for as long as one is: "Services raised 240" for one, "3 layers raised" for more. */
+export function raisedLabel(raised: readonly Raised[]): string {
+  if (raised.length !== 1) return `${plural(raised.length, 'layer')} raised`
+  return `${shortName(raised[0].name, RAISED_NAME_ROOM)} raised ${Math.round(raised[0].room)}`
+}
+
+/** Which layers are raised and the way to end it. The keys of "Let layer down" follow the sentence where it is shown. */
+export function raisedSays(raised: readonly Raised[]): string {
+  return `Raised: ${raised.map((layer) => layer.name).join(', ')}. To let a layer down, make it the active layer and press`
+}
+
+/** Said once when a raised layer is all the way down again. */
+export function downAgainSays(layer: Pick<Layer, 'name'>): string {
+  return `${shortName(nameOf(layer), RAISED_NAME_ROOM)} is down again`
+}
+
 /**
  * The active layer's name, with the reason new shapes might not behave as expected on it
  * (drawing on a hidden or locked layer is a classic source of "nothing happens").
  */
 export function layerLabel(layer: Pick<Layer, 'name' | 'visible' | 'locked'>): string {
-  const name = layer.name.trim() || 'Unnamed layer'
+  const name = nameOf(layer)
   if (!layer.visible) return `${name} (hidden)`
   if (layer.locked) return `${name} (locked)`
   return name

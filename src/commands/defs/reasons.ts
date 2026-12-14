@@ -15,6 +15,10 @@ import type { CommandDef } from '../meta'
  * someone has read its `enabled`, never a wrong one. reasons.test.ts holds each sentence against the state of the
  * app in some two dozen selections.
  */
+/** Two sentences that commands with a reason of their own say as well: each is declared here, once. */
+export const ONE_LAYER = 'The diagram has only one layer'
+export const SWITCH_TO_3D = 'Switch to the 3D view first'
+
 const REASONS: Array<[pattern: RegExp, reason: string]> = [
   [/^edit\.undo$/, 'There is nothing to undo yet'],
   [/^edit\.redo$/, 'There is nothing to redo'],
@@ -42,7 +46,7 @@ const REASONS: Array<[pattern: RegExp, reason: string]> = [
   [/^layer\.send(Up|Down)$/, 'Select a shape first'],
   [/^layer\.(up|reorderUp)$/, 'This is the top layer'],
   [/^layer\.(down|reorderDown)$/, 'This is the bottom layer'],
-  [/^layer\.(solo|delete)$/, 'The diagram has only one layer'],
+  [/^layer\.(solo|delete)$/, ONE_LAYER],
   [/^layer\.showAll$/, 'Every layer is showing'],
   [/^layer\.spreadMore$/, 'The layers are as far apart as they go'],
   [/^layer\.spreadLess$/, 'The layers are as close together as they go'],
@@ -51,7 +55,7 @@ const REASONS: Array<[pattern: RegExp, reason: string]> = [
   [/^diagram\.create$/, 'Select one shape that has no diagram inside yet'],
   [/^diagram\.remove$/, 'Select a shape that has a diagram inside first'],
   [/^view\.showOnlySelection$/, 'Select the shapes to keep on the stage first'],
-  [/^view\.(orbit\.|projection$)/, 'Switch to the 3D view first'],
+  [/^view\.(orbit\.|projection$)/, SWITCH_TO_3D],
   [/^view\.pan\./, 'With a shape selected the arrows nudge it instead'],
   [/^view\.saved\./, 'No view has been saved in this place yet'],
   [/^file\.(export\.|copyImage$)/, 'An export is still being made'],

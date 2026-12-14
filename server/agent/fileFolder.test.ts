@@ -150,6 +150,14 @@ describe('one file and the folder it lies in', () => {
     })
   })
 
+  it.skipIf(process.platform !== 'linux')('is refused with the sentence of the place where it lies in /etc', async () => {
+    expect(await fileFolder('/etc/passwd', ask())).toEqual({
+      status: 403,
+      code: 'file-folder-too-wide',
+      error: 'The folder of "/etc/passwd" is the system\'s own place, not a project\'s: what running programs hold, their keys among it, can be read there. Choose the folder of one project.',
+    })
+  })
+
   it.skipIf(windows)('is refused where a pipe stands at the path, and the pipe is not waited for', async () => {
     const pipe = path.join(outside, 'a-pipe')
     execFileSync('mkfifo', [pipe])

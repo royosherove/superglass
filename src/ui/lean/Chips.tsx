@@ -1,5 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
+import { LET_LAYER_DOWN, LET_LAYER_DOWN_TITLE } from '../../commands/defs/layerRaise'
 import { inFactory } from '../../commands/interface'
+import { commandUnavailable } from '../../commands/meta'
 import { runCommand } from '../../commands/registry'
 import { useRun } from '../../factory'
 import { CONTINUE, notShown, SEE_ALL } from '../../factory/words/leanLines'
@@ -11,7 +13,8 @@ import { useUI } from '../../store/uiStore'
 import { stopSaysNow } from '../breakpoints/onStop'
 import { CommandButton } from '../chrome/CommandButton'
 import { useCommand } from '../chrome/useCommand'
-import { useCounts } from '../chrome/useStatus'
+import { raisedLabel } from '../chrome/statusText'
+import { useCounts, useRaised } from '../chrome/useStatus'
 import { Tooltip } from '../kit'
 import { useListStands } from '../layersHidden/stands'
 import { onBreakMark } from '../runWatch/follow'
@@ -21,7 +24,7 @@ import { notShownNow } from './layerRows'
  * THE CHIPS of the simple UI's (UI-v2's) place line: a standing condition, said for as long as it lasts
  * whatever else is said meanwhile, with the one press that ends it. Each is words and one button in a holder
  * of the folder's own; it is no saying, no row of "Said earlier" and no region. In their order: the stop of a
- * run at a breakpoint, shapes that are not shown. An agent at work is no chip: the sign over the diagram says
+ * run at a breakpoint, shapes that are not shown, layers that are raised. An agent at work is no chip: the sign over the diagram says
  * it (src/ui/agentSign), in this UI as in the classic one.
  */
 
@@ -102,11 +105,30 @@ function NotShownChip() {
   )
 }
 
+/**
+ * Layers that are raised in the 3D view: the words of the classic UI's status bar, and "Let layer down" itself,
+ * which works on the active layer and says why where that one cannot come down.
+ */
+function RaisedChip() {
+  const raised = useRaised()
+  const letDown = useCommand(LET_LAYER_DOWN)
+  if (raised.length === 0) return null
+  const title = letDown.title ?? LET_LAYER_DOWN_TITLE
+  return (
+    <Chip name="raised" words={raisedLabel(raised)}>
+      <CommandButton command={LET_LAYER_DOWN} label={letDown.enabled ? title : (commandUnavailable(LET_LAYER_DOWN) ?? title)} size="sm" tooltipSide="bottom">
+        {title}
+      </CommandButton>
+    </Chip>
+  )
+}
+
 export function Chips() {
   return (
     <>
       <StopChip />
       <NotShownChip />
+      <RaisedChip />
     </>
   )
 }

@@ -129,6 +129,14 @@ file passes the same checks as the folder, and is checked again just before the 
 told where each file is in the folder and how large it is, and it can read everything in that folder, not
 only those files; the server opens no file, and the chat keeps only the names of the files.
 
+The app's own page can also ask the server where a file is in one folder, by the file's name, size and date.
+The folder passes the same checks first. The server reads names, not files: it stays on the folder's own
+disk, skips folders whose names begin with a dot and `node_modules`, goes at most 8 folders deep, reads at
+most 20,000 names and starts no new step after 2 seconds. It answers where the file is inside that folder, or
+that it was not found. It answers a place only where the disk, asked again, says that a plain file of that
+name, size and date is at that path under the folder; it follows no link that it sees and opens no file. Its
+log has counts, never a name or a path.
+
 **Kiro CLI, Codex CLI and Gemini CLI** have recipes of their own. Kiro CLI trusts the chat's Superglass tools
 alone (`--trust-tools`). Codex CLI keeps its shell, in a read-only sandbox (`--sandbox read-only`), and is
 never started in a folder of yours. Gemini CLI is allowed the Superglass MCP server alone

@@ -34,7 +34,8 @@ import type { ConnectorHandle, HintContext } from './hints'
 import { keyNames } from './keyNames'
 import { noticeWith, useNoRoomNotice } from '../stageRoom/noRoomNotice'
 import { liveNoticeDrawn, liveNoticeIsUp, liveNoticeText, onLiveNotice } from './liveNotice'
-import type { Counts } from './statusText'
+import { raisedOf } from './statusText'
+import type { Counts, Raised } from './statusText'
 import { paletteKeyLabel } from './usePaletteChord'
 import { waitVoice } from './waitHint'
 import type { WaitStage, WaitVoice } from './waitHint'
@@ -108,6 +109,13 @@ export function useAsideNames(): string[] {
   const asideLayerIds = useUI((s) => s.asideLayerIds)
   const layers = useDoc((s) => s.doc.layers)
   return useMemo(() => layers.filter((layer) => asideLayerIds.includes(layer.id)).map((layer) => layer.name), [asideLayerIds, layers])
+}
+
+/** The layers that stand higher in the 3D view by room of their own, bottom to top; empty while none does. */
+export function useRaised(): Raised[] {
+  const layers = useDoc((s) => s.doc.layers)
+  const room = useDoc((s) => s.layerGaps())
+  return useMemo(() => raisedOf(layers, room), [layers, room])
 }
 
 /** How many layers are in focus; 0 while focus is off. */

@@ -26,6 +26,7 @@ import { readTutorial, readUi, systemPrompt, turnPrompt, tutorialPrompt } from '
 import type { EarlierTurn, TurnPictures, UiState } from './context'
 import { filesAsked, filesAtStart, filesTaken, wholeWebRefused } from './file'
 import type { MessageFile } from './file'
+import { filePlaces, MOST_PLACES_BODY, NEEDS_FOLDER, placesBody, placesGate, searchAsked, SEARCH_RUNS } from './find'
 import { folderAtStart, folderChanged, homeFolders, saidFromFolder, startFolder } from './folder'
 import { becomesProgram, checkedAsText, launcherEnded, launcherEnvironment } from './folderRule'
 import type { TurnFolder } from './folder'
@@ -476,6 +477,8 @@ export function createAgentService(context: AgentContext): AgentService {
   let closed = false
   /** The computer's own folder dialog, for the folder button of the chat's header (./folderDialog.ts). */
   const folderDialog = createFolderDialog()
+  /** True while a search for files runs (./find.ts): there is one at a time. */
+  let searching = false
 
   function refuse(status: number, message: string): never {
     return context.fail(status, message)
@@ -1435,6 +1438,38 @@ export function createAgentService(context: AgentContext): AgentService {
           if (!res.writableEnded) folderDialog.close()
         })
         return context.send(res, 200, await opening)
+      }
+
+      if (parts.length === 1 && parts[0] === 'file-places') {
+        allow('POST')
+        const tell = (refusal: { status: number; error: string; code: string }): void => context.send(res, refusal.status, { error: refusal.error, code: refusal.code })
+        // Who asks comes first, before anything of the request is read; then the one slot, which a second request finds taken.
+        const notAsked = placesGate(req, context.thisComputerOnly === true)
+        if (notAsked !== null) return tell(notAsked)
+        if (searching) {
+          // Read away, as the server reads a body it refuses.
+          req.resume()
+          return tell(SEARCH_RUNS)
+        }
+        searching = true
+        try {
+          const body = await placesBody(req, context.readJson, Math.min(context.maxBody, MOST_PLACES_BODY))
+          if ('status' in body) return tell(body)
+          const asked = searchAsked(body.sent)
+          if ('status' in asked) return tell(asked)
+          // The id picks one of the server's own recipes, as a turn picks it: an agent that takes no folder gets no search.
+          const settings = await config()
+          const wanted = asked.harness ?? settings.default
+          const recipe = settings.harnesses.find((item) => item.id === wanted)
+          if (!recipe) return context.send(res, 400, { error: setup.noHarness(settings, wanted), code: 'unknown-harness' })
+          // The folder passes the whole check of the folder of a turn, and the search begins at the real path that the check answered.
+          const folder = await startFolder(asked.folder, { tutorial: false, thisComputerOnly: context.thisComputerOnly === true, recipe, homes: homeFolders() })
+          if ('status' in folder) return tell(folder)
+          if (folder.folder === null) return tell(NEEDS_FOLDER)
+          return context.send(res, 200, await filePlaces(folder.folder, folder.is, asked.files))
+        } finally {
+          searching = false
+        }
       }
 
       if (parts.length === 1 && parts[0] === 'docs') {

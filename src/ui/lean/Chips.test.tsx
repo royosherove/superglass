@@ -4,8 +4,9 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from '../../commands/context'
 import { registerAllCommands } from '../../commands/defs'
+import { LET_LAYER_DOWN, RAISE_LAYER } from '../../commands/defs/layerRaise'
 import { resetApp } from '../../commands/defs/testkit'
-import { getCommand, registerCommands } from '../../commands/registry'
+import { getCommand, registerCommands, runCommand } from '../../commands/registry'
 import { CONTINUE, SEE_ALL } from '../../factory/words/leanLines'
 import { WATCH_HINT_AT_STOP } from '../../factory/words/watch'
 import { useDoc } from '../../store/docStore'
@@ -156,6 +157,33 @@ describe('the chips of the place line', () => {
     expect(ran).toEqual(['run.toggle', 'flow.toggle'])
     stopSays(null)
     expect(chip('stop')).toBeNull()
+  })
+
+  it('says the layers that are raised for as long as one is, in the words of the classic status bar, with the one button “Let layer down”: it runs that command on the active layer and is grey where that layer cannot come down; the chip stays in the flat view', () => {
+    const raisedButton = () => [button('raised')?.textContent, button('raised')?.getAttribute('data-command'), button('raised')?.disabled]
+    const inHand = (layer: string) => act(() => useUI.getState().setActiveLayer(layer))
+    expect(chip('raised')).toBeNull()
+    act(() => useUI.getState().setViewMode('3d'))
+    inHand('mid')
+    act(() => void runCommand(RAISE_LAYER))
+    const step = useDoc.getState().layerGaps().mid
+    expect(words('raised')).toBe(`Mid raised ${step}`)
+    expect(raisedButton()).toEqual([getCommand(LET_LAYER_DOWN)?.title, LET_LAYER_DOWN, false])
+    act(() => useDoc.getState().setLayerGap('top', step))
+    expect(words('raised')).toBe('2 layers raised')
+    // The bottom layer has no room to give back: the button says so by being grey, and the state is still said.
+    inHand('base')
+    expect(raisedButton()).toEqual([getCommand(LET_LAYER_DOWN)?.title, LET_LAYER_DOWN, true])
+    inHand('top')
+    act(() => useUI.getState().setViewMode('2d'))
+    expect([words('raised'), button('raised')?.disabled]).toEqual(['2 layers raised', true])
+    act(() => useUI.getState().setViewMode('3d'))
+    press(button('raised')!)
+    expect(words('raised')).toBe(`Mid raised ${step}`)
+    inHand('mid')
+    press(button('raised')!)
+    expect(chip('raised')).toBeNull()
+    expect(useDoc.getState().past).toEqual([])
   })
 
   it('draws each standing condition as one chip, in the order the stop, shapes not shown; an agent at work is no chip; and a saying takes no chip away', () => {

@@ -10,11 +10,14 @@
 import { STYLE_ADDRESS } from '../api/agentStyle'
 import { picturesRead } from '../api/chatPictures.mjs'
 import type { PictureCard } from '../api/chatPictures.mjs'
+import { UNSEEN } from '../api/factoryText'
+import { OBEYED } from '../api/fields'
 import type { ViewState } from '../api/view'
 import type { WebStand } from '../api/webStands'
 import { isHealthName } from '../api/wire.mjs'
 import { bytesOfPayload } from '../files/base64'
 import { NAME } from '../name.mjs'
+import { MOST_FOLDER } from '../ui/agent/folderMemory'
 import { terminalLinesOf } from './agentSetup'
 import type { TerminalLines } from './agentSetup'
 
@@ -353,6 +356,32 @@ export interface AgentFolderDialog {
   chooseFolder: () => Promise<FolderDialogAnswer>
 }
 
+/** One file that is looked for, as a browser says it of a file: its name alone, its size in bytes and the time of its last change in milliseconds. */
+export interface FileToFind {
+  name: string
+  size: number
+  modified: number
+}
+
+/** Where one file lies, as its path from the folder that was asked about; or that it was not found, and whether the server looked through the whole folder. */
+export type FilePlace = { place: string } | { place: null; whole: boolean }
+
+/** What the server's search came to: a place for each file, in the order asked; or `none` where the server has no such search. */
+export type FilePlacesAnswer = { search: 'done'; files: FilePlace[] } | { search: 'none' }
+
+/**
+ * The search for files under one folder (docs/agent.md, `POST /api/agent/file-places`), asked of the server.
+ * An interface of its own beside `AgentClient`, as the folder dialog has.
+ */
+export interface AgentFilePlaces {
+  /**
+   * Asks where each file lies under `folder`, a whole path, for the agent `harness` (left out: the server's
+   * default). `none` from a server of before the search. Throws `AgentApiError` where the server refuses (the
+   * folder, the agent, another search that runs) or stops answering.
+   */
+  filePlaces: (folder: string, files: readonly FileToFind[], harness?: string) => Promise<FilePlacesAnswer>
+}
+
 /** The style guide the chat's agent is told with every message (docs/agent.md, "The style guide"), as the server holds it. */
 export interface AgentStyleGuide {
   /** The text the agent is told: the person's own, or the app's where they keep none. */
@@ -654,6 +683,37 @@ export function parseFolderDialog(body: unknown): FolderDialogAnswer {
   return { dialog: source.dialog === 'closed' ? 'closed' : 'none' }
 }
 
+/** How a whole path begins on any system: a slash of either kind, or the letter of a drive. */
+const WHOLE_PATH = /^(?:[/\\]|[a-z]:)/i
+
+/**
+ * True for a text that is taken as a place: a path down from a folder. The server joins it from names that the
+ * disk holds, and a name of a folder may be anything, so the text is held as a stranger's: no longer than a path
+ * that the page sends (`MOST_FOLDER`), not a whole path, with no step up (`..`, between the marks that part a
+ * path on any system), and with no control character and no mark that a message would write out (`UNSEEN`,
+ * `OBEYED`). `search` begins at the front whatever a pattern remembers.
+ */
+function isPlaceUnder(place: string): boolean {
+  if (place.length > MOST_FOLDER || WHOLE_PATH.test(place) || place.split(/[/\\]/).includes('..')) return false
+  return place.search(UNSEEN) === -1 && place.search(OBEYED) === -1
+}
+
+/**
+ * Reads the answer to `POST /api/agent/file-places` for `count` files, in the order asked. A place is a text
+ * that is a path down from the folder (`isPlaceUnder`), each asked by itself. What is neither such a place nor
+ * a plain "not found, and the whole folder was looked through" is not found in a part of the folder: the file
+ * may still be there.
+ */
+export function parseFilePlaces(body: unknown, count: number): FilePlace[] {
+  const entries: unknown[] = isRecord(body) && Array.isArray(body.files) ? body.files : []
+  return Array.from({ length: count }, (_, index) => {
+    const entry = entries[index]
+    const source = isRecord(entry) ? entry : {}
+    const place = text(source.place)
+    return place !== undefined && isPlaceUnder(place) ? { place } : { place: null, whole: source.place === null && source.look === 'whole' }
+  })
+}
+
 /** The server's answer about the style guide. Throws when it is none: a server from before the style guide answers something else. */
 function parseStyleGuide(body: unknown): AgentStyleGuide {
   if (!isRecord(body) || typeof body.text !== 'string' || typeof body.most !== 'number' || typeof body.file !== 'string') throw new AgentApiError('unavailable', WORDS.unavailable)
@@ -682,7 +742,7 @@ function failureOf(response: Response, body: unknown): AgentApiError {
   return new AgentApiError('refused', said ?? `The server answered ${response.status}.`, response.status, code ?? null)
 }
 
-export function createAgentClient(options: AgentClientOptions = {}): AgentClient & Required<Pick<AgentClient, 'serverAnswers'>> & AgentPictures & AgentFolderDialog & AgentStyle {
+export function createAgentClient(options: AgentClientOptions = {}): AgentClient & Required<Pick<AgentClient, 'serverAnswers'>> & AgentPictures & AgentFolderDialog & AgentFilePlaces & AgentStyle {
   const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS
   const doFetch: typeof fetch = (input, init) => (options.fetch ?? globalThis.fetch)(input, init)
   const openStream = options.eventSource ?? ((url: string): EventSourceLike => new EventSource(url) as unknown as EventSourceLike)
@@ -854,6 +914,17 @@ export function createAgentClient(options: AgentClientOptions = {}): AgentClient
       }
     },
 
+    async filePlaces(folder, files, harness) {
+      try {
+        const answer = await request('POST', '/api/agent/file-places', { folder, files, ...(harness === undefined ? {} : { harness }) })
+        return { search: 'done', files: parseFilePlaces(answer, files.length) }
+      } catch (error) {
+        // The server of an earlier Superglass answers that it has no such address, in its own JSON.
+        if (error instanceof AgentApiError && error.reason === 'not-found') return { search: 'none' }
+        throw error
+      }
+    },
+
     async style() {
       return parseStyleGuide(await request('GET', STYLE_ADDRESS))
     },
@@ -869,4 +940,4 @@ export function createAgentClient(options: AgentClientOptions = {}): AgentClient
 }
 
 /** The client the app uses. */
-export const agentApi: AgentClient & AgentPictures & AgentFolderDialog & AgentStyle = createAgentClient()
+export const agentApi: AgentClient & AgentPictures & AgentFolderDialog & AgentFilePlaces & AgentStyle = createAgentClient()

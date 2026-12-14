@@ -1,4 +1,5 @@
 import { layerElevation } from '../model/layers'
+import { asDrawn } from '../model/stageGaps'
 import type { ArchDocument, ID, Layer } from '../model/types'
 import { stackSheet } from './stage/sheets/sheetBox'
 import { stepBackShare } from './stage/sheets/stepBack'
@@ -256,9 +257,13 @@ export function diveSteepness(camera: Pick<DiveCamera, 'forwardY'>): number {
   return smoothstep(0.15, 0.45, -camera.forwardY)
 }
 
-/** Distance from the camera to a layer's plane along the view axis (not straight down); 0 once the camera is below it. */
+/**
+ * Distance from the camera to a layer's plane along the view axis (not straight down); 0 once the camera is below it.
+ * The plane is where the drawing puts the layer: room under a layer on the stage brings it nearer the camera and
+ * must not fade it or the layers that ride on it.
+ */
 function distanceTo(doc: ArchDocument, camera: DiveCamera, layerId: ID): number {
-  const height = camera.y - layerElevation(doc, layerId)
+  const height = camera.y - layerElevation(asDrawn(doc), layerId)
   return height <= 0 ? 0 : height / -camera.forwardY
 }
 

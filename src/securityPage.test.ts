@@ -4,6 +4,7 @@ import { EXIT } from '../cli/errors'
 import { REGISTRY_HOST } from '../cli/update/check'
 import { asksByItself, DAY_MS, FIRST_MS } from '../cli/update/daily'
 import type { ServerFacts } from '../cli/update/daily'
+import { DEEPEST, LONGEST_MS, MOST_NAMES } from '../server/agent/find'
 import { AT_MOST } from '../server/linked'
 import { MOST_BYTES, ZIP_AT_MOST_MS } from '../server/outside'
 import { SHOWN_AT_MOST, SHOWN_FOR_MS } from '../server/packInstall/installShown'
@@ -323,5 +324,17 @@ describe('what SECURITY.md says of a factory folder from somebody else', () => {
 describe("what SECURITY.md says of a diagram's file in the workspace", () => {
   it('names the most that is read of one by what the code holds', () => {
     expect(pageAt('../SECURITY.md')).toContain(`A diagram is read only from a plain file of ${DIAGRAM_FILE_BYTES / (1024 * 1024)} MB at the most.`)
+  })
+})
+
+describe('what SECURITY.md says of the search for a file under one folder', () => {
+  it('names how deep it goes, how many names it reads and after how long it starts no new step, each by what the code holds', () => {
+    const page = pageAt('../SECURITY.md').replace(/\s+/g, ' ')
+    expect(page).toContain(`goes at most ${DEEPEST} folders deep, reads at most ${MOST_NAMES.toLocaleString('en-US')} names and starts no new step after ${LONGEST_MS / 1000} seconds.`)
+  })
+
+  it('says where a place is answered, by what the disk says when it is asked again', () => {
+    const page = pageAt('../SECURITY.md').replace(/\s+/g, ' ')
+    expect(page).toContain('It answers a place only where the disk, asked again, says that a plain file of that name, size and date is at that path under the folder; it follows no link that it sees and opens no file.')
   })
 })

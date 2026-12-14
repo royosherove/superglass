@@ -119,6 +119,9 @@ export function oneOf<T extends string>(written: string | undefined, option: str
   return match
 }
 
+/** The names that every object of JavaScript answers to without holding them as keys of its own: no part of a key is one of them. */
+const NEVER_A_KEY: readonly string[] = ['__proto__', 'constructor', 'prototype']
+
 /**
  * `--option key=value` pairs as an object. A value that reads as JSON is taken as JSON (`duration=4`,
  * `perLayer=false`, `viewport={"width":1200}`); anything else is text. A dotted key nests:
@@ -138,6 +141,8 @@ export function keyValues(pairs: readonly string[], option = '--option'): Record
       // Not JSON: plain text.
     }
     const steps = key.split('.')
+    const never = steps.find((step) => NEVER_A_KEY.includes(step))
+    if (never !== undefined) throw new UsageError(`${option} takes no key named ${show(never)}; got ${show(pair)}.`)
     let target = out
     for (const step of steps.slice(0, -1)) {
       const inner = target[step]

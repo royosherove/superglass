@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asideLabel, countsLabel, DIMMED_SAYS, focusLabel, layerLabel, PLAYHEAD_SAYS, plural } from './statusText'
+import { asideLabel, countsLabel, DIMMED_SAYS, downAgainSays, focusLabel, layerLabel, PLAYHEAD_SAYS, plural, raisedLabel, raisedOf, raisedSays } from './statusText'
 
 describe('plural', () => {
   it('uses the singular only for exactly one', () => {
@@ -50,6 +50,42 @@ describe('asideLabel', () => {
   it('says how many layers an agent took off this window', () => {
     expect(asideLabel(1)).toBe('1 layer hidden here')
     expect(asideLabel(3)).toBe('3 layers hidden here')
+  })
+})
+
+describe('the layers that are raised', () => {
+  const LAYERS = [
+    { id: 'data', name: 'Data' },
+    { id: 'services', name: ' Services ' },
+    { id: 'experience', name: 'Experience' },
+    { id: 'nameless', name: '  ' },
+  ]
+
+  it('are those with room of their own, bottom to top: a layer that only rides on one is none', () => {
+    expect(raisedOf(LAYERS, {})).toEqual([])
+    expect(raisedOf(LAYERS, { services: 240 })).toEqual([{ name: 'Services', room: 240 }])
+    expect(raisedOf(LAYERS, { nameless: 80, services: 240 })).toEqual([{ name: 'Services', room: 240 }, { name: 'Unnamed layer', room: 80 }])
+  })
+
+  it('are said by name with the room under it, to a whole unit, for one, and by their count for more', () => {
+    expect(raisedLabel([{ name: 'Services', room: 240 }])).toBe('Services raised 240')
+    expect(raisedLabel([{ name: 'Services', room: 119.6 }])).toBe('Services raised 120')
+    expect(raisedLabel(raisedOf(LAYERS, { services: 240, experience: 80, nameless: 80 }))).toBe('3 layers raised')
+  })
+
+  it('keep the fact short whatever a layer is called: 37 letters at the most', () => {
+    const longest = raisedLabel([{ name: 'L'.repeat(300), room: 10000 }])
+    expect(longest).toBe(`${'L'.repeat(23)}… raised 10000`)
+    expect(longest.length).toBe(37)
+  })
+
+  it('are named in the tip, which says the way to let one down and ends where the keys follow', () => {
+    expect(raisedSays([{ name: 'Services', room: 240 }, { name: 'Experience', room: 80 }])).toBe('Raised: Services, Experience. To let a layer down, make it the active layer and press')
+  })
+
+  it('are said to be down again by name', () => {
+    expect(downAgainSays({ name: 'Services' })).toBe('Services is down again')
+    expect(downAgainSays({ name: '' })).toBe('Unnamed layer is down again')
   })
 })
 

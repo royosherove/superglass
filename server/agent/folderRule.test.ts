@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { becomesProgram, keepsKeys, launcherEnvironment, NODE_OPTIONS_CARRIED, programEnvironment, refusedAs, refusedByAny, SYSTEM_PLACES, veryFolder, withoutDataVolume } from './folderRule'
+import { becomesProgram, checkedAsText, checkedFromText, keepsKeys, launcherEnvironment, NODE_OPTIONS_CARRIED, programEnvironment, refusedAs, refusedByAny, standsWhereChecked, SYSTEM_PLACES, veryFolder, withoutDataVolume } from './folderRule'
 import type { FolderIs, NodeIs, RefusedPlaces } from './folderRule'
 
 /**
@@ -48,11 +48,62 @@ describe('which folders no turn is started in', () => {
     expect(keepsKeys('code')).toBe(false)
   })
 
-  it('refuses the system\'s own places and what lies inside: /proc, /sys, /dev, /run', () => {
-    expect(SYSTEM_PLACES).toEqual(['/proc', '/sys', '/dev', '/run'])
+  it('refuses the system\'s own places and what lies inside: /proc, /sys, /dev, /run, /etc, /usr, /bin, /sbin, /lib, /boot', () => {
+    expect(SYSTEM_PLACES).toEqual(['/proc', '/sys', '/dev', '/run', '/etc', '/private/etc', '/usr', '/bin', '/sbin', '/lib', '/boot', 'C:\\Windows', 'C:\\Program Files', '/var', '/private/var', '/var/www', '/opt', '/srv'])
     for (const folder of ['/proc', '/proc/4711', '/sys/kernel', '/dev', '/dev/shm', '/run', '/run/user/1000', '/run/media/ada/disk']) expect(refusedAs(chain(folder), PLACES), folder).toBe('system')
+    for (const place of ['/etc', '/usr', '/bin', '/sbin', '/lib', '/boot']) {
+      for (const folder of [place, `${place}/shop`, `${place}/local/src/shop`]) expect(refusedAs(chain(folder), PLACES), folder).toBe('system')
+    }
     // A folder whose name only begins like one is a folder like any other.
-    expect(refusedAs(chain('/runs/today'), PLACES)).toBeNull()
+    for (const folder of ['/runs/today', '/etcetera', '/usr2/x', '/optional', '/variable/x']) expect(refusedAs(chain(folder), PLACES), folder).toBeNull()
+  })
+
+  it('refuses /var, /var/www, /opt and /srv themselves, and takes a folder in them', () => {
+    for (const folder of ['/var', '/var/www', '/opt', '/srv']) expect(refusedAs(chain(folder), PLACES), folder).toBe('system')
+    for (const folder of ['/opt/shop', '/srv/site', '/var/www/site', '/var/tmp/x', '/var/lib/shop/code']) expect(refusedAs(chain(folder), PLACES), folder).toBeNull()
+  })
+
+  it('takes what is no place of the system: a temporary folder, a folder of a home, a disk, the work of a user whose home folder is /root', () => {
+    for (const folder of ['/tmp/x', '/home/ada/work', `${HOME}/work`, '/mnt/disk/work', '/Volumes/work/shop']) expect(refusedAs(chain(folder), PLACES), folder).toBeNull()
+    const ofRoot: RefusedPlaces = { home: chain('/root'), keys: [at('/root/.ssh')], system: PLACES.system }
+    expect(refusedAs(chain('/root/work'), ofRoot)).toBeNull()
+    expect(refusedAs(chain('/root'), ofRoot)).toBe('holds-home')
+  })
+
+  it('says a home folder that stands in /var or /opt by the rule of the home folder, and takes a project in it', () => {
+    const inVar: RefusedPlaces = { home: chain('/var/lib/ada'), keys: [], system: PLACES.system }
+    for (const folder of ['/var/lib/ada', '/var/lib', '/var']) expect(refusedAs(chain(folder), inVar), folder).toBe('holds-home')
+    expect(refusedAs(chain('/var/lib/ada/shop'), inVar)).toBeNull()
+    expect(refusedAs(chain('/opt'), { home: chain('/opt/ada'), keys: [], system: PLACES.system })).toBe('holds-home')
+  })
+
+  it('knows a place of the system under a second name that is no link: the same device and inode', () => {
+    const twice = { '/mnt/again/etc': { ino: at('/etc').ino }, '/mnt/again/opt': { ino: at('/opt').ino } }
+    for (const folder of ['/mnt/again/etc', '/mnt/again/etc/ssl', '/mnt/again/opt']) expect(refusedAs(chain(folder, twice), PLACES), folder).toBe('system')
+    expect(refusedAs(chain('/mnt/again/opt/shop', twice), PLACES)).toBeNull()
+  })
+
+  it('on a Mac knows /private/etc and /private/var: by the device and inode of /etc and /var, which are links to them, and by their own names where the file system gave no inode', () => {
+    // As a Mac says them: /etc and /var are asked through their links, so each is listed with the numbers of the folder under /private.
+    const linked: RefusedPlaces = { ...PLACES, system: [at('/etc', { ino: at('/private/etc').ino }), at('/var', { ino: at('/private/var').ino })] }
+    for (const folder of ['/private/etc', '/private/etc/ssh', '/private/var']) expect(refusedAs(chain(folder), linked), folder).toBe('system')
+    expect(refusedAs(chain('/private/var/folders/zz/T/shop'), linked)).toBeNull()
+    const named = (path: string): FolderIs[] => chain(path).map((part) => ({ path: part.path }))
+    const unnumbered: RefusedPlaces = { ...PLACES, system: SYSTEM_PLACES.map((path) => ({ path })) }
+    for (const folder of ['/private/etc', '/private/etc/ssh', '/private/var']) expect(refusedAs(named(folder), unnumbered), folder).toBe('system')
+    expect(refusedAs(named('/private/var/folders/zz/T/shop'), unnumbered)).toBeNull()
+    // /private itself holds both and is a folder like any other.
+    expect(refusedAs(chain('/private/shop'), PLACES)).toBeNull()
+  })
+
+  it('holds for the launcher too: the places come back from its one argument as they went in, a place that is refused itself among them', () => {
+    const handed = (folder: string): boolean => {
+      const [is] = chain(folder)
+      return standsWhereChecked(chain(folder), checkedFromText(checkedAsText({ folder: is, places: [PLACES] })))
+    }
+    expect(checkedFromText(checkedAsText({ folder: at('/opt/shop'), places: [PLACES] })).places).toEqual([PLACES])
+    for (const folder of ['/opt/shop', '/srv/site', '/var/www/site', `${HOME}/code/shop`]) expect(handed(folder), folder).toBe(true)
+    for (const folder of ['/opt', '/var', '/var/www', '/etc', '/etc/ssl', '/usr/bin', '/proc/1']) expect(handed(folder), folder).toBe(false)
   })
 
   it('knows the home folder under a second name that is no link: the same device and inode', () => {

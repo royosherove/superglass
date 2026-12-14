@@ -532,8 +532,11 @@ sees the diagram and no files.
   the root, the home folder and every folder that holds it; a folder directly in the home folder whose name
   begins with a dot (`~/.ssh`, `~/.aws`, `~/.config`), `~/Library`, on Windows `AppData` in the home folder
   (not tried on a Windows computer), and anything inside those; and the
-  system's own places with everything inside them, `/proc`, `/sys`, `/dev` and `/run` (so a disk that a Linux
-  desktop mounts under `/run/media` is not taken either). A folder is known by what it is, not by its name
+  system's own places. With everything inside them: `/proc`, `/sys`, `/dev`, `/run`, `/etc`, `/usr`, `/bin`,
+  `/sbin`, `/lib` and `/boot` (so a disk that a Linux desktop mounts under `/run/media` is not taken either),
+  and on Windows `C:\Windows` and `C:\Program Files` (not tried on a Windows computer). Themselves alone:
+  `/var`, `/var/www`, `/opt` and `/srv`, so a project inside one of these four is taken.
+  A folder is known by what it is, not by its name
   alone: it and each folder above it are held against those places by device and inode as well as by the real
   path. So the home folder under a second name is refused too (on a Mac `/System/Volumes/Data/Users/you`, which
   is also taken off the front of the path; a folder that is mounted twice; another spelling on a disk that
@@ -1165,8 +1168,9 @@ the event stream.
   recipe has `files`), `422 folder-not-found` (nothing there, a file, or a folder the server's user cannot
   read), `403 folder-too-wide` (the root, the home folder or a folder that holds it; a folder directly in the
   home folder whose name begins with a dot, `Library` there, on Windows `AppData` there, and what is inside
-  them; `/proc`, `/sys`, `/dev`,
-  `/run` and what is inside them). Each answer is
+  them; `/proc`, `/sys`, `/dev`, `/run`, `/etc`, `/usr`, `/bin`, `/sbin`, `/lib`, `/boot`, on Windows
+  `C:\Windows` and `C:\Program Files` (not tried on a Windows computer), and what is inside them; `/var`,
+  `/var/www`, `/opt` and `/srv` themselves, not what is inside them). Each answer is
   `{ "error": "<one sentence>", "code": "…" }`. [The folder the agent works in](#the-folder-the-agent-works-in)
   has the rest.
 - `files` is optional: at most 8 whole paths of files that the message is about, each under the folder that
@@ -1477,6 +1481,46 @@ with `"code": "folder-dialog-needs-the-app"` for a request that names no page: t
 own page, not for programs. The server's log has one line for each dialog: which program was run and how it
 ended, never the path.
 
+### `POST /api/agent/file-places`
+
+Looks under one folder for files, each by its name, its size and its date, and answers where each one lies.
+The body is JSON with three fields:
+
+- `folder`: the whole path of one folder, as a turn names it. It passes the checks of the folder of a turn
+  ("The folder the agent works in") and is refused in the same sentences, with the same codes.
+- `harness`: the id of an agent, as a turn names it; left out, the default. An agent that cannot work in a
+  folder of yours gets no search.
+- `files`: 1 to 8 files, each with `name` (the name alone, 1 to 255 characters, with no folder in it), `size`
+  (bytes, a whole number) and `modified` (the time of the file's last change, in milliseconds since
+  1 January 1970).
+
+A file is found where a plain file under the folder has that name, that size to the byte and that time of
+change, less than a millisecond apart. The server looks in the folder itself first, then in the folders under
+it, the nearer first, and of two such files it answers the nearer. It goes at most 8 folders deep, reads at
+most 20,000 names and starts no new step of the look after 2 seconds (a step that the disk holds up ends when
+the disk answers). It stays on the folder's own disk and skips folders whose names begin with a dot, and
+`node_modules`. It answers a place only where the disk, asked again, says that a plain file of that name,
+size and time lies at that path under the folder; it follows no link that it sees and opens no file
+([safety rule 14](#safety-rules)).
+
+The answer has one entry for each file, in the order of the request:
+`{ "files": [{ "place": "site/index.html" }, { "place": null, "look": "whole" }] }`. `place` is the path of the
+file from the folder, and `null` where the file was not found. `look` then says how far the server looked:
+`"whole"` where it looked through the whole folder, `"part"` where it stopped at one of its bounds, passed
+over something that it could not read, or found a file that no longer stood there as it was found when the
+server asked once more. After `"part"` the file may still be in the folder.
+
+`400` with `"code": "bad-file-places"` for a body in another form and with
+`"code": "file-places-need-folder"` for one that names no folder, `413` with
+`"code": "file-places-too-large"` for a body over 64 KB, and `409` with `"code": "file-places-busy"` while
+another search runs: there is one at a time. `403` with `"code": "folder-needs-this-computer"` from a server
+that other computers can reach (`--host`), and with `"code": "file-places-need-the-app"` for a request that
+names no page: it sends no `Origin`, as a program sends none. A request that names another page than the
+app's own, or that a browser marks as coming from one, does not reach this address: it gets the `403` of
+[safety rule 1](#safety-rules), which says how the server tells the app's own page, with no code. The
+server's log has one line for each search: how many files were asked for, how many were found, how many
+names were read and how long it took, never a name or a path.
+
 ### `GET /api/agent/docs`
 
 `docs/agent.md` as plain text: the chat links to it where it names `agent.json`. `404` when `docs/agent.md` is not
@@ -1759,8 +1803,9 @@ that are not served from this machine. On top of that:
    port on `localhost`). This part starts programs and spends your tokens, so here a page must have been served
    from the very address its request is sent to: the app as this server serves it, or as a dev server serves it
    while passing `/api` on to this one (`npm run dev`). The server tells by the `Origin` and `Sec-Fetch-Site`
-   headers a browser adds: an `Origin` that is not the address the request names, or a request the browser marks
-   as crossing sites, gets `403`, whatever it asks for. So another page on this machine (something else you run
+   headers a browser adds: an `Origin` that is not the address the request names, or a `Sec-Fetch-Site` other
+   than `same-origin` or `none`, gets `403`, whatever it asks for; a header that is not sent refuses nothing.
+   So another page on this machine (something else you run
    on another port) can neither start an agent with a message of its choosing nor read, list or delete a chat.
    Programs send neither header and are answered: every program on this machine can list, read and delete the
    chats this server keeps, and read the pictures of their messages, as it can the diagrams. A server that other
@@ -1770,7 +1815,8 @@ that are not served from this machine. On top of that:
    can list and read the chats and the pictures of their messages, and can start, change and delete nothing
    ([running.md](running.md), "Do not open the port to a network").
 2. **A request never carries a command.** Not a program, an argument or an environment variable. It carries
-   paths in two fields alone: `folder`, the folder the agent is started in, and `files`, files under that
+   paths in two fields alone: `folder`, the folder the agent is started in (at `POST /api/agent/file-places`:
+   the folder that is looked in), and `files`, files under that
    folder that the message is about. The folder is never part of the agent's command: it is the working
    folder of the agent's process (where the server's own launcher is used it becomes that process, and what
    it is handed for that is no part of the agent's command either: "The folder the agent works in" says what
@@ -1919,6 +1965,16 @@ that are not served from this machine. On top of that:
     in pieces. This too is a rule about names: a secret under another name reaches every agent's program and
     is not scrubbed. And it is a rule for honest programs: a program that the server starts runs as you and
     can read what the server itself was started with.
+14. **The search for a file reads names, not files.** `POST /api/agent/file-places` looks under one folder for a
+    file by its name, its size and its date. The folder passes the checks of rule 2 first. The server stays
+    on the folder's own disk and skips folders whose names begin with a dot, and `node_modules`. It goes at
+    most 8 folders deep, reads at most 20,000 names and starts no new step of the look after 2 seconds (a
+    step that the disk holds up ends when the disk answers). The answer says where each file lies inside
+    that folder, or that it was not found. The server answers a place only where the disk, asked again, says
+    that a plain file of that name, size and time lies at that path under the folder; it follows no link
+    that it sees and opens no file. The server answers only a request that says that it comes from the
+    app's own page (rule 1; a request that names no page is refused as well), and only where it answers
+    this computer alone. The log has counts, never a name or a path.
 
 ## When something goes wrong
 
@@ -1955,7 +2011,9 @@ that are not served from this machine. On top of that:
     however its capitals are written.
     ""…" is the system's own place, not a project's: what
     running programs hold, their keys among it, can be read there. Choose the folder of one project.": `/proc`,
-    `/sys`, `/dev`, `/run` and what is inside them are never taken either.
+    `/sys`, `/dev`, `/run`, `/etc`, `/usr`, `/bin`, `/sbin`, `/lib`, `/boot` and what is inside them are never
+    taken either, nor are `C:\Windows` and `C:\Program Files` on Windows (not tried on a Windows computer).
+    `/var`, `/var/www`, `/opt` and `/srv` are not taken themselves: a project inside one of them is.
   - "… cannot work in a folder of yours yet: …. Choose another agent, or empty the field Folder.": Codex CLI
     has a shell of its own; Kiro CLI, Gemini CLI and a harness of yours whose recipe has `files` find the
     Superglass tools through a file in the folder they are started in, and the server writes nothing into yours.

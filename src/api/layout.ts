@@ -30,7 +30,9 @@ import type { DiagramContent, EdgeItem, ID, NodeItem, Vec2 } from '../model/type
  * partners that are also connected to each other each go to their own partner, where that leaves no more to
  * fix by hand than keeping their flow. Several parts of a layer that want the same place (four triggers that
  * all feed one orchestrator on the layer below) are set out side by side along the band, around the place
- * they want, never stacked across it: stacked, each one's connector would run through the others.
+ * they want, never stacked across it: stacked, each one's connector would run through the others. A neighbour
+ * with a place to itself keeps it, and they move aside together: all told, the parts of a layer move as little
+ * from the places they want as their order and spacing allow.
  *
  * A zone and the shapes inside it are arranged as one thing: the shapes among themselves first, the zone
  * fitted around them, and that whole takes its place in the layer like any other shape. "Inside" is geometry
@@ -132,6 +134,46 @@ function settle(desired: readonly number[], separation: readonly number[], grid:
   // Flooring keeps the spacing in exact arithmetic; this makes it hold whatever the rounding did.
   for (let k = 1; k < n; k++) out[k] = Math.max(out[k], out[k - 1] + separation[k])
   return out
+}
+
+/**
+ * Positions for parts that stand in one row: in order and `separation` apart like `settle`'s, but so that the
+ * parts move as little from the places they ask for, all told, as that allows. A part with room around its
+ * place stands on it; parts that ask for places too near each other stand side by side and move aside for it
+ * together. Where several answers move as little, the one that leaves more parts that have a place to
+ * themselves on it wins, then the one nearest to `settle`'s even spread.
+ */
+function settleLeastMoved(desired: readonly number[], separation: readonly number[], grid: number): number[] {
+  const spread = settle(desired, separation, grid)
+  // Measured from where it would stand packed tight against the parts before it, a part only has to stand no
+  // lower than the part before it: then the spacing holds.
+  let packed = 0
+  const tight = separation.map((gap) => (packed += gap))
+  const wish = desired.map((place, k) => place - tight[k])
+  const alone = wish.map((w, k) => (k === 0 || w >= wish[k - 1]) && (k === wish.length - 1 || wish[k + 1] >= w))
+  // Neighbours that cannot each have their wish take one place together: a middle one of their wishes moves
+  // them least, and between the two middle wishes of an even count every place moves them as little.
+  const shared = (from: number, to: number): number => {
+    const sorted = wish.slice(from, to).sort((a, b) => a - b)
+    const [low, high] = [sorted[(sorted.length - 1) >> 1], sorted[sorted.length >> 1]]
+    const near = Math.min(high, Math.max(low, mean(spread.slice(from, to).map((place, k) => place - tight[from + k]))))
+    const kept = (at: number): number => wish.slice(from, to).filter((w, k) => w === at && alone[from + k]).length
+    const [first, second] = near - low <= high - near ? [low, high] : [high, low]
+    return kept(first) + kept(second) === 0 ? near : kept(first) >= kept(second) ? first : second
+  }
+  const pools: Array<{ from: number; at: number }> = []
+  wish.forEach((w, k) => {
+    const pool = { from: k, at: w }
+    while (pools.length > 0 && pools[pools.length - 1].at > pool.at) {
+      pool.from = (pools.pop() as { from: number }).from
+      pool.at = shared(pool.from, k + 1)
+    }
+    pools.push(pool)
+  })
+  return pools.flatMap((pool, p) => {
+    const to = p + 1 < pools.length ? pools[p + 1].from : wish.length
+    return tight.slice(pool.from, to).map((before) => Math.floor(pool.at / grid + 1e-9) * grid + before + 0)
+  })
 }
 
 /** One connected part of a layer, laid out around its own origin. */
@@ -625,7 +667,8 @@ function planLayer(content: DiagramContent, layerId: ID, partner: Partner, edge:
 
   // Parts with partners on other layers line up with them along the flow, on the layer's centre line. Parts
   // that want the same place stand side by side around it, in the order they want (document order between
-  // equals): stacked across the band instead, each one's connector would run through the others.
+  // equals): stacked across the band instead, each one's connector would run through the others. They move
+  // aside together for a neighbour that has a place to itself.
   const middle = (h: { block: Block; shift: number }): number => h.shift + (ax.flowMin(h.block.rect) + ax.flowMax(h.block.rect)) / 2
   held.sort((a, b) => middle(a) - middle(b) || a.block.members[0] - b.block.members[0])
   // A part is moved by whole cells, and its start may stand off the grid (a picture 96 wide starts 48 from its
@@ -634,7 +677,7 @@ function planLayer(content: DiagramContent, layerId: ID, partner: Partner, edge:
   // with it, where settling the start itself would round it a cell to the side.
   const base = held.map((h) => ax.flowMin(h.block.rect))
   const off = base.map((b) => b - Math.floor(b / s.grid + 1e-9) * s.grid)
-  const starts = settle(
+  const starts = settleLeastMoved(
     held.map((h, k) => h.shift + base[k] - off[k]),
     // One grid cell to spare: two neighbours may be off the grid by different amounts.
     held.map((_, k) => (k === 0 ? 0 : ceilTo(length(held[k - 1].block.rect) + gap, s.grid) + s.grid)),

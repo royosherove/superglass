@@ -12,6 +12,7 @@ import { useVisuals } from '../interaction/visuals'
 import { resetLayerMotion } from '../layerMotion/motion'
 import { alongTheStack, carryBarSentence, carryPull, useLayerCarry } from './carry'
 import type { Held } from './feel'
+import { platesOf } from './plates'
 import { ladderOf, rungAt } from './rungs'
 
 /**
@@ -283,6 +284,21 @@ describe('Shift and a drag up or down the screen, in the 3D view', () => {
     expect(node('a').layerId).toBe('mid')
     expect(heard).toEqual([])
     expect(selected()).toEqual(['a'])
+  })
+
+  it('steps over the sheets where they stand with room under a layer: the layer above is twice as far up the screen, its plate is lit at the height it is drawn at, and the shape lands on it', () => {
+    useDoc.getState().setLayerGap('top', 240)
+    const { gesture, to } = pressOn('a')
+    // With no room the pointer would be past half way to Top here: Top now stands 192 px up the screen.
+    gesture.move(to(0, 60))
+    expect(carry()?.plan.steps).toBe(0)
+    gesture.move(to(0, 150))
+    expect(carry()).toMatchObject({ plan: { steps: 1, lead: { to: { id: 'top' }, stays: false } } })
+    expect(platesOf(doc(), carry()!.plan).map((plate) => plate.height)).toEqual([720])
+    expect(gesture.release(to(0, 150))).toBe('done')
+    expect(node('a').layerId).toBe('top')
+    expect(useDoc.getState().layerGaps()).toEqual({ top: 240 })
+    expect(undoSteps()).toBe(1)
   })
 
   it('makes the layer past the top and lands the shape on it, both in one undo step', () => {

@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { asideSaid } from '../api/view'
+import { LET_LAYER_DOWN } from '../commands/defs/layerRaise'
 import { LiveFact } from '../sim/bar/LiveFact'
 import { AwsChip } from './aws/bar/AwsChip'
 import { useActiveLayer } from '../store/selectors'
@@ -7,11 +8,11 @@ import { useUI } from '../store/uiStore'
 import { useFitted, WORDINGS } from './chrome/cornerFit'
 import { fitPair } from './chrome/pairFit'
 import { ShellSwitch } from './chrome/ShellSwitch'
-import { asideLabel, countsLabel, DIMMED_SAYS, focusLabel, layerLabel, PLAYHEAD_SAYS } from './chrome/statusText'
+import { asideLabel, countsLabel, DIMMED_SAYS, focusLabel, layerLabel, PLAYHEAD_SAYS, raisedLabel, raisedSays } from './chrome/statusText'
 import { TextSizePair } from './chrome/TextSizePair'
 import { useCommand } from './chrome/useCommand'
 import { openListFromButton, usePaletteChord } from './chrome/usePaletteChord'
-import { useAsideNames, useCounts, useFocusCount, usePlayhead, useStatusHint } from './chrome/useStatus'
+import { useAsideNames, useCounts, useFocusCount, usePlayhead, useRaised, useStatusHint } from './chrome/useStatus'
 import { Button, Kbd, Tooltip } from './kit'
 import { useListStands } from './layersHidden/stands'
 import { ModeStatus } from './modes/ModeStatus'
@@ -21,7 +22,8 @@ import './chrome/chrome.css'
  * The status bar. Left: what the pointer and the modifier keys do right now (and, inside a shape's diagram
  * with nothing else going on, where you are and how to get back); in the AI factory interface, when none of
  * that has something to say, what the open view says can be done next (`useStatusHint`). Right: in the AI factory interface, while a
- * run is on the stage, how far it has played; then where new shapes go, how many layers are in focus, how much
+ * run is on the stage, how far it has played; then where new shapes go, how many layers are in focus, which
+ * layers are raised for as long as one is, how much
  * there is (or how much is selected, or shown), and where to find every command (in AI factory: and every shape,
  * which is how a factory is built from the keyboard). That last one, the corner, never costs the sentence at
  * the left a word: it shows only as much of itself as leaves the sentence whole (./chrome/cornerFit.ts). After it
@@ -41,6 +43,8 @@ export function StatusBar() {
   const aside = useAsideNames()
   // While the list "Layers hidden here" stands on the stage it says those layers, and the bar does not say them a second time.
   const listed = useListStands()
+  const raised = useRaised()
+  const letDown = useCommand(LET_LAYER_DOWN)
   const playhead = usePlayhead()
   const palette = useCommand('help.palette')
   const focus = useCommand('layer.focus')
@@ -79,6 +83,11 @@ export function StatusBar() {
         {aside.length > 0 && !listed && (
           <Tooltip content={asideSaid(aside)}>
             <span className="chrome-status__fact chrome-status__aside">{asideLabel(aside.length)}</span>
+          </Tooltip>
+        )}
+        {raised.length > 0 && (
+          <Tooltip content={raisedSays(raised)} shortcut={letDown.chord}>
+            <span className="chrome-status__fact chrome-status__raised">{raisedLabel(raised)}</span>
           </Tooltip>
         )}
         <span className="chrome-status__fact chrome-status__counts">{countsLabel(counts)}</span>

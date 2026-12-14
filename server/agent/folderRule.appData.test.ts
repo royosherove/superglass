@@ -79,6 +79,17 @@ describe('the AppData folder of a home folder on Windows', () => {
     for (const folder of [`${HOME}\\code\\shop`, `${HOME}\\code\\shop\\.github`, 'D:\\work\\shop']) expect(refusedAs(chain(folder), PLACES, 'win32'), folder).toBeNull()
   })
 
+  it('refuses the folders Windows and Program Files of the drive C and what lies inside, in other capitals by the same device and inode', () => {
+    for (const folder of ['C:\\Windows', 'C:\\Windows\\System32', 'C:\\Program Files', 'C:\\Program Files\\Git\\bin']) expect(refusedAs(chain(folder), PLACES, 'win32'), folder).toBe('system')
+    const numbered: RefusedPlaces = { ...PLACES, system: SYSTEM_PLACES.map((place) => at(place)) }
+    const spelled = { 'C:\\WINDOWS': { ino: at('C:\\Windows').ino }, 'C:\\program files': { ino: at('C:\\Program Files').ino } }
+    for (const folder of ['C:\\WINDOWS', 'C:\\WINDOWS\\system32', 'C:\\program files\\Git']) expect(refusedAs(chain(folder, spelled), numbered, 'win32'), folder).toBe('system')
+  })
+
+  it('takes a folder of those names on another drive or deeper down, and a name that only begins like one', () => {
+    for (const folder of ['D:\\Windows', 'D:\\work\\Program Files', `${HOME}\\code\\Windows`, 'C:\\Windows notes', 'C:\\work\\shop']) expect(refusedAs(chain(folder), PLACES, 'win32'), folder).toBeNull()
+  })
+
   it('takes on macOS and on Linux, and where no system is handed, what is taken today: AppData in the home folder, a project there, a project\'s dot folder, a folder outside', () => {
     for (const [platform, home] of [['darwin', '/Users/ada'], ['linux', '/home/ada'], [undefined, '/home/ada']] as const) {
       const here = (folder: string): FolderIs[] => chain(folder, {}, path.posix)

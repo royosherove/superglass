@@ -263,6 +263,16 @@ describe('the folder a turn names', () => {
     }
   })
 
+  it.runIf(process.platform === 'linux')('is refused in /etc, /usr and /bin with what lies inside, and in /var itself', async () => {
+    for (const written of ['/etc', '/usr', '/usr/bin', '/bin', '/var']) {
+      expect(await startFolder(written, ask()), written).toEqual({
+        status: 403,
+        code: 'folder-too-wide',
+        error: `"${written}" is the system's own place, not a project's: what running programs hold, their keys among it, can be read there. Choose the folder of one project.`,
+      })
+    }
+  })
+
   it('is looked at once more before the start, and a folder that went says so in a sentence', async () => {
     const going = path.join(outside, 'going')
     await mkdir(going)

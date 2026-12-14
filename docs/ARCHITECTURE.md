@@ -1167,6 +1167,15 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   part of the stage and the camera are the same with it and without it; whatever keeps off its words asks
   `layerSignBox()` of `src/ui/layerSign/box.ts` where it stands, and writes no second guess. Tests:
   `src/ui/layerSign/LayerSign.test.tsx`, and `stepBack.test.ts` and `pulse.test.ts` beside the sheets.
+- **Raising a layer is a way of looking, and the document store keeps it.** `layer.raise` and `layer.letDown`
+  (`src/commands/defs/layerRaise.ts`) lay room under the active layer through the store (`setLayerGap`), one
+  step a press: the room that shows as one Spread (`raiseStep`). The store keeps that room on the document on
+  the stage (`src/model/stageGaps.ts`), so the layer and every layer above it stand higher, and it is no part of
+  the drawing: no undo step, nothing saved, gone at a reload. The fade of the dive (`distanceTo` of
+  `src/scene/layerDive.ts`) and the exports that are drawn from the document (`src/export/index.ts`) read the
+  drawing as it is (`asDrawn`): a raised layer is no ghost by its raise, and the 3D model shows no raise. While
+  a layer has room of its own the status bar and the chip of the simple UI say so (`raisedLabel` of
+  `src/ui/chrome/statusText.ts`). Tests: `src/commands/defs/layerRaise.test.ts`, `e2e/layer-raise.spec.ts`.
 
 ### 4.10 Exploding a shape into its own diagram
 
@@ -4111,6 +4120,8 @@ below active) · `layer.sendUp` Shift+] · `layer.sendDown` Shift+[ (move the se
 `layer.toggleLock` Shift+K · `layer.rename` Shift+Enter, F2 (with nothing selected and
 no shape in the hand: the three of `edit.text` stand before it) · `layer.colour.next` · `layer.colour.previous` ·
 `layer.duplicate` · `layer.delete` · `layer.spreadMore` Alt+= · `layer.spreadLess` Alt+- ·
+`layer.raise` Alt+Shift+] · `layer.letDown` Alt+Shift+[ (in the 3D view the active layer goes up by one step with
+the layers above it, and comes down again: a way of looking, §4.9) ·
 `layer.mergeDown` Alt+M (the active layer into the one below it, which stays and keeps its name; with nothing
 ticked, and not on the bottom layer or with a locked one) · `layer.cut` Alt+B ("Show this layer and those
 beneath": pins the cut at the active layer, and takes it away when it is already there. With a cut at a layer,

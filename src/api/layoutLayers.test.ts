@@ -93,24 +93,67 @@ describe('layout of several layers', () => {
     })
   })
 
-  it('arranges people over services over stores as before, place for place', () => {
+  it('puts a person or a store with a place to itself straight over or under its service, on three layers', () => {
     const doc = arranged(made('three-layers'))
     expect(places(doc)).toEqual({
-      Gateway: [160, 0],
-      Orders: [380, 0],
-      Payments: [600, -80],
-      Notify: [820, -80],
-      Stock: [600, 80],
-      Ana: [60, -320],
-      Ben: [240, -320],
-      Cy: [440, -320],
-      Dee: [640, -320],
-      'Orders DB': [360, 320],
-      Ledger: [540, 320],
-      'Stock DB': [720, 320],
+      Gateway: [180, 0],
+      Orders: [400, 0],
+      Payments: [620, -80],
+      Notify: [840, -80],
+      Stock: [620, 80],
+      Ana: [40, -320],
+      Ben: [220, -320],
+      Cy: [400, -320],
+      Dee: [620, -320],
+      'Orders DB': [440, 320],
+      Ledger: [620, 320],
+      'Stock DB': [800, 320],
     })
-    // Two people share the gateway, so neither stands straight over it.
-    expect(off(doc, [['Ana', 'Gateway'], ['Ben', 'Gateway'], ['Cy', 'Orders'], ['Dee', 'Payments']])).toEqual([-100, 80, 60, 40])
+    // Ana and Ben share the gateway: they stand side by side and move aside together, only as far as Cy needs.
+    expect(off(doc, [['Ana', 'Gateway'], ['Ben', 'Gateway'], ['Cy', 'Orders'], ['Dee', 'Payments']])).toEqual([-140, 40, 0, 0])
+    // Payments and Stock stand at one place along the flow, so one store alone can stand under them: the ledger.
+    // The store of two services stands between them, and the store of Stock one place beside the ledger.
+    expect(off(doc, [['Orders DB', 'Orders'], ['Orders DB', 'Stock'], ['Ledger', 'Payments'], ['Stock DB', 'Stock']])).toEqual([40, -180, 0, 180])
+    expect(rows(doc, PEOPLE.slice(0, 4))).toBe(1)
+    expect(rows(doc, ['Orders DB', 'Ledger', 'Stock DB'])).toBe(1)
+    // The same when the flow runs down.
+    const down = arranged(made('three-layers'), { direction: 'down' })
+    expect(off(down, [['Cy', 'Orders'], ['Dee', 'Payments'], ['Ledger', 'Payments']], 'z')).toEqual([0, 0, 0])
+  })
+
+  it('moves people who share a service aside together for a neighbour with a service of their own', () => {
+    const sharing = ['Ana', 'Ben', 'Cy']
+    const doc = arranged(
+      createFromOps('Shared', [
+        { op: 'addLayer', name: 'People' },
+        { op: 'addLayer', name: 'Services', where: 'below' },
+        { op: 'addShape', concept: 'service', label: 'Gateway', layer: 'Services' },
+        { op: 'addShape', concept: 'service', label: 'Orders', layer: 'Services' },
+        { op: 'connect', from: 'Gateway', to: 'Orders' },
+        ...[...sharing, 'Dee'].map((label): Op => ({ op: 'addShape', concept: 'person', label, layer: 'People' })),
+        ...sharing.map((label): Op => ({ op: 'connect', from: label, to: 'Gateway' })),
+        { op: 'connect', from: 'Dee', to: 'Orders' },
+      ]).doc,
+    )
+    // Dee stands straight over Orders; the three who share the gateway stand side by side, moved over for Dee.
+    expect(off(doc, [['Ana', 'Gateway'], ['Ben', 'Gateway'], ['Cy', 'Gateway'], ['Dee', 'Orders']])).toEqual([-320, -140, 40, 0])
+    expect(rows(doc, [...sharing, 'Dee'])).toBe(1)
+  })
+
+  it('sets people who all share one step around it as before, with nobody beside them to make room for', () => {
+    const around = (count: number): number[] => {
+      const people = PEOPLE.slice(0, count)
+      const doc = arranged(
+        createFromOps('Around', [
+          ...chainUnderPeople(2),
+          ...people.map((label): Op => ({ op: 'addShape', concept: 'person', label, layer: 'People' })),
+          ...people.map((label): Op => ({ op: 'connect', from: label, to: 'Step 1' })),
+        ]).doc,
+      )
+      return off(doc, people.map((label) => [label, 'Step 1']))
+    }
+    expect(around(4)).toEqual([-280, -100, 80, 260])
+    expect(around(5)).toEqual([-360, -180, 0, 180, 360])
   })
 
   it.each(DRAWINGS)('gives the same places every time, moves nothing when arranged again and lays nothing on anything: %s', (name) => {
@@ -249,7 +292,7 @@ describe('each shape over its own partner, only where that leaves no more to fix
   it('keeps the flow of a following layer where nobody counts what the layout leaves', () => {
     const doc = made('tied-people')
     layoutDiagram(doc, { layerIds: doc.layers.map((layer) => layer.id), grid: doc.settings.gridSize })
-    expect(off(doc, overSteps(5))).toEqual([580, -60, -120, 40, -380])
+    expect(off(doc, overSteps(5))).toEqual([540, -100, -160, 0, -420])
   })
 
   it.each(SAMPLES.map((sample) => sample.id))('leaves no more to fix by hand than keeping the flow of a following layer does: %s', (id) => {

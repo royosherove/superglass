@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { compact, flag, joinNegativeValues, keyValues, list, number, oneOf, point, readOps, size, text } from './args'
 import type { Parsed } from './args'
 import { EXIT, UsageError } from './errors'
@@ -92,6 +92,50 @@ describe('keyValues', () => {
   it('refuses a pair with no key', () => {
     expect(() => keyValues(['novalue'])).toThrow(/--option takes key=value/)
     expect(() => keyValues(['=3'])).toThrow(UsageError)
+  })
+
+  /** A made name that no code reads: each row asks a new empty object for it, and it is taken off every object after each row. */
+  const MADE = 'madeForTheseRows'
+  const ofEveryObject = (): unknown => ({} as Record<string, unknown>)[MADE]
+  afterEach(() => {
+    delete (Object.prototype as Record<string, unknown>)[MADE]
+  })
+
+  it.each([
+    [`__proto__.${MADE}=1`, '__proto__'],
+    [`a.__proto__.${MADE}=1`, '__proto__'],
+    [`constructor.prototype.${MADE}=1`, 'constructor'],
+    [`a.prototype.${MADE}=1`, 'prototype'],
+    ['a.constructor=1', 'constructor'],
+    ['__proto__=1', '__proto__'],
+    [`__proto__={"${MADE}":1}`, '__proto__'],
+  ])('refuses the key of %s: no part of a key is named %s', (pair, part) => {
+    let said: unknown
+    try {
+      keyValues(['duration=4', pair])
+    } catch (error) {
+      said = error
+    }
+    expect(said).toBeInstanceOf(UsageError)
+    expect((said as UsageError).message).toBe(`--option takes no key named "${part}"; got ${JSON.stringify(pair)}.`)
+    expect(ofEveryObject()).toBeUndefined()
+  })
+
+  it('names the option it was handed in the sentence', () => {
+    expect(() => keyValues([`__proto__.${MADE}=1`], '--answer')).toThrow(`--answer takes no key named "__proto__"; got "__proto__.${MADE}=1".`)
+    expect(ofEveryObject()).toBeUndefined()
+  })
+
+  it('reads every other name as a key of the answer itself: toString, hasOwnProperty, a longer word that holds one of the three names, other capitals', () => {
+    const read = keyValues(['toString=1', `hasOwnProperty.${MADE}=1`, 'prototypes=2', 'Constructor=3', 'my__proto__=4'])
+    expect(Object.entries(read)).toEqual([
+      ['toString', 1],
+      ['hasOwnProperty', { [MADE]: 1 }],
+      ['prototypes', 2],
+      ['Constructor', 3],
+      ['my__proto__', 4],
+    ])
+    expect(ofEveryObject()).toBeUndefined()
   })
 })
 

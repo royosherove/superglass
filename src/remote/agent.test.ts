@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AgentApiError, createAgentClient, parseAgentEvent, parseChatList, parseChatRecord, parseFolderDialog, parseHarnessList } from './agent'
+import { MOST_FOLDER } from '../ui/agent/folderMemory'
+import { AgentApiError, createAgentClient, parseAgentEvent, parseChatList, parseChatRecord, parseFilePlaces, parseFolderDialog, parseHarnessList } from './agent'
 import type { AgentEvent, AgentStreamSignal, EventSourceLike } from './agent'
 
 /** A small fake of `/api`: answers by method and path, and remembers what was asked. */
@@ -606,5 +607,106 @@ describe('asking the server for the computer\'s folder dialog', () => {
     await vi.advanceTimersByTimeAsync(1)
     expect(givenUp).toBe(true)
     expect(await waiting).toMatchObject({ reason: 'no-server' })
+  })
+})
+
+describe('asking the server where files lie under a folder', () => {
+  const PLACES = 'POST /api/agent/file-places'
+  const FOLDER = '/Users/you/code/shop'
+  const page = { name: 'index.html', size: 1204, modified: 1_700_000_000_123 }
+  const photo = { name: 'photo.png', size: 88_000, modified: 1_700_000_000_456 }
+  const client = (answer: { status: number; body?: unknown } | 'network-error') => {
+    const server = fakeServer({ [PLACES]: () => answer })
+    return { server, asked: createAgentClient({ fetch: server.fetch }) }
+  }
+
+  it('posts the folder and each file by name, size and time, and reads a place for each in the order asked', async () => {
+    const { server, asked } = client({ status: 200, body: { files: [{ place: 'site/index.html' }, { place: null, look: 'whole' }] } })
+    expect(await asked.filePlaces(FOLDER, [page, photo])).toEqual({ search: 'done', files: [{ place: 'site/index.html' }, { place: null, whole: true }] })
+    expect(server.calls).toEqual([{ method: 'POST', path: '/api/agent/file-places', body: { folder: FOLDER, files: [page, photo] } }])
+  })
+
+  it('names the agent only where one is chosen', async () => {
+    const { server, asked } = client({ status: 200, body: { files: [] } })
+    await asked.filePlaces(FOLDER, [page], 'claude-code')
+    expect(server.calls[0].body).toEqual({ folder: FOLDER, files: [page], harness: 'claude-code' })
+  })
+
+  it('takes what is neither a place nor a plain "not found in the whole folder" for not found in a part of it', () => {
+    const part = { place: null, whole: false }
+    expect(parseFilePlaces({ files: [{ place: null, look: 'part' }, { place: null }, { place: 7 }, { place: '' }, { look: 'whole' }, 'site/index.html', null] }, 7)).toEqual(Array.from({ length: 7 }, () => part))
+    expect(parseFilePlaces({ files: [{ place: 'a.txt' }] }, 2)).toEqual([{ place: 'a.txt' }, part])
+    expect(parseFilePlaces({ files: [{ place: 'a.txt' }, { place: 'b.txt' }] }, 1)).toEqual([{ place: 'a.txt' }])
+    expect(parseFilePlaces(null, 1)).toEqual([part])
+    expect(parseFilePlaces({ files: 'a.txt' }, 1)).toEqual([part])
+  })
+
+  describe('a place is taken only where it is a path down from the folder', () => {
+    const part = { place: null, whole: false }
+    const read = (place: string) => parseFilePlaces({ files: [{ place }] }, 1)[0]
+
+    it.each([
+      ['a name alone', 'index.html'],
+      ['folders down, parted as on a Mac or Linux', 'site/pages/index.html'],
+      ['folders down, parted as on Windows', 'site\\pages\\index.html'],
+      ['names that begin or end with dots', '...hidden/a..b/c...txt'],
+      ['a name that begins with a dot', '.config/.htaccess'],
+      ['a blank and an accent in either spelling', 'my site/caf\u00e9/cafe\u0301.txt'],
+      ['a joined emoji', 'photos/\u{1f468}\u200d\u{1f469}\u200d\u{1f467}\ufe0f.png'],
+      ['the longest path that the page sends', 'x'.repeat(MOST_FOLDER)],
+    ])('takes %s', (_what, place) => {
+      expect(read(place)).toEqual({ place })
+    })
+
+    it.each([
+      ['a step up at the head', '../secret.txt'],
+      ['a step up on the way', 'site/../../secret.txt'],
+      ['a step up at the end', 'site/..'],
+      ['a step up alone', '..'],
+      ['a step up between backslashes', 'site\\..\\..\\secret.txt'],
+      ['a whole path', '/etc/passwd'],
+      ['a whole path of Windows', 'C:\\Users\\you\\secret.txt'],
+      ['a drive with a slash', 'c:/Users/you/secret.txt'],
+      ['a drive alone', 'C:secret.txt'],
+      ['a backslash at the head', '\\secret.txt'],
+      ['a share of another computer', '\\\\server\\share\\secret.txt'],
+      ['a mark that a terminal obeys', 'esc\u001b[31mred/under.html'],
+      ['a break of the line', 'site\nindex.html'],
+      ['a tab', 'site\tindex.html'],
+      ['a NUL', 'site\u0000index.html'],
+      ['a DEL', 'site\u007findex.html'],
+      ['a control of the second set', 'site\u0085index.html'],
+      ['a separator of lines', 'site\u2028index.html'],
+      ['a mark that turns the direction', 'site/\u202elmth.xedni'],
+      ['an isolate', 'site/\u2066index.html'],
+      ['a space of no width', 'site/in\u200bdex.html'],
+      ['a soft hyphen', 'site/in\u00addex.html'],
+      ['a tag', 'site/index\u{e0041}.html'],
+      ['one more than the longest path', 'x'.repeat(MOST_FOLDER + 1)],
+      ['100,000 letters', 'x'.repeat(100_000)],
+    ])('takes %s for not found in a part of the folder', (_what, place) => {
+      expect(read(place)).toEqual(part)
+    })
+
+    it('asks each place by itself: one that is not taken leaves the others as they are', () => {
+      expect(parseFilePlaces({ files: [{ place: 'a.txt' }, { place: '../b.txt' }, { place: null, look: 'whole' }, { place: 'c/d.txt' }] }, 4)).toEqual([{ place: 'a.txt' }, part, { place: null, whole: true }, { place: 'c/d.txt' }])
+      // Asked twice over: the answer does not hang on what an earlier place left behind in a pattern.
+      expect([read('site/\u202ex'), read('site/x'), read('site/\u202ex'), read('site/x')]).toEqual([part, { place: 'site/x' }, part, { place: 'site/x' }])
+    })
+  })
+
+  it('says of a server of before the search that it has none, and throws nothing', async () => {
+    const { asked } = client({ status: 404, body: { error: 'There is no POST /api/agent/file-places. See docs/agent.md for the endpoints.' } })
+    expect(await asked.filePlaces(FOLDER, [page])).toEqual({ search: 'none' })
+  })
+
+  it('throws the server\'s own sentence with its code where the folder is refused, and as busy where another search runs', async () => {
+    const wide = `"${FOLDER}" is your home folder. Choose the folder of one project.`
+    const refused = client({ status: 403, body: { error: wide, code: 'folder-too-wide' } }).asked
+    expect(await refused.filePlaces(FOLDER, [page]).catch((e: unknown) => e)).toMatchObject({ reason: 'refused', message: wide, code: 'folder-too-wide', status: 403 })
+    const runs = 'Another search for files is running. Ask again when it has ended.'
+    const busy = client({ status: 409, body: { error: runs, code: 'file-places-busy' } }).asked
+    expect(await busy.filePlaces(FOLDER, [page]).catch((e: unknown) => e)).toMatchObject({ reason: 'busy', message: runs, code: null })
+    expect(await client('network-error').asked.filePlaces(FOLDER, [page]).catch((e: unknown) => e)).toMatchObject({ reason: 'no-server' })
   })
 })
