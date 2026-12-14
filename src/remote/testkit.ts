@@ -131,6 +131,18 @@ export function workspace(diagrams: Record<string, ArchDocument> = {}) {
   return server
 }
 
+/**
+ * A request that is never answered, as one that waits in a browser with no free connection: it ends only when its
+ * own signal ends it, and then fails as a request that the page ended fails.
+ */
+export function neverAnswered(init: RequestInit | undefined): Promise<Response> {
+  return new Promise((_, reject) => {
+    const ended = (): void => reject(init?.signal?.reason)
+    if (init?.signal?.aborted) ended()
+    else init?.signal?.addEventListener('abort', ended)
+  })
+}
+
 /** Long enough for an edit that waits to be sent, were there one, and for the browser's own keeping to write. */
 export const thingsSettle = (): Promise<unknown> => vi.advanceTimersByTimeAsync(5000)
 /** A moment in which requests are asked and those that are not held back are answered. */

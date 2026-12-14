@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { APIRequestContext, BrowserContext, Page } from '@playwright/test'
 import { WAITING_FOR_SERVER, waitingHint } from '../src/api/connect.ts'
 import { isHealthName } from '../src/api/wire.mjs'
+import { NAME } from '../src/name.mjs'
 import { nodeCount, openApp, stageCentre } from './helpers.ts'
 
 /*
@@ -177,66 +178,81 @@ for (const { where, shell } of INTERFACES) {
 }
 
 /*
- * A trial, written down and not judged: what becomes of an edit that is made while the browser has no free
- * connection, when its tab is then closed. The page's save waits in the browser as the chat's question does. What
- * the case holds is that the edit was made and that the file did not have it while the six were held; what the
- * file holds after the tab was closed is said in the run's report (the annotation "unsaved work") and decides
- * nothing here.
+ * An edit that is made while the browser has no free connection. Its save waits in the browser as the chat's
+ * question does. The tab stops waiting for it after eight seconds, says that the diagram could not be saved, and
+ * sends the diagram again every three seconds, so the save goes through by itself once a connection is free. A tab
+ * that is closed while its save waits sends the diagram once more as it goes.
  */
-test('a trial: an edit made while the six connections are held, and its tab then closed: what the workspace file holds is written down', async ({ page, context, request }, testInfo) => {
+
+/** The edit, as a person makes it: "/" finds a shape by its name, Enter takes it in hand, a click lays it down. */
+async function addsAShape(page: Page): Promise<void> {
+  await page.keyboard.press('/')
+  await page.keyboard.type('service')
+  await expect(page.locator('[role="dialog"] [role="option"][aria-selected="true"]')).toBeVisible()
+  await page.keyboard.press('Enter')
+  const centre = await stageCentre(page)
+  await page.mouse.click(centre.x, centre.y)
+  await expect.poll(() => nodeCount(page)).toBe(1)
+  await page.keyboard.press('Escape')
+}
+
+/** The words of where the diagram is kept, as the interface says them: on the top bar, or at the foot of the simple interface. */
+async function keptSays(page: Page, shell: string, words: string, timeout = 5000): Promise<void> {
+  if (shell) await expect(page.locator('[data-testid="lean-foot"] .lean-foot__kept')).toContainText(words, { timeout })
+  else await expect(page.locator('.chrome-keeping')).toHaveAttribute('aria-label', new RegExp(`^${words}`), { timeout })
+}
+
+const KEEPS_TRYING = `This diagram could not be saved to the workspace. ${NAME.display} keeps trying.`
+
+for (const { where, shell } of INTERFACES) {
+  test(`${where}: an edit made while the browser's six connections are held is said to be saving, then not saved, and is saved by itself, with no press, once a tab is closed`, async ({ page, context, request }) => {
+    test.skip(!(await serverIsBehind(request)), NO_SERVER_BEHIND)
+    const id = await make(request, `Saved late ${tag()}`)
+    try {
+      const errors = await openLinked(page, id, shell)
+      const other = await holdFive(context)
+      await holdsThePremise(page, request)
+
+      await page.bringToFront()
+      await addsAShape(page)
+      await keptSays(page, shell, 'Saving to the workspace')
+      expect(await shapesInFile(request, id), 'the file does not have the edit while the six are held').toBe(0)
+
+      // The tab stops waiting for its save and says so.
+      await keptSays(page, shell, 'Could not save to the workspace', 15_000)
+      await expect(page.getByText(KEEPS_TRYING).first()).toBeVisible()
+      expect(await shapesInFile(request, id)).toBe(0)
+
+      // Page B is closed: the next try goes through. Nothing is pressed.
+      await other.close()
+      await keptSays(page, shell, 'Saved to the workspace', 20_000)
+      await expect.poll(() => shapesInFile(request, id)).toBe(1)
+      expect(errors).toEqual([])
+    } finally {
+      await request.delete(`/api/diagrams/${id}`).catch(() => null)
+    }
+  })
+}
+
+test('an edit made while the six connections are held, and its tab then closed while its save waits: the workspace file has the edit', async ({ page, context, request }) => {
   test.skip(!(await serverIsBehind(request)), NO_SERVER_BEHIND)
-  const id = await make(request, `Unsaved ${tag()}`)
+  const id = await make(request, `Closed while saving ${tag()}`)
   try {
     await openLinked(page, id)
     const other = await holdFive(context)
     await holdsThePremise(page, request)
 
-    // The edit, as a person makes it: "/" finds a shape by its name, Enter takes it in hand, a click lays it down.
     await page.bringToFront()
-    await page.keyboard.press('/')
-    await page.keyboard.type('service')
-    await expect(page.locator('[role="dialog"] [role="option"][aria-selected="true"]')).toBeVisible()
-    await page.keyboard.press('Enter')
-    const centre = await stageCentre(page)
-    await page.mouse.click(centre.x, centre.y)
-    await expect.poll(() => nodeCount(page)).toBe(1)
-    await page.keyboard.press('Escape')
-
-    // While the six are held the save cannot leave the browser: the page says that it is saving, the file has no shape.
-    await page.waitForTimeout(3000)
-    const saving = (await page.evaluate(() => window.__app.remote.useRemote.getState().state)) as string
+    await addsAShape(page)
+    // The save has left the page and waits in the browser.
+    await page.waitForFunction(() => window.__app.remote.useRemote.getState().state === 'saving')
     expect(await shapesInFile(request, id), 'the file does not have the edit while the six are held').toBe(0)
 
     // The tab is closed as a person closes it: what the page does at leaving is run, and a question of the browser is answered "leave".
-    let asked: string | null = null
-    page.on('dialog', (dialog) => {
-      asked = `${dialog.type()}: ${dialog.message()}`
-      void dialog.accept()
-    })
-    const closed = new Promise<void>((resolve) => page.once('close', () => resolve()))
+    page.on('dialog', (dialog) => void dialog.accept())
     await page.close({ runBeforeUnload: true })
-    await Promise.race([closed, new Promise((resolve) => setTimeout(resolve, 8000))])
-    await new Promise((resolve) => setTimeout(resolve, 5000))
-    const afterTab = await shapesInFile(request, id)
+    await expect.poll(() => shapesInFile(request, id), { timeout: 10_000 }).toBe(1)
     await other.close()
-    await new Promise((resolve) => setTimeout(resolve, 3000))
-    const afterAll = await shapesInFile(request, id)
-
-    // A tab opened anew on the diagram: what a person finds when they come back to it.
-    const anew = await context.newPage()
-    await openLinked(anew, id)
-    const found = await nodeCount(anew)
-
-    const said = [
-      `While the six were held the page said "${saving}" of its save.`,
-      asked === null ? 'The browser asked nothing as the tab was closed.' : `As the tab was closed the browser asked "${asked}".`,
-      `Five seconds after the tab was closed the workspace file held ${afterTab} of the 1 shape that was added; with every other page closed too, ${afterAll}.`,
-      `A tab opened anew on the diagram shows ${found}.`,
-      afterAll === 1 && found === 1 ? 'The file has the edit.' : 'The file does not have the edit.',
-    ].join(' ')
-    testInfo.annotations.push({ type: 'unsaved work', description: said })
-    console.log(`unsaved work: ${said}`)
-    expect(page.isClosed()).toBe(true)
   } finally {
     await request.delete(`/api/diagrams/${id}`).catch(() => null)
   }

@@ -59,6 +59,8 @@ import { onViewRest, viewMayMove, viewSettled } from './viewReach'
 const SAVE_DELAY_MS = 600
 /** How long a failed save waits before it is tried again. */
 const RETRY_DELAY_MS = 3000
+/** How long a save, or a look at the file, may wait for its answer before the tab stops waiting for it and asks again: room for a large diagram on a slow disk, and soon enough that the words of where the diagram is kept are true. */
+const ANSWER_MS = 8000
 /** At most one "Updated by…" toast in this long: an agent at work sends many changes. */
 const TOAST_GAP_MS = 4000
 const PROBE_TIMEOUT_MS = 2500
@@ -308,8 +310,35 @@ async function errorOf(response: Response): Promise<string> {
   return `The server answered ${response.status}.`
 }
 
+/** A request of the diagram's file that the tab stopped waiting for: nothing is known of whether the file took a save, or of whether the server runs. */
+class Waited extends Error {}
+
+/**
+ * One request of the diagram's file, with its answer whole. It has ANSWER_MS for that: then `ends` ends it, as it
+ * does when it is told so earlier, and the request is `Waited`. One that failed by itself fails as it did. The
+ * clock is cleared once the request has ended, however it ends. A `patient` request has no clock: nothing
+ * comes after it that would ask again, so it has as long as its answer takes.
+ */
+async function answered(request: (signal: AbortSignal) => Promise<Response>, ends = new AbortController(), patient = false): Promise<Response> {
+  const bound = patient ? undefined : setTimeout(() => ends.abort(), ANSWER_MS)
+  try {
+    const response = await request(ends.signal)
+    // An answer that began and was cut off is no answer: all of it is waited for before the clock is cleared.
+    await response.clone().arrayBuffer()
+    return response
+  } catch (error) {
+    // A request that the page ended never fails as one that found no server does.
+    throw ends.signal.aborted && !(error instanceof TypeError) ? new Waited() : error
+  } finally {
+    clearTimeout(bound)
+  }
+}
+
 /** A save that the workspace answered with a refusal of its own (a status from 400 to 499): its message is the workspace's sentence. */
 class SaveRefused extends Error {}
+
+/** Why a save that waits is ended as the page goes away, where it is not ended by its eight seconds. */
+const PAGE_LEAVES = 'the page leaves'
 
 /** What the tab says first of a save that did not go through. */
 const NOT_SAVED = 'This diagram could not be saved to the workspace.'
@@ -365,6 +394,8 @@ class Session {
   /** True while this session itself puts a document on the stage. */
   private applying = false
   private saving = false
+  /** Ends the save that waits for its answer; null while none waits, and while the one that waits was sent as the page left. */
+  private waits: AbortController | null = null
   /**
    * True from a save that ended without the workspace saying what the file holds (no answer, a failure on the
    * server, an answer that cannot be read, a file that has moved on or is gone), and from one that the file's
@@ -833,10 +864,16 @@ class Session {
     const onHidden = (): void => {
       if (document.visibilityState === 'hidden') flush()
     }
-    window.addEventListener('pagehide', flush)
+    // The page goes away with a save still waiting for its answer: that save is ended, and the diagram goes out
+    // once more as the page leaves (`save`). A tab that is only hidden lives on: its save is left to its eight seconds.
+    const leave = (): void => {
+      if (this.waits) this.waits.abort(PAGE_LEAVES)
+      else flush()
+    }
+    window.addEventListener('pagehide', leave)
     document.addEventListener('visibilitychange', onHidden)
     this.stops.push(
-      () => window.removeEventListener('pagehide', flush),
+      () => window.removeEventListener('pagehide', leave),
       () => document.removeEventListener('visibilitychange', onHidden),
     )
   }
@@ -951,12 +988,15 @@ class Session {
   /**
    * The diagram is leaving the stage for another one (New, Open, an example) with something of the person's
    * that had not been sent yet: it goes to the file now, before the tab lets go. `doc` is the diagram as the
-   * stage held it last. Sent once: there is no stage left to bring a newer version to, so when the file has
-   * moved on meanwhile the person is told, and "Reopen previous diagram" still has their work. Once the file
-   * holds the diagram as it left the stage, persistence is told (`workspaceHolds`): what it kept of the diagram
-   * meanwhile is no work that was never saved.
+   * stage held it last. Sent once, with as long as its answer takes: there is no stage left to bring a newer
+   * version to, so when the file has moved on meanwhile the person is told, and "Reopen previous diagram" still
+   * has their work. Once the file holds the diagram as it left the stage, persistence is told
+   * (`workspaceHolds`): what it kept of the diagram meanwhile is no work that was never saved.
+   *
+   * @param putAway the diagram is put away as it leaves, among the recent diagrams: a change that the file does
+   *   not take is said to be kept only then
    */
-  sendLast(doc: ArchDocument): void {
+  sendLast(doc: ArchDocument, putAway = true): void {
     // Shapes that were still on their way are sent where they were going.
     const glide = this.glide
     const last = glide ? (settled({ doc, past: [], future: [] }, glide.frame, glide.target, glide.ids, glide.older)?.doc ?? doc) : doc
@@ -970,22 +1010,29 @@ class Session {
       // A save that is under way ends first: its answer carries the revision this one must name.
       while (this.saving) await new Promise((resolve) => setTimeout(resolve, SAVE_POLL_MS))
       if (this.fileHolds(last)) return
-      const response = await fetch(address(this.id), {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'If-Match': `"${this.revision}"`, ...headersSaying({ client: this.name }) },
-        body,
-        // The page may be on its way out as well (a link followed); see `save`.
-        keepalive: Object.keys(last.nodes).length < 50,
-      })
+      // The page may be on its way out as well (a link followed); see `save`. No save follows this one, so the
+      // tab does not stop waiting for it: in a browser with no free connection it leaves when one is free.
+      const response = await this.send(body, Object.keys(last.nodes).length < 50, undefined, true)
       if (!response.ok) throw new Error(await errorOf(response))
     }
     send().then(
       () => workspaceHolds(this.id, doc),
       (error: unknown) => {
         console.error(`Saving the last change to "${this.id}" to the workspace failed`, error)
-        notify(`Your last change to "${this.id}" was not saved to the workspace. The diagram is kept: File, Reopen previous.`, 'error')
+        const kept = putAway ? ' The diagram is kept: File, Reopen previous.' : ''
+        notify(`Your last change to "${this.id}" was not saved to the workspace.${kept}`, 'error')
       },
     )
+  }
+
+  /**
+   * Sends a drawing to the file of this diagram, naming the version that the link stands on, and hands back the
+   * answer once all of it has arrived, or fails as `Waited` (`answered`). The last send of a diagram that leaves
+   * the stage is `patient`: it has as long as its answer takes.
+   */
+  private send(body: string, keepalive: boolean, ends?: AbortController, patient = false): Promise<Response> {
+    const headers = { 'Content-Type': 'application/json', 'If-Match': `"${this.revision}"`, ...headersSaying({ client: this.name }) }
+    return answered((signal) => fetch(address(this.id), { method: 'PUT', headers, body, keepalive, signal }), ends, patient)
   }
 
   private async save(leaving: boolean): Promise<void> {
@@ -1030,16 +1077,15 @@ class Session {
       return
     }
     this.saving = true
-    // While a refusal stands, a try by the clock says nothing: the words of the state stay as they are.
-    if (this.refused === null) this.status('saving')
+    // After a save that did not go through, a try by the clock says nothing: the words of the state stay as
+    // they are until a save is answered or the person changes the drawing.
+    if (this.said !== 'error') this.status('saving')
+    // A save that goes out as the page leaves is not ended by the page leaving once more.
+    const ends = new AbortController()
+    this.waits = leaving ? null : ends
     try {
-      const response = await fetch(address(this.id), {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'If-Match': `"${this.revision}"`, ...headersSaying({ client: this.name }) },
-        body: serializeDocument(flattenToRoot(doc), { compact: true }),
-        // Lets a small diagram finish saving while the tab closes; browsers refuse large bodies this way.
-        keepalive: leaving && Object.keys(doc.nodes).length < 50,
-      })
+      // Lets a small diagram finish saving while the tab closes; browsers refuse large bodies this way.
+      const response = await this.send(serializeDocument(flattenToRoot(doc), { compact: true }), leaving && Object.keys(doc.nodes).length < 50, ends)
       if (response.status === 409) {
         // The file has moved on: what it holds is not known here until its version is on the stage.
         this.unanswered = true
@@ -1090,9 +1136,13 @@ class Session {
       else this.unanswered = true
       // Nothing is tried again once the tab has let go; what was not sent is `sendLast`'s to send or to report.
       if (this.stopped) return
+      // The page left while this save waited: the diagram goes out once more at once, and that save says what comes of it.
+      if (error instanceof Waited && ends.signal.reason === PAGE_LEAVES) return void queueMicrotask(() => void this.save(true))
       const refused = error instanceof SaveRefused ? error.message : null
       this.status('error', refused)
-      const says = refused === null ? `${NOT_SAVED} ${NAME.display} keeps trying; check that the server is still running.` : refusedSays(refused)
+      // A save that the tab stopped waiting for says nothing of the server: it may well run.
+      const trying = `${NOT_SAVED} ${NAME.display} keeps trying${error instanceof Waited ? '.' : '; check that the server is still running.'}`
+      const says = refused === null ? trying : refusedSays(refused)
       if (this.toldOfFailure.at(-1) !== says) {
         this.toldOfFailure.push(says)
         notify(says, 'error')
@@ -1100,6 +1150,7 @@ class Session {
       this.schedule(RETRY_DELAY_MS)
     } finally {
       this.saving = false
+      this.waits = null
     }
   }
 
@@ -1107,8 +1158,9 @@ class Session {
    * Loads the server's copy onto the stage, replacing edits that were not saved yet.
    * @param by who changed it (for the quiet toast), or null when nobody is to be named
    * @param message said instead of the "Updated by…" toast
+   * @param second this look follows one that the tab stopped waiting for: where it gets no answer either, the file is not asked again
    */
-  private reload(by: string | null, message?: string): Promise<void> {
+  private reload(by: string | null, message?: string, second = false): Promise<void> {
     if (this.reloading) {
       // One more change arrived while fetching: fetch again afterwards.
       this.stale = true
@@ -1122,7 +1174,7 @@ class Session {
           this.stale = false
           if (this.timer !== null) clearTimeout(this.timer)
           this.timer = null
-          const response = await fetch(address(this.id), { cache: 'no-store' })
+          const response = await answered((signal) => fetch(address(this.id), { cache: 'no-store', signal }))
           if (response.status === 404) {
             this.detach(`"${this.id}" is no longer in the workspace. It stays open here.`)
             return
@@ -1136,8 +1188,9 @@ class Session {
           if (this.stale) continue
           if (revision === this.revision && message === undefined && this.repairedAt !== revision) {
             // The stage already stands on this version (it was put there while this was asked for again).
-            // Whatever of the person's is still waiting to be sent goes out as it would have.
-            if (!this.fileHolds(useDoc.getState().doc)) this.schedule(SAVE_DELAY_MS)
+            // Whatever of the person's is still waiting to be sent goes out as it would have. After a look that
+            // got no answer the link is asked in any case: it says that the diagram is saved where nothing is left to send.
+            if (second || !this.fileHolds(useDoc.getState().doc)) this.schedule(SAVE_DELAY_MS)
             // Nothing of others' is left to show: a later save of this tab's own is not told as theirs.
             this.outside = null
             continue
@@ -1161,6 +1214,12 @@ class Session {
       } catch (error) {
         console.error(`Loading "${this.id}" from the workspace failed`, error)
         this.status('error')
+        // A look that the tab stopped waiting for is asked once more a moment later, and not again where that
+        // one gets no answer either. No look is under way meanwhile, so a save of the person's goes out.
+        if (error instanceof Waited && !second)
+          setTimeout(() => {
+            if (!this.stopped) void this.reload(by, message, true)
+          }, RETRY_DELAY_MS)
       } finally {
         this.reloading = null
       }
@@ -1312,7 +1371,8 @@ async function open(id: string, asked: Asked, keep = false, leaving?: () => void
   // tab lets go (`detach`): the autosaved diagram must neither be overwritten by this one nor come back in its place.
   pausePersistence()
   // An edit of the diagram this tab is linked to that still waits goes to its file first, as before New and Open.
-  session?.sendLast(useDoc.getState().doc)
+  // Whoever asked for this open puts that diagram away as it leaves (`leaving`); with nobody to, nothing is said to be kept.
+  session?.sendLast(useDoc.getState().doc, leaving !== undefined)
   leaving?.()
   // From here on File, Recent diagrams lists this diagram, and persistence can have the tab let go of it: a
   // copy the browser kept of it is no edit to send to its file.

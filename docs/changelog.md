@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A diagram in the workspace keeps saving when a save gets no answer: Superglass stops waiting after eight seconds
+  and tries again three seconds later, with your latest changes, until a save goes through.
 - An agent can group shapes and ungroup them: the operations `groupShapes` and `ungroupShapes`, by
   `superglass apply` and the tool `apply_ops`. The outline says which group a shape is in.
 - Phases now show in the Basic interface too. A drawing with phases has the window Phases at the top: press a

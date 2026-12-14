@@ -713,6 +713,20 @@ describe('a workspace diagram that is left before its last change was sent', () 
     expect(rowsOfAlpha()).toEqual(THE_WORKSPACES_ROW_ALONE)
   })
 
+  it.each<[string, () => Promise<unknown>, boolean]>([
+    ['a row of the list, which puts the diagram away as it leaves', () => choose('beta line'), true],
+    ['the link alone, which puts nothing away', () => openWorkspaceDiagram('beta'), false],
+  ])('says that the diagram is kept, when the workspace does not take the last change, only where the diagram was put away as it left the stage: left by %s', async (_door, leave, kept) => {
+    const server = await linkedToAlpha()
+    server.refuses = 'alpha'
+    edit('Drawn and not sent yet')
+    await leave()
+    await thingsSettle()
+    expect(useRemote.getState().documentId).toBe('beta')
+    expect(rowsOfAlpha().some((row) => row.startsWith('alpha line / not saved'))).toBe(kept)
+    expect(toasts.matching(/^Your last change/).map((toast) => toast.message)).toEqual([`Your last change to "alpha" was not saved to the workspace.${kept ? ' The diagram is kept: File, Reopen previous.' : ''}`])
+  })
+
   it.each([
     ['sent as the tab left', 0],
     ['already on its way as the tab left', 700],

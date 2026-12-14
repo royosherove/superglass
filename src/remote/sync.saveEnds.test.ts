@@ -12,7 +12,7 @@ import { stillOnStage, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { useRemote } from './status'
 import { disconnectFromWorkspace, openWorkspaceDiagram } from './sync'
-import { Stream, workspace } from './testkit'
+import { Stream, neverAnswered, workspace } from './testkit'
 
 /**
  * Every end of a save, against a step back to the drawing that the file was last known to hold.
@@ -63,6 +63,7 @@ const INSIDES = ['inside opened', 'inside left'] as const
 /** The sentences that the tab says in these places, each by a short name. */
 const SENTENCES: Record<string, string> = {
   TRYING: `This diagram could not be saved to the workspace. ${NAME.display} keeps trying; check that the server is still running.`,
+  WAITED: `This diagram could not be saved to the workspace. ${NAME.display} keeps trying.`,
   REFUSED: 'This diagram could not be saved to the workspace. Two files.',
   CHANGED: 'This diagram was changed elsewhere while you were editing, so the latest version was loaded. Your last change was not saved.',
   ANOTHER: 'This tab now shows another diagram, so it is no longer linked to "checkout" in the workspace. It is kept in this browser from here on.',
@@ -111,6 +112,8 @@ function within(few: string[], many: string[]): boolean {
  * sync.ts, rebase.ts and glide.ts in the place of today's); the row below holds today's link to each line of today.
  * With the diagram inside a shape opened or left after the step back, the link as it was then came in every place
  * to the line that it came to without, with room and without room: the row holds today's link to the same.
+ * The lines of a save that is never answered are today's alone: the tab ends that save after eight seconds and
+ * sends the diagram again, where the link as it was then waited for the answer without end.
  */
 const PLACES: Record<string, string | [then: string, today: string]> = {
   '200; under way; typed; stays': 'B:1 Storeys:2 / saved / - / Storeys / -',
@@ -257,18 +260,18 @@ const PLACES: Record<string, string | [then: string, today: string]> = {
   'dropped, the file took it; ended; Undo; stays': ['B:1 / saved / TRYING / B / -', 'B:1 Storeys:2 / saved / TRYING / Storeys / -'],
   'dropped, the file took it; ended; Undo; another diagram': ['B:1 / idle / TRYING ANOTHER / B / held', 'B:1 Storeys:2+ / idle / TRYING ANOTHER / Storeys / held'],
   'dropped, the file took it; ended; Undo; page left': ['B:1 | / saved / TRYING / B / -', 'B:1 Storeys:2+ | / saved / TRYING / Storeys / -'],
-  'never answered; under way; typed; stays': 'B:1 / unsaved / - / Storeys / -',
-  'never answered; under way; typed; another diagram': 'B:1 / idle / ANOTHER / Storeys / not held',
-  'never answered; under way; typed; page left': 'B:1 | / unsaved / - / Storeys / -',
-  'never answered; under way; Undo; stays': 'B:1 / unsaved / - / Storeys / -',
-  'never answered; under way; Undo; another diagram': ['B:1 / idle / ANOTHER / Storeys / held', 'B:1 / idle / ANOTHER / Storeys / not held'],
-  'never answered; under way; Undo; page left': 'B:1 | / unsaved / - / Storeys / -',
-  'never answered; ended; typed; stays': 'B:1 / unsaved / - / Storeys / -',
-  'never answered; ended; typed; another diagram': 'B:1 / idle / ANOTHER / Storeys / not held',
-  'never answered; ended; typed; page left': 'B:1 | / unsaved / - / Storeys / -',
-  'never answered; ended; Undo; stays': 'B:1 / unsaved / - / Storeys / -',
-  'never answered; ended; Undo; another diagram': ['B:1 / idle / ANOTHER / Storeys / held', 'B:1 / idle / ANOTHER / Storeys / not held'],
-  'never answered; ended; Undo; page left': 'B:1 | / unsaved / - / Storeys / -',
+  'never answered; under way; typed; stays': 'B:1 / error / WAITED / Storeys / -',
+  'never answered; under way; typed; another diagram': 'B:1 Storeys:1+ / idle / ANOTHER / Storeys / held',
+  'never answered; under way; typed; page left': 'B:1 | Storeys:1+ / saved / - / Storeys / -',
+  'never answered; under way; Undo; stays': 'B:1 / error / WAITED / Storeys / -',
+  'never answered; under way; Undo; another diagram': 'B:1 Storeys:1+ / idle / ANOTHER / Storeys / held',
+  'never answered; under way; Undo; page left': 'B:1 | Storeys:1+ / saved / - / Storeys / -',
+  'never answered; ended; typed; stays': 'B:1 B:1 Storeys:2 / saved / WAITED / Storeys / -',
+  'never answered; ended; typed; another diagram': 'B:1 B:1 Storeys:2+ / idle / WAITED ANOTHER KEPT / Storeys / held',
+  'never answered; ended; typed; page left': 'B:1 B:1 Storeys:2+ | / saved / WAITED / Storeys / -',
+  'never answered; ended; Undo; stays': 'B:1 B:1 Storeys:2 / saved / WAITED / Storeys / -',
+  'never answered; ended; Undo; another diagram': 'B:1 B:1 Storeys:2+ / idle / WAITED ANOTHER KEPT / Storeys / held',
+  'never answered; ended; Undo; page left': 'B:1 B:1 Storeys:2+ | / saved / WAITED / Storeys / -',
   '200, a body that is no JSON; under way; typed; stays': 'B:1 Storeys:2 / saved / TRYING / Storeys / -',
   '200, a body that is no JSON; under way; typed; another diagram': 'B:1 Storeys:1+ / idle / ANOTHER LAST / B / not held',
   '200, a body that is no JSON; under way; typed; page left': 'B:1 | Storeys:2 / saved / TRYING / Storeys / -',
@@ -378,7 +381,7 @@ describe('every end of a save, against a step back to the drawing that the file 
       if (ending.always === '404') return no(404, 'Not here.')
       if (ending.always === '422') return no(422, 'Two files.')
       if (kind === null) return ask(input, init)
-      if (kind === 'never') return new Promise<Response>(() => undefined)
+      if (kind === 'never') return neverAnswered(init)
       if (kind === 'dropped') throw new TypeError('Failed to fetch')
       if (kind === '404') return no(404, 'Not here.')
       if (kind === '422') return no(422, 'Two files.')
@@ -398,7 +401,7 @@ describe('every end of a save, against a step back to the drawing that the file 
     }
     useDoc.getState().renameDocument('B')
     await tick(FIRST_SAVE_MS)
-    // A save that is never answered has no end to wait for: half a minute passes instead.
+    // A save that is never answered is ended by the tab and sent again: half a minute passes, and the second one is answered.
     if (!underWay && ending.first === 'never') await tick(3 * TEN_SECONDS)
 
     if (room) layRoom(120)

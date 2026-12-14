@@ -18,13 +18,13 @@ const MODULE = 'src/api/wire.mjs'
 const SOURCE = /^(?:src|server|cli|mcp)\/.*\.[cm]?[jt]sx?$/
 const TEST = /\.test\.[cm]?[jt]sx?$/
 
-/** How often each of these files hands the one maker who asks: once for each request that it sends. */
+/** How often each of these files hands the one maker who asks: once for each place that sends a request. */
 const WHO_ASKS = {
   'cli/client.ts': 1,
   'src/extend/remote.ts': 1,
   'src/extend/workspace.ts': 1,
   'src/remote/files.ts': 2,
-  'src/remote/sync.ts': 4,
+  'src/remote/sync.ts': 3,
   'src/ui/agent/workspace.ts': 1,
   'src/ui/voice/server.ts': 1,
 }
@@ -62,7 +62,7 @@ describe('who writes what the server and its callers say to each other', () => {
     expect(SOURCES.filter(([file, text]) => typedSpellings(file, text).length > 0).map(([file]) => file)).toEqual([])
   })
 
-  it('eleven requests of the app say who asks, each through the one maker', () => {
+  it('ten places of the app that send a request say who asks, each through the one maker', () => {
     const asks = (text: string): number => text.split('headersSaying({ client:').length - 1
     expect(Object.fromEntries(SOURCES.filter(([, text]) => asks(text) > 0).map(([file, text]) => [file, asks(text)]))).toEqual(WHO_ASKS)
   })
