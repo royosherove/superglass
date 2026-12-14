@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Box } from '../factory/plateLayout'
 import { setTextBoxes, textBoxes } from '../factory/stageText'
-import { mix } from '../../model/colors'
 import { layOutNames, readAgainst } from './nameRules'
 import type { NameAsk, NameLayout, NamePlace, NameStage } from './nameRules'
 import drawing from './ShapeNames.tsx?raw'
@@ -110,15 +109,24 @@ describe('what the rim of a zone’s title is coloured as', () => {
     for (const place of places) expect(readAgainst({ rim: GROUND, floor: null }, place)).toBe(GROUND)
   })
 
-  it('the drawing makes a floor for a zone and for no other shape: the ground washed with the zone’s fill at the zone’s opacity', () => {
-    expect(drawing.match(/\n      floor: node\.kind === 'zone' \? mix\(background, node\.style\.fill, node\.style\.opacity\) : null,\n/g)).toHaveLength(1)
-    // A zone that is an outline alone has the ground for its floor.
-    expect(mix(GROUND, '#8a94a6', 0)).toBe(GROUND)
+  it('the drawing makes a floor for a zone and for no other shape: what lies under the zone washed with the zone’s fill at the zone’s opacity', () => {
+    expect(drawing.match(/\n  for \(const one of named\.values\(\)\) if \(one\.zone\) one\.against = titleAgainst\(doc, one\.node, ui\)\n/g)).toHaveLength(1)
+    expect(drawing.match(/titleAgainst\(/g)).toHaveLength(1)
+    // Every other name is read against what it was made with.
+    expect(drawing.match(/\n      against: \{ rim, floor: null \},\n/g)).toHaveLength(1)
+  })
+
+  it('the drawing asks what lies under the titles in the drawing in which the document or the sheets turn, and in no other', () => {
+    expect(drawing).toMatch(/\n    const under = surfacesKey\(ui\)\n    if \(madeFor\.current\.under !== under\) \{\n      readTitles\(namedRef\.current, doc, ui\)\n      madeFor\.current\.under = under\n    \}\n/)
+    expect(drawing.match(/readTitles\(/g)).toHaveLength(2)
+    // A document that turned is asked about anew, and a turn of the sheets asks for a drawing.
+    expect(drawing).toMatch(/madeFor\.current = \{ doc, links, handed: smallNamesEpoch\(\), fonts: fonts\.current, under: '' \}/)
+    expect(drawing).toMatch(/\n  const under = useUI\(surfacesKey\)\n  useEffect\(\(\) => \{\s*invalidate\(\)\s*\}, \[[^\]]*\bunder\b[^\]]*\]\)/)
   })
 
   it('the drawing makes the words of a name with it, and paints a name anew in the very drawing in which its place changes it', () => {
-    expect(drawing).toMatch(/\n        rim: readAgainst\(entry, entry\.shown\.put \? entry\.shown\.put\.place : entry\.place\),\n/)
-    expect(drawing).toMatch(/\n      const rim = readAgainst\(named, next\.put\.place\)\n      if \(named\.words && \(tie !== named\.tie \|\| lines !== named\.words\.lines \|\| rim !== named\.words\.rim\)\) \{\n/)
+    expect(drawing).toMatch(/\n        rim: readAgainst\(entry\.against, entry\.shown\.put \? entry\.shown\.put\.place : entry\.place\),\n/)
+    expect(drawing).toMatch(/\n      const rim = readAgainst\(named\.against, next\.put\.place\)\n      if \(named\.words && \(tie !== named\.tie \|\| lines !== named\.words\.lines \|\| rim !== named\.words\.rim\)\) \{\n/)
     expect(drawing).toMatch(/\n        named\.words = \{ \.\.\.named\.words, lines, rim, linkFrom: linkFrom\(named, lines\) \}\n/)
     expect(drawing.match(/readAgainst\(/g)).toHaveLength(2)
   })

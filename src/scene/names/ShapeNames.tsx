@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial, Vector3 } from 'three'
 import type { Camera, Group, Material, Object3D, WebGLRenderer } from 'three'
 import { connectorLook, playbackIsAnimating, stagePicture, stageTies, stationLook, stepShapes } from '../../factory'
-import { mix, resolveTextColor } from '../../model/colors'
+import { resolveTextColor } from '../../model/colors'
 import { nodeLabelPlacement } from '../../model/defaults'
 import { resolveNodeFactory } from '../../model/factory'
 import { nodeStandingHeight, rotateLocal } from '../../model/geometry'
@@ -36,6 +36,8 @@ import { fontVariant } from '../nodes/textFit'
 import { wheelTurnsMade } from '../stage/framings'
 import { framingIsAutomatic, stageBetweenSizes } from '../stage/Rig'
 import { nodeThroughSheets, nodeUnderFloor, pointUnderFloor } from '../stage/sheets/floorView'
+import { surfacesKey } from '../stage/sheets/surface'
+import type { SheetsUI } from '../stage/sheets/surface'
 import { wallClock } from '../stage/sheets/wallClock'
 import { useGraphicsEpoch } from '../stageSurface'
 import { NOTHING_SAID, noteLines, noteNamesUnder, smallName, smallNames, smallNamesEpoch, stackAsked } from './index'
@@ -50,6 +52,7 @@ import type { NameWords } from './namePaint'
 import { roomBeforeMark, titleLines } from './titleMark'
 import { atRest, awaitsSize, cameraTaken, captureIsClip, choiceSeen, forcedNames, isSmall, layOutNames, lineWidth, lingers, NAME_GONE, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NO_STAGE, nameDrawOrder, nameFades, nameGround, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, readAgainst, restsAsOpened, seenAcross, sizeWaited, stageRemembered, stepClock, stepName, whoseLine } from './nameRules'
 import type { ChoiceKept, NameAsk, NameClock, NameLayout, NamePlace, NameRank, NameShown, NameSign, NameSpot, NameStage, NameTie, Pt } from './nameRules'
+import { titleAgainst } from './standsOn'
 import { notesStoodOn, textAndNoteBoxes } from './textsAndNotes'
 import { drawnBaseY } from './travelling'
 
@@ -123,8 +126,11 @@ interface Named {
   italic: boolean
   ink: string
   rim: string
-  /** The floor of its zone, for the title of a zone: what it is read against where it stands in its zone. */
-  floor: string | null
+  /**
+   * What its rim is painted against on the stage as it is drawn (`readAgainst`): `rim` for every name but the
+   * title of a zone, which at its places in the zone is read against the floor of its zone (`titleAgainst`).
+   */
+  against: { rim: string; floor: string | null }
   ends: boolean
   zone: boolean
   degree: number
@@ -364,6 +370,8 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
     }
     const placement = nodeLabelPlacement(node)
     const lies = placement === 'below' ? 'under' : placement === 'corner' ? 'corner' : 'face'
+    // What the words are read against: the shape's fill for a name that belongs on its face, else the diagram's ground.
+    const rim = lies === 'face' ? node.style.fill : background
     // What it kept of its second block holds while that block is of the same kind: a link that comes or goes makes it another.
     const sameBlocks = was !== undefined && (was.link === null) === (link === null)
     named.set(node.id, {
@@ -375,9 +383,9 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
       bold: node.style.bold,
       italic: node.style.italic,
       ink: resolveTextColor(node, background),
-      // What the words are read against: the shape's fill for a name that belongs on its face, else the diagram's ground.
-      rim: lies === 'face' ? node.style.fill : background,
-      floor: node.kind === 'zone' ? mix(background, node.style.fill, node.style.opacity) : null,
+      rim,
+      // The title of a zone has a floor, laid over what the stage draws under its zone: said in each drawing in which that turns (`readTitles`).
+      against: { rim, floor: null },
       ends: endsWork(doc, node, starts),
       zone: node.kind === 'zone',
       degree: degree.get(node.id) ?? 0,
@@ -420,6 +428,15 @@ function endsWork(doc: ArchDocument, node: NodeItem, starts: ReadonlySet<ID>): b
   } catch {
     return false
   }
+}
+
+/**
+ * A floor is made for a zone and for no other shape: at its places in the zone its title is read against the
+ * floor of the zone over what the stage draws under the zone in this drawing, the sheet of its layer and the
+ * zones round it among it. Outside its zone the title keeps the ground.
+ */
+function readTitles(named: ReadonlyMap<ID, Named>, doc: ArchDocument, ui: SheetsUI): void {
+  for (const one of named.values()) if (one.zone) one.against = titleAgainst(doc, one.node, ui)
 }
 
 /** The lines of a name as the document breaks them at the size it is drawn at, and its block at the floor's size. */
@@ -495,7 +512,7 @@ export function ShapeNames() {
 function Names() {
   const group = useRef<Group>(null)
   const namedRef = useRef<Map<ID, Named>>(new Map())
-  const madeFor = useRef<{ doc: ArchDocument | null; links: WorkspaceNames; handed: number; fonts: number }>({ doc: null, links: undefined, handed: -1, fonts: 0 })
+  const madeFor = useRef<{ doc: ArchDocument | null; links: WorkspaceNames; handed: number; fonts: number; under: string }>({ doc: null, links: undefined, handed: -1, fonts: 0, under: '' })
   const fonts = useRef(0)
   /**
    * What the first layout of a drawing left for the second. `both`: a choice of "Shapes show" is on, and both
@@ -707,9 +724,11 @@ function Names() {
   const editing = useUI((s) => s.editing)
   const only = useUI((s) => s.shownNodeIds)
   const linkNames = useWorkspaceNames((s) => s.names)
+  // What lies under the title of a zone: the layer in hand, the layers in focus, a picture begun or ended.
+  const under = useUI(surfacesKey)
   useEffect(() => {
     invalidate()
-  }, [drawnDoc, selected, pointed, lens, view, viewMode, appMode, editing, only, linkNames])
+  }, [drawnDoc, selected, pointed, lens, view, viewMode, appMode, editing, only, linkNames, under])
 
   /** The first layout of a drawing: the names in hand (and, with the stack, the names of the shapes that wear a line). */
   const layOutFirst = (renderer: WebGLRenderer, camera: Camera): void => {
@@ -1290,7 +1309,7 @@ function Names() {
       // And its words as this drawing has them, on one line or on two.
       const lines = linesOf(named, next.put.twoLines === true)
       // And the colour its rim is painted in, which follows where it stands.
-      const rim = readAgainst(named, next.put.place)
+      const rim = readAgainst(named.against, next.put.place)
       if (named.words && (tie !== named.tie || lines !== named.words.lines || rim !== named.words.rim)) {
         named.tie = tie
         named.words = { ...named.words, lines, rim, linkFrom: linkFrom(named, lines) }
@@ -1352,7 +1371,14 @@ function Names() {
         }
       }
       namedRef.current = after
-      madeFor.current = { doc, links, handed: smallNamesEpoch(), fonts: fonts.current }
+      // What lies under a title may have turned with the document: it is asked anew below.
+      madeFor.current = { doc, links, handed: smallNamesEpoch(), fonts: fonts.current, under: '' }
+    }
+    // What the titles are read against, in the very drawing in which the sheets or the document turn; none is asked in any other.
+    const under = surfacesKey(ui)
+    if (madeFor.current.under !== under) {
+      readTitles(namedRef.current, doc, ui)
+      madeFor.current.under = under
     }
     layouts.first.onBeforeRender = (renderer, _scene, camera) => layOutFirst(renderer, camera)
     layouts.second.onBeforeRender = (renderer, _scene, camera) => layOutSecond(renderer, camera)
@@ -1407,7 +1433,7 @@ function Names() {
         bold: entry.bold,
         italic: entry.italic,
         ink: entry.ink,
-        rim: readAgainst(entry, entry.shown.put ? entry.shown.put.place : entry.place),
+        rim: readAgainst(entry.against, entry.shown.put ? entry.shown.put.place : entry.place),
         align: entry.lies === 'corner' ? 'left' : 'center',
         resolution,
       }

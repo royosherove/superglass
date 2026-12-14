@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- In the 3D view and inside another zone, the edge round the letters of a small zone title that sits in its zone
+  now has the colour of the zone's floor as it is drawn there: over the sheet of its layer or over the zone
+  around it. A title that sits outside its zone keeps the colour of the canvas.
 - In the Agent tab a message you sent shows the names of the files it went with. While the app looks for the
   files you added, press Esc or the x beside the line to stop.
 - A Diagram shape that links to a web address now checks for changes by itself: when you go inside it,

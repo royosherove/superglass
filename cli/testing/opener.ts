@@ -18,8 +18,13 @@ export async function openerStandIn(root: string): Promise<{ env: NodeJS.Process
   const folder = path.join(root, 'opener')
   await mkdir(folder, { recursive: true })
   for (const name of ['xdg-open', 'open']) {
-    await writeFile(path.join(folder, name), KEEPS)
-    await chmod(path.join(folder, name), 0o755)
+    // Written once: a stand-in that the command has just started reads its own file as it begins, and a second
+    // writing at that moment would hand it an empty one, so that it keeps nothing.
+    const made = await writeFile(path.join(folder, name), KEEPS, { flag: 'wx', mode: 0o755 }).then(
+      () => true,
+      (error: NodeJS.ErrnoException) => (error.code === 'EEXIST' ? false : Promise.reject(error)),
+    )
+    if (made) await chmod(path.join(folder, name), 0o755)
   }
   const handed = async (): Promise<string[]> => {
     try {

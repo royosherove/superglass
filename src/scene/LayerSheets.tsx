@@ -21,6 +21,7 @@ import { LayerSheet } from './stage/sheets/LayerSheet'
 import { nameColumns } from './stage/sheets/namePlate'
 import { followActiveLayer, onLayerInHand } from './stage/sheets/pulse'
 import { layerSheet } from './stage/sheets/sheetBox'
+import { sheetsEdited } from './stage/sheets/surface'
 import { endStepBack, isSteppingBack, keepStepBackFor, startStepBack } from './stage/sheets/stepBack'
 import { stageView } from './stage/viewState'
 
@@ -92,7 +93,7 @@ export function LayerSheets() {
   // The sheets of a motion: the ones that form, and the ones that have left the document and close.
   const onTheirWay = useSyncExternalStore(onLayerMotion, sheetsOnTheirWay)
   /** The sheet in hand, a field's light and the grid are the editor's: a picture, a clip, a presented stage and a movie that plays draw every sheet alike. */
-  const editing = !exporting && !presenting && !film
+  const editing = useUI(sheetsEdited)
   const grid = useRef<Group>(null)
 
   const invalidate = useThree((s) => s.invalidate)

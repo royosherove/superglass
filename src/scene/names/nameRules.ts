@@ -1227,7 +1227,8 @@ export function nameTie(put: Pick<NamePut, 'place' | 'out'>, outlined = false): 
 
 /**
  * The colour a name is read against where it stands, which its rim is painted in. The title of a zone lies on
- * the floor of its zone at two of its places and outside the zone, on the ground, at the other two.
+ * the floor of its zone at two of its places; at the other two it stands outside the zone and keeps the ground
+ * of the drawing, also where the zone lies on a sheet or in another zone (`titleAgainst`).
  */
 export function readAgainst(name: { rim: string; floor: string | null }, place: NamePlace | null): string {
   return name.floor !== null && (place === 'corner' || place === 'north-east') ? name.floor : name.rim
