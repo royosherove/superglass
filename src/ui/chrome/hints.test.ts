@@ -528,7 +528,7 @@ describe('contextHint', () => {
   })
 
   it('has a sentence for every gesture and every tool, with no symbols or shouting', () => {
-    const gestures: GestureKind[] = ['move', 'marquee', 'connect', 'homeLoop', 'resize', 'rotate', 'lift', 'pan', 'orbit']
+    const gestures: GestureKind[] = ['move', 'marquee', 'connect', 'homeLoop', 'resize', 'rotate', 'lift', 'layerRaise', 'pan', 'orbit']
     const tools: Tool[] = ['select', 'hand', 'connect', 'place']
     const sentences = [
       ...gestures.map((gesture) => contextHint(ctx({ gesture }))),

@@ -48,8 +48,15 @@ function spellings(name: string): string[] {
 }
 
 const STATE = 'a Terraform state, which holds every secret of what it built'
-/** One more ending after a name's own: `key.pem.txt`, `server.key.bak`. */
-const ONE_MORE = '(\\.[^.]{1,8})?$'
+/** The endings that a copy of a file is given after its own: fixed words, in any capitals. */
+const COPY_ENDINGS = ['bak', 'backup', 'bkp', 'bk', 'back', 'old', 'orig', 'prev', 'new', 'save', 'sav', 'copy', 'cpy', 'tmp', 'temp', 'swp', 'txt']
+/**
+ * One more ending after a name's own, where it is a copy's: a word of a copy, with four digits after it at the
+ * most (`key.pem.txt`, `server.key.bak`, `server.key.bak2`), or a number of ten digits at the most
+ * (`server.key.1`), and a tilde at the end (`server.key~`). Every count is bound. Under any other ending the
+ * file is another: `server.key.pub`, `plan.tfvars.md`.
+ */
+const ONE_MORE = `(\\.(${COPY_ENDINGS.join('|')})\\d{0,4}|\\.\\d{1,10})?~?$`
 const STATE_NAME = new RegExp(`\\.tfstate(\\.backup)?${ONE_MORE}`, 'i')
 
 const NAMES: readonly { name: RegExp; looks: string }[] = [

@@ -10,7 +10,7 @@ import { useUI } from '../../store/uiStore'
 import { commandUnavailable } from '../meta'
 import { getCommand, installHotkeys, isEnabled, runCommand } from '../registry'
 import { registerAllCommands } from './index'
-import { LET_LAYER_DOWN, PUT_ALL_LAYERS_BACK, RAISE_LAYER, raiseStep } from './layerRaise'
+import { LET_LAYER_DOWN, PUT_ALL_LAYERS_BACK, RAISE_LAYER, raiseStep, staysDown } from './layerRaise'
 import { ONE_LAYER, SWITCH_TO_3D } from './reasons'
 import { doc, press, resetApp, sampleDocument, toasts, ui } from './testkit'
 
@@ -237,6 +237,17 @@ describe('where a press can do nothing the command is grey, says why, and its ke
     expect(reason(RAISE_LAYER)).toBe('The bottom layer stays where it is. Raise a layer above it')
     ui().setActiveLayer('mid')
     expect(reason(RAISE_LAYER)).toBeNull()
+  })
+
+  it('a layer that never rises is told by its id, whichever layer is active and whatever the Spread: a drawing of one layer, and the lowest layer', () => {
+    ui().setActiveLayer('top')
+    setSpread(0)
+    expect(['base', 'mid', 'top'].map(staysDown)).toEqual(['The bottom layer stays where it is. Raise a layer above it', null, null])
+    const one = sampleDocument()
+    one.layers = [one.layers[0]]
+    for (const id of Object.keys(one.nodes)) one.nodes[id].layerId = 'base'
+    resetApp(one)
+    expect(staysDown('base')).toBe(ONE_LAYER)
   })
 
   it('both with the Spread at 0, where a raise would not show', () => {

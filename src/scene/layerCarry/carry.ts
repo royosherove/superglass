@@ -9,13 +9,12 @@ import { getDoc } from '../../store/docStore'
 import { isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { invalidate, worldToScreen } from '../bridge'
-import { AXIS_BLIND_COSINE } from '../handles/metrics'
 import type { Gesture } from '../interaction/gesture'
-import { dragThreshold, sightSine, travelled } from '../interaction/pointer'
+import { dragThreshold, travelled } from '../interaction/pointer'
 import type { PointerSample, PressInfo } from '../interaction/pointer'
-import { stageElement } from '../interaction/stage'
 import { moveSet } from '../interaction/zones'
 import { holdShapes, letGoOfShapes } from '../layerMotion/motion'
+import { looksDownTheStack } from '../layerRaise/fromAbove'
 import { prefersReducedMotion } from '../stage/sheets/pulse'
 import { wallClock } from '../stage/sheets/wallClock'
 import { givesPx, heldAt, pullAt, swingOf } from './feel'
@@ -135,17 +134,6 @@ function uprightAt(place: Vec3): Upright | null {
   const length = Math.hypot(above.x - foot.x, above.y - foot.y)
   if (length < 1e-6) return null
   return { place, foot, up: { x: (above.x - foot.x) / length, y: (above.y - foot.y) / length } }
-}
-
-/**
- * The camera looks down the stack, so no travel on the screen can mean a height. ONE answer for the whole
- * window, the sight line through the middle of the stage: a pointer near the edge of a view from above looks
- * along a slanted line of its own, and must not find a carry there that the middle has not.
- */
-function looksDownTheStack(): boolean {
-  const box = stageElement()?.getBoundingClientRect()
-  const sine = box ? sightSine(box.left + box.width / 2, box.top + box.height / 2) : null
-  return sine === null || sine > AXIS_BLIND_COSINE
 }
 
 /**

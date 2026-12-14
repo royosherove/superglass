@@ -1443,7 +1443,12 @@ on the grid, left to right
 - With `shapes` (a list of ids or labels, two or more) only those shapes are arranged, among themselves, by the
   connectors between them. They stay around the middle of where they stood, clear of every shape that stays and
   in the zone they stood in; a zone in the list is left out. Nothing else moves. Where there is no room nothing
-  moves and a warning says why. `shapes` cannot be given with `layer`, and needs no `force`.
+  moves and a warning says why. Where finding room would take too long, nothing moves either and a warning says
+  so; that layout runs no check, so its answer has no `findings`: run the check to see what is left. `shapes`
+  cannot be given with `layer`, and needs no `force`.
+- One batch can only do so much arranging. A layout past that refuses the whole batch ("this batch asks for more
+  arranging than one batch may do"): send the operations in several batches, with fewer layouts in each. A batch
+  with one layout always runs.
 - A zone and the shapes inside it are arranged as one thing: the shapes among themselves, the zone fitted around
   them, the whole placed like any shape. Locked shapes are left where they are.
 - Connectors of shapes that moved start again from automatic sides (as their bend points are dropped; a connector
@@ -1476,7 +1481,7 @@ on the grid, left to right
   layer connect to its steps. A zone with nothing in it is set past the far end of its layer.
 - The same diagram always gives the same result, and laying out twice changes nothing more.
 
-Result: `ids` (the shapes that moved), `layers`, `findings`, `rerouted`, `sidesReset` with `sidesResetCount`, `kept`; with `shapes` also `say`: how many shapes were arranged, or that they were left where they are.
+Result: `ids` (the shapes that moved), `layers`, `findings` (left out when a layout with `shapes` gave up finding room), `rerouted`, `sidesReset` with `sidesResetCount`, `kept`; with `shapes` also `say`: how many shapes were arranged, or that they were left where they are.
 
 ```json
 { "op": "layout" }

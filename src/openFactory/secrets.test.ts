@@ -40,6 +40,17 @@ describe('a factory folder in which a file looks like it holds a secret', () => 
     expect(looksSecret([file('skills/deploy/credentials', '')])).toEqual({ file: 'skills/deploy/credentials', line: null, looks: 'a file of credentials' })
   })
 
+  it('reads a file whose name only carries the ending of a key file or of Terraform variables, and not a copy of a key file', () => {
+    expect(looksSecret([file('skills/deploy/cert.pem.sha256', 'The sum of the certificate.'), file('stages/plan.tfvars.md', 'What each variable is for.')])).toBeNull()
+    expect(looksSecret([file('skills/deploy/server.key.bak', 'The sum of the certificate.')])).toEqual({ file: 'skills/deploy/server.key.bak', line: null, looks: 'a key file' })
+  })
+
+  it.each(['store.p12.1', 'store.pfx.bak2', 'server.key.new'])('reads no folder with %s, a numbered or renamed copy of a key store: its bytes are no text, so its name alone says it', (name) => {
+    /** Made-up bytes that are no text and say nothing. */
+    const bytes = Uint8Array.from({ length: 600 }, (_, at) => 0x80 + ((at * 37) % 0x80))
+    expect(looksSecret([file('factory.yaml', 'name: mill'), { path: `skills/deploy/${name}`, bytes }])).toEqual({ file: `skills/deploy/${name}`, line: null, looks: 'a key file' })
+  })
+
   it.each(READABLE)('finds nothing in the made-up folder "%s"', (name) => {
     expect(looksSecret(fixtureFiles(name))).toBeNull()
   })

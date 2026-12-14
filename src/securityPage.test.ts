@@ -24,6 +24,7 @@ import { TABLE_HOLDS, TABLE_PIXELS } from './export/flat/pictures'
 import { PACK_LIMITS } from './extend/packs/manifest'
 import { readPackAddresses } from './extend/packs/source'
 import { FILE_LIMITS } from './files/limits'
+import { seemsSecret } from './fromFile/secrets'
 import { FACTORY_LIMITS, LIMITS } from './model/validate'
 import { sizeWords } from './files/words'
 import { FACTORY_DRAWING_LIMITS, FACTORY_FOLDER_LIMITS } from './openFactory'
@@ -359,5 +360,14 @@ describe('what SECURITY.md says of the search for a file under one folder', () =
   it('says where a place is answered, by what the disk says when it is asked again', () => {
     const page = pageAt('../SECURITY.md').replace(/\s+/g, ' ')
     expect(page).toContain('It answers a place only where the disk, asked again, says that a plain file of that name, size and date is at that path under the folder; it follows no link that it sees and opens no file.')
+  })
+
+  it('says which file is not added to a message by its name, and what makes a copy of a key file: each name it gives is one that the check stops', () => {
+    const page = pageAt('../SECURITY.md').replace(/\s+/g, ' ')
+    expect(page).toContain(
+      'A file whose name is a usual name of a key file or of a file of settings for a program (`prod.env`, `id_rsa`, `.npmrc`) is not added, and a copy of a key file, named with one more ending such as `.bak`, `.old` or `.1` (`server.key.bak`), is not added either. That check reads the name alone, never the file.',
+    )
+    const named = ['prod.env', 'id_rsa', '.npmrc', 'server.key.bak', 'server.key.old', 'server.key.1', 'id_rsa.bak', 'id_rsa.old', 'id_rsa.1']
+    expect(named.filter((name) => seemsSecret(name, '') === null)).toEqual([])
   })
 })

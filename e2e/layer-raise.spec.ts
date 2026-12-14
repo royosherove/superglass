@@ -436,3 +436,212 @@ test('with a layer raised the flat view and back leaves the 3D view where it sto
   for (const layer of LAYERS) expect(Math.abs(back[layer].page), `${layer} is back on the page`).toBeLessThanOrEqual(2)
   expect(errors).toEqual([])
 })
+
+/* --------------------------------------------------------------------------------- a drag of a layer's name */
+
+/** How near the middle of a sheet stays to the travel of the pointer, in px: a sheet seen in perspective, with the name at its edge. */
+const FOLLOWS = 8
+const WHILE_DRAGGED = 'Drag up or down to raise the layer with the layers above it. Esc puts it back.'
+/** The Spread that such a drag opens where the layers lie together: the least at which room under a layer shows in full. */
+const ROOM_FULL_FROM = 80
+const SPREAD_OPENED = `Spread is now ${ROOM_FULL_FROM} so that the layer has room to rise. Undo puts it back.`
+
+/** Where the middle of each layer's name is on the page, by the layer's name, as the stage draws it. */
+const names = (page: Page) =>
+  page.evaluate(() => {
+    const { bridge, useDoc } = window.__app
+    const { scene, camera, gl } = bridge.root
+    const box = gl.domElement.getBoundingClientRect()
+    const layers: Record<string, string> = Object.fromEntries(useDoc.getState().doc.layers.map((l: { id: string; name: string }) => [l.id, l.name]))
+    const found: Record<string, { x: number; y: number }> = {}
+    // oxlint-disable-next-line typescript/no-explicit-any
+    scene.traverse((o: any) => {
+      if (o.name !== 'sheet-tab') return
+      for (let up = o; up; up = up.parent) if (!up.visible) return
+      o.updateWorldMatrix(true, false)
+      const p = o.position.clone().set(o.userData.width / 2, o.userData.height / 2, 0).applyMatrix4(o.matrixWorld).project(camera)
+      found[layers[o.userData.layerId]] = { x: box.left + ((p.x + 1) / 2) * box.width, y: box.top + ((1 - p.y) / 2) * box.height }
+    })
+    return found
+  }) as Promise<Record<LayerName, { x: number; y: number }>>
+
+/** The middle of a layer's name, once the stage has drawn it and the view rests. */
+async function nameAtRest(page: Page, layer: LayerName): Promise<{ x: number; y: number }> {
+  await expect.poll(async () => (await names(page))[layer] !== undefined, { message: `the name of ${layer} is on the stage` }).toBe(true)
+  await viewAtRest(page)
+  return (await names(page))[layer]
+}
+
+/** Presses the name of a layer and takes the pointer that many px up the page; the button stays down. */
+async function pressAndDrag(page: Page, layer: LayerName, up: number): Promise<{ x: number; y: number }> {
+  const at = await nameAtRest(page, layer)
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.down()
+  await page.mouse.move(at.x, at.y - up, { steps: 5 })
+  return at
+}
+
+for (const { name, query, platform, says } of INTERFACES) {
+  test(`a drag of a layer's name raises that layer and the layers above it as far as the pointer goes, down again no lower than where the drawing has it; nothing beneath moves, nothing is undone or saved, and Escape puts the layer back (${name})`, async ({ page }) => {
+    await tellPlatform(page, platform)
+    const errors = await openApp(page, query)
+    const start = await sheetsAtRest(page)
+    const before = await state(page)
+    const said = page.locator(says)
+    /** The sheet of Services stands that many px up the page from where it stood. */
+    const servicesUp = (px: number) =>
+      expect.poll(async () => Math.abs(((await risen(page, start))?.Services.page ?? Number.NaN) - px), { message: `Services is ${px} px up the page` }).toBeLessThanOrEqual(FOLLOWS)
+
+    // Up in ten moves: at the middle and at the end the sheet is up the page by the travel of the pointer.
+    const at = await pressAndDrag(page, 'Services', 60)
+    await servicesUp(60)
+    await expect(page.getByText(WHILE_DRAGGED).first()).toBeVisible()
+    await page.mouse.move(at.x, at.y - 120, { steps: 5 })
+    await servicesUp(120)
+    const up = (await risen(page, start))!
+    expect(up.Experience.stage, 'the layer above rides by the same distance').toBeCloseTo(up.Services.stage, 2)
+    expect(up.Data.stage, 'the layer beneath stays').toBeCloseTo(0, 2)
+    expect(Math.abs(up.Data.page), 'the lowest sheet stands where it stood on the page').toBeLessThanOrEqual(2)
+
+    // Down past the outset: every sheet where the drawing has it, and no lower.
+    await page.mouse.move(at.x, at.y + 80, { steps: 5 })
+    await servicesUp(0)
+    const down = (await risen(page, start))!
+    for (const layer of LAYERS) expect(Math.abs(down[layer].stage), `${layer} stands where the drawing has it`).toBeLessThan(0.01)
+
+    // Up again and let go: raised as after the keys, with no step of Undo, no unsaved mark and the drawing to the letter.
+    await page.mouse.move(at.x, at.y - 120, { steps: 5 })
+    await servicesUp(120)
+    await page.mouse.up()
+    await viewAtRest(page)
+    const raised = await state(page)
+    expect([raised.active, raised.undo, raised.unsaved, raised.drawing]).toEqual(['Services', before.undo, before.unsaved, before.drawing])
+    const room = await page.evaluate(() => Math.round(Object.values(window.__app.useDoc.getState().layerGaps() as Record<string, number>)[0]))
+    await expect(said).toHaveText(`Services raised ${room}`)
+    await expect(page.getByText(WHILE_DRAGGED)).toHaveCount(0)
+
+    // Escape while the button is down puts the layer back where it stood at the press.
+    const stood = (await risen(page, start))!.Services.stage
+    await pressAndDrag(page, 'Services', 60)
+    await expect.poll(async () => (await risen(page, start))!.Services.stage, { message: 'the layer follows the second drag' }).toBeGreaterThan(stood + 20)
+    await page.keyboard.press('Escape')
+    await expect.poll(async () => Math.abs((await risen(page, start))!.Services.stage - stood), { message: 'Escape puts the layer back' }).toBeLessThan(0.01)
+    await page.mouse.up()
+    const put = await state(page)
+    expect([put.undo, put.unsaved, put.drawing]).toEqual([before.undo, before.unsaved, before.drawing])
+    await expect(said).toHaveText(`Services raised ${room}`)
+    expect(errors).toEqual([])
+  })
+}
+
+test("with Spread at 0 a drag of a layer's name spreads the layers apart and the layer follows the pointer; Undo brings the layers together again, and Escape in the drag leaves the drawing as it was", async ({ page }) => {
+  const errors = await openApp(page, EXAMPLE)
+  await sheetsAtRest(page)
+  // How the layers came to lie together is not this case's: the store lays them so.
+  await page.evaluate(() => window.__app.useDoc.getState().updateSettings({ layerSpacing: 0 }))
+  const together = await sheetsAtRest(page)
+  const before = await state(page)
+  expect(before.spread).toBe(0)
+  const spreadIs = (spread: number) => expect.poll(async () => (await state(page)).spread, { message: `Spread is ${spread}` }).toBe(spread)
+
+  // Escape in the drag: the layers lie together again, with no step of Undo and no room left.
+  await pressAndDrag(page, 'Services', 60)
+  await spreadIs(ROOM_FULL_FROM)
+  await page.keyboard.press('Escape')
+  await spreadIs(0)
+  await page.mouse.up()
+  const put = await state(page)
+  expect([put.undo, put.unsaved, put.drawing, await raisedIds(page)]).toEqual([before.undo, before.unsaved, before.drawing, []])
+  await expect(page.locator('.chrome-toast', { hasText: SPREAD_OPENED })).toHaveCount(0)
+
+  // The drag: the three sheets stand apart as it begins, and the layer follows the pointer from there.
+  const at = await pressAndDrag(page, 'Services', 12)
+  await spreadIs(ROOM_FULL_FROM)
+  await expect
+    .poll(
+      async () => {
+        const now = await standing(page)
+        return now.Data.page - now.Services.page > 10 && now.Services.page - now.Experience.page > 10
+      },
+      { message: 'the three sheets stand apart on the page' },
+    )
+    .toBe(true)
+  await page.mouse.move(at.x, at.y - 120, { steps: 5 })
+  // Services is the ground layer of this example: the opening leaves its sheet where it lay, so its rise is the travel of the pointer.
+  await expect.poll(async () => Math.abs(together.Services.page - (await standing(page)).Services.page - 120), { message: 'Services is 120 px up the page' }).toBeLessThanOrEqual(FOLLOWS)
+  await page.mouse.up()
+  await expect(page.locator('.chrome-toast', { hasText: SPREAD_OPENED })).toBeVisible()
+  const after = await state(page)
+  expect([after.spread, after.undo, after.unsaved]).toEqual([ROOM_FULL_FROM, before.undo + 1, true])
+  const putBack = page.locator('.layers-hidden').getByRole('button', { name: PUT_IT_BACK })
+  await expect(putBack).toBeVisible()
+
+  // Undo is that one step and puts the whole drag back: the layers lie together again, no layer is raised and nothing says that one is.
+  await page.keyboard.press('ControlOrMeta+z')
+  await spreadIs(0)
+  expect((await state(page)).undo).toBe(before.undo)
+  await expect(putBack).toHaveCount(0)
+  await expect(page.getByText(SPREAD_OPENED)).toHaveCount(0)
+  expect(await raisedIds(page)).toEqual([])
+  expect(errors).toEqual([])
+})
+
+test("a click on a layer's name, a press that is held and the other button do what they did, the lowest layer does not rise, and from above a drag moves nothing and says why once", async ({ page }) => {
+  const errors = await openApp(page, EXAMPLE)
+  const start = await sheetsAtRest(page)
+  const unmoved = async (when: string) => {
+    expect(await raisedIds(page), `no room ${when}`).toEqual([])
+    const now = (await risen(page, start))!
+    for (const layer of LAYERS) expect(Math.abs(now[layer].stage), `${layer} ${when}`).toBeLessThan(0.01)
+  }
+  const ui = () => page.evaluate(() => (({ layerCutHeldId, gesture }) => ({ held: layerCutHeldId as string | null, gesture: gesture as string | null }))(window.__app.useUI.getState()))
+
+  // A click takes the layer in hand.
+  const top = await nameAtRest(page, 'Experience')
+  await page.mouse.click(top.x, top.y)
+  await expect.poll(async () => (await state(page)).active).toBe('Experience')
+  await unmoved('after a click')
+
+  // A press that is held shows the layer and the ones beneath it; moved after that, it is still the hold.
+  const mid = await nameAtRest(page, 'Services')
+  await page.mouse.move(mid.x, mid.y)
+  await page.mouse.down()
+  await expect.poll(async () => (await ui()).held, { message: 'the press became a hold' }).not.toBeNull()
+  await page.mouse.move(mid.x, mid.y - 60, { steps: 5 })
+  expect((await ui()).gesture).toBeNull()
+  expect(await raisedIds(page), 'no room while a held press moves').toEqual([])
+  await page.mouse.up()
+  await expect.poll(async () => (await ui()).held).toBeNull()
+  await unmoved('after a held press that moved')
+
+  // The other button opens the menu of the layer.
+  // The name must know of the pointer first, and the button is held as long as a hand holds it.
+  const again = await nameAtRest(page, 'Services')
+  await page.mouse.move(again.x - 4, again.y, { steps: 3 })
+  await page.mouse.move(again.x, again.y, { steps: 2 })
+  await page.waitForTimeout(200)
+  await page.mouse.down({ button: 'right' })
+  await page.waitForTimeout(90)
+  await page.mouse.up({ button: 'right' })
+  const menu = page.getByRole('menu', { name: 'Layer menu' })
+  await expect(menu.getByRole('menuitem').first()).toContainText('Hide this layer')
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+
+  // The lowest layer does not rise, and says why.
+  await pressAndDrag(page, 'Data', 100)
+  await expect(page.locator('.chrome-toast', { hasText: 'The bottom layer stays where it is. Raise a layer above it' })).toHaveCount(1)
+  await page.mouse.up()
+  await unmoved('after a drag of the lowest name')
+
+  // From above no travel on the page is a height: nothing moves, and one sentence says why, once.
+  for (let step = 0; step < 6; step++) await page.keyboard.press('Alt+Shift+ArrowUp')
+  const fromAbove = page.locator('.chrome-toast', { hasText: 'From above a drag cannot raise a layer. Tilt the view, or press' })
+  for (const _drag of [1, 2]) {
+    await pressAndDrag(page, 'Services', 100)
+    await page.mouse.up()
+    await expect(fromAbove).toHaveCount(1)
+  }
+  expect(await raisedIds(page), 'no room after a drag from above').toEqual([])
+  expect(errors).toEqual([])
+})

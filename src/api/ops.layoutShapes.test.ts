@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import { zoneOfNode } from '../model/factory'
 import type { ArchDocument, ID } from '../model/types'
-import { noRoom, tooLong } from './layoutShapes'
-import { applyOps } from './ops'
+import { noRoom, ROOM_WORK_AT_MOST, tooLong } from './layoutShapes'
+import { applyOps, BATCH_LAYOUT_WORK_AT_MOST, TOO_MUCH_ARRANGING } from './ops'
 import type { OpResult } from './ops'
 import { placesOf, wideOverSmall, yard } from './testing/yard'
 
@@ -171,6 +171,15 @@ describe('layout with shapes: a search for room that ends at its bound of work',
     delete after.nodes.next
     expect(JSON.stringify([after.nodes, after.edges, after.layers])).toBe(JSON.stringify([drawing.nodes, drawing.edges, drawing.layers]))
   })
+
+  it('an operation that is no layout is carried out after the layouts of its batch used their budget of work up, where no layout follows it', () => {
+    const { drawing, wide } = wideOverSmall(900)
+    // Each of these layouts ends its search at its bound: together they use the budget up.
+    const layouts = Array.from({ length: Math.ceil(BATCH_LAYOUT_WORK_AT_MOST / ROOM_WORK_AT_MOST) }, () => ({ op: 'layout', shapes: wide }))
+    const next = { op: 'addShape', id: 'next', label: 'Next' }
+    expect(applyOps(drawing, [...layouts, next]).doc.nodes.next.label).toBe('Next')
+    expect(() => applyOps(drawing, [...layouts, next, { op: 'layout', shapes: wide }])).toThrow(`ops[${layouts.length + 1}] (layout): ${TOO_MUCH_ARRANGING}`)
+  }, 60_000)
 })
 
 describe('layout with shapes: zones, layers, the diagram inside and the connectors', () => {

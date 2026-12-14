@@ -37,13 +37,15 @@ export function fileNameOfPath(path: string): string {
 
 /**
  * The names a record holds of a message's files, read as a stranger's text: texts alone, each made a name anew,
- * so that what was planted as a path gives its last part, and at most as many as a message takes.
+ * so that what was planted as a path gives its last part, and at most as many as a message takes: no entry is
+ * read after the last name that is kept.
  */
 export function fileNamesRead(value: unknown): string[] {
-  if (!Array.isArray(value)) return []
-  return value
-    .filter((entry): entry is string => typeof entry === 'string')
-    .map(fileName)
-    .filter((name) => name !== '')
-    .slice(0, FILES_A_MESSAGE)
+  const names: string[] = []
+  for (const entry of Array.isArray(value) ? value : []) {
+    const name = typeof entry === 'string' ? fileName(entry) : ''
+    if (name !== '') names.push(name)
+    if (names.length === FILES_A_MESSAGE) break
+  }
+  return names
 }

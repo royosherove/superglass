@@ -699,12 +699,13 @@ const WHOLE_PATH = /^(?:[/\\]|[a-z]:)/i
 /**
  * True for a text that is taken as a place: a path down from a folder. The server joins it from names that the
  * disk holds, and a name of a folder may be anything, so the text is held as a stranger's: no longer than a path
- * that the page sends (`MOST_FOLDER`), not a whole path, with no step up (`..`, between the marks that part a
- * path on any system), and with no control character and no mark that a message would write out (`UNSEEN`,
- * `OBEYED`). `search` begins at the front whatever a pattern remembers.
+ * that the page sends (`MOST_FOLDER`), not a whole path, with no step up and no dot for a folder (`..` and `.`,
+ * between the marks that part a path on any system: a listing gives neither as a name), and with no control
+ * character and no mark that a message would write out (`UNSEEN`, `OBEYED`). `search` begins at the front
+ * whatever a pattern remembers.
  */
 function isPlaceUnder(place: string): boolean {
-  if (place.length > MOST_FOLDER || WHOLE_PATH.test(place) || place.split(/[/\\]/).includes('..')) return false
+  if (place.length > MOST_FOLDER || WHOLE_PATH.test(place) || place.split(/[/\\]/).some((part) => part === '..' || part === '.')) return false
   return place.search(UNSEEN) === -1 && place.search(OBEYED) === -1
 }
 

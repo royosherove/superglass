@@ -129,6 +129,15 @@ function share(spread: number): number {
   return Math.min(1, spread / ROOM_FULL_FROM)
 }
 
+/**
+ * The room under a layer that shows as this rise at this Spread: the rise itself where room counts in full, and
+ * more in proportion under `ROOM_FULL_FROM`, where it counts for less. At a Spread of 0 no room shows at all:
+ * the answer there is the rise itself, the room that shows as it once the Spread is `ROOM_FULL_FROM`.
+ */
+export function roomShownAs(rise: number, spread: number): number {
+  return spread > 0 && spread < ROOM_FULL_FROM ? (rise * ROOM_FULL_FROM) / spread : rise
+}
+
 /** The gap above a layer with that need, at that Spread. One expression for every Spread: at 0 it is 0. */
 function gapFor(need: number, spread: number): number {
   return Math.max(spread, need * share(spread))

@@ -166,6 +166,27 @@ describe('superglass draw-from', () => {
     expect(await readdir(dir)).toEqual([])
   })
 
+  it('judges a numbered copy by its name as the file it is a copy of: server.key.1 is refused and --send-anyway is offered, terraform.tfstate.1 is refused with the flag too', async () => {
+    const dir = await folder('numbered')
+    const key = await arch3d(['draw-from', DEPLOY, '--name', 'server.key.1'], { cwd: dir })
+    expect([key.code, key.out]).toEqual([EXIT.refused, ''])
+    expect(key.err).toContain('"server.key.1" seems to hold a secret (its name: a key file). Nothing was sent to any agent. To print it all the same, add --send-anyway.')
+    const state = await arch3d(['draw-from', DEPLOY, '--name', 'terraform.tfstate.1', '--send-anyway'], { cwd: dir })
+    expect([state.code, state.out]).toEqual([EXIT.refused, ''])
+    expect(state.err).toContain('"terraform.tfstate.1" seems to hold a secret (its name: a Terraform state, which holds every secret of what it built).')
+    expect(state.err).toContain('--send-anyway does not print it either.')
+    expect(await readdir(dir)).toEqual([])
+  })
+
+  it('prints a file whose name only carries the ending of a Terraform state, with no option: notes named terraform.tfstate.md', async () => {
+    const dir = await folder('state-notes')
+    const text = ['# What the state is for', '', 'It lists what was built.'].join('\n')
+    await writeFile(path.join(dir, 'terraform.tfstate.md'), `${text}\n`)
+    const ran = await arch3d(['draw-from', 'terraform.tfstate.md'], { cwd: dir })
+    expect(ran.code).toBe(EXIT.ok)
+    expect(fenced(ran.out)).toBe(text)
+  })
+
   it('refuses a folder and a device at the path, and reads nothing of them', async () => {
     const dir = await folder('not-a-file')
     const onFolder = await arch3d(['draw-from', '.'], { cwd: dir })

@@ -115,7 +115,7 @@ function cellsOf(own: Rect2): string[] | null {
  * Whether a face lies on one of `nodes`, asked many times. Their faces are kept by the cells of a net that they
  * touch, so a face is held against its neighbours alone: a block of thousands is tried in every place of its
  * search beside thousands of shapes that stay. `count` is told of every face held against one and of every cell
- * asked.
+ * asked, once for each asking.
  */
 function lainOn(nodes: readonly NodeItem[], count?: Count): (asked: Rect2) => boolean {
   const large: Rect2[] = []
@@ -130,16 +130,22 @@ function lainOn(nodes: readonly NodeItem[], count?: Count): (asked: Rect2) => bo
       else net.set(cell, [own])
     }
   }
+  let held = 0
   const hits = (asked: Rect2) => (own: Rect2) => {
-    count?.(1)
+    held++
     return overlap(asked, own)
   }
   const cellsAsked = (asked: Rect2): string[] => {
     const cells = cellsOf(asked) ?? [...net.keys()]
-    count?.(cells.length)
+    held += cells.length
     return cells
   }
-  return (asked) => large.some(hits(asked)) || cellsAsked(asked).some((cell) => net.get(cell)?.some(hits(asked)))
+  return (asked) => {
+    held = 0
+    const lies = large.some(hits(asked)) || cellsAsked(asked).some((cell) => net.get(cell)?.some(hits(asked)))
+    count?.(held)
+    return lies
+  }
 }
 
 /** The shapes of `staying` that one of `placed` lies on, by footprint. */
@@ -216,9 +222,10 @@ export function shownShapes(content: DiagramContent): NodeItem[] {
 /**
  * Where the shapes asked for stand once they are arranged among themselves. `leftToFix` is the count that
  * `layoutDiagram` takes: with it, shapes of a following layer go each to their own partner where that leaves no
- * more to fix among the shapes asked for. `workAtMost` is where the search for room ends (`tooLong`).
+ * more to fix among the shapes asked for. `workAtMost` is where the search for room ends (`tooLong`), and `told`
+ * is told what the search counts, as it counts.
  */
-export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToFix?: LeftToFix, workAtMost = ROOM_WORK_AT_MOST): ShapesPlaced {
+export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToFix?: LeftToFix, workAtMost = ROOM_WORK_AT_MOST, told?: Count): ShapesPlaced {
   const named = [...new Set(asked.shapes)].filter((id) => !!content.nodes[id] && content.nodes[id].kind !== 'zone')
   const moving = named.filter((id) => asked.movable.has(id))
   const stayed = named.length - moving.length
@@ -233,7 +240,8 @@ export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToF
   layoutDiagram(copy, { layerIds, grid: asked.grid, direction: asked.direction, rankGap: asked.rankGap, nodeGap: asked.nodeGap }, leftToFix)
 
   const grid = Math.max(1, asked.grid)
-  const count = countTo(workAtMost)
+  const bound = countTo(workAtMost)
+  const count: Count = told ? (units) => (told(units), bound(units)) : bound
   const onOneThatStays = lainOn(shownShapes(content).filter((node) => !among.has(node.id)), count)
   const zoneOf = zoneFinder(content, count)
   try {

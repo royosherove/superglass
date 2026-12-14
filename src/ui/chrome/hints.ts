@@ -243,6 +243,8 @@ function gestureHint(gesture: GestureKind, ctx: HintContext, keys: KeyNames): st
       return 'It turns in 15° steps. Hold Shift to turn it freely. Esc cancels.'
     case 'lift':
       return `Drag up or down to lift it off its layer. Hold ${keys.mod} to ignore the grid. Esc cancels.`
+    case 'layerRaise':
+      return 'Drag up or down to raise the layer with the layers above it. Esc puts it back.'
     case 'pan':
       // The Hand tool pans wherever the press lands and draws no box: there the sentence is whole.
       if (ctx.tool === 'hand') return PAN_BY_DRAG

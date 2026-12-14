@@ -162,6 +162,14 @@ describe('a file whose name reads as one that holds a secret', () => {
     expect(state().fileTrouble.checkout).toMatch(/^"id_rsa" seems to hold a secret \(its name: .+\), so it was not added to the message\.$/)
     expect(withoutSecrets([chosen('notes.md'), chosen('.npmrc')]).files.map((file) => file.name)).toEqual(['notes.md'])
   })
+
+  it('a numbered or renamed copy of a key file gets no chip either, and the file beside it that only carries the ending is added', async () => {
+    const { add, seen, state } = await asking([chosen('server.key.1'), chosen('store.p12.bak2'), chosen('server.key.new'), chosen('server.key.pub')], { search: 'done', files: [at('server.key.pub')] })
+    await add()
+    expect(seen.searches.map(([, files]) => files.map((file) => file.name))).toEqual([['server.key.pub']])
+    expect(state().files.checkout).toEqual([`${FOLDER}/server.key.pub`])
+    expect(state().fileTrouble.checkout).toBe('"server.key.1" seems to hold a secret (its name: a key file), so it was not added to the message.')
+  })
 })
 
 describe('where no chooser opens', () => {

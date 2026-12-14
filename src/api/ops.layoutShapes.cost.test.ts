@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import type { ArchDocument, DiagramContent, ID, NodeItem } from '../model/types'
 import { quickestOf, steadyMs } from '../testing/time'
+import { OpError } from './fields'
 import { layoutDiagram } from './layout'
-import { placeShapes, ROOM_WORK_AT_MOST } from './layoutShapes'
-import { applyOps } from './ops'
+import { placeShapes, ROOM_WORK_AT_MOST, tooLong } from './layoutShapes'
+import { applyOps, BATCH_LAYOUT_WORK_AT_MOST, TOO_MUCH_ARRANGING } from './ops'
 import { wideOverSmall } from './testing/yard'
 
 /**
@@ -187,5 +188,46 @@ describe('the search for room ends at its bound of work', () => {
     // Making the net asks at most 64 cells for each shape that stays.
     expect(few).toBeLessThanOrEqual(ROOM_WORK_AT_MOST + 64 * 900)
     expect(many / few, `cells are asked ${few} times with 900 and ${many} times with 1,800`).toBeLessThan(1.1)
+  }, 60_000)
+})
+
+// Held by counts and by no clock: what the layouts of one batch do between them ends at one budget of work.
+describe('the layouts of one batch share one budget of work', () => {
+  // A layout of the 900 wide shapes ends its search at its bound: so many of them begin before the budget is used up.
+  const begin = Math.ceil(BATCH_LAYOUT_WORK_AT_MOST / ROOM_WORK_AT_MOST)
+  const { drawing, wide } = wideOverSmall(900)
+  const layouts = (count: number): Array<Record<string, unknown>> => times(count, { op: 'layout', shapes: wide })
+  const left = { op: 'layout', ids: [], say: 'Left the 900 shapes where they are.' }
+  /** What refused the batch; nothing where it was carried out. */
+  const refusal = (ops: unknown[]): unknown => {
+    try {
+      applyOps(drawing, ops)
+      return undefined
+    } catch (error) {
+      return error
+    }
+  }
+
+  it('one layout more than the budget lets begin refuses the batch by one sentence behind its name, with its place in the list, and the drawing handed in is the same bytes', () => {
+    const before = JSON.stringify(drawing)
+    const refused = refusal(layouts(begin + 1))
+    expect(refused).toBeInstanceOf(OpError)
+    expect(refused).toMatchObject({ index: begin, op: 'layout', message: `ops[${begin}] (layout): ${TOO_MUCH_ARRANGING}` })
+    expect(TOO_MUCH_ARRANGING).toBe('this batch asks for more arranging than one batch may do. Send its operations in several batches, with fewer layouts in each.')
+    expect(JSON.stringify(drawing)).toBe(before)
+  }, 60_000)
+
+  it('a refused batch asks at most one cell of a net for each unit of the budget and of one search more, and a batch of twice the layouts asks no more', () => {
+    const [few, many] = [begin + 1, 2 * (begin + 1)].map((count) => cellsAsked(() => refusal(layouts(count))).cells)
+    // Making the net asks at most 64 cells for each shape that stays, in each layout that begins.
+    expect(few).toBeLessThanOrEqual(BATCH_LAYOUT_WORK_AT_MOST + ROOM_WORK_AT_MOST + begin * 64 * 900)
+    expect(many, `cells are asked ${few} times by ${begin + 1} layouts and ${many} times by ${2 * (begin + 1)}`).toBe(few)
+  }, 60_000)
+
+  it('the same layouts, each in a batch of its own, are all carried out, and a batch of one layout fewer is not refused: each says the sentence of its bound', () => {
+    for (const one of layouts(begin + 1)) expect(applyOps(drawing, [one]).results).toMatchObject([left])
+    const { results, warnings } = applyOps(drawing, layouts(begin))
+    expect(results).toMatchObject(times(begin, left))
+    expect(warnings).toEqual(expect.arrayContaining(Array.from({ length: begin }, (_, at) => `ops[${at}] (layout): ${tooLong(900)}`)))
   }, 60_000)
 })

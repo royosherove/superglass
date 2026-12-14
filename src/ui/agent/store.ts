@@ -832,6 +832,9 @@ export function createAgent(deps: AgentDeps): Agent {
     return true
   }
 
+  /** The sentences of `whyNotAgain`: what a press that could not go laid above the box is told from a sentence about files that wait there by these. */
+  const NOT_AGAIN: ReadonlySet<string> = new Set([FILES_NOT_HELD, NO_FILES_HERE, FILES_WENT_NEED_FOLDER])
+
   /** Why the files of a message cannot go with it again, in one sentence: this page holds their paths no more, the server takes none, the field holds no folder. Null where they can. */
   const whyNotAgain = (chat: string, files: readonly string[]): string | null => {
     if (files.length === 0) return FILES_NOT_HELD
@@ -1294,6 +1297,8 @@ export function createAgent(deps: AgentDeps): Agent {
       const key = chatKey()
       const why = key === null || (turn.fileNames?.length ?? 0) === 0 ? null : whyNotAgain(key, files)
       if (key !== null && why !== null) return set((s) => ({ fileTrouble: { ...s.fileTrouble, [key]: why } }))
+      // The press that goes takes down what a press that could not go said above the box. A sentence about files that wait there is not of this press: it stays.
+      if (key !== null && NOT_AGAIN.has(get().fileTrouble[key])) set((s) => ({ fileTrouble: without(s.fileTrouble, key) }))
       // Which words of a turn that came back from the server the app wrote, nobody knows any more: all of it is named so, which asks less of the agent and never more.
       await post(turn.message, false, pictures, undefined, turn.suggested ?? [turn.message], files)
     },

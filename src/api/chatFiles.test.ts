@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { countingList } from '../testing/countingList'
 import { FILES_A_MESSAGE, fileName, fileNameOfPath, fileNamesRead } from './chatFiles'
 
 /** A mark that turns the direction of text and a break of the line, each by its number. */
@@ -65,6 +66,20 @@ describe('the names a kept chat holds, read as the text of a stranger', () => {
   it('reads texts alone, and at most as many as a message takes', () => {
     expect(fileNamesRead([7, null, { path: '/a/b' }, ['/a/b'], 'kept.md', ''])).toEqual(['kept.md'])
     expect(fileNamesRead(Array.from({ length: 1000 }, (_, at) => `/planted/${at}.md`))).toEqual(Array.from({ length: FILES_A_MESSAGE }, (_, at) => `${at}.md`))
+  })
+
+  it('reads 8 entries of a list of 10,000 names: none after the eighth name that it keeps', () => {
+    let read = 0
+    const names = countingList(Array.from({ length: 10_000 }, (_, at) => `/planted/${at}.md`), () => (read += 1))
+    expect(fileNamesRead(names)).toEqual(Array.from({ length: FILES_A_MESSAGE }, (_, at) => `${at}.md`))
+    expect(read).toBe(FILES_A_MESSAGE)
+  })
+
+  it('reads a list in which fewer than eight entries are names to its end: 100 entries for 7 names', () => {
+    let read = 0
+    const entries = countingList(Array.from({ length: 100 }, (_, at) => (at < 7 ? `${at}.md` : at)), () => (read += 1))
+    expect(fileNamesRead(entries)).toEqual(Array.from({ length: 7 }, (_, at) => `${at}.md`))
+    expect(read).toBe(100)
   })
 
   it('anything that is no list holds no name', () => {

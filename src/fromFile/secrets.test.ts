@@ -267,6 +267,48 @@ describe('a name of the table under another spelling', () => {
     expect(states.map((name) => seemsSecret(name, ''))).toEqual(states.map(() => ({ line: null, looks: STATE, mayBeSent: false })))
   })
 
+  it.each(['server.key.pub', 'cert.pem.sha256', 'talk.key.pdf', 'x.pfx.zip', 'plan.tfvars.md', 'terraform.tfstate.md', 'terraform.tfstate.d'])(
+    'lets %s through: one more ending stops a name only where it is the ending of a copy',
+    (name) => {
+      expect(seemsSecret(name, '')).toBeNull()
+    },
+  )
+
+  it('stops a copy under each ending of a copy, in any capitals: bak, backup, old, orig, save, copy, tmp, txt', () => {
+    const copies = ['bak', 'backup', 'old', 'orig', 'save', 'copy', 'tmp', 'txt'].flatMap((ending) => [`server.key.${ending}`, `prod.tfvars.${ending.toUpperCase()}`, `prod.tfstate.${ending}`])
+    expect(copies.map((name) => seemsSecret(name, '')?.line)).toEqual(copies.map(() => null))
+  })
+
+  const KEY_FILE: Seems = { line: null, looks: 'a key file', mayBeSent: true }
+  const VARIABLES: Seems = { line: null, looks: 'a file of Terraform variables', mayBeSent: true }
+  const A_STATE: Seems = { line: null, looks: STATE, mayBeSent: false }
+
+  it.each<[string, Seems]>([
+    ...['server.key.1', 'server.key.2', 'server.key.bak~', 'server.key.bak2', 'server.key.backup1', 'server.key.bkp', 'server.key.new', 'server.key.prev', 'key.pem.swp'].map((name): [string, Seems] => [name, KEY_FILE]),
+    ...['store.p12.1', 'store.pfx.bak2'].map((name): [string, Seems] => [name, KEY_FILE]),
+    ['prod.tfvars.1', VARIABLES],
+    ...['terraform.tfstate.1', 'terraform.tfstate.backup.1', 'prod.tfstate.bak2'].map((name): [string, Seems] => [name, A_STATE]),
+  ])('stops %s, a numbered or renamed copy, as the file it is a copy of: the same sentence and the same way on', (name, seems) => {
+    expect(seemsSecret(name, '')).toEqual(seems)
+  })
+
+  it('stops a copy under a tilde, a date of eight digits and the other words of a copy, in any capitals', () => {
+    const keys = ['server.key~', 'key.pem~', 'server.key.20261214', 'server.key.sav', 'server.key.temp', 'server.key.bk', 'server.key.back', 'server.key.cpy', 'SERVER.KEY.BKP', 'Store.P12.New', 'server.key.old3~']
+    expect(keys.map((name) => seemsSecret(name, ''))).toEqual(keys.map(() => KEY_FILE))
+    expect(['prod.tfvars.json.2', 'prod.tfvars~'].map((name) => seemsSecret(name, ''))).toEqual([VARIABLES, VARIABLES])
+    const states = ['terraform.tfstate~', 'terraform.tfstate.backup~', 'prod.tfstate.1700000000', 'prod.tfstate.new']
+    expect(states.map((name) => seemsSecret(name, ''))).toEqual(states.map(() => A_STATE))
+  })
+
+  it('lets a name through whose one more ending is no copy by its form: a date with dashes, an archive, a longer word, more digits than a copy has', () => {
+    const passing = ['server.key.2024-12-01', 'server.key.gz', 'server.key.zip', 'terraform.tfstate.gz', 'server.key.newer', 'server.key.bak12345', 'server.key.12345678901']
+    expect(passing.map((name) => seemsSecret(name, ''))).toEqual(passing.map(() => null))
+  })
+
+  it('trusts no word of a name: public.key.txt is stopped as key.pem.txt is', () => {
+    expect(['public.key.txt', 'key.pem.txt'].map((name) => seemsSecret(name, ''))).toEqual([1, 2].map(() => ({ line: null, looks: 'a key file', mayBeSent: true })))
+  })
+
   it('lets a name through that only holds an ending of the table: a second ending after the one more, a longer word, a harmless neighbour', () => {
     const passing = ['key.pem.txt.md', 'keynote.pemx', 'server.key.backup-of-may', 'notes.md', 'index.html', 'report.pdf ']
     expect(passing.map((name) => seemsSecret(name, ''))).toEqual(passing.map(() => null))

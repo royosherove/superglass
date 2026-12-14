@@ -298,6 +298,8 @@ test('"Try again" under a message that went with a file and was refused: with th
   await expect.poll(() => server.posted.length).toBe(2)
   expect(server.posted[1]).toEqual({ message: 'Draw these notes', folder: FOLDER, files: [`${FOLDER}/docs/notes.md`], web: 'links' })
   await expect(page.locator(`.agent__said ${SAID_FILE}`)).toHaveText(['notes.md', 'notes.md'])
+  // The press that went takes the sentence of the press that could not go down.
+  await expect(page.locator(SAID_ABOVE)).toHaveCount(0)
   expect(errors).toEqual([])
 })
 

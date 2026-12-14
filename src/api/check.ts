@@ -349,6 +349,26 @@ function hiddenLayers(doc: ArchDocument): Set<ID> {
 /** A finding with the diagram it is in, where that is not the main one. */
 const inDiagram = <Found extends Finding>(finding: Found, diagram: ID | undefined): Found => (diagram === undefined ? finding : { ...finding, diagram })
 
+/**
+ * What working out the route of one connector weighs in `checkWork`: a check routes every connector of its
+ * drawing anew, and by measure one route takes longer than holding 2,500 things against each other.
+ */
+export const ROUTE_WORK = 2_500
+
+/**
+ * How much work one check of a drawing is, reckoned before the check runs: every shape held against every other,
+ * each zone against the shapes twice and against the zones, every connector against every shape and every other
+ * connector, and the route of every connector (`ROUTE_WORK` each). One unit is one thing held against another.
+ * It counts what the drawing holds and reads no place and no route.
+ */
+export function checkWork(content: Pick<DiagramContent, 'nodes' | 'edges'>): number {
+  const pairs = (count: number): number => (count * (count - 1)) / 2
+  const zones = Object.values(content.nodes).filter((node) => node.kind === 'zone').length
+  const shapes = Object.keys(content.nodes).length - zones
+  const connectors = Object.keys(content.edges).length
+  return pairs(shapes) + zones * (2 * shapes + zones) + connectors * (shapes + ROUTE_WORK) + pairs(connectors)
+}
+
 /** The findings of the shapes and the connectors of one diagram. `doc` must have that diagram as its open (top-level) content. */
 function checkOpen(doc: ArchDocument, diagram: ID | undefined): Finding[] {
   const findings: Finding[] = []

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Drag a layer by its name in the 3D view to raise it: the layer follows the pointer together with the layers
+  above it and comes down no lower than its place in the drawing. Press Esc while you drag to put it back. Where
+  the layers lie together (Spread 0) the drag spreads them apart first, and Undo brings them together again
+  and lets the layer down.
+- Files such as `server.key.pub`, `cert.pem.sha256` or `plan.tfvars.md` can be added to a message in the Agent
+  tab and read by `superglass draw-from`. In the Agent tab the note that asked for the folder of a message goes
+  away once Try again sends it.
 - The list of what goes with an agent has a new row, Identity. Select an agent, press Alt+R (Option+R on a Mac)
   and choose Identity: the shape is added under the agent and connected to it.
 - A drawing file can say where a shape stands from a later phase on: add "position" with an x and a z to an entry

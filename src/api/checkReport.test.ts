@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { loadSample, SAMPLES } from '../samples'
+import { createDocument, createEdge, createNode } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { AskedError, readCheckAsked } from './asked'
 import { FIT_MARGIN as EXPORT_MARGIN } from '../export/capture'
 import { FIT_MARGIN } from '../geometry/fitMargin'
-import { checkDocument, checkReport, describeCheck, describeFindings } from './check'
+import { checkDocument, checkReport, checkWork, describeCheck, describeFindings, ROUTE_WORK } from './check'
 import { PICTURE_SIZE, pictureNames, smallNames, standingNames } from './pictureNames'
 import type { FindingKind } from './check'
 import { applyOps, createFromOps } from './ops'
@@ -367,5 +368,26 @@ describe('what a picture does to names is said, and is no finding', () => {
       { op: 'addShape', concept: 'agent', label: 'Coder' },
     ])
     expect(pictureNames(doc, { diagram: null, width: 1280, height: 800, flat: false, facing: true })).toBeNull()
+  })
+})
+
+describe('what a check holds against what, reckoned before it runs', () => {
+  it('five shapes, two zones and three connectors: every shape against every other, each zone against the shapes twice and against the zones, every connector against every shape and every other connector, and a route for every connector; no place is read', () => {
+    const doc = createDocument('Reckoned')
+    const stand = (id: string, kind?: 'zone'): void => {
+      doc.nodes[id] = createNode({ id, layerId: doc.layers[0].id, x: 0, z: 0, label: id, ...(kind && { kind }) })
+      for (const key of ['position', 'size'] as const) {
+        Object.defineProperty(doc.nodes[id], key, {
+          get: () => {
+            throw new Error(`the ${key} of ${id} was read`)
+          },
+        })
+      }
+    }
+    for (const id of ['a', 'b', 'c', 'd', 'e']) stand(id)
+    for (const id of ['y', 'z']) stand(id, 'zone')
+    for (const [id, source, target] of [['ab', 'a', 'b'], ['bc', 'b', 'c'], ['cd', 'c', 'd']]) doc.edges[id] = createEdge({ id, source, target })
+    expect(checkWork(doc)).toBe(10 + 2 * (2 * 5 + 2) + 3 * (5 + ROUTE_WORK) + 3)
+    expect(checkWork({ nodes: {}, edges: {} })).toBe(0)
   })
 })

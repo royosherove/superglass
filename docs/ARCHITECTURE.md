@@ -1239,7 +1239,11 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   `src/scene/layerDive.ts`) and the exports that are drawn from the document (`src/export/index.ts`) read the
   drawing as it is (`asDrawn`): a raised layer is no ghost by its raise, and the 3D model shows no raise. While
   a layer has room of its own the status bar and the chip of the simple UI say so (`raisedLabel` of
-  `src/ui/chrome/statusText.ts`). `layer.putAllBack` ends every such look at once: it lets every raised layer
+  `src/ui/chrome/statusText.ts`). A drag of a layer's name in the 3D view (`followLayerDrag` of
+  `src/scene/layerRaise/drag.ts`) lays the same room as the pointer travels, the room that shows as that rise
+  at the Spread (`roomShownAs` of `src/model/layerRoom.ts`); where the Spread is 0 it first sets the Spread to
+  80 through the slider's own door, which is one step of Undo, and Escape takes the room and the Spread back.
+  `layer.putAllBack` ends every such look at once: it lets every raised layer
   down (`lowerAllLayers`) and then empties the set of layers hidden in this window, so a layer that comes back
   glides to where the drawing has it. A change to the flat view and back leaves the 3D view where it stood,
   whatever was raised or let down before it, for as long as nothing changed that the framing follows (`setMode`

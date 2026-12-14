@@ -317,8 +317,8 @@ layer above.
 | Close in on a step of a scenario | `screenshot --scenario … --beat n --shapes a,b` | `screenshot_diagram` `scenario`, `beat`, `shapes` | export options `scenario`, `beat`, `shapes` |
 | Stop the server | `superglass stop` | | |
 
-`layout` answers with `findings` (how many things the check still finds), `rerouted` (connectors it gave sides
-to), `sidesReset` (connectors whose sides went back to automatic: set them again with `updateConnector`) and `kept: true` when it left a tidy diagram alone. The findings are `overlap`, `stacked` (shapes of different
+`layout` answers with `findings` (how many things the check still finds; left out when a layout with `shapes`
+gave up finding room: run the check), `rerouted` (connectors it gave sides to), `sidesReset` (connectors whose sides went back to automatic: set them again with `updateConnector`) and `kept: true` when it left a tidy diagram alone. The findings are `overlap`, `stacked` (shapes of different
 layers on top of each other in 2D), `through`, `shared`, `label`, `empty-zone`, `tight-label` (a label the app
 cannot fit on its shape even at its smallest letters), `loop` (a connector that doubles back, crosses itself or
 goes round its own end: its sentence ends in the operation that straightens it; `layout` does not count it) and

@@ -186,6 +186,35 @@ describe('a message that goes with files', () => {
     expect(FILES_WENT_NEED_FOLDER).toBe('This message went with files. Choose the folder they are in, then try again.')
   })
 
+  /** A chat whose one message went with a file and was refused, on a server that takes messages again: its world, with the key of that message. */
+  async function refusedWithAFile() {
+    const world = await taking()
+    world.fake.startAnswer = () => {
+      throw new AgentApiError('refused', `"${PAGE}" is not in the folder of this chat.`, 403)
+    }
+    world.agent.layFiles('checkout', [PAGE], null)
+    await world.agent.send('Draw this')
+    world.fake.startAnswer = null
+    return { ...world, key: world.chat().turns[0].key }
+  }
+
+  it('"Try again" that goes takes down the sentence of one that could not go: the folder emptied, a press, the folder set again, a press: one turn more and no sentence above the box', async () => {
+    const { agent, fake, state, key } = await refusedWithAFile()
+    agent.chooseFolder('')
+    await agent.retry(key)
+    expect([fake.turns.length, state().fileTrouble.checkout]).toEqual([1, FILES_WENT_NEED_FOLDER])
+    agent.chooseFolder(FOLDER)
+    await agent.retry(key)
+    expect([fake.turns.length, state().fileTrouble.checkout]).toEqual([2, undefined])
+  })
+
+  it('"Try again" that goes leaves a file that waits above the box, and the sentence that came with it, standing', async () => {
+    const { agent, fake, state, key } = await refusedWithAFile()
+    agent.layFiles('checkout', [PHOTO], tooManyFiles(1))
+    await agent.retry(key)
+    expect([fake.turns.length, state().files.checkout, state().fileTrouble.checkout]).toEqual([2, [PHOTO], tooManyFiles(1)])
+  })
+
   it('"Try again" three times in a row sends the same files each time, the folder emptied in between and set again: no turn of the message is without its files', async () => {
     const { agent, fake, chat, state } = await taking()
     fake.startAnswer = () => {

@@ -8,6 +8,7 @@ import type { Color, ID } from '../../../model/types'
 import { useUI } from '../../../store/uiStore'
 import { labelFont } from '../../fonts'
 import { interaction } from '../../interaction'
+import { followLayerDrag } from '../../layerRaise/drag'
 import { displayText, needsSystemFont } from '../../nodes/labelText'
 import { followLabelView } from '../../nodes/labelView'
 import { SystemText } from '../../nodes/systemText'
@@ -309,6 +310,8 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
     if (useUI.getState().editing) return
     // Held, the press shows only this layer and the ones beneath it; until then it is the click it always was.
     const wasHeld = followLayerPress(down, layerId)
+    // Dragged before that, the press raises this layer with the layers above it, and is no click either.
+    const wasDragged = followLayerDrag(down, layerId, e.point, wasHeld)
     // The release is watched on the window rather than taken from the scene's click: the scene hands a click to
     // every object that was under the pointer when it went down, including a tab behind the shape that took it.
     const release = (up: PointerEvent) => {
@@ -317,7 +320,7 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
       window.removeEventListener('pointercancel', release, true)
       const travelled = Math.hypot(up.clientX - down.clientX, up.clientY - down.clientY)
       // A hold has made the layer the active one already, and letting go of it is no click.
-      if (up.type === 'pointerup' && travelled <= CLICK_SLOP && !wasHeld()) showAndActivate(layerId)
+      if (up.type === 'pointerup' && travelled <= CLICK_SLOP && !wasHeld() && !wasDragged()) showAndActivate(layerId)
     }
     window.addEventListener('pointerup', release, true)
     window.addEventListener('pointercancel', release, true)

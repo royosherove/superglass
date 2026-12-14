@@ -3,7 +3,7 @@ import { artworkFor } from '../art/registry'
 import { Rng } from '../sim/rng'
 import { createDocument, createLayer, createNode } from './defaults'
 import { nodeBaseY, shapeBoxes } from './geometry'
-import { gapAbove, layerHeights, ROOM_AIR, ROOM_FULL_FROM, USUAL_REACH } from './layerRoom'
+import { gapAbove, layerHeights, ROOM_AIR, ROOM_FULL_FROM, roomShownAs, USUAL_REACH } from './layerRoom'
 import { layerElevation, layerStorey } from './layers'
 import { nodeStandingHeight } from './nodeStanding'
 import { asDrawn, withStageGaps } from './stageGaps'
@@ -363,6 +363,15 @@ describe('the room under a layer that a stack carries', () => {
     expect(stands(spreadTo(doc, 40))).toEqual([-40, 100, 140])
     expect(stands(spreadTo(doc, 0)).every((height) => height === 0)).toBe(true)
     expect(stands(doc)).toEqual([-240, 200, 440])
+  })
+
+  it('shows as a rise of the layer: the room for a rise is the rise itself from a Spread of 80 up and at 0, and more in proportion between', () => {
+    expect([0, 20, 40, 80, 240].map((spread) => roomShownAs(60, spread))).toEqual([60, 240, 120, 60, 60])
+    for (const spread of [20, 40, 80, 240]) {
+      const flat = spreadTo(layered(), spread)
+      const raised = withStageGaps(flat, { experience: roomShownAs(60, spread) })
+      expect(stands(raised)[2] - stands(flat)[2]).toBeCloseTo(60, 9)
+    }
   })
 
   it('stays under the id of its layer through a reorder, and under a layer whose eye is closed and that is locked', () => {
