@@ -2,164 +2,522 @@
 
 ## 0.4.0
 
-Loops that you draw by hand, in 2D and in 3D, and that agents can make too; packs of shapes installed from a
-folder or from GitHub; built-in packs for Cloudflare, Azure and Google Cloud; phases and copies for agents; and
-fixes that keep an export, an undo and a diagram from going through a link that someone else put in a workspace.
-
-- Breaking: Space now plays and pauses, where P did: the data flow in Basic and the scenario in AI factory, also
-  while presenting. Holding Space no longer pans the view. What to do: drag on empty space, use the middle
-  button, or take the Hand tool with H.
-- Breaking: a copy installed with npm now looks for a newer release about a minute after it starts and then at
-  most once a day. It asks `registry.npmjs.org` for the newest version number and sends nothing about you or
-  your drawings; nothing is installed. What to do: to switch it off, add `--no-update-check` to
-  `superglass start` or `superglass serve`, or set `SUPERGLASS_NO_UPDATE_CHECK=1`.
-- Breaking: `superglass skill install --target codex` now installs the skill in `~/.agents/skills/superglass`,
-  the folder where Codex CLI reads your skills. What to do: nothing; a copy in `~/.codex/skills` stays as it
-  is, and the command says that you can delete it.
-- Breaking: the server and `superglass export` refuse an SVG or PowerPoint export of more than 50,000 shapes,
-  connectors and loops, or one whose shapes made of parts need more than 500 different pictures, and stop one
-  that takes more than 15 seconds of work to lay out or to draw. What to do: the answer says what to export
-  instead; exporting in the app has no such limit.
-
-### Security
-
-- `superglass export --out`, `superglass screenshot --out` and `export_diagram` of the MCP server write no
-  export where the name of the file is a link: nothing is written, the command exits with 4, and the answer
-  says to give the path of the real file. With no `path`, `export_diagram` refuses where `exports` in the
-  workspace folder, or the file it would write there, is a link, and where a pipe, a device or a socket stands
-  at the name.
-- Earlier states of a diagram are kept only in a real `.history` folder, and Undo reads one only from a plain
-  file. Where `.history`, or a diagram's folder in it, is a link, a save keeps no earlier state, undo says
-  that there is nothing to undo, and deleting a diagram removes its file and nothing else.
-- A diagram in the workspace is read only from a plain file of 300 MB at the most. A name under which a folder,
-  a device or a larger file stands is listed with one sentence that says so.
+- Zoom to fit (the key 1), the view a drawing opens in and a picture fitted to the drawing now take in every
+  loop whole.
+- An agent can copy shapes. Ask the agent in the chat for three more like this, or for the same shapes on
+  another layer or in the diagram inside a shape: the copies come with the connectors between them, and one
+  Undo takes them back. For agents that use the MCP server or the command line it is the new operation
+  `copyShapes`.
+- An agent and `superglass apply` can now make a loop that passes more shapes than its two ends: `addLoop` and
+  `updateLoop` take `out` and `back`, the shapes on the trip out and on the trip back, and the outline lists
+  them. The diagram draws the loop through those shapes.
+- The agent in the chat now works by one set of instructions, the one written for the chat, and its tools are
+  described for the chat too. Ask it for a small change: it makes the change and says so in one line.
+- In Basic, when you show only some colours of the data flow, shapes now flash only for the dots you can see,
+  and the arrowheads on loops stand still. To keep the loops moving, add the line Loops in the small list above
+  the play bar with Shift+click or Ctrl+click (Cmd+click on a Mac).
+- In the 3D view, the arch of a loop that passes through more shapes now comes down on each of them and rises
+  again, so the loop is seen to go through every one. Play runs over each of these arches, and a click on any of
+  them picks the loop.
+- In the 3D view the names of the layers stand up and face you when you look at a drawing from the side or from
+  below, as the names of shapes do.
+- When an agent or a script connects an agent to a person or a channel and Superglass reads the connector as a
+  call, the answer now says so, says why, and names the field that makes it a hand-off. A story step that
+  cannot happen because of such a connector names the connector.
+- Drag a connector from a shape onto a zone to connect the two. Over a shape inside the zone, the connector still
+  goes to that shape. The end of a connector can be dragged onto a zone too.
+- For scripts: the list of agents (`GET /api/agent/harnesses`) now says for each agent whether a message that
+  names a folder starts it in that folder: `inFolder`, true or false.
 - On Windows, a chat no longer takes your AppData folder, or a folder inside it, as its folder: it asks for a
   project folder outside AppData.
-- When Superglass is started from inside an agent session, the agent in the chat is no longer handed the
-  variables by which that session marks itself. Everything else that you set for your agent still reaches it.
-- When a dialog opens while the app is listening, the microphone closes at once and the sign says why. After
-  the list of commands it listens again by itself; after any other dialog, press the microphone to go on.
-
-### Added
-
-- Draw a loop by hand, in the 2D and in the 3D view: select two shapes and choose "Add a loop" from the
-  right-click menu or the list of commands, press Alt+Shift+L (Option+Shift+L on a Mac), or hold Ctrl (Cmd on a
-  Mac) and drag one of a shape's dots to another shape. Let go on empty space and a new shape like the first
-  appears with the loop to it. Click a loop to pick it; Backspace or Delete removes it and Undo brings it back.
-- A loop can run between shapes on different layers and can pass through more shapes than its two ends. The 3D
-  view draws a loop as an arch, its way out, with a dashed curve on the floor for its way back; Settings, Look
-  turns the two round. Play moves small arrowheads round each loop, also on a diagram with loops and no
-  connectors. SVG, PDF and PowerPoint exports show loops, and zoom to fit takes them in.
-- Agents can add, change and remove loops: `addLoop`, `updateLoop` and `removeLoop`, with `out` and `back` for
-  the shapes a loop passes, through the API, `superglass apply` and the MCP tool `apply_ops`.
-- An agent can copy shapes with the connectors between them, beside the originals, onto another layer or into
-  the diagram inside a shape: the new operation `copyShapes`. One Undo takes the copies back.
-- An agent can make phases: `setPhase` and `removePhase`, and `phase` and `until` on a shape or a connector.
-  Ask the agent in the chat for phases and it makes them.
-- `superglass pack install` installs packs of shapes into your workspace: from a folder of this computer, or
-  from a GitHub address such as `superglass pack install royosherove/superglass-extra-shapes/uml`, several
-  folders of one repository in one line. It shows each pack first, writes nothing until you type y, and
-  installs a pack only if every file is the same as when it was shown. git is not needed and no program is run.
-- Install packs from GitHub in the app too: Settings, Icon packs, "Install from an address…". A card "New
-  pack installed" shows them.
-- `superglass pack list` lists the packs of a workspace and says where a pack from GitHub came from, and
-  `superglass pack remove <id>` takes one out. A removed or replaced pack is moved to `packs/.removed/`, never
-  deleted.
-- Three new built-in packs, each drawn for Superglass: Cloudflare services with twenty-four shapes, Azure
-  services with twelve and Google Cloud services with twelve. Type "/" and a name such as Cloudflare Workers,
-  Azure Functions or Google Cloud Run. The Library and the list that "Shape…" opens in the simple UI show them
-  in one area, Cloud services, under AWS.
-- More shapes: AWS Continuum as its six parts, nine named agents, among them OpenClaw, Hermes Agent and Claude
-  Duet, and six named services: GitHub Issues, Notion, E2B, Claude Platform, Octopus Deploy and Datadog. The
-  card of a named agent says what the product is and links to its maker's page. The pictures are our own
-  drawings, not logos.
-- New packs in [superglass-extra-shapes](https://github.com/royosherove/superglass-extra-shapes): BPMN
-  (`bpmn`), a restaurant kitchen (`kitchen`), a garden plot (`garden`) and a small pack to copy (`starter`).
-  A process or a kitchen drawn with them runs in AI factory. The packs of extra shapes are in that repository
-  and not in this one.
-- `superglass new --from-open-factory <folder>` draws a factory folder written in the Open Factory Spec: its
-  stages in one row, gates, workers, automations, runners and scorers. With `--dry-run` it lists what version
-  0.1 of the spec refuses in the folder's files. Nothing in the folder is run.
-- Save a factory drawn with the pack "Abstract bindings" as a definition file: run "Save the definition as a
-  file" from the list of commands. The file says what each slot needs and names no product.
-- `superglass example list`, `show <name>` and `copy <name>`: start a diagram from an example that comes with
-  the app.
-- `superglass update --check` says whether a newer version is out and gives the command that updates your
-  copy. The version of Superglass stands under its name at the top of the window, and
-  `superglass version --json` also says `package` and `installed`.
-- At a terminal, `superglass start` offers to install the Superglass skill for Claude Code, Codex CLI or Kiro
-  CLI, and to add the Superglass tools (MCP) for Kiro CLI and Codex CLI. It shows what it would write and
-  where, and writes only after you type y and Enter. `--connect` installs without a question and
-  `--no-connect` skips the offer. In the app, the Agent tab starts with "Connect your own agent".
-- When an agent or another window changes a shape, a red flag stands on that shape until you click it, and a
-  tab that is not in front shows how many changes are still flagged.
-- Diagram tabs have a right-click menu: New tab, Pin, Close, Close other tabs and Close tabs to the right.
-  Close tab is Alt+Shift+W and New tab is Ctrl+Alt+T (Option+Shift+W and Option+Cmd+T on a Mac).
-- In Basic, when data starts at two or more shapes, the dots from each starting shape have their own colour
-  all the way. Click a line of the small list above the play bar to see only that colour. A diagram inside a
-  shape shows data from outside in the colours it has above.
-- An agent can play, pause and stop the data flow and show only the data that some shapes send:
-  `superglass view <diagram> flow play --only <shape>`, or the tool `set_view` over MCP. It can also show only
-  one kind of shape: `superglass view <diagram> show-only --family Agents`, or the MCP tool `show_only`.
-- In AI factory, rest the pointer on a shape: small dots move along its connectors, on its card and on the
-  drawing, the way the work goes. A new LLM gateway offers a model beside it and a new Tool gateway offers
-  tools.
-- Drag a connector from a shape onto a zone to connect the two. The end of a connector can be dragged onto a
-  zone too.
-- When an agent hides a layer in your window, a list "Layers hidden here" at the top right brings one layer
-  back by a click, and a connector to the hidden layer stays and fades out toward it.
-- File, Browse examples has two new tabs: "Loop engineering" with five examples, and "Factory specs" with
-  four.
-- Settings: under Mouse, a small picture plays the gesture of the row under the pointer; under Look, the
-  marker on what is selected can appear only after going to an item and can keep pulsing, and layer names can
-  stay when the sheets are hidden.
-- The microphone beside Send in the agent chat is there on a plain diagram too, and "How the app hears" starts
-  with one script to copy that sets up Whisper on your own Mac or Linux computer.
-- Superglass keeps a look setting that it does not know when it opens and saves a drawing, so a drawing that
-  a newer Superglass wrote comes back whole. The command line names what it kept in one line.
-- When the agent in the chat ends a turn without an answer, the chat says how many steps it took, how many did
-  not work and whether anything was changed. Under an agent that cannot answer yet, Settings shows the
-  commands that are left to run, each with a button that copies it.
-- For scripts and agents: `GET /api/agent/harnesses` says `inFolder` for each agent, `get_catalogue` marks the
-  concepts drawn as zones with `(zone)` and answers the fields of one operation, and `connect` says when a
-  connector from an agent to a person or a channel is read as a call.
-
-### Changed
-
-- The first interface is now called the advanced UI; it was the classic UI. The button at the foot of the
-  window says what a press does: Change to simple UI, and Change to advanced UI to go back. The old names
+- When Superglass is started from inside an agent session (a terminal that Claude Code opened, a task that it
+  ran), the agent in the chat is no longer handed the variables by which that session marks itself. Everything
+  else that you set for your agent still reaches it.
+- The agent in the chat is told the real path of the folder it works in, letter for letter, also when the
+  folder's name holds two spaces or ends in one. A link, a `~` and dots in the field Folder are told as the
+  folder they lead to. On macOS and Linux the agent's program finds the folder it is started in in `PWD`.
+- Installed with npm, Superglass now looks for a newer release about a minute after it starts and then at most
+  once a day. It asks `registry.npmjs.org` for the newest version number and sends nothing about you or your
+  drawings. To switch it off, add `--no-update-check` to `superglass start`. To read what it found, open
+  `/api/update` on the address of your app.
+- At `superglass start`, a no to the Superglass skill is kept for that one agent: the next start asks for the
+  next agent that does not have it.
+- An agent can now play, pause and stop the data flow in Basic and show only the data that some shapes send, as
+  you do by clicking a row of the colour legend, the small list above the play bar:
+  `superglass view <diagram> flow play --only <shape>` on the command line, or the tool set_view over MCP.
+- The catalogue that an agent reads now shows which concepts are drawn as zones: the overview of `get_catalogue`
+  says `(zone)` after their ids. Adding such a concept with no `kind` answers that it was drawn as a zone and that
+  `kind` draws a plain shape.
+- In Basic, the first-load card about agents no longer covers the top of the drawing.
+- The card of a named agent keeps room for your own explanation: where the card is full, as at a large text size, its
+  two sentences about the product are shortened first, and More shows everything.
+- In the view Phases, many long phase names no longer run over the end of their row at a large text size: the row
+  shows one name with its place, and the arrows step through the phases.
+- In the simple UI, the list that "Shape…" opens now keeps room for at least three names above the cloud
+  services. In a very low window the cloud services scroll with the names instead. The row AWS services now
+  ends in three dots, like other rows that open something: it opens the list of AWS services.
+- When a scenario cannot happen on a drawing, superglass run and the run_scenario tool now put the names of shapes
+  in quotation marks. On a drawing marked as a picture they say when a run was not kept.
+- Typing cloud cdn in the list of commands, in the Library or in a search of the catalogue now leads to Google Cloud
+  CDN.
+- A loop can pass through more shapes than the two it runs between. Where a drawing lists such a shape, the 2D
+  view draws the loop through it, and in 3D so does the dashed line on the floor. Move the shape and the loop
+  follows; Play runs through it without a stop.
+- Rotate a shape and its connectors stay where they were: each line still arrives from the same side, at the
+  same place. Rotate with the round knob at the corner of a selected shape, or with Shift+R and Alt+Shift+R
+  (Option+Shift+R on a Mac). A drawing saved before opens with its connectors on the sides where they stood.
+- Two connectors between the same two shapes that are put at the very same places now stand side by side, each
+  in a lane of its own, so both are seen.
+- Ask the agent in the chat for phases and it makes phases. It now says at the end of every turn what it did or
+  what it could not do, and reads back what it built. For agents that use the MCP server, the description of
+  `apply_ops` is 2,048 characters at the most and no tool's is over 4,096: `get_catalogue` answers the fields of
+  one operation.
+- An agent can now make phases. The operations `setPhase` and `removePhase` add, rename, reorder and remove the
+  phases of a drawing, and `phase` and `until` on a shape or a connector say which phase it comes in with and which
+  it is gone from. They work through the API, `superglass apply` and the MCP tool `apply_ops`, and the outline of a
+  drawing with no phases says how to add one.
+- `superglass update --check` says whether a newer version of Superglass is out and gives the command that updates
+  your copy. It asks npm's registry, only when you type it. To switch it off, set `SUPERGLASS_NO_UPDATE_CHECK=1`.
+  SECURITY.md says what is sent.
+- When an agent hides a layer in your window, a small list named Layers hidden here now stands at the top right of
+  the drawing. Click a layer in it to bring that layer back; Show everything still brings back all of them.
+- At a terminal, `superglass start` now also offers to add the Superglass tools (MCP) for Kiro CLI and Codex CLI.
+  It shows the file and the entry, and writes only after you type y and Enter. For Claude Code it prints the
+  command to run.
+- When the agent in the chat ends a turn without an answer, the chat now says so under its steps: how many steps the
+  agent took, how many did not work and whether anything was changed. Where nothing was changed, press Try again to
+  send your message once more.
+- Close tab now has a key: Alt+Shift+W (Option+Shift+W on a Mac). New tab is Ctrl+Alt+T (Option+Cmd+T on a
+  Mac). Your browser keeps Ctrl+T, Ctrl+N and Ctrl+W (Cmd+T, Cmd+N and Cmd+W on a Mac) for its own tabs.
+- Pin a tab from its right-click menu: it moves to the left, gets narrow and has no cross, and Close other tabs
+  and Close tabs to the right leave it open. A pinned tab is still pinned after you reload the page.
+- Right-click a tab of an open diagram for a menu: New tab, Close, Close other tabs and Close tabs to the right.
+  With the keyboard on the tabs, Alt+Shift+Enter (Option+Shift+Enter on a Mac) opens the same menu. Closing
+  several tabs asks nothing and loses nothing: one message says where their changes are kept.
+- A text that you add to a drawing that you see whole now lands at a size you can read. Press Text under the
+  drawing in the simple UI, or the T key in either UI, click where you want it and type: the words stay as
+  large as they were while you typed. Larger text and Smaller text change its size.
+- When an agent hides a layer on your screen (`superglass view <diagram> hide <layer>`), a connector from a shape you
+  still see to a shape on that layer now stays: it leaves its shape and fades out in the air toward the hidden layer,
+  so you can tell that the shape is joined to something. What you had selected on that layer is no longer selected.
+- On a drawing marked "A picture, not a factory", superglass run and the run_scenario tool work out no run and
+  print no time or cost: one line says why. Ask for a story with --part lead. In the app, Step over and Step into
+  say the same line as Next step.
+- In Basic, while data flows from several starting points, click a line of the small list above the play bar to see
+  only the dots of that colour. Click it again, or Show all, to see every colour. Hold a line to look for a moment,
+  and use Shift+click or Ctrl+click (Cmd+click on a Mac) to pick several.
+- `superglass version --json` now also says `installed`: how this copy came to your computer (release, source,
+  global, local, npx or other). In a copy installed with npm, `superglass start` and `superglass doctor` print
+  each line to copy as it is typed there: `npx superglass stop` in the folder where Superglass is installed,
+  `superglass stop` after a global install.
+- The first interface is now called the advanced UI; it was the classic UI. The button at the foot of the window
+  that switches says what a press does: Change to simple UI, and Change to advanced UI to go back. The old names
   typed into the list of commands still find both.
-- In AI factory, a drawing marked "A picture, not a factory" starts no run in Build or Phases: Space moves its
-  loops, the step keys say why in one line, and its stories play in Story. `superglass run` and the tool
-  `run_scenario` answer one line and no time or cost. Under a shape only the numbers that were set show.
-- In the Library, in the list of commands and in a search of the catalogue, a general shape comes before a
-  shape that names a product, until the product's own name is typed.
-- AWS Security Agent is now named AWS Continuum for penetration testing: you still find it by its old name,
-  and a drawing that holds it opens unchanged.
-- In the C4 model pack a person is light violet, a database green, a message queue orange, a deployment node
-  grey-blue and an external system a darker grey. Shapes in drawings you saved keep their colour.
-- At a terminal, what was typed before a question of the command line is shown is not taken as its answer.
-- The agent in the chat says at the end of every turn what it did or could not do. For agents that use the MCP
-  server, the description of `apply_ops` is short and no tool's is over 4,096 characters.
-- When Superglass downloads from the web, it names itself `superglass` to the host in the User-Agent header.
-- Smaller changes to the small 3D model next to a shape, the cards beside the pointer, the names of keys in
-  hints, the examples and the icon sets.
-
-### Fixed
-
-- Rotate a shape and its connectors stay where they were: each line still arrives from the same side. A
-  drawing saved before opens with its connectors on the sides where they stood.
-- Two connectors between the same two shapes at the very same places now stand side by side, so both are
-  seen.
-- A text that you add to a drawing that you see whole lands at a size you can read.
-- At large text sizes: the status bar keeps its text size buttons on Windows and Linux, long phase names no
-  longer run over the end of their row, the card of a named agent keeps room for your own words, and in Basic
-  the first-load card no longer covers the top of the drawing.
-- The chat's message box stays still when a picture is pasted.
-- A shape's readable name no longer lies over a text or a sticky note next to it, and the title of a zone
-  that opens a diagram stays clear of the mark in the zone's corner.
-- In the 3D view, what lies under a partly solid layer sheet is drawn smooth and fades evenly with the sheet.
-- The agent in the chat is told the real path of the folder it works in, letter for letter.
+- When an operation names a shape that is not in the catalogue, the shapes it suggests now list a general shape
+  before a named product (for `claude` it now suggests `claude-code`, not `claude-duet`), and a name that names one
+  cloud maker (it begins with AWS, or holds Azure, Google or Cloudflare) is suggested only shapes of that maker or
+  of none.
+- `superglass version --json` now also says `package`: the name under which the release workflow publishes
+  Superglass to npm, `@inceptionstack/superglass`. `name` is still the command.
+- In Basic, when you press Play in a diagram inside a shape, data that comes in from outside now keeps the colours
+  it has in the diagram above, and the small list above the play bar says where each colour comes from. To see it,
+  open A bike share in three levels (File, Browse examples, C4), press Play, then open Bike share and, inside it,
+  Dock events with Ctrl+Enter (Cmd+Enter on a Mac).
+- In the simple UI, the list that "Shape…" opens now shows the cloud services at the foot of its names:
+  under the words Cloud services, AWS and then Cloudflare, Azure and Google Cloud, each with its count
+  of shapes.
+  The other names scroll above them. In this list and in the Library these rows now read Cloudflare, Azure and
+  Google Cloud.
+  In the Library, grouped by category, the list of sections now fades at its edge where more names follow, as
+  it does by pack.
+- In the 3D view, the arch of a loop is now its way out and the dashed line on the floor is its way back, so
+  Play runs out over the arch and comes back along the floor. To have it the other way round, as it was, open
+  Settings, Look, and choose The way back under In 3D, the arch of a loop is.
+- The version of Superglass now stands under its name at the top of the window, in small grey figures. It is the
+  number that `superglass version` prints.
+- Install packs from GitHub in the app: open Settings with Ctrl+Comma (Cmd+Comma on a Mac), go to Icon packs and
+  press "Install from an address…". Paste the address of a folder of packs, press Look, tick the packs you want
+  in the list and press Install. A card "New pack installed" shows them.
+- Superglass keeps a look setting that it does not know when it opens and saves a drawing: a short text of one
+  line, free of marks that no person sees, a number or true or false, under a name of letters and digits that
+  begins with a letter, on the style of a shape or of a connector, on a connector, on a layer or in the drawing's
+  settings. From this version on, a drawing that a newer Superglass wrote in the same file format comes back with
+  the value of each such setting, written after the settings that this version knows, in the order of their
+  names. When the command line shows such a drawing, checks it, applies operations to it or makes a starter
+  repository from it, it names what it kept in one line, the first 50 names and a count of the rest (with
+  `--json`: in the list `keptProperties`): `Kept 2 properties this copy does not know: animate, glow.`
+- `superglass skill install --target codex` now installs the skill in `~/.agents/skills/superglass`, the folder
+  where Codex CLI reads your skills. A copy in `~/.codex/skills` stays as it is; the command says that you can
+  delete it.
+- At a terminal, `superglass start` now offers to install the Superglass skill for a coding agent it finds
+  on your computer: Claude Code, Codex CLI or Kiro CLI, the first one without the skill. It shows what it
+  would write and where, and writes only after you type y and Enter. If you say no, it does not ask again
+  for that agent. `--connect` installs it without a question, at a terminal and without one, and
+  `--no-connect` skips the offer. Every start also says in one line that an agent drives Superglass by the
+  command line, the MCP server or the skill, with the command that connects yours.
+- When you hold Ctrl (Cmd on a Mac) and drag a dot of a shape over empty space to make a loop, an outline in the
+  colour of the loop now shows the shape that letting go will add, and where. It works in the 2D and in the 3D view.
+- In the view "Phases", the window of the phases is now as wide as the names of its phases need, up to the width
+  of the stage, so each name stands whole where there is room. Open "Abstract factories with phases" (File,
+  Browse examples, "Factory specs") to see its four names whole.
+- In AI factory, on a drawing marked "A picture, not a factory", the step keys and the other run commands start no
+  run in Build or Phases and say why in one line; its stories still play in Story. Its factory text lists the shapes
+  and connectors with only the numbers that were set.
+- With `--json`, `superglass pack install` now lists under `originNotKept` the packs that it installed without
+  keeping where they came from. `POST /api/pack-install` answers the same list.
+- The Agent tab now starts with how to connect your own agent: one row for the skill and one for the MCP
+  server, each with a button that copies its command or its entry. The first time the app opens, a short card
+  says that an agent can use Superglass by the command line, the MCP server and a skill.
+- `export_diagram` of the MCP server writes an export only where nothing or a plain file stands at the name of its
+  file. Where a pipe, a device or a socket stands there, it refuses at once and says to give a path with another
+  name.
+- Undo reads an earlier state of a diagram only from a plain file in `.history`. A link, a folder or anything else
+  under such a name is left as it is and is not counted: undo goes back to the newest state that is a plain file,
+  or says that there is nothing to undo.
+- `superglass export --out` and `superglass screenshot --out`, and `export_diagram` of the MCP server with a
+  `path`, write no export of any kind where the name of the file is a link: nothing is written, the command exits
+  with 4, and the answer says to give the path of the real file.
+- New built-in pack, Google Cloud services, with twelve shapes: Cloud Run, Cloud Run functions, Kubernetes Engine, Compute Engine,
+  Cloud Storage, Cloud SQL, Firestore, BigQuery, Pub/Sub, Cloud Load Balancing, Cloud CDN and Cloud DNS. Type "/"
+  and a name such as Google Cloud Run, or open the Library: the pack stands at the foot of the list of sections,
+  under AWS, after Azure services. To put the pack on the left bar, tick it in the Library's list On the left bar.
+  The shapes are our own drawings.
+- A pack of shapes for a garden plot, `garden` in
+  [superglass-extra-shapes](https://github.com/royosherove/superglass-extra-shapes): garden beds, a greenhouse,
+  paths, crops, flowers, bulbs, trees, shrubs, herb pots, compost, a water butt and a pond. Make a phase for each
+  season, then say for each plant the season it comes in with and the one it is gone from. To install it, run
+  `superglass pack install royosherove/superglass-extra-shapes/garden`.
+- Rest the pointer on OpenClaw, Claude Duet or another of the nine named agents on a drawing: its card says in two
+  sentences what the product is and links to its maker's page, which opens in a new tab. With the keyboard, select
+  the shape and run "What is this shape?" from the list of commands, Ctrl+K (Cmd+K on a Mac).
+- The example "Abstract factories with phases" (File, Browse examples, Factory specs) now has four phases. After
+  "As services", Next phase shows "One cloud", where eight slots take a service of one large cloud and two keep
+  the product they had, and then "On your machines", where all ten take software that a team can run itself.
+- `superglass pack list` now says where a pack came from when you installed it from a GitHub address: the
+  repository, the folder, the commit and the day. With `--json` the same is in the pack's `from`.
+- In the example "A bike share in three levels" under "C4", the containers inside Bike share now stand on two
+  layers: the rider's app, the workshop page and the dock on "On devices", over the gateway, the queue, the two
+  services and the database on "In the cloud". Open Bike share and press 3 for the 3D view to see the two
+  sheets.
+- In the bike share examples under "C4", open the queue Dock events to see its messages: Bike taken, Bike
+  returned and Dock fault are now drawn as Event or queue message from the Triggers pack, each with its C4
+  words. Choose another icon set and they follow it.
+- In the Library, Cloudflare services and Azure services now stand at the foot of the list of sections, right under
+  AWS, each with its count of shapes. A typed word lists their matches there too, after those of AWS.
+- Switching between the 2D and the 3D view (the keys 2 and 3) now moves the loops with the view: the way out of
+  a loop rises from the floor into its arch, and its way back fades into the dashed line on the floor. Back in 2D
+  the arch comes down again. If your system is set to reduce motion, the loops change at once.
+- While Play runs, the small arrowheads go round a short loop sooner and faster than round a long one, in the 2D
+  view and in the 3D view: a short loop answers sooner. To see it, open "One change, five loops" from File, Browse
+  examples and press Space.
+- A name of a diagram in the workspace under which a folder or a device stands, or a file of more than 300 MB, is
+  listed with one sentence that says so, at once, and the other diagrams are listed beside it.
+- With no `path`, `export_diagram` of the MCP server refuses an export of any kind, not only Markdown, where
+  `exports` in the workspace folder, or the file that it would write there, is a link.
+- `export_diagram` of the MCP server refuses a Markdown export with no `path` where `exports` in the workspace
+  folder, or the file that it would write there, is a link, and says to give a path.
+- Earlier states of a diagram are kept only in a real `.history` folder. Where `.history`, or a diagram's folder in
+  it, is a link, a save keeps no earlier state, undo says that there is nothing to undo, and deleting a diagram
+  removes its file and nothing else.
+- New built-in pack, Azure services, with twelve shapes: App Service, Functions, Kubernetes Service, Container Apps,
+  Blob Storage, SQL Database, Cosmos DB, Service Bus, Front Door, Load Balancer, API Management and Key Vault. Type
+  "/" and a name such as Azure Functions, or open the Library by pack. To put the pack on the left bar, tick it in
+  the Library's list On the left bar. The shapes are our own drawings.
+- In the 3D view, the dashed line on the floor of a loop is now a curve beside its arch: the arch laid on its
+  side. It lies where the 2D view draws the way back of the loop, so Play comes back along the same curve in both
+  views after it went out over the arch. The curve wears the colour of its arch, a little quieter. To see it, open
+  "One change, five loops" from File, Browse examples and switch to 3D.
+- The microphone now goes on by itself after the list of commands: open the list with Ctrl+K (Cmd+K on a Mac) or /
+  while the app is listening, and it listens again when the list closes, unless the row you chose opens a dialog or
+  the browser would ask you again for the microphone. Then, and after any other dialog, press the microphone to go on.
+- In AI factory, a drawing marked "A picture, not a factory" shows under a shape only the numbers that were set on
+  that shape. The usual numbers for its kind of shape (how long it takes, how many at once, how often it starts) stay
+  off the drawing, when the pointer rests on a shape in Build and under "Shapes show: Numbers" in every view.
+- The server and `superglass export` now stop an SVG or PowerPoint export when drawing the pictures of its shapes made
+  of parts takes more than 15 seconds of work, and say what to export instead. Exporting in the app has no such limit.
+- The tab "Factory specs" (File, Browse examples) has a fourth example: "A handbook team's page line" is a second
+  factory folder in the Open Factory Spec, drawn as `superglass new --from-open-factory` draws one: five stages, two
+  gates, four workers, a scorer and a benchmark.
+- `superglass pack install` takes several folders of one repository in one line, such as
+  `superglass pack install royosherove/superglass-extra-shapes/uml royosherove/superglass-extra-shapes/bpmn`, and
+  still downloads the repository once. A dry run of an address now ends with how to install the commit it
+  showed: a line to copy, or after `--dir`, `--only` or `--server` the addresses to put into your own line. The
+  list also says how many files each pack writes.
+- The Agents pack has four more shapes for named products: Claude Duet, Grok Bot, Meta Muse and OpenAI dots.
+  Press `/` and type a name, or open the Library and look under Agents. The pack's page
+  (builtin/agents/README.md) says what each one is and where its maker's page is. The pictures are our own
+  drawings, not the makers' logos.
+- `superglass catalogue --search` and the `search` of the `get_catalogue` tool now list a general shape before a named
+  product when both match the words equally well: `--search openc` lists `opencode` first, then `openclaw`. Type a
+  product's own name, such as `openclaw` or `datadog`, and it comes first.
+- Cloudflare services has twelve more shapes: Containers, Agents, Vectorize, Hyperdrive, Images, Stream, Access,
+  Gateway, DDoS Protection, Argo Smart Routing, WAN and Network Interconnect. Type "/" and a name such as Cloudflare
+  Access, or open the Library by pack.
+- The tab "Loop engineering" (File, Browse examples) has a fifth example: "What production sends back" opens in 3D,
+  with the steps that build a change on one layer and production on the layer under it. Five loops run between the
+  two: a rollout answers within minutes, a request from users can take weeks.
+- In AI factory, on a drawing marked "A picture, not a factory", Build and Phases show nothing of a run: the list
+  "To fix" names the Story view where it offered "Try it", and when you come back from Story the drawing is at rest
+  again. Its stories play in Story, and a story you paused is still at its stop when you return.
+- When Play begins, the small arrowheads on loops that start at the same shape leave it one after another, in the
+  2D view and in the 3D view. In the 3D view an arrowhead that runs towards you or away from you stays slim, so
+  you can see which way it points.
+- `superglass pack install` now takes a GitHub address too: `superglass pack install royosherove/superglass-extra-shapes/uml`
+  downloads that repository once, shows the pack in that folder and asks before it installs it. Only that folder
+  is installed, and git is not needed.
+- The tab "Loop engineering" (File, Browse examples) has a fourth example: "Which changes wait for a person" shows a
+  reviewer agent that answers every pull request within minutes, and a rule that sends a low-risk change straight on
+  to the merge queue and any other change to a person, which can take hours.
+- When a dialog opens while the app is listening, the microphone pauses and the sign says why. Close the dialog and
+  press the microphone to go on.
+- In AI factory, on a drawing marked "A picture, not a factory", Space moves the loops and starts no run: no piece
+  of work, no time and no cost come onto the drawing in Build or Phases. A picture with no loop says so in one line
+  and names the Story view, where its stories play.
+- The server and `superglass export` now refuse an SVG or PowerPoint export of a drawing whose shapes made of parts
+  need more than 500 different pictures, and say what to export instead. Exporting in the app has no such limit.
+- In Basic, the colours that starting shapes give their dots now suit the canvas: on a dark canvas they are lighter
+  and stand out, and two starting shapes get two colours that are easy to tell apart, also for people who do not tell
+  red from green.
+- While Play runs, the small arrowheads that travel along loops stay large enough to see when you zoom out, in the
+  2D view and in the 3D view.
+- The tab "Factory specs" (File, Browse examples) has a third example: "A help desk's ticket line" is a factory
+  folder in the Open Factory Spec, drawn as `superglass new --from-open-factory` draws one: stages, a gate,
+  workers and what starts the work.
+- The tab "Loop engineering" (File, Browse examples) has a third example: "Who fixes a failed run" shows in two
+  phases who answers a failed run: first the author of the change, which can take hours, then a fixer agent,
+  within minutes.
+- When Superglass downloads a linked diagram from the web, it names itself `superglass` to the host in the User-Agent
+  header.
+- Five named products have shapes of their own in Agents: OpenClaw, NVIDIA NemoClaw, NanoClaw,
+  Hermes Agent and Instinct. Type "/" and the name to add one. The page of the pack
+  (builtin/agents/README.md) says what each is and gives the address of its maker's page. Their pictures
+  are our own drawings, not logos.
+- New built-in pack, Cloudflare services, with twelve shapes: Workers, Pages, R2, D1, KV, Durable Objects, Queues,
+  DNS, CDN, Load Balancing, WAF and Tunnel. Type "/" and a name such as Cloudflare Workers, or open the Library by
+  pack. To put the pack on the left bar, tick it in the Library's list On the left bar. The shapes are our own
+  drawings; Cloudflare gives no icons for diagrams.
+- In the 3D view too, hold Ctrl (Cmd on a Mac) and drag one of a shape's dots to make a loop. Let go on another shape,
+  on the same layer or on another, and the loop runs between the two; let go on empty space and a new shape like the
+  first appears there with the loop to it.
+- In Basic, when data starts at two or more shapes, the dots from each starting shape now have their own
+  colour and keep it all the way, so you can see where data came from when you press Play. There is nothing
+  to set up, and older diagrams get it too. A connector that has a packet colour of its own still shows that
+  colour. To pick a colour yourself, select the shape and choose One colour all the way under What leaves
+  here looks like.
+- The tab "Loop engineering" (File, Browse examples) has a second example: "The inner loop" shows the checks
+  a coding agent runs in its own session, each on a loop that answers within seconds, beside the slower
+  loops out to CI and to a person.
+- In every icon set, Claude Platform is drawn like Claude Code in other colours, so you can tell the two apart at a
+  glance. Choose a set in the Library under Icon set.
+- In the example "A bike share in three levels" under "C4", open Bike share to see its containers: the rider's
+  app, the workshop page, the gateway, the queue, the two services and the database are now drawn with the
+  picture of their kind from the Architecture pack, each with its C4 words. Choose another icon set and they
+  follow it.
+- A drawing made with `superglass new --from-open-factory` shows the stages in one row from left to right,
+  what starts the work above them, and the workers and the factory below.
+- In the 3D view, a loop is drawn as its arch and the thin dashed line on the floor beside it. An arrowhead at
+  each end shows which way it runs, and a click on the arch or on the dashed line picks the loop.
+- The microphone beside Send in the agent chat is now there on a plain diagram (Basic) too, not only in AI
+  factory, so the simple UI shows it without a switch to AI factory. "Talk to the agent" and "How the app
+  hears…" are in the list of commands and in the Agent menu there as well.
+- "How the app hears" now starts with one script to copy that gets, builds and starts Whisper on your own Mac
+  or Linux computer. Under it is a prompt that you can give to a coding agent on your computer instead; on
+  Windows, use the prompt. Find "How the app hears" in the list of commands.
+- Space now plays and pauses, where P did: the data flow in Basic and the scenario in AI factory, also while
+  presenting. Holding Space no longer pans the view: drag on empty space, or take the Hand tool with H.
+- The server and `superglass export` now stop an SVG or PowerPoint export whose pages take more than 15
+  seconds of work to lay out, and say what to export instead. Exporting in the app has no such limit.
+- The AWS shapes now include AWS Continuum, as its six parts: Continuum for code vulnerabilities, Continuum for
+  penetration testing, Continuum for software supply chain, Continuum for agents, Continuum for threats and
+  Continuum web app. Press `/` and type continuum, or open AWS services and look under Security & Identity. AWS
+  Security Agent is now named AWS Continuum for penetration testing: you still find it by its old name, and a
+  drawing that holds it opens unchanged.
+- In the view "Phases", in the flat view, a message stands just above the bars at the foot of the stage, under
+  the drawing. Open an example with phases, such as "A release, rolled out in steps", and press Next phase: the
+  new shapes are in sight at once.
+- In the 3D view, the arch of a loop stands straight up from its layer, however far apart its two shapes are,
+  with its dashed line on the floor beside it.
+- File, Browse examples has a new tab, "Factory specs", right after "AI factories". The two examples of the
+  Abstract bindings pack, "One station, filled two ways" and "Abstract factories with phases", moved there
+  from "AI factories".
+- When an agent or another window changes a workspace diagram while you are on another tab, you see what
+  changed when you go back to it: the changed shapes wear red flags and the red count at the top says how many.
+- In the 2D view, hold Ctrl (Cmd on a Mac), drag one of a shape's dots and let go on empty space: a new shape
+  like the first one appears there with a loop to it, ready for you to type its name, and one Undo takes both
+  away. Without the key, the same drop still opens the list of shapes and joins the one you choose with a
+  connector.
+- Play now moves the small arrowheads along loops in the 3D view too: out over the arch and back along the
+  floor beside it. A diagram that has loops and no connectors plays in both views.
+- When you install a pack with `superglass pack install` while the app is open, go back to the app: a card says
+  New pack installed and shows the name of the pack in a small box of its own. Click it to see the pack in My
+  shapes. When several packs are new, the card says how many and a click shows the first. The card goes after
+  10 seconds.
+- Six named services have shapes of their own: GitHub Issues, Notion, E2B, Claude Platform, Octopus Deploy and
+  Datadog. Type "/" and the name to add one; in the Library each stands with its kind (Work and code, Context,
+  Tools, Models, CI/CD). The pictures of named services are our own drawings, not logos.
+- File, Browse examples has a new tab, "Loop engineering", with a first example: "One change, five loops"
+  shows a change on its way to production and the five loops that can send it back to the coding agent. Press
+  Play in the 2D view to watch small arrowheads travel round each loop.
+- In the C4 model pack a person is now light violet, a database green, a message queue orange and a deployment
+  node grey-blue, so the kinds of shape in a C4 diagram are easy to tell apart. Open the examples "A bike share
+  in three levels" and "Where a bike share runs" under C4 to see it. Shapes in drawings you saved keep their
+  colour.
+- In AI factory, the dots that show which way a shape's connectors carry work now move on the drawing too:
+  rest the pointer on a shape, and while its card shows, small dots in each connector's colour move along its
+  connectors, toward the shape on what comes in and away from it on what goes out, in the flat view and in the
+  3D view. A connector that carries no data stays still, and the dots are gone while a run plays or a step
+  moves. With reduced motion the drawing stays still and the card shows the way.
+- In the example "A release, rolled out in steps" under "Operations", the servers of the new version and the
+  lines to and from them are green, so you can tell old from new as you step through the phases.
+- `superglass new --from-open-factory <folder> --dry-run` now says what version 0.1 of the Open Factory Spec
+  refuses in the keys of the folder's files, a line each with the file and the key: a key that the spec does
+  not know, a key that is missing, a version other than 0.1. Nothing is written.
+- In the 3D view, what lies under a layer sheet that is partly solid is drawn smooth and fades evenly with the
+  sheet: shapes, zones, names and connector labels together. Try the Sheets slider in the Layers panel.
+- With Appears set to After going to an item, the marker on what is selected also appears when you go to a
+  thing to fix in Build, press a shape's name in a table in Observe, or close the diagram inside a shape.
+- In the 2D view, a loop between two shapes on different layers that lie over each other is drawn round both
+  shapes. Drag one shape off the other and the loop follows until it runs between the two.
+- In "What it needs", a need that is an amount is a number with its unit beside it: type the number and pick
+  the unit, such as 15 and minutes. The definition file writes it as 15 min.
+- When you go to another tab while changes by an agent or another window are still flagged in a diagram, its
+  tab shows how many: a red number after its name. Go back to that tab to see them.
+- In the example "A bike share in layers" under "C4", the rider, the mechanic, the payment provider and the map
+  service each open a diagram, as they do in "A bike share in three levels".
+- The example "A factory before its products" (File, Browse examples, Factory specs) is now named "Abstract
+  factories with phases". In its second phase, GitHub, GitHub Actions, Claude Code and OpenRouter are drawn
+  with their own shapes, in the icon set of the drawing; the other six products stay on name plates. In "One
+  station, filled two ways", Claude Code and OpenCode are drawn with their shapes too.
+- Press / or Ctrl+K (Cmd+K on a Mac) and type: when the list finds more than three shapes inside other
+  shapes, pick the last row under "Inside shapes", such as "All 7…", to list them all in the same list.
+- Settings, Ctrl+Comma (Cmd+Comma on a Mac), now shows the gestures that move the view. Under Mouse, point at
+  Pan the view, Rotate the 3D view or Select with a box, or go to it with Tab: a small picture plays that
+  gesture with the button and the key that you chose.
+- `superglass example list` lists the examples that come with the app, `superglass example show <name>` says
+  what one holds, and `superglass example copy <name>` puts a copy of one into your workspace as a new diagram.
+  A copy gets a new name when a diagram of that name is already there.
+- The server now says when a drawing is too large for it to export as SVG or PowerPoint: more than 50,000
+  shapes, connectors and loops across its pages. Exporting in the app has no such limit.
+- Show only one kind of shape in one step: `superglass view <diagram> show-only --family Agents` shows the
+  agents and hides everything else. Agents get the same from the MCP tool `show_only` with `where`, by
+  `concept`, `kind`, `family` or `does`.
+- A pack of shapes for a restaurant kitchen, `kitchen` in
+  [superglass-extra-shapes](https://github.com/royosherove/superglass-extra-shapes): order tickets, a prep board, a
+  stove, an oven, a grill, the pass and tables. A kitchen drawn with it runs in AI factory, and the run says where
+  work waits. To install it, run `git clone https://github.com/royosherove/superglass-extra-shapes.git`, then
+  `superglass pack install ./superglass-extra-shapes/kitchen`.
+- In AI factory, a new LLM gateway offers a model and a new Tool gateway offers tools, beside the shape: one
+  click adds it, connected. For a shape that is already on the diagram, select it and press Alt+R (Option+R on
+  a Mac); for an Approval gate that list adds its inbox.
+- In the 3D view too, select two shapes and add a loop between them: right-click either one and choose "Add a
+  loop", or press Alt+Shift+L (Option+Shift+L on a Mac). Click a loop there, on its arch or on its line on the
+  floor, to pick it; Backspace or Delete removes it.
+- Insert > My shapes lists each of your packs by its name alone, whether you copied its folder into `packs/` or
+  installed it with `superglass pack install`. The words "copied by hand" after the name are gone.
+- Zoomed out, the title of a zone that opens a diagram stays clear of the mark in the zone's corner: a long
+  line breaks before the mark, in the flat view and in 3D. Try the example Where a bike share runs.
+- In the 3D view, each loop has a thin dashed line on the floor beside its arch. A loop between two layers also
+  has a thin dashed line from the end of that line up or down to the shape it reaches. When you zoom out in
+  the 3D view, the lines of loops stay thicker than before, so they are easier to see.
+- The marker on what is selected can appear only after you go to an item: in Settings, under Look, set Appears
+  to After going to an item. It then appears when Go to, Go back, Go forward or a key that selects the next
+  shape took you there, not at every click.
+- The red flag on a changed shape now looks for a free place: it keeps clear of the red count of changes, of
+  names and of a breakpoint's sign wherever there is room on its shape. Its pole is red, so it shows on a dark
+  canvas too.
+- In AI factory, the card of a shape shows which way its connectors carry work: rest the pointer on a shape,
+  and a small dot in each connector's colour moves along the short line beside a neighbour, toward the shape
+  under "Comes in" and away from it under "Goes out". A call moves the way it asks; a line that the card calls
+  "uses", "used by" or "relation" stays still, because it carries no data. The dots keep moving while you
+  point at a neighbour in the card, and they are gone while a run plays. With reduced motion a small still
+  arrowhead shows the way instead.
+- Save a factory that you drew with the pack "Abstract bindings" as a definition file: open the list of
+  commands and run "Save the definition as a file". The file says what each slot needs and names no product;
+  a message says what it left out.
+- A shape's readable name (the name drawn larger where it would be too small to read) no longer lies over a
+  text or a sticky note next to the shape. It takes another side of its shape, or stays away where it has no
+  room.
+- When an agent or another window changes a shape, a big red flag stands on that shape, in the 2D and the 3D
+  view. Click the shape to take its flag away, or press "Clear flags" on the red count above the drawing to
+  take them all away.
+- `superglass new --from-open-factory <folder>` draws a factory folder written in the Open Factory Spec: its
+  stages, gates, workers, automations, runners and scorers become shapes of the pack "Open Factory Spec" on
+  layers, joined by lines. Nothing in the folder is run.
+- When an agent cannot answer yet, Settings (Agent, Connections) shows the commands that are left to run in a
+  terminal, each with a button that copies it: for Claude Code and Codex CLI the one that installs it and the
+  one that signs you in; for Kiro CLI, once it is installed, the one that signs you in. Then press "Look again".
+- To stop your agent from the diagram, press the "Agent at work" sign at the bottom right, then "Stop the
+  agent". In the simple UI that sign now shows for your own agent too, and the line above the diagram no
+  longer says "Agent at work".
+- The marker on what is selected has one more choice in Settings, under Look: set Pulses to Always and it keeps
+  pulsing while it shows.
+- In the 3D view, the small 3D model next to a shape glides to the side with more room when you zoom in. When
+  you have zoomed back out, it glides back to the side where it first stood.
+- Agents can add, change and remove loops: `addLoop`, `updateLoop` and `removeLoop` are operations of the API,
+  of `superglass apply` and of the MCP tool `apply_ops`, so you can ask the agent in the chat for a loop between
+  two shapes. The outline lists a loop under the shape it starts from.
+- In the example "Where a bike share runs" under "C4", the rider's phone, the mechanic's laptop, the dock in the
+  street and the load balancer each open a diagram of what is inside them.
+- Exported SVG, PDF and PowerPoint files now show loops as the 2D view draws them, with their colours and
+  arrowheads. The preview in the Export dialog shows them too.
+- In the 2D view, select two shapes (click one, hold Shift and click the other) and right-click either of them:
+  the menu has "Add a loop", which makes a loop from the first shape to the second. Alt+Shift+L (Option+Shift+L
+  on a Mac) does the same.
+- The 3D view draws loops: the way out rises over the floor of its shape's layer as an arch. A longer loop
+  rises higher.
+- In the 2D view, a loop can run between two shapes on different layers.
+- `superglass pack list` lists the packs installed in a workspace, and `superglass pack remove <id>` takes
+  one out. A removed pack is moved to `packs/.removed/`, never deleted: install it again from there to bring
+  it back.
+- The example "Abstract factories with phases" (File, Browse examples, Factory specs) now has phases. It opens
+  on its design with no product named; "Next phase" puts a real product under each of its ten slots. The card
+  of a product says that it is a product.
+- A pack of shapes for BPMN, `bpmn` in
+  [superglass-extra-shapes](https://github.com/royosherove/superglass-extra-shapes): events, tasks, gateways, pools,
+  lanes and data. A process drawn with it runs in AI factory: a start event sends work, a task takes time and a
+  gateway splits the flow. To install it, run `git clone https://github.com/royosherove/superglass-extra-shapes.git`,
+  then `superglass pack install ./superglass-extra-shapes/bpmn`.
+- The C4 external system box is a darker grey (#667085), so the words on it are easier to read. Boxes in
+  drawings you saved keep their colour.
+- In the 2D view, Play also plays a diagram that has loops and no connectors: the small arrowheads travel
+  round each loop until you pause or stop.
+- In the 2D view, hold Ctrl (Cmd on a Mac) and drag one of a shape's dots to another shape to make a loop
+  between them. A loop that would overlap another is not made, and the status bar says why.
+- In the 3D view, the small 3D model next to a shape stays and keeps turning while you zoom in or out.
+  Zoom in with the pointer on the model to see it larger. Panning or turning the view still takes it away.
+- In the 2D view, add a loop from the list of commands: select two shapes and run "Add a loop", or select one
+  shape and choose the other by its name. The new loop is picked, so Backspace or Delete removes it, and Undo
+  takes it away.
+- On Windows and Linux, the status bar keeps its text size buttons and the key of the command list at the
+  largest text size while a shape is selected. The hint for a selected shape is a little shorter to make room.
+- In the 2D view, click the line of a loop to pick it. Backspace or Delete removes the loop and keeps both its
+  shapes, and Undo brings it back. Escape lets it go.
+- `superglass pack install` installs a pack only if every file is the same as when it showed the pack.
+  What was typed before its question is shown is not taken as the answer.
+- In the simple UI, a hint names the Enter key as your keyboard does: Enter on Windows and Linux, Return on a
+  Mac. The legend under "What leaves a record" says Enter on every keyboard.
+- In the 3D view, the card beside the pointer no longer covers the small 3D model next to a shape, so you can
+  always move the pointer onto the model. Where the card has no room beside the model, it stays away until the
+  model has gone.
+- While the data flow or a run plays, small arrowheads travel round each loop in the 2D view and show which
+  way it runs. They carry no work: a run does not read a loop. With reduced motion they stay away.
+- The packs of extra shapes are in a repository of their own and not in this one:
+  [superglass-extra-shapes](https://github.com/royosherove/superglass-extra-shapes). Its README says how to install a
+  pack and how to make your own, each pack has a README, and the new pack `starter` is a small one to copy. After
+  `git clone`, `superglass pack check superglass-extra-shapes` checks them all.
+- In the 3D view, the small 3D model of the diagram inside a shape pops up into place and then turns slowly.
+  With the pointer on it, the model grows to twice its size, or as large as the stage has room for.
+- In the 3D view, the card beside the pointer no longer shows the small flat picture of the diagram inside a
+  shape, because the small 3D model next to the shape shows that diagram; the card's row still names the
+  diagram and opens it with a click. While you present or a run plays no model comes, so the card keeps the
+  picture.
+- Layer names stay in the 3D view when you hide the layer sheets with Alt+U (Option+U on a Mac). A picture of
+  a drawing with hidden sheets now shows the layer names too. To hide the names on the stage and in the
+  pictures you make in the app, open Settings, Look, and switch off Layer names when sheets are hidden.
+  Pictures from the server or the command line always show them.
+- New: `superglass pack install <folder>` installs the packs of a folder of this computer into `packs/` of
+  the workspace. It shows each pack first and writes nothing until you type y. Options: `--dry-run`, `--yes`,
+  `--only`, `--replace`, `--json`. A pack that is replaced is moved to `packs/.removed/`, never deleted.
 
 ## 0.3.0
 
