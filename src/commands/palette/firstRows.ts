@@ -840,7 +840,7 @@ const THE_DIAGRAMS_TABS: FirstRows[] = [
     ...each(state, THE_TABS_LEAD, { tab: 'tabs.new', 'new tab': 'tabs.new', 'open diagram in a new tab': 'file.openInTab' }),
     ...each(state, `${THE_TABS_LEAD}; a greyed row stays`, { 'close tab': 'tabs.close', 'next tab': 'tabs.next', 'previous tab': 'tabs.previous', 'go to tab 2': 'tabs.go.2' }, true),
     ...each(state, `${THE_TABS_LEAD}; a greyed row stays`, { 'close other tabs': 'tabs.closeOthers', 'close tabs to the right': 'tabs.closeRight', 'unpin tab': 'tabs.unpin' }, true),
-    ...each(state, THE_TABS_LEAD, { 'pin tab': 'tabs.pin' }),
+    ...each(state, THE_TABS_LEAD, { 'pin tab': 'tabs.pin', 'duplicate tab': 'tabs.duplicate' }),
     { typed: 'pin', state, first: ['style.fill.pink'], greyed: ['style.fill.pink'], listed: ['tabs.pin'], rule: BEHIND_UNTIL_TAB },
     { typed: 'unpin', state, first: ['edit.unlockAll'], greyed: ['edit.unlockAll'], listed: ['tabs.unpin'], rule: BEHIND_UNTIL_TAB },
     { typed: 'close', state, first: ['layer.spreadLess'], listed: ['tabs.close', 'tabs.closeOthers', 'tabs.closeRight'], rule: BEHIND_UNTIL_TAB },
@@ -850,6 +850,9 @@ const THE_DIAGRAMS_TABS: FirstRows[] = [
   // Without the word: “Next step” for “n”, “Open a recorded run…” on the way to “open a file”; in Basic the rows Basic had.
   ...each('B0', BEHIND_UNTIL_TAB, { n: 'run.stepForward', ne: 'run.stepForward', previous: 'run.stepBack', 'open a fil': 'run.open' }),
   ...each('BASIC', BEHIND_UNTIL_TAB, { n: c('new-ticket'), ne: c('new-ticket'), next: 'theme.next', previous: 'layer.colour.previous', 'open a fil': c('shared-filesystem') }),
+  // “duplicate” alone is “Duplicate” of the selection, with a shape selected and, greyed, with none: “Duplicate tab” is in the list behind it.
+  { typed: 'duplicate', state: 'B1', first: ['edit.duplicate'], listed: ['tabs.duplicate'], rule: BEHIND_UNTIL_TAB },
+  { typed: 'duplicate', state: 'BASIC', first: ['edit.duplicate'], greyed: ['edit.duplicate'], listed: ['tabs.duplicate'], rule: BEHIND_UNTIL_TAB },
 ]
 
 /**

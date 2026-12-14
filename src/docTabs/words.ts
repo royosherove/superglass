@@ -12,6 +12,7 @@ export const FAMILY_TITLE = 'Go to an open diagram'
 
 export const TITLE = {
   new: 'New tab',
+  duplicate: 'Duplicate tab',
   close: 'Close tab',
   next: 'Next tab',
   previous: 'Previous tab',
@@ -25,10 +26,17 @@ export const TITLE = {
 /** The menu of one tab: its name for speech, and its row that closes the tab it was opened on. */
 export const TAB_MENU = { name: 'Tab options', close: 'Close' } as const
 
+/** What "Duplicate tab" makes, said with it in the list of commands. */
+export const DUPLICATE_HINT = 'A copy of this diagram in a new tab, as a diagram of its own'
+
+/** Said where the copy of a workspace diagram stays a drawing of this browser: `why` is the workspace's own sentence. */
+export const copyNotSaved = (why: string): string => `The copy was not saved to the workspace: ${why}`
+
 export const goToTitle = (n: number): string => `Go to tab ${n}`
 
 export const KEYWORDS = {
   new: 'tab another second diagram beside open blank empty plus add several multiple',
+  duplicate: 'tab copy clone twin another second file diagram',
   close: 'tab shut remove leave diagram cross',
   next: 'tab switch other diagram right forward cycle',
   previous: 'tab switch other diagram left back cycle',

@@ -1126,7 +1126,7 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     why: 'The fourteen commands that colour what is written or drawn on a shape are found by the beginnings of "colour": with a shape selected they can run, and led for "col", "colo" and "colou", where a connector\'s first colour led, greyed, before they came. A new command takes no leading row from a typing that led before it came: they stand behind until one of their own words is typed whole ("text", "colour", "ink", a colour\'s name), in both interfaces, and from "text c" on they lead.',
   },
   {
-    commands: ['tabs.new', 'file.openInTab', 'tabs.close', 'tabs.closeOthers', 'tabs.closeRight', 'tabs.pin', 'tabs.unpin', 'tabs.next', 'tabs.previous', ...Array.from({ length: 9 }, (_, at) => `tabs.go.${at + 1}`)],
+    commands: ['tabs.new', 'tabs.duplicate', 'file.openInTab', 'tabs.close', 'tabs.closeOthers', 'tabs.closeRight', 'tabs.pin', 'tabs.unpin', 'tabs.next', 'tabs.previous', ...Array.from({ length: 9 }, (_, at) => `tabs.go.${at + 1}`)],
     words: ['tab'],
     why: 'The diagrams\' tabs: their titles are the shortest that begin with "new", "next", "previous", "close" and "go to", so "New tab" led for "n", "Next tab" for "next" where "Next step" did, "Close tab" for "close", "Open diagram in a new tab" for "open a", and nine rows "Go to tab …" stood between "Go to Story" and "Go to Observe". Until "tab" is typed each of those typings is what it was; "tab", "new tab", "close tab", "next tab" and "go to tab 2" lead with the tabs.',
   },

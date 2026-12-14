@@ -927,7 +927,10 @@ Exports in the AI factory interface (§4.20):
   the workspace has it. A tab whose diagram is gone or cannot be had is left out, and one message says so when
   every answer has come. An example opened by its link and a tutorial's practice are not told of, and nothing
   stands again there. A right click on a tab, or the menu key with the keyboard on it, opens the tab's menu
-  (`tabMenu.ts`). "Close other tabs" and "Close tabs to the right" close tab by tab on the one road that
+  (`tabMenu.ts`). "Duplicate tab" copies the whole document of a tab under a new id before anything keeps it
+  (`duplicateOf` of `src/docTabs/duplicate.ts`), opens the copy by the same road as every opening that asks for
+  a tab, and, for a workspace diagram, saves it with the one request that makes a workspace diagram
+  (`saveToWorkspace`). "Close other tabs" and "Close tabs to the right" close tab by tab on the one road that
   closes a tab (`closeOne` of `openTabs.ts`) and say one message for the press. A pinned tab (`Tab.pinned`)
   stands before every tab that is not, narrow and with no cross, and is passed by where several close; the pins
   are remembered with the open tabs of this browser, and no drawing, file or address holds one. A double click

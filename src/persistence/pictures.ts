@@ -240,6 +240,14 @@ export function withoutPicture(doc: ArchDocument): number {
   return emptyAmong(shapePictureHomes(doc))
 }
 
+/** The restore that was begun last; settled where none is under way. */
+let restoring: Promise<void> = Promise.resolve()
+
+/** Resolves once the pictures that were last asked back are on the stage, or are known to be missing: whoever copies the drawing whole waits for it. */
+export function picturesRestored(): Promise<void> {
+  return restoring
+}
+
 /**
  * Puts back the pictures that were left out of the stored copy of the open document, once they have been read.
  * Not a change to the diagram: nothing is added to the undo history and the unsaved mark stays as it is.
@@ -255,7 +263,7 @@ export function restorePictures(documentId: ID, whenMissing: () => void, keptUnd
     whenMissing()
     return
   }
-  void read(keptUnder, keptIn).then((pictures) => {
+  restoring = read(keptUnder, keptIn).then((pictures) => {
     const state = useDoc.getState()
     if (state.doc.id !== documentId) return
     if (pictures) {

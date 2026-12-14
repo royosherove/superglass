@@ -665,6 +665,7 @@ const KEYS: Record<string, string[]> = {
   'settings.scrollByDevice': [],
   'file.openInTab': ['Shift+Mod+O'],
   'tabs.new': ['Alt+Mod+T'],
+  'tabs.duplicate': [],
   // Not the browser's chord with Alt: on a Mac that one closes every window of the app.
   'tabs.close': ['Alt+Shift+W'],
   'tabs.closeOthers': [],

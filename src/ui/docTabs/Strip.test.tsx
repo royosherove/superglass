@@ -391,7 +391,7 @@ describe('a right click on a tab', () => {
   it('opens the menu of that tab in place of the browser’s, on its name and on its cross alike, and the tab in front stays in front', async () => {
     await three()
     expect(rightClick(tabs()[1])).toBe(true)
-    expect(menuRows().map((row) => row.getAttribute('data-menu-command'))).toEqual([TABS.new, TABS.pin, TABS.close, TABS.closeOthers, TABS.closeRight])
+    expect(menuRows().map((row) => row.getAttribute('data-menu-command'))).toEqual([TABS.new, TABS.duplicate, TABS.pin, TABS.close, TABS.closeOthers, TABS.closeRight])
     expect(document.querySelector('[role="menu"]')?.getAttribute('aria-label')).toBe(TAB_MENU.name)
     expect(names()).toEqual(['First', 'Plan', 'Costs', 'Roadmap*'])
     expect(rightClick(crosses()[2])).toBe(true)

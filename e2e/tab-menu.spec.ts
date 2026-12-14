@@ -170,7 +170,7 @@ for (const [ui, query] of UIS) {
     await expect(menu(page)).toBeVisible()
     await expect(page.locator('.doc-tabs__tip')).toHaveCount(0)
     expect(await rightClicksTaken(page)).toEqual([false, true])
-    expect(await rowsShown(page)).toEqual(['New tab', 'Pin tab', 'Close', 'Close other tabs', 'Close tabs to the right'])
+    expect(await rowsShown(page)).toEqual(['New tab', 'Duplicate tab', 'Pin tab', 'Close', 'Close other tabs', 'Close tabs to the right'])
     // The last tab has none to its right: the row is grey and says why.
     await expect(row(page, 'tabs.closeRight')).toHaveAttribute('aria-disabled', 'true')
     await expect(row(page, 'tabs.closeRight')).toContainText('No tab to the right can be closed')
@@ -212,8 +212,8 @@ for (const [ui, query] of UIS) {
     await expect(page.locator(`${TAB}:focus`)).toHaveText('Untitled diagram')
     await page.keyboard.press('Alt+Shift+Enter')
     await expect(menu(page)).toBeVisible()
-    // Down walks the rows: “New tab”, “Pin tab”, “Close”.
-    for (let down = 0; down < 3; down++) await page.keyboard.press('ArrowDown')
+    // Down walks the rows: “New tab”, “Duplicate tab”, “Pin tab”, “Close”.
+    for (let down = 0; down < 4; down++) await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
     await expect.poll(() => tabs(page)).toEqual(['Plan*'])
   })
@@ -240,7 +240,7 @@ for (const [ui, query] of UIS) {
     await tabNamed(page, 'Costs').hover()
     await expect(page.locator('.doc-tabs__tip')).toContainText('Pinned.')
     await rightClick(page, tabNamed(page, 'Costs'))
-    expect(await rowsShown(page)).toEqual(['New tab', 'Unpin tab', 'Close', 'Close other tabs', 'Close tabs to the right'])
+    expect(await rowsShown(page)).toEqual(['New tab', 'Duplicate tab', 'Unpin tab', 'Close', 'Close other tabs', 'Close tabs to the right'])
     await page.keyboard.press('Escape')
 
     // With every other tab pinned “Close other tabs” is grey and says why; with one more tab it closes that one and leaves the pinned.

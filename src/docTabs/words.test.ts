@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { saidName } from '../drop/words'
 import { MAX_TABS } from './tabs'
-import { closedSeveral, closedWithChanges, closeLabel, EVERY_TAB_TAKEN, goToTitle, KEPT, LANDING_IN_PRACTICE, landingRule, notOpenAgain, shownAsKept, PINNED, RENAME_BY_DOUBLE_CLICK, STRIP_KEYS, STRIP_NAME, TAB_MENU, TITLE, WHY_NOT } from './words'
+import { closedSeveral, closedWithChanges, closeLabel, copyNotSaved, DUPLICATE_HINT, EVERY_TAB_TAKEN, goToTitle, KEPT, KEYWORDS, LANDING_IN_PRACTICE, landingRule, notOpenAgain, shownAsKept, PINNED, RENAME_BY_DOUBLE_CLICK, STRIP_KEYS, STRIP_NAME, TAB_MENU, TITLE, WHY_NOT } from './words'
 
 const said = [STRIP_NAME, ...Object.values(TITLE), goToTitle(2), landingRule('Ctrl'), landingRule('Cmd'), LANDING_IN_PRACTICE, WHY_NOT.oneTab, WHY_NOT.full, WHY_NOT.practice, WHY_NOT.noSuchTab(3), WHY_NOT.noneToRight, WHY_NOT.othersPinned, WHY_NOT.pinned, WHY_NOT.notPinned, PINNED, ...Object.values(TAB_MENU), EVERY_TAB_TAKEN, closedWithChanges('Plan'), closedSeveral(5, 2), shownAsKept('Plan'), notOpenAgain(['browser']), notOpenAgain(['workspace', 'unanswered', 'unanswered']), ...Object.values(KEPT), STRIP_KEYS, RENAME_BY_DOUBLE_CLICK]
 
@@ -74,6 +74,13 @@ describe('the words of the diagrams’ tabs', () => {
     expect(STRIP_NAME).toBe('Open diagrams')
     expect(TITLE).toMatchObject({ new: 'New tab', close: 'Close tab', openInTab: 'Open diagram in a new tab' })
     expect(goToTitle(3)).toBe('Go to tab 3')
+  })
+
+  it('call the copy of a tab “Duplicate tab”, say what it makes and why a copy stayed in the browser, and are found by the words a person would type for it', () => {
+    expect(TITLE.duplicate).toBe('Duplicate tab')
+    expect(DUPLICATE_HINT).toBe('A copy of this diagram in a new tab, as a diagram of its own')
+    expect(KEYWORDS.duplicate.split(' ')).toEqual(expect.arrayContaining(['copy', 'clone', 'twin', 'another', 'file']))
+    expect(copyNotSaved('The diagram is too large.')).toBe('The copy was not saved to the workspace: The diagram is too large.')
   })
 
   it('say why a command is greyed, without a full stop, as a greyed row does', () => {

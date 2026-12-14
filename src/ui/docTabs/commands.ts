@@ -1,14 +1,22 @@
 import type { CommandDef } from '../../commands/meta'
 import { keyWord } from '../../commands/registry'
 import { closedWith, hasOtherTabs, isFull, isPinned, tabBeside, TABS_WITH_A_KEY, withPin } from '../../docTabs/tabs'
+import { duplicateOf } from '../../docTabs/duplicate'
 import type { Several } from '../../docTabs/tabs'
-import { FAMILY_TITLE, goToTitle, KEYWORDS, LANDING_IN_PRACTICE, landingRule, TITLE, WHY_NOT } from '../../docTabs/words'
+import { copyNotSaved, DUPLICATE_HINT, FAMILY_TITLE, goToTitle, KEYWORDS, LANDING_IN_PRACTICE, landingRule, TITLE, WHY_NOT } from '../../docTabs/words'
 import { openFromFile, startNewDocument } from '../../persistence'
+import { notify } from '../../persistence/notify'
+import { picturesRestored } from '../../persistence/pictures'
 import { inPractice } from '../../persistence/practice'
+import { replaceDocument } from '../../persistence/replace'
+import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { savedToWorkspace } from '../agent/words'
+import { SavedNotOpened, saveToWorkspace } from '../agent/workspace'
 import { closeTab, closeTabs, inNewTab, landNext } from './openTabs'
 import { useDocTabs } from './store'
 import { bringToFront, handIsBusy } from './swap'
+import { linkedAs } from './taken'
 
 /**
  * The commands of the diagrams' tabs, in both interfaces. Each is greyed with its
@@ -25,6 +33,7 @@ const CLOSE_KEY = 'Alt+Shift+W'
 
 export const TABS = {
   new: 'tabs.new',
+  duplicate: 'tabs.duplicate',
   close: 'tabs.close',
   closeOthers: 'tabs.closeOthers',
   closeRight: 'tabs.closeRight',
@@ -89,6 +98,63 @@ function newTab(): void {
   // New diagram's own message is the last thing it says; one about a diagram the browser has no room for stays.
   const said = useUI.getState().toasts.at(-1)
   if (said && !up.has(said.id)) ui.dismissToast(said.id)
+}
+
+/** The names of the diagrams that are open, tab by tab. */
+function openNames(): string[] {
+  const { strip, kept } = useDocTabs.getState()
+  return strip.tabs.flatMap((tab) => (tab.key === strip.front ? [useDoc.getState().doc.name] : kept[tab.key] ? [kept[tab.key].doc.name] : []))
+}
+
+/** Whether the tab `key` shows a diagram of the workspace: in front by its link, behind as its tab kept it. */
+function isOfWorkspace(key: string): boolean {
+  return (key === front() ? linkedAs(useDoc.getState()) : (useDocTabs.getState().kept[key]?.workspace ?? null)) !== null
+}
+
+/**
+ * Brings the tab `key` to the front to be copied, by the one road, and waits for the pictures that its tab kept
+ * apart. False where it does not come, or where the stage holds another drawing or a busy hand by then.
+ */
+async function cameToFront(key: string): Promise<boolean> {
+  if (!(await bringToFront(key))) return false
+  const brought = useDoc.getState().doc.id
+  await picturesRestored()
+  return useDoc.getState().doc.id === brought && front() === key && !handIsBusy() && noNewTab() === undefined
+}
+
+/**
+ * The copy on the stage becomes a diagram of the workspace, by the one request that makes one, and where it is
+ * saved is said. Where the workspace does not take it the copy stays a drawing of the browser, which is said
+ * once with the workspace's reason; nothing is asked a second time.
+ */
+async function saveCopy(): Promise<void> {
+  try {
+    notify(savedToWorkspace(await saveToWorkspace(), false))
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error)
+    notify(error instanceof SavedNotOpened ? why : copyNotSaved(why), 'error')
+  }
+}
+
+/**
+ * "Duplicate tab": a copy of the whole diagram of the tab `key` in a new tab in front, as a diagram of its own
+ * (src/docTabs/duplicate.ts). A tab that is behind comes to the front first and is copied as it stands on the
+ * stage then; where it does not come, no copy is made and nothing is said. The copy is an opening that asks
+ * for a tab, like "New tab": a drawing of the browser with changes that are not saved to a file, with nothing
+ * selected and no layer in focus, and of that nothing is said. The copy of a diagram of the workspace is then
+ * saved there at once as a new diagram.
+ */
+export async function duplicateTab(key = front()): Promise<void> {
+  if (handIsBusy() || noNewTab() !== undefined) return
+  const ofWorkspace = isOfWorkspace(key)
+  if (key !== front() && !(await cameToFront(key))) return
+  landNext('tab')
+  replaceDocument(duplicateOf(useDoc.getState().doc, openNames()), { unsaved: true })
+  // The ids inside the copy are those of the first, so what was selected and in focus there would stay so here.
+  const ui = useUI.getState()
+  ui.clearSelection()
+  ui.setFocusLayers([])
+  if (ofWorkspace) await saveCopy()
 }
 
 /**
@@ -182,6 +248,15 @@ export function docTabCommands(): CommandDef[] {
       enabled: () => noNewTab() === undefined,
       run: newTab,
       meta: { hint: landingRuleNow, unavailable: noNewTab },
+    },
+    {
+      id: TABS.duplicate,
+      title: TITLE.duplicate,
+      group: 'File',
+      keywords: KEYWORDS.duplicate,
+      enabled: () => noNewTab() === undefined,
+      run: () => duplicateTab(),
+      meta: { hint: DUPLICATE_HINT, unavailable: noNewTab },
     },
     {
       id: TABS.openInTab,

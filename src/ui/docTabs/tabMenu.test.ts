@@ -40,10 +40,11 @@ afterEach(() => {
 })
 
 describe('the menu of a tab', () => {
-  it('holds “New tab”, under a rule “Pin tab”, and under a rule “Close”, “Close other tabs” and “Close tabs to the right”, each named by its command', () => {
+  it('holds “New tab” and “Duplicate tab”, under a rule “Pin tab”, and under a rule “Close”, “Close other tabs” and “Close tabs to the right”, each named by its command', () => {
     beside('Plan')
     expect(tabMenuItems(keyOf('First')).map((item) => (item.type === 'separator' ? '—' : item.type === 'label' ? item.label : `${item.label} (${item.command})`))).toEqual([
       'New tab (tabs.new)',
+      'Duplicate tab (tabs.duplicate)',
       '—',
       'Pin tab (tabs.pin)',
       '—',
@@ -88,7 +89,7 @@ describe('the menu of a tab', () => {
     expect(useDocTabs.getState().strip.tabs).toHaveLength(3)
   })
 
-  it('greys a row that cannot run and says why: with one tab the three that close, on the last tab “Close tabs to the right”, with every tab taken “New tab”', () => {
+  it('greys a row that cannot run and says why: with one tab the three that close, on the last tab “Close tabs to the right”, with every tab taken “New tab” and “Duplicate tab”', () => {
     const greyed = (name: string): Record<string, string | undefined> =>
       Object.fromEntries(Object.entries(rows(name)).flatMap(([id, row]) => (row.disabled ? [[id, row.description]] : [])))
     expect(greyed('First')).toEqual({ [TABS.close]: WHY_NOT.oneTab, [TABS.closeOthers]: WHY_NOT.oneTab, [TABS.closeRight]: WHY_NOT.oneTab })
@@ -96,7 +97,7 @@ describe('the menu of a tab', () => {
     expect(greyed('First')).toEqual({})
     expect(greyed('Plan')).toEqual({ [TABS.closeRight]: WHY_NOT.noneToRight })
     for (let n = 3; n <= MAX_TABS; n++) beside(`Tab ${n}`)
-    expect(greyed('First')).toEqual({ [TABS.new]: WHY_NOT.full })
+    expect(greyed('First')).toEqual({ [TABS.new]: WHY_NOT.full, [TABS.duplicate]: WHY_NOT.full })
   })
 
   it('shows the key of “New tab” on every tab, and the key of “Close tab” on the row “Close” of the tab in front alone', () => {

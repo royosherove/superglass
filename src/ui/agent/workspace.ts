@@ -13,6 +13,9 @@ import { forgetFolder } from './folderMemory'
  * way `?doc=<id>` attaches one: the camera, the selection and the open chat panel stay as they are.
  */
 
+/** Thrown where the workspace has the new diagram and this page could not open it from there: its message says both. */
+export class SavedNotOpened extends Error {}
+
 async function refusal(response: Response): Promise<string> {
   try {
     const body: unknown = await response.json()
@@ -63,7 +66,7 @@ export async function saveToWorkspace(): Promise<string> {
   const repaired = Array.isArray(created.warnings) ? created.warnings.filter((said): said is string => typeof said === 'string') : []
   const linked = await openWorkspaceDiagram(id, undefined, { ...asked, repaired })
   if (linked === false) {
-    throw new Error(`The diagram was saved as "${id}" in the workspace, but could not be opened from there. Open it from the address the server gave you: ?doc=${id}`)
+    throw new SavedNotOpened(`The diagram was saved as "${id}" in the workspace, but could not be opened from there. Open it from the address the server gave you: ?doc=${id}`)
   }
   // The person went on to another drawing while the workspace answered: the diagram is saved, and the stage and the address are theirs.
   if (linked === null) return id

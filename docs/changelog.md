@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Right-click a tab of an open diagram and choose Duplicate tab to open a copy of that diagram in a new tab.
+  The copy is a diagram of its own, named after the first with copy at its end; a copy of a workspace diagram
+  is saved in the workspace as a new file.
 - You can set the size of the text on shapes for a whole drawing: in Settings, under Look. 15 is the usual size;
   type 20 and every name, title and note grows by a third. If a number would make some text too small or too
   large to keep its proportions, the drawing stays as it is and a message suggests a nearer number.
