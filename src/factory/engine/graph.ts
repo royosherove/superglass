@@ -614,7 +614,7 @@ export function checkScenario(graph: FactoryGraph, scenario: Scenario): FactoryP
       'stepCannotHappen',
       scenarioRef(scenario.id, step.id),
       station
-        ? `${stepName(index)} cannot happen: it starts at ${nameOf(station)}, which the work has not reached at that point of the story. Move the step, or add the step that brings the work there.`
+        ? `${stepName(index)} cannot happen: it starts at ${nameOf(station)}, which the work has not reached at that point of the story. Move the step, add the step that brings the work there, or start the work again there.`
         : `${stepName(index)} cannot happen: the story ends before it. Move the step, or add the step that brings the work there.`,
       { involves: involvesOf(step, station) },
     )

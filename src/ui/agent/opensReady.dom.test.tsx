@@ -500,6 +500,7 @@ describe('what is written in the chat\'s panel where it shows no message box', (
   it.each<[string, AgentService, boolean, string]>([
     ['on a tutorial\'s practice drawing', 'ready', true, 'Back to the Design tab'],
     ['with no server', 'absent', false, 'Check again'],
+    ['while the chat waits for its server', 'unanswered', false, 'Check again'],
     ['on a server without the agent chat', 'unavailable', false, 'Check again'],
     ['where the agent chat could not start', 'failed', false, 'Check again'],
   ])('is dropped %s, where no box can follow: no letter and no pasted word reaches the app or is kept', (_where, service, practice, wayOut) => {

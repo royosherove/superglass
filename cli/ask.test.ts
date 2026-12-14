@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { PassThrough } from 'node:stream'
 import { setTimeout as wait } from 'node:timers/promises'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ANSWER_SOONEST_MS, inputEnded, TYPED_AHEAD_LINES_MOST, TYPED_AHEAD_READ_MS, typedLine } from './ask'
+import { ANSWER_SOONEST_MS, inputEnded, TYPED_AHEAD_LINES_MOST, TYPED_AHEAD_READ_MS, typedAheadIsGone, typedLine } from './ask'
 
 /** Standard input as a stream that a row writes to and ends; a terminal where the row says so. */
 function keyboard(terminal = false): PassThrough {
@@ -140,6 +140,18 @@ describe('what a terminal holds when a question is asked', () => {
     terminal.typed('y\n')
     expect(await yes).toBe('y')
     expect(terminal.turned).toEqual([true, false, true, false, true, false])
+  })
+
+  it.each([
+    ['a line with its Enter', 'y\n', 1],
+    ['a half line', 'y', 1],
+    ['nothing', '', 0],
+  ])('is read away before a question too, and each piece that is read away is told to whoever asks: %s', async (_, ahead, pieces) => {
+    const terminal = lineTerminal(ahead)
+    const told = vi.fn()
+    expect(await typedAheadIsGone(terminal.stream as unknown as NodeJS.ReadStream, told)).toBe(true)
+    expect(told).toHaveBeenCalledTimes(pieces)
+    expect(terminal.turned).toEqual([true, false])
   })
 
   it('is not read away where standard input is no terminal: nothing is turned, and a pipe hands its line at once', async () => {

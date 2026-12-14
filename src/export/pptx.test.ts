@@ -5,10 +5,11 @@ import { nodeFootprint, sideAnchor } from '../geometry/outline'
 import { createDocument, createEdge, createLayer, createNode, KINDS } from '../model/defaults'
 import { newSubDiagram } from '../model/diagrams'
 import type { ArchDocument, EdgeItem, NodeItem, ShapeKind } from '../model/types'
+import { nameOnStage } from '../scene/nodes/labelLayout'
 import { loadSample } from '../samples'
 import { useDoc } from '../store/docStore'
 import { buildFlatDiagram } from './flat/build'
-import { artworkDocument, nestedDocument } from './flat/testDiagrams'
+import { artworkDocument, nestedDocument, TURNS, turnedDocument } from './flat/testDiagrams'
 import { MONO_DECK_FACE } from './monoWords'
 import { buildPptx, PPTX_MIME } from './pptx'
 import type { PptxOptions } from './pptx'
@@ -539,7 +540,7 @@ describe('awkward documents', () => {
     expect(Object.keys(zip.files).some((f) => f.endsWith('.webp'))).toBe(false)
   })
 
-  it('keeps a turned can and a turned standing figure upright, with their names turned in text boxes', async () => {
+  it('keeps a turned can and a turned standing figure upright, with their names level: the can carries its name itself, the figure has its caption under it', async () => {
     const doc = createDocument('Turned')
     const layerId = doc.layers[0].id
     docWith(
@@ -562,23 +563,19 @@ describe('awkward documents', () => {
     expect(long.attrs).not.toContain('rot=')
     expect(long.cx / plain.cx).toBeCloseTo(100 / 120, 2)
     expect(long.cy / plain.cy).toBeCloseTo(240 / 120, 2)
-    expect(frame(named(slides[1], 'Long (label)').xml).attrs).toContain('rot="5400000"')
-    // the can stands, without text of its own; its name is a text box turned 45 degrees over it
-    const can = named(slides[1], 'Database')
-    expect(preset(can.xml)).toBe('can')
-    expect(frame(can.xml).attrs).not.toContain('rot=')
-    expect(texts(can.xml)).toEqual([])
-    const name = named(slides[1], 'Database (label)')
-    expect(texts(name.xml)).toEqual(['Database'])
-    expect(frame(name.xml).attrs).toContain('rot="2700000"')
-    // the figure stands; its caption is turned
-    for (const o of objects(slides[1]).filter((o) => o.name === 'User' || o.name.startsWith('User ('))) {
-      if (o.name === 'User (caption)') expect(frame(o.xml).attrs).toContain('rot="2700000"')
-      else expect(frame(o.xml).attrs, o.name).not.toContain('rot=')
+    expect(texts(named(slides[1], 'Long').xml)).toEqual(['Long'])
+    // the can stands and carries its name itself, level, as a can that is not turned does
+    for (const name of ['Database', 'Plain']) {
+      const can = named(slides[1], name)
+      expect(preset(can.xml), name).toBe('can')
+      expect(frame(can.xml).attrs, name).not.toContain('rot=')
+      expect(texts(can.xml), name).toEqual([name])
     }
-    // a can that is not turned carries its name itself, as before
-    expect(texts(named(slides[1], 'Plain').xml)).toEqual(['Plain'])
-    expect(objects(slides[1]).some((o) => o.name === 'Plain (label)')).toBe(false)
+    expect(objects(slides[1]).filter((o) => o.name.endsWith('(label)'))).toEqual([])
+    // the figure stands, and so does its caption
+    const figure = objects(slides[1]).filter((o) => o.name === 'User' || o.name.startsWith('User ('))
+    expect(figure.map((o) => o.name)).toContain('User (caption)')
+    for (const o of figure) expect(frame(o.xml).attrs, o.name).not.toContain('rot=')
   })
 
   it('handles a hundred shapes on several layers', async () => {
@@ -878,12 +875,12 @@ describe('shapes made of artwork', () => {
     expect(named(slide, 'Faded robot').xml).toContain('<a:alphaModFix amt="50000"/>')
     expect(named(slide, 'Robot').xml).not.toContain('alphaModFix')
 
-    // the caption hangs under the picture, centred on it and turned with it
+    // the caption hangs under the picture, centred on it, and stays level under a picture that is turned
     const caption = frame(named(slide, 'Robot (caption)').xml)
     expect(caption.y).toBeGreaterThan(robot.y + robot.cy)
     expect(caption.y - (robot.y + robot.cy)).toBeCloseTo(8 * scale, -3)
     expect(caption.x + caption.cx / 2).toBeCloseTo(robot.x + robot.cx / 2, -3)
-    expect(frame(named(slide, 'Turned robot (caption)').xml).attrs).toContain('rot="1800000"')
+    expect(frame(named(slide, 'Turned robot (caption)').xml).attrs).not.toContain('rot=')
     // the name of a tile lies on the tile
     const tile = frame(named(slide, 'On the face').xml)
     const label = frame(named(slide, 'On the face (label)').xml)
@@ -1203,5 +1200,55 @@ describe('words in the monospace font', () => {
     expect(words).not.toContain('Arial Narrow')
     expect(named(slide, 'Queue').xml).toContain('typeface="Arial Narrow"')
     expect(named(slide, 'Queue').xml).not.toContain(MONO_DECK_FACE)
+  })
+})
+
+describe('the name of a rotated shape', () => {
+  /** Which object of the slide carries the name of each shape of the drawing of turned shapes. */
+  const CARRIES = {
+    box: 'A name of six words here (label)',
+    image: 'Picture with four words (caption)',
+    art: 'Artwork with a name (caption)',
+    tile: 'On the face (label)',
+    text: 'Free text of four words',
+    zone: 'Zone with a title (label)',
+    cylinder: 'A can',
+    pipe: 'A pipe (label)',
+    actor: 'Standing figure (caption)',
+  }
+
+  it.each(TURNS)('is text on an object with no turn at %i degrees, and the body of its shape carries no words', async (rotation) => {
+    const doc = turnedDocument(rotation)
+    const slide = (await deckOf(doc)).slides[1]
+    wellFormed(slide)
+    for (const [id, name] of Object.entries(CARRIES)) {
+      const carrier = named(slide, name)
+      expect(texts(carrier.xml), id).toEqual([doc.nodes[id].label])
+      expect(frame(carrier.xml).attrs, id).not.toContain('rot=')
+    }
+    // the body turns as before: a box by its turn, a pipe a quarter further (it is a can laid on its side)
+    const quarters = (turn: number) => `rot="${(turn % 360) * 60000}"`
+    for (const [name, turn] of [['A name of six words here', rotation], ['Zone with a title', rotation], ['A pipe', rotation + 90]] as const) {
+      expect(texts(named(slide, name).xml), name).toEqual([])
+      expect(frame(named(slide, name).xml).attrs, name).toContain(quarters(turn))
+    }
+  })
+
+  it.each(TURNS)('lies over the middle of a box turned by %i degrees, and under a picture where the stage begins it', async (rotation) => {
+    const doc = turnedDocument(rotation)
+    const slide = (await deckOf(doc)).slides[1]
+    const middle = (name: string) => {
+      const { x, y, cx, cy } = frame(named(slide, name).xml)
+      return { x: x + cx / 2, y: y + cy / 2 }
+    }
+    // a frame keeps its size when it turns: the box is 160 units wide, and its middle is the middle of the shape
+    const box = middle('A name of six words here')
+    const scale = frame(named(slide, 'A name of six words here').xml).cx / 160
+    expect(middle('A name of six words here (label)').x).toBeCloseTo(box.x, -3)
+    expect(middle('A name of six words here (label)').y).toBeCloseTo(box.y, -3)
+    const picture = doc.nodes.image
+    const caption = frame(named(slide, 'Picture with four words (caption)').xml)
+    expect(caption.x + caption.cx / 2).toBeCloseTo(box.x + picture.position.x * scale, -3)
+    expect(caption.y).toBeCloseTo(box.y + (picture.position.z + nameOnStage(picture)!.top) * scale, -3)
   })
 })

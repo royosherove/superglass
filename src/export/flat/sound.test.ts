@@ -109,6 +109,22 @@ describe('a broken document', () => {
     expect(flat.layers.flatMap((l) => l.shapes).every((s) => /^#[0-9a-f]{6}$/.test(s.fill) && (s.stroke === null || /^#[0-9a-f]{6}$/.test(s.stroke)))).toBe(true)
   })
 
+  it('says the name of a shape in finite numbers whatever its turn and its size: turned by 1e308 degrees, and with no size at all', () => {
+    const turned = createDocument('Out of range')
+    const kinds = ['box', 'zone', 'cylinder', 'pipe', 'actor', 'image', 'text'] as const
+    kinds.forEach((kind, at) => {
+      for (const [row, size] of [{}, { width: 0, depth: 0 }].entries()) {
+        const node = createNode({ id: `${kind}_${row}`, layerId: turned.layers[0].id, kind, x: at * 300, z: row * 300, label: 'A name of four words' })
+        turned.nodes[node.id] = { ...node, rotation: 1e308, size: { ...node.size, ...size } }
+      }
+    })
+    const shapes = buildFlatDiagram(turned).layers[0].shapes
+    expect(shapes.filter((shape) => shape.label)).toHaveLength(kinds.length * 2)
+    const numbers = ({ x, y, maxWidth, fontSize, lineHeight, width, height }: NonNullable<(typeof shapes)[number]['label']>) => ({ x, y, maxWidth, fontSize, lineHeight, width, height })
+    const notFinite = shapes.flatMap((shape) => Object.entries(numbers(shape.label!)).filter(([, value]) => !Number.isFinite(value)).map(([key]) => `${shape.id}.${key}`))
+    expect(notFinite).toEqual([])
+  })
+
   it('exports to well-formed SVG', () => {
     const { svg, width, height } = renderSvg(doc)
     expect(svg).not.toMatch(/NaN|Infinity|undefined/)

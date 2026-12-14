@@ -1,0 +1,50 @@
+/* The card that says a newer version is out, in the corner of the offer of an extension. It never takes the
+   keyboard. Its cross comes last in the page and stands at the top right. */
+.upd-card {
+  display: grid;
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-1) var(--sp-2);
+  width: 100%;
+  padding: var(--sp-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+/* A stage that cannot hold the card whole: it is not drawn, and no key reaches it. */
+.upd-card--no-room {
+  visibility: hidden;
+}
+
+.upd-card__news {
+  grid-area: 1 / 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.upd-card__skip {
+  grid-area: 1 / 2;
+  align-self: start;
+}
+
+.upd-card__run,
+.upd-card__where {
+  grid-area: 2 / 1 / auto / -1;
+  margin: 0;
+  color: var(--text-muted);
+}
+
+/* Where to run the command, under it. */
+.upd-card__where {
+  grid-row-start: 4;
+  overflow-wrap: anywhere;
+}
+
+.upd-card__line {
+  grid-area: 3 / 1 / auto / -1;
+}

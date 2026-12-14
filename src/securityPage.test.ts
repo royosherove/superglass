@@ -232,7 +232,7 @@ describe('what SECURITY.md says of the look for a newer version that a server ma
   it('says where the flag goes, what is kept, and the typed command after the server', () => {
     expect(said).toContain('The flag goes on `superglass start` or `superglass serve`.')
     expect(said).toContain('The server keeps the version number in memory until it stops and writes nothing. A server that stops in its first minute has asked nothing.')
-    expect(said).toContain('`superglass update --check` asks the same question when you type it.')
+    expect(said).toContain('`superglass update --check` and `superglass update --dry-run` ask the same question when you type them.')
     expect(said).toContain('With the variable set, the command asks nothing too. No other command asks.')
     expect(said.indexOf('by itself')).toBeLessThan(said.indexOf('`superglass update --check`'))
   })

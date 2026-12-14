@@ -192,12 +192,14 @@ agent), so that you are not asked for that thing again, and nothing else. A ques
 no.
 To say whether the skill is installed, the server looks into the folders where Claude Code, Codex and Kiro
 keep skills (`~/.claude/skills`, `~/.agents/skills`, `~/.kiro/skills`): it reads the names there and the files
-of the Superglass skill, and writes nothing. `superglass start` writes the skill there only after you type `y`
-and Enter, or with `--connect`.
+of the Superglass skill, and writes nothing. `superglass start` writes the skill there only where you pick it
+from the list it shows at a terminal (`y` and Enter for everything with a number, or the numbers you want), or
+with `--connect`. Enter alone writes nothing.
 To say whether an agent has the Superglass tools (MCP), the server reads the file where Kiro CLI and Codex CLI
 keep their MCP servers (`~/.kiro/settings/mcp.json`, `~/.codex/config.toml`). It says yes or no and writes
-nothing. `superglass start` adds one entry, for the Superglass tools, to such a file only after you type `y`
-and Enter, or with `--connect`. At a terminal it shows the file and the entry first; `--connect` writes without
+nothing. `superglass start` adds one entry, for the Superglass tools, to such a file only where you pick it
+from that list, or with `--connect`. At a terminal the list shows every file and folder first, says where a yes
+makes a file, and says what the entry runs; `--connect` writes without
 showing them. Every other entry in the file stays as it is, in its order; blanks inside an empty `{}` of
 `mcp.json` may go. Where the file is not there, it is made, and for Kiro CLI the folder `~/.kiro/settings` with
 it.
@@ -207,8 +209,9 @@ its name begins with a number and ends in `-adds`). For Kiro CLI it writes the n
 It leaves a file as it is, and says so in one line, where the file is not a plain file of your own (a link,
 say), is read-only, is larger than 1 MiB, sets its MCP servers in a way that `start` cannot tell, or already
 holds, under the key of that entry, something that does not run this app's command.
-Where `KIRO_HOME` or `CODEX_HOME` is set, `start` offers nothing for that agent, and the server says nothing of
-it. Where no home folder is known (`HOME` is empty or is not a full path), `start` and the server look at none
+Where `KIRO_HOME` or `CODEX_HOME` is set, `start` offers no tools (MCP) for that agent and adds no entry, and
+the server says nothing of its tools. Its skill is still offered, in `~/.kiro/skills` or `~/.agents/skills`.
+Where no home folder is known (`HOME` is empty or is not a full path), `start` and the server look at none
 of these files and folders of an agent, and `start` writes none.
 In your home, `start` writes nothing else: the small file above, the skill, and that one entry. It reads and
 writes nothing of Claude Code's settings.
@@ -229,7 +232,7 @@ as their instructions (the names listed below for the MCP server): name the file
 `~/.claude/skills/superglass` by default, or the folder for Kiro or Codex, `~/.agents/skills/superglass`
 (`--target agents`), or one you name. With `--force` it renames a copy of the skill that lies there under an
 earlier name, and overwrites the skill's files in it; it deletes nothing. `superglass start` installs the
-skill the same way for the agent it finds, and only after you type `y` and Enter at a terminal or pass
+skill the same way for an agent it finds, and only where you pick it from its list at a terminal or pass
 `--connect`. An export through the MCP server
 is written into the workspace's `exports` folder, or to the path the agent names; the file always gets the
 extension of the export's own kind. A Markdown export is not written to a path the agent names where agent
@@ -272,11 +275,11 @@ folder is yours alone.
   with anything but `127.0.0.1`, `localhost` or `::1`), a server where `CI` is set, and a
   server that `superglass mcp` or an export starts for itself. A server that an agent starts by typing
   `superglass start` or `superglass serve` is a server like any other: in a copy installed with npm it asks.
-  `superglass update --check` asks the same question when you type it. Every such request goes straight to that
-  host, not through a proxy: where only a proxy reaches the network, there is no answer. The host's certificate
-  is checked against the certificates that Node trusts, and one that you add with `NODE_EXTRA_CA_CERTS` is
-  trusted too. With no network or no answer, the command says so, and the app works the same. With the variable
-  set, the command asks nothing too. No other command asks.
+  `superglass update --check` and `superglass update --dry-run` ask the same question when you type them. Every
+  such request goes straight to that host, not through a proxy: where only a proxy reaches the network, there is
+  no answer. The host's certificate is checked against the certificates that Node trusts, and one that you add
+  with `NODE_EXTRA_CA_CERTS` is trusted too. With no network or no answer, the command says so, and the app
+  works the same. With the variable set, the command asks nothing too. No other command asks.
 - **No font host.** The page's own fonts are bundled, and a character they lack (an arrow, Greek, Hebrew,
   Chinese, an emoji) is painted with your computer's own fonts.
 - **Speech.** When you dictate, the server sends the sound to a Whisper program of your own: at

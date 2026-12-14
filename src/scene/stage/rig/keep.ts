@@ -1,9 +1,9 @@
 import * as THREE from 'three'
-import { footprintCorners, nodeBaseY, nodeStandingHeight, rotateLocal } from '../../../model/geometry'
+import { footprintCorners, nodeBaseY, nodeStandingHeight } from '../../../model/geometry'
 import type { ArchDocument, ID, NodeItem, Vec3 } from '../../../model/types'
 import { slideToReveal } from '../../interaction/reveal'
 import type { Bounds } from '../../interaction/reveal'
-import { nameRoom } from '../../nodes/labelLayout'
+import { nameOnStage } from '../../nodes/labelLayout'
 import { BAR_CORNER, FIT_PADDING, MIN_SCALE } from '../constants'
 import { distanceForScale, fitRoom, orbitOffset, scaleForDistance, targetAtScale, viewBasis, viewProjector } from '../math'
 import type { Framing, Placement, ScreenPoint, StagePart, Viewport } from '../math'
@@ -156,13 +156,8 @@ function shapeCorners(doc: ArchDocument, node: NodeItem): THREE.Vector3[] {
     corners.push(new THREE.Vector3(corner.x, base, corner.z))
     if (top > base) corners.push(new THREE.Vector3(corner.x, top, corner.z))
   }
-  const name = nameRoom(node)
-  if (name) {
-    for (const x of [-name.halfWidth, name.halfWidth]) {
-      const turned = rotateLocal(node, x, name.bottom)
-      corners.push(new THREE.Vector3(node.position.x + turned.x, base, node.position.z + turned.z))
-    }
-  }
+  // The two ends of the bottom of the name: the shape itself holds the rest.
+  for (const corner of nameOnStage(node)?.corners.slice(2) ?? []) corners.push(new THREE.Vector3(corner.x, base, corner.z))
   return corners
 }
 

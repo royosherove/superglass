@@ -45,7 +45,7 @@ export function callAlone(graph: FactoryGraph, step: ScenarioStep, standsAt: rea
 }
 
 /** The shape a step starts at, where every hop of the step from that shape is a call; else undefined. Read from the graph alone. */
-function callsOnlyFrom(graph: FactoryGraph, step: ScenarioStep): Station | undefined {
+export function callsOnlyFrom(graph: FactoryGraph, step: ScenarioStep): Station | undefined {
   const from = startOf(graph, step)
   if (!from) return undefined
   const fromThere = (step.hops ?? []).flatMap((hop) => {
@@ -105,6 +105,8 @@ function join(draft: ArchDocument, scenario: ID, step: ID, by: 1 | -1): void {
   if (!found || !beside) return
   const call = found.told.steps[found.place]
   beside.hops = by === 1 ? [...call.hops, ...beside.hops] : [...beside.hops, ...call.hops]
+  // A step of several hops starts no work again: where the step beside said so, the joined step does not.
+  delete beside.startsAgain
   const words = (by === 1 ? [call.say, beside.say] : [beside.say, call.say]).map((say) => say.trim()).filter((say) => say !== '')
   beside.say = words.join(' ')
   found.told.steps.splice(found.place, 1)
@@ -165,7 +167,7 @@ export function callAloneFixes(doc: ArchDocument, graph: FactoryGraph, scenario:
   const joinedOps = (by: 1 | -1): string => {
     const other = found.told.steps[found.place + by]
     const hops = by === 1 ? [...call.hops, ...(other?.hops ?? [])] : [...(other?.hops ?? []), ...call.hops]
-    return `"setStep": ${sent({ step: number + by, hops: hops.map(hopSent) })} then ${removeStepOps(number)}`
+    return `"setStep": ${sent({ step: number + by, hops: hops.map(hopSent), ...(other?.startsAgain ? { startsAgain: null } : {}) })} then ${removeStepOps(number)}`
   }
   // A caption says something: where the call's step had no words, the caption says the call (a step with no hop and nothing to say is no step).
   const called = call.hops.flatMap((hop) => {
@@ -174,10 +176,13 @@ export function callAloneFixes(doc: ArchDocument, graph: FactoryGraph, scenario:
     return to ? [nameOf(to)] : []
   })
   const words = call.say.trim() === '' ? { say: `${nameOf(alone.from)} calls ${called.join(' and ')}.` } : {}
-  const caption = fix('captionStep', `Make it a caption at ${nameOf(alone.from)}`, `Made the step a caption at ${nameOf(alone.from)}: nothing moves in it.`, `"setStep": ${sent({ step: number, hops: [], at: 'diagram' in at ? at : at.node, ...words })}`, (draft) => {
+  const caption = fix('captionStep', `Make it a caption at ${nameOf(alone.from)}`, `Made the step a caption at ${nameOf(alone.from)}: nothing moves in it.`, `"setStep": ${sent({ step: number, hops: [], at: 'diagram' in at ? at : at.node, ...words, ...(call.startsAgain ? { startsAgain: null } : {}) })}`, (draft) => {
     const mine = stepIn(draft, scenario, step)
     if (!mine) return
-    mine.told.steps[mine.place] = { ...mine.told.steps[mine.place], hops: [], at, ...words }
+    const made = { ...mine.told.steps[mine.place], hops: [], at, ...words }
+    // A caption travels nothing, so it does not say that the work starts again.
+    delete made.startsAgain
+    mine.told.steps[mine.place] = made
   })
   const next = fix('joinNextStep', 'Join it to the next step', 'Joined the call to the next step: the story goes on; the call itself is not drawn.', joinedOps(1), (draft) => join(draft, scenario, step, 1))
   const before = fix('joinStepBefore', 'Join it to the step before', 'Joined the call to the step before: the story goes on; the call itself is not drawn.', joinedOps(-1), (draft) => join(draft, scenario, step, -1))

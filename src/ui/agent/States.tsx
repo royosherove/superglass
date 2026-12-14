@@ -1,9 +1,10 @@
-import { Check, Copy, FolderOpen, GraduationCap, HardDriveUpload, PackageX, ServerOff, TriangleAlert } from 'lucide-react'
+import { Check, Copy, FolderOpen, GraduationCap, HardDriveUpload, Hourglass, PackageX, ServerOff, TriangleAlert } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { UIEvent, WheelEvent as ReactWheelEvent } from 'react'
 import { IN_THE_FOLDER } from '../../files/words'
 import { NAME } from '../../name.mjs'
 import type { AgentHarness } from '../../remote/agent'
+import { useRemote } from '../../remote/status'
 import { useUI } from '../../store/uiStore'
 import { Button, EmptyState, IconButton, StatusLine } from '../kit'
 import { focusAgentChat, leaveAgentChat } from './actions'
@@ -14,7 +15,7 @@ import { putOwnAgentAway } from './ownAgentRows'
 import { useWorkingChord } from './run'
 import { canAnswer, harnessInUse } from './store'
 import { putInMessageBox, useViewSuggestions } from './suggestions'
-import { AGENT_DOCS, cannotAnswerLine, folderInBrief, folderNoteWords, NAME_A_FOLDER, NO_SERVER, SERVE_COMMAND, SUGGESTIONS } from './words'
+import { AGENT_DOCS, cannotAnswerLine, folderInBrief, folderNoteWords, NAME_A_FOLDER, NO_SERVER, SERVE_COMMAND, SUGGESTIONS, WAITING_FOR_SERVER, waitingHint } from './words'
 
 /* ------------------------------------------------------------ what hangs over the conversation */
 
@@ -321,6 +322,22 @@ export function NoServer() {
           </div>
         }
       />
+    </div>
+  )
+}
+
+/**
+ * A server is expected and the page stopped waiting for its answer: it is busy, or the browser could not get
+ * through to it (the app is open in many tabs). Nothing says that it is not running, so neither does this state:
+ * it says that the chat waits and comes back by itself (the chat looks again every few seconds while the page is
+ * seen: `unanswered` in ./store.ts). Only where the page has no link of its own to the server either does it
+ * name the command, in a sentence: the server may have been stopped.
+ */
+export function ServerWaits() {
+  const linked = useRemote((s) => s.connected)
+  return (
+    <div className="agent__state">
+      <EmptyState icon={<Hourglass />} title={WAITING_FOR_SERVER} hint={waitingHint(linked ? null : SERVE_COMMAND)} action={<CheckAgain focus />} />
     </div>
   )
 }

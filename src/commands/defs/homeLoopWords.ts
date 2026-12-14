@@ -14,8 +14,6 @@ export const HINT_TWO = 'From the first selected shape out to the second and bac
 
 /** Why the command is greyed: nothing, three shapes or more, or a connector is selected. */
 export const SELECT_FIRST = 'Select one shape, or two, first'
-/** Why it is greyed with a zone among the selected. */
-export const NOT_A_ZONE = 'A zone cannot have a loop: select a shape'
 /** Why it is greyed with one shape selected: no other shape can be chosen, or a loop runs from it to each already. */
 export const NO_END = 'There is no other shape for a loop to go to'
 /**
@@ -36,9 +34,4 @@ export const ADDS_NOTHING = 'Enter adds nothing'
 /** Why a shape that a loop already runs to from the shape in hand cannot be chosen. */
 export function loopAlready(from: string, to: string): Barred {
   return { row: 'Has a loop from here already', why: `${from} already has a loop to ${to}` }
-}
-
-/** Why a zone cannot be chosen. */
-export function isAZone(name: string): Barred {
-  return { row: 'A zone cannot have a loop', why: `${name} is a zone` }
 }

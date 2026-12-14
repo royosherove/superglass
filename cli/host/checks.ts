@@ -72,6 +72,8 @@ export interface Seen {
   local: Local | null
   /** The server says that it listens beyond this computer (it was started with `--host`). */
   network: boolean
+  /** How many browser tabs have a diagram of the workspace open. Null: the server is not this machine's, or it did not list its open diagrams. */
+  tabs: number | null
   /** Only where the address asks for a sign-in in a browser instead of answering: the sentence for a program that was pointed at it. */
   signIn?: string
 }
@@ -137,6 +139,11 @@ function writableCheck({ health, local, stop, port }: Seen): Check {
   return local.writable ? ok('writable', say.writable) : no('writable', say.notWritable(stop, port))
 }
 
+/** How many browser tabs have a diagram open, only for an app of this computer that said so: a count, so it is never a "no". */
+function tabsChecks({ tabs }: Seen): Check[] {
+  return tabs === null ? [] : [ok('tabs', say.openTabs(tabs))]
+}
+
 function toolsCheck(health: Health | null, local: Local | null): Check {
   if (!health) return unknown('tools', say.toolsUnknown)
   if (!local) return unknown('tools', say.toolsNotSeen)
@@ -198,6 +205,7 @@ export function examine(seen: Seen): Report {
     pageCheck(health, here),
     health ? ok('workspace', say.workspace(health.workspace, health.diagrams)) : unknown('workspace', say.workspaceUnknown),
     writableCheck(seen),
+    ...tabsChecks(seen),
     toolsCheck(health, local),
     ...agentChecks(health, agents),
     picturesCheck(health, local),

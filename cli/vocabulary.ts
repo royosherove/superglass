@@ -1,6 +1,7 @@
 import type { OpName } from '../src/api'
 import { EXPLANATION_MOST } from '../src/api/explanationField'
 import { didYouMean, LONGEST_SHOWN, show } from '../src/api/fields'
+import { SHOWS_ADDS, STARTS_AGAIN_MEANS } from '../src/api/stepWords'
 import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
 import { LIMITS } from '../src/model/validate'
 import { PARTS_MARK } from '../src/solid/words'
@@ -234,7 +235,7 @@ export const OPS: readonly OpDoc[] = [
       'scenario! (its id or name; a new name makes it, a built-in one is copied into the document), name, about, load: one|stream, ' +
       'starts [a shape, or {at, when (seconds), count, kind, label (what the piece of work is called, 80 characters at most), diagram (the sub-diagram the shape is in)}], ' +
       'steps [a hop as text "A -> B", or {hop or hops [..] (a connector: "A -> B", its id or label, {from, to, back, label, diagram}, {connector, back, label, diagram} or, as stored, {edge, back, label, diagram}), say (the caption), title, at (a shape a caption points at), ' +
-      'notes (for the presenter), shows [shapes that come onto the stage with the step], diagram (the sub-diagram the step is in), shot ("whole" or a camera, as stored), id (kept for the step; unique in the scenario; default st1, st2…)}], ' +
+      `notes (for the presenter), startsAgain: true (${STARTS_AGAIN_MEANS}), shows [shapes that come onto the stage with the step] (${SHOWS_ADDS}), diagram (the sub-diagram the step is in),` + ' shot ("whole" or a camera, as stored), id (kept for the step; unique in the scenario; default st1, st2…)}], ' +
       'changes [{shape or connector or concept (or, as stored, target), set {run properties}, from, until (seconds), say, diagram (the sub-diagram the shape or connector is in)}], ' +
       'expects [{measure: done|failed|dropped|open|leadTime|leadTimeSlow|waiting|line|busy|cost|costPerDone|tokens|peopleTime|touches|laps|longestWait|doneShare|escaped, at (a shape), is: under|over, value, say, diagram (the sub-diagram the shape is in)}], ' +
       'whatIfs [{name (1 to 60 characters, unique in the scenario), about, changes [a change as above, or a ready-made one: {preset: "Twice the work"|"A second reviewer"|"No human review"|"A slower model"|"Free their place while waiting for people"} or {preset: "Skip it", at (a shape), diagram (the sub-diagram that shape is in)}], id}] (24 at most, 40 changes in each; a name that stays keeps its id; ' +
@@ -242,7 +243,7 @@ export const OPS: readonly OpDoc[] = [
       'addWhatIf {name, about, play (the id of the thing to try that made it, as the text of a run gives it), changes (as above), id} (ONE what-if added, or the one of that name changed; the scenario\'s others are left alone; ' +
       'a scenario that holds 24 takes no more: nothing is dropped, say that it is full; also taken as one change with "play" beside it, the line a run\'s text gives for a thing to try: {preset, at, play}; not together with the whole list), ' +
       'addStep {a step as in steps, after (the step it follows: its number, 1 the first, or its id; 0 puts it first; left out: after the last)} (ONE step added, the others left alone), ' +
-      'setStep {step! (its number or its id), the fields of a step to replace (null takes one off), after} (ONE step changed or moved: what is not given stays, its id, notes, shot and shows too), ' +
+      'setStep {step! (its number or its id), the fields of a step to replace (null takes one off), after} (ONE step changed or moved: what is not given stays, its id, notes, shot, shows and startsAgain too), ' +
       'removeSteps [a step by its number or its id] (50 at most; all found or none removed), removeWhatIf (the name or the id of a what-if, or a list of them; all found or none removed) ' +
       '(none of addStep, setStep, removeSteps together with steps, nor removeWhatIf with whatIfs; in one operation the order is remove, change, add, and every number means the story as it was before it; ' +
       'the result says in "say" what was done and the ids of all steps in order), ' +

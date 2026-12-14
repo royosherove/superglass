@@ -37,6 +37,9 @@ const OFFER_WORD = { name: 'tutorial', value: 'offer' } as const
 let offer: FirstCard | null = null
 /** The card has been on the page in this page load. */
 let offerShown = false
+/** A card of a first run was due in this page load, whether or not it has gone since. */
+let firstCardDue = false
+export const hadFirstCard = (): boolean => firstCardDue
 let stopWatchingEdits: (() => void) | null = null
 const offerListeners = new Set<() => void>()
 
@@ -151,6 +154,7 @@ function decideOffer(): void {
     offer: () => offerDue({ ...offerFacts, agentCard: false }) !== null,
   })
   const due = offerDue({ ...offerFacts, agentCard }) ?? (agentCard ? 'agentNative' : null)
+  firstCardDue = due !== null
   if (due !== null) showOnceViewHasSaid(due)
 }
 

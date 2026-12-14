@@ -3,9 +3,8 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import type { NewEdgeInput, NewNodeInput } from '../model/defaults'
-import { unrotateLocal } from '../model/geometry'
 import type { ArchDocument, EdgeRouting, NodeItem, ShapeKind, Vec2, Vec3 } from '../model/types'
-import { captionBlock } from '../scene/nodes/labelLayout'
+import { captionBlock, intoName, nameBox, nameOnStage } from '../scene/nodes/labelLayout'
 import { nodeFootprint, sideAnchor, standingOutline } from './outline'
 import type { CompassSide } from './outline'
 import type { RoutedEdge } from './routeTypes'
@@ -72,17 +71,17 @@ function captionLocal(node: NodeItem): { minX: number; maxX: number; minZ: numbe
   return { minX: -block.width / 2, maxX: block.width / 2, minZ: south + block.gap, maxZ: south + block.gap + block.depth }
 }
 
-/** True when the drawn path runs through the name under the node. */
+/** True when the drawn path runs through the name under the node, where the name lies on the stage. */
 function strikesCaption(r: RoutedEdge, node: NodeItem): boolean {
-  const box = captionLocal(node)
-  if (!box) return false
+  const name = nameOnStage(node)
+  if (!name) return false
+  const box = nameBox(name)
   for (let i = 0; i + 1 < r.samples.length; i++) {
     for (let k = 0; k <= 20; k++) {
       const t = k / 20
       const x = r.samples[i].x + (r.samples[i + 1].x - r.samples[i].x) * t
       const z = r.samples[i].z + (r.samples[i + 1].z - r.samples[i].z) * t
-      const local = unrotateLocal(node, x - node.position.x, z - node.position.z)
-      if (local.x > box.minX && local.x < box.maxX && local.z > box.minZ && local.z < box.maxZ) return true
+      if (x > box.minX && x < box.maxX && z > box.minZ && z < box.maxZ) return true
     }
   }
   return false
@@ -339,12 +338,42 @@ describe('the name under a shape', () => {
     }
   })
 
-  it('still turns with its shape: under a shape turned a quarter it lies to the west, and an end on the west starts beyond it', () => {
-    const { r, a } = route({ x: 0, z: 0, ...NAMED, rotation: 90 }, { x: -500, z: 0 }, { sourceSide: 'w' })
-    const local = unrotateLocal(a, first(r).x, first(r).z)
-    expect(local.x).toBeCloseTo(0, 6)
-    expect(local.z).toBeCloseTo(captionLocal(a)!.maxZ + ROUTE_METRICS.captionClear, 6)
+  it('stays level under a rotated shape: under a shape turned a quarter it lies to the south of the stage, an end on the south starts below it and an end on the west starts on the outline', () => {
+    const { r, a } = route({ x: 0, z: 0, ...NAMED, rotation: 90 }, { x: 0, z: 500 }, { sourceSide: 's' })
+    expect(first(r).x).toBeCloseTo(0, 6)
+    expect(first(r).z).toBeCloseTo(nameOnStage(a, ROUTE_METRICS.captionClear)!.bottom, 6)
     expect(strikesCaption(r, a)).toBe(false)
+    const west = route({ x: 0, z: 0, ...NAMED, rotation: 90 }, { x: -500, z: 0 }, { sourceSide: 'w' })
+    expectAt(first(west.r), sideAnchor(standingOutline(west.a), 'w', 0), 'on the west side')
+  })
+
+  it('four ends that share the south side of a rotated shape: one whose line crosses the name starts below it, one beside the name starts on the outline, none starts inside the room of the name', () => {
+    const places = [-0.9, -0.05, 0.05, 0.9]
+    for (const rotation of [-1, 30, 45, 90, 200]) {
+      const doc = makeDoc(
+        [
+          { id: 'a', x: 0, z: 0, kind: 'person', label: 'Al', size: { width: 300, depth: 120 }, rotation },
+          { id: 'b', x: 0, z: 700 },
+        ],
+        places.map((sourceOffset, i) => ({ id: `end${i}`, sourceSide: 's', sourceOffset })),
+      )
+      const a = doc.nodes.a
+      const name = nameOnStage(a, ROUTE_METRICS.captionClear)!
+      const routes = getRoutes(doc)
+      for (const [i, place] of places.entries()) {
+        const what = `turned ${rotation}, at ${place}`
+        const start = first(routes.get(`end${i}`)!)
+        const onOutline = sideAnchor(standingOutline(a), 's', place)
+        const local = intoName(name, start)
+        if (Math.abs(onOutline.x) < name.halfWidth) expect(local.z, what).toBeCloseTo(name.bottom, 6)
+        else expectAt(start, onOutline, what)
+        const inside = Math.abs(local.x) < name.halfWidth - 1e-6 && local.z > name.top + 1e-6 && local.z < name.bottom - 1e-6
+        expect(inside, what).toBe(false)
+      }
+      // The ends near the middle cross the name and those near the corners stand beside it: both kinds are held.
+      expect(Math.abs(sideAnchor(standingOutline(a), 's', 0.05).x), `turned ${rotation}`).toBeLessThan(name.halfWidth)
+      expect(Math.abs(sideAnchor(standingOutline(a), 's', 0.9).x), `turned ${rotation}`).toBeGreaterThan(name.halfWidth)
+    }
   })
 
   it('leaves ends beside it on the outline', () => {

@@ -748,8 +748,8 @@ export function dotPointerDown(e: ThreeEvent<PointerEvent>, nodeId: ID, side: Do
   // came (overlay/editorSession.ts), and the connector is pulled on a stage where nobody types.
   if (ui.editing) ui.setEditing(null)
   const press = pressOf(native)
-  // With Mod held at the press the drag draws a loop out of the shape, in both views, where the shape can have one.
-  const drawsLoop = press.mods.mod && getDoc().nodes[nodeId].kind !== 'zone'
+  // With Mod held at the press the drag draws a loop out of the shape, in both views; out of a zone as out of any shape.
+  const drawsLoop = press.mods.mod
   start(drawsLoop ? createHomeLoopGesture(press, { nodeId, side }) : createConnectGesture(press, { nodeId, side }), native)
 }
 

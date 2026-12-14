@@ -108,7 +108,10 @@ export interface FlatLabel {
   text: string
   /** The text wrapped to `maxWidth` in the label font. */
   lines: string[]
-  /** Anchor: the block's centre (`align: 'middle'`) or left edge (`'start'`). Shape labels: local coordinates. */
+  /**
+   * Anchor: the block's centre (`align: 'middle'`) or left edge (`'start'`). The name of a shape is counted from
+   * the middle of its shape and lies level with the page: it does not turn with a rotated shape.
+   */
   x: number
   /** Anchor: the block's centre (`valign: 'middle'`) or top edge (`'top'`). */
   y: number
@@ -131,12 +134,6 @@ export interface FlatLabel {
   /** Width of the widest line and height of all lines, as measured when the label was wrapped. */
   width: number
   height: number
-  /**
-   * Degrees, clockwise, by which the label is turned about its shape's centre on top of the shape's own
-   * rotation. Set on the name of a turned shape whose symbol stays upright (a cylinder's can, a standing
-   * figure): there the name alone shows which way the shape faces, as on the stage.
-   */
-  turn?: number
   /** A small background behind the text (connector labels). */
   plate?: FlatPlate
   raster?: FlatRaster
@@ -175,8 +172,8 @@ export interface FlatShape {
   width: number
   height: number
   /**
-   * Degrees, clockwise on the page. Parts, picture, artwork and label all turn with the shape. Always 0 for a
-   * symbol that stands upright (a cylinder's can, a standing figure): its name carries the turn (`label.turn`).
+   * Degrees, clockwise on the page. Parts, picture, artwork and the mark of a diagram inside turn with the shape;
+   * its name stays level (`label`). Always 0 for a symbol that stands upright (a cylinder's can, a standing figure).
    */
   rotation: number
   /**

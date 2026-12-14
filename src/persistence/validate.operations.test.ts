@@ -223,7 +223,7 @@ const KEPT: readonly string[] = [
  * The walk's figures. A field is a place where the marked text was laid: a field that an operation looked at, a
  * text that an example sends, or the names of a map inside an example; the place in a list is left out.
  */
-const FIGURES = { found: 813, refused: 748, nothingKept: 6, kept: KEPT.length }
+const FIGURES = { found: 816, refused: 751, nothingKept: 6, kept: KEPT.length }
 
 const peeked = vi.spyOn(Fields.prototype, 'peek')
 const asked = vi.spyOn(Fields.prototype, 'wrote')

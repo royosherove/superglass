@@ -12,7 +12,7 @@ const KIRO_NOTE = 'Install Kiro CLI (kiro.dev), then run "kiro-cli login".'
 const AGENTS: AgentList = { first: 'claude', agents: [CLAUDE, { id: 'kiro', name: 'Kiro CLI', installed: false, note: KIRO_NOTE }] }
 
 function seen(over: Partial<Seen> = {}): Seen {
-  return { version: '0.1.0', node: '26.13.1', nodeAsked: '22.12', address: 'http://127.0.0.1:4317', stop: 'npx superglass stop', port: '', health: HEALTH, agents: AGENTS, local: WHOLE, network: false, ...over }
+  return { version: '0.1.0', node: '26.13.1', nodeAsked: '22.12', address: 'http://127.0.0.1:4317', stop: 'npx superglass stop', port: '', health: HEALTH, agents: AGENTS, local: WHOLE, network: false, tabs: null, ...over }
 }
 
 const line = (checks: readonly Check[], id: string): Check => {
@@ -31,6 +31,16 @@ describe('what doctor says of a server on this computer', () => {
     expect(line(report.checks, 'workspace').says).toBe('Workspace: /home/ada/superglass-diagrams (3 diagrams)')
     expect(line(report.checks, 'server').says).toContain('http://127.0.0.1:4317')
     expect(report).toMatchObject({ running: true, here: true, exit: EXIT.ok, reach: doctorWords.reachedHere })
+  })
+
+  it('says how many browser tabs have a diagram open, after the line of the workspace that can be written: always ok, and no line where the server did not say', () => {
+    for (const tabs of [0, 2]) {
+      const { checks, exit } = examine(seen({ tabs }))
+      expect(checks.map((check) => check.id)).toEqual([...ORDER.slice(0, 5), 'tabs', ...ORDER.slice(5)])
+      expect(line(checks, 'tabs')).toEqual({ id: 'tabs', status: 'ok', says: `Open tabs: ${tabs}` })
+      expect(exit).toBe(EXIT.ok)
+    }
+    expect(examine(seen({ tabs: null })).checks.map((check) => check.id)).toEqual(ORDER)
   })
 
   it('names the agent the chat starts with, and an agent that is not installed with the server’s own line and no other', () => {

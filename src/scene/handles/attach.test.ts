@@ -7,7 +7,7 @@ import { getRoutes, ROUTE_METRICS } from '../../geometry/routing'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
 import { rotateLocal, unrotateLocal } from '../../model/geometry'
 import type { NodeItem, Vec2 } from '../../model/types'
-import { nameRoom } from '../nodes/labelLayout'
+import { nameOnStage, nameRoom } from '../nodes/labelLayout'
 import {
   ATTACH_PX,
   attachmentAt,
@@ -525,9 +525,11 @@ describe('the name written under a shape', () => {
     }
   })
 
-  it('still turns with its shape: under a shape turned a quarter it lies to the west, and an end on the west starts beyond it', () => {
-    const { robot, local } = named({ side: 'w', offset: 0.2 }, { rotation: 90 })
-    expect(local.z).toBeCloseTo(nameRoom(robot, ROUTE_METRICS.captionClear)!.bottom, 6)
+  it('stays level under a rotated shape: under a shape turned a quarter it lies to the south of the stage, and an end on the south starts below it', () => {
+    const { robot, local } = named({ side: 's', offset: 0.2 }, { rotation: 90 })
+    // Back from the shape's own frame to the stage: the name is counted from the middle of the shape there.
+    const onStage = rotateLocal(robot, local.x, local.z)
+    expect(onStage.z).toBeCloseTo(nameOnStage(robot, ROUTE_METRICS.captionClear)!.bottom, 6)
   })
 
   it('past the end of the name the connector starts on the outline again', () => {

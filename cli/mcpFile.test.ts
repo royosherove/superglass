@@ -93,6 +93,13 @@ describe('the look at the file of Kiro CLI', () => {
     expect(await is('kiro', await homeWith({}, ['.kiro']))).toBe('missing')
   })
 
+  it('names the folder of the file only where that is not there either, so that a list can say that a write makes it too', async () => {
+    const [bare, whole] = [await homeWith({}, ['.kiro']), await homeWith({}, ['.kiro/settings'])]
+    expect(await looks('kiro', bare)).toEqual({ is: 'missing', file: fileOf('kiro', bare), seen: null, folder: path.join(bare, '.kiro', 'settings') })
+    expect(await looks('kiro', whole)).toEqual({ is: 'missing', file: fileOf('kiro', whole), seen: null })
+    expect(await looks('codex', await homeWith({}, ['.codex']))).not.toHaveProperty('folder')
+  })
+
   it('says none where the agent has no folder in the home, and where the variable that moves its folder is set', async () => {
     expect(await is('kiro', await homeWith())).toBe('none')
     const home = await homeWith({ [KIRO]: '{}' })

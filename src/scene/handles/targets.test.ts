@@ -354,3 +354,29 @@ describe('layers a connector end can be dropped on', () => {
     expect(layerResponds(doc, nothingInert, 'base')).toBe(false)
   })
 })
+
+describe('the picked loop', () => {
+  const picked = { pickedLoopId: 'h1' }
+
+  it('gets a handle on each of its two ends, and nothing gets them while no loop is picked', () => {
+    expect(resolveHandleTargets(sample(), ctx(picked))).toEqual({ kind: 'homeLoop', loopId: 'h1' })
+    expect(resolveHandleTargets(sample(), ctx({ ...picked, viewMode: '3d' }))).toEqual({ kind: 'homeLoop', loopId: 'h1' })
+    expect(resolveHandleTargets(sample(), ctx()).kind).toBe('none')
+    expect(resolveHandleTargets(sample(), ctx({ pickedLoopId: null })).kind).toBe('none')
+  })
+
+  it('has none while a picture is made, while the stage swaps diagrams, while a text is typed and with another tool', () => {
+    const doc = sample()
+    expect(resolveHandleTargets(doc, ctx({ ...picked, exporting: true })).kind).toBe('none')
+    expect(resolveHandleTargets(doc, ctx({ ...picked, diagramTransition: 'entering' })).kind).toBe('none')
+    expect(resolveHandleTargets(doc, ctx({ ...picked, editing: { type: 'node', id: 'a' } })).kind).toBe('none')
+    for (const tool of ['hand', 'connect', 'place'] as const) expect(resolveHandleTargets(doc, ctx({ ...picked, tool })).kind).toBe('none')
+  })
+
+  it('has none under another gesture, and keeps them during the drag of one of them and while the camera moves', () => {
+    const doc = sample()
+    for (const gesture of ['move', 'marquee', 'connect', 'homeLoop'] as const) expect(resolveHandleTargets(doc, ctx({ ...picked, gesture })).kind).toBe('none')
+    expect(resolveHandleTargets(doc, ctx({ ...picked, gesture: 'move', ownDrag: true })).kind).toBe('homeLoop')
+    expect(resolveHandleTargets(doc, ctx({ ...picked, gesture: 'orbit' })).kind).toBe('homeLoop')
+  })
+})

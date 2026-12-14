@@ -55,7 +55,10 @@ Each entry is named superglass and runs:
 
 Set up all 5? Type y and Enter.
 Only some: type their numbers and Enter.
-2 starts Claude Code. Anything else: nothing is written.`.split('\n')
+2 starts Claude Code.
+Enter alone or n: none, and start does not ask again.
+It also does not ask again about numbers you leave out.
+Any other line: nothing is set up, nothing is remembered.`.split('\n')
 
 describe('the list of the agents found', () => {
   it('draws the list of three agents found to the letter, at 80 and at 60 columns', () => {
@@ -77,7 +80,7 @@ describe('the list of the agents found', () => {
       { agent: 'kiro', part: 'skill' },
       { agent: 'kiro', part: 'tools' },
     ])
-    expect(question).toEqual(['Set up all 4? Type y and Enter.', 'Only some: type their numbers and Enter.', 'Anything else: nothing is written.'])
+    expect(question).toEqual(['Set up all 4? Type y and Enter.', 'Only some: type their numbers and Enter.', 'Enter alone or n: none, and start does not ask again.', 'It also does not ask again about numbers you leave out.', 'Any other line: nothing is set up, nothing is remembered.'])
   })
 
   it('says at its head what the line of every start says', () => {
@@ -108,7 +111,8 @@ describe('the list of the agents found', () => {
     expect(lists.map(({ question }) => question[0])).toEqual([`Set up all ${lists[0].numbered.length}? Type y and Enter.`, 'Set it up? Type y and Enter.', 'Set it up? Type y and Enter.', 'Set up both? Type y and Enter.', 'Set up all 3? Type y and Enter.'])
     const said = [...lists.flatMap(block), NOT_CHOSEN]
     expect(said.filter((line) => line.length > LINE_MOST && !alone(line))).toEqual([])
-    expect(said.filter((line) => line.length === LINE_MOST)).not.toEqual([])
+    // The longest of them is one letter short of the most.
+    expect(Math.max(...said.filter((line) => !alone(line)).map((line) => line.length))).toBe(LINE_MOST - 1)
   })
 
   it('numbers from 1 with no gap, in the order of the lines', () => {
@@ -188,17 +192,17 @@ describe('the list of the agents found', () => {
     const named = listOf([{ ...claude({ is: 'unknown', program: PROGRAM }), name: 'x\nForged' }], SCRIPT)
     expect(named.things[3]).toBe('  an agent whose name cannot be shown')
     expect(named.question[2]).toBe('2 starts an agent whose name cannot be shown.')
-    expect(named.question[3]).toBe('Anything else: nothing is written.')
+    expect(named.question.slice(3)).toEqual(['Enter alone or n: none, and start does not ask again.', 'It also does not ask again about numbers you leave out.', 'Any other line: nothing is set up, nothing is remembered.'])
     expect(listOf([{ ...codex(), name: 'a'.repeat(41) }], SCRIPT).things[3]).toBe('  an agent whose name cannot be shown')
   })
 
-  it('asks of one thing, of several, and says which number starts a program', () => {
+  it('asks of one thing, of several, says which number starts a program, and says before the line is typed what Enter alone, n and any other line do', () => {
     const one = listOf([withSkill({ is: 'missing', folder: skillIn(HOME, 'kiro'), files: 1 })], SCRIPT)
     expect(one.things.slice(4, 6)).toEqual(['    1   skill: missing. A yes copies 1 file to', '        /Users/ada/.kiro/skills/superglass'])
-    expect(one.question).toEqual(['Set it up? Type y and Enter.', 'Anything else: nothing is written.'])
-    expect(listOf([withTools({ is: 'unknown', program: PROGRAM })], SCRIPT).question).toEqual(['Set it up? Type y and Enter.', 'It starts Claude Code. Anything else: nothing is written.'])
-    expect(listOf([claude({ is: 'unknown', program: PROGRAM })], SCRIPT).question).toEqual(['Set up both? Type y and Enter.', 'Only some: type their numbers and Enter.', '2 starts Claude Code. Anything else: nothing is written.'])
-    expect(listOf([kiro(), codex()], SCRIPT).question).toEqual(['Set up all 3? Type y and Enter.', 'Only some: type their numbers and Enter.', 'Anything else: nothing is written.'])
+    expect(one.question).toEqual(['Set it up? Type y and Enter.', 'Enter alone or n: no, and start does not ask again.', 'Any other line: nothing is set up, nothing is remembered.'])
+    expect(listOf([withTools({ is: 'unknown', program: PROGRAM })], SCRIPT).question).toEqual(['Set it up? Type y and Enter.', 'It starts Claude Code.', 'Enter alone or n: no, and start does not ask again.', 'Any other line: nothing is set up, nothing is remembered.'])
+    expect(listOf([claude({ is: 'unknown', program: PROGRAM })], SCRIPT).question).toEqual(['Set up both? Type y and Enter.', 'Only some: type their numbers and Enter.', '2 starts Claude Code.', 'Enter alone or n: none, and start does not ask again.', 'It also does not ask again about numbers you leave out.', 'Any other line: nothing is set up, nothing is remembered.'])
+    expect(listOf([kiro(), codex()], SCRIPT).question).toEqual(['Set up all 3? Type y and Enter.', 'Only some: type their numbers and Enter.', 'Enter alone or n: none, and start does not ask again.', 'It also does not ask again about numbers you leave out.', 'Any other line: nothing is set up, nothing is remembered.'])
   })
 
   it('asks nothing where no thing has a number', () => {
@@ -231,7 +235,7 @@ describe('the list of the agents found', () => {
     const skill = (thing: SkillListed): string => listOf([withSkill(thing)], SCRIPT).things[4]
     const tools = (thing: ToolsListed): string => listOf([withTools(thing)], SCRIPT).things[5]
     const folder = skillIn(HOME, 'kiro')
-    expect(skill({ is: 'other' })).toBe('    --  skill: in the way; a folder there is not the skill')
+    expect(skill({ is: 'other' })).toBe('    --  skill: something else is in its place')
     expect(skill({ is: 'missing', folder, files: 12, saidNo: true })).toBe('    --  skill: missing; you said no before')
     expect(skill({ is: 'changed', folder, files: 12, saidNo: true })).toBe('    --  skill: other version; you said no before')
     expect(tools({ is: 'readOnly' })).toBe('    --  tools (MCP): read-only file, left as it is')

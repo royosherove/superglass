@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import robot from '../../art/testing/robot.svg?raw'
 import { createDocument, createNode } from '../../model/defaults'
 import type { Rect2 } from '../../model/geometry'
-import { captionBlock } from '../nodes/labelLayout'
+import { captionBlock, nameOnStage } from '../nodes/labelLayout'
 import { freeSpot, shapeRoom } from './freeSpot'
 
 const layerId = createDocument('Test').layers[0].id
@@ -43,6 +43,15 @@ describe('the room a shape takes', () => {
     const box = createNode({ layerId, kind: 'box', x: 0, z: 0, rotation: 90, size: { width: 160, depth: 80, height: 40 } })
     const room = shapeRoom(box)
     expect([room.minX, room.maxX, room.minZ, room.maxZ].map(Math.round)).toEqual([-40, 40, -80, 80])
+  })
+
+  it('takes the name of a rotated shape where it lies: level, under the south of the stage', () => {
+    const person = createNode({ layerId, kind: 'person', x: 0, z: 0, rotation: 90, label: 'Customer of the day' })
+    const name = nameOnStage(person)!
+    const room = shapeRoom(person)
+    expect(room.maxZ).toBeCloseTo(name.bottom, 6)
+    expect(room.minZ).toBeCloseTo(-person.size.width / 2, 6)
+    expect(room.minX).toBeCloseTo(Math.min(-person.size.depth / 2, -name.halfWidth), 6)
   })
 })
 

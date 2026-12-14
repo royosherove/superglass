@@ -189,6 +189,21 @@ export const homeLoopReach = (page: Page, id: string) =>
     return { width: Math.max(...east) - Math.min(...east), depth: Math.max(...south) - Math.min(...south) }
   }, id)
 /**
+ * Where the lines that the stage draws of its loops run right now, in the diagram's units: for each loop, by its
+ * id, the place where each of its pieces begins. A loop of which the stage draws no line has no place.
+ */
+export const homeLoopPlaces = (page: Page) =>
+  page.evaluate(() => {
+    const loops = (window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): DrawnLoops | undefined }).getObjectByName('home-loops')
+    const places: Record<string, { x: number; z: number }[]> = {}
+    for (const [id, { sheaf, firstPiece, pieces }] of loops?.userData.homeLoopsDrawn ?? []) {
+      // A piece is six numbers: where it begins and where it ends, each east, height, south.
+      const held = loops?.getObjectByName(`home-loop-lines:${sheaf}`)?.geometry.attributes.instanceStart.data.array ?? new Float32Array()
+      places[id] = Array.from({ length: pieces }, (_, piece) => ({ x: held[(firstPiece + piece) * 6], z: held[(firstPiece + piece) * 6 + 2] }))
+    }
+    return places
+  })
+/**
  * How high the line that the stage draws of a loop stands right now, in the diagram's units: its lowest and its
  * highest point, and where the highest is on the page. Null where the stage draws no line for the loop.
  */

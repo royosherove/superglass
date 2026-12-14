@@ -59,6 +59,7 @@ const STATES: Array<[AgentService, string, string[]]> = [
   ['unknown', 'Looking for the local Superglass server', []],
   ['checking', 'Looking for the local Superglass server', []],
   ['absent', 'The local Superglass server is not running', ['Copy the command', 'Check again']],
+  ['unanswered', 'Waiting for Superglass', ['Check again']],
   ['unavailable', 'The agent chat is not available on this server yet', ['Check again']],
   ['failed', 'The agent chat could not start', ['Check again']],
   ['ready', "This is a tutorial's practice drawing", [BACK]],

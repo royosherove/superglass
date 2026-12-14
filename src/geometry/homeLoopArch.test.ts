@@ -377,7 +377,7 @@ describe('the hops of a loop that passes more shapes than its two', () => {
           expect(share, `drawing ${which}, hop ${at}`).toBeGreaterThan(HOP_FLATTEST)
           // The hop that touches an end on the layer above is held by that layer, every other by the layer of the home.
           const touchesEnd = trip === 'wayOut' ? at === hops.length - 1 : at === 0
-          const { room, plane } = touchesEnd ? passes!.over : passes!.home
+          const { room, plane } = touchesEnd && passes!.end.floor > passes!.home.floor ? passes!.end : passes!.home
           expect(highest(pointsOver(laid, hop.outside, hop.heights, STEP / 8)), `drawing ${which}, hop ${at}`).toBeLessThanOrEqual(plane + room - ROOM_AIR)
         }
       }
@@ -409,7 +409,9 @@ describe('the hops of a loop that passes more shapes than its two', () => {
       const { laid, passes, hops } = hopsThrough(trip, [onRing(0.5, trip)], [], pair)
       expect(hops).toHaveLength(2)
       const [atHome, atEnd] = trip === 'wayOut' ? hops : [hops[1], hops[0]]
-      expect(passes).toEqual({ out: trip === 'wayOut' ? [28] : [], back: trip === 'wayOut' ? [] : [28], home: { room: 240, plane: 0 }, over: { room: HOME_LOOP_ARCH.openRoom, plane: 240 } })
+      const [lower, upper] = [{ room: 240, plane: 0, floor: 0 }, { room: HOME_LOOP_ARCH.openRoom, plane: 240, floor: 1 }]
+      const passed = [{ top: 28, base: 0, on: lower }]
+      expect(passes).toEqual({ out: trip === 'wayOut' ? passed : [], back: trip === 'wayOut' ? [] : passed, home: lower, end: upper })
       expect([atHome.heights.homeTop, atHome.heights.endTop, atHome.heights.rise]).toEqual([28, 28, archRise(betweenFeet(laid, atHome.outside), 240, 28)])
       expect([atEnd.heights.homeTop, atEnd.heights.endTop, atEnd.heights.rise]).toEqual([28, 268, archRise(betweenFeet(laid, atEnd.outside), HOME_LOOP_ARCH.openRoom, 28)])
     }
@@ -455,5 +457,88 @@ describe('the hops of a loop that passes more shapes than its two', () => {
       expect(arch.length).toBeGreaterThan(2)
       expect(arch.flatMap(({ x, y, z }) => [x, y, z]).every(Number.isFinite)).toBe(true)
     }
+  })
+
+  describe('through a shape that stands on another layer than its home', () => {
+    /** A shape far from the loop on a third layer: with it the layer `upper` stands under a layer. */
+    const TOP: Placed = { id: 'top', x: 5000, z: 5000, layer: 'top' }
+    /** The two ends of each hop, as high as they stand, in the order the trip runs. */
+    const feetOf = ({ laid, hops }: ReturnType<typeof hopsThrough>): number[] =>
+      hops.flatMap(({ outside, heights }) => [pointsOver(laid, outside, heights, STEP)[0].y, (pointsOver(laid, outside, heights, STEP).at(-1) as Vec3).y]).map(Math.round)
+    /** What a hop rises by where this much room over the layer that holds it is left, over a top 28 over its plane. */
+    const riseUnder = ({ laid }: ReturnType<typeof hopsThrough>, hop: { outside: HomeLoopSpan }, room: number): number => archRise(betweenFeet(laid, hop.outside), room, 28)
+
+    it('one layer above: the first hop lands on its top a storey higher and the second leaves from there, each upright over the line between its own two feet and held by the upper layer: with each trip', () => {
+      for (const trip of TRIPS) {
+        const above = hopsThrough(trip, [{ ...onRing(0.5, trip), layer: 'upper' }])
+        expect(feetOf(above)).toEqual([28, 268, 268, 28])
+        for (const hop of above.hops) {
+          const points = pointsOver(above.laid, hop.outside, hop.heights, STEP)
+          expect(leanOf(points)).toBeLessThan(0.01)
+          expect(highest(points)).toBeGreaterThan(268)
+          expect(hop.heights.rise).toBe(riseUnder(above, hop, HOME_LOOP_ARCH.openRoom))
+        }
+        // Under a third layer the room over the upper layer is the gap to it.
+        const roofed = hopsThrough(trip, [{ ...onRing(0.5, trip), layer: 'upper' }], [TOP])
+        expect(roofed.hops.map((hop) => hop.heights.rise)).toEqual(roofed.hops.map((hop) => riseUnder(roofed, hop, 240)))
+      }
+    })
+
+    it('one layer below its home and its end: the hops come down to its top and rise again, held by the layer of the home: with each trip', () => {
+      for (const trip of TRIPS) {
+        const below = hopsThrough(trip, [onRing(0.5, trip)], [], PAIR.map((shape) => ({ ...shape, layer: 'upper' })))
+        expect(feetOf(below)).toEqual([268, 28, 28, 268])
+        expect(below.hops.map((hop) => hop.heights.rise)).toEqual(below.hops.map((hop) => riseUnder(below, hop, HOME_LOOP_ARCH.openRoom)))
+      }
+    })
+
+    it('two on the upper layer: the hop between them is held by the upper layer, and the others climb to it and come down from it: with each trip', () => {
+      for (const trip of TRIPS) {
+        const two = hopsThrough(trip, met([0.35, 0.65], trip).map((share) => ({ ...onRing(share, trip), layer: 'upper' })), [TOP])
+        expect(feetOf(two)).toEqual([28, 268, 268, 268, 268, 28])
+        expect(two.hops.map((hop) => hop.heights.rise)).toEqual(two.hops.map((hop) => riseUnder(two, hop, 240)))
+        expect(highest(pointsOver(two.laid, two.hops[1].outside, two.hops[1].heights, STEP / 8))).toBeLessThanOrEqual(240 + 240 - ROOM_AIR)
+      }
+    })
+
+    it('a hop whose two feet stand on the layer of the home is what it was, whatever layer another shape of the trip stands on', () => {
+      for (const trip of TRIPS) {
+        const shares = met([0.3, 0.6, 0.8], trip)
+        const flat = hopsThrough(trip, shares.map((share) => onRing(share, trip)), [TOP])
+        const lifted = hopsThrough(trip, shares.map((share, at) => ({ ...onRing(share, trip), ...(at === 2 && { layer: 'upper' }) })), [TOP])
+        expect(lifted.hops.slice(0, 2)).toEqual(flat.hops.slice(0, 2))
+      }
+    })
+
+    it('every number of every hop is finite with the layers as far apart and the shape as tall as a file may bring', () => {
+      for (const trip of TRIPS) {
+        for (const member of [{ height: 28 }, { height: EXTENT, lift: EXTENT }, { height: 0 }]) {
+          const doc = passing(drawingOf([...PAIR, { id: 'm0', ...onRing(0.5, trip), width: 100, depth: 60, layer: 'upper', ...member }, TOP], [['h', 'e']]), 'h>e', trip === 'wayOut' ? 'h' : 'e', ['m0'])
+          // The widest Spread that a file may bring.
+          doc.settings.layerSpacing = 2000
+          const laid = layoutHomeLoops(doc).get('h>e') as LaidHomeLoop
+          const hops = archHops(laid, doc.nodes.h, doc.nodes.e, archHeights(doc, laid), passedHeights(doc, laid), trip)
+          expect(hops).toHaveLength(2)
+          for (const { outside, heights } of hops) {
+            const points = pointsOver(laid, outside, heights, STEP)
+            expect([outside.from, outside.to, heights.endTop, heights.homeTop, heights.rise, heights.endBase, ...points.flatMap(({ x, y, z }) => [x, y, z])].every(Number.isFinite)).toBe(true)
+            expect(heights.rise).toBeGreaterThanOrEqual(0)
+          }
+        }
+      }
+    })
+
+    it('the line on the floor is laid by the same numbers before and after the shape goes to another layer, and a shape that is not shown is not passed until it is shown again', () => {
+      const numbers = (laid: LaidHomeLoop) => ({ ...laid, bend: laid.bend && { ...laid.bend, out: laid.bend.out.map(({ id }) => id), back: laid.bend.back.map(({ id }) => id) } })
+      const before = hopsThrough('wayOut', [onRing(0.5, 'wayOut')])
+      const after = hopsThrough('wayOut', [{ ...onRing(0.5, 'wayOut'), layer: 'upper' }])
+      expect(numbers(after.laid)).toEqual(numbers(before.laid))
+      expect(shownSpans(after.laid, after.doc.nodes.h, after.doc.nodes.e)).toEqual(shownSpans(before.laid, before.doc.nodes.h, before.doc.nodes.e))
+      // The layer of the shape is hidden: the line runs as the loop of its two shapes, and the model keeps the shape.
+      const hidden = layoutHomeLoops(after.doc, { shown: new Set(['h', 'e']) }).get('h>e') as LaidHomeLoop
+      expect(hidden.bend).toBeUndefined()
+      expect(numbers(hidden)).toEqual(numbers(layoutHomeLoops(drawingOf(PAIR, [['h', 'e']])).get('h>e') as LaidHomeLoop))
+      expect(numbers(layoutHomeLoops(after.doc, { shown: new Set(['h', 'e', 'm0']) }).get('h>e') as LaidHomeLoop)).toEqual(numbers(after.laid))
+    })
   })
 })

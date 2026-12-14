@@ -4,20 +4,20 @@ import { hideRun, restorePlayback, snapshotPlayback, useRun } from '../factory'
 import { FIT_MARGIN } from '../geometry/fitMargin'
 import { getRoutes } from '../geometry/routing'
 import { isDark, isHexColor, parseHex, toHex } from '../model/colors'
-import { contentBounds, nodeBaseY, rotateLocal, sheetRect } from '../model/geometry'
+import { contentBounds, nodeBaseY, sheetRect } from '../model/geometry'
 import { layerElevation, visibleEdges, visibleNodes } from '../model/layers'
 import type { ArchDocument, ID } from '../model/types'
 import { bridge } from '../scene/bridge'
 import { useDiagramTransition } from '../scene/diagramTransition'
 import { unrevealedLayerIds } from '../scene/layerDive'
 import { resetLiveChanges } from '../scene/liveChanges'
-import { CAPTION_GAP, captionBlock } from '../scene/nodes/labelLayout'
-import { isLowView, lowView, viewOf } from '../scene/nodes/labelView'
+import { nameOnStage } from '../scene/nodes/labelLayout'
+import { isLowView, labelSide, lowView, sideOf, viewOf } from '../scene/nodes/labelView'
 import { wordsComingSince } from '../scene/nodes/wordsComing'
 import { boxCorners, loopsBox } from '../scene/stage/bounds'
 import { nameTabsOnStage } from '../scene/stage/sheets/nameTabs'
 import { roughTabWidth, TAB, tabLabel } from '../scene/stage/sheets/tabSlide'
-import { useDoc } from '../store/docStore'
+import { stillOnStage, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 
 /**
@@ -154,7 +154,7 @@ let lent: Lent | null = null
  */
 function alter(recipe: (draft: ArchDocument) => void, loan: Lent | null): void {
   const before = useDoc.getState()
-  if (loan && before.doc !== loan.last) loan.alone = false
+  if (loan && !stillOnStage(loan.last)) loan.alone = false
   before.apply(recipe, { history: false })
   const after = useDoc.getState()
   if (!before.dirty && after.dirty) useDoc.setState((s) => ({ doc: { ...after.doc }, dirty: false, revision: s.revision + 1 }))
@@ -166,7 +166,7 @@ function handBack(loan: Lent): void {
   const store = useDoc.getState()
   // Somebody else's gesture, or ours ended by somebody else: what was changed goes back by value instead.
   if (!loan.own || !store.inGesture()) return
-  if (loan.alone && store.doc === loan.last && store.doc !== loan.found && !store.dirty) {
+  if (loan.alone && stillOnStage(loan.last) && store.doc !== loan.found && !store.dirty) {
     // The very object that was found goes back, in two changes neither of which reads as something it is not
     // (see `alter`): the content first, marked as any change is, then the mark off with the object itself.
     // Left to the store's `cancel()`, the mark would have to be set first and would then be cleared on its own.
@@ -317,18 +317,10 @@ export function framedPoints(
     }
   }
   // A name under its shape (an icon tile's, a picture's) lies on the sheet south of the footprint and may be
-  // wider than it: the four corners of the block it takes, turned with its shape, as the stage draws it.
+  // wider than it: the four corners of the room it takes, as the stage draws it.
   for (const node of only ? shapes : visibleNodes(drawn)) {
-    const caption = captionBlock(node)
-    if (!caption) continue
     const y = nodeBaseY(drawn, node)
-    const near = node.size.depth / 2 + CAPTION_GAP
-    for (const dx of [-caption.width / 2, caption.width / 2]) {
-      for (const dz of [near, near + caption.depth]) {
-        const offset = rotateLocal(node, dx, dz)
-        points.push(new THREE.Vector3(node.position.x + offset.x, y, node.position.z + offset.z))
-      }
-    }
+    for (const corner of nameOnStage(node)?.corners ?? []) points.push(new THREE.Vector3(corner.x, y, corner.z))
   }
   try {
     // Routes are worked out for the document itself (and remembered for it); only which ones count changes.
@@ -397,13 +389,15 @@ export function stagePoints(tabsSeenBy?: {
   const points = framedPoints(doc, withSheets, absent, shownIds ? new Set(shownIds) : null)
   if (!withSheets || !tabsSeenBy) return points
 
-  // A sheet's name tab lies outside it, along the edge nearer the camera, and grows as the view backs off so
-  // that the name can still be read. A camera that goes round sees it on either edge: both are counted.
+  // A sheet's name tab lies outside it, along the edge nearest the camera, and grows as the view backs off so
+  // that the name can still be read: the south and the north edge are counted, or the east and the west one for
+  // a camera on those sides. A camera that goes round sees it on every edge: all four are counted.
   // Seen from near level or from below it stands on the edge instead and faces the camera (the low view).
   const rect = sheetRect(doc)
   const { camera, stage, turning } = tabsSeenBy
   const view = viewOf(camera)
   const standing = view !== null && isLowView(view.elevation, lowView())
+  const sideways = view !== null && sideOf(view, labelSide()) % 2 === 1
   const growth = tabGrowth(camera, stage, rect, standing)
   const reach = TAB.height * growth
   for (const layer of doc.layers) {
@@ -411,8 +405,10 @@ export function stagePoints(tabsSeenBy?: {
     const y = layerElevation(doc, layer.id)
     if (standing) points.push(...standingTabPoints(camera, rect, y, roughTabWidth(tabLabel(layer.name)) * growth, reach, turning !== undefined))
     else {
-      for (const x of [rect.minX, rect.maxX]) {
-        for (const z of [rect.minZ - reach, rect.maxZ + reach]) points.push(new THREE.Vector3(x, y, z))
+      for (const [beyondX, beyondZ] of turning ? [[0, reach], [reach, 0]] : sideways ? [[reach, 0]] : [[0, reach]]) {
+        for (const x of [rect.minX - beyondX, rect.maxX + beyondX]) {
+          for (const z of [rect.minZ - beyondZ, rect.maxZ + beyondZ]) points.push(new THREE.Vector3(x, y, z))
+        }
       }
     }
   }

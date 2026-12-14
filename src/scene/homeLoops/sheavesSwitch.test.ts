@@ -3,7 +3,7 @@ import type { LoopTrip } from '../../geometry/homeLoopArch'
 import { layoutHomeLoops, ringPoint } from '../../geometry/homeLoopLayout'
 import { drawingOf, HOP_FLATTEST, HOP_STEEPEST, passing, riseOverFeet } from '../../geometry/testing/homeLoops'
 import type { Placed } from '../../geometry/testing/homeLoops'
-import { pointInFootprint } from '../../model/geometry'
+import { nodeTopY, pointInFootprint } from '../../model/geometry'
 import type { ArchDocument, Vec3 } from '../../model/types'
 import { LIMITS } from '../../model/validate'
 import { quickestOf } from '../../testing/time'
@@ -367,6 +367,31 @@ describe('the hops of a loop that passes more shapes than its two, through the s
           expect(most, said).toBeLessThan(NO_JUMP)
           expect(most, said).toBeGreaterThan(1)
           expect(deepest, said).toBeLessThan(OVER_OUTLINE)
+        }
+      }
+    } finally {
+      standAsArch('wayBack')
+    }
+  })
+
+  it('with a shape of another layer among those that the trip passes, every number of every frame of the turn is finite: the turn begins on the line of the flat view and ends on the hops that land on that shape at the height of its own layer, with either trip as the arch', () => {
+    try {
+      for (const trip of TRIPS) {
+        standAsArch(trip)
+        const onOne = hopping(3, trip)
+        const doc: ArchDocument = { ...onOne, layers: [...onOne.layers, { ...onOne.layers[0], id: 'upper', name: 'Upper' }], nodes: { ...onOne.nodes, t1: { ...onOne.nodes.t1, layerId: 'upper' } } }
+        const [drawn, lying] = [taken(doc, true), taken(doc, false)]
+        const standing = piecesOf(drawn, 'h>e')
+        expect(breaks(standing)).toBe(3)
+        // Two hops meet the shape on the upper layer: the one ends on its top and the next begins there.
+        const top = nodeTopY(doc, doc.nodes.t1)
+        expect(top).toBe(nodeTopY(onOne, onOne.nodes.t1) + 240)
+        expect(standing.flat().filter(({ y }) => y === top)).toHaveLength(2)
+        for (const flat of [1, 0.99, 0.75, 0.5, 0.25, 0.01, 0, 0.5, 1]) {
+          drawn.turn(flat)
+          expect(everything(drawn).arrays.flat(2).every(Number.isFinite), `at ${flat}`).toBe(true)
+          if (flat === 1) expect(piecesOf(drawn, 'h>e')).toEqual(piecesOf(lying, 'h>e'))
+          if (flat === 0) expect(piecesOf(drawn, 'h>e')).toEqual(standing)
         }
       }
     } finally {

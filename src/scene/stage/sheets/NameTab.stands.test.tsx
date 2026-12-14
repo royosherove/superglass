@@ -111,7 +111,8 @@ function takesPressAt(camera: THREE.Camera, screen: THREE.Vector2, tab = tabs()[
   const pointer = new THREE.Raycaster()
   pointer.setFromCamera(new THREE.Vector2((screen.x * 2) / STAGE.width, (screen.y * 2) / STAGE.height), camera)
   const hits: THREE.Intersection[] = []
-  // The tab's sensor is its last part (NameTab.tsx).
+  // The tab's sensor is its last part (NameTab.tsx); it is where the tab is, as in a frame that was drawn.
+  tab.updateWorldMatrix(true, true)
   tab.children.at(-1)!.raycast(pointer, hits)
   return hits.length > 0
 }
@@ -140,6 +141,78 @@ describe("a layer's name tab while the drawing is looked down on", () => {
     expect(tab.rotation.z).toBe(Math.PI)
     expect(drawn(north).foot.toArray()).toEqual([RECT.maxX, 120, RECT.minZ - TAB.height * tab.scale.x])
     expect(stands(north)).toBe(false)
+  })
+
+  it("lies along the edge nearest the camera, at the end to the reader's left: the east edge at the south-east corner, the west edge at the north-west one", async () => {
+    await tabsOn(120)
+    lookFrom(0, 35)
+    const east = lookFrom(90, 35)
+    const [tab] = tabs()
+    expect(tab.rotation.x).toBeCloseTo(-Math.PI / 2, 9)
+    expect(tab.rotation.z).toBe(Math.PI / 2)
+    expect(drawn(east).foot.toArray()).toEqual([RECT.maxX + TAB.height * tab.scale.x, 120, RECT.maxZ])
+    expect(lies(east)).toBe(true)
+
+    const west = lookFrom(270, 35)
+    expect(tab.rotation.x).toBeCloseTo(-Math.PI / 2, 9)
+    expect(tab.rotation.z).toBe((3 * Math.PI) / 2)
+    expect(drawn(west).foot.toArray()).toEqual([RECT.minX - TAB.height * tab.scale.x, 120, RECT.minZ])
+    expect(lies(west)).toBe(true)
+  })
+
+  it.each([35, 60])('reads left to right and the right way up from every side round the drawing, looked down on by %i degrees', async (down) => {
+    await tabsOn(120)
+    lookFrom(0, down, 1, 120)
+    // Round one way and back the other: where it lies between two sides depends on the side the camera came from.
+    for (const turned of [...Array(25).keys(), ...Array(25).keys()].map((step, i) => (i < 25 ? step * 15 : 360 - step * 15))) {
+      const camera = lookFrom(turned, down, 1, 120)
+      const { line, tops } = drawn(camera)
+      const at = `from ${turned} degrees round`
+      expect(lies(camera), `${at}: lies`).toBe(true)
+      expect(line.x, `${at}: runs to the right`).toBeGreaterThan(0)
+      expect(Math.abs(Math.atan2(line.y, line.x)) / DEG, `${at}: degrees off level`).toBeLessThanOrEqual(turned % 90 === 0 ? 1e-6 : 45)
+      expect(tops.y, `${at}: the tops of the letters point up`).toBeGreaterThan(0)
+      expect(line.x * tops.y - line.y * tops.x, `${at}: not mirrored`).toBeGreaterThan(0)
+    }
+  })
+
+  it('changes its edge at one step as the camera goes round a degree at a time and back at another, every name of a plane in the same frame', async () => {
+    await tabsOn(0, [{ name: 'Data' }, { name: 'Services', offset: 90 }])
+    lookFrom(0, 35)
+    const changes: string[] = []
+    let was = '0,0'
+    for (const turned of [...Array(31).keys()].map((step) => 30 + step).concat([...Array(31).keys()].map((step) => 60 - step))) {
+      lookFrom(turned, 35)
+      const now = tabs()
+        .map((tab) => Math.round(tab.rotation.z / (Math.PI / 2)))
+        .join()
+      if (now !== was) changes.push(`${turned}: ${now}`)
+      was = now
+    }
+    expect(changes).toEqual(['50: 1,1', '40: 0,0'])
+  })
+
+  it('queues the names of one plane along the edge they lie at', async () => {
+    await tabsOn(0, [{ name: 'Data' }, { name: 'Services', offset: 90 }])
+    lookFrom(0, 35)
+    const east = lookFrom(90, 35)
+    const [first, second] = tabs()
+    const gap = drawn(east, second).foot.clone().sub(drawn(east, first).foot)
+    expect(gap.x).toBeCloseTo(0, 6)
+    expect(gap.y).toBeCloseTo(0, 6)
+    expect(gap.z).toBeCloseTo(-90 * first.scale.x, 6)
+  })
+
+  it('takes a press where it lies now and not where it lay before the camera went round', async () => {
+    await tabsOn(0)
+    const south = lookFrom(0, 35)
+    const [tab] = tabs()
+    const width = tab.userData.width as number
+    const lay = ofPlate(tab, south, width / 2, TAB.height / 2).world.clone()
+    const east = lookFrom(90, 35)
+    expect(takesPressAt(east, ofPlate(tab, east, width / 2, TAB.height / 2).screen)).toBe(true)
+    const where = lay.project(east)
+    expect(takesPressAt(east, new THREE.Vector2((where.x * STAGE.width) / 2, (where.y * STAGE.height) / 2))).toBe(false)
   })
 
   it('lies at every height above the low view whatever the labels setting of the drawing says', async () => {

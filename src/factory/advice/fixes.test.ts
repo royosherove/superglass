@@ -551,8 +551,8 @@ describe('every fix of every row of 7.1', () => {
         return doc
       },
       told: undefined,
-      // Three steps with two fixes each.
-      fixes: 6,
+      // Three steps with two fixes each, and one more for the step that starts where the work is not: the work can start again there.
+      fixes: 7,
     },
     {
       name: 'softOutcomeLost and storeNeverRead',
@@ -648,6 +648,7 @@ describe('every fix of every row of 7.1', () => {
         "stepWithoutConnector | openStep | Open the step in Story | Opens the step in Story.",
         "stepWithoutConnector | removeStep | Remove the step | Removed the step from the scenario.",
         "stepCannotHappen | openStep | Open the step in Story | Opens the step in Story.",
+        "stepCannotHappen | startAgain | Start the work again at Desk | Step 2 now starts the work again at Desk.",
         "stepCannotHappen | removeStep | Remove the step | Removed the step from the scenario.",
         "softOutcomeLost | sendBack | Send changed work back to Coding agent | Changed work at Reviewer goes back to Coding agent, which gives up after 3 laps.",
         "softOutcomeLost | intended | That is intended | Marked as intended: no connector takes changed work at Reviewer.",

@@ -1,6 +1,7 @@
 import { clampOffset, isCompassSide } from '../geometry/outline'
 import { freeze, produce } from 'immer'
 import { create } from 'zustand'
+import type { StateCreator } from 'zustand'
 import { hasOfficialArt } from '../art/registry'
 import { arriveUpright, becomeConcept } from '../model/become'
 import { conceptById, createDocument, createEdge, createLayer, createNode } from '../model/defaults'
@@ -21,6 +22,8 @@ import { dropEmptyLayers, layersLeftEmpty, thingsOnLayers } from '../model/layer
 import type { Movie } from '../model/movie'
 import { earliestOf, layPhases, layRemoval, phaseOfNew, planRemovePhase, planSetPhaseOf, planSetPhases, withoutStrayChanges } from '../model/phases'
 import type { MarksPlanned, MergeInto, PhaseInput, PhasesPlanned, RemovalPlanned } from '../model/phases'
+import { asDrawn, stageGapsOf, withStageGaps } from '../model/stageGaps'
+import type { StageGaps } from '../model/stageGaps'
 import { markStartView } from '../model/startView'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import { applyInsert, isRefusal, landedBy, planInsert } from '../model/block'
@@ -99,6 +102,17 @@ export interface DocState {
   undo: () => void
   /** One step forward again. Does nothing while a gesture is open. */
   redo: () => void
+
+  /* the room under layers: how the stage stands, no part of the drawing. None of these is a step of Undo or sets the unsaved mark. */
+  /** The room that stands under the layers of the diagram on the stage, by the layer's id; a layer with none has no entry. */
+  layerGaps: () => StageGaps
+  /**
+   * Lays room under one layer of the diagram on the stage, as the model reckons it: 0 takes it away, and the
+   * lowest layer and an id that is no layer take none.
+   */
+  setLayerGap: (layerId: ID, gap: number) => void
+  /** Takes the room under every layer away. */
+  lowerAllLayers: () => void
 
   /* document */
   setDocument: (doc: ArchDocument) => void
@@ -544,7 +558,107 @@ function withoutLayersLeftEmpty(before: ArchDocument, after: ArchDocument): Arch
   return produce(after, (d) => dropEmptyLayers(d, gone.map((layer) => layer.id)))
 }
 
-export const useDoc = create<DocState>()((set, get) => ({
+/** The documents that went on the stage with room under their layers: what such a one carries there, this store laid. */
+const roomed = new WeakSet<ArchDocument>()
+
+const NO_ROOM: StageGaps = Object.freeze({})
+
+/** Whether two documents show the same diagram: room under layers stays with that diagram and goes with any other. */
+function sameDiagram(a: ArchDocument, b: ArchDocument): boolean {
+  return a.id === b.id && (a.openDiagramId ?? null) === (b.openDiagramId ?? null)
+}
+
+/** Whether a document carries beside its drawing the very values that another does: a copy or an edit of that one. */
+function sameLook(a: ArchDocument, b: ArchDocument): boolean {
+  const [one, other] = [a, b] as unknown as Record<symbol, unknown>[]
+  const keys = Object.getOwnPropertySymbols(one)
+  return keys.length === Object.getOwnPropertySymbols(other).length && keys.every((key) => Object.is(one[key], other[key]))
+}
+
+/** Whether the room that counts under the layers of a document is exactly what counts of `room` there. */
+function carries(doc: ArchDocument, room: StageGaps): boolean {
+  const own = stageGapsOf(doc)
+  return doc.layers.every((layer, at) => at === 0 || own[layer.id] === room[layer.id])
+}
+
+/** For a document that went on the stage in place of another one, with other room and the same drawing: the first that it stands for. */
+const standsFor = new WeakMap<ArchDocument, ArchDocument>()
+const firstOf = (doc: ArchDocument): ArchDocument => standsFor.get(doc) ?? doc
+
+/**
+ * `on` goes on the stage in place of `doc`. To whoever knows `doc` by its identity it is still that document:
+ * a gesture that began on it goes on from `on`, and `stillOnStage` says yes of it. Room is no part of what a
+ * gesture or anybody else changed.
+ */
+function inPlaceOf(doc: ArchDocument, on: ArchDocument): ArchDocument {
+  if (on !== doc) standsFor.set(on, firstOf(doc))
+  if (gestureBase === doc) gestureBase = on
+  return on
+}
+
+/**
+ * Whether the stage still holds `doc`: that object, or one that this store put in its place because room was
+ * laid under its layers or taken away. False once anybody has put another document there.
+ */
+export function stillOnStage(doc: ArchDocument): boolean {
+  return firstOf(useDoc.getState().doc) === firstOf(doc)
+}
+
+/**
+ * A document as it goes on the stage, where `stage` stands, with `room` under its layers in place of whatever
+ * it brings there. It goes on as the object it is where it already carries just this room and that was laid
+ * here (it stood on the stage before, or is a copy or an edit of the document that stands there now): the
+ * history, a gesture and a capture know a document by its identity. Any other goes on as one new object, and
+ * what it brought is not read.
+ */
+function withRoom(doc: ArchDocument, room: StageGaps, stage: ArchDocument): ArchDocument {
+  if (Object.keys(room).length === 0) return inPlaceOf(doc, asDrawn(doc))
+  const laid = withStageGaps(doc, room)
+  const itself = laid === doc || ((roomed.has(doc) || sameLook(doc, stage)) && carries(doc, stageGapsOf(laid)))
+  const on = itself ? doc : laid
+  roomed.add(on)
+  return inPlaceOf(doc, on)
+}
+
+type Change = Partial<DocState> | ((state: DocState) => Partial<DocState>)
+type RoomMethods = 'layerGaps' | 'setLayerGap' | 'lowerAllLayers'
+
+/**
+ * Keeps the room under layers on the stage: the store is made with a `set` that lays the room of the document
+ * on the stage on every document that comes for the same diagram, and takes off what a document of another
+ * diagram brings. The store's own methods and `useDoc.setState` are handed this one function, so a listener is
+ * never shown a document of the diagram without its room. A change that names no document passes as it is.
+ */
+function keepingRoom(make: StateCreator<DocState, [], [], Omit<DocState, RoomMethods>>): StateCreator<DocState> {
+  return (set, get, api) => {
+    const put = set as (change: Partial<DocState>, replace?: boolean) => void
+    const keep = (change: Change, replace?: boolean): void => {
+      const { doc: now } = get()
+      const next = typeof change === 'function' ? change(get()) : change
+      const coming = next.doc
+      if (!coming) return put(next, replace)
+      // Where code left the stage with no document, the one that comes is of no diagram that stood there:
+      // it goes on as it is drawn.
+      const doc = withRoom(coming, now && sameDiagram(now, coming) ? stageGapsOf(now) : NO_ROOM, now)
+      put(doc === coming ? next : { ...next, doc }, replace)
+    }
+    /** Lays room on the stage itself, past `keep`: a change where it does not stand so already, and nothing else of the state. */
+    const lay = (room: StageGaps): void => {
+      const { doc } = get()
+      const next = withRoom(doc, room, doc)
+      if (next !== doc) set((s) => ({ doc: next, revision: s.revision + 1 }))
+    }
+    api.setState = keep
+    return {
+      ...make(keep, get, api),
+      layerGaps: () => stageGapsOf(get().doc),
+      setLayerGap: (layerId, gap) => lay({ ...stageGapsOf(get().doc), [layerId]: gap }),
+      lowerAllLayers: () => lay(NO_ROOM),
+    }
+  }
+}
+
+export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
   doc: createDocument(),
   past: [],
   future: [],
@@ -1237,7 +1351,7 @@ export const useDoc = create<DocState>()((set, get) => ({
     settleSaved(note.dirty)
     return true
   },
-}))
+})))
 
 /**
  * Puts the "unsaved changes" mark back to what it was before something that has just been taken back.

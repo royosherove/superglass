@@ -1,9 +1,9 @@
 import { IS_MAC } from '../../commands/registry'
-import { footprintCorners, nodeBaseY, rotateLocal } from '../../model/geometry'
+import { footprintCorners, nodeBaseY } from '../../model/geometry'
 import type { ArchDocument, NodeItem, Vec2, Vec3 } from '../../model/types'
 import { pointerRay, screenToPlane, worldToScreen } from '../bridge'
 import { PLANE_BLIND_SINE } from '../handles/metrics'
-import { nameRoom } from '../nodes/labelLayout'
+import { nameOnStage } from '../nodes/labelLayout'
 import { DRAG_THRESHOLD as CAMERA_DRAG_THRESHOLD } from '../stage/constants'
 import { standingHeight } from './footprint'
 import { convexHull } from './marquee'
@@ -142,18 +142,12 @@ export function screenHull(doc: ArchDocument, node: NodeItem): ScreenPoint[] | n
  * has no name there, or any part of it is behind the camera.
  */
 export function nameHull(doc: ArchDocument, node: NodeItem): ScreenPoint[] | null {
-  const room = nameRoom(node)
-  if (!room) return null
+  const name = nameOnStage(node)
+  if (!name) return null
   const y = nodeBaseY(doc, node)
   const points: ScreenPoint[] = []
-  for (const [x, z] of [
-    [-room.halfWidth, room.top],
-    [room.halfWidth, room.top],
-    [room.halfWidth, room.bottom],
-    [-room.halfWidth, room.bottom],
-  ]) {
-    const turned = rotateLocal(node, x, z)
-    const p = worldToScreen({ x: node.position.x + turned.x, y, z: node.position.z + turned.z })
+  for (const corner of name.corners) {
+    const p = worldToScreen({ x: corner.x, y, z: corner.z })
     if (!p || p.behind) return null
     points.push({ x: p.x, y: p.y })
   }

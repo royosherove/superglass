@@ -17,7 +17,7 @@ import { specAnswer, specChecked, specSaid } from '../../src/openFactory/schema'
 import type { SpecChecked } from '../../src/openFactory/schema'
 import { flag, list, number, readOps, text } from '../args'
 import type { Parsed } from '../args'
-import { openInBrowser } from '../browser'
+import { openInBrowser, openerIsOff } from '../browser'
 import { ArchClient, defaultServerUrl } from '../client'
 import { DIAGRAM_ARGUMENT, GLOBAL_HELP, identity } from '../command'
 import type { Command, Context, Outcome } from '../command'
@@ -28,6 +28,7 @@ import { counts, jsonPrinted, plural, table } from '../format'
 import { serverLookedAt, startedApp } from '../host/found'
 import { commandName, webAppWords } from '../host/installed'
 import { stopLine } from '../host/words'
+import { openOnce } from '../openOnce'
 import { LONGEST_PATH, pathSaid } from '../pathSaid'
 import { toCopy } from '../toCopy'
 import { describeWhere, expandHome, fileStem, openDiagram, resolveWhere, shown } from '../where'
@@ -369,10 +370,12 @@ Examples
   },
 }
 
-/** The address of the app showing this diagram, when a server is serving the folder it lives in. */
-async function servedAt(ctx: Context, handle: DiagramHandle, mode: '2d' | '3d' | undefined): Promise<string | null> {
+/** The app that shows this diagram, when a server is serving the folder it lives in: that server, the diagram's id on it and its address there. */
+async function servedAt(ctx: Context, handle: DiagramHandle, mode: '2d' | '3d' | undefined): Promise<{ client: ArchClient; id: string; url: string } | null> {
   const direct = handle.url(mode)
-  if (direct !== null) return direct
+  const server = handle.server()
+  const onServer = handle.id()
+  if (direct !== null && server !== null && onServer !== null) return { client: new ArchClient(server), id: onServer, url: direct }
   const file = handle.file()
   const id = file === null ? undefined : fileNameParts('drawing', path.basename(file))?.stem
   if (file === null || id === undefined) return null
@@ -386,7 +389,7 @@ async function servedAt(ctx: Context, handle: DiagramHandle, mode: '2d' | '3d' |
   const health = await client.health()
   // Where the server looked at does not show the file's folder, the app `start` noted for that folder may.
   const serving = health && (await sameFolder(health.workspace, folder)) ? client : (await startedApp(folder))?.client
-  return serving ? serving.urlOf(id, mode) : null
+  return serving ? { client: serving, id, url: serving.urlOf(id, mode) } : null
 }
 
 /** The command that serves a diagram's folder, for a person to copy: it names the folder only where there is one and a shell hands its name on as it is. */
@@ -397,8 +400,9 @@ const openCommand: Command = {
   group: 'Diagrams',
   summary: 'print the address of the app showing a diagram, and open it',
   usage: `${NAME.command} open <diagram> [--print] [--view 2d|3d] [options]`,
-  help: `Prints the address at which the app shows the diagram, and opens it in the default browser. While it is
-open there, every change made from the command line, by an agent or in a file appears on the stage as it happens.
+  help: `Prints the address at which the app shows the diagram, and opens it in the default browser. Where a browser
+tab already has the diagram open, it opens no second one and says so. While it is open there, every change
+made from the command line, by an agent or in a file appears on the stage as it happens.
 
 The diagram has to be served: a workspace diagram on a running server, or a file in the folder a running server
 serves. Start one with "${NAME.command} serve --background".
@@ -423,8 +427,8 @@ Examples
     const handle = await openDiagram(args.positionals[0], ctx.globals, ctx.io)
     // Reading it first: an address is only worth printing when the diagram is there.
     await handle.read()
-    const url = await servedAt(ctx, handle, view)
-    if (url === null) {
+    const served = await servedAt(ctx, handle, view)
+    if (served === null) {
       const file = handle.file()
       throw new CliError(
         `${handle.describe()} is not being served, so there is no address to open. Start a server on its folder with: ${serveItWith(file === null ? '' : path.dirname(file))}` +
@@ -432,8 +436,12 @@ Examples
         EXIT.unavailable,
       )
     }
-    const opened = !flag(args, 'print') && openInBrowser(url, ctx.io.env)
-    return { json: { ...identity(handle), url, opened }, text: opened ? `${url}\nOpened in the browser.` : url }
+    const { client, id, url } = served
+    // The address alone was asked for (--print, or the variable that turns the opener off): the server is asked nothing more.
+    if (flag(args, 'print') || openerIsOff(ctx.io.env)) return { json: { ...identity(handle), url, opened: false }, text: url }
+    const { opened, tabs, said } = await openOnce(client, id, url, (address) => openInBrowser(address, ctx.io.env))
+    const second = said ?? (opened ? 'Opened in the browser.' : undefined)
+    return { json: { ...identity(handle), url, opened, ...(tabs === undefined ? {} : { tabs }) }, text: second === undefined ? url : `${url}\n${second}` }
   },
 }
 

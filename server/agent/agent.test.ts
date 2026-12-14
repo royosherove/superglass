@@ -806,7 +806,7 @@ describe('context and resuming', () => {
     expect(changed[2]).toBe('So the diagram no longer runs as it did: get_factory says how it runs now, and run_scenario what a scenario comes to.')
     const inBasic = promptOf(textOf(await turn('f1', { message: 'fake:echo and from Basic?', ui: { ...watching, appMode: 'basic', playing: false } })))
     expect(inBasic).toContain(`Scenarios of this diagram: "An order comes in" (${scenario}).`)
-    expect(inBasic).toContain('The person is in the Basic interface, where no scenario is on the stage: show_scenario takes their tab to the AI factory interface and to a scenario.')
+    expect(inBasic).toContain('The person is in the Basic interface, where no scenario is on the stage: show_scenario takes their tab to the AI factory interface and to a scenario; with "present": true and nothing else it starts a presentation of the saved views where they are, in Basic.')
     expect(inBasic).not.toMatch(/on their stage:|playing, now|12 of 16 done/)
     await call('POST', '/api/diagrams/flow/ops', { ops: [{ op: 'removeScenario', scenario }] })
   })

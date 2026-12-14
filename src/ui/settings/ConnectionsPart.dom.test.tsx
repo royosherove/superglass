@@ -71,7 +71,7 @@ function found(service: AgentService, list: AgentHarnessList = { default: '', ha
 
 /** The server's two answers to a look, for a test to count and to hold back. */
 function server(list: AgentHarnessList = SEVERAL) {
-  const there = vi.spyOn(agentApi, 'serverIsThere').mockResolvedValue(true)
+  const there = vi.spyOn(agentApi, 'serverAnswers').mockResolvedValue('there')
   const asked = vi.spyOn(agentApi, 'harnesses').mockResolvedValue(list)
   return { there, asked }
 }
@@ -131,6 +131,7 @@ describe('the part "Connections" of Settings', () => {
     ['before a look', () => found('unknown'), []],
     ['while it looks for the first time', () => found('checking'), ['Looking for agents…']],
     ['with no server behind the page', () => found('absent'), [NO_SERVER_HERE]],
+    ['while the chat waits for its server', () => found('unanswered'), ['Waiting for Superglass.']],
     ['with a server that gave no list', () => found('failed'), ['The server did not list its agents. The chat says why.']],
     ['with a server that lists no agent', () => found('ready'), ['The server lists no agent.']],
     ['with an agent that cannot answer yet', () => found('ready', { default: 'kiro', harnesses: [KIRO] }), ['Kiro CLI cannot answer yet', 'Install it from kiro.dev, then look again.']],

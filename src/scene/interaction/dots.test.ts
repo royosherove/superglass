@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { createNode } from '../../model/defaults'
-import { nameRoom } from '../nodes/labelLayout'
+import { nameOnStage, nameRoom } from '../nodes/labelLayout'
 import { DOT_SIDES, dotUnderName, outlineToward, overlapsSource, sideAnchor } from './dots'
 
 /** The example artwork, 96 × 96: a body spanning x 12…84 low in the picture, an antenna up the middle to the top. */
@@ -62,14 +62,13 @@ describe('sideAnchor', () => {
     expect(sideAnchor(unnamed, 's').belowName).toBe(false)
   })
 
-  it('stands beyond the name where the name lies: under a shape turned a quarter that is its west side', () => {
+  it('stands below the name of a rotated shape, to the south of the stage: the name stays level', () => {
     const quarter = createNode({ layerId: 'base', kind: 'person', x: 0, z: 0, rotation: 90 })
-    const room = nameRoom(quarter)!
-    // The name still turns with its shape: after a quarter turn clockwise (seen from above) it lies to the west.
-    close(sideAnchor(quarter, 'w').point, { x: -room.bottom, z: 0 })
-    close(sideAnchor(quarter, 'w').normal, { x: -1, z: 0 })
-    expect(sideAnchor(quarter, 'w').belowName).toBe(true)
-    expect(sideAnchor(quarter, 's').belowName).toBe(false)
+    const name = nameOnStage(quarter)!
+    close(sideAnchor(quarter, 's').point, { x: 0, z: name.bottom })
+    close(sideAnchor(quarter, 's').normal, { x: 0, z: 1 })
+    expect(sideAnchor(quarter, 's').belowName).toBe(true)
+    expect(sideAnchor(quarter, 'w').belowName).toBe(false)
   })
 
   it('stays on its side of the stage when the shape is rotated, on the outline as the shape stands', () => {

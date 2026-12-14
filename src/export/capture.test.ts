@@ -7,7 +7,7 @@ import { layerElevation } from '../model/layers'
 import type { ArchDocument } from '../model/types'
 import { sameContent } from '../persistence/wholeDocument'
 import { useDiagramTransition } from '../scene/diagramTransition'
-import { CAPTION_GAP, captionBlock } from '../scene/nodes/labelLayout'
+import { CAPTION_GAP, captionBlock, nameOnStage } from '../scene/nodes/labelLayout'
 import { wordsComingMark } from '../scene/nodes/wordsComing'
 import { boxCorners, loopsBox } from '../scene/stage/bounds'
 import { keepLayerNames } from '../scene/stage/sheets/nameTabs'
@@ -442,13 +442,14 @@ describe('framedPoints', () => {
       expect(depths(framedPoints(long.doc, false)).maxZ).toBeGreaterThan(depths(framedPoints(short.doc, false)).maxZ)
     })
 
-    it('follows a shape that is turned: its name lies turned with it', () => {
-      const { doc, node, caption } = named('Production issue tracker', 90)
+    it('follows a shape that is turned: its name stays level under the shape as it stands', () => {
+      const { doc, node } = named('Production issue tracker', 90)
       const points = framedPoints(doc, false)
-      // A quarter turn puts the shape's south, and the name under it, toward the west.
-      expect(extent(points).minX).toBeCloseTo(100 - (node.size.depth / 2 + CAPTION_GAP + caption.depth))
-      expect(depths(points).minZ).toBeCloseTo(50 - caption.width / 2)
-      expect(depths(points).maxZ).toBeCloseTo(50 + caption.width / 2)
+      const name = nameOnStage(node)!
+      // A quarter turn leaves the name under the south of the stage, centred under the shape.
+      expect(depths(points).maxZ).toBeCloseTo(50 + name.bottom)
+      expect(depths(points).minZ).toBeCloseTo(50 - node.size.width / 2)
+      expect(extent(points).minX).toBeCloseTo(100 - Math.max(node.size.depth / 2, name.halfWidth))
     })
 
     it('adds nothing for a shape without a name, or with its name on its face', () => {
@@ -613,8 +614,11 @@ describe('stagePoints', () => {
   it('counts the sheets for a camera that goes round with "show only" on, when the whole stack is in its first frame', () => {
     const rect = onStage()
     useUI.setState({ shownNodeIds: ['n_b'] })
-    // The sheets are still drawn, so a turn about the one shape that is shown would swing them out of the frame.
-    expect(widest(stagePoints({ camera: cameraAt(5000), stage, turning: whole }))).toBe(rect.maxX)
+    // The sheets are still drawn, so a turn about the one shape that is shown would swing them out of the frame:
+    // they are counted, and beyond their east edge the names that lie along it once the camera has gone round to it.
+    const east = widest(stagePoints({ camera: cameraAt(5000), stage, turning: whole }))
+    expect(east).toBeGreaterThan(rect.maxX)
+    expect(east).toBeLessThanOrEqual(rect.maxX + TAB.height * TAB.maxGrowth)
   })
 
   it('leaves the sheets out of a turn that begins zoomed in on the shapes that are shown: the frame cuts them already', () => {
@@ -633,7 +637,9 @@ describe('stagePoints', () => {
     camera.updateProjectionMatrix()
     expect(widest(stagePoints({ camera, stage: narrow, turning: whole }))).toBe(380)
     const wider = containScale(narrow.width / narrow.height, 16 / 9)
-    expect(widest(stagePoints({ camera, stage: narrow, turning: wider }))).toBe(rect.maxX)
+    const east = widest(stagePoints({ camera, stage: narrow, turning: wider }))
+    expect(east).toBeGreaterThan(rect.maxX)
+    expect(east).toBeLessThanOrEqual(rect.maxX + TAB.height * TAB.maxGrowth)
   })
 
   /** The stage's camera `side` degrees round from the south, looking at the stack from so far, down on it by so many degrees (up from under it when negative). */
@@ -678,6 +684,60 @@ describe('stagePoints', () => {
       expect(far.y, `${layer.name}: the top of its name`).toBeLessThanOrEqual(frame.top + 1e-6)
       expect(far.y, `${layer.name}: the top of its name`).toBeGreaterThanOrEqual(frame.bottom - 1e-6)
     }
+  })
+
+  it.each([
+    ['east', 90],
+    ['west', 270],
+  ])('keeps the names of the lowest and the top layer, which lie along the %s edge then, inside the frame of a camera that looks down on the stack from there', (_, side) => {
+    const rect = onStage()
+    const doc = useDoc.getState().doc
+    const camera = cameraFrom(side, 35)
+    const framed = stagePoints({ camera, stage }).map((point) => seen(point, camera))
+    const frame = { left: Math.min(...framed.map((p) => p.x)), right: Math.max(...framed.map((p) => p.x)), bottom: Math.min(...framed.map((p) => p.y)), top: Math.max(...framed.map((p) => p.y)) }
+    // Out of the sheet across that edge, and along it from the corner to the reader's left.
+    const out = side === 90 ? 1 : -1
+    for (const layer of [doc.layers[0], doc.layers.at(-1)!]) {
+      const corner = new THREE.Vector3(out > 0 ? rect.maxX : rect.minX, layerElevation(doc, layer.id), out > 0 ? rect.maxZ : rect.minZ)
+      const depth = corner.clone().sub(camera.position).dot(camera.getWorldDirection(new THREE.Vector3()))
+      const pixels = stage.height / (2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))
+      const growth = THREE.MathUtils.clamp((TAB.minTextPixels / (TAB.fontSize * pixels)) * TAB.maxLean, 1, TAB.maxGrowth)
+      const along = Math.min(roughTabWidth(tabLabel(layer.name)) * growth, rect.maxZ - rect.minZ)
+      for (const far of [corner.clone().add(new THREE.Vector3(out * TAB.height * growth, 0, 0)), corner.clone().add(new THREE.Vector3(out * TAB.height * growth, 0, -out * along))]) {
+        const at = seen(far, camera)
+        expect(at.x, `${layer.name}: an outer corner of its name`).toBeLessThanOrEqual(frame.right + 1e-6)
+        expect(at.x, `${layer.name}: an outer corner of its name`).toBeGreaterThanOrEqual(frame.left - 1e-6)
+        expect(at.y, `${layer.name}: an outer corner of its name`).toBeLessThanOrEqual(frame.top + 1e-6)
+        expect(at.y, `${layer.name}: an outer corner of its name`).toBeGreaterThanOrEqual(frame.bottom - 1e-6)
+      }
+    }
+  })
+
+  it('reckons a name along the east and the west edge only for a camera that looks from there or goes round: from the south and the north as before', () => {
+    const rect = onStage()
+    const reach = (side: number, turning?: { x: number; y: number }) => {
+      const points = stagePoints({ camera: cameraFrom(side, 35), stage, turning })
+      const of = (pick: (point: THREE.Vector3) => number) => points.map(pick)
+      return { west: Math.min(...of((p) => p.x)), east: Math.max(...of((p) => p.x)), north: Math.min(...of((p) => p.z)), south: Math.max(...of((p) => p.z)) }
+    }
+    for (const side of [0, 180]) {
+      const { west, east, north, south } = reach(side)
+      expect([west, east], `from ${side} degrees round`).toEqual([rect.minX, rect.maxX])
+      expect(north, `from ${side} degrees round`).toBeLessThan(rect.minZ - TAB.height + 1e-6)
+      expect(south, `from ${side} degrees round`).toBeGreaterThan(rect.maxZ + TAB.height - 1e-6)
+    }
+    for (const side of [90, 270]) {
+      const { west, east, north, south } = reach(side)
+      expect([north, south], `from ${side} degrees round`).toEqual([rect.minZ, rect.maxZ])
+      expect(west, `from ${side} degrees round`).toBeLessThan(rect.minX - TAB.height + 1e-6)
+      expect(east, `from ${side} degrees round`).toBeGreaterThan(rect.maxX + TAB.height - 1e-6)
+    }
+    // A camera that goes round sees the name along every edge in its turn.
+    const round = reach(0, whole)
+    expect(round.west).toBeLessThan(rect.minX - TAB.height + 1e-6)
+    expect(round.east).toBeGreaterThan(rect.maxX + TAB.height - 1e-6)
+    expect(round.north).toBeLessThan(rect.minZ - TAB.height + 1e-6)
+    expect(round.south).toBeGreaterThan(rect.maxZ + TAB.height - 1e-6)
   })
 
   it('reckons a name that lies, as before, for a camera that looks down on the stack', () => {

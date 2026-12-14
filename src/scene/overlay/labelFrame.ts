@@ -2,12 +2,11 @@ import { artworkFor, buildRelief } from '../../art'
 import type { Artwork } from '../../art'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { nodeLabelPlacement } from '../../model/defaults'
-import { nodeBaseY, nodeStandingHeight, rotateLocal } from '../../model/geometry'
+import { nodeBaseY, nodeStandingHeight } from '../../model/geometry'
 import type { ArchDocument, NodeItem, Vec3 } from '../../model/types'
 import { EDGE_LABEL } from '../edges/look'
 import {
   artFaceSpot,
-  CAPTION_GAP,
   captionWidth,
   CORNER_INSET,
   cornerLabelWidth,
@@ -15,6 +14,9 @@ import {
   FLOAT_GAP,
   floatingLabelWidth,
   LABEL_LIFT,
+  nameTop,
+  standingFaceSpot,
+  standingSize,
 } from '../nodes/labelLayout'
 import type { FaceSpot } from '../nodes/labelLayout'
 import { fitScale, fontVariant } from '../nodes/textFit'
@@ -71,15 +73,14 @@ const TAG_PAD_X = 0.5
 const TAG_PAD_Y = 0.16
 const TAG_RADIUS = 0.42
 
+/** A place counted from the middle of a shape, level with the stage: a name does not turn with its shape. */
 function onPlane(node: NodeItem, dx: number, dz: number, y: number): Vec3 {
-  const o = rotateLocal(node, dx, dz)
-  return { x: node.position.x + o.x, y, z: node.position.z + o.z }
+  return { x: node.position.x + dx, y, z: node.position.z + dz }
 }
 
-function axis(node: NodeItem, dx: number, dz: number): Vec3 {
-  const o = rotateLocal(node, dx, dz)
-  return { x: o.x, y: 0, z: o.z }
-}
+/** The way a name that lies flat runs, and the way its lines follow one another: east and south of the stage. */
+const RIGHT: Vec3 = { x: 1, y: 0, z: 0 }
+const DOWN: Vec3 = { x: 0, y: 0, z: 1 }
 
 /** True when the shape is made of artwork that carries its name on its face (`data-label="face"`) rather than underneath. */
 export function labelOnArtFace(node: Pick<NodeItem, 'kind' | 'art' | 'artSvg'>): boolean {
@@ -107,6 +108,12 @@ function artFace(node: NodeItem): FaceSpot | null {
   return spot
 }
 
+/** `artFace` as the shape stands on the stage (`standingFaceSpot`). */
+function standingArtFace(node: NodeItem): FaceSpot | null {
+  const spot = artFace(node)
+  return spot && standingFaceSpot(node, spot)
+}
+
 export interface NodeLabelOptions {
   /** The text to lay out: what is being typed. Defaults to the shape's label. */
   text?: string
@@ -127,16 +134,18 @@ export interface NodeLabelOptions {
  * it on a tag; free text and a zone's title, which have no body to float above, stand on their own spot.
  */
 export function nodeLabelFrame(doc: ArchDocument, node: NodeItem, options: NodeLabelOptions = {}): LabelFrame {
-  const { kind, size, style } = node
+  const { kind, style } = node
+  // The room of the shape as it stands: its name is laid level in it, however the shape is rotated.
+  const size = standingSize(node)
   const text = options.text ?? node.label
   // Asked of the shape, not of its kind: artwork says for itself whether its name is a caption underneath or
   // lies on the picture, and the scene (NodeLabel) draws it where this says.
   const placement = nodeLabelPlacement(node)
   const base = nodeBaseY(doc, node)
-  const right = axis(node, 1, 0)
-  const down = axis(node, 0, 1)
+  const right = RIGHT
+  const down = DOWN
   // Where on the picture, for artwork that carries its name: on its body, not in the middle of its box.
-  const face = placement === 'face' ? artFace(node) : null
+  const face = placement === 'face' ? standingArtFace(node) : null
   const in3d = options.in3d === true
   const low = in3d && options.low === true
   const upright = low || (in3d && doc.settings.labelMode === 'billboard')
@@ -190,7 +199,7 @@ export function nodeLabelFrame(doc: ArchDocument, node: NodeItem, options: NodeL
 
   if (caption && !low) {
     return {
-      anchor: onPlane(node, 0, size.depth / 2 + CAPTION_GAP, base + LABEL_LIFT),
+      anchor: onPlane(node, 0, nameTop(node), base + LABEL_LIFT),
       right,
       down,
       alignX: 0.5,

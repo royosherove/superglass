@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { HAND_WAIT_MS, REPORT_WAIT_MS, SEEN_HOLDS_MS, SETTLE_MS, UI_ACTION_TYPES } from '../src/api/view'
 import type { ViewState } from '../src/api/view'
 import { createDocument } from '../src/model/defaults'
@@ -13,10 +13,30 @@ import { createViewAnswers, keptReportStays, NO_PAGE_SAID } from './viewReach'
 
 /** What a view command is told back: the numbered request, the page's word, the report that is kept (docs/api.md, "The view"). */
 
-const shows = (seen: boolean): ViewState => ({ ...PAGE_SHOWS, seen }) as ViewState
+const shows = (seen: boolean, more: Partial<ViewState> = {}): ViewState => ({ ...PAGE_SHOWS, ...more, seen }) as ViewState
+
+/** A page's word for a slide that it did not turn. */
+const NOT_TURNED = 'refused: No presentation runs on this tab, so no slide was turned.'
+
+/** Lets an answer that has settled reach whoever waits for it, with no clock. */
+const told = async (): Promise<void> => {
+  for (let i = 0; i < 5; i++) await Promise.resolve()
+}
+
+/** A numbered request of `pages` pages, and whether it has been answered yet. */
+function asked(pages: number, wait = 1000) {
+  const answers = createViewAnswers(wait)
+  const request = answers.number()
+  const state = { settled: false }
+  const answer = answers.answer(request, pages).then((said) => {
+    state.settled = true
+    return said
+  })
+  return { heard: (view: ViewState, ...did: string[]) => answers.heard(request, { view, did }), answer, state }
+}
 
 describe('the answers a numbered request waits for', () => {
-  it('is the word of the first page a person is looking at', async () => {
+  it('a page that is looked at does it first: its word is given at once', async () => {
     const answers = createViewAnswers(1000)
     const request = answers.number()
     const answer = answers.answer(request, 2)
@@ -24,7 +44,7 @@ describe('the answers a numbered request waits for', () => {
     expect(await answer).toEqual({ view: shows(true), did: ['done'] })
   })
 
-  it('waits past a page nobody looks at, and takes its word once every page has answered', async () => {
+  it('waits past a page nobody looks at, and once every page has answered gives the word of the one that did it', async () => {
     const answers = createViewAnswers(1000)
     const request = answers.number()
     let settled = false
@@ -36,7 +56,61 @@ describe('the answers a numbered request waits for', () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(settled).toBe(false)
     answers.heard(request, { view: shows(false), did: ['nothing to do'] })
-    expect((await answer)?.did).toEqual(['nothing to do'])
+    expect((await answer)?.did).toEqual(['done'])
+  })
+
+  it('of two pages the one that is looked at refuses first and the other does it after: the word of the one that did it', async () => {
+    const two = asked(2)
+    two.heard(shows(true), NOT_TURNED)
+    two.heard(shows(false), 'done')
+    expect((await two.answer)?.did).toEqual(['done'])
+  })
+
+  it('two pages that both did nothing: the word of the one that is looked at, once both have answered and not before', async () => {
+    const two = asked(2)
+    two.heard(shows(true), NOT_TURNED)
+    await told()
+    expect(two.state.settled).toBe(false)
+    two.heard(shows(false), 'nothing to do')
+    expect((await two.answer)?.did).toEqual([NOT_TURNED])
+  })
+
+  it('one presents and cannot turn its slide, the other is looked at and refuses: the word of the one that presents', async () => {
+    const two = asked(2)
+    const last = 'refused: This is the last slide.'
+    two.heard(shows(true), NOT_TURNED)
+    two.heard(shows(false, { presenting: true }), last)
+    expect((await two.answer)?.did).toEqual([last])
+  })
+
+  it('a list of several actions did something when one of its words did', async () => {
+    const two = asked(2)
+    two.heard(shows(true), NOT_TURNED, 'nothing to do')
+    two.heard(shows(false), 'nothing to do', 'waited then done')
+    expect((await two.answer)?.did).toEqual(['nothing to do', 'waited then done'])
+  })
+
+  it('one page that refuses is answered at once', async () => {
+    const one = asked(1)
+    one.heard(shows(false), NOT_TURNED)
+    await told()
+    expect(one.state.settled).toBe(true)
+    expect((await one.answer)?.did).toEqual([NOT_TURNED])
+  })
+
+  it('a second page that never answers holds a refusal until the wait is over, and no longer', async () => {
+    vi.useFakeTimers()
+    try {
+      const two = asked(2, 1000)
+      two.heard(shows(true), NOT_TURNED)
+      await vi.advanceTimersByTimeAsync(999)
+      expect(two.state.settled).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(two.state.settled).toBe(true)
+      expect((await two.answer)?.did).toEqual([NOT_TURNED])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('gives up with the last word that came, or with none, after its wait', async () => {
@@ -144,6 +218,22 @@ describe('POST /api/diagrams/:id/ui with "report": true', () => {
     expect(both.text.endsWith('\n2 pages have it open and each obeys a view command; this is the one that answered last.')).toBe(true)
     first.close()
     second.close()
+  })
+
+  it('gives the word of the page that did what was asked where two have the diagram open, though the one that is looked at refused first', async () => {
+    const rests = await answeringPage(running.url, 'reach', { client: 'browser-reach02' })
+    const presents = await answeringPage(running.url, 'reach', { client: 'browser-reach03', shows: { seen: false, presenting: true } })
+    const turned = 'done. Slide in hand: view 3 of 3, "Costs".'
+    const asking = post({ actions: [{ type: 'factory', slide: 'next' }], report: true })
+    await rests.takes(() => [NOT_TURNED])
+    await presents.takes(() => [turned])
+    const { body } = await asking
+    expect(body.tabs).toBe(2)
+    expect(body.did).toEqual([turned])
+    expect(body.view).toMatchObject({ presenting: true, seen: false })
+    expect(body.sees.endsWith(' 2 pages have it open and each obeys; this is the one that answered.')).toBe(true)
+    rests.close()
+    presents.close()
   })
 
   it('sends a request with no "report" on with no number, and answers it as today', async () => {

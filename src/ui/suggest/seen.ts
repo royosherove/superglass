@@ -11,7 +11,7 @@ import { heightDraws, heightHandleAt, plateSide } from '../../scene/handles/heig
 import { ARROW_HEAD, AXIS_TO, CORNER_SIZE, KNOB_EAST, KNOB_SIZE } from '../../scene/handles/metrics'
 import { DOT_SIDES } from '../../scene/interaction/dots'
 import { placeDot } from '../../scene/interaction/view/dotPlacement'
-import { nameRoom } from '../../scene/nodes/labelLayout'
+import { nameOnStage } from '../../scene/nodes/labelLayout'
 import { EYE_HOST_ATTRIBUTE } from '../../scene/stage/sheets/eyeHost'
 import { HIT_SLOP } from '../../scene/stage/sheets/tabHit'
 import { raisedOnScreen, screenBounds } from '../inspector/anchor'
@@ -49,11 +49,10 @@ function bodyOnScreen(doc: ArchDocument, node: NodeItem): Box | null {
 
 /** The room of the name that lies under the shape, where the scene draws that name at any zoom. */
 function nameOnScreen(doc: ArchDocument, node: NodeItem): Box | null {
-  const room = nameRoom(node)
-  if (!room) return null
+  const name = nameOnStage(node)
+  if (!name) return null
   const y = nodeBaseY(doc, node)
-  const corners = [-room.halfWidth, room.halfWidth].flatMap((x) => [room.top, room.bottom].map((z) => rotateLocal(node, x, z)))
-  return onScreen(corners.map((corner) => ({ x: node.position.x + corner.x, y, z: node.position.z + corner.z })))
+  return onScreen(name.corners.map((corner) => ({ x: corner.x, y, z: corner.z })))
 }
 
 const dotAt = new Vector3()

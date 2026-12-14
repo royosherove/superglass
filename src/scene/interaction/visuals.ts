@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { HomeLoopRefused } from '../../geometry/homeLoopLayout'
+import type { HomeLoopEnd, HomeLoopEndRefused, HomeLoopRefused } from '../../geometry/homeLoopLayout'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import type { Color, EdgeItem, ID, NodeItem, Vec2, Vec3 } from '../../model/types'
 import type { DrawnHomeLoop } from '../homeLoops/drawn'
@@ -37,15 +37,19 @@ export interface PulledConnector {
   route: RoutedEdge
 }
 
-/** The loop that a drag from a connection dot is drawing out of a shape (gestures/homeLoop.ts). It is in no diagram. */
+/**
+ * The loop that a drag from a connection dot is drawing out of a shape (gestures/homeLoop.ts): it is in no diagram.
+ * Also the loop of the diagram whose end is carried by its handle (handles/loopDrags.ts): `carried` says so, and
+ * `homeId` is then the shape at the end that stays.
+ */
 export interface HomeLoopDraftShown {
   homeId: ID
   /**
-   * The shape under the pointer that the loop would run to, and why a release there makes none (null: it makes
-   * the loop). Null over empty space, over the shape it is drawn out of, and over what is no end: a zone, a
-   * shape that takes no press.
+   * The shape or the zone under the pointer that the loop would run to, and why a release there makes none (null:
+   * it makes the loop). Null over empty space, over the shape it is drawn out of, and over what is no end: a zone
+   * that this shape stands in, a shape that takes no press.
    */
-  over: { endId: ID; why: HomeLoopRefused | null } | null
+  over: { endId: ID; why: HomeLoopRefused | HomeLoopEndRefused | null } | null
   /**
    * Whether the pointer is dragged over empty space, where a release adds a shape with the loop to it: bare
    * stage and what is no end. Not so before the first move, nor over the shape the loop is drawn out of.
@@ -58,6 +62,12 @@ export interface HomeLoopDraftShown {
   adds?: { shape: NodeItem; color: Color }
   /** The ghost: the loop as it will lie where a release makes it, else out to the shape that a release adds. Null where none is drawn. */
   drawn: DrawnHomeLoop | null
+  /**
+   * While an end of a loop of the diagram is carried by its handle: the loop, which of its two ends, and where the
+   * pointer has the end. While `at` is a place the stage draws the ghost in the place of that loop; null back where
+   * the end was picked up and over the shape that it is on: the loop is drawn as it was.
+   */
+  carried?: { loopId: ID; end: HomeLoopEnd; at: Vec3 | null }
 }
 
 export interface InteractionVisuals {

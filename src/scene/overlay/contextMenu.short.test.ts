@@ -148,25 +148,20 @@ describe('"Add a loop" in the menu of exactly two shapes', () => {
     ['one shape', () => select(['a'])],
     ['three shapes', () => select(['a', 'b', 'c'])],
     ['two shapes and a connector', () => select(['a', 'b'], [Object.keys(doc().edges)[0]])],
-    [
-      'a shape and a zone',
-      () => {
-        withZone('z')
-        select(['a', 'z'])
-      },
-    ],
-    [
-      'two zones',
-      () => {
-        withZone('z')
-        withZone('y')
-        select(['z', 'y'])
-      },
-    ],
   ])('is not in the menu of %s, where "Add connected shape" stands as it stood', (_of, choose) => {
     choose()
     expect(leafIds(menu())).not.toContain(ADD_HOME_LOOP)
     expect(idOutline(menu())[3]).toBe('connected')
+  })
+
+  it.each([
+    ['a shape and a zone', ['a', 'z']],
+    ['two zones', ['z', 'y']],
+  ])('is in the menu of %s, and can be pressed', (_of, ids) => {
+    withZone('z')
+    withZone('y')
+    select(ids)
+    expect(row()).toMatchObject({ label: TITLE, disabled: false })
   })
 
   it('can be pressed in the 2D view and in the 3D view', () => {

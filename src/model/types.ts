@@ -671,6 +671,8 @@ export interface ScenarioStep {
   at?: NodeRef
   /** For the presenter. Never on the stage. */
   notes?: string
+  /** The work starts again at the shape this step leaves: nothing travels to it. True or absent, and only on a step of one hop. */
+  startsAgain?: true
   /**
    * Shapes that come onto the stage with this step. When any step of a scenario has this, a shape named by a
    * step is on the stage only from that step on; shapes no step names are on the stage throughout.

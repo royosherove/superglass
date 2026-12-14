@@ -23,7 +23,7 @@ function putItBack(notice: Notice): Promise<ShelfAnswer> {
 }
 
 /** Where the card stands: the top right corner of the stage, under the top bar and the strip. */
-function useStageCorner(): { top: number; right: number } {
+export function useStageCorner(): { top: number; right: number } {
   const [corner, setCorner] = useState({ top: 56, right: 12 })
   useLayoutEffect(() => {
     const stage = document.querySelector('.app__stage')

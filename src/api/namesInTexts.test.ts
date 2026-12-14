@@ -316,7 +316,8 @@ describe('what a run says that its scenario cannot do on the drawing', () => {
     for (const mark of [[], MARKED]) {
       const answer = answered(jump('Side', 'Work'), mark)
       expect(answer.problems).toEqual(['Step 2 starts at "Side", but the work is at "Work" then.'])
-      expect(answer.text).toContain(`\nAbout the scenario:\n  - ${answer.problems[0]}\n    Fixes: "Open the step in Story" · "Remove the step"\n`)
+      // The fix that starts the work again names the shape as the sentence does: in quotation marks.
+      expect(answer.text).toContain(`\nAbout the scenario:\n  - ${answer.problems[0]}\n    Fixes: "Open the step in Story" · ${JSON.stringify('Start the work again at "Side"')} · "Remove the step"\n`)
     }
   })
 
@@ -327,7 +328,8 @@ describe('what a run says that its scenario cannot do on the drawing', () => {
       expect(ownWords(answer.problems[0])).toBe('Step 2 starts at …, but the work is at … then.')
       expect(answer.problems[0].length).toBeLessThan(200)
       // The block is the heading, the sentence, its fixes and the end: no line more, whatever the name holds.
-      expect(block(answer.text)).toEqual(['About the scenario:', `  - ${answer.problems[0]}`, '    Fixes: "Open the step in Story" · "Remove the step"', ''])
+      // The fix that names the shape names it as the sentence does, cut and with its own marks written out.
+      expect(block(answer.text)).toEqual(['About the scenario:', `  - ${answer.problems[0]}`, `    Fixes: "Open the step in Story" · ${JSON.stringify(`Start the work again at ${quoted(name)}`)} · "Remove the step"`, ''])
     }
   })
 

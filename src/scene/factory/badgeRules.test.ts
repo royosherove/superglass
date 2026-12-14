@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createNode } from '../../model/defaults'
 import { rotateLocal } from '../../model/geometry'
 import { DOT_OFFSET_PX, DOT_RADIUS_PX } from '../interaction/dots'
-import { captionBlock, footprintSouth } from '../nodes/labelLayout'
+import { captionBlock, footprintSouth, nameOnStage } from '../nodes/labelLayout'
 import { hardenWash } from './badgePaint'
 import {
   BADGE_APART,
@@ -56,22 +56,16 @@ describe('where the line under a shape hangs', () => {
     expect(badgeSpot({ ...person, label: '' })).toEqual({ x: 0, z: footprintSouth(person) })
   })
 
-  it('turns with a turned shape: the spot is in the shape’s own frame', () => {
+  it('hangs under the name of a rotated shape, which stays level; with no name under it the spot turns with the shape', () => {
     const person = createNode({ layerId: 'l', kind: 'person', label: 'Reviewer' })
-    const spot = badgeSpot(person)
-    const upright = rotateLocal(person, spot.x, spot.z)
-    expect(upright.x).toBeCloseTo(0, 6)
-    expect(upright.z).toBeCloseTo(spot.z, 6)
-    // Turned a quarter: what was south of the shape is beside it, as far out as it was down.
-    const turned = { ...person, rotation: 90 }
-    expect(badgeSpot(turned)).toEqual(spot)
-    const aside = rotateLocal(turned, spot.x, spot.z)
-    expect(Math.abs(aside.x)).toBeCloseTo(spot.z, 6)
-    expect(aside.z).toBeCloseTo(0, 6)
-    // Half round: north of where the shape stands.
-    const round = rotateLocal({ ...person, rotation: 180 }, spot.x, spot.z)
-    expect(round.x).toBeCloseTo(0, 6)
-    expect(round.z).toBeCloseTo(-spot.z, 6)
+    for (const rotation of [90, 180]) {
+      const turned = { ...person, rotation }
+      expect(badgeSpot(turned)).toEqual({ x: 0, z: nameOnStage(turned)!.bottom })
+    }
+    // While names stand up the line hangs from the shape itself: the middle of its own south, which a quarter turn carries west.
+    const bare = badgeSpot({ ...person, rotation: 90 }, false)
+    expect(bare.x).toBeCloseTo(-footprintSouth(person), 6)
+    expect(bare.z).toBeCloseTo(0, 6)
   })
 
   it('stands under every corner of the shape, and of the name where the name lies under it', () => {
@@ -133,20 +127,16 @@ describe('where the line under a shape hangs', () => {
     expect(pinUnder({ x: 400, y: 300 }, [])).toEqual({ x: 400, y: 300 })
   })
 
-  it('clears a shape turned half round in the flat view: the line is under the shape, not on its name', () => {
+  it('clears a shape turned half round in the flat view: the line is under its name, which stays level under the shape', () => {
     const person = { ...createNode({ layerId: 'l', kind: 'person', label: 'Reviewer' }), rotation: 180 }
     // Seen from straight above at one pixel a unit, the shape's middle at (400, 300): z is down the screen.
-    const seen = (at: { x: number; z: number }): { x: number; y: number } => {
-      const turned = rotateLocal(person, at.x, at.z)
-      return { x: 400 + turned.x, y: 300 + turned.z }
-    }
+    const seen = (at: { x: number; z: number }): { x: number; y: number } => ({ x: 400 + at.x, y: 300 + at.z })
     const spot = seen(badgeSpot(person))
-    // The name is over the shape now, and the spot over the name.
-    expect(spot.y).toBeLessThan(300 - person.size.depth / 2)
+    // The name is under the shape as it stands, and the spot under the name.
+    expect(spot.y).toBeGreaterThan(300 + person.size.depth / 2)
     const pin = pinUnder(spot, badgeClears(person).map(seen))
     expect(pin.x).toBeCloseTo(400, 6)
-    // Under the edge of the shape that is seen lowest: its own north.
-    expect(pin.y).toBeCloseTo(300 + person.size.depth / 2, 6)
+    expect(pin.y).toBeCloseTo(spot.y, 6)
   })
 
   it('stands under the name where the name is: once the name of a lit shape lies 12 px further out at 78 per cent, the line hangs 12 px lower', () => {

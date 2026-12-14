@@ -94,9 +94,10 @@ describe('doctor with a server of this computer', () => {
     expect(things[2]).toBe('ok   The page is built and served')
     expect(things[3]).toBe(`ok   Workspace: ${workspace} (0 diagrams)`)
     expect(things[4]).toBe('ok   The workspace can be written')
+    expect(things[5]).toBe('ok   Open tabs: 0')
     expect(last).toBe('Reached from: this computer only. Nothing asks who a person is: do not open this port to a network.')
     const report = (await doctor(['--json'], here())).json() as Report
-    expect(ids(report)).toEqual(['command', 'server', 'page', 'workspace', 'writable', 'tools', `agent:${STAND_IN.id}`, 'agent:claude', 'agent:kiro', 'agent:codex', 'agent:gemini', `agent:${ABSENT.id}`, 'pictures'])
+    expect(ids(report)).toEqual(['command', 'server', 'page', 'workspace', 'writable', 'tabs', 'tools', `agent:${STAND_IN.id}`, 'agent:claude', 'agent:kiro', 'agent:codex', 'agent:gemini', `agent:${ABSENT.id}`, 'pictures'])
     // What this computer's disk tells is read for a server that runs here: a plain ok or no, never "?".
     for (const id of ['writable', 'tools', 'pictures']) expect(check(report, id).status).not.toBe('?')
   })
@@ -169,6 +170,36 @@ describe('doctor with a server of this computer', () => {
     for (const printed of [ran.out, ran.err, json.out, json.err]) expect(printed).not.toContain(marker)
     // No path of this person's home but the workspace's own.
     expect(ran.out.replaceAll(workspace, '')).not.toContain(homedir())
+  })
+
+  it.each([
+    ['the sum over the diagrams that tabs have open', [{ id: 'checkout', name: 'Checkout', tabs: 2 }, { id: 'billing', name: 'Billing', tabs: 1 }], 'ok   Open tabs: 3'],
+    ['0 where no tab has a diagram open', [], 'ok   Open tabs: 0'],
+    ['only whole numbers of 0 or more', [{ id: 'a', tabs: 1 }, { id: 'b', tabs: -4 }, { id: 'c', tabs: 1.5 }, { id: 'd', tabs: '7' }, { id: 'e' }, null], 'ok   Open tabs: 1'],
+  ])('says how many browser tabs have a diagram open, from the answer that says how the server is reached: %s', async (_, open, said) => {
+    const asks = await elsewhere({ ...FAR_HEALTH, workspace }, FAR_AGENTS, { reach: 'local', open })
+    try {
+      const ran = await doctor(['--server', asks.url])
+      expect(lines(ran.out).things[5]).toBe(said)
+      expect(asks.asked).toEqual(['GET /api/health', 'GET /api/agent/harnesses', 'GET /api/connect'])
+    } finally {
+      asks.server.close()
+    }
+  })
+
+  it.each([
+    ['a server that does not list its open diagrams', { ...FAR_HEALTH, workspace: '' }, { reach: 'local' }],
+    ['a server whose list is no list', { ...FAR_HEALTH, workspace: '' }, { reach: 'local', open: { tabs: 2 } }],
+    ['a server that is not of this computer', FAR_HEALTH, { reach: 'local', open: [{ id: 'checkout', name: 'Checkout', tabs: 2 }] }],
+  ])('has no line of open tabs for %s', async (_, health, connect) => {
+    const asks = await elsewhere({ ...health, workspace: health.workspace || workspace }, FAR_AGENTS, connect)
+    try {
+      const report = (await doctor(['--server', asks.url, '--json'])).json() as Report
+      expect(ids(report)).not.toContain('tabs')
+      expect(ids(report)).toContain('writable')
+    } finally {
+      asks.server.close()
+    }
   })
 
   it('asks the server its three questions and sends nothing else, so no agent is asked anything', async () => {

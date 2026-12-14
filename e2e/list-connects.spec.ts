@@ -269,7 +269,7 @@ const flowPlays = (page: Page): Promise<boolean> => page.evaluate(() => window._
 const firstCommand = (page: Page) => page.locator('.palette [data-command]').first().getAttribute('data-command')
 
 test.describe('the beginning of a shape’s name after “/”, on a new diagram in the simple UI', () => {
-  test('“/”, “data” and Return give a Database and play no data flow; the list that Ctrl+K opens still leads with “Play data flow” for “data”; “/” and “use” light the command whose first word that is', async ({ page }) => {
+  test('“/”, “data” and Return give a Database and play no data flow; the list that Ctrl+K opens still leads with “Play data flow” for “data”; “/” and “open” light the command whose first word that is', async ({ page }) => {
     // Basic, where the simple UI opens a first drawing and where the data flow's commands can run.
     await open(page, 'simple', BASIC)
     await page.keyboard.press('Alt+ControlOrMeta+n')
@@ -293,8 +293,9 @@ test.describe('the beginning of a shape’s name after “/”, on a new diagram
     await page.keyboard.press('Escape')
     await expect(page.locator(FIELD)).toHaveCount(0)
 
-    // A command's first word typed to its end is the command: no Return here, it would leave the simple UI.
-    await listFor(page, 'use')
-    expect(await lit(page)).toBe('view.shell.full')
+    // A command's first word typed to its end is the command: no Return here, it would ask for a file to open.
+    // “open”, not “use”: the way back to the advanced UI was “Use the classic UI” and reads “Change to advanced UI” now, so “use” lights the shape User.
+    await listFor(page, 'open')
+    expect(await lit(page)).toBe('file.open')
   })
 })

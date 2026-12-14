@@ -77,6 +77,13 @@ const walk: Maker = {
         setClosing(false)
         showPhase(phases[0].id)
       },
+      to: (place) => {
+        const phase: Phase | undefined = phases[place - 1]
+        if (!phase) return false
+        setClosing(false)
+        showPhase(phase.id)
+        return true
+      },
     }
   },
 }

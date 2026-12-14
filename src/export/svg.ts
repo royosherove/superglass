@@ -320,9 +320,12 @@ function fadedArtwork(art: Artwork, opacity: number): Artwork {
 }
 
 function shapeSvg(shape: FlatShape, ctx: Context): string[] {
-  const transform = `translate(${fmt(shape.cx)} ${fmt(shape.cy)})${shape.rotation ? ` rotate(${fmt(shape.rotation)})` : ''}`
+  const transform = `translate(${fmt(shape.cx)} ${fmt(shape.cy)})`
   const out: string[] = []
   out.push(`<g${attrs({ id: ctx.id('shape', shape.name, slug(shape.kind) || 'shape'), 'data-id': shape.id, 'data-kind': shape.kind, 'data-name': shape.name, transform })}>`)
+  // What is drawn of a rotated shape turns in a group of its own: its name is written beside that group, level with the page.
+  const turned = (lines: string[]): string[] => (shape.rotation && lines.length ? [`<g${attrs({ transform: `rotate(${fmt(shape.rotation)})` })}>`, ...indent(lines, 1), '</g>'] : lines)
+  const drawn: string[] = []
 
   // A see-through picture shape fades its card and its picture each on its own, as the stage, the PDF and a
   // deck do: the card shows through the picture. Faded together in a group, the picture would hide the card.
@@ -348,21 +351,17 @@ function shapeSvg(shape: FlatShape, ctx: Context): string[] {
     if (picture) {
       // One picture, faded as a whole: nothing of the artwork shows through anything else of it.
       const box = artBox(shape)
-      out.push(`  <image${attrs({ x: box.minX, y: box.minY, width: box.maxX - box.minX, height: box.maxY - box.minY, opacity: shape.opacity, 'xlink:href': picture })}/>`)
-    } else out.push(`  ${faded ? artGroup(fadedArtwork(shape.art, shape.opacity), place) : artGroup(shape.art, { ...place, opacity: shape.opacity })}`)
+      drawn.push(`<image${attrs({ x: box.minX, y: box.minY, width: box.maxX - box.minX, height: box.maxY - box.minY, opacity: shape.opacity, 'xlink:href': picture })}/>`)
+    } else drawn.push(faded ? artGroup(fadedArtwork(shape.art, shape.opacity), place) : artGroup(shape.art, { ...place, opacity: shape.opacity }))
   } else if (body.length && shape.opacity < 1 && apart === 1) {
-    out.push(`  <g${attrs({ opacity: shape.opacity })}>`, ...indent(body, 2), '  </g>')
+    drawn.push(`<g${attrs({ opacity: shape.opacity })}>`, ...indent(body, 1), '</g>')
   } else {
-    out.push(...indent(body, 1))
+    drawn.push(...body)
   }
+  out.push(...indent(turned(drawn), 1))
 
-  if (shape.label) {
-    const name = labelSvg(shape.label, ctx)
-    // The name of a turned shape whose symbol stays upright is turned on its own, about the shape's centre.
-    if (shape.label.turn && name.length) out.push(`  <g${attrs({ transform: `rotate(${fmt(shape.label.turn)})` })}>`, ...indent(name, 2), '  </g>')
-    else out.push(...indent(name, 1))
-  }
-  if (shape.inside) out.push(...indent(insideSvg(shape, shape.inside, ctx), 1))
+  if (shape.label) out.push(...indent(labelSvg(shape.label, ctx), 1))
+  if (shape.inside) out.push(...indent(turned(insideSvg(shape, shape.inside, ctx)), 1))
   out.push('</g>')
   return out
 }

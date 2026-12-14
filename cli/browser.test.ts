@@ -1,6 +1,6 @@
 import type { spawn } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
-import { openInBrowser } from './browser'
+import { openInBrowser, openerIsOff } from './browser'
 
 const MARKER = 'placeholder-marker-not-a-key-0011'
 
@@ -52,5 +52,13 @@ describe("the system's opener of the browser", () => {
       ['open', 'http://127.0.0.1:4317/a|b/?doc=x'],
       ['xdg-open', 'http://127.0.0.1:4317/%USERNAME%/?doc=x'],
     ])
+  })
+
+  it('is off where its variable is set to anything but 0, and on where it is not set', () => {
+    expect(openerIsOff({ SUPERGLASS_NO_BROWSER: '1' })).toBe(true)
+    expect(openerIsOff({ SUPERGLASS_NO_BROWSER: 'yes' })).toBe(true)
+    expect(openerIsOff({ SUPERGLASS_NO_BROWSER: '0' })).toBe(false)
+    expect(openerIsOff({ SUPERGLASS_NO_BROWSER: '' })).toBe(false)
+    expect(openerIsOff({})).toBe(false)
   })
 })

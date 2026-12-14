@@ -332,7 +332,7 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
 | nodes | `src/scene/NodesView.tsx`, `src/scene/nodes/*`, `src/geometry/shapes3d.ts` | node meshes, outlines, labels |
 | edges | `src/geometry/routing.ts`, `src/geometry/path.ts`, `src/scene/EdgesView.tsx`, `src/scene/edges/*` | router, connector meshes, arrowheads, edge labels |
 | interaction | `src/scene/interaction/*` (incl. `InteractionOverlay.tsx`), `src/scene/InteractionLayer.tsx` | pointer behaviour: select, move, marquee, connect, place, snapping + guides, connection dots, placement ghost, cursors |
-| handles | `src/scene/handles/*` | `<Handles />`: resize / rotate / lift / height handles, axis gizmo, connector end + bend handles |
+| handles | `src/scene/handles/*` | `<Handles />`: resize / rotate / lift / height handles, axis gizmo, connector end + bend handles, the handles on the two ends of a picked loop |
 | overlay | `src/scene/SceneOverlay.tsx`, `src/scene/overlay/*` | inline label editor, context menu (in AI factory it leads with other entries, §4.20), dropping image / document files on the stage, first-run hints, the show-only bar (§4.17) |
 | chrome | `src/ui/TopBar.tsx`, `src/ui/StatusBar.tsx`, `src/ui/ViewBar.tsx`, `src/ui/Toasts.tsx`, `src/ui/chrome/*` | menu bar, document title, view controls, status bar, toasts |
 | rail-layers | `src/ui/ToolRail.tsx`, `src/ui/LayersPanel.tsx`, `src/ui/rail/*`, `src/ui/layers/*` | tool rail + shape / concept library, layers panel |
@@ -506,11 +506,14 @@ for no frame itself.
   of its two ends.
 - Clicking a layer's **name tab** on the stage (3D view) makes that layer active. Tabs are pickable; sheets are
   not, so a tab on a lower layer can be clicked "through" the sheets above it as long as no shape is in front.
-  A tab hangs from the near edge of its sheet at the reader's left-hand corner: the south edge at the
-  south-west corner as a diagram opens, the north edge at the north-east corner when the stack is seen from the
-  north (it goes round when flat names turn, `scene/nodes/labelView.ts`). When the camera is near level or
-  below the sheets the tab stands up at that corner, its foot on the edge of its sheet, and faces the camera,
-  in the frame in which the names of shapes are told to stand (`lowView`). The active layer's name is drawn in
+  A tab hangs from the edge of its sheet nearest the camera at the reader's left-hand corner, so its name runs
+  left to right from every side: the south edge at the south-west corner as a diagram opens, then a quarter
+  turn round the sheet for each side the camera goes round, to the east edge at the south-east corner, the
+  north edge at the north-east one and the west edge at the north-west one. It changes edges five degrees
+  past a diagonal, every tab of a diagram in the same frame (`labelSide` of `scene/nodes/labelView.ts`). When
+  the camera is near level or below the sheets the tab stands up at the south-west corner, or at the
+  north-east one when flat names have turned, its foot on the edge of its sheet, and faces the camera, in the
+  frame in which the names of shapes are told to stand (`lowView`). The active layer's name is drawn in
   ink; its stronger tab, tint and border say which layer it is. The numbers are `ACTIVE` and `INACTIVE` in
   `scene/stage/sheets/palette.ts`: a wash of 0.24 of the layer's colour on a dark diagram and 0.22 on a light
   one, where every other sheet has 0.07 and 0.06, a border of 4 px with a line of light along it, and a tab
@@ -532,7 +535,9 @@ for no frame itself.
 - In the 3D view a name that lies flat turns half round when the camera is on its far side, and every name,
   of a shape and of a layer, stands up facing the camera when the camera looks down by less than about 20
   degrees or from below, whatever the labels setting says (`scene/nodes/labelView.ts`: `labelHeading`,
-  `isTurned`, `textFacing`, `useLowView`, and `lowView` for a frame callback).
+  `isTurned`, `textFacing`, `useLowView`, and `lowView` for a frame callback). The name of a layer, which lies
+  along an edge of its sheet, goes a quarter round for each side the camera is on (`sideOf`, and `labelSide`
+  for a frame callback).
   The 2D view does neither: there the diagram is exactly what is drawn, and what the flat exports show.
 - Node and edge meshes contain **no interaction logic**. They forward pointer events to
   `interaction` (`src/scene/interaction/index.ts`): `nodePointerDown(e, id)`, `nodePointerEnter(id)`,
@@ -574,7 +579,7 @@ for no frame itself.
 | Double-click empty space | Drop a rounded box there and start typing. |
 | Press while typing a label | Finishes the text and acts as the press it is (select, drag, marquee, double-click to add the next box). |
 | Hover a shape (Select tool) | Four connection dots appear on its sides; the south dot of a shape with its name underneath stands below the name, on the sheet, where a connector leaving southward starts. A shape that stands taller than 32 units (`standsTall` in `scene/interaction/dots.ts`: at its catalogue size a database, a queue and a standing figure; a 3D model or any shape made that tall) has the dots of the sides whose walls face the eye on the sheet at the foot of the wall, where a connector leaves it, and the dots of its far sides at its top (`placeDot` in `scene/interaction/view/dotPlacement.ts`); seen from straight above the foot and the top are one place, so the flat view shows no difference. Drag from a dot to another shape to connect them, or onto the frame, the title or the empty ground of a zone to connect to the zone (a shape that stands in the zone comes first; the zone that the dot's own shape stands in counts as empty space); drop on empty space to choose the shape that goes there: the list of shapes opens beside the place with the keyboard in its search, its first row the same shape again, and the shape that is picked lands there, joined by the connector (Esc makes nothing). With Shift held in the 3D view a press on a dot is the shape's own (`dotPointerDown` in `scene/interaction/controller.ts`): seen from the front the dots stand over a shape's whole face, and Shift is how a shape is carried to another layer. The new shape is brought into view; through a lens (3D, perspective) the view slides over the ground for that and keeps its height and angle. |
-| Cmd/Ctrl + drag a connection dot | Let go on another shape, it makes a loop from the first shape to that one and picks it (`scene/interaction/gestures/homeLoop.ts`; the ghost of the drag is `view/HomeLoopDraft.tsx`). A release on empty space adds a shape like the first there with the loop to it and opens its name (`addCopyWithLoop` in `scene/interaction/create.ts`), and no loop is made that would overlap another (`homeLoopByHand` in `geometry/homeLoopLayout.ts`); the status line says why. In the 3D view the ghost over a shape is what that view draws of the loop (`archedHomeLoop`), and a release that meets no floor of the layer makes nothing and `sayNoSpot` says why. A click on the dot and a plain drag are as without the key. |
+| Cmd/Ctrl + drag a connection dot | Let go on another shape, or on the frame, the title or the empty ground of a zone, it makes a loop from the first shape to that one and picks it (`scene/interaction/gestures/homeLoop.ts`; the ghost of the drag is `view/HomeLoopDraft.tsx`). A zone that the first shape stands in is empty space to the drag. A release on empty space adds a shape like the first there with the loop to it and opens its name (`addCopyWithLoop` in `scene/interaction/create.ts`), and no loop is made that would overlap another (`homeLoopByHand` in `geometry/homeLoopLayout.ts`); the status line says why. In the 3D view the ghost over a shape is what that view draws of the loop (`archedHomeLoop`), and a release that meets no floor of the layer makes nothing and `sayNoSpot` says why. A click on the dot and a plain drag are as without the key. |
 | Connect tool | Drag (or click, then click) from one shape to another. |
 | Shape armed from the rail / a hotkey | A ghost follows the pointer on the active layer; click drops it, opens it for typing and goes back to the Select tool. With Shift held on the click the tool stays armed and the shape does not open for typing (free text and notes do). A shape armed with Shift held on its tile or button, or with `keep` on its spec, stays armed the same way without Shift: every click drops one, until Esc or another tool. Esc cancels. |
 | Selected shape handles | Corner / side handles resize (Shift on a corner keeps the proportions; the corners of a picture and of artwork, which has corners only, keep them unless Shift is held); the round knob just outside its north-east corner rotates; in 3D a vertical arrow lifts it off the layer, an upright capsule with an arrowhead up and one down sets its height and the gizmo moves it along one axis. The 3D controls stand beside the shape, never on it, level with its top face: the arrow and the gizmo 24 px outside the corner of its bounds that is furthest left on screen (the south-west one as the 3D view opens; `gizmoStand` in `scene/handles/crowding.ts`), the height's handle at the corner opposite, the one furthest right (`scene/handles/heightStand.ts`). On a touch screen a finger on a handle leaves the camera listening until it drags; a second finger before that is a pinch and the handle lets go. |
@@ -585,6 +590,7 @@ for no frame itself.
 | Right-click (no drag), or a finger or pen held still | Context menu for what is under the pointer; on the empty stage it has the canvas's own rows (§4.27). Alt+Shift+Enter, Shift+F10 or the keyboard's menu key opens it for what is selected, or for the canvas when nothing is. |
 | Drop or paste an image file | Adds it as an image shape. An SVG file becomes an artwork shape (Alt while dropping: a flat picture). A dropped file that no shape is drawn from, up to 32 MB (2 MB where no server is), becomes a file shape that holds it (§4.8). A dropped picture steps aside to the nearest free spot, so it never covers a shape that is already drawn or the name under one. |
 | Drag the handle on a selected connector's end | Moves that end: to the middle of a shape (attaches automatically) or to a point on its edge, on another shape or on the same one, and onto a zone in the same way; the zone that the shape at its other end stands in counts as empty space (§4.14). |
+| Drag the handle on an end of a picked loop | Moves that end of the loop to another shape or zone: the same loop, in one undo step. Let go anywhere else, the loop stays as it was and a message says why (`src/scene/handles/loopDrags.ts`). |
 | Click or drag, while presenting | Changes nothing in the drawing: the press moves nothing, selects nothing and draws no box (`src/commands/presentPointer.ts`). A right-click goes to the next slide, and the menu comes back when presenting ends. |
 
 **Ghost lines, the connectors.** A connector with one end shown has a pointer target of the second rank
@@ -723,10 +729,11 @@ The flat exports (`src/export/flat/*`, shared by SVG, PDF and PowerPoint):
   on its own, in the SVG too (an `opacity` on the card's path and on the `<image>`, no group round the two),
   so the card shows through the picture as on the stage, in the PDF and in a deck.
 - **Cylinder and standing figure stay upright** however the shape is turned (`standsUpright(kind)` in
-  `flat/build.ts`): `FlatShape.rotation` is 0 for them and the name carries the turn (`FlatLabel.turn`, degrees
-  about the shape's centre). The upright symbol is drawn in the bounds of the turned footprint, where the
-  stage shows the shape (a 240 × 100 can turned a quarter turn is a can 100 wide and 240 deep): for such a
-  shape `FlatShape.width` / `height` are that room (`drawnSize`), and connectors are cut at that symbol.
+  `flat/build.ts`): `FlatShape.rotation` is 0 for them, and their name lies level like every other name: on
+  the body of the can as it is drawn, under the figure. The upright symbol is drawn in the bounds of the
+  turned footprint, where the stage shows the shape (a 240 × 100 can turned a quarter turn is a can 100 wide
+  and 240 deep): for such a shape `FlatShape.width` / `height` are that room (`drawnSize`), and connectors
+  are cut at that symbol.
 - **Pages of a paged export are planned in one place**, `flat/pages.ts` (`planPages`, `planSection`,
   `backPage`), for the deck and the PDF alike: one page when the diagram's usual names come out at 6 pt or
   within a fifth of it; otherwise the whole diagram first (the overview) and then its parts ("<title> (part 1
@@ -1065,6 +1072,9 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   and the click follow that stretch. A new reader asks `archedTrip` or takes the stretch that it is handed, and
   never decides a trip itself. Tests: `scene/homeLoops/trips.test.ts`, `geometry/homeLoopTrips.test.ts`,
   `src/ui/settings/loopArchChoices.test.ts`, and `e2e/home-loop-trips.spec.ts`.
+- **At a zone a loop turns at the frame**: its tip lies `zoneTipDepth` inside the frame (`tipFrom` of
+  `geometry/homeLoopLayout.ts`), so nothing of its line is drawn inside the zone, and by hand no loop runs between
+  a zone and a shape that stands in it (`homeLoopByHand`).
 - **A loop can pass more shapes than its two, and one place bends its line to them: `ringPoint` of
   `geometry/homeLoopLayout.ts`.** The loop is sized among its neighbours as the same ellipse. Its laid entry then
   keeps how wide the ring is at each angle (`bend`): each half goes through the middle of every shape that its
@@ -1075,7 +1085,10 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   passes shapes: one arch from each shape to the next, from outline to outline and from top to top (`archHops`
   of `geometry/homeLoopArch.ts`, over the stretches that `stretchesBetween` of the layout finds by the walk that
   cuts the line on the floor). A hop has the form of the one arch (`archAt`) and heights of its own: it rises by
-  its own length, so more stops make lower hops. The switch between the views turns each hop about the line
+  its own length, so more stops make lower hops. A shape that a loop passes may stand on any layer of its
+  diagram: a hop is held by the higher of the layers of its own two feet, and where the dashed line on the floor
+  is cut at such a shape an upright piece joins the floor to the shape on each side of it. The switch between
+  the views turns each hop about the line
   between its own two feet (`geometry/homeLoopRise.ts`). Tests: `geometry/homeLoopLayout.test.ts`,
   `geometry/homeLoopArch.test.ts`, `scene/homeLoops/drawn.test.ts` and `scene/homeLoops/sheavesSwitch.test.ts`
   (their rows of a loop that passes more shapes than its two), `src/samples/loopsAsTheyWere.test.ts` (every loop
@@ -1598,10 +1611,17 @@ end, which takes it in hand, and a drag.
   callout, the end marks and the card of a wait on a connector among them. Whatever picks, frames or edits asks the
   router (`getRoutes`), which works on the document. `carried.list.test.ts` holds the whole list by name:
   eleven files.
+- **The name of a rotated shape stays level.** A rotation turns the body of a shape, its picture and its
+  outline. Its name reads left to right on the stage, in the 2D view and in 3D: in the middle of the face, inside
+  the north-west corner of a zone, or centred under the lowest point of the shape as it stands, with the usual
+  gap. The room that wraps the name is the room of the shape as it stands (`standingSize`): after a quarter turn
+  its width and its depth have changed places. The SVG, PDF and slides exports ask the same answers
+  (`nameOnStage`, `standingSize`, `standingFaceSpot`) and lay the name level, beside the turned body of its
+  shape. The 3D model export lays the name turned with its shape.
 - **Under a shape that has its name written underneath**, the whole strip from its outline down to the bottom
   of the name (the gap between a picture and its name included) is that shape's south side for an end that is
   dragged or a new connector that is let go there (`findLanding` in `scene/handles/dropTarget.ts`, which the
-  interaction module's connect gesture also asks; the strip is `nameRoom` of `scene/nodes/labelLayout.ts`,
+  interaction module's connect gesture also asks; the strip is `nameOnStage` of `scene/nodes/labelLayout.ts`,
   the one answer for whatever must know where a name under a shape lies): the end attaches to the south
   side level with the pointer (snap to the middle as elsewhere), and its handle runs on the end of the line,
   below the name. Level with the pointer is measured on the level connectors attach at (`edgeAttachY`), which
@@ -1905,7 +1925,11 @@ stage ◀── the diagram's own event stream: document changes (they animate i
   asked is looked for when the tab is first shown (`check`), and again, quietly, for whoever depends on the answer
   without having pressed "Check again" (`lookAgain` in `src/ui/agent/store.ts`): a look is due once what the last
   one found is half a minute old (`LOOK_AGAIN_MS`), or three seconds old where it found no server though the
-  app is in touch with one (`LOOK_LOST_MS`).
+  app is in touch with one (`LOOK_LOST_MS`). A look that the page itself gave up on after four seconds (a browser
+  gives one address six connections, and the app open in many tabs can hold them all) is no answer and never "no
+  server": where a server is expected the chat says "Waiting for Superglass" (`unanswered`), looks again by
+  itself three seconds after each look while the page is seen and at once when its tab is seen again, and is
+  back with no press, while a connection that is refused still reads "not running" at once.
 - **The side panel's width** (`SideEdge` in `src/App.tsx`, `src/app/sidePanelWidth.ts`). The side
   panel has one width whatever tab it shows (296 px, `--panel-w`), so choosing a tab never moves the stage. Its
   left edge is a splitter (`role="separator"`): dragged, or moved with the arrow keys, Home and End, it makes
@@ -2666,6 +2690,18 @@ the command line, the bounds and the contract of each kind in full. The app regi
   two commands are there in Basic as in AI factory: what the app is made of and what a person added is no part
   of the AI factory. Nothing of the dialog or the card is in the first download but what
   mounts them (`ExtensionsDialog.tsx`, `OfferCard.tsx`). One file has the words of both (`words.ts`).
+- **The card of a newer version** (`src/ui/update`) stands in the offer's corner and stands back for it; in
+  the 3D view it stands under the view cube (`CUBE_CORNER` of `src/scene/stage/cubeShown.ts`). The page asks
+  its own server (`GET /api/update`) once after it has loaded and when its line is back, never where no server
+  answered, and once more 90 seconds after the first answer of a page load that says the server has not heard
+  yet (`store.ts`); the question ends after ten seconds, and an answer of more than 4,096 bytes is not read
+  (`answer.ts`). An answer is news only where its newer version is newer than the version that it says runs,
+  as the page reckons it itself (`newer.ts`), and its command is, letter for letter, one of the three that the
+  page writes itself from the package's name and that version (`news.ts`: `npm install -g <package>@<version>`,
+  `npm install <package>@<version>`, `npx <package>@<version> start`); the words of the card follow the
+  command (`words.ts`). The first card of a page load stays as it is until its cross, and under one key the
+  page keeps the version that the cross closed (`skipped.ts`). The card is a chunk of its own
+  (`UpdateCardBody.tsx`); the page installs nothing.
 - **A view as data** (`src/extend/view`: the kind `view`, contract 1). A view's content is a description
   (`ViewContent` in `view/types.ts`) written in closed lists of words (`view/vocabulary.ts`: `VIEW_BLOCKS`,
   `VIEW_ICONS`, `SHAPE_FIELDS`, `VIEW_LIMITS`; of the blocks, the two of `BLOCKS_BUILT` are drawn), and the
@@ -2899,7 +2935,9 @@ Tutorials get a person who is new to the app started, one feature at a time.
   something else; `?tutorial=offer` shows it whatever was remembered, to a script too. At a first run the offer
   waits one page load for the card that says the app is agent native (`src/ui/agentNative`: the pure
   `agentCardDue`, in Basic too, `?agent=native`), which stands in the offer's own frame (`FirstRunCard`): one
-  card a page load. That frame tells the stage while its card stands (`standsAtFirstRun` of
+  card a page load. The card that says a newer version is out comes last in that rule (the pure
+  `updateCardDue` of `src/ui/update/due.ts`): never in a page load that had one of these cards or has the
+  welcome card, that started on the first-run example, or that is a practice session. That frame tells the stage while its card stands (`standsAtFirstRun` of
   `src/scene/stage/freeNow.ts`), so the stage of Basic is framed clear of it too. The commands are of the Help
   group (`commands.ts`): `help.tutorials` opens the list, `help.learnView` starts the first tutorial about the open
   view that is not finished, and each tutorial has a command of its own (section 6). All of it is loaded when a
@@ -3936,7 +3974,7 @@ factory it also ends the keeping of `select.add`: the shapes stay selected, and 
 last) · `insert.connectTo` ("Connect this shape to…": a connector from the one selected shape to another,
 chosen by its name; no key; in Basic as in AI factory; §4.18) · `insert.homeLoop` Alt+Shift+L ("Add a loop": with
 two shapes selected a loop from the first selected to the second, with one a loop to a shape chosen by its name;
-the right-click menu of exactly two shapes has it as a row)
+a zone counts as a shape; the right-click menu of exactly two selected has it as a row)
 · `shape.putIn` Alt+I ("Put in…": a zone of a kind
 that fits is drawn round the selected shapes, which stay on the drawing; AI factory alone, `src/ui/putIn`)
 Insert a block… (`insert.block`, no chord; Insert, Connected shape, the last row): a part of a factory lands at the

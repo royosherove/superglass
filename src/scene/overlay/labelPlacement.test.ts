@@ -52,14 +52,8 @@ describe('label placement', () => {
     expect(p.inView).toBe(true)
   })
 
-  it('in the 2D view takes on the rotation of the shape', () => {
-    expect(placeLabel(face(30), topDown(1), BOX)!.angle).toBeCloseTo(30)
-    expect(placeLabel(face(-90), topDown(1), BOX)!.angle).toBeCloseTo(-90)
-  })
-
-  it('is never upside down', () => {
-    expect(Math.abs(placeLabel(face(180), topDown(1), BOX)!.angle)).toBeCloseTo(0)
-    expect(placeLabel(face(150), topDown(1), BOX)!.angle).toBeCloseTo(-30)
+  it('in the 2D view stays level on a rotated shape', () => {
+    for (const rotation of [30, -90, 150, 180]) expect(Math.abs(placeLabel(face(rotation), topDown(1), BOX)!.angle)).toBeCloseTo(0)
   })
 
   it('stays upright and at full scale when the label is seen at a slant', () => {
@@ -92,14 +86,13 @@ describe('label placement', () => {
     expect(p.y).toBeCloseTo(anchor.y + (50 - 10) / 2)
   })
 
-  it('keeps a caption under its shape as the shape turns', () => {
+  it('keeps a caption under its shape as the shape turns: level, and growing down the screen', () => {
     const frame = frameOf('person', { rotation: 90 })
     const anchor = topDown(1)(frame.anchor)!
     const p = placeLabel(frame, topDown(1), { width: 140, height: 20, padX: 0, padY: 0 })!
-    // Turned a quarter, "below" the shape is to its left on screen: the block grows that way.
-    expect(p.x).toBeCloseTo(anchor.x - 10)
-    expect(p.y).toBeCloseTo(anchor.y)
-    expect(p.angle).toBeCloseTo(90)
+    expect(p.x).toBeCloseTo(anchor.x)
+    expect(p.y).toBeCloseTo(anchor.y + 10)
+    expect(Math.abs(p.angle)).toBeCloseTo(0)
   })
 
   it('places a floating label by pixels from its anchor, bottom edge of the text on it', () => {

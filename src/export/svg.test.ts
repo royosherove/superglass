@@ -7,9 +7,10 @@ import type { ArchDocument } from '../model/types'
 import { loadSample } from '../samples'
 import { useDoc } from '../store/docStore'
 import { chooseZoneWalls, resetZoneWalls } from '../ui/settings/zoneWallChoices'
-import { buildFlatDiagram } from './flat/build'
+import { nameOnStage } from '../scene/nodes/labelLayout'
+import { buildFlatDiagram, standsUpright } from './flat/build'
 import { artPictureKey } from './flat/pictures'
-import { artworkDocument, nestedDocument, ROBOT_ART } from './flat/testDiagrams'
+import { artworkDocument, nestedDocument, ROBOT_ART, TURNS, turnedDocument } from './flat/testDiagrams'
 import { loadSvgFonts, renderFlatSvg, renderSvg } from './svg'
 import { LINE_HEIGHT } from './text'
 
@@ -107,7 +108,7 @@ describe.each(['tiny', 'kitchen'])('renderSvg(%s)', (id) => {
       expect(g?.getAttribute('data-kind')).toBe(node.kind)
       expect(g?.querySelectorAll('path').length, node.kind).toBe(PATHS[node.kind])
       expect(g?.getAttribute('transform')).toContain(`translate(${node.position.x} ${node.position.z})`)
-      if (node.rotation) expect(g?.getAttribute('transform')).toContain(`rotate(${node.rotation})`)
+      if (node.rotation) expect(g?.querySelector('path')?.parentElement?.getAttribute('transform')).toBe(`rotate(${node.rotation})`)
     }
     const expected = nodes.reduce((sum, n) => sum + PATHS[n.kind], 0)
     expect(doc.querySelectorAll('g[data-kind] path').length).toBe(expected)
@@ -287,7 +288,7 @@ describe('renderSvg details', () => {
     expect([...(empty?.children ?? [])].map((c) => [c.nodeName, c.getAttribute('opacity')])).toEqual([['path', null]])
   })
 
-  it('keeps a turned can and a turned standing figure upright, and turns their names', () => {
+  it('keeps a turned can and a turned standing figure upright, with their names level', () => {
     for (const kind of ['cylinder', 'actor'] as const) {
       const doc = single({ kind, label: 'Turned', rotation: 45, x: 100, z: 50 })
       const group = parse(renderSvg(doc).svg).querySelector('g[data-kind]')
@@ -298,9 +299,8 @@ describe('renderSvg details', () => {
       expect([...(group?.querySelectorAll(':scope > path') ?? [])].map((p) => p.getAttribute('d')), kind).toEqual(
         [...(straight?.querySelectorAll(':scope > path') ?? [])].map((p) => p.getAttribute('d')),
       )
-      // … and the name alone is turned, about the shape's centre
-      const name = group?.querySelector('text')
-      expect(name?.parentElement?.getAttribute('transform'), kind).toBe('rotate(45)')
+      // … and the name is written level beside it, as it is when the shape is not turned
+      expect(group?.querySelector('text')?.parentElement, kind).toBe(group)
       expect(straight?.querySelector('text')?.parentElement, kind).toBe(straight)
     }
     // a can that is longer than deep stands in the room its turned shape takes on the stage: after a quarter
@@ -310,9 +310,10 @@ describe('renderSvg details', () => {
     const deep = renderSvg(single({ kind: 'cylinder', label: 'Long', size: { width: 100, depth: 240 }, style: { strokeWidth: 0 } }))
     expect(paths(long.svg)).toEqual(paths(deep.svg))
     expect([long.width, long.height]).toEqual([180, 320])
-    // any other kind turns as a whole
+    // any other kind turns what is drawn of it in a group of its own, and its name stays level beside that group
     const box = parse(renderSvg(single({ kind: 'box', label: 'Turned', rotation: 45, x: 100, z: 50 })).svg).querySelector('g[data-kind]')
-    expect(box?.getAttribute('transform')).toBe('translate(100 50) rotate(45)')
+    expect(box?.getAttribute('transform')).toBe('translate(100 50)')
+    expect(box?.querySelector('path')?.parentElement?.getAttribute('transform')).toBe('rotate(45)')
     expect(box?.querySelector('text')?.parentElement).toBe(box)
   })
 
@@ -489,7 +490,11 @@ describe('shapes made of artwork', () => {
     return found
   }
   /** The group that scales the artwork to the shape: the first thing in the shape's own group. */
-  const artwork = (id: string) => group(id).firstElementChild as Element
+  /** The group of the artwork: the first thing drawn of the shape, inside the group that turns a rotated shape. */
+  const artwork = (id: string) => {
+    const first = group(id).firstElementChild as Element
+    return (first.getAttribute('transform')?.startsWith('rotate') ? first.firstElementChild : first) as Element
+  }
   const robot = parseArtwork(ROBOT_ART).artwork!
 
   it('draws the artwork’s own elements, back to front, scaled to the shape', () => {
@@ -528,7 +533,8 @@ describe('shapes made of artwork', () => {
   })
 
   it('places and turns the artwork with its shape, fitted and never stretched', () => {
-    expect(group('turned').getAttribute('transform')).toBe('translate(260 0) rotate(30)')
+    expect(group('turned').getAttribute('transform')).toBe('translate(260 0)')
+    expect(artwork('turned').parentElement?.getAttribute('transform')).toBe('rotate(30)')
     // 96 wide artwork on a shape 144 wide and 96 deep: drawn at its own size, in the middle
     expect(artwork('turned').getAttribute('transform')).toBe('translate(-48 -48) scale(1)')
     expect(group('tile').getAttribute('transform')).toBe('translate(0 240)')
@@ -743,5 +749,37 @@ describe('connector ends put somewhere along a side', () => {
     const [plain] = paths('ac')
     const last = plain.match(/(-?[\d.]+) (-?[\d.]+)$/)!.slice(1).map(Number)
     expect(near({ x: last[0], y: last[1] }, ac[ac.length - 1])).toBeLessThan(0.05)
+  })
+})
+
+describe('the name of a rotated shape', () => {
+  it.each(TURNS)('is written level at %i degrees: its text stands under no rotate, and what is drawn of the shape turns as before', (rotation) => {
+    const doc = turnedDocument(rotation)
+    const svg = parse(renderSvg(doc).svg)
+    for (const node of Object.values(doc.nodes)) {
+      const group = svg.querySelector(`g[data-id="${node.id}"]`)!
+      expect(group.getAttribute('transform'), node.id).toBe(`translate(${node.position.x} ${node.position.z})`)
+      const words = [...group.querySelectorAll('text')]
+      expect(words.map((text) => text.textContent).join('').replaceAll(' ', ''), node.id).toBe(node.label.replaceAll(' ', ''))
+      for (const text of words) expect(text.closest('g[transform*="rotate"]'), node.id).toBeNull()
+      const turn = standsUpright(node.kind) ? undefined : `rotate(${rotation})`
+      for (const piece of group.querySelectorAll('path, image, rect, circle')) expect(piece.closest('g[transform*="rotate"]')?.getAttribute('transform'), node.id).toBe(turn)
+    }
+  })
+
+  it.each(TURNS)('under a shape turned by %i degrees begins where the stage begins it, centred under the middle of the shape', (rotation) => {
+    const doc = turnedDocument(rotation)
+    const svg = parse(renderSvg(doc).svg)
+    for (const id of ['image', 'art', 'actor']) {
+      const node = doc.nodes[id]
+      const first = svg.querySelector(`g[data-id="${id}"] text tspan`)!
+      const { top } = nameOnStage(node)!
+      expect(first.parentElement?.getAttribute('text-anchor'), id).toBe('middle')
+      expect(Number(first.getAttribute('x')), id).toBe(0)
+      // the first line of the name stands in the first line's room under that top
+      const baseline = Number(first.getAttribute('y'))
+      expect(baseline, id).toBeGreaterThan(top)
+      expect(baseline, id).toBeLessThan(top + node.style.fontSize * LINE_HEIGHT)
+    }
   })
 })

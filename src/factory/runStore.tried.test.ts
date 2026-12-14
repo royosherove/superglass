@@ -1220,7 +1220,7 @@ describe('what was tried (useRun.tried)', () => {
       expect(laid).not.toBe(before)
       expect(stageGapsOf(laid)[upper]).toBe(gap)
       expect(sameDrawing(laid, before)).toBe(true)
-      useDoc.setState({ doc: laid })
+      useDoc.getState().setLayerGap(upper, gap)
       moment()
       idle()
     }

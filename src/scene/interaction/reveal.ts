@@ -1,6 +1,6 @@
-import { footprintCorners, nodeBaseY, rotateLocal } from '../../model/geometry'
+import { footprintCorners, nodeBaseY } from '../../model/geometry'
 import type { ArchDocument, ID, NodeItem, Vec2, Vec3 } from '../../model/types'
-import { nameRoom } from '../nodes/labelLayout'
+import { nameOnStage } from '../nodes/labelLayout'
 import { standingHeight } from './footprint'
 import type { ScreenPoint } from './marquee'
 
@@ -47,13 +47,8 @@ function boxCorners(doc: ArchDocument, node: NodeItem): Vec3[] {
     corners.push({ x: c.x, y: base, z: c.z })
     if (top > base) corners.push({ x: c.x, y: top, z: c.z })
   }
-  const name = nameRoom(node)
-  if (name) {
-    for (const x of [-name.halfWidth, name.halfWidth]) {
-      const turned = rotateLocal(node, x, name.bottom)
-      corners.push({ x: node.position.x + turned.x, y: base, z: node.position.z + turned.z })
-    }
-  }
+  // The two ends of the bottom of the name: the shape itself holds the rest.
+  for (const corner of nameOnStage(node)?.corners.slice(2) ?? []) corners.push({ x: corner.x, y: base, z: corner.z })
   return corners
 }
 

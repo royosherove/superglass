@@ -8,7 +8,7 @@ import { LIMITS } from '../model/validate'
 import { quickestOf } from '../testing/time'
 import { archHeights, archPoints, archSpan } from './homeLoopArch'
 import type { LoopTrip } from './homeLoopArch'
-import { crowdedHomeLoops, HOME_LOOP_DRAFT, HOME_LOOP_RULES, homeLoopByHand, homeLoopCrossings, layoutHomeLoops, ringPoint, ringRun, shownSpans, stretchesBetween, wayBackOutside, wayOutOutside } from './homeLoopLayout'
+import { crowdedHomeLoops, HOME_LOOP_DRAFT, HOME_LOOP_RULES, homeLoopByHand, homeLoopCrossings, homeLoopEndByHand, layoutHomeLoops, ringPoint, ringRun, shownSpans, stretchesBetween, wayBackOutside, wayOutOutside } from './homeLoopLayout'
 import type { HomeLoopSpan, LaidHomeLoop } from './homeLoopLayout'
 import { nodeFootprint, outlineExit, pointInOutline } from './outline'
 import { risingWayBack } from './homeLoopRise'
@@ -1026,5 +1026,281 @@ describe('a loop that passes more shapes than its two', () => {
     expect(stretchesBetween(one, doc.nodes.h, doc.nodes.e, false)).toHaveLength(2)
     // A loop of two has one stretch a trip, between its two shapes.
     expect([true, false].map((wayOut) => stretchesBetween(plain, doc.nodes.h, doc.nodes.e, wayOut).map(({ leaves, lands }) => [leaves.id, lands.id]))).toEqual([[['h', 'e']], [['e', 'h']]])
+  })
+})
+
+describe('a loop at a zone turns at the frame of the zone', () => {
+  const ZONE: Placed = { id: 'z', x: 0, z: 0, width: 440, depth: 300, kind: 'zone' }
+  const BOX = { id: 'h', width: 160, depth: 80 }
+  /** A box whose near side is this far east of the frame of a zone that is this wide. */
+  const east = (gap: number, width = 440): Placed => ({ ...BOX, x: width / 2 + gap + 80, z: 0 })
+  const NORTH: Placed = { ...BOX, x: 0, z: -(150 + 70 + 40) }
+  const OFF_CORNER: Placed = { ...BOX, x: 220 + 70 + 80, z: -(150 + 70 + 40) }
+  const SECOND_ZONE: Placed = { ...ZONE, id: 'h', x: 220 + 200 + 220 }
+  const opposite = ({ x, z }: Vec2): Vec2 => ({ x: -x, z: -z })
+  const everyShape = (doc: ArchDocument) => new Set(Object.keys(doc.nodes))
+
+  /** How far inside the outline of a shape a tip lies, on the line that leaves the shape's middle this way. */
+  const under = (shape: NodeItem, tip: Vec2, toward: Vec2): number => {
+    const way = unrotateLocal(shape, toward.x, toward.z)
+    const exit = outlineExit(nodeFootprint(shape), way.x, way.z)
+    const [dx, dz] = [tip.x - shape.position.x, tip.z - shape.position.z]
+    // The tip is on that line: nothing of it lies beside the line.
+    expect(dx * toward.z - dz * toward.x).toBeCloseTo(0, 6)
+    return Math.hypot(exit.x, exit.z) - (dx * toward.x + dz * toward.z)
+  }
+  /** How far outside the frame of a zone a point lies; under nought it lies inside. */
+  const outsideFrame = (zone: NodeItem, point: Vec2): number => {
+    const { x, z } = unrotateLocal(zone, point.x - zone.position.x, point.z - zone.position.z)
+    return Math.max(Math.abs(x) - zone.size.width / 2, Math.abs(z) - zone.size.depth / 2)
+  }
+  /** Points of everything that is drawn of a loop on the floor, forty a stretch. */
+  const drawnPoints = (laid: LaidHomeLoop, home: NodeItem, end: NodeItem): Vec2[] => {
+    const { wayOut, wayBack } = shownSpans(laid, home, end)
+    return [...wayOut, ...wayBack].flatMap(({ from, to }) => Array.from({ length: 41 }, (_, at) => ringPoint(laid, from + ((to - from) * at) / 40)))
+  }
+  const headsOf = (doc: ArchDocument, laid: LaidHomeLoop) => drawnHomeLoop(laid, doc.nodes[laid.home], doc.nodes[laid.end], '#41e0ff', '#0b1020', 0).heads
+  /** The loop from a shape to the zone: its tip at the zone lies inside the frame by the measure, and no point that is drawn lies inside the frame. */
+  const turnsAtTheFrame = (doc: ArchDocument): LaidHomeLoop => {
+    const laid = laidTo(doc, 'z')
+    expect(laid.unseen).toBe(false)
+    expect(under(doc.nodes.z, laid.endTip, opposite(laid.along))).toBeCloseTo(HOME_LOOP_RULES.zoneTipDepth, 6)
+    const points = drawnPoints(laid, doc.nodes.h, doc.nodes.z)
+    expect(points.length).toBeGreaterThan(0)
+    expect(Math.min(...points.map((point) => outsideFrame(doc.nodes.z, point)))).toBeGreaterThan(-1e-3)
+    return laid
+  }
+
+  it.each([
+    ['a box 40 east of it', east(40)],
+    ['a box 70 east of it', east(70)],
+    ['a box 160 east of it', east(160)],
+    ['a box 400 east of it', east(400)],
+    ['a box 70 north of it', NORTH],
+    ['a box off its corner', OFF_CORNER],
+    ['a second zone 200 east of it', SECOND_ZONE],
+  ])('the usual zone and %s: the tip lies just inside the frame, on the line between the two middles, nothing is drawn inside the frame, and each half has its arrowhead', (_name, other) => {
+    const doc = drawing([other, ZONE])
+    expect(headsOf(doc, turnsAtTheFrame(doc))).toHaveLength(2)
+  })
+
+  it('however large the zone is, the tip lies as far inside its frame, and each half has its arrowhead', () => {
+    const large: Placed = { ...ZONE, width: 2000, depth: 1200 }
+    for (const gap of [70, 160, 400]) {
+      const doc = drawing([east(gap, 2000), large])
+      expect(headsOf(doc, turnsAtTheFrame(doc))).toHaveLength(2)
+    }
+  })
+
+  it('between two zones both tips lie at their frames', () => {
+    const doc = drawing([SECOND_ZONE, ZONE])
+    const laid = turnsAtTheFrame(doc)
+    expect(under(doc.nodes.h, laid.homeTip, laid.along)).toBeCloseTo(HOME_LOOP_RULES.zoneTipDepth, 6)
+    expect(Math.min(...drawnPoints(laid, doc.nodes.h, doc.nodes.z).map((point) => outsideFrame(doc.nodes.h, point)))).toBeGreaterThan(-1e-3)
+  })
+
+  it('the zone as the home and the zone as the end mirror each other', () => {
+    const to = laidTo(drawing([OFF_CORNER, ZONE]), 'z')
+    const from = layoutHomeLoops(drawingOf([ZONE, OFF_CORNER], [['z', 'h']])).get('z>h') as LaidHomeLoop
+    near(from.homeTip, to.endTip.x, to.endTip.z)
+    near(from.endTip, to.homeTip.x, to.homeTip.z)
+    expect([from.rx, from.ry]).toEqual([expect.closeTo(to.rx, 6), expect.closeTo(to.ry, 6)])
+  })
+
+  it('a zone that is turned takes its real outline', () => {
+    turnsAtTheFrame(drawing([{ ...BOX, x: 520, z: 180 }, { ...ZONE, rotation: 30 }]))
+  })
+
+  it('a zone that is moved or resized lays its own loops anew at its new frame, and a loop of other shapes is the very entry it was', () => {
+    const doc = drawingOf([east(160), ZONE, { id: 'a', x: 0, z: 600 }, { id: 'b', x: 400, z: 600 }], [['h', 'z'], ['a', 'b']])
+    const before = layoutHomeLoops(doc)
+    const resized = { ...doc, nodes: { ...doc.nodes, z: { ...doc.nodes.z, size: { ...doc.nodes.z.size, width: 300 } } } }
+    for (const next of [movedTo(doc, 'z', -200, -100), resized]) {
+      const laid = layoutHomeLoops(next)
+      expect(laid.get('a>b')).toBe(before.get('a>b'))
+      expect(laid.get('h>z')).not.toBe(before.get('h>z'))
+      turnsAtTheFrame(next)
+    }
+  })
+
+  it('the tip under a shape that is no zone lies where it lay', () => {
+    const doc = drawing([east(160), ZONE])
+    expect(under(doc.nodes.h, laidTo(doc, 'z').homeTip, laidTo(doc, 'z').along)).toBeCloseTo((1 - HOME_LOOP_RULES.tipInset) * 80, 6)
+  })
+
+  it('every number is finite where a shape stands in its zone or on its frame, a zone lies in a zone or on one, has no size or a place that is no number; such a loop may be unseen', () => {
+    const others: Placed[] = [
+      { ...BOX, x: 50, z: 20 },
+      { ...BOX, x: 220, z: 0 },
+      { ...BOX, x: 300, z: 0 },
+      { id: 'h', kind: 'zone', x: 60, z: 10, width: 200, depth: 100 },
+      { ...ZONE, id: 'h', x: 0.5 },
+      { ...ZONE, id: 'h', x: 300 },
+      { id: 'h', kind: 'zone', x: 600, z: 0, width: 0, depth: 0 },
+      { id: 'h', kind: 'zone', x: Number.NaN, z: 0, width: 300, depth: 200 },
+    ]
+    for (const other of others) {
+      for (const doc of [drawing([other, ZONE]), drawingOf([ZONE, other], [['z', 'h']])]) {
+        const [laid] = layoutHomeLoops(doc).values()
+        expect(numbersOf(laid).every(Number.isFinite)).toBe(true)
+        const points = drawnPoints(laid, doc.nodes[laid.home], doc.nodes[laid.end])
+        expect(points.flatMap(({ x, z }) => [x, z]).every(Number.isFinite)).toBe(true)
+        expect(drawnHomeLoop(laid, doc.nodes[laid.home], doc.nodes[laid.end], '#41e0ff', '#0b1020', 0).segments.flatMap(({ x, y, z }) => [x, y, z]).every(Number.isFinite)).toBe(true)
+      }
+    }
+  })
+
+  it('nothing is drawn of a loop between a zone and a shape that stands in it', () => {
+    const doc = drawing([{ ...BOX, x: 50, z: 20 }, ZONE])
+    expect(shownSpans(laidTo(doc, 'z'), doc.nodes.h, doc.nodes.z)).toEqual({ wayOut: [], wayBack: [] })
+  })
+
+  it('a loop that passes a third shape and ends on a zone holds finite numbers', () => {
+    const doc = passing(drawingOf([east(400), ZONE, { id: 'm', x: 420, z: -60 }], [['h', 'z']]), 'h>z', 'h', ['m'])
+    const laid = laidTo(doc, 'z')
+    expect(numbersOf(laid).every(Number.isFinite)).toBe(true)
+    const { wayOut, wayBack } = shownSpans(laid, doc.nodes.h, doc.nodes.z)
+    expect([...wayOut, ...wayBack].flatMap(({ from, to }) => [from, to, ...Object.values(ringPoint(laid, from)), ...Object.values(ringPoint(laid, to))]).every(Number.isFinite)).toBe(true)
+  })
+
+  it('in the 3D view the arch of either trip stands on finite numbers and ends at the frame', () => {
+    const doc = drawing([east(160), ZONE])
+    const laid = laidTo(doc, 'z')
+    for (const trip of ['wayOut', 'wayBack'] as const satisfies readonly LoopTrip[]) {
+      const arch = archPoints(laid, doc.nodes.h, doc.nodes.z, archHeights(doc, laid), Math.PI / 48, trip)
+      expect(arch.flatMap(({ x, y, z }) => [x, y, z]).every(Number.isFinite)).toBe(true)
+      const foot = trip === 'wayOut' ? arch[arch.length - 1] : arch[0]
+      expect(Math.abs(outsideFrame(doc.nodes.z, foot))).toBeLessThan(HOME_LOOP_RULES.zoneTipDepth)
+    }
+  })
+
+  it('a zone and a shape that stands in it get no loop by hand, whichever is the home, nor a zone and a zone that lies in it; an agent or a file may still lay one', () => {
+    const doc = drawingOf(
+      [
+        ZONE,
+        { id: 'in', x: 120, z: 60, width: 100, depth: 60 },
+        { id: 'inner', kind: 'zone', x: -80, z: 0, width: 200, depth: 160 },
+        { id: 'deep', x: -80, z: 0, width: 80, depth: 50 },
+        { id: 'out', x: 600, z: 0 },
+        { id: 'over', x: 0, z: 0, layer: 'upper' },
+      ],
+      [],
+    )
+    const shown = everyShape(doc)
+    for (const [home, end] of [['z', 'in'], ['in', 'z'], ['z', 'inner'], ['inner', 'z'], ['z', 'deep'], ['deep', 'inner']]) expect(homeLoopByHand(doc, home, end, shown)).toEqual({ why: 'inside' })
+    // A shape outside the zone, a shape of another layer that lies over it, and two that stand in one zone: none is in the other.
+    for (const [home, end] of [['out', 'z'], ['z', 'out'], ['over', 'z'], ['in', 'deep'], ['in', 'inner']]) expect(homeLoopByHand(doc, home, end, shown).why).not.toBe('inside')
+    expect(homeLoopByHand(doc, 'out', 'z', shown).why).toBe(null)
+    expect(layoutHomeLoops(drawingOf([ZONE, { id: 'in', x: 120, z: 60, width: 100, depth: 60 }], [['z', 'in']])).get('z>in')).toBeDefined()
+  })
+
+  it('a loop that the two have already is said before the zone is asked what it holds', () => {
+    const doc = drawingOf([ZONE, { id: 'in', x: 120, z: 60, width: 100, depth: 60 }], [['z', 'in']])
+    expect(homeLoopByHand(doc, 'z', 'in', everyShape(doc))).toEqual({ why: 'taken' })
+  })
+})
+
+describe('whether a hand may move an end of a loop to another shape', () => {
+  const all = (doc: ArchDocument): ReadonlySet<string> => new Set(Object.keys(doc.nodes))
+  const EAST: Placed = { id: 'e', x: 400, z: 0 }
+  /** Five degrees from `EAST` as the home sees them: two loops there cannot both be thin enough. */
+  const BESIDE_EAST: Placed = { id: 'b', x: 398.5, z: 34.9 }
+  const SOUTH: Placed = { id: 's', x: 0, z: 300 }
+  const WEST: Placed = { id: 'w', x: -400, z: 0 }
+  /** The loop of a drawing that has one loop alone from `home` to `end`, as the layout lays it there. */
+  const laidAlone = (shapes: Placed[], home: string, end: string): number[] => numbersOf(layoutHomeLoops(drawingOf(shapes, [[home, end]])).get(`${home}>${end}`) as LaidHomeLoop)
+
+  it('an end moved to a free shape is answered with the loop as it will lie: laid moved, never a second time beside itself', () => {
+    const doc = drawingOf([HOME, EAST, SOUTH], [['h', 'e']])
+    const end = homeLoopEndByHand(doc, 'h>e', 'end', 's', all(doc))
+    if (end.why !== null) throw new Error(end.why)
+    expect([end.laid.id, end.laid.home, end.laid.end, end.laid.crowded]).toEqual(['h>e', 'h', 's', false])
+    expect(numbersOf(end.laid)).toEqual(laidAlone([HOME, EAST, SOUTH], 'h', 's'))
+    const start = homeLoopEndByHand(doc, 'h>e', 'home', 's', all(doc))
+    if (start.why !== null) throw new Error(start.why)
+    expect([start.laid.id, start.laid.home, start.laid.end, start.laid.crowded]).toEqual(['h>e', 's', 'e', false])
+    expect(numbersOf(start.laid)).toEqual(laidAlone([HOME, EAST, SOUTH], 's', 'e'))
+  })
+
+  it('back on the shape that the end is on, the answer is the loop as it lies', () => {
+    const doc = drawingOf([HOME, EAST, SOUTH], [['h', 'e']])
+    expect(homeLoopEndByHand(doc, 'h>e', 'end', 'e', all(doc))).toEqual({ why: null, laid: layoutHomeLoops(doc).get('h>e') })
+    expect(homeLoopEndByHand(doc, 'h>e', 'home', 'h', all(doc))).toEqual({ why: null, laid: layoutHomeLoops(doc).get('h>e') })
+  })
+
+  it('the shape that has the other end of the loop takes neither end, and that is said before anything else', () => {
+    const doc = drawingOf([HOME, EAST], [['h', 'e'], ['e', 'h']])
+    expect(homeLoopEndByHand(doc, 'h>e', 'end', 'h', all(doc))).toEqual({ why: 'otherEnd' })
+    expect(homeLoopEndByHand(doc, 'h>e', 'home', 'e', all(doc))).toEqual({ why: 'otherEnd' })
+  })
+
+  it('a pair that has its loop in that direction takes no second, and a loop the other way round is no bar', () => {
+    const doc = drawingOf([HOME, EAST, SOUTH, WEST], [['h', 'e'], ['h', 's'], ['w', 'h']])
+    expect(homeLoopEndByHand(doc, 'h>e', 'end', 's', all(doc))).toEqual({ why: 'taken' })
+    expect(homeLoopEndByHand(doc, 'h>e', 'end', 'w', all(doc)).why).toBe(null)
+  })
+
+  it('a moved loop is never one too many: at the most loops that a diagram keeps an end still moves', () => {
+    const ends: Placed[] = Array.from({ length: LIMITS.loops }, (_, at) => ({ id: `e${at}`, x: 400 + at, z: 0 }))
+    const doc = drawingOf([HOME, { id: 'far', x: 0, z: -5000 }, ...ends], ends.map((end) => ['h', end.id] as const))
+    expect(homeLoopEndByHand(doc, 'h>e0', 'home', 'far', all(doc)).why).not.toBe('full')
+    expect(homeLoopByHand(doc, 'far', 'h', all(doc))).toEqual({ why: 'full' })
+  })
+
+  it('a shape that lies on the other end, one that is not shown and one that is not there take no end', () => {
+    const doc = drawingOf([HOME, EAST, { id: 'on', x: 10, z: 5 }, SOUTH], [['h', 'e']])
+    expect(homeLoopEndByHand(doc, 'h>e', 'end', 'on', all(doc))).toEqual({ why: 'onEachOther' })
+    expect(homeLoopEndByHand(doc, 'h>e', 'end', 's', new Set(['h', 'e']))).toEqual({ why: 'onEachOther' })
+    expect(homeLoopEndByHand(doc, 'h>e', 'end', 'nowhere', all(doc))).toEqual({ why: 'onEachOther' })
+    expect(homeLoopEndByHand(doc, 'no loop', 'end', 's', all(doc))).toEqual({ why: 'onEachOther' })
+  })
+
+  it('a zone takes no end of a loop from a shape that stands in it, and a shape in a zone none from the zone', () => {
+    const doc = drawingOf([{ id: 'zone', x: 0, z: 0, width: 600, depth: 400, kind: 'zone' }, { id: 'in', x: 100, z: 50 }, { id: 'out', x: 900, z: 0 }], [['in', 'out'], ['zone', 'out']])
+    expect(homeLoopEndByHand(doc, 'in>out', 'end', 'zone', all(doc))).toEqual({ why: 'inside' })
+    expect(homeLoopEndByHand(doc, 'zone>out', 'end', 'in', all(doc))).toEqual({ why: 'inside' })
+  })
+
+  it('a moved loop that would overlap another is refused: one that takes the room of a loop that had it', () => {
+    const doc = drawingOf([HOME, EAST, BESIDE_EAST, SOUTH], [['h', 'e'], ['h', 's']])
+    expect(crowdedHomeLoops(layoutHomeLoops(doc)).size).toBe(0)
+    expect(homeLoopEndByHand(doc, 'h>s', 'end', 'b', all(doc))).toEqual({ why: 'noRoom' })
+  })
+
+  it('a loop that had no room before bars nothing: an end that leaves it moves, and so does an end elsewhere', () => {
+    const doc = drawingOf([HOME, EAST, BESIDE_EAST, SOUTH, WEST], [['h', 'e'], ['h', 'b'], ['h', 's']])
+    const before = crowdedHomeLoops(layoutHomeLoops(doc))
+    expect([...before].sort()).toEqual(['h>b', 'h>e'])
+    expect(homeLoopEndByHand(doc, 'h>s', 'end', 'w', all(doc)).why).toBe(null)
+    expect(homeLoopEndByHand(doc, 'h>b', 'end', 'w', all(doc)).why).toBe(null)
+    // Handed the loops that had no room, it answers the same.
+    expect(homeLoopEndByHand(doc, 'h>s', 'end', 'w', all(doc), before)).toEqual(homeLoopEndByHand(doc, 'h>s', 'end', 'w', all(doc)))
+  })
+
+  it('a loop that had no room where it lay is still refused where it would have none', () => {
+    // Two loops to the east without room and two shapes five degrees apart in the south, one with a loop: the moved loop would overlap that one.
+    const BESIDE_SOUTH: Placed = { id: 'bs', x: 34.9, z: 298.5 }
+    const doc = drawingOf([HOME, EAST, BESIDE_EAST, SOUTH, BESIDE_SOUTH], [['h', 'e'], ['h', 'b'], ['h', 's']])
+    expect(homeLoopEndByHand(doc, 'h>b', 'end', 'bs', all(doc))).toEqual({ why: 'noRoom' })
+  })
+
+  it('a loop that passes a shape runs to that shape and passes it no longer; moved on elsewhere it still goes through it', () => {
+    const doc = passing(drawingOf([HOME, EAST, { id: 'm', x: 200, z: -140 }, { id: 'f', x: 800, z: 0 }], [['h', 'e']]), 'h>e', 'h', ['m'])
+    expect(layoutHomeLoops(doc).get('h>e')?.bend?.out.map((shape) => shape.id)).toEqual(['m'])
+    const onto = homeLoopEndByHand(doc, 'h>e', 'end', 'm', all(doc))
+    if (onto.why !== null) throw new Error(onto.why)
+    expect([onto.laid.end, onto.laid.bend]).toEqual(['m', undefined])
+    const past = homeLoopEndByHand(doc, 'h>e', 'end', 'f', all(doc))
+    if (past.why !== null) throw new Error(past.why)
+    expect([past.laid.end, past.laid.bend?.out.map((shape) => shape.id)]).toEqual(['f', ['m']])
+  })
+
+  it('every number of the answer is finite, for a shape at the place of the other end and for a place that is no number', () => {
+    for (const [x, z] of [[0, 0], [Number.NaN, 0], [Number.POSITIVE_INFINITY, 40]]) {
+      const doc = drawingOf([HOME, EAST, { id: 'odd', x, z }], [['h', 'e']])
+      const answer = homeLoopEndByHand(doc, 'h>e', 'end', 'odd', all(doc))
+      if (answer.why === null) expect(numbersOf(answer.laid).every(Number.isFinite)).toBe(true)
+      else expect(answer.why).toBe('onEachOther')
+    }
   })
 })

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { layoutHomeLoops } from '../geometry/homeLoopLayout'
 import { createNode } from '../model/defaults'
+import { subDiagramsOf, trailOf } from '../model/diagrams'
 import { HOME_LOOP_COLORS, homeLoopsOf } from '../model/homeLoop'
 import { withManyHomeLoops } from '../model/testing/homeLoops'
 import { LIMITS, parseDocument, serializeDocument } from '../model/validate'
@@ -194,5 +195,54 @@ describe('the four actions of a loop', () => {
     expect(steps()).toBe(1)
     s().undo()
     expect(held()).toEqual(['h_east', 'h_north', 'h_southwest'])
+  })
+})
+
+describe('an end of a loop that is moved to another shape', () => {
+  beforeEach(() => s().setDocument(homeLoops()))
+  const steps = () => s().past.length
+
+  it('a new end alone and a new home alone are each one step, and Undo gives the document of before to the number', () => {
+    for (const patch of [{ end: 'n_free' }, { home: 'n_free' }]) {
+      const doc = homeLoops()
+      doc.nodes.n_free = createNode({ id: 'n_free', layerId: doc.layers[0].id, x: 900, z: 900, label: 'Free' })
+      s().setDocument(doc)
+      const before = s().doc
+      expect(s().updateHomeLoop('h_southwest', patch)).toBe(true)
+      expect(loopsNow().find((loop) => loop.id === 'h_southwest')).toEqual({ ...homeLoopsOf(before).find((loop) => loop.id === 'h_southwest'), ...patch })
+      expect(loopsNow().map((loop) => loop.id)).toEqual(homeLoopsOf(before).map((loop) => loop.id))
+      expect(steps()).toBe(1)
+      s().undo()
+      expect(s().doc).toBe(before)
+    }
+  })
+
+  it('a move that is refused changes nothing and lays no step', () => {
+    const before = s().doc
+    expect(s().updateHomeLoop('h_east', { end: 'n_home' })).toBe(false)
+    expect(s().updateHomeLoop('h_east', { home: 'n_east' })).toBe(false)
+    expect(s().updateHomeLoop('h_east', { end: 'n_north' })).toBe(false)
+    expect(s().updateHomeLoop('h_east', { end: 'n_nowhere' })).toBe(false)
+    expect(s().doc).toBe(before)
+    expect([steps(), s().dirty]).toEqual([0, false])
+  })
+
+  it('a move in the open diagram leaves the loops of the diagram inside a shape and of the diagram around it the very objects, also where they have its id', () => {
+    s().setDocument(parseDocument(full()).doc)
+    const inner = homeLoopsOf(subDiagramsOf(s().doc).g_inside)[0]
+    const third = Object.keys(s().doc.nodes).find((id) => id !== 'n_a' && id !== 'n_b') as string
+    expect([inner.id, loopsNow()[0].id]).toEqual(['h_ab', 'h_ab'])
+    expect(s().updateHomeLoop('h_ab', { end: third })).toBe(true)
+    expect(loopsNow()[0].end).toBe(third)
+    expect(homeLoopsOf(subDiagramsOf(s().doc).g_inside)[0]).toBe(inner)
+
+    expect(s().enterDiagram('n_a')).toBe(true)
+    const outer = homeLoopsOf(trailOf(s().doc)[0])[0]
+    expect(loopsNow()[0]).toBe(inner)
+    const fourth = Object.keys(s().doc.nodes).find((id) => id !== inner.home && id !== inner.end) as string
+    expect(s().updateHomeLoop('h_ab', { home: fourth })).toBe(true)
+    expect(loopsNow()[0]).toEqual({ ...inner, home: fourth })
+    expect(homeLoopsOf(trailOf(s().doc)[0])[0]).toBe(outer)
+    expect(outer.end).toBe(third)
   })
 })

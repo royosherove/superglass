@@ -73,11 +73,11 @@ function adjustment(units: number, m: Mapping): number {
 }
 
 /**
- * A shape drawn with one of PowerPoint's presets. Its name is the preset's own text, except a name that is
- * turned while its symbol stays upright (`label.turn`), which is a text box over it.
+ * A shape drawn with one of PowerPoint's presets. Its name is the preset's own text, except on a rotated shape,
+ * whose own text would turn with it: there the name is a level text box over the shape.
  */
 function addPreset(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink | null): void {
-  const own = shape.label && !shape.label.turn ? shape.label : null
+  const own = shape.rotation ? null : shape.label
   addPresetBody(slide, shape, own, m, link)
   if (shape.label && !own) addTextBox(slide, shape, shape.label, m, `${singleLine(shape.name)} (label)`, link)
 }
@@ -167,8 +167,8 @@ function addZoneWall(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink
 function addFreeform(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink | null): void {
   const name = singleLine(shape.name)
   const faceLabel = shape.label && shape.label.valign === 'middle' ? shape.label : null
-  // Nothing to draw the label on (no fill and no outline): the text stands alone.
-  if (faceLabel && shape.parts.length === 0) addTextBox(slide, shape, faceLabel, m, name, link)
+  // The first part carries the name as its own text, unless the shape is rotated: its text would turn with it.
+  const own = shape.rotation ? null : faceLabel
   shape.parts.forEach((part: FlatPart, index) => {
     const box = tightBox(part.path)
     const options: TextOptions = {
@@ -178,7 +178,7 @@ function addFreeform(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink
       line: outlineOf(shape, m),
       margin: insets(LABEL_PAD, 0, LABEL_PAD, 0, m),
     }
-    const label = index === 0 ? faceLabel : null
+    const label = index === 0 ? own : null
     if (part.role === 'head') {
       addLinkedShape(slide, 'ellipse', options as PptxGenJS.ShapeProps, link)
       return
@@ -187,9 +187,15 @@ function addFreeform(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink
     if (label) addLinkedText(slide, label.text, { ...options, ...nameStyle(label, m), shape: FREEFORM, points } as TextOptions, link)
     else addLinkedShape(slide, FREEFORM, { ...options, points } as PptxGenJS.ShapeProps, link)
   })
+  // A name that no part carries is a text box: the shape itself where nothing is drawn (no fill and no outline), else a level label over the parts.
+  if (shape.parts.length === 0 && faceLabel) addTextBox(slide, shape, faceLabel, m, name, link)
+  else if (faceLabel && !own) addTextBox(slide, shape, faceLabel, m, `${name} (label)`, link)
 }
 
-/** A text box for a label that is not inside a shape: a caption below a pictogram, a name on artwork, or free text. */
+/**
+ * A text box for a label that is not inside a shape: a caption below a pictogram, a name on artwork, the name of a
+ * rotated shape, or free text. It lies level with the slide however its shape is rotated.
+ */
 function addTextBox(slide: Slide, shape: FlatShape, label: FlatLabel, m: Mapping, name: string, link: SlideLink | null): void {
   // A name that is set larger than the slide's scale makes it gets the room for it, about the same anchor.
   const grow = nameGrowth(label, m)
@@ -199,8 +205,8 @@ function addTextBox(slide: Slide, shape: FlatShape, label: FlatLabel, m: Mapping
   const height = label.height * 1.15 * grow
   const top = label.valign === 'middle' ? label.y - height / 2 : label.y
   const box = { minX: left, minY: top, maxX: left + width, maxY: top + height }
-  // A name with a turn of its own goes where that turn takes it, about the shape's centre.
-  const frame = frameOf(label.turn ? { ...shape, rotation: shape.rotation + label.turn } : shape, box, m)
+  // The box is counted from the middle of the shape and never turned.
+  const frame = frameOf({ ...shape, rotation: 0 }, box, m)
   addLinkedText(
     slide,
     label.text,
@@ -266,7 +272,9 @@ function addShapeBody(slide: Slide, shape: FlatShape, m: Mapping, pictures: Read
       return
     }
     case 'text':
-      if (shape.label) {
+      // Rotated free text stays level, as on the stage: a text box where its words lie, not its turned footprint.
+      if (shape.label && shape.rotation) addTextBox(slide, shape, shape.label, m, name, link)
+      else if (shape.label) {
         const box = footprint(shape)
         addLinkedText(slide, shape.label.text, { ...frameOf(shape, box, m), ...nameStyle(shape.label, m), objectName: name, margin: 0, isTextBox: true }, link)
       }

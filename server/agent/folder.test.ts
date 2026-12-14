@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, realpath, rename, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, realpath, rename, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -8,6 +8,7 @@ import { describeToolCall } from './activity'
 import { readUi, systemPrompt, turnPrompt } from './context'
 import { folderAtStart, saidFromFolder, startFolder } from './folder'
 import type { FolderAsk, TurnFolder } from './folder'
+import { SYSTEM_PLACES, withThoseAbove } from './folderRule'
 import type { FolderIs } from './folderRule'
 import { AS_SET_UP, builtinHarnesses, CHAT_TOOLS, commandOf, detect, findProgram, parseConfig, PLACES } from './harnesses'
 import type { HarnessRecipe, PlaceValues } from './harnesses'
@@ -337,6 +338,46 @@ describe('the folder a turn names', () => {
     expect(firstOfTheFolder, heard.join('; ')).toBeGreaterThan(lastOfThePlaces)
     // And its own look at what it is (the stat that rule H reads) is among the last asked together: nothing is listed after it.
     expect(heard.slice(heard.lastIndexOf(`stat ${shop}`)).filter((look) => !look.startsWith('stat '))).toEqual([])
+  })
+
+  it('says the earlier check where a folder fails two: the reach of the server before the path, the tutorial before the text, the agent before the path, a file before the place of keys, nothing there before Library', async () => {
+    // A path that is not whole, on a server that other computers reach.
+    expect(await startFolder('code/shop', ask({ thisComputerOnly: false }))).toMatchObject({ status: 403, code: 'folder-needs-this-computer' })
+    // A text with a line break, in a chat about a tutorial.
+    expect(await startFolder(`${outside}\n`, ask({ tutorial: true }))).toEqual({ status: 400, code: 'bad-folder', error: 'A chat about a tutorial works in no folder: send "folder" with "diagram" only.' })
+    // A path that is not whole, for an agent that takes no folder.
+    expect(await startFolder('code/shop', ask({ recipe: { name: 'Shell agent', inFolder: false } }))).toMatchObject({ status: 422, code: 'harness-no-folder' })
+    // A file inside a dot folder of the home folder is said as a file, not as a place of keys.
+    await writeFile(path.join(home, '.config', 'notes.txt'), 'a file')
+    expect(await startFolder('~/.config/notes.txt', ask())).toEqual({ status: 422, code: 'folder-not-found', error: '"~/.config/notes.txt" is a file, not a folder. Name the folder it is in.' })
+    // A folder that is not there inside Library is said as not there.
+    expect(await startFolder('~/Library/gone', ask())).toEqual({
+      status: 422,
+      code: 'folder-not-found',
+      error: 'There is no folder at "~/Library/gone" on the computer this server runs on. Check the path, then send the message again.',
+    })
+  })
+
+  it('asks the disk in one fixed order for a folder that is taken: the path, what it is, whether it can be read, the places of the home folder, then the folder and each folder above it', async () => {
+    const shop = path.join(home, 'code', 'shop')
+    const kept = (await readdir(home)).filter((name) => name.startsWith('.') || name === 'Library').map((name) => path.join(home, name))
+    looks.heard = []
+    const answer = await startFolder(shop, ask())
+    const heard = looks.heard
+    looks.heard = null
+    expect(answer).toMatchObject({ folder: shop })
+    const stats = (folders: readonly string[]): string[] => folders.map((folder) => `stat ${folder}`)
+    expect(heard).toEqual([
+      `realpath ${shop}`,
+      `stat ${shop}`,
+      `access ${shop}`,
+      `realpath ${home}`,
+      `readdir ${home}`,
+      ...stats(withThoseAbove(home)),
+      ...stats(kept),
+      ...stats(SYSTEM_PLACES),
+      ...stats(withThoseAbove(shop)),
+    ])
   })
 })
 

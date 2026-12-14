@@ -39,6 +39,8 @@ export function fakeApi() {
     asked: [] as string[],
     refreshes: 0,
     probes: 0,
+    /** True while the server gives no answer before the page stops waiting for one: nothing says that it is not there. */
+    silent: false,
     /** True while the server does not answer when asked for a chat. */
     down: false,
     /** True while the server cannot delete a chat. The client's delete ends quietly all the same, as the real one does. */
@@ -67,7 +69,11 @@ export function fakeApi() {
   const api: AgentClient = {
     serverIsThere: async () => {
       fake.probes += 1
-      return fake.there
+      return fake.there && !fake.silent
+    },
+    serverAnswers: async () => {
+      fake.probes += 1
+      return fake.silent ? 'no-answer' : fake.there ? 'there' : 'not-there'
     },
     harnesses: async (refresh) => {
       if (refresh) fake.refreshes += 1

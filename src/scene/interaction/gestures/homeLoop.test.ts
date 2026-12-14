@@ -294,15 +294,12 @@ describe('a loop let go on empty space adds a shape like the first there, with t
     expect(loops()).toEqual([`a>${made.id}`])
   })
 
-  it('the inside of a zone and a shape that takes no press are empty space: the shape stands there, on the layer of the first', () => {
-    load([...ROW, { id: 'zone', kind: 'zone', x: 0, z: 400, label: 'Edge' }, { id: 'held', x: 300, z: -300, label: 'Held', layerId: 'upper' }])
+  it('a shape that takes no press is empty space: the shape stands there, on the layer of the first', () => {
+    load([...ROW, { id: 'held', x: 300, z: -300, label: 'Held', layerId: 'upper' }])
     useDoc.getState().updateLayer('upper', { locked: true })
-    for (const [x, y] of [[0, 400], [300, -300]] as const) {
-      const made = dropAt(x, y)
-      expect(made).toMatchObject({ kind: doc().nodes.a.kind, layerId: 'base', position: { x, z: y } })
-      expect(loops()).toContain(`a>${made.id}`)
-    }
-    expect(loops()).toHaveLength(2)
+    const made = dropAt(300, -300)
+    expect(made).toMatchObject({ kind: doc().nodes.a.kind, layerId: 'base', position: { x: 300, z: -300 } })
+    expect(loops()).toEqual([`a>${made.id}`])
   })
 
   it('a drop so near that the shape would lie on the first lands at the tidy place beside it, on the side of the dot', () => {
@@ -665,5 +662,121 @@ describe('what a drag asks', () => {
     expect(useUI.getState().shownNodeIds).toBe(shown)
     gesture.cancel()
     expect(doc()).toBe(before)
+  })
+})
+
+describe('a loop drawn out of a dot ends on a zone and begins on one', () => {
+  /** South of the row the zone Team, with the shape Review and the smaller zone Desk in it; north of Route the zone Guests. */
+  const ZONED: NodeSpec[] = [
+    ...ROW,
+    { id: 'team', kind: 'zone', x: 0, z: 400, label: 'Team', size: { width: 440, depth: 300 } },
+    { id: 'in', x: -100, z: 440, label: 'Review', size: { width: 120, depth: 60 } },
+    { id: 'desk', kind: 'zone', x: 120, z: 440, label: 'Desk', size: { width: 150, depth: 120 } },
+    { id: 'guests', kind: 'zone', x: 300, z: -400, label: 'Guests', size: { width: 300, depth: 200 } },
+  ]
+  /** A drag out of the north dot of Team, or out of the east dot of Review, with the key held. */
+  const from = (nodeId: 'team' | 'in', ...places: (readonly [number, number])[]): Gesture => {
+    const gesture = createHomeLoopGesture(nodeId === 'team' ? press(0, 236) : press(-26, 440), { nodeId, side: nodeId === 'team' ? 'n' : 'e' })
+    for (const [x, y] of places) gesture.move(at(x, y))
+    return gesture
+  }
+
+  beforeEach(() => load(ZONED))
+
+  it.each([
+    ['empty ground', [0, 300]],
+    ['frame', [219, 400]],
+    ['title', [-205, 258]],
+  ] as const)('over the %s of a zone the zone is the end and wears the ring, and the ghost lies as the loop will', (_part, place) => {
+    dragTo([100, 150], place)
+    expect(draft()).toMatchObject({ over: { endId: 'team', why: null }, overEmpty: false })
+    expect(draft()?.adds).toBeUndefined()
+    const asLaid = layoutHomeLoops(doc(), { draft: { home: 'a', end: { nodeId: 'team' } } }).get(HOME_LOOP_DRAFT) as LaidHomeLoop
+    expect(draft()?.drawn).toEqual(drawnHomeLoop(asLaid, doc().nodes.a, doc().nodes.team, nextHomeLoopColor(doc(), 'a'), doc().settings.background, 0))
+    expect(draft()?.drawn?.heads).toHaveLength(2)
+  })
+
+  it('over a shape that stands in the zone the shape is the end, and of two zones that lie in each other the inner one', () => {
+    const gesture = dragTo([100, 150], [-100, 440])
+    expect(draft()?.over).toEqual({ endId: 'in', why: null })
+    gesture.move(at(120, 440))
+    expect(draft()?.over).toEqual({ endId: 'desk', why: null })
+    gesture.cancel()
+  })
+
+  it('a release on the zone makes one loop in one step and picks it, and no shape; one Undo takes it away', () => {
+    const before = { steps: steps(), shapes: Object.keys(doc().nodes) }
+    dragTo([100, 150], [0, 300]).release(at(0, 300))
+    expect(loops()).toEqual(['a>team'])
+    expect(steps()).toBe(before.steps + 1)
+    expect(useUI.getState().pickedHomeLoopId).toBe(homeLoopsOf(doc())[0].id)
+    expect(useUI.getState().selection).toEqual({ nodeIds: [], edgeIds: [] })
+    expect(Object.keys(doc().nodes)).toEqual(before.shapes)
+    expect(toasts()).toEqual([])
+    useDoc.getState().undo()
+    expect(loops()).toEqual([])
+  })
+
+  it('from a dot of a zone a loop runs to a shape and to a second zone', () => {
+    from('team', [100, 150], [300, 10]).release(at(300, 10))
+    from('team', [100, 150], [300, -400]).release(at(300, -400))
+    expect(loops()).toEqual(['team>b', 'team>guests'])
+    expect(toasts()).toEqual([])
+  })
+
+  it('from a dot of a zone a release over empty space adds a zone like the first there, with the loop to it', () => {
+    const before = doc()
+    from('team', [100, 150], [-500, -300]).release(at(-500, -300))
+    const [made] = Object.values(doc().nodes).filter((node) => !(node.id in before.nodes))
+    expect(made).toMatchObject({ kind: 'zone', size: before.nodes.team.size, position: { x: -500, z: -300 } })
+    expect(loops()).toEqual([`team>${made.id}`])
+  })
+
+  it('a zone that is removed takes its loops with it and leaves the shapes that stood in it; one Undo brings the zone and its loops back', () => {
+    dragTo([100, 150], [0, 300]).release(at(0, 300))
+    from('team', [100, 150], [300, 10]).release(at(300, 10))
+    const withLoops = doc()
+    useDoc.getState().removeNodes(['team'])
+    expect(loops()).toEqual([])
+    expect(Object.keys(doc().nodes)).toEqual(Object.keys(withLoops.nodes).filter((id) => id !== 'team'))
+    useDoc.getState().undo()
+    expect(loops()).toEqual(['a>team', 'team>b'])
+    expect(doc().nodes.team).toEqual(withLoops.nodes.team)
+  })
+
+  it('back on the zone that it left a release makes nothing; over a shape that stands in that zone no ring, the reason, and a release makes nothing', () => {
+    const before = kept()
+    const back = from('team', [100, 150], [0, 300])
+    expect(draft()).toEqual({ homeId: 'team', over: null, drawn: null, overEmpty: false })
+    back.release(at(0, 300))
+    const inside = from('team', [100, 150], [-100, 440])
+    expect(draft()).toMatchObject({ over: { endId: 'in', why: 'inside' }, overEmpty: false })
+    inside.release(at(-100, 440))
+    expect(kept()).toEqual(before)
+  })
+
+  it('over the ground of the zone that holds the first shape the outline of a new shape stands, and a release adds that shape with the loop to it', () => {
+    const before = doc()
+    const gesture = from('in', [0, 420], [0, 320])
+    expect(draft()).toMatchObject({ over: null, overEmpty: true, adds: { shape: { kind: before.nodes.in.kind, position: { x: 0, z: 320 } } } })
+    gesture.release(at(0, 320))
+    const [made] = Object.values(doc().nodes).filter((node) => !(node.id in before.nodes))
+    expect(made).toMatchObject({ kind: before.nodes.in.kind, position: { x: 0, z: 320 } })
+    expect(loops()).toEqual([`in>${made.id}`])
+  })
+
+  it('a zone that does not hold the first shape is its end, though it lies in the zone that does', () => {
+    from('in', [0, 420], [120, 440])
+    expect(draft()?.over).toEqual({ endId: 'desk', why: null })
+  })
+
+  it('in the 3D view a zone is the end as well, and the release makes the loop, picked', () => {
+    useUI.setState({ viewMode: '3d' })
+    const gesture = dragTo([100, 150], [0, 300])
+    expect(draft()?.over).toEqual({ endId: 'team', why: null })
+    expect(draft()?.drawn?.arch).toBeDefined()
+    gesture.release(at(0, 300))
+    expect(loops()).toEqual(['a>team'])
+    expect(useUI.getState().pickedHomeLoopId).toBe(homeLoopsOf(doc())[0].id)
   })
 })

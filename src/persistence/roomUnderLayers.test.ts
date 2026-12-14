@@ -48,7 +48,7 @@ function layRoom(gap = 120): void {
   expect(laid).not.toBe(before)
   expect(stageGapsOf(laid).mid).toBe(gap)
   expect(sameDrawing(laid, before)).toBe(true)
-  useDoc.setState({ doc: laid })
+  useDoc.getState().setLayerGap('mid', gap)
 }
 
 describe('room laid under a layer of the drawing on the stage', () => {

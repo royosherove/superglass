@@ -157,6 +157,9 @@ const noTerminalSays = (done: string, verb: string): string => `Nothing was ${do
 /** What stands under a name in a folder. */
 type Standing = 'folder' | 'file' | 'link'
 
+/** What every command says last after a dry run: the one sentence of it. */
+export const NOTHING_INSTALLED = 'Nothing was installed: this was a dry run.'
+
 const INSTALL_SAYS = {
   from: (folder: string): string => `From ${pathInMarks(folder)}:`,
   fromAddress: (repository: string, folder: string, commit: string): string => `From ${repository}, folder ${pathInMarks(folder)}, commit ${commit}:`,
@@ -178,7 +181,7 @@ const INSTALL_SAYS = {
   besideOwn: (own: string): string => `${PRODUCT_NAME.display} comes with a pack ${describe(own)} of its own. This one is installed beside it, in ${PACKS_FOLDER}/, and changes nothing of it.`,
   question: (count: number, into: string): string => `Install ${count === 1 ? 'this pack' : `these ${count} packs`} into ${pathInMarks(into)}?\nType y and Enter (anything else: nothing is installed).`,
   nothing: 'Nothing was installed.',
-  dryRun: 'Nothing was installed: this was a dry run.',
+  dryRun: NOTHING_INSTALLED,
   /** A line for a shell: fixed words, addresses that the reader of addresses wrote, and no text of an option or of a pack. */
   exactly: (addresses: readonly string[], replace: boolean): string => `To install exactly this: ${PRODUCT_NAME.command} pack install ${addresses.join(' ')}${replace ? ' --replace' : ''} --yes`,
   /** A sentence for a person, and no command: the same addresses, to put into the line that was typed, which then shows its list and asks. */

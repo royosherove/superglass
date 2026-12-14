@@ -5,7 +5,7 @@ import { suggestedIn } from '../../api/suggestedWords'
 import { IN_THE_FOLDER } from '../../files/words'
 import { NAME } from '../../name.mjs'
 import { AgentApiError } from '../../remote/agent'
-import type { AgentChatRecord, AgentClient, AgentHarness, AgentOption, AgentUiContext } from '../../remote/agent'
+import type { AgentChatRecord, AgentClient, AgentHarness, AgentOption, AgentUiContext, ServerAnswer } from '../../remote/agent'
 import { browserKey, declaredKey } from '../../store/browserMemory'
 import type { Told } from '../../tutorials/running'
 import { PICTURE_TROUBLE } from '../explain/words'
@@ -35,11 +35,13 @@ import { chatCouldNotStart, folderChosen, NO_FOLDER_CHOSEN, NO_PICTURES_HERE, NO
  * - unknown:     nobody has looked yet (the panel has not been opened)
  * - checking:    looking
  * - absent:      no Superglass server behind this page
+ * - unanswered:  a server is expected and the page stopped waiting for its answer: nothing says that it is not
+ *                running, and the chat looks again by itself (`LOOK_LOST_MS`)
  * - unavailable: the server is there but has no agent chat
  * - failed:      the server answered something unexpected (`serviceError`)
  * - ready
  */
-export type AgentService = 'unknown' | 'checking' | 'absent' | 'unavailable' | 'failed' | 'ready'
+export type AgentService = 'unknown' | 'checking' | 'absent' | 'unanswered' | 'unavailable' | 'failed' | 'ready'
 
 export interface AgentState {
   service: AgentService
@@ -120,6 +122,16 @@ export interface AgentDeps {
    * found no server while it is was lost, and is made again soon (`LOOK_LOST_MS`). Left out: never.
    */
   serverSeen?: () => boolean
+  /**
+   * Whether the person can see this page now. A chat that waits for its server's answer looks again only while
+   * they can. Left out: as the document says (always, where there is none).
+   */
+  pageSeen?: () => boolean
+  /**
+   * Has `heard` called whenever the page may have come to be seen again; answers what ends that. Asked for only
+   * once the chat waits for an answer. Left out: the document's own word that it is seen or hidden.
+   */
+  whenPageSeen?: (heard: () => void) => () => void
   /** Whether the drawing on the stage is a built-in example that nobody changed. */
   exampleOnStage: () => boolean
   /** Puts the diagram on the stage into the workspace and attaches this tab to it. Resolves with its id. */
@@ -301,7 +313,8 @@ const SPOKEN_CHARS = 600
 export const LOOK_AGAIN_MS = 30_000
 /**
  * The same for a look that found no server while the app is in touch with one: that look was lost (the probe
- * gives up after a few seconds, and a page that was busy all that while never got to the answer).
+ * gives up after a few seconds, and a page that was busy all that while never got to the answer). And how long
+ * after a look that got no answer the chat makes the next one by itself, while the page is seen (`unanswered`).
  */
 export const LOOK_LOST_MS = 3000
 
@@ -328,6 +341,8 @@ export function createAgent(deps: AgentDeps): Agent {
   let lookedAt: number | null = null
   /** How many looks have ended: `lookAgain` tells by it whether one has since it was called. */
   let looks = 0
+  /** Ends the hearing of the page being seen again; null until the chat first waits for an answer. */
+  let stopHearingSeen: (() => void) | null = null
 
   const readChatIds = (): Record<string, string> => {
     // Without a prototype, as the store's own maps by a drawing's id are (`BY_DRAWING`).
@@ -908,31 +923,83 @@ export function createAgent(deps: AgentDeps): Agent {
     await start
   }
 
+  /** Whether a server is there, by who ended the question. A client that cannot tell says "not there" for every no. */
+  const serverAnswers = async (): Promise<ServerAnswer> => (api.serverAnswers ? api.serverAnswers() : (await api.serverIsThere()) ? 'there' : 'not-there')
+
+  /** Whether the person can see the page now. */
+  const pageSeen = (): boolean => (deps.pageSeen ? deps.pageSeen() : typeof document === 'undefined' || document.visibilityState !== 'hidden')
+  const whenPageSeen =
+    deps.whenPageSeen ??
+    ((heard: () => void): (() => void) => {
+      if (typeof document === 'undefined') return () => {}
+      document.addEventListener('visibilitychange', heard)
+      return () => document.removeEventListener('visibilitychange', heard)
+    })
+
+  /**
+   * The chat comes back by itself: a look that ended with no answer arms the next one, `LOOK_LOST_MS` on, while
+   * the page is seen, and a page that is seen again looks at once. Nothing else calls for these looks (`lookAgain`
+   * is no clock: it arms one look for each call), so without them a chat that waits would wait for a press.
+   * They are quiet and ask once. Nothing is armed, and nothing of the page is heard, where the chat does not wait.
+   */
+  const lookWhileUnanswered = (): void => {
+    if (disposed || get().service !== 'unanswered') return
+    stopHearingSeen ??= whenPageSeen(() => {
+      if (disposed || get().service !== 'unanswered' || !pageSeen()) return
+      clearTimer('back')
+      void look(false, true).catch(() => {})
+    })
+    if (!pageSeen()) return
+    setTimer('back', LOOK_LOST_MS, () => {
+      if (get().service === 'unanswered' && pageSeen()) void look(false, true).catch(() => {})
+    })
+  }
+
   /**
    * One look for the server and its agents; a second call while one is under way gets that one.
    * `asked`: the person pressed "Check again" (the server then looks instead of answering from memory, and a page
-   * that would not ask a server unasked does). `quiet`: nobody asked for it (`lookAgain`), so nothing on the
-   * screen says that it is under way.
+   * that would not ask a server unasked does). `quiet`: nobody asked for it (`lookAgain`, a chat that waits for
+   * an answer), so nothing on the screen says that it is under way.
    */
   const look = (asked: boolean, quiet: boolean): Promise<void> => {
-    if (checking) return checking
+    if (checking) {
+      // A press that joins a look nobody asked for: the button that was pressed says that the answer is on its way.
+      if (!quiet && get().service !== 'checking' && !get().refreshing) set({ refreshing: true })
+      return checking
+    }
     const run = async (): Promise<void> => {
       // Looking again keeps what the panel shows (and the button that asked) until the answer is in.
-      const first = get().service === 'unknown' || get().service === 'checking'
+      const was = get().service
+      const first = was === 'unknown' || was === 'checking'
       if (first) set({ service: 'checking', serviceError: null })
       else if (!quiet) set({ refreshing: true })
+      /**
+       * The page stopped waiting: no answer, which is not "no server". Where a server is expected the chat
+       * waits, and says so; a page that expects none says what it said before. A look nobody asked for
+       * that got no answer leaves a chat that is ready as it is.
+       */
+      const noAnswer = (): void => {
+        if (quiet && get().service === 'ready') return
+        const now = deps.mayAskServer() ? 'unanswered' : 'absent'
+        if (get().service !== now) set({ service: now })
+      }
       try {
         // (A quiet look is made only where one may be: `lookAgain` sees to that, and leaves what is known alone.)
         if (!asked && !quiet && !deps.mayAskServer()) {
           set({ service: 'absent' })
           return
         }
-        let there = await api.serverIsThere()
+        let answer = await serverAnswers()
         // The probe gives up after a few seconds, and on a page that was busy all that while (it was booting, a run
-        // was being worked out) it gives up before the page gets to an answer that came in time. Where a server
-        // is expected, "nobody there" is believed only when it is said twice.
-        if (!there && deps.mayAskServer()) there = await api.serverIsThere()
-        if (!there) {
+        // was being worked out) it gives up before the page gets to an answer that came in time: no answer is
+        // asked for a second time. Where a server is expected, "nobody there" is believed only when it is said
+        // twice. A chat that waits for an answer already asks once: its next look is three seconds off.
+        if (answer !== 'there' && was !== 'unanswered' && (answer === 'no-answer' || deps.mayAskServer())) answer = await serverAnswers()
+        if (answer === 'no-answer') {
+          noAnswer()
+          return
+        }
+        if (answer === 'not-there') {
           set({ service: 'absent' })
           return
         }
@@ -947,7 +1014,9 @@ export function createAgent(deps: AgentDeps): Agent {
         dropGoneChoices(harnesses)
       } catch (error) {
         const reason = error instanceof AgentApiError ? error.reason : 'refused'
-        if (reason === 'no-server') set({ service: 'absent' })
+        // The server said that it is there, and the page then gave up on its list of agents: no answer.
+        if (reason === 'no-server' && error instanceof AgentApiError && error.waited) noAnswer()
+        else if (reason === 'no-server') set({ service: 'absent' })
         else if (reason === 'unavailable') set({ service: 'unavailable' })
         else set({ service: 'failed', serviceError: words(error, 'The server did not say what went wrong.') })
       } finally {
@@ -958,6 +1027,7 @@ export function createAgent(deps: AgentDeps): Agent {
       checking = null
       lookedAt = deps.now()
       looks += 1
+      lookWhileUnanswered()
     })
     return checking
   }
@@ -1319,6 +1389,8 @@ export function createAgent(deps: AgentDeps): Agent {
     dispose() {
       disposed = true
       stopHearingForgotten()
+      stopHearingSeen?.()
+      stopHearingSeen = null
       for (const chatId of [...streams.keys()]) hangUp(chatId)
       for (const name of [...timers.keys()]) clearTimer(name)
     },

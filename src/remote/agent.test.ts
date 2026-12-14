@@ -19,6 +19,25 @@ function fakeServer(routes: Record<string, (body: unknown) => { status: number; 
   return { fetch: fetchFake, calls }
 }
 
+/**
+ * A stand-in for `fetch` that never answers but obeys its signal: the request ends as the browser ends one whose
+ * asker gave up, and never by itself. `half`: the answer's head comes at once and its body never does.
+ */
+function neverAnswers(half = false) {
+  const net = { asked: [] as string[], givenUp: 0, fetch: undefined as unknown as typeof fetch }
+  net.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    net.asked.push(String(input))
+    const ended = new Promise<never>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => {
+        net.givenUp += 1
+        reject(new DOMException('The operation was aborted.', 'AbortError'))
+      })
+    })
+    return half ? Promise.resolve({ ok: true, status: 200, json: () => ended } as unknown as Response) : ended
+  }) as typeof fetch
+  return net
+}
+
 /** A stand-in for the browser's EventSource that a test feeds by hand. */
 class FakeStream implements EventSourceLike {
   readyState = 0
@@ -110,6 +129,72 @@ describe('the agent client', () => {
     expect(await other.serverIsThere()).toBe(false)
     const none = createAgentClient({ fetch: fakeServer({ 'GET /api/health': () => 'network-error' }).fetch })
     expect(await none.serverIsThere()).toBe(false)
+  })
+
+  describe('who ended the wait', () => {
+    afterEach(() => vi.useRealTimers())
+
+    it('the question whether a server is there has three answers: no answer where the page stopped waiting, not there where the question ended by itself', async () => {
+      vi.useFakeTimers()
+      // Nothing answers, and nothing refuses: the page waits four seconds and stops. Nobody said that no server is there.
+      const silent = neverAnswers()
+      const client = createAgentClient({ fetch: silent.fetch })
+      let said: string | null = null
+      const waiting = client.serverAnswers().then((answer) => (said = answer))
+      await vi.advanceTimersByTimeAsync(3999)
+      expect([said, silent.givenUp]).toEqual([null, 0])
+      await vi.advanceTimersByTimeAsync(1)
+      await waiting
+      expect([said, silent.asked, silent.givenUp]).toEqual(['no-answer', ['/api/health'], 1])
+      // The one that answers yes or no says no, as before: its other readers know two answers.
+      const twoWays = client.serverIsThere()
+      await vi.advanceTimersByTimeAsync(4000)
+      expect(await twoWays).toBe(false)
+
+      // The connection is refused: at once, and on a computer that takes two seconds to say so.
+      const refused = createAgentClient({ fetch: fakeServer({ 'GET /api/health': () => 'network-error' }).fetch })
+      expect(await refused.serverAnswers()).toBe('not-there')
+      const slow = createAgentClient({ fetch: (() => new Promise<Response>((_resolve, reject) => setTimeout(() => reject(new TypeError('Failed to fetch')), 2100))) as typeof fetch })
+      const late = slow.serverAnswers()
+      await vi.advanceTimersByTimeAsync(2100)
+      expect(await late).toBe('not-there')
+
+      // Something else answers in the server's place: a 404, a page, another program's name, an empty answer.
+      const answers = (answer: { status: number; body?: unknown; raw?: string }) => createAgentClient({ fetch: fakeServer({ 'GET /api/health': () => answer }).fetch }).serverAnswers()
+      expect(await answers({ status: 404 })).toBe('not-there')
+      expect(await answers({ status: 200, raw: '<!doctype html><html></html>' })).toBe('not-there')
+      expect(await answers({ status: 200, body: { name: 'something else' } })).toBe('not-there')
+      expect(await answers({ status: 204 })).toBe('not-there')
+      expect(await answers({ status: 200, body: { ok: true, name: 'arch3d' } })).toBe('there')
+
+      // An answer that began and never ended is no answer either: the page stopped waiting for the rest of it.
+      const half = createAgentClient({ fetch: neverAnswers(true).fetch })
+      const rest = half.serverAnswers()
+      await vi.advanceTimersByTimeAsync(4000)
+      expect(await rest).toBe('no-answer')
+    })
+
+    it('a request that the page itself gave up on is marked as waited for; one that was refused, or answered by something else, is not', async () => {
+      vi.useFakeTimers()
+      const failure = (asked: Promise<unknown>): Promise<AgentApiError> => asked.then(() => expect.unreachable('the request was answered') as never, (error: unknown) => error as AgentApiError)
+      const silent = createAgentClient({ fetch: neverAnswers().fetch })
+      const waited = failure(silent.harnesses())
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(await waited).toMatchObject({ reason: 'no-server', waited: true, status: 0 })
+      // The same for an answer whose body never came whole.
+      const half = failure(createAgentClient({ fetch: neverAnswers(true).fetch }).harnesses())
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(await half).toMatchObject({ reason: 'no-server', waited: true })
+
+      const refused = await failure(createAgentClient({ fetch: fakeServer({ 'GET /api/agent/harnesses': () => 'network-error' }).fetch }).harnesses())
+      expect(refused).toMatchObject({ reason: 'no-server', waited: false })
+      const plain = await failure(createAgentClient({ fetch: fakeServer({}).fetch }).harnesses())
+      expect(plain).toMatchObject({ reason: 'no-server', waited: false, status: 404 })
+      const page = await failure(createAgentClient({ fetch: fakeServer({ 'GET /api/agent/harnesses': () => ({ status: 200, raw: '<!doctype html><html></html>' }) }).fetch }).harnesses())
+      expect(page).toMatchObject({ reason: 'no-server', waited: false })
+      const said = await failure(createAgentClient({ fetch: fakeServer({ 'GET /api/agent/harnesses': () => ({ status: 500, body: { error: 'agent.json could not be read.' } }) }).fetch }).harnesses())
+      expect(said).toMatchObject({ reason: 'refused', waited: false })
+    })
   })
 
   it('starts a turn with the diagram, the message, the harness and what the person is looking at', async () => {

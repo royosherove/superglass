@@ -3,7 +3,7 @@ import { nodeFootprint } from '../../geometry/outline'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
 import type { ArchDocument, NodeItem, Vec3 } from '../../model/types'
-import { CAPTION_GAP, captionBlock } from '../../scene/nodes/labelLayout'
+import { CAPTION_GAP, captionBlock, nameOnStage } from '../../scene/nodes/labelLayout'
 import { endShapeBoxes, raisedOnScreen, screenBounds, selectionWorldPoints } from './anchor'
 import type { Projector } from './anchor'
 import { arrangePositions } from './arrange'
@@ -662,17 +662,16 @@ describe('endShapeBoxes', () => {
     expect(new Set(name.map((p) => p.y))).toEqual(new Set([12]))
   })
 
-  it('turns the name with its shape', () => {
-    // A quarter turn clockwise seen from above: what was south of the shape is now west of it.
+  it('keeps off the name of a rotated shape where it lies: level, under the south of the stage', () => {
     const { doc, person } = withPerson('On call', 90)
     const name = endShapeBoxes(doc, [], ['ap'])[2]
-    const block = captionBlock(person)!
+    const room = nameOnStage(person)!
     const [west, east] = span(name, 'x')
-    expect(east).toBeCloseTo(-(person.size.depth / 2 + block.gap), 6)
-    expect(west).toBeCloseTo(-(person.size.depth / 2 + block.gap + block.depth), 6)
+    expect(west).toBeCloseTo(person.position.x - room.halfWidth, 6)
+    expect(east).toBeCloseTo(person.position.x + room.halfWidth, 6)
     const [north, south] = span(name, 'z')
-    expect(north).toBeCloseTo(300 - block.width / 2, 6)
-    expect(south).toBeCloseTo(300 + block.width / 2, 6)
+    expect(north).toBeCloseTo(person.position.z + room.top, 6)
+    expect(south).toBeCloseTo(person.position.z + room.bottom, 6)
   })
 
   it('measures the name of a picture from where the picture ends, as the scene does', () => {

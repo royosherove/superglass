@@ -938,7 +938,8 @@ With `?dryRun=1` the answer says what would match without changing anything.
 ### removeShape
 
 `shape`, or `shapes` (a list). Their connectors and their loops go with them (`removedConnectors`, and
-`removedLoops` where a loop went, in the result). Where a connector of the diagram above went in at
+`removedLoops` where a loop went, in the result). A loop that only passed one of them stays without it, and
+the answer's `warnings` say so. Where a connector of the diagram above went in at
 one of them or came out of it ([`toInside`, `fromInside`](#connect)), that end says nothing afterwards, and the
 operation's `say` counts them: `1 connector no longer says where it goes in.` So too after `removeLayer`, and after
 `linkSubDiagram` takes a shape's diagram away or gives it another.
@@ -1169,10 +1170,10 @@ end (one the other way round is fine).
 
 Optional too: `out` and `back`, the shapes that it passes between the two. `out` lists those on the trip out,
 in order from the home to the end, and `back` those on the trip back, in order from the end to the home, each
-by id or label, 6 at the most in all. The result then says the trip:
-`Added a loop from "Coding agent" by "Lint", "Build" to "Tests" and back by "Review" (h1).` Refused in `out`
-and `back`: a zone, the home or the end, a shape named twice, a shape on another layer than the home, and more
-than 6 shapes. A refusal names the place (`"out[1]"`), the shape and why, and changes nothing.
+by id or label, 6 at the most in all; they may stand on any layer of the diagram. The result then says the
+trip: `Added a loop from "Coding agent" by "Lint", "Build" to "Tests" and back by "Review" (h1).` Refused in
+`out` and `back`: a zone, the home or the end, a shape named twice, and more than 6 shapes. A refusal names
+the place (`"out[1]"`), the shape and why, and changes nothing.
 
 ```json
 { "op": "addLoop", "home": "Coding agent", "end": "Tests" }
@@ -1542,11 +1543,29 @@ A **step** is `{ "hop": …, "say": "the caption" }`: one connector travelled, a
 called on this hop; a connector of a sub-diagram). `"hops": [..]` travels several at once: a split, or a join.
 A step with `say` alone is a caption with nothing moving (`"at"`: the shape it points at); a text alone is a
 hop with no caption. A step also takes `title` (a short name for lists and slides), `notes` (for whoever
-presents, 2,000 characters at most), `shows` (the shapes that are on the stage from this step on, by id or by
+presents, 2,000 characters at most), `shows` (shapes that come onto the stage with this step, by id or by
 what is written on them, 200 at most: a story can bring a drawing in part by part), `shot` (the camera a
 person chose for the step, taken back as it is written: `"whole"` for the whole diagram, or
 `{ "position": [x, y, z], "target": [x, y, z] }` with `projection` and `zoom` where they differ) and `diagram`. To tell "CI
-goes red", take the connector that asks for `failed`. At most 400 steps, 100 changes and 100 scenarios; a
+goes red", take the connector that asks for `failed`.
+
+A shape that a step names under `shows` comes onto the stage at that step and stays to the end; a shape that
+no step names is on the stage throughout; no step takes a shape off.
+
+A story tells of one piece of work, so each step leaves the shape where that work is. To begin somewhere else, put
+`"startsAgain": true` on the step that leaves the new shape: the work starts again there and nothing travels
+to it. The work that was on its way rests where it stood, and the steps that follow go on from the new shape.
+It goes on a step of one hop, in the main diagram; `false` or `null` takes it off. A step of several hops
+refuses it: make it a step of its own, with the one connector that leaves the shape where the work starts
+again.
+
+```json
+{ "op": "setScenario", "scenario": "Walk", "steps": [
+  { "hop": "Coding agent -> On-call", "say": "On-call looks at it." },
+  { "hop": "Task board -> Second agent", "say": "Next, the board hands a task out.", "startsAgain": true }
+] }
+```
+ At most 400 steps, 100 changes and 100 scenarios; a
 document holds 200,000 hops and 200,000 starts in all, and a `setScenario` that would take it past either is
 refused with the count.
 
@@ -1621,7 +1640,7 @@ what-if by name ([`whatIf` of a run](#post-apidiagramsidruns)); the drawing stay
   `superglass check` give the same fixes as operations, in one line:
   `As operations, each in { "op": "setScenario", "scenario": "s3", … }: "setStep": { "step": 3, "hops": [], "at": "n5" } · "setStep": { "step": 2, "hops": ["e5", "e6"] } then "removeSteps": [3] · "removeSteps": [3]. Joined, the story goes on; the call itself is not drawn.`
 - A step that **could not happen on the drawing is accepted** and comes back among the `warnings`, in words:
-  `Scenario "Jump": Step 2 cannot happen: it starts at Reviewer, which the work has not reached at that point of the story. Move the step, or add the step that brings the work there.`
+  `Scenario "Jump": Step 2 cannot happen: it starts at Reviewer, which the work has not reached at that point of the story. Move the step, add the step that brings the work there, or start the work again there. (for an agent: "startsAgain": true on that step)`
   Where the work stayed at an agent, behind a connector to a person or a channel that is a call, the warning
   goes on with that connector and the operation that makes it a hand-off, and the same line stands under the
   step's finding in `GET …/factory` (`ops`) and in the scenario's text:
@@ -3340,7 +3359,8 @@ A tab also says what is being watched in the AI factory interface. `view` has:
 | `playing`, `time`, `beat`, `steps` | whether it plays, the seconds into the run, the step (-1 before the first) and how many steps the run on the stage has |
 | `flow` | in the Basic interface, the data flow: `state` (`"playing"`, `"paused"` or `"stopped"`) and `only`, the labels of the shapes whose data is shown alone, with `Loops` where the row Loops is shown with them (empty: every colour is shown). Absent in AI factory |
 | `run` | `status` (`none`, `working`, `ready` or `old`) and `headline`, the sentence the strip shows ("Done in 1.2 h, $1.80"; for a tour "A tour in 8 steps: nothing travels") |
-| `presenting` | whether the tab is presenting (the interface hidden, only the stage shown): in AI factory the steps of the run, in Basic the drawing's saved views, one after another |
+| `presenting` | whether the tab is presenting (the interface hidden, only the stage shown). The person walks a presentation slide by slide with their own keys: a slide is a step of the story in AI factory, a saved view in Basic, a phase in the Phases view |
+| `slides` | only while the tab presents: `word` (what a slide is there: `step`, `view` or `phase`), `at` (the slide in hand, counted from 1; 0 when none is in hand yet: in AI factory that is the start, before the first step), `count` (how many there are; 0 where none is counted: a run that goes in time, a recorded run), `name` (of a saved view or of a phase) and `closing: true` on the slide that closes the walk of the phases |
 | `following` | the name of the piece of work that is followed, or `null` |
 | `picked` | in Observe the picked row, in Build the open finding, in one line; else `null` |
 | `bottleneck` | what limits how much the load on the stage gets done, in the sentence of the Bottleneck view's card (in that view it is what the person has in hand): with a what-if on the stage where the bottleneck is now against the run with no what-if, and with the what-if of "Send more work until it no longer keeps up" what the push came to; told again when it is read, which is a moment after the run is ready; absent while the stage has no load, or none is read |
@@ -3362,7 +3382,9 @@ To fix: 1 (what will not run and what is worth fixing; ideas are not counted)
 ```
 
 The first line ends `, presenting (the interface is hidden: only the stage shows)` while the tab presents (a tab
-in Basic, which has no such line at rest, then says `Interface: Basic, presenting (…)`); the
+in Basic, which has no such line at rest, then says `Interface: Basic, presenting (…)`) and goes on with the
+slide in hand, of how many, and the name of a saved view or of a phase (`slide in hand: view 2 of 5, "Detail"`), or
+with why there is none; the
 part reads `the lead of "…", with no what-if` for the lead and `a tour of the drawing ("…" has no lead: nothing
 travels), with no what-if` for a tour; a lens is said by the name the legend gives it and
 then its id (`Lens: who does the work ("by")`, `Lens: nothing ("none")`); a line `Picked row: CI: 10 min,
@@ -3416,7 +3438,7 @@ that has the diagram open:
 | `{ "type": "openDiagram", "shape": "…" }` | opens the diagram inside a shape (the sub-diagram's id or name works too), with the whole diagram in frame: its start view is for a person's own press |
 | `{ "type": "closeDiagram" }` | goes back one level |
 | `{ "type": "toast", "message": "…", "tone": "info" \| "success" \| "error" }` | shows a short message (300 characters at most) |
-| `{ "type": "factory", "mode": "factory" \| "basic", "view": "build" \| "story" \| "simulate" \| "observe" \| "bottleneck" \| "movie" \| "phases", "scenario": "…", "part": "lead" \| "load", "whatIf": "…" \| null, "lens": "none" \| "setup" \| "by" \| "memory" \| "unattended" \| "record" \| "people" \| "teams" \| "waiting" \| "load" \| "cost" \| "time" \| "outcomes", "present": true \| false }` | the interface (AI factory or Basic), the AI factory view, the scenario in hand (its id or name), the part of it on the stage, the what-if on the stage (its name or id; `null` or `"none"` takes it off), the lens (what the shapes show and what is lit: nothing, the numbers, who does the work, memory and context, what runs by itself, what leaves a record, people, teams, and with a run where work waits, how busy, cost, time, outcomes) and presenting (any of the eight) |
+| `{ "type": "factory", "mode": "factory" \| "basic", "view": "build" \| "story" \| "simulate" \| "observe" \| "bottleneck" \| "movie" \| "phases", "scenario": "…", "part": "lead" \| "load", "whatIf": "…" \| null, "lens": "none" \| "setup" \| "by" \| "memory" \| "unattended" \| "record" \| "people" \| "teams" \| "waiting" \| "load" \| "cost" \| "time" \| "outcomes", "present": true \| false, "slide": "next" \| "back" \| "first" \| n }` | the interface (AI factory or Basic), the AI factory view, the scenario in hand (its id or name), the part of it on the stage, the what-if on the stage (its name or id; `null` or `"none"` takes it off), the lens (what the shapes show and what is lit: nothing, the numbers, who does the work, memory and context, what runs by itself, what leaves a record, people, teams, and with a run where work waits, how busy, cost, time, outcomes), presenting and the slide of a presentation (any of the eight). `"present": true` with nothing else names no interface: it starts a presentation where the tab is, and `"mode"` beside it takes the tab to that interface first. `"slide"` turns the slide of a tab that presents: `"next"`, `"back"`, `"first"` (in AI factory the start, before the first step) or the number of a slide, from 1 to 1000. `"present": false` ends the presentation. With `"report": true` the word of `did` for `"present": true` names the keys by which the person walks it and the slide in hand; where no slide was turned it is `refused: …` with why, in one sentence that names what exists, and nothing moved (`No presentation runs on this tab, so no slide was turned. "present": true starts one.`) |
 | `{ "type": "playback", "do": "play" \| "pause" \| "restart" \| "step" \| "back" \| "seek", "beat": n, "time": seconds, "follow": "lead" \| "slowest" \| "costliest" \| "failed" \| n, "pick": "…" }` | plays, pauses or steps the scenario in hand; `beat` (a step, 0 the first) or `time` (seconds into the run) is where to go, alone with `seek` (which leaves it playing or paused as it was) or before the verb ("play from step 3", "pause at step 3"); `follow` a piece of work: the scenario's lead, the first of the list of all work by "Slowest first", "Costliest first" or "Failures first", or the one with that number in its name (1 is the first that entered; "Pull request 27" is 27); `pick` a shape by what is written on it or by its id: it is selected and brought into view (its diagram opened, its layer shown), and in Observe its first row is picked; in the other views what waits for it is lit, where work waits for it, and the camera frames it together with the shape; while the tab presents the shape is brought into view and nothing is left selected. In Basic there is nothing to play: send `factory` first |
 | `{ "type": "flow", "do": "play" \| "pause" \| "stop", "only": ["…"] }` | the data flow of the Basic interface, like the buttons of its play bar and a click on the colour legend above it: `do` plays, pauses or stops it, and `only` then shows only the data that these shapes send. Name each shape by its label in the legend (`"Rider [Person]"`; capitals and spacing do not matter) or by its id. A name is 200 characters at the most, and one action names up to 50. An empty list shows every colour again, and so does Stop. Give `do`, `only` or both. The browser tab matches the names. If a name matches no legend row, the tab does nothing and answers `refused: …`, listing the rows that exist. It also refuses names while the flow is stopped (send `"do": "play"` in the same action), and it always refuses in the AI factory interface. Nothing is written into the diagram |
 
@@ -3462,10 +3484,18 @@ or in any text field, turns or pans the view, or has a dialog or the list of com
 happens until the hand is free: neither the view nor the diagram on the stage changes under it. A list that has
 waited three seconds is dropped whole, never half. What is sent behind a waiting list waits its turn.
 
+The body also takes `"chat"`, a text: the id of the chat whose agent asks. The tool that the server starts for the
+agent of a chat names it. With it, a list that holds `"present": true` is answered 403 with one sentence unless that
+chat has a turn running whose message the person typed themselves: `Not started: the agent starts a presentation
+only while it answers a message that the person typed themselves. Do not try again in this turn. Tell the person
+that they can ask you for a presentation in a message of their own.` Turning a slide and ending a presentation are
+always taken.
+
 #### `"report": true`: what the tab did, and what the person now sees
 
 With `"report": true` beside `actions` the answer comes when a tab has said what it did (at once for a list
-that changed nothing; when the view is still otherwise; after 4.5 seconds at the latest), and has four fields more:
+that changed nothing, with several tabs once each has said its word; when the view is still otherwise; after 4.5
+seconds at the latest), and has four fields more:
 
 ```json
 { "id": "platform", "revision": 1, "tabs": 1, "actions": [{ "type": "view", "mode": "3d" }],
@@ -3485,12 +3515,13 @@ cut and ends with `…`), and a control character or a character that cannot be 
 `\u001b`. WHILE A PERSON PRESENTS, `view`, `select`, `showOnly`, `focusLayers`,
 `openDiagram` and `closeDiagram` are held back so, and so is a whole list sent with a `diagram` the stage does
 not show: the room's screen is the presenter's. `factory`, `playback`, `flow` and `toast` are obeyed, which is how a
-talk is driven; an action that carries `"evenPresenting": true` is obeyed too (`{ "type": "view", "mode":
+talk is driven (`factory` with `"slide"` turns the slide and with `"present": false` ends the presentation); an
+action that carries `"evenPresenting": true` is obeyed too (`{ "type": "view", "mode":
 "3d", "evenPresenting": true }`). The command line and the MCP server answer a list that was held back whole
 with that one sentence. `view` and `text` are what `GET …/ui` gives; `sees` is the same in one
 sentence, which is how the command line and the MCP server end their answers. So a request for 2D with a
-viewpoint, which ends in 3D, says so. With several tabs the word is that of the first tab a person is looking
-at, and `sees` ends "2 pages have it open and each obeys; this is the one that answered."; the `text` of
+viewpoint, which ends in 3D, says so. With several tabs the word is that of a tab that did what was asked (where none
+did: of a tab that presents, else of the first tab a person is looking at), and `sees` ends "2 pages have it open and each obeys; this is the one that answered."; the `text` of
 `GET …/ui` then ends "2 pages have it open and each obeys a view command; this is the one that answered
 last." Where no tab
 answered in time: `"did": null` and a `note`. A tab of a build that does not answer is not waited for, and

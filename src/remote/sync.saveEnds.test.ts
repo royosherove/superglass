@@ -323,7 +323,7 @@ describe('every end of a save, against a step back to the drawing that the file 
     const before = useDoc.getState().doc
     const laid = withStageGaps(before, { mid: gap })
     expect(sameDrawing(laid, before)).toBe(true)
-    useDoc.setState({ doc: laid })
+    useDoc.getState().setLayerGap('mid', gap)
   }
 
   /**

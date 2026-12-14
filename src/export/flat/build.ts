@@ -14,7 +14,7 @@ import { subDiagramsOf } from '../../model/diagrams'
 import { halfShownEdges } from '../../model/halfShown'
 import { unrotateLocal } from '../../model/geometry'
 import type { ArchDocument, Color, EdgeItem, ID, Layer, NodeItem, ShapeKind, SubDiagram } from '../../model/types'
-import { artFaceSpot, captionBlock, footprintSouth } from '../../scene/nodes/labelLayout'
+import { artFaceSpot, nameOnStage, standingFaceSpot, standingSize } from '../../scene/nodes/labelLayout'
 import { lineHeightOf } from '../../scene/nodes/textFit'
 import { measureMono, monoWords } from '../monoWords'
 import { blockWidth, fitText, LINE_HEIGHT, measureText, tidyLabel, wrapText } from '../text'
@@ -126,17 +126,34 @@ function placementOf(node: NodeItem): LabelPlacement {
 }
 
 /**
- * Room for a shape's name. The stage decides it (scene/nodes/labelLayout.ts), so that an export puts every
- * name where the app shows it: a name on the face of artwork lies on the middle of the artwork's body, which
- * need not be the middle of the shape.
+ * Room for a shape's name, counted from the middle of the shape and level with the page however the shape is
+ * rotated. The stage decides it (scene/nodes/labelLayout.ts), so that an export puts every name where the app
+ * shows it: in the room of the shape as it stands, and on the face of artwork on the middle of the artwork's
+ * body, which need not be the middle of the shape.
  */
 function nameBox(node: NodeItem, placement: LabelPlacement, art: Artwork | null): LabelBox {
-  const { width, depth } = node.size
+  const { fontSize } = node.style
   if (placement === 'face' && art) {
-    const spot = artFaceSpot(buildRelief(art, node.size, node.style.fill), node.size, node.style.fontSize)
+    const spot = standingFaceSpot(node, artFaceSpot(buildRelief(art, node.size, node.style.fill), node.size, fontSize))
     return { x: spot.x, y: spot.z, width: spot.maxWidth, height: spot.maxHeight, align: 'middle', valign: 'middle' }
   }
-  return labelBox(node.kind, width, depth, node.style.fontSize, placement)
+  const stands = standingSize(node)
+  const box = labelBox(node.kind, stands.width, stands.depth, fontSize, placement)
+  return placement === 'face' ? { ...box, ...symbolSpot(node, box) } : box
+}
+
+/**
+ * Where the symbol of a kind carries a name on its face: on its middle, but for a can (down on its body) and a
+ * pipe (west of its lid). A can stands upright at the size it is drawn at. The lid of a pipe goes round with
+ * its shape, and the stage says where a spot of a shape has gone (`standingFaceSpot`).
+ */
+function symbolSpot(node: NodeItem, room: LabelBox): Pick<LabelBox, 'x' | 'y'> {
+  const drawn = drawnSize(node)
+  const { x, y } = labelBox(node.kind, drawn.width, drawn.depth, node.style.fontSize, 'face')
+  if (standsUpright(node.kind) || (x === 0 && y === 0)) return { x, y }
+  // A page has no heights: the spot is asked for its place alone.
+  const spot = standingFaceSpot(node, { x, z: y, y: 0, top: 0, maxWidth: room.width, maxHeight: room.height })
+  return { x: spot.x, y: spot.z }
 }
 
 /** Words in the monospace font are placed as one block and begin at its left edge, as on the stage. */
@@ -162,11 +179,13 @@ function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null): 
   let height = lines.length * lineHeight
   // A name under its shape takes the room the stage gives it: it starts where the stage starts it, and is
   // never given less room than the stage's own measure of it.
-  const caption = placement === 'below' ? captionBlock(node) : null
-  if (caption) {
-    y = footprintSouth(node) + caption.gap
-    width = Math.max(width, caption.width)
-    height = Math.max(height, caption.depth)
+  const under = placement === 'below' ? nameOnStage(node) : null
+  if (under) {
+    y = under.top
+    width = Math.max(width, under.halfWidth * 2)
+    // The stage counts the bottom of the name from the middle of the shape: what that sum leaves in its last digits is no room.
+    const depth = under.bottom - under.top
+    if (depth - height > 1e-9) height = depth
   }
   return {
     text,
@@ -191,8 +210,8 @@ function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null): 
 
 /**
  * Kinds whose symbol is a side view of something that stands up: a can for a cylinder, a standing figure. On
- * the stage such a shape is seen from above, and turning it about its own axis changes nothing but the
- * direction of its name; in an export the symbol stays upright in the same way, and only the name turns.
+ * the stage such a shape is seen from above, and turning it about its own axis changes only the room that its
+ * footprint takes; in an export the symbol stays upright in that room.
  */
 export function standsUpright(kind: ShapeKind): boolean {
   return kind === 'cylinder' || kind === 'actor'
@@ -208,7 +227,8 @@ function drawnSize(node: NodeItem): { width: number; depth: number } {
   const { width, depth } = node.size
   const turn = node.rotation || 0
   if (!standsUpright(node.kind) || turn % 180 === 0) return { width, depth }
-  const angle = (turn * Math.PI) / 180
+  // Within one full turn, so that no turn is too large to reckon with.
+  const angle = ((turn % 360) * Math.PI) / 180
   const c = Math.cos(angle)
   const s = Math.sin(angle)
   return { width: Math.hypot(width * c, depth * s), depth: Math.hypot(width * s, depth * c) }
@@ -271,10 +291,9 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   // A link to a diagram that is not there (any more) is no diagram inside.
   const diagram = typeof node.explodesTo === 'string' && Object.hasOwn(diagrams, node.explodesTo) ? diagrams[node.explodesTo] : null
 
-  // A symbol that stands upright does not turn with its shape: the turn goes to the name alone.
+  // A symbol that stands upright does not turn with its shape.
   const turn = node.rotation || 0
   const upright = standsUpright(node.kind) && turn % 360 !== 0
-  const label = shapeLabel(node, inkBackground, art)
 
   const parts: FlatPart[] = []
   // An image shape keeps its slab under the picture: the card that shows around a fitted picture and through
@@ -314,7 +333,7 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
     parts,
     image: picture ? buildPicture(node, picture) : solid,
     art,
-    label: label && upright ? { ...label, turn } : label,
+    label: shapeLabel(node, inkBackground, art),
     inside: diagram ? buildInside(node, diagram, inkBackground) : null,
   }
 }
@@ -328,31 +347,17 @@ export function artBox(shape: Pick<FlatShape, 'art' | 'width' | 'height'>): Box 
   return { minX: -fit.width / 2, minY: -fit.depth / 2, maxX: fit.width / 2, maxY: fit.depth / 2 }
 }
 
-/** The upright box around `box` turned about the origin by `degrees`. */
-function turnedBox(box: Box, degrees: number): Box {
-  if (!degrees) return box
-  const corners = [
-    { x: box.minX, y: box.minY },
-    { x: box.maxX, y: box.minY },
-    { x: box.maxX, y: box.maxY },
-    { x: box.minX, y: box.maxY },
-  ].map((p) => rotatePoint(p, degrees))
-  return {
-    minX: Math.min(...corners.map((p) => p.x)),
-    minY: Math.min(...corners.map((p) => p.y)),
-    maxX: Math.max(...corners.map((p) => p.x)),
-    maxY: Math.max(...corners.map((p) => p.y)),
-  }
-}
-
-/** Everything the shape draws, as a box in plan coordinates (the rotated shape's axis-aligned bounds). */
+/**
+ * Everything the shape draws, as a box in plan coordinates: the axis-aligned bounds of the rotated shape, with
+ * its name where it lies, level with the page.
+ */
 export function shapeExtent(shape: FlatShape): Box {
   const hw = shape.width / 2
   const hh = shape.height / 2
+  const outline = shape.strokeWidth / 2
   let local: Box | null = { minX: -hw, minY: -hh, maxX: hw, maxY: hh }
   for (const part of shape.parts) local = unionBox(local, pathBox(part.path))
-  if (shape.label) local = unionBox(local, turnedBox(labelBlock(shape.label), shape.label.turn ?? 0))
-  let b = growBox(local as Box, shape.strokeWidth / 2)
+  let b = growBox(local as Box, outline)
   if (shape.inside) {
     const reach = shape.inside.radius + shape.inside.parts[0].strokeWidth / 2
     const { x, y } = shape.inside
@@ -364,12 +369,14 @@ export function shapeExtent(shape: FlatShape): Box {
     { x: b.maxX, y: b.maxY },
     { x: b.minX, y: b.maxY },
   ].map((p) => rotatePoint(p, shape.rotation))
-  return {
-    minX: shape.cx + Math.min(...corners.map((p) => p.x)),
-    minY: shape.cy + Math.min(...corners.map((p) => p.y)),
-    maxX: shape.cx + Math.max(...corners.map((p) => p.x)),
-    maxY: shape.cy + Math.max(...corners.map((p) => p.y)),
+  const turned: Box = {
+    minX: Math.min(...corners.map((p) => p.x)),
+    minY: Math.min(...corners.map((p) => p.y)),
+    maxX: Math.max(...corners.map((p) => p.x)),
+    maxY: Math.max(...corners.map((p) => p.y)),
   }
+  const whole = shape.label ? (unionBox(turned, growBox(labelBlock(shape.label), outline)) as Box) : turned
+  return { minX: shape.cx + whole.minX, minY: shape.cy + whole.minY, maxX: shape.cx + whole.maxX, maxY: shape.cy + whole.maxY }
 }
 
 /** Tells whether a plan point lies inside the node's drawn outline. */

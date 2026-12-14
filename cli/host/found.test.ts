@@ -6,9 +6,12 @@ import { networkInterfaces, tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { RunningServer } from '../../server'
+import { follow } from '../../server/testing/follow'
 import { TECH, techForms } from '../../src/name.mjs'
 import { EXIT } from '../errors'
 import type { Io } from '../io'
+import { ALREADY_OPEN } from '../openOnce'
+import { NO_OPENER_STAND_IN, openerStandIn } from '../testing/opener'
 import { noteNames, noteStarted, onThisComputer, serverLookedAt, startedApp, startedInHand } from './found'
 import { arch3d, homeOf, testServer } from './testing'
 import { doctorWords, portAgain, startAgain, startWords, stopLine } from './words'
@@ -171,6 +174,19 @@ describe('the one resolver: a command that is given no address finds the app "st
     const address = `${own.url}/?doc=of-the-project`
     expect((await arch3d(root, ['open', './diagrams/of-the-project.superglass.json', '--print'], { cwd: project })).out).toBe(address)
     expect((await arch3d(root, ['open', 'of-the-project', '--print', '--dir', './diagrams'], { cwd: project })).out).toBe(address)
+  })
+
+  it.skipIf(NO_OPENER_STAND_IN)('has "open" ask the app that shows the folder whether a tab has the diagram open, for a file and for a diagram of --dir', async () => {
+    const address = `${own.url}/?doc=of-the-project`
+    const { env, handed } = await openerStandIn(root)
+    const tab = await follow(own.url, 'of-the-project', 'browser-one')
+    try {
+      expect((await arch3d(root, ['open', './diagrams/of-the-project.superglass.json'], { cwd: project, env })).out).toBe(`${address}\n${ALREADY_OPEN}`)
+      expect((await arch3d(root, ['open', 'of-the-project', '--dir', './diagrams'], { cwd: project, env })).out).toBe(`${address}\n${ALREADY_OPEN}`)
+      expect(await handed()).toEqual([])
+    } finally {
+      tab.close()
+    }
   })
 
   it('gives way to an app that answers on the usual port (SUPERGLASS_PORT) and to an address that was named', async () => {

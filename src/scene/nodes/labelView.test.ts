@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Euler, Quaternion } from 'three'
-import { followLabelView, isLowView, isTurned, LOW_VIEW_ENTER, LOW_VIEW_LEAVE, lowView, textFacing, viewOf } from './labelView'
+import { followLabelView, isLowView, isTurned, labelSide, LOW_VIEW_ENTER, LOW_VIEW_LEAVE, lowView, SIDE_KEEP, sideOf, textFacing, viewOf } from './labelView'
 
 /** A camera orbiting the origin: `azimuth` degrees round from the south, looking down by `elevation` degrees. */
 function orbit(azimuth: number, elevation: number) {
@@ -81,6 +81,53 @@ describe('flat text turning to stay the right way up', () => {
     const quarter = -Math.PI / 2
     expect(facingFrom(-90, quarter)).toBeCloseTo(1, 6)
     expect(isTurned(facingFrom(90, quarter), false)).toBe(true)
+  })
+})
+
+describe('a flat name reading from the side the reader is on', () => {
+  const from = (azimuth: number, was: number, elevation = 40) => sideOf(viewOf(orbit(azimuth, elevation))!, was)
+
+  it('is a quarter turn round for each side: from the south, the east, the north and the west', () => {
+    expect([0, 90, 180, 270, -90].map((azimuth) => from(azimuth, 0))).toEqual([0, 1, 2, 3, 3])
+    // Whichever side it read from before.
+    for (const was of [0, 1, 2, 3]) expect([0, 90, 180, 270].map((azimuth) => from(azimuth, was))).toEqual([0, 1, 2, 3])
+  })
+
+  it('goes to the next side five degrees past a diagonal, and back five degrees past it the other way', () => {
+    for (const side of [0, 1, 2, 3]) {
+      const diagonal = side * 90 + 45
+      const next = (side + 1) % 4
+      expect(from(diagonal + 4, side), `past ${diagonal} from side ${side}`).toBe(side)
+      expect(from(diagonal + 5, side), `past ${diagonal} from side ${side}`).toBe(next)
+      expect(from(diagonal - 4, next), `back past ${diagonal} from side ${next}`).toBe(next)
+      expect(from(diagonal - 5, next), `back past ${diagonal} from side ${next}`).toBe(side)
+    }
+  })
+
+  it('leaves the name within fifty degrees of upright for its reader, wherever the reader goes', () => {
+    for (const step of [1, -1]) {
+      let side = 0
+      for (let turned = 0; turned <= 720; turned++) {
+        const heading = viewOf(orbit(step * turned, 35))!
+        side = sideOf(heading, side)
+        expect(textFacing((side * Math.PI) / 2, heading), `${step * turned} degrees round`).toBeGreaterThan(SIDE_KEEP)
+      }
+    }
+  })
+
+  it('stays the side the reader came from when the view goes straight down', () => {
+    // From the east and straight down, the top of the screen points west.
+    expect(from(90, 1, 90)).toBe(1)
+    expect(from(270, 3, 90)).toBe(3)
+  })
+
+  it('is followed with the camera, for a frame callback', () => {
+    const seenFrom = (azimuth: number): number => {
+      followLabelView(orbit(azimuth, 35))
+      return labelSide()
+    }
+    expect([0, 49, 50, 90, 41, 40, 0].map(seenFrom)).toEqual([0, 0, 1, 1, 1, 0, 0])
+    expect([180, 270, 0].map(seenFrom)).toEqual([2, 3, 0])
   })
 })
 

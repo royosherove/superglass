@@ -141,6 +141,7 @@ ok   The server answers at http://127.0.0.1:4317
 ok   The page is built and served
 ok   Workspace: /home/ada/superglass-diagrams (3 diagrams)
 ok   The workspace can be written
+ok   Open tabs: 2
 ok   The agent's tools (the MCP server) are here
 ok   Agent: Claude Code is installed, version 2.1.0. The chat starts with this one; one agent is enough.
 no   Agent: Kiro CLI is not installed. Install Kiro CLI (kiro.dev), then run "kiro-cli login".

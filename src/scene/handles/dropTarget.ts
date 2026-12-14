@@ -1,5 +1,4 @@
-import { anchorOnSide, isCompassSide, nodeFootprint, pointInOutline } from '../../geometry/outline'
-import { facedOnStage } from '../../geometry/stageSides'
+import { anchorOnSide, isCompassSide, nodeFootprint, pointInOutline, standingOutline } from '../../geometry/outline'
 import type { CompassSide } from '../../geometry/outline'
 import { ROUTE_METRICS } from '../../geometry/routing'
 import { edgeAttachY, nodeBaseY, nodeStandingHeight, rotateLocal, unrotateLocal } from '../../model/geometry'
@@ -7,7 +6,7 @@ import { visibleNodes } from '../../model/layers'
 import type { ArchDocument, EdgeEnd, ID, NodeItem, Vec2 } from '../../model/types'
 import { DOT_SIDES } from '../interaction/dots'
 import type { DotSide } from '../interaction/dots'
-import { nameRoom } from '../nodes/labelLayout'
+import { intoName, NAME_SIDE, nameOnStage } from '../nodes/labelLayout'
 import { floorAlong } from '../stage/sheets/solid'
 import { ATTACH_PX, attachmentAtLocal, attachmentOnSide } from './attach'
 import type { Attachment } from './attach'
@@ -405,7 +404,7 @@ function landingOnShape(doc: ArchDocument, ray: Ray3, options: LandingOptions, k
     // Through the south wall of a shape with its name underneath, lower down than connectors attach: on that
     // level the ray is still in front of the shape, under it, and the place along the side is taken there, as
     // it is all the way down to the name. So the end does not shift as the pointer crosses the foot of the wall.
-    if (attachment.side === facedOnStage(hit.node, 's')) {
+    if (attachment.side === NAME_SIDE) {
       const under = underNameOf(doc, ray, hit.node, options)
       if (under && passesFirst(ray, hit.node, under.local, hit.local)) return southSide(under, snap) ?? { node: hit.node, attachment }
     }
@@ -474,7 +473,7 @@ interface UnderName {
  * with the pointer.
  *
  * A connector on the south side of such a shape starts below the name, not on the outline (the router keeps
- * `nameRoom` with its `captionClear` free: geometry/routing.ts, whose numbers these are), and
+ * `nameOnStage` with its `captionClear` free: geometry/routing.ts, whose numbers these are), and
  * that is where its end's handle sits: well off the shape, further than "just off" reaches. Without this, an
  * end picked up there and moved along would be over nothing, and so would one carried from there up to the
  * outline, across the strip between the name and the picture. The name is part of its shape for a dragged end
@@ -516,17 +515,18 @@ function underNameOf(
   node: NodeItem,
   options: Pick<LandingOptions, 'scaleAt' | 'readableName'>,
 ): UnderName | null {
-  const name = nameRoom(node, ROUTE_METRICS.captionClear)
+  const name = nameOnStage(node, ROUTE_METRICS.captionClear)
   const fromReadable = options.readableName?.(node, ray) ?? Infinity
   const onReadable = fromReadable <= ATTACH_PX.outside
   if (!name && !onReadable) return null
-  const outline = nodeFootprint(node)
+  // The shape as it stands: its name lies level under the south of the stage, however the shape is rotated.
+  const outline = standingOutline(node)
   if (outline.length < 3) return null
   const point = onPlane(ray, edgeAttachY(doc, node))
   if (!point) return null
   const scale = options.scaleAt(point)
   const margin = ATTACH_PX.outside * scale
-  const local = unrotateLocal(node, point.x - node.position.x, point.z - node.position.z)
+  const level = intoName({ middle: node.position }, point)
   let west = Infinity
   let east = -Infinity
   let south = -Infinity
@@ -535,24 +535,24 @@ function underNameOf(
     east = Math.max(east, p.x)
     south = Math.max(south, p.z)
   }
-  const top = local.x >= west && local.x <= east ? anchorOnSide(outline, 's', local).point.z : south
-  if (local.z < top) return null
+  const top = level.x >= west && level.x <= east ? anchorOnSide(outline, 's', level).point.z : south
+  if (level.z < top) return null
   // How far the pointer is south, west or east of the small name's room, which is as wide as the shape at least.
   const fromRoom = name
-    ? Math.max(0, local.z - name.bottom, Math.min(west, -name.halfWidth) - local.x, local.x - Math.max(east, name.halfWidth))
+    ? Math.max(0, level.z - name.bottom, Math.min(west, -name.halfWidth) - level.x, level.x - Math.max(east, name.halfWidth))
     : Infinity
   const inRoom = fromRoom <= margin
   if (!inRoom && !onReadable) return null
   const away = Math.min(inRoom ? fromRoom / scale : Infinity, fromReadable)
-  return { node, local, scale, away, onName: !name || !inRoom || local.z >= name.top }
+  return { node, local: unrotateLocal(node, level.x, level.z), scale, away, onName: !name || !inRoom || level.z >= name.top }
 }
 
 /**
- * The landing for a pointer under a shape with its name underneath: the side the name lies under, level with the
- * pointer. That is the south side, and for a rotated shape the side of the stage its own south has come to face.
+ * The landing for a pointer under a shape with its name underneath: the side the name lies under, the south of
+ * the stage, level with the pointer.
  */
 function southSide(under: UnderName, snap: boolean): Landing | null {
-  const attachment = attachmentOnSide(under.node, facedOnStage(under.node, 's'), under.local, { snap, scale: under.scale })
+  const attachment = attachmentOnSide(under.node, NAME_SIDE, under.local, { snap, scale: under.scale })
   return attachment.side === 'auto' ? null : { node: under.node, attachment }
 }
 

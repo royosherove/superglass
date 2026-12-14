@@ -1,9 +1,11 @@
 import { registerShapeTheme } from '../../art'
 import ROBOT from '../../art/testing/robot.svg?raw'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
+import type { NewNodeInput } from '../../model/defaults'
 import { newSubDiagram } from '../../model/diagrams'
 import { HOME_LOOP_COLORS, putHomeLoop } from '../../model/homeLoop'
 import type { ArchDocument, EdgeItem, NodeItem, SubDiagram } from '../../model/types'
+import { BLACK_PIXEL } from '../testing/reckonedAlike'
 
 /** Documents for the exporters' own tests (nothing in the app uses this file). */
 
@@ -157,5 +159,35 @@ export function gridDocument(shapes: number, connectors: number): ArchDocument {
     doc.nodes[`n_${at}`] = createNode({ id: `n_${at}`, layerId: doc.layers[0].id, x: (at % wide) * 260, z: Math.floor(at / wide) * 200, label: `S${at}` })
   }
   for (let at = 0; at < connectors; at++) doc.edges[`e_${at}`] = createEdge({ id: `e_${at}`, source: `n_${at % shapes}`, target: `n_${(at + 1) % shapes}` })
+  return doc
+}
+
+/** The turns that the rows of the exports give a shape: two between the quarters, a quarter, and one past a half turn. */
+export const TURNS = [30, 45, 90, 200] as const
+
+/**
+ * One shape for each way a name is laid, every one turned by `rotation` degrees: a box with a long name on its
+ * face, a picture and artwork with their names under them, artwork that carries its name on its face, a zone with
+ * a title, a can, a pipe, a standing figure and free text. Each has its kind as its id.
+ */
+export function turnedDocument(rotation: number): ArchDocument {
+  const doc = createDocument('Turned')
+  const layerId = doc.layers[0].id
+  const turned = (input: Omit<NewNodeInput, 'layerId' | 'rotation'>) => createNode({ ...input, layerId, rotation })
+  fill(
+    doc,
+    [
+      turned({ id: 'box', kind: 'box', x: 0, z: 0, size: { width: 160, depth: 80 }, label: 'A name of six words here' }),
+      turned({ id: 'image', kind: 'image', x: 300, z: 0, size: { width: 160, depth: 80 }, label: 'Picture with four words', imageSrc: BLACK_PIXEL }),
+      turned({ id: 'art', x: 600, z: 0, artSvg: ROBOT_ART, size: { width: 144, depth: 96 }, label: 'Artwork with a name' }),
+      turned({ id: 'tile', x: 900, z: 0, artSvg: TILE_ART, label: 'On the face' }),
+      turned({ id: 'text', kind: 'text', x: 1200, z: 0, size: { width: 180, depth: 50 }, label: 'Free text of four words' }),
+      turned({ id: 'zone', kind: 'zone', x: 100, z: 400, size: { width: 280, depth: 160 }, label: 'Zone with a title' }),
+      turned({ id: 'cylinder', kind: 'cylinder', x: 500, z: 400, size: { width: 160, depth: 100 }, label: 'A can' }),
+      turned({ id: 'pipe', kind: 'pipe', x: 800, z: 400, size: { width: 190, depth: 64 }, label: 'A pipe' }),
+      turned({ id: 'actor', kind: 'actor', x: 1100, z: 400, label: 'Standing figure' }),
+    ],
+    [],
+  )
   return doc
 }

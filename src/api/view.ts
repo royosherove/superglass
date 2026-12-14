@@ -144,11 +144,11 @@ export type UiAction =
   | { type: 'toast'; message: string; tone?: 'info' | 'success' | 'error' }
   /**
    * The interface (AI factory or Basic), the AI factory view, the scenario in hand (by id), the part of it on the
-   * stage, the what-if on the stage (by id; null for none), the lens, and presenting (12.3). From outside, a
-   * what-if is named by its name or its id, and `overlay` is still read, as `lens`.
+   * stage, the what-if on the stage (by id; null for none), the lens, presenting (12.3), and the slide that a tab
+   * that presents turns to. From outside, a what-if is named by its name or its id, and `overlay` is still read, as `lens`.
    */
   | { type: 'factory'; mode?: 'factory' | 'basic'; view?: UiView; scenario?: string;
-      part?: 'lead' | 'load'; whatIf?: string | null; lens?: UiFactoryLens; present?: boolean }
+      part?: 'lead' | 'load'; whatIf?: string | null; lens?: UiFactoryLens; present?: boolean; slide?: UiSlide }
   /**
    * Plays, pauses or steps the scenario in hand, or goes to a step (`beat`, 0 the first) or a moment (`time`,
    * seconds into the run); `follow` a piece of work; `pick` a shape (by id): it is selected and brought into
@@ -166,6 +166,55 @@ export type UiAction =
   | { type: 'flow'; do?: UiFlowVerb; only?: string[] }
 
 export const UI_ACTION_TYPES = ['select', 'showOnly', 'showAll', 'focusLayers', 'view', 'openDiagram', 'closeDiagram', 'toast', 'factory', 'playback', 'flow'] as const
+
+/** The words that turn the slide of a presentation: to the next one, to the one before, and to the start. */
+export const SLIDE_WORDS = ['next', 'back', 'first'] as const
+/** The highest number of a slide that an action names. */
+export const MOST_SLIDE = 1000
+/** The slide a `factory` action turns to: one of `SLIDE_WORDS`, or the number of a slide, 1 the first. */
+export type UiSlide = (typeof SLIDE_WORDS)[number] | number
+/** What "slide" takes, as a refusal and a tool's description say it. */
+export const SLIDE_TAKES = `${SLIDE_WORDS.map((word) => `"${word}"`).join(', ')} or the number of a slide (a whole number from 1 to ${MOST_SLIDE}; 1 is the first)`
+
+/** A value as the slide to turn to; undefined for anything that is none. */
+export function readSlide(value: unknown): UiSlide | undefined {
+  if (typeof value === 'number') return Number.isInteger(value) && value >= 1 && value <= MOST_SLIDE ? value : undefined
+  return SLIDE_WORDS.find((word) => word === value)
+}
+
+/** The slide to turn to, as a sentence names it: "the next slide", "the slide before", "the first slide", "slide 3". */
+export function slideAsked(slide: UiSlide): string {
+  return typeof slide === 'number' ? `slide ${slide}` : { next: 'the next slide', back: 'the slide before', first: 'the first slide' }[slide]
+}
+
+/** What a call that takes a tab somewhere may ask that belongs to AI factory, by the names of the arguments of show_scenario: asking any of it takes the tab there. */
+const OF_FACTORY = ['scenario', 'view', 'part', 'whatIf', 'lens', 'play', 'beat', 'time', 'work', 'pick'] as const
+/** The arguments of such a call that say where it goes: each may be absent, and none is read here but for whether it is asked. */
+type TabAsked = { readonly [field in (typeof OF_FACTORY)[number] | 'present' | 'slide']?: unknown }
+
+/** The first thing of AI factory that a call asks; undefined where it asks none. */
+export const factoryAsked = (wanted: TabAsked): (typeof OF_FACTORY)[number] | undefined => OF_FACTORY.find((field) => wanted[field] !== undefined && wanted[field] !== false)
+
+/** True where a call asks nothing but presenting or a slide: the tab presents where it is, in AI factory or in Basic. */
+export const presentsAlone = (wanted: TabAsked): boolean => factoryAsked(wanted) === undefined && (wanted.present !== undefined || wanted.slide !== undefined)
+
+/** What a slide is where a tab presents: a step of the story in AI factory, a saved view in Basic, a phase in the Phases view. */
+export const SLIDE_KINDS = ['step', 'view', 'phase'] as const
+/** The most slides that a tab's report counts. */
+const MOST_SLIDES = 100_000
+
+/**
+ * What a tab that presents says of its slides: what a slide is there, the one in hand counted from 1 (0: none
+ * yet, as before the first step), how many there are (0 where nothing is counted: a run that goes in time, a
+ * recorded run), the name of a saved view or of a phase, and `closing` on the slide that closes the walk of the phases.
+ */
+export interface SlidesSaid {
+  word: (typeof SLIDE_KINDS)[number]
+  at: number
+  count: number
+  name?: string
+  closing?: true
+}
 
 /** What a `flow` action does to the data flow of Basic: the three buttons of its bar. */
 export const FLOW_VERBS = ['play', 'pause', 'stop'] as const
@@ -218,6 +267,11 @@ export const DID = {
   held: 'held back',
   refused: 'refused',
 } as const
+
+/** Whether a page's word for one action says that the action was done, at once or after a wait for the person's hand, whatever follows it. */
+export function didSomething(word: string): boolean {
+  return word.startsWith(DID.done) || word.startsWith(DID.waited)
+}
 
 /** `did` of an action that a page refused: nothing of it was done, and the sentence says why. */
 export function refusedBecause(sentence: string): string {
@@ -352,6 +406,8 @@ export interface ViewState {
    * tab of a build before it.
    */
   flow?: { state: (typeof FLOW_STATES)[number]; only: string[] }
+  /** The slides of the presentation, said only while the tab presents. Absent at rest and from a tab of a build before it. */
+  slides?: SlidesSaid
 }
 
 /** A camera as a page reports it and as `saveView` takes it: where it stands, what it looks at, its lens and zoom. */
@@ -697,7 +753,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         return { type: 'closeDiagram', ...even() }
       case 'factory': {
         // `overlay` is the lens by the name it had before (12.3): what was written against the tools as built still reads.
-        known(['mode', 'view', 'scenario', 'part', 'whatIf', 'lens', 'overlay', 'present'])
+        known(['mode', 'view', 'scenario', 'part', 'whatIf', 'lens', 'overlay', 'present', 'slide'])
         const action: Extract<UiAction, { type: 'factory' }> = { type: 'factory' }
         if (raw.mode !== undefined) {
           if (raw.mode !== 'factory' && raw.mode !== 'basic') return fail(`"mode" must be "factory" (the AI factory interface) or "basic", not ${show(raw.mode)}.`)
@@ -786,7 +842,12 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
           if (typeof raw.present !== 'boolean') return fail(`"present" must be true (the stage alone, for an audience) or false (the interface back), not ${show(raw.present)}.`)
           action.present = raw.present
         }
-        if (Object.keys(action).length === 1) return fail('give at least one of "mode", "view", "scenario", "part", "whatIf", "lens" and "present".')
+        if (raw.slide !== undefined) {
+          const slide = readSlide(raw.slide)
+          if (slide === undefined) return fail(`"slide" must be ${SLIDE_TAKES}, not ${show(raw.slide)}.`)
+          action.slide = slide
+        }
+        if (Object.keys(action).length === 1) return fail('give at least one of "mode", "view", "scenario", "part", "whatIf", "lens", "present" and "slide".')
         return action
       }
       case 'playback': {
@@ -874,13 +935,27 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
   })
 }
 
+/** Words a tab says of what is on its stage: one line, cut to a length, null when there are none. */
+const line = (value: unknown, most: number): string | null => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, most) || null : null)
+
+/**
+ * What a tab says of its slides, cleaned: whole numbers held to their bounds, the one in hand never past the
+ * count, the name on one line and cut. Undefined for anything that is none.
+ */
+export function readSlides(input: unknown): SlidesSaid | undefined {
+  if (!isRecord(input)) return undefined
+  const word = SLIDE_KINDS.find((id) => id === input.word)
+  const whole = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MOST_SLIDES
+  if (word === undefined || !whole(input.at) || !whole(input.count)) return undefined
+  const name = line(input.name, 120)
+  return { word, at: Math.min(input.at, input.count), count: input.count, ...(name === null ? {} : { name }), ...(input.closing === true ? { closing: true } : {}) }
+}
+
 /** The view state a tab sent, cleaned: anything that is not as expected becomes its empty value. Never throws. */
 export function readViewState(input: unknown): ViewState {
   const raw = isRecord(input) ? input : {}
   const list = (value: unknown): ID[] => (Array.isArray(value) ? value.filter((v): v is ID => typeof v === 'string').slice(0, MAX_IDS) : [])
   const text = (value: unknown): ID | null => (typeof value === 'string' && value !== '' ? value.slice(0, 120) : null)
-  // Words a tab says of what is on its stage: one line, cut to a length, null when there are none.
-  const line = (value: unknown, most: number): string | null => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, most) || null : null)
   const selection = isRecord(raw.selection) ? raw.selection : {}
   const run = isRecord(raw.run) ? raw.run : {}
   const steps = typeof raw.steps === 'number' && Number.isInteger(raw.steps) && raw.steps >= 0 ? raw.steps : undefined
@@ -896,6 +971,7 @@ export function readViewState(input: unknown): ViewState {
   const flowSaid = isRecord(raw.flow) ? raw.flow : {}
   const flowState = FLOW_STATES.find((id) => id === flowSaid.state)
   const flowOnly = (Array.isArray(flowSaid.only) ? flowSaid.only : []).flatMap((name) => line(name, 120) ?? []).slice(0, MAX_FLOW_ONLY)
+  const slides = raw.presenting === true ? readSlides(raw.slides) : undefined
   // Said only by a tab that says them: an older tab's report reads as it did.
   const reach: Partial<ViewState> = {
     ...(zoom === undefined ? {} : { zoom }),
@@ -906,6 +982,7 @@ export function readViewState(input: unknown): ViewState {
     ...(hand === undefined ? {} : { hand }),
     ...(typeof raw.seen === 'boolean' ? { seen: raw.seen } : {}),
     ...(flowState === undefined ? {} : { flow: { state: flowState, only: flowOnly } }),
+    ...(slides === undefined ? {} : { slides }),
   }
   return {
     ...reach,
@@ -1093,6 +1170,30 @@ function playheadSaid(view: ViewState, scenario: Scenario | undefined): string {
 const PRESENTING_SAID = ', presenting (the interface is hidden: only the stage shows)'
 
 /**
+ * The slide in hand in words, as a tab's report and its answer to an agent say it: 'view 2 of 5, "Detail"'. A
+ * name is a person's words: quoted. Null where none is in hand and where nothing is counted.
+ */
+export function slideInHandSaid(slides: SlidesSaid): string | null {
+  const { word, at, count } = slides
+  if (slides.closing) return `the closing slide, after the last of ${count} phases`
+  if (count === 0 || (at === 0 && word !== 'step')) return null
+  if (at === 0) return `the start, before the first of ${count} ${count === 1 ? 'step' : 'steps'}`
+  return `${word} ${at} of ${count}${slides.name === undefined ? '' : `, ${show(slides.name)}`}`
+}
+
+/** What the line of the interface says after the words that say that the tab presents: the slide in hand, or why there is none. */
+function slidesClause(slides: SlidesSaid | undefined): string {
+  if (!slides) return ''
+  const inHand = slideInHandSaid(slides)
+  if (inHand !== null) return `; slide in hand: ${inHand}`
+  if (slides.count > 0) return `; no slide in hand yet (${slides.count} ${slides.word}s)`
+  return slides.word === 'view' ? '; no saved view yet, so no slide' : '; no slide is counted'
+}
+
+/** How the line of the interface ends: nothing at rest, and while the tab presents that it does and the slide in hand. */
+const presentingSaid = (view: ViewState): string => (view.presenting ? `${PRESENTING_SAID}${slidesClause(view.slides)}` : '')
+
+/**
  * What a person is looking at, in a few plain lines for a language model: the view, the diagram on the stage,
  * what is selected, what is shown and which layers are in focus, with labels next to the ids; and in the AI
  * factory interface the view that is open, the scenario in hand and the part of it on the stage, the what-if,
@@ -1126,7 +1227,7 @@ export function describeView(view: ViewState | null, document?: ArchDocument): s
   lines.push(...reachLines(view, shapeName, layerName))
   if (view.appMode === 'factory') {
     const inView = isAddedViewId(view.factoryView) ? `the view ${addedViewSaid(view.factoryView)}, which was added to the app` : `the ${FACTORY_VIEW_NAMES[view.factoryView]} view`
-    lines.push(`Interface: AI factory, ${inView}${view.presenting ? PRESENTING_SAID : ''}`)
+    lines.push(`Interface: AI factory, ${inView}${presentingSaid(view)}`)
     const all = doc ? scenariosOf(doc) : []
     // Before a person chooses one, the scenario in hand is the document's first: the picker shows its name, and so does this.
     const scenario = view.scenario ? all.find((s) => s.id === view.scenario) : all[0]
@@ -1157,7 +1258,7 @@ export function describeView(view: ViewState | null, document?: ArchDocument): s
     lines.push(view.toFix > 0 ? `To fix: ${view.toFix} (what will not run and what is worth fixing; ideas are not counted)` : 'To fix: nothing')
   } else {
     // Basic says nothing of its interface at rest; while it presents (the drawing's saved views, one after another) it says so.
-    if (view.presenting) lines.push(`Interface: Basic${PRESENTING_SAID}`)
+    if (view.presenting) lines.push(`Interface: Basic${presentingSaid(view)}`)
     // The names are a tab's words: said as a message says any text.
     if (view.flow) lines.push(`Data flow: ${view.flow.state}${view.flow.only.length > 0 ? `, showing only the data from ${named(view.flow.only.map((name) => show(name)))}` : ''}`)
   }

@@ -88,14 +88,14 @@ describe('the south dot of a shape whose readable name stands under it', () => {
     expect(Math.abs(scale / before - 1)).toBeLessThan(0.1)
   })
 
-  it('stays where it is on a shape turned so that its south side faces up or aside', () => {
+  it('stands under the readable name of a rotated shape too: the name stays level under the south of the stage', () => {
     for (const rotation of [90, 180, 270]) {
       const { doc, node } = drawing(rotation)
-      const before = seen(doc, node, 's', flatCamera())
-      noteNamesUnder(new Map([[node.id, { x: 584, y: 400, width: 112, height: 40 }]]))
+      const box = { x: 584, y: 400, width: 112, height: 40 }
+      noteNamesUnder(new Map([[node.id, box]]))
       const now = seen(doc, node, 's', flatCamera())
-      expect(now.x, `turned ${rotation}`).toBeCloseTo(before.x, 6)
-      expect(now.y, `turned ${rotation}`).toBeCloseTo(before.y, 6)
+      expect(now.x, `turned ${rotation}`).toBeCloseTo(box.x + box.width / 2, 3)
+      expect(now.y, `turned ${rotation}`).toBeCloseTo(box.y + box.height + DOT_OFFSET_PX, 3)
       noteNamesUnder(new Map())
     }
   })

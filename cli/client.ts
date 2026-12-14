@@ -431,9 +431,12 @@ export class ArchClient {
     return this.json<CheckedDiagram>('GET', `${ArchClient.at(id)}/check${asked.diagram === undefined ? '' : `?diagram=${encodeURIComponent(asked.diagram)}`}`)
   }
 
-  /** What a person is looking at in the app: selection, what is shown, the open inner diagram, the view. */
-  view(id: string): Promise<DiagramView> {
-    return this.json<DiagramView>('GET', `${ArchClient.at(id)}/ui`)
+  /**
+   * What a person is looking at in the app: selection, what is shown, the open inner diagram, the view.
+   * `within`: the request is ended after that many ms, whatever has come of the answer by then.
+   */
+  view(id: string, within?: number): Promise<DiagramView> {
+    return this.json<DiagramView>('GET', `${ArchClient.at(id)}/ui`, within === undefined ? {} : { signal: AbortSignal.timeout(within) })
   }
 
   /**
@@ -441,9 +444,11 @@ export class ArchClient {
    * focus layers, switch view, frame, open or close an inner diagram, say something.
    * `diagram` names the inner diagram the shapes belong to; default: the one the tab has open. `report`: asks what
    * the tab did with them and what the person now sees (docs/api.md, "The view"); the answer comes when a tab has said so.
+   * `chat`: the chat whose agent asks, named by the tool of the app's own agent alone: the server starts a
+   * presentation for it only in a turn that the person typed.
    */
-  sendUi(id: string, actions: readonly unknown[], diagram?: string, report = false): Promise<SentActions & ViewReport> {
-    return this.json<SentActions & ViewReport>('POST', `${ArchClient.at(id)}/ui`, { body: { actions, ...(diagram === undefined ? {} : { diagram }), ...(report ? { report: true } : {}) } })
+  sendUi(id: string, actions: readonly unknown[], diagram?: string, report = false, chat?: string): Promise<SentActions & ViewReport> {
+    return this.json<SentActions & ViewReport>('POST', `${ArchClient.at(id)}/ui`, { body: { actions, ...(diagram === undefined ? {} : { diagram }), ...(report ? { report: true } : {}), ...(chat === undefined ? {} : { chat }) } })
   }
 
   /**

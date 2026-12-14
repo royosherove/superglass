@@ -192,14 +192,11 @@ function seenAt(world: Vector3, root: Group, camera: Camera, width: number, heig
 }
 
 /**
- * The points a shape's line stands under (`badgeClears`), turned with the shape, from where the line hangs
+ * The points a shape's line stands under (`badgeClears`), from where the line hangs
  * (`Worn.under`). `step`: the shape's name lies this far south of where it rests.
  */
 function clearsFrom(node: NodeItem, nameLies: boolean, under: { x: number; z: number }, step = 0): Array<{ x: number; z: number }> {
-  return badgeClears(node, nameLies, step).map((clear) => {
-    const turned = rotateLocal(node, clear.x, clear.z)
-    return { x: turned.x - under.x, z: turned.z - under.z }
-  })
+  return badgeClears(node, nameLies, step).map((clear) => ({ x: clear.x - under.x, z: clear.z - under.z }))
 }
 
 /**
@@ -484,9 +481,8 @@ export function StationBadges() {
       if (wearing.spotsOf !== node || wearing.nameLay !== nameLies) {
         wearing.spotsOf = node
         wearing.nameLay = nameLies
-        const under = badgeSpot(node, nameLies)
         const corner = markSpot(node)
-        wearing.under = rotateLocal(node, under.x, under.z)
+        wearing.under = badgeSpot(node, nameLies)
         wearing.corner = rotateLocal(node, corner.x, corner.z)
         wearing.clears = clearsFrom(node, nameLies, wearing.under)
       }

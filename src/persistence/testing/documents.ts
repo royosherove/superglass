@@ -6,7 +6,7 @@ import { conceptById, createDocument, createEdge, createLayer, createNode, DEFAU
 import { COVER_LIMITS } from '../../model/cover'
 import { TODAY_LIMITS, TODAY_NUMBERS, type Today } from '../../model/today'
 import { flattenToRoot } from '../../model/diagrams'
-import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, FactoryDoc, HomeLoop, ID, Layer, NodeFactory, NodeItem, RunSummary, ShapeKind, SubDiagram } from '../../model/types'
+import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, FactoryDoc, HomeLoop, ID, Layer, NodeFactory, NodeItem, RunSummary, ScenarioStep, ShapeKind, SubDiagram } from '../../model/types'
 import { EXPLAIN_LIMITS, pictureOf } from '../../model/explanationRead'
 import { DOCUMENT_FORMAT, LIMITS, parseDocument, serializeDocument } from '../../model/validate'
 
@@ -21,8 +21,8 @@ export type Raw = Record<string, unknown>
 
 /**
  * T with every optional property made required, all the way down: the type of a fixture that leaves nothing out.
- * Shapes, layers, connectors and diagrams are the exceptions to "every property": see `CompleteShape`,
- * `CompleteLayer`, `CompleteConnector` and `CompleteDiagram`.
+ * Shapes, layers, connectors, diagrams and steps are the exceptions to "every property": see `CompleteShape`,
+ * `CompleteLayer`, `CompleteConnector`, `CompleteDiagram` and `CompleteStep`.
  */
 type Complete<T> = T extends NodeItem
   ? CompleteShape
@@ -34,6 +34,8 @@ type Complete<T> = T extends NodeItem
       ? CompleteFactory
       : T extends DiagramContent
       ? CompleteDiagram<T>
+      : T extends ScenarioStep
+      ? CompleteStep
       : T extends readonly unknown[]
       ? { [K in keyof T]: Complete<T[K]> }
       : T extends object
@@ -48,6 +50,13 @@ type CompleteFields<T> = { [K in keyof T]-?: Complete<T[K]> }
  * holds that field.
  */
 type CompleteFactory = CompleteFields<Omit<FactoryDoc, 'today'>> & { today: Required<Omit<Today, 'kept'>> & { kept?: never } }
+
+/**
+ * A step that leaves nothing out but `startsAgain`: every hop of the fixture names the diagram inside the first
+ * shape, and only a step of one hop in the main diagram says that the work starts again.
+ * validate.startsAgain.test.ts holds that field.
+ */
+type CompleteStep = CompleteFields<Omit<ScenarioStep, 'startsAgain'>> & { startsAgain?: never }
 
 /**
  * A shape that leaves nothing out. Artwork (`art`, `artSvg`) belongs to artwork shapes and to no others, so a
@@ -1023,13 +1032,14 @@ export function problems(doc: ArchDocument): string[] {
       const stepIds = new Set<unknown>()
       check(Array.isArray(scenario.steps) && scenario.steps.length <= 400, `${w} step count`)
       for (const step of Array.isArray(scenario.steps) ? scenario.steps : []) {
-        if (!plain(step, `${w} step`, ['id', 'hops', 'say'], ['title', 'at', 'notes', 'shows', 'shot'])) continue
+        if (!plain(step, `${w} step`, ['id', 'hops', 'say'], ['title', 'at', 'notes', 'startsAgain', 'shows', 'shot'])) continue
         check(id(step.id) && !stepIds.has(step.id), `${w} step id ${String(step.id)}`)
         stepIds.add(step.id)
         check(words(step.say, 2000), `${w} step caption`)
         if ('title' in step) check(line(step.title, 200), `${w} step title`)
         if ('at' in step) pointsAt(step.at, `${w} step`, 'node')
         if ('notes' in step) check(words(step.notes, 2000), `${w} step notes`)
+        if ('startsAgain' in step) check(step.startsAgain === true && Array.isArray(step.hops) && step.hops.length === 1 && !('diagram' in step.hops[0]), `${w} step starts again`)
         if ('shows' in step) {
           check(Array.isArray(step.shows) && step.shows.length <= 200, `${w} step shows count`)
           for (const shown of Array.isArray(step.shows) ? step.shows : []) pointsAt(shown, `${w} step shows`, 'node')
@@ -1359,13 +1369,12 @@ export function problems(doc: ArchDocument): string[] {
         check(!pairs.has(pair), `${w} runs where another loop runs`)
         pairs.add(pair)
         // The shapes it passes on its two trips: a list is never empty; six shapes at the most, each once, each a
-        // shape of the home's layer that is no zone and neither the home nor the end.
+        // shape of the diagram that is no zone and neither the home nor the end.
         const lists = [loop.out, loop.back].filter((list) => list !== undefined)
         check(lists.every((list) => Array.isArray(list) && list.length > 0), `${w} lists`)
         const passed = lists.flat()
         check(passed.length <= 6 && new Set(passed).size === passed.length, `${w} passes more than six shapes or one twice`)
-        const home = typeof loop.home === 'string' ? d.nodes?.[loop.home] : undefined
-        const fits = (shape: unknown) => typeof shape === 'string' && Object.hasOwn(d.nodes ?? {}, shape) && shape !== loop.home && shape !== loop.end && d.nodes[shape].kind !== 'zone' && d.nodes[shape].layerId === home?.layerId
+        const fits = (shape: unknown) => typeof shape === 'string' && Object.hasOwn(d.nodes ?? {}, shape) && shape !== loop.home && shape !== loop.end && d.nodes[shape].kind !== 'zone'
         check(passed.every(fits), `${w} passes a shape that it may not`)
       }
     }

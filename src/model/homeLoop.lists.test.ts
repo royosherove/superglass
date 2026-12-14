@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { homeLoopsOf, patchedHomeLoop, ringOf, trueHomeLoop, whyNoMember, withMember, withoutLostHomeLoops, withoutMember } from './homeLoop'
-import type { HomeLoopTrip, LostMember } from './homeLoop'
+import type { HomeLoopTrip, LeftMember, LostMember } from './homeLoop'
 import { contentOf, subDiagramsOf, trailOf } from './diagrams'
-import { ringed } from './testing/homeLoops'
+import { ringed, withManyHomeLoops } from './testing/homeLoops'
 import type { ArchDocument, HomeLoop, ID, NodeItem, SubDiagram } from './types'
 import { LIMITS } from './validate'
 
@@ -58,16 +58,16 @@ describe('the shapes a loop passes', () => {
     expect(left(ringed(['z', 'p1']))).toEqual([['out', 0, 'zone']])
   })
 
-  it('a shape on another layer than the home is left out, and so are all when the home stands on another layer', () => {
-    expect(left(ringed(['p1'], ['u']))).toEqual([['back', 0, 'otherLayer']])
-    const doc = ringed(['p1'], ['p2'])
-    doc.nodes.a = { ...doc.nodes.a, layerId: 'l_upper' }
-    expect(lists(read(doc))).toEqual({ out: undefined, back: undefined })
-    expect(left(doc)).toEqual([['out', 0, 'otherLayer'], ['back', 0, 'otherLayer']])
-    // The end may stand on another layer: the entries go by the home.
-    const far = ringed(['p1'])
-    far.nodes.b = { ...far.nodes.b, layerId: 'l_upper' }
-    expect(read(far)).toBe(far.loops?.h1)
+  it('a shape on another layer than the home stands, and so do all when the home or the end stands on another layer', () => {
+    const across = ringed(['p1'], ['u'])
+    expect(left(across)).toEqual([])
+    expect(read(across)).toBe(across.loops?.h1)
+    for (const moved of ['a', 'b']) {
+      const doc = ringed(['p1'], ['p2'])
+      doc.nodes[moved] = { ...doc.nodes[moved], layerId: 'l_upper' }
+      expect(left(doc)).toEqual([])
+      expect(read(doc)).toBe(doc.loops?.h1)
+    }
   })
 
   it('the home and the end are left out', () => {
@@ -150,12 +150,12 @@ describe('whether a shape can be put among the shapes a loop passes', () => {
     expect(why(doc, 'p1')).toBeNull()
   })
 
-  it('says why not: no shape, a zone, another layer, the home, the end', () => {
+  it('says why not: no shape, a zone, the home, the end; a shape of another layer can', () => {
     const doc = ringed(['p1'])
     expect(why(doc, 'gone')).toEqual({ why: 'noShape' })
     expect(why(doc, 'hasOwnProperty')).toEqual({ why: 'noShape' })
     expect(why(doc, 'z')).toEqual({ why: 'zone' })
-    expect(why(doc, 'u')).toEqual({ why: 'otherLayer' })
+    expect(why(doc, 'u')).toBeNull()
     expect(why(doc, 'a')).toEqual({ why: 'isHome' })
     expect(why(doc, 'b')).toEqual({ why: 'isEnd' })
   })
@@ -257,12 +257,13 @@ describe('a loop that is changed keeps the shapes it passes', () => {
     expect(lists(patchedHomeLoop(doc, 'h1', { home: 'p1' }) as HomeLoop)).toEqual({ out: ['p2'], back: ['p3'] })
   })
 
-  it('a new home on another layer leaves no entry, and so does turning round a loop whose two shapes stand on two layers', () => {
+  it('a new home or end on another layer keeps every entry, and so does turning round a loop whose two shapes stand on two layers', () => {
     const doc = ringed(['p1'], ['p2'])
-    expect(patchedHomeLoop(doc, 'h1', { home: 'u' })).toEqual({ id: 'h1', home: 'u', end: 'b', color: read(doc).color })
+    expect(patchedHomeLoop(doc, 'h1', { home: 'u' })).toEqual({ id: 'h1', home: 'u', end: 'b', color: read(doc).color, out: ['p1'], back: ['p2'] })
+    expect(patchedHomeLoop(doc, 'h1', { end: 'u' })).toEqual({ id: 'h1', home: 'a', end: 'u', color: read(doc).color, out: ['p1'], back: ['p2'] })
     doc.nodes.b = { ...doc.nodes.b, layerId: 'l_upper' }
     expect(lists(read(doc))).toEqual({ out: ['p1'], back: ['p2'] })
-    expect(patchedHomeLoop(doc, 'h1', { home: 'b', end: 'a' })).toEqual({ id: 'h1', home: 'b', end: 'a', color: read(doc).color })
+    expect(patchedHomeLoop(doc, 'h1', { home: 'b', end: 'a' })).toEqual({ id: 'h1', home: 'b', end: 'a', color: read(doc).color, out: ['p2'], back: ['p1'] })
   })
 })
 
@@ -282,17 +283,45 @@ describe('an edit keeps the lists of a loop true', () => {
     expect(Object.keys(bare.loops?.h1 ?? {})).toEqual(['id', 'home', 'end', 'color', 'out'])
   })
 
-  it('so does one that becomes a zone, and one that goes to another layer', () => {
+  it('so does one that becomes a zone', () => {
     const prev = ringed(['p1', 'p2'], ['p3'])
     expect(lists(withoutLostHomeLoops(prev, edited(prev, 'p1', { kind: 'zone' })).loops?.h1 as HomeLoop)).toEqual({ out: ['p2'], back: ['p3'] })
-    expect(lists(withoutLostHomeLoops(prev, edited(prev, 'p3', { layerId: 'l_upper' })).loops?.h1 as HomeLoop)).toEqual({ out: ['p1', 'p2'], back: undefined })
   })
 
-  it('a home that goes to another layer leaves the loop with no entry; an end that does leaves them all', () => {
-    const prev = ringed(['p1'], ['p2'])
-    expect(withoutLostHomeLoops(prev, edited(prev, 'a', { layerId: 'l_upper' })).loops?.h1).toEqual({ id: 'h1', home: 'a', end: 'b', color: read(prev).color })
-    const far = edited(prev, 'b', { layerId: 'l_upper' })
-    expect(withoutLostHomeLoops(prev, far)).toBe(far)
+  it.each(['p1', 'p3', 'a', 'b'])('a shape of a loop that goes to another layer leaves every list as it is: %s', (moved) => {
+    const prev = ringed(['p1', 'p2'], ['p3'])
+    const next = edited(prev, moved, { layerId: 'l_upper' })
+    expect(withoutLostHomeLoops(prev, next)).toBe(next)
+    expect(read(next)).toBe(prev.loops?.h1)
+  })
+
+  it.each([
+    ['a', 'p1', 'b'],
+    ['a', 'b', 'p1'],
+    ['p1', 'a', 'b'],
+    ['p1', 'b', 'a'],
+    ['b', 'a', 'p1'],
+    ['b', 'p1', 'a'],
+  ])('a loop of three that is carried to another layer shape by shape still passes its shape: %s, %s, %s', (...order) => {
+    const start = ringed(['p1'])
+    let doc = start
+    for (const moved of order) {
+      doc = withoutLostHomeLoops(doc, edited(doc, moved, { layerId: 'l_upper' }))
+      expect(homeLoopsOf(doc)).toEqual([start.loops?.h1])
+      expect(read(doc)).toBe(start.loops?.h1)
+    }
+  })
+
+  it('whoever asks is told of each shape that an edit took out of a list of a loop that stays: the loop as it was held, the shape, why, and the shape as it stood before; of a loop that went, and of a shape that went to another layer, nothing', () => {
+    const prev = ringed(['p1', 'p2'], ['p3'])
+    const told: LeftMember[] = []
+    const next = withoutLostHomeLoops(prev, edited(edited(prev, 'p2', null), 'p3', { kind: 'zone' }), (entry) => told.push(entry))
+    expect(told.map(({ loop, shape, why, was }) => [loop.id, shape, why, was?.id])).toEqual([['h1', 'p2', 'noShape', 'p2'], ['h1', 'p3', 'zone', 'p3']])
+    expect(told.map(({ loop, nodes }) => [loop === prev.loops?.h1, nodes === next.nodes])).toEqual([[true, true], [true, true]])
+    const none: LeftMember[] = []
+    withoutLostHomeLoops(prev, edited(prev, 'a', null), (entry) => none.push(entry))
+    withoutLostHomeLoops(prev, edited(prev, 'p1', { layerId: 'l_upper' }), (entry) => none.push(entry))
+    expect(none).toEqual([])
   })
 
   it('a loop whose home or end is deleted goes with its lists', () => {
@@ -339,5 +368,29 @@ describe('an edit keeps the lists of a loop true', () => {
     const prev = ringed()
     const next = { ...prev, loops: { h1: { ...(prev.loops?.h1 as HomeLoop), out: 'p1', back: [null, 'p2'] } as unknown as HomeLoop } }
     expect(withoutLostHomeLoops(prev, next).loops?.h1).toEqual({ ...prev.loops?.h1, back: ['p2'] })
+  })
+})
+
+describe('an end of a loop that is moved to another shape', () => {
+  it('a new home alone keeps the id and the colour with the lists, and a shape of a list that becomes the home leaves its list', () => {
+    const doc = ringed(['p1', 'p2'], ['p3'])
+    expect(patchedHomeLoop(doc, 'h1', { home: 'p4' })).toEqual({ ...read(doc), home: 'p4' })
+    expect(patchedHomeLoop(doc, 'h1', { home: 'p3' })).toEqual({ id: 'h1', home: 'p3', end: 'b', color: read(doc).color, out: ['p1', 'p2'] })
+  })
+
+  it('the end named as the new home alone is one shape twice and is refused; a loop the other way round beside it is no bar', () => {
+    const doc = ringed(['p1'])
+    expect(patchedHomeLoop(doc, 'h1', { home: 'b' })).toBeNull()
+    expect(patchedHomeLoop(doc, 'h1', { end: 'a' })).toBeNull()
+    doc.loops = { ...doc.loops, h2: { id: 'h2', home: 'p5', end: 'a', color: read(doc).color } }
+    expect(patchedHomeLoop(doc, 'h1', { end: 'p5' })).toEqual({ ...read(doc), end: 'p5' })
+    expect(patchedHomeLoop(doc, 'h2', { end: 'b' })).toEqual({ id: 'h2', home: 'p5', end: 'b', color: read(doc).color })
+  })
+
+  it('at the most loops that a diagram keeps an end of a loop still moves', () => {
+    const doc = withManyHomeLoops(ringed(), LIMITS.loops - 1)
+    expect(homeLoopsOf(doc)).toHaveLength(LIMITS.loops)
+    expect(patchedHomeLoop(doc, 'h1', { end: 'p1' })).toEqual({ ...read(doc), end: 'p1' })
+    expect(patchedHomeLoop(doc, 'h1', { home: 'p1' })).toEqual({ ...read(doc), home: 'p1' })
   })
 })

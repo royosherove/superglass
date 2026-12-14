@@ -1,8 +1,9 @@
 import { freeze } from 'immer'
-import { DID, HELD_PRESENTING } from '../api/view'
+import { didSomething, HELD_PRESENTING } from '../api/view'
 import type { ViewAnswer } from '../api/view'
 import { headersSaying, isHealthName, pageIsMarked } from '../api/wire.mjs'
 import { untoast } from '../commands/context'
+import { onSlideInHandChanged } from '../commands/slides'
 import { workspaceNews } from '../extend/workspace'
 import { tagOf, takesNoneSays } from '../model/decisions'
 import { flattenToRoot } from '../model/diagrams'
@@ -666,7 +667,7 @@ class Session {
   /** The last word for a numbered request: at once for a list that changed nothing, else when the view is still. */
   private async answerDone(request: number | undefined, did: string[]): Promise<void> {
     if (request === undefined) return
-    if (did.some((one) => one.startsWith(DID.done) || one.startsWith(DID.waited))) await viewSettled()
+    if (did.some(didSomething)) await viewSettled()
     this.answer(request, { did })
   }
 
@@ -724,6 +725,8 @@ class Session {
     this.stops.push(
       // The camera is in no store: it is told when it has come to rest after a person's move or an agent's (./viewReach.ts).
       onViewRest(() => this.reportView()),
+      // The slide in hand where no store says it: a saved view of Basic, the slide that closes the walk of the phases.
+      onSlideInHandChanged(() => this.reportView()),
       useUI.subscribe((state, previous) => {
         if (
           state.selection !== previous.selection ||
@@ -736,6 +739,7 @@ class Session {
           state.scenarioId !== previous.scenarioId ||
           state.lens !== previous.lens ||
           state.presenting !== previous.presenting ||
+          state.phaseAt !== previous.phaseAt ||
           // The signs turned off or on (Alt+W): what waits at the playhead is said only while they are shown.
           state.waits !== previous.waits
         ) {
@@ -1004,6 +1008,9 @@ class Session {
     }
     const doc = state.doc
     if (this.fileHolds(doc)) {
+      // Nothing is left to send, so nothing is unsaved: an edit that was taken back set the mark on its way.
+      // After a save that the file's reader repaired the mark stays until the file's version is on the stage.
+      if (!this.turnedDown && this.repairedAt === null) useDoc.getState().markSaved()
       this.turnedDown = false
       this.status('saved')
       return

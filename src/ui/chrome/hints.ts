@@ -1,5 +1,5 @@
 import { asideSaid } from '../../api/view'
-import type { HomeLoopRefused } from '../../geometry/homeLoopLayout'
+import type { HomeLoopEnd, HomeLoopEndRefused, HomeLoopRefused } from '../../geometry/homeLoopLayout'
 import type { ShapeKind } from '../../model/types'
 import { LIMITS } from '../../model/validate'
 import { wordsAreAll } from '../../model/wordsAreAll'
@@ -128,8 +128,10 @@ export interface HintContext {
    * why a release there makes no loop (`why`; null: the release makes it); and whether the pointer is over
    * empty space, where a release adds a shape (`overEmpty`). It is no sentence: `gestureHint` words it. Null or
    * absent while none is drawn out.
+   * While an end of a picked loop is carried by its handle it is here too: `carried` says which end, `home` names
+   * the shape at the end that stays, and `over` the shape under the pointer with why the end would not move there.
    */
-  homeLoopDraft?: { home: string; over: { end: string; why: HomeLoopRefused | null } | null; overEmpty?: boolean } | null
+  homeLoopDraft?: { home: string; over: { end: string; why: HomeLoopRefused | HomeLoopEndRefused | null } | null; overEmpty?: boolean; carried?: HomeLoopEnd } | null
   /**
    * The person's table of gestures (src/pointer/gestures.ts): which drag pans, orbits and selects with a box.
    * Absent: the defaults.
@@ -167,6 +169,8 @@ function gestureHint(gesture: GestureKind, ctx: HintContext, keys: KeyNames): st
   const { nodes, edges, onlyKind } = ctx.selection
   switch (gesture) {
     case 'move':
+      // The handle on an end of a picked loop reports its drag as a move, as the handle on the end of a connector does.
+      if (ctx.homeLoopDraft?.carried) return carriedLoopEndHint(ctx.homeLoopDraft, ctx.homeLoopDraft.carried)
       if (ctx.layerCarry) return ctx.layerCarry
       if (ctx.dropInto) return ctx.dropInto
       // The handles of a connector (its ends and bends) report their drags as moves too. A shape is only ever
@@ -200,8 +204,8 @@ function gestureHint(gesture: GestureKind, ctx: HintContext, keys: KeyNames): st
       // look alike under the pointer, so the line names what takes the connector.
       if (ctx.pulledOntoZone !== undefined) return `Release to connect to ${zoneSays(ctx.pulledOntoZone)}. Esc cancels.`
       // A drag from a dot is also how a loop is made, with the key held at the press: said here, where the dot is
-      // in hand, in both views, and only where the shape can have one.
-      return `Release on a shape to connect. Release on empty space to choose a shape to connect to.${ctx.firstTakesLoop !== false ? ` ${keys.mod} + drag a dot makes a loop.` : ''}`
+      // in hand, in both views, on a zone as on any shape.
+      return `Release on a shape to connect. Release on empty space to choose a shape to connect to. ${keys.mod} + drag a dot makes a loop.`
     case 'homeLoop': {
       // What a release would do where the pointer is: over empty space, over a shape that can be the end, and
       // over one that cannot, with the reason; before the first move and back on its own shape, what the drag
@@ -261,10 +265,13 @@ function zoneSays(name: string): string {
 
 /**
  * Why no loop is made by hand from one shape to another, by the names of the two: the status line says it while
- * a loop is dragged over the shape, and the command that adds a loop says it where it adds none.
+ * a loop is dragged over the shape, and the command that adds a loop says it where it adds none. Why an end of a
+ * loop does not move to a shape is said here too, by the names of the two as they would be (`loopEndRefusalSays`).
  */
-export function homeLoopRefusalSays(why: HomeLoopRefused, home: string, end: string): string {
+export function homeLoopRefusalSays(why: HomeLoopRefused | HomeLoopEndRefused, home: string, end: string): string {
   switch (why) {
+    case 'otherEnd':
+      return `The other end of the loop is on ${loopShapeSays(end)}.`
     case 'taken':
       return `There is already a loop from ${loopShapeSays(home)} to ${loopShapeSays(end)}.`
     case 'full': {
@@ -272,6 +279,8 @@ export function homeLoopRefusalSays(why: HomeLoopRefused, home: string, end: str
       const count = (limit: number): string => limit.toLocaleString('en-US')
       return `No more loops fit: a diagram keeps ${count(inADiagram)} and a document ${count(inADocument)}.`
     }
+    case 'inside':
+      return `No loop between ${loopShapeSays(home)} and ${loopShapeSays(end)}: one is inside the other.`
     case 'onEachOther':
       return 'No room for a loop here: the two shapes lie on each other.'
     case 'noRoom':
@@ -288,6 +297,31 @@ function pickedLoopHint(ctx: HintContext): string | null {
   if (!ctx.homeLoop) return null
   const what = `Loop from ${loopShapeSays(ctx.homeLoop.home)} to ${loopShapeSays(ctx.homeLoop.end)}.`
   return ctx.commandKeys?.delete ? `${what} Press ${ctx.commandKeys.delete} to remove it.` : what
+}
+
+/**
+ * Why an end of a loop that is carried by its handle does not move to the shape under the pointer: the sentence of
+ * a new loop between the two shapes as they would be. `stays` names the shape at the end that is not carried.
+ */
+export function loopEndRefusalSays(why: HomeLoopRefused | HomeLoopEndRefused, carried: HomeLoopEnd, stays: string, under: string): string {
+  return carried === 'home' ? homeLoopRefusalSays(why, under, stays) : homeLoopRefusalSays(why, stays, under)
+}
+
+/** Said after the reason where an end of a loop was let go on a shape that cannot take it. */
+export const LOOP_END_WENT_BACK = 'This end went back to where it was.'
+
+/** Said once after an end of a loop moved: the shapes that the loop passed and passes no longer, by their names. */
+export function loopPassesNoLongerSays(names: readonly string[]): string {
+  return names.length === 1 ? `The loop no longer passes ${loopShapeSays(names[0])}.` : `The loop no longer passes ${names.length} shapes that it passed.`
+}
+
+/** What a release would do where the pointer is, while an end of a picked loop is carried by its handle. */
+function carriedLoopEndHint(draft: NonNullable<HintContext['homeLoopDraft']>, carried: HomeLoopEnd): string {
+  const does = carried === 'home' ? 'start' : 'end'
+  if (!draft.over) return `Release on another shape to ${does} the loop there. Esc cancels.`
+  const { end: under, why } = draft.over
+  if (why === null) return `Release to ${does} the loop at ${loopShapeSays(under)}. Esc cancels.`
+  return `${loopEndRefusalSays(why, carried, draft.home, under)} Esc cancels.`
 }
 
 /**

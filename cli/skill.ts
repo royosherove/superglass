@@ -89,10 +89,10 @@ export function earlierSaid({ renamed, left, replaced }: InstalledSkill): string
   return `${pathSaid(left)} ${replaced ? 'is' : 'could not be renamed and is'} left as it is. It still teaches the earlier names: to keep only one skill, delete that folder yourself.`
 }
 
-/** The first line of an installation: what was done, for which agents where one was named (every kind that keeps its skills in that same folder), where, and with how many files. */
-export function installedSaid(installed: Pick<InstalledSkill, 'dir' | 'files' | 'replaced'>, harness: SkillTarget | null): string {
+/** The first line of an installation: what was done, for which agents where one was named (every kind that keeps its skills in that same folder, or the one agent `as` a list on the same screen names it), where, and with how many files. */
+export function installedSaid(installed: Pick<InstalledSkill, 'dir' | 'files' | 'replaced'>, harness: SkillTarget | null, as?: string): string {
   const served = harness ? Object.values(SKILL_TARGETS).filter(({ folder }) => folder === SKILL_TARGETS[harness].folder) : []
-  const who = harness ? ` for ${served.map(({ name }) => name).join(' and ')}` : ''
+  const who = harness ? ` for ${as ?? served.map(({ name }) => name).join(' and ')}` : ''
   return `${installed.replaced ? 'Updated' : 'Installed'} the ${NAME.display} skill${who} in ${pathSaid(installed.dir)} (${plural(installed.files.length, 'file')})`
 }
 

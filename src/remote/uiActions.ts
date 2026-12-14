@@ -1,8 +1,9 @@
 import { show } from '../api/fields'
-import { DID, FACTORY_VIEW_NAMES, FLOW_VERBS, HELD_PRESENTING, HELD_WHILE_PRESENTING, MAX_TOAST, PAN_WAYS, readFollow, refusedBecause, wayToDiagram, workToFollow } from '../api/view'
-import type { UiFactoryLens, UiFactoryView, UiFollow, UiViewMode, UiViewpoint, ViewState } from '../api/view'
+import { DID, FACTORY_VIEW_NAMES, FLOW_VERBS, HELD_PRESENTING, HELD_WHILE_PRESENTING, MAX_TOAST, PAN_WAYS, readFollow, readSlide, readSlides, refusedBecause, slideInHandSaid, wayToDiagram, workToFollow } from '../api/view'
+import type { SlidesSaid, UiFactoryLens, UiFactoryView, UiFollow, UiSlide, UiViewMode, UiViewpoint, ViewState } from '../api/view'
 import { duringAScriptsPick } from '../commands/presentPointer'
 import { runCommand } from '../commands/registry'
+import { slidesNow } from '../commands/slides'
 import { isTaken } from '../extend/taking'
 import { workspaceLabel } from '../extend/workspace'
 import { cardSentence, inLineAt, triedRows } from '../factory/bottleneck'
@@ -29,6 +30,7 @@ import { FACTORY_LENSES, FACTORY_VIEWS, isAddedView, isBuiltInView, useUI } from
 import type { AddedView, AppMode, FactoryLens, FactoryView, UIState, ViewMode, ViewPreset } from '../store/uiStore'
 import { playStartsNoRunHere } from '../ui/factory/picture/actions'
 import { goToView } from '../ui/inspector/views'
+import { presentingKeys } from '../ui/modes/words'
 
 /**
  * Things an agent can do to the VIEW of a diagram in an open tab, as opposed to the diagram itself
@@ -161,6 +163,19 @@ function flowWords(): NonNullable<ViewState['flow']> | null {
 /** What a tab says of a recorded run on its stage, in place of its headline: that there is one, and nothing of it. */
 const RECORDED_RUN = 'A recorded run'
 
+/** True while a recorded run is on the stage: somebody's real system, of which no word and no number leaves the machine. */
+const recordedOnStage = (): boolean => useRun.getState().run?.source === 'recorded'
+
+/**
+ * What this tab says of its slides while it presents, by the slides' one rule (src/commands/slides.ts) and
+ * cleaned as the server reads it. Of a recorded run: that its steps are the slides, with no count. The slide
+ * that closes the walk of the phases stands one past the count there, and is said by its own word here.
+ */
+function slidesWords(): SlidesSaid | undefined {
+  const { word, at, count, name } = slidesNow()
+  return readSlides(word === 'step' && recordedOnStage() ? { word, at: 0, count: 0 } : { word, at, count, name, closing: at > count })
+}
+
 /** What this tab shows right now, as it is reported to the server (and through it to an agent). */
 export function currentViewState(): ViewState {
   const ui = useUI.getState()
@@ -172,6 +187,7 @@ export function currentViewState(): ViewState {
   const bottleneck = recorded ? null : bottleneckWords()
   const waiting = recorded ? null : waitingWords()
   const flow = flowWords()
+  const slides = ui.presenting ? slidesWords() : undefined
   return {
     selection: { shapes: [...ui.selection.nodeIds], connectors: [...ui.selection.edgeIds] },
     shown: ui.shownNodeIds ? [...ui.shownNodeIds] : null,
@@ -199,6 +215,7 @@ export function currentViewState(): ViewState {
     ...(bottleneck === null ? {} : { bottleneck }),
     ...(waiting === null ? {} : { waiting }),
     ...(flow === null ? {} : { flow }),
+    ...(slides === undefined ? {} : { slides }),
     ...viewSeen(),
   }
 }
@@ -566,6 +583,13 @@ function alwaysDoes(action: unknown): boolean {
   return a.type === 'view' && ['preset', 'fit', 'layers', 'saved', 'zoom', 'pan'].some((field) => a[field] !== undefined)
 }
 
+/** True for an action that turns a slide and names nothing of what is said as opened: no interface, no view and no scenario. */
+function turnsASlideAlone(action: unknown): boolean {
+  if (typeof action !== 'object' || action === null) return false
+  const a = action as Record<string, unknown>
+  return a.type === 'factory' && a.slide !== undefined && a.mode === undefined && a.view === undefined && a.scenario === undefined
+}
+
 /**
  * True while this page presents for a list with an action that changes the person's view and does not say
  * `evenPresenting`: the room's screen is the presenter's, and such an action is held back and said.
@@ -594,7 +618,7 @@ export async function applyAndTell(actions: readonly unknown[], hand?: HandAnswe
   if (!held.free) return actions.map(() => ({ understood: true, did: `${DID.busy}. ${handBusySaid(held.was)}` }))
   // What a program selects is not a person's doing: whoever tells the two apart asks ./byProgram.ts.
   const done = programBegins()
-  const before = openedNow()
+  let before = openedNow()
   const applied: Applied[] = []
   try {
     for (const action of actions) {
@@ -604,6 +628,8 @@ export async function applyAndTell(actions: readonly unknown[], hand?: HandAnswe
       }
       const was = stateNow()
       const result = await applyOne(action)
+      // A slide that turned is the presentation's own move, as after the person's key: where it shows the scenario of another phase, that is not said as opened by the agent.
+      if (turnsASlideAlone(action)) before = openedNow()
       applied.push(result === true && !alwaysDoes(action) && stateNow() === was ? { understood: true, did: DID.nothing } : told(result, held.was !== 'free'))
     }
   } finally {
@@ -664,8 +690,54 @@ async function applyView(a: Record<string, unknown>, doc: ArchDocument, ui: UISt
   return doneBut(leftOut)
 }
 
-/** Puts on this tab what a `factory` action names: the interface, the view, the scenario, the part, the what-if, the lens and presenting, in that order. */
-async function applyFactory(a: Record<string, unknown>, doc: ArchDocument, ui: UIState): Promise<true> {
+const NO_PRESENTATION = 'No presentation runs on this tab, so no slide was turned. "present": true starts one.'
+const NO_SAVED_VIEW = 'This drawing has no saved view, so the presentation has no slide. Each saved view is one: the operation saveView makes it.'
+const NO_STEP = 'The run on the stage has no step, so there is no slide to turn.'
+const NO_SLIDE_BEFORE = 'This is the first slide: there is none before it. Nothing was turned.'
+const NOT_NUMBERED = 'No slide has a number here: this run counts no steps. "next" and "back" still turn it.'
+
+/**
+ * Turns the slide of this tab's presentation as the person's own key does, by the slides' one rule
+ * (src/commands/slides.ts). Null when it turned; else why nothing moved, in a sentence that names what exists.
+ * "next" on the last slide is asked of the slides themselves, not of the command of the key: the line on the
+ * stage says "the last" for the person's own press alone.
+ */
+function turnSlide(slide: UiSlide): string | null {
+  if (!useUI.getState().presenting) return NO_PRESENTATION
+  const slides = slidesNow()
+  const said = slidesWords()
+  if (slides.empty) return slides.word === 'view' ? NO_SAVED_VIEW : NO_STEP
+  if (slide === 'next') {
+    const inHand = said && slideInHandSaid(said)
+    return slides.next() ? null : `This is the last slide${inHand ? ` (${inHand})` : ''}: nothing was turned. "slide": "first" goes back to the start.`
+  }
+  if (slide === 'back') {
+    if (!slides.canGoBack) return NO_SLIDE_BEFORE
+    slides.back()
+    return null
+  }
+  if (slide === 'first') {
+    slides.first()
+    return null
+  }
+  if (!said || said.count === 0) return NOT_NUMBERED
+  return slides.to(slide) ? null : `There is no ${said.word} ${slide}: this presentation has ${said.count} (1 to ${said.count}). Nothing was turned.`
+}
+
+/**
+ * What an agent is told of a `factory` action that started presenting or was asked to turn a slide: the keys by
+ * which the person walks it, as the stage says them when presenting starts, the slide in hand, and why a slide
+ * did not turn.
+ */
+function presentingAnswer(started: boolean, notTurned: string | null): string {
+  if (!started && notTurned !== null) return refusedBecause(notTurned)
+  const said = slidesWords()
+  const inHand = said && slideInHandSaid(said)
+  return [`${DID.done}.`, ...(started ? [presentingKeys(slidesNow().word)] : []), ...(inHand ? [`Slide in hand: ${inHand}.`] : []), ...(notTurned === null ? [] : [`The slide was not turned: ${notTurned}`])].join(' ')
+}
+
+/** Puts on this tab what a `factory` action names: the interface, the view, the scenario, the part, the what-if, the lens, presenting and the slide, in that order. */
+async function applyFactory(a: Record<string, unknown>, doc: ArchDocument, ui: UIState): Promise<true | string> {
   if (a.mode === 'factory' || a.mode === 'basic') ui.setAppMode(a.mode)
   // One of the five, or a view that was added: the server let its id through only while it is added and on.
   const view = FACTORY_VIEWS.find((id) => id === a.view) ?? (isAddedView(a.view) ? a.view : undefined)
@@ -693,8 +765,12 @@ async function applyFactory(a: Record<string, unknown>, doc: ArchDocument, ui: U
   const lens = FACTORY_LENSES.find((id) => id === (a.lens ?? a.overlay))
   if (lens) useUI.getState().setLens(lens)
   // Presenting has one way in and one way out (2.8), the command: it is run only to change what is so.
-  if (typeof a.present === 'boolean' && a.present !== useUI.getState().presenting) runCommand('factory.present')
-  return true
+  const turns = typeof a.present === 'boolean' && a.present !== useUI.getState().presenting
+  if (turns) runCommand('factory.present')
+  const started = turns && useUI.getState().presenting
+  const slide = readSlide(a.slide)
+  if (!started && slide === undefined) return true
+  return presentingAnswer(started, slide === undefined ? null : turnSlide(slide))
 }
 
 /** The verbs of a `playback` action that make a run where none stands; to pause and to go back to the start make none. */

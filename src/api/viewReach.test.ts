@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { factoryDoc } from '../factory/engine/testkit'
 import { lineWithReviewer } from '../factory/engine/testcases'
 import type { ArchDocument } from '../model/types'
-import { describeView, droppedSaid, HAND_SAID, HAND_WAIT_MS, HELD_PRESENTING, personNowSees, HELD_FOR_TALK_SAID, readViewState, REPORT_WAIT_MS, resolveUiActions, SETTLE_MS, toldBack, UI_ACTION_TYPES, UiActionError, ZOOM_PERCENT } from './view'
+import { describeView, DID, didSomething, droppedSaid, HAND_SAID, HAND_WAIT_MS, HELD_PRESENTING, personNowSees, HELD_FOR_TALK_SAID, readViewState, refusedBecause, REPORT_WAIT_MS, resolveUiActions, SETTLE_MS, toldBack, UI_ACTION_TYPES, UiActionError, ZOOM_PERCENT } from './view'
 
 /**
  * The fields an agent zooms, steps sideways, goes to a layer and hides a layer with (of the actions `view` and
@@ -142,6 +142,11 @@ describe('evenPresenting: an action that is obeyed although the person presents'
     expect(droppedSaid({ did: [HELD_PRESENTING, HELD_PRESENTING] })).toBe(HELD_FOR_TALK_SAID)
     expect(droppedSaid({ did: ['done', HELD_PRESENTING] })).toBeNull()
     expect(toldBack({ did: ['done', HELD_PRESENTING] })).toBe(`What became of it: done; ${HELD_PRESENTING}`)
+  })
+
+  it('a word did something where it begins with done or with waited then done, whatever follows it; every other word did nothing', () => {
+    for (const word of [DID.done, DID.waited, `${DID.done}; left out: "Archive" has no shapes`, `${DID.waited} (waited behind an earlier request)`]) expect(didSomething(word), word).toBe(true)
+    for (const word of [DID.nothing, refusedBecause('No presentation runs on this tab.'), `${DID.busy}. Try again.`, HELD_PRESENTING, 'dropped: that diagram cannot be shown here', '']) expect(didSomething(word), word).toBe(false)
   })
 })
 

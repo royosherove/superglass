@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { createNode } from '../../model/defaults'
 import { HOME_LOOP_COLORS, homeLoopsOf } from '../../model/homeLoop'
 import { docAsOf } from '../../model/phases'
 import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
@@ -13,7 +12,7 @@ import { commandHint, commandUnavailable } from '../meta'
 import { paletteRows } from '../palette/model'
 import { allCommands, getCommand, installHotkeys, isEnabled, runCommand } from '../registry'
 import { ADD_HOME_LOOP, addHomeLoopBetween } from './homeLoop'
-import { HINT_ONE, HINT_TWO, NO_END, NOT_A_ZONE, SELECT_FIRST, TITLE } from './homeLoopWords'
+import { HINT_ONE, HINT_TWO, NO_END, SELECT_FIRST, TITLE } from './homeLoopWords'
 import { registerAllCommands } from './index'
 import { doc, LONG_NAME, press, resetApp, select, toasts, ui } from './testkit'
 
@@ -31,8 +30,8 @@ const why = () => commandUnavailable(ADD_HOME_LOOP)
 const add = () => runCommand(ADD_HOME_LOOP)
 /** The commands that the list shows for what is typed, by their ids, the one that leads first. */
 const listed = (typed: string): string[] => paletteRows(allCommands(), typed).flatMap((row) => (row.type === 'command' ? [row.command.id] : []))
-/** Adds a zone to the testing drawing, on its base layer. */
-const withZone = (): void => void useDoc.getState().addNode(createNode({ id: 'z', layerId: 'base', kind: 'zone', x: 0, z: 240, label: 'Edge' }))
+/** Adds a zone to the testing drawing, on its base layer: south of Route and clear of every shape. */
+const withZone = (): void => void useDoc.getState().addNode({ id: 'z', layerId: 'base', kind: 'zone', x: 240, z: 320, label: 'Edge' })
 
 describe('"Add a loop" in the list of commands', () => {
   it('with two shapes selected the loop runs from the first selected to the second', () => {
@@ -59,8 +58,7 @@ describe('"Add a loop" in the list of commands', () => {
     expect(ui().selection.nodeIds).toEqual(['a'])
   })
 
-  it('greyed with nothing, three shapes, a connector or a zone selected, with no other shape to choose and while presenting, each with its reason', () => {
-    withZone()
+  it('greyed with nothing, three shapes or a connector selected, with no other shape to choose and while presenting, each with its reason', () => {
     const greyed = (nodeIds: string[], edgeIds: string[] = []): string | undefined => {
       select(nodeIds, edgeIds)
       expect(enabled()).toBe(false)
@@ -71,11 +69,9 @@ describe('"Add a loop" in the list of commands', () => {
     expect(greyed(['a', 'b', 'c'])).toBe(SELECT_FIRST)
     expect(greyed([], ['ab'])).toBe(SELECT_FIRST)
     expect(greyed(['a'], ['ab'])).toBe(SELECT_FIRST)
-    expect(greyed(['z'])).toBe(NOT_A_ZONE)
-    expect(greyed(['a', 'z'])).toBe(NOT_A_ZONE)
 
-    // A loop runs from Client to every other shape that the keyboard reaches: the zone is no end. Cache lies over
-    // Client on the layer above: the two get their loop all the same.
+    // A loop runs from Client to every other shape that the keyboard reaches. Cache lies over Client on the layer
+    // above: the two get their loop all the same.
     for (const end of ['b', 'c', 'm']) addHomeLoopBetween('a', end)
     expect(loops()).toEqual(['a>b', 'a>c', 'a>m'])
     expect(greyed(['a'])).toBe(NO_END)
@@ -89,6 +85,35 @@ describe('"Add a loop" in the list of commands', () => {
     expect(enabled()).toBe(false)
     expect(why()).toMatch(/^Stop presenting( \(.+\))? first$/)
     expect(loops()).toEqual(['a>b', 'a>c', 'a>m'])
+  })
+
+  it('takes a zone: with a shape and a zone selected the loop runs from the first selected to the second, and with a zone alone the list of shapes opens', () => {
+    withZone()
+    select(['a', 'z'])
+    expect(enabled()).toBe(true)
+    add()
+    select(['z', 'b'])
+    add()
+    expect(loops()).toEqual(['a>z', 'z>b'])
+    expect(toasts()).toEqual([])
+    select(['z'])
+    expect(enabled()).toBe(true)
+    add()
+    expect(ui().dialog).toBe('loopTo')
+  })
+
+  it('between a zone and a shape that stands in it no loop is made, and one message says why', () => {
+    withZone()
+    useDoc.getState().addNode({ id: 'in', layerId: 'base', x: 240, z: 320, label: 'Review' })
+    const before = steps()
+    for (const pair of [['z', 'in'], ['in', 'z']]) {
+      select(pair)
+      expect(enabled()).toBe(true)
+      add()
+    }
+    expect(loops()).toEqual([])
+    expect(steps()).toBe(before)
+    expect(toasts()).toEqual([homeLoopRefusalSays('inside', 'Edge', 'Review'), homeLoopRefusalSays('inside', 'Review', 'Edge')])
   })
 
   it('is greyed where a selected shape is out of the keyboard’s reach: its loop could not be picked', () => {

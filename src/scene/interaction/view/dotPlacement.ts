@@ -1,10 +1,10 @@
 import * as THREE from 'three'
-import { facedOnStage } from '../../../geometry/stageSides'
 import { zoneWallTop } from '../../../geometry/zoneWall'
 import { zoneWallsInUse } from '../../../ui/settings/zoneWallChoices'
 import { nodeBaseY, nodeTopY } from '../../../model/geometry'
 import type { ArchDocument, NodeItem } from '../../../model/types'
 import { readableNameBox } from '../../names'
+import { NAME_SIDE } from '../../nodes/labelLayout'
 import { DOT_OFFSET_PX, dotUnderName, sideAnchor, standsTall } from '../dots'
 import type { DotSide } from '../dots'
 import { unitsPerPixel } from './screen'
@@ -98,7 +98,7 @@ export function placeDot(
     if (seenFromWithin(camera, viewport, anchor, faces.x, faces.z)) anchor.y = nodeTopY(doc, node)
   }
   const scale = unitsPerPixel(camera, viewport.height, anchor)
-  const named = side === facedOnStage(node, 's') && viewport.width > 0 && viewport.height > 0 ? readableNameBox(node.id) : null
+  const named = side === NAME_SIDE && viewport.width > 0 && viewport.height > 0 ? readableNameBox(node.id) : null
   if (named) {
     a.copy(anchor).project(camera)
     b.set(anchor.x + normal.x * scale * 10, anchor.y, anchor.z + normal.z * scale * 10).project(camera)

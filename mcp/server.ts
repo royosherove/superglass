@@ -9,9 +9,11 @@ import { openInBrowser } from '../cli/browser'
 import { ServerError } from '../cli/client'
 import type { ArchClient, CheckedDiagram, FetchedDiagram } from '../cli/client'
 import { findPack, listPacks, selectCatalogue } from '../cli/commands/catalogue'
-import { isNone, scenarioActions } from '../cli/commands/view'
+import { INTERFACES, interfaceRefused, isNone, scenarioActions } from '../cli/commands/view'
 import { writeOutput } from '../cli/files'
 import { bytes as sizeOf, counts, keptSaid, noSuchStep } from '../cli/format'
+import { openOnce } from '../cli/openOnce'
+import type { Opening } from '../cli/openOnce'
 import { pathSaid } from '../cli/pathSaid'
 import { packageVersion } from '../cli/paths'
 import { isReadAsInstructions } from '../cli/readAsInstructions'
@@ -39,8 +41,9 @@ import { EXTENSION_WORDS } from '../src/api/extensions'
 import { idToCopy, isRecord, LONGEST_FOUND_ID, show, showBare, showId, showLines, showWhole } from '../src/api/fields'
 import { LIVE_MOST_EVENTS, passedOn } from '../src/api/liveMessage'
 import { noPhasesSaid } from '../src/api/phasesSaid'
+import { SHOWS_ADDS, STARTS_AGAIN_MEANS } from '../src/api/stepWords'
 import { NAMES_SAID } from '../src/api/pictureNames'
-import { droppedSaid, FLOW_VERBS, isAddedViewId, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, PAN_WAYS, refusedSaid, toldBack, ZOOM_PERCENT } from '../src/api/view'
+import { droppedSaid, FLOW_VERBS, isAddedViewId, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, presentsAlone, refusedSaid, slideAsked, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../src/api/view'
 import type { ShapeIsField } from '../src/api/view'
 import { hasImportEnding, IMPORT_WORDS, importRun, readImportRequest, STANDARD_INPUT, traceFileName } from '../src/api/traces'
 import { partWhileMarked } from '../src/factory/picture'
@@ -733,22 +736,31 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
   const sendView = (id: string, actions: UiAction[] | Array<Record<string, unknown>>, diagram: string | undefined, done: string | ((sent: readonly UiAction[]) => string)): Promise<CallToolResult> =>
     onDiagram(id, async (client, name) => {
       const sent = await client.sendUi(name, actions, diagram, true)
-      // A list that the person's busy hand dropped changed nothing: that is all there is to say of it.
-      const dropped = droppedSaid(sent)
-      if (dropped !== null) return say(dropped)
-      const told = toldBack(sent)
-      // What the page refused is an error, in the page's sentence; beside actions that were done, with what became of each.
-      const refused = sent.tabs === 0 ? null : refusedSaid(sent)
-      if (refused !== null) throw new Error(sent.did?.length === 1 ? refused : told)
-      return say(`${typeof done === 'string' ? done : done(sent.actions)}\n${seenBy(sent, client.urlOf(name))}${told ? `\n${told}` : ''}`)
+      const page = afterPage(sent)
+      return say('only' in page ? page.only : `${typeof done === 'string' ? done : done(sent.actions)}\n${seenBy(sent, client.urlOf(name))}${page.ends}`)
     })
+
+  /**
+   * What the page said of a list that asked for its report, as every view tool answers it: `only` where the
+   * list was dropped whole, which is then all there is to say; else how the answer `ends`. What the page refused
+   * is an error, in the page's sentence; beside actions that were done, with what became of each.
+   */
+  const afterPage = (sent: Awaited<ReturnType<ArchClient['sendUi']>>): { only: string } | { ends: string } => {
+    // A list that the person's busy hand dropped changed nothing.
+    const dropped = droppedSaid(sent)
+    if (dropped !== null) return { only: dropped }
+    const told = toldBack(sent)
+    const refused = sent.tabs === 0 ? null : refusedSaid(sent)
+    if (refused !== null) throw new Error(sent.did?.length === 1 ? refused : told)
+    return { ends: told ? `\n${told}` : '' }
+  }
 
   server.registerTool(
     'get_view',
     {
       title: 'What the user is looking at',
       description:
-        'What the user has in front of them in the app right now: which shapes and connectors are selected, whether only some shapes are shown, which layers are in focus, which inner diagram is open, whether they are in the 2D or the 3D view, the zoom and where they look from, how many shapes are in their window, the layers hidden on their screen, whether their hand is busy, and in the Basic interface whether the data flow is playing, paused or stopped and, when only some of its data is shown, which shapes send it. Use it when the request says "this", "these", "the selected ones" or "what I am looking at", and before changing the view. It reads only; it says so when nobody has the diagram open.',
+        'What the user has in front of them in the app right now: which shapes and connectors are selected, whether only some shapes are shown, which layers are in focus, which inner diagram is open, whether they are in the 2D or the 3D view, the zoom and where they look from, how many shapes are in their window, the layers hidden on their screen, whether their hand is busy, in the Basic interface whether the data flow is playing, paused or stopped and, when only some of its data is shown, which shapes send it, and while they present, which slide is up (a step of the story, a saved view or a phase) and of how many. Use it when the request says "this", "these", "the selected ones" or "what I am looking at", and before changing the view. It reads only; it says so when nobody has the diagram open.',
       inputSchema: z.strictObject({ id: diagramId }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -1033,7 +1045,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .array(z.union([z.string(), z.looseObject({})]))
           .max(400)
           .optional()
-          .describe('The told path, in order. Each step: { "hop": "Ticket -> Coding agent", "say": "The agent picks the ticket up." }; "hops": [..] for a split or a join; "say" alone is a caption with nothing moving ("at" names the shape it points at). Also on a step: "title" (a short name), "notes" (presenter notes, not shown on the stage), "shows" (the shapes on the stage from this step on, ids or labels: a drawing told part by part), "diagram" (the inner diagram its hop is in: a sub-diagram id or name), "shot" (the camera a person chose for the step, kept as it is written: "whole" for the whole diagram, or { "position": [x, y, z], "target": [x, y, z] }). A hop is "A -> B", a connector id or label, { "from", "to" } (with "diagram" for one inside a shape) or { "connector", "back": true }. To tell a failure, take the connector that asks for that outcome. ' + CAPTION_LIMIT + ' The answer warns for each step whose caption or title will be cut.'),
+          .describe('The told path, in order. Each step: { "hop": "Ticket -> Coding agent", "say": "The agent picks the ticket up." }; "hops": [..] for a split or a join; "say" alone is a caption with nothing moving ("at" names the shape it points at). Also on a step: "title" (a short name), "notes" (presenter notes, not shown on the stage), "startsAgain": true (' + STARTS_AGAIN_MEANS + '), "shows" (shapes that come onto the stage with this step, ids or labels: a drawing told part by part. ' + SHOWS_ADDS + '), "diagram" (the inner diagram its hop is in: a sub-diagram id or name), "shot" (the camera a person chose for the step, kept as it is written: "whole" for the whole diagram, or { "position": [x, y, z], "target": [x, y, z] }). A hop is "A -> B", a connector id or label, { "from", "to" } (with "diagram" for one inside a shape) or { "connector", "back": true }. To tell a failure, take the connector that asks for that outcome. ' + CAPTION_LIMIT + ' The answer warns for each step whose caption or title will be cut.'),
         changes: z
           .array(z.looseObject({}))
           .max(100)
@@ -1196,7 +1208,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Show a scenario in the app',
       description:
-        'The one view tool of the AI factory: take the user\'s tab to the AI factory interface and, as given, to a scenario, a view, the part of the scenario that plays, a what-if, a lens, a step or a moment, a piece of work to follow and a shape to point at; or have it present. For "show me how a ticket becomes a pull request", "play the busy day", "go to the step where CI fails", "show me where memory is read and written" ("lens": "memory"), "why did pull request 27 take so long" ("view": "observe", "work": 27, "pick": the shape). It changes what they see, never the diagram. ' +
+        'The one view tool of the AI factory: take the user\'s tab to the AI factory interface and, as given, to a scenario, a view, the part of the scenario that plays, a what-if, a lens, a step or a moment, a piece of work to follow and a shape to point at; or start a presentation where the tab is, which the user walks slide by slide with their own keys ("present": true alone changes no interface), and turn its slide when they ask ("slide"). For "show me how a ticket becomes a pull request", "play the busy day", "go to the step where CI fails", "show me where memory is read and written" ("lens": "memory"), "why did pull request 27 take so long" ("view": "observe", "work": 27, "pick": the shape). It changes what they see, never the diagram. ' +
         'Views: build (the drawing and its run properties), story (the lead, step by step, with captions), simulate (the load in time, with the scorecard), observe (the record of the run, as a trace), bottleneck (the load in time, with the one place that limits how much gets done and the things to try on it), movie (the lead filmed along its camera marks, to play and to export), phases (the drawing as of each phase, with the numbers of every phase side by side). The answer says whether anyone saw it.',
       inputSchema: z.strictObject({
         id: diagramId,
@@ -1212,13 +1224,21 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .optional()
           .describe('The piece of work to follow: "lead", its number (as run_scenario lists them), or the "slowest", the "costliest" or the first that "failed". ("first" is the older word for "lead".) The answer names the piece of work that is followed; one the run does not have is refused, with how they are numbered. While one is followed, "beat" counts its own hops.'),
         pick: z.string().min(1).max(200).optional().describe('What is written on a shape (or its id): select it and bring it into view; in Observe its first row is picked; in the other views what waits for it is lit and framed with it, where work waits for it. While the tab is presenting the shape is brought into view and not left selected.'),
-        present: z.boolean().optional().describe('true: present (the interface hidden, the stage full screen, larger captions). false: leave presenting.'),
+        present: z.boolean().optional().describe('true: present (the interface hidden, the stage full screen, larger captions). Alone, the tab presents where it is: in AI factory the steps of the story are the slides, in Basic the saved views, in the Phases view the phases. The answer names the keys by which the user walks it. false: leave presenting.'),
+        slide: z
+          .union([z.enum(SLIDE_WORDS), z.number().int().min(1).max(MOST_SLIDE)])
+          .optional()
+          .describe('While the tab presents: turn the slide, as the user\'s own key does: "next", "back", "first" (in AI factory the start, before the first step) or the number of a slide (1 is the first). The answer says the slide in hand, or why nothing was turned. get_view says which slide is up.'),
+        interface: z.enum(INTERFACES).optional().describe('Take the tab to this interface first: "factory" (AI factory) or "basic". Default: AI factory where a scenario, a view, a part, a what-if, a lens, a step, a moment, a piece of work or a shape is given; else the interface the tab is in.'),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async ({ id, scenario, view, part, whatIf, lens, play, beat, time, work, pick, present }) => {
+    async ({ id, scenario, view, part, whatIf, lens, play, beat, time, work, pick, present, slide, interface: taken }) => {
       if (beat !== undefined && time !== undefined) throw new Error('Give either "beat" (a step) or "time" (a moment), not both.')
-      const actions = scenarioActions({ scenario, view, part, whatIf, lens, play, beat: beat === undefined ? undefined : beat - 1, time, work, pick, present })
+      const wanted = { scenario, view, part, whatIf, lens, play, beat: beat === undefined ? undefined : beat - 1, time, work, pick, present, slide, interface: taken }
+      const twoInterfaces = interfaceRefused(wanted)
+      if (twoInterfaces !== null) throw new Error(twoInterfaces)
+      const actions = scenarioActions(wanted)
       const noWhatIf = whatIf !== undefined && isNone(whatIf)
       const did = [
         part ? `its ${part}` : '',
@@ -1228,15 +1248,19 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         work !== undefined ? `asked to follow ${typeof work === 'number' ? `piece of work ${work}` : work === 'lead' || work === 'first' ? 'the lead' : work === 'failed' ? 'the first piece of work that failed' : `the ${work} piece of work`}` : '',
         pick !== undefined ? `pointing at ${show(pick)}` : '',
         present === undefined ? '' : present ? 'presenting' : 'not presenting',
+        slide === undefined ? '' : `turning to ${slideAsked(slide)}`,
       ].filter(Boolean)
       const showing = scenario === undefined ? 'Showing the scenario in hand' : `Showing the scenario ${show(scenario)}`
+      // A call that only presents or turns a slide shows no scenario: it says what it asked of the tab, whose own words follow.
+      const asked = [present === undefined ? '' : present ? 'to present where it is' : 'to stop presenting', slide === undefined ? '' : `for ${slideAsked(slide)}`].filter(Boolean).join(' and ')
       // A view that was added is said by its name, which the server's shelf knows: asked once the tab was sent there.
       const inView = async (client: ArchClient): Promise<string> =>
         view === undefined ? '' : isAddedViewId(view) ? ` in the view ${await addedViewNamed(client, view)}` : ` in the ${view[0].toUpperCase()}${view.slice(1)} view`
       return onDiagram(id, async (client, name) => {
         let sent
         try {
-          sent = await client.sendUi(name, actions)
+          // Under its chat the server holds "present": true to a turn that the person typed.
+          sent = await client.sendUi(name, actions, undefined, true, ownChat)
         } catch (error) {
           if (!(error instanceof ServerError)) throw error
           // A piece of work the run does not have: the server names its field, this tool its argument.
@@ -1257,9 +1281,12 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
                 : sent.following === null
                   ? ''
                   : ` That is ${JSON.stringify(sent.following)}.`
+        const page = afterPage(sent)
+        if ('only' in page) return say(page.only)
+        if (presentsAlone(wanted)) return say(`Asked the tab ${asked}.\n${seenBy(sent, client.urlOf(name))}${page.ends}`)
         const { document } = await client.get(name)
         const why = [...leadSaid(document, part), ...(view === 'phases' ? noPhasesSaid(document) : [])].map((line) => `\n${line}`).join('')
-        return say(`${showing}${await inView(client)}${did.length > 0 ? `, ${did.join(', ')}` : ''}.${followed}${why}\n${seenBy(sent, client.urlOf(name))}`)
+        return say(`${showing}${await inView(client)}${did.length > 0 ? `, ${did.join(', ')}` : ''}.${followed}${why}\n${seenBy(sent, client.urlOf(name))}${page.ends}`)
       })
     },
   )
@@ -1577,7 +1604,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Open in the app',
       description:
-        `Get the address of the ${NAME.display} app showing a diagram, and open it in the user's browser so they can watch and edit: what you change appears there as you change it. Tell the user the address. Set "launch" to false to get the address without opening a browser.`,
+        `Get the address of the ${NAME.display} app showing a diagram, and open it in the user's browser so they can watch and edit: what you change appears there as you change it. Where a tab already has the diagram open, no second one is opened and the answer says so. Tell the user the address. Set "launch" to false to get the address without opening a browser.`,
       inputSchema: z.strictObject({
         id: diagramId,
         view: z.enum(['2d', '3d']).optional().describe('Open in the 2D or the 3D view. Default: the app\'s own.'),
@@ -1590,8 +1617,9 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         // Reading it first: an address is only worth giving when the diagram is there.
         await client.outline(name)
         const url = client.urlOf(name, view)
-        const opened = wanted !== false && launch(url)
-        return say(`${url}\n${opened ? 'Opened in the browser.' : 'Not opened: give this address to the user.'}`)
+        // The address alone was asked for: the server is asked nothing more.
+        const { opened, said }: Opening = wanted === false ? { opened: false } : await openOnce(client, name, url, launch)
+        return say(`${url}\n${said ?? (opened ? 'Opened in the browser.' : 'Not opened: give this address to the user.')}`)
       }),
   )
 

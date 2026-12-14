@@ -480,13 +480,13 @@ describe('room for the name between a shape and the one added beside it', () => 
     expect(connectedGap(long, added, east, 20)).toBe(CONNECT_GAP)
   })
 
-  it('counts the new shape\'s own name when it goes above, and follows a shape that is turned', () => {
+  it('counts the new shape\'s own name when it goes above, and the name of a turned shape where it lies: under the south of the stage', () => {
     const source = picture('Billing')
     const longNew = picture('Order intake and triage agent for enterprise customers')
     expect(connectedGap(source, longNew, north, 0)).toBeGreaterThan(CONNECT_GAP + 20)
-    // Turned a quarter, the name of the source is on its west side.
+    // Turned a quarter, the name of the source still lies under the south of the stage: it stays level.
     const turned = { ...picture('Order intake and triage agent for enterprise customers'), rotation: 90 }
-    expect(connectedGap(turned, source, south, 0)).toBe(CONNECT_GAP)
-    expect(connectedGap(turned, source, { x: -1, z: 0 }, 0)).toBeGreaterThan(CONNECT_GAP + 20)
+    expect(connectedGap(turned, source, south, 0)).toBeGreaterThan(CONNECT_GAP + 20)
+    expect(connectedGap(turned, source, { x: -1, z: 0 }, 0)).toBe(CONNECT_GAP)
   })
 })

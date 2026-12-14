@@ -63,6 +63,8 @@ export interface Slides {
   next: () => boolean
   back: () => void
   first: () => void
+  /** Goes to the slide of that number, counted from 1. False where there is none, and where nothing is counted: nothing moved. */
+  to: (place: number) => boolean
 }
 
 /** What makes the slides of one interface, and what presenting asks of it when it starts. */
@@ -197,6 +199,11 @@ const steps: Maker = {
         else move(run.stepBack)
       },
       first: () => move(run.restart),
+      to: (place) => {
+        const there = counted && Number.isInteger(place) && place >= 1 && place <= count
+        if (there) move(() => run.seekBeat(place - 1))
+        return there
+      },
     }
   },
 }
@@ -422,6 +429,7 @@ const views: Maker = {
       // Inside a shape's diagram, with no view before the one in hand: out, to the slide it was there.
       back: () => void (goTo(at - 1) || (inside !== undefined && runCommand(OUT_OF_DIAGRAM))),
       first: () => void goTo(1),
+      to: goTo,
     }
   },
 }

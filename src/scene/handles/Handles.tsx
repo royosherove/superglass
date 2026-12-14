@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import type * as THREE from 'three'
+import { homeLoopsOf } from '../../model/homeLoop'
 import { useDoc } from '../../store/docStore'
 import { isLayerInert, isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
@@ -8,8 +9,10 @@ import { clearHandleCursors } from './cursor'
 import { cancelHandleDrag } from './drag'
 import { EdgeHandles } from './EdgeHandles'
 import { GroupHandles } from './GroupHandles'
+import { homeLoopReacts } from '../interaction/reach'
 import { IDLE, useHandleState } from './handleStore'
 import { refreshHoverSoon } from './hover'
+import { LoopHandles } from './LoopHandles'
 import { NodeHandles } from './NodeHandles'
 import { resolveHandleTargets } from './targets'
 
@@ -41,9 +44,10 @@ function cameraChanged(camera: THREE.Camera, seen: Float64Array): boolean {
  *   several shapes   in the 3D view with the gizmo on: one gizmo that moves them together
  *   one connector    a handle on each end (drag it along its shape's edge, to the middle of the shape, or onto
  *                    another shape) and on each bend
+ *   the picked loop  a handle on each of its two ends (drag it onto another shape)
  *
  * Handles keep a constant size on screen, are drawn over everything and are picked before everything.
- * Which of them appear is decided in targets.ts; what dragging them does, in nodeDrags.ts and edgeDrags.ts;
+ * Which of them appear is decided in targets.ts; what dragging them does, in nodeDrags.ts, edgeDrags.ts and loopDrags.ts;
  * the drag bookkeeping they share (undo step, camera, Escape) in drag.ts.
  *
  * Handles work in world coordinates, which are the diagram's own only while the stage content stands still.
@@ -61,6 +65,8 @@ export function Handles() {
   const viewMode = useUI((s) => s.viewMode)
   const gizmo = useUI((s) => s.gizmo)
   const ownDrag = useHandleState((s) => s.pressed !== null)
+  // In front of a room the picked loop is drawn as every loop: it has no handles there.
+  const pickedLoop = useUI((s) => (s.presenting ? null : s.pickedHomeLoopId))
   // `isLayerInert` answers from the layers in focus and the layers the dive has ghosted. Following both lists
   // is what takes the handles away and brings them back as focus moves and as the camera passes through a layer.
   useUI((s) => s.focusLayerIds)
@@ -80,6 +86,7 @@ export function Handles() {
     layerInert: isLayerInert,
     shown: isNodeShown,
     ownDrag,
+    pickedLoopId: homeLoopsOf(doc).some((one) => one.id === pickedLoop && homeLoopReacts(doc, one)) ? pickedLoop : null,
   })
 
   // A drag must not outlive the diagram it started in: when the stage starts swapping to another one, the
@@ -122,6 +129,8 @@ export function Handles() {
       return <GroupHandles nodeIds={targets.nodeIds} />
     case 'edge':
       return <EdgeHandles key={targets.edgeId} edgeId={targets.edgeId} />
+    case 'homeLoop':
+      return <LoopHandles key={targets.loopId} loopId={targets.loopId} />
     default:
       return null
   }

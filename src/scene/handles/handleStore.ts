@@ -7,7 +7,7 @@ import type { ID, Vec3 } from '../../model/types'
  * window listeners (see drag.ts), independent of which components happen to be mounted.
  *
  * Handle ids are `family` or `family:part`: `resize:ne`, `rotate`, `height`, `lift`, `axis:x`, `axis:z`,
- * `axis:plane`, `end:source`, `end:target`, `waypoint:2`, `mid:0`.
+ * `axis:plane`, `end:source`, `end:target`, `waypoint:2`, `mid:0`, `loopEnd:home`, `loopEnd:end`.
  */
 export interface HandleState {
   /** Handle under the pointer. */

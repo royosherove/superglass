@@ -85,9 +85,9 @@ function connectAsked(args: Parsed): boolean | undefined {
  * What `start` says once an app is there to show: the lines so far with how many diagrams that app's workspace
  * holds, the browser, then what `doctor`'s report of that app says is missing. `--json` carries the whole report.
  * Under those lines, never with `--json`: that an agent drives the app, and, where this app is the one that
- * was asked for (`refused` is not set), the offer: the skill, then the tools for Kiro CLI and Codex CLI. A
- * question of the offer is asked only once those lines are on the screen; no answer and no write changes how
- * `start` ends. With `--json` alone the object says what the offer found and what a yes would write.
+ * was asked for (`refused` is not set), the offer: at a terminal the list of the agents found, whose head
+ * says that line in its place. The list is shown only once the lines above are on the screen; no answer and
+ * no write changes how `start` ends. With `--json` alone the object says what the offer found and what a yes would write.
  */
 async function shown(url: string, lines: readonly string[], json: object, ctx: Context, args: Parsed, refused?: typeof EXIT.refused): Promise<Outcome> {
   const { io } = ctx
@@ -96,13 +96,14 @@ async function shown(url: string, lines: readonly string[], json: object, ctx: C
   const { report, agents } = await reportWithAgents(client, io.env)
   const health = await client.health()
   const own = [...lines, says].join('\n')
-  const today = [health ? withDiagrams(own, health.diagrams) : own, '', missingText(report), ...(ctx.json ? [] : ['', startWords.agentNative])].join('\n')
+  const first = [health ? withDiagrams(own, health.diagrams) : own, '', missingText(report)].join('\n')
+  const today = ctx.json ? first : [first, '', startWords.agentNative].join('\n')
   // With `--json` nobody is asked and no line is said: only `--connect` does anything there.
   const asked = connectAsked(args)
   const connect = refused || (ctx.json && asked !== true) ? false : asked
   // The entry as an agent's own configuration takes it: it starts this installation's MCP server, at no one address.
   const entry = mcpConfig(packageRoot())
-  const offered = await offer({ io, agents, connect, entry, local: localNotes(packageRoot(), entry), sayFirst: () => io.out(today) })
+  const offered = await offer({ io, agents, connect, entry, local: localNotes(packageRoot(), entry), sayFirst: () => io.out(first), ...(opened ? {} : { address: url }) })
   const looked = ctx.json && !refused && asked === undefined ? await offerLooked({ io, agents, entry }) : undefined
   const under = offered.asked ? offered.lines : offered.lines.length === 0 ? [today] : [today, '', ...offered.lines]
   return { json: { ...json, opened, report, ...(looked ? { offer: looked } : {}), ...(offered.connected ? { connect: offered.connected } : {}) }, text: under.join('\n'), exit: refused ?? report.exit }
@@ -140,18 +141,20 @@ After its own lines "start" prints only what is missing or not known: a line tha
 the app needs or for an error in the agents' settings, a line that begins "?" for a thing that is not known,
 and the first agent's line while no agent is installed and signed in. The last of these lines says who can
 reach the app. Under them one line says that an agent drives ${NAME.display} by the command line, the MCP server
-or the skill, with the command that connects one. "${NAME.command} doctor" prints the whole report. "start" exits
+or the skill, with the command that connects one; where the list of agents is shown, its first lines say
+it instead. "${NAME.command} doctor" prints the whole report. "start" exits
 with 0 when the app is there and whole, and with 1 when a part the app needs is missing.
 
-Where Claude Code, Codex CLI or Kiro CLI is on this computer and does not have the ${NAME.display} skill of this
-version, "start" then offers at a terminal to install it for the first of them that lacks it and that you
-have not said no for (the agent the chat starts with is looked at first): it shows what it would write and
-where, and writes only after you type y and Enter. One line names the others that lack it. Then it asks,
-for Kiro CLI and for Codex CLI, whether to add the ${NAME.display} tools (MCP) where that agent's own file of
-MCP servers lacks them (~/${MCP_FILES.kiro.file.join('/')}, ~/${MCP_FILES.codex.file.join('/')}): it shows the file and the one
-entry, and adds only that entry after you type y and Enter. For Claude Code it prints the command that
-adds them. A no is kept in your home (the file ~/${TECH.homeSettings.written}) and that question does not
-come again. With no terminal and no --connect it asks nothing and writes nothing: one line names the
+Where Claude Code, Codex CLI or Kiro CLI is on this computer, "start" then lists them at a terminal. Under
+each agent stand the ${NAME.display} skill and the ${NAME.display} tools (MCP), each with "ok" if it is there, a
+number if "start" can set it up, or "--" and the reason if it cannot. A line with a number says what a
+yes writes and where: the files of the skill, or one entry in that agent's own file of MCP servers
+(~/${MCP_FILES.kiro.file.join('/')}, ~/${MCP_FILES.codex.file.join('/')}). Type y and Enter to set up everything with a
+number, or type the numbers you want and Enter. Enter alone or n sets up nothing; any other line sets
+up nothing and keeps nothing. For Claude Code the list shows the command that adds the tools, for you
+to copy. What you leave out is kept in your home (the file ~/${TECH.homeSettings.written}) and is not
+offered again; where nobody answers, nothing is kept. The list comes only while something has a number.
+With no terminal and no --connect it asks nothing and writes nothing: one line names the
 command that installs the skill. With --connect it installs the skill without a question, at a terminal
 and without one. It adds those entries too. No answer changes how "start" exits.
 
@@ -262,9 +265,10 @@ const doctorCommand: Command = {
   usage: `${NAME.command} doctor [--server <url>] [--json]`,
   help: `Looks whether ${NAME.display} works and says so, one line a thing, each beginning "ok", "no" or "?" (not known):
 this command and Node; the server and where it answers; the page; the workspace folder and how many diagrams
-it holds; whether the workspace can be written; the agent's tools (the MCP server); each agent the server
-offers (installed and which version, or the line that installs it); pictures (PNG, PDF). The last line, always,
-says who can reach the app.
+it holds; whether the workspace can be written; for an app of this computer, how many browser tabs have a
+diagram of the workspace open; the agent's tools (the MCP server); each agent the server offers (installed and
+which version, or the line that installs it); pictures (PNG, PDF). The last line, always, says who can reach
+the app.
 
 It only looks: it asks the server three questions (/api/health, /api/agent/harnesses, /api/connect) and reads
 a few files of this computer. It starts no agent, writes no file and changes no setting.

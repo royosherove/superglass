@@ -10,7 +10,7 @@ import { bridge, worldToScreen } from '../bridge'
 import { endCarry, landCarried } from '../interaction/carry'
 import { rayToPolyline } from '../interaction/pick'
 import { takesEndFrom } from '../interaction/takesEnd'
-import { nameRoom } from '../nodes/labelLayout'
+import { nameOnStage } from '../nodes/labelLayout'
 import { hiddenOnStage } from '../stage/sheets/floorView'
 import { attachmentPoint, endFor, sameEnd } from './attach'
 import { nearestOnRay } from './axisMath'
@@ -229,11 +229,11 @@ export function startEndDrag(e: ThreeEvent<PointerEvent>, edgeId: ID, end: 'sour
         found && found.attachment.side !== 'auto'
           ? attachmentPoint(found.node, found.attachment.side, found.attachment.offset)
           : null
-      // Except under a name: on the south side of a shape with its name underneath the line ends below the
-      // name, so that is where its handle goes. The connector has just been routed to where it would attach
+      // Except under a name: on the side under which a shape's name lies the line ends below the name, so
+      // that is where its handle goes. The connector has just been routed to where it would attach
       // (or, put back where it was, as it was), so the end of its route is that place.
       const below =
-        found && onEdge && found.attachment.side === 's' && nameRoom(found.node, ROUTE_METRICS.captionClear)
+        found && onEdge && nameOnStage(found.node, ROUTE_METRICS.captionClear)?.side === found.attachment.side
           ? lineEnd(edgeId, end)
           : null
       // The handle is under the pointer wherever the pointer goes: on the sheet the end was picked up from, and

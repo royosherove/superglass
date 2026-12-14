@@ -119,7 +119,7 @@ on standard error, with the folder: an agent whose shell moves between calls sho
 | `superglass check <diagram> [--in <diagram>]` | what is wrong with the picture, in words: overlaps, a connector through a shape, along another or round on itself (with the operation that straightens it), a label on a shape, an empty zone, a label the app cannot fit; then which diagrams were checked (`Checked 3 diagrams:`, the main one and each diagram inside a shape with what was found in it). `--in g2` (or `main`, or a diagram's name) checks one diagram alone, says which were not checked and leaves the factory's list out (`The factory's findings are of the whole drawing: superglass factory <d>.`). Without `--in`: then, when there is any, what is left to fix as a factory ("As a factory, to fix (1 worth fixing):"), numbered, each finding with its fixes by name. Exit 0 when nothing is wrong with the picture, 4 when something is (what it says about the factory does not change the exit code, and neither does the one line that names [the look properties the drawing keeps without knowing them](#output---json-and-exit-codes)) |
 | `superglass undo <diagram>` | take back the last change (a layout, a batch, an edit saved from the app); again for the one before. A run kept with `run --keep` is a record, not a change: it stays, also when it was kept after the change that is taken back |
 | `superglass delete <diagram> [--if-revision <n>]` | delete it |
-| `superglass open <diagram> [--print] [--view 2d\|3d]` | print the address of the app showing it and open the default browser; `--print` (or `SUPERGLASS_NO_BROWSER=1`) only prints |
+| `superglass open <diagram> [--print] [--view 2d\|3d]` | print the address of the app showing it and open the default browser; where a browser tab already has the diagram open, it opens no second one and says so; `--print` (or `SUPERGLASS_NO_BROWSER=1`) only prints |
 
 `superglass describe` prints where to watch the drawing, waits for the agent (this can take minutes), then
 prints the diagram's name and counts, the agent's answer, the diagram's file and its address. In a terminal
@@ -185,7 +185,7 @@ echo '[{"op":"saveView","name":"Overview","start":true}]' | superglass apply che
 
 | Command | |
 | --- | --- |
-| `superglass view <diagram>` | what the person who has the diagram open in the app is looking at: 2D or 3D, the inner diagram that is open, what is selected, what is shown, the layers in focus, and in the Basic interface whether the data flow is playing, paused or stopped and, when only some of its data is shown, which shapes send it |
+| `superglass view <diagram>` | what the person who has the diagram open in the app is looking at: 2D or 3D, the inner diagram that is open, what is selected, what is shown, the layers in focus, and in the Basic interface whether the data flow is playing, paused or stopped and, when only some of its data is shown, which shapes send it; while the tab presents, the slide in hand, of how many, and the name of a saved view or of a phase (`slide in hand: view 2 of 5, "Detail"`) |
 | `superglass view <diagram> select [<shape>…] [--connector <id>]` | select these shapes (none: clear the selection) |
 | `superglass view <diagram> show-only <shape>… [--keep-view]` | show only these shapes and the connectors between them, and frame them. With no shape, `show-only --family Agents` shows the shapes that match a rule and prints their ids: `--concept`, `--kind`, `--family` and `--does`, each of which may be repeated |
 | `superglass view <diagram> show-all` | show everything again, a layer taken off the screen with `hide` too |
@@ -195,12 +195,13 @@ echo '[{"op":"saveView","name":"Overview","start":true}]' | superglass apply che
 | `superglass view <diagram> pan left \| right \| up \| down` | one step sideways, as the person's arrow key |
 | `superglass view <diagram> 2d \| 3d [--viewpoint iso\|top\|front\|side] [--frame all\|selection\|a,b]` | switch view, and optionally look from somewhere and frame something |
 | `superglass view <diagram> frame [all \| selection \| <shape>…] [--layer <layer>]… [--keep-zoom] [--zoom <percent>] [--saved <view>]` | fit that into the view; `--saved` (with nothing else but `--zoom`): go to a saved view of the diagram, by name or id; `--layer`: go to a layer (its shapes are framed); `--keep-zoom`: the least move that brings the shapes or layers into the window, at the zoom the person has; `--zoom` (with `2d` and `3d` too): after the framing, to that percent, so a framed shape stands in the middle with its neighbours in sight. A zone is a shape |
-| every verb above | ends with what the person now sees (`The person now sees: the 3D view, from iso, at 15 %, 51 of 51 shapes in the window.`), and waits for the person's hand: while they drag, type, turn the view or have a dialog open nothing moves (`Waited for the person's hand, then done.`); after three seconds it is dropped whole (`The person's hand was busy (dragging): nothing was changed. Try again.`, exit 5) |
+| every verb above | ends with what the person now sees (`The person now sees: the 3D view, from iso, at 15 %, 51 of 51 shapes in the window.`), and waits for the person's hand: while they drag, type, turn the view or have a dialog open nothing moves (`Waited for the person's hand, then done.`); after three seconds it is dropped whole (`The person's hand was busy (dragging): nothing was changed. Try again.`, exit 5). While the person presents, `select`, `show-only`, `focus`, `hide`, `2d`, `3d`, `frame`, `zoom`, `pan`, `open` and `close` leave their view alone and print `The person is presenting: their view was left alone. Use show_scenario to drive the talk.` (exit 5); `say`, `scenario`, `flow` and `present` are still taken |
 | `superglass view <diagram> open <shape>` / `close` | open the diagram inside a shape; go back out |
 | `superglass view <diagram> say <message> [--tone info\|success\|error]` | show a short message on screen |
 | `superglass live <diagram> < events` | pass [live events](live-feed.md) on to every tab that has the diagram open: one JSON value a line on standard input, an event (`{"from":"A","to":"B"}` or `{"node":"A"}`, shapes by the name written on them) or a list of events. The shapes and the connector an event names light up for a moment. Up to 500 events go in one message, at the most 50 messages a second for one diagram; the events are sent when standard input has ended. Prints `Passed 3 events on to 1 tab.`; exit 0 when a tab got events, 5 when none did, 2 when standard input held no event |
 | `superglass view <diagram> scenario <name> [--view build\|story\|simulate\|observe\|bottleneck\|movie\|phases] [--part lead\|load] [--what-if <name>\|none] [--lens <lens>] [--work lead\|<n>\|slowest\|costliest\|failed] [--pick <shape>] [--play \| --beat <n> \| --time <s>] [--present \| --no-present]` | go to the AI factory interface and take this scenario in hand; open that view; choose the part on the stage (the lead, or the load); put a what-if on the stage (`none` takes it off) and a lens (what the shapes show and what is lit: `none`, `setup`, `by`, `memory`, `unattended`, `record`, `people`, `teams`, and with a run `waiting`, `load`, `cost`, `time`, `outcomes`); follow a piece of work; select a shape by what is written on it and bring it into view (in Observe its first row is picked; in the other views what waits for it is lit and framed with it, where work waits for it); play it, or go to step `n` (1 is the first) or to a moment and stop there; present, or leave presenting. With `--work` the answer says which piece of work is followed (`Following "Task 12".`), and `superglass view <diagram>` then says all of it in words. Exit 4 for a what-if, a step, a shape or a piece of work that is not there (with what is), 2 for a part, a lens or a `--work` that is not one |
 | `superglass view <diagram> flow [play \| pause \| stop] [--only <shape>]… [--all]` | play, pause or stop the data flow of the Basic interface. `--only "Rider [Person]"` shows only the data that shape sends, like clicking its row in the colour legend above the play bar. Use the label shown in the legend or the shape's id. `--only Loops` names the row Loops, which keeps the arrowheads on loops moving. Repeat `--only` for more shapes. `--all` shows every colour again. If the name matches no row of the legend, nothing changes: the command lists the rows that exist and exits with code 4 |
+| `superglass view <diagram> present [next\|back\|first\|<n>\|end] [--interface factory\|basic]` | present where the tab is: the stage alone, which the person walks slide by slide with their own keys (a slide is a step of the story in AI factory, a saved view in Basic, a phase in the Phases view). It prints the keys by which the person walks it and the slide in hand. With `next`, `back`, `first` (in AI factory the start, before the first step) or the number of a slide, from 1 to 1000: turn the slide; with `end`: stop presenting; `--interface`: take the tab to AI factory (`factory`) or to Basic first. Where no slide was turned it says why in one sentence and nothing moved (`No presentation runs on this tab, so no slide was turned. "superglass view <diagram> present" starts one.`, exit 4); a word that is no slide is exit 2 |
 
 These change what is on screen in every tab that has the diagram open and **never the diagram**: nothing is saved
 and there is nothing to undo ([the view](api.md#the-view-what-a-person-is-looking-at-and-changing-it)). They need
@@ -716,7 +717,7 @@ is. If the app is open, go back to its window: it no longer lists the pack.
 | `superglass skill install [--target claude\|kiro\|codex\|agents\|<folder>] [--force] [--server <url>]` | install [the agent skill](#the-agent-skill) |
 | `superglass skill path` | where the skill is in this installation |
 | `superglass version` | print the version of Superglass, as `superglass --version` does; with `--json`, `{ name, package, version, installed }`: `package` is the name to give npm, `name` is the command, `installed` is how this copy came to your computer (`release`, `source`, `global`, `local`, `npx` or `other`) |
-| `superglass update --check` | say whether a newer version of Superglass is out, and the command that updates your copy. It asks npm's registry, `registry.npmjs.org`, when you type it, and installs nothing. A copy installed with npm also asks by itself, about a minute after its server starts and then at most once a day: `--no-update-check` on `start` or `serve` switches that off, and [GET /api/update](api.md#get-apiupdate) says what it found. Exit 0 when your copy is the newest or a newer one is out, 5 when the registry did not answer. `SUPERGLASS_NO_UPDATE_CHECK=1` switches it off: it then asks nothing and exits 0. |
+| `superglass update --check \| --dry-run` | say whether a newer version of Superglass is out, and the command that updates your copy. It asks npm's registry, `registry.npmjs.org`, when you type it, and installs nothing. `--dry-run` asks the same and then shows how your copy was installed and, for a copy installed with `npm install -g`, the exact npm command that updates it (on Windows its words, one on each line, not a line to copy), the folder that command writes and whether you may write there; it installs nothing either. A copy installed with npm also asks by itself, about a minute after its server starts and then at most once a day: `--no-update-check` on `start` or `serve` switches that off, and [GET /api/update](api.md#get-apiupdate) says what it found. Exit 0 when your copy is the newest or a newer one is out, 5 when the registry did not answer. `SUPERGLASS_NO_UPDATE_CHECK=1` switches it off: it then asks nothing and exits 0. |
 
 `start` and `serve` print the version on standard error when they start; standard output is unchanged. In a
 terminal the version comes under the name drawn in large ASCII letters; `superglass --help` and
@@ -749,40 +750,50 @@ or for an error in the agents' settings, every line `?`, and the first agent's l
 installed and signed in. Then, after an empty line, who can reach the app. It prints no line `ok` and no line
 about pictures: `doctor` prints the whole report. Its line `Workspace` says how many diagrams the folder holds.
 Under these lines, one line says that Superglass is agent-native: an agent drives it by the command line, the
-MCP server or the skill, and `npx superglass connect-agent` says how to connect yours.
+MCP server or the skill, and `npx superglass connect-agent` says how to connect yours. Where `start` shows
+the list below, the first lines of the list say this instead.
 
-- At a terminal, after all of these lines, `start` offers to install the Superglass skill for one coding agent
-  that it finds on this computer: the first one without this version's skill. It looks at the agent the chat
-  starts with, then at Claude Code, Codex CLI and Kiro CLI, and asks one question a start. One line names the
-  other agents without the skill. It shows what it would write and where, and writes only after you type `y`
-  and Enter. Where it cannot write to the agent's folder, it says so in one line with the command to run later.
-  If you say no, it keeps that for that agent in `~/.superglass/settings.json` and leaves that agent out from
-  then on: the next start asks about the next agent without the skill. Where it cannot write that file, it
-  asks about the same agent again at the next start. A question that nobody answered is not a no: after Ctrl+D or a
-  closed terminal nothing is kept, and it asks again at the next start. With no terminal (a pipe, a script) and no `--connect`, it asks
+- At a terminal, after all of these lines, `start` lists the coding agents that it finds on this computer:
+  Claude Code, Codex CLI and Kiro CLI, in that order. Under each agent it shows the Superglass skill and the
+  Superglass tools (MCP), each with `ok` if it is there, a number if `start` can set it up, or `--` and the
+  reason if it cannot. Every line with a number says what a yes writes and gives the whole path. Type `y` and
+  Enter to set up everything with a number, or type the numbers you want and Enter. Enter alone or `n` sets
+  up nothing. Any other line sets up nothing and keeps nothing.
+  One line for each thing you picked says what was written, or why nothing was.
+  Where it cannot write to the agent's folder, it says so in one line with the command to run later.
+  What you leave out is kept in `~/.superglass/settings.json` and is not offered again: the numbers you did
+  not type, or every number after Enter alone or `n`. One line gives the command for each of them. Where it
+  cannot write that file, the list comes again at the next start. A list that nobody answered is not a no: after Ctrl+D or a
+  closed terminal nothing is kept, and the list comes again at the next start. The list comes only while
+  something has a number. Where no browser was opened, one line above the question gives the address of the
+  app. What you typed before the list was shown is not read, and one line above the question says so. A line
+  typed sooner than a person can read the list is not read either: one line under the question says so, and
+  the question waits for your answer. With no terminal (a pipe, a script) and no `--connect`, it asks
   nothing and writes nothing: one line names the command that installs the skill. `--connect` installs the
   skill without a question, at a terminal and without one (a pipe, a script). `--no-connect` skips the offer
   for that run, and wins where both are given.
-- Then `start` offers the Superglass tools (MCP) for Kiro CLI and for Codex CLI: one question for each that it
-  finds without them. Kiro CLI keeps its MCP servers in `~/.kiro/settings/mcp.json`, Codex CLI in
-  `~/.codex/config.toml`. The question shows the file and the one entry that it would add
-  (`mcpServers.superglass` for Kiro CLI, `[mcp_servers.superglass]` for Codex CLI). After you type `y` and
-  Enter it adds that entry. Every other entry in the file stays as it is, in its order; blanks inside an empty
-  `{}` of `mcp.json` may go. Where the file is not there, the question says that a yes makes it; for Kiro CLI a
-  yes makes the folder `~/.kiro/settings` too. If you say no, it keeps that for this agent and does not ask
-  again; a question that nobody answered (Ctrl+D, a closed terminal) is not a no.
+- The tools (MCP) of Kiro CLI and of Codex CLI are one entry in the file where the agent keeps its MCP
+  servers. Kiro CLI keeps its MCP servers in `~/.kiro/settings/mcp.json`, Codex CLI in
+  `~/.codex/config.toml`. The list shows the file and what the entry runs. A yes adds that one entry
+  (`mcpServers.superglass` for Kiro CLI, `[mcp_servers.superglass]` for Codex CLI). Every other entry in the file stays as it is, in its order; blanks inside an empty
+  `{}` of `mcp.json` may go. Where the file is not there, the list says that a yes makes it; for Kiro CLI a
+  yes makes the folder `~/.kiro/settings` too. Here too, a list that nobody answered (Ctrl+D, a closed terminal) is not a no.
   While it adds, `start` keeps a small file of its own in the agent's folder (`~/.kiro` or `~/.codex`; its name
   begins with a number and ends in `-adds`), and for Kiro CLI it writes the new text to a second file beside
   `mcp.json` (`mcp.json.<letters>.new`), which then takes its place. Both are gone when it is done.
   A file that it cannot add to safely stays as it is: a link, a read-only file, a file larger than 1 MiB, or a
   file where it cannot tell how the MCP servers are set (an `mcp.json` that is not JSON, say). So does a file
-  that already has an entry under that key that does not run this app's command. One line says so and gives
-  the command that shows the entry. That line comes at every start, at a terminal and with `--connect`, until
+  that already has an entry under that key that does not run this app's command. The list shows such a file
+  with `--` and the reason. Where no list is shown, one line says so and gives
+  the command that shows the entry. That line comes at every such start, at a terminal and with `--connect`, until
   the file is put right; at a terminal it does not come once you have said no for that agent.
-  Where `KIRO_HOME` or `CODEX_HOME` is set, `start` offers nothing for that agent.
+  Where `KIRO_HOME` or `CODEX_HOME` is set, `start` offers no tools (MCP) for that agent: the list shows them
+  with `--` and names the variable, and `--connect` adds no entry. The skill of that agent is still offered,
+  in `~/.kiro/skills` or `~/.agents/skills`.
   With no terminal it asks nothing and writes nothing. `--connect` adds the entries without a question and
   without showing them first: the lines it prints name each file. For Claude Code it writes nothing and prints
-  the command that adds the tools for every folder: `claude mcp add` with `--scope user`.
+  the command that adds the tools for every folder: `claude mcp add` with `--scope user`. In the list that
+  command stands under Claude Code, with `--` where a number would be, for you to copy.
 - Where no home folder is known (`HOME` is empty or is not a full path), `start` looks at nothing, asks nothing
   and writes nothing for an agent, with `--connect` too: one line says so.
 
@@ -815,10 +826,11 @@ where the folder of an earlier name in your home holds diagrams beside the one t
 workspace that was asked for) where the app on the port shows another.
 
 `superglass doctor` only looks: it asks the server three questions (`GET /api/health`, `GET /api/agent/harnesses`,
-`GET /api/connect` for how the server is reached) and reads a few files of this computer. It starts no agent, writes no file, changes no setting and prints
+`GET /api/connect` for how the server is reached and how many tabs are open) and reads a few files of this computer. It starts no agent, writes no file, changes no setting and prints
 nothing of the environment. Its lines, always these and always in this order: this command and Node; the
 server and where it answers; the page; the workspace folder and how many diagrams it holds; whether the
-workspace can be written; the agent's tools (the MCP server); one line for each agent the server offers
+workspace can be written; for an app of this computer, how many browser tabs have a diagram of the workspace
+open; the agent's tools (the MCP server); one line for each agent the server offers
 (installed and which version, or the server's own line of how to install it, or that nobody is signed in where
 the server knows); pictures (PNG, PDF): whether Chromium is here, or what still exports and the line that adds
 it. The last line, in every state: who can reach the app. `superglass start` asks the server the same three
@@ -831,6 +843,7 @@ ok   The server answers at http://127.0.0.1:4317
 ok   The page is built and served
 ok   Workspace: /home/ada/superglass-diagrams (3 diagrams)
 ok   The workspace can be written
+ok   Open tabs: 2
 ok   The agent's tools (the MCP server) are here
 ok   Agent: Claude Code is installed, version 2.1.0. The chat starts with this one; one agent is enough.
 no   Agent: Kiro CLI is not installed. Install Kiro CLI (kiro.dev), then run "kiro-cli login".
@@ -942,6 +955,7 @@ $ superglass apply checkout ops.json --json
 | `open` | `{ id, url, opened }` |
 | `status` | `{ running, url, workspace, diagrams, app }` or `{ running: false, url, folder }` |
 | `update --check` | `{ package, version, installed, check, state, latest, asked, registry, line }`: `state` is `current`, `newer` or `unknown` (no answer); `line` is the command that updates your copy, or `null`; `folder` is where to type it, when it runs in one folder only. With the check switched off: `check` is `off`, `state` is `null` and `why` says why: `variable`, and from [GET /api/update](api.md#get-apiupdate) also `flag` (`--no-update-check`), `ci` (`CI` is set), `listening` (the server listens beyond this computer: `--host` with anything but `127.0.0.1`, `localhost` or `::1`), `program` (`superglass mcp` or an export started the server for itself) or `installed` (not installed with npm). `registry` is `null` where nobody was to be asked. |
+| `update --dry-run` | the keys of `update --check`, then `dryRun: true` and `plan`: `{ package, from, to, installed, root, does, because, npm, mayWrite, cannotWrite, stage, skills, app }`. `from` is the version of your copy and `to` the exact version that an update brings, or `null` when none is newer or none is known; `root` is the folder of your copy. `does` is `install` when the npm command of the plan can update your copy (a copy installed with `npm install -g`, not run as root, with npm beside Node, in folders that you may write), `line` when the command of `line` is the way, and `nothing` when no newer version is known, or when a folder or file name in the npm command holds a mark that cannot be typed safely, such as a line break or a tab; `because` is `null` for `install`, else the first reason that holds: `no-version`, `not-global`, `unsayable`, `root`, `no-npm` or `not-writable`. `npm` is `{ node, cli, prefix, registry, args }`: the Node that runs Superglass, the `npm-cli.js` beside it (`null` when there is none), the folder that `npm install -g` installs into (`null` for a copy that was not installed that way), the address of the registry, and the arguments of the npm command (`null` when there is no command). `mayWrite` says whether you may write every folder that the command writes and `cannotWrite` names the first that you may not; both are `null` for a copy that was not installed with `npm install -g`. `stage` is the folder in your home where a newer release would be tried first: the command names it and does not make it. `skills` has one entry for each folder where agents keep skills, `{ agents, dir, there, writes }`: `there` is `missing`, `current`, `changed`, `earlier` or `other`, and `writes` is `true` only for `current`. `app` is `null`, or `{ url, pid, startedBy }` of a Superglass server of this copy that runs on this computer; `startedBy` is `null` when a person started it. |
 | `catalogue` | `{ kinds, concepts, groups, categories }` (`categories`: AWS's categories of the AWS concepts listed); with no filter [the whole catalogue](api.md#get-apicatalogue): also AWS's services under `aws`, the named colours, enumerated values and operation names. With `--packs`: `{ packs, sets }`, each with its `id` (the folder), `name` and `about`, a pack with its count of `shapes`. With `--pack`: `{ pack }`, or `{ set }` for an icon set: what its page says, as fields |
 | `skill install` | `{ dir, files, replaced, target, mcpConfig }`, and `renamed` or `left`, the folder of a copy that was there under an earlier name |
 

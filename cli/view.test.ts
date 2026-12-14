@@ -235,7 +235,7 @@ describe('superglass view', () => {
   it('is in the help, with every verb', async () => {
     const help = await arch3d(['view', '--help'])
     expect(help.code).toBe(EXIT.ok)
-    for (const verb of ['select', 'show-only', 'show-all', 'focus', 'frame', 'open', 'close', 'say', 'flow']) expect(help.out).toContain(`  ${verb}`)
+    for (const verb of ['select', 'show-only', 'show-all', 'focus', 'frame', 'open', 'close', 'say', 'flow', 'present']) expect(help.out).toContain(`  ${verb}`)
     expect((await arch3d(['--help'])).out).toMatch(/\n {2}view +see what is on screen in the app/)
   })
 })

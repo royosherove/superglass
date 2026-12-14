@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { inkFor, isDark, mix, selectionColor } from '../../model/colors'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { cubeShown } from './cubeShown'
+import { CUBE_MARGIN, cubeShown } from './cubeShown'
 import { LABEL_FONT_FAMILY } from '../fonts'
 import { interaction } from '../interaction'
 import { useGraphicsEpoch } from '../stageSurface'
@@ -14,7 +14,7 @@ import { DRAG_THRESHOLD } from './constants'
 import { getRig } from './Rig'
 
 /** Distance of the cube's centre from the top-right corner of the stage, in pixels: clear of its own corners when turned. */
-const MARGIN = 68
+const MARGIN = CUBE_MARGIN
 const FACE_FONT_SIZE = 26
 /** drei draws the cube 60 px across; the hover sensor wraps it with a little to spare. */
 const SENSOR_SIZE = 60 * 1.05

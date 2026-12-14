@@ -77,6 +77,7 @@ describe('what start prints of a report that doctor’s own maker made', () => {
     agents: { first: 'claude', agents: [{ id: 'claude', name: 'Claude Code', installed: true, version: '2.1.0' }] },
     local: { writable: true, tools: true, pictures: 'here' },
     network: false,
+    tabs: 2,
   }
   /** The states in which the maker does not know a thing, each with what it is. */
   const NOT_KNOWN: [string, Partial<Seen>][] = [
@@ -90,6 +91,7 @@ describe('what start prints of a report that doctor’s own maker made', () => {
   it('has no line of the report where nothing is missing', () => {
     const sound = examine(SOUND_COMPUTER)
     expect(sound.checks.map((check) => check.status)).toEqual(sound.checks.map(() => 'ok'))
+    expect(sound.checks.map((check) => check.says)).toContain(doctorWords.openTabs(2))
     expect(missingText(sound)).toBe(sound.reach)
   })
 

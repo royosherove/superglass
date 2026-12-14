@@ -50,8 +50,8 @@ export interface NodeLabelProps {
   stroke: Color
   /** How tall the shape stands (`nodeStandingHeight`): a floating label hovers above all of it. */
   standing: number
-  /** The shape's turn about the vertical (three.js `rotation.y`): a name that lies flat lies turned with it. */
-  turn: number
+  /** Where a name under the shape begins, south of the middle of the shape (`nameTop`). */
+  under: number
   /** The 3D view, where names turn toward the reader. In the flat view they lie exactly as they are drawn. */
   in3d: boolean
   /** The diagram's names face the camera instead of lying flat (3D view only). */
@@ -282,9 +282,9 @@ function handedOver(props: NodeLabelProps, drawnAt: number, lies: boolean, body:
   )
 }
 
-/** The shape's turn as flat text needs it: only the 3D view turns text toward the reader. */
-function turnOf({ in3d, turn }: NodeLabelProps): number | null {
-  return in3d ? turn : null
+/** The turn of flat text as it lies: level on the stage, and only the 3D view turns text toward the reader. */
+function turnOf({ in3d }: NodeLabelProps): number | null {
+  return in3d ? 0 : null
 }
 
 /** Lying on the top face (or, for free text, on the sheet), centred, shrunk if it would not fit. */
@@ -474,7 +474,7 @@ function ClearOfLitRing({ litRef, nodeId, south, children }: { litRef: RefObject
 
 /** Lying on the sheet just south of the footprint, like the caption under an icon. */
 function Caption(props: NodeLabelProps) {
-  const { label, size, style, color, opacity, lit, nodeId } = props
+  const { label, size, style, color, opacity, lit, nodeId, under } = props
   const text = (
     <FlatText
       text={label}
@@ -485,7 +485,7 @@ function Caption(props: NodeLabelProps) {
       maxWidth={captionWidth(size)}
       anchorX="center"
       anchorY="top"
-      position={[0, LABEL_LIFT, size.depth / 2 + CAPTION_GAP]}
+      position={[0, LABEL_LIFT, under]}
       turn={turnOf(props)}
       pickable
     />
@@ -495,7 +495,7 @@ function Caption(props: NodeLabelProps) {
     style.fontSize,
     true,
     lit ? (
-      <ClearOfLitRing litRef={lit} nodeId={nodeId} south={size.depth / 2}>
+      <ClearOfLitRing litRef={lit} nodeId={nodeId} south={under - CAPTION_GAP}>
         {text}
       </ClearOfLitRing>
     ) : (

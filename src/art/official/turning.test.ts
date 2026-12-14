@@ -99,7 +99,8 @@ describe('a Bedrock that was turned by 30 degrees in a diagram saved before', ()
   it('is drawn turned, in AWS\'s colours', async () => {
     useDoc.getState().setDocument(saved())
     const svg = await (await exportDiagram('svg', { embedFont: false })).blob.text()
-    expect(svg).toMatch(/data-id="aws"[^>]* transform="translate\(0 300\) rotate\(30\)">\s*<g [^>]*><rect x="0" y="0" width="100" height="100" fill="#01a88d"\/><path [^>]*fill="#ffffff"/)
+    // What is drawn of a turned shape lies in a group of its own that turns it; its name beside that group stays level.
+    expect(svg).toMatch(/data-id="aws"[^>]* transform="translate\(0 300\)">\s*<g transform="rotate\(30\)">\s*<g [^>]*><rect x="0" y="0" width="100" height="100" fill="#01a88d"\/><path [^>]*fill="#ffffff"/)
     expect(svg).not.toContain('#ff9900')
   })
 

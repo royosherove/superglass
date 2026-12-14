@@ -172,7 +172,8 @@ export function growBox(box: Box, by: number): Box {
 /** Rotates a point about the origin by `degrees`, clockwise on the page (the document's rotation sense). */
 export function rotatePoint(p: Pt, degrees: number): Pt {
   if (!degrees) return { x: p.x, y: p.y }
-  const a = (degrees * Math.PI) / 180
+  // Within one full turn, so that no turn is too large to reckon with.
+  const a = ((degrees % 360) * Math.PI) / 180
   const c = Math.cos(a)
   const s = Math.sin(a)
   return { x: p.x * c - p.y * s, y: p.x * s + p.y * c }

@@ -205,6 +205,32 @@ describe('buildPdf', () => {
     expect(pdf.textRuns).toBe(2)
   })
 
+  it('draws the name of a rotated shape level: the shape is painted under its turn, the words of the page under none', async () => {
+    const doc = createDocument('Turned')
+    const node = createNode({ id: 'b', layerId: doc.layers[0].id, kind: 'box', label: 'Level name', rotation: 30 })
+    doc.nodes[node.id] = node
+    const { content } = await pdfOf(doc)
+    // Whether a turn is open where something is drawn: `q` keeps what is open, `Q` gives it back, `cm` and `Tm` may turn.
+    const painted: boolean[] = []
+    const written: boolean[] = []
+    const open = [false]
+    let words = false
+    for (const line of content.split('\n').map((each) => each.trim())) {
+      const matrix = /^-?[\d.]+ (-?[\d.]+) (-?[\d.]+) -?[\d.]+ -?[\d.]+ -?[\d.]+ (cm|Tm)$/.exec(line)
+      const turns = matrix !== null && (Math.abs(Number(matrix[1])) > 1e-6 || Math.abs(Number(matrix[2])) > 1e-6)
+      if (line === 'q') open.push(open.at(-1)!)
+      else if (line === 'Q') open.pop()
+      else if (matrix?.[3] === 'cm') open[open.length - 1] ||= turns
+      else if (matrix?.[3] === 'Tm') words = turns
+      else if (line === 'BT') words = false
+      else if (/ T[jJ]$/.test(line)) written.push(open.at(-1)! || words)
+      else if (/^(f|f\*|B|B\*|S)$/.test(line)) painted.push(open.at(-1)!)
+    }
+    expect(painted).toContain(true)
+    expect(written.length).toBeGreaterThan(1)
+    expect(written).not.toContain(true)
+  })
+
   it('copes with text the label font cannot draw, and with awkward titles', async () => {
     const doc = createDocument('Größe → 東京 (draft)')
     const layer = doc.layers[0].id

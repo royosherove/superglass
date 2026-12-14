@@ -103,7 +103,6 @@ describe('the shapes a loop passes, in a file', () => {
     ['is a number', 7, 'it is not a shape in the same diagram'],
     ['is a list', ['p2'], 'it is not a shape in the same diagram'],
     ['is a zone', 'z', 'it is a zone'],
-    ['is on another layer than the home', 'u', "it is on another layer than the loop's home"],
     ['is the home', 'a', "it is the loop's home"],
     ['is the end', 'b', "it is the loop's end"],
     ['is passed already', 'p1', 'the loop passes it already'],
@@ -111,6 +110,13 @@ describe('the shapes a loop passes, in a file', () => {
     const { doc, warnings } = read({ out: ['p1'], back: ['p3', entry] })
     expect(said(warnings)).toEqual([`Loop "h1": shape 2 of "back" was removed: ${why}.`])
     expect(lists(doc)).toEqual({ out: ['p1'], back: ['p3'] })
+  })
+
+  it('a shape of another layer in a list is read with no sentence, and its file is written again as the same text', () => {
+    const { doc, warnings } = read({ out: ['p1', 'u'], back: ['p3'] })
+    expect(said(warnings)).toEqual([])
+    expect(lists(doc)).toEqual({ out: ['p1', 'u'], back: ['p3'] })
+    expectSettled(serializeDocument(doc))
   })
 
   it('a sentence names an entry by its number, never by what the file wrote there', () => {
@@ -199,7 +205,7 @@ describe('the writer cuts instead of trusting', () => {
     const held = (out: unknown, back: unknown): ArchDocument => ({ ...doc, loops: { h1: { ...(doc.loops?.h1 as HomeLoop), out, back } as HomeLoop } })
     const loopOf = (text: string) => (JSON.parse(text) as { loops: Raw }).loops.h1
     const base = { id: 'h1', home: 'a', end: 'b', color: FIRST }
-    expect(loopOf(serializeDocument(held(['gone', 'p1', 'p1', 'z', 'u', 'a'], [])))).toEqual({ ...base, out: ['p1'] })
+    expect(loopOf(serializeDocument(held(['gone', 'p1', 'p1', 'z', 'u', 'a'], [])))).toEqual({ ...base, out: ['p1', 'u'] })
     expect(loopOf(serializeDocument(held(['p1', 'p2', 'p3', 'p4'], ['p5', 'p6', 'p7'])))).toEqual({ ...base, out: ['p1', 'p2', 'p3', 'p4'], back: ['p5', 'p6'] })
     expect(loopOf(serializeDocument(held('p1', { 0: 'p1', length: 1 })))).toEqual(base)
     expect(loopOf(serializeDocument(held(null, [null, 7, ['p1']])))).toEqual(base)
@@ -217,8 +223,9 @@ describe('an edit through the store keeps the lists of a loop true', () => {
     ['a shape of a list is cut with a connector', () => store().removeItems(['p3'], []), { out: ['p1', 'p2'] }],
     ['two shapes of the lists go into the diagram inside a new shape', () => void store().wrapNodes(['p2', 'p3'], { label: 'Group' }), { out: ['p1'] }],
     ['a shape of a list becomes a zone', () => store().apply((draft) => changeKind('', draft.nodes.p1, 'zone')), { out: ['p2'], back: ['p3'] }],
-    ['a shape of a list goes to another layer', () => store().moveNodesToLayer(['p3'], 'l_upper'), { out: ['p1', 'p2'] }],
-    ['the home goes to another layer', () => store().moveNodesToLayer(['a'], 'l_upper'), {}],
+    ['a shape of a list goes to another layer', () => store().moveNodesToLayer(['p3'], 'l_upper'), { out: ['p1', 'p2'], back: ['p3'] }],
+    ['the home goes to another layer', () => store().moveNodesToLayer(['a'], 'l_upper'), { out: ['p1', 'p2'], back: ['p3'] }],
+    ['the end goes to another layer', () => store().moveNodesToLayer(['b'], 'l_upper'), { out: ['p1', 'p2'], back: ['p3'] }],
     ['a shape of a list becomes the end', () => void store().updateHomeLoop('h1', { end: 'p3' }), { out: ['p1', 'p2'] }],
     ['the loop is turned round', () => void store().updateHomeLoop('h1', { home: 'b', end: 'a' }), { out: ['p3'], back: ['p1', 'p2'] }],
   ])('%s: the file of what memory holds reads back with no repair, and one Undo gives back the drawing of before', (_name, edit, left) => {
@@ -231,5 +238,58 @@ describe('an edit through the store keeps the lists of a loop true', () => {
     store().undo()
     expect(store().doc).toEqual(before)
     expect(lists(store().doc)).toEqual({ out: ['p1', 'p2'], back: ['p3'] })
+  })
+})
+
+describe('a shape of a loop is moved between layers through the store', () => {
+  /** A loop of five shapes: from a through p1 and p2 to b, and back through p3. */
+  beforeEach(() => useDoc.getState().setDocument(ringed(['p1', 'p2'], ['p3'])))
+  const store = () => useDoc.getState()
+  const WHOLE = { out: ['p1', 'p2'], back: ['p3'] }
+
+  it.each([
+    ['a', 'p1', 'b'],
+    ['a', 'b', 'p1'],
+    ['p1', 'a', 'b'],
+    ['p1', 'b', 'a'],
+    ['b', 'a', 'p1'],
+    ['b', 'p1', 'a'],
+  ])('the home, a shape that the loop passes and the end are carried to another layer one by one, and the loop is the same after each: %s, %s, %s', (...order) => {
+    const [loop] = homeLoopsOf(store().doc)
+    for (const moved of order) {
+      store().moveNodesToLayer([moved], 'l_upper')
+      expect(homeLoopsOf(store().doc)).toEqual([loop])
+      expectSettled(serializeDocument(store().doc))
+    }
+  })
+
+  it('a shape that goes to another layer and back inside one gesture leaves the file of the start', () => {
+    const start = serializeDocument(store().doc)
+    const ground = store().doc.layers[0].id
+    store().begin()
+    store().moveNodesToLayer(['p1'], 'l_upper')
+    expect(lists(store().doc)).toEqual(WHOLE)
+    store().moveNodesToLayer(['p1'], ground)
+    store().commit()
+    expect(serializeDocument(store().doc)).toBe(start)
+  })
+
+  it('removing the layer of a shape that the loop passes takes the shape out of the loop as deleting it does, and one Undo brings both back', () => {
+    store().moveNodesToLayer(['p1'], 'l_upper')
+    const before = serializeDocument(store().doc)
+    store().removeLayer('l_upper')
+    expect(lists(store().doc)).toEqual({ out: ['p2'], back: ['p3'] })
+    expectSettled(serializeDocument(store().doc))
+    store().undo()
+    expect(serializeDocument(store().doc)).toBe(before)
+    expect(lists(store().doc)).toEqual(WHOLE)
+  })
+
+  it('two layers are merged: the lists stay', () => {
+    store().moveNodesToLayer(['p1', 'b'], 'l_upper')
+    expect(store().mergeLayers([store().doc.layers[0].id, 'l_upper'])).not.toBeNull()
+    expect(store().doc.layers).toHaveLength(1)
+    expect(lists(store().doc)).toEqual(WHOLE)
+    expectSettled(serializeDocument(store().doc))
   })
 })

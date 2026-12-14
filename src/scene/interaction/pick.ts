@@ -3,7 +3,7 @@ import { nodeBaseY, unrotateLocal } from '../../model/geometry'
 import { visibleNodes } from '../../model/layers'
 import type { ArchDocument, ID, NodeItem, Vec2, Vec3 } from '../../model/types'
 import { innerOfZones, shapeBeforeZone } from '../handles/underPointer'
-import { nameRoom } from '../nodes/labelLayout'
+import { intoName, nameOnStage } from '../nodes/labelLayout'
 import { floorAlong } from '../stage/sheets/solid'
 import { outlineOf, standingHeight } from './footprint'
 import { edgeResponds, nodeResponds } from './rules'
@@ -171,14 +171,14 @@ export function shapeInFrontOf(
 
 /**
  * Distance along the ray at which it meets the name written under a shape, on the sheet the name lies on, or
- * null when it misses the room the name takes (`nameRoom`) or the shape has no name there.
+ * null when it misses the room the name takes (`nameOnStage`) or the shape has no name there.
  */
 export function rayHitsName(ray: Ray3, node: NodeItem, baseY: number): number | null {
-  const room = nameRoom(node)
+  const room = nameOnStage(node)
   if (!room || Math.abs(ray.direction.y) < TINY) return null
   const t = (baseY - ray.origin.y) / ray.direction.y
   if (!(t > 0)) return null
-  const at = unrotateLocal(node, ray.origin.x + ray.direction.x * t - node.position.x, ray.origin.z + ray.direction.z * t - node.position.z)
+  const at = intoName(room, { x: ray.origin.x + ray.direction.x * t, z: ray.origin.z + ray.direction.z * t })
   return Math.abs(at.x) <= room.halfWidth && at.z >= room.top && at.z <= room.bottom ? t : null
 }
 

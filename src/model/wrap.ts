@@ -483,6 +483,8 @@ export function followInScenarios(doc: ArchDocument, diagramId: ID | null, going
     for (const start of list(scenario.starts)) shape(start.at)
     for (const step of list(scenario.steps)) {
       for (const hop of list(step.hops)) link(hop)
+      // The work starts again only at a shape of the main diagram: a step whose connector went inside no longer says so.
+      if (step.startsAgain && list(step.hops).some((hop) => hop.diagram !== undefined)) delete step.startsAgain
       shape(step.at)
       for (const ref of list(step.shows)) shape(ref)
     }

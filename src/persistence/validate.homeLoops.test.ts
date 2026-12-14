@@ -26,6 +26,18 @@ describe('loops in a file', () => {
     expect(serializeDocument(parseDocument(JSON.parse(text)).doc)).toBe(text)
   })
 
+  it('a loop from a shape to a zone, from a zone to a shape and between two zones reads with no sentence and is written back to the byte', () => {
+    const zone = (label: string, x: number): Raw => ({ layerId: 'l_1', kind: 'zone', label, position: { x, z: 400 } })
+    const { doc, warnings } = read(
+      { h1: { home: 'a', end: 'team', color: FIRST }, h2: { home: 'team', end: 'b', color: FIRST }, h3: { home: 'team', end: 'guests', color: SECOND } },
+      { nodes: { ...(handwritten().nodes as Raw), team: zone('Team', 0), guests: zone('Guests', 900) } },
+    )
+    expect(said(warnings)).toEqual([])
+    expect(homeLoopsOf(doc).map(({ home, end }) => `${home}>${end}`)).toEqual(['a>team', 'team>b', 'team>guests'])
+    const text = serializeDocument(doc)
+    expect(serializeDocument(parseDocument(JSON.parse(text)).doc)).toBe(text)
+  })
+
   it('a loop is written on one line, under its id, right after the connectors', () => {
     const { doc } = read({ h1: { home: 'a', end: 'b', color: FIRST }, h2: { home: 'b', end: 'a', color: SECOND } })
     expect(serializeDocument(doc)).toContain(

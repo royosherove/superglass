@@ -29,7 +29,7 @@ import { whichBeats } from '../factory/waitRules'
 import { signPlace } from '../factory/waitSource'
 import { GHOST_THRESHOLD, layerPresence } from '../layerDive'
 import { badgeDrawn, badgeSpot as chipSpot } from '../nodes/badgeLayout'
-import { CAPTION_GAP, captionWidth, CORNER_INSET, cornerLabelWidth, faceLabelBox } from '../nodes/labelLayout'
+import { captionWidth, CORNER_INSET, cornerLabelWidth, faceLabelBox, nameTop, standingSize } from '../nodes/labelLayout'
 import { displayText, wrapLines } from '../nodes/labelText'
 import { litNameClear } from '../nodes/ring'
 import { fontVariant } from '../nodes/textFit'
@@ -423,7 +423,9 @@ function endsWork(doc: ArchDocument, node: NodeItem, starts: ReadonlySet<ID>): b
 function makeBlock(named: Named, drawnAt: number): void {
   const { node } = named
   const fontSize = node.style.fontSize
-  const wrapAt = named.lies === 'under' ? captionWidth(node.size) : named.lies === 'corner' ? cornerLabelWidth(node.size, fontSize) : faceLabelBox(node.kind, node.size, fontSize).maxWidth
+  // The room of the shape as it stands wraps its name: the name stays level however the shape is rotated.
+  const room = standingSize(node)
+  const wrapAt = named.lies === 'under' ? captionWidth(room) : named.lies === 'corner' ? cornerLabelWidth(room, fontSize) : faceLabelBox(node.kind, room, fontSize).maxWidth
   const variant = fontVariant(named.bold, named.italic)
   const own = wrapLines(named.text, wrapAt, (text) => lineWidth(text, drawnAt, variant))
   named.madeFor = drawnAt
@@ -847,13 +849,9 @@ function Names() {
       const plate = bridge.root?.scene.getObjectByName(`badge:${node.id}`)
       const size = (plate as (Mesh & { material: { uniforms?: { size?: { value: { x: number; y: number } } } } }) | undefined)?.material?.uniforms?.size?.value
       if (!size) return null
-      const hang = badgeSpot(node, nameLies)
-      const under = rotateLocal(node, hang.x, hang.z)
+      const under = badgeSpot(node, nameLies)
       const spot = seenAt(point.set(node.position.x + under.x, base, node.position.z + under.z), root, camera, width, height)
-      const clears = badgeClears(node, nameLies).map((clear) => {
-        const turned = rotateLocal(node, clear.x, clear.z)
-        return seenAt(point.set(node.position.x + turned.x, base, node.position.z + turned.z), root, camera, width, height)
-      })
+      const clears = badgeClears(node, nameLies).map((clear) => seenAt(point.set(node.position.x + clear.x, base, node.position.z + clear.z), root, camera, width, height))
       return { size: { width: size.x, height: size.y }, box: spot ? badgeBox(pinUnder(spot, clears), { width: size.x, height: size.y }) : null }
     }
     /** How many pixels one unit of the drawing takes across the screen at a point of it, which is seen at `at`. */
@@ -955,17 +953,16 @@ function Names() {
       if (!named || !small || (ui.editing?.type === 'node' && ui.editing.id === id)) continue
       if (named.madeFor !== small.drawnAt) makeBlock(named, small.drawnAt)
       // Where today's name lies, from the shape's middle: under it, on its face, in its corner.
-      const lying = named.lies === 'under' ? rotateLocal(node, 0, halfDeep + CAPTION_GAP) : named.lies === 'corner' ? rotateLocal(node, -halfWide + CORNER_INSET, -halfDeep + CORNER_INSET) : { x: 0, z: 0 }
+      const stands = standingSize(node)
+      const lying = named.lies === 'under' ? { x: 0, z: nameTop(node) } : named.lies === 'corner' ? { x: -stands.width / 2 + CORNER_INSET, z: -stands.depth / 2 + CORNER_INSET } : { x: 0, z: 0 }
       const lyingY = named.lies === 'under' ? base : base + node.size.height
       const px = node.position.x + lying.x
       const pz = node.position.z + lying.z
       const here = seenAt(point.set(px, lyingY, pz), root, camera, width, height)
       if (!here) continue
-      // One unit along the name's line and one unit up from it, as they are seen.
-      const east = rotateLocal(node, 1, 0)
-      const north = rotateLocal(node, 0, -1)
-      const along = seenAt(point.set(px + east.x, lyingY, pz + east.z), root, camera, width, height)
-      const up = seenAt(point.set(px + north.x, lyingY, pz + north.z), root, camera, width, height)
+      // One unit along the name's line and one unit up from it, as they are seen: the name lies level on the stage.
+      const along = seenAt(point.set(px + 1, lyingY, pz), root, camera, width, height)
+      const up = seenAt(point.set(px, lyingY, pz - 1), root, camera, width, height)
       // And one unit across the screen at that depth: what a name that faces the camera is measured by.
       const facing = unitSeen(px, lyingY, pz, here)
       const across = along && up ? seenAcross({ x: along.x - here.x, y: along.y - here.y }, { x: up.x - here.x, y: up.y - here.y }) : facing

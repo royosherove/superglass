@@ -25,6 +25,9 @@ import {
   SKILL_AGENTS,
   skillAgentsFound,
   shownPath,
+  WAITING_FOR_SERVER,
+  WAITING_SAYS,
+  waitingHint,
   whoSpoke,
 } from './connect'
 import type { AgentKind, ConnectFacts } from './connect'
@@ -215,6 +218,26 @@ describe('agentReach', () => {
 
   it('does not say "this computer alone" of a server that was opened to the network', () => {
     expect(agentReach(facts({ reach: 'network' }), 0).detail).toBe(`Agents can connect. This app runs at ${ADDRESS}.`)
+  })
+})
+
+describe('the words where the page stopped waiting for the server', () => {
+  const COMMAND = 'npx superglass start'
+
+  it('say that the chat waits, what to do and that it comes back by itself, and name the command only where the server may have been stopped', () => {
+    expect(WAITING_FOR_SERVER).toBe('Waiting for Superglass')
+    expect(waitingHint(null)).toBe('It is busy. If Superglass is open in other tabs, close the ones you do not need. The chat comes back by itself.')
+    expect(waitingHint(COMMAND)).toBe('It is busy. If Superglass is open in other tabs, close the ones you do not need. The chat comes back by itself. If you stopped it, start it again with "npx superglass start".')
+    // What the places that read the chat's state say: one line.
+    expect(WAITING_SAYS).toBe('Waiting for Superglass.')
+  })
+
+  it('hold no word of how a browser reaches a server, and never say that the server is not running', () => {
+    for (const words of [WAITING_FOR_SERVER, waitingHint(null), waitingHint(COMMAND), WAITING_SAYS]) {
+      expect(words).not.toMatch(/connection|limit|HTTP|stream|socket|queue/i)
+      expect(words).not.toContain('not running')
+      expect(words).not.toContain(NO_SERVER)
+    }
   })
 })
 

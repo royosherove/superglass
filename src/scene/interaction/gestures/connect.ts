@@ -1,8 +1,7 @@
 import { isCompassSide } from '../../../geometry/outline'
 import type { CompassSide } from '../../../geometry/outline'
 import { ROUTE_METRICS } from '../../../geometry/routing'
-import { facedOnStage } from '../../../geometry/stageSides'
-import { edgeAttachY, rotateLocal, unrotateLocal } from '../../../model/geometry'
+import { edgeAttachY } from '../../../model/geometry'
 import { layerElevation } from '../../../model/layers'
 import type { EdgeEnd, ID, NodeItem, Vec2, Vec3 } from '../../../model/types'
 import { getDoc, useDoc } from '../../../store/docStore'
@@ -10,7 +9,7 @@ import { useUI } from '../../../store/uiStore'
 import { attachmentPoint, endFor } from '../../handles/attach'
 import type { Landing } from '../../handles/dropTarget'
 import { pixelScale } from '../../handles/pointer'
-import { nameRoom } from '../../nodes/labelLayout'
+import { intoName, nameOnStage, outOfName } from '../../nodes/labelLayout'
 import { endCarry, landCarried } from '../carry'
 import { activeGrid, addConnectedCopy, connectShapes, connectToItself, dropPlace, LOOP_SIDE, sayNoSpot, spotBeside, takesLoop } from '../create'
 import { outlineToward } from '../dots'
@@ -37,19 +36,17 @@ export interface ConnectSource {
  * Where a connector that is on a side of a shape, at that position along it, will end on the layer plane:
  * either end, the one that lands on a shape and the one that leaves from a dot. That is the point on the
  * outline, except under a shape that has its name underneath: a connector on its south side ends just below
- * the name (geometry/routing.ts keeps `nameRoom` with its `captionClear` free), so the preview begins and
+ * the name (geometry/routing.ts keeps `nameOnStage` with its `captionClear` free), so the preview begins and
  * ends there too and the line does not jump when it is let go.
  */
 function endOnSide(node: NodeItem, side: CompassSide, offset: number): Vec2 {
   const onOutline = attachmentPoint(node, side, offset)
-  // The name is written under the shape's own south side and still turns with a rotated shape.
-  const name = side === facedOnStage(node, 's') ? nameRoom(node, ROUTE_METRICS.captionClear) : null
-  if (!name) return onOutline
-  const local = unrotateLocal(node, onOutline.x - node.position.x, onOutline.z - node.position.z)
+  const name = nameOnStage(node, ROUTE_METRICS.captionClear)
+  if (name?.side !== side) return onOutline
+  const local = intoName(name, onOutline)
   // Beside the name, or already below it, the connector starts on the outline as anywhere else.
   if (Math.abs(local.x) > name.halfWidth || local.z >= name.bottom) return onOutline
-  const below = rotateLocal(node, local.x, name.bottom)
-  return { x: node.position.x + below.x, z: node.position.z + below.z }
+  return outOfName(name, local.x, name.bottom)
 }
 
 /**

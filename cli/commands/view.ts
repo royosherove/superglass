@@ -1,8 +1,8 @@
 import { FACTORY_LENS_IDS, FACTORY_VIEW_IDS } from '../../src/api'
 import { LONGEST_FOUND_ID, show, showId, showSome } from '../../src/api/fields'
 import { noPhasesSaid } from '../../src/api/phasesSaid'
-import { droppedSaid, FLOW_VERBS, isAddedViewId, matchedSaid, PAN_WAYS, refusedSaid, SHAPE_IS_FIELDS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
-import type { ShapeIsField } from '../../src/api/view'
+import { droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, presentsAlone, readSlide, refusedSaid, SHAPE_IS_FIELDS, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
+import type { ShapeIsField, UiSlide } from '../../src/api/view'
 import { jsonOf } from '../../src/model/line'
 import { NAME } from '../../src/name.mjs'
 import { ServerError } from '../client'
@@ -21,7 +21,7 @@ import { forgivingId, resolveWhere } from '../where'
  * this touches the diagram; it is sent to the tabs that have it open, so it needs the server.
  */
 
-const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', '2d', '3d', 'frame', 'zoom', 'pan', 'open', 'close', 'say', 'scenario', 'flow'] as const
+const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', '2d', '3d', 'frame', 'zoom', 'pan', 'open', 'close', 'say', 'scenario', 'flow', 'present'] as const
 type Verb = (typeof VERBS)[number]
 
 const VIEWPOINTS = ['iso', 'top', 'front', 'side']
@@ -56,7 +56,10 @@ export function workNamed(written: string): (typeof WORK_WORDS)[number] | number
   return /^\d+$/.test(word) ? Number(word) : undefined
 }
 
-/** Where a tab is taken in the AI factory: every field is optional. */
+/** The two interfaces of a tab, by the names an action takes. */
+export const INTERFACES = ['factory', 'basic'] as const
+
+/** Where a tab is taken in the AI factory, and a presentation that it starts, turns or ends where it is: every field is optional. */
 export interface ScenarioView {
   /** The scenario to take in hand: its name or id. */
   scenario?: string
@@ -75,20 +78,34 @@ export interface ScenarioView {
   /** What is written on a shape: it is selected and brought into view. */
   pick?: string
   present?: boolean
+  /** While the tab presents: the slide to turn to. */
+  slide?: UiSlide
+  /** The interface to take the tab to first. Default: AI factory where something of it is asked, else the one the tab is in. */
+  interface?: (typeof INTERFACES)[number]
+}
+
+/** Why "interface": "basic" cannot go with what else is asked, in one sentence that names both; null where it can. */
+export function interfaceRefused(wanted: ScenarioView): string | null {
+  const field = wanted.interface === 'basic' ? factoryAsked(wanted) : undefined
+  return field === undefined ? null : `"interface": "basic" does not go with "${field}": a scenario, a view, a part, a what-if, a lens, a step, a moment, a piece of work and a shape to point at belong to AI factory. Leave one of the two out.`
 }
 
 /**
  * The two view actions that take a tab somewhere in the AI factory (docs/api.md, "The view"): `factory`, and
  * `playback` when there is a step, a moment, a piece of work or a shape to go to. Pure; the server checks them.
+ * The interface: the one that is asked; else none where nothing but presenting or a slide is asked, so that a
+ * tab presents where it is; else AI factory.
  */
 export function scenarioActions(wanted: ScenarioView): Array<Record<string, unknown>> {
-  const factory: Record<string, unknown> = { type: 'factory', mode: 'factory' }
+  const mode = wanted.interface ?? (presentsAlone(wanted) ? undefined : 'factory')
+  const factory: Record<string, unknown> = { type: 'factory', ...(mode === undefined ? {} : { mode }) }
   if (wanted.view !== undefined) factory.view = wanted.view
   if (wanted.scenario !== undefined) factory.scenario = wanted.scenario
   if (wanted.part !== undefined) factory.part = wanted.part
   if (wanted.whatIf !== undefined) factory.whatIf = isNone(wanted.whatIf) ? null : wanted.whatIf
   if (wanted.lens !== undefined) factory.lens = wanted.lens
   if (wanted.present !== undefined) factory.present = wanted.present
+  if (wanted.slide !== undefined) factory.slide = wanted.slide
   const actions = [factory]
   if (wanted.play || wanted.beat !== undefined || wanted.time !== undefined || wanted.work !== undefined || wanted.pick !== undefined) {
     // A step, a piece of work or a shape to look at is something to stop at: without "play" the tab pauses there
@@ -125,6 +142,14 @@ export function flowRefusalInFlags(message: string): string {
   return message.replace(/^actions\[\d+\] \(flow\): /, '').replace(/^"only(?:\[\d+\])?" /, '--only ')
 }
 
+/**
+ * What a page says of a slide in the words of the command line: the page names the fields of the action
+ * ('"present": true starts one'); whoever typed words is told the words.
+ */
+export function presentInWords(sentence: string): string {
+  return sentence.replace('"present": true starts one', `"${commandName()} view <diagram> present" starts one`).replace('"slide": "first" goes', '"present first" goes')
+}
+
 /** True for what --actions holds as the actions themselves: a list, or one action, begins with a bracket. Anything else names a file. */
 const typedHere = (written: string): boolean => ['[', '{', ''].includes(written.trimStart().charAt(0))
 
@@ -153,6 +178,7 @@ export function viewActions(
     work?: string
     pick?: string
     present?: boolean
+    interface?: string
     only?: readonly string[]
     all?: boolean
   } = {},
@@ -163,6 +189,8 @@ export function viewActions(
   if (!(VERBS as readonly string[]).includes(verb)) usage(`"view" does not know ${show(verb)}. It takes: ${VERBS.join(', ')} (or nothing, to see what is on screen).`)
   if (options.viewpoint !== undefined && !VIEWPOINTS.includes(options.viewpoint)) usage(`--viewpoint must be one of ${VIEWPOINTS.join(', ')}, not ${show(options.viewpoint)}.`)
   if (options.tone !== undefined && !TONES.includes(options.tone)) usage(`--tone must be one of ${TONES.join(', ')}, not ${show(options.tone)}.`)
+  if (options.interface !== undefined && verb !== 'present') usage(`--interface goes with present: ${commandName()} view <diagram> present --interface basic`)
+  if (options.interface !== undefined && !(INTERFACES as readonly string[]).includes(options.interface)) usage(`--interface must be one of ${INTERFACES.join(', ')}, not ${show(options.interface)}.`)
   const framed = (value: string | undefined): unknown => (value === undefined ? undefined : value === 'all' || value === 'selection' ? value : value.split(',').map((part) => part.trim()).filter(Boolean))
   const needs = (what: string): void => {
     if (rest.length === 0) usage(`"view ${verb}" needs ${what}.`)
@@ -262,6 +290,14 @@ export function viewActions(
         present: options.present,
       })
     }
+    case 'present': {
+      const word = rest[0]?.trim().toLowerCase()
+      const slide = word === undefined || word === 'end' ? undefined : readSlide(/^\d+$/.test(word) ? Number(word) : word)
+      if (rest.length > 1 || (word !== undefined && word !== 'end' && slide === undefined)) {
+        usage(`"view present" takes nothing after it (start presenting), one of ${SLIDE_WORDS.join(', ')} or the number of a slide from 1 to ${MOST_SLIDE} (turn the slide), or end (stop presenting), not ${showSome(rest)}.`)
+      }
+      return scenarioActions({ interface: INTERFACES.find((id) => id === options.interface), ...(word === undefined ? { present: true } : word === 'end' ? { present: false } : { slide }) })
+    }
     case 'flow': {
       const [verb, ...more] = rest
       const does = FLOW_VERBS.find((one) => one === verb)
@@ -285,9 +321,10 @@ export const viewCommand: Command = {
   name: 'view',
   group: 'Drawing',
   summary: 'see what is on screen in the app, or change it: select, show only, focus, hide a layer, frame, zoom, 2D / 3D',
-  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|2d|3d|frame|zoom|pan|open|close|say|scenario|flow] [arguments] [options]`,
+  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|2d|3d|frame|zoom|pan|open|close|say|scenario|flow|present] [arguments] [options]`,
   help: `With nothing after the diagram: says what the person who has it open in the app is looking at (the view,
-the inner diagram that is open, what is selected, what is shown, the layers in focus).
+the inner diagram that is open, what is selected, what is shown, the layers in focus, and while they
+present, which slide is up).
 
 With a verb: changes that view in every tab that has the diagram open. The diagram itself is never
 changed, nothing is saved and there is nothing to undo. Needs the server ("${NAME.command} serve"), because the
@@ -318,6 +355,11 @@ dropped whole and says so.
   flow [play|pause|stop]     play, pause or stop the data flow of the Basic interface; with --only, show
                              only the data that those shapes send, like a click on their rows in the
                              colour legend above the play bar; with --all, every colour again
+  present [next|back|first|<n>|end]
+                             present where the tab is: the stage alone, which the person walks slide by
+                             slide with their own keys (the steps of the story in AI factory, the saved
+                             views in Basic, the phases in the Phases view); with next, back, first or a
+                             number: turn the slide; with end: stop presenting
 
 Arguments
 ${DIAGRAM_ARGUMENT}
@@ -360,6 +402,7 @@ ${wrapped(FACTORY_LENS_IDS, 25, 100)}
                          framed with it, where work waits for it; while presenting it is not left
                          selected)
   --present              with scenario: present (the interface hidden); --no-present leaves presenting
+  --interface <which>    with present: take the tab to factory (AI factory) or basic first
   --only <shape>         with flow: show only the data that this shape sends; name it by its label in
                          the colour legend above the play bar, or by its id (repeat for more shapes)
   --all                  with flow: show every colour again
@@ -385,6 +428,8 @@ Examples
   ${NAME.command} view checkout say "Showing the order path" --tone success
   ${NAME.command} view bike-share flow play --only "Rider [Person]"
   ${NAME.command} view bike-share flow --all
+  ${NAME.command} view bike-share present
+  ${NAME.command} view bike-share present next
   ${NAME.command} view ticket-line scenario "Ticket to pull request" --view story --play
   ${NAME.command} view ticket-line scenario "A busy day" --view observe --work slowest --pick Reviewer --lens people`,
   options: {
@@ -408,6 +453,7 @@ Examples
     work: { type: 'string' },
     pick: { type: 'string' },
     present: { type: 'boolean' },
+    interface: { type: 'string' },
     only: { type: 'string', multiple: true },
     all: { type: 'boolean' },
     in: { type: 'string' },
@@ -473,6 +519,7 @@ Examples
         work: text(args, 'work'),
         pick: text(args, 'pick'),
         present: flag(args, 'present'),
+        interface: text(args, 'interface')?.trim().toLowerCase(),
         only: list(args, 'only'),
         all: flag(args, 'all') === true,
       })
@@ -499,9 +546,12 @@ Examples
     const followed = sent.following === undefined ? {} : { following: sent.following, ...(sent.note === undefined ? {} : { note: sent.note }) }
     // What the page did with it, where a page said so: a list its person's busy hand dropped changed nothing.
     const dropped = droppedSaid(sent)
-    // What a page refused (a name that matches no row of its colour legend): nothing of that action was done there.
-    const refused = sent.tabs === 0 ? null : refusedSaid(sent)
-    const told = toldBack(sent)
+    // What a page says of a slide names the fields of the action: after the verb present it is said in the words that were typed.
+    const worded = (sentence: string): string => (verb === 'present' ? presentInWords(sentence) : sentence)
+    // What a page refused (a name that matches no row of its colour legend, a slide that is not there): nothing of that action was done there.
+    const refusedByPage = sent.tabs === 0 ? null : refusedSaid(sent)
+    const refused = refusedByPage === null ? null : worded(refusedByPage)
+    const told = worded(toldBack(sent))
     // After a rule: which shapes it matched, as the server sent them on.
     const matched = Object.keys(rule).length === 0 ? '' : `Showing only ${matchedSaid(sent.actions.flatMap((action) => (action.type === 'showOnly' ? action.shapes : [])))}.\n`
     // Who opens the view Phases of a drawing with none is told what a phase is and how one is added.

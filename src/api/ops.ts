@@ -17,6 +17,7 @@ import type { ShapeParts } from '../solid/parts'
 import { keptFile } from './files'
 import type { SentFile } from './files'
 import { callAloneWords } from '../factory/advice/callAlone'
+import { startsAgainAt } from '../factory/advice/startAgain'
 import { markNotMeantToRun } from '../model/notMeantToRun'
 import { phasesOf } from '../model/phases'
 import { markPatch } from '../model/shapeColours'
@@ -53,7 +54,7 @@ import { layCopies, shiftOnto, storeysLacking } from '../model/copy'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
 import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
 import { countHomeLoops, createHomeLoop, dropHomeLoops, homeLoopsOf, patchedHomeLoop, putHomeLoop, whyNoHomeLoop, whyNoMember, withMember, withoutLostHomeLoops, withoutMember } from '../model/homeLoop'
-import type { HomeLoopCounts, HomeLoopTrip } from '../model/homeLoop'
+import type { HomeLoopCounts, HomeLoopTrip, LeftMember } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { reversedInPlace } from '../model/reverse'
 import { markStartView, startViewOf } from '../model/startView'
@@ -119,7 +120,7 @@ import { removeDecisionNamed, setDecision as setDecisionBy } from './decisions'
 import type { DecisionDoor } from './decisions'
 import { explanationField, heldByHandAlone } from './explanationField'
 import { didYouMean, distance, Fields, insideCurlyMarks, isRecord, isUsableId, LONGEST_SHOWN, OpError, show, showLines, showWhole } from './fields'
-import { homeLoopAdded, homeLoopListed, homeLoopPassRefused, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, noHomeLoopBetween, noHomeLoopCalled, noHomeLoopRef, noPassedList, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END, stillPassed, tooManyPassed } from './homeLoopSaid'
+import { homeLoopAdded, homeLoopListed, homeLoopPassesNoMore, homeLoopPassRefused, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, moreLeftHomeLoops, MOST_LEFT_SAID, noHomeLoopBetween, noHomeLoopCalled, noHomeLoopRef, noPassedList, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END, stillPassed, tooManyPassed } from './homeLoopSaid'
 import type { LoopShapesSaid, NoPassed, ShapeSaid } from './homeLoopSaid'
 import { behindSays, readBy, sayAsRead } from './connectorRead'
 import type { ConnectorNoted } from './connectorRead'
@@ -131,7 +132,8 @@ import { farEndSaid, isLoop } from './loopSaid'
 import { layPhaseMarks, PHASES_BY_SET_PHASE, readPhaseMarks, removePhase as removePhaseBy, setPhase as setPhaseBy } from './phases'
 import type { PhaseDoor } from './phases'
 import { chooseSides } from './reroute'
-import { layOneAtATime, readOneAtATime, withNamesToSay } from './steps'
+import { layOneAtATime, readOneAtATime, startsAgainOf, startsAgainRefused, startsAgainSaid, withNamesToSay } from './steps'
+import { STARTS_AGAIN_FOR_AGENT, STARTS_AGAIN_MEANS } from './stepWords'
 import type { StepRef } from './steps'
 import { marksOnGoneSteps, moviesOfGoneScenario, removeMovie as removeMovieBy, setMovie as setMovieBy } from './movies'
 import type { MovieDoor } from './movies'
@@ -707,6 +709,8 @@ export type StepInput =
       at?: ScenarioShapeRef
       /** For the presenter. Never on the stage. */
       notes?: string
+      /** True, on a step of one hop: the work starts again at the shape this step leaves, and nothing travels to it. False takes it off. */
+      startsAgain?: boolean
       /** Shapes that come onto the stage with this step (ids, or what is written on them). */
       shows?: ScenarioShapeRef[]
       /** The camera of the step, as a file keeps it: "whole", or a pose. Taken back as it was written. */
@@ -3326,7 +3330,7 @@ function homeLoopThrough(c: Context, scope: Scope, bare: HomeLoop, lists: Record
       const shape = resolveShape(c, scope, reference, place)
       const first = places.get(shape.id)
       const no: NoPassed | null = first === undefined ? whyNoMember(scope.content, loop, shape.id) : { why: 'twice', first }
-      if (no) c.fail(homeLoopPassRefused(no, { place, shape: nameShape(shape), home: nameShape(scope.content.nodes[bare.home]), named }))
+      if (no) c.fail(homeLoopPassRefused(no, { place, shape: nameShape(shape), named }))
       places.set(shape.id, place)
       loop = withMember(loop, shape.id, before)
       before = shape.id
@@ -3374,7 +3378,7 @@ const updateLoop: Handler = (c, f, scope) => {
   }
   const moved = patchedHomeLoop(scope.content, was.id, { home: home.id, end: end.id, ...(color === undefined ? {} : { color }) })
   if (!moved) return c.fail(homeLoopRefused(whyNoHomeLoop(scope.content, home.id, end.id, was.id), loopShapes(home, end)))
-  // The model leaves out in silence what cannot stay beside a new home or end. Here every shape is laid again and
+  // The model leaves out in silence a shape that became the new home or end. Here every shape is laid again and
   // judged, so that it is refused by name. A loop that is turned round keeps its ring: its lists change places, as the model has it.
   const turned = home.id === was.end && end.id === was.home
   const kept = { out: (turned ? was.back : was.out) ?? [], back: (turned ? was.out : was.back) ?? [] }
@@ -3382,6 +3386,12 @@ const updateLoop: Handler = (c, f, scope) => {
   const loop = homeLoopThrough(c, scope, bare, { out: sent.out ?? kept.out, back: sent.back ?? kept.back })
   putHomeLoop(scope.content, loop)
   return { op: 'updateLoop', id: loop.id, say: homeLoopUpdated(loop, reverse || moves ? saidIn(scope) : undefined, color) }
+}
+
+/** What a batch says of a shape that it took out of the shapes that a loop passes, where the loop stays: the shape by the name it has, or had before the batch. */
+function passesNoMore({ loop, shape, why, nodes, was }: LeftMember): string {
+  const named = Object.hasOwn(nodes, shape) ? nodes[shape] : was
+  return homeLoopPassesNoMore(homeLoopListed(loop.id, nameShape(nodes[loop.home]), nameShape(nodes[loop.end])), named ? nameShape(named) : show(shape), why)
 }
 
 const removeLoop: Handler = (c, f, scope) => {
@@ -4380,6 +4390,8 @@ function readSteps(c: Context, value: unknown, scope: Scope, inside: Inside, alo
     const title = f.text('title', { max: NAME_MAX, kept: 'line' })
     const at = f.peek('at')
     const notes = f.text('notes', { max: SAY_MAX, kept: 'label' })
+    const again = f.peek('startsAgain')
+    if (again !== undefined && typeof again !== 'boolean') c.fail(`"${field}.startsAgain" must be true (${STARTS_AGAIN_MEANS}), or false or null to take it off, not ${show(again)}.`)
     const showing = f.peek('shows')
     const shot = readShot(c, f, field)
     const id = f.text('id')
@@ -4394,6 +4406,10 @@ function readSteps(c: Context, value: unknown, scope: Scope, inside: Inside, alo
     if (title !== undefined && title.trim() !== '') step.title = title
     if (at !== undefined) step.at = readNodeRef(c, at, `${field}.at`, where, inside)
     if (notes !== undefined && notes.trim() !== '') step.notes = notes
+    if (again === true) step.startsAgain = true
+    // A step of a whole list is held here; one laid alone where it is laid, with the connectors it keeps (./steps.ts).
+    const refused = alone ? null : startsAgainRefused(step, field)
+    if (refused) c.fail(refused)
     if (showing !== undefined) {
       if (!Array.isArray(showing)) return c.fail(`"${field}.shows" must be a list of the shapes that come onto the stage with this step (ids, or what is written on them), not ${show(showing)}.`)
       if (showing.length > MAX_SHOWS) c.fail(`"${field}.shows" holds ${showing.length} shapes; a step brings ${MAX_SHOWS} onto the stage at most.`)
@@ -4908,6 +4924,7 @@ const setScenario: Handler = (c, f, scope) => {
   // A step's words as they stood, by its id: a step this operation writes is warned of where its caption or title will be cut.
   const wordsOf = (step: ScenarioStep): string => `${step.title ?? ''}\n${step.say}`
   const wordsWere = new Map(scenario.steps.map((step) => [step.id, wordsOf(step)]))
+  const startedAgain = startsAgainOf(c.doc, scenario.steps)
   if (name !== undefined) scenario.name = name
   const clash = own.find((other) => other !== scenario && normal(other.name) === normal(scenario.name))
   if (clash) c.fail(`a scenario named ${show(clash.name)} already exists (${clash.id}). Scenario names are unique, so that a scenario can be named by its name.`)
@@ -4959,7 +4976,7 @@ const setScenario: Handler = (c, f, scope) => {
   // What was found in a diagram nobody named was written down with its diagram: the answer says which.
   for (const line of inside.say()) c.warn(line)
   // Camera marks of a movie whose step this operation took away are kept and not played: the answer ends with that (./movies.ts).
-  const say = [told, steps || told ? marksOnGoneSteps(c.doc, scenario.id) : ''].filter((sentence) => sentence).join(' ')
+  const say = [told, startsAgainSaid(c.doc, scenario.steps, startedAgain), steps || told ? marksOnGoneSteps(c.doc, scenario.id) : ''].filter((sentence) => sentence).join(' ')
   return { op: 'setScenario', id: scenario.id, created, ...(say ? { say } : {}) }
 }
 
@@ -5285,10 +5302,13 @@ function scenarioWarnings(doc: ArchDocument, ids: ReadonlySet<ID>): string[] {
   const scenarios = (doc.factory?.scenarios ?? []).filter((scenario) => ids.has(scenario.id))
   if (scenarios.length === 0) return []
   const graph = readFactory(doc)
-  // A call alone that cannot happen is said as the advice says it (its cause), at every door alike; every other problem in the engine's words.
+  // A call alone that cannot happen is said as the advice says it (its cause), at every door alike; every other problem in the engine's words,
+  // with the field that starts the work again where that would cure the step.
   const said = (scenario: Scenario, problem: ReturnType<typeof checkScenario>[number]): string => {
     const step = problem.code === 'stepCannotHappen' && 'scenario' in problem.at ? problem.at.step : undefined
-    return (step === undefined ? null : callAloneWords(graph, scenario, scenario.steps.findIndex((one) => one.id === step))) ?? [problem.say, behindSays(doc, graph, scenario.id, step)].filter(Boolean).join(' ')
+    const place = step === undefined ? -1 : scenario.steps.findIndex((one) => one.id === step)
+    const again = place >= 0 && startsAgainAt(graph, scenario.steps[place]) ? STARTS_AGAIN_FOR_AGENT : ''
+    return (step === undefined ? null : callAloneWords(graph, scenario, place)) ?? [problem.say, again, behindSays(doc, graph, scenario.id, step)].filter(Boolean).join(' ')
   }
   return scenarios.flatMap((scenario) => checkScenario(graph, scenario).map((problem) => `Scenario ${quoted(scenario.name)}: ${said(scenario, problem)}`))
 }
@@ -5467,9 +5487,14 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   sayAsRead(work, results, connectorsNoted)
   warnings.push(...scenarioWarnings(work, scenariosSet))
   warnings.push(...scenariosLeftBroken(doc, work, scenariosSet))
-  // A loop goes with its shape, as on the page: no shape that a later batch adds under that id wears it.
+  // A loop goes with its shape, as on the page: no shape that a later batch adds under that id wears it. A loop
+  // that stays without a shape that it passed is said, the first few one by one and the rest by their count: no
+  // shape leaves a loop without a word, and the answer stays short.
   // An explanation lives as long as an item shows it: what this batch left shown by nothing goes with it.
-  const left = withoutUnshown(withoutLostHomeLoops(start, work))
+  const leftLoops: LeftMember[] = []
+  const left = withoutUnshown(withoutLostHomeLoops(start, work, (lost) => leftLoops.push(lost)))
+  warnings.push(...leftLoops.slice(0, MOST_LEFT_SAID).map(passesNoMore))
+  if (leftLoops.length > MOST_LEFT_SAID) warnings.push(moreLeftHomeLoops(leftLoops.length - MOST_LEFT_SAID))
   // A file keeps so many explanations and leaves the rest out when it is read: a batch may not add past that.
   const explanations = Object.keys(left.explanations ?? {}).length
   if (explanations > LIMITS.explanations && explanations > Object.keys(doc.explanations ?? {}).length) {

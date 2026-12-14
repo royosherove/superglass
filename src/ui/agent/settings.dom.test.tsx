@@ -322,7 +322,7 @@ describe('choosing moves nothing', () => {
 
   it('the lists stay while the server is asked again and through its answer: the same selects, none switched off, the choice kept', async () => {
     let answer: (list: AgentHarnessList) => void = () => {}
-    vi.spyOn(agentApi, 'serverIsThere').mockResolvedValue(true)
+    vi.spyOn(agentApi, 'serverAnswers').mockResolvedValue('there')
     vi.spyOn(agentApi, 'harnesses').mockReturnValue(new Promise<AgentHarnessList>((resolve) => (answer = resolve)))
     showHeader()
     const first = standing()

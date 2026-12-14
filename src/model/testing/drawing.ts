@@ -1,5 +1,6 @@
 import { createDocument, createEdge, createLayer, createNode } from '../defaults'
 import { contentOf, newSubDiagram } from '../diagrams'
+import { STAGE_GAPS } from '../stageGaps'
 import type { ArchDocument, EdgeFactory, EdgeItem, EdgeStyle, ID } from '../types'
 
 /*
@@ -39,4 +40,9 @@ export function storeys(inside = false): ArchDocument {
   doc.diagrams = { g_in: within }
   if (!inside) return doc
   return { ...doc, ...contentOf(within), openDiagramId: 'g_in', trail: [{ ...contentOf(doc), diagramId: null, viaNodeId: 'b' }] }
+}
+
+/** A copy of a document that brings `brought`, whatever it is, where the room under its layers is kept. */
+export function bringing<D extends object>(doc: D, brought: unknown): D {
+  return { ...doc, [STAGE_GAPS]: brought }
 }

@@ -6,6 +6,7 @@ import { chatFromRecord } from '../chat'
 import type { Chat } from '../chat'
 import { SERVER_GONE } from '../store'
 import type { Agent } from '../store'
+import { WAITING_SAYS } from '../words'
 import { goingOn, groupsOf, namedAsNow, rowId, rowsOf } from './list'
 import type { Diagrams, Groups, Row, Stage } from './list'
 import { CHAT_NOT_READ, KEEPS_NONE, LOOKING_FOR_CHATS, LOOKING_FOR_SERVER, NO_CHATS_YET, NONE_IN_PRACTICE, NOT_DELETED, notAllDeleted, notOpened } from './words'
@@ -141,6 +142,7 @@ export function createHistory(deps: HistoryDeps): History {
   const noList = (): string | null => {
     const { service, serviceError, keepsChats } = deps.agent.store.getState()
     if (service === 'absent') return SERVER_GONE
+    if (service === 'unanswered') return WAITING_SAYS
     if (service === 'failed') return serviceError ?? SERVER_GONE
     return service === 'ready' && keepsChats ? null : KEEPS_NONE
   }

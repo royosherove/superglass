@@ -1,5 +1,5 @@
 import { HOME_LOOP_COLORS } from '../model/homeLoop'
-import type { HomeLoopTrip, NoHomeLoop, NoMember } from '../model/homeLoop'
+import type { HomeLoopTrip, LostMember, NoHomeLoop, NoMember } from '../model/homeLoop'
 import type { HomeLoop, ID } from '../model/types'
 import { LIMITS } from '../model/validate'
 
@@ -49,11 +49,10 @@ export function homeLoopRefused(no: NoHomeLoop | { why: 'full' } | null, { home,
 /** Why a shape cannot stand at a place of `out` or `back`: a reason of the model, or the operation names that shape at an earlier place (`first`). */
 export type NoPassed = NoMember | { why: 'twice'; first: string }
 
-/** What a refusal says beside a place of `out` or `back` ("out[1]"): the shape there and the shape where the loop begins, each with its id, and how many shapes each list names. */
+/** What a refusal says beside a place of `out` or `back` ("out[1]"): the shape there with its id, and how many shapes each list names. */
 export interface PassedSaid {
   place: string
   shape: string
-  home: string
   named: Record<HomeLoopTrip, number>
 }
 
@@ -67,7 +66,7 @@ export function tooManyPassed(named: Record<HomeLoopTrip, number>): string {
 }
 
 /** Why a shape cannot be one that a loop passes: the reason of the model (`whyNoMember`), or a shape named twice, as the one sentence of every door. */
-export function homeLoopPassRefused(no: NoPassed, { place, shape, home, named }: PassedSaid): string {
+export function homeLoopPassRefused(no: NoPassed, { place, shape, named }: PassedSaid): string {
   const is = `"${place}" is ${shape}`
   switch (no.why) {
     case 'noShape':
@@ -80,12 +79,36 @@ export function homeLoopPassRefused(no: NoPassed, { place, shape, home, named }:
       return `${is}, where this loop ends: ${PASSED_ONCE}.`
     case 'twice':
       return `${is}, which "${no.first}" names already: ${PASSED_ONCE}.`
-    case 'otherLayer':
-      return `${is}, on another layer than ${home}, where this loop begins: a loop passes shapes of that layer alone.`
     case 'full':
       return tooManyPassed(named)
   }
 }
+
+/**
+ * A batch took a shape out of the shapes that a loop passes, and the loop stays: `loop` is the loop as a list
+ * names it (`homeLoopListed`), `shape` the shape as a sentence names it, `why` the reason of the model.
+ */
+export function homeLoopPassesNoMore(loop: string, shape: string, why: LostMember): string {
+  const no = `Loop ${loop} no longer passes ${shape}`
+  switch (why) {
+    case 'noShape':
+      return `${no}: the shape is no longer in its diagram.`
+    case 'zone':
+      return `${no}: the shape is a zone now, and a loop passes no zone.`
+    case 'isHome':
+    case 'isEnd':
+    case 'twice':
+      return `${no}: ${PASSED_ONCE}.`
+    case 'full':
+      return `${no}: a loop passes ${MOST_PASSED} shapes at the most beside its two ends.`
+  }
+}
+
+/** How many of the shapes that left loops in one batch are said one by one: an answer stays short. */
+export const MOST_LEFT_SAID = 3
+
+/** The one line that counts the shapes that left loops in a batch after those that were said one by one. */
+export const moreLeftHomeLoops = (more: number): string => `${counted(more)} more ${more === 1 ? 'shape is' : 'shapes are'} no longer passed by a loop that stays.`
 
 /** What was sent as `out` or `back` is no list: `written` is what was sent, as a sentence shows it. */
 export const noPassedList = (trip: HomeLoopTrip, written: string): string => `"${trip}" must be a list of shape ids or labels, not ${written}.`

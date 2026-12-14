@@ -1,7 +1,7 @@
-import { footprintBounds, rotateLocal } from '../../model/geometry'
+import { footprintBounds } from '../../model/geometry'
 import type { Measures, Reach } from '../../model/putIn'
 import type { NodeItem } from '../../model/types'
-import { CORNER_INSET, cornerLabelWidth, nameRoom } from '../../scene/nodes/labelLayout'
+import { CORNER_INSET, cornerLabelWidth, nameOnStage } from '../../scene/nodes/labelLayout'
 
 /**
  * What the window measures for a plan of "Put in…" (src/model/putIn.ts): how far a shape reaches with the name
@@ -16,16 +16,10 @@ import { CORNER_INSET, cornerLabelWidth, nameRoom } from '../../scene/nodes/labe
 function reachOf(node: NodeItem): Reach {
   const bounds = footprintBounds(node)
   const reach = { x: (bounds.maxX - bounds.minX) / 2, z: (bounds.maxZ - bounds.minZ) / 2 }
-  const room = nameRoom(node)
-  if (!room) return reach
-  for (const x of [-room.halfWidth, room.halfWidth]) {
-    for (const z of [room.top, room.bottom]) {
-      const corner = rotateLocal(node, x, z)
-      reach.x = Math.max(reach.x, Math.abs(corner.x))
-      reach.z = Math.max(reach.z, Math.abs(corner.z))
-    }
-  }
-  return reach
+  const name = nameOnStage(node)
+  if (!name) return reach
+  // The room of the name is counted from the middle of the shape, as the reach is.
+  return { x: Math.max(reach.x, name.halfWidth), z: Math.max(reach.z, name.bottom) }
 }
 
 /* How the pointer reckons a zone's title (`onZoneTitle` of ../../scene/interaction/zones.ts): the room of a letter and of a row, by the font's size. */

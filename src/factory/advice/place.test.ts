@@ -304,6 +304,18 @@ describe('placeBeside', () => {
     expect(room.maxZ).toBeCloseTo(100)
   })
 
+  it('lays the name under a turned shape level, under the shape as it stands', () => {
+    const upright = layout([{ id: 'a', kind: 'person', label: 'Customer', x: 0, z: 0, width: 200, depth: 40 }]).nodes.a
+    const name = roomOf(upright).maxZ - 20
+    expect(name).toBeGreaterThan(0)
+    const room = roomOf({ ...upright, rotation: 90 })
+    // Turned a quarter the shape stands 40 wide and 200 deep, and its name hangs under that.
+    expect(room.minZ).toBeCloseTo(-100)
+    expect(room.maxZ).toBeCloseTo(100 + name)
+    expect(room.minX).toBeLessThanOrEqual(-20)
+    expect(room.maxX).toBeCloseTo(-room.minX)
+  })
+
   it('answers for a shape that is gone, and for an empty diagram', () => {
     expect(placeBeside(createDocument('Empty'), 'gone', 'e', SIZE)).toEqual({ x: 240, z: 0 })
   })

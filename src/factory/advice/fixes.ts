@@ -8,6 +8,7 @@ import { saysNo } from '../engine/problems'
 import type { FactoryGraph, Link, Station } from '../engine/types'
 import { kindName, outcomeWords } from '../words'
 import { callAloneFixes, removeStepOps } from './callAlone'
+import { startAgainFixes } from './startAgain'
 import { placeBeside, placeBetween, placeSizeOf } from './place'
 import type { PlaceSize } from './place'
 import { diagramOf, endsOf, inScope, intendedFact, isCheck, linkOf, linksInto, linksOut, listNames, loopOf, lostOutcomes, nearest, nodeOf, stationOf, takesPart, upstreamAgent, whereWorkStands } from './read'
@@ -1032,7 +1033,8 @@ function forStep(c: Ctx): Fix[] {
   // A call alone has fixes of its own, each tried first (callAlone.ts): they stand where "Open the step in Story" stands for every other step.
   const ofCall = callAloneFixes(c.doc, c.g, scenario, step)
   return [
-    ...(ofCall.length > 0 ? ofCall : [open]),
+    // Where the work is elsewhere it can start again at the shape the step leaves; a step whose connector nothing travels has no such fix.
+    ...(ofCall.length > 0 ? ofCall : [open, ...(c.seed.code === 'stepCannotHappen' ? startAgainFixes(c.doc, c.g, scenario, step) : [])]),
     {
       id: 'removeStep',
       label: 'Remove the step',

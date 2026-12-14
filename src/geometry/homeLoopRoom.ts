@@ -1,5 +1,5 @@
 import { zoneOfNode } from '../model/factory'
-import { footprintBounds, rotateLocal, unrotateLocal } from '../model/geometry'
+import { footprintBounds, unrotateLocal } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { homeLoopsOf, ringOf } from '../model/homeLoop'
 import { isNodeEditable } from '../model/layers'
@@ -39,13 +39,10 @@ import { nodeFootprint, pointInOutline } from './outline'
  * handed in (`HomeLoopRoomAsked`).
  */
 
-/** The room that the name written under a shape takes, in the shape's own frame: it turns and moves with the shape. */
-export interface NameRoomUnder {
-  /** Half its width: it is centred under the shape. */
-  halfWidth: number
-  /** Where it begins and ends southward of the shape's middle. */
-  top: number
-  bottom: number
+/** The name written under a shape as it lies on the stage (`nameOnStage`): it moves with the shape. */
+export interface NameUnder {
+  /** Its four corners on the stage, going round. */
+  corners: readonly Vec2[]
 }
 
 /** What the drawing itself does not say. */
@@ -56,8 +53,8 @@ export interface HomeLoopRoomAsked {
   crowdedBefore: ReadonlySet<ID>
   /** Whether a layer takes no press: it is out of focus or drawn as a ghost. */
   inert: (layerId: ID) => boolean
-  /** The room of the name under a shape, or null where it has none there. */
-  nameRoom: (shape: NodeItem) => NameRoomUnder | null
+  /** Where the name under a shape lies on the stage, or null where it has none there. */
+  nameOnStage: (shape: NodeItem) => NameUnder | null
 }
 
 export interface HomeLoopRoom {
@@ -134,9 +131,9 @@ function lineOf(laid: LaidHomeLoop, home: NodeItem, end: NodeItem): Line {
 }
 
 /**
- * A shape as a line and another shape meet it, each number from its middle: its outline and the room of its name
- * in its own frame, how far the two reach, and the ground that it takes on the sheet (its footprint, drawn in so
- * that two may touch, and the room of its name as it lies turned).
+ * A shape as a line and another shape meet it, each number from its middle: its outline in its own frame, the
+ * room of its name as it lies on the stage, how far the two reach, and the ground that it takes on the sheet (its
+ * footprint, drawn in so that two may touch, and the room of its name).
  */
 interface Stood {
   shape: NodeItem
@@ -151,19 +148,14 @@ function boundsOf(points: readonly Vec2[]): Rect2 {
   return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) }
 }
 
-function stoodOf(shape: NodeItem, nameRoom: HomeLoopRoomAsked['nameRoom']): Stood {
+function stoodOf(shape: NodeItem, nameOnStage: HomeLoopRoomAsked['nameOnStage']): Stood {
   const outline = nodeFootprint(shape)
-  const room = nameRoom(shape)
-  const name = room && [
-    { x: -room.halfWidth, z: room.top },
-    { x: room.halfWidth, z: room.top },
-    { x: room.halfWidth, z: room.bottom },
-    { x: -room.halfWidth, z: room.bottom },
-  ]
   const { x, z } = shape.position
+  // The name is taken where the stage lays it: no corner of it is turned here.
+  const name = nameOnStage(shape)?.corners.map((corner) => ({ x: corner.x - x, z: corner.z - z })) ?? null
   const face = footprintBounds(shape)
   const ground = [{ minX: face.minX - x + TOUCHING, maxX: face.maxX - x - TOUCHING, minZ: face.minZ - z + TOUCHING, maxZ: face.maxZ - z - TOUCHING }]
-  if (name) ground.push(boundsOf(name.map((corner) => rotateLocal(shape, corner.x, corner.z))))
+  if (name) ground.push(boundsOf(name))
   return { shape, outline, name, reach: Math.max(0, ...[...outline, ...(name ?? [])].map((corner) => Math.hypot(corner.x, corner.z))), ground }
 }
 
@@ -202,7 +194,8 @@ function covers(line: Line, stood: Stood, middle: Vec2): boolean {
     // Most pieces lie far from the shape: no outline is walked for them.
     if (apart(middle, from, to) >= far) return false
     const [a, b] = [from, to].map((point) => unrotateLocal(stood.shape, point.x - middle.x, point.z - middle.z))
-    return nearer(a, b, stood.outline) || (stood.name !== null && nearer(a, b, stood.name))
+    if (nearer(a, b, stood.outline)) return true
+    return stood.name !== null && nearer({ x: from.x - middle.x, z: from.z - middle.z }, { x: to.x - middle.x, z: to.z - middle.z }, stood.name)
   })
 }
 
@@ -339,7 +332,7 @@ export function homeLoopRoom(doc: ArchDocument, home: ID, end: ID, asked: HomeLo
   const line = lineOf(laid, doc.nodes[home], doc.nodes[end])
   const shapes = Object.values(doc.nodes)
     .filter((shape) => asked.shown.has(shape.id) && shape.kind !== 'zone')
-    .map((shape) => stoodOf(shape, asked.nameRoom))
+    .map((shape) => stoodOf(shape, asked.nameOnStage))
   const isEnd = ({ shape }: Stood): boolean => shape.id === home || shape.id === end
   const others = shapes.filter((stood) => !isEnd(stood))
   const covered = coveredBy(laid, line, others, (stood) => stood.shape.position)

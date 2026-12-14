@@ -2,19 +2,21 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { variableWritten } from '../../src/api/variables.mjs'
-import { NAME, NPM_PACKAGE } from '../../src/name.mjs'
+import { NAME, NPM_PACKAGE, TECH } from '../../src/name.mjs'
 import { EXIT } from '../errors'
 import type { Io } from '../io'
-import { packageVersion } from '../paths'
+import { packageRoot, packageVersion } from '../paths'
 import { run, topHelp } from '../run'
 import { startRegistry } from '../update/registryStandIn'
 import type { Registry } from '../update/registryStandIn'
+import { NOTHING_INSTALLED } from './pack'
 
 /**
- * `superglass update --check` as a command line, against a stand-in registry: no case here reaches a network.
- * Each runs with a home and a folder of its own and with an environment of its own.
+ * `superglass update --check` and `--dry-run` as a command line, against a stand-in registry: no case here
+ * reaches a network. Each runs with a home and a folder of its own and with an environment of its own, and is
+ * handed an installer that no command may call.
  */
 
 let root: string
@@ -41,7 +43,11 @@ beforeEach(async () => {
 })
 
 const OFF = variableWritten('NO_UPDATE_CHECK')
-const USAGE = `${NAME.command} update --check [--json]`
+const USAGE = `${NAME.command} update --check | --dry-run [--json]`
+
+/** Every plan that a command handed to the installer of a row: none may. */
+const installed: unknown[] = []
+afterEach(() => expect(installed).toEqual([]))
 
 /** One command line with a folder and a home of its own; `asks` hands it the stand-in, and without it the streams hand it nobody to ask. */
 async function typed(args: string[], { env = {}, asks = true }: { env?: NodeJS.ProcessEnv; asks?: boolean } = {}) {
@@ -56,6 +62,10 @@ async function typed(args: string[], { env = {}, asks = true }: { env?: NodeJS.P
     cwd: path.join(root, 'work'),
     home: path.join(root, 'home'),
     ...(asks ? { registry: { address: registry.address, dial: registry.dial } } : {}),
+    installer: (plan) => {
+      installed.push(plan)
+      return Promise.reject(new Error('a command called the installer'))
+    },
   }
   const code = await run([...args, '--dir', path.join(root, 'work')], io)
   return { code, out: out.join('\n'), err: err.join('\n') }
@@ -98,11 +108,11 @@ describe('superglass update --check', () => {
     expect(registry.got).toEqual([])
   })
 
-  it('without --check is a wrong command line: it says the usage and asks nothing', async () => {
+  it('without --check or --dry-run is a wrong command line: it says the usage and asks nothing', async () => {
     const said = await typed(['update'])
     expect(said.code).toBe(EXIT.usage)
     expect(said.out).toBe('')
-    expect(said.err).toContain(`"update" needs the option --check.\nUsage: ${USAGE}`)
+    expect(said.err).toContain(`"update" needs the option --check or --dry-run.\nUsage: ${USAGE}`)
     expect((await typed(['update', '--no-check'])).code).toBe(EXIT.usage)
     expect(registry.got).toEqual([])
   })
@@ -136,5 +146,76 @@ describe('superglass update --check', () => {
   it('stands in the list of commands with one line, under the heading of the commands that run the app', () => {
     const running = topHelp().split('\n\n').find((section) => section.startsWith(`Running ${NAME.display}`)) ?? ''
     expect(running.split('\n').filter((line) => /^ {2}update /.test(line))).toHaveLength(1)
+  })
+})
+
+describe('superglass update --dry-run', () => {
+  /** No app is looked for at the usual address: nothing listens on port 1. */
+  const NO_APP = { [variableWritten('SERVER')]: 'http://127.0.0.1:1' }
+  const KEYS = ['package', 'from', 'to', 'installed', 'root', 'does', 'because', 'npm', 'mayWrite', 'cannotWrite', 'stage', 'skills', 'app']
+
+  it('says the lines of --check, then how this copy is installed, and last that nothing was installed: one request, and no npm command for a copy that is no global one', async () => {
+    const checked = await typed(['update', '--check'])
+    registry.reset()
+    registry.latestIs('99.0.0')
+    const said = await typed(['update', '--dry-run'], { env: NO_APP })
+    expect(said.code).toBe(EXIT.ok)
+    expect(said.err).toBe(checked.err)
+    expect(said.out.split('\n')).toEqual([...checked.out.split('\n'), `This copy: ${packageVersion()}, installed as source (it is the repository), in ${packageRoot()}`, NOTHING_INSTALLED])
+    expect(said.out).not.toContain('npm-cli.js')
+    expect(registry.got).toHaveLength(1)
+  })
+
+  it('with --json prints the object of --check, key by key, with dryRun and the plan after them', async () => {
+    const checked = JSON.parse((await typed(['update', '--check', '--json'])).out) as Record<string, unknown>
+    const said = await typed(['update', '--dry-run', '--json'], { env: NO_APP })
+    expect(said).toMatchObject({ code: EXIT.ok, err: '' })
+    const { dryRun, plan, ...rest } = JSON.parse(said.out) as Record<string, unknown> & { plan: Record<string, unknown> }
+    expect(Object.keys(JSON.parse(said.out) as object)).toEqual([...Object.keys(checked), 'dryRun', 'plan'])
+    expect({ ...rest, asked: null }).toEqual({ ...checked, asked: null })
+    expect(dryRun).toBe(true)
+    expect(Object.keys(plan)).toEqual(KEYS)
+    expect(plan).toMatchObject({ package: NPM_PACKAGE, from: packageVersion(), to: '99.0.0', installed: 'source', root: packageRoot(), does: 'line', because: 'not-global', mayWrite: null, app: null })
+    expect(plan.npm).toMatchObject({ prefix: null, registry: registry.address, args: null })
+    expect(plan.stage).toBe(path.join(root, 'home', path.dirname(TECH.homeSettings.written), 'update'))
+  })
+
+  it('asks nothing with the variable set, says the plan all the same with no version, and ends as --check does', async () => {
+    const env = { ...NO_APP, [OFF]: '1' }
+    const said = await typed(['update', '--dry-run'], { env })
+    expect(said).toMatchObject({ code: EXIT.ok, err: '' })
+    expect(said.out.split('\n')).toEqual([`${OFF} is set: nothing was asked.`, expect.stringMatching(/^This copy: /), NOTHING_INSTALLED])
+    const object = JSON.parse((await typed(['update', '--dry-run', '--json'], { env })).out) as { plan: unknown }
+    expect(object).toMatchObject({ check: 'off', why: 'variable', dryRun: true })
+    expect(object.plan).toMatchObject({ to: null, does: 'nothing', because: 'no-version' })
+    expect(registry.got).toEqual([])
+  })
+
+  it('says the plan with no version where no answer came, and ends with 5 as --check does', async () => {
+    const said = await typed(['update', '--dry-run', '--json'], { env: NO_APP, asks: false })
+    expect(said.code).toBe(EXIT.unavailable)
+    expect((JSON.parse(said.out) as { plan: unknown }).plan).toMatchObject({ to: null, does: 'nothing', npm: { registry: null, args: null } })
+  })
+
+  it('does not go with --check: the command line is wrong, names the two and asks nothing', async () => {
+    const said = await typed(['update', '--check', '--dry-run'], { env: NO_APP })
+    expect(said.code).toBe(EXIT.usage)
+    expect(said.out).toBe('')
+    expect(said.err).toContain(`--check and --dry-run do not go together: give one of them.\nUsage: ${USAGE}`)
+    expect(registry.got).toEqual([])
+  })
+
+  it('leaves the home and the folder as they were, byte for byte, in every state: the folder where a release would be tried is named and not made', async () => {
+    const before = onDisk()
+    await typed(['update', '--dry-run'], { env: NO_APP })
+    await typed(['update', '--dry-run', '--json'], { env: NO_APP, asks: false })
+    await typed(['update', '--dry-run'], { env: { ...NO_APP, [OFF]: '1' } })
+    expect(onDisk()).toEqual(before)
+  })
+
+  it('--help names the option and says that nothing is installed', async () => {
+    const { out } = await typed(['update', '--help'])
+    expect(out).toContain('  --dry-run ')
+    expect(out).toContain('Nothing is installed.')
   })
 })

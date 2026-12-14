@@ -1,0 +1,37 @@
+import { agentApi } from '../../remote/agent'
+import { useRemote } from '../../remote/status'
+import { inPractice } from '../../persistence/practice'
+import { useKeeping } from '../../persistence/status'
+import { useUI } from '../../store/uiStore'
+import { mayAskServer } from '../agent/agent'
+import { welcomeDue } from '../factory/welcomeOnce'
+import { hadFirstCard } from '../tutorials/mount'
+import { readAnswer } from './answer'
+import type { LoadFacts } from './due'
+import { skippedVersion, skipVersion } from './skipped'
+import { createUpdateNews } from './store'
+
+/** The page's own news of a newer version: the store of the card, handed the page's server, its line and its browser. */
+
+/** The tab's own stream says hello when its server is there, and fails when it is gone (remote/sync.ts). */
+const onLine = (heard: (up: boolean) => void): (() => void) =>
+  useRemote.subscribe((state, before) => {
+    if (state.connected !== before.connected) heard(state.connected)
+  })
+
+const later = (run: () => void, ms: number): (() => void) => {
+  const timer = window.setTimeout(run, ms)
+  return () => window.clearTimeout(timer)
+}
+
+const load = (): LoadFacts => ({
+  firstCard: hadFirstCard(),
+  // The welcome card is AI factory's: Basic has none to wait for.
+  welcome: useUI.getState().appMode === 'factory' && welcomeDue(),
+  firstRun: useKeeping.getState().firstRunSample !== null,
+  practice: inPractice(),
+})
+
+export const updateNews = createUpdateNews({ mayAskServer, serverIsThere: () => agentApi.serverIsThere(), readAnswer, onLine, load, skipped: skippedVersion, skip: skipVersion, later })
+
+export const useUpdateNews = updateNews.store

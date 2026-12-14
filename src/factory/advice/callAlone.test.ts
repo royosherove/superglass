@@ -175,6 +175,50 @@ describe('the fixes of a call alone are named only where they clear the finding'
     }
   })
 
+  it('a call joined to a step that says the work starts again makes a step of two hops that does not say so, pressed and as operations', () => {
+    const cases: Array<[hops: string[], beside: number, fix: string]> = [
+      [['e1', 'e5', 'e6', 'e7'], 4, 'joinNextStep'],
+      [['e1', 'e5', 'e6'], 2, 'joinStepBefore'],
+    ]
+    for (const [hops, beside, id] of cases) {
+      const plain = drawing(WRAPPED, [['Joined', hops]]).doc
+      // The told work stands at the shape that step leaves, so the field starts nothing and the call alone is found as before.
+      const doc = applyOps(plain, [{ op: 'setScenario', scenario: 'Joined', setStep: { step: beside, startsAgain: true } }]).doc
+      expect(scenarioOf(doc, 'Joined').steps[beside - 1].startsAgain).toBe(true)
+      const fix = fixesOf(doc, 'Joined').find((one) => one.id === id)
+      expect(fix, id).toBeDefined()
+      const draft = structuredClone(doc)
+      fix!.apply(draft)
+      const joined = scenarioOf(draft, 'Joined').steps.filter((step) => step.hops.length === 2)
+      expect(joined).toHaveLength(1)
+      expect('startsAgain' in joined[0]).toBe(false)
+      expect(left(draft, 'Joined')).toBe(0)
+      // The line an agent reads takes the field off in the same "setStep", so the operation takes the second hop.
+      expect(fix!.ops).toContain('"startsAgain": null')
+      const ops = fix!.ops!.split(' then ').map((fields) => JSON.parse(`{ "op": "setScenario", "scenario": "Joined", ${fields} }`) as unknown)
+      const sent = applyOps(doc, ops).doc
+      const travelled = (told: ArchDocument) => scenarioOf(told, 'Joined').steps.map((step) => [step.id, step.hops, 'startsAgain' in step])
+      expect(travelled(sent)).toEqual(travelled(draft))
+    }
+  })
+
+  it('a call made a caption no longer says that the work starts again, pressed and as operations', () => {
+    const plain = drawing(WRAPPED, [['Caption', ['e1', 'e5', 'e6', 'e7']]]).doc
+    // The told work stands at the shape the call leaves, so the field starts nothing and the call alone is found as before.
+    const doc = applyOps(plain, [{ op: 'setScenario', scenario: 'Caption', setStep: { step: 3, startsAgain: true } }]).doc
+    const fix = fixesOf(doc, 'Caption').find((one) => one.id === 'captionStep')
+    expect(fix).toBeDefined()
+    const draft = structuredClone(doc)
+    fix!.apply(draft)
+    const sent = applyOps(doc, [JSON.parse(`{ "op": "setScenario", "scenario": "Caption", ${fix!.ops} }`) as unknown]).doc
+    for (const made of [draft, sent]) {
+      expect(scenarioOf(made, 'Caption').steps[2]).toMatchObject({ hops: [], say: 'step 3' })
+      expect('startsAgain' in scenarioOf(made, 'Caption').steps[2]).toBe(false)
+      expect(left(made, 'Caption')).toBe(0)
+    }
+    expect(fix!.ops).toContain('"startsAgain": null')
+  })
+
   it('an agent makes the same three fixes with "setStep" and "removeSteps", as docs/api.md writes them', () => {
     const { doc } = drawing(WRAPPED, [['By an agent', ['e1', 'e5', 'e6', 'e7']]])
     const sent = (...ops: Array<Record<string, unknown>>): ArchDocument => applyOps(doc, ops.map((fields) => ({ op: 'setScenario', scenario: 'By an agent', ...fields }))).doc

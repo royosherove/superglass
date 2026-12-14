@@ -1,6 +1,7 @@
 import { access, constants, readdir, realpath, stat } from 'node:fs/promises'
 import { homedir, userInfo } from 'node:os'
 import path from 'node:path'
+import { UNSEEN } from '../../src/api/factoryText'
 import { NAME } from '../../src/name.mjs'
 import { brief } from './activity'
 import { keepsKeys, refusedByAny, SYSTEM_PLACES, veryFolder, withoutDataVolume, withThoseAbove } from './folderRule'
@@ -52,6 +53,29 @@ export interface FolderAsk {
   platform?: NodeJS.Platform
 }
 
+/** What the path part of the check is held against: the home folders and the system. */
+export type PathAsk = Pick<FolderAsk, 'homes' | 'platform'>
+
+/**
+ * One file that the check took: its real path and the real path of the folder it lies in, the text as it was
+ * sent, short enough for a sentence, what the folder and the file are at this look (a later look knows each
+ * again by its device and inode), and the size of the file in bytes as this look read it.
+ */
+export interface FileTaken {
+  file: string
+  folder: string
+  written: string
+  folderIs: FolderIs
+  fileIs: FolderIs
+  size: number
+}
+
+export interface FileRefusal {
+  status: number
+  code: 'bad-file' | 'file-not-found' | 'file-folder-too-wide'
+  error: string
+}
+
 /** The longest text that is read as a path at all. */
 export const MOST_PATH = 4096
 /** The most of a path that a sentence says back. */
@@ -75,7 +99,16 @@ const NOT_TAKEN: Record<RefusedAs, string> = {
   system: `is the system's own place, not a project's: what running programs hold, their keys among it, can be read there. ${ONE_PROJECT}`,
 }
 
+const NOT_A_FILE =
+  '"files" must be whole paths of files on the computer this server runs on, each as text on one line and at most 4096 characters, with no hidden mark that turns the direction of the text.'
+/** What a file is told after its path when the folder it lies in is a home folder or holds one. */
+const IN_HOME_ITSELF = 'lies in your home folder itself or above it, so its folder holds all your keys and settings. Move the file into the folder of a project, then send the message again.'
+
 const refusal = (status: number, code: FolderRefusal['code'], error: string): FolderRefusal => ({ status, code, error })
+const noFile = (status: number, code: FileRefusal['code'], error: string): FileRefusal => ({ status, code, error })
+
+/** True for a text that holds a break of the line, a control character or a mark that turns the direction of text. `search` begins at the front whatever the pattern remembers. */
+const hidesAMark = (text: string): boolean => CONTROL_CHARACTER.test(text) || text.search(UNSEEN) !== -1
 
 /** The system this server runs on: read here alone, and handed on as a value. */
 const runsOn = (): NodeJS.Platform => process.platform
@@ -192,6 +225,16 @@ export async function startFolder(written: unknown, ask: FolderAsk): Promise<Fol
     return refusal(422, 'harness-no-folder', `${cannot}: it finds the ${NAME.display} tools through a file in the folder it is started in, and this server writes nothing into your folders. ${instead}`)
   }
 
+  return folderOnDisk(written, ask)
+}
+
+/**
+ * The path part of the check: whether what stands at a path is a folder that an agent may be started in, by its
+ * real path and by what it is. `written` is text that the caller has held already (a string of at most
+ * `MOST_PATH` characters with no `CONTROL_CHARACTER`): nothing here holds the text again. A caller that says a
+ * refusal in words of its own hands in `why`, and reads there which kind of place refused.
+ */
+export async function folderOnDisk(written: string, ask: PathAsk, why?: { refused?: RefusedAs }): Promise<Exclude<FolderAnswer, { folder: null }>> {
   const said = brief(written, SAID_PATH)
   const whole = expandHome(written, ask.homes[0] ?? '')
   if (!path.isAbsolute(whole)) {
@@ -221,8 +264,57 @@ export async function startFolder(written: unknown, ask: FolderAsk): Promise<Fol
   const places = await placesOf(ask.homes, platform)
   const chain = await chainOf(real)
   const refused = refusedByAny(chain, places, platform)
+  if (why && refused !== null) why.refused = refused
   if (refused !== null) return refusal(403, 'folder-too-wide', `"${said}" ${NOT_TAKEN[refused]}`)
   return { folder: real, written: said, is: chain[0] }
+}
+
+/**
+ * Whether one file is taken, checked in one fixed order, each check with its own sentence: the text, a whole
+ * path, the file that is there, a plain file that can be read, and the folder it lies in. A link is followed and
+ * the real file decides: its folder is the folder of its real path, held by the whole check of a folder
+ * (`folderOnDisk`). The disk is asked where the file is, what stands there and whether it can be read: the file
+ * is never opened. A sentence says the path as it was written and never where it leads.
+ */
+export async function fileFolder(written: unknown, ask: PathAsk): Promise<FileTaken | FileRefusal> {
+  if (typeof written !== 'string' || written.length > MOST_PATH || hidesAMark(written)) return noFile(400, 'bad-file', NOT_A_FILE)
+  const said = brief(written, SAID_PATH)
+  const whole = expandHome(written, ask.homes[0] ?? '')
+  if (!path.isAbsolute(whole)) {
+    return noFile(400, 'bad-file', `"${said}" is not a whole path. Write the file from the top, /Users/you/code/project/page.html, or from your home folder, ~/code/project/page.html.`)
+  }
+
+  const notThere = (error: unknown): FileRefusal => {
+    const code = systemCode(error)
+    if (code !== 'ENOENT' && code !== 'ENOTDIR') return noFile(422, 'file-not-found', `This server cannot open "${said}" (${code}). Choose a file that the user who started the server can read.`)
+    return noFile(422, 'file-not-found', `There is no file at "${said}" on the computer this server runs on. Check the path, then send the message again.`)
+  }
+  let real: string
+  try {
+    real = await realpath(whole)
+  } catch (error) {
+    return notThere(error)
+  }
+  if (hidesAMark(real)) return noFile(400, 'bad-file', `"${said}" leads to a name with a line break or a hidden mark in it. Rename that file or folder, then send the message again.`)
+  let size: number
+  let fileIs: FolderIs
+  try {
+    const at = await stat(real, { bigint: true })
+    if (at.isDirectory()) return noFile(422, 'file-not-found', `"${said}" is a folder, not a file. Name a file in it.`)
+    // A pipe, a device or a socket: told apart by what it is, so that nothing waits at one.
+    if (!at.isFile()) return noFile(422, 'file-not-found', `"${said}" is not an ordinary file. Choose another file.`)
+    await access(real, constants.R_OK)
+    size = Number(at.size)
+    fileIs = { path: withoutDataVolume(real, runsOn()), dev: at.dev, ino: at.ino }
+  } catch (error) {
+    return notThere(error)
+  }
+
+  const why: { refused?: RefusedAs } = {}
+  const folder = await folderOnDisk(path.dirname(real), ask, why)
+  if (!('status' in folder)) return { file: real, folder: folder.folder, written: said, folderIs: folder.is, fileIs, size }
+  if (why.refused === undefined) return noFile(422, 'file-not-found', `This server cannot open the folder of "${said}". Choose a file in a folder that the user who started the server can read.`)
+  return noFile(403, 'file-folder-too-wide', why.refused === 'holds-home' ? `"${said}" ${IN_HOME_ITSELF}` : `The folder of "${said}" ${NOT_TAKEN[why.refused]}`)
 }
 
 /**

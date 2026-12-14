@@ -5,7 +5,7 @@ import { createDocument, createNode } from '../../model/defaults'
 import { nodeStandingHeight } from '../../model/geometry'
 import type { ArchDocument, NodeItem, ShapeKind } from '../../model/types'
 import { EDGE_LABEL } from '../edges/look'
-import { artFaceSpot, CAPTION_GAP, CORNER_INSET, faceLabelBox, FLOAT_GAP, LABEL_LIFT } from '../nodes/labelLayout'
+import { artFaceSpot, CAPTION_GAP, CORNER_INSET, faceLabelBox, FLOAT_GAP, LABEL_LIFT, nameTop } from '../nodes/labelLayout'
 import { edgeLabelFrame, labelOnArtFace, nodeLabelFrame } from './labelFrame'
 
 function docWith(kind: ShapeKind, patch: Partial<NodeItem> = {}): { doc: ArchDocument; node: NodeItem } {
@@ -89,14 +89,17 @@ describe('label frame of a shape', () => {
     expect([frame.alignX, frame.alignY, frame.textAlign, frame.hug]).toEqual([0, 0, 'left', true])
   })
 
-  it('turns with the shape', () => {
+  it('stays level under a rotated shape: under the south of the stage, as the shape stands', () => {
     const { doc, node } = docWith('person', { rotation: 90 })
     const frame = nodeLabelFrame(doc, node)
-    // Rotated a quarter turn clockwise seen from above, the shape's south side faces west.
-    expect(frame.anchor.x).toBeCloseTo(100 - (node.size.depth / 2 + CAPTION_GAP))
-    expect(frame.anchor.z).toBeCloseTo(40)
-    expect(frame.right?.z).toBeCloseTo(1)
-    expect(frame.down?.x).toBeCloseTo(-1)
+    expect(frame.anchor.x).toBeCloseTo(100)
+    expect(frame.anchor.z).toBeCloseTo(40 + nameTop(node))
+    expect(frame.right).toEqual({ x: 1, y: 0, z: 0 })
+    expect(frame.down).toEqual({ x: 0, y: 0, z: 1 })
+    // Rotated a quarter, the shape stands as deep as it was wide: the name begins the gap under that.
+    expect(nameTop(node)).toBeGreaterThanOrEqual(CAPTION_GAP)
+    const upright = docWith('person')
+    expect(nodeLabelFrame(upright.doc, upright.node).anchor.z).toBe(40 + upright.node.size.depth / 2 + CAPTION_GAP)
   })
 
   it('follows the layer elevation and the lift', () => {
@@ -244,15 +247,14 @@ describe('label frame of a shape made of artwork', () => {
     expect([frame.alignX, frame.alignY, frame.textAlign, frame.hug, frame.backed]).toEqual([0.5, 0.5, 'center', false, false])
   })
 
-  it('turns and lifts with the shape', () => {
+  it('lifts with the shape, and stays level on a rotated one', () => {
     const { doc, node } = artwork(' data-label="face"', { rotation: 90, lift: 30, position: { x: 0, z: 0 } })
     const upright = artwork(' data-label="face"', { position: { x: 0, z: 0 } })
     const frame = nodeLabelFrame(doc, node)
     const plain = nodeLabelFrame(upright.doc, upright.node)
     expect(frame.anchor.y).toBeCloseTo(plain.anchor.y + 30, 9)
-    // A quarter turn clockwise seen from above sends the text's baseline from east to south.
-    expect(frame.right?.x).toBeCloseTo(0, 9)
-    expect(frame.right?.z).toBeCloseTo(1, 9)
+    // A quarter turn of the shape leaves the text's baseline running east.
+    expect(frame.right).toEqual({ x: 1, y: 0, z: 0 })
   })
 
   it('floats the name above the tallest part of the relief when labels face the camera', () => {

@@ -15,6 +15,7 @@ import { DEPTH_SLOTS } from '../edges/EdgeMesh'
 import { pixelScale } from '../handles/pointer'
 import { interaction } from '../interaction'
 import { rayAt } from '../interaction/pointer'
+import { useVisuals } from '../interaction/visuals'
 import { homeLoopReacts } from '../interaction/reach'
 import { stageView } from '../stage/viewState'
 import { loopsStandArched } from './arched'
@@ -102,8 +103,10 @@ export function HomeLoopsView() {
   const picked = useUI((s) => s.pickedHomeLoopId)
   // While presenting the stage is for an audience, as a capture is: the marks of the editor are not drawn.
   const plain = useUI((s) => s.presenting || s.exporting)
+  // The loop whose end is carried away by its handle is drawn by the ghost of that drag alone; the others stay as they lie.
+  const carried = useVisuals((s) => (s.homeLoopDraft?.carried?.at ? s.homeLoopDraft.carried.loopId : null))
   // Kept while the document and what is shown stand: a pick lays out nothing anew.
-  const toDraw = useMemo(() => loopsToDraw(doc, laidHomeLoops(doc, shown), DEPTH_SLOTS, arched), [doc, shown, arched])
+  const toDraw = useMemo(() => loopsToDraw(doc, laidHomeLoops(doc, shown), DEPTH_SLOTS, arched).filter((one) => one.id !== carried), [doc, shown, arched, carried])
   // The one writer of the arrays: taking the same loops and the same mark a second time writes nothing.
   drawn.take(toDraw, picked === null || plain ? null : { id: picked, color: selectionColor(doc.settings.background) })
   return (

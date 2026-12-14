@@ -9,6 +9,9 @@ import { invalidate } from '../bridge'
  *
  * - a name that lies flat **turns half round** when the camera is on its far side, so it always reads the
  *   right way up (decided per shape, since shapes can be turned; see `isTurned`);
+ * - the name of a layer, which lies along an edge of its sheet, goes **a quarter round** for each side the camera
+ *   goes round, so it runs left to right from the east and the west as well (`sideOf`, or `labelSide` in a frame
+ *   callback);
  * - when the camera is **near level, or below the sheets**, names stand up and face the camera, whatever the
  *   diagram's "labels face the camera" setting says (`useLowView`, or `lowView` in a frame callback).
  *
@@ -22,6 +25,8 @@ export const LOW_VIEW_ENTER = 20
 export const LOW_VIEW_LEAVE = 26
 /** A flat name turns once the camera is this far past side-on to it (the sine of 10 degrees). */
 export const TURN_MARGIN = 0.174
+/** A name that reads from one side keeps to it until the reader is 50 degrees round from that side (the cosine of 50 degrees): 5 past a diagonal. */
+export const SIDE_KEEP = 0.643
 
 /** Whether names stand up at this elevation of the view (degrees the camera looks down), given whether they do now. */
 export function isLowView(elevation: number, was: boolean): boolean {
@@ -42,6 +47,16 @@ export function isTurned(facing: number, was: boolean): boolean {
  */
 export function textFacing(rotationY: number, heading: { x: number; z: number }): number {
   return -Math.sin(rotationY) * heading.x - Math.cos(rotationY) * heading.z
+}
+
+/**
+ * The side a flat name reads from, in quarter turns round from the south: 0 the south, 1 the east, 2 the north,
+ * 3 the west (so many quarters of three.js `rotation.y`). It is the side the reader is on, and stays `was` until
+ * the reader is a little past a diagonal.
+ */
+export function sideOf(heading: { x: number; z: number }, was: number): number {
+  if (textFacing((was * Math.PI) / 2, heading) > SIDE_KEEP) return was
+  return (Math.round(Math.atan2(-heading.x, -heading.z) / (Math.PI / 2)) + 4) % 4
 }
 
 /** What a camera must have for the view to be read from it. */
@@ -69,6 +84,7 @@ export function viewOf(camera: ViewCamera): { x: number; z: number; elevation: n
 }
 
 const heading = { x: 0, z: -1 }
+let side = 0
 let low = false
 let last = { x: 0, y: 0, z: 0, w: 1 }
 const listeners = new Set<() => void>()
@@ -87,6 +103,7 @@ export function followLabelView(camera: ViewCamera): void {
   if (!view) return
   heading.x = view.x
   heading.z = view.z
+  side = sideOf(heading, side)
   const next = isLowView(view.elevation, low)
   if (next === low) return
   low = next
@@ -96,6 +113,11 @@ export function followLabelView(camera: ViewCamera): void {
 /** The way the reader faces, on the ground. Read it in a frame callback. */
 export function labelHeading(): { readonly x: number; readonly z: number } {
   return heading
+}
+
+/** The side a name that lies along an edge reads from (`sideOf`). Read it in a frame callback. */
+export function labelSide(): number {
+  return side
 }
 
 function subscribe(listener: () => void): () => void {

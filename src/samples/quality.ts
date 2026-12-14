@@ -1,9 +1,9 @@
 import { resolveEdgeFlow, resolveNodeSim } from '../model/defaults'
 import { diagramAsDocument, flattenToRoot, subDiagramsOf } from '../model/diagrams'
-import { footprintBounds, rotateLocal } from '../model/geometry'
+import { footprintBounds } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, NodeItem, Vec2 } from '../model/types'
-import { captionBlock, footprintSouth } from '../scene/nodes/labelLayout'
+import { nameBox, nameOnStage } from '../scene/nodes/labelLayout'
 
 /**
  * What "tidy" means for an example diagram, as checks the tests run: nothing overlaps, connectors keep clear
@@ -107,28 +107,13 @@ export function explodingProblems(doc: ArchDocument): string[] {
  * The space the caption under a shape (person, standing figure, image, artwork) takes up in plan view, or
  * null for a shape that has none: one whose name is lettered on it, or that has no name.
  *
- * This is the stage's own answer, `captionBlock` in scene/nodes/labelLayout.ts: the same words, wrapped at the
+ * This is the stage's own answer, `nameOnStage` in scene/nodes/labelLayout.ts: the same words, wrapped at the
  * same width and measured in the same font as the caption that is drawn, so the checks here cannot drift from
- * what is on the stage. The block is centred under the shape and turns with it; for a shape that has been
- * turned this is the box around the turned block.
+ * what is on the stage. It is the box around the room of the name as it lies on the stage.
  */
 export function captionRect(node: NodeItem): Rect2 | null {
-  const block = captionBlock(node)
-  if (!block) return null
-  const top = footprintSouth(node) + block.gap
-  const half = block.width / 2
-  const corners = [
-    rotateLocal(node, -half, top),
-    rotateLocal(node, half, top),
-    rotateLocal(node, half, top + block.depth),
-    rotateLocal(node, -half, top + block.depth),
-  ]
-  return {
-    minX: node.position.x + Math.min(...corners.map((c) => c.x)),
-    maxX: node.position.x + Math.max(...corners.map((c) => c.x)),
-    minZ: node.position.z + Math.min(...corners.map((c) => c.z)),
-    maxZ: node.position.z + Math.max(...corners.map((c) => c.z)),
-  }
+  const name = nameOnStage(node)
+  return name ? nameBox(name) : null
 }
 
 /** The footprint of a shape plus, for captioned shapes, the space under it that the caption takes up. */

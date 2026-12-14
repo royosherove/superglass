@@ -15,3 +15,13 @@ export function pageIsFilm(ui: Pick<UIState, 'showUI'>): boolean {
 export function cubeShown(ui: Pick<UIState, 'viewMode' | 'exporting' | 'presenting' | 'showUI'>): boolean {
   return ui.viewMode === '3d' && !ui.exporting && !ui.presenting && !pageIsFilm(ui)
 }
+
+/** The middle of the cube stands this far in from the top and from the right edge of the stage, in pixels. */
+export const CUBE_MARGIN = 68
+
+/**
+ * How far in from the right edge of the stage and down from its top the cube reaches at the most, in pixels: it
+ * is drawn 60 px across (ViewCube.tsx), so turned onto a corner it reaches half its longest diagonal from its
+ * middle, 52 px. What stands in that corner of the stage in the 3D view stands under this.
+ */
+export const CUBE_CORNER = CUBE_MARGIN + 52

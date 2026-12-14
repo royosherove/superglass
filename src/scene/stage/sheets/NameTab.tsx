@@ -10,7 +10,7 @@ import { useUI } from '../../../store/uiStore'
 import { labelFont } from '../../fonts'
 import { interaction } from '../../interaction'
 import { displayText, needsSystemFont } from '../../nodes/labelText'
-import { followLabelView, isTurned, labelHeading, lowView, textFacing } from '../../nodes/labelView'
+import { followLabelView, isTurned, labelHeading, labelSide, lowView, textFacing } from '../../nodes/labelView'
 import { SystemText } from '../../nodes/systemText'
 import { WordsWhenRead } from '../../nodes/WordsWhenRead'
 import { stageView } from '../viewState'
@@ -151,13 +151,16 @@ function pixelsAlong(at: THREE.Vector3, dx: number, dy: number, dz: number, came
  * plainly on its own sheet (at the far edge a lower sheet's tab lies among the shapes of the layers above it).
  * It lies flat on the layer plane and reads from the south, the way the diagram does.
  *
- * Seen from the north the name would be upside down and the tab at the far edge: the whole tab goes half round
- * the sheet, to the north edge at the north-east corner, when the names on the shapes turn (the same rule,
- * scene/nodes/labelView.ts).
+ * Seen from another side the name would run up the screen or be upside down, and the tab at a far edge: the whole
+ * tab goes round the sheet with the camera, a quarter turn for each side, to the edge nearest the camera at the
+ * corner to the reader's left (the east edge at the south-east corner, the north edge at the north-east one, the
+ * west edge at the north-west one). It changes edges a little past a diagonal of the sheet (`labelSide`,
+ * scene/nodes/labelView.ts), every name of a drawing in the same frame.
  *
- * Seen from near level or from below, a name that lies cannot be read: there the tab stands up at the same corner,
- * its foot on the edge of its sheet, and faces the camera, for as long as the names of shapes stand (`lowView` of
- * the same file). The group is the frame of the plate, lying or standing: x along the name, y across it.
+ * Seen from near level or from below, a name that lies cannot be read: there the tab stands up at the south-west
+ * corner, or at the north-east one once the names on the shapes turn (`isTurned` of the same file), its foot on
+ * the edge of its sheet, and faces the camera, for as long as the names of shapes stand (`lowView`). The group is
+ * the frame of the plate, lying or standing: x along the name, y across it.
  *
  * When its corner is out of the picture (zoomed in, panned away), the tab slides along its edge to where it
  * shows (tabSlide.ts): the name of a layer is there to read and to click for as long as that edge is in view.
@@ -186,7 +189,7 @@ function Tab({ layerId, label, font, rect, offset, run, fill, hoverFill, textCol
   const paintedName = useRef<THREE.Group>(null)
   const store = useStore()
   const [hovered, setHovered] = useState(false)
-  /** The camera is on the north side: the tab has gone half round its sheet. Set in the frame callback, which places the tab. */
+  /** The camera is on the north side: a tab that stands has its foot at the north-east corner. Set in the frame callback, which places the tab. */
   const turned = useRef(false)
 
   const geometry = useMemo(() => new THREE.ShapeGeometry(plateShape(width), 6), [width])
@@ -229,31 +232,36 @@ function Tab({ layerId, label, font, rect, offset, run, fill, hoverFill, textCol
     const far = spatial && isTurned(textFacing(0, labelHeading()), turned.current)
     turned.current = far
     const standing = spatial && lowView()
+    // Lying, the name reads from the side the camera is on: a quarter turn for each side round from the south.
+    // Standing, the half turn only says which corner the foot is at.
+    const quarter = standing ? (far ? 2 : 0) : spatial ? labelSide() : 0
     if (standing) {
       // Free toward the camera, as a title that stands is: the camera's own turn, less whatever turn its sheet has.
       camera.getWorldQuaternion(tab.current.quaternion)
       if (tab.current.parent) tab.current.quaternion.premultiply(tab.current.parent.getWorldQuaternion(sheetTurn).invert())
     } else {
-      // Half a turn about the vertical, about the middle of the sheet: the corner and the edge opposite, the
-      // plate hanging the other way, and the name the right way up for whoever reads it from there.
-      tab.current.rotation.set(-Math.PI / 2, 0, far ? Math.PI : 0)
+      // So many quarter turns about the vertical: the next corner and the next edge round the sheet, the plate
+      // hanging out from that edge, and the name left to right for whoever reads it from there.
+      tab.current.rotation.set(-Math.PI / 2, 0, (quarter * Math.PI) / 2)
     }
-    // Standing, the half turn only says which corner the foot is at.
-    const side = far ? -1 : 1
-    const cornerX = far ? rect.maxX : rect.minX
-    const edgeZ = far ? rect.minZ : rect.maxZ
-    const length = rect.maxX - rect.minX
+    // The way the name runs along its edge, from the corner it hangs at; out of the sheet is (-alongZ, alongX).
+    const alongX = [1, 0, -1, 0][quarter]
+    const alongZ = [0, -1, 0, 1][quarter]
+    const cornerX = alongX + alongZ > 0 ? rect.minX : rect.maxX
+    const cornerZ = alongX - alongZ > 0 ? rect.maxZ : rect.minZ
+    const length = alongX !== 0 ? rect.maxX - rect.minX : rect.maxZ - rect.minZ
     tab.current.updateWorldMatrix(true, false)
     const sheet = tab.current.parent?.matrixWorld ?? null
     // Tabs keep a little inside the stage; the edge of a picture is the frame its exporter chose.
     const frame = insetFrame(size.width, size.height, useUI.getState().exporting ? 0 : EDGE_ROOM)
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-    toClip(cornerX, 0, edgeZ, sheet, edgeFrom)
-    toClip(cornerX + side * length, 0, edgeZ, sheet, edgeTo)
+    toClip(cornerX, 0, cornerZ, sheet, edgeFrom)
+    toClip(cornerX + alongX * length, 0, cornerZ + alongZ * length, sheet, edgeTo)
     // Measured where the edge comes into the picture (at the sheet's corner, as a rule): a point that stays put,
     // unlike the plate, which moves as it grows.
     const shows = spanInside(edgeFrom, edgeTo, frame)
-    corner.set(cornerX + side * (shows ? shows[0] * length : 0), 0, edgeZ)
+    const shown = shows ? shows[0] * length : 0
+    corner.set(cornerX + alongX * shown, 0, cornerZ + alongZ * shown)
     if (sheet) corner.applyMatrix4(sheet)
     // Screen pixels per world unit there: the zoom of a parallel camera, or what the lens makes of its depth.
     let pixels = camera.zoom
@@ -274,14 +282,15 @@ function Tab({ layerId, label, font, rect, offset, run, fill, hoverFill, textCol
     tab.current.scale.setScalar(growth)
     // A plate that lies has its top edge along the sheet's edge, so its origin is a plate's height out from it.
     // One that stands has its foot on the edge, and its top a plate's height up the screen from there.
-    const out = edgeZ + side * HEIGHT * growth
+    const outX = cornerX - alongZ * HEIGHT * growth
+    const outZ = cornerZ + alongX * HEIGHT * growth
     if (standing) {
       acrossPlate.set(0, HEIGHT * growth, 0).applyQuaternion(tab.current.quaternion)
-      toClip(cornerX + acrossPlate.x, acrossPlate.y, edgeZ + acrossPlate.z, sheet, outerFrom)
-      toClip(cornerX + side * length + acrossPlate.x, acrossPlate.y, edgeZ + acrossPlate.z, sheet, outerTo)
+      toClip(cornerX + acrossPlate.x, acrossPlate.y, cornerZ + acrossPlate.z, sheet, outerFrom)
+      toClip(cornerX + alongX * length + acrossPlate.x, acrossPlate.y, cornerZ + acrossPlate.z, sheet, outerTo)
     } else {
-      toClip(cornerX, 0, out, sheet, outerFrom)
-      toClip(cornerX + side * length, 0, out, sheet, outerTo)
+      toClip(outX, 0, outZ, sheet, outerFrom)
+      toClip(outX + alongX * length, 0, outZ + alongZ * length, sheet, outerTo)
     }
     const slide = tabSlide({
       edge: [edgeFrom, edgeTo],
@@ -293,8 +302,11 @@ function Tab({ layerId, label, font, rect, offset, run, fill, hoverFill, textCol
     if (standing) {
       // Tabs of one plane queue along the plate's own line: along the edge they would be one heap seen end-on.
       alongPlate.set(offset * growth, 0, 0).applyQuaternion(tab.current.quaternion)
-      tab.current.position.set(cornerX + side * slide + alongPlate.x, alongPlate.y, edgeZ + alongPlate.z)
-    } else tab.current.position.set(cornerX + side * (slide + offset * growth), 0, out)
+      tab.current.position.set(cornerX + alongX * slide + alongPlate.x, alongPlate.y, cornerZ + alongPlate.z)
+    } else {
+      const from = slide + offset * growth
+      tab.current.position.set(outX + alongX * from, 0, outZ + alongZ * from)
+    }
   })
 
   // Tabs that lie close together (the stack seen from above) reach over each other with their forgiving edges:

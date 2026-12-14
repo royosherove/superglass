@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { SLACK } from '../api/check'
-import type { ArchDocument, Vec2 } from '../model/types'
+import type { ArchDocument, NodeItem, Vec2 } from '../model/types'
 import { quickestOf, steadyMs } from '../testing/time'
 import { crowdedHomeLoops, HOME_LOOP_RULES, homeLoopByHand, layoutHomeLoops, ringPoint, shownSpans } from './homeLoopLayout'
 import type { LaidHomeLoop } from './homeLoopLayout'
 import { homeLoopRoom } from './homeLoopRoom'
-import type { HomeLoopRoom, HomeLoopRoomAsked } from './homeLoopRoom'
+import type { HomeLoopRoom, HomeLoopRoomAsked, NameUnder } from './homeLoopRoom'
 import { drawingOf, movedTo } from './testing/homeLoops'
 import type { Placed } from './testing/homeLoops'
 
@@ -27,7 +27,13 @@ function drawing(shapes: Placed[], pairs: (readonly [string, string])[] = [], gr
 /** What the release of a drag hands in: every shape shown, no layer out of hand and no name under a shape, unless told. */
 function handed(doc: ArchDocument, more: Partial<HomeLoopRoomAsked> = {}): HomeLoopRoomAsked {
   const shown = more.shown ?? new Set(Object.keys(doc.nodes))
-  return { shown, crowdedBefore: crowdedHomeLoops(layoutHomeLoops(doc, { shown })), inert: () => false, nameRoom: () => null, ...more }
+  return { shown, crowdedBefore: crowdedHomeLoops(layoutHomeLoops(doc, { shown })), inert: () => false, nameOnStage: () => null, ...more }
+}
+
+/** A name as it lies on the stage, level under a shape: this far either way of the shape's middle, from `top` to `bottom` south of it. */
+function nameUnder(shape: NodeItem, halfWidth: number, top: number, bottom: number): NameUnder {
+  const { x, z } = shape.position
+  return { corners: [{ x: x - halfWidth, z: z + top }, { x: x + halfWidth, z: z + top }, { x: x + halfWidth, z: z + bottom }, { x: x - halfWidth, z: z + bottom }] }
 }
 
 const roomFor = (doc: ArchDocument, more: Partial<HomeLoopRoomAsked> = {}, home = 'A', end = 'B'): HomeLoopRoom => homeLoopRoom(doc, home, end, handed(doc, more))
@@ -83,7 +89,17 @@ describe('which shapes the line of a new loop would cover', () => {
   it('a shape under whose name the line runs is covered', () => {
     const doc = drawing([A, B, third(HALF_WIDTH + 60)])
     expect(roomFor(doc).covered).toEqual([])
-    expect(roomFor(doc, { nameRoom: (shape) => (shape.id === 'C' ? { halfWidth: 60, top: 40, bottom: 70 } : null) }).covered).toEqual(['C'])
+    expect(roomFor(doc, { nameOnStage: (shape) => (shape.id === 'C' ? nameUnder(shape, 60, 40, 70) : null) }).covered).toEqual(['C'])
+  })
+
+  it('the name under a turned shape is taken where it lies on the stage: no corner of it is turned again', () => {
+    // A small shape turned a quarter, well north of the line; its name lies level under it, across the line.
+    const doc = drawing([A, B, { ...small('C', 280, -(HALF_WIDTH + 60)), rotation: 90 }])
+    expect(roomFor(doc).covered).toEqual([])
+    expect(roomFor(doc, { nameOnStage: (shape) => (shape.id === 'C' ? nameUnder(shape, 30, 20, 70) : null) }).covered).toEqual(['C'])
+    // The same room a quarter round the shape, as it would lie turned with it, is beside the line.
+    const aside = (shape: NodeItem): NameUnder => ({ corners: nameUnder(shape, 30, 20, 70).corners.map(({ x, z }) => ({ x: shape.position.x - (z - shape.position.z), z: shape.position.z + (x - shape.position.x) })) })
+    expect(roomFor(doc, { nameOnStage: (shape) => (shape.id === 'C' ? aside(shape) : null) }).covered).toEqual([])
   })
 
   it('a turned shape is asked as it stands', () => {
@@ -133,7 +149,7 @@ function locked(doc: ArchDocument, id: string): ArchDocument {
 }
 
 describe('where each covered shape steps aside', () => {
-  const NAME_UNDER_C: Partial<HomeLoopRoomAsked> = { nameRoom: (shape) => (shape.id === 'C' ? { halfWidth: 60, top: 40, bottom: 70 } : null) }
+  const NAME_UNDER_C: Partial<HomeLoopRoomAsked> = { nameOnStage: (shape) => (shape.id === 'C' ? nameUnder(shape, 60, 40, 70) : null) }
 
   it('the box over the way out goes 80 north, and 120 with a name under it, whichever way the loop runs; its two ends stay', () => {
     const doc = drawing([A, B, third()])
@@ -157,7 +173,7 @@ describe('where each covered shape steps aside', () => {
   it('a shape whose middle stands on the straight line from tip to tip goes the way that takes fewer steps, and on the side of the way out where both take as many', () => {
     const across: Placed = { id: 'C', x: 280, z: 0, width: 40, depth: 300 }
     expect(roomFor(drawing([A, B, across])).moves).toEqual([to('C', 280, -320)])
-    expect(roomFor(drawing([A, B, across]), { nameRoom: (shape) => (shape.id === 'C' ? { halfWidth: 20, top: 150, bottom: 180 } : null) }).moves).toEqual([to('C', 280, 320)])
+    expect(roomFor(drawing([A, B, across]), { nameOnStage: (shape) => (shape.id === 'C' ? nameUnder(shape, 20, 150, 180) : null) }).moves).toEqual([to('C', 280, 320)])
   })
 
   it('a shape on which the moved one would lie goes on the same way', () => {

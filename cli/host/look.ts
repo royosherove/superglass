@@ -21,7 +21,8 @@ function isFolder(dir: string): boolean {
   }
 }
 
-function canWrite(dir: string): boolean {
+/** Whether this user may write a folder, as the system says it: nothing is written to find out. */
+export function canWrite(dir: string): boolean {
   try {
     accessSync(dir, constants.W_OK)
     return true
@@ -61,7 +62,7 @@ function filesOf(folder: string): string[] {
  * was written, so it is held against this installation's files (the built ones, and the source a checkout
  * runs from). A server that does not say is taken for this installation's, as before it said.
  */
-function runsThisInstallation(health: Health): boolean {
+export function runsThisInstallation(health: Health): boolean {
   if (typeof health.built !== 'string') return true
   const mine = [...codeFolders().flatMap(filesOf), path.join(packageRoot(), 'server', 'app.ts')]
   return mine.flatMap(writtenAt).includes(health.built)
@@ -95,13 +96,27 @@ async function agentList(client: ArchClient): Promise<AgentList | null> {
   }
 }
 
-/** Whether the server says that it listens beyond this computer (`reach` of `GET /api/connect`). A server that does not say listens here alone, as one does unless it is told otherwise. */
-async function listensBeyond(client: ArchClient): Promise<boolean> {
+/** What nothing is known of: a server that does not say listens here alone, as one does unless it is told otherwise, and has no count of tabs. */
+const NOTHING_SAID = { network: false, tabs: null }
+
+/** The tabs of one entry of `open`: a whole number of 0 or more, else none. */
+const tabsOf = (entry: unknown): number => {
+  const tabs = (entry as { tabs?: unknown } | null)?.tabs
+  return typeof tabs === 'number' && Number.isInteger(tabs) && tabs >= 0 ? tabs : 0
+}
+
+/**
+ * What the server says in one answer (`GET /api/connect`): whether it listens beyond this computer (`reach`),
+ * and how many browser tabs have a diagram of its workspace open (the `tabs` of its list `open`, added up).
+ */
+async function connectSaid(client: ArchClient): Promise<{ network: boolean; tabs: number | null }> {
   try {
     const answer = await client.request('GET', '/api/connect')
-    return answer.status === 200 && (answer.body as { reach?: unknown } | null)?.reach === 'network'
+    if (answer.status !== 200) return NOTHING_SAID
+    const { reach, open } = (answer.body ?? {}) as { reach?: unknown; open?: unknown }
+    return { network: reach === 'network', tabs: Array.isArray(open) ? open.reduce<number>((sum, entry) => sum + tabsOf(entry), 0) : null }
   } catch {
-    return false
+    return NOTHING_SAID
   }
 }
 
@@ -129,8 +144,8 @@ export async function reportWithAgents(client: ArchClient, env: NodeJS.ProcessEn
   // What this installation carries says nothing of a server that runs from another one (a release beside the repository).
   const mine = here && runsThisInstallation(health)
   const local: Local | null = here ? { writable: canWrite(health.workspace), tools: mine ? toolsAreBuilt() : null, pictures: mine ? await picturesHere() : null } : null
-  const network = here && (await listensBeyond(client))
-  const report = examine({ version: packageVersion(), node: process.versions.node, nodeAsked: nodeAsked(), address: client.url, stop: stopLine(client.url, env), port: portAgain(client.url, env), health, agents, local, network, ...(said === 'sign-in' ? { signIn: client.signInSaid() } : {}) })
+  const { network, tabs } = here ? await connectSaid(client) : NOTHING_SAID
+  const report = examine({ version: packageVersion(), node: process.versions.node, nodeAsked: nodeAsked(), address: client.url, stop: stopLine(client.url, env), port: portAgain(client.url, env), health, agents, local, network, tabs, ...(said === 'sign-in' ? { signIn: client.signInSaid() } : {}) })
   return { report, agents: here ? agents : null }
 }
 

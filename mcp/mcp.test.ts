@@ -5,10 +5,12 @@ import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ArchClient } from '../cli/client'
+import { ALREADY_OPEN } from '../cli/openOnce'
 import { OPS } from '../cli/vocabulary'
 import { startServer } from '../server'
+import { follow } from '../server/testing/follow'
 import { catalogue, OP_NAMES } from '../src/api'
 import { EXTENSION_TOOLS } from '../src/api/extensions'
 import { variableNames } from '../src/api/variables.mjs'
@@ -255,9 +257,9 @@ describe('drawing a diagram', () => {
     expect(applied.text).toContain('4. Added a loop from "Orders" by "Lint", "Build" to "API gateway" and back by "Review" (h1)')
     const outline = (await call('get_diagram', { id })).text
     expect(outline).toContain('\n    loop by n_lint "Lint", n_build "Build" to n2 "API gateway" and back by n_review "Review" (h1)\n')
-    const refused = await call('apply_ops', { id, ops: [{ op: 'updateLoop', loop: 'h1', color: 'red' }, { op: 'updateLoop', loop: 'h1', back: ['Web shop'] }] })
+    const refused = await call('apply_ops', { id, ops: [{ op: 'updateLoop', loop: 'h1', color: 'red' }, { op: 'updateLoop', loop: 'h1', back: ['Orders'] }] })
     expect(refused.isError).toBe(true)
-    expect(refused.text).toContain('ops[1] (updateLoop): "back[0]" is "Web shop" (n1), on another layer than "Orders" (n3), where this loop begins: a loop passes shapes of that layer alone.')
+    expect(refused.text).toContain('ops[1] (updateLoop): "back[0]" is "Orders" (n3), where this loop begins: a loop passes a shape once.')
     expect((await call('get_diagram', { id })).text).toBe(outline)
     expect((await call('apply_ops', { id, ops: [{ op: 'removeLoop', loop: 'h1' }, { op: 'removeShape', shapes: more.map((shape) => shape.id) }] })).isError).toBeFalsy()
   })
@@ -595,6 +597,28 @@ describe('reading, exporting and opening', () => {
     expect(launched).toHaveLength(1)
     expect((await call('open_in_browser', { id: 'nope' })).isError).toBe(true)
     expect(launched).toHaveLength(1)
+  })
+
+  it('open_in_browser opens no second tab for a diagram that a tab of the app has open, and says so', async () => {
+    const [address] = (await call('open_in_browser', { id: 'agent-flow', launch: false })).text.split('\n')
+    const app = new ArchClient(new URL(address).origin)
+    const before = launched.length
+    const tab = await follow(app.url, 'agent-flow', 'browser-one')
+    const asked = vi.spyOn(ArchClient.prototype, 'view')
+    try {
+      expect((await call('open_in_browser', { id: 'Agent flow' })).text).toBe(`${address}\n${ALREADY_OPEN}`)
+      expect(asked).toHaveBeenCalledTimes(1)
+      // Asked for the address alone: the answer of before, and the server is asked nothing about tabs.
+      expect((await call('open_in_browser', { id: 'agent-flow', launch: false })).text).toBe(`${address}\nNot opened: give this address to the user.`)
+      expect(asked).toHaveBeenCalledTimes(1)
+      expect(launched).toHaveLength(before)
+    } finally {
+      asked.mockRestore()
+      tab.close()
+    }
+    await vi.waitFor(async () => expect((await app.view('agent-flow')).tabs).toBe(0))
+    expect((await call('open_in_browser', { id: 'agent-flow' })).text).toBe(`${address}\nOpened in the browser.`)
+    expect(launched.slice(before)).toEqual([address])
   })
 
   it('delete_diagram removes the file', async () => {

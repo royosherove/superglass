@@ -61,6 +61,17 @@ describe('an operation adds a loop', () => {
     expect(homeLoopsOf(doc).at(-1)).toEqual({ id: 'h1', home: 'n_east', end: 'n_north', color: HOME_LOOP_COLORS[1] })
   })
 
+  it('addLoop lays a loop from a shape to a zone and from a zone to a shape, and answers as for two shapes', () => {
+    const zoned = applyOps(homeLoops(), [{ op: 'addShape', kind: 'zone', label: 'Lane', id: 'n_lane' }]).doc
+    const { doc, results, warnings } = applyOps(zoned, [{ op: 'addLoop', home: 'East', end: 'Lane' }, { op: 'addLoop', home: 'n_lane', end: 'North' }])
+    expect(results).toEqual([
+      { op: 'addLoop', id: 'h1', say: 'Added a loop from "East" to "Lane" (h1).' },
+      { op: 'addLoop', id: 'h2', say: 'Added a loop from "Lane" to "North" (h2).' },
+    ])
+    expect(warnings).toEqual([])
+    expect(homeLoopsOf(doc).slice(-2).map(({ home, end }) => `${home}>${end}`)).toEqual(['n_east>n_lane', 'n_lane>n_north'])
+  })
+
   it('addLoop keeps an id and a colour of the caller: the colour as hex, by its digits or by the name of a line colour', () => {
     expect(after([{ op: 'addLoop', home: 'n_north', end: 'n_east', color: ' #ABC ', id: 'h_mine' }]).at(-1)).toEqual({ id: 'h_mine', home: 'n_north', end: 'n_east', color: '#abc' })
     expect(after([{ op: 'addLoop', home: 'n_north', end: 'n_east', color: 'red' }]).at(-1)?.color).toBe('#e5383b')

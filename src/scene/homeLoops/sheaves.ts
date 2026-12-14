@@ -1,5 +1,5 @@
 import { archHeights, passedHeights } from '../../geometry/homeLoopArch'
-import type { ArchHeights, LoopTrip, PassedHeights, Storey } from '../../geometry/homeLoopArch'
+import type { ArchHeights, LoopTrip, PassedFoot, PassedHeights, Storey } from '../../geometry/homeLoopArch'
 import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { risenPieces, risingWayBack, writeRisen } from '../../geometry/homeLoopRise'
 import type { RisingWayBack } from '../../geometry/homeLoopRise'
@@ -446,13 +446,14 @@ export interface HomeLoopMark {
   color: Color
 }
 
-const sameNumbers = (one: readonly number[], other: readonly number[]): boolean => one.length === other.length && one.every((number, at) => number === other[at])
-const sameStorey = (one: Storey, other: Storey): boolean => one.room === other.room && one.plane === other.plane
+const sameStorey = (one: Storey, other: Storey): boolean => one.room === other.room && one.plane === other.plane && one.floor === other.floor
+const sameFeet = (one: readonly PassedFoot[], other: readonly PassedFoot[]): boolean =>
+  one.length === other.length && one.every((foot, at) => foot.top === other[at].top && foot.base === other[at].base && sameStorey(foot.on, other[at].on))
 
 /** Whether the hops of two loops stand on tops as high and rise under as much room, or neither loop passes a shape. */
 const samePassed = (one: PassedHeights | undefined, other: PassedHeights | undefined): boolean =>
   one === other ||
-  (one !== undefined && other !== undefined && sameNumbers(one.out, other.out) && sameNumbers(one.back, other.back) && sameStorey(one.home, other.home) && sameStorey(one.over, other.over))
+  (one !== undefined && other !== undefined && sameFeet(one.out, other.out) && sameFeet(one.back, other.back) && sameStorey(one.home, other.home) && sameStorey(one.end, other.end))
 
 /** Whether two arches stand as high as each other, over ends whose bases stand as high, or neither loop has one. */
 const sameArch = (one: ArchHeights | null, other: ArchHeights | null): boolean =>

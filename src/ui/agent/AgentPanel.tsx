@@ -14,7 +14,7 @@ import { lookWhetherKept, useKeptNow } from './history/keptNow'
 import { useKeyboardKept } from './keyboardKept'
 import { keepKeyboard } from './keyboardStays'
 import { LOOKING_FOR_SERVER, NOT_KEPT_SAYS_CHAT } from './history/words'
-import { HarnessMissing, LocalOnly, NoServer, PracticeDrawing, ServiceFailed, Suggestions, Unavailable, Waiting } from './States'
+import { HarnessMissing, LocalOnly, NoServer, PracticeDrawing, ServerWaits, ServiceFailed, Suggestions, Unavailable, Waiting } from './States'
 import { useSavedOnOpening } from './savedOnOpening'
 import { harnessInUse, TUTORIAL_CHAT } from './store'
 import { useTaskLine, useTutorialTitle } from './aboutTutorial'
@@ -58,6 +58,7 @@ export function ChatRoot({ state, children }: { state: string; children: ReactNo
  * The chat with an agent, in the side panel's Agent tab (docs/ARCHITECTURE.md §4.16).
  *
  * What it shows depends on where things stand, each state in plain words with its way out: no local server,
+ * a server that gave no answer in time (the chat waits, and comes back by itself),
  * a server without the agent chat, a harness that is not installed; otherwise the conversation and the message
  * box. A diagram that is not in the workspace yet is saved there as its chat opens (./savedOnOpening.ts), and
  * stands as a state with its button only where it is not; while it is saved, by itself or at that button, the
@@ -121,6 +122,7 @@ export function AgentPanel({ active }: { active: boolean }) {
   let state = null
   if (service === 'unknown' || service === 'checking') state = <Waiting>{LOOKING_FOR_SERVER}</Waiting>
   else if (service === 'absent') state = <NoServer />
+  else if (service === 'unanswered') state = <ServerWaits />
   else if (service === 'unavailable') state = <Unavailable />
   else if (service === 'failed') state = <ServiceFailed error={serviceError} />
   else if (about === null) state = opening ? <Waiting>Opening the diagram from the workspace</Waiting> : practice ? <PracticeDrawing /> : savedByItself || saving ? <Waiting>{SAVING_TO_WORKSPACE}</Waiting> : <LocalOnly />

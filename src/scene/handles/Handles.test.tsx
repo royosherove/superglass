@@ -6,12 +6,14 @@ import * as THREE from 'three'
 import type { WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument, createNode } from '../../model/defaults'
+import { putHomeLoop } from '../../model/homeLoop'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { bridge } from '../bridge'
 import { Handles } from './Handles'
 import { IDLE, useHandleState } from './handleStore'
 import { refreshHoverSoon } from './hover'
+import { visibleHandles } from './registry'
 
 /**
  * The handles of a selection ask the scene to look again where the pointer rests whenever something other than
@@ -121,5 +123,64 @@ describe('the handles while the camera travels under a pointer at rest', () => {
     state().camera.position.x += 10
     frame()
     expect(looks()).toBe(0)
+  })
+})
+
+describe('the handles of the picked loop', () => {
+  /** Two boxes with a loop from the first to the second, the loop picked, and the handles drawn. */
+  function openLoop(change: (doc: ReturnType<typeof createDocument>) => void = () => {}): void {
+    const doc = createDocument('Test')
+    doc.nodes.a = createNode({ id: 'a', layerId: doc.layers[0].id, kind: 'box', x: -200, z: 0 })
+    doc.nodes.b = createNode({ id: 'b', layerId: doc.layers[0].id, kind: 'box', x: 200, z: 0 })
+    putHomeLoop(doc, { id: 'h1', home: 'a', end: 'b', color: '#41e0ff' })
+    change(doc)
+    useDoc.getState().setDocument(doc)
+    useUI.getState().pickHomeLoop('h1')
+    act(() => {
+      store = root.render(<Handles />)
+    })
+    bridge.store = store
+    frame()
+    frame()
+  }
+  const onStage = (): string[] => visibleHandles().map(({ entry }) => entry.id).sort()
+
+  afterEach(() => useUI.setState({ pickedHomeLoopId: null, presenting: false }))
+
+  it('a picked loop has a handle on each of its two ends, and they go with the pick', () => {
+    openLoop()
+    expect(onStage()).toEqual(['loopEnd:end', 'loopEnd:home'])
+    act(() => useUI.getState().pickHomeLoop(null))
+    frame()
+    expect(onStage()).toEqual([])
+  })
+
+  it('a selected shape has its own handles and none of a loop', () => {
+    openLoop()
+    act(() => useUI.getState().select({ nodeIds: ['a'] }))
+    frame()
+    expect(onStage().filter((id) => id.startsWith('loopEnd'))).toEqual([])
+    expect(onStage().length).toBeGreaterThan(0)
+  })
+
+  it('it has none in front of a room, none where its layer is locked, and none where nothing of it is drawn', () => {
+    openLoop()
+    act(() => useUI.setState({ presenting: true }))
+    frame()
+    expect(onStage()).toEqual([])
+    act(() => useUI.setState({ presenting: false }))
+    frame()
+    expect(onStage()).toEqual(['loopEnd:end', 'loopEnd:home'])
+
+    act(() => useDoc.getState().updateLayer(useDoc.getState().doc.layers[0].id, { locked: true }))
+    frame()
+    expect(onStage()).toEqual([])
+    act(() => useDoc.getState().updateLayer(useDoc.getState().doc.layers[0].id, { locked: false }))
+    frame()
+    expect(onStage()).toEqual(['loopEnd:end', 'loopEnd:home'])
+
+    act(() => useDoc.getState().updateNode('b', { position: { x: -200, z: 0 } }))
+    frame()
+    expect(onStage()).toEqual([])
   })
 })

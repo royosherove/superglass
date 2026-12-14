@@ -224,6 +224,14 @@ describe('the arrowheads that travel a loop while it plays', () => {
     expect(seen(0.5, 1)).toBe(0)
   })
 
+  it('on a loop from a box to a zone 160 away a traveller is seen at more than half of the places of a lap, and the lap takes as long as the length of its ring says', () => {
+    const doc = drawingOf([{ id: 'h', x: 460, z: 0, width: 160, depth: 80 }, { id: 'z', x: 0, z: 0, width: 440, depth: 300, kind: 'zone' }], [['h', 'z']])
+    const laid = layoutHomeLoops(doc).get('h>z') as LaidHomeLoop
+    const places = Array.from({ length: 200 }, (_, at) => (at + 0.5) / 200)
+    expect(places.filter((place) => traveller(laid, place, all(shownSpans(laid, doc.nodes.h, doc.nodes.z)))).length / places.length).toBeCloseTo(0.56, 2)
+    expect(lapSecondsOf(laid)).toBe(lapSecondsOf({ rx: laid.rx, ry: laid.ry }))
+  })
+
   it('the arrowheads that stand are where they stood', () => {
     const { laid, spans } = east(400)
     const size = arrowSize(HOME_LOOP_LOOK.width)
@@ -830,6 +838,87 @@ describe('what is drawn of a loop that passes more shapes than its two', () => {
       expect(drawn.arch?.hops).toBeUndefined()
       expect(drawn.segments.length).toBeGreaterThan(20)
       expect([...drawn.segments, ...(drawn.shadow?.pieces ?? []), ...drawn.heads.map(({ at }) => at)].flatMap(({ x, y, z }) => [x, y, z]).every(Number.isFinite)).toBe(true)
+    }
+  })
+
+  it('while it plays over a shape of another layer a small arrowhead of the trip that stands is on a hop or is not drawn: at forty places its tip is on that hop to a hundredth, it is drawn on both hops, and a lap takes the seconds of the same loop on one layer', () => {
+    const onOne = through([{ id: 't', x: 280, z: -RY - 60 }], [{ id: 'v', x: 280, z: RY + 60 }])
+    const { doc, laid } = through([{ id: 't', x: 280, z: -RY - 60, layer: 'upper' }], [{ id: 'v', x: 280, z: RY + 60, layer: 'upper' }])
+    expect(lapSecondsOf(laid)).toBe(lapSecondsOf(onOne.laid))
+    const heights = archHeights(doc, laid)
+    const head: HeadPlacement = { kind: 'arrow', at: { x: 0, y: 0, z: 0 }, direction: { x: 0, y: 0, z: 0 }, length: 0, width: 0, thickness: 0 }
+    const [on, runs] = [0, 0].map((): Vec3 => ({ x: 0, y: 0, z: 0 }))
+    for (const trip of ['wayOut', 'wayBack'] as const) {
+      const drawn = archedHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#0f2440', 0, heights, trip, passedHeights(doc, laid))
+      const hops = drawn.arch?.hops ?? []
+      expect(hops).toHaveLength(2)
+      const first = trip === 'wayOut' ? 0 : 0.5
+      const seen = new Set<number>()
+      let highest = 0
+      for (let which = 0; which < 40; which++) {
+        const place = first + (which + 0.5) / 80
+        if (!travellerAt(laid, drawn.shown, place, drawn.height, head, drawn.arch)) continue
+        const a = Math.PI * (1 + 2 * place)
+        const hop = hops.findIndex(({ outside }) => outside.from <= a && a <= outside.to)
+        expect(hop, `at ${place} of the lap`).toBeGreaterThanOrEqual(0)
+        seen.add(hop)
+        archAt(laid, hops[hop].outside, hops[hop].heights, a, on, runs)
+        expect(Math.hypot(head.at.x - on.x, head.at.y - on.y, head.at.z - on.z)).toBeLessThan(0.01)
+        highest = Math.max(highest, head.at.y)
+      }
+      expect([...seen].sort()).toEqual([0, 1])
+      // It climbs to the shape: its highest tip is over the top of the shape on the upper layer.
+      expect(highest).toBeGreaterThan(240 + 28)
+    }
+  })
+
+  it('at a shape of another layer that the dashed line passes, an upright piece stands at each of the two places where the line is cut at it, from the floor to the height of its base: up where the shape stands above and down where it stands below, with either trip as the arch; none at a shape of the layer of the home, and none in the flat view', () => {
+    /** The two boxes on one layer and the two shapes that the loop passes on the other, or all four on one. */
+    const lay = (homeAbove: boolean, passedAbove: boolean) => {
+      const on = (shape: Placed, above: boolean): Placed => (above ? { ...shape, layer: 'upper' } : shape)
+      const doc = drawingOf([on(H, homeAbove), on(E, homeAbove), on({ id: 't', x: 280, z: -RY - 60 }, passedAbove), on({ id: 'v', x: 280, z: RY + 60 }, passedAbove), { id: 'roof', x: 5000, z: 5000, layer: 'upper' }], [['h', 'e']])
+      passing(doc, 'h>e', 'h', ['t'])
+      passing(doc, 'h>e', 'e', ['v'])
+      const laid = layoutHomeLoops(doc).get('h>e') as LaidHomeLoop
+      const level = layerElevation(doc, doc.nodes.h.layerId)
+      const drawnWith = (trip: 'wayOut' | 'wayBack') => archedHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#0f2440', level, archHeights(doc, laid), trip, passedHeights(doc, laid))
+      return { doc, laid, level, drawnWith, spans: shownSpans(laid, doc.nodes.h, doc.nodes.e) }
+    }
+    for (const trip of ['wayOut', 'wayBack'] as const) {
+      for (const [homeAbove, passedAbove, floor, base] of [[false, true, 0, 240], [true, false, 240, 0]] as const) {
+        const { doc, laid, level, drawnWith, spans } = lay(homeAbove, passedAbove)
+        const drawn = drawnWith(trip)
+        expect([level, drawn.height]).toEqual([floor, floor + HOME_LOOP_LOOK.lift])
+        const lies = trip === 'wayOut' ? spans.wayBack : spans.wayOut
+        // The dashed line is cut once, at the shape: where its first stretch ends and where its second begins.
+        expect(lies).toHaveLength(2)
+        const dashed = spanSegments(laid, lies, drawn.height)
+        const cuts = [lies[0].to, lies[1].from].map((a): Vec3 => ({ ...ringPoint(laid, a), y: drawn.height }))
+        const pieces = drawn.shadow?.pieces ?? []
+        expect(pieces.slice(0, dashed.length)).toEqual(dashed)
+        expect(pieces.slice(dashed.length)).toEqual(cuts.flatMap((cut) => [cut, { ...cut, y: base }]))
+        // Each stands at the outline of the shape, and none on the trip that stands.
+        const passed = trip === 'wayOut' ? doc.nodes.v : doc.nodes.t
+        for (const cut of cuts) expect(Math.hypot(cut.x - passed.position.x, cut.z - passed.position.z)).toBeLessThan(80)
+        expect(drawnHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#0f2440', level).shadow).toBeUndefined()
+      }
+      for (const above of [false, true]) {
+        const { laid, drawnWith, spans } = lay(above, above)
+        const drawn = drawnWith(trip)
+        expect(drawn.shadow?.pieces).toEqual(spanSegments(laid, trip === 'wayOut' ? spans.wayBack : spans.wayOut, drawn.height))
+      }
+    }
+  })
+
+  it('a shape of another layer that stands right over the home, the end or another shape that the loop passes: every number of what is drawn is finite and nothing throws, with either trip as the arch', () => {
+    for (const trip of ['wayOut', 'wayBack'] as const) {
+      for (const under of [H, E, { x: 280, z: -RY - 60 }, { x: 280, z: RY + 60 }]) {
+        const { doc, laid } = through([{ id: 't', x: 280, z: -RY - 60 }, { id: 'o', x: under.x, z: under.z, layer: 'upper' }], [{ id: 'v', x: 280, z: RY + 60 }, { id: 'p', x: under.x, z: under.z + 1, layer: 'upper' }])
+        const drawn = archedHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#0f2440', 0, archHeights(doc, laid), trip, passedHeights(doc, laid))
+        const points = [...drawn.segments, ...(drawn.shadow?.pieces ?? []), ...drawn.heads.map(({ at }) => at)]
+        expect(points.length).toBeGreaterThan(20)
+        expect(points.flatMap(({ x, y, z }) => [x, y, z]).every(Number.isFinite)).toBe(true)
+      }
     }
   })
 })

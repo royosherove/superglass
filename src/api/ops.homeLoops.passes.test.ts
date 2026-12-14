@@ -88,10 +88,13 @@ describe('a list that cannot stand is refused in one sentence that names the pla
     expect(refused({ out: ['Build', 'n7', 'Lint'] })).toBe('ops[0] (addLoop): "out[2]" is "Lint" (n7), which "out[1]" names already: a loop passes a shape once.')
   })
 
-  it('a shape on another layer than the shape where the loop begins', () => {
-    expect(refused({ out: ['Lint', 'Deploy'] })).toBe(
-      'ops[0] (addLoop): "out[1]" is "Deploy" (n6), on another layer than "Coding agent" (n1), where this loop begins: a loop passes shapes of that layer alone.',
-    )
+  it('none for a shape on another layer than the shape where the loop begins: the loop is laid and said by its trip', () => {
+    const { doc, results } = applyOps(drawing(), [{ op: 'addLoop', home: 'Coding agent', end: 'Tests', out: ['Lint', 'Deploy'], back: ['Review'] }])
+    expect(homeLoopsOf(doc)).toEqual([{ id: 'h1', home: 'n1', end: 'n4', color: HOME_LOOP_COLORS[0], out: ['n7', 'n6'], back: ['n9'] }])
+    expect(results[0].say).toBe('Added a loop from "Coding agent" by "Lint", "Deploy" to "Tests" and back by "Review" (h1).')
+    const changed = applyOps(doc, [{ op: 'updateLoop', loop: 'h1', back: ['Deploy'], out: [] }])
+    expect(homeLoopsOf(changed.doc)[0]).toEqual({ id: 'h1', home: 'n1', end: 'n4', color: HOME_LOOP_COLORS[0], back: ['n6'] })
+    expect(changed.results[0].say).toBe('Updated the loop (h1): now from "Coding agent" to "Tests" and back by "Deploy".')
   })
 
   it('more shapes than a loop passes: by the count of both lists, before one of them is looked up', () => {
@@ -198,8 +201,9 @@ describe('updateLoop with the shapes that the loop passes', () => {
     expect(after({ home: 'Docs' })).toEqual({ ...LOOP, home: 'n3', out: ['n7', 'n8'], back: ['n9'] })
   })
 
-  it('a home on another layer is refused by the first shape that could not stay, and laid where the same operation empties both lists', () => {
-    expect(refusedChange({ home: 'Deploy' })).toBe('ops[0] (updateLoop): "out[0]" is "Lint" (n7), on another layer than "Deploy" (n6), where this loop begins: a loop passes shapes of that layer alone.')
+  it('a new home or end on another layer keeps the lists, and is laid bare where the same operation empties both', () => {
+    expect(after({ home: 'Deploy' })).toEqual({ ...LOOP, home: 'n6', out: ['n7', 'n8'], back: ['n9'] })
+    expect(after({ end: 'Deploy' })).toEqual({ ...LOOP, end: 'n6', out: ['n7', 'n8'], back: ['n9'] })
     expect(after({ home: 'Deploy', out: [], back: [] })).toEqual({ ...LOOP, home: 'n6' })
   })
 
@@ -305,5 +309,75 @@ describe('the lists in a diagram inside a shape, and in a file', () => {
     expect(homeLoopsOf(doc)[0].out!.length + homeLoopsOf(doc)[0].back!.length).toBe(LIMITS.loopMembers)
     expect(parseDocument(serializeDocument(doc)).warnings).toEqual([])
     expect(refusal(drawing(), [{ ...six, back: [...six.back, 'Scan'] }])).toContain('a loop passes 6 shapes at the most beside its two ends: "out" and "back" name 7.')
+  })
+})
+
+describe('a shape of a loop is moved to another layer by an operation', () => {
+  /** A loop of three: from "Coding agent" through "Lint" to "Tests" and back. */
+  const THREE = { op: 'addLoop', home: 'Coding agent', end: 'Tests', out: ['Lint'] }
+  const LOOP = { id: 'h1', home: 'n1', end: 'n4', color: HOME_LOOP_COLORS[0], out: ['n7'] }
+  const start = (): ArchDocument => applyOps(drawing(), [THREE]).doc
+  const LINE = 'loop by n7 "Lint" to n4 "Tests" and back (h1)'
+
+  it.each<[string, object]>([
+    ['moveToLayer', { op: 'moveToLayer', shapes: ['Lint'], layer: 'Above' }],
+    ['updateShape with a layer', { op: 'updateShape', shape: 'Lint', layer: 'Above' }],
+  ])('%s leaves the loop as it is: the same list, the same line of the outline, and a file that reads with no warning', (_name, move) => {
+    const before = start()
+    expect(describeDocument(before)).toContain(LINE)
+    const { doc, warnings } = applyOps(before, [move])
+    expect(warnings).toEqual([])
+    expect(doc.nodes.n7.layerId).not.toBe(before.nodes.n7.layerId)
+    expect(homeLoopsOf(doc)).toEqual([LOOP])
+    expect(describeDocument(doc)).toContain(LINE)
+    const text = serializeDocument(doc)
+    expect(parseDocument(text).warnings).toEqual([])
+    expect(serializeDocument(parseDocument(text).doc)).toBe(text)
+  })
+
+  it('the home, the shape that the loop passes and the end moved one after another in one batch: the loop is the same', () => {
+    const { doc } = applyOps(start(), ['Tests', 'Coding agent', 'Lint'].map((shape) => ({ op: 'moveToLayer', shapes: [shape], layer: 'Above' })))
+    expect(homeLoopsOf(doc)).toEqual([LOOP])
+  })
+
+  it('a batch that moves the shape away, changes the colour of the loop and moves the shape back keeps the list whole', () => {
+    const before = start()
+    const ground = before.layers[0].name
+    const there = { op: 'moveToLayer', shapes: ['Lint'], layer: 'Above' }
+    const back = { op: 'moveToLayer', shapes: ['Lint'], layer: ground }
+    expect(homeLoopsOf(applyOps(before, [there, { op: 'updateLoop', loop: 'h1', color: '#3ddc97' }, back]).doc)).toEqual([{ ...LOOP, color: '#3ddc97' }])
+    expect(serializeDocument(applyOps(before, [there, back]).doc)).toBe(serializeDocument(before))
+  })
+})
+
+describe('a batch says where it took a shape out of a loop that stays', () => {
+  /** What a batch on the drawing with the loop of five warns of. */
+  const warned = (ops: unknown[]) => applyOps(applyOps(drawing(), [FIVE]).doc, ops).warnings
+  const LOOP = 'Loop h1 ("Coding agent" (n1) to "Tests" (n4))'
+
+  it('a shape that the loop passes is removed, alone or with another: one sentence for each, with the shape by the name it had', () => {
+    expect(warned([{ op: 'removeShape', shape: 'Lint' }])).toEqual([`${LOOP} no longer passes "Lint" (n7): the shape is no longer in its diagram.`])
+    expect(warned([{ op: 'removeShape', shapes: ['Build', 'Review'] }])).toEqual([
+      `${LOOP} no longer passes "Build" (n8): the shape is no longer in its diagram.`,
+      `${LOOP} no longer passes "Review" (n9): the shape is no longer in its diagram.`,
+    ])
+  })
+
+  it('a shape that the loop passes becomes a zone', () => {
+    expect(warned([{ op: 'updateShape', shape: 'Review', kind: 'zone' }])).toEqual([`${LOOP} no longer passes "Review" (n9): the shape is a zone now, and a loop passes no zone.`])
+  })
+
+  it('an answer stays short: of the shapes that left loops in one batch the first three are said, and one line counts the rest', () => {
+    const second = { op: 'addLoop', home: 'Plan', end: 'Docs', out: ['Format', 'Scan'] }
+    const three = [`${LOOP} no longer passes "Lint" (n7)`, `${LOOP} no longer passes "Build" (n8)`, `${LOOP} no longer passes "Review" (n9)`].map((said) => `${said}: the shape is no longer in its diagram.`)
+    expect(warned([second, { op: 'removeShape', shapes: ['Lint', 'Build', 'Review', 'Format'] }])).toEqual([...three, '1 more shape is no longer passed by a loop that stays.'])
+    expect(warned([second, { op: 'removeShape', shapes: ['Lint', 'Build', 'Review'] }, { op: 'removeShape', shapes: ['Format', 'Scan'] }])).toEqual([...three, '2 more shapes are no longer passed by a loop that stays.'])
+  })
+
+  it('nothing where no shape left a loop that stays: a shape moved to another layer, a loop that went with its end, a shape that no loop passes', () => {
+    expect(warned([{ op: 'moveToLayer', shapes: ['Lint'], layer: 'Above' }])).toEqual([])
+    const gone = applyOps(applyOps(drawing(), [FIVE]).doc, [{ op: 'removeShape', shape: 'Tests' }])
+    expect([gone.warnings, gone.results[0].removedLoops]).toEqual([[], ['h1']])
+    expect(warned([{ op: 'removeShape', shape: 'Plan' }])).toEqual([])
   })
 })

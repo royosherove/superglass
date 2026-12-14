@@ -71,7 +71,7 @@ describe('the sentences of start and doctor', () => {
   it.each(['docs/running.md', 'docs/cli.md'])('are quoted by %s as the commands say them', async (file) => {
     const text = await page(file)
     const address = 'http://127.0.0.1:4317'
-    const quoted = [doctorWords.answers(address), doctorWords.page, doctorWords.workspace('/home/ada/superglass-diagrams', 3), doctorWords.writable, doctorWords.tools, doctorWords.pictures, doctorWords.reachedHere]
+    const quoted = [doctorWords.answers(address), doctorWords.page, doctorWords.workspace('/home/ada/superglass-diagrams', 3), doctorWords.writable, doctorWords.openTabs(2), doctorWords.tools, doctorWords.pictures, doctorWords.reachedHere]
     for (const sentence of quoted) expect(text).toContain(sentence)
   })
 

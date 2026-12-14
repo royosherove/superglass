@@ -15,6 +15,7 @@ vi.mock('../factory/stage', async (original) => {
 
 import { applyOps } from '../api/ops'
 import { takenBackHearers } from '../commands/context'
+import { registerSlides, slidesNow } from '../commands/slides'
 import { dataUrl } from '../files/base64'
 import { FILE_LIMITS } from '../files/limits'
 import { entry, factsOf } from '../files/table'
@@ -847,6 +848,50 @@ describe('what a linked tab says it is looking at', () => {
     expect(told[told.length - 1]).toMatchObject({ factoryView: 'story', scenario: 's2' })
   })
 
+  it('says the slide again when the person turns a saved view of Basic: no store that it hears says so, and no camera comes to rest here', async () => {
+    fakeServer(workspaceDiagram())
+    const told = reports()
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    onTestFinished(() => useUI.setState({ presenting: false, appMode: 'factory' }))
+    for (const name of ['Overview', 'Detail']) useDoc.getState().saveView(name, { position: [0, 500, 0], target: [0, 0, 0], projection: 'orthographic', zoom: 2 })
+    useUI.setState({ appMode: 'basic' })
+    useUI.setState({ presenting: true })
+    slidesNow().first()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(told.at(-1)).toMatchObject({ presenting: true, slides: { word: 'view', at: 1, count: 2, name: 'Overview' } })
+    const before = told.length
+    slidesNow().next()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(told.length).toBe(before + 1)
+    expect(told.at(-1)).toMatchObject({ slides: { at: 2, name: 'Detail' } })
+  })
+
+  it('says the slide again when the phase in hand turns: the walk of the phases keeps its slide there', async () => {
+    fakeServer(workspaceDiagram())
+    const told = reports()
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    // A stand-in for the walk of the phases (src/ui/phases/walk.ts): its slide is the phase in hand of the store.
+    const PHASES = ['ph_today', 'ph_pilot']
+    let walks = true
+    registerSlides(() => walks, {
+      begin: () => {},
+      now: () => ({ word: 'phase', count: 2, at: PHASES.indexOf(useUI.getState().phaseAt ?? '') + 1, canGoBack: false, empty: false, canGoOn: false, next: () => false, back: () => {}, first: () => {}, to: () => false }),
+    })
+    onTestFinished(() => {
+      walks = false
+      useUI.setState({ presenting: false, phaseAt: null })
+    })
+    useUI.setState({ phaseAt: 'ph_today' })
+    useUI.setState({ presenting: true })
+    await vi.advanceTimersByTimeAsync(500)
+    expect(told.at(-1)).toMatchObject({ slides: { word: 'phase', at: 1, count: 2 } })
+    const before = told.length
+    useUI.getState().showPhase('ph_pilot')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(told.length).toBe(before + 1)
+    expect(told.at(-1)).toMatchObject({ slides: { word: 'phase', at: 2, count: 2 } })
+  })
+
   it('says it again when any of the seven things a tab reports of its stage changes, and when the interface does (12.3)', async () => {
     // A scenario with a what-if, so that the what-if on the stage has a name to be said by.
     const doc = workspaceDiagram()
@@ -1256,8 +1301,8 @@ describe('room under layers alone is no edit', () => {
     expect(laid).not.toBe(before)
     expect(stageGapsOf(laid).mid).toBe(gap)
     expect(sameDrawing(laid, before)).toBe(true)
-    useDoc.setState({ doc: laid })
-    return laid
+    useDoc.getState().setLayerGap('mid', gap)
+    return useDoc.getState().doc
   }
 
   /** The stream of the diagram comes back and names another version than the tab stands on: the tab asks the file. */

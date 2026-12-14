@@ -1463,7 +1463,8 @@ const NO_WHAT_IFS: readonly WhatIf[] = []
  * The factory part without anything that named shapes or connectors that are gone from one diagram (`diagram`:
  * null for the main one): hops, starts, changes and expectations that pointed at them go, and so do the changes
  * of every what-if; a step that loses its last hop keeps its caption and a what-if that loses its last change
- * keeps its name, so words a person wrote are never deleted behind their back.
+ * keeps its name, so words a person wrote are never deleted behind their back. With its last hop a step loses
+ * `startsAgain`, which only a step that travels says.
  */
 export function withoutRefs(factory: FactoryDoc, gone: { nodes: Set<ID>; edges: Set<ID>; diagram: ID | null }): FactoryDoc {
   const here = (diagram: ID | undefined): boolean => (diagram ?? null) === gone.diagram
@@ -1486,6 +1487,8 @@ export function withoutRefs(factory: FactoryDoc, gone: { nodes: Set<ID>; edges: 
       const sameShows = shows === undefined || shows.length === step.shows?.length
       if (hops.length === step.hops.length && at === step.at && sameShows) return step
       const next = { ...step, hops }
+      // A step that loses its last hop leaves no shape: it no longer says that the work starts again there.
+      if (hops.length === 0) delete next.startsAgain
       if (at === undefined) delete next.at
       if (shows !== undefined && !sameShows) {
         if (shows.length > 0) next.shows = shows

@@ -13,7 +13,7 @@ import { LIMITS } from '../../model/validate'
 import { shapesShownIn } from '../../store/selectors'
 import { standAsArch } from '../homeLoops/arched'
 import { drawLoop, loopsToDraw } from '../homeLoops/sheaves'
-import { captionBlock, CAPTION_GAP } from '../nodes/labelLayout'
+import { captionBlock, CAPTION_GAP, nameOnStage } from '../nodes/labelLayout'
 import {
   boxCorners,
   captionsBox,
@@ -183,15 +183,15 @@ describe('names under shapes are part of what is framed', () => {
     expect(fitBox(doc, ['p'], false).max.z).toBe(336)
   })
 
-  it('the name turns with its shape', () => {
+  it('the name of a rotated shape stays level: it is framed under the south of the stage', () => {
     const doc = withPerson()
     doc.nodes.p.rotation = 90
-    const block = captionBlock(doc.nodes.p)
+    const name = nameOnStage(doc.nodes.p)!
     const box = captionsBox(doc, [doc.nodes.p])
-    // a quarter turn carries what was south of the shape to its west
-    expect(box?.min.x).toBeCloseTo(-(36 + CAPTION_GAP + (block?.depth ?? 0)))
-    expect(box?.max.x).toBeCloseTo(-(36 + CAPTION_GAP))
-    expect(box?.min.z).toBeCloseTo(300 - (block?.width ?? 0) / 2)
+    expect(box?.min.x).toBeCloseTo(-name.halfWidth)
+    expect(box?.max.x).toBeCloseTo(name.halfWidth)
+    expect(box?.min.z).toBeCloseTo(300 + name.top)
+    expect(box?.max.z).toBeCloseTo(300 + name.bottom)
     expect(box?.min.y).toBe(0)
   })
 

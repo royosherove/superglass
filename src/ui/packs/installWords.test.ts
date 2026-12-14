@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { INSTALL, LOOK, REPLACES, SAME, stoppedSays } from './installWords'
+import { REPLACES, SAME, stoppedSays } from './installWords'
 
 /** The dialog says two things that the command says too. The page cannot read the command, so these rows hold the two together from the command's own text. */
 describe('the words of the dialog that installs packs', () => {
@@ -14,11 +14,6 @@ describe('the words of the dialog that installs packs', () => {
     expect(command).toContain('replaces: (stands: string): string => `Replaces the pack ${describe(stands)} in ${PACKS_FOLDER}/. That one is moved to ${PACKS_FOLDER}/.removed.`')
     expect(readFileSync('server/packs.ts', 'utf8')).toContain("export const PACKS_FOLDER = 'packs'")
     expect(REPLACES).toEqual({ before: 'Replaces the pack ', after: ' in packs/. That one is moved to packs/.removed.' })
-  })
-
-  it('name the two buttons that the changelog tells a person to press, in their order: Look, then Install', () => {
-    const row = readFileSync('docs/changelog.md', 'utf8').split('\n- ').find((one) => one.startsWith('Install packs from GitHub in the app'))
-    expect(row?.replace(/\s+/g, ' ')).toContain(`Paste the address of a folder of packs, press ${LOOK}, tick the packs you want in the list and press ${INSTALL}.`)
   })
 
   it('say of an install that stopped how many packs were installed and how many were not, in one sentence', () => {

@@ -36,7 +36,7 @@ import {
   SELECTED_MIN_STROKE,
   swollenScale,
 } from './constants'
-import { artFaceSpot } from './labelLayout'
+import { artFaceSpot, nameTop, standingFaceSpot, standingSize } from './labelLayout'
 import { useNameTyped } from './nameTyped'
 import { NodeArt } from './NodeArt'
 import { NodeBadge } from './NodeBadge'
@@ -144,6 +144,8 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
     () => Math.max(nodeStandingHeight({ kind, size, art: artId, artSvg }), relief?.height ?? 0),
     [kind, size, artId, artSvg, relief],
   )
+  // The room that wraps the name: the shape's as it stands on the stage, for the name stays level.
+  const stands = useMemo(() => standingSize(node), [node])
   // Artwork may carry its name on its face instead of as a caption underneath.
   const placement = nodeLabelPlacement(node)
   const face = useMemo(
@@ -285,12 +287,16 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
         ) : null}
         {kind === 'image' && <PictureOf node={node}>{(shown) => <NodePicture src={shown.src} says={shown.says} size={size} fill={style.fill} opacity={style.opacity * dim} />}</PictureOf>}
         {pickable && <NodePickTarget kind={kind} size={size} footprint={footprint} top={standing} />}
-        {/* Out of sight and out of the pointer's way while its field is open: nothing is made anew when it closes. */}
-        <group visible={!flags.editing} {...(flags.editing ? { raycast: answersNoRay } : null)}>
+        {/*
+          Out of sight and out of the pointer's way while its field is open: nothing is made anew when it closes.
+          The name is turned back by the shape's own turn: it stays level on the stage however the shape is rotated.
+        */}
+        <group visible={!flags.editing} rotation={[0, -nodeRotationY(node), 0]} {...(flags.editing ? { raycast: answersNoRay } : null)}>
           <NodeLabel
             kind={kind}
             label={typed ?? drawnLabel}
-            size={size}
+            size={stands}
+            under={nameTop(node)}
             style={style}
             placement={placement}
             // Ink for whatever the name is drawn on: the shape's own colour for a name on its face (artwork
@@ -301,11 +307,10 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             fill={style.fill}
             stroke={stroke}
             standing={standing}
-            turn={nodeRotationY(node)}
             in3d={in3d}
             billboard={billboardLabels}
             opacity={dim}
-            face={face}
+            face={face && standingFaceSpot(node, face)}
             nodeId={leaving ? undefined : id}
             lit={factory ? named : undefined}
           />

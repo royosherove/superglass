@@ -2,7 +2,7 @@ import { Matrix4, Vector3 } from 'three'
 import type { Camera, Object3D } from 'three'
 import type { ConnectorLook } from '../../factory'
 import type { RoutedEdge } from '../../geometry/routeTypes'
-import { footprintCorners, nodeBaseY, nodeStandingTopY, rotateLocal } from '../../model/geometry'
+import { footprintCorners, nodeBaseY, nodeStandingTopY } from '../../model/geometry'
 import { isLayerVisible } from '../../model/layers'
 import type { ArchDocument, ArrowHead, EdgeItem, ID, NodeItem } from '../../model/types'
 import { isEdgeShown, isNodeShown } from '../../store/selectors'
@@ -12,7 +12,8 @@ import { routeTable } from '../flow/routeTable'
 import type { RouteTable } from '../flow/routeTable'
 import { endMarksOf, MARK_BACK_PX, MARK_PX } from '../inside/markLayout'
 import type { EndMark } from '../inside/markLayout'
-import { captionBlock, footprintSouth } from '../nodes/labelLayout'
+import { nameOnStage } from '../nodes/labelLayout'
+import type { StageName } from '../nodes/labelLayout'
 import { nodeUnderFloor } from '../stage/sheets/floorView'
 import type { Box } from './plateLayout'
 import { END_KEPT, keptRoom, START_KEPT } from './signRules'
@@ -61,32 +62,17 @@ export function unitSeen(x: number, y: number, z: number, width: number, height:
 
 /* ------------------------------------------------------------ the shapes and their names */
 
-/** The room the name under a shape takes on its sheet, in the shape's own frame: across (half of it), and from where to where southward. */
-interface NameRoom {
-  half: number
-  from: number
-  to: number
-}
-
 /** Read once for a shape as it is: a changed shape is another object. */
-const nameRooms = new WeakMap<NodeItem, NameRoom | null>()
+const names = new WeakMap<NodeItem, StageName | null>()
 
-/** The name written under a shape, as the nodes module lays it out (the block connectors keep clear of); null when it has none there. */
-function nameUnder(node: NodeItem): NameRoom | null {
-  let room = nameRooms.get(node)
-  if (room !== undefined) return room
-  room = null
-  try {
-    const block = captionBlock(node)
-    if (block && block.width > 0 && block.depth > 0 && Number.isFinite(block.gap)) {
-      const from = footprintSouth(node) + block.gap
-      room = { half: block.width / 2, from, to: from + block.depth }
-    }
-  } catch {
-    // A name the text layout cannot measure takes no room.
+/** The name written under a shape, where it lies on the stage (the room connectors keep clear of); null when it has none there. */
+function nameUnder(node: NodeItem): StageName | null {
+  let name = names.get(node)
+  if (name === undefined) {
+    name = nameOnStage(node)
+    names.set(node, name)
   }
-  nameRooms.set(node, room)
-  return room
+  return name
 }
 
 const span = { minX: 0, minY: 0, maxX: 0, maxY: 0 }
@@ -146,10 +132,7 @@ function shapesSeen(doc: ArchDocument, width: number, height: number): ShapesSee
     if (!name) continue
     whole = true
     spanBegin()
-    for (let corner = 0; corner < 4; corner++) {
-      const o = rotateLocal(node, corner % 2 === 0 ? -name.half : name.half, corner < 2 ? name.from : name.to)
-      whole = whole && spanTake(node.position.x + o.x, base, node.position.z + o.z, width, height)
-    }
+    for (const corner of name.corners) whole = whole && spanTake(corner.x, base, corner.z, width, height)
     if (whole) spanKeep(names, width, height)
   }
   return { pictures, names }

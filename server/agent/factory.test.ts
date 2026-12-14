@@ -245,7 +245,7 @@ describe('the three lines of the context', () => {
     const lines = factoryLines(doc, { ...FACTORY_UI, appMode: 'basic', playing: true, time: 420, beat: 1, problems: { toFix: 41, hints: 41 } })
     expect(lines.slice(0, 2)).toEqual([
       'Scenarios of this diagram: "Ticket to review" (s1), "A busy day" (s2). The built-in "A working day" can be run too.',
-      'The person is in the Basic interface, where no scenario is on the stage: show_scenario takes their tab to the AI factory interface and to a scenario.',
+      'The person is in the Basic interface, where no scenario is on the stage: show_scenario takes their tab to the AI factory interface and to a scenario; with "present": true and nothing else it starts a presentation of the saved views where they are, in Basic.',
     ])
     expect(lines).toHaveLength(3)
     expect(lines[2].startsWith(finds)).toBe(true)
@@ -743,8 +743,10 @@ describe('the standing instructions', () => {
   it('say what the app is for, and how a scenario is shown', () => {
     expect(prompt).toContain('an app for designing AI factories')
     // show_scenario takes the person's tab to the scenario, and to a what-if, a lens, a piece of work and a shape.
-    expect(prompt).toContain("show_scenario takes the person's tab to the AI factory interface and to a scenario")
+    expect(prompt).toContain("To show a scenario, show_scenario takes the person's tab to the AI factory interface and to that scenario, in the view you name (story:")
     expect(prompt).toContain('It also puts a what-if on their stage ("whatIf"), turns a lens on ("lens": "memory" lights where memory is read and written), follows one piece of work ("work") and points at a shape ("pick").')
+    // A presentation is said as what the tool does, and the point still ends with when to use the tool.
+    expect(prompt).toContain('With "present": true and nothing else it starts a presentation where the person is and changes no interface: the stage alone, which the person walks slide by slide with their own keys (a step of the story in AI factory, a saved view in Basic, a phase in the Phases view); the answer names the keys, "slide" turns it and get_view says the slide in hand. Use it only when they ask to see something.')
     // What Build finds is said only where the ask cannot work without it, and never changed unasked.
     expect(prompt).toContain('The context block says what Build finds to fix in the diagram. Say so only when what the person asked for cannot work without it; change it only when they ask you to')
     // The context block it is told to trust is the one turnPrompt writes.
@@ -962,7 +964,7 @@ describe('the standing instructions', () => {
   })
 
   it('say that show_scenario goes to the Bottleneck view too, to a moment as well as to a step, and lights what waits', () => {
-    const point = prompt.split('\n').find((line) => line.startsWith("- show_scenario takes the person's tab")) ?? ''
+    const point = prompt.split('\n').find((line) => line.startsWith("- To show a scenario, show_scenario takes the person's tab")) ?? ''
     expect(point).toContain('bottleneck: the load in time, with the one place that limits how much gets done and the things to try on it)')
     expect(point).toContain('and plays it, or stops at a step ("beat") or at a moment ("time", in seconds, as the text of a run gives a moment).')
     expect(point).toContain('Where work waits for the shape it points at, what waits for it is lit.')
@@ -1082,6 +1084,22 @@ describe('the factory tools of the chat\'s agent', () => {
     expect(run({ scenario: 'Month-end close', whatIf: 'none', part: 'everything' })).toBe('Ran the scenario "Month-end close"')
     expect(run({ scenario: 'Month-end close', whatIf: 7, compare: '  ' })).toBe('Ran the scenario "Month-end close"')
     expect(describeToolCall('mcp__superglass__run_scenario', { id: 'line', scenario: 'Month-end close', part: 'load', whatIf: 'A second reviewer' }).kind).toBe('read')
+  })
+
+  it('a call that only presents or turns a slide says that, and names no scenario', () => {
+    const show = (args: Record<string, unknown>) => describeToolCall('mcp__superglass__show_scenario', { id: 'line', ...args })
+    expect(show({ present: true })).toEqual({ line: 'Started a presentation', kind: 'view' })
+    expect(show({ present: true, slide: 3 }).line).toBe('Started a presentation, at slide 3')
+    expect(show({ present: true, interface: 'basic' }).line).toBe('Started a presentation')
+    expect(show({ present: false }).line).toBe('Ended the presentation')
+    expect(show({ slide: 'next' }).line).toBe('Turned to the next slide')
+    expect(show({ slide: 'back' }).line).toBe('Turned to the slide before')
+    expect(show({ slide: 'first' }).line).toBe('Turned to the first slide')
+    expect(show({ slide: 4 }).line).toBe('Turned to slide 4')
+    // Beside a scenario or anything of it the line stands as it was; a value that is no slide says nothing new.
+    expect(show({ scenario: 'Month-end close', present: true }).line).toBe('Showed you the scenario "Month-end close", presenting')
+    expect(show({ lens: 'memory', slide: 'next' }).line).toBe('Showed you the scenario in hand, through the lens "Memory and context"')
+    expect(show({ slide: 'sideways' }).line).toBe('Showed you the scenario in hand')
   })
 
   it('showing a scenario says the lens, the piece of work and what it picked (12.4)', () => {

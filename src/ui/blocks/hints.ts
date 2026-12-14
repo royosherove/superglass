@@ -2,7 +2,7 @@ import { currentDoc, dropPoint, snapPoint } from '../../commands/context'
 import { adviseFactory } from '../../factory/advice'
 import { readFactory } from '../../factory/engine'
 import type { InsertHints } from '../../model/block'
-import { footprintBounds, rotateLocal } from '../../model/geometry'
+import { footprintBounds } from '../../model/geometry'
 import type { Rect2 } from '../../model/geometry'
 import { layerElevation } from '../../model/layers'
 import { phaseOfNew } from '../../model/phases'
@@ -11,7 +11,7 @@ import { bridge, screenToPlane, stageOnPage } from '../../scene/bridge'
 import { BADGE_HEIGHT } from '../../scene/factory/badgePaint'
 import { BADGE_UNDER } from '../../scene/factory/badgeRules'
 import { textBoxesOf } from '../../scene/factory/stageText'
-import { nameRoom } from '../../scene/nodes/labelLayout'
+import { nameBox, nameOnStage } from '../../scene/nodes/labelLayout'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { stepsThatCannot } from '../wrap/commands'
@@ -23,12 +23,10 @@ function boxRound(points: readonly Vec2[]): Rect2 {
   return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) }
 }
 
-/** Where the name written under a shape lies in plan (`nameRoom`, turned with the shape); null where it has none there. */
+/** Where the name written under a shape lies in plan (`nameOnStage`); null where it has none there. */
 function nameInPlan(node: NodeItem): Rect2 | null {
-  const room = nameRoom(node)
-  if (!room) return null
-  const corners = [-room.halfWidth, room.halfWidth].flatMap((x) => [room.top, room.bottom].map((z) => rotateLocal(node, x, z)))
-  return boxRound(corners.map((corner) => ({ x: node.position.x + corner.x, z: node.position.z + corner.z })))
+  const name = nameOnStage(node)
+  return name ? nameBox(name) : null
 }
 
 /**

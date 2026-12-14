@@ -5,7 +5,7 @@ import type { Camera, Group, WebGLRenderer } from 'three'
 import { stagePicture, stationLook, useRun } from '../../factory'
 import type { Callout } from '../../factory'
 import { runHidden } from '../../factory/stage'
-import { footprintCorners, nodeBaseY, nodeStandingTopY, rotateLocal } from '../../model/geometry'
+import { footprintCorners, nodeBaseY, nodeStandingTopY } from '../../model/geometry'
 import { isLayerVisible } from '../../model/layers'
 import type { ArchDocument, Color, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -16,7 +16,7 @@ import type { FlowFade } from '../flow/flowFade'
 import { layerPacketFade } from '../flow/layerFade'
 import { drawnRoutes } from '../handles/carried'
 import { GHOST_THRESHOLD, layerPresence } from '../layerDive'
-import { captionBlock, footprintSouth } from '../nodes/labelLayout'
+import { nameOnStage } from '../nodes/labelLayout'
 import { pointUnderFloor } from '../stage/sheets/floorView'
 import { useGraphicsEpoch } from '../stageSurface'
 import { stageFrame } from './frame'
@@ -128,19 +128,12 @@ function pinOf(callout: Callout, doc: ArchDocument, root: Group, camera: Camera,
     let room = BARE_ROOM
     if (look.now && (look.now.working > 0 || look.now.inside > 0)) room = Math.max(WORK_ROOM, (badgeRise(node, look.now, plan) - (plan ? 4 : 0)) * unit)
     // Under the shape, for a plate that hangs there: its name where it lies there, and the line it wears under that.
-    const name = captionBlock(node)
-    if (name) {
-      const south = footprintSouth(node) + name.gap
-      for (const dx of [-name.width / 2, name.width / 2]) {
-        for (const dz of [south, south + name.depth]) {
-          const o = rotateLocal(node, dx, dz)
-          const seen = seenAt(anchor.set(node.position.x + o.x, base, node.position.z + o.z), root, camera, width, height)
-          if (!seen) continue
-          minX = Math.min(minX, seen.x)
-          maxX = Math.max(maxX, seen.x)
-          maxY = Math.max(maxY, seen.y)
-        }
-      }
+    for (const corner of nameOnStage(node)?.corners ?? []) {
+      const seen = seenAt(anchor.set(corner.x, base, corner.z), root, camera, width, height)
+      if (!seen) continue
+      minX = Math.min(minX, seen.x)
+      maxX = Math.max(maxX, seen.x)
+      maxY = Math.max(maxY, seen.y)
     }
     let under = 0
     if (look.badge) {

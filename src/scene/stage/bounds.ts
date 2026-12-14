@@ -2,11 +2,11 @@ import * as THREE from 'three'
 import { layoutHomeLoops, ringPoint, ringRun } from '../../geometry/homeLoopLayout'
 import type { LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { getRoutes } from '../../geometry/routing'
-import { boxAround, contentBounds, nodeBaseY, rotateLocal, sheetRect, unrotateLocal } from '../../model/geometry'
+import { boxAround, contentBounds, nodeBaseY, sheetRect, unrotateLocal } from '../../model/geometry'
 import type { Box3, Rect2 } from '../../model/geometry'
 import { layerElevation, visibleEdges, visibleNodes } from '../../model/layers'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
-import { captionBlock, footprintSouth } from '../nodes/labelLayout'
+import { nameOnStage } from '../nodes/labelLayout'
 import { nameTabsOnStage } from './sheets/nameTabs'
 
 /**
@@ -179,31 +179,23 @@ export function loopsBox(doc: ArchDocument, shown: ReadonlySet<ID> | null = null
 }
 
 /**
- * The names that lie under the given shapes (pictures, people: `captionBlock`), as one box on the planes those
- * shapes stand on, or null when none of them has its name underneath. A caption turns with its shape.
+ * The names that lie under the given shapes (pictures, people: `nameOnStage`), as one box on the planes those
+ * shapes stand on, or null when none of them has its name underneath.
  */
 export function captionsBox(doc: ArchDocument, nodes: readonly NodeItem[]): Box3 | null {
   const min = { x: Infinity, y: Infinity, z: Infinity }
   const max = { x: -Infinity, y: -Infinity, z: -Infinity }
   for (const node of nodes) {
-    const block = captionBlock(node)
-    if (!block) continue
-    const top = footprintSouth(node) + block.gap
-    const half = block.width / 2
+    const name = nameOnStage(node)
+    if (!name) continue
     const y = nodeBaseY(doc, node)
     min.y = Math.min(min.y, y)
     max.y = Math.max(max.y, y)
-    for (const [dx, dz] of [
-      [-half, top],
-      [half, top],
-      [half, top + block.depth],
-      [-half, top + block.depth],
-    ]) {
-      const corner = rotateLocal(node, dx, dz)
-      min.x = Math.min(min.x, node.position.x + corner.x)
-      max.x = Math.max(max.x, node.position.x + corner.x)
-      min.z = Math.min(min.z, node.position.z + corner.z)
-      max.z = Math.max(max.z, node.position.z + corner.z)
+    for (const corner of name.corners) {
+      min.x = Math.min(min.x, corner.x)
+      max.x = Math.max(max.x, corner.x)
+      min.z = Math.min(min.z, corner.z)
+      max.z = Math.max(max.z, corner.z)
     }
   }
   return Number.isFinite(min.x) ? { min, max } : null

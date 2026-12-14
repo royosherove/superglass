@@ -1722,14 +1722,16 @@ describe('a press on a piece of work of a run', () => {
       expect(ui().gesture).toBeNull()
     })
 
-    it('a zone is no home: with the key held its dot connects as before', () => {
+    it('with the key held a dot of a zone draws a loop out of the zone, as a dot of a shape does', () => {
       useDoc.getState().addNode({ id: 'zone', layerId: 'base', kind: 'zone', x: 0, z: -400, label: 'Edge' })
       scene = under((e) => dotPointerDown(e, 'zone', 'n'))
       fire('pointerdown', 0, -400, MOD)
-      expect(ui().gesture).toBe('connect')
-      expect(useVisuals.getState().homeLoopDraft).toBeNull()
+      expect(ui().gesture).toBe('homeLoop')
+      expect(useVisuals.getState().homeLoopDraft).toMatchObject({ homeId: 'zone' })
       escape()
       fire('pointerup', 0, -400, MOD)
+      expect(homeLoopsOf(doc())).toEqual([])
+      expect(ui().gesture).toBeNull()
     })
 
     it('a drag from a dot with the key held to another shape makes one loop and picks it; Escape in a drag makes none', () => {

@@ -1744,8 +1744,6 @@ function lostMemberFault(why: Exclude<LostMember, 'full'>): string {
       return 'it is not a shape in the same diagram'
     case 'zone':
       return 'it is a zone'
-    case 'otherLayer':
-      return "it is on another layer than the loop's home"
     case 'isHome':
       return "it is the loop's home"
     case 'isEnd':
@@ -2250,6 +2248,13 @@ function buildStep(report: Report, scenario: string, raw: Raw, id: ID, to: Point
   if (at?.ok) step.at = at.ref
   else if (at) r.warn(`"at" was ignored: ${at.why}.`)
   put(step, 'notes', r.optional('notes', words))
+  // The work starts again at the shape the step leaves: `true` alone says so, and only a step of one hop in the main diagram.
+  const again = r.peek('startsAgain')
+  if (again === true && hops.length === 0) r.warn('"startsAgain" was ignored: the step travels no connector. Put it on the step that leaves the shape.')
+  else if (again === true && hops.length > 1) r.warn(`"startsAgain" was ignored: the step travels ${hops.length} connectors, and the work starts again on a step that travels one. Make it a step of its own.`)
+  else if (again === true && hops.some((hop) => hop.diagram !== undefined)) r.warn('"startsAgain" was ignored: the step is inside the diagram of a shape, and the work starts again only at a shape of the main diagram.')
+  else if (again === true) step.startsAgain = true
+  else if (again !== undefined && again !== false) r.warn(`"startsAgain" was ${describe(again)}, not true; ignored.`)
   // The shapes that come onto the stage with the step: one that is not there is dropped, the list stays (an
   // empty one too: it says "this step brings nothing", which is not the same as saying nothing).
   const written = r.peek('shows')
@@ -3967,7 +3972,7 @@ const WHAT_IF_KEYS = keysOf<WhatIf>()(['id', 'name', 'about', 'play', 'by', 'cha
 const CLOCK_KEYS = keysOf<ScenarioClock>()(['day', 'hour', 'lasts', 'seed'])
 const NODE_REF_KEYS = keysOf<NodeRef>()(['node', 'diagram'])
 const START_KEYS = keysOf<ScenarioStart>()(['at', 'when', 'count', 'kind', 'label'])
-const STEP_KEYS = keysOf<ScenarioStep>()(['id', 'title', 'say', 'notes', 'at', 'hops', 'shows', 'shot'])
+const STEP_KEYS = keysOf<ScenarioStep>()(['id', 'title', 'say', 'notes', 'at', 'hops', 'startsAgain', 'shows', 'shot'])
 const HOP_KEYS = keysOf<StepHop>()(['edge', 'diagram', 'back', 'label'])
 export const MOVIE_KEYS = keysOf<Movie>()(['id', 'name', 'plays', 'mode', 'angle', 'shape', 'opening', 'ending', 'captions', 'marks'])
 export const PLAYS_STORY_KEYS = keysOf<PlaysStory>()(['story', 'steps'])

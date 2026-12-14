@@ -71,7 +71,7 @@ async function listFromClient(): Promise<void> {
 }
 
 describe('the list of shapes that "Add a loop" opens from one shape', () => {
-  it('the list for a loop holds every other shape; one that a loop already runs to from here cannot be chosen and says why', async () => {
+  it('the list for a loop holds every other shape and zone; one that a loop already runs to from here cannot be chosen and says why', async () => {
     addHomeLoopBetween('a', 'c')
     useDoc.getState().addNode(createNode({ id: 'z', layerId: 'base', kind: 'zone', x: 0, z: 240, label: 'Edge' }))
     await listFromClient()
@@ -80,12 +80,9 @@ describe('the list of shapes that "Add a loop" opens from one shape', () => {
     expect(document.querySelector('.connect-to__keys')?.textContent).toContain('Add')
     const what = asked('loopTo', doc(), doc().nodes.a)!
     expect(what.listing.index.items.map((item) => item.id).sort()).toEqual(['b', 'c', 'm', 'z'])
-    expect([...what.listing.barred].map(([id, barred]) => [id, barred.row]).sort()).toEqual([
-      ['c', 'Has a loop from here already'],
-      ['z', 'A zone cannot have a loop'],
-    ])
+    expect([...what.listing.barred].map(([id, barred]) => [id, barred.row])).toEqual([['c', 'Has a loop from here already']])
     expect(rows().find((row) => row?.startsWith('Store'))).toContain('Has a loop from here already')
-    expect(rows().find((row) => row?.startsWith('Edge'))).toContain('A zone cannot have a loop')
+    expect(rows().find((row) => row?.startsWith('Edge'))).not.toContain('loop')
     // The very name of a taken end chooses nothing, and the line under the field says why.
     type('store')
     key('Enter')

@@ -1,9 +1,8 @@
 import { outlineExit, standingOutline } from '../../geometry/outline'
-import { facedOnStage } from '../../geometry/stageSides'
-import { footprintBounds, rectsIntersect, rotateLocal } from '../../model/geometry'
+import { footprintBounds, rectsIntersect } from '../../model/geometry'
 import type { Rect2 } from '../../model/geometry'
 import type { NodeItem, Vec2 } from '../../model/types'
-import { nameRoom } from '../nodes/labelLayout'
+import { nameOnStage, outOfName } from '../nodes/labelLayout'
 import { outlineOf } from './footprint'
 
 /**
@@ -104,10 +103,10 @@ function facingAt(outline: readonly Vec2[], at: Vec2, out: Vec2): Vec2 {
  * parallelogram, a lobe of a cloud, the outline around a piece of artwork), so a dot never floats away from a
  * shape that is not a rectangle.
  *
- * A shape with its name underneath is the exception on its south side: there the spot is just below the name,
+ * A shape with its name underneath is the exception on the south side of the stage: there the spot is just below the name,
  * which is where a connector that leaves southward starts (geometry/routing.ts keeps the name clear). A dot on
  * the outline would sit on the name, and a click meant for the name would add a shape instead of selecting.
- * The name still turns with a rotated shape, so there the exception is the side its own south has come to face.
+ * The exception is the side of the stage under which the name lies (`nameOnStage`).
  */
 export function sideAnchor(node: NodeItem, side: DotSide): SideAnchor {
   const out = OUTWARD[side]
@@ -115,15 +114,8 @@ export function sideAnchor(node: NodeItem, side: DotSide): SideAnchor {
   const own = outlineOf(node)
   const standing = standingOutline(node, own)
   const exit = outlineExit(standing, out.x, out.z)
-  const room = side === facedOnStage(node, 's') ? nameRoom(node) : null
-  if (room !== null) {
-    // The name lies under the shape's own south side: of a shape that is not rotated, the side that was just asked.
-    const south = standing === own ? exit : outlineExit(own, 0, 1)
-    if (room.bottom > south.z) {
-      const under = rotateLocal(node, south.x, room.bottom)
-      return { point: { x: node.position.x + under.x, z: node.position.z + under.z }, normal, faces: rotateLocal(node, 0, 1), belowName: true, standOff: 1 }
-    }
-  }
+  const name = nameOnStage(node)
+  if (name?.side === side && name.bottom > exit.z) return { point: outOfName(name, exit.x, name.bottom), normal, faces: normal, belowName: true, standOff: 1 }
   // A shape that is not rotated keeps its dots where they always stood, on a diamond's tip too.
   const faces = standing === own ? normal : facingAt(standing, exit, out)
   const standOff = Math.min(MOST_STAND_OFF, 1 / Math.max(faces.x * out.x + faces.z * out.z, 1e-9))

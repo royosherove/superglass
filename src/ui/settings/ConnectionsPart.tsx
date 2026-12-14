@@ -5,7 +5,7 @@ import { linesLeft } from '../agent/linesLeft'
 import { agentPick, PICK_WORDS, settingPick } from '../agent/picks'
 import { canAnswer, effortInUse, harnessInUse, modelInUse } from '../agent/store'
 import type { AgentState } from '../agent/store'
-import { answeredBy, cannotAnswerWords } from '../agent/words'
+import { answeredBy, cannotAnswerWords, WAITING_SAYS } from '../agent/words'
 import { Button, Field, Select } from '../kit'
 import { CopyLine } from '../kit/CopyLine'
 import { CONNECTIONS_PART_ID, CONNECTIONS_TITLE, CONNECTIONS_WHOSE, copyLineName, LOOK, LOOK_AGAIN, LOOKING, LOOKING_FOR_AGENTS, NO_AGENT_LISTED, NO_LIST, NO_SERVER_HERE, RUN_THESE } from './connectionsWords'
@@ -19,6 +19,7 @@ function foundSays(state: Pick<AgentState, 'service' | 'harnesses' | 'harnessCho
   if (state.service === 'unknown') return null
   if (state.service === 'checking') return LOOKING_FOR_AGENTS
   if (state.service === 'absent') return NO_SERVER_HERE
+  if (state.service === 'unanswered') return WAITING_SAYS
   if (state.service !== 'ready') return NO_LIST
   const inUse = harnessInUse(state)
   if (inUse === null) return NO_AGENT_LISTED

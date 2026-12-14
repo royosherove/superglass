@@ -1,8 +1,8 @@
 import type { RoutedEdge } from '../../geometry/routeTypes'
-import { footprintCorners, nodeBaseY, nodeStandingTopY, rotateLocal } from '../../model/geometry'
+import { footprintCorners, nodeBaseY, nodeStandingTopY } from '../../model/geometry'
 import { isLayerVisible } from '../../model/layers'
 import type { ArchDocument, ID, NodeItem, Vec3 } from '../../model/types'
-import { nameRoom } from '../../scene/nodes/labelLayout'
+import { nameOnStage } from '../../scene/nodes/labelLayout'
 
 /**
  * Where the selection is, for the floating toolbar: a handful of world points whose projection
@@ -86,24 +86,11 @@ function shapeBoxCorners(doc: ArchDocument, node: NodeItem): Vec3[] {
 /**
  * The corners of the name lying under a shape (the caption of a picture, a person, an image), on the sheet the
  * shape stands on; null when its name is not under it or it has none. This is the room the scene draws the name
- * in (`nameRoom`): centred under the shape, turning with the shape. A name that cannot be measured has no room,
- * and the bar then keeps off the shape alone.
+ * in (`nameOnStage`). A name that cannot be measured has no room, and the bar then keeps off the shape alone.
  */
 function captionCorners(doc: ArchDocument, node: NodeItem): Vec3[] | null {
-  const room = nameRoom(node)
-  if (!room) return null
   const y = nodeBaseY(doc, node)
-  const corners: Vec3[] = []
-  for (const [x, z] of [
-    [-room.halfWidth, room.top],
-    [room.halfWidth, room.top],
-    [room.halfWidth, room.bottom],
-    [-room.halfWidth, room.bottom],
-  ]) {
-    const turned = rotateLocal(node, x, z)
-    corners.push({ x: node.position.x + turned.x, y, z: node.position.z + turned.z })
-  }
-  return corners
+  return nameOnStage(node)?.corners.map((corner) => ({ x: corner.x, y, z: corner.z })) ?? null
 }
 
 /** Past this many connectors the bar no longer looks for a free spot between their shapes: it goes above the lot. */

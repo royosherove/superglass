@@ -8,8 +8,11 @@ import { NAME } from '../../name.mjs'
 /** The one command that starts the local server and opens the app from it. */
 export const SERVE_COMMAND = `${NAME.npx} start`
 
-/** What the tab says where no server is behind the page; "Set up the agent" says it too. The command line's words: one place. */
-export { NO_SERVER } from '../../api/connect'
+/**
+ * What the tab says where no server is behind the page; "Set up the agent" says it too. The command line's words:
+ * one place. And what it says where a server is expected and the page stopped waiting for its answer.
+ */
+export { NO_SERVER, WAITING_FOR_SERVER, WAITING_SAYS, waitingHint } from '../../api/connect'
 
 /** Things to ask when the chat is empty. Choosing one puts it in the message box. */
 export const SUGGESTIONS = [

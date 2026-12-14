@@ -64,6 +64,7 @@ import { factoryReport, FactoryRequestError, readRunRequest, scenarioBeats, scen
 import { runScenario } from '../testing/workedRun'
 import { describeFactory, describeRun, describeScenario, factoryProblems, stripWords, workAsked } from './factoryText'
 import type { DescribeRunOptions } from './factoryText'
+import { STARTS_AGAIN_FOR_AGENT } from './stepWords'
 import { applyOps, createFromOps } from './ops'
 import { describeDocument } from './outline'
 import { workToFollow } from './view'
@@ -565,7 +566,8 @@ describe('describeScenario (12.2, second row)', () => {
     expect(problems.length).toBeGreaterThan(0)
     const cannot = adviseFactory(doc, readFactory(doc), busy).filter((finding) => 'scenario' in finding.at)
     expect(problems).toEqual(cannot.map((finding) => finding.say))
-    expect(text).toContain(`  Cannot happen on the drawing as it is:\n    - ${cannot[0].say}\n      Fixes: ${fixNames(cannot[0].fixes)}\n`)
+    // The step starts where the work is not, at a shape that can start work: an agent reads the field that starts it again there.
+    expect(text).toContain(`  Cannot happen on the drawing as it is:\n    - ${cannot[0].say} ${STARTS_AGAIN_FOR_AGENT}\n      Fixes: ${fixNames(cannot[0].fixes)}\n`)
     // Its own change in words, as the card says a change (`describeChange`), with the sentence it was given.
     expect(busy.changes).toHaveLength(1)
     expect(text).toContain(`  Changes (what is different from the drawing):\n    - ${describeChange(busy.changes[0], readFactory(doc))} (Six reviewers)\n`)
@@ -1270,7 +1272,8 @@ describe('the factory as data, and a run on request', () => {
     const report = runScenario(doc, { scenario: 'Jump' })
     expect(cannot.map((finding) => finding.say)).toEqual(['Step 2 starts at Reviewer, but the work is at Coding agent then.'])
     expect(report.problems).toEqual(['Step 2 starts at "Reviewer", but the work is at "Coding agent" then.'])
-    expect(report.text).toContain(`\nAbout the scenario:\n  - ${report.problems[0]}\n    Fixes: ${fixNames(cannot[0].fixes)}\n`)
+    // A fix that names a shape names it as this text names every shape: in quotation marks.
+    expect(report.text).toContain(`\nAbout the scenario:\n  - ${report.problems[0]}\n    Fixes: "Open the step in Story" · "Start the work again at \\"Reviewer\\"" · "Remove the step"\n`)
     // It stands after the run's own text, which still begins with the strip's headline and ends by saying it is simulated.
     const lines = said(report.text)
     expect(lines[0]).toBe(report.headline)

@@ -6,7 +6,7 @@ import { insertSteps, removeSteps } from '../factory/story/path'
 import { nameNow } from '../factory/words/callWaits'
 import type { ArchDocument, ID, Scenario, ScenarioStep, WhatIf } from '../model/types'
 import { FACTORY_LIMITS } from '../model/validate'
-import { describeScenario } from './factoryText'
+import { describeScenario, leftBy } from './factoryText'
 import { didYouMean, insideCurlyMarks, isRecord, LONGEST_SHOWN, show, showLines } from './fields'
 import type { Fail, Fields } from './fields'
 
@@ -226,7 +226,41 @@ const KEPT_WORDS: Array<[key: keyof ScenarioStep, words: string]> = [
   ['notes', 'notes'],
   ['shot', 'camera'],
   ['shows', 'shown shapes'],
+  ['startsAgain', 'start of the work again'],
 ]
+
+/** A step that neither says nor said that the work starts again is told as before that field was: nothing is named that it never had. */
+const keptWords = (was: ScenarioStep, now: ScenarioStep): typeof KEPT_WORDS => KEPT_WORDS.filter(([key]) => key !== 'startsAgain' || was.startsAgain === true || now.startsAgain === true)
+
+/**
+ * Why a step may not say that the work starts again, or null: a caption travels nothing, the work starts again
+ * at one shape and leaves it by one connector, and it starts again only at a shape of the main diagram.
+ */
+export function startsAgainRefused(step: Pick<ScenarioStep, 'hops' | 'startsAgain'>, field: string): string | null {
+  if (!step.startsAgain) return null
+  if (step.hops.length === 0) return `"${field}" says "startsAgain" and travels no connector, so nothing starts: put "startsAgain" on the step that leaves the shape.`
+  if (step.hops.length > 1)
+    return `"${field}" says "startsAgain" on a step of ${step.hops.length} hops, and the work starts again at one shape and leaves it by one connector: make it a step of its own, with the one connector that leaves the shape where the work starts again.`
+  if (step.hops.some((hop) => hop.diagram !== undefined)) return `"${field}" says "startsAgain" on a step inside the diagram of a shape: the work starts again only at a shape of the main diagram.`
+  return null
+}
+
+/** The steps of a story that say that the work starts again, each with the shape it leaves as the outline names it, by the step's id. */
+export function startsAgainOf(doc: ArchDocument, steps: readonly ScenarioStep[]): Map<ID, string> {
+  return new Map(steps.flatMap((step) => (step.startsAgain ? [[step.id, leftBy(doc, step) ?? 'a connector that is not in the diagram'] as const] : [])))
+}
+
+/** How many such steps the answer of an operation names; the rest are counted. */
+const MOST_NAMED = 6
+
+/** For the answer of an operation: where the work starts again now and did not before (`was`: `startsAgainOf` before the operation). */
+export function startsAgainSaid(doc: ArchDocument, steps: readonly ScenarioStep[], was: ReadonlyMap<ID, string>): string {
+  const now = startsAgainOf(doc, steps)
+  const laid = steps.flatMap((step, index) => (now.has(step.id) && was.get(step.id) !== now.get(step.id) ? [`at ${now.get(step.id)} (step ${index + 1})`] : []))
+  if (laid.length === 0) return ''
+  const more = laid.length - MOST_NAMED
+  return `The work starts again ${listed(laid.slice(0, MOST_NAMED))}${more > 0 ? `, and at ${more} more ${more === 1 ? 'step' : 'steps'}` : ''}.`
+}
 
 const wrote = (fields: Record<string, unknown>, key: string): boolean => Object.hasOwn(fields, key) && fields[key] !== undefined
 
@@ -265,10 +299,10 @@ function changedWords(was: ScenarioStep, now: ScenarioStep, fields: Record<strin
   const given = new Set(Object.keys(fields).map(storedKey))
   const parts: string[] = []
   if (given.has('say')) parts.push(now.say.trim() ? `now says: ${quoted(now.say)}` : 'has no caption now')
-  const replaced = KEPT_WORDS.filter(([key]) => given.has(key)).map(([, words]) => words)
+  const replaced = keptWords(was, now).filter(([key]) => given.has(key)).map(([, words]) => words)
   if (replaced.length > 0) parts.push(`has its ${listed(replaced)} as given`)
   if (given.has('id') && was.id !== now.id) parts.push(`was ${was.id} before`)
-  const kept = KEPT_WORDS.filter(([key]) => !given.has(key)).map(([, words]) => words)
+  const kept = keptWords(was, now).filter(([key]) => !given.has(key)).map(([, words]) => words)
   const said = sentence(parts.length > 0 ? `${called(place)} ${listed(parts)}.` : `${called(place)} is as it was: the fields given change nothing of it.`)
   return kept.length > 0 ? `${said} Its ${listed(kept)} are unchanged.` : said
 }
@@ -365,6 +399,9 @@ function changeOne(story: Scenario, { step, fields, after }: NonNullable<Named['
   const without = removeSteps(story, [step.id])
   const to = after === undefined ? from : indexAfter(without.steps, after, 'setStep.after', fail)
   const now = Object.keys(fields).length > 0 ? withFields(step, fields, to + 1, readStep) : step
+  // Held only where this operation says the field or the connectors: a step that a file brought stays one that can be reworded.
+  const refused = ['startsAgain', 'hop', 'hops'].some((key) => Object.hasOwn(fields, key)) ? startsAgainRefused(now, 'setStep') : null
+  if (refused) fail(refused)
   if (now.id !== step.id && without.steps.some((one) => one.id === now.id)) fail(`"setStep.id" ${show(now.id)} is the id of another step of this scenario: step ids are unique within a scenario.`)
   return { story: insertSteps(without, to - 1, [now]), changed: { was: step, now, from, to } }
 }
@@ -374,6 +411,8 @@ function addOne(story: Scenario, was: readonly ScenarioStep[], { step, after }: 
   const at = indexAfter(story.steps, after, 'addStep.after', fail)
   if (story.steps.length >= FACTORY_LIMITS.steps) fail(`"addStep" would bring this scenario to ${story.steps.length + 1} steps; a scenario takes ${FACTORY_LIMITS.steps} at most. Tell a longer story as several scenarios.`)
   const read = readStep(step, 'addStep', at + 1)
+  const refused = startsAgainRefused(read, 'addStep')
+  if (refused) fail(refused)
   // Never the id of a step this same operation took away: an agent that holds an id must not find another step under it.
   const id = isRecord(step) && wrote(step, 'id') ? read.id : freshId([...was, ...story.steps])
   if (story.steps.some((one) => one.id === id)) fail(`"addStep.id" ${show(id)} is the id of a step of this scenario: step ids are unique within a scenario. Leave "id" out to get a fresh one, or change that step with "setStep".`)

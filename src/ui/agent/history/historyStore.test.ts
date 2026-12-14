@@ -80,6 +80,14 @@ describe('what stands in the list’s place', () => {
     expect(fake.lists).toBe(0)
   })
 
+  it('says that it waits where the page stopped waiting for the server, never that the server stopped, and asks for no list', async () => {
+    const { history, fake, said } = fresh()
+    fake.silent = true
+    await history.open()
+    expect(said()).toEqual({ at: 'none', says: 'Waiting for Superglass.' })
+    expect(fake.lists).toBe(0)
+  })
+
   it('says that a server keeps no chats: one that does not say that it does, one with no agent chat, one with no list', async () => {
     const KEEPS_NONE = { at: 'none', says: 'This server does not keep chats: it is older than this page. Stop the server and start it again.' }
     const older = fresh(THREE, false)

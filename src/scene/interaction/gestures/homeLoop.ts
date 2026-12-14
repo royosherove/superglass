@@ -19,7 +19,7 @@ import type { Gesture } from '../gesture'
 import { pickNode } from '../pick'
 import { dragThreshold, planePoint, rayAt, travelled } from '../pointer'
 import type { PointerSample, PressInfo } from '../pointer'
-import { nodeReacts } from '../reach'
+import { takesEndFrom } from '../takesEnd'
 import { useVisuals } from '../visuals'
 import type { HomeLoopDraftShown } from '../visuals'
 
@@ -46,19 +46,22 @@ function readOf(doc: ArchDocument, home: NodeItem, kept: Read | null): Read {
 }
 
 /**
- * Drawing a loop out of a shape: a drag from one of its connection dots with Mod held at the press, to another
- * shape or to empty space. The press decides: the drag stays a loop when the key is let go. The controller starts
- * it in both views, and never on a zone.
+ * Drawing a loop out of a shape or a zone: a drag from one of its connection dots with Mod held at the press, to
+ * another shape, to a zone or to empty space. The press decides: the drag stays a loop when the key is let go. The
+ * controller starts it in both views.
  *
  * While it is dragged a ghost of the loop runs from the shape to the pointer (`useVisuals.homeLoopDraft`, drawn
  * by view/HomeLoopDraft.tsx). Over a shape that can be its end (`homeLoopByHand`) the ghost is the loop as the
  * view will draw it (`drawLoop`: flat, or in the 3D view with one trip as an arch) and the shape wears the
  * ring; over empty space it lies on the floor in both views and runs to the middle of the shape that a release adds
  * there, whose outline is shown in the colour of the ghost (`copyADropAdds`). A release on the shape makes the loop and picks it, as "Add a loop" does
- * (`addHomeLoopBetween`): one undo step. The end is a shape that takes a press and is no zone; anything else under
- * the pointer is empty space, and a release there adds a shape like the first at that place with the loop to it
- * (`addCopyWithLoop`): one undo step too. A release makes nothing back on the shape it left, and on a shape that
- * has this loop already, that lies on the first, or where the loop would overlap another. Over no shape, where
+ * (`addHomeLoopBetween`): one undo step. The end is what takes the end of a connector pulled out of the same dot
+ * (`takesEndFrom`): a shape that takes a press, else the zone whose frame, title or empty ground the pointer is
+ * on, of zones that lie in each other the innermost. A zone that the first shape stands in is looked through.
+ * Anything else under the pointer is empty space, and a release there adds a shape like the first at that place
+ * with the loop to it (`addCopyWithLoop`): one undo step too. A release makes nothing back on the shape it left,
+ * and on a shape that has this loop already, that lies on the first, that stands in the zone the loop is drawn
+ * out of, or where the loop would overlap another. Over no shape, where
  * the pointer meets no floor of the home's layer (in the 3D view the layer is seen edge-on, or the pointer is above
  * its horizon), a release makes nothing and says why, as a connector let go there does (`sayNoSpot`).
  * Nothing is written before the release, and the loops that are drawn stay as they lie until then.
@@ -93,7 +96,7 @@ export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; si
     // Not dragged yet, or the shape is gone meanwhile: nothing is drawn.
     if (!home || !dragging) return show(null, null)
     const ray = rayAt(p.clientX, p.clientY)
-    const under = ray ? pickNode(doc, ray, (node) => node.kind !== 'zone' && nodeReacts(doc, node)) : null
+    const under = ray ? pickNode(doc, ray, takesEndFrom(doc, home.id)) : null
     onHome = under?.id === home.id
     if (onHome) return show(null, null)
 

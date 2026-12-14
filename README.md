@@ -100,8 +100,9 @@ text. `export` takes the format from the file extension.
 ## Use it from an AI agent (MCP)
 
 Superglass is agent-native: an agent drives it by the command line, the MCP server or the skill. Install
-Superglass globally or link it first, as above. At a terminal, `superglass start` offers to install the skill
-for the agent it finds on your computer. To do it yourself, in any folder:
+Superglass globally or link it first, as above. At a terminal, `superglass start` lists the agents it finds
+on your computer with what it can set up for each, the skill and the tools (MCP): type `y`, or the numbers you
+want. To do it yourself, in any folder:
 
 ```bash
 superglass mcp --config
@@ -115,12 +116,12 @@ MCP server keeps its diagrams in `./diagrams`, in the folder where your MCP clie
 ## Security
 
 Superglass listens on `127.0.0.1:4317`. Only your own computer can reach it. There is no password, so do not
-open that port to a network. Superglass sends no telemetry. When you run `superglass update --check`, it asks
-npm's registry, `registry.npmjs.org`, which version of Superglass is the latest. Nothing is installed. To switch
-that off, set `SUPERGLASS_NO_UPDATE_CHECK=1`. A copy installed with npm also asks by itself, about a minute
-after the server starts and then at most once a day: the same variable, or `--no-update-check` on
-`superglass start`, switches that off. [SECURITY.md](SECURITY.md) lists what it writes, which programs it
-starts and how to report a security problem.
+open that port to a network. Superglass sends no telemetry. When you run `superglass update --check` or
+`superglass update --dry-run`, it asks npm's registry, `registry.npmjs.org`, which version of Superglass is the
+latest. Nothing is installed. To switch that off, set `SUPERGLASS_NO_UPDATE_CHECK=1`. A copy installed with npm
+also asks by itself, about a minute after the server starts and then at most once a day: the same variable, or
+`--no-update-check` on `superglass start`, switches that off. [SECURITY.md](SECURITY.md) lists what it writes,
+which programs it starts and how to report a security problem.
 
 ## Documentation
 

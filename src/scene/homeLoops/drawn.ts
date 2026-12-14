@@ -2,7 +2,7 @@ import { archAt, archHops, archMiddle, archPoints, archSpan, pointsOver } from '
 import type { ArchHeights, ArchSpan, LoopHop, LoopTrip, PassedHeights } from '../../geometry/homeLoopArch'
 import { risenAt } from '../../geometry/homeLoopRise'
 import type { RisingWayBack } from '../../geometry/homeLoopRise'
-import { ringPoint, ringRun, shownSpans } from '../../geometry/homeLoopLayout'
+import { ringPoint, ringRun, shownSpans, stretchesBetween } from '../../geometry/homeLoopLayout'
 import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { mix } from '../../model/colors'
 import type { Color, NodeItem, Vec2, Vec3 } from '../../model/types'
@@ -528,13 +528,28 @@ function headIntoEnd(laid: LaidHomeLoop, floor: readonly HomeLoopSpan[], y: numb
 }
 
 /**
- * Between two layers, the upright piece from where the line on the floor meets the end (`reaches`) to the height
- * of the base of the end: it says which shape the loop reaches. None on one layer, and none where nothing of the
- * loop is drawn on the floor.
+ * The upright piece from where the line on the floor meets a shape of another layer than its own (`reaches`) to
+ * the height of the base of that shape: it says which shape the loop reaches. None where nothing of the loop is
+ * drawn on the floor there.
  */
-function uprightToEnd(home: NodeItem, end: NodeItem, reaches: Vec3 | undefined, endBase: number): Vec3[] {
-  if (!reaches || home.layerId === end.layerId) return []
-  return [reaches, { x: reaches.x, y: endBase, z: reaches.z }]
+const uprightTo = (reaches: Vec3 | undefined, base: number): Vec3[] => (reaches ? [reaches, { x: reaches.x, y: base, z: reaches.z }] : [])
+
+/**
+ * The upright pieces at the shapes that the trip on the floor passes and that stand on another layer than the
+ * home of the loop: one at each place where the dashed line (`lies`, at height `y`) is cut at the outline of
+ * such a shape, as at an end on another layer. None where the line is not cut there: it ends under a name.
+ * `out`: the trip out stands, so the trip back lies.
+ */
+function uprightsToPassed(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, lies: readonly HomeLoopSpan[], y: number, out: boolean, passed: PassedHeights | undefined): Vec3[] {
+  const shapes = out ? laid.bend?.back : laid.bend?.out
+  if (!passed || !shapes || shapes.length === 0) return []
+  const feet = out ? passed.back : passed.out
+  const baseOf = (shape: NodeItem): number | undefined => {
+    const foot = feet[shapes.indexOf(shape)]
+    return foot && foot.on.floor !== passed.home.floor ? foot.base : undefined
+  }
+  const cutAt = (side: 'from' | 'to', a: number, base: number | undefined): Vec3[] => (base !== undefined && lies.some((span) => span[side] === a) ? uprightTo(onPlane(laid, a, y), base) : [])
+  return stretchesBetween(laid, home, end, !out).flatMap(({ from, to, leaves, lands }) => [...cutAt('from', from, baseOf(leaves)), ...cutAt('to', to, baseOf(lands))])
 }
 
 /**
@@ -544,8 +559,9 @@ function uprightToEnd(home: NodeItem, end: NodeItem, reaches: Vec3 | undefined, 
  * the way back from its end to its home. Beside the arch lies its shadow on the floor, in the colour of the loop
  * mixed toward the background: the arch laid on its side. A loop that stands so is its arch and that line alone:
  * the line is the other trip where the flat view draws it, dashed, with an arrowhead at its end.
- * Where its two shapes stand on one layer nothing else is drawn of it; between two layers one upright piece
- * stands from where the dashed line meets the end to the height of the base of the end. An arch that winds round
+ * Where its shapes stand on one layer nothing else is drawn of it; between two layers one upright piece
+ * stands from where the dashed line meets the end to the height of the base of the end, and at a shape of
+ * another layer that the dashed line passes one stands at each side of it (`uprightsToPassed`). An arch that winds round
  * a pair that stand over each other keeps the other trip as the flat view draws it and has the trip that stands
  * as its shadow, under it, with one upright piece from its middle down to the floor; a loop whose arch never
  * comes out from under its shapes has no arch and keeps the other trip.
@@ -580,7 +596,12 @@ export function archedHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem
     shown: [...spans.wayOut, ...spans.wayBack],
     height: y,
     shadow: {
-      pieces: [...dashed, ...(middle ? [middle, { x: middle.x, y, z: middle.z }] : []), ...uprightToEnd(home, end, atEnd, heights.endBase)],
+      pieces: [
+        ...dashed,
+        ...(middle ? [middle, { x: middle.x, y, z: middle.z }] : []),
+        ...(home.layerId === end.layerId ? [] : uprightTo(atEnd, heights.endBase)),
+        ...uprightsToPassed(laid, home, end, lies, y, out, passed),
+      ],
       color: mix(tint, background, HOME_LOOP_SHADOW.toBackground),
     },
     ...(outside && { arch: { outside, heights, floor, ...(hopping && { hops }) } }),

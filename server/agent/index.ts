@@ -41,6 +41,7 @@ import { complaintOf, scrubbedParser } from './scrub'
 import { createSetup } from './setup'
 import { changeForTurn, keepStyle, MOST_STYLE_BODY, putBack, readStyle, styleAnswer, styleAsked, styleSaid, suggestedAsked, toolRefused } from './style'
 import type { StyleAsk, StyleDeed } from './style'
+import { NOT_IN_THIS_DRAWING, presentRefused } from './presentHold'
 import { chooseWeb, NO_WEB, webGiven } from './web'
 import type { WebGiven } from './web'
 
@@ -122,6 +123,8 @@ export interface AgentService {
   handle: (req: IncomingMessage, res: ServerResponse, parts: string[], query: URLSearchParams) => Promise<void>
   /** Every chat about a diagram whose agent is at work now. A chat about a tutorial is left out. */
   atWork: () => AtWork[]
+  /** Why the agent of this chat may not start a presentation in this diagram now (./presentHold.ts), in a sentence for the agent; null when it may. */
+  presentRefused: (chatId: string, diagram: string) => string | null
   /** Stops every agent that is running. Called when the server closes. */
   close: () => Promise<void>
 }
@@ -1322,6 +1325,13 @@ export function createAgentService(context: AgentContext): AgentService {
 
   return {
     atWork,
+    // Held to the running turn of that chat about that diagram, as the style guide's tool is (`setStyleNow`).
+    presentRefused(chatId, diagram) {
+      const chat = chats.get(chatId)
+      const turn = chat !== undefined && chat.diagram !== null ? chat.running : null
+      if (turn && chat?.diagram !== diagram) return NOT_IN_THIS_DRAWING
+      return presentRefused(turn?.message ?? null, turn?.suggested)
+    },
     async handle(req, res, parts, query) {
       const method = req.method ?? 'GET'
       const allow = (...methods: string[]): void => {

@@ -1,6 +1,6 @@
 import { entryForms, mcpEntry } from '../../src/api/connect'
 import { variableValue } from '../../src/api/variables.mjs'
-import { NAME, TECH } from '../../src/name.mjs'
+import { NAME } from '../../src/name.mjs'
 import { defaultServerUrl } from '../client'
 import { plural } from '../format'
 import { NO_HOME, startedIn } from '../io'
@@ -8,8 +8,6 @@ import { A_FILE_IS_MISSING, chromiumLine, commandLine, installedAs, PICTURES_IN_
 import type { Left } from '../mcpFile'
 import { pathSaid } from '../pathSaid'
 import { cliScript } from '../paths'
-import { SKILL_NAME } from '../skillFiles'
-import type { SkillThere } from '../skillFiles'
 import { quoted } from './shellWord'
 
 /**
@@ -121,6 +119,9 @@ export const doctorWords = {
   writableNotSeen: `Whether the workspace can be written ${NOT_SEEN}`,
   writableUnknown: `Whether the workspace can be written: ${UNTIL_A_SERVER}`,
 
+  /** How many browser tabs have a diagram of the workspace open now. */
+  openTabs: (tabs: number): string => `Open tabs: ${tabs}`,
+
   tools: "The agent's tools (the MCP server) are here",
   noTools: `The agent's tools (the MCP server) are not built, so no agent can draw. ${MAKE_WHOLE}`,
   toolsNotSeen: `The agent's tools (the MCP server): ${NOT_SEEN}`,
@@ -180,9 +181,6 @@ export const commandOf = {
 const SKILL = `${NAME.display} skill`
 /** The command of the app that says how an agent is given the tools. */
 const toolsLater = (id: string): string => `For its tools (MCP): ${commandOf.tools(id)}`
-/** How every question of the command line ends: only y and Enter is a yes. */
-const Y_AND_ENTER = 'Type y and Enter (anything else: nothing is written).'
-const OWN_FILE_STAYS = 'A file of your own there stays, and nothing is deleted.'
 /** The command of Claude Code that adds this installation's MCP server for every folder: `start` writes and reads nothing of Claude Code's configuration. */
 const CLAUDE_ADDS = entryForms(mcpEntry(cliScript()), 'user').claude
 /** Why the file of an agent's MCP servers is left as it is. */
@@ -193,44 +191,53 @@ const LEFT: Record<Left, string> = {
   readOnly: 'it is read-only',
 }
 
+const entryAdded = (file: string): string => `Added the entry to ${pathSaid(file)}`
+
+/** A thing of the list that was not set up, for the line that says how it is set up later: the number that the list gave it, the id of its agent, and for a skill whether one is there that is not of this version. */
+export interface NotSetUp {
+  number: string
+  id: string
+  part: 'skill' | 'tools'
+  update: boolean
+}
+
+/** What follows the head of a line on things that were not set up: that `start` does not offer them again, where that is so (`kept`), and the command of each for later. One thing alone is `it`; several go by their numbers. */
+function later(things: readonly NotSetUp[], kept: boolean, all: string): string {
+  const one = things.length === 1
+  const each = things.map(({ number, id, part, update }) => {
+    const which = one ? 'it' : number
+    return part === 'skill' ? `To ${update ? 'update' : 'install'} ${which} later: ${commandOf.skill(id, update)}` : `To see how to add ${which} later: ${commandOf.tools(id)}`
+  })
+  return [...(kept ? [`Start does not offer ${one ? 'it' : all} again`] : []), ...each].join('. ')
+}
+
 /**
- * What `start` says under its own lines of the skill for ONE agent that the server found, and of the tools for
- * each agent whose file of MCP servers lacks the entry. `agent` is the app's own name for it, `id` its id in
- * the server's list; `update`: the skill is there and is not the one of this version; `file`: the agent's file
- * of MCP servers.
+ * What `start` says under its own lines of the skill and of the tools (MCP) of the agents that the server
+ * found: under the list of them at a terminal, with `--connect`, and through a pipe. `agent` is the app's own
+ * name for it, `id` its id in the server's list; `update`: the skill is there and is not the one of this
+ * version; `file`: the agent's file of MCP servers.
  */
 export const offerWords = {
-  /** The three lines of the question: who, what a yes writes and where, and the question itself. */
-  question: (agent: string, there: SkillThere, folder: string, files: number): string[] => {
-    const over = `write the ${plural(files, 'file')} of this version over the skill's files`
-    if (there.is === 'earlier') {
-      return [
-        `${agent} is on this computer and has the ${SKILL} under an earlier name, in ${pathSaid(there.copy)}: it is not the one of this version.`,
-        `It would rename that folder to ${SKILL_NAME} and ${over} in it. ${OWN_FILE_STAYS}`,
-        `Update it? ${Y_AND_ENTER}`,
-      ]
-    }
-    if (there.is === 'changed') {
-      return [`${agent} is on this computer, and the ${SKILL} in ${pathSaid(folder)} is not the one of this version.`, `It would ${over} there. ${OWN_FILE_STAYS}`, `Update it? ${Y_AND_ENTER}`]
-    }
-    return [`${agent} is on this computer and does not have the ${SKILL}, which teaches it to draw here.`, `It would copy ${plural(files, 'file')} to ${pathSaid(folder)}.`, `Install it? ${Y_AND_ENTER}`]
-  },
-  /** After a no. `kept`: the no was written to the file of the home, so no later start asks; where it could not be written, or nobody answered the question, the line ends with the command. */
-  saidNo: (id: string, update: boolean, kept: boolean): string => `Nothing was written. To ${update ? 'update' : 'install'} it later: ${commandOf.skill(id, update)}${kept ? '. This question will not come again.' : ''}`,
+  /** Above the question of the list, where no browser was opened: the address of the app, with nothing after it. */
+  address: (url: string): string => `The app is at ${url}`,
+  /** Right above the question of the list, where something was typed before the list was shown: it is nobody's answer. */
+  typedBefore: 'What you typed before this list was shown was not read.',
+  /** Under the question of the list, after a line that came sooner than a person reads the list and answers: the question waits on. */
+  tooSoon: 'That line came too soon after the list and was not read.',
+  /** After a typed line that set something up, once: when an agent reads it. `agents`: the names of the agents that something was written for; `things`: how many things were written. */
+  newSession: (agents: readonly string[], things: number): string => (agents.length === 1 ? `A new session of ${agents[0]} picks ${things === 1 ? 'it' : 'these'} up.` : 'A new session of each agent picks these up.'),
+  /** After numbers that left some out: which, and for each the command for later. `kept`: the noes were written to the file of the home, so no later start offers them. */
+  leftOut: (things: readonly NotSetUp[], kept: boolean): string => `Left out: ${things.map(({ number }) => number).join(', ')}. ${later(things, kept, 'them')}`,
+  /** After Enter alone, n or no: a no to every numbered thing; `kept` as in `leftOut`. */
+  nothingSetUp: (things: readonly NotSetUp[], kept: boolean): string => `Nothing was set up. ${later(things, kept, 'these')}`,
+  /** Where nobody answered the list: the input ended, or what came was typed before the list stood. */
+  nobody: 'No answer came, so nothing was written.',
   /** How an agent gets the tools where `start` asks no question for it: for Claude Code its own command, which adds them for every folder; for another agent the command of the app that says how. */
   tools: (id: string): string => (id === 'claude' ? `For its tools (MCP), run: ${CLAUDE_ADDS}` : toolsLater(id)),
-  /** The question of the tools: who, the one entry that a yes adds and to which file, the entry line by line, and the question itself. `made`: the file is not there, and a yes makes it. */
-  toolsQuestion: (agent: string, file: string, entry: readonly string[], made: boolean): string[] => [
-    `${agent} does not have the ${NAME.display} tools (MCP).`,
-    made ? `It would make ${pathSaid(file)} with one entry, ${TECH.mcpKey.written}.` : `It would add one entry, ${TECH.mcpKey.written}, to ${pathSaid(file)}. Every other entry there stays.`,
-    ...entry.map((line) => `  ${line}`),
-    `Add it? ${Y_AND_ENTER}`,
-  ],
-  /** In the place of a question, where standard input ended at an earlier one. */
-  noMoreAsked: 'The input has ended, so nothing more is asked.',
-  toolsAdded: (agent: string, file: string): string => `Added the entry to ${pathSaid(file)}. A new session of ${agent} picks it up.`,
-  /** After a no to the question of the tools; `kept` as in `saidNo`. */
-  toolsSaidNo: (id: string, kept: boolean): string => `Nothing was written. To see how to add it later: ${commandOf.tools(id)}${kept ? '. This question will not come again.' : ''}`,
+  /** After an entry was added from the list: one sentence under every such line says when an agent picks them up. */
+  entryAdded,
+  /** After `--connect` added an entry: the same, and that a new session of the agent picks it up. */
+  toolsAdded: (agent: string, file: string): string => `${entryAdded(file)}. A new session of ${agent} picks it up.`,
   /** A file that cannot take the entry safely: nothing is asked, and it stays as it is. */
   toolsLeft: (agent: string, id: string, file: string, why: Left): string => `${pathSaid(file)} was left as it is: ${LEFT[why]}. To see how to add the tools (MCP) of ${agent}: ${commandOf.tools(id)}`,
   /** An entry under a key of the app that does not run the app's command: nothing is asked, and it is never written over. */

@@ -42,7 +42,7 @@ Six rules:
 | Remove one | `superglass scenario <diagram> <name> --remove` | `remove_scenario {id, scenario}` |
 | Run one | `superglass run <diagram> [<scenario>] [--part lead\|load] [--what-if <name>] [--compare no-what-if\|as-drawn\|<what-if>\|<kept run>] [--trace lead\|<n>\|slowest\|costliest\|failed] [--plays] [--at <seconds>\|worst] [--prove] [--seed <n>] [--lucks <n>] [--as-drawn] [--keep <name>]` | `run_scenario {id, scenario?, part?, whatIf?, compare?, trace?, plays?, at?, prove?, seed?, lucks?, asDrawn?, keep?}` |
 | The bottleneck, the things to try on it, what waits at a moment, the trials | `superglass run <diagram> <scenario> --plays [--at <seconds>\|worst] [--prove]` | `run_scenario {id, scenario, plays: true, at?, prove?}` |
-| Show it to the user in the app | `superglass view <diagram> scenario <name> [--view build\|story\|simulate\|observe\|bottleneck\|movie\|phases] [--part] [--what-if] [--lens] [--work] [--pick] [--play \| --beat <n>] [--present]` | `show_scenario {id, scenario, view?, part?, whatIf?, lens?, work?, pick?, play?, beat?, present?}` |
+| Show it to the user in the app | `superglass view <diagram> scenario <name> [--view build\|story\|simulate\|observe\|bottleneck\|movie\|phases] [--part] [--what-if] [--lens] [--work] [--pick] [--play \| --beat <n>] [--present]` | `show_scenario {id, scenario, view?, part?, whatIf?, lens?, work?, pick?, play?, beat?, present?, slide?, interface?}` |
 | A picture of the work on the stage | `superglass screenshot <diagram> --scenario <name> [--part] [--what-if] [--lens] [--work] [--beat <n> \| --time <s>] --out <file.png>` | `screenshot_diagram {id, scenario, part?, whatIf?, lens?, work?, beat? \| time?}` |
 | The story, the results, a trace, the factory or the bottleneck as text | `superglass export <diagram> --what story\|results\|trace\|factory\|bottleneck --format md --out <file>` | `export_diagram {id, format: "md", what, options?}` |
 | The design document of the whole drawing as text (every scenario run as the document runs it; no option of a run) | `superglass export <diagram> --what document --format md --out <file>` | `export_diagram {id, format: "md", what: "document"}` |
@@ -164,7 +164,11 @@ echo '{ "starts": [{ "at": "Ticket", "count": 20, "label": "Ticket 4711" }] }' |
 ```
 
 Each answers with the scenario as it now is. A step on a connector that is not there is refused, with the
-connectors that are; a step that cannot happen on the drawing is accepted and reported. A step that is a call
+connectors that are; a step that cannot happen on the drawing is accepted and reported. To begin again at
+another shape, as a walk through a drawing part by part does, put `"startsAgain": true` on the step that
+leaves that shape, a step of one hop: the work starts again there and nothing travels to it. `shows` adds
+shapes to the stage: a shape comes on at the step that names it and stays, and no step takes a shape off.
+A step that is a call
 and nothing else, out of a shape that makes no call of its own (it has a diagram inside, it starts work, or
 work only waits there), is reported with that cause and its fixes: make it a caption at the shape, or join it
 to the next step (to the step before, where it is the last). A caption shows on three lines of at most 64
@@ -372,7 +376,8 @@ has the diagram open to a scenario and a view, and changes nothing in the diagra
 `whatIf` (its name; `none` takes it off), `lens` (what the shapes show and what is lit: `none`, `setup`, `by`,
 `memory`, `unattended`, `record`, `people`, `teams`, and with a run `waiting`, `load`, `cost`, `time`, `outcomes`),
 `work` (the piece of work to follow: `lead`, a number, `slowest`, `costliest`, `failed`), `pick` (what is
-written on a shape: it is selected and brought into view), `play`, `beat` (a step, 1 the first) and `present`.
+written on a shape: it is selected and brought into view), `play`, `beat` (a step, 1 the first), `present`, `slide`
+and `interface` (a presentation that the person walks: `reference.md`, "The view: showing, not changing").
 It needs the server and someone who has the diagram open; it then answers `Done in the tab that has
 "ticket-line" open.` and names the piece of work that is followed (`get_view`, or `superglass view <diagram>`,
 says all of it in words: the view, the part, the what-if, the lens, the run's headline, what is followed):

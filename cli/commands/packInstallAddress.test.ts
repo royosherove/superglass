@@ -684,18 +684,14 @@ describe('superglass pack install <address>', () => {
     expect([ran.code, ran.said[1].split('\n').at(-1), packsIn(workspace)]).toEqual([EXIT.ok, `  ${NAME.display} comes with a pack "cloud" of its own. This one is installed beside it, in packs/, and changes nothing of it.`, ['cloud']])
   })
 
-  it('gives one example in its help, docs/cli.md and the README: the folder uml of the repository of extra shapes, which it installs; the changelog gives it too, and beside it only other folders of that repository', async () => {
+  it('gives one example in its help, docs/cli.md and the README: the folder uml of the repository of extra shapes, which it installs', async () => {
     const { repository } = JSON.parse(fs.readFileSync(path.join(CHECKOUT, 'package.json'), 'utf8')) as { repository: { url: string } }
     const [owner, repo] = repository.url.replace(/\.git$/, '').split('/').slice(-2)
-    const pages = [packCommands[0].help, ...['docs/cli.md', 'README.md', 'docs/changelog.md'].map((page) => fs.readFileSync(path.join(CHECKOUT, page), 'utf8'))]
+    const pages = [packCommands[0].help, ...['docs/cli.md', 'README.md'].map((page) => fs.readFileSync(path.join(CHECKOUT, page), 'utf8'))]
     // Every address that a page hands to the command: what follows it and begins with a letter or a digit.
     const examples = pages.map((page) => [...new Set([...page.matchAll(/pack install ([A-Za-z0-9][^\s`]*)/g)].map(([, address]) => address))])
     const [[example]] = examples
-    // The changelog is a history: a row of a later pack names that pack's folder of the same repository.
-    const changelog = examples.at(-1) ?? []
-    expect(examples.slice(0, -1)).toEqual(pages.slice(0, -1).map(() => [example]))
-    expect(changelog).toContain(example)
-    for (const address of changelog) expect(readPackAddresses([address])).toMatchObject({ owner, repo: `${repo}-extra-shapes`, ref: null, folders: [expect.any(String)] })
+    expect(examples).toEqual(pages.map(() => [example]))
     expect(readPackAddresses([example])).toMatchObject({ owner, repo: `${repo}-extra-shapes`, ref: null, folders: ['uml'] })
 
     // The repository that every row is served holds a folder of that name.
@@ -703,8 +699,8 @@ describe('superglass pack install <address>', () => {
     expect([ran.code, ran.out.split('\n').at(-2)]).toEqual([EXIT.ok, 'Installed "uml".'])
   })
 
-  it('gives one line of several folders in its help, docs/cli.md and the changelog: uml and bpmn of the repository of extra shapes, which it installs with one request', async () => {
-    const pages = [packCommands[0].help, ...['docs/cli.md', 'docs/changelog.md'].map((page) => fs.readFileSync(path.join(CHECKOUT, page), 'utf8'))]
+  it('gives one line of several folders in its help and docs/cli.md: uml and bpmn of the repository of extra shapes, which it installs with one request', async () => {
+    const pages = [packCommands[0].help, ...['docs/cli.md'].map((page) => fs.readFileSync(path.join(CHECKOUT, page), 'utf8'))]
     // Every line of a page that hands the command two addresses.
     const lines = pages.map((page) => [...new Set([...page.matchAll(/pack install ([A-Za-z0-9]\S* [A-Za-z0-9][^\s`]*)/g)].map(([, addresses]) => addresses))])
     const [[line]] = lines

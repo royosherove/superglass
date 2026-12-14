@@ -24,7 +24,7 @@ export function isRelease(root: string = packageRoot()): boolean {
 }
 
 /** A folder as the disk has it, whichever way it was named: through a link, or with `..` in it. */
-function onDisk(folder: string): string {
+export function onDisk(folder: string): string {
   try {
     return realpathSync(folder)
   } catch {
@@ -77,6 +77,16 @@ export function installedAs(root: string = packageRoot(), windows: boolean = pro
   const holder = path.dirname(modules)
   if (existsSync(path.join(holder, 'package.json'))) return dependsOnIt(holder) ? 'local' : 'other'
   return isGlobalPlace(holder, root, windows) ? 'global' : 'other'
+}
+
+/**
+ * The prefix of npm that a global copy stands in: the folder that holds `lib` on Unix, the folder that holds
+ * `node_modules` on Windows. Nothing for every copy that is not a global one.
+ */
+export function globalPrefix(root: string = packageRoot(), windows: boolean = process.platform === 'win32'): string | undefined {
+  const modules = installedAs(root, windows) === 'global' ? modulesOf(root) : undefined
+  if (modules === undefined) return undefined
+  return windows ? path.dirname(modules) : path.dirname(path.dirname(modules))
 }
 
 /** Whether npm takes a folder for a project: npx looks for a command in the nearest such folder above where it is typed. */

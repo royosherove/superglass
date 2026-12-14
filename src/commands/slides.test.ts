@@ -32,7 +32,7 @@ vi.mock('../factory/playback', async (original) => ({ ...(await original<typeof 
 /** The browser has answered for the whole screen: the stage changes size no more on its account. */
 const SCREEN_ANSWERED = Promise.resolve()
 
-const playhead = { pause: vi.fn(), ensure: vi.fn(), holdCamera: vi.fn(), stepForward: vi.fn(), stepBack: vi.fn(), restart: vi.fn() }
+const playhead = { pause: vi.fn(), ensure: vi.fn(), holdCamera: vi.fn(), stepForward: vi.fn(), stepBack: vi.fn(), restart: vi.fn(), seekBeat: vi.fn() }
 const realPlayhead = Object.fromEntries(Object.keys(playhead).map((name) => [name, useRun.getState()[name as keyof typeof playhead]]))
 
 const FLAT: CameraPose = { position: [0, 500, 0], target: [0, 0, 0], projection: 'orthographic', zoom: 2 }
@@ -157,6 +157,19 @@ describe('AI factory: a slide is a step of the run on the stage', () => {
     slidesNow().first()
     expect([playhead.stepForward, playhead.stepBack, playhead.restart].map((move) => move.mock.calls.length)).toEqual([1, 1, 1])
     expect(playhead.holdCamera.mock.calls).toEqual([[true], [true], [true]])
+  })
+
+  it('goes to the step of a number, under the camera’s hold; a number with no step, and any number where a run goes in time, moves nothing', () => {
+    useRun.setState({ beat: 0, beats: 4 })
+    expect(slidesNow().to(3)).toBe(true)
+    expect(playhead.seekBeat.mock.calls).toEqual([[2]])
+    expect(playhead.holdCamera.mock.calls).toEqual([[true]])
+    vi.clearAllMocks()
+    for (const none of [0, 5, 1.5]) expect(slidesNow().to(none)).toBe(false)
+    useRun.setState({ motion: 'time' })
+    expect(slidesNow().to(1)).toBe(false)
+    expect(playhead.seekBeat).not.toHaveBeenCalled()
+    expect(playhead.holdCamera).not.toHaveBeenCalled()
   })
 
   it('holds on the last step: "next" goes nowhere, where the store would turn to the first, and says so', () => {
@@ -314,6 +327,22 @@ describe('Basic: a slide is a saved view of the diagram on the stage', () => {
     restBeforeSlides()
     expect(playhead.pause).not.toHaveBeenCalled()
     expect(playhead.ensure).not.toHaveBeenCalled()
+  })
+
+  it('goes to the view of a number in ONE trip of the camera; a number with no view moves nothing', async () => {
+    save('Overview', flatAt(0))
+    save('Close-up', flatAt(100))
+    save('Detail', flatAt(200))
+    beginSlides(SCREEN_ANSWERED)
+    await settled()
+    expect(slidesNow().to(3)).toBe(true)
+    expect(said()).toMatchObject({ at: 3, name: 'Detail' })
+    await settled()
+    expect(trips()).toEqual([flatAt(0), flatAt(200)])
+    for (const none of [0, 4, 1.5]) expect(slidesNow().to(none)).toBe(false)
+    await settled()
+    expect(said()).toMatchObject({ at: 3, name: 'Detail' })
+    expect(trips()).toHaveLength(2)
   })
 
   it('holds on the last view: "next" goes nowhere and says so, and the camera is not asked', async () => {
@@ -649,7 +678,7 @@ describe('Basic: a slide is a saved view of the diagram on the stage', () => {
 })
 
 describe('a maker a seat registered (the phases’ walk before a room: src/ui/phases/walk.ts)', () => {
-  const phase: Slides = { word: 'phase', count: 2, at: 1, canGoBack: false, empty: false, canGoOn: true, next: () => true, back: () => undefined, first: () => undefined }
+  const phase: Slides = { word: 'phase', count: 2, at: 1, canGoBack: false, empty: false, canGoOn: true, next: () => true, back: () => undefined, first: () => undefined, to: () => true }
 
   it('makes the slides while its condition holds, before the interface’s own, and no longer when it does not', () => {
     let holds = true

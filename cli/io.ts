@@ -4,6 +4,7 @@ import { showLines } from '../src/api/fields'
 import { NAME } from '../src/name.mjs'
 import { EXIT } from './errors'
 import type { Dial } from './update/ask'
+import type { Installer } from './update/plan'
 
 /**
  * Everything the commands touch outside their arguments: the two output streams, standard input, the
@@ -41,6 +42,11 @@ export interface Io {
    * nothing is asked. The program's own start alone hands the registry of npm; a test hands a stand-in.
    */
   registry?: { address: string; dial: Dial }
+  /**
+   * What installs the plan of an update. Unset, nothing can be installed. No command calls it yet: a test of an
+   * update hands one that fails where it is called.
+   */
+  installer?: Installer
 }
 
 /**

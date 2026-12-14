@@ -38,4 +38,20 @@ describe('a folder in a line to copy', () => {
     expect(quoted(books, false, '<the place>')).toBe(`'${books}'`)
     expect(quoted('C:\\Program Files\\tools', true, '<the place>')).toBe('"C:\\Program Files\\tools"')
   })
+
+  it('is never bare on Unix where its name holds a backslash or a tilde: a shell takes a backslash for the mark that follows it and a tilde for a home', () => {
+    const one = mark(0x5c)
+    expect(quoted(`/opt/a${one}b/bin.js`, false, '<the place>')).toBe(`'/opt/a'${one}${one}'b/bin.js'`)
+    expect(quoted(`/opt/prefix${one}`, false, '<the place>')).toBe(`'/opt/prefix'${one}${one}`)
+    expect(quoted(`/opt/it's${one}${one}here`, false, '<the place>')).toBe(`'/opt/it'${one}''s'${one}${one}${one}${one}'here'`)
+    for (const home of ['~', '~/tools', '~root/tools', '/opt/~tools']) expect(quoted(home, false, '<the place>')).toBe(`'${home}'`)
+    expect(startAgain('~diagrams', false)).toBe(`${startAgain(undefined, false)} --dir '~diagrams'`)
+    expect(quoted('', false, '<the place>')).toBe("''")
+  })
+
+  it('stands on Windows as it did, with its backslashes and a tilde bare', () => {
+    expect(quoted('C:\\tools\\cli\\bin.js', true, '<the place>')).toBe('C:\\tools\\cli\\bin.js')
+    expect(quoted('C:\\PROGRA~1\\tools', true, '<the place>')).toBe('C:\\PROGRA~1\\tools')
+    expect(quoted('~\\tools', true, '<the place>')).toBe('~\\tools')
+  })
 })

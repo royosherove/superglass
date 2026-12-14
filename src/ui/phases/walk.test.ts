@@ -94,6 +94,19 @@ describe('presenting from the view Phases walks the phases', () => {
     take()
   })
 
+  it('goes to the phase of a number and takes the closing slide down; a number with no phase moves nothing', () => {
+    const take = registerClosingSlide('Roadmap', () => null)
+    useUI.getState().showPhase(SCALE)
+    begin()
+    nextSlide()
+    expect(usePhaseBar.getState().closing).toBe(true)
+    expect(slidesNow().to(2)).toBe(true)
+    expect([inHand(), usePhaseBar.getState().closing]).toEqual([PILOT, false])
+    for (const none of [0, 4, 1.5]) expect(slidesNow().to(none)).toBe(false)
+    expect(inHand()).toBe(PILOT)
+    take()
+  })
+
   it('says the phase’s one fact where a teller is registered, and none on the closing slide', () => {
     const take = registerPhaseFact((phase) => ({ say: phase === TODAY ? 'Done 16 a day' : 'Done 42 a day' }))
     begin()

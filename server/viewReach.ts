@@ -1,10 +1,11 @@
-import { REPORT_WAIT_MS, SEEN_HOLDS_MS } from '../src/api/view'
+import { didSomething, REPORT_WAIT_MS, SEEN_HOLDS_MS } from '../src/api/view'
 import type { ViewState } from '../src/api/view'
 
 /**
  * What a view command is told back (docs/api.md, "The view"): a request that
  * asks for a report is given a number, every page that takes it up answers that number when its list is done,
- * held back or dropped, and the server answers the request with the word of a page a person is looking at.
+ * held back or dropped, and the server answers the request with the word of a page that did what was asked,
+ * where one did.
  */
 
 /** A page's last word for a numbered request: what it shows now, and what became of each action. */
@@ -17,12 +18,25 @@ export interface ViewAnswers {
   /** A number for a request that is about to be relayed. */
   number: () => number
   /**
-   * The answer to that request from `pages` pages: the first that a person is looking at; else, once every page
-   * has answered or `REPORT_WAIT_MS` have passed, the last that came. Null when no page answered in that time.
+   * The answer to that request from `pages` pages. One page: its word, at once. Several: at once the word of a
+   * page a person is looking at that did what was asked; else, once every page has answered or `REPORT_WAIT_MS`
+   * have passed, the first word that did something, then the first of a page that presents, then the first of a
+   * page a person is looking at, then the last that came. Null when no page answered in that time.
    */
   answer: (request: number, pages: number) => Promise<PageAnswer | null>
   /** A page has said its last word for a request. One for a request nobody waits for is dropped. */
   heard: (request: number, answer: PageAnswer) => void
+}
+
+/** A list of actions did something when any of its words did. */
+const didIt = (answer: PageAnswer): boolean => answer.did.some(didSomething)
+
+/** A page that says nothing of who looks at it (a build before `seen`) counts as looked at. */
+const lookedAt = (answer: PageAnswer): boolean => answer.view.seen !== false
+
+/** The word that is given of those that came, in the order that `ViewAnswers.answer` says. */
+function given(said: readonly PageAnswer[]): PageAnswer | null {
+  return said.find(didIt) ?? said.find((one) => one.view.presenting) ?? said.find(lookedAt) ?? said.at(-1) ?? null
 }
 
 /** The numbered view requests of one server. `wait`: how long an answer is waited for, in milliseconds. */
@@ -34,7 +48,7 @@ export function createViewAnswers(wait: number = REPORT_WAIT_MS): ViewAnswers {
     answer: (request, pages) =>
       new Promise((resolve) => {
         if (pages === 0) return resolve(null)
-        const timer = setTimeout(() => settle(waiting.get(request)?.said.at(-1) ?? null), wait)
+        const timer = setTimeout(() => settle(given(waiting.get(request)?.said ?? [])), wait)
         const settle = (answer: PageAnswer | null): void => {
           clearTimeout(timer)
           waiting.delete(request)
@@ -46,8 +60,8 @@ export function createViewAnswers(wait: number = REPORT_WAIT_MS): ViewAnswers {
       const asked = waiting.get(request)
       if (!asked) return
       asked.said.push(answer)
-      // A page that says nothing of who looks at it (a build before `seen`) counts as looked at.
-      if (answer.view.seen !== false || asked.said.length >= asked.pages) asked.settle(answer)
+      if (asked.said.length >= asked.pages) asked.settle(given(asked.said))
+      else if (lookedAt(answer) && didIt(answer)) asked.settle(answer)
     },
   }
 }

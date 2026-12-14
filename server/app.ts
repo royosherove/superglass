@@ -718,6 +718,12 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if (error instanceof UiActionError) throw new HttpError(400, error.message)
         throw error
       }
+      // A list that names a chat comes from the tool of that chat's agent: such an agent starts a presentation only
+      // in a turn that the person typed about this diagram (./agent/presentHold.ts). A list that names none is a person's own program.
+      const chat = isRecord(body) ? body.chat : undefined
+      if (chat !== undefined && typeof chat !== 'string') throw new HttpError(400, '"chat" must be the id of the chat whose agent asks.')
+      const held = chat !== undefined && actions.some((action) => action.type === 'factory' && action.present === true) ? agent.presentRefused(chat, id) : null
+      if (held !== null) throw new HttpError(403, held)
       const following = followedAfter(stored.document, actions, views.get(id)?.view)
       // `"report": true`: the request is numbered, and answered when a page has said what it did (docs/api.md, "The view").
       // Only where a page that answers has reported: a page of a build before it never says what it did, and nobody waits for it.

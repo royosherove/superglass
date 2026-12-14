@@ -50,7 +50,7 @@ import { allCommands, getCommand, isEnabled, runCommand } from '../registry'
 import { selectionIsTheStorys } from '../storySelection'
 import { heldConnectorLook, heldShapeStyle, holdStyle } from '../styleOps'
 import { registerViewCommands } from './factory'
-import { NO_END, NOT_A_ZONE, SELECT_FIRST } from './homeLoopWords'
+import { NO_END, SELECT_FIRST } from './homeLoopWords'
 import { registerAllCommands } from './index'
 import { doc, edge, node, resetApp, select, stageSelects, ui } from './testkit'
 
@@ -280,14 +280,13 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   // "What is this shape?" (ui/whatIs): the one selected item has no card: no sentence of its kind, no diagram inside and no explanation.
   [/^This shape has nothing to say$/, () => shapes().length === 1 && connectors().length === 0 && !shapes()[0].explainedBy && !shapes()[0].explodesTo],
   [/^This connector has nothing to say$/, () => shapes().length === 0 && connectors().length === 1 && !connectors()[0].explainedBy],
-  // "Add a loop" (./homeLoop.ts): one or two shapes that the keyboard reaches and nothing else, none of them a zone; with one, a shape to go to.
+  // "Add a loop" (./homeLoop.ts): one or two shapes that the keyboard reaches and nothing else, zones among them or not; with one, a shape to go to.
   [new RegExp(`^${SELECT_FIRST}$`), () => connectors().length > 0 || ![1, 2].includes(shapes().length) || shapes().some((shape) => !reachableNodes().some((reached) => reached.id === shape.id))],
-  [new RegExp(`^${NOT_A_ZONE}$`), () => shapes().some((shape) => shape.kind === 'zone')],
   [
     new RegExp(`^${NO_END}$`),
     () =>
       shapes().length === 1 &&
-      reachableNodes().every((other) => other.id === shapes()[0].id || other.kind === 'zone' || homeLoopsOf(doc()).some((loop) => loop.home === shapes()[0].id && loop.end === other.id)),
+      reachableNodes().every((other) => other.id === shapes()[0].id || homeLoopsOf(doc()).some((loop) => loop.home === shapes()[0].id && loop.end === other.id)),
   ],
   // "Connect this shape to…" (ui/connectTo) names the command that finds the one shape by its name.
   [/^Select one shape first: “Go to anything on this drawing…” finds it$/, () => !(shapes().length === 1 && connectors().length === 0)],

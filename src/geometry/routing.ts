@@ -1,15 +1,14 @@
 import { artworkFor, buildRelief } from '../art'
 import type { Artwork, Relief } from '../art'
-import { edgeAttachY, footprintBounds, nodeBaseY, nodeTopY, rotateLocal, unrotateLocal } from '../model/geometry'
+import { edgeAttachY, footprintBounds, nodeBaseY, nodeTopY, unrotateLocal } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { layerElevation } from '../model/layers'
 import type { AnchorSide, ArchDocument, EdgeEnd, EdgeItem, ID, NodeItem, Vec2, Vec3 } from '../model/types'
-import { nameRoom } from '../scene/nodes/labelLayout'
-import type { NameRoom } from '../scene/nodes/labelLayout'
+import { intoName, nameBox, nameOnStage, outOfName } from '../scene/nodes/labelLayout'
+import type { StageName } from '../scene/nodes/labelLayout'
 import { keptBesideMoved, movedEndLoopPlaces } from './loops'
 import type { BentLine } from './loops'
 import { clampOffset, outlineExit, pointInOutline, sideAnchor, standingOutline } from './outline'
-import { facedOnStage } from './stageSides'
 import {
   add,
   densify,
@@ -183,10 +182,10 @@ interface Shape {
 }
 
 /**
- * The name under a shape as the router sees it: its room with a little air round it (`nameRoom` with
- * `ROUTE_METRICS.captionClear`), and what that room covers on the layer plane.
+ * The name under a shape as the router sees it: where it lies on the stage with a little air round it
+ * (`nameOnStage` with `ROUTE_METRICS.captionClear`), and what that room covers on the layer plane.
  */
-interface Caption extends NameRoom {
+interface Caption extends StageName {
   /** Bounds of the shape and its name together, on the layer plane. */
   rect: Rect2
   /** Bounds of the name alone, on the layer plane. */
@@ -258,26 +257,16 @@ const shapes = new WeakMap<NodeItem, Shape>()
 
 /** The name under a shape as the router needs it, or null when the shape has none (or its numbers are no use). */
 function captionOf(node: NodeItem, rect: Rect2): Caption | null {
-  const room = nameRoom(node, ROUTE_METRICS.captionClear)
-  if (!room) return null
-  const { halfWidth, top, bottom } = room
-  const union = { ...rect }
-  const name: Rect2 = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity }
-  for (const [x, z] of [
-    [-halfWidth, top],
-    [halfWidth, top],
-    [halfWidth, bottom],
-    [-halfWidth, bottom],
-  ]) {
-    const turned = rotateLocal(node, x, z)
-    for (const bounds of [union, name]) {
-      bounds.minX = Math.min(bounds.minX, node.position.x + turned.x)
-      bounds.maxX = Math.max(bounds.maxX, node.position.x + turned.x)
-      bounds.minZ = Math.min(bounds.minZ, node.position.z + turned.z)
-      bounds.maxZ = Math.max(bounds.maxZ, node.position.z + turned.z)
-    }
+  const name = nameOnStage(node, ROUTE_METRICS.captionClear)
+  if (!name) return null
+  const block = nameBox(name)
+  const union = {
+    minX: Math.min(rect.minX, block.minX),
+    maxX: Math.max(rect.maxX, block.maxX),
+    minZ: Math.min(rect.minZ, block.minZ),
+    maxZ: Math.max(rect.maxZ, block.maxZ),
   }
-  return { ...room, rect: union, block: name }
+  return { ...name, rect: union, block }
 }
 
 /** The room a shape takes on the stage: after a quarter turn its width and its depth have changed places. */
@@ -400,14 +389,6 @@ function sideMiddle(shape: Shape, side: PlanSide): Vec2 {
   return exit.x === 0 && exit.z === 0 ? furthestAlong(shape, out) : onStage(shape, exit)
 }
 
-/**
- * The side of the stage under which the shape's name lies. The name is written under the shape's own south
- * side and still turns with the shape: under a shape turned a quarter to the right it lies to the west.
- */
-function nameSide(shape: Shape): PlanSide {
-  return facedOnStage(shape.node, 's')
-}
-
 /** The side that faces a direction most squarely. */
 function sideNearest(dir: Vec2): PlanSide {
   let best: PlanSide = 'e'
@@ -429,12 +410,6 @@ function sideRoom(shape: Shape, side: PlanSide): number {
   return 0.3 * Math.max(1, side === 'e' || side === 'w' ? depth : width)
 }
 
-/** A point of the shape's own frame, in which its name is laid and with which the name turns, on the layer plane. */
-function nameOnStage(shape: Shape, local: Vec2): Vec2 {
-  const turned = rotateLocal(shape.node, local.x, local.z)
-  return { x: shape.centre.x + turned.x, z: shape.centre.z + turned.z }
-}
-
 /**
  * Where an end attaches along its side: null for the middle (or a lane of its own, when connectors share the
  * side), a number (-1 … 1) for an end that was put at that place and stays there.
@@ -449,21 +424,20 @@ function alongOf(end: EdgeEnd): Along {
 /**
  * A point on the way out of a shape, moved clear of the name written under the shape: when the ray from
  * `from` along `dir` (both in the world) runs through the name, the point where it comes out of it again.
- * A connector that leaves the south side straight down therefore starts just below the name. The name lies in
- * the shape's own frame and turns with the shape, so the ray is read there.
+ * A connector that leaves the south side straight down therefore starts just below the name, however the
+ * shape is rotated: its name lies level under the south of the stage. The ray is read in the frame of the name.
  */
 function clearOfCaption(shape: Shape, from: Vec2, dir: Vec2): Vec2 {
   const caption = shape.caption
   if (!caption) return from
-  const o = unrotateLocal(shape.node, from.x - shape.centre.x, from.z - shape.centre.z)
-  const d = unrotateLocal(shape.node, dir.x, dir.z)
+  const o = intoName(caption, from)
   // The ray against the block, one axis at a time: it is inside between `enter` and `leave`.
   let enter = 0
   let leave = Infinity
   const slabs: Array<[number, number, number, number]> = [
-    [o.x, d.x, -caption.halfWidth, caption.halfWidth],
+    [o.x, dir.x, -caption.halfWidth, caption.halfWidth],
     // From the footprint down: a connector must not start in the gap between the shape and its name either.
-    [o.z, d.z, Math.min(o.z, caption.top), caption.bottom],
+    [o.z, dir.z, Math.min(o.z, caption.top), caption.bottom],
   ]
   for (const [at, step, min, max] of slabs) {
     if (Math.abs(step) < 1e-9) {
@@ -477,9 +451,9 @@ function clearOfCaption(shape: Shape, from: Vec2, dir: Vec2): Vec2 {
   }
   if (!(leave > enter) || !Number.isFinite(leave)) return from
   // Only a ray that actually reaches the text counts, not one that leaves through the gap above it.
-  const reach = o.z + d.z * leave
+  const reach = o.z + dir.z * leave
   if (reach < caption.top - 1e-6) return from
-  return nameOnStage(shape, { x: o.x + d.x * leave, z: o.z + d.z * leave })
+  return outOfName(caption, o.x + dir.x * leave, o.z + dir.z * leave)
 }
 
 /** How far along the ray from `origin` the bounds begin: 0 from inside them, Infinity when the ray misses them. */
@@ -524,7 +498,7 @@ function belowName(shape: Shape, from: Vec2, dir: Vec2, other: Shape | null): Ve
 function cramped(shape: Shape, other: Shape): boolean {
   const caption = shape.caption
   if (!caption || shape === other) return false
-  const axis = SIDE_NORMAL[nameSide(shape)]
+  const axis = SIDE_NORMAL[caption.side]
   const N = caption.block
   const R = other.rect
   const room = ROUTE_METRICS.stub
@@ -549,12 +523,12 @@ function attachPoint(shape: Shape, side: PlanSide, along: Along = null, other: S
     if ((local.x !== 0 || local.z !== 0) && Number.isFinite(local.x) && Number.isFinite(local.z)) at = onStage(shape, local)
   }
   at ??= sideMiddle(shape, side)
-  return side === nameSide(shape) ? belowName(shape, at, SIDE_NORMAL[side], other) : at
+  return side === shape.caption?.side ? belowName(shape, at, SIDE_NORMAL[side], other) : at
 }
 
 /** True when a connector on that side of the shape starts below the shape's name instead of on its outline. */
 function underCaption(shape: Shape, side: PlanSide): boolean {
-  return shape.caption !== null && side === nameSide(shape)
+  return shape.caption?.side === side
 }
 
 function orthogonalEnd(shape: Shape, side: PlanSide, along: Along = null, other: Shape | null = null): PlanEnd {
@@ -777,7 +751,7 @@ class Field implements Obstacles {
 /** A path is through a name when it passes more than this far inside it: the edge itself is where a connector below the name starts. */
 const NAME_SLACK = 1e-3
 
-/** True when the path passes through the name written under the shape (which turns with the shape). */
+/** True when the path passes through the name written under the shape. */
 function throughName(shape: Shape, points: readonly Vec2[]): boolean {
   const caption = shape.caption
   if (!caption) return false
@@ -809,7 +783,7 @@ function throughName(shape: Shape, points: readonly Vec2[]): boolean {
     minZ: caption.top + NAME_SLACK,
     maxZ: caption.bottom - NAME_SLACK,
   }
-  const local = points.map((p) => unrotateLocal(shape.node, p.x - shape.centre.x, p.z - shape.centre.z))
+  const local = points.map((p) => intoName(caption, p))
   return planPathNear(local, zone)
 }
 
@@ -935,7 +909,7 @@ function facingSides(a: Shape, b: Shape): [PlanSide, PlanSide] {
     // The side under a shape's name is taken only when it saves two bends: straight down, or nothing else fits.
     const reluctance = (underCaption(a, pair[0]) ? RELUCTANCE : 0) + (underCaption(b, pair[1]) ? RELUCTANCE : 0)
     // No room below the name is no gap at all.
-    if (gap < 0 || (pair[0] === nameSide(a) && cramped(a, b)) || (pair[1] === nameSide(b) && cramped(b, a))) return 4 + reluctance
+    if (gap < 0 || (underCaption(a, pair[0]) && cramped(a, b)) || (underCaption(b, pair[1]) && cramped(b, a))) return 4 + reluctance
     return (Math.abs(lateral(sideMiddle(a, pair[0])) - lateral(sideMiddle(b, pair[1]))) <= 0.5 ? 0 : 2) + reluctance
   }
   const bendsAcross = bends(across, gapX, (p) => p.z)
@@ -975,7 +949,7 @@ function bestSideFor(
     const reluctance =
       (underCaption(free, side) ? RELUCTANCE : 0) +
       (taken.has(side + (freeIsSource ? '<' : '>')) ? RELUCTANCE : 0) +
-      (side === nameSide(free) && noRoom ? NO_ROOM : 0)
+      (underCaption(free, side) && noRoom ? NO_ROOM : 0)
     let corners: Vec2[] | null
     if (field) {
       // A side is looked into only as far as it could still beat the best one so far.
@@ -1040,8 +1014,8 @@ function sidesRound(a: Shape, b: Shape, facing: [PlanSide, PlanSide], field: Fie
     const extra =
       ((underCaption(a, source) ? RELUCTANCE : 0) +
         (underCaption(b, target) ? RELUCTANCE : 0) +
-        (source === nameSide(a) && noRoomA ? NO_ROOM : 0) +
-        (target === nameSide(b) && noRoomB ? NO_ROOM : 0)) *
+        (underCaption(a, source) && noRoomA ? NO_ROOM : 0) +
+        (underCaption(b, target) && noRoomB ? NO_ROOM : 0)) *
       1e6
     const pair: SidePair = {
       sides: [source, target],

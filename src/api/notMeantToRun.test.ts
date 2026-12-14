@@ -125,7 +125,7 @@ describe('a drawing marked as not meant to run as a factory', () => {
     expect(Object.keys(answer).sort()).toEqual(['picture', 'problems', 'scenario', 'text'])
     expect(answer).toMatchObject({ picture: true, scenario: { name: 'An order', builtIn: false } })
     expect(answer.problems).toHaveLength(1)
-    expect(answer.text).toBe(`${NO_RUN_WHILE_MARKED}\n\nAbout the scenario:\n  - ${answer.problems[0]}\n    Fixes: "Open the step in Story" · "Remove the step"\n`)
+    expect(answer.text).toBe(`${NO_RUN_WHILE_MARKED}\n\nAbout the scenario:\n  - ${answer.problems[0]}\n    Fixes: "Open the step in Story" · ${JSON.stringify('Start the work again at "Payments"')} · "Remove the step"\n`)
     // With nothing in the scenario's way the text is the line alone, and the built-in scenario is named as built in.
     expect(runScenario(drawn([MARK]))).toEqual({ picture: true, scenario: { id: 'builtin:day', name: 'A working day', builtIn: true }, problems: [], text: `${NO_RUN_WHILE_MARKED}\n` })
   })

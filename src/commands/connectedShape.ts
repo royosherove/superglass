@@ -1,13 +1,12 @@
 import { ROUTE_METRICS } from '../geometry/routing'
 import { conceptById, createEdge, createNode, DEFAULT_EDGE_STYLE, KINDS } from '../model/defaults'
 import { connectDefaults, relookDefaults } from '../model/factory'
-import { rotateLocal } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { layerById, layerIndex } from '../model/layers'
 import { shapeThemeOf } from '../model/themes'
 import type { AnchorSide, ArchDocument, EdgeItem, ID, NodeItem, Vec2 } from '../model/types'
 import { knownEdgeStyle, knownNodeStyle } from '../model/validate'
-import { captionBlock, nameRoom } from '../scene/nodes/labelLayout'
+import { captionBlock, nameBox, nameOnStage } from '../scene/nodes/labelLayout'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import type { PlacingSpec } from '../store/uiStore'
@@ -155,10 +154,11 @@ const PAST_NAME = ROUTE_METRICS.captionClear + ROUTE_METRICS.stub + 12
 export function connectedGap(source: NodeItem, added: NodeItem, direction: Vec2, grid = 0): number {
   const room = (node: NodeItem, toward: Vec2): number => {
     const caption = captionBlock(node)
-    if (!caption) return 0
-    // The name is on the shape's own south side, which turns with the shape.
-    const south = rotateLocal(node, 0, 1)
-    return south.x * toward.x + south.z * toward.z > 0.5 ? caption.gap + caption.depth + PAST_NAME : 0
+    // The name lies under the south of the stage, however the shape is rotated.
+    if (!caption || !(toward.z > 0.5)) return 0
+    // The name of a rotated shape is wrapped by the room of the shape as it stands: as deep as it lies there.
+    const level = node.rotation === 0 ? null : nameOnStage(node)
+    return caption.gap + (level ? level.bottom - level.top : caption.depth) + PAST_NAME
   }
   const needed = Math.max(room(source, direction), room(added, opposite(direction)))
   if (needed <= CONNECT_GAP) return CONNECT_GAP
@@ -166,14 +166,10 @@ export function connectedGap(source: NodeItem, added: NodeItem, direction: Vec2,
   return needed + grid / 2
 }
 
-/** Where the name written under a shape lies in plan (`nameRoom`, turned with the shape); null where it has none there. */
+/** Where the name written under a shape lies in plan (`nameOnStage`); null where it has none there. */
 function nameInPlan(node: NodeItem): Rect2 | null {
-  const room = nameRoom(node)
-  if (!room) return null
-  const corners = [-room.halfWidth, room.halfWidth].flatMap((x) => [room.top, room.bottom].map((z) => rotateLocal(node, x, z)))
-  const xs = corners.map((corner) => node.position.x + corner.x)
-  const zs = corners.map((corner) => node.position.z + corner.z)
-  return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) }
+  const name = nameOnStage(node)
+  return name ? nameBox(name) : null
 }
 
 /** True for a layer one can work on: it is shown and not locked. Says nothing aloud (`layerForNewShapes` does). */

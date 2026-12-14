@@ -462,7 +462,7 @@ describe('the pages that tell of a kept property', () => {
     }
   })
 
-  it.each(['docs/changelog.md', 'docs/ARCHITECTURE.md'])('%s says that with --json the names are a list and no line', async (file) => {
+  it.each(['docs/ARCHITECTURE.md'])('%s says that with --json the names are a list and no line', async (file) => {
     expect(await page(file)).toMatch(/in one line[^.]*\(with `--json`: in the list `keptProperties`\)/)
   })
 

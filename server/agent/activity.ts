@@ -1,7 +1,7 @@
 import { STYLE_CHANGED, STYLE_TOOL } from '../../src/api/agentStyle'
 import { kindWord } from '../../src/api/extensions'
 import { NULL_TAKES_OFF } from '../../src/api/ops'
-import { FACTORY_VIEW_NAMES } from '../../src/api/view'
+import { FACTORY_VIEW_NAMES, presentsAlone, readSlide, slideAsked } from '../../src/api/view'
 import { EXTENSION_LIMITS } from '../../src/extend/format'
 import { knownById, takenOut } from '../../src/extend/known'
 import { PLAYS } from '../../src/factory/bottleneck'
@@ -405,8 +405,19 @@ function runScenarioLine(args: Input): Activity {
   return { line: `Ran ${what}${whatIf}${drawn}${compared}${more}${kept}`, kind: kept ? 'change' : 'read' }
 }
 
+/** The line for a call of `show_scenario` that only presents or turns a slide: it shows no scenario, and names none. Null for any other call. */
+function presentLine(args: Input): Activity | null {
+  if (!presentsAlone(args)) return null
+  const slide = readSlide(args.slide)
+  if (args.present === true) return { line: `Started a presentation${slide === undefined ? '' : `, at ${slideAsked(slide)}`}`, kind: 'view' }
+  if (args.present === false) return { line: 'Ended the presentation', kind: 'view' }
+  return slide === undefined ? null : { line: `Turned to ${slideAsked(slide)}`, kind: 'view' }
+}
+
 /** The line for a call of `show_scenario`: the scenario, the view, the step or the moment, the lens and what is followed. */
 function showScenarioLine(args: Input): Activity {
+  const presents = presentLine(args)
+  if (presents !== null) return presents
   const view = typeof args.view === 'string' && Object.hasOwn(VIEW_NAMES, args.view) ? ` in ${VIEW_NAMES[args.view]}` : ''
   const step = typeof args.beat === 'number' && Number.isInteger(args.beat) ? args.beat : null
   // A step, or the moment a view that moves in time is taken to ("time", in seconds): "5 days in".

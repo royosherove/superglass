@@ -8,7 +8,7 @@ import { applyOps, createFromOps, FACTORY_LENS_IDS } from '../src/api'
 import { toFixText } from './commands/diagrams'
 import { inFlags } from './commands/factory'
 import { runOptionsInFlags } from './commands/output'
-import { scenarioActions, scenarioRefusalInFlags, viewActions, workNamed } from './commands/view'
+import { interfaceRefused, presentInWords, scenarioActions, scenarioRefusalInFlags, viewActions, workNamed } from './commands/view'
 import { EXIT } from './errors'
 import { noSuchStep, resultLine } from './format'
 import type { Io } from './io'
@@ -210,6 +210,43 @@ describe('superglass view … scenario: the one view command', () => {
     expect(workNamed('quickest')).toBeUndefined()
   })
 
+  it('sends no interface where nothing but presenting or a slide is asked, the interface that is asked, and AI factory as before for everything else', () => {
+    expect(scenarioActions({ present: true })).toEqual([{ type: 'factory', present: true }])
+    expect(scenarioActions({ slide: 'next' })).toEqual([{ type: 'factory', slide: 'next' }])
+    expect(scenarioActions({ present: true, slide: 3 })).toEqual([{ type: 'factory', present: true, slide: 3 }])
+    expect(scenarioActions({ present: true, interface: 'basic' })).toEqual([{ type: 'factory', mode: 'basic', present: true }])
+    expect(scenarioActions({ interface: 'factory', slide: 'first' })).toEqual([{ type: 'factory', mode: 'factory', slide: 'first' }])
+    expect(scenarioActions({ present: true, lens: 'people' })).toEqual([{ type: 'factory', mode: 'factory', lens: 'people', present: true }])
+    expect(scenarioActions({ present: true, play: true })[0]).toEqual({ type: 'factory', mode: 'factory', present: true })
+    expect(scenarioActions({})).toEqual([{ type: 'factory', mode: 'factory' }])
+    // "basic" beside what belongs to AI factory is refused in one sentence that names both
+    expect(interfaceRefused({ interface: 'basic', view: 'story' })).toBe('"interface": "basic" does not go with "view": a scenario, a view, a part, a what-if, a lens, a step, a moment, a piece of work and a shape to point at belong to AI factory. Leave one of the two out.')
+    expect(interfaceRefused({ interface: 'basic', pick: 'Reviewer' })).toContain('does not go with "pick"')
+    expect(interfaceRefused({ interface: 'basic', present: true, slide: 2 })).toBeNull()
+    expect(interfaceRefused({ interface: 'factory', view: 'story' })).toBeNull()
+  })
+
+  it('the verb present starts a presentation where the tab is, turns a slide by one word more, and ends it; the word after present is read in any capitals', () => {
+    expect(viewActions('present', [])).toEqual([{ type: 'factory', present: true }])
+    expect(viewActions('present', ['next'])).toEqual([{ type: 'factory', slide: 'next' }])
+    expect(viewActions('present', ['Back'])).toEqual([{ type: 'factory', slide: 'back' }])
+    expect(viewActions('present', ['NEXT'])).toEqual([{ type: 'factory', slide: 'next' }])
+    expect(viewActions('present', ['First'])).toEqual([{ type: 'factory', slide: 'first' }])
+    expect(viewActions('present', ['END'])).toEqual([{ type: 'factory', present: false }])
+    expect(viewActions('present', ['first'])).toEqual([{ type: 'factory', slide: 'first' }])
+    expect(viewActions('present', ['3'])).toEqual([{ type: 'factory', slide: 3 }])
+    expect(viewActions('present', ['end'])).toEqual([{ type: 'factory', present: false }])
+    expect(viewActions('present', [], { interface: 'basic' })).toEqual([{ type: 'factory', mode: 'basic', present: true }])
+    const takes = '"view present" takes nothing after it (start presenting), one of next, back, first or the number of a slide from 1 to 1000 (turn the slide), or end (stop presenting), not '
+    for (const none of ['last', '0', '1.5', '1001', '-1']) expect(() => viewActions('present', [none])).toThrow(`${takes}"${none}".`)
+    expect(() => viewActions('present', ['next', 'next'])).toThrow(takes)
+    expect(() => viewActions('present', [], { interface: 'simple' })).toThrow('--interface must be one of factory, basic, not "simple".')
+    expect(() => viewActions('scenario', ['s1'], { interface: 'basic' })).toThrow('--interface goes with present')
+    // What a page says of a slide names the fields of the action: whoever typed words is told the words.
+    expect(presentInWords('No presentation runs on this tab, so no slide was turned. "present": true starts one.')).toMatch(/so no slide was turned\. ".+ view <diagram> present" starts one\.$/)
+    expect(presentInWords('This is the last slide (view 3 of 3): nothing was turned. "slide": "first" goes back to the start.')).toBe('This is the last slide (view 3 of 3): nothing was turned. "present first" goes back to the start.')
+  })
+
   it('refuses a part, a lens and a piece of work that are not one, saying what would have been accepted', () => {
     expect(() => viewActions('scenario', ['s1'], { part: 'both' })).toThrow('--part must be one of lead, load, not "both".')
     expect(() => viewActions('scenario', ['s1'], { lens: 'heat' })).toThrow(`--lens must be one of ${FACTORY_LENS_IDS.join(', ')}, not "heat".`)
@@ -221,6 +258,9 @@ describe('superglass view … scenario: the one view command', () => {
     const help = (await arch3d(['view', '--help'])).out
     for (const flag of ['--view <view>', '--part <part>', '--what-if <name>', '--lens <lens>', '--play', '--beat <n>', '--time <seconds>', '--work <which>', '--pick <shape>', '--present']) expect(help).toContain(flag)
     for (const lens of FACTORY_LENS_IDS) expect(help).toMatch(new RegExp(`[ ,]${lens}[,\\n]`))
+    // The verb that presents, its words and its option, each in a line.
+    expect(help).toContain('  present [next|back|first|<n>|end]')
+    expect(help).toContain('  --interface <which>')
   })
 
   it.each(['docs/cli.md', 'docs/mcp.md', 'docs/api.md', 'skills/superglass/factories.md'])('%s names every lens where it lists the lenses', async (file) => {

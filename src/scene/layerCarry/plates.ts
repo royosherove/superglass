@@ -5,7 +5,7 @@ import { clamp, rotateLocal } from '../../model/geometry'
 import { layerElevation } from '../../model/layers'
 import type { ArchDocument, Color, ID, NodeItem } from '../../model/types'
 import { outlineOf } from '../interaction/footprint'
-import { nameRoom } from '../nodes/labelLayout'
+import { nameOnStage } from '../nodes/labelLayout'
 import { ACTIVE } from '../stage/sheets/palette'
 
 /**
@@ -331,17 +331,5 @@ export function wordsBeside(
 
 /** The room the name written under a shape takes, as it lies on a sheet at that height, in units of the diagram; null for a shape with no name there. */
 export function nameRingAt(node: NodeItem, height: number): Ring | null {
-  const room = nameRoom(node)
-  if (!room) return null
-  const { x, z } = node.position
-  const corners: Array<[number, number]> = [
-    [-room.halfWidth, room.top],
-    [room.halfWidth, room.top],
-    [room.halfWidth, room.bottom],
-    [-room.halfWidth, room.bottom],
-  ]
-  return corners.map(([dx, dz]): [number, number, number] => {
-    const turned = rotateLocal(node, dx, dz)
-    return [x + turned.x, height, z + turned.z]
-  })
+  return nameOnStage(node)?.corners.map((corner): [number, number, number] => [corner.x, height, corner.z]) ?? null
 }

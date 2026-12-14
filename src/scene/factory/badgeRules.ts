@@ -1,6 +1,7 @@
+import { rotateLocal } from '../../model/geometry'
 import type { ID, NodeItem } from '../../model/types'
 import { DOT_OFFSET_PX, DOT_RADIUS_PX } from '../interaction/dots'
-import { captionBlock, footprintSouth } from '../nodes/labelLayout'
+import { footprintSouth, nameOnStage } from '../nodes/labelLayout'
 import type { Box } from './plateLayout'
 
 /**
@@ -34,27 +35,25 @@ export const BADGE_UNDER_DOTS = Math.ceil(DOT_OFFSET_PX + DOT_REACH)
 export const KEPT_ROWS = 3
 
 /**
- * The point a shape's line hangs from, in the shape's own frame (it turns with the shape: `rotateLocal`): the
- * middle of the south of its footprint, and the south end of its name where the name lies under it. The line
- * is centred on this point and its top is `BADGE_UNDER` pixels under it on screen.
+ * The point a shape's line hangs from, counted from the middle of the shape on the stage: the south end of its
+ * name where the name lies under it (level under the south of the stage, however the shape is rotated), and
+ * otherwise the middle of the south of its footprint, which turns with the shape. The line is centred on this
+ * point and its top is `BADGE_UNDER` pixels under it on screen.
  *
  * `nameLies`: false while names stand up and face the camera (a low view in 3D), where a name that is
  * otherwise under its shape floats above it (the rule of `NodeLabel.tsx`: it is the view that lifts a caption,
  * not the diagram's "labels face the camera"). A name on the face or in the corner is never under the shape.
  */
 export function badgeSpot(node: NodeItem, nameLies = true): { x: number; z: number } {
-  let z = footprintSouth(node)
-  if (nameLies) {
-    const name = captionBlock(node)
-    if (name) z += name.gap + name.depth
-  }
-  return { x: 0, z }
+  const name = nameLies ? nameOnStage(node) : null
+  return name ? { x: 0, z: name.bottom } : rotateLocal(node, 0, footprintSouth(node))
 }
 
 /**
- * The points of a shape and of its name that its line stands under on screen, in the shape's own frame: the
- * four corners of its footprint (its south side as far as the footprint goes, `footprintSouth`) and, where the
- * name lies under the shape, the two south corners of the name. Under whichever of them is seen lowest
+ * The points of a shape and of its name that its line stands under on screen, counted from the middle of the
+ * shape on the stage: the four corners of its footprint as it stands (its south side as far as the footprint
+ * goes, `footprintSouth`) and, where the name lies under the shape, the two south corners of the name, which
+ * lies level. Under whichever of them is seen lowest
  * (`pinUnder`), the line lies on neither its shape nor its name from any side the camera looks from.
  *
  * `step`: how far south of where it rests the name lies, in the drawing's units. The name of a shape that is lit
@@ -66,16 +65,13 @@ export function badgeClears(node: NodeItem, nameLies = true, step = 0): Array<{ 
   const north = -node.size.depth / 2
   const south = footprintSouth(node)
   const points = [
-    { x: -east, z: north },
-    { x: east, z: north },
-    { x: east, z: south },
-    { x: -east, z: south },
+    rotateLocal(node, -east, north),
+    rotateLocal(node, east, north),
+    rotateLocal(node, east, south),
+    rotateLocal(node, -east, south),
   ]
-  const name = nameLies ? captionBlock(node) : null
-  if (name) {
-    const end = south + name.gap + name.depth + step
-    points.push({ x: -name.width / 2, z: end }, { x: name.width / 2, z: end })
-  }
+  const name = nameLies ? nameOnStage(node) : null
+  if (name) points.push({ x: -name.halfWidth, z: name.bottom + step }, { x: name.halfWidth, z: name.bottom + step })
   return points
 }
 

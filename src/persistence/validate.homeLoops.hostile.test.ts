@@ -187,7 +187,7 @@ describe('hostile loops in a file', () => {
         expect(kept.color).toMatch(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
         expect([kept.home, kept.end].every((id) => Object.hasOwn(diagram.nodes, id))).toBe(true)
         // The shapes it passes: lists that are lists and never empty; six shapes at the most, each once, each a
-        // shape of the home's layer that is no zone and neither the home nor the end.
+        // shape of the diagram that is no zone and neither the home nor the end.
         const lists = [kept.out, kept.back].filter((list) => list !== undefined)
         for (const list of lists) {
           expect(Object.getPrototypeOf(list)).toBe(Array.prototype)
@@ -196,7 +196,7 @@ describe('hostile loops in a file', () => {
         const passed = lists.flat()
         expect(passed.length).toBeLessThanOrEqual(6)
         expect(new Set(passed).size).toBe(passed.length)
-        const fits = (id: unknown) => typeof id === 'string' && Object.hasOwn(diagram.nodes, id) && id !== kept.home && id !== kept.end && diagram.nodes[id].kind !== 'zone' && diagram.nodes[id].layerId === diagram.nodes[kept.home].layerId
+        const fits = (id: unknown) => typeof id === 'string' && Object.hasOwn(diagram.nodes, id) && id !== kept.home && id !== kept.end && diagram.nodes[id].kind !== 'zone'
         expect(passed.filter((id) => !fits(id))).toEqual([])
       }
     }

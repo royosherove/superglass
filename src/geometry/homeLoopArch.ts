@@ -51,30 +51,40 @@ export interface ArchHeights {
   endBase: number
 }
 
-/** What holds the rise of an arch on a layer: the room over the layer, and the height of its plane. */
+/**
+ * What holds the rise of an arch on a layer: the room over the layer, the height of its plane, and how many
+ * layers of its diagram lie under it (`floor`): of two layers the one with more under it is the higher.
+ */
 export interface Storey {
   room: number
   plane: number
+  floor: number
+}
+
+/** A shown shape that a loop passes: how high its top and its base stand, and the layer that it stands on. */
+export interface PassedFoot {
+  top: number
+  base: number
+  on: Storey
 }
 
 /**
- * What the hops of a loop that passes more shapes than its two stand on and rise by: the tops of the shown shapes
- * that its trip out passes and of those that its trip back passes, as `bend` of the laid loop lists them; the
- * layer of its home, on which those shapes stand; and the higher of its two layers, which holds the hop that
- * touches its end as it holds its one arch.
+ * What the hops of a loop that passes more shapes than its two stand on and rise by: the shown shapes that its
+ * trip out passes and those that its trip back passes, as `bend` of the laid loop lists them, each on the layer
+ * that it stands on; and the layers of its home and of its end.
  */
 export interface PassedHeights {
-  out: readonly number[]
-  back: readonly number[]
+  out: readonly PassedFoot[]
+  back: readonly PassedFoot[]
   home: Storey
-  over: Storey
+  end: Storey
 }
 
-/** The room over a layer of a diagram and the height of its plane. Over a layer with no shown layer above it the room is `openRoom`. */
+/** The room over a layer of a diagram, the height of its plane and how many layers lie under it. Over a layer with no shown layer above it the room is `openRoom`. */
 function storeyOf(doc: ArchDocument, id: ID): Storey {
-  const storey = doc.layers.findIndex((layer) => layer.id === id)
-  const roofed = doc.layers.slice(storey + 1).some((layer) => isLayerVisible(doc, layer.id))
-  return { room: roofed ? gapAbove(doc, id) : HOME_LOOP_ARCH.openRoom, plane: layerElevation(doc, id) }
+  const floor = doc.layers.findIndex((layer) => layer.id === id)
+  const roofed = doc.layers.slice(floor + 1).some((layer) => isLayerVisible(doc, layer.id))
+  return { room: roofed ? gapAbove(doc, id) : HOME_LOOP_ARCH.openRoom, plane: layerElevation(doc, id), floor }
 }
 
 /** The higher of the layers of two shapes: between two layers its room holds the arch, which stands over its plane. */
@@ -98,11 +108,14 @@ export function archHeights(doc: ArchDocument, laid: Pick<LaidHomeLoop, 'home' |
 export function passedHeights(doc: ArchDocument, laid: Pick<LaidHomeLoop, 'home' | 'end' | 'bend'>): PassedHeights | undefined {
   const { bend } = laid
   if (!bend) return undefined
-  const [home, end] = [doc.nodes[laid.home], doc.nodes[laid.end]]
-  const tops = (shapes: readonly NodeItem[]) => shapes.map((shape) => nodeTopY(doc, doc.nodes[shape.id] ?? shape))
-  const higher = higherLayer(doc, home, end)
-  const over = storeyOf(doc, higher)
-  return { out: tops(bend.out), back: tops(bend.back), home: higher === home.layerId ? over : storeyOf(doc, home.layerId), over }
+  const storeys = new Map<ID, Storey>()
+  const storey = (id: ID): Storey => storeys.get(id) ?? (storeys.set(id, storeyOf(doc, id)).get(id) as Storey)
+  const feet = (shapes: readonly NodeItem[]): PassedFoot[] =>
+    shapes.map((laidShape) => {
+      const shape = doc.nodes[laidShape.id] ?? laidShape
+      return { top: nodeTopY(doc, shape), base: nodeBaseY(doc, shape), on: storey(shape.layerId) }
+    })
+  return { out: feet(bend.out), back: feet(bend.back), home: storey(doc.nodes[laid.home].layerId), end: storey(doc.nodes[laid.end].layerId) }
 }
 
 /**
@@ -141,20 +154,24 @@ export interface LoopHop {
  * top of the shape that it leaves to the top of the shape that it lands on and rises as an arch does (`archRise`)
  * by its own length, the way between its two feet, where its line leaves the one shape and where it lands on the
  * other, over the higher of its own two tops: so a short hop stays an arch that is wider than it is high, and
- * more stops make lower hops. The shapes that a loop passes stand on the layer of its home; the hop that
- * touches the end is held by the higher of the loop's two layers, as its one arch is. `heights` are those of the
- * one arch of the loop and `passed` what its hops need beside them (`passedHeights`). None where the trip passes
- * no shown shape and where the loop winds round its pair: such a trip is one arch.
+ * more stops make lower hops. A shape that a loop passes stands on any layer of its diagram, and a hop lands on
+ * it at the height of that layer: each hop is held by the higher of the layers of its own two feet, its room and
+ * its plane, as the one arch between two layers is. `heights` are those of the one arch of the loop and `passed`
+ * what its hops need beside them (`passedHeights`). None where the trip passes no shown shape and where the loop
+ * winds round its pair: such a trip is one arch.
  */
 export function archHops(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, heights: ArchHeights, passed: PassedHeights | undefined, trip: LoopTrip): LoopHop[] {
   const out = trip === 'wayOut'
   const shapes = out ? laid.bend?.out : laid.bend?.back
   if (!passed || !shapes || shapes.length === 0 || goesRoundItsPair(home, end)) return []
-  const tops = out ? passed.out : passed.back
-  const topOf = (shape: NodeItem): number => (shape === home ? heights.homeTop : shape === end ? heights.endTop : (tops[shapes.indexOf(shape)] ?? heights.homeTop))
+  const feet = out ? passed.out : passed.back
+  const footOf = (shape: NodeItem): PassedFoot | undefined => feet[shapes.indexOf(shape)]
+  const topOf = (shape: NodeItem): number => (shape === home ? heights.homeTop : shape === end ? heights.endTop : (footOf(shape)?.top ?? heights.homeTop))
+  const layerOf = (shape: NodeItem): Storey => (shape === home ? passed.home : shape === end ? passed.end : (footOf(shape)?.on ?? passed.home))
   return stretchesBetween(laid, home, end, out).map(({ from, to, leaves, lands }) => {
     const [leaving, landing] = [topOf(leaves), topOf(lands)]
-    const { room, plane } = leaves === end || lands === end ? passed.over : passed.home
+    const [left, landed] = [layerOf(leaves), layerOf(lands)]
+    const { room, plane } = landed.floor > left.floor ? landed : left
     const [foot, far] = [ringPoint(laid, from), ringPoint(laid, to)]
     const apart = Math.hypot(far.x - foot.x, far.z - foot.z)
     const rise = archRise(Number.isFinite(apart) ? apart : 0, room, Math.max(leaving, landing) - plane)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Gestures } from '../../pointer/gestures'
 import type { GestureKind, Tool } from '../../store/uiStore'
-import { contextHint, homeLoopRefusalSays, statusHint } from './hints'
+import { contextHint, homeLoopRefusalSays, LOOP_END_WENT_BACK, loopEndRefusalSays, loopPassesNoLongerSays, statusHint } from './hints'
 import type { HintContext } from './hints'
 import { keyNames } from './keyNames'
 import { connectorHandle } from './useStatus'
@@ -64,6 +64,7 @@ describe('why no loop is made by hand', () => {
     expect(homeLoopRefusalSays('onEachOther', 'Client', 'Route')).toBe('No room for a loop here: the two shapes lie on each other.')
     expect(homeLoopRefusalSays('noRoom', 'Client', 'Route')).toBe('No room for a loop to "Route": it would overlap another loop.')
     expect(homeLoopRefusalSays('noRoom', 'Client', '')).toBe('No room for a loop to a shape: it would overlap another loop.')
+    expect(homeLoopRefusalSays('inside', 'Team', 'Review')).toBe('No loop between "Team" and "Review": one is inside the other.')
   })
 })
 
@@ -94,9 +95,13 @@ describe('a loop that is drawn out of a shape, in the status line', () => {
     expect(drawn({ end: 'Route', why: 'full' })).toBe('No more loops fit: a diagram keeps 2,000 and a document 20,000. Esc cancels.')
   })
 
+  it('says that no loop runs between a zone and a shape that stands in it', () => {
+    expect(contextHint(ctx({ gesture: 'homeLoop', homeLoopDraft: { home: 'Team', over: { end: 'Review', why: 'inside' } } }))).toBe('No loop between "Team" and "Review": one is inside the other. Esc cancels.')
+  })
+
   it('fits the line with two long names, and names no key', () => {
     const long = 'A shape whose name goes on and on and on'
-    const said = (['taken', 'noRoom', 'onEachOther', 'full', null] as const).map((why) => contextHint(ctx({ gesture: 'homeLoop', homeLoopDraft: { home: long, over: { end: long, why } } })))
+    const said = (['taken', 'noRoom', 'onEachOther', 'full', 'inside', null] as const).map((why) => contextHint(ctx({ gesture: 'homeLoop', homeLoopDraft: { home: long, over: { end: long, why } } })))
     for (const sentence of said) {
       expect(sentence.length).toBeLessThanOrEqual(120)
       expect(sentence).not.toMatch(/Cmd|Ctrl|⌘/)
@@ -317,8 +322,8 @@ describe('contextHint', () => {
       expect(dragged({ viewMode: '3d' }, true)).toBe(`${PLAIN} Cmd + drag a dot makes a loop.`)
     })
 
-    it('is silent about the loop from a zone and with the Connect tool', () => {
-      expect(dragged({ firstTakesLoop: false })).toBe(PLAIN)
+    it('says it from a dot of a zone as from any shape, and is silent about the loop with the Connect tool', () => {
+      expect(dragged({ firstTakesLoop: false })).toBe(dragged())
       expect(dragged({ tool: 'connect' })).not.toContain('loop')
     })
   })
@@ -838,3 +843,69 @@ describe('statusHint: who speaks in the status bar of the AI factory interface',
   })
 })
 
+
+describe('an end of a picked loop that is carried by its handle, in the status line', () => {
+  type Over = NonNullable<HintContext['homeLoopDraft']>['over']
+  /** The loop from "Approve" to "Answer": the handle of its end is carried and "Approve" stays, or the handle of its start and "Answer" stays. */
+  const ending = (over: Over) => contextHint(ctx({ gesture: 'move', homeLoop: { home: 'Approve', end: 'Answer' }, homeLoopDraft: { home: 'Approve', over, carried: 'end' } }))
+  const starting = (over: Over) => contextHint(ctx({ gesture: 'move', homeLoop: { home: 'Approve', end: 'Answer' }, homeLoopDraft: { home: 'Answer', over, carried: 'home' } }))
+  const LONG = 'A name of a shape that is long'
+
+  it('over no shape says what a release on a shape would do, for each end', () => {
+    expect(ending(null)).toBe('Release on another shape to end the loop there. Esc cancels.')
+    expect(starting(null)).toBe('Release on another shape to start the loop there. Esc cancels.')
+  })
+
+  it('over a shape that takes the end names it, a shape without a name as "a shape"', () => {
+    expect(ending({ end: 'Ask', why: null })).toBe('Release to end the loop at "Ask". Esc cancels.')
+    expect(starting({ end: 'Ask', why: null })).toBe('Release to start the loop at "Ask". Esc cancels.')
+    expect(ending({ end: '', why: null })).toBe('Release to end the loop at a shape. Esc cancels.')
+  })
+
+  it('over a shape that does not take it says why, by the names of the two shapes as they would be', () => {
+    expect(ending({ end: 'Approve', why: 'otherEnd' })).toBe('The other end of the loop is on "Approve". Esc cancels.')
+    expect(starting({ end: 'Answer', why: 'otherEnd' })).toBe('The other end of the loop is on "Answer". Esc cancels.')
+    expect(ending({ end: 'Ask', why: 'taken' })).toBe('There is already a loop from "Approve" to "Ask". Esc cancels.')
+    expect(starting({ end: 'Ask', why: 'taken' })).toBe('There is already a loop from "Ask" to "Answer". Esc cancels.')
+    expect(ending({ end: 'Ask', why: 'noRoom' })).toBe('No room for a loop to "Ask": it would overlap another loop. Esc cancels.')
+    expect(starting({ end: 'Ask', why: 'noRoom' })).toBe('No room for a loop to "Answer": it would overlap another loop. Esc cancels.')
+    expect(ending({ end: 'Ask', why: 'onEachOther' })).toBe('No room for a loop here: the two shapes lie on each other. Esc cancels.')
+    expect(starting({ end: 'Team', why: 'inside' })).toBe('No loop between "Team" and "Answer": one is inside the other. Esc cancels.')
+  })
+
+  it('every sentence is 120 letters at the most with two names of 24 letters or more, and names no key but Esc', () => {
+    const said = [
+      ending(null),
+      starting(null),
+      starting({ end: LONG, why: null }),
+      ...(['otherEnd', 'taken', 'inside', 'onEachOther', 'noRoom'] as const).map((why) => contextHint(ctx({ gesture: 'move', homeLoopDraft: { home: LONG, over: { end: LONG, why }, carried: 'home' } }))),
+      `${loopEndRefusalSays('otherEnd', 'end', LONG, LONG)}`,
+      LOOP_END_WENT_BACK,
+      loopPassesNoLongerSays([LONG]),
+      loopPassesNoLongerSays([LONG, LONG, LONG]),
+    ]
+    for (const sentence of said) {
+      expect(sentence.length).toBeLessThanOrEqual(120)
+      expect(sentence).not.toMatch(/Cmd|Ctrl|Option|Alt|Enter|Return|\bhome\b|\btip\b|grip|handle/)
+    }
+  })
+
+  it('the handle of a connector and a shape that is moved say what they said', () => {
+    expect(contextHint(ctx({ gesture: 'move', selection: { nodes: 0, edges: 1 }, handle: 'end' }))).toMatch(/^Drag along a shape's edge/)
+    expect(contextHint(ctx({ gesture: 'move', selection: { nodes: 1, edges: 0 } }))).toMatch(/^Hold Shift to stay on one axis/)
+  })
+})
+
+describe('what is said after an end of a loop was let go', () => {
+  it('on a shape that cannot take it: the reason, then that the end went back', () => {
+    expect(loopEndRefusalSays('otherEnd', 'end', 'Approve', 'Approve')).toBe('The other end of the loop is on "Approve".')
+    expect(loopEndRefusalSays('taken', 'home', 'Answer', 'Ask')).toBe('There is already a loop from "Ask" to "Answer".')
+    expect(LOOP_END_WENT_BACK).toBe('This end went back to where it was.')
+  })
+
+  it('names the one shape that the loop passes no longer, and counts several', () => {
+    expect(loopPassesNoLongerSays(['Check'])).toBe('The loop no longer passes "Check".')
+    expect(loopPassesNoLongerSays([''])).toBe('The loop no longer passes a shape.')
+    expect(loopPassesNoLongerSays(['Check', 'Scan', 'Search'])).toBe('The loop no longer passes 3 shapes that it passed.')
+  })
+})

@@ -1,7 +1,7 @@
-import { rotateLocal } from '../../model/geometry'
+import { rectUnion, rotateLocal } from '../../model/geometry'
 import type { Rect2 } from '../../model/geometry'
 import type { NodeItem } from '../../model/types'
-import { captionBlock } from '../nodes/labelLayout'
+import { captionBlock, nameBox, nameOnStage } from '../nodes/labelLayout'
 
 /**
  * Where something brought in from outside (a dropped or pasted picture) can land without covering what is
@@ -19,12 +19,14 @@ export interface Spot {
  * when it has one (a picture landing on another's caption covers it just as surely as landing on the picture).
  */
 export function shapeRoom(node: NodeItem): Rect2 {
-  const caption = captionBlock(node)
+  // The name of a rotated shape lies level under the south of the stage: it is not in the box that turns.
+  const level = node.rotation === 0 ? null : nameOnStage(node)
+  const caption = node.rotation === 0 ? captionBlock(node) : null
   const halfWidth = Math.max(node.size.width, caption?.width ?? 0) / 2
   const north = -node.size.depth / 2
   const south = node.size.depth / 2 + (caption ? caption.gap + caption.depth : 0)
   const room: Rect2 = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity }
-  // The caption turns with its shape, so the corners are turned before they are measured.
+  // The shape may be rotated, so its corners are turned before they are measured.
   for (const [dx, dz] of [
     [-halfWidth, north],
     [halfWidth, north],
@@ -37,7 +39,7 @@ export function shapeRoom(node: NodeItem): Rect2 {
     room.minZ = Math.min(room.minZ, node.position.z + o.z)
     room.maxZ = Math.max(room.maxZ, node.position.z + o.z)
   }
-  return room
+  return level ? rectUnion(room, nameBox(level)) : room
 }
 
 export interface FreeSpotOptions {

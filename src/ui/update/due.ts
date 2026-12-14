@@ -1,0 +1,29 @@
+/**
+ * Whether the card of a newer version is due in a page load: the last card in the rule of one card a page load.
+ * It never stands in a load that has another card to show, and it stays away for the version that its cross
+ * closed.
+ */
+
+export interface UpdateCardFacts {
+  /** The newer version that the server names. */
+  latest: string
+  /** The version that the cross closed, or null where none was. */
+  skipped: string | null
+  /** A card of a first run was due in this page load: the offer of tutorials, or the card that says the app is agent native. */
+  firstCard: boolean
+  /** The welcome card is this page load's. */
+  welcome: boolean
+  /** The page started on the first-run example. */
+  firstRun: boolean
+  /** The tab is a practice session. */
+  practice: boolean
+}
+
+/** What a page load is, whatever the server says. */
+export type LoadFacts = Omit<UpdateCardFacts, 'latest' | 'skipped'>
+
+/** Pure. A closed version is held against the newer one by equality: that the newer one is newer than the one that runs is held where the answer is read (`news.ts`). */
+export function updateCardDue(facts: UpdateCardFacts): boolean {
+  if (facts.firstCard || facts.welcome || facts.firstRun || facts.practice) return false
+  return facts.latest !== facts.skipped
+}

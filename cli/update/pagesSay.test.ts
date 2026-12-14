@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { variableWritten } from '../../src/api/variables.mjs'
 import { NAME, NPM_PACKAGE } from '../../src/name.mjs'
+import { updateCommand } from '../commands/update'
 import { REGISTRY, latestPath } from './ask'
 import { checkForNewer } from './check'
 import { asksByItself, FIRST_MS } from './daily'
@@ -67,16 +68,15 @@ describe('the pages on the check for a newer version', () => {
     expect(asksByItself({ ...person, host: '0.0.0.0' })).toEqual({ asks: false, why: 'listening' })
   })
 
-  it.each(['README.md', 'SECURITY.md', 'docs/cli.md', 'docs/api.md', 'docs/changelog.md'])('%s says that a server first asks about a minute after it starts, as the code waits, and nowhere that it asks when it starts', (file) => {
+  it.each(['README.md', 'SECURITY.md', 'docs/cli.md', 'docs/api.md'])('%s says that a server first asks about a minute after it starts, as the code waits, and nowhere that it asks when it starts', (file) => {
     const text = page(file).replace(/\s+/g, ' ')
     expect(FIRST_MS).toBe(60 * 1000)
     expect(text).toMatch(/about a minute after (its server|the server|it) starts/)
     expect(text).not.toMatch(/once when (its server|the server|it) starts/)
   })
 
-  it('the changelog says the command and the switch in its newest part', () => {
-    const [, unreleased] = page('docs/changelog.md').split(/^## /m)
-    expect(unreleased).toContain(`${COMMAND}\``)
-    expect(unreleased).toContain(SWITCH)
+  it('the help of the command and docs/cli.md say that on Windows the words of the npm command stand one on each line', () => {
+    const [row = ''] = page('docs/cli.md').split('\n').filter((line) => line.startsWith(`| \`${NAME.command} update --check`))
+    for (const text of [updateCommand.help ?? '', row]) expect(text.replace(/\s+/g, ' ')).toContain('(on Windows its words, one on each line')
   })
 })

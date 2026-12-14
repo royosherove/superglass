@@ -1,11 +1,16 @@
-import { hexagonInset, nodeFootprint, parallelogramSkew } from '../../geometry/outline'
+import { hexagonInset, nodeFootprint, parallelogramSkew, standingOutline } from '../../geometry/outline'
+import type { CompassSide } from '../../geometry/outline'
+import { facedOnStage } from '../../geometry/stageSides'
 import { nodeLabelPlacement } from '../../model/defaults'
+import { rotateLocal } from '../../model/geometry'
+import type { Rect2 } from '../../model/geometry'
 import type { NodeItem, ShapeKind, Size3, Vec2 } from '../../model/types'
 import { displayText } from './labelText'
 import { fontVariant, layoutText } from './textFit'
 
 /**
- * Where labels go and how much room they have, in a shape's local frame.
+ * Where labels go and how much room they have. The name of a shape lies level on the stage however the shape is
+ * rotated: it is laid from the middle of the shape, in the room of the shape as it stands (`standingSize`).
  *
  * The inline label editor (scene/overlay/labelFrame.ts) lays its text box over the label, so the insets and
  * gaps here must stay equal to the ones it uses: face labels 8 in from the west and east edges, captions 8
@@ -140,10 +145,45 @@ export function captionBlock(node: NodeItem): CaptionBlock | null {
   const text = displayText(node.label, style.font)
   if (text === '') return null
   const block = layoutText(text, style.fontSize, captionWidth(size), fontVariant(style.bold, style.italic), style.font)
-  return { width: block.width, depth: block.height, gap: size.depth / 2 + CAPTION_GAP - footprintSouth(node) }
+  return { width: block.width, depth: block.height, gap: nameGap(node) }
 }
 
-/** The room the name under a shape takes on the sheet, in the shape's own frame (it turns with the shape); see `nameRoom`. */
+/** From the south of a shape's footprint to the top of the name under it. */
+function nameGap(node: Pick<NodeItem, 'kind' | 'size' | 'art' | 'artSvg'>): number {
+  return node.size.depth / 2 + CAPTION_GAP - footprintSouth(node)
+}
+
+/**
+ * The room of a shape as it stands on the stage, which wraps its name wherever the name is written (on the face,
+ * under the shape, in the corner of a zone): turned a quarter, its width and its depth have changed places. At
+ * any other turn it is the room of the nearer quarter, the one `facedOnStage` counts.
+ */
+export function standingSize(node: NodeItem): Size3 {
+  const south = facedOnStage(node, 's')
+  return south === 'e' || south === 'w' ? { ...node.size, width: node.size.depth, depth: node.size.width } : node.size
+}
+
+/** Asked in every frame for the names that are read from afar: reckoned once for a shape as it is. */
+const tops = new WeakMap<NodeItem, number>()
+
+/**
+ * Where a name under a shape begins, counted south from the middle of the shape: the gap of a name under the
+ * lowest point of the shape as it stands on the stage. For a shape that is not rotated that is the south edge
+ * of its box.
+ */
+export function nameTop(node: NodeItem): number {
+  if (node.rotation === 0) return node.size.depth / 2 + CAPTION_GAP
+  let top = tops.get(node)
+  if (top === undefined) {
+    let south = -Infinity
+    for (const p of standingOutline(node)) south = Math.max(south, p.z)
+    top = (Number.isFinite(south) ? south : node.size.depth / 2) + nameGap(node)
+    tops.set(node, top)
+  }
+  return top
+}
+
+/** The room the name under a shape takes on the sheet, counted from the middle of the shape; see `nameRoom`. */
 export interface NameRoom {
   /** Half its width: it is centred under the shape. */
   halfWidth: number
@@ -157,10 +197,8 @@ export interface NameRoom {
  * free west, east and south of it, or null when there is no such room: the name is elsewhere (on the face, in
  * the corner) or empty, the text layout cannot measure it, or a number of the room is no use.
  *
- * The one answer for whatever must know where that name lies: the connection dots, the pointer and the reveal
- * of a new shape (scene/interaction), the selection's bar (ui/inspector/anchor.ts), and, with the router's air
- * (`ROUTE_METRICS.captionClear`), the router (geometry/routing.ts) and the ends of connectors (scene/handles,
- * scene/interaction/gestures/connect.ts).
+ * These are the numbers of the name under a shape that is not rotated. Whatever must know where the name lies
+ * on the stage asks `nameOnStage`, which reads them here.
  */
 export function nameRoom(node: NodeItem, air = 0): NameRoom | null {
   let block: CaptionBlock | null
@@ -178,9 +216,82 @@ export function nameRoom(node: NodeItem, air = 0): NameRoom | null {
   return Number.isFinite(room.halfWidth) && Number.isFinite(room.bottom) ? room : null
 }
 
+/** The name written under a shape as it lies on the stage; see `nameOnStage`. */
+export interface StageName extends NameRoom {
+  /** The side of the stage that the name lies under. */
+  side: CompassSide
+  /** Its four corners on the stage: the two ends of its top, then the two ends of its bottom, going round. */
+  corners: readonly [Vec2, Vec2, Vec2, Vec2]
+  /** The middle of the shape: `halfWidth` is counted across the name from it, `top` and `bottom` south of it. */
+  middle: Vec2
+}
+
+/** What says the frame of a name: enough to carry a place into it and out of it. */
+type NameFrame = Pick<StageName, 'middle'>
+
+/** The side of the stage under which the name of a shape lies, however the shape is rotated. */
+export const NAME_SIDE: CompassSide = 's'
+
+/**
+ * Where the name written under a shape lies on the stage: its room (`nameRoom`, with `air` kept free west, east
+ * and south of it), the side of the stage it lies under and its four corners there. Null when there is no such
+ * room, or a number of it is no use.
+ *
+ * The name of a rotated shape stays level: it reads left to right under the south of the stage, centred under
+ * the middle of the shape, its top the gap of a name under the lowest point of the shape as it stands
+ * (`nameTop`), wrapped by the room of the shape as it stands (`standingSize`). Under a shape that is not
+ * rotated it is `nameRoom` to the number.
+ *
+ * The one answer for whatever must know where that name lies: the router and the ends of connectors, the loops,
+ * the connection dots, the pointer, the fit of the view and of a saved picture, the bars and cards that keep
+ * off a name, and the line of numbers that hangs under it. None of them reckons the room itself: `intoName`
+ * carries a place of the stage into the frame of the name (from the middle of the shape, level with the stage)
+ * and `outOfName` carries it back.
+ */
+export function nameOnStage(node: NodeItem, air = 0): StageName | null {
+  const level = node.rotation !== 0
+  const room = nameRoom(level ? { ...node, size: standingSize(node) } : node, air)
+  if (!room) return null
+  const { halfWidth } = room
+  const top = level ? nameTop(node) : room.top
+  const bottom = level ? top + (room.bottom - room.top) : room.bottom
+  const frame = { middle: { x: node.position.x, z: node.position.z } }
+  const corners = [outOfName(frame, -halfWidth, top), outOfName(frame, halfWidth, top), outOfName(frame, halfWidth, bottom), outOfName(frame, -halfWidth, bottom)] as const
+  if (!corners.every((corner) => Number.isFinite(corner.x) && Number.isFinite(corner.z))) return null
+  return { halfWidth, top, bottom, side: NAME_SIDE, corners, ...frame }
+}
+
+/** A place of the frame of a name, on the stage. */
+export function outOfName(name: NameFrame, x: number, z: number): Vec2 {
+  return { x: name.middle.x + x, z: name.middle.z + z }
+}
+
+/** A place of the stage, in the frame of a name. */
+export function intoName(name: NameFrame, place: Vec2): Vec2 {
+  return { x: place.x - name.middle.x, z: place.z - name.middle.z }
+}
+
+/** The box round a name on the stage. */
+export function nameBox(name: Pick<StageName, 'corners'>): Rect2 {
+  const xs = name.corners.map((corner) => corner.x)
+  const zs = name.corners.map((corner) => corner.z)
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) }
+}
+
 /** Wrapping width of a zone's title. */
 export function cornerLabelWidth(size: Size3, fontSize: number): number {
   return Math.max(fontSize, size.width - CORNER_INSET * 2)
+}
+
+/**
+ * The room of a name on the face of artwork as the shape stands: its middle goes round with the shape, and at
+ * the quarter turn that `standingSize` counts its width and its depth change places.
+ */
+export function standingFaceSpot(node: NodeItem, spot: FaceSpot): FaceSpot {
+  if (node.rotation === 0) return spot
+  const middle = rotateLocal(node, spot.x, spot.z)
+  const quarter = standingSize(node) !== node.size
+  return { ...spot, x: middle.x, z: middle.z, maxWidth: quarter ? spot.maxHeight : spot.maxWidth, maxHeight: quarter ? spot.maxWidth : spot.maxHeight }
 }
 
 /** Where a label lies when it is printed on the face of a shape made of artwork (`data-label="face"`). */

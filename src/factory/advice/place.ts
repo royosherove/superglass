@@ -102,11 +102,13 @@ export function roomReach(node: NodeItem): number {
 /** The room a shape takes on its layer: the bounds of its footprint and of its name when that is drawn under it. */
 export function roomOf(node: NodeItem): Rect2 {
   const name = nameUnder(node)
-  const halfWidth = (name ? Math.max(node.size.width, name.width) : node.size.width) / 2
-  const south = node.size.depth / 2 + (name ? name.depth : 0)
+  // The name of a rotated shape lies level under the shape as it stands: it is not in the box that turns.
+  const inBox = node.rotation === 0 ? name : null
+  const halfWidth = (inBox ? Math.max(node.size.width, inBox.width) : node.size.width) / 2
+  const south = node.size.depth / 2 + (inBox ? inBox.depth : 0)
   const north = -node.size.depth / 2
   const room: Rect2 = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity }
-  // The name turns with its shape, so the corners are turned before they are measured.
+  // The shape may be rotated, so its corners are turned before they are measured.
   for (const [dx, dz] of [
     [-halfWidth, north],
     [halfWidth, north],
@@ -119,7 +121,8 @@ export function roomOf(node: NodeItem): Rect2 {
     room.minZ = Math.min(room.minZ, node.position.z + o.z)
     room.maxZ = Math.max(room.maxZ, node.position.z + o.z)
   }
-  return room
+  if (!name || inBox) return room
+  return { minX: Math.min(room.minX, node.position.x - name.width / 2), maxX: Math.max(room.maxX, node.position.x + name.width / 2), minZ: room.minZ, maxZ: room.maxZ + name.depth }
 }
 
 /** What is in the way on a layer: the room of every shape on it, zones apart. */

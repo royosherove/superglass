@@ -71,6 +71,10 @@ own last change. So:
   may land outside what they see. Bring it into view together with a shape it belongs with (one shape alone
   would fill their whole window): `set_view {id, frame: ["<new shape>", "<its neighbour>"]}` /
   `superglass view <id> frame "<new shape>" "<its neighbour>"`.
+- **While they present, their view is theirs.** When `get_view` / `superglass view <id>` says that the person
+  presents, selecting, showing only, focusing, framing and opening an inner diagram leave their view alone and say
+  so. A scenario, the data flow, a message and a slide (`show_scenario {id, slide: "next"}` /
+  `superglass view <id> present next`) are still taken.
 - **Say what you did** on their screen, in one short sentence: `say {id, message}` /
   `superglass view <id> say "<message>"`. Your own words and tool calls are not shown beside the diagram, as the
   words of the chat inside the app are: by itself the app only notes for a moment that the diagram was updated.

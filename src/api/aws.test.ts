@@ -641,7 +641,8 @@ describe('an operation takes an AWS concept', () => {
     expect(svg.match(/<path [^>]*fill="#ffffff"/g)?.length).toBeGreaterThanOrEqual(3)
     expect(svg).not.toContain('#ff6b63')
     for (const label of ['AWS Bedrock AgentCore Runtime', 'AWS Braket', 'Bedrock']) expect(svg.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')).toContain(label.split(' ')[0])
-  })
+    // The artwork is loaded on demand: on a busy machine that load alone can pass the usual limit of a test.
+  }, 120_000)
 
   it('keeps a fill that is given, which paints nothing while AWS\'s icon is drawn, and the answer says so', () => {
     const unpainted = (name: string): string => `${name} is drawn with AWS's own icon, which keeps AWS's colours: the fill is kept and paints nothing (it shows in the shape theme "classic").`

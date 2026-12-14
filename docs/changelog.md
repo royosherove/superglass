@@ -1,5 +1,43 @@
 # Changelog
 
+## Unreleased
+
+- Exported SVG, PDF and PowerPoint files now keep the name of a rotated shape level, where the 2D view shows it:
+  on the shape, in the corner of a zone or under the shape.
+- A story can start the work again at another shape, so a walk through a drawing part by part needs no extra
+  connector. Where a step of one hop cannot happen because the work is elsewhere, the list "To fix" of the
+  Build view offers "Start the work again at" that shape. Agents set `"startsAgain": true` on a step of one hop.
+- With a drawing open in two windows, `superglass view` and the agent now answer with the window that did what
+  you asked: the slide that turned, the presentation that started.
+- An agent that removes a shape, or turns it into a zone, is now told which loop no longer passes through it.
+- A shape that a loop passes through now stays in the loop when you move it to another layer, and a loop can
+  pass through shapes on any layer. In the 3D view the arch comes down on the shape on its own layer.
+- `superglass open` and the agent tool `open_in_browser` open no second browser tab for a diagram that a tab
+  already has open: they give the address and say that it is already open. `superglass doctor` shows how many
+  browser tabs have a diagram open.
+- In a copy installed from npm, when a newer version of Superglass is out a small card at the top right of the
+  drawing, under the view cube in the 3D view, says so, with the command to run and a button that copies it.
+  For a copy that npm put into one project it also says to run the command in that project's folder. Close it
+  and it stays away until the next version.
+- With Superglass open in many browser tabs, the Agent tab no longer says that the local server is not running
+  while it is. It says Waiting for Superglass and asks you to close the tabs you do not need, and the chat comes
+  back by itself, with nothing to press.
+- You can move the start or the end of a loop to another shape. Click the loop, then drag the round handle at
+  either end onto the shape, in the 2D or the 3D view. Undo puts it back.
+- The name of a rotated shape stays level and easy to read, in the 2D view and in 3D. The shape turns; its name
+  stays where you expect it, on the shape or under it.
+- At a terminal, `superglass start` now shows one list of the coding agents it finds (Claude Code, Codex CLI,
+  Kiro CLI), each with its Superglass skill and tools (MCP) and what a yes would write and where. Type `y` and
+  Enter to set up everything with a number, or type the numbers you want; what you leave out is not offered again.
+- A loop can now run to a zone or start from one. Hold Ctrl (Cmd on a Mac) and drag a dot of a shape onto a zone,
+  or select the two and choose Add a loop. The loop meets the zone at its frame, in the 2D and the 3D view.
+- `superglass update --dry-run` asks npm's registry as `--check` does, then shows how this copy of Superglass
+  was installed, the exact npm command that updates it to the newest release (on Windows its words, one on each
+  line), the folder that command writes and whether you may write there. It installs nothing.
+- Ask the agent for a presentation that you walk through yourself: it starts one in AI factory or in Basic, turns
+  the slide when you ask (next, back, first or a number) and can tell you which slide is up. On the command line:
+  `superglass view <diagram> present`.
+
 ## 0.4.0
 
 - Zoom to fit (the key 1), the view a drawing opens in and a picture fitted to the drawing now take in every
@@ -19,8 +57,9 @@
 - In the 3D view, the arch of a loop that passes through more shapes now comes down on each of them and rises
   again, so the loop is seen to go through every one. Play runs over each of these arches, and a click on any of
   them picks the loop.
-- In the 3D view the names of the layers stand up and face you when you look at a drawing from the side or from
-  below, as the names of shapes do.
+- In the 3D view the names of the layers stay readable as you turn a drawing. Looked down on, each name lies
+  along the edge of its layer nearest you and reads left to right from every side; from the side or from below
+  the names stand up and face you, as the names of shapes do.
 - When an agent or a script connects an agent to a person or a channel and Superglass reads the connector as a
   call, the answer now says so, says why, and names the field that makes it a hand-off. A story step that
   cannot happen because of such a connector names the connector.
@@ -40,8 +79,8 @@
   once a day. It asks `registry.npmjs.org` for the newest version number and sends nothing about you or your
   drawings. To switch it off, add `--no-update-check` to `superglass start`. To read what it found, open
   `/api/update` on the address of your app.
-- At `superglass start`, a no to the Superglass skill is kept for that one agent: the next start asks for the
-  next agent that does not have it.
+- At `superglass start`, a no to the Superglass skill is kept for that one agent, and the other agents are
+  still offered it.
 - An agent can now play, pause and stop the data flow in Basic and show only the data that some shapes send, as
   you do by clicking a row of the colour legend, the small list above the play bar:
   `superglass view <diagram> flow play --only <shape>` on the command line, or the tool set_view over MCP.
@@ -82,7 +121,7 @@
 - When an agent hides a layer in your window, a small list named Layers hidden here now stands at the top right of
   the drawing. Click a layer in it to bring that layer back; Show everything still brings back all of them.
 - At a terminal, `superglass start` now also offers to add the Superglass tools (MCP) for Kiro CLI and Codex CLI.
-  It shows the file and the entry, and writes only after you type y and Enter. For Claude Code it prints the
+  It shows the file and what the entry runs, and writes only what you pick. For Claude Code it shows the
   command to run.
 - When the agent in the chat ends a turn without an answer, the chat now says so under its steps: how many steps the
   agent took, how many did not work and whether anything was changed. Where nothing was changed, press Try again to
@@ -149,9 +188,9 @@
 - `superglass skill install --target codex` now installs the skill in `~/.agents/skills/superglass`, the folder
   where Codex CLI reads your skills. A copy in `~/.codex/skills` stays as it is; the command says that you can
   delete it.
-- At a terminal, `superglass start` now offers to install the Superglass skill for a coding agent it finds
-  on your computer: Claude Code, Codex CLI or Kiro CLI, the first one without the skill. It shows what it
-  would write and where, and writes only after you type y and Enter. If you say no, it does not ask again
+- At a terminal, `superglass start` now offers to install the Superglass skill for the coding agents it finds
+  on your computer: Claude Code, Codex CLI or Kiro CLI. It shows what it
+  would write and where, and writes only what you pick. If you say no, it does not ask again
   for that agent. `--connect` installs it without a question, at a terminal and without one, and
   `--no-connect` skips the offer. Every start also says in one line that an agent drives Superglass by the
   command line, the MCP server or the skill, with the command that connects yours.

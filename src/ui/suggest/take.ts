@@ -1,10 +1,10 @@
 import { addJoinedShape, canAddConnected, shapeAsPicked } from '../../commands/connectedShape'
 import { currentDoc, onlySelectedNode, phaseForNew, toast, transact } from '../../commands/context'
-import { footprintBounds, rotateLocal } from '../../model/geometry'
+import { footprintBounds } from '../../model/geometry'
 import type { ItemRow, Way } from '../../model/goesWith'
 import { neighboursOf } from '../../model/neighbours'
 import type { ID, NodeItem } from '../../model/types'
-import { nameRoom } from '../../scene/nodes/labelLayout'
+import { nameOnStage } from '../../scene/nodes/labelLayout'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { ViewMode } from '../../store/uiStore'
@@ -36,16 +36,10 @@ const ZONE_AIR = 40
 function reachOf(node: NodeItem): { x: number; z: number } {
   const bounds = footprintBounds(node)
   const reach = { x: (bounds.maxX - bounds.minX) / 2, z: (bounds.maxZ - bounds.minZ) / 2 }
-  const room = nameRoom(node)
-  if (!room) return reach
-  for (const x of [-room.halfWidth, room.halfWidth]) {
-    for (const z of [room.top, room.bottom]) {
-      const corner = rotateLocal(node, x, z)
-      reach.x = Math.max(reach.x, Math.abs(corner.x))
-      reach.z = Math.max(reach.z, Math.abs(corner.z))
-    }
-  }
-  return reach
+  const name = nameOnStage(node)
+  if (!name) return reach
+  // The room of the name is counted from the middle of the shape, as the reach is.
+  return { x: Math.max(reach.x, name.halfWidth), z: Math.max(reach.z, name.bottom) }
 }
 
 /** Draws the row's zone round the shape in hand: centred on it, large enough for it and its name, joined by no connector. */

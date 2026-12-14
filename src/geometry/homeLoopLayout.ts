@@ -1,8 +1,9 @@
 import { rotateLocal, unrotateLocal } from '../model/geometry'
-import { homeLoopsOf, ringOf, whyNoHomeLoop } from '../model/homeLoop'
+import { zoneOfNode } from '../model/factory'
+import { homeLoopsOf, patchedHomeLoop, putHomeLoop, ringOf, whyNoHomeLoop } from '../model/homeLoop'
 import type { ArchDocument, DiagramContent, HomeLoop, ID, NodeItem, Vec2 } from '../model/types'
 import { LIMITS } from '../model/validate'
-import { nameRoom } from '../scene/nodes/labelLayout'
+import { intoName, nameOnStage } from '../scene/nodes/labelLayout'
 import { nodeFootprint, outlineExit, pointInOutline } from './outline'
 
 /**
@@ -36,6 +37,12 @@ export const HOME_LOOP_RULES = {
   tipInset: 0.6,
   /** ... and never further in than this share of the way from one middle to the other. */
   tipShare: 0.25,
+  /**
+   * At a zone a loop turns at the frame: its tip lies this far inside the frame, however large the zone is. As far
+   * as a tip lies under the long side of a usual box (0.4 of 40), so the two lines meet the frame apart, as they
+   * meet a box, and each half has its arrowhead between the shape and the frame.
+   */
+  zoneTipDepth: 16,
   /** A ring round its pair keeps this far from both outlines: the least that shows it apart from them, so that it takes little room from the shapes about the pair. */
   roundAir: 4,
   /** Half the length of a ring round its pair is never under this: the shortest on which both arrowheads stand. */
@@ -155,6 +162,8 @@ const clamp = (value: number, least: number, most: number) => Math.max(least, Ma
 interface Body {
   id: ID
   middle: Vec2
+  /** Whether it is a zone: a loop turns at its frame, not under it. */
+  zone: boolean
   /** From the middle to the outline along a direction of the layer's plane. */
   border(direction: Vec2): number
   /** Whether a point of the plane lies within the outline, grown by `margin` on every side. */
@@ -186,6 +195,7 @@ function bodyOf(shape: NodeItem): Body {
   const body: Body = {
     id: shape.id,
     middle,
+    zone: shape.kind === 'zone',
     border(direction) {
       const { x, z } = own(direction.x, direction.z)
       const exit = outlineExit(outline, x, z)
@@ -224,10 +234,25 @@ function bodyOf(shape: NodeItem): Body {
 }
 
 /** A place has no outline: a loop's tip is the place itself, and no point lies under it. */
-const placeBody = (at: Vec2): Body => ({ id: HOME_LOOP_DRAFT, middle: at, border: () => 0, holds: () => false, corners: [], crossings: () => [] })
+const placeBody = (at: Vec2): Body => ({ id: HOME_LOOP_DRAFT, middle: at, zone: false, border: () => 0, holds: () => false, corners: [], crossings: () => [] })
 
 /** Everything about a loop that its width does not change. */
 type Frame = Pick<LaidHomeLoop, 'centre' | 'along' | 'across' | 'rx' | 'length' | 'natural' | 'homeTip' | 'endTip'>
+
+/**
+ * How far from the middle of a body, on the way to the other, the tip of a loop lies. Under a shape: `tipInset`
+ * of the way to its outline, and no further than `tipShare` of the way between the two middles. At a zone:
+ * `zoneTipDepth` inside its frame. Where the other body lies on the frame or within it the tip of the zone stays
+ * under that body, and from there in it lies as under any shape: the two tips never pass each other, and
+ * nothing of such a loop is drawn.
+ */
+function tipFrom(body: Body, toward: Vec2, other: Body, length: number): number {
+  const border = body.border(toward)
+  const most = HOME_LOOP_RULES.tipShare * length
+  if (!body.zone) return Math.min(HOME_LOOP_RULES.tipInset * border, most)
+  const underOther = length - other.border({ x: -toward.x, z: -toward.z })
+  return Math.max(0, Math.min(border - HOME_LOOP_RULES.zoneTipDepth, Math.max(most, underOther)))
+}
 
 /**
  * The frame of a loop between two bodies, or null where it has no direction: their middles are less than 1 apart,
@@ -239,9 +264,8 @@ function frameBetween(home: Body, end: Body): Frame | null {
   const length = Math.hypot(dx, dz)
   if (!(length >= 1)) return null
   const along = { x: dx / length, z: dz / length }
-  const most = HOME_LOOP_RULES.tipShare * length
-  const insetHome = Math.min(HOME_LOOP_RULES.tipInset * home.border(along), most)
-  const insetEnd = Math.min(HOME_LOOP_RULES.tipInset * end.border({ x: -along.x, z: -along.z }), most)
+  const insetHome = tipFrom(home, along, end, length)
+  const insetEnd = tipFrom(end, { x: -along.x, z: -along.z }, home, length)
   const homeTip = { x: home.middle.x + along.x * insetHome, z: home.middle.z + along.z * insetHome }
   const endTip = { x: end.middle.x - along.x * insetEnd, z: end.middle.z - along.z * insetEnd }
   return frameOfTips(along, homeTip, endTip, Math.max(1, (length - insetHome - insetEnd) / 2), length)
@@ -644,18 +668,30 @@ export function crowdedHomeLoops(laid: ReadonlyMap<ID, LaidHomeLoop>): ReadonlyS
 
 /**
  * Why a hand lays no loop between two shapes: the two have their loop (`taken`), the diagram or its document
- * holds as many loops as a file keeps (`full`), the two shapes lie on each other on one layer and nothing of the
- * loop could be seen (`onEachOther`), or the loop would overlap another (`noRoom`).
+ * holds as many loops as a file keeps (`full`), one of the two is a zone and the other stands in it (`inside`: a
+ * loop is drawn outside its two outlines, and the inside of a zone is where its shapes stand), the two shapes lie
+ * on each other on one layer and nothing of the loop could be seen (`onEachOther`), or the loop would overlap
+ * another (`noRoom`).
  */
-export type HomeLoopRefused = 'taken' | 'full' | 'onEachOther' | 'noRoom'
+export type HomeLoopRefused = 'taken' | 'full' | 'inside' | 'onEachOther' | 'noRoom'
 
 /** What a hand that would lay a loop is answered: the loop as it would lie, or why it is not laid. */
 export type HomeLoopByHand = { why: null; laid: LaidHomeLoop } | { why: HomeLoopRefused }
 
 /**
+ * Whether a shape stands in a zone: in the zone itself or in a zone that stands in it. The one rule of what a
+ * zone holds is asked (`zoneOfNode`: on the layer of the zone, the middle of the shape within its frame, a zone
+ * only in a larger one).
+ */
+function standsIn(content: DiagramContent, shape: NodeItem, zone: NodeItem): boolean {
+  for (let round = zoneOfNode(content, shape); round; round = zoneOfNode(content, round)) if (round === zone) return true
+  return false
+}
+
+/**
  * Whether a hand may lay a loop from this shape of the open diagram to that one, among the shapes that are shown,
- * whatever layers the two stand on.
- * An agent or a file may lay a loop that overlaps another; a hand is free to go elsewhere, so by hand none is
+ * whatever layers the two stand on. Either may be a zone.
+ * An agent or a file may lay a loop that overlaps another, or one between a zone and a shape in it; a hand is free to go elsewhere, so by hand none is
  * laid that would: not the new loop, and no loop that had room before it. (A ring round its pair is held against
  * no loop to a third shape: such a loop crosses it once, where it leaves the shape.) `crowdedBefore` is the loops that had no
  * room already, for an asker that asks about many ends (`crowdedHomeLoops`); without it they are worked out here.
@@ -665,14 +701,58 @@ export type HomeLoopByHand = { why: null; laid: LaidHomeLoop } | { why: HomeLoop
 export function homeLoopByHand(doc: ArchDocument, home: ID, end: ID, shown: ReadonlySet<ID>, crowdedBefore?: ReadonlySet<ID>): HomeLoopByHand {
   const why = whyNoHomeLoop(doc, home, end, undefined, doc)?.why
   if (why === 'taken' || why === 'full') return { why }
-  const withIt = layoutHomeLoops(doc, { shown, draft: { home, end: { nodeId: end } } })
-  const laid = withIt.get(HOME_LOOP_DRAFT)
+  return laidByHand(doc, home, end, HOME_LOOP_DRAFT, () => layoutHomeLoops(doc, { shown, draft: { home, end: { nodeId: end } } }), shown, crowdedBefore)
+}
+
+/**
+ * What a hand is answered once the model has no reason against the pair: `withIt` lays the loop asked about, as
+ * `id`, among the loops that are there. That loop is refused where it has no room itself, whether or not it had
+ * room where it lay before, and so is one that takes the room of a loop that had it.
+ */
+function laidByHand(doc: ArchDocument, home: ID, end: ID, id: ID, withIt: () => ReadonlyMap<ID, LaidHomeLoop>, shown: ReadonlySet<ID>, crowdedBefore?: ReadonlySet<ID>): { why: null; laid: LaidHomeLoop } | { why: 'inside' | 'onEachOther' | 'noRoom' } {
+  const [from, to] = [doc.nodes[home], doc.nodes[end]]
+  if (from && to && (standsIn(doc, from, to) || standsIn(doc, to, from))) return { why: 'inside' }
+  const loops = withIt()
+  const laid = loops.get(id)
   if (!laid) return { why: 'onEachOther' }
   // Two shapes of two layers are never refused for lying on each other: their loop goes round both.
-  if (laid.unseen) return { why: onTwoLayers(doc.nodes[home], doc.nodes[end]) ? 'noRoom' : 'onEachOther' }
+  if (laid.unseen) return { why: onTwoLayers(from, to) ? 'noRoom' : 'onEachOther' }
   const before = crowdedBefore ?? crowdedHomeLoops(layoutHomeLoops(doc, { shown }))
-  for (const id of crowdedHomeLoops(withIt)) if (!before.has(id)) return { why: 'noRoom' }
+  for (const crowded of crowdedHomeLoops(loops)) if (crowded === id || !before.has(crowded)) return { why: 'noRoom' }
   return { why: null, laid }
+}
+
+/** One of the two ends of a loop: the shape that it starts at (its home) or the shape that it ends at. */
+export type HomeLoopEnd = 'home' | 'end'
+
+/**
+ * Why a hand moves no end of a loop to a shape: the shape has the other end of the loop (`otherEnd`), or a reason
+ * for which a hand lays no new loop between the two (`HomeLoopRefused`). A loop that moves is never one too many.
+ */
+export type HomeLoopEndRefused = 'otherEnd' | Exclude<HomeLoopRefused, 'full'>
+
+/** What a hand that would move an end of a loop is answered: the loop as it would lie, or why the end does not move. */
+export type HomeLoopEndByHand = { why: null; laid: LaidHomeLoop } | { why: HomeLoopEndRefused }
+
+/**
+ * Whether a hand may move one end of a loop of the open diagram to another shape or zone, among the shapes that
+ * are shown, and how the loop would lie. The loop is laid moved, in its own place among the loops and through the
+ * shapes that it still passes (`patchedHomeLoop`): it never stands in its own way. The first reason that holds is
+ * the answer: the shape has the other end of the loop; the two have their loop in that direction already; then
+ * the reasons of `homeLoopByHand`, by the same lines. Back on the shape that the end is on, the answer is the loop
+ * as it lies. Of a loop or a shape that is not there nothing could be seen.
+ */
+export function homeLoopEndByHand(doc: ArchDocument, id: ID, which: HomeLoopEnd, to: ID, shown: ReadonlySet<ID>, crowdedBefore?: ReadonlySet<ID>): HomeLoopEndByHand {
+  const was = homeLoopsOf(doc).find((loop) => loop.id === id)
+  if (!was) return { why: 'onEachOther' }
+  const [home, end] = which === 'home' ? [to, was.end] : [was.home, to]
+  if (home === end) return { why: 'otherEnd' }
+  const moved = patchedHomeLoop(doc, id, which === 'home' ? { home } : { end })
+  // The model says no to a pair that has its loop, and to what is no shape of the diagram.
+  if (!moved) return { why: whyNoHomeLoop(doc, home, end, id)?.why === 'taken' ? 'taken' : 'onEachOther' }
+  const withIt = { ...doc }
+  putHomeLoop(withIt, moved)
+  return laidByHand(doc, home, end, id, () => layoutHomeLoops(withIt, { shown }), shown, crowdedBefore)
 }
 
 /** The two halves of a loop: the angle of the tip each starts at, with the tip it ends at half a turn on. */
@@ -827,10 +907,10 @@ const nothingShows = (ring: Ring, ends: Ends): boolean => outsideSpans(ring, end
 
 /** The room of the name under a shape with a little air round it, asked once for each shape object. */
 const NAME_AIR = 4
-const rooms = new WeakMap<NodeItem, ReturnType<typeof nameRoom>>()
+const rooms = new WeakMap<NodeItem, ReturnType<typeof nameOnStage>>()
 
-function roomOf(shape: NodeItem): ReturnType<typeof nameRoom> {
-  if (!rooms.has(shape)) rooms.set(shape, nameRoom(shape, NAME_AIR))
+function roomOf(shape: NodeItem): ReturnType<typeof nameOnStage> {
+  if (!rooms.has(shape)) rooms.set(shape, nameOnStage(shape, NAME_AIR))
   return rooms.get(shape) ?? null
 }
 
@@ -916,7 +996,7 @@ export function stretchesBetween(laid: LaidHomeLoop, home: NodeItem, end: NodeIt
 function inNameRoom(shape: NodeItem, point: Vec2): boolean {
   const room = roomOf(shape)
   if (!room) return false
-  const { x, z } = unrotateLocal(shape, point.x - shape.position.x, point.z - shape.position.z)
+  const { x, z } = intoName(room, point)
   return Math.abs(x) < room.halfWidth && z > room.top && z < room.bottom
 }
 
@@ -924,7 +1004,7 @@ function inNameRoom(shape: NodeItem, point: Vec2): boolean {
 export function withoutName(spans: HomeLoopSpan[], ring: Ring, shape: NodeItem): HomeLoopSpan[] {
   const room = roomOf(shape)
   if (!room || spans.length === 0) return spans
-  const { middle, cos, sin } = ringIn(ring, shape.position, (dx, dz) => unrotateLocal(shape, dx, dz))
+  const { middle, cos, sin } = ringIn(ring, room.middle, (x, z) => ({ x, z }))
   const inRoom = (a: number) => {
     const x = middle.x + cos.x * Math.cos(a) + sin.x * Math.sin(a)
     const z = middle.z + cos.z * Math.cos(a) + sin.z * Math.sin(a)

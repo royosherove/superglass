@@ -268,6 +268,17 @@ describe('a loop whose shape is gone', () => {
     expect(held(withoutLostHomeLoops(prev, without(prev, 'c')))).toEqual(['h1'])
   })
 
+  it('a zone that goes takes its loops with it: the loops between the shapes that stay are the very loops they were', () => {
+    const prev = looped()
+    prev.nodes.z = createNode({ id: 'z', layerId: prev.layers[0].id, kind: 'zone', x: 300, z: 400, label: 'z' })
+    putHomeLoop(prev, loop('h3', 'a', 'z', HOME_LOOP_COLORS[1]))
+    putHomeLoop(prev, loop('h4', 'z', 'c'))
+    const next = withoutLostHomeLoops(prev, without(prev, 'z'))
+    expect(held(next)).toEqual(['h1', 'h2'])
+    expect(next.loops?.h1).toBe(prev.loops?.h1)
+    expect(Object.keys(next.nodes)).toEqual(['a', 'b', 'c'])
+  })
+
   it('the last loop that goes takes the key with it: never an empty record', () => {
     const prev = looped()
     const next = withoutLostHomeLoops(prev, without(prev, 'b'))

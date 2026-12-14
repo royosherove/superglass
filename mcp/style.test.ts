@@ -177,3 +177,23 @@ describe('set_style_guide', () => {
     expect(claude.slice(claude.indexOf('--allowedTools') + 1, claude.indexOf('--disallowedTools'))).toContain(`mcp__superglass__${STYLE_TOOL}`)
   })
 })
+
+describe('show_scenario from the agent of a chat: it starts a presentation only in a turn that the person typed', () => {
+  const show = async (who: Client, args: Record<string, unknown>): Promise<Answer> => (await who.callTool({ name: 'show_scenario', arguments: { id: 'flow', ...args } })) as Answer
+
+  it('outside a turn the chat’s own process is refused in the server’s sentence; a slide and an end are never held, nor a process that was told no chat', async () => {
+    const refused = await show(client, { present: true })
+    expect(refused.isError).toBe(true)
+    expect(refused.content[0].text).toContain('Not started: the agent starts a presentation only while it answers a message that the person typed themselves. Do not try again in this turn.')
+    for (const free of [{ slide: 'next' }, { present: false }]) expect((await show(client, free)).isError, JSON.stringify(free)).toBeFalsy()
+    expect((await show(outside, { present: true })).isError).toBeFalsy()
+  })
+
+  it('in a turn that the person typed it is asked of the tab', async () => {
+    await atWorkOn('Walk me through it. fake:hang', async () => {
+      const answer = await show(client, { present: true })
+      expect(answer.isError).toBeFalsy()
+      expect(answer.content[0].text).toContain('Asked the tab to present where it is.')
+    })
+  })
+})

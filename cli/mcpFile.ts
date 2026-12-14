@@ -22,11 +22,12 @@ export type Left = 'notPlain' | 'large' | 'form' | 'readOnly'
 /** A file as it was looked at: by these it is known again right before a write. Null where no file stood. */
 type Seen = Pick<Stats, 'ino' | 'size' | 'mtimeMs' | 'ctimeMs' | 'mode'> | null
 
-/** The entry is not in the agent's file, and the file can take it; `seen` is null where the file would be made. */
+/** The entry is not in the agent's file, and the file can take it; `seen` is null where the file would be made, and `folder` is the folder of the file where a write makes that too. */
 export interface EntryMissing {
   is: 'missing'
   file: string
   seen: Seen
+  folder?: string
 }
 
 /** The file cannot take the entry safely, and is left as it is. */
@@ -324,8 +325,9 @@ async function look(agent: McpFileAgent, home: string, env: Env): Promise<{ ther
   const left = (why: Left): { there: EntryThere } => ({ there: { is: 'left', file, why } })
   // Each folder between the home and the file is a plain folder of the person's own: a link there would lead elsewhere.
   for (let depth = 1; depth < steps.length; depth++) {
-    const folder = await looked(path.join(home, ...steps.slice(0, depth)))
-    if (folder === undefined) return { there: depth === 1 ? { is: 'none' } : { is: 'missing', file, seen: null } }
+    const at = path.join(home, ...steps.slice(0, depth))
+    const folder = await looked(at)
+    if (folder === undefined) return { there: depth === 1 ? { is: 'none' } : { is: 'missing', file, seen: null, folder: at } }
     if (folder === null || !folder.isDirectory() || !own(folder)) return left('notPlain')
   }
   const at = await looked(file)

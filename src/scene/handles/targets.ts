@@ -35,6 +35,11 @@ export interface HandleContext {
   shown?: (nodeId: ID) => boolean
   /** True while one of the handles is itself being dragged: that gesture must not hide them. */
   ownDrag: boolean
+  /**
+   * The loop that is picked, where it is there for the pointer (`homeLoopReacts` in interaction/reach.ts) and the
+   * stage is not shown to a room. Left out or null: no loop is picked, or the picked one takes no handles.
+   */
+  pickedLoopId?: ID | null
 }
 
 export type HandleTargets =
@@ -45,6 +50,8 @@ export type HandleTargets =
   | { kind: 'group'; nodeIds: ID[] }
   /** One connector: end and bend handles. */
   | { kind: 'edge'; edgeId: ID }
+  /** The picked loop: a handle on each of its two ends. A picked loop is no selection: nothing else is selected with it. */
+  | { kind: 'homeLoop'; loopId: ID }
 
 const NONE: HandleTargets = { kind: 'none' }
 
@@ -111,5 +118,5 @@ export function resolveHandleTargets(doc: ArchDocument, ctx: HandleContext): Han
     const edge = doc.edges[ctx.selection.edgeIds[0]]
     if (edge && edgeTakesHandles(doc, ctx, edge)) return { kind: 'edge', edgeId: edge.id }
   }
-  return NONE
+  return ctx.pickedLoopId ? { kind: 'homeLoop', loopId: ctx.pickedLoopId } : NONE
 }

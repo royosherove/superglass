@@ -36,6 +36,9 @@ interface Kept {
 
 const kept = (why: string, files: string[], only?: RegExp): [string, Kept][] => files.map((file) => [file, { why, only }])
 
+/** The page that a release writes anew: it may say the word and it may leave it, and it stays in the list. */
+const WRITTEN_ANEW = 'docs/changelog.md'
+
 const KEPT: Record<string, Kept> = Object.fromEntries([
   ...kept('a word that is typed to find a command, not shown', ['src/commands/defs/loop.ts', 'src/commands/defs/insert.ts'], /keywords: 'loop /),
   ...kept('a word that is typed to find a command, not shown', ['src/ui/connectTo/words.ts'], /^export const KEYWORDS = /),
@@ -63,8 +66,8 @@ const KEPT: Record<string, Kept> = Object.fromEntries([
   ...kept('a film or a GIF that plays again', ['docs/ui-kit.md', 'src/commands/defs/file.ts', 'src/export/dialog/OptionsPanel.tsx', 'src/export/dialog/formats.ts', 'src/export/dialog/settings.ts', 'src/ui/tutorials/Clip.tsx']),
   ...kept('a closed outline, as three.js and an STL file say it', ['src/scene/nodes/NodeHighlight.tsx', 'src/solid/model/testing/figures.ts']),
   ...kept('the map of the code: the check, a run, outlines, films and the loops of a program', ['docs/ARCHITECTURE.md']),
-  ...kept('the record of what changed: it says which word a connector from a shape to itself gave up', ['docs/changelog.md']),
-  ...kept('the loop itself, the line from a shape out to another and back: the picked one in the status line, and why a hand makes none', ['src/ui/chrome/hints.ts'], /Loop from |a loop from |No more loops fit|No room for a loop |to make the loop|makes a loop/),
+  ...kept('the record of what changed: it may say which word a connector from a shape to itself gave up', [WRITTEN_ANEW]),
+  ...kept('the loop itself, the line from a shape out to another and back: the picked one in the status line, why a hand makes none, and what is said while an end of one is dragged and after', ['src/ui/chrome/hints.ts'], /Loop from |a loop from |No more loops fit|No room for a loop |No loop between |to make the loop|makes a loop|the loop there|the loop at |of the loop is on |The loop no longer passes /),
   ...kept('the loop itself, the line from a shape out to another and back: the words of the command that adds one', ['src/commands/defs/homeLoopWords.ts']),
   ...kept('the loop itself, the line from a shape out to another and back: what Play says where it has nothing to play', ['src/factory/words/nothingPlays.ts']),
   ...kept('the loop itself, the line from a shape out to another and back: the row of the sheet of shortcuts for the drag that makes one', ['src/commands/cheatsheet/model.ts'], /Makes a loop from |loop out back round/),
@@ -144,9 +147,9 @@ describe('the word loop', () => {
     expect(LOOP_WORD).not.toMatch(/loop/i)
   })
 
-  it('every file of the list still says the word, and so does a file of the folder of the loop examples: what has left the word leaves the list', () => {
+  it('every file of the list but the record of what changed still says the word, and so does a file of the folder of the loop examples: what has left the word leaves the list', () => {
     const silent = (file: string) => (SAID.get(file) ?? []).length === 0
-    expect(Object.keys(KEPT).filter(silent)).toEqual([])
+    expect(Object.keys(KEPT).filter((file) => file !== WRITTEN_ANEW && silent(file))).toEqual([])
     expect([...SAID.keys()].filter((file) => inLoopExamples(file) && !silent(file))).not.toEqual([])
   })
 })

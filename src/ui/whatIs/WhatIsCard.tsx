@@ -6,7 +6,7 @@ import { FIND_A_COMMAND } from '../../commands/defs/help'
 import { getCommand, shortcutLabel } from '../../commands/registry'
 import { useRun } from '../../factory'
 import { explanationOf } from '../../model/explanation'
-import { nodeBaseY, rotateLocal } from '../../model/geometry'
+import { nodeBaseY } from '../../model/geometry'
 import { connectorIn, shapeIn } from '../../model/neighbours'
 import type { ID } from '../../model/types'
 import { viewIsOut } from '../../peek/peeked'
@@ -19,7 +19,7 @@ import { modelKeeps, onModelInHand } from '../../scene/miniature/state'
 import { DOT_SIDES } from '../../scene/interaction/dots'
 import { placeDot } from '../../scene/interaction/view/dotPlacement'
 import { useVisuals } from '../../scene/interaction/visuals'
-import { nameRoom } from '../../scene/nodes/labelLayout'
+import { nameOnStage } from '../../scene/nodes/labelLayout'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { Boundary } from '../Boundary'
@@ -141,25 +141,16 @@ function useRestedAsNext(wanted: WhatIsAt | null, next: WhatIsAt | null): WhatIs
 const pointerNow = (): Box => ({ left: bridge.pointer.clientX, top: bridge.pointer.clientY, width: 0, height: 0 })
 
 /**
- * The room of the name that lies under a shape (`nameRoom`), on the screen: where the scene draws that name at
+ * The room of the name that lies under a shape (`nameOnStage`), on the screen: where the scene draws that name at
  * any zoom. Null for a shape whose name is elsewhere (on its face, in its corner) or that has none.
  */
 function nameUnderOnScreen(id: ID): Box | null {
   const { doc } = useDoc.getState()
   const node = shapeIn(doc.nodes, id)
-  const room = node ? nameRoom(node) : null
-  if (!node || !room) return null
+  const name = node ? nameOnStage(node) : null
+  if (!node || !name) return null
   const y = nodeBaseY(doc, node)
-  const corners = [
-    [-room.halfWidth, room.top],
-    [room.halfWidth, room.top],
-    [room.halfWidth, room.bottom],
-    [-room.halfWidth, room.bottom],
-  ].map(([x, z]) => {
-    const turned = rotateLocal(node, x, z)
-    return { x: node.position.x + turned.x, y, z: node.position.z + turned.z }
-  })
-  return asBox(screenBounds(corners, worldToScreen))
+  return asBox(screenBounds(name.corners.map((corner) => ({ x: corner.x, y, z: corner.z })), worldToScreen))
 }
 
 const dotAt = new Vector3()

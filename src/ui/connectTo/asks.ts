@@ -1,5 +1,5 @@
-import { addHomeLoopBetween, endBarredFrom } from '../../commands/defs/homeLoop'
-import { ADDS_NOTHING, ENTER_ADDS, isAZone, loopAlready, dialogTitle as loopDialogTitle, SEARCH as LOOP_SEARCH } from '../../commands/defs/homeLoopWords'
+import { addHomeLoopBetween, endTakenFrom } from '../../commands/defs/homeLoop'
+import { ADDS_NOTHING, ENTER_ADDS, loopAlready, dialogTitle as loopDialogTitle, SEARCH as LOOP_SEARCH } from '../../commands/defs/homeLoopWords'
 import { nothingCalled } from '../../find/words'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { itemsOf, reachOf, whyOutOfHand } from '../find/drawingItems'
@@ -91,17 +91,13 @@ function shapeToConnectTo(doc: ArchDocument, from: NodeItem): Asked {
 }
 
 /**
- * The shape a loop goes to from the one in hand: every other shape of the diagram; one the keyboard cannot
- * reach, a zone, or one that a loop from the shape in hand already runs to, cannot be chosen.
+ * The shape a loop goes to from the one in hand: every other shape and zone of the diagram; one the keyboard
+ * cannot reach, or one that a loop from the shape in hand already runs to, cannot be chosen.
  */
 function shapeToLoopTo(doc: ArchDocument, from: NodeItem): Asked {
   const name = shapeName(from)
-  const barred = endBarredFrom(doc, from.id)
-  const whyNot = (to: NodeItem): Barred | undefined => {
-    const why = barred(to)
-    if (why === 'zone') return isAZone(shapeName(to))
-    return why === 'taken' ? loopAlready(name, shapeName(to)) : undefined
-  }
+  const taken = endTakenFrom(doc, from.id)
+  const whyNot = (to: NodeItem): Barred | undefined => (taken(to) ? loopAlready(name, shapeName(to)) : undefined)
   return {
     title: loopDialogTitle(name),
     search: LOOP_SEARCH,

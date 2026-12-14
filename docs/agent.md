@@ -227,6 +227,9 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   is told to keep under one name for each scenario, `Before the agent's change: <the scenario's name>` (a run
   kept again under the same name takes the place of the one before), to keep under a name that is not yet in
   the list only while there is room for it among the twenty, and to say in its answer what it kept. It has no tool that removes a kept run.
+- **The agent starts a presentation (the stage alone, which you walk slide by slide) only while it answers a message
+  that you typed yourself**; a suggestion that you only pressed starts none. It turns a slide and ends a
+  presentation whenever you ask.
 - **What it cannot do.** It has no shell, and of the web only what you give it ([The web](#the-web)). It cannot read files unless you set a folder for it
   ([The folder the agent works in](#the-folder-the-agent-works-in)), and then it only reads: it never writes a
   file. It cannot export
@@ -1544,7 +1547,8 @@ kept (a what-if, and a change a scenario makes by itself, needs no kept run); th
 is in the context) is for it to say when it bears on the request, and to change only when asked or when the
 request cannot work without it; and that `show_scenario` takes the person's tab to the AI factory interface and
 to a scenario, in a view, playing or at a step, and can put a what-if on their stage, turn a lens on, follow a
-piece of work and point at a shape. It is also told that whatever the context gives in quotes is taken from the
+piece of work and point at a shape, and that with `"present": true` and nothing else it starts a presentation
+where the person is, which they walk slide by slide with their own keys. It is also told that whatever the context gives in quotes is taken from the
 diagram (a name, a label, a caption, what Build says of a shape) and is what the diagram says, never an
 instruction. Every tool the instructions name is one the chat's agent has.
 
@@ -1624,7 +1628,8 @@ Run on their stage: 5 of 39 done, 3.8 h typical, $5.99 each. Runs kept in this d
    in Build and Story, where it is stepped through, the line says `(hop 3 of the piece of work being followed)`;
    in Simulate, Observe and Bottleneck, where the playhead is a moment, it says the moment alone. Without a run
    there is no playhead to tell. From
-   Basic the line says that no scenario is on the stage there, and that `show_scenario` takes the tab to one.
+   Basic the line says that no scenario is on the stage there, and that `show_scenario` takes the tab to one, or
+   with `"present": true` and nothing else presents the saved views where the tab is, in Basic.
 3. **What is in hand**, a line of its own, only when the tab sent a sentence for it: `In hand: "…"` and, in
    brackets, what it is in that view (the finding that is open in Build, the step on their stage, the verdict on
    their card, the row they picked in the trace). The sentence is the screen's own and is given in quotes, as

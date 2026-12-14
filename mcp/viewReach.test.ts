@@ -8,9 +8,10 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Io } from '../cli/io'
 import { run } from '../cli/run'
+import { presentRefused } from '../server/agent/presentHold'
 import { answeringPage } from '../server/testing/answeringPage'
 import type { AnsweringPage } from '../server/testing/answeringPage'
-import { LONGEST_DID, LONGEST_FLOW_NAME, refusedBecause, UI_ACTION_TYPES } from '../src/api/view'
+import { HELD_FOR_TALK_SAID, LONGEST_DID, LONGEST_FLOW_NAME, MOST_SLIDE, refusedBecause, SLIDE_KINDS, SLIDE_WORDS, slideInHandSaid, UI_ACTION_TYPES } from '../src/api/view'
 import type { FlowLine } from '../src/sim/flowLines'
 import { sourcesNamed } from '../src/sim/flowNamed'
 import { Backend } from './backend'
@@ -163,6 +164,101 @@ describe('one request, three doors: the page is relayed the same actions, and ea
     expect(outline.document.layers.every((layer) => layer.visible)).toBe(true)
     const again = (await (await fetch(`${base}/api/diagrams/factory`)).json()) as { revision: number }
     expect(again.revision).toBe(outline.revision)
+  })
+})
+
+describe('a presentation that the person walks: the tool and the command line send the same actions, and each says what the page said', () => {
+  const KEYS = 'done. Presenting. Right click or → for the next view, ← to go back, Esc ends. Slide in hand: view 1 of 3, "Overview".'
+  const rows: Array<{ name: string; cli: string[]; args: Record<string, unknown>; relayed: unknown[] }> = [
+    { name: 'starts one where the tab is: no interface is named', cli: ['present'], args: { present: true }, relayed: [{ type: 'factory', present: true }] },
+    { name: 'turns to the next slide', cli: ['present', 'next'], args: { slide: 'next' }, relayed: [{ type: 'factory', slide: 'next' }] },
+    { name: 'turns to a slide by its number', cli: ['present', '3'], args: { slide: 3 }, relayed: [{ type: 'factory', slide: 3 }] },
+    { name: 'ends it', cli: ['present', 'end'], args: { present: false }, relayed: [{ type: 'factory', present: false }] },
+    { name: 'takes the tab to Basic first where that is asked', cli: ['present', '--interface', 'basic'], args: { present: true, interface: 'basic' }, relayed: [{ type: 'factory', mode: 'basic', present: true }] },
+  ]
+
+  it.each(rows)('$name', async ({ cli, args, relayed }) => {
+    const [command, toCommand] = await Promise.all([byCli(cli), page.takes(() => [KEYS])])
+    const [tool, toTool] = await Promise.all([byMcp('show_scenario', args), page.takes(() => [KEYS])])
+    expect(toCommand.actions).toEqual(relayed)
+    expect(toTool.actions).toEqual(relayed)
+    // What the page said of it, the sentence of the keys and the slide in hand, by both doors.
+    expect(command).toContain(`What became of it: ${KEYS}`)
+    expect(tool).toContain(`What became of it: ${KEYS}`)
+    expect(tool).not.toContain('Showing the scenario')
+  })
+
+  it('says what the page refused, in its sentence: the tool as an error, the command line in the words that were typed', async () => {
+    const none = refusedBecause('No presentation runs on this tab, so no slide was turned. "present": true starts one.')
+    const [command] = await Promise.all([cliWhole(['present', 'next']), page.takes(() => [none])])
+    expect(command.code).not.toBe(0)
+    expect(`${command.out}${command.err}`).toMatch(/No presentation runs on this tab, so no slide was turned\. ".+ view <diagram> present" starts one\./)
+    const [tool] = await Promise.all([mcpWhole('show_scenario', { slide: 'next' }), page.takes(() => [none])])
+    expect(tool.isError).toBe(true)
+    expect(tool.text).toContain('No presentation runs on this tab, so no slide was turned. "present": true starts one.')
+  })
+
+  it('refuses "basic" beside what belongs to AI factory before anything is sent, and a value that is no slide', async () => {
+    const both = /"interface": "basic" does not go with "view"/
+    await expect(byMcp('show_scenario', { interface: 'basic', view: 'story' })).rejects.toThrow(both)
+    await expect(byMcp('show_scenario', { slide: 'NEXT' })).rejects.toThrow()
+    await expect(byApi({ type: 'factory', slide: 'NEXT' })).rejects.toThrow('"slide" must be "next", "back", "first" or the number of a slide (a whole number from 1 to 1000; 1 is the first), not "NEXT".')
+  })
+
+  it('reads the slide back by get_view and by the command with nothing after the diagram', async () => {
+    const slides = { word: 'view', at: 2, count: 3, name: 'Detail' }
+    await fetch(`${base}/api/diagrams/factory/ui`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Superglass-Client': 'browser-reach01' }, body: JSON.stringify({ view: { appMode: 'basic', presenting: true, slides, hand: 'free', seen: true } }) })
+    const said = 'Interface: Basic, presenting (the interface is hidden: only the stage shows); slide in hand: view 2 of 3, "Detail"'
+    expect(await byMcp('get_view', {})).toContain(said)
+    expect(await byCli([])).toContain(said)
+  })
+
+  /** A page as one line: a sentence of it is found wherever its lines break, and a bar inside a cell of a table is a bar. */
+  const pageSaid = (file: string): string => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').replace(/\\\|/g, '|').replace(/\s+/g, ' ')
+  /** The row or the line of a page that holds a word of its own. */
+  const lineOf = (file: string, word: string): string => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').split('\n').find((line) => line.includes(word)) ?? ''
+  /** Where each page says how a slide is turned: the row that alone holds these words. */
+  const TURNED: Array<[file: string, word: string]> = [
+    ['docs/api.md', '"slide":'],
+    ['docs/cli.md', 'view <diagram> present'],
+    ['docs/mcp.md', '| `show_scenario`'],
+    ['skills/superglass/reference.md', '| `show_scenario`'],
+  ]
+  const PAGES = TURNED.map(([file]) => file)
+
+  it.each(TURNED)('%s names every word that turns a slide and the highest number, where it says how a slide is turned', (file, word) => {
+    const line = lineOf(file, word)
+    for (const turn of SLIDE_WORDS) expect(line, turn).toMatch(new RegExp(`[\`"]${turn}[\`"]`))
+    expect(line).toContain(`from 1 to ${MOST_SLIDE}`)
+  })
+
+  it.each(PAGES)('%s names each kind of slide where it says what a presentation is', (file) => {
+    const page = pageSaid(file)
+    const at = page.indexOf('slide by slide')
+    expect(at).toBeGreaterThan(0)
+    for (const kind of SLIDE_KINDS) expect(page.slice(at, at + 200), kind).toMatch(new RegExp(`\\ba (?:\\w+ )?${kind}\\b`))
+  })
+
+  it.each(PAGES)('%s says the slide in hand as the tab says it, and quotes what a person who presents makes a view tool answer', (file) => {
+    expect(pageSaid(file)).toContain(`slide in hand: ${slideInHandSaid({ word: 'view', at: 2, count: 5, name: 'Detail' })}`)
+    expect(pageSaid(file)).toContain(HELD_FOR_TALK_SAID)
+  })
+
+  it.each(['docs/api.md', 'docs/mcp.md'])('%s quotes what the agent of a chat is told where it may not start a presentation', (file) => {
+    expect(pageSaid(file)).toContain(presentRefused(null))
+  })
+
+  it('docs/cli.md has the usage of the verb as the help has it', async () => {
+    const usage = /^ {2}(present \[.+\])$/m.exec((await cliWhole(['--help'])).out)?.[1]
+    expect(usage).toBeDefined()
+    expect(pageSaid('docs/cli.md')).toContain(`view <diagram> ${usage}`)
+  })
+
+  it('docs/mcp.md names every argument of show_scenario in its row', async () => {
+    const { tools } = await client.listTools()
+    const listed = Object.keys(tools.find((tool) => tool.name === 'show_scenario')?.inputSchema.properties ?? {}).filter((name) => name !== 'id')
+    expect(listed.length).toBeGreaterThan(10)
+    for (const argument of listed) expect(lineOf('docs/mcp.md', '| `show_scenario`'), argument).toContain(`\`${argument}?\``)
   })
 })
 

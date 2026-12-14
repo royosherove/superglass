@@ -5,8 +5,10 @@ import type { CompassSide } from './outline'
 
 /**
  * The sides of a connector's end are sides of the stage: north is the top of the page, however the shape is
- * rotated. Two things still turn with a shape and are asked here which side of the stage they have come to:
- * the name written under it, and an end of a drawing saved while a side was a side of the shape itself.
+ * rotated. The name of a shape stays level as well: it lies under the south of the stage and no reader asks
+ * here for its side. Two things are asked here: which side of the stage an end has come to that was saved
+ * while a side was a side of the shape itself (`tiedToStage`), and, by the quarter that a turn is nearest to,
+ * the room of a shape as it stands, which wraps its name (`standingSize` of scene/nodes/labelLayout.ts).
  */
 
 /** The four sides clockwise as seen from above, the way a rotation counts. */

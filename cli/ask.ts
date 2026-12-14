@@ -29,9 +29,9 @@ const systemClock: Clock = () => performance.now()
  * Enter, so standard input itself is turned from reading by lines for `TYPED_AHEAD_READ_MS`, what it hands in
  * that time is thrown away, and it is turned back before anything is waited for, in every way out. No program
  * is started and nothing is written. False where the input ended meanwhile. Where the terminal cannot be
- * turned, nothing is read away.
+ * turned, nothing is read away. `thrownAway` is called for each piece that is read away.
  */
-async function typedAheadIsGone(input: NodeJS.ReadStream): Promise<boolean> {
+export async function typedAheadIsGone(input: NodeJS.ReadStream, thrownAway: () => void = () => {}): Promise<boolean> {
   if (typeof input.setRawMode !== 'function') return true
   try {
     input.setRawMode(true)
@@ -42,7 +42,6 @@ async function typedAheadIsGone(input: NodeJS.ReadStream): Promise<boolean> {
   const end = (): void => {
     ended = true
   }
-  const thrownAway = (): void => {}
   // An earlier question left standard input paused: it hands nothing until it is told to go on.
   input.once('end', end).on('data', thrownAway).resume()
   try {

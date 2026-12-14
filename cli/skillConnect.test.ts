@@ -233,7 +233,7 @@ describe('the skill, for an agent that works with a running app', () => {
   it('names only verbs that "superglass view" has', () => {
     const verbs = /\[([a-z0-9|-]+)\]/.exec(COMMANDS.find((candidate) => candidate.name === 'view')?.usage ?? '')?.[1].split('|') ?? []
     const written = named(afterTheCommand('view <id> ([a-z-]+)'), text)
-    expect(written).toEqual(['select', 'frame', 'say'])
+    expect(written).toEqual(['select', 'frame', 'present', 'say'])
     for (const verb of written) expect(verbs, `${FILE} names "view … ${verb}"`).toContain(verb)
   })
 

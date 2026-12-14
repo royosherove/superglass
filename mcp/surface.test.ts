@@ -6,6 +6,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { FACTORY_LENS_IDS, FACTORY_VIEW_IDS } from '../src/api'
+import { MOST_SLIDE, SLIDE_WORDS } from '../src/api/view'
 import { Backend } from './backend'
 import { createMcpServer, INSTRUCTIONS } from './server'
 
@@ -146,7 +147,13 @@ describe('the five factory tools take what the specification gives them, and no 
     expect(run.compare.description).toContain('"noWhatIf"')
     expect(JSON.stringify(run.trace)).toContain('"slowest"')
     const show = properties('show_scenario')
-    expect(Object.keys(show)).toEqual(['id', 'scenario', 'view', 'part', 'whatIf', 'lens', 'play', 'beat', 'time', 'work', 'pick', 'present'])
+    expect(Object.keys(show)).toEqual(['id', 'scenario', 'view', 'part', 'whatIf', 'lens', 'play', 'beat', 'time', 'work', 'pick', 'present', 'slide', 'interface'])
+    // The slide: the words of the one list, or a whole number from 1; the interface: one of the two.
+    expect(JSON.stringify(show.slide)).toContain(JSON.stringify([...SLIDE_WORDS]))
+    expect(JSON.stringify(show.slide)).toContain(`"maximum":${MOST_SLIDE}`)
+    expect(show.interface.enum).toEqual(['factory', 'basic'])
+    expect(properties('get_view')).toBeDefined()
+    expect(tools.find((tool) => tool.name === 'get_view')?.description).toContain('while they present, which slide is up')
     expect(tools.find((tool) => tool.name === 'show_scenario')?.inputSchema.required).toEqual(['id'])
     expect(show.lens.enum).toEqual([...FACTORY_LENS_IDS])
     // The view is a text: its description names the five in their order, and a view that was added by its id.
@@ -283,6 +290,12 @@ describe('the five factory tools take what the specification gives them, and no 
 })
 
 describe('show_scenario: the one view tool', () => {
+  it('says that a second call with the same arguments does more: with "slide": "next" each call turns one slide more', async () => {
+    const { tools } = await client.listTools()
+    const turns = tools.filter((tool) => 'slide' in (tool.inputSchema.properties ?? {}))
+    expect(turns.map((tool) => [tool.name, tool.annotations?.idempotentHint])).toEqual([['show_scenario', false]])
+  })
+
   it('takes the tab to a scenario, a view, a part, a what-if, a lens, a piece of work and a shape, checked by the server', async () => {
     const open = await tab('browser-surface1')
     const shown = await call('show_scenario', { id: 'ticket-line', scenario: 'A busy day', view: 'observe', part: 'load', whatIf: 'Two reviewers', lens: 'people', work: 'slowest', pick: 'Reviewer', present: true })

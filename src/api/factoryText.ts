@@ -1,5 +1,6 @@
 import { adviseFactory, findingsAtRest, fixesFor, GROUP_WORDS, intendedWords, readDrawing } from '../factory/advice'
 import { callAloneOps } from '../factory/advice/callAlone'
+import { START_AGAIN_FIX } from '../factory/advice/startAgain'
 import { behindSays } from './connectorRead'
 import { markedOpening, saysNumbersUnderName, setsNumberOfLine, whileMarked } from '../factory/picture'
 import { notMeantToRun } from '../model/notMeantToRun'
@@ -37,12 +38,14 @@ import type {
   Scenario,
   ScenarioChange,
   ScenarioCheck,
+  ScenarioStep,
   Seconds,
   StationId,
   WhatIf,
 } from '../model/types'
 import { quotedWhole, saidBare, textSaid } from './labelSaid'
 import { logicNoted } from './loopSaid'
+import { SHOWS_ADDS, STARTS_AGAIN_FOR_AGENT } from './stepWords'
 import { workToFollow } from './view'
 import { callWaitsWords } from '../factory/words/callWaits'
 
@@ -189,6 +192,14 @@ function edgeName(doc: ArchDocument, ref: EdgeRef, back = false): string {
   const a = `${edge.source.nodeId}${from ? ` ${quoted(from.label)}` : ''}`
   const b = `${edge.target.nodeId}${to ? ` ${quoted(to.label)}` : ''}`
   return `${back ? `${b} -> ${a}` : `${a} -> ${b}`} (${ref.edge}${back ? ', against its arrow' : ''}${ref.diagram ? `, in ${ref.diagram}` : ''})`
+}
+
+/** The shape a step leaves, as the outline names a shape: where its first connector starts as it is told. Null for a caption and a connector that is gone. */
+export function leftBy(doc: ArchDocument, step: ScenarioStep): string | null {
+  const hop = step.hops?.[0]
+  const edge = hop ? contentOf(doc, hop.diagram)?.edges[hop.edge] : undefined
+  if (!hop || !edge) return null
+  return nodeName(doc, { node: (hop.back ? edge.target : edge.source).nodeId, ...(hop.diagram ? { diagram: hop.diagram } : {}) })
 }
 
 function stationName(station: Station | undefined, id: string): string {
@@ -647,10 +658,16 @@ function stepLines(doc: ArchDocument, scenario: Scenario): string[] {
   return steps.map((step, index) => {
     const hops = (step.hops ?? []).map((hop) => `${edgeName(doc, hop, hop.back === true)}${hop.label ? ` as ${quoted(hop.label)}` : ''}`)
     const moves = hops.length > 0 ? hops.join(' and ') : `caption${step.at ? ` at ${nodeName(doc, step.at)}` : ''}`
+    const again = step.startsAgain ? `the work starts again at ${leftBy(doc, step) ?? 'a connector that is not in the diagram'}; ` : ''
     const caption = saidBare(oneLine(step.say ?? ''))
     const folded = index > 0 && hops.length > 0 && caption === ''
-    return `${folded ? '   ' : ''}${index + 1}. ${step.title ? `[${saidBare(step.title)}] ` : ''}${moves}${caption ? `: ${caption}` : ''}`
+    return `${folded ? '   ' : ''}${index + 1}. ${step.title ? `[${saidBare(step.title)}] ` : ''}${again}${moves}${caption ? `: ${caption}` : ''}`
   })
+}
+
+/** Under the steps of a scenario that brings shapes onto the stage: what "shows" does, once. */
+function showsLines(scenario: Scenario): string[] {
+  return (scenario.steps ?? []).some((step) => (step.shows ?? []).length > 0) ? [SHOWS_ADDS] : []
 }
 
 /** What a scenario lists to send, one line each, with the name a start gives its first piece of work. */
@@ -691,7 +708,7 @@ function scenarioLines(doc: ArchDocument, scenario: Scenario, builtIn: boolean, 
   const starts = startLines(doc, scenario)
   if (starts.length > 0) lines.push(`  Sends${stream ? ', beside what the sources send' : ''}:`, ...starts)
   const steps = stepLines(doc, scenario)
-  if (steps.length > 0) lines.push('  Steps:', ...steps.map((line) => `    ${line}`))
+  if (steps.length > 0) lines.push('  Steps:', ...[...steps, ...showsLines(scenario)].map((line) => `    ${line}`))
   else lines.push('  No steps: the work finds its own way by the rules of the shapes.')
   const changes = scenario.changes ?? []
   if (changes.length > 0) {
@@ -723,12 +740,17 @@ export function describeScenario(document: ArchDocument, scenario: Scenario): st
 }
 
 /** The lines of a scenario told whole (`describeScenario`), on a document that is flat already. */
+/** After the sentence of a step that cannot happen, for an agent: the field that starts the work again there, where that cures it. */
+function fieldThatCures(finding: Pick<Finding, 'fixes'>): string {
+  return finding.fixes.some((fix) => fix.id === START_AGAIN_FIX) ? ` ${STARTS_AGAIN_FOR_AGENT}` : ''
+}
+
 function toldWhole(doc: ArchDocument, graph: FactoryGraph, scenario: Scenario): string[] {
   const lines = scenarioLines(doc, scenario, isBuiltIn(scenario), graph)
   const findings = scenarioFindings(doc, graph, scenario)
   if (findings.length > 0) {
     lines.push('  Cannot happen on the drawing as it is:')
-    for (const finding of findings) lines.push(`    - ${oneLine(finding.say)}`, ...fixLines(finding, doc, graph).map((line) => `      ${line}`))
+    for (const finding of findings) lines.push(`    - ${oneLine(finding.say)}${fieldThatCures(finding)}`, ...fixLines(finding, doc, graph).map((line) => `      ${line}`))
   }
   return lines
 }
@@ -741,7 +763,7 @@ export function scenarioOutline(document: ArchDocument): string[] {
   const lines = ['Scenarios:']
   for (const scenario of scenarios) {
     lines.push(`  ${quoted(scenario.name)} (${scenario.id}): ${loadWords(doc, scenario)}${(scenario.changes ?? []).length > 0 ? `, ${plural(scenario.changes.length, 'change')}` : ''}${(scenario.expects ?? []).length > 0 ? `, ${plural(scenario.expects.length, 'expectation')}` : ''}`)
-    for (const line of stepLines(doc, scenario)) lines.push(`    ${line}`)
+    for (const line of [...stepLines(doc, scenario), ...showsLines(scenario)]) lines.push(`    ${line}`)
   }
   return lines
 }

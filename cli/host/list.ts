@@ -107,7 +107,7 @@ function skillSaid(skill: SkillListed): Said {
     case 'current':
       return { mark: 'ok', words: 'this version' }
     case 'other':
-      return { mark: '--', words: 'in the way; a folder there is not the skill' }
+      return { mark: '--', words: 'something else is in its place' }
     case 'missing':
       return { state: 'missing', does: `A yes copies ${plural(skill.files, 'file')} to`, under: [skill.folder], paths: [skill.folder], saidNo: skill.saidNo }
     case 'changed':
@@ -170,13 +170,21 @@ function entryRuns(script: string): string {
 /** The head of the list: what every start says of the ways an agent drives the app, on two lines. */
 const HEAD = [`${NAME.display} is agent-native: an agent drives it by the`, 'command line, the MCP server or the skill. Found here:']
 
-/** The question under the things: how many a y sets up, that numbers choose some, and which number starts a program. */
+/** Under the question, for a line that is no answer: nothing of it is set up, and no no is kept. */
+const NO_ANSWER = 'Any other line: nothing is set up, nothing is remembered.'
+
+/**
+ * The question under the things, which says what every answer does before one is typed: how many a y sets up,
+ * that numbers choose some, which number starts a program, that Enter alone or n is a no that is kept, as it
+ * is for the numbers a line leaves out, and that any other line keeps nothing.
+ */
 function questionOf(numbered: number, starters: readonly { place: number; name: string }[]): string[] {
   if (numbered === 0) return []
   const one = numbered === 1
   const asks = one ? ['Set it up? Type y and Enter.'] : [`Set up ${numbered === 2 ? 'both' : `all ${numbered}`}? Type y and Enter.`, 'Only some: type their numbers and Enter.']
-  const last = [...starters.map(({ place, name }) => `${one ? 'It' : numberSaid(place)} starts ${name}.`), 'Anything else: nothing is written.']
-  return [...asks, ...(last.join(' ').length <= LINE_MOST ? [last.join(' ')] : last)]
+  const starts = starters.map(({ place, name }) => `${one ? 'It' : numberSaid(place)} starts ${name}.`)
+  const kept = one ? ['Enter alone or n: no, and start does not ask again.'] : ['Enter alone or n: none, and start does not ask again.', 'It also does not ask again about numbers you leave out.']
+  return [...asks, ...starts, ...kept, NO_ANSWER]
 }
 
 /**

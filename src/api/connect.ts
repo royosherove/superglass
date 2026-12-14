@@ -257,6 +257,26 @@ export const REACH_WORDS = {
 /** The Agent tab's own title for a page with no server behind it (src/ui/agent/States.tsx says the same words). */
 export const NO_SERVER = `The local ${NAME.display} server is not running`
 
+/**
+ * The Agent tab where the page stopped waiting for the server's answer. Nothing then says that the server is not
+ * running (a server that is not running refuses at once), so these words do not say it: the server is busy, or
+ * the browser could not get through to it, as happens with the app open in many tabs. The title of that state.
+ */
+export const WAITING_FOR_SERVER = `Waiting for ${NAME.display}`
+
+/**
+ * The line under that title: what to do, and that nothing needs to be pressed. `startCommand`: the command that
+ * starts the server, given where the page has no link of its own to the server either, so that it may have been
+ * stopped; null where the page is in touch with it.
+ */
+export function waitingHint(startCommand: string | null): string {
+  const busy = `It is busy. If ${NAME.display} is open in other tabs, close the ones you do not need. The chat comes back by itself.`
+  return startCommand === null ? busy : `${busy} If you stopped it, start it again with "${startCommand}".`
+}
+
+/** The same state in one line, for the places that read the chat's state: the microphone, Settings, the chat history. */
+export const WAITING_SAYS = `${WAITING_FOR_SERVER}.`
+
 /** Said in the warning's tone where the server was opened to other computers. */
 export const NETWORK_WARNING = 'This server was started with --host: it answers other computers too.'
 

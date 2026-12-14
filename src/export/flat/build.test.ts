@@ -1,16 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
-import { packArtwork, parseArtwork } from '../../art'
+import { buildRelief, packArtwork, parseArtwork } from '../../art'
 import { footprintOutline, nodeFootprint, outlineExit, pointInOutline } from '../../geometry/outline'
 import { INK_DARK, INK_LIGHT, mix } from '../../model/colors'
 import { createDocument, createEdge, createLayer, createNode, KINDS } from '../../model/defaults'
 import { contentOf } from '../../model/diagrams'
 import type { ArchDocument, EdgeItem, NodeItem, Vec3 } from '../../model/types'
+import { artFaceSpot, captionWidth, CORNER_INSET, cornerLabelWidth, faceLabelBox, nameBox, nameOnStage, standingFaceSpot, standingSize } from '../../scene/nodes/labelLayout'
 import { renderSvg } from '../svg'
 import { measureText } from '../text'
-import { buildFlatDiagram, connectorBox, DEFAULT_PADDING, isolateLayer, shapeExtent } from './build'
+import { buildFlatDiagram, connectorBox, DEFAULT_PADDING, isolateLayer, shapeExtent, standsUpright } from './build'
 import { polylineLength } from './connectors'
-import { symbolSilhouette } from './symbols'
-import { artworkDocument, nestedDocument, ROBOT_ART, TEST_THEME, TILE_ART } from './testDiagrams'
+import { labelBox, symbolSilhouette } from './symbols'
+import { artworkDocument, nestedDocument, ROBOT_ART, TEST_THEME, TILE_ART, TURNS, turnedDocument } from './testDiagrams'
 
 // These tests are about the flat model, not about routing: connectors run straight from centre to centre,
 // which is also the hardest case for cutting them back to the shapes' outlines.
@@ -66,6 +67,16 @@ describe('bounds', () => {
     const { bounds } = buildFlatDiagram(doc, { padding: 0 })
     expect(bounds.width).toBeCloseTo(80, 6)
     expect(bounds.height).toBeCloseTo(160, 6)
+  })
+
+  it('gives finite bounds for a shape turned by a number beyond every angle', () => {
+    const doc = createDocument()
+    const node = createNode({ id: 'a', layerId: doc.layers[0].id, kind: 'box', label: 'Turned far', style: { strokeWidth: 0 } })
+    docWith([{ ...node, rotation: 1e308 }], [], doc)
+    const { bounds } = buildFlatDiagram(doc, { padding: 0 })
+    expect([bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite)).toBe(true)
+    // however far it is turned, a box of 160 by 80 takes no more room than its diagonal
+    expect(Math.max(bounds.width, bounds.height)).toBeLessThanOrEqual(Math.hypot(160, 80) + 1e-6)
   })
 
   it('includes captions below shapes and connector labels', () => {
@@ -367,7 +378,7 @@ describe('connectors', () => {
     expect(pointInOutline(silhouette, outward)).toBe(false)
   })
 
-  it('keeps a turned can and a turned standing figure upright: only their names turn, and connectors stop at the upright symbol', () => {
+  it('keeps a turned can and a turned standing figure upright with their names level, and connectors stop at the upright symbol', () => {
     const doc = createDocument()
     const layer = doc.layers[0].id
     const can = createNode({ id: 'can', layerId: layer, kind: 'cylinder', x: 0, z: 0, label: 'Database', rotation: 45, size: { width: 160, depth: 100 } })
@@ -377,15 +388,8 @@ describe('connectors', () => {
     docWith([can, user, box, from], [createEdge({ id: 'e', source: 'from', target: 'can' })], doc)
     const flat = buildFlatDiagram(doc)
     const [a, b, c] = flat.layers[0].shapes
-    // the symbols stand as they do unturned; the names carry the turn
-    expect([a.rotation, a.label?.turn]).toEqual([0, 45])
-    expect([b.rotation, b.label?.turn]).toEqual([0, 45])
-    // every other kind turns as a whole, and its name with it
-    expect([c.rotation, c.label?.turn]).toEqual([45, undefined])
-    // an unturned can has nothing to say about its name
-    doc.nodes.can.rotation = 0
-    expect(buildFlatDiagram(doc).layers[0].shapes[0].label?.turn).toBeUndefined()
-    doc.nodes.can.rotation = 45
+    // the symbols stand as they do unturned; every other kind turns its body
+    expect([a.rotation, b.rotation, c.rotation]).toEqual([0, 0, 45])
     // the can is drawn in the room its turned shape takes: 160 by 100 at 45 degrees is as wide as it is deep
     const side = Math.hypot(160, 100) / Math.SQRT2
     expect(a.width).toBeCloseTo(side, 9)
@@ -396,10 +400,10 @@ describe('connectors', () => {
     expect(pointInOutline(silhouette, { x: end.x + 0.5, z: end.y })).toBe(true)
     expect(pointInOutline(silhouette, { x: end.x - 0.5, z: end.y })).toBe(false)
     expect(end.x).toBeCloseTo(-side / 2, 0)
-    // the turned name is counted in what the shape takes up: the figure's caption swings round to its south-west
+    // the level name is counted in what the shape takes up: the figure's caption hangs centred under it
     const extent = shapeExtent(b)
-    const upright = shapeExtent({ ...b, label: { ...b.label!, turn: 0 } })
-    expect(extent.minX).toBeLessThan(upright.minX - 5)
+    expect(b.cx - extent.minX).toBeCloseTo(extent.maxX - b.cx, 6)
+    expect(extent.maxY).toBeGreaterThan(shapeExtent({ ...b, label: null }).maxY)
   })
 
   it('draws a turned can where the stage shows its shape, and ends connectors on it', () => {
@@ -412,12 +416,12 @@ describe('connectors', () => {
     docWith([can, above, beside], [createEdge({ id: 'down', source: 'above', target: 'can' }), createEdge({ id: 'across', source: 'beside', target: 'can' })], doc)
     const flat = buildFlatDiagram(doc)
     const shape = flat.layers[0].shapes[0]
-    expect([shape.width, shape.height, shape.rotation, shape.label?.turn]).toEqual([100, 240, 0, 90])
+    expect([shape.width, shape.height, shape.rotation]).toEqual([100, 240, 0])
     // the can itself stays in that room, with half its outline over the edge
     const half = shape.strokeWidth / 2
     const room = shapeExtent({ ...shape, label: null })
     expect([room.minX, room.minY, room.maxX, room.maxY].map((v) => Number(v.toFixed(6)))).toEqual([-50 - half, -120 - half, 50 + half, 120 + half])
-    // … and so does its name, which runs down the can
+    // … and so does its name, level on the body of the can
     const whole = shapeExtent(shape)
     expect([whole.minX, whole.minY, whole.maxX, whole.maxY].map((v) => Number(v.toFixed(6)))).toEqual([-50 - half, -120 - half, 50 + half, 120 + half])
     // the connector from above reaches the top of the can, the one from the west its side
@@ -909,5 +913,90 @@ describe('show only', () => {
     expect(buildFlatDiagram(doc, { shownNodeIds: [] })).toEqual(whole)
     // ids of shapes that are not in the diagram draw nothing
     expect(idsOf(buildFlatDiagram(doc, { shownNodeIds: ['nobody'] }))).toEqual([])
+  })
+})
+
+// Where the name of a shape lies is the stage's to say (scene/nodes/labelLayout.ts): these rows ask it there.
+describe('the name of a rotated shape', () => {
+  /** The shape of the drawing of turned shapes with the given id: as the document has it, and as the flat drawing says it. */
+  function turnedBy(rotation: number) {
+    const doc = turnedDocument(rotation)
+    const shapes = new Map(buildFlatDiagram(doc).layers[0].shapes.map((shape) => [shape.id, shape]))
+    return (id: string) => ({ node: doc.nodes[id], shape: shapes.get(id)!, label: shapes.get(id)!.label! })
+  }
+
+  it.each(TURNS)('says no turn of its own at %i degrees: the body of the shape turns, a can and a standing figure stand upright', (rotation) => {
+    const drawn = turnedBy(rotation)
+    for (const id of ['box', 'image', 'art', 'tile', 'text', 'zone', 'cylinder', 'pipe', 'actor']) {
+      const { node, shape, label } = drawn(id)
+      expect(shape.rotation, id).toBe(standsUpright(node.kind) ? 0 : rotation)
+      expect(Object.keys(label), id).not.toContain('turn')
+    }
+  })
+
+  it.each(TURNS)('lies level under a shape turned by %i degrees: centred under its middle, from the top that the stage gives it, wrapped by the room of the shape as it stands', (rotation) => {
+    const drawn = turnedBy(rotation)
+    for (const id of ['image', 'art', 'actor']) {
+      const { node, label } = drawn(id)
+      const name = nameOnStage(node)!
+      expect([label.x, label.y, label.align, label.valign], id).toEqual([0, name.top, 'middle', 'top'])
+      expect(label.maxWidth, id).toBe(captionWidth(standingSize(node)))
+      expect(label.width, id).toBeGreaterThanOrEqual(name.halfWidth * 2)
+      // the stage counts the bottom from the middle of the shape: the last digits of that sum are no room
+      expect(label.height, id).toBeGreaterThan(name.bottom - name.top - 1e-9)
+    }
+  })
+
+  it.each(TURNS)('lies level on the face of a shape turned by %i degrees, shrunk to stay in the room of the shape as it stands', (rotation) => {
+    const drawn = turnedBy(rotation)
+    for (const id of ['box', 'text', 'cylinder', 'pipe']) {
+      const { node, label } = drawn(id)
+      const room = faceLabelBox(node.kind, standingSize(node), node.style.fontSize)
+      expect([label.align, label.valign, label.maxWidth], id).toEqual(['middle', 'middle', room.maxWidth])
+      expect(label.height, id).toBeLessThanOrEqual(room.maxHeight + 1e-6)
+    }
+    for (const id of ['box', 'text']) expect([drawn(id).label.x, drawn(id).label.y], id).toEqual([0, 0])
+  })
+
+  it.each(TURNS)('lies on the middle of the body of artwork turned by %i degrees, as the body stands', (rotation) => {
+    const { node, shape, label } = turnedBy(rotation)('tile')
+    const spot = standingFaceSpot(node, artFaceSpot(buildRelief(shape.art!, node.size, node.style.fill), node.size, node.style.fontSize))
+    expect([label.x, label.y, label.maxWidth]).toEqual([spot.x, spot.z, spot.maxWidth])
+    expect(label.height).toBeLessThanOrEqual(spot.maxHeight + 1e-6)
+  })
+
+  it.each(TURNS)('lies where the symbol carries it at %i degrees: on the body of the can as it is drawn, and west of the lid of a pipe wherever the lid has gone', (rotation) => {
+    const drawn = turnedBy(rotation)
+    const can = drawn('cylinder')
+    const onBody = labelBox('cylinder', can.shape.width, can.shape.height, can.node.style.fontSize)
+    expect([can.label.x, can.label.y]).toEqual([onBody.x, onBody.y])
+    const pipe = drawn('pipe')
+    const { width, depth } = pipe.node.size
+    const beside = labelBox('pipe', width, depth, pipe.node.style.fontSize)
+    const spot = standingFaceSpot(pipe.node, { x: beside.x, z: beside.y, y: 0, top: 0, maxWidth: beside.width, maxHeight: beside.height })
+    expect([pipe.label.x, pipe.label.y]).toEqual([spot.x, spot.z])
+  })
+
+  it.each(TURNS)('the title of a zone turned by %i degrees lies level inside the corner that is north-west on the page', (rotation) => {
+    const { node, label } = turnedBy(rotation)('zone')
+    const stands = standingSize(node)
+    expect([label.x, label.y, label.align, label.valign]).toEqual([-stands.width / 2 + CORNER_INSET, -stands.depth / 2 + CORNER_INSET, 'start', 'top'])
+    expect(label.maxWidth).toBe(cornerLabelWidth(stands, node.style.fontSize))
+  })
+
+  it('is framed whole where it lies, and no room is kept where it does not lie: a long name under a picture turned a quarter', () => {
+    const doc = createDocument()
+    const node = createNode({ id: 'image', layerId: doc.layers[0].id, kind: 'image', x: 40, z: 20, size: { width: 160, depth: 80 }, rotation: 90, label: 'A long name under a picture that is turned a quarter' })
+    docWith([node], [], doc)
+    const shape = buildFlatDiagram(doc).layers[0].shapes[0]
+    const name = nameBox(nameOnStage(node)!)
+    const whole = shapeExtent(shape)
+    const body = shapeExtent({ ...shape, label: null })
+    const half = shape.strokeWidth / 2
+    // the card stands 80 wide and 160 deep, and the name is wider than it: the page holds both, and nothing west of the name
+    expect([body.maxX - body.minX, body.maxY - body.minY]).toEqual([80 + 2 * half, 160 + 2 * half])
+    expect(name.minX).toBeLessThan(body.minX)
+    expect([whole.minX, whole.maxX].map((v) => Number(v.toFixed(6)))).toEqual([name.minX - half, name.maxX + half].map((v) => Number(v.toFixed(6))))
+    expect([whole.minY, whole.maxY].map((v) => Number(v.toFixed(6)))).toEqual([body.minY, name.maxZ + half].map((v) => Number(v.toFixed(6))))
   })
 })

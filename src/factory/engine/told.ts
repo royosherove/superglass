@@ -29,7 +29,7 @@ export type ToldFlows = { step: ScenarioStep; hops: ToldHop[] } | 'end' | 'wait'
 export type ToldCall = { step: ScenarioStep; hop: ToldHop } | 'none' | 'wait'
 
 export interface StoryHost {
-  /** Sends a new piece of told work from a source, now (T5). */
+  /** Starts a new piece of told work at a shape of the main diagram, now: a source sends it on at once (T5), any other shape works on it first. */
   send(source: Station): void
   /** A step was passed over because it cannot happen; `at`: the shape it would have started at. */
   skipped(step: ScenarioStep, index: number, at: StationId | null): void
@@ -89,6 +89,12 @@ export interface Story {
 }
 
 const NOBODY: readonly StationId[] = []
+
+/** True at a shape where a step can start the work again (`ScenarioStep.startsAgain`): one of the main diagram that takes part in a run. */
+export const mayStartAgain = (station: Station): boolean => station.parent === null && station.role !== 'none'
+
+/** True for a step that starts the work again: it says so and travels one connector. A step of several hops starts none, whatever it says. */
+const startsAgain = (step: ScenarioStep): boolean => step.startsAgain === true && hopsIn(step).length === 1
 
 export function createStory(graph: FactoryGraph, steps: readonly ScenarioStep[], host: StoryHost): Story {
   const taken = steps.map(() => 0)
@@ -187,7 +193,9 @@ export function createStory(graph: FactoryGraph, steps: readonly ScenarioStep[],
   }
 
   /**
-   * The step the story is at starts at another shape. New work from a source is sent (T5); told work that is
+   * The step the story is at starts at another shape. New work from a source is sent (T5), and so is new work
+   * at any shape of the main diagram when a step of one hop says that the work starts again there: that shape works on
+   * it first, so the asker waits for it as for work that is there. Told work that is
    * there will take it, so the asker waits; otherwise the step cannot happen and is passed over. Work that
    * waits there for its turn counts as there: it is woken whenever the story moves on, and takes the step then.
    * Work at the door of the diagram the step starts in is on its way there (I5). `held`: the only told work
@@ -198,11 +206,14 @@ export function createStory(graph: FactoryGraph, steps: readonly ScenarioStep[],
     const starts = startsOf(step)
     for (const id of starts) {
       const source = graph.stations.get(id)
-      if (!source || source.role !== 'source' || source.parent !== null || (present.get(id) ?? 0) > 0) continue
+      if (!source || source.parent !== null || (present.get(id) ?? 0) > 0) continue
+      if (source.role !== 'source' && !(startsAgain(step) && mayStartAgain(source))) continue
       const index = place.get(step) as number
       const before = taken[index]
       host.send(source)
       if (taken[index] > before) return 'sent'
+      // Only a step that starts the work again waits for the new work: for any other a start that works on its work first is passed over.
+      if (startsAgain(step) && (present.get(id) ?? 0) > 0) return 'wait'
       skip(step, id)
       return 'skipped'
     }

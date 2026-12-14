@@ -32,7 +32,7 @@ sees the diagram change while an agent works on it.
 | `superglass serve` | start it in the foreground (Ctrl+C stops it) |
 | `superglass serve --background` | start it as a process of its own, return when it answers; prints the pid to stop it with |
 | `superglass serve --dir <folder> --port <n>` | another workspace folder; another port (0 picks a free one) |
-| `superglass update --check --json` | is a newer version out: asks npm's registry, `registry.npmjs.org`; read `state` (`current`, `newer`, `unknown`), `latest` and `line`, the command that updates this copy (exit 0 answered, 5 no answer) |
+| `superglass update --check --json` | is a newer version out: asks npm's registry, `registry.npmjs.org`; read `state` (`current`, `newer`, `unknown`), `latest` and `line`, the command that updates this copy (exit 0 answered, 5 no answer); `--dry-run` in place of `--check` adds `plan`: how this copy was installed and the exact npm command that updates it |
 
 Environment: `SUPERGLASS_SERVER` (the server to talk to), `SUPERGLASS_DIR` (the workspace folder),
 `SUPERGLASS_PORT` (the port, default 4317), `SUPERGLASS_NO_BROWSER=1` (never open a browser),
@@ -137,10 +137,10 @@ A failure prints `{ "error": "…", "exit": 4, "opIndex": 1 }` on standard error
 | `say` | `id`, `message`, `tone?` | a short message on their screen |
 | `send_live_events` | `id`, `events` (500 at the most) | the same events from the tools: each lights the shapes and the connector it names for a moment in every tab that has the diagram open; nothing is saved and the diagram is not changed |
 | `get_factory` | `id`, `only` (`"findings"`, `"scenarios"` or `"movies"` alone), `scenario` (one told whole; with `only: "findings"` the drawing's findings and that scenario's) | how the diagram will run: the parts with their numbers, the connectors that are not plain hand-offs, what is left to fix (each finding with its fixes by name), what was marked as intended, the scenarios, the kinds of work |
-| `set_scenario` | `id`, `scenario` (name or id), `name?`, `about?`, `load?`, `starts?` (with `label`), `steps?` (with `title`, `notes`, `shows`, `diagram`), `changes?`, `addWhatIf?` (`{ name, about?, play?, changes }`: one what-if added or the one of that name changed, the others left alone; a line of `run_scenario` with `plays` is taken as it is), `whatIfs?` (`[{ name, about?, changes }]`, the whole list anew; a change may be `{ "preset": "A second reviewer" }`), `expects?`, `clock?`, `index?`, `diagram?` | the scenario as it now is: its lead and its load, its steps numbered, its what-ifs, and what about it cannot happen |
+| `set_scenario` | `id`, `scenario` (name or id), `name?`, `about?`, `load?`, `starts?` (with `label`), `steps?` (with `title`, `notes`, `startsAgain` (on a step of one hop), `shows`, `diagram`), `changes?`, `addWhatIf?` (`{ name, about?, play?, changes }`: one what-if added or the one of that name changed, the others left alone; a line of `run_scenario` with `plays` is taken as it is), `whatIfs?` (`[{ name, about?, changes }]`, the whole list anew; a change may be `{ "preset": "A second reviewer" }`), `expects?`, `clock?`, `index?`, `diagram?` | the scenario as it now is: its lead and its load, its steps numbered, its what-ifs, and what about it cannot happen |
 | `remove_scenario` | `id`, `scenario` | |
 | `run_scenario` | `id`, `scenario?`, `part?` (`lead` or `load`), `whatIf?` (a what-if's name, or `none`), `compare?` (`noWhatIf`, `asDrawn`, a what-if or a kept run), `trace?` (`lead`, a number, `slowest`, `costliest`, `failed`), `plays?`, `at?` (seconds, or `worst`), `prove?`, `seed?`, `lucks?` (2 to 200: also count over that many runs), `asDrawn?`, `keep?`, `import?` (`{ path }` or `{ text, name }`: a trace file of a real run, read in place of simulating; only `trace` goes with it) | the headline first; for a load the verdict and the rows of the card, with "was" when compared; what is worth a look, each finding with its fixes; the expectations; where work waited most; the trace; for a load the bottleneck, with `plays` the things to try and the line to copy for each, with `at` what waits at that moment, with `prove` the trials; last, that it is simulated. With `import`: that recorded run on the diagram, the names of the trace with no shape, and last the file it was read from and that nothing is simulated |
-| `show_scenario` | `id`, `scenario?`, `view?` (`build`, `story`, `simulate`, `observe`, `bottleneck`, `movie`, `phases`), `part?`, `whatIf?`, `lens?`, `play?`, `beat?` or `time?`, `work?` (`lead`, a number, `slowest`, `costliest`, `failed`), `pick?` (a shape), `present?` | takes the user's tab to that scenario and view, with that part, what-if and lens on the stage; plays it or goes to a step; follows a piece of work; points at a shape |
+| `show_scenario` | `id`, `scenario?`, `view?` (`build`, `story`, `simulate`, `observe`, `bottleneck`, `movie`, `phases`), `part?`, `whatIf?`, `lens?`, `play?`, `beat?` or `time?`, `work?` (`lead`, a number, `slowest`, `costliest`, `failed`), `pick?` (a shape), `present?`, `slide?` (`next`, `back`, `first` or a number from 1 to 1000), `interface?` (`factory` or `basic`) | takes the user's tab to that scenario and view, with that part, what-if and lens on the stage; plays it or goes to a step; follows a piece of work; points at a shape; with `present: true` alone starts a presentation where the tab is, and `slide` turns its slide ("The view: showing, not changing", below) |
 
 The nine from `get_view` to `say`, and `show_scenario`, change the VIEW in the app and never the diagram; each says whether anyone has the diagram open.
 The five factory tools, with the commands `superglass factory`, `scenarios`, `scenario`, `run` and `superglass view <diagram> scenario <name>`, the
@@ -148,7 +148,7 @@ operations `setScenario`, `adoptWhatIf`, `removeScenario`, `setWorkKind`, `remov
 connectors are described in `factories.md`, with a worked example (`setFactory` with `"picture": true` marks a drawing that is
 not meant to run as a factory: the findings about running it rest and no load is worked out; `false` takes the mark off); `screenshot_diagram` also takes `scenario` with `beat` or `time`, and
 with it `part`, `whatIf`, `lens` and `work`; `export_diagram` takes `what` (`story`, `results`, `trace`, `factory`, `bottleneck`, or `document` for the design document as text) and the format `md`.
-The command line has them as `superglass view <diagram> [select|show-only|show-all|focus|2d|3d|frame|open|close|say|flow] …`
+The command line has them as `superglass view <diagram> [select|show-only|show-all|focus|hide|2d|3d|frame|zoom|pan|open|close|say|scenario|flow|present] …`
 (`superglass view <diagram>` alone reads the view).
 
 **Many runs at once** (one run is one draw of the chances): `superglass run <diagram> [<scenario>] --lucks 40`, `run_scenario` with `lucks: 40`, or
@@ -368,6 +368,10 @@ it can be used.
 - **A story**: the steps of a scenario, each with its caption: one continuous path of one piece of work along
   existing connectors. It is written with its scenario; `--view story` / `view: "story"` shows it.
 - **A movie**: a film of a story along its camera marks: `setMovie` (below); `--view movie` / `view: "movie"` shows it.
+- **A presentation**: the stage alone, with the interface hidden, which the person walks slide by slide with their own
+  keys: a slide is a step of the story in AI factory, a saved view in Basic, a phase in the Phases view. Nothing is
+  written for it: `superglass view <diagram> present` / `show_scenario {id, present: true}` starts it where the tab is,
+  and the answer names the keys by which the person walks it.
 
 Asked for phases, make phases, never a story with a step for each phase.
 
@@ -407,7 +411,7 @@ change their VIEW and leave the diagram alone:
 
 | | MCP tool | Command line |
 | --- | --- | --- |
-| what they are looking at and have selected ("this", "these") | `get_view` | `superglass view <diagram>` |
+| what they are looking at and have selected ("this", "these"), and while they present the slide in hand (`slide in hand: view 2 of 5, "Detail"`) | `get_view` | `superglass view <diagram>` |
 | select shapes | `select` | `superglass view <diagram> select <shape>…` |
 | show only some shapes; everything again | `show_only`, `show_all` | `… show-only <shape>…`, `… show-all` |
 | dim all layers but some | `focus_layers` | `… focus <layer>…` |
@@ -415,9 +419,14 @@ change their VIEW and leave the diagram alone:
 | play, pause or stop the data flow of Basic; show only the data that some shapes send (each by its label in the colour legend above the play bar, or by its id; `Loops` names the row Loops, which keeps the arrowheads on loops moving); every colour again | `set_view` with `flow`, `flowOnly` | `… flow play --only "Rider [Person]"`, `… flow pause`, `… flow --all` |
 | open the diagram inside a shape; go back | `open_inner_diagram`, `close_inner_diagram` | `… open <shape>`, `… close` |
 | a short message on their screen | `say` | `… say "<message>"` |
+| a presentation: start it where their tab is, turn its slide (`next`, `back`, `first` or its number), end it | `show_scenario` with `present: true`, with `slide`, with `present: false` | `… present`, `… present next`, `… present end` |
 
 Never delete, hide or restyle shapes to answer a "show me": that changes the diagram for good. The view tools say
-when nobody has the diagram open (then give the person the address).
+when nobody has the diagram open (then give the person the address). While the person presents, `select`,
+`show_only`, `focus_layers`, `set_view`, `open_inner_diagram` and `close_inner_diagram` leave their view alone and
+answer `The person is presenting: their view was left alone. Use show_scenario to drive the
+talk.` (their commands print it and end 5); a scenario, the data flow, a message, a slide and the end of the
+presentation are still taken.
 
 ## Working in parallel (sub-agents)
 

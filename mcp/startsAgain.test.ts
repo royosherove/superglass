@@ -1,0 +1,26 @@
+import { afterAll, describe, expect, it } from 'vitest'
+import { OPS } from '../cli/vocabulary'
+import { SHOWS_ADDS, STARTS_AGAIN_MEANS } from '../src/api/stepWords'
+import { closeThreeDoors, freshWorkspace, toolsOfMcp } from './threeDoors'
+
+afterAll(closeThreeDoors)
+
+describe('what an agent is told of a step that starts the work again, and of "shows"', () => {
+  it('the description of the steps of set_scenario names the field and says what "shows" does', async () => {
+    const tools = await toolsOfMcp(await freshWorkspace())
+    const steps: string = tools.find((tool) => tool.name === 'set_scenario')?.inputSchema.properties?.steps.description ?? ''
+    expect(steps).toContain(`"startsAgain": true (${STARTS_AGAIN_MEANS})`)
+    expect(steps).toContain(SHOWS_ADDS)
+  })
+
+  it('the signature of setScenario names the field among those of a step and among what setStep keeps, and says what "shows" does', () => {
+    const { signature } = OPS.find((doc) => doc.op === 'setScenario')!
+    expect(signature).toContain(`startsAgain: true (${STARTS_AGAIN_MEANS})`)
+    expect(signature).toContain(`shows [shapes that come onto the stage with the step] (${SHOWS_ADDS})`)
+    expect(signature).toContain('its id, notes, shot, shows and startsAgain too')
+  })
+
+  it('both say that the field goes on a step of one hop', () => {
+    expect(STARTS_AGAIN_MEANS).toBe('on a step of one hop: the work starts again at the shape the step leaves, and nothing travels to it')
+  })
+})

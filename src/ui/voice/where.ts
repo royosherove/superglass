@@ -2,7 +2,7 @@ import { inPractice } from '../../persistence/practice'
 import { useRemote } from '../../remote/status'
 import type { UIState } from '../../store/uiStore'
 import { agent } from '../agent/agent'
-import { NO_SERVER } from '../agent/words'
+import { NO_SERVER, WAITING_SAYS } from '../agent/words'
 import { NO_BOX } from './words'
 
 /**
@@ -32,6 +32,7 @@ export function agentSignKeptOff(ui: Pick<UIState, 'presenting' | 'exporting'>):
 export function noBoxHere(): string | null {
   const { service, serviceError } = agent.store.getState()
   if (service === 'absent') return NO_SERVER
+  if (service === 'unanswered') return WAITING_SAYS
   if (service === 'unavailable') return NO_BOX.unavailable
   if (service === 'failed') return serviceError ?? NO_BOX.unavailable
   if (useRemote.getState().documentId !== null) return null

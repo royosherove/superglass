@@ -2115,6 +2115,32 @@ describe('words do not make a run old', () => {
     expect(fake.calls.startSimulation).toBe(made + 2)
     expect(run().run?.ended).toBe(330)
   })
+
+  it('that a step starts the work again is no word: laying it and taking it off each make the run old', () => {
+    const id = useDoc.getState().addScenario({
+      name: 'A ticket',
+      steps: [
+        { id: 's1', hops: [{ edge: 'ab' }], say: 'The ticket arrives' },
+        { id: 's2', hops: [{ edge: 'bc' }], say: 'CI runs' },
+      ],
+    })
+    useUI.getState().setScenario(id)
+    run().seekBeat(0)
+    const made = fake.calls.startSimulation
+    useDoc.getState().updateScenario(id, (draft) => {
+      draft.steps[1].startsAgain = true
+    })
+    expect(run().status).toBe('old')
+    vi.advanceTimersByTime(REDO_DELAY)
+    expect(fake.calls.startSimulation).toBe(made + 1)
+    expect(run().run?.scenario.steps[1].startsAgain).toBe(true)
+    useDoc.getState().updateScenario(id, (draft) => {
+      delete draft.steps[1].startsAgain
+    })
+    expect(run().status).toBe('old')
+    vi.advanceTimersByTime(REDO_DELAY)
+    expect(fake.calls.startSimulation).toBe(made + 2)
+  })
 })
 
 /** A finding as advice hands one in: a warning at a shape, with no fixes. */
