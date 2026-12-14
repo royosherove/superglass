@@ -119,6 +119,12 @@ export interface NodeSim {
   routing: NodeRouting
 }
 
+/** What a shape is made as: a ready-made shape of the catalogue, or a basic outline. */
+export type KindChoice = { concept: string } | { kind: ShapeKind }
+
+/** From the phase `from` on a shape is another shape: a ready-made one or a basic outline, never both. */
+export type LaterShape = { from: ID } & KindChoice
+
 export interface NodeItem {
   id: ID
   layerId: ID
@@ -182,6 +188,8 @@ export interface NodeItem {
   phase?: ID
   /** The phase this shape is gone from: not there as of it nor after. Absent: it stays. */
   until?: ID
+  /** What this shape is from a later phase on, in the order of the phases, one entry a phase at the most. Absent: it is one shape in every phase. Never stored empty. */
+  later?: LaterShape[]
 }
 
 export type AnchorSide = 'auto' | 'n' | 's' | 'e' | 'w' | 'up' | 'down'

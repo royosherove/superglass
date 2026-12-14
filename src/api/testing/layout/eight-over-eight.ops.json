@@ -1,0 +1,182 @@
+[
+ {
+  "op": "addLayer",
+  "name": "People"
+ },
+ {
+  "op": "addLayer",
+  "name": "Steps",
+  "where": "below"
+ },
+ {
+  "op": "addShape",
+  "concept": "step",
+  "label": "1 Intake",
+  "layer": "Steps"
+ },
+ {
+  "op": "addShape",
+  "concept": "step",
+  "label": "2 Plan",
+  "layer": "Steps"
+ },
+ {
+  "op": "addShape",
+  "concept": "step",
+  "label": "3 Draft",
+  "layer": "Steps"
+ },
+ {
+  "op": "addShape",
+  "concept": "step",
+  "label": "4 Review",
+  "layer": "Steps"
+ },
+ {
+  "op": "addShape",
+  "concept": "step",
+  "label": "5 Test",
+  "layer": "Steps"
+ },
+ {
+  "op": "addShape",
+  "concept": "step",
+  "label": "6 Stage",
+  "layer": "Steps"
+ },
+ {
+  "op": "addShape",
+  "concept": "step",
+  "label": "7 Approve",
+  "layer": "Steps"
+ },
+ {
+  "op": "addShape",
+  "concept": "step",
+  "label": "8 Ship",
+  "layer": "Steps"
+ },
+ {
+  "op": "addShape",
+  "concept": "person",
+  "label": "Ana",
+  "layer": "People"
+ },
+ {
+  "op": "addShape",
+  "concept": "person",
+  "label": "Ben",
+  "layer": "People"
+ },
+ {
+  "op": "addShape",
+  "concept": "person",
+  "label": "Cy",
+  "layer": "People"
+ },
+ {
+  "op": "addShape",
+  "concept": "person",
+  "label": "Dee",
+  "layer": "People"
+ },
+ {
+  "op": "addShape",
+  "concept": "person",
+  "label": "Eli",
+  "layer": "People"
+ },
+ {
+  "op": "addShape",
+  "concept": "person",
+  "label": "Fay",
+  "layer": "People"
+ },
+ {
+  "op": "addShape",
+  "concept": "person",
+  "label": "Gus",
+  "layer": "People"
+ },
+ {
+  "op": "addShape",
+  "concept": "person",
+  "label": "Hana",
+  "layer": "People"
+ },
+ {
+  "op": "connect",
+  "from": "1 Intake",
+  "to": "2 Plan"
+ },
+ {
+  "op": "connect",
+  "from": "2 Plan",
+  "to": "3 Draft"
+ },
+ {
+  "op": "connect",
+  "from": "3 Draft",
+  "to": "4 Review"
+ },
+ {
+  "op": "connect",
+  "from": "4 Review",
+  "to": "5 Test"
+ },
+ {
+  "op": "connect",
+  "from": "5 Test",
+  "to": "6 Stage"
+ },
+ {
+  "op": "connect",
+  "from": "6 Stage",
+  "to": "7 Approve"
+ },
+ {
+  "op": "connect",
+  "from": "7 Approve",
+  "to": "8 Ship"
+ },
+ {
+  "op": "connect",
+  "from": "Ana",
+  "to": "1 Intake"
+ },
+ {
+  "op": "connect",
+  "from": "Ben",
+  "to": "2 Plan"
+ },
+ {
+  "op": "connect",
+  "from": "Cy",
+  "to": "3 Draft"
+ },
+ {
+  "op": "connect",
+  "from": "Dee",
+  "to": "4 Review"
+ },
+ {
+  "op": "connect",
+  "from": "Eli",
+  "to": "5 Test"
+ },
+ {
+  "op": "connect",
+  "from": "Fay",
+  "to": "6 Stage"
+ },
+ {
+  "op": "connect",
+  "from": "Gus",
+  "to": "7 Approve"
+ },
+ {
+  "op": "connect",
+  "from": "Hana",
+  "to": "8 Ship"
+ }
+]

@@ -2,12 +2,12 @@ import { hasOfficialArt } from '../art/registry'
 import { bodyParts, namesModel } from '../solid/body'
 import { conceptById, createNode } from './defaults'
 import type { ConceptSpec } from './defaults'
-import type { NodeItem, ShapeKind } from './types'
+import type { KindChoice, NodeItem, ShapeKind } from './types'
 
 /**
  * How a shape becomes another sort of shape, at every door: a script's and an agent's `updateShape`
- * (api/ops.ts), the window's "Change shape…" (the store's `becomeConcept`) and its "Change shape to …"
- * (`becomeOutline`). Pure: `docTheme` is the document's shape theme, which the caller reads (`shapeThemeOf`).
+ * (api/ops.ts), and the window's "Change shape…" (the store's `becomeConcept`) and "Change shape to …", which
+ * both ask `become`. Pure: `docTheme` is the document's shape theme, which the caller reads (`shapeThemeOf`).
  */
 
 /**
@@ -91,6 +91,30 @@ export function becomeConcept(docTheme: string, node: NodeItem, concept: Concept
   delete node.artSvg
   // Nor does it stay the stored picture or the 3D model it was: a file would win over the ready-made shape's artwork.
   delete node.file
+}
+
+/**
+ * Lays a ready-made shape or a basic outline on a shape, as the window does: a ready-made shape as "Change
+ * shape…" lays it (`becomeConcept`, and a turned shape that has just become an official picture stands upright),
+ * an outline as "Change shape to …" does (`becomeOutline`). Answers whether it laid anything: a ready-made shape
+ * that nobody knows lays nothing.
+ */
+export function become(docTheme: string, node: NodeItem, choice: KindChoice): boolean {
+  if ('kind' in choice) {
+    becomeOutline(node, choice.kind)
+    return true
+  }
+  const concept = conceptById(choice.concept)
+  if (!concept) return false
+  const wasOfficial = hasOfficialArt(node)
+  becomeConcept(docTheme, node, concept)
+  arriveUpright(node, wasOfficial)
+  return true
+}
+
+/** True where a shape is that already: made as that ready-made shape, or of that outline and made as none. */
+export function isAlready(shape: Pick<NodeItem, 'concept' | 'kind'>, choice: KindChoice): boolean {
+  return 'concept' in choice ? shape.concept === choice.concept : shape.concept === undefined && shape.kind === choice.kind
 }
 
 /**

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import robot from '../art/testing/robot.svg?raw'
-import { arriveUpright, becomeConcept, becomeOutline, changeKind } from './become'
+import { CLASSIC_THEME, defaultShapeTheme, hasOfficialArt } from '../art/registry'
+import { arriveUpright, become, becomeConcept, becomeOutline, changeKind, isAlready } from './become'
 import { namesModel } from '../solid/body'
 import { conceptById, createDocument, createNode, DEFAULT_NODE_STYLE, KINDS } from './defaults'
 import { shapeThemeOf } from './themes'
@@ -204,5 +205,68 @@ describe('a shape becomes a plain outline (the window\'s "Change shape to …")'
     expect(robotShape.style.fill).toBe('#ff6b63')
     // The caption style of artwork (small, not bold, no outline) gives way to the box's own.
     expect(robotShape.style).toMatchObject({ fontSize: 15, bold: true, strokeWidth: 2 })
+  })
+})
+
+describe('the one rule that both doors of the window ask', () => {
+  /** What "Change shape…" has always done: the ready-made shape laid, and a turned shape that has just become an official picture stood upright. */
+  const byTheOldLines = (docTheme: string, node: NodeItem, concept: string): void => {
+    const wasOfficial = hasOfficialArt(node)
+    becomeConcept(docTheme, node, spec(concept))
+    arriveUpright(node, wasOfficial)
+  }
+
+  it.each([
+    ['the classic shape theme', CLASSIC_THEME],
+    ['a shape theme with pictures', defaultShapeTheme()],
+  ])('lays a ready-made shape as "Change shape…" does, in %s', (_name, docTheme) => {
+    for (const concept of ['queue', 'database', 'aws-lambda']) {
+      const start = { ...createNode({ concept: 'claude-code', theme: docTheme, layerId: 'layer' }), id: 'n_1', rotation: 30, label: 'Our coder' }
+      const expected = structuredClone(start)
+      byTheOldLines(docTheme, expected, concept)
+      const node = structuredClone(start)
+      expect(become(docTheme, node, { concept })).toBe(true)
+      expect(node).toEqual(expected)
+      expect(node.concept).toBe(concept)
+    }
+  })
+
+  it('stands a turned shape upright where it has just become an official picture, and nowhere else', () => {
+    const lambda = { ...made('claude-code'), rotation: 30 }
+    become(theme, lambda, { concept: 'aws-lambda' })
+    const queue = { ...made('claude-code'), rotation: 30 }
+    become(theme, queue, { concept: 'queue' })
+    expect([lambda.rotation, queue.rotation]).toEqual([0, 30])
+  })
+
+  it('lays an outline as "Change shape to …" does', () => {
+    for (const kind of ['box', 'cylinder', 'zone', 'note'] as const) {
+      const expected = { ...made('queue'), id: 'n_1' }
+      const node = structuredClone(expected)
+      becomeOutline(expected, kind)
+      expect(become(theme, node, { kind })).toBe(true)
+      expect(node).toEqual(expected)
+      expect([node.kind, node.concept]).toEqual([kind, undefined])
+    }
+  })
+
+  it('lays nothing and says so for a ready-made shape that nobody knows', () => {
+    const node = { ...made('queue'), id: 'n_1' }
+    const before = structuredClone(node)
+    expect(become(theme, node, { concept: 'no-such-shape' })).toBe(false)
+    expect(node).toEqual(before)
+  })
+})
+
+describe('whether a shape is that already', () => {
+  it('is so for the ready-made shape it was made as, and for its outline where it was made as none', () => {
+    const queue = made('queue')
+    const box = createNode({ kind: 'box', layerId: 'layer' })
+    expect([isAlready(queue, { concept: 'queue' }), isAlready(queue, { concept: 'database' }), isAlready(box, { kind: 'box' }), isAlready(box, { kind: 'cylinder' })]).toEqual([true, false, true, false])
+  })
+
+  it('is not so for the outline that a ready-made shape is drawn as: it would become the plain outline', () => {
+    const queue = made('queue')
+    expect(isAlready(queue, { kind: queue.kind })).toBe(false)
   })
 })

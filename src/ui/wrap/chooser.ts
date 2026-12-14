@@ -14,7 +14,7 @@ import type { PickEntry, PickSection } from '../rail/pick'
  */
 
 /** What the new shape is: a concept of the catalogue, or a basic shape. */
-export type KindChoice = { concept: string } | { kind: ShapeKind }
+export type KindChoice = import('../../model/types').KindChoice
 
 /** The heading of the basic shapes, as the rail has it on their entries. */
 const basicGroup = (): string => basicEntries()[0].group

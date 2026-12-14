@@ -2,8 +2,7 @@ import { clampOffset, isCompassSide } from '../geometry/outline'
 import { freeze, produce } from 'immer'
 import { create } from 'zustand'
 import type { StateCreator } from 'zustand'
-import { hasOfficialArt } from '../art/registry'
-import { arriveUpright, becomeConcept } from '../model/become'
+import { become } from '../model/become'
 import { conceptById, createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import type { NewEdgeInput, NewNodeInput } from '../model/defaults'
 import { loopLogicOf } from '../model/loopLogic'
@@ -928,16 +927,12 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
     }),
 
   becomeConcept: (ids, conceptId) => {
-    const concept = conceptById(conceptId)
-    if (!concept) return
+    if (!conceptById(conceptId)) return
     get().apply((d) => {
       const theme = shapeThemeOf(d)
       for (const id of ids) {
         const node = d.nodes[id]
-        if (!node) continue
-        const wasOfficial = hasOfficialArt(node)
-        becomeConcept(theme, node, concept)
-        arriveUpright(node, wasOfficial)
+        if (node) become(theme, node, { concept: conceptId })
       }
     })
   },

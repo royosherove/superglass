@@ -321,6 +321,19 @@ describe('layout', () => {
     expect(applyOps(doc, [{ op: 'layout', force: true }]).results[0].ids).toEqual([])
   })
 
+  it('folds a chain of eight that no shape of another layer connects to, whatever else another layer holds', () => {
+    const steps = (doc: ArchDocument) => [1, 2, 3, 4, 5, 6, 7, 8].map((i) => [byLabel(doc, `Step ${i}`).position.x, byLabel(doc, `Step ${i}`).position.z])
+    // Two rows of four: left to right, then back under them.
+    expect(steps(build([...chain(8), { op: 'layout', force: true }]))).toEqual([[20, -20], [300, -20], [580, -20], [860, -20], [860, 180], [580, 180], [300, 180], [20, 180]])
+    const notes: Op[] = [
+      { op: 'addLayer', name: 'Notes' },
+      { op: 'addShape', label: 'Note 1', layer: 'Notes' },
+      { op: 'addShape', label: 'Note 2', layer: 'Notes' },
+      { op: 'connect', from: 'Note 1', to: 'Note 2' },
+    ]
+    expect(steps(build([...chain(8), ...notes, { op: 'layout', force: true }]))).toEqual([[20, 80], [300, 80], [580, 80], [860, 80], [860, 280], [580, 280], [300, 280], [20, 280]])
+  })
+
   it('leaves a chain of seven, and a flow that branches a lot, in one piece', () => {
     const seven = build([...chain(7), { op: 'layout', force: true }])
     expect(new Set(Object.values(seven.nodes).map((n) => n.position.z)).size).toBe(1)

@@ -1,0 +1,137 @@
+[
+ {
+  "op": "addLayer",
+  "name": "People"
+ },
+ {
+  "op": "addLayer",
+  "name": "Steps",
+  "where": "below"
+ },
+ {
+  "op": "addShape",
+  "concept": "step",
+  "label": "1 Intake",
+  "layer": "Steps"
+ },
+ {
+  "op": "addShape",
+  "concept": "step",
+  "label": "2 Plan",
+  "layer": "Steps"
+ },
+ {
+  "op": "addShape",
+  "concept": "step",
+  "label": "3 Draft",
+  "layer": "Steps"
+ },
+ {
+  "op": "addShape",
+  "concept": "step",
+  "label": "4 Review",
+  "layer": "Steps"
+ },
+ {
+  "op": "addShape",
+  "concept": "step",
+  "label": "5 Test",
+  "layer": "Steps"
+ },
+ {
+  "op": "addShape",
+  "concept": "person",
+  "label": "Ana",
+  "layer": "People"
+ },
+ {
+  "op": "addShape",
+  "concept": "person",
+  "label": "Ben",
+  "layer": "People"
+ },
+ {
+  "op": "addShape",
+  "concept": "person",
+  "label": "Cy",
+  "layer": "People"
+ },
+ {
+  "op": "addShape",
+  "concept": "person",
+  "label": "Dee",
+  "layer": "People"
+ },
+ {
+  "op": "addShape",
+  "concept": "person",
+  "label": "Eli",
+  "layer": "People"
+ },
+ {
+  "op": "addShape",
+  "concept": "person",
+  "label": "Flo",
+  "layer": "People"
+ },
+ {
+  "op": "connect",
+  "from": "1 Intake",
+  "to": "2 Plan"
+ },
+ {
+  "op": "connect",
+  "from": "2 Plan",
+  "to": "3 Draft"
+ },
+ {
+  "op": "connect",
+  "from": "3 Draft",
+  "to": "4 Review"
+ },
+ {
+  "op": "connect",
+  "from": "4 Review",
+  "to": "5 Test"
+ },
+ {
+  "op": "connect",
+  "from": "Ana",
+  "to": "1 Intake"
+ },
+ {
+  "op": "connect",
+  "from": "Ben",
+  "to": "2 Plan"
+ },
+ {
+  "op": "connect",
+  "from": "Cy",
+  "to": "3 Draft"
+ },
+ {
+  "op": "connect",
+  "from": "Dee",
+  "to": "4 Review"
+ },
+ {
+  "op": "connect",
+  "from": "Eli",
+  "to": "5 Test"
+ },
+ {
+  "op": "connect",
+  "from": "Cy",
+  "to": "Ana"
+ },
+ {
+  "op": "connect",
+  "from": "Cy",
+  "to": "Eli"
+ },
+ {
+  "op": "connect",
+  "from": "Flo",
+  "to": "Ana"
+ }
+]

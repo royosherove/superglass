@@ -125,7 +125,7 @@ A batch is applied as a whole or not at all; a refusal says which operation, whi
   layer. Each layer becomes a band down the page in 2D and a sheet in 3D.
 - **Shapes that feed the same shape go on one layer**: `layout` sets them side by side with one bracket of connectors into it.
 - **Connect neighbouring layers.** `layout` then puts a shape over the shape it connects to on the next layer (five reviewers on a layer People, each over the step it checks on the layer below), and a connector picks its own sides: set no `position`, `fromSide` or `toSide` for that. A connector that skips a layer runs across the layer in between.
-- **A long chain** (over seven steps) is folded into rows by `layout`; a zone or sub-diagram keeps a stretch whole.
+- **A long chain** (over seven steps) is folded into rows by `layout`. A chain of up to twelve steps stays one row when shapes of another layer connect to its steps. A zone or sub-diagram keeps a stretch whole.
 - **About 15 shapes per diagram reads at a glance; 25 to 30 is the limit.** Past that, give a shape a diagram of its
   own: `{ "op": "createSubDiagram", "shape": "Orders" }` (`superglass explode`), then `"diagram": "g1"` on each op.
 - **Zones** (`kind: "zone"`, and the concepts that the catalogue marks `zone`, such as `boundary` and `sandbox`) hold the shapes whose centre is inside them; `"kind": "roundedBox"` beside such a concept draws it as a plain shape. Put shapes

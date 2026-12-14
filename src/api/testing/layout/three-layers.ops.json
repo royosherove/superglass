@@ -1,0 +1,148 @@
+[
+ {
+  "op": "addLayer",
+  "name": "People"
+ },
+ {
+  "op": "addLayer",
+  "name": "Services",
+  "where": "below"
+ },
+ {
+  "op": "addLayer",
+  "name": "Data",
+  "where": "below"
+ },
+ {
+  "op": "addShape",
+  "concept": "service",
+  "label": "Gateway",
+  "layer": "Services"
+ },
+ {
+  "op": "addShape",
+  "concept": "service",
+  "label": "Orders",
+  "layer": "Services"
+ },
+ {
+  "op": "addShape",
+  "concept": "service",
+  "label": "Payments",
+  "layer": "Services"
+ },
+ {
+  "op": "addShape",
+  "concept": "service",
+  "label": "Notify",
+  "layer": "Services"
+ },
+ {
+  "op": "addShape",
+  "concept": "service",
+  "label": "Stock",
+  "layer": "Services"
+ },
+ {
+  "op": "addShape",
+  "concept": "person",
+  "label": "Ana",
+  "layer": "People"
+ },
+ {
+  "op": "addShape",
+  "concept": "person",
+  "label": "Ben",
+  "layer": "People"
+ },
+ {
+  "op": "addShape",
+  "concept": "person",
+  "label": "Cy",
+  "layer": "People"
+ },
+ {
+  "op": "addShape",
+  "concept": "person",
+  "label": "Dee",
+  "layer": "People"
+ },
+ {
+  "op": "addShape",
+  "concept": "database",
+  "label": "Orders DB",
+  "layer": "Data"
+ },
+ {
+  "op": "addShape",
+  "concept": "database",
+  "label": "Ledger",
+  "layer": "Data"
+ },
+ {
+  "op": "addShape",
+  "concept": "database",
+  "label": "Stock DB",
+  "layer": "Data"
+ },
+ {
+  "op": "connect",
+  "from": "Gateway",
+  "to": "Orders"
+ },
+ {
+  "op": "connect",
+  "from": "Orders",
+  "to": "Payments"
+ },
+ {
+  "op": "connect",
+  "from": "Payments",
+  "to": "Notify"
+ },
+ {
+  "op": "connect",
+  "from": "Orders",
+  "to": "Stock"
+ },
+ {
+  "op": "connect",
+  "from": "Ana",
+  "to": "Gateway"
+ },
+ {
+  "op": "connect",
+  "from": "Ben",
+  "to": "Gateway"
+ },
+ {
+  "op": "connect",
+  "from": "Cy",
+  "to": "Orders"
+ },
+ {
+  "op": "connect",
+  "from": "Dee",
+  "to": "Payments"
+ },
+ {
+  "op": "connect",
+  "from": "Orders",
+  "to": "Orders DB"
+ },
+ {
+  "op": "connect",
+  "from": "Stock",
+  "to": "Orders DB"
+ },
+ {
+  "op": "connect",
+  "from": "Payments",
+  "to": "Ledger"
+ },
+ {
+  "op": "connect",
+  "from": "Stock",
+  "to": "Stock DB"
+ }
+]

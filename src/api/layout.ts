@@ -14,7 +14,9 @@ import type { DiagramContent, EdgeItem, ID, NodeItem, Vec2 } from '../model/type
  *     as far as the spacing allows.
  *
  * A long chain (more than seven steps with little branching) is folded into rows that run back and forth, each
- * row starting under the end of the one before, so the connector that joins two rows is a short one.
+ * row starting under the end of the one before, so the connector that joins two rows is a short one. A chain of
+ * up to twelve steps that a shape of another layer is connected to stays one row, so that such shapes can
+ * stand level with its steps.
  *
  * Parts of a layer that are not connected to each other are laid out separately and packed without overlaps.
  * A zone with nothing in it goes to the far end of its layer, past everything else: left among the flows it
@@ -24,9 +26,11 @@ import type { DiagramContent, EdgeItem, ID, NodeItem, Vec2 } from '../model/type
  * gets a band of its own across the flow, the top layer first, so nothing sits on top of anything else when
  * the 2D view overlays the layers, and in 3D the layers step down towards the viewer. Along the flow, a shape
  * lines up with its partners on the other layers: a store sits straight south of the service that uses it,
- * and the connectors between layers run side by side. Several parts of a layer that want the same place (four
- * triggers that all feed one orchestrator on the layer below) are set out side by side along the band, around
- * the place they want, never stacked across it: stacked, each one's connector would run through the others.
+ * and the connectors between layers run side by side. On every layer but the one arranged first, shapes with
+ * partners that are also connected to each other each go to their own partner, where that leaves no more to
+ * fix by hand than keeping their flow. Several parts of a layer that want the same place (four triggers that
+ * all feed one orchestrator on the layer below) are set out side by side along the band, around the place
+ * they want, never stacked across it: stacked, each one's connector would run through the others.
  *
  * A zone and the shapes inside it are arranged as one thing: the shapes among themselves first, the zone
  * fitted around them, and that whole takes its place in the layer like any other shape. "Inside" is geometry
@@ -63,6 +67,8 @@ interface Settings {
   right: boolean
   rankGap: number
   nodeGap: number
+  /** The shapes that a connector joins to a shape of another layer. */
+  acrossLayers: ReadonlySet<ID>
 }
 
 /** Room kept around the shapes of a zone when it is refitted, and above them for its title. */
@@ -74,6 +80,8 @@ const LOOSE_ROW = 900
 const WRAP_AFTER = 7
 /** How many steps a row of a folded chain holds, at most. */
 const WRAP_ROW = 6
+/** A chain that a shape of another layer is connected to stays one row when it has no more steps than this. */
+const ONE_ROW_UP_TO = 12
 
 // The "+ 0" turns a negative zero into a plain one, so it never reaches a document.
 function ceilTo(value: number, grid: number): number {
@@ -200,12 +208,16 @@ export function rankItems(count: number, links: ReadonlyArray<readonly [number, 
   return { before, after, rank }
 }
 
-/** Lays out one connected part. `hint` orders shapes that the connectors leave undecided. */
+/**
+ * Lays out one connected part. `hint` orders shapes that the connectors leave undecided; `overlaid` says that
+ * a shape of another layer is connected to a shape of the part.
+ */
 function layoutBlock(
   members: number[],
   graph: Graph,
   extent: ReadonlyArray<{ along: number; across: number }>,
   hint: readonly number[],
+  overlaid: boolean,
   s: Settings,
 ): Block {
   const byRank = new Map<number, number[]>()
@@ -270,8 +282,10 @@ function layoutBlock(
 
   // A long chain is folded into rows that run back and forth: each row starts under the end of the one
   // before, so the connector that joins them is short and straight. Flows that branch a lot are left as they
-  // are: folded, their connectors would cross from row to row.
-  if (ranks.length > WRAP_AFTER && members.length <= ranks.length * 1.5) {
+  // are: folded, their connectors would cross from row to row. So is a chain of up to twelve steps that a
+  // shape of another layer is connected to: only in one row can such shapes stand level with its steps.
+  const oneRow = overlaid && ranks.length <= ONE_ROW_UP_TO
+  if (ranks.length > WRAP_AFTER && members.length <= ranks.length * 1.5 && !oneRow) {
     const rows = Math.ceil(ranks.length / WRAP_ROW)
     const perRow = Math.ceil(ranks.length / rows)
     let turn = 0
@@ -399,15 +413,11 @@ function linksAmong(units: readonly Unit[], edges: readonly EdgeItem[]): Array<[
   return links
 }
 
-/** The connected parts of a list of units, each laid out around its own origin. */
-function blocksOf(units: readonly Unit[], links: ReadonlyArray<readonly [number, number]>, s: Settings, ax: Axes): Block[] {
-  const extent = units.map((unit) => (s.right ? { along: unit.width, across: unit.depth } : { along: unit.depth, across: unit.width }))
-  // Where the connectors leave the order open, shapes keep the order they are in.
-  const hint = units.map((unit) => ax.crossOf(unit.node.position))
-  const graph = rankItems(units.length, links)
-  const part = new Array<number>(units.length).fill(-1)
+/** The connected parts of a ranked list: the items of each, in order. */
+function partsOf(graph: Graph): number[][] {
+  const part = new Array<number>(graph.rank.length).fill(-1)
   const groups: number[][] = []
-  for (let start = 0; start < units.length; start++) {
+  for (let start = 0; start < part.length; start++) {
     if (part[start] >= 0) continue
     const group = [start]
     part[start] = groups.length
@@ -420,7 +430,34 @@ function blocksOf(units: readonly Unit[], links: ReadonlyArray<readonly [number,
     }
     groups.push(group.sort((a, b) => a - b))
   }
-  return groups.map((members) => layoutBlock(members, graph, extent, hint, s))
+  return groups
+}
+
+/**
+ * The links of a layer without the ones that would hold a shape off its partner on another layer: in a part
+ * with two or more units that have a partner (`tied`), each of those units loses its links, so it is a part of
+ * its own and can stand level with its partner. A part with one such unit, or none, stays whole.
+ */
+function cutToPartners(links: ReadonlyArray<readonly [number, number]>, tied: readonly boolean[]): Array<readonly [number, number]> {
+  const cut = new Set<number>()
+  for (const members of partsOf(rankItems(tied.length, links))) {
+    if (members.filter((i) => tied[i]).length > 1) for (const i of members) cut.add(i)
+  }
+  return links.filter(([a, b]) => !(cut.has(a) && (tied[a] || tied[b])))
+}
+
+/** True when a connector joins a shape of the unit to a shape of another layer. */
+function joinedAcrossLayers(unit: Unit, s: Settings): boolean {
+  return [...memberships([unit]).keys()].some((id) => s.acrossLayers.has(id))
+}
+
+/** The connected parts of a list of units, each laid out around its own origin. */
+function blocksOf(units: readonly Unit[], links: ReadonlyArray<readonly [number, number]>, s: Settings, ax: Axes): Block[] {
+  const extent = units.map((unit) => (s.right ? { along: unit.width, across: unit.depth } : { along: unit.depth, across: unit.width }))
+  // Where the connectors leave the order open, shapes keep the order they are in.
+  const hint = units.map((unit) => ax.crossOf(unit.node.position))
+  const graph = rankItems(units.length, links)
+  return partsOf(graph).map((members) => layoutBlock(members, graph, extent, hint, members.some((i) => joinedAcrossLayers(units[i], s)), s))
 }
 
 /**
@@ -531,6 +568,8 @@ interface Plan {
   before: Rect2 | null
   /** Parts were lined up with shapes on a layer that is not being arranged, so they must stay where that put them. */
   pinned: boolean
+  /** Connectors of the layer were left out of its flow, so that shapes could go each to their own partner. */
+  cut: boolean
 }
 
 /** Where a shape on another layer is (or will be), or null when that layer has not been arranged yet. */
@@ -539,20 +578,20 @@ type Partner = (other: NodeItem) => { at: Vec2; fixed: boolean } | null
 /**
  * Arranges one layer around its own origin.
  * @param edge where, along the flow, parts with no partners elsewhere start (the edge of the layers done so far)
+ * @param toPartners each shape of the layer goes to its own partner, whatever joins it to the others
  */
-function planLayer(content: DiagramContent, layerId: ID, partner: Partner, edge: number | null, s: Settings): Plan {
+function planLayer(content: DiagramContent, layerId: ID, partner: Partner, edge: number | null, toPartners: boolean, s: Settings): Plan {
   const ax = axesFor(s.right)
   const onLayer = Object.values(content.nodes).filter((n) => n.layerId === layerId)
   const locked = onLayer.filter((n) => n.locked).map((n) => n.id)
   const free = onLayer.filter((n) => !n.locked)
-  if (free.length === 0) return { units: [], blocks: [], locked, before: null, pinned: false }
+  if (free.length === 0) return { units: [], blocks: [], locked, before: null, pinned: false, cut: false }
 
   const freeIds = new Set(free.map((n) => n.id))
   const edges = Object.values(content.edges)
   // Connectors inside the layer shape the flow; connectors to other layers say where along it a shape belongs.
   const within = edges.filter((e) => freeIds.has(e.source.nodeId) && freeIds.has(e.target.nodeId))
   const units = unitsOf(free, within, s, ax)
-  const blocks = blocksOf(units, linksAmong(units, within), s, ax)
 
   const unitOf = memberships(units)
   const partners: number[][] = units.map(() => [])
@@ -570,6 +609,9 @@ function planLayer(content: DiagramContent, layerId: ID, partner: Partner, edge:
     if (found.fixed) pinned = true
   }
   const wanted = partners.map((list) => (list.length > 0 ? mean(list) : null))
+  const links = linksAmong(units, within)
+  const kept = toPartners ? cutToPartners(links, wanted.map((place) => place !== null)) : links
+  const blocks = blocksOf(units, kept, s, ax)
 
   const gap = ceilTo(s.nodeGap, s.grid)
   const length = (r: Rect2): number => ax.flowMax(r) - ax.flowMin(r)
@@ -616,7 +658,7 @@ function planLayer(content: DiagramContent, layerId: ID, partner: Partner, edge:
     for (const block of loose) ax.move(block, along, across)
   }
 
-  return { units, blocks, locked, before: union(free.map(footprintBounds)), pinned }
+  return { units, blocks, locked, before: union(free.map(footprintBounds)), pinned, cut: kept.length < links.length }
 }
 
 /** The rectangle of every unit of a plan, where the plan has put it. */
@@ -627,6 +669,17 @@ function placedRects(plan: Plan): Rect2[] {
       const { width, depth } = plan.units[i]
       out.push({ minX: at.x - width / 2, maxX: at.x + width / 2, minZ: at.z - depth / 2, maxZ: at.z + depth / 2 })
     }
+  }
+  return out
+}
+
+/** The shapes that a connector joins to a shape of another layer, whichever way the connector points. */
+function shapesJoinedAcrossLayers(content: DiagramContent): Set<ID> {
+  const out = new Set<ID>()
+  for (const edge of Object.values(content.edges)) {
+    const a = content.nodes[edge.source.nodeId]
+    const b = content.nodes[edge.target.nodeId]
+    if (a && b && a.layerId !== b.layerId) out.add(a.id).add(b.id)
   }
   return out
 }
@@ -642,19 +695,23 @@ function placedRects(plan: Plan): Rect2[] {
  * every shape that stays, so nothing lands on top of anything in the 2D view.
  *
  * Hand-placed bend points on connectors of moved shapes are dropped: they describe the old arrangement.
+ *
+ * @param toPartners on every layer but the first, shapes go each to their own partner (`cut` says whether
+ *   that left any connector out of a layer's flow)
  */
-export function layoutDiagram(content: DiagramContent, options: LayoutOptions): LayoutOutcome {
+function arrange(content: DiagramContent, options: LayoutOptions, toPartners: boolean): { outcome: LayoutOutcome; cut: boolean } {
   const grid = Math.max(1, options.grid)
   const settings: Settings = {
     grid,
     right: options.direction !== 'down',
     rankGap: Math.max(0, options.rankGap ?? 120),
     nodeGap: Math.max(grid, options.nodeGap ?? 60),
+    acrossLayers: shapesJoinedAcrossLayers(content),
   }
   const ax = axesFor(settings.right)
   const stack = content.layers.map((l) => l.id)
   const targets = stack.filter((id) => options.layerIds.includes(id))
-  if (targets.length === 0) return { moved: [], locked: [] }
+  if (targets.length === 0) return { outcome: { moved: [], locked: [] }, cut: false }
   const isTarget = new Set(targets)
 
   // How many connectors each layer has of its own, and how many join each pair of layers.
@@ -694,6 +751,7 @@ export function layoutDiagram(content: DiagramContent, options: LayoutOptions): 
         return at ? { at, fixed: false } : null
       },
       done.length > 0 ? Math.min(...done.map(ax.flowMin)) : null,
+      toPartners && layerId !== lead,
       settings,
     )
     for (const block of plan.blocks) {
@@ -784,5 +842,29 @@ export function layoutDiagram(content: DiagramContent, options: LayoutOptions): 
     if (edge.waypoints && (moved.has(edge.source.nodeId) || moved.has(edge.target.nodeId))) delete edge.waypoints
   }
   // In document order, whatever order the layers were arranged in.
-  return { moved: Object.keys(content.nodes).filter((id) => moved.has(id)), locked }
+  return { outcome: { moved: Object.keys(content.nodes).filter((id) => moved.has(id)), locked }, cut: [...plans.values()].some((plan) => plan.cut) }
+}
+
+/** What an arrangement leaves to fix by hand, counted by whoever calls the layout: the count needs the document. */
+export type LeftToFix = (arranged: DiagramContent, moved: readonly ID[]) => number
+
+/**
+ * Arranges the given layers of a diagram, in place.
+ *
+ * Shapes of a following layer that are also connected to each other go each to their own partner only where
+ * that leaves no more to fix by hand than keeping their flow does: in one row over their partners, a connector
+ * between two of them may run through the ones between, which a person sees at once. Both arrangements are
+ * tried on copies and counted by `leftToFix`; without a count the flow is kept.
+ */
+export function layoutDiagram(content: DiagramContent, options: LayoutOptions, leftToFix?: LeftToFix): LayoutOutcome {
+  if (leftToFix) {
+    const apart = structuredClone(content)
+    const tried = arrange(apart, options, true)
+    if (tried.cut) {
+      const whole = structuredClone(content)
+      const kept = arrange(whole, options, false)
+      if (leftToFix(apart, tried.outcome.moved) <= leftToFix(whole, kept.outcome.moved)) return arrange(content, options, true).outcome
+    }
+  }
+  return arrange(content, options, false).outcome
 }

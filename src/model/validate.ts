@@ -64,7 +64,8 @@ import { isLinkText, LINK_MAX_LENGTH } from './linkedDiagram'
 import { isLoop, LOOP_LOGIC_KINDS } from './loopLogic'
 import { MARK_THENS, MARK_WAYS, MOVIE_LIMITS, MOVIE_MODES, MOVIE_SHAPES, MOVIE_SPEEDS, MOVIE_VIEWPOINTS, movieNameAmong } from './movie'
 import type { CameraMark, MarkAt, MarkFrame, MarkOrbit, MarkView, Movie, MovieAngle, PlaysRun, PlaysStory } from './movie'
-import { cleanPhases, readItemPhases, readPhases } from './phases'
+import { canBeLater, cleanPhases, readItemPhases, readPhases } from './phases'
+import type { FieldReader } from './phases'
 import { isCopiedShapeId } from '../packs/id'
 import { keepFirstStartView, startViewOf } from './startView'
 import { TEXT_SIZE_BOUNDS } from './textSize'
@@ -88,6 +89,7 @@ import type {
   FactoryDoc,
   FactoryRun,
   ID,
+  LaterShape,
   Layer,
   NodeFactory,
   NodeItem,
@@ -1489,12 +1491,73 @@ function buildNode(
   const endPoint = r.optional('endPoint', boolean)
   if (endPoint !== undefined) node.endPoint = endPoint
   readItemPhases(r, node)
+  readLater(r, node, (key) => report.unknownProperty(LATER_NOUN, key))
 
   position.finish()
   size?.finish()
   style?.finish(node.style)
   r.finish()
   return node
+}
+
+/** What a shape says under `later`, one of them, in the words of a repair. */
+const LATER_NOUN = 'a change of shape'
+
+/** Why a change of shape cannot stand as it is written: said once for a shape, for one change and for several. */
+const LATER_FAULTS = {
+  object: ['1 change of shape was not written as an object; removed it', (n: number) => `${n} changes of shape were not written as objects; removed them`],
+  phase: ['1 change of shape did not name its phase; removed it', (n: number) => `${n} changes of shape did not name their phase; removed them`],
+  which: ['1 change of shape did not say exactly one of "concept" and "kind"; removed it', (n: number) => `${n} changes of shape did not say exactly one of "concept" and "kind"; removed them`],
+  concept: ['1 change of shape named a ready-made shape that is not known; removed it', (n: number) => `${n} changes of shape named ready-made shapes that are not known; removed them`],
+  kind: ['1 change of shape named no outline that a shape can change into; removed it', (n: number) => `${n} changes of shape named no outline that a shape can change into; removed them`],
+  zone: ['1 change of shape was into a zone, which is one shape in every phase; removed it', (n: number) => `${n} changes of shape were into a zone, which is one shape in every phase; removed them`],
+} as const
+
+type LaterFault = keyof typeof LATER_FAULTS
+
+/** One change of shape as written: the change, or why it cannot stand. `unknownKey` hears each key of it that nobody knows. */
+function laterRead(written: unknown, unknownKey: (key: string) => void): LaterShape | LaterFault {
+  if (!isRecord(written)) return 'object'
+  const known: readonly string[] = LATER_KEYS
+  for (const key of Object.keys(written)) if (!known.includes(key)) unknownKey(key)
+  const from = own(written, 'from')
+  const conceptId = own(written, 'concept')
+  const kind = own(written, 'kind')
+  if (typeof from !== 'string') return 'phase'
+  if ((conceptId === undefined) === (kind === undefined)) return 'which'
+  if (kind !== undefined) return typeof kind === 'string' && canBeLater({ kind: kind as ShapeKind }) ? { from, kind: kind as ShapeKind } : 'kind'
+  const read = concept(conceptId)
+  if (!read.ok) return 'concept'
+  return canBeLater({ concept: read.value }) ? { from, concept: read.value } : 'zone'
+}
+
+/**
+ * THE ONE READER of what is written under `later` of a shape, for a file and for whoever else hands a shape as
+ * written: the first `LIMITS.phases` of a list are read and no more; a change stays that is an object, names a
+ * phase by a text and says one of a ready-made shape that a shape may name and an outline that a shape can
+ * change into. A zone keeps none. Each kind of repair is said once for the shape, with its count; whether the
+ * phase exists is `cleanPhases`' to say. The shape is always kept.
+ */
+export function readLater(r: Pick<FieldReader, 'peek' | 'warn'>, node: NodeItem, unknownKey: (key: string) => void = () => undefined): void {
+  const written = r.peek('later')
+  if (written === undefined) return
+  if (!Array.isArray(written)) {
+    r.warn('its changes of shape were not written as a list; ignored them.')
+    return
+  }
+  if (written.length > LIMITS.phases) r.warn(`it had more than ${LIMITS.phases} changes of shape; read the first ${LIMITS.phases}.`)
+  // Never more of it than is read: a list may only claim to be long.
+  const read = Array.from({ length: Math.min(written.length, LIMITS.phases) }, (_, index) => laterRead(written[index], unknownKey))
+  if (node.kind === 'zone') {
+    if (read.length > 0) r.warn(read.length === 1 ? 'a zone is one shape in every phase; removed its change of shape.' : `a zone is one shape in every phase; removed its ${read.length} changes of shape.`)
+    return
+  }
+  for (const [fault, [one, several]] of Object.entries(LATER_FAULTS)) {
+    const fell = read.filter((change) => change === fault).length
+    if (fell > 0) r.warn(`${fell === 1 ? one : several(fell)}.`)
+  }
+  const later = read.filter((change): change is LaterShape => typeof change !== 'string')
+  if (later.length > 0) node.later = later
 }
 
 /** The shape an end of a connector points at, as written. A bare id is accepted in place of `{ nodeId, side }`. */
@@ -3969,7 +4032,10 @@ const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 
 const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly'])
 const VIEW_KEYS = keysOf<SavedView>()(['id', 'name', 'pose', 'start'])
 const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoom'])
-const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until'])
+const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
+/** Every key of a change of shape, whichever of the two it says. */
+type LaterKey = LaterShape extends infer Each ? (Each extends unknown ? keyof Each : never) : never
+const LATER_KEYS = keysOf<Record<LaterKey, unknown>>()(['from', 'concept', 'kind'])
 const VEC2_KEYS = keysOf<Vec2>()(['x', 'z'])
 const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
 const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode'])
@@ -4116,7 +4182,22 @@ function orderedNode(node: NodeItem): NodeItem {
   if (out.sim !== undefined) out.sim = ordered(out.sim, NODE_SIM_KEYS)
   if (out.factory !== undefined) out.factory = ordered(out.factory, NODE_FACTORY_KEYS)
   if (out.mark !== undefined) out.mark = ordered(out.mark, WORK_MARK_KEYS)
+  if (out.later !== undefined) {
+    const later = writtenLater(out.later)
+    if (later) out.later = later
+    else delete out.later
+  }
   return out
+}
+
+/**
+ * A shape's changes of shape as a file holds them: as many as a file keeps, each by its own keys in one order
+ * and a text under each, whatever else is there. No list and an empty one are not written.
+ */
+function writtenLater(later: unknown): LaterShape[] | undefined {
+  if (!Array.isArray(later)) return undefined
+  const written = later.slice(0, LIMITS.phases).filter(isRecord).map((change) => Object.fromEntries(LATER_KEYS.filter((key) => typeof change[key] === 'string').map((key) => [key, change[key]])))
+  return written.length > 0 ? (written as LaterShape[]) : undefined
 }
 
 function orderedEnd(end: EdgeEnd): EdgeEnd {

@@ -9,6 +9,7 @@ import { flattenToRoot } from '../../model/diagrams'
 import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, FactoryDoc, HomeLoop, ID, Layer, NodeFactory, NodeItem, RunSummary, ScenarioStep, ShapeKind, SubDiagram } from '../../model/types'
 import { EXPLAIN_LIMITS, pictureOf } from '../../model/explanationRead'
 import { DOCUMENT_FORMAT, LIMITS, parseDocument, serializeDocument } from '../../model/validate'
+import { isCopiedShapeId } from '../../packs/id'
 
 /**
  * What the tests of `src/model/validate.ts` share: documents to feed it, ways to break them, and an independent
@@ -64,11 +65,13 @@ type CompleteStep = CompleteFields<Omit<ScenarioStep, 'startsAgain'>> & { starts
  * artwork, never both (`partsLook` of the validator), so these shapes, which hold artwork, hold no parts. And none
  * names a file of the document's table (`file`): the fixture has no table, as every drawing made before there was one.
  * The word of a group (`groupId`) is left to each shape: a file holds it only where two shapes of one layer wear the
- * same word, and a shape that stands alone on its layer has no shape to share one with.
+ * same word, and a shape that stands alone on its layer has no shape to share one with. And none changes into
+ * another shape from a later phase on (`later`): each comes in with the second phase and is gone from the third,
+ * so no phase lies between for a change to be from. validate.later.test.ts holds that field.
  */
 type CompleteShape =
-  | (CompleteFields<Omit<NodeItem, 'kind' | 'art' | 'artSvg' | 'parts' | 'file' | 'groupId'>> & { kind: Exclude<ShapeKind, 'art'>; art?: never; artSvg?: never; parts?: never; file?: never; groupId?: ID })
-  | (CompleteFields<Omit<NodeItem, 'kind' | 'parts' | 'file' | 'groupId'>> & { kind: 'art'; parts?: never; file?: never; groupId?: ID })
+  | (CompleteFields<Omit<NodeItem, 'kind' | 'art' | 'artSvg' | 'parts' | 'file' | 'groupId' | 'later'>> & { kind: Exclude<ShapeKind, 'art'>; art?: never; artSvg?: never; parts?: never; file?: never; groupId?: ID; later?: never })
+  | (CompleteFields<Omit<NodeItem, 'kind' | 'parts' | 'file' | 'groupId' | 'later'>> & { kind: 'art'; parts?: never; file?: never; groupId?: ID; later?: never })
 
 /**
  * A connector that leaves nothing out but what a loop says of itself (`logic`): only a connector from a shape to
@@ -916,6 +919,28 @@ export function problems(doc: ArchDocument): string[] {
     if ('phase' in item) check(phaseIds.has(item.phase), `${w} comes in with a phase that exists`)
     if ('until' in item) check(phaseIds.has(item.until), `${w} is gone from a phase that exists`)
   }
+  // What a shape is from a later phase on: 1 to 12 changes, each from a phase after the one before it (the first
+  // after the phase the shape comes in with, the last before the phase it is gone from), each into one of a
+  // ready-made shape and an outline, and into something that it is not just before. A zone has none and is none.
+  const phaseOrder: unknown[] = [...phaseIds]
+  const changesLater = (node: Raw, w: string) => {
+    const later: unknown[] = Array.isArray(node.later) ? node.later : []
+    check(later.length >= 1 && later.length <= 12, `${w} changes shape 1 to 12 times`)
+    check(node.kind !== 'zone', `${w} is a zone and changes shape`)
+    let before = { rank: Math.max(0, phaseOrder.indexOf(node.phase)), concept: node.concept, kind: node.kind }
+    const gone = 'until' in node ? phaseOrder.indexOf(node.until) : phaseOrder.length
+    for (const [index, change] of later.entries()) {
+      const c = `${w} change of shape ${index + 1}`
+      if (!plain(change, c, ['from'], ['concept', 'kind'])) continue
+      const rank = phaseOrder.indexOf(change.from)
+      check(rank > before.rank && rank < gone, `${c} is from a phase after the one before it and before the shape is gone`)
+      check(('concept' in change) !== ('kind' in change), `${c} says one of a ready-made shape and an outline`)
+      // As on a shape, the id of a shape of a copied pack stands while its pack is away.
+      if ('concept' in change) check((concept(change.concept) || isCopiedShapeId(change.concept as string)) && conceptById(change.concept as string)?.kind !== 'zone' && change.concept !== before.concept, `${c} concept`)
+      if ('kind' in change) check(typeof change.kind === 'string' && Object.hasOwn(KINDS, change.kind) && !['art', 'image', 'zone'].includes(change.kind) && (before.concept !== undefined || change.kind !== before.kind), `${c} kind`)
+      before = { rank, concept: change.concept, kind: 'kind' in change ? change.kind : before.kind }
+    }
+  }
   // The explanations a shape or a connector may name, and the ones that are named: each must be shown.
   const explanationIds = new Set(typeof doc.explanations === 'object' && doc.explanations !== null ? Object.keys(doc.explanations) : [])
   const explained = new Set<unknown>()
@@ -1255,7 +1280,7 @@ export function problems(doc: ArchDocument): string[] {
             node,
             w,
             ['id', 'layerId', 'kind', 'label', 'position', 'lift', 'size', 'rotation', 'style'],
-            ['groupId', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'locked', 'explodesTo', 'linkedDiagram', 'art', 'artSvg', 'parts', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until'],
+            ['groupId', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'locked', 'explodesTo', 'linkedDiagram', 'art', 'artSvg', 'parts', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'],
           )
         ) {
           continue
@@ -1299,6 +1324,7 @@ export function problems(doc: ArchDocument): string[] {
         if ('startPoint' in node) check(bool(node.startPoint), `${w} start point`)
         if ('endPoint' in node) check(bool(node.endPoint), `${w} end point`)
         phased(node, w)
+        if ('later' in node) changesLater(node, w)
         if ('explodesTo' in node) check(typeof node.explodesTo === 'string' && diagramIds.has(node.explodesTo), `${w} explodes into a diagram that exists`)
         explains(node, w)
         // The mark of what leaves the shape: never empty, so it always says its colour; its glyph and its form may go.

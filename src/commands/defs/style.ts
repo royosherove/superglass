@@ -1,6 +1,7 @@
-import { becomeOutline } from '../../model/become'
+import { become } from '../../model/become'
 import { KINDS, LINE_COLORS, PALETTE } from '../../model/defaults'
 import { backgroundPatch, drawnFill } from '../../model/shapeColours'
+import { shapeThemeOf } from '../../model/themes'
 import type { AutoColor, EdgeItem, ID, NodeItem, ShapeKind } from '../../model/types'
 import { knownEdgeStyle, knownNodeStyle } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
@@ -164,7 +165,7 @@ function changeShape(kind: ShapeKind): void {
   useDoc.getState().apply((draft) => {
     for (const id of changing) {
       const node = draft.nodes[id]
-      if (node) becomeOutline(node, kind)
+      if (node) become(shapeThemeOf(draft), node, { kind })
     }
   })
 }

@@ -142,7 +142,7 @@ import { marksOnGoneSteps, moviesOfGoneScenario, removeMovie as removeMovieBy, s
 import type { MovieDoor } from './movies'
 import type { MovieMode, MovieShape } from '../model/movie'
 import { keptExtensionRefused } from './view'
-import type { LayoutDirection } from './layout'
+import type { LayoutDirection, LeftToFix } from './layout'
 import { DREW_A_ZONE, isDrawnAsZone } from './zoneConcepts'
 
 /**
@@ -4019,6 +4019,38 @@ function warnOfLoops(c: Context, arranged: ID | null): void {
 /** How many findings, and how many connectors set back to automatic sides, a layout spells out; the rest are counted. */
 const FINDINGS_SHOWN = 8
 
+/**
+ * What an arrangement leaves once the connectors of the shapes that moved have their sides again: the
+ * connectors that were given sides, what there is still to fix by hand, and the connectors whose sides started
+ * again from automatic. The sides are set in `content`.
+ */
+export function arrangedLeaves(
+  doc: ArchDocument,
+  content: DiagramContent,
+  diagramId: ID | null,
+  movedIds: readonly ID[],
+): { rerouted: ID[]; findings: ReturnType<typeof checkContent>; reset: ID[] } {
+  // The sides of a connector describe the arrangement it was drawn in, as its bend points do: where a shape
+  // moved they start again from automatic, and the ones whose automatic route crosses a shape or shares a
+  // line with an unrelated connector are given the sides that keep them clear.
+  const moved = new Set(movedIds)
+  const sidedEnds = new Map<ID, EdgeItem['source'][]>()
+  for (const edge of Object.values(content.edges)) {
+    if (!moved.has(edge.source.nodeId) && !moved.has(edge.target.nodeId)) continue
+    const sided = [edge.source, edge.target].filter((end) => isCompass(end.side))
+    if (sided.length > 0) sidedEnds.set(edge.id, sided)
+    // A place along a side goes with the side, as in updateConnector.
+    for (const end of sided) delete end.offset
+    if (edge.source.side !== 'up' && edge.source.side !== 'down') edge.source.side = 'auto'
+    if (edge.target.side !== 'up' && edge.target.side !== 'down') edge.target.side = 'auto'
+  }
+  const rerouted = chooseSides(doc, content, moved)
+  // Nothing in a file says who set a side: every connector of which a side stood and is automatic now is named.
+  const reset = [...sidedEnds].filter(([, ends]) => ends.some((end) => end.side === 'auto')).map(([id]) => id)
+  // What the picture cannot be trusted to show, in words: the layout places shapes, it does not route around them.
+  return { rerouted, findings: checkContent(doc, content, diagramId).filter(arrangingCures), reset }
+}
+
 const layout: Handler = (c, f, scope) => {
   const reference = f.peek('layer')
   const direction = f.oneOf('direction', ['right', 'down'] as const)
@@ -4030,6 +4062,8 @@ const layout: Handler = (c, f, scope) => {
   f.finish()
   const layers = reference === undefined || reference === 'all' ? scope.content.layers : [resolveLayer(c, scope, reference, 'layer')]
   const options = { layerIds: layers.map((l) => l.id), grid: c.doc.settings.gridSize, direction, rankGap, nodeGap }
+  // The layout cannot count what it leaves: that takes the document, and the sides the connectors get afterwards.
+  const leftToFix: LeftToFix = (arranged, moved) => arrangedLeaves(c.doc, arranged, scope.diagramId, moved).findings.length
 
   // A diagram the check finds nothing wrong with is tidy already, most likely because someone arranged it by
   // hand: it is left as it is unless the op insists. Not so a first draft: shapes this very batch dropped in the
@@ -4038,7 +4072,7 @@ const layout: Handler = (c, f, scope) => {
   // A connector that loops over itself is not counted: arranging does not cure it, and a clause says so.
   const before = checkContent(c.doc, scope.content, scope.diagramId)
   if (!force && !draft && Object.keys(scope.content.nodes).length > 0 && before.filter(arrangingCures).length === 0) {
-    const trial = layoutDiagram(structuredClone(scope.content), options)
+    const trial = layoutDiagram(structuredClone(scope.content), options, leftToFix)
     if (trial.moved.length > 0) {
       c.warn(
         `left the arrangement as it is: the check finds nothing to fix in it (no overlaps, no connector through a shape or along another), ` +
@@ -4049,24 +4083,8 @@ const layout: Handler = (c, f, scope) => {
     }
   }
 
-  const outcome = layoutDiagram(scope.content, options)
-  // The sides of a connector describe the arrangement it was drawn in, as its bend points do: where a shape
-  // moved they start again from automatic, and the ones whose automatic route crosses a shape or shares a
-  // line with an unrelated connector are given the sides that keep them clear.
-  const moved = new Set(outcome.moved)
-  const sidedEnds = new Map<ID, EdgeItem['source'][]>()
-  for (const edge of Object.values(scope.content.edges)) {
-    if (!moved.has(edge.source.nodeId) && !moved.has(edge.target.nodeId)) continue
-    const sided = [edge.source, edge.target].filter((end) => isCompass(end.side))
-    if (sided.length > 0) sidedEnds.set(edge.id, sided)
-    // A place along a side goes with the side, as in updateConnector.
-    for (const end of sided) delete end.offset
-    if (edge.source.side !== 'up' && edge.source.side !== 'down') edge.source.side = 'auto'
-    if (edge.target.side !== 'up' && edge.target.side !== 'down') edge.target.side = 'auto'
-  }
-  const rerouted = chooseSides(c.doc, scope.content, moved)
-  // Nothing in a file says who set a side: every connector of which a side stood and is automatic now is named.
-  const reset = [...sidedEnds].filter(([, ends]) => ends.some((end) => end.side === 'auto')).map(([id]) => id)
+  const outcome = layoutDiagram(scope.content, options, leftToFix)
+  const { rerouted, findings, reset } = arrangedLeaves(c.doc, scope.content, scope.diagramId, outcome.moved)
   if (outcome.locked.length > 0) {
     c.warn(`left ${outcome.locked.length} locked ${outcome.locked.length === 1 ? 'shape' : 'shapes'} where ${outcome.locked.length === 1 ? 'it is' : 'they are'} (${listed(outcome.locked)}).`)
   }
@@ -4076,9 +4094,6 @@ const layout: Handler = (c, f, scope) => {
         `Where you want a side, set it again after the layout with updateConnector fromSide / toSide.`,
     )
   }
-  // What the picture cannot be trusted to show, in words: the layout places shapes, it does not route around them.
-  const after = checkContent(c.doc, scope.content, scope.diagramId)
-  const findings = after.filter(arrangingCures)
   warnOfLoops(c, scope.diagramId)
   if (findings.length > 0) {
     c.warn(`the arrangement leaves ${findings.length} ${findings.length === 1 ? 'thing' : 'things'} to fix by hand (${summarizeFindings(findings)}):`)

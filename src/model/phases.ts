@@ -1,9 +1,10 @@
+import { isAlready } from './become'
 import { conceptById, KINDS } from './defaults'
 import { adoptChanges, everyContent, withoutRefs } from './factory'
 import { newId } from './ids'
 import { insideCurlyMarks } from './line'
 import { nameKey } from './shapeFilter'
-import type { ArchDocument, DiagramFrame, EdgeItem, ID, NodeItem, Phase, ScenarioChange, SubDiagram } from './types'
+import type { ArchDocument, DiagramFrame, EdgeItem, ID, KindChoice, LaterShape, NodeItem, Phase, ScenarioChange, ShapeKind, SubDiagram } from './types'
 import { cleanText, LIMITS } from './validate'
 
 /**
@@ -493,6 +494,64 @@ export function readCopiedMarks(copied: Readonly<Raw>, item: Phased): void {
   readItemPhases({ peek: (key) => copied[key], warn: () => undefined }, item)
 }
 
+/** The outlines that no shape changes into from a phase on: a picture is made from a file, and a zone is one in every phase. */
+const NEVER_LATER: readonly ShapeKind[] = ['art', 'image', 'zone']
+
+/** True for what a shape can be from a later phase on: an outline but those three, and a ready-made shape that is not drawn as a zone. */
+export function canBeLater(choice: KindChoice): boolean {
+  if ('concept' in choice) return conceptById(choice.concept)?.kind !== 'zone'
+  return Object.hasOwn(KINDS, choice.kind) && !NEVER_LATER.includes(choice.kind)
+}
+
+/** A repair of a shape's changes of shape, said once for the shape: for one change, and for several with their count. */
+type LaterRepair = readonly [one: string, several: (changes: number) => string]
+
+const LATER_REPAIRS = {
+  none: ['it changes shape from a phase that does not exist; removed that change', (n) => `it changes shape from phases that do not exist; removed those ${n} changes`],
+  early: ['it changes shape from the phase it starts in or an earlier one; removed that change', (n) => `it changes shape ${n} times from the phase it starts in or an earlier one; removed those changes`],
+  gone: ['it changes shape from a phase that it is gone by; removed that change', (n) => `it changes shape ${n} times from a phase that it is gone by; removed those changes`],
+  twice: ['it changes shape twice from the same phase; kept the first change', (n) => `it changes shape more than once from the same phase; kept the first change of each phase and removed ${n} others`],
+  same: ['it changes into the shape that it already is; removed that change', (n) => `it changes ${n} times into the shape that it already is; removed those changes`],
+} as const satisfies Record<string, LaterRepair>
+
+/**
+ * Holds a shape's changes of shape against the phases that are there, once its own two fields stand: a change
+ * stays that is from a phase after the one the shape comes in with and before the one it is gone from, the first
+ * as written for a phase, and that makes the shape something it is not already just before. What stays is in the
+ * order of the phases; a list that is left empty goes. Each kind of repair is said once, with its count.
+ */
+function settleLater(node: NodeItem, ranks: ReadonlyMap<ID, number>, say: (why: string) => void): void {
+  if (node.later === undefined) return
+  const fell: Record<keyof typeof LATER_REPAIRS, number> = { none: 0, early: 0, gone: 0, twice: 0, same: 0 }
+  const came = comesAt(node, ranks)
+  const goes = goesAt(node, ranks)
+  const standing = new Map<number, LaterShape>()
+  for (const change of node.later) {
+    const rank = ranks.get(change.from)
+    if (rank === undefined) fell.none++
+    else if (rank <= came) fell.early++
+    else if (rank >= goes) fell.gone++
+    else if (standing.has(rank)) fell.twice++
+    else standing.set(rank, change)
+  }
+  const kept: LaterShape[] = []
+  let before: Pick<NodeItem, 'concept' | 'kind'> = node
+  for (const rank of [...standing.keys()].sort((a, b) => a - b)) {
+    const change = standing.get(rank) as LaterShape
+    if (isAlready(before, change)) {
+      fell.same++
+      continue
+    }
+    kept.push(change)
+    before = 'concept' in change ? { concept: change.concept, kind: before.kind } : { kind: change.kind }
+  }
+  for (const [repair, [one, several]] of Object.entries(LATER_REPAIRS) as Array<[keyof typeof LATER_REPAIRS, LaterRepair]>) {
+    if (fell[repair] > 0) say(fell[repair] === 1 ? one : several(fell[repair]))
+  }
+  if (kept.length > 0) node.later = kept
+  else delete node.later
+}
+
 /** True for a change that says when it holds: a phase's change holds for the whole run. */
 function holdsForAWhile(change: ScenarioChange): boolean {
   return change.from !== undefined || change.until !== undefined
@@ -577,7 +636,8 @@ export function drawnInHand(doc: ArchDocument, connectors: readonly EdgeItem[], 
  * Settles what a file says of phases once every diagram is read, and writes the phases into the document. Each
  * repair is said: a phase's changes are read by the scenario's own reader and none keeps a "from" or an
  * "until"; on a shape and a connector of any diagram a `phase` or `until` that names no phase goes, a `phase`
- * that names the first goes, an `until` that is not after its `phase` goes.
+ * that names the first goes, an `until` that is not after its `phase` goes; then a shape's changes of shape are
+ * held against the phases (`settleLater`).
  */
 export function cleanPhases(doc: ArchDocument, written: readonly WrittenPhase[], say: (repair: string) => void, readChange: (where: string, raw: Raw) => ScenarioChange | string): void {
   const phases = written.map(({ phase, changes }) => phaseWith(phase.id, phase.name, phase.about, changesRead(phase.id, changes, say, readChange)))
@@ -590,6 +650,7 @@ export function cleanPhases(doc: ArchDocument, written: readonly WrittenPhase[],
       ...Object.values(content.edges).map((edge): [string, EdgeItem] => ['Connector', edge]),
     ]
     for (const [noun, item] of each) settleMarks(item, ranks, (why) => say(`${noun} "${item.id}"${within}: ${why}.`))
+    for (const node of Object.values(content.nodes)) settleLater(node, ranks, (why) => say(`Shape "${node.id}"${within}: ${why}.`))
   }
 }
 

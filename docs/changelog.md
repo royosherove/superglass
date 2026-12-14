@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `layout` now puts each shape straight over the shape it connects to on the next layer, also when the shapes
+  of that layer are connected to each other, where that leaves no line running through a shape. A chain of up
+  to twelve steps that shapes of another layer connect to stays in one row, in "Arrange the shapes" of the app
+  too, so they line up with its steps; the drawing is wider, and the app shows it smaller to fit. A longer
+  chain, and a long chain by itself, still fold into rows.
 - Your agent can now see the packs you installed: ask it which packs you have, or what is in one. At a terminal,
   `superglass catalogue --packs` lists them under Your packs and `superglass catalogue --pack <id>` prints the
   page of one.

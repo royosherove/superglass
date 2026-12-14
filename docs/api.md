@@ -1432,7 +1432,8 @@ Tidies a diagram: arranges the shapes of every layer (or of one: `layer`) as a f
   router keeps its connectors clear enough for the check to pass. Every layout can be undone, and tried first
   with `dryRun`.
 - A chain of more than seven steps with little branching is folded into rows that run back and forth, each row
-  starting under the end of the one before. A zone with nothing in it is set past the far end of its layer.
+  starting under the end of the one before. A chain of up to twelve steps stays one row when shapes of another
+  layer connect to its steps. A zone with nothing in it is set past the far end of its layer.
 - The same diagram always gives the same result, and laying out twice changes nothing more.
 
 Result: `ids` (the shapes that moved), `layers`, `findings`, `rerouted`, `sidesReset` with `sidesResetCount`, `kept`.
