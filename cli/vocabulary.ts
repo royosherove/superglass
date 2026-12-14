@@ -137,15 +137,15 @@ export const OPS: readonly OpDoc[] = [
   {
     op: 'addLoop',
     does: 'add a loop: a thing of its own that runs from one shape (its home) out to another (its end) and back; it is not a connector',
-    fields: ['home', 'end', 'out', 'back', 'color', 'hidden', 'id'],
-    signature: `home!, end! (two different shapes, each by id or label), out, back (lists of the shapes passed on the trip out and on the trip back, in order, each by id or label; ${LIMITS.loopMembers} at the most in all), color (left out: the next colour that no loop at the home wears), hidden: "out" or "back" (the trip that is not drawn), id`,
+    fields: ['home', 'end', 'out', 'back', 'color', 'outLabel', 'backLabel', 'hidden', 'id'],
+    signature: `home!, end! (two different shapes, each by id or label), out, back (lists of the shapes passed on the trip out and on the trip back, in order, each by id or label; ${LIMITS.loopMembers} at the most in all), color (left out: the next colour that no loop at the home wears), outLabel, backLabel (the text on the way out and on the way back), hidden: "out" or "back" (the trip that is not drawn), id`,
     example: { op: 'addLoop', home: 'Orders', end: 'Shipping' },
   },
   {
     op: 'updateLoop',
     does: 'change a loop: its home, its end, the shapes that it passes or its colour, or swap the two shapes',
-    fields: ['loop', 'home', 'end', 'out', 'back', 'color', 'hidden', 'reverse'],
-    signature: 'loop! (id or {home, end}), home, end (another shape), out, back (a list replaces that list, an empty one empties it), color, hidden: "out", "back" or "none" (the trip that is not drawn; "none" draws both again), reverse: true (swaps home with end and out with back; not together with any of the four)',
+    fields: ['loop', 'home', 'end', 'out', 'back', 'color', 'outLabel', 'backLabel', 'hidden', 'reverse'],
+    signature: 'loop! (id or {home, end}), home, end (another shape), out, back (a list replaces that list, an empty one empties it), color, outLabel, backLabel (the text on the way out and on the way back; null takes it away), hidden: "out", "back" or "none" (the trip that is not drawn; "none" draws both again), reverse: true (swaps home with end and out with back; not together with any of the four)',
     example: { op: 'updateLoop', loop: { home: 'API gateway', end: 'Payments' }, color: '#ff8fb1' },
   },
   {

@@ -164,6 +164,7 @@ export function addHomeLoop(slide: Slide, loop: FlatHomeLoop, m: Mapping): void 
   for (const { tip, direction } of loop.heads) {
     addConnector(slide, line([{ x: tip.x - direction.x * length, y: tip.y - direction.y * length }, tip], 'arrow', `${loop.name} (arrowhead)`), m)
   }
+  for (const label of loop.labels ?? []) addConnectorLabel(slide, label, m)
 }
 
 /**

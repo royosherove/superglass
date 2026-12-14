@@ -345,7 +345,7 @@ describe('no chord with two meanings in one view (check 30)', () => {
       expect(wordsOf(rows, 'arrange.liftUp', 'PageUp')).toBe('with a selected shape')
       for (const chord of RENAMES) {
         expect(answering(chord), `${chord} in ${view}`).toBe('edit.text')
-        expect(wordsOf(rows, 'edit.text', chord)).toBe('with one selected shape or connector')
+        expect(wordsOf(rows, 'edit.text', chord)).toBe('with one thing selected')
       }
       for (const arrow of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) expect(answering(arrow), `${arrow} in ${view}`).toBe('family:edit.nudge')
       expect(wordsOf(rows, 'family:edit.nudge', 'ArrowLeft')).toBe('with a selected shape')

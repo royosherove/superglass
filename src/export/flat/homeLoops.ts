@@ -3,11 +3,12 @@ import type { LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { hiddenHomeLoopTrip, homeLoopsOf } from '../../model/homeLoop'
 import type { ArchDocument, Color, HomeLoop, ID, NodeItem, Vec3 } from '../../model/types'
 import { drawnHomeLoop, HOME_LOOP_LOOK } from '../../scene/homeLoops/drawn'
+import { homeLoopTextsDrawn } from '../../scene/homeLoops/labelPlace'
 import { headPath } from './connectors'
 import { growBox, pathBox, unionBox } from './path'
 import type { Box, PathCommand, Pt } from './path'
 import { soundHomeLoopColor } from './sound'
-import type { FlatHead, FlatHomeLoop } from './types'
+import type { FlatHead, FlatHomeLoop, FlatLabel } from './types'
 import { xmlSafe } from './xml'
 
 /**
@@ -57,16 +58,26 @@ function runsOf(pairs: readonly Vec3[]): Pt[][] {
 
 const finite = (p: Pt): boolean => Number.isFinite(p.x) && Number.isFinite(p.y)
 
+/** Makes the label of a text of a loop, centred on a place of the plan, in a colour: the page's own maker of the label of a line. */
+export type LineLabelMaker = (text: string, at: Pt, color: Color) => FlatLabel
+
 /**
  * One loop of the page between its two shapes, in its own colour as a page of this background shows it. Null
  * for a loop of which a number is not finite or nothing is drawn: nothing reaches a file unchecked (./sound.ts).
  */
-function flatHomeLoop({ loop, laid }: LaidLoop, home: NodeItem, end: NodeItem, background: Color, nameOf: (shape: NodeItem) => string): FlatHomeLoop | null {
+function flatHomeLoop({ loop, laid }: LaidLoop, home: NodeItem, end: NodeItem, background: Color, nameOf: (shape: NodeItem) => string, labelOf: LineLabelMaker): FlatHomeLoop | null {
   // Only what is seen from above is read, so the height of the layer does not matter.
   const drawn = drawnHomeLoop(laid, home, end, soundHomeLoopColor(loop.color), background, 0, hiddenHomeLoopTrip(loop))
   const stretches = runsOf(drawn.segments)
   const heads = drawn.heads.map(({ at, direction }) => ({ tip: plan(at), direction: plan(direction) }))
-  if (stretches.length === 0 || ![...stretches.flat(), ...heads.flatMap(({ tip, direction }) => [tip, direction])].every(finite)) return null
+  // The texts stand by the rule of the 2D view, in the colour of the loop: each label is made once, and the place
+  // that the stage asks is asked for its plate as the page measures it, clear of the arrowheads.
+  const texts = homeLoopTextsDrawn(loop, { laid, home, end, height: drawn.height, heads: drawn.heads }, (text) => {
+    const label = labelOf(text, { x: 0, y: 0 }, drawn.color)
+    return { label, halfWidth: label.width / 2 + (label.plate?.padX ?? 0), halfHeight: label.height / 2 + (label.plate?.padY ?? 0) }
+  })
+  const labels = texts.map(({ plate, at }) => ({ ...plate.label, ...plan(at) }))
+  if (stretches.length === 0 || ![...stretches.flat(), ...heads.flatMap(({ tip, direction }) => [tip, direction]), ...labels].every(finite)) return null
   return {
     id: loop.id,
     name: xmlSafe(homeLoopName(nameOf(home), nameOf(end))),
@@ -77,6 +88,7 @@ function flatHomeLoop({ loop, laid }: LaidLoop, home: NodeItem, end: NodeItem, b
     heads,
     color: drawn.color,
     width: HOME_LOOP_LOOK.width,
+    ...(labels.length > 0 ? { labels } : {}),
   }
 }
 
@@ -85,12 +97,12 @@ function flatHomeLoop({ loop, laid }: LaidLoop, home: NodeItem, end: NodeItem, b
  * its home. The layout is asked with the shapes that the page draws, as the stage asks it with the shapes that
  * it shows: a loop of which a shape is not on the page takes no room among the others.
  */
-export function flatHomeLoops(doc: ArchDocument, nodes: ReadonlyMap<ID, NodeItem>, background: Color, nameOf: (shape: NodeItem) => string): { layerId: ID; loop: FlatHomeLoop }[] {
+export function flatHomeLoops(doc: ArchDocument, nodes: ReadonlyMap<ID, NodeItem>, background: Color, nameOf: (shape: NodeItem) => string, labelOf: LineLabelMaker): { layerId: ID; loop: FlatHomeLoop }[] {
   // The shapes of the page stand as the page draws them: every number of them finite.
   const page = { ...doc, nodes: { ...doc.nodes, ...Object.fromEntries(nodes) } }
   return homeLoopsToDraw(page, new Set(nodes.keys())).flatMap((laid) => {
     const home = page.nodes[laid.loop.home]
-    const loop = flatHomeLoop(laid, home, page.nodes[laid.loop.end], background, nameOf)
+    const loop = flatHomeLoop(laid, home, page.nodes[laid.loop.end], background, nameOf, labelOf)
     return loop ? [{ layerId: home.layerId, loop }] : []
   })
 }
@@ -100,11 +112,15 @@ export function homeLoopHeadPath(head: FlatHead, width: number): PathCommand[] {
   return headPath('arrow', head.tip, head.direction, width) ?? []
 }
 
-/** Everything the loop draws, as a box in plan coordinates: its line and its arrowheads. */
+/** Everything the loop draws, as a box in plan coordinates: its line, its arrowheads and the plates of its texts. */
 export function homeLoopBox(loop: FlatHomeLoop): Box {
   let line: Box | null = null
   for (const p of loop.stretches.flat()) line = unionBox(line, { minX: p.x, minY: p.y, maxX: p.x, maxY: p.y })
   let box = growBox(line as Box, loop.width / 2)
   for (const head of loop.heads) box = unionBox(box, pathBox(homeLoopHeadPath(head, loop.width))) as Box
+  for (const { x, y, width, height, plate } of loop.labels ?? []) {
+    const [halfWidth, halfHeight] = [width / 2 + (plate?.padX ?? 0), height / 2 + (plate?.padY ?? 0)]
+    box = unionBox(box, { minX: x - halfWidth, minY: y - halfHeight, maxX: x + halfWidth, maxY: y + halfHeight }) as Box
+  }
   return box
 }

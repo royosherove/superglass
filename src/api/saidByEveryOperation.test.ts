@@ -80,7 +80,7 @@ const PLAIN: ArchDocument = (() => {
     { op: 'addShape', id: 'g', label: 'G', parts: FIGURE },
     { op: 'addShape', id: 'z', label: 'Zone', kind: 'zone' },
     { op: 'connect', id: 'ab', from: 'a', to: 'b', label: 'hands on' },
-    { op: 'addLoop', id: 'hab', home: 'a', end: 'b' },
+    { op: 'addLoop', id: 'hab', home: 'a', end: 'b', outLabel: 'asks', backLabel: 'answers' },
     { op: 'wrapShapes', shapes: ['e', 'f'], label: 'E and F' },
     { op: 'createSubDiagram', shape: 'c', name: 'Inside C' },
     { op: 'addShape', id: 'deep', label: 'Deep', diagram: 'Inside C' },
@@ -133,8 +133,8 @@ const EXAMPLES: Record<OpName, Sent[]> = {
   connect: [{ from: 'b', to: 'a', phase: 'Scale' }, { id: 'ba', from: 'b', to: 'a', label: 'back', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
   updateConnector: [{ connector: 'ab', until: 'Scale' }, { connector: 'ab', label: 'on', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
   removeConnector: [{ connector: 'ab' }],
-  addLoop: [{ id: 'hba', home: 'b', end: 'a', color: '#cc79a7' }, { id: 'hbga', home: 'b', end: 'a', out: ['g'], back: [] }],
-  updateLoop: [{ loop: 'hab', color: '#cc79a7' }, { loop: { home: 'a', end: 'b' }, reverse: true }, { loop: 'hab', out: [], back: ['g'] }],
+  addLoop: [{ id: 'hba', home: 'b', end: 'a', color: '#cc79a7', outLabel: 'out', backLabel: 'back' }, { id: 'hbga', home: 'b', end: 'a', out: ['g'], back: [] }],
+  updateLoop: [{ loop: 'hab', color: '#cc79a7', outLabel: 'on', backLabel: null }, { loop: { home: 'a', end: 'b' }, reverse: true }, { loop: 'hab', out: [], back: ['g'] }],
   removeLoop: [{ loop: 'hab' }, { loop: { home: 'a', end: 'b' } }],
   setSettings: [{ showGrid: true, sim: {} }],
   rename: [{ name: 'Renamed' }, { name: 'Inside again', diagram: 'Inside C' }],
@@ -440,6 +440,8 @@ const NAMES: readonly string[] = [
   'factory.scenarios[].whatIfs[].name',
   'files.{}.name',
   'layers[].name',
+  'loops.{}.backLabel',
+  'loops.{}.outLabel',
   'name',
   'nodes.{}.label',
   'phases[].name',
@@ -447,7 +449,7 @@ const NAMES: readonly string[] = [
 ]
 
 /** How many fields the walk finds: a field that an operation looked at, a text that an example sends, or the names of a map inside an example. */
-const FIELDS = 831
+const FIELDS = 835
 
 /**
  * The sentences that the walk finds breaking the rule, each told by words of its own: where it is written, the

@@ -116,6 +116,9 @@ const WAYS: AgentWayTable['ways'] = {
   // The arch and the shadow of a person are a trip of the loop for an agent: "hidden" says which.
   'edit.homeLoop.hideArch': { op: 'updateLoop' },
   'edit.homeLoop.hideShadow': { op: 'updateLoop' },
+  // The text of a trip of a loop is a field of the loop for an agent: "outLabel" and "backLabel".
+  'edit.homeLoop.textOut': { op: 'updateLoop' },
+  'edit.homeLoop.textBack': { op: 'updateLoop' },
   'insert.file': { op: 'addShape' },
   'insert.asPicture': { op: 'addShape' },
   // The shapes that a person keeps are kept by their browser alone.

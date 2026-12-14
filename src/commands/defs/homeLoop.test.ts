@@ -12,8 +12,8 @@ import { commandHint, commandUnavailable } from '../meta'
 import { paletteRows } from '../palette/model'
 import { allCommands, getCommand, installHotkeys, isEnabled, runCommand } from '../registry'
 import { archedTrip, standAsArch, USUAL_ARCH } from '../../scene/homeLoops/arched'
-import { ADD_HOME_LOOP, addHomeLoopBetween, HIDE_LOOP_PART } from './homeLoop'
-import { HIDE_TITLE, HINT_ONE, HINT_TWO, NO_END, OTHER_IS_HIDDEN, PICK_LOOP_FIRST, SELECT_FIRST, TITLE } from './homeLoopWords'
+import { ADD_HOME_LOOP, addHomeLoopBetween, HIDE_LOOP_PART, LOOP_TEXT } from './homeLoop'
+import { HIDE_TITLE, HINT_ONE, HINT_TWO, NO_END, OTHER_IS_HIDDEN, PICK_LOOP_FIRST, SELECT_FIRST, TEXT_FIELD, TEXT_TITLE, TITLE } from './homeLoopWords'
 import { registerAllCommands } from './index'
 import { doc, LONG_NAME, press, resetApp, select, toasts, ui } from './testkit'
 
@@ -472,5 +472,74 @@ describe('"Hide the arch of the loop" and "Hide the shadow of the loop"', () => 
     expect(found[0]).toBe(ADD_HOME_LOOP)
     expect(found).toEqual(expect.arrayContaining([ARCH, SHADOW]))
     for (const typed of ['loop', 'loo']) expect(listed(typed).slice(0, 5).filter((id) => id === ARCH || id === SHADOW)).toEqual([])
+  })
+})
+
+describe('"Loop: text on the way out" and "Loop: text on the way back"', () => {
+  const { out: OUT, back: BACK } = LOOP_TEXT
+  const greys = () => [OUT, BACK].map((id) => (isEnabled(getCommand(id)!) ? null : commandUnavailable(id)))
+  /** A loop from Client to Route, picked as the command that makes it leaves it. */
+  const withLoop = () => addHomeLoopBetween('a', 'b')
+
+  it('stand in the list of commands under these titles, with no key of their own, and the field has a name for each trip', () => {
+    expect([OUT, BACK].map((id) => getCommand(id)!.title)).toEqual(['Loop: text on the way out', 'Loop: text on the way back'])
+    expect(TEXT_TITLE).toEqual({ out: 'Loop: text on the way out', back: 'Loop: text on the way back' })
+    expect(TEXT_FIELD).toEqual({ out: 'Loop text, way out', back: 'Loop text, way back' })
+    for (const id of [OUT, BACK]) expect(getCommand(id)!.keys ?? []).toEqual([])
+    withLoop()
+    expect(listed('text on the way out')[0]).toBe(OUT)
+    expect(listed('text on the way back')[0]).toBe(BACK)
+  })
+
+  it('with no loop picked both are grey and say to click a loop first; while presenting they give the reason of "Add a loop"', () => {
+    expect(greys()).toEqual([PICK_LOOP_FIRST, PICK_LOOP_FIRST])
+    withLoop()
+    expect(greys()).toEqual([null, null])
+    useUI.setState({ presenting: true })
+    select(['a'])
+    expect(greys()).toEqual([commandUnavailable(ADD_HOME_LOOP), commandUnavailable(ADD_HOME_LOOP)])
+  })
+
+  it('each opens the field in place for its trip of the picked loop, makes no step of Undo, and leaves the loop picked', () => {
+    withLoop()
+    const picked = ui().pickedHomeLoopId
+    const before = steps()
+    runCommand(BACK)
+    expect(ui().editing).toEqual({ type: 'loop', id: picked, trip: 'back' })
+    ui().setEditing(null)
+    runCommand(OUT)
+    expect(ui().editing).toEqual({ type: 'loop', id: picked, trip: 'out' })
+    expect([steps(), ui().pickedHomeLoopId]).toEqual([before, picked])
+  })
+
+  it('"Rename" with a loop picked opens the text on the way out, and is grey again once the loop is let go', () => {
+    expect(isEnabled(getCommand('edit.text')!)).toBe(false)
+    withLoop()
+    const picked = ui().pickedHomeLoopId
+    expect(isEnabled(getCommand('edit.text')!)).toBe(true)
+    runCommand('edit.text')
+    expect(ui().editing).toEqual({ type: 'loop', id: picked, trip: 'out' })
+    ui().setEditing(null)
+    ui().pickHomeLoop(null)
+    expect(isEnabled(getCommand('edit.text')!)).toBe(false)
+  })
+
+  it('the field of a loop stays open through a change of the drawing and closes when its loop is gone', () => {
+    withLoop()
+    const picked = ui().pickedHomeLoopId as string
+    runCommand(OUT)
+    useDoc.getState().updateHomeLoop(picked, { outLabel: 'as' })
+    useDoc.getState().updateNode('c', { rotation: 15 })
+    expect(ui().editing).toEqual({ type: 'loop', id: picked, trip: 'out' })
+    useDoc.getState().removeHomeLoop(picked)
+    expect(ui().editing).toBeNull()
+  })
+
+  it('the word loop typed into the list still leads with "Add a loop", and neither of the two stands among its first five rows', () => {
+    select(['a', 'b'])
+    const found = listed('loop')
+    expect(found[0]).toBe(ADD_HOME_LOOP)
+    expect(found).toEqual(expect.arrayContaining([OUT, BACK]))
+    for (const typed of ['loop', 'loo', 'text', 'out', 'back']) expect(listed(typed).slice(0, 5).filter((id) => id === OUT || id === BACK), typed).toEqual([])
   })
 })

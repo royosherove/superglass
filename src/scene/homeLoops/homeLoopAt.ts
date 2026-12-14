@@ -1,15 +1,18 @@
 import { underArchAt } from '../../geometry/homeLoopArch'
+import type { HomeLoopTrip } from '../../model/homeLoop'
 import type { ID, Vec3 } from '../../model/types'
 import type { Ray3 } from '../interaction/pick'
 import { piecesOfHalf } from './drawn'
 import type { ArchedWayBack } from './drawn'
+import { standingTrip, tripAtPlace } from './labelPlace'
 import { PIECE_NUMBERS } from './sheaves'
 import type { HomeLoopSheaves, LoopSheaf, TravelledLoop } from './sheaves'
 
-/** A drawn loop under the pointer: its id, and the straight piece of its line or of its dashed line that passes nearest, as it is drawn. */
+/** A drawn loop under the pointer: its id, the straight piece of its line or of its dashed line that passes nearest, as it is drawn, and the trip that the piece is of. */
 export interface HomeLoopFound {
   id: ID
   piece: [Vec3, Vec3]
+  trip: HomeLoopTrip
 }
 
 /** The pointer's line of sight, and how far from a line the pointer still is on that line at a place, in world units. */
@@ -124,6 +127,18 @@ function nearestPiece(points: Float32Array, from: number, pieces: number, { orig
   }
 }
 
+/**
+ * The trip of a loop that a drawn piece is of. A piece of the solid line that is off the floor is of the arch, so
+ * of the trip that stands. Every other piece lies on the floor or stands on it (a half of the flat line, the dashed
+ * line and its upright pieces): it is of the trip on whose half of the ring it lies. So the dashed line beside an
+ * upright arch is the other trip, and the one under an arch that winds round its pair is the trip that stands.
+ */
+function tripOfPiece({ laid, height, arch }: TravelledLoop, solid: boolean, [from, to]: [Vec3, Vec3]): HomeLoopTrip {
+  const stands = standingTrip(arch)
+  const offFloor = Math.abs(from.y - height) > EVEN || Math.abs(to.y - height) > EVEN
+  return solid && stands && offFloor ? stands : tripAtPlace(laid, (from.x + to.x) / 2, (from.z + to.z) / 2)
+}
+
 /** Written over for every loop that is not passed by: such a loop makes no object. */
 const nearest: NearestPiece = { gap: Infinity, points: new Float32Array(0), first: -1, along: 0 }
 
@@ -137,7 +152,7 @@ const nearest: NearestPiece = { gap: Infinity, points: new Float32Array(0), firs
  * its reach; of two that are even the one nearer to the eye, then the one of the later depth slot.
  */
 export function homeLoopAt(drawn: Pick<HomeLoopSheaves, 'sheaves' | 'standing'>, sight: LineOfSight, reacts: (id: ID) => boolean): HomeLoopFound | null {
-  let best: { id: ID; sheaf: LoopSheaf; points: Float32Array; first: number; near: number; along: number } | null = null
+  let best: { id: ID; sheaf: LoopSheaf; seat: number; points: Float32Array; first: number; near: number; along: number } | null = null
   for (const sheaf of drawn.sheaves.values()) {
     for (let seat = 0; seat < sheaf.ids.length; seat++) {
       if (passesBy(sheaf.travelled[seat], sight)) continue
@@ -156,11 +171,12 @@ export function homeLoopAt(drawn: Pick<HomeLoopSheaves, 'sheaves' | 'standing'>,
       const even = best !== null && Math.abs(near - best.near) * reach <= EVEN
       const inFront = best !== null && (along < best.along - EVEN || (along <= best.along + EVEN && sheaf.slot > best.sheaf.slot))
       if (best !== null && (even ? !inFront : near > best.near)) continue
-      if (reacts(id)) best = { id, sheaf, points, first, near, along }
+      if (reacts(id)) best = { id, sheaf, seat, points, first, near, along }
     }
   }
   if (!best) return null
   const { points } = best
   const end = (at: number): Vec3 => ({ x: points[at], y: points[at + 1], z: points[at + 2] })
-  return { id: best.id, piece: [end(best.first), end(best.first + 3)] }
+  const piece: [Vec3, Vec3] = [end(best.first), end(best.first + 3)]
+  return { id: best.id, piece, trip: tripOfPiece(best.sheaf.travelled[best.seat], points === best.sheaf.points, piece) }
 }

@@ -6,15 +6,18 @@ import '@fontsource/barlow-semi-condensed/700-italic.css'
 import '../../assets/fonts/dejavu-sans-mono/mono.css'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
+import { TEXT_FIELD } from '../../commands/defs/homeLoopWords'
 import { inkFor, labelOnBackground, resolveTextColor } from '../../model/colors'
+import { homeLoopsOf } from '../../model/homeLoop'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { EditingTarget } from '../../store/uiStore'
 import { edgeLook } from '../edges/look'
+import { tintOn } from '../edges/tint'
 import { labelFontFamily } from '../fonts'
 import { lineHeightOf } from '../nodes/textFit'
 import { useLowView } from '../nodes/labelView'
-import { runEditorSession, sameTarget } from './editorSession'
+import { runEditorSession, sameTarget, targetKey } from './editorSession'
 import { currentLabel } from './labelCommit'
 
 /**
@@ -33,18 +36,21 @@ export function LabelEditor() {
   // open. The field must be there to take the name typed next, or those keys would run as shortcuts.
   if (!editing || exporting) return null
   // Keyed so that moving on to another item starts a fresh field instead of carrying the text over.
-  return <OpenEditor key={`${editing.type}:${editing.id}`} target={editing} />
+  return <OpenEditor key={targetKey(editing)} target={editing} />
 }
 
 /** A connector as it is drawn when nothing is going on: the text being typed is not dimmed or highlighted. */
 const PLAIN = { selected: false, hovered: false, dimmed: false }
 
-function OpenEditor({ target: { type, id } }: { target: EditingTarget }) {
+function OpenEditor({ target: asked }: { target: EditingTarget }) {
+  const { type, id } = asked
+  const trip = asked.type === 'loop' ? asked.trip : undefined
   // The store hands out a new object for every `setEditing` call; the session below should only restart
   // when it is really about a different item.
-  const target = useMemo<EditingTarget>(() => ({ type, id }), [type, id])
+  const target = useMemo<EditingTarget>(() => (trip === undefined ? { type: type as 'node' | 'edge', id } : { type: 'loop', id, trip }), [type, id, trip])
   const node = useDoc((s) => (type === 'node' ? s.doc.nodes[id] : undefined))
   const edge = useDoc((s) => (type === 'edge' ? s.doc.edges[id] : undefined))
+  const homeLoop = useDoc((s) => (type === 'loop' ? homeLoopsOf(s.doc).find((one) => one.id === id) : undefined))
   const background = useDoc((s) => s.doc.settings.background)
   // Near level, the scene stands every name up; the field is told as the names are, so it stands where they do.
   const low = useLowView()
@@ -62,7 +68,7 @@ function OpenEditor({ target: { type, id } }: { target: EditingTarget }) {
     if (sameTarget(useUI.getState().editing, target)) useUI.getState().setEditing(null)
   }, [target])
 
-  if (!node && !edge) return null
+  if (!node && !edge && !homeLoop) return null
 
   // The ink and what it is read against are asked of the shape itself, as the scene does: a name lies on its
   // shape's colour or on the sheet, and artwork decides which for itself (a caption underneath, or on its face).
@@ -77,7 +83,7 @@ function OpenEditor({ target: { type, id } }: { target: EditingTarget }) {
     fontStyle: node?.style.italic && node.style.font !== 'mono' ? 'italic' : 'normal',
     // A frame in the monospace font stands at that font's own line distance on the stage, and so in the field.
     lineHeight: lineHeightOf(initial, node?.style.font),
-    color: nodeInk ?? (edge ? edgeLook(edge, background, PLAIN).label : undefined),
+    color: nodeInk ?? (edge ? edgeLook(edge, background, PLAIN).label : homeLoop ? tintOn(homeLoop.color, background) : undefined),
     // What the text is read against, for when the field needs a backing of its own.
     '--so-backing': node && !labelOnBackground(node) ? node.style.fill : background,
     // Standing up, a shape's name is on a tag in the shape's colour, in the ink for that (as NodeMesh hands
@@ -106,8 +112,8 @@ function OpenEditor({ target: { type, id } }: { target: EditingTarget }) {
         autoCorrect="off"
         autoCapitalize="off"
         enterKeyHint="done"
-        placeholder={type === 'edge' ? 'Label' : node?.kind === 'text' ? 'Text' : undefined}
-        aria-label={type === 'edge' ? 'Connector text' : 'Shape text'}
+        placeholder={type === 'node' ? (node?.kind === 'text' ? 'Text' : undefined) : 'Label'}
+        aria-label={trip ? TEXT_FIELD[trip] : type === 'edge' ? 'Connector text' : 'Shape text'}
       />
     </div>
   )

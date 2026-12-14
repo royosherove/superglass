@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A loop can carry two texts: double-click its arch or the dashed line under it in the 3D view, or either half of
+  its line in the 2D view, and type. Agents set them with `outLabel` and `backLabel` in `addLoop` and `updateLoop`.
+  A saved SVG, PDF or deck shows both. In the 2D view and in a saved file each text stands just before the
+  arrowhead of its trip, or beside it on a short loop, so you still see which way the trip runs.
 - A diagram in the workspace keeps saving when a save gets no answer: Superglass stops waiting after eight seconds
   and tries again three seconds later, with your latest changes, until a save goes through.
 - An agent can group shapes and ungroup them: the operations `groupShapes` and `ungroupShapes`, by

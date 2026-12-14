@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { NewNodeInput } from '../model/defaults'
+import type { HomeLoopTrip } from '../model/homeLoop'
 import type { ID, Projection, Selection, ShapeKind } from '../model/types'
 import { browserKey, readItem, savedChoice, savedSwitch, saveSwitch, saveText, writeItem } from './browserMemory'
 import { leanInUse } from './shellChoice'
@@ -86,10 +87,8 @@ export interface DockState {
   height: number
 }
 
-export interface EditingTarget {
-  type: 'node' | 'edge'
-  id: ID
-}
+/** What the field in place types: the name of a shape, the text of a connector, or the text of one trip of a loop. */
+export type EditingTarget = { type: 'node' | 'edge'; id: ID } | { type: 'loop'; id: ID; trip: HomeLoopTrip }
 
 /** A pointer gesture in progress on the stage (drives the cursor and the status-bar hint). */
 export type GestureKind = 'move' | 'marquee' | 'connect' | 'homeLoop' | 'resize' | 'rotate' | 'lift' | 'pan' | 'orbit'

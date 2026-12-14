@@ -267,7 +267,7 @@ export interface FlatHead {
 
 /**
  * A loop: the line from its home shape out to its end shape and back, as the 2D view draws it
- * (scene/homeLoops/drawn.ts). It is solid and has no words.
+ * (scene/homeLoops/drawn.ts). It is solid. A text that it says on a trip is a label on a plate, as a connector's.
  */
 export interface FlatHomeLoop {
   id: ID
@@ -283,4 +283,6 @@ export interface FlatHomeLoop {
   heads: FlatHead[]
   color: Color
   width: number
+  /** The texts that it says, each at the middle of its trip where the 2D view has it. Left out where it says none. */
+  labels?: FlatLabel[]
 }

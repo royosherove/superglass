@@ -1,4 +1,4 @@
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useState } from 'react'
 import { laidHomeLoops, lessMotionHolds } from '../../sim/loopsPlay'
 import { somethingPlays, speedInUse } from '../../sim/pulse'
@@ -12,6 +12,7 @@ import { useUI } from '../../store/uiStore'
 import { useLoopArch } from '../../ui/settings/loopArchChoices'
 import { PICK_MARGIN, PICK_PX } from '../edges/EdgeHit'
 import { DEPTH_SLOTS } from '../edges/EdgeMesh'
+import { plateFor } from '../edges/screen'
 import { pixelScale } from '../handles/pointer'
 import { interaction } from '../interaction'
 import { rayAt } from '../interaction/pointer'
@@ -22,8 +23,11 @@ import { loopsStandArched } from './arched'
 import { HOME_LOOP_LOOK } from './drawn'
 import { homeLoopAt } from './homeLoopAt'
 import type { LineOfSight } from './homeLoopAt'
+import { HomeLoopLabels } from './HomeLoopLabels'
+import type { HomeLoopTextsStanding } from './HomeLoopLabels'
 import { HomeLoopSheaf } from './HomeLoopSheaf'
 import { createHomeLoopSheaves, loopsToDraw } from './sheaves'
+import { homeLoopTextAt } from './textAt'
 import { createTravelClock } from './travelClock'
 
 /**
@@ -35,7 +39,7 @@ import { createTravelClock } from './travelClock'
  * and takes no room among the others while it is not.
  *
  * A loop is no object of the scene and takes no pointer: in both views the stage asks which drawn loop lies
- * under a press (homeLoopAt.ts), and a click on its line picks it, on the floor or on its arch. The picked loop
+ * under a press (homeLoopAt.ts, and textAt.ts for its texts), and a click on its line picks it, on the floor or on its arch. The picked loop
  * is drawn in the colour of the selection, its arch, its arrowheads and what travels on it too; in a picture and
  * in front of a room it is drawn as every loop.
  *
@@ -52,6 +56,11 @@ import { createTravelClock } from './travelClock'
  * (`stageView.flat`): the trip of each that stands rises from the floor into its arch or comes down from it, and
  * the other stays where it lies and goes between the solid line and the dashed one (`turn` of sheaves.ts). Where the
  * system asks for less motion the camera is placed at once, and so are the loops.
+ *
+ * A loop may say a text on each trip (HomeLoopLabels.tsx): it stands on that trip as it is drawn, on the arch or
+ * on the floor, clear of the arrowheads of the loop (labelPlace.ts). While the camera travels between the two
+ * views the texts wait until it has arrived. A drawn text is a place of its trip for the pointer, wherever it
+ * stands: a click on it picks its loop and two clicks open its field.
  */
 
 /** After the camera rig has said how far the switch between the views has come (-0.5), and before the sheaves draw by it (0). */
@@ -79,9 +88,14 @@ export function HomeLoopsView() {
   // On the way to the flat view the arrays keep the form of the 3D view until the camera has arrived: the loops come down with it.
   const [landed, setLanded] = useState(() => stageView.flat === 1)
   const arched = stands || !landed
+  // The texts of the loops stand where the view at rest draws their trips: they wait while the camera travels.
+  const [arrived, setArrived] = useState(() => stageView.flat === (stands ? 0 : 1))
   const shown = useShapesShown()
   const [drawn] = useState(createHomeLoopSheaves)
   const [travel] = useState(createTravelClock)
+  // The texts that are drawn now, written by each as it comes and goes: read for the one under a press.
+  const [texts] = useState<HomeLoopTextsStanding>(() => new Map())
+  const get = useThree((state) => state.get)
   // Heard, not read: a turn of the person's choice draws this again, and the one writer of the arrays asks which trip stands.
   useLoopArch()
   // After the data flow and the run were moved on, which may end one in this very frame (-2), and before the loops
@@ -90,16 +104,20 @@ export function HomeLoopsView() {
   // The one place that reads how far the switch between the views has come: the loops are drawn by that number.
   useFrame(() => {
     setLanded(stageView.flat === 1)
+    setArrived(stageView.flat === (stands ? 0 : 1))
     drawn.turn(stageView.flat)
   }, AFTER_THE_RIG)
-  // The stage asks here which drawn loop lies under a press that nothing claimed, in both views.
+  // The stage asks here which drawn loop lies under a press that nothing claimed, in both views. A text is drawn
+  // in front of every line: on its plate the press is the text's, and its trip answers.
   useEffect(() => {
     interaction.setHomeLoopProbe((clientX, clientY) => {
       const sight = sightAt(clientX, clientY)
-      return sight && homeLoopAt(drawn, sight, reactsNow)
+      if (!sight) return null
+      const { camera } = get()
+      return homeLoopTextAt(texts.values(), sight.ray, (plate) => plateFor(plate, camera), reactsNow) ?? homeLoopAt(drawn, sight, reactsNow)
     })
     return () => interaction.setHomeLoopProbe(null)
-  }, [drawn])
+  }, [drawn, texts, get])
   const picked = useUI((s) => s.pickedHomeLoopId)
   // While presenting the stage is for an audience, as a capture is: the marks of the editor are not drawn.
   const plain = useUI((s) => s.presenting || s.exporting)
@@ -115,6 +133,7 @@ export function HomeLoopsView() {
       {[...drawn.sheaves.values()].map((sheaf) => (
         <HomeLoopSheaf key={sheaf.key} sheaf={sheaf} points={sheaf.points} written={sheaf.written} tinted={sheaf.tinted} travel={travel} />
       ))}
+      {arrived && <HomeLoopLabels drawn={toDraw} flat={!stands} standing={texts} />}
     </group>
   )
 }

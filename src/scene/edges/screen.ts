@@ -1,5 +1,7 @@
 import type { Camera, OrthographicCamera, PerspectiveCamera } from 'three'
 import type { Vec3 } from '../../model/types'
+import type { HitPlate } from './EdgeHit'
+import type { PickPlate } from './hitTest'
 
 /** Sizes on screen: how much of the world one pixel covers, for whichever camera is in use. */
 
@@ -23,4 +25,13 @@ export function worldPerPixel(camera: Camera, viewportHeight: number, at: Vec3):
   const depth = -(e[2] * at.x + e[6] * at.y + e[10] * at.z + e[14])
   const near = (camera as PerspectiveCamera).near ?? 0.1
   return Math.max(depth, near) * pixelGrowth(camera, viewportHeight)
+}
+
+/** A label's plate as the pointer meets it: lying flat it reads from above with north up, else it faces this camera. */
+export function plateFor(plate: HitPlate, camera: Camera): PickPlate {
+  if (plate.flat) {
+    return { ...plate, right: { x: 1, y: 0, z: 0 }, up: { x: 0, y: 0, z: -1 } }
+  }
+  const e = camera.matrixWorld.elements
+  return { ...plate, right: { x: e[0], y: e[1], z: e[2] }, up: { x: e[4], y: e[5], z: e[6] } }
 }

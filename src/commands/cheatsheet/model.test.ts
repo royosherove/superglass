@@ -349,7 +349,7 @@ describe('a key that stands on two rows says on each row when it answers', () =>
     expect(said(SHARED, BUILD)).toEqual({
       'run.stepForward': { PageDown: 'with nothing selected' },
       'arrange.liftDown': { PageDown: 'with a selected shape' },
-      'edit.text': { 'Shift+Enter': 'with one selected shape or connector', F2: 'with one selected shape or connector' },
+      'edit.text': { 'Shift+Enter': 'with one thing selected', F2: 'with one thing selected' },
       'layer.rename': { 'Shift+Enter': 'with nothing selected', F2: 'with nothing selected' },
       'family:edit.nudge': { '← → ↑ ↓': 'with a selected shape' },
     })
@@ -399,12 +399,12 @@ describe('a key that stands on two rows says on each row when it answers', () =>
     const sections = shortcutSections(SHARED, true, BUILD)
     const keys = (query: string) => filterSections(sections, query).flatMap((section) => section.rows.map((row) => row.key))
     expect(keys('nothing selected').sort()).toEqual(['layer.rename', 'run.stepForward'])
-    expect(keys('shape or connector')).toEqual(['edit.text'])
+    expect(keys('one thing selected')).toEqual(['edit.text'])
     // A row found by its key keeps its words.
     const onF2 = filterSections(sections, 'f2')[0]
     expect(onF2.title).toBe('The F2 key')
     expect(onF2.rows.map((row) => [row.key, row.when?.F2])).toEqual([
-      ['edit.text', 'with one selected shape or connector'],
+      ['edit.text', 'with one thing selected'],
       ['layer.rename', 'with nothing selected'],
     ])
   })

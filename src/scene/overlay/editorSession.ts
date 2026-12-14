@@ -6,12 +6,15 @@ import { useUI } from '../../store/uiStore'
 import type { EditingTarget } from '../../store/uiStore'
 import { bridge, worldToScreen } from '../bridge'
 import { stageContent } from '../diagramTransition'
+import { loopsStandArched } from '../homeLoops/arched'
+import { homeLoopTextSize } from '../homeLoops/labelPlace'
+import { homeLoopLabelSpot, homeLoopTextBlock, plateOfBlock } from '../homeLoops/labelsDrawn'
 import { useVisuals } from '../interaction/visuals'
 import { NOTHING_TYPED, useNameTyped } from '../nodes/nameTyped'
 import type { WheelLike } from '../stage/input'
 import { drawnAtRest } from '../stage/Rig'
 import { cleanLabel, commitLabel, currentLabel, justCreatedText, justMade, keepLabel, takeBackCreation, wouldRemove } from './labelCommit'
-import { edgeLabelFrame, nodeLabelFrame } from './labelFrame'
+import { edgeLabelFrame, lineLabelFrame, nodeLabelFrame } from './labelFrame'
 import type { LabelFrame } from './labelFrame'
 import { editorMetrics, placeLabel } from './labelPlacement'
 import type { EditorBox, Projector } from './labelPlacement'
@@ -56,8 +59,13 @@ const FIND_A_COMMAND = 'help.palette'
 
 const NO_BOX: EditorBox = { width: 0, height: 0, padX: 0, padY: 0 }
 
+/** What tells one thing that the field types from another: its kind, its id and, of a loop, the trip whose text it is. */
+export function targetKey(target: EditingTarget): string {
+  return target.type === 'loop' ? `loop:${target.id}:${target.trip}` : `${target.type}:${target.id}`
+}
+
 export function sameTarget(a: EditingTarget | null, b: EditingTarget): boolean {
-  return a !== null && a.type === b.type && a.id === b.id
+  return a !== null && targetKey(a) === targetKey(b)
 }
 
 /**
@@ -69,6 +77,13 @@ function frameOf(target: EditingTarget, text: string, low: boolean): LabelFrame 
   if (target.type === 'node') {
     const node = doc.nodes[target.id]
     return node ? nodeLabelFrame(doc, node, { text, in3d: useUI.getState().viewMode === '3d', low }) : null
+  }
+  if (target.type === 'loop') {
+    const ui = useUI.getState()
+    const fontSize = homeLoopTextSize(doc.settings)
+    // The field stands where the text typed so far is drawn: clear of the arrowheads of its loop, as the stage has it.
+    const at = homeLoopLabelSpot(doc, ui.shownNodeIds, loopsStandArched(ui.viewMode), target.id, target.trip, plateOfBlock(homeLoopTextBlock(text, fontSize)))
+    return at ? lineLabelFrame(at, fontSize) : null
   }
   const route = getRoutes(doc).get(target.id)
   return route ? edgeLabelFrame(route, connectorTextSize(doc.edges[target.id], doc.settings)) : null

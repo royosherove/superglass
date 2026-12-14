@@ -126,9 +126,9 @@ export const ANSWERS_WHEN: Readonly<Record<string, Readonly<Record<string, strin
   // The same keys lift a selected shape off its layer and lower it again (../defs/arrange.ts).
   'arrange.liftDown': { PageDown: 'with a selected shape' },
   'arrange.liftUp': { PageUp: 'with a selected shape' },
-  // Shift+Enter renames the one shape or connector that is selected, and with nothing selected the active layer;
+  // Shift+Enter renames the one shape or connector that is selected or the loop that is picked, and with nothing selected the active layer;
   // F2 does the same for the keyboards that have it (../defs/edit.ts, ../defs/layers.ts).
-  'edit.text': { 'Shift+Enter': 'with one selected shape or connector', F2: 'with one selected shape or connector' },
+  'edit.text': { 'Shift+Enter': 'with one thing selected', F2: 'with one thing selected' },
   'layer.rename': { 'Shift+Enter': 'with nothing selected', F2: 'with nothing selected' },
   // The arrows nudge the selected shapes; "Pan the view (with no shape selected)" says its own half.
   'family:edit.nudge': { '← → ↑ ↓': 'with a selected shape' },

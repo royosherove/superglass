@@ -36,6 +36,8 @@ import {
   edgePointerEnter,
   edgePointerLeave,
   forgetClick,
+  homeLoopTextDoubleClick,
+  homeLoopTextPointerDown,
   loopUnderPointer,
   nodeDoubleClick,
   nodePointerDown,
@@ -3154,7 +3156,8 @@ describe('the line of a loop under a press', () => {
 
   beforeEach(() => {
     useUI.setState({ pickedHomeLoopId: null, presenting: false })
-    setHomeLoopProbe((x, y) => (x >= 100 && x <= 600 && Math.abs(y - 500) <= 7 ? { id: 'h1', piece: LINE } : null))
+    // West of 350 the line is the way out of the loop, east of it the way back.
+    setHomeLoopProbe((x, y) => (x >= 100 && x <= 600 && Math.abs(y - 500) <= 7 ? { id: 'h1', piece: LINE, trip: x < 350 ? 'out' : 'back' } : null))
   })
   afterEach(() => {
     setHomeLoopProbe(null)
@@ -3211,7 +3214,7 @@ describe('the line of a loop under a press', () => {
     click(520, 503)
     expect(picked()).toBe('h1')
     // A connector that lies over the line takes the press: the stage is not asked.
-    setHomeLoopProbe(() => ({ id: 'h1', piece: [{ x: 100, y: 4, z: 0 }, { x: 200, y: 4, z: 0 }] }))
+    setHomeLoopProbe(() => ({ id: 'h1', piece: [{ x: 100, y: 4, z: 0 }, { x: 200, y: 4, z: 0 }], trip: 'out' }))
     scene = onConnector('ab')
     click(150, 0)
     expect(ui().selection.edgeIds).toEqual(['ab'])
@@ -3244,13 +3247,37 @@ describe('the line of a loop under a press', () => {
     expect(selected()).toEqual(['a'])
   })
 
-  it('two clicks on a loop drop no box there', () => {
+  it('two clicks on a loop drop no box there: they pick it and open the text of the trip under the pointer', () => {
     const before = shapeCount()
     doubleClick(300, 503)
     expect(shapeCount()).toBe(before)
     expect(picked()).toBe('h1')
+    expect(ui().editing).toEqual({ type: 'loop', id: 'h1', trip: 'out' })
+    ui().setEditing(null)
+    doubleClick(520, 503)
+    expect(ui().editing).toEqual({ type: 'loop', id: 'h1', trip: 'back' })
+    ui().setEditing(null)
     doubleClick(...EMPTY)
     expect(shapeCount()).toBe(before + 1)
+    expect(ui().editing?.type).not.toBe('loop')
+  })
+
+  it('two clicks on a loop open no text with Shift held, in front of a room, or after a click on the loop and one beside it', () => {
+    // With Shift held no loop is found: the two clicks are on empty space, as before.
+    doubleClick(300, 503, { shiftKey: true })
+    expect(ui().editing?.type).not.toBe('loop')
+    ui().setEditing(null)
+    useUI.setState({ presenting: true })
+    doubleClick(300, 503)
+    expect(ui().editing?.type).not.toBe('loop')
+    useUI.setState({ presenting: false })
+    ui().setEditing(null)
+    // Clear of the boxes that those clicks dropped on the line.
+    const before = shapeCount()
+    click(520, 503)
+    click(520, 540)
+    canvas.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, button: 0, clientX: 520, clientY: 540 }))
+    expect([ui().editing, shapeCount()]).toEqual([null, before])
   })
 
   it('inside a selected zone a click on a loop picks it, and a drag from there moves the zone', () => {
@@ -3463,5 +3490,88 @@ describe('the name of a layer where a connector runs across it', () => {
     scene = onConnector('ab')
     click(150, 3)
     expect(ui().selection).toEqual({ nodeIds: [], edgeIds: ['ab'] })
+  })
+})
+
+describe('the text of a loop under a press', () => {
+  /** Where the sight meets the plate of the text: over the shape `b`, which the text is seen in front of. */
+  const ON_PLATE: Vec3 = { x: 300, y: 200, z: 0 }
+  const picked = () => ui().pickedHomeLoopId
+  /** The pointer is over the text of a loop that is drawn in front of this shape: the scene tells the text first, and the shape only where the text let the press through. */
+  function onTextBefore(id: ID): (e: Event) => void {
+    return (e) => {
+      const told = three(e as PointerEvent & MouseEvent)
+      if (e.type === 'pointerdown') homeLoopTextPointerDown(told)
+      else homeLoopTextDoubleClick(told)
+      if ((told as unknown as (typeof handed)[number]).stopPropagation.mock.calls.length === 0) onShape(id)(e)
+    }
+  }
+
+  beforeEach(() => {
+    useUI.setState({ pickedHomeLoopId: null, presenting: false })
+    // Whoever draws the loops answers the text there as it answers a line: the loop, the trip of the text, and the place on the plate.
+    setHomeLoopProbe((x, y) => (Math.abs(x - 300) <= 30 && Math.abs(y) <= 10 ? { id: 'h1', piece: [ON_PLATE, ON_PLATE], trip: 'back' } : null))
+    scene = onTextBefore('b')
+  })
+  afterEach(() => {
+    setHomeLoopProbe(null)
+    useUI.setState({ pickedHomeLoopId: null, presenting: false })
+  })
+
+  it('a click on a text that is seen in front of a shape picks the loop: the shape behind it hears nothing and is not selected', () => {
+    select(['a'])
+    click(300, 0)
+    expect(picked()).toBe('h1')
+    expect(selected()).toEqual([])
+    expect(pos('b')).toEqual({ x: 300, z: 0 })
+  })
+
+  it('two clicks on a text that is seen in front of a shape open the text of its trip: no options of the shape, no new shape', () => {
+    const before = shapeCount()
+    doubleClick(300, 0)
+    expect(ui().editing).toEqual({ type: 'loop', id: 'h1', trip: 'back' })
+    expect(picked()).toBe('h1')
+    expect(ui().dialog).toBeNull()
+    expect(selected()).toEqual([])
+    expect(shapeCount()).toBe(before)
+  })
+
+  it('a press on the text that travels moves no shape behind the text', () => {
+    pressAndDrag(300, 0, 380, 80)
+    expect(ui().gesture).not.toBe('move')
+    fire('pointerup', 380, 80)
+    expect(pos('b')).toEqual({ x: 300, z: 0 })
+  })
+
+  it('where a press picks no loop the text lets it through to the shape behind it: with Shift held and with another tool', () => {
+    click(300, 0, { shiftKey: true })
+    expect(selected()).toEqual(['b'])
+    expect(picked()).toBeNull()
+    // The Connect tool draws a connector out of the shape, through the text.
+    ui().setTool('connect')
+    pressAndDrag(300, 0, 380, 80)
+    expect(ui().gesture).toBe('connect')
+    fire('pointerup', 380, 80)
+    ui().setTool('select')
+    expect(picked()).toBeNull()
+  })
+
+  it('a text that a shape hides takes no press from the shape, and two clicks there open the options of the shape', () => {
+    // The plate stands on the floor under the shape: the shape is in front of it.
+    setHomeLoopProbe(() => ({ id: 'h1', piece: [{ x: 300, y: 4, z: 0 }, { x: 300, y: 4, z: 0 }], trip: 'back' }))
+    doubleClick(300, 0)
+    expect(selected()).toEqual(['b'])
+    expect(picked()).toBeNull()
+    expect(ui().editing).toBeNull()
+    expect(ui().dialog).toBe(OPTIONS)
+  })
+
+  it('a click on the text and then one beside it, on the shape, are no two clicks on the text: no text opens', () => {
+    click(300, 0)
+    expect(picked()).toBe('h1')
+    click(300, 30)
+    canvas.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, button: 0, clientX: 300, clientY: 30 }))
+    expect(ui().editing).toBeNull()
+    expect(selected()).toEqual(['b'])
   })
 })

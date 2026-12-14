@@ -270,8 +270,13 @@ export function nodeLabelFrame(doc: ArchDocument, node: NodeItem, options: NodeL
  * down without turning, so on screen it is upright either way.
  */
 export function edgeLabelFrame(route: RoutedEdge, fontSize: number): LabelFrame {
+  return lineLabelFrame(route.labelAt, fontSize)
+}
+
+/** The text block of a text on a line, centred on a place: of the label of a connector, and of the text of a trip of a loop. */
+export function lineLabelFrame(anchor: Vec3, fontSize: number): LabelFrame {
   return {
-    anchor: route.labelAt,
+    anchor,
     right: null,
     down: null,
     alignX: 0.5,

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { measureMono } from './monoWords'
 import { baselineOf, blockWidth, fitText, labelFontCovers, LINE_HEIGHT, measureText, measureTextFromTable, MIN_FIT, tidyLabel, wrapText } from './text'
+import type { FittedText, TextMeasurer, WrapOptions } from './text'
 
 describe('measureText', () => {
   it('uses the label font table when there is no canvas (Node)', () => {
@@ -161,5 +163,201 @@ describe('label helpers', () => {
     expect(tidyLabel('\n\n  Title  \nline two   \n\n')).toBe('  Title\nline two')
     expect(tidyLabel('   \n  ')).toBe('')
     expect(tidyLabel('a\r\nb')).toBe('a\nb')
+  })
+})
+
+/**
+ * The plain wrap: before every line it measures the whole rest of a word. It is slow for a long word and easy to
+ * see right; it stands here alone, and the wrap of text.ts must give its lines.
+ */
+const BREAK_AFTER = /[-|\u2010\u2012-\u2014]/
+
+function breakablePieces(paragraph: string): Array<{ text: string; spaced: boolean }> {
+  const pieces: Array<{ text: string; spaced: boolean }> = []
+  for (const word of paragraph.split(/[ \t]+/).filter(Boolean)) {
+    let piece = ''
+    let first = true
+    const flush = () => {
+      if (!piece) return
+      pieces.push({ text: piece, spaced: first })
+      piece = ''
+      first = false
+    }
+    for (const ch of word) {
+      piece += ch
+      if (BREAK_AFTER.test(ch)) flush()
+    }
+    flush()
+  }
+  return pieces
+}
+
+function plainWrap(text: string, maxWidth: number, fontSize: number, bold: boolean, options: WrapOptions): { lines: string[]; brokenWords: number } {
+  const measure = options.measure ?? measureText
+  const italic = options.italic ?? false
+  const limit = Number.isFinite(maxWidth) && maxWidth > 0 ? maxWidth : Infinity
+  const fits = (s: string) => measure(s, fontSize, bold, italic) <= limit
+  const lines: string[] = []
+  let brokenWords = 0
+
+  for (const paragraph of text.replace(/\r\n?/g, '\n').split('\n')) {
+    const pieces = breakablePieces(paragraph)
+    if (pieces.length === 0) {
+      lines.push('')
+      continue
+    }
+    let line = ''
+    for (const piece of pieces) {
+      const candidate = line ? `${line}${piece.spaced ? ' ' : ''}${piece.text}` : piece.text
+      if (fits(candidate)) {
+        line = candidate
+        continue
+      }
+      if (line) lines.push(line)
+      let rest = Array.from(piece.text)
+      if (rest.length > 1 && !fits(piece.text)) brokenWords++
+      while (rest.length > 1 && !fits(rest.join(''))) {
+        let count = 1
+        while (count < rest.length - 1 && fits(rest.slice(0, count + 1).join(''))) count++
+        lines.push(rest.slice(0, count).join(''))
+        rest = rest.slice(count)
+      }
+      line = rest.join('')
+    }
+    lines.push(line)
+  }
+  return { lines, brokenWords }
+}
+
+/** The sizes that `fitText` tries, over the plain wrap: from the size asked for down to `MIN_FIT` of it, by 0.04. */
+function plainFit(text: string, fontSize: number, maxWidth: number, maxHeight: number, bold: boolean, options: WrapOptions): FittedText {
+  if (!Number.isFinite(maxHeight)) return { fontSize, lines: plainWrap(text, maxWidth, fontSize, bold, options).lines }
+  let withBrokenWords: FittedText | null = null
+  for (let scale = 1; scale > MIN_FIT - 1e-6; scale -= 0.04) {
+    const size = fontSize * scale
+    const { lines, brokenWords } = plainWrap(text, maxWidth, size, bold, options)
+    if (lines.length * LINE_HEIGHT * size > maxHeight + 1e-6) continue
+    if (brokenWords === 0) return { fontSize: size, lines }
+    withBrokenWords ??= { fontSize: size, lines }
+  }
+  if (withBrokenWords) return withBrokenWords
+  const size = fontSize * MIN_FIT
+  return { fontSize: size, lines: plainWrap(text, maxWidth, size, bold, options).lines }
+}
+
+describe('the wrap, held to the plain wrap', () => {
+  /** A repeatable source of numbers from 0 up to 1, so that a text that differs can be made again. */
+  function seeded(seed: number): () => number {
+    let state = seed >>> 0
+    return () => {
+      state = (state * 1664525 + 1013904223) >>> 0
+      return state / 2 ** 32
+    }
+  }
+
+  const between = (first: number, last: number): string[] => Array.from({ length: last - first + 1 }, (_, at) => String.fromCodePoint(first + at))
+  const LATIN = [...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,:;/_()']
+  const ACCENTED = between(0xe0, 0xff)
+  const GREEK = between(0x3b1, 0x3c9)
+  const CYRILLIC = between(0x430, 0x44f)
+  const HEBREW_WITH_POINTS = [...between(0x5d0, 0x5ea), ...between(0x5b0, 0x5bc)]
+  const ARABIC_WITH_MARKS = [...between(0x621, 0x64a), ...between(0x64b, 0x652)]
+  const A_WHOLE_EM_WIDE = between(0x4e00, 0x4e2f)
+  // Emoji, two joined by U+200D, a family of three, two flags, and two signs with U+FE0F.
+  const PICTURES = ['\u{1f680}', '\u{1f389}', '\u{1f469}\u200d\u{1f4bb}', '\u{1f468}\u200d\u{1f469}\u200d\u{1f467}', '\u{1f1eb}\u{1f1f7}', '\u{1f1ef}\u{1f1f5}', '\u2764\ufe0f', '\u2601\ufe0f']
+  // Marks that join the letter before them, and two letters of no width.
+  const JOINING = ['\u0301', '\u0303', '\u0308', '\u200b', '\u200d']
+  const BREAKS = ['-', '|', '\u2010', '\u2012', '\u2013', '\u2014']
+  const BLANKS = [' ', ' ', ' ', ' ', '\t', '   ', ' \t ', '\n', '\r\n', '\r', '\n\n']
+  const FAMILIES = [
+    LATIN,
+    [...LATIN, ...BREAKS],
+    [...LATIN, ...ACCENTED, ...JOINING],
+    GREEK,
+    CYRILLIC,
+    HEBREW_WITH_POINTS,
+    ARABIC_WITH_MARKS,
+    A_WHOLE_EM_WIDE,
+    PICTURES,
+    [...LATIN, ...GREEK, ...A_WHOLE_EM_WIDE, ...PICTURES, ...JOINING, ...BREAKS],
+  ]
+
+  /** No sum of letters, as a canvas is none: a little comes off between some pairs, and no text is narrower than its beginning. */
+  const kerned: TextMeasurer = (text, fontSize) => {
+    let width = 0
+    let before: number | null = null
+    for (const letter of text) {
+      const code = letter.codePointAt(0) ?? 0
+      width += (before !== null && (before + code) % 5 === 0 ? 0.35 : 0.6) * fontSize
+      before = code
+    }
+    return width
+  }
+
+  const sameLines = (lines: readonly string[], others: readonly string[]) => lines.length === others.length && lines.every((line, at) => line === others[at])
+
+  it('gives the lines and the size of the plain wrap for thousands of made texts', () => {
+    const next = seeded(20261214)
+    const pick = <T>(of: readonly T[]): T => of[Math.floor(next() * of.length)]
+    const word = (): string => {
+      const family = pick(FAMILIES)
+      const letters = next() < 0.012 ? 150 + Math.floor(next() * 250) : 1 + Math.floor(next() ** 2 * 40)
+      return Array.from({ length: letters }, () => pick(family)).join('')
+    }
+    const made = (): string => (next() < 0.15 ? word() : Array.from({ length: 1 + Math.floor(next() * 10) }, () => `${next() < 0.1 ? pick(BLANKS) : ''}${word()}${pick(BLANKS)}`).join(''))
+
+    // Every letter the same width, and the letters that it is handed counted.
+    let handed = 0
+    const counted: TextMeasurer = (text, fontSize) => {
+      const letters = Array.from(text).length
+      handed += letters
+      return letters * 0.5 * fontSize
+    }
+    const measures: [string, TextMeasurer | undefined][] = [['the default', undefined], ['the monospace font', measureMono], ['every letter the same', counted], ['kerned pairs', kerned]]
+
+    const differing: string[] = []
+    for (let text = 0; text < 5000; text++) {
+      const words = made()
+      const size = 6 + next() * 30
+      const width = next() < 0.1 ? pick([0, -40, Number.NaN, Infinity]) : size * (0.2 + next() ** 2 * Array.from(words).length * 0.7)
+      const height = next() < 0.15 ? Infinity : (1 + Math.floor(next() ** 2 * 30)) * LINE_HEIGHT * size
+      const [bold, italic] = [next() < 0.5, next() < 0.3]
+      const [measuredBy, measure] = pick(measures)
+      const options: WrapOptions = { italic, measure }
+
+      handed = 0
+      const lines = wrapText(words, width, size, bold, options)
+      const fitted = fitText(words, size, width, height, bold, options)
+      const lettersHanded = handed
+      handed = 0
+      const plain = plainWrap(words, width, size, bold, options)
+      const plainFitted = plainFit(words, size, width, height, bold, options)
+
+      const same = sameLines(lines, plain.lines) && fitted.fontSize === plainFitted.fontSize && sameLines(fitted.lines, plainFitted.lines)
+      // A text in which no word is split costs no more letters than by the plain wrap.
+      const dearer = plain.brokenWords === 0 && lettersHanded > handed
+      if (same && !dearer) continue
+      const asked = `${JSON.stringify(words)} at width ${width}, size ${size}, height ${height}, ${bold ? 'bold' : 'regular'}, ${italic ? 'slanted' : 'upright'}, measured by ${measuredBy}`
+      const got = same
+        ? `${lettersHanded} letters measured where the plain wrap measures ${handed}`
+        : `${JSON.stringify(lines)}, fitted at ${fitted.fontSize} as ${JSON.stringify(fitted.lines)}; the plain wrap: ${JSON.stringify(plain.lines)}, fitted at ${plainFitted.fontSize} as ${JSON.stringify(plainFitted.lines)}`
+      differing.push(`${asked}: ${got}`)
+    }
+    expect(differing.slice(0, 3)).toEqual([])
+  })
+
+  it('cuts a long word into lines that fit or are one letter, also where a longer text can be narrower', () => {
+    const next = seeded(1214)
+    // At a "v" this measure takes off more than the letter is wide.
+    const dips: TextMeasurer = (text, fontSize) => Array.from(text).reduce((width, letter) => width + (letter === 'v' ? -1.5 : 1) * fontSize, 0)
+    const letters = 'abcdefghijklmnopqrstuv'
+    for (let made = 0; made < 1200; made++) {
+      const length = next() < 0.3 ? 201 + Math.floor(next() * 400) : 2 + Math.floor(next() * 199)
+      const word = Array.from({ length }, () => letters[Math.floor(next() * letters.length)]).join('')
+      const width = 1 + Math.floor(next() ** 2 * 60)
+      const lines = wrapText(word, width, 1, false, { measure: dips })
+      expect(lines.join(''), `at width ${width}`).toBe(word)
+      expect(lines.filter((line) => line.length > 1 && dips(line, 1, false, false) > width), `${word} at width ${width}`).toEqual([])
+    }
   })
 })

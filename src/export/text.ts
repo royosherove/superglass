@@ -216,6 +216,48 @@ interface Wrapped {
   brokenWords: number
 }
 
+/** A word of more letters than this is searched for the end of each line; a shorter one is walked a letter at a time. */
+const WALKED_LETTERS = 200
+
+/**
+ * How many letters of a word that is too wide for a line stand on its next line, counted from the letter at
+ * `from`: all that are left where they fit together, else those before the first beginning that does not fit,
+ * and one at the least.
+ *
+ * A word of up to `WALKED_LETTERS` letters is walked: the whole rest is measured, then a beginning for every
+ * letter more. A longer word is searched: beginnings of two, four, eight letters until one does not fit, then
+ * halfway between the last that fits and that one. The search measures a few beginnings about as long as the
+ * line and never the whole rest, and it finds the line of the walk wherever no text is narrower than its
+ * beginning.
+ */
+function lettersOnNextLine(letters: readonly string[], from: number, fits: (text: string) => boolean): number {
+  const left = letters.length - from
+  const beginning = (count: number) => letters.slice(from, from + count).join('')
+  if (left <= 1) return left
+  if (letters.length <= WALKED_LETTERS) {
+    if (fits(beginning(left))) return left
+    let count = 1
+    while (count < left - 1 && fits(beginning(count + 1))) count++
+    return count
+  }
+  let fitting = 1
+  let tooWide = 2
+  while (tooWide < left && fits(beginning(tooWide))) {
+    fitting = tooWide
+    tooWide *= 2
+  }
+  if (tooWide >= left) {
+    if (fits(beginning(left))) return left
+    tooWide = left
+  }
+  while (tooWide - fitting > 1) {
+    const halfway = (fitting + tooWide) >> 1
+    if (fits(beginning(halfway))) fitting = halfway
+    else tooWide = halfway
+  }
+  return fitting
+}
+
 function wrap(text: string, maxWidth: number, fontSize: number, bold: boolean, options: WrapOptions): Wrapped {
   const measure = options.measure ?? measureText
   const italic = options.italic ?? false
@@ -239,15 +281,17 @@ function wrap(text: string, maxWidth: number, fontSize: number, bold: boolean, o
       }
       if (line) lines.push(line)
       // The piece starts a new line; when it is too wide even alone, peel off as many characters as fit.
-      let rest = Array.from(piece.text)
-      if (rest.length > 1 && !fits(piece.text)) brokenWords++
-      while (rest.length > 1 && !fits(rest.join(''))) {
-        let count = 1
-        while (count < rest.length - 1 && fits(rest.slice(0, count + 1).join(''))) count++
-        lines.push(rest.slice(0, count).join(''))
-        rest = rest.slice(count)
+      line = piece.text
+      const letters = Array.from(piece.text)
+      if (letters.length > 1 && !fits(piece.text)) {
+        brokenWords++
+        let from = 0
+        for (let count = lettersOnNextLine(letters, from, fits); count < letters.length - from; count = lettersOnNextLine(letters, from, fits)) {
+          lines.push(letters.slice(from, from + count).join(''))
+          from += count
+        }
+        line = letters.slice(from).join('')
       }
-      line = rest.join('')
     }
     lines.push(line)
   }

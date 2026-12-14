@@ -69,6 +69,13 @@ export interface InteractionApi {
    * a line picks the loop; a drag from there does what it does on empty space.
    */
   setHomeLoopProbe: (probe: controller.HomeLoopProbe | null) => void
+  /**
+   * Press and double click on the text of a loop, from the object of the scene that stands for its plate. Where
+   * the press picks the loop it is kept from the shape behind the text and left to the stage, unclaimed; anywhere
+   * else it goes on to what is behind.
+   */
+  homeLoopTextPointerDown: (e: ThreeEvent<PointerEvent>) => void
+  homeLoopTextDoubleClick: (e: ThreeEvent<MouseEvent>) => void
 }
 
 /**
@@ -127,4 +134,6 @@ export const interaction: InteractionApi = {
   takePress: controller.takePress,
   setWorkProbe: controller.setWorkProbe,
   setHomeLoopProbe: controller.setHomeLoopProbe,
+  homeLoopTextPointerDown: controller.homeLoopTextPointerDown,
+  homeLoopTextDoubleClick: controller.homeLoopTextDoubleClick,
 }

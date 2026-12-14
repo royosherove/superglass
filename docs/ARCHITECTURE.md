@@ -587,6 +587,7 @@ for no frame itself.
 | Drag on empty space, Cmd/Ctrl + drag on empty space, right-drag | What the person chose under "Mouse and track pad" in Settings (`pointer/gestures.ts`; kept in the browser, never in a file): one of the three pans, one orbits the 3D view and one selects with a box (Shift adds), and the box is never on the right-drag. The default: a drag on empty space pans, a right-drag orbits, Cmd/Ctrl + drag on empty space selects with a box. In the flat view a gesture that orbits pans. |
 | Click a piece of work (AI factory, Select tool) | Follows that piece of work; the press starts no marquee, no move and no pan, and selects nothing. The tile that stands for the work inside a shape selects that shape. With another tool the press is the tool's (§4.20). |
 | Double-click a shape or a connector | Opens its options (a text and a note: their words in place). In the simple UI, in Build and on a plain diagram, a shape opens its options all the same, and the one pressed connector opens its label in place, as Enter does there (`edit.name`, §6). |
+| Double-click a loop | Picks it and opens the text of the trip under the pointer, to type in place: its arch or its dashed line in the 3D view, either half of its line in the 2D view. |
 | Double-click empty space | Drop a rounded box there and start typing. |
 | Press while typing a label | Finishes the text and acts as the press it is (select, drag, marquee, double-click to add the next box). |
 | Hover a shape (Select tool) | Four connection dots appear on its sides; the south dot of a shape with its name underneath stands below the name, on the sheet, where a connector leaving southward starts. A shape that stands taller than 32 units (`standsTall` in `scene/interaction/dots.ts`: at its catalogue size a database, a queue and a standing figure; a 3D model or any shape made that tall) has the dots of the sides whose walls face the eye on the sheet at the foot of the wall, where a connector leaves it, and the dots of its far sides at its top (`placeDot` in `scene/interaction/view/dotPlacement.ts`); seen from straight above the foot and the top are one place, so the flat view shows no difference. Drag from a dot to another shape to connect them, or onto the frame, the title or the empty ground of a zone to connect to the zone (a shape that stands in the zone comes first; the zone that the dot's own shape stands in counts as empty space); drop on empty space to choose the shape that goes there: the list of shapes opens beside the place with the keyboard in its search, its first row the same shape again, and the shape that is picked lands there, joined by the connector (Esc makes nothing). With Shift held in the 3D view a press on a dot is the shape's own (`dotPointerDown` in `scene/interaction/controller.ts`): seen from the front the dots stand over a shape's whole face, and Shift is how a shape is carried to another layer. The new shape is brought into view; through a lens (3D, perspective) the view slides over the ground for that and keeps its height and angle. |
@@ -776,6 +777,10 @@ The flat exports (`src/export/flat/*`, shared by SVG, PDF and PowerPoint):
   something to draw, `drawnHomeLoop` of `src/scene/homeLoops/drawn.ts` with the page's colour, the function that the
   2D view asks. A loop is a `FlatHomeLoop` in `FlatLayer.homeLoops` of its home's layer: the stretches of its line,
   the tip and the direction of each arrowhead, its colour and its width; the bounds take its box in (`homeLoopBox`).
+  A text that the loop says is a `FlatLabel` in `FlatHomeLoop.labels`, made by the page's maker of the label of a
+  line (`lineLabel` of `build.ts`) at the place that `homeLoopTextsDrawn` gives for its plate, the rule of the
+  stage: before the arrowhead of its trip. The SVG and the deck draw it as a connector's label, the PDF checks its
+  letters with the other words, and a part of a page keeps the texts whose place lies in it.
   `homeLoopSvg` of `src/export/svg.ts` and `addHomeLoop` of `src/export/flat/pptxConnectors.ts` draw it over the
   zones and under the connectors of its layer, the PDF draws the SVG, and a part of a large diagram cuts it at its
   frame (`homeLoopInPart` of `parts.ts`).
@@ -1103,6 +1108,19 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
 - **At a zone a loop turns at the frame**: its tip lies `zoneTipDepth` inside the frame (`tipFrom` of
   `geometry/homeLoopLayout.ts`), so nothing of its line is drawn inside the zone, and by hand no loop runs between
   a zone and a shape that stands in it (`homeLoopByHand`).
+- **A loop can say a text on each trip: `outLabel` on its way out and `backLabel` on its way back, read through
+  `homeLoopLabel` of `model/homeLoop.ts`.** One function says where a text stands, `homeLoopLabelPlace` of
+  `src/scene/homeLoops/labelPlace.ts`: the middle of the longest drawn stretch of its trip, or the top of the arch
+  or of the hop over that stretch, unless its plate would meet an arrowhead of the loop there. Then it stands
+  before the middle as the trip runs, its plate ending `HOME_LOOP_TEXT.gap` before the arrowhead; on a trip too
+  short for that it leaves the line: across it and outside the loop where it lies flat, straight over its place
+  where it faces the camera. Whoever draws the text hands in the plate as it measures it: the stage, the field
+  that types the text and the saved files all ask this function. The stage draws it there by the drawer of a
+  connector's text (`HomeLoopLabels.tsx`), and the field that types a connector's text types it: `EditingTarget`
+  has a kind `loop` with its trip (`src/scene/overlay`). `homeLoopAt` says the trip of the piece under the
+  pointer, and a double click opens the field for that trip. A drawn text is a place of its trip too, wherever
+  it stands: `homeLoopTextAt` of `textAt.ts` answers a press on its plate with its loop and its trip, and the
+  plate is an object of the scene that keeps such a press from a shape behind the text.
 - **A loop can pass more shapes than its two, and one place bends its line to them: `ringPoint` of
   `geometry/homeLoopLayout.ts`.** The loop is sized among its neighbours as the same ellipse. Its laid entry then
   keeps how wide the ring is at each angle (`bend`): each half goes through the middle of every shape that its
@@ -4054,6 +4072,9 @@ a zone counts as a shape; the right-click menu of exactly two selected has it as
 · `edit.homeLoop.hideArch` and `edit.homeLoop.hideShadow` ("Hide the arch of the loop", "Hide the shadow of the
 loop": the picked loop is drawn without that part until the command is chosen again; no key; the right-click
 menu of a loop has both as rows, and Delete)
+· `edit.homeLoop.textOut` and `edit.homeLoop.textBack` ("Loop: text on the way out", "Loop: text on the way
+back": the field in place opens on that trip of the picked loop; no key; "Rename" with a loop picked opens the
+way out)
 · `shape.putIn` Alt+I ("Put in…": a zone of a kind
 that fits is drawn round the selected shapes, which stay on the drawing; AI factory alone, `src/ui/putIn`)
 Insert a block… (`insert.block`, no chord; Insert, Connected shape, the last row): a part of a factory lands at the

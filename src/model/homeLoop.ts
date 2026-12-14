@@ -55,16 +55,38 @@ export function hiddenHomeLoopTrip(loop: HomeLoop): HomeLoopTrip | undefined {
   return HOME_LOOP_TRIPS.find((trip) => !homeLoopTripShown(loop, trip))
 }
 
+/** The texts that a loop may say, one on each trip. */
+type HomeLoopLabels = Pick<HomeLoop, 'outLabel' | 'backLabel'>
+
+/** The key of the text that a loop says on each trip. */
+const LABEL_OF = { out: 'outLabel', back: 'backLabel' } as const satisfies Record<HomeLoopTrip, keyof HomeLoopLabels>
+
+/** What the loop says on this trip; undefined where it says nothing. The one place that reads the two texts of a loop. */
+export function homeLoopLabel(loop: HomeLoop, trip: HomeLoopTrip): string | undefined {
+  const said = loop[LABEL_OF[trip]]
+  return typeof said === 'string' && said.trim() !== '' ? said : undefined
+}
+
+/** The patch that lays this text on this trip of a loop; a text that is null takes it away. */
+export function homeLoopLabelPatch(trip: HomeLoopTrip, text: string | null): HomeLoopPatch {
+  return { [LABEL_OF[trip]]: text }
+}
+
+/** The two texts as a loop keeps them: a trip that says nothing, or blanks alone, has no key. */
+function labelsKept(out: string | null | undefined, back: string | null | undefined): HomeLoopLabels {
+  return { ...(out?.trim() ? { outLabel: out } : {}), ...(back?.trim() ? { backLabel: back } : {}) }
+}
+
 /** Why a shape cannot be put among the shapes that a loop passes between its home and its end. */
 export type NoMember = { why: 'noShape' | 'zone' | 'isHome' | 'isEnd' | 'full' }
 
 /** Why an entry of a loop's list does not stand: a reason of `NoMember`, or the loop passes that shape already at an earlier place. */
 export type LostMember = NoMember['why'] | 'twice'
 
-/** The loop with these shapes on its two trips. A trip that passes none has no list. The trip that it hides stays hidden. */
+/** The loop with these shapes on its two trips. A trip that passes none has no list. The trip that it hides stays hidden, and it says what it said. */
 function withMembers(loop: HomeLoop, out: ID[], back: ID[]): HomeLoop {
   const { id, home, end, color, hidden } = loop
-  return { id, home, end, color, ...(out.length > 0 ? { out } : {}), ...(back.length > 0 ? { back } : {}), ...(hidden === undefined ? {} : { hidden }) }
+  return { id, home, end, color, ...(out.length > 0 ? { out } : {}), ...(back.length > 0 ? { back } : {}), ...labelsKept(loop.outLabel, loop.backLabel), ...(hidden === undefined ? {} : { hidden }) }
 }
 
 /**
@@ -333,13 +355,14 @@ function colorKept(color: Color): Color | null {
 /**
  * A new loop as its diagram keeps it, or null where the rules of a loop say no (`whyNoHomeLoop`) or what it was
  * given as a colour is none. A loop that is given no colour takes the next one at its home, and one that is told
- * no trip to hide shows both. With the `counts` of the document no loop is counted again.
+ * no trip to hide shows both, and one that is given no text says nothing. With the `counts` of the document no
+ * loop is counted again.
  */
-export function createHomeLoop(content: Loops, loop: Pick<HomeLoop, 'id' | 'home' | 'end'> & Pick<HomeLoopPatch, 'hidden'> & { color?: Color }, doc?: ArchDocument, counts?: HomeLoopCounts): HomeLoop | null {
+export function createHomeLoop(content: Loops, loop: Pick<HomeLoop, 'id' | 'home' | 'end'> & Pick<HomeLoopPatch, 'hidden' | 'outLabel' | 'backLabel'> & { color?: Color }, doc?: ArchDocument, counts?: HomeLoopCounts): HomeLoop | null {
   if (whyNoHomeLoop(content, loop.home, loop.end, undefined, doc, counts) !== null) return null
   const color = loop.color === undefined ? tallyOf(content, counts).nextColor(loop.home) : colorKept(loop.color)
   const hidden = loop.hidden === 'none' ? undefined : loop.hidden
-  return color === null ? null : { id: loop.id, home: loop.home, end: loop.end, color, ...(hidden === undefined ? {} : { hidden }) }
+  return color === null ? null : { id: loop.id, home: loop.home, end: loop.end, color, ...labelsKept(loop.outLabel, loop.backLabel), ...(hidden === undefined ? {} : { hidden }) }
 }
 
 /**
@@ -349,7 +372,8 @@ export function createHomeLoop(content: Loops, loop: Pick<HomeLoop, 'id' | 'home
  * home or end (`trueHomeLoop`). A patch that names its end as the new home and its home as the new end turns it
  * round: the two lists change places, each in its order, so that the ring passes the same shapes at the same places,
  * and the half of the ring that was hidden stays hidden. A patch that says which trip is hidden names it as the
- * patched loop has it.
+ * patched loop has it. The two texts change places with the lists, so that each stays on its stretch of the ring;
+ * a text that the patch gives is laid on the trip of the patched loop.
  */
 export function patchedHomeLoop(content: Loops, id: ID, patch: HomeLoopPatch): HomeLoop | null {
   const was = homeLoopsOf(content).find((loop) => loop.id === id)
@@ -360,8 +384,9 @@ export function patchedHomeLoop(content: Loops, id: ID, patch: HomeLoopPatch): H
   if (color === null || whyNoHomeLoop(content, home, end, id) !== null) return null
   const turned = home === was.end && end === was.home
   const hidden = hiddenAfter(was, patch.hidden, turned)
-  if (home === was.home && end === was.end && color === was.color && hidden === was.hidden) return was
-  return trueHomeLoop(content.nodes, withMembers({ id, home, end, color, ...(hidden === undefined ? {} : { hidden }) }, (turned ? was.back : was.out) ?? [], (turned ? was.out : was.back) ?? []))
+  const said = labelsKept(patch.outLabel === undefined ? (turned ? was.backLabel : was.outLabel) : patch.outLabel, patch.backLabel === undefined ? (turned ? was.outLabel : was.backLabel) : patch.backLabel)
+  if (home === was.home && end === was.end && color === was.color && hidden === was.hidden && said.outLabel === was.outLabel && said.backLabel === was.backLabel) return was
+  return trueHomeLoop(content.nodes, withMembers({ id, home, end, color, ...said, ...(hidden === undefined ? {} : { hidden }) }, (turned ? was.back : was.out) ?? [], (turned ? was.out : was.back) ?? []))
 }
 
 /** The trip that a patched loop hides: the one that the patch names, else the half of the ring that was hidden, which is the other trip of a loop turned round. */

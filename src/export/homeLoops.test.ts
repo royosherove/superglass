@@ -1,13 +1,20 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { createEdge, createNode } from '../model/defaults'
-import { dropHomeLoops, homeLoopsOf, putHomeLoop } from '../model/homeLoop'
+import { layoutHomeLoops } from '../geometry/homeLoopLayout'
+import { drawingOf } from '../geometry/testing/homeLoops'
+import { dropHomeLoops, homeLoopsOf, patchedHomeLoop, putHomeLoop } from '../model/homeLoop'
+import { connectorTextSize } from '../model/textSize'
 import type { ArchDocument } from '../model/types'
 import { thumbnailMarkup } from '../samples/browser/thumbnail'
 import { homeLoops, kitchen, nestedHomeLoops, tiny } from '../samples/testing'
+import { homeLoopLabelPlace } from '../scene/homeLoops/labelPlace'
+import { loopForLabel } from '../scene/homeLoops/labelsDrawn'
+import { loopsToDraw } from '../scene/homeLoops/sheaves'
 import { buildFlatDiagram } from './flat/build'
 import type { FlatOptions } from './flat/build'
 import { headSize } from './flat/connectors'
+import { homeLoopBox } from './flat/homeLoops'
 import type { FlatHomeLoop } from './flat/types'
 import { renderSvg } from './svg'
 import { paintedInPdf, slideObjects } from './testing/filesRead'
@@ -219,5 +226,114 @@ describe('a loop in the deck', () => {
   it('is not in the deck of a drawing without loops', async () => {
     expect(ofLoops(await slideObjects(withoutLoops(homeLoops())))).toEqual([])
     expect(ofLoops(await slideObjects(kitchen()))).toEqual([])
+  })
+})
+
+describe('the two texts of a loop in a saved file', () => {
+  /** The example whose loop from Home to East says a text on each trip: the first holds the marks of markup. */
+  const saying = (): ArchDocument => {
+    const doc = homeLoops()
+    putHomeLoop(doc, patchedHomeLoop(doc, 'h_east', { outLabel: 'asks <b>&', backLabel: 'answers' })!)
+    return doc
+  }
+
+  it('the flat loop has a label for each text where the 2D view puts a plate of its size, before the arrowhead of its trip, at the size of the text on a line, in the colour of the loop, on a plate that its box takes in', () => {
+    const doc = saying()
+    const [east, ...others] = flatLoops(doc)
+    const onStage = loopForLabel(loopsToDraw(doc, layoutHomeLoops(doc), 1).find((loop) => loop.id === 'h_east')!)
+    const [out, back] = (['out', 'back'] as const).map((trip, at) => {
+      const { width, height, plate } = east.labels![at]
+      return homeLoopLabelPlace(onStage, trip, { halfWidth: width / 2 + plate!.padX, halfHeight: height / 2 + plate!.padY })
+    })
+    // The way out runs east along the north half and the way back west along the south half: each text stands before the middle of its trip.
+    expect(out.x).toBeLessThan(homeLoopLabelPlace(onStage, 'out').x)
+    expect(back.x).toBeGreaterThan(homeLoopLabelPlace(onStage, 'back').x)
+    const said = { fontSize: connectorTextSize(undefined, doc.settings), color: east.color, align: 'middle', valign: 'middle' }
+    expect(east.labels?.map(({ text, x, y, fontSize, color, align, valign }) => ({ text, x, y, fontSize, color, align, valign }))).toEqual([
+      { text: 'asks <b>&', x: out.x, y: out.z, ...said },
+      { text: 'answers', x: back.x, y: back.z, ...said },
+    ])
+    const box = homeLoopBox(east)
+    for (const { x, y, width, height, plate } of east.labels ?? []) {
+      expect(plate).toBeDefined()
+      expect([box.minX <= x - width / 2 - plate!.padX, box.maxX >= x + width / 2 + plate!.padX, box.minY <= y - height / 2 - plate!.padY, box.maxY >= y + height / 2 + plate!.padY]).toEqual([true, true, true, true])
+    }
+    expect(others.some((loop) => 'labels' in loop)).toBe(false)
+  })
+
+  it('a loop that says no text is the flat loop that it was, with no key for one; a text of a hidden trip is left out', () => {
+    expect(flatLoops(homeLoops()).some((loop) => 'labels' in loop)).toBe(false)
+    const doc = saying()
+    putHomeLoop(doc, patchedHomeLoop(doc, 'h_east', { hidden: 'out' })!)
+    expect(flatLoops(doc)[0].labels?.map((label) => label.text)).toEqual(['answers'])
+    putHomeLoop(doc, patchedHomeLoop(doc, 'h_east', { hidden: 'none', outLabel: null, backLabel: null })!)
+    expect(flatLoops(doc)).toEqual(flatLoops(homeLoops()))
+  })
+
+  it('the SVG draws each text after its loop as the label of a connector, a plate and the words with their marks as text; without a text it is the SVG that it was', () => {
+    const labels = [...pageOf(saying()).querySelectorAll('g[data-label-for="h_east"]')]
+    expect(labels.map((group) => group.textContent?.trim())).toEqual(['asks <b>&', 'answers'])
+    expect(labels.every((group) => group.querySelector('rect') !== null && group.querySelector('b') === null)).toBe(true)
+    const doc = saying()
+    putHomeLoop(doc, patchedHomeLoop(doc, 'h_east', { outLabel: null, backLabel: null })!)
+    const plain = homeLoops()
+    plain.id = doc.id
+    expect(renderSvg(doc).svg).toBe(renderSvg(plain).svg)
+  })
+
+  it.each([
+    [
+      'every loop of the example',
+      (): ArchDocument => {
+        const doc = homeLoops()
+        for (const { id } of homeLoopsOf(doc)) putHomeLoop(doc, patchedHomeLoop(doc, id, { outLabel: 'asks the planner', backLabel: 'answers' })!)
+        return doc
+      },
+    ],
+    [
+      'a short loop with a text longer than its trip',
+      (): ArchDocument => {
+        const doc = drawingOf([{ id: 'h', x: 0, z: 0 }, { id: 'e', x: 190, z: 0 }], [['h', 'e']])
+        putHomeLoop(doc, patchedHomeLoop(doc, 'h>e', { outLabel: 'sixty letters of text on the way out of a short loop, here ..', backLabel: 'answers' })!)
+        return doc
+      },
+    ],
+  ] as const)('in the SVG the plate of a text meets no arrowhead of its loop, so that each trip still says which way it runs: %s', (_name, make) => {
+    const doc = make()
+    const page = pageOf(doc)
+    const ids = homeLoopsOf(doc).map((loop) => loop.id)
+    expect(ids.length).toBeGreaterThan(0)
+    for (const id of ids) {
+      const group = loopsIn(page).find((one) => one.getAttribute('data-id') === id)!
+      // The arrowheads are the filled paths of the loop: each the three corners of a triangle.
+      const heads = pathsOf(group)
+        .filter((path) => path.getAttribute('fill') !== 'none')
+        .map((path) => {
+          const [ax, ay, bx, by, cx, cy] = numbersOf(path)
+          return { minX: Math.min(ax, bx, cx), maxX: Math.max(ax, bx, cx), minY: Math.min(ay, by, cy), maxY: Math.max(ay, by, cy) }
+        })
+      expect(heads, id).toHaveLength(2)
+      const plates = [...page.querySelectorAll(`g[data-label-for="${id}"] rect`)].map((rect) => {
+        const [x, y, width, height] = ['x', 'y', 'width', 'height'].map((name) => Number(rect.getAttribute(name)))
+        return { minX: x, maxX: x + width, minY: y, maxY: y + height }
+      })
+      expect(plates, id).toHaveLength(2)
+      for (const plate of plates) {
+        for (const head of heads) expect(plate.minX < head.maxX && plate.maxX > head.minX && plate.minY < head.maxY && plate.maxY > head.minY, `${id}: plate ${JSON.stringify(plate)}, arrowhead ${JSON.stringify(head)}`).toBe(false)
+      }
+    }
+  })
+
+  it('the deck holds each text as words that can be edited, and a deck of loops that say none holds as many objects as before', async () => {
+    const [withTexts, without] = [await slideObjects(saying()), await slideObjects(homeLoops())]
+    const words = withTexts.filter((object) => /asks &lt;b&gt;&amp;|answers/.test(object.xml))
+    expect(words).toHaveLength(2)
+    expect(withTexts).toHaveLength(without.length + 2)
+  })
+
+  it('the PDF paints a plate for each text over what it painted before', async () => {
+    const [withTexts, without] = [await paintedInPdf(saying()), await paintedInPdf(homeLoops())]
+    expect(withTexts.stroked).toBe(without.stroked)
+    expect(withTexts.filled - without.filled).toBeGreaterThanOrEqual(2)
   })
 })

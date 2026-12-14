@@ -419,3 +419,98 @@ export const drawnInSoftware = (page: Page): Promise<boolean> =>
     const info = gl.getExtension('WEBGL_debug_renderer_info')
     return /swiftshader|llvmpipe|software/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)))
   })
+
+/**
+ * The texts that the stage draws on its loops right now: for each, the id of its loop, the trip that says it, its
+ * words, where it stands in the diagram's units and where that is on the page. None where no loop says a text.
+ */
+export const homeLoopLabelsDrawn = (page: Page) =>
+  page.evaluate(() => {
+    type Said = { id: string; trip: 'out' | 'back'; text: string; at: { x: number; y: number; z: number } }
+    type Drawn = { userData: { homeLoopLabel?: Said }; traverse(visit: (one: Drawn) => void): void }
+    const { bridge } = window.__app
+    const camera = bridge.root!.camera
+    camera.updateMatrixWorld()
+    const rect = bridge.root!.gl.domElement.getBoundingClientRect()
+    const texts: (Said & { onPage: { x: number; y: number } })[] = []
+    ;(bridge.root!.scene as unknown as { getObjectByName(name: string): Drawn | undefined }).getObjectByName('home-loops')?.traverse((one) => {
+      const said = one.userData.homeLoopLabel
+      if (!said) return
+      const seen = camera.position.clone().set(said.at.x, said.at.y, said.at.z).project(camera)
+      texts.push({ ...said, onPage: { x: rect.left + ((seen.x + 1) / 2) * rect.width, y: rect.top + ((1 - seen.y) / 2) * rect.height } })
+    })
+    return texts
+  })
+
+/** A box on the page, in its pixels. */
+export interface PageBox {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+/**
+ * What the stage draws of one loop that says which way it runs and what it says: the box on the page of each of
+ * its arrowheads, in the order of its table, from the mesh that draws them as large as it draws them; and the
+ * box on the page of the plate of each of its texts, with its trip, from the plate that is drawn.
+ */
+export const homeLoopHeadsAndPlates = (page: Page, id: string) =>
+  page.evaluate((loopId) => {
+    type Corner = { x: number; y: number; z: number }
+    type Point = Corner & { set(x: number, y: number, z: number): Point; applyMatrix4(matrix: unknown): Point; project(camera: unknown): Point }
+    type Matrix = { clone(): Matrix; fromArray(array: ArrayLike<number>, offset: number): Matrix }
+    type Shaped = { type: string; boundingBox: { min: Corner; max: Corner } | null; computeBoundingBox(): void }
+    type Drawn = {
+      userData: { homeLoopsDrawn?: Map<string, { sheaf: string; firstHead: number; heads: number }>; homeLoopLabel?: { id: string; trip: 'out' | 'back' } }
+      geometry?: Shaped
+      instanceMatrix?: { array: Float32Array }
+      matrixWorld: Matrix
+      updateWorldMatrix(parents: boolean, children: boolean): void
+      traverse(visit: (one: Drawn) => void): void
+      getObjectByName(name: string): Drawn | undefined
+    }
+    const { bridge } = window.__app
+    const camera = bridge.root!.camera
+    camera.updateMatrixWorld()
+    const rect = bridge.root!.gl.domElement.getBoundingClientRect()
+    const point = camera.position.clone() as unknown as Point
+    /** The box on the page of the corners of the box of a geometry, taken through these matrices one after another. */
+    const onPage = (geometry: Shaped, through: Matrix[]) => {
+      if (!geometry.boundingBox) geometry.computeBoundingBox()
+      const { min, max } = geometry.boundingBox!
+      const [across, down]: number[][] = [[], []]
+      for (const x of [min.x, max.x]) {
+        for (const y of [min.y, max.y]) {
+          for (const z of [min.z, max.z]) {
+            point.set(x, y, z)
+            for (const matrix of through) point.applyMatrix4(matrix)
+            point.project(camera)
+            across.push(rect.left + ((point.x + 1) / 2) * rect.width)
+            down.push(rect.top + ((1 - point.y) / 2) * rect.height)
+          }
+        }
+      }
+      return { left: Math.min(...across), right: Math.max(...across), top: Math.min(...down), bottom: Math.max(...down) }
+    }
+    const loops = (bridge.root!.scene as unknown as { getObjectByName(name: string): Drawn | undefined }).getObjectByName('home-loops')
+    const stands = loops?.userData.homeLoopsDrawn?.get(loopId)
+    const heads: { left: number; right: number; top: number; bottom: number }[] = []
+    const mesh = stands && loops?.getObjectByName(`home-loop-heads:${stands.sheaf}`)
+    if (stands && mesh?.geometry && mesh.instanceMatrix) {
+      mesh.updateWorldMatrix(true, false)
+      // An arrowhead is the mesh's one cone through its own matrix, sixteen numbers, and then through the mesh's.
+      for (let head = stands.firstHead; head < stands.firstHead + stands.heads; head++) heads.push(onPage(mesh.geometry, [mesh.matrixWorld.clone().fromArray(mesh.instanceMatrix.array, head * 16), mesh.matrixWorld]))
+    }
+    const plates: { trip: 'out' | 'back'; left: number; right: number; top: number; bottom: number }[] = []
+    loops?.traverse((one) => {
+      const said = one.userData.homeLoopLabel
+      if (!said || said.id !== loopId) return
+      one.traverse((part) => {
+        if (part.geometry?.type !== 'ShapeGeometry') return
+        part.updateWorldMatrix(true, false)
+        plates.push({ trip: said.trip, ...onPage(part.geometry, [part.matrixWorld]) })
+      })
+    })
+    return { heads, plates }
+  }, id)

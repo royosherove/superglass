@@ -4,7 +4,7 @@ import type { ArchDocument, EdgeItem, ID } from '../model/types'
 import { useDoc } from './docStore'
 import { isLayerInert, isNodeShown } from './selectors'
 import { useUI } from './uiStore'
-import type { UIState } from './uiStore'
+import type { EditingTarget, UIState } from './uiStore'
 
 type UIPatch = Partial<ReturnType<typeof useUI.getState>>
 
@@ -40,9 +40,13 @@ function connectorInReach(doc: ArchDocument, edge: EdgeItem): boolean {
  * either view, and not in front of a room, where no mark of the editor is drawn.
  */
 function pickStands(doc: ArchDocument, ui: Pick<UIState, 'pickedHomeLoopId' | 'presenting'>): boolean {
-  if (ui.presenting) return false
-  const picked = homeLoopsOf(doc).find((loop) => loop.id === ui.pickedHomeLoopId)
-  return picked !== undefined && homeLoopResponds(doc, picked, isLayerInert, isNodeShown)
+  return !ui.presenting && loopInReach(doc, ui.pickedHomeLoopId)
+}
+
+/** Whether the open diagram has a loop of this id within the pointer's reach: one that is drawn and takes a press. */
+function loopInReach(doc: ArchDocument, id: ID | null): boolean {
+  const loop = homeLoopsOf(doc).find((one) => one.id === id)
+  return loop !== undefined && homeLoopResponds(doc, loop, isLayerInert, isNodeShown)
 }
 
 /** The key a diagram's layer set-up is remembered under: its id, or '' for the root diagram. */
@@ -132,7 +136,10 @@ export function startStoreSync(): () => void {
     }
     if (ui.hoveredNodeId && !doc.nodes[ui.hoveredNodeId]) patch.hoveredNodeId = null
     if (ui.hoveredEdgeId && !doc.edges[ui.hoveredEdgeId]) patch.hoveredEdgeId = null
-    if (ui.editing) {
+    // The text of a loop is typed while its loop is there and drawn: through every other change of the drawing the field stays.
+    if (ui.editing?.type === 'loop') {
+      if (!loopInReach(doc, ui.editing.id)) patch.editing = null
+    } else if (ui.editing) {
       const edited = ui.editing.type === 'node' ? doc.nodes[ui.editing.id] : doc.edges[ui.editing.id]
       const outOfReach = ui.editing.type === 'node' && !!edited && !!shut?.has(doc.nodes[ui.editing.id].layerId)
       if (!edited || outOfReach) patch.editing = null
@@ -306,9 +313,8 @@ export function startStoreSync(): () => void {
     }
     if (ui.hoveredNodeId && !shown.has(ui.hoveredNodeId)) patch.hoveredNodeId = null
     if (ui.hoveredEdgeId && !edgeShown(ui.hoveredEdgeId)) patch.hoveredEdgeId = null
-    if (ui.editing && !(ui.editing.type === 'node' ? shown.has(ui.editing.id) : edgeShown(ui.editing.id))) {
-      patch.editing = null
-    }
+    const editedShown = (edited: EditingTarget): boolean => (edited.type === 'node' ? shown.has(edited.id) : edited.type === 'edge' ? edgeShown(edited.id) : loopInReach(doc, edited.id))
+    if (ui.editing && !editedShown(ui.editing)) patch.editing = null
     patchUI(patch)
     letGoOfLostPick()
   }

@@ -414,7 +414,7 @@ function connectorSvg(connector: FlatConnector, ctx: Context): string[] {
   return out
 }
 
-/** A loop: one group that holds a path for each stretch of its line and one for each of its arrowheads. */
+/** A loop: one group that holds a path for each stretch of its line and one for each of its arrowheads, and after it each text that it says, as the label of a connector. */
 function homeLoopSvg(loop: FlatHomeLoop, ctx: Context): string[] {
   const { color, width } = loop
   return [
@@ -422,6 +422,7 @@ function homeLoopSvg(loop: FlatHomeLoop, ctx: Context): string[] {
     ...loop.stretches.map((stretch) => `  <path${attrs({ d: toSvgPath(polygon(stretch, false)), fill: 'none', stroke: color, 'stroke-width': width, 'stroke-linejoin': 'round' })}/>`),
     ...loop.heads.map((head) => `  <path${attrs({ d: toSvgPath(homeLoopHeadPath(head, width)), fill: color })}/>`),
     '</g>',
+    ...(loop.labels ?? []).flatMap((label) => connectorLabelSvg(loop, label, ctx)),
   ]
 }
 
@@ -523,7 +524,7 @@ function monoLabelSvg(label: FlatLabel, lines: readonly string[], baseline: (i: 
   })
 }
 
-function connectorLabelSvg(connector: FlatConnector, label: FlatLabel, ctx: Context): string[] {
+function connectorLabelSvg(connector: Pick<FlatConnector, 'id'>, label: FlatLabel, ctx: Context): string[] {
   const layout = layoutLabel(label, ctx)
   const out: string[] = [`<g${attrs({ id: ctx.id('label', label.lines[0] ?? '', 'label'), 'data-label-for': connector.id })}>`]
   if (label.plate) {

@@ -494,7 +494,7 @@ export interface RemoveConnectorOp extends Targeted {
   connector: ConnectorRef
 }
 
-/** The id of a loop, or the two shapes it runs between. A loop has no label. */
+/** The id of a loop, or the two shapes it runs between. A text that a loop says never names it. */
 export type HomeLoopRef = string | { home: ShapeRef; end: ShapeRef }
 
 /** A loop: a thing of its own that runs from its home shape out to its end shape and back. Never a connector. */
@@ -508,6 +508,9 @@ export interface AddHomeLoopOp extends Targeted {
   back?: ShapeRef[]
   /** Left out: the next colour that no loop at the home wears. */
   color?: ColorInput
+  /** What the loop says on its way out and on its way back, each read as the label of a connector. Left out or empty: nothing. */
+  outLabel?: string
+  backLabel?: string
   /** The trip that is not drawn. Left out or "none": both are drawn. */
   hidden?: HomeLoopPatch['hidden']
   id?: string
@@ -523,6 +526,9 @@ export interface UpdateHomeLoopOp extends Targeted {
   /** The shapes that it passes on the trip back, in place of those it passed there. An empty list: none. */
   back?: ShapeRef[]
   color?: ColorInput
+  /** What the loop says on its way out and on its way back from now on; null or an empty text takes that text away. Beside `reverse`: laid on the swapped loop. */
+  outLabel?: string | null
+  backLabel?: string | null
   /** The trip that is not drawn from now on; "none" draws both again. Beside `reverse`: the trip as the swapped loop has it. */
   hidden?: HomeLoopPatch['hidden']
   /** Swaps home with end and `out` with `back`. Not together with any of the four. */
@@ -3373,6 +3379,23 @@ function hiddenSent(c: Context, f: Fields): HomeLoopPatch['hidden'] {
   return HIDDEN_WORDS.find((word) => word === sent) ?? c.fail(noHiddenTrip(show(sent)))
 }
 
+/** The field of an operation that holds the text of each trip of a loop. */
+const LOOP_LABEL_FIELDS = { out: 'outLabel', back: 'backLabel' } as const
+
+/**
+ * The texts that an operation sent for the two trips of a loop, each read as the label of a connector, as a patch
+ * of the loop: no key for a trip that it sent none for. `clears`: null takes the text of that trip away.
+ */
+function loopLabelsSent(f: Fields, clears: boolean): Pick<HomeLoopPatch, 'outLabel' | 'backLabel'> {
+  const sent: Pick<HomeLoopPatch, 'outLabel' | 'backLabel'> = {}
+  for (const trip of TRIPS) {
+    const field = LOOP_LABEL_FIELDS[trip]
+    const text = clears && f.isNull(field) ? null : f.text(field, { max: LABEL_MAX, kept: 'label' })
+    if (text !== undefined) sent[field] = text
+  }
+  return sent
+}
+
 /**
  * The loop `bare`, which passes no shape between its two ends, with the shapes of the two lists on its two trips,
  * each list in its order. Too many are refused by their count, before one of them is looked up. Then each entry
@@ -3409,10 +3432,11 @@ const addLoop: Handler = (c, f, scope) => {
   const end = resolveShape(c, scope, endSent, 'end')
   const color = f.color('color', { names: LINE_COLORS })
   const hidden = hiddenSent(c, f)
+  const said = loopLabelsSent(f, false)
   const id = idFor(c, f, 'h')
   f.finish()
   // The model decides, and answers no loop without a reason: it is asked why only then.
-  const bare = createHomeLoop(scope.content, { id, home: home.id, end: end.id, color, hidden }, c.doc, c.loopCounts)
+  const bare = createHomeLoop(scope.content, { id, home: home.id, end: end.id, color, hidden, ...said }, c.doc, c.loopCounts)
   if (!bare) return c.fail(homeLoopRefused(whyNoHomeLoop(scope.content, home.id, end.id, undefined, c.doc, c.loopCounts), loopShapes(home, end)))
   const loop = homeLoopThrough(c, scope, bare, lists)
   putHomeLoop(scope.content, loop, c.loopCounts)
@@ -3428,10 +3452,12 @@ const updateLoop: Handler = (c, f, scope) => {
   const reverse = f.boolean('reverse') === true
   const color = f.color('color', { names: LINE_COLORS })
   const hidden = hiddenSent(c, f)
+  const said = loopLabelsSent(f, true)
+  const texts = TRIPS.filter((trip) => said[LOOP_LABEL_FIELDS[trip]] !== undefined)
   f.finish()
   const moves = newHome !== undefined || newEnd !== undefined || sent.out !== undefined || sent.back !== undefined
   if (reverse && moves) c.fail(REVERSE_BESIDE_AN_END)
-  if (!reverse && !moves && color === undefined && hidden === undefined) c.fail(NOTHING_TO_CHANGE)
+  if (!reverse && !moves && color === undefined && hidden === undefined && texts.length === 0) c.fail(NOTHING_TO_CHANGE)
   const { nodes } = scope.content
   const home = reverse ? nodes[was.end] : newHome === undefined ? nodes[was.home] : resolveShape(c, scope, newHome, 'home')
   const end = reverse ? nodes[was.home] : newEnd === undefined ? nodes[was.end] : resolveShape(c, scope, newEnd, 'end')
@@ -3440,7 +3466,7 @@ const updateLoop: Handler = (c, f, scope) => {
     if (was[trip]?.includes(home.id)) c.fail(stillPassed('home', nameShape(home), trip))
     if (was[trip]?.includes(end.id)) c.fail(stillPassed('end', nameShape(end), trip))
   }
-  const moved = patchedHomeLoop(scope.content, was.id, { home: home.id, end: end.id, ...(color === undefined ? {} : { color }), ...(hidden === undefined ? {} : { hidden }) })
+  const moved = patchedHomeLoop(scope.content, was.id, { home: home.id, end: end.id, ...(color === undefined ? {} : { color }), ...(hidden === undefined ? {} : { hidden }), ...said })
   if (!moved) return c.fail(homeLoopRefused(whyNoHomeLoop(scope.content, home.id, end.id, was.id), loopShapes(home, end)))
   // The model leaves out in silence a shape that became the new home or end. Here every shape is laid again and
   // judged, so that it is refused by name. A loop that is turned round keeps its ring: its lists change places, as the model has it.
@@ -3449,7 +3475,7 @@ const updateLoop: Handler = (c, f, scope) => {
   const bare = [...(moved.out ?? []), ...(moved.back ?? [])].reduce((loop, shape) => withoutMember(loop, shape), moved)
   const loop = homeLoopThrough(c, scope, bare, { out: sent.out ?? kept.out, back: sent.back ?? kept.back })
   putHomeLoop(scope.content, loop)
-  return { op: 'updateLoop', id: loop.id, say: homeLoopUpdated(loop, reverse || moves ? saidIn(scope) : undefined, color, hidden !== undefined) }
+  return { op: 'updateLoop', id: loop.id, say: homeLoopUpdated(loop, reverse || moves ? saidIn(scope) : undefined, color, hidden !== undefined, texts) }
 }
 
 /** What a batch says of a shape that it took out of the shapes that a loop passes, where the loop stays: the shape by the name it has, or had before the batch. */

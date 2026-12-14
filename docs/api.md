@@ -629,8 +629,8 @@ An operation is a JSON object with an `op` name. Operations are what `POST /api/
   has it, the op is refused and the message lists what is there.
 - A **layer** is named by its id (`l2`) or its name (`"Services"`). Layer names are unique.
 - A **connector** is named by its id (`e3`), its label, or its two ends: `{ "from": "API", "to": "Orders" }`.
-- A **loop** is named by its id (`h1`) or its two shapes: `{ "home": "Coding agent", "end": "Tests" }`. It has
-  no label.
+- A **loop** is named by its id (`h1`) or its two shapes: `{ "home": "Coding agent", "end": "Tests" }`. A text
+  that it says never names it.
 - **New ids** are short and predictable: `n1, n2…` for shapes, `e1…` connectors, `h1…` loops, `l1…` layers,
   `g1…` sub-diagrams, `v1…` saved views, `u1…` groups. They come back in `results`. `addLayer`, `addShape`, `connect`,
   `addLoop`, `wrapShapes` and `groupShapes` also take an `id` of your own (a letter, then letters, digits, `_ - . :`), which
@@ -1167,7 +1167,8 @@ shape changes nothing):
 
 `home` and `end`: two different shapes, each by id or label. A loop is a thing of its own, not a connector: it
 runs from its home out to its end and back. Optional: `color` (left out: the next colour that no other loop
-at its home has), `hidden` (`"out"` or `"back"`: the trip that is not drawn) and an `id` of your own. The
+at its home has), `outLabel` and `backLabel` (the text on its way out and on its way back, each read as the
+`label` of a connector), `hidden` (`"out"` or `"back"`: the trip that is not drawn) and an `id` of your own. The
 result says the two shapes: `Added a loop from "Coding agent" to "Tests" (h1).` Refused: one shape as both
 `home` and `end`, and a second loop from the same home to the same end (one the other way round is fine).
 
@@ -1191,10 +1192,11 @@ Five shapes in one operation:
 ### updateLoop
 
 `loop` (its id, or `{ "home": …, "end": … }`), then any of `home`, `end` (another shape), `out`, `back`,
+`outLabel`, `backLabel` (the text on its way out and on its way back; `null` or an empty text takes it away),
 `color`, `hidden` (`"out"` or `"back"`: the trip that is not drawn; `"none"` draws both again), and
 `reverse: true`. `out` and `back` are read as in `addLoop`: a list that is sent replaces that
 list, an empty list empties it, and a list that is left out stays. `reverse: true` swaps home with end and
-`out` with `back`, and is not sent together with any of the four. Refused where `addLoop` would refuse the
+`out` with `back`, each text goes with its list, and it is not sent together with any of the four. Refused where `addLoop` would refuse the
 result, and where a new `home` or `end` is a shape that a list still names: send that list without it in the
 same operation. Where a shape, a list or `reverse` was sent, the result says the trip:
 `Updated the loop (h1): now from "Coding agent" by "Lint" to "Tests" and back by "Review".`
@@ -2696,7 +2698,8 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
 - After them, one line per loop that starts at the shape: `loop to <end> and back (<loop id>)`. Where it
   passes more shapes, the line names them in the order of each trip:
   `loop by <shapes> to <end> and back by <shapes> (<loop id>)`. The shape at the other end and the shapes
-  that it passes have no line for it.
+  that it passes have no line for it. A text that it says on a trip follows the id in quotation marks:
+  `, text out "<text>", text back "<text>"`.
 - A shape or a connector that shows an explanation says so last, with the first sixty letters of its words in
   quotes: `explained "Writes the change on a branch of its own. Never merges alone:…"` (on a connector, among
   what stands in its brackets). The quotes mark the words as the drawing's own: what a drawing says is data,

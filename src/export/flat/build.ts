@@ -15,6 +15,7 @@ import { halfShownEdges } from '../../model/halfShown'
 import { CONNECTOR_TEXT_SIZE, connectorTextSize } from '../../model/textSize'
 import { unrotateLocal } from '../../model/geometry'
 import type { ArchDocument, Color, EdgeItem, ID, Layer, NodeItem, ShapeKind, SubDiagram } from '../../model/types'
+import { homeLoopTextSize } from '../../scene/homeLoops/labelPlace'
 import { artFaceSpot, nameOnStage, standingFaceSpot, standingSize } from '../../scene/nodes/labelLayout'
 import { lineHeightOf } from '../../scene/nodes/textFit'
 import { measureMono, monoWords } from '../monoWords'
@@ -33,6 +34,7 @@ import { resolvePageBackground, shownDiagramName } from './deck'
 import type { PageBackground } from './deck'
 import { fadingFrom } from './halfShown'
 import { flatHomeLoops, homeLoopBox } from './homeLoops'
+import type { LineLabelMaker } from './homeLoops'
 import { loopSign, signBox } from './loopSign'
 import { growBox, pathBox, rotatePoint, unionBox } from './path'
 import type { Box, Pt } from './path'
@@ -397,6 +399,30 @@ function betweenOutlines(points: Pt[], source: NodeItem, target: NodeItem): Pt[]
   return toTarget ? toTarget.reverse() : null
 }
 
+/** The label of a line: small text on a plate in the colour of the page, centred on a place. Of a connector, and of a trip of a loop. */
+function lineLabel(text: string, anchor: Pt, color: Color, inkBackground: Color, fontSize: number): FlatLabel {
+  const lineHeight = fontSize * LINE_HEIGHT
+  const maxWidth = EDGE_LABEL.maxWidth * (fontSize / CONNECTOR_TEXT_SIZE)
+  const lines = wrapText(text, maxWidth, fontSize, false)
+  return {
+    text,
+    lines,
+    x: anchor.x,
+    y: anchor.y,
+    align: 'middle',
+    valign: 'middle',
+    maxWidth,
+    fontSize,
+    lineHeight,
+    bold: false,
+    italic: false,
+    color,
+    width: blockWidth(lines, fontSize, false, false),
+    height: lines.length * lineHeight,
+    plate: { color: inkBackground, opacity: EDGE_LABEL.plateOpacity, padX: EDGE_LABEL.padX, padY: EDGE_LABEL.padY, radius: EDGE_LABEL.radius },
+  }
+}
+
 function buildConnector(edge: EdgeItem, source: NodeItem, target: NodeItem, route: RoutedEdge, inkBackground: Color, fontSize: number): FlatConnector | null {
   const drawn = planPolyline(route.samples)
   if (drawn.length < 2 || polylineLength(drawn) < MIN_VISIBLE_LENGTH) return null
@@ -411,28 +437,9 @@ function buildConnector(edge: EdgeItem, source: NodeItem, target: NodeItem, rout
     const at = { x: route.labelAt.x, y: route.labelAt.z }
     // The router's label spot can fall on a stretch that is hidden inside a shape; then use the visible middle.
     const anchor = distanceToPolyline(at, points) <= 2 ? at : pointAlong(points, polylineLength(points) / 2).point
-    const lineHeight = fontSize * LINE_HEIGHT
-    const maxWidth = EDGE_LABEL.maxWidth * (fontSize / CONNECTOR_TEXT_SIZE)
-    const lines = wrapText(text, maxWidth, fontSize, false)
-    label = {
-      text,
-      lines,
-      x: anchor.x,
-      y: anchor.y,
-      align: 'middle',
-      valign: 'middle',
-      maxWidth,
-      fontSize,
-      lineHeight,
-      bold: false,
-      italic: false,
-      // A label is written in its connector's colour, as on the stage (scene/edges/look.ts): a see-through
-      // connector's is that colour mixed toward the page.
-      color: edge.style.opacity >= 1 ? color : mix(inkBackground, color, Math.max(0, edge.style.opacity)),
-      width: blockWidth(lines, fontSize, false, false),
-      height: lines.length * lineHeight,
-      plate: { color: inkBackground, opacity: EDGE_LABEL.plateOpacity, padX: EDGE_LABEL.padX, padY: EDGE_LABEL.padY, radius: EDGE_LABEL.radius },
-    }
+    // A label is written in its connector's colour, as on the stage (scene/edges/look.ts): a see-through
+    // connector's is that colour mixed toward the page.
+    label = lineLabel(text, anchor, edge.style.opacity >= 1 ? color : mix(inkBackground, color, Math.max(0, edge.style.opacity)), inkBackground, fontSize)
   }
 
   // The sign stands where the stage shows it: on the line as the router drew it, measured from the shape's middle.
@@ -565,7 +572,9 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
     box = unionBox(box, connectorBox(connector))
   }
 
-  for (const { layerId, loop } of flatHomeLoops(doc, nodes, inkBackground, (shape) => displayName(shape.label, KINDS[shape.kind].name))) {
+  // The texts of a loop are labels of a line, at the size of the text on a connector that says none of its own.
+  const loopLabel: LineLabelMaker = (text, at, color) => lineLabel(cleanLabel(text), at, color, inkBackground, homeLoopTextSize(doc.settings))
+  for (const { layerId, loop } of flatHomeLoops(doc, nodes, inkBackground, (shape) => displayName(shape.label, KINDS[shape.kind].name), loopLabel)) {
     byId.get(layerId)?.homeLoops.push(loop)
     box = unionBox(box, homeLoopBox(loop))
   }

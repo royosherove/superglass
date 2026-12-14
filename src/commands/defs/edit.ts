@@ -25,6 +25,7 @@ import { directionVector } from '../screenAxes'
 import type { ScreenDirection } from '../screenAxes'
 import { settleSolo } from '../solo'
 import { takeOut } from '../takeOut'
+import { editLoopText } from './homeLoop'
 
 const DIRECTIONS: Array<{ id: ScreenDirection; key: string }> = [
   { id: 'left', key: 'ArrowLeft' },
@@ -184,13 +185,14 @@ export function passOverRepeatsOfEnter(): void {
   window.addEventListener('keyup', hear, true)
 }
 
-/** "Rename": the name of the one selected shape, or the label of the one selected connector, opens in place. */
+/** "Rename": the name of the one selected shape, the label of the one selected connector, or the text on the way out of the picked loop opens in place. */
 function editText(): void {
   const ui = useUI.getState()
   const { nodeIds, edgeIds } = ui.selection
   if (nodeIds.length === 1 && edgeIds.length === 0) ui.setEditing({ type: 'node', id: nodeIds[0] })
   else if (edgeIds.length === 1 && nodeIds.length === 0) ui.setEditing({ type: 'edge', id: edgeIds[0] })
-  else return
+  // Nothing is selected while a loop is picked: its text on the way out opens.
+  else if (nodeIds.length + edgeIds.length > 0 || !editLoopText('out')) return
   passOverRepeatsOfEnter()
 }
 
@@ -202,7 +204,7 @@ function selectedOutOfHand(): number {
 }
 
 function canEditText(): boolean {
-  return selectedOutOfHand() === 1
+  return selectedOutOfHand() === 1 || (!isArmed() && useUI.getState().pickedHomeLoopId !== null)
 }
 
 function severalSelected(): boolean {

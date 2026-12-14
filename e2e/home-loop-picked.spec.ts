@@ -75,13 +75,17 @@ test('click a loop, Backspace removes it and keeps its shapes, undo brings it ba
     await viewAtRest(page)
   })
 
-  await test.step('two clicks on the line drop no box there', async () => {
+  await test.step('two clicks on the line drop no box there: they open the text of that half, and Escape closes the field before it lets the loop go', async () => {
     await drawn(page, 3)
     await picked(page, null)
     const at = await onLine(page, 'h_east')
     await page.mouse.dblclick(at.x, at.y)
     await picked(page, 'h_east')
     expect(await nodeCount(page)).toBe(4)
+    await expect(page.getByTestId('label-editor')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('label-editor')).toBeHidden()
+    await picked(page, 'h_east')
     await page.keyboard.press('Escape')
     await picked(page, null)
   })

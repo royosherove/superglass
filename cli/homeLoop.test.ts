@@ -123,7 +123,7 @@ describe('a loop, on the command line', () => {
   it('apply --help lists the three operations with their fields', async () => {
     const help = (await superglass(['apply', '--help'])).out
     expect(help).toContain('addLoop: add a loop: a thing of its own that runs from one shape (its home) out to another (its end) and back; it is not a connector.')
-    expect(help).toContain('loop! (id or {home, end}), home, end (another shape), out, back (a list replaces that list, an empty one empties it), color, hidden: "out", "back" or "none" (the trip that is not drawn; "none" draws both again), reverse: true (swaps home with end and out with back; not together with any of the four)')
+    expect(help).toContain('loop! (id or {home, end}), home, end (another shape), out, back (a list replaces that list, an empty one empties it), color, outLabel, backLabel (the text on the way out and on the way back; null takes it away), hidden: "out", "back" or "none" (the trip that is not drawn; "none" draws both again), reverse: true (swaps home with end and out with back; not together with any of the four)')
     expect(help).toContain('removeLoop: remove a loop.')
   })
 })

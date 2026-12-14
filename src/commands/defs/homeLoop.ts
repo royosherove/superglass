@@ -9,7 +9,7 @@ import { useUI } from '../../store/uiStore'
 import { homeLoopRefusalSays } from '../../ui/chrome/hints'
 import { currentDoc, keyHint, reachableNodes, toast } from '../context'
 import type { CommandDef } from '../meta'
-import { HIDE_KEYWORDS, HIDE_TITLE, HINT_ONE, HINT_TWO, KEYWORDS, NO_END, OTHER_IS_HIDDEN, PICK_LOOP_FIRST, SELECT_FIRST, stopPresentingFirst, TITLE } from './homeLoopWords'
+import { HIDE_KEYWORDS, HIDE_TITLE, HINT_ONE, HINT_TWO, KEYWORDS, NO_END, OTHER_IS_HIDDEN, PICK_LOOP_FIRST, SELECT_FIRST, stopPresentingFirst, TEXT_KEYWORDS, TEXT_TITLE, TITLE } from './homeLoopWords'
 import type { LoopPart } from './homeLoopWords'
 
 /**
@@ -137,6 +137,32 @@ const hideCommand = (part: LoopPart): CommandDef => ({
   meta: { unavailable: () => whyNotHide(part) ?? undefined },
 })
 
+/** The two commands that open the text of a trip of the picked loop, by the trip. */
+export const LOOP_TEXT: Record<HomeLoopTrip, string> = { out: 'edit.homeLoop.textOut', back: 'edit.homeLoop.textBack' }
+
+/** Why the text of a trip of the picked loop cannot be typed now, as a person reads it; null while it can. */
+function whyNotText(): string | null {
+  if (useUI.getState().presenting) return stopPresentingFirst(keyHint('factory.present.end'))
+  return pickedLoop() ? null : PICK_LOOP_FIRST
+}
+
+/** Opens the field that types the text of this trip of the picked loop, at the place of that text; false with no loop picked. */
+export function editLoopText(trip: HomeLoopTrip): boolean {
+  const loop = pickedLoop()
+  if (loop) useUI.getState().setEditing({ type: 'loop', id: loop.id, trip })
+  return loop !== undefined
+}
+
+const textCommand = (trip: HomeLoopTrip): CommandDef => ({
+  id: LOOP_TEXT[trip],
+  title: TEXT_TITLE[trip],
+  group: 'Edit',
+  keywords: TEXT_KEYWORDS,
+  enabled: () => whyNotText() === null,
+  run: () => void editLoopText(trip),
+  meta: { unavailable: () => whyNotText() ?? undefined },
+})
+
 /** The commands of a loop, for the app's list (`commandDefs`). */
 export function homeLoopCommands(): CommandDef[] {
   return [
@@ -155,5 +181,7 @@ export function homeLoopCommands(): CommandDef[] {
     },
     hideCommand('arch'),
     hideCommand('shadow'),
+    textCommand('out'),
+    textCommand('back'),
   ]
 }

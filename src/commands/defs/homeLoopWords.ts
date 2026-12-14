@@ -1,3 +1,4 @@
+import type { HomeLoopTrip } from '../../model/homeLoop'
 import type { Barred } from '../../ui/connectTo/words'
 
 /**
@@ -56,3 +57,11 @@ export const OTHER_IS_HIDDEN: Record<LoopPart, string> = {
   arch: 'The shadow is hidden: a loop shows at least one of the two.',
   shadow: 'The arch is hidden: a loop shows at least one of the two.',
 }
+
+/**
+ * The two texts of a picked loop: one command for each trip, which opens the field that types its text on that
+ * trip. And what that field is called for whoever cannot see it.
+ */
+export const TEXT_TITLE: Record<HomeLoopTrip, string> = { out: 'Loop: text on the way out', back: 'Loop: text on the way back' }
+export const TEXT_KEYWORDS = 'label words write type say arch shadow'
+export const TEXT_FIELD: Record<HomeLoopTrip, string> = { out: 'Loop text, way out', back: 'Loop text, way back' }

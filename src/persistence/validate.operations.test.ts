@@ -56,7 +56,7 @@ const DRAWING: ArchDocument = applyOps(createDocument('Plain'), [
   { op: 'addShape', id: 'f', label: 'F' },
   { op: 'addShape', id: 'g', label: 'G', parts: FIGURE },
   { op: 'connect', id: 'ab', from: 'a', to: 'b' },
-  { op: 'addLoop', id: 'hab', home: 'a', end: 'b' },
+  { op: 'addLoop', id: 'hab', home: 'a', end: 'b', outLabel: 'asks', backLabel: 'answers' },
   { op: 'wrapShapes', shapes: ['e', 'f'], label: 'E and F' },
   { op: 'createSubDiagram', shape: 'c', name: 'Inside C' },
   { op: 'saveView', name: 'Front door' },
@@ -93,8 +93,8 @@ const EXAMPLES: Record<OpName, Sent[]> = {
   connect: [{ from: 'b', to: 'a', phase: 'Scale' }, { id: 'ba', from: 'b', to: 'a', label: 'back', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
   updateConnector: [{ connector: 'ab', until: 'Scale' }, { connector: 'ab', label: 'on', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
   removeConnector: [{ connector: 'ab' }],
-  addLoop: [{ id: 'hba', home: 'b', end: 'a', color: '#cc79a7' }, { id: 'hbga', home: 'b', end: 'a', out: ['g'], back: [] }],
-  updateLoop: [{ loop: 'hab', color: '#cc79a7' }, { loop: { home: 'a', end: 'b' }, reverse: true }, { loop: 'hab', out: [], back: ['g'] }],
+  addLoop: [{ id: 'hba', home: 'b', end: 'a', color: '#cc79a7', outLabel: 'out', backLabel: 'back' }, { id: 'hbga', home: 'b', end: 'a', out: ['g'], back: [] }],
+  updateLoop: [{ loop: 'hab', color: '#cc79a7', outLabel: 'on', backLabel: null }, { loop: { home: 'a', end: 'b' }, reverse: true }, { loop: 'hab', out: [], back: ['g'] }],
   removeLoop: [{ loop: 'hab' }, { loop: { home: 'a', end: 'b' } }],
   setSettings: [{ showGrid: true, sim: {} }],
   rename: [{ name: 'Renamed' }],
@@ -162,6 +162,8 @@ const ONE_LINE: Readonly<Record<string, string>> = {
 /** Every text field that an operation keeps, as the walk finds them: each is kept as the drawing's file keeps it. */
 const KEPT: readonly string[] = [
   'addLayer name',
+  'addLoop backLabel',
+  'addLoop outLabel',
   'addShape explanation',
   'addShape factory.facts.model',
   'addShape label',
@@ -214,6 +216,8 @@ const KEPT: readonly string[] = [
   'updateConnector explanation',
   'updateConnector label',
   'updateLayer name',
+  'updateLoop backLabel',
+  'updateLoop outLabel',
   'updateShape explanation',
   'updateShape factory.facts.model',
   'updateShape label',
@@ -226,7 +230,7 @@ const KEPT: readonly string[] = [
  * The walk's figures. A field is a place where the marked text was laid: a field that an operation looked at, a
  * text that an example sends, or the names of a map inside an example; the place in a list is left out.
  */
-const FIGURES = { found: 830, refused: 765, nothingKept: 6, kept: KEPT.length }
+const FIGURES = { found: 834, refused: 765, nothingKept: 6, kept: KEPT.length }
 
 const peeked = vi.spyOn(Fields.prototype, 'peek')
 const asked = vi.spyOn(Fields.prototype, 'wrote')

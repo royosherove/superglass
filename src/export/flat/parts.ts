@@ -214,7 +214,8 @@ function connectorInPart(connector: FlatConnector, frame: Box, drawn: ReadonlySe
 
 /**
  * The loop as it is drawn in a part, as a connector is: every stretch of its line that lies in the part's frame,
- * and an arrowhead only where the whole of it lies in the frame. Nothing of a loop that does not run through the part.
+ * an arrowhead only where the whole of it lies in the frame, and a text where its place does. Nothing of a loop
+ * that does not run through the part.
  */
 function homeLoopInPart(loop: FlatHomeLoop, frame: Box): FlatHomeLoop[] {
   const stretches = loop.stretches.flatMap((stretch) =>
@@ -223,7 +224,10 @@ function homeLoopInPart(loop: FlatHomeLoop, frame: Box): FlatHomeLoop[] {
       .map((piece) => piece.points),
   )
   if (stretches.length === 0) return []
-  return [{ ...loop, stretches, heads: loop.heads.filter((head) => within(pathBox(homeLoopHeadPath(head, loop.width)) as Box, frame)) }]
+  const heads = loop.heads.filter((head) => within(pathBox(homeLoopHeadPath(head, loop.width)) as Box, frame))
+  // A text goes with the part that holds its place.
+  const labels = loop.labels?.filter(({ x, y }) => within({ minX: x, minY: y, maxX: x, maxY: y }, frame))
+  return [{ ...loop, stretches, heads, ...(labels && { labels }) }]
 }
 
 /**

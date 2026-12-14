@@ -7,10 +7,10 @@ import type { ID, Vec3 } from '../../model/types'
 import { refreshHoverSoon } from '../handles/hover'
 import { interaction } from '../interaction'
 import { boundingRadius, hitPath, hitPlate, rayGap } from './hitTest'
-import type { PickPlate, PickRay } from './hitTest'
+import type { PickRay } from './hitTest'
 import { createPickArena } from './pickArena'
 import type { Candidate, Contender } from './pickArena'
-import { pixelGrowth, worldPerPixel } from './screen'
+import { pixelGrowth, plateFor, worldPerPixel } from './screen'
 
 /** How close the pointer must come to a connector to be on it: this many screen pixels either side of the line. */
 export const PICK_PX = 7
@@ -79,14 +79,6 @@ export interface EdgeHitProps {
    * asked to look again where the pointer rests whenever one does.
    */
   second?: boolean
-}
-
-function plateFor(plate: HitPlate, camera: Camera): PickPlate {
-  if (plate.flat) {
-    return { ...plate, right: { x: 1, y: 0, z: 0 }, up: { x: 0, y: 0, z: -1 } }
-  }
-  const e = camera.matrixWorld.elements
-  return { ...plate, right: { x: e[0], y: e[1], z: e[2] }, up: { x: e[4], y: e[5], z: e[6] } }
 }
 
 /**

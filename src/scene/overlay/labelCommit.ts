@@ -1,5 +1,6 @@
 import { inFactory } from '../../commands/interface'
 import { KINDS } from '../../model/defaults'
+import { homeLoopLabel, homeLoopLabelPatch, homeLoopsOf, patchedHomeLoop, putHomeLoop } from '../../model/homeLoop'
 import { isNodeEditable } from '../../model/layers'
 import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -19,12 +20,21 @@ export function cleanLabel(text: string): string {
 /** The text an inline edit starts from, or null when the item no longer exists. */
 export function currentLabel(target: EditingTarget): string | null {
   const { doc } = useDoc.getState()
+  if (target.type === 'loop') {
+    const loop = homeLoopsOf(doc).find((one) => one.id === target.id)
+    return loop ? (homeLoopLabel(loop, target.trip) ?? '') : null
+  }
   const item = target.type === 'node' ? doc.nodes[target.id] : doc.edges[target.id]
   return item ? item.label : null
 }
 
 /** Writes a label without an undo step. */
 function setLabelQuietly(target: EditingTarget, label: string): void {
+  if (target.type === 'loop') {
+    const loop = patchedHomeLoop(useDoc.getState().doc, target.id, homeLoopLabelPatch(target.trip, label))
+    if (loop) useDoc.getState().apply((d) => putHomeLoop(d, loop), { history: false })
+    return
+  }
   useDoc.getState().apply(
     (d) => {
       const item = target.type === 'node' ? d.nodes[target.id] : d.edges[target.id]
@@ -101,7 +111,8 @@ export interface CommitOptions {
  * (opening the editor and leaving it must not litter the undo history). The first name of a shape that was
  * only just made is no step of its own: it goes into the step that made the shape (`goesWithItsMaking`).
  *
- * A free-text shape is nothing but its text, so emptying one removes it (see `wouldRemove`).
+ * A free-text shape is nothing but its text, so emptying one removes it (see `wouldRemove`). The text of a trip of
+ * a loop that ends empty leaves no property in the loop.
  */
 export function commitLabel(target: EditingTarget, text: string, options: CommitOptions = {}): CommitResult {
   const label = cleanLabel(text)
@@ -109,6 +120,15 @@ export function commitLabel(target: EditingTarget, text: string, options: Commit
     setLabelQuietly(target, options.from)
   }
   const store = useDoc.getState()
+
+  if (target.type === 'loop') {
+    const stored = currentLabel(target)
+    if (stored === null) return 'missing'
+    if (text === stored || label === stored) return 'unchanged'
+    // An emptied text takes the property away: the model keeps no key for a trip that says nothing.
+    store.updateHomeLoop(target.id, homeLoopLabelPatch(target.trip, label))
+    return 'changed'
+  }
 
   if (target.type === 'edge') {
     const edge = store.doc.edges[target.id]

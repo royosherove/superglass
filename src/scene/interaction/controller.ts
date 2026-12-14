@@ -8,6 +8,7 @@ import { getRoutes } from '../../geometry/routing'
 import { leftDragOnEmpty } from '../../pointer/gestures'
 import { nodeBaseY, pointInFootprint } from '../../model/geometry'
 import { pressPicks } from '../../model/group'
+import type { HomeLoopTrip } from '../../model/homeLoop'
 import { isNodeEditable, layerElevation } from '../../model/layers'
 import type { ID, Vec2, Vec3 } from '../../model/types'
 import { wordsAreAll } from '../../model/wordsAreAll'
@@ -102,6 +103,13 @@ const takenPresses = new WeakSet<Event>()
 /** Tells whether a piece of work of a run is under a pointer position. Set by whoever draws the work. */
 let workProbe: ((clientX: number, clientY: number) => boolean) | null = null
 let homeLoopProbe: HomeLoopProbe | null = null
+/** A loop under a press, with the trip of its line there. */
+interface PressedLoop {
+  id: ID
+  trip: HomeLoopTrip
+}
+/** The loop on whose line the latest press on the stage went down, with the DOM event of that press: a double-click there opens the text of that trip. */
+let loopPress: { event: Event; loop: PressedLoop } | null = null
 /** Whether each of the last two presses on the stage went down on empty space: a double-click needs both. */
 let emptyPresses: [boolean, boolean] = [false, false]
 /** The DOM event of the press most recently counted as one on empty space. */
@@ -917,8 +925,8 @@ export function setWorkProbe(probe: ((clientX: number, clientY: number) => boole
   refreshOnWork()
 }
 
-/** The drawn loop under a pointer position (client pixels): its id and the piece of its line there, in world space. Null: none. */
-export type HomeLoopProbe = (clientX: number, clientY: number) => { id: ID; piece: readonly Vec3[] } | null
+/** The drawn loop under a pointer position (client pixels): its id, the piece of its line there, in world space, and the trip that the piece is of; on a text of the loop, the place on its plate and the trip of the text. Null: none. */
+export type HomeLoopProbe = (clientX: number, clientY: number) => { id: ID; piece: readonly Vec3[]; trip: HomeLoopTrip } | null
 
 /**
  * Whoever draws the loops says which drawn loop lies under a pointer position, or takes that back with null. A
@@ -930,22 +938,22 @@ export function setHomeLoopProbe(probe: HomeLoopProbe | null): void {
 }
 
 /**
- * The loop that this press picks if it ends as a click, or null. Shift keeps what is selected and Option is the
+ * The loop that this press picks if it ends as a click, with the trip of its line under the press, or null. Shift keeps what is selected and Option is the
  * camera's: neither picks. In front of a room nothing is picked. A shape that takes no press (its layer is locked
  * or faint) lets the press through to the stage: where it lies in front of the loop's line, the line is not seen
  * there and is not picked through the shape.
  */
-function homeLoopUnder(ui: UIState, press: PointerSample): ID | null {
+function homeLoopUnder(ui: UIState, press: PointerSample): PressedLoop | null {
   if (ui.presenting || press.mods.shift || press.mods.alt) return null
   const found = homeLoopProbe?.(press.clientX, press.clientY)
   const ray = found && rayAt(press.clientX, press.clientY)
   if (!found || !ray) return null
-  return shapeInFrontOf(getDoc(), ray, found.piece, (node) => isNodeShown(node.id)) ? null : found.id
+  return shapeInFrontOf(getDoc(), ray, found.piece, (node) => isNodeShown(node.id)) ? null : { id: found.id, trip: found.trip }
 }
 
 /** The loop that a click where the pointer is now would pick, or null: the menu of the stage asks, for a right click on the line of a loop. */
 export function homeLoopUnderPointer(): ID | null {
-  return pointer.known ? homeLoopUnder(useUI.getState(), { clientX: pointer.x, clientY: pointer.y, mods: pointer.mods }) : null
+  return pointer.known ? (homeLoopUnder(useUI.getState(), { clientX: pointer.x, clientY: pointer.y, mods: pointer.mods })?.id ?? null) : null
 }
 
 /**
@@ -955,6 +963,32 @@ export function homeLoopUnderPointer(): ID | null {
  */
 export function loopUnderPointer(): boolean {
   return homeLoopUnderPointer() !== null
+}
+
+/**
+ * Press on the text of a loop. The text is an object of the scene only to hear this: it may be drawn in front of
+ * a shape, which would take the press before the stage hears of it. Where the press would pick a loop there
+ * (`homeLoopUnder`: the Select tool, neither Shift nor Option held, not in front of a room, no shape in front of
+ * the text), it stops here among the objects of the scene and nobody claims it: it reaches the stage as a press
+ * that nothing took, and the stage does with it what it does on the line of a loop. Anywhere else the text lets
+ * the press through to what is behind it.
+ */
+export function homeLoopTextPointerDown(e: ThreeEvent<PointerEvent>): void {
+  const native = e.nativeEvent
+  if (native === claimed || !isPrimaryPress(native)) return
+  const ui = useUI.getState()
+  if (stageBusy(ui) || ui.tool !== 'select' || homeLoopUnder(ui, pressOf(native)) === null) return
+  e.stopPropagation()
+}
+
+/**
+ * Two clicks on the text of a loop: where the second press went down on a loop, the double click stops here among
+ * the objects of the scene, so that the stage opens the text of that trip (`onStageDoubleClick`) and the shape
+ * behind the text opens nothing.
+ */
+export function homeLoopTextDoubleClick(e: ThreeEvent<MouseEvent>): void {
+  if (e.nativeEvent === claimed || !loopPress || loopPress.event !== lastPresses[1]) return
+  e.stopPropagation()
 }
 
 /**
@@ -1060,10 +1094,11 @@ function onStagePointerDown(e: PointerEvent): void {
   if (ui.tool === 'place') return start(createPlaceGesture(press), e)
   if (ui.tool !== 'select') return
   // The line of a loop under the press: the press does what it does on empty space, and picks the loop if it
-  // ends as a click. Two clicks there drop no box.
-  const loopId = homeLoopUnder(ui, press)
-  const picking = (gesture: Gesture): Gesture => (loopId === null ? gesture : withTap(gesture, () => useUI.getState().pickHomeLoop(loopId)))
-  emptyPresses[1] = loopId === null
+  // ends as a click. Two clicks there drop no box: they open the text of the trip under the pointer.
+  const loop = homeLoopUnder(ui, press)
+  const picking = (gesture: Gesture): Gesture => (loop === null ? gesture : withTap(gesture, () => useUI.getState().pickHomeLoop(loop.id)))
+  emptyPresses[1] = loop === null
+  loopPress = loop && { event: e, loop }
   emptyPressEvent = e
   // Option-drag belongs to the camera in the 3D view: it orbits.
   if (orbits(ui, e)) return
@@ -1085,9 +1120,16 @@ function onStagePointerDown(e: PointerEvent): void {
 }
 
 function onStageDoubleClick(e: MouseEvent): void {
-  if (e === claimed || e.button !== 0 || !emptyPresses[0] || !emptyPresses[1] || doubledOnWork()) return
+  if (e === claimed || e.button !== 0 || doubledOnWork()) return
   const ui = useUI.getState()
   if (active || stageBusy(ui) || ui.editing || ui.tool !== 'select') return
+  // The second press went down on the line of a loop: the loop is picked and the text of that trip opens in place.
+  if (loopPress && loopPress.event === lastPresses[1]) {
+    ui.pickHomeLoop(loopPress.loop.id)
+    ui.setEditing({ type: 'loop', ...loopPress.loop })
+    return
+  }
+  if (!emptyPresses[0] || !emptyPresses[1]) return
   const at = layerPointAt(e.clientX, e.clientY, ui.activeLayerId, modsOf(e))
   if (at) addBoxAt(at)
   else sayNoSpot(e.clientX, e.clientY, ui.activeLayerId)

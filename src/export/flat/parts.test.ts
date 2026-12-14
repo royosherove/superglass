@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
-import { putHomeLoop } from '../../model/homeLoop'
+import { homeLoopsOf, patchedHomeLoop, putHomeLoop } from '../../model/homeLoop'
 import type { ArchDocument, EdgeItem, NodeItem, Vec3 } from '../../model/types'
 import { buildFlatDiagram, shapeExtent } from './build'
 import { distanceToPolyline } from './connectors'
@@ -170,6 +170,25 @@ describe('readableParts', () => {
     // A stretch that leaves a part ends on its frame.
     const first = parts[0].bounds
     expect(pieces[0].stretches.some((run) => Math.abs(run[run.length - 1].x - (first.x + first.width)) < 1e-6 || Math.abs(run[0].x - (first.x + first.width)) < 1e-6)).toBe(true)
+  })
+
+  it('draws a text of a loop in the one part that holds its place, and in no other part that the loop runs through', () => {
+    const doc = gridWithLoops()
+    expect(homeLoopsOf(doc).map((loop) => loop.id)).toContain('h_far')
+    putHomeLoop(doc, patchedHomeLoop(doc, 'h_far', { outLabel: 'asks', backLabel: 'answers' })!)
+    const flat = buildFlatDiagram(doc)
+    expect(loopsOf(flat).find((loop) => loop.id === 'h_far')!.labels).toHaveLength(2)
+    const parts = readableParts(flat, ROOM, MIN_SCALE)
+    const drawn = parts.flatMap((part) => {
+      const { x, y, width, height } = part.bounds
+      const labels = loopsOf(part).find((loop) => loop.id === 'h_far')?.labels ?? []
+      for (const label of labels) expect(label.x >= x && label.x <= x + width && label.y >= y && label.y <= y + height).toBe(true)
+      return labels.map((label) => label.text)
+    })
+    expect(parts.length).toBeGreaterThan(1)
+    expect(drawn.filter((text) => text === 'asks').length).toBeLessThanOrEqual(1)
+    expect(drawn.filter((text) => text === 'answers').length).toBeLessThanOrEqual(1)
+    expect(drawn.length).toBeGreaterThanOrEqual(1)
   })
 
   it('draws nothing of a loop in a part whose frame the loop swings past', () => {

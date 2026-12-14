@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { homeLoopRefusalSays } from '../ui/chrome/hints'
-import { HIDDEN_WORDS, homeLoopLine, homeLoopRefused, homeLoopUpdated, noHiddenTrip, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE } from './homeLoopSaid'
+import { HIDDEN_WORDS, homeLoopAdded, homeLoopLine, homeLoopRefused, homeLoopUpdated, noHiddenTrip, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE } from './homeLoopSaid'
 
 /** A sentence as a person reads it on a line of its own: with a capital letter first. */
 const capital = (sentence: string): string => sentence[0].toUpperCase() + sentence.slice(1)
@@ -46,5 +46,27 @@ describe('the hidden trip of a loop, as it is said', () => {
     expect(homeLoopUpdated({ ...loop, hidden: 'out' }, undefined, '#123456', false)).toBe('Updated the loop (h1): colour #123456.')
     expect(homeLoopLine({ ...loop, hidden: 'back' }, name)).toBe('loop to B and back (h1), the trip back hidden')
     expect(homeLoopLine(loop, name)).toBe('loop to B and back (h1)')
+  })
+})
+
+describe('the two texts of a loop, as they are said', () => {
+  const loop = { id: 'h1', home: 'a', end: 'b', color: '#41e0ff' }
+  const name = (shape: string) => shape.toUpperCase()
+  const LONG = `${'word '.repeat(20)}end`
+
+  it('the sentence of nothing to change names both fields', () => {
+    expect(NOTHING_TO_CHANGE).toContain('"outLabel", "backLabel"')
+  })
+
+  it('the outline says each text whole after the loop and before the hidden trip, and nothing where a trip says none', () => {
+    expect(homeLoopLine({ ...loop, outLabel: 'asks', backLabel: LONG, hidden: 'back' }, name)).toBe(`loop to B and back (h1), text out "asks", text back "${LONG}", the trip back hidden`)
+    expect(homeLoopLine({ ...loop, backLabel: 'answers\nlate' }, name)).toBe('loop to B and back (h1), text back "answers late"')
+    expect(homeLoopLine({ ...loop, outLabel: '  ' }, name)).toBe('loop to B and back (h1)')
+  })
+
+  it('an answer says a text cut to one short line, and of a change only the trips that the operation named', () => {
+    expect(homeLoopAdded({ ...loop, outLabel: LONG }, name)).toBe(`Added a loop from A to B (h1), text out "${LONG.slice(0, 48)}…".`)
+    expect(homeLoopUpdated({ ...loop, outLabel: 'asks', backLabel: 'answers' }, undefined, undefined, false, ['back'])).toBe('Updated the loop (h1): text back "answers".')
+    expect(homeLoopUpdated({ ...loop, outLabel: 'asks' }, undefined, '#123456', true, ['out', 'back'])).toBe('Updated the loop (h1): colour #123456, text out "asks", no text back, both trips shown.')
   })
 })
