@@ -1,4 +1,6 @@
-import { ADD_HOME_LOOP, twoShapesAlone } from '../../commands/defs/homeLoop'
+import { ADD_HOME_LOOP, HIDE_LOOP_PART, twoShapesAlone } from '../../commands/defs/homeLoop'
+import { HIDE_ROW, LOOP_MENU } from '../../commands/defs/homeLoopWords'
+import type { LoopPart } from '../../commands/defs/homeLoopWords'
 import { inputHeld } from '../../commands/registry'
 import { EDIT_LABEL } from '../../commands/renameWords'
 import { doerWords } from '../../factory/words'
@@ -413,10 +415,17 @@ function stageMenu(at: Point): MenuItem[] {
   ]
 }
 
+/** The menu of a picked loop: its arch or its shadow hidden, each row ticked and greyed as its command is, and Delete. Nothing else. */
+function loopMenu(at: Point): MenuItem[] {
+  const hide = (part: LoopPart) => ofRegistry(HIDE_LOOP_PART[part], at, { label: HIDE_ROW[part] })
+  return grouped([present([hide('arch'), hide('shadow')]), present([ofRegistry('edit.delete', at)])])
+}
+
 /** The menu for a target, built from the current document, selection and commands. Select the target first. */
 export function buildContextMenu(target: MenuTarget, at: Point): MenuItem[] {
   if (target.type === 'node') return shapeMenu(at)
   if (target.type === 'edge') return connectorMenu(at)
+  if (target.type === 'loop') return loopMenu(at)
   return stageMenu(at)
 }
 
@@ -424,5 +433,6 @@ export function buildContextMenu(target: MenuTarget, at: Point): MenuItem[] {
 export function menuLabel(target: MenuTarget): string {
   if (target.type === 'node') return 'Shape menu'
   if (target.type === 'edge') return 'Connector menu'
+  if (target.type === 'loop') return LOOP_MENU
   return 'Stage menu'
 }

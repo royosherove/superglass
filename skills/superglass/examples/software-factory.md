@@ -34,7 +34,7 @@ they stand on. In 3D they stack; in 2D each becomes a band.
 ```bash
 superglass new "Software factory" --from-ops software-factory.ops.json
 # Created "software-factory" on http://127.0.0.1:4317 (3 layers, 13 shapes, 13 connectors)
-# Open it at http://127.0.0.1:4317/?doc=software-factory
+# Not opened yet. Open it with: superglass open "software-factory", or give this address: http://127.0.0.1:4317/?doc=software-factory
 ```
 
 With no server running the same command creates `./diagrams/software-factory.superglass.json`; with

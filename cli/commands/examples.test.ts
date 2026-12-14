@@ -255,7 +255,7 @@ describe('superglass example copy', () => {
     it('puts the copy into the server’s workspace and says where to open it, the second with the next number', async () => {
       const first = await line(['example', 'copy', LAYERED, '--server', running.url])
       expect(first.code).toBe(EXIT.ok)
-      expect(first.out.split('\n')).toEqual([`Created "${LAYERED}" on ${running.url}`, expect.stringMatching(new RegExp(`^Open it at ${running.url}/\\S*${LAYERED}$`))])
+      expect(first.out.split('\n')).toEqual([`Created "${LAYERED}" on ${running.url}`, `Not opened yet. Open it with: ${commandName()} open "${LAYERED}", or give this address: ${running.url}/?doc=${LAYERED}`])
       const second = (await line(['example', 'copy', LAYERED, '--server', running.url, '--json'])).json()
       expect(second).toEqual({ id: `${LAYERED}-2`, server: running.url, url: expect.stringContaining(`${LAYERED}-2`), example: LAYERED })
       expect((await readdir(workspace)).filter((name) => name.endsWith(TECH.drawing.written)).sort()).toEqual([SECOND, FILE].sort())

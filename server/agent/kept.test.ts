@@ -117,6 +117,27 @@ describe('what is kept, and where', () => {
     ])
   })
 
+  it('keeps the names of the files a message is about and gives them back; a turn without has the keys it had', () => {
+    const keeper = createKeeper(dir, nobodyWorks)
+    const fileNames = ['notes.md', 'two  blanks "here".html']
+    keeper.keep(live('c1', [{ ...said(1, 'Read these'), fileNames }, said(2, 'And this')]))
+    const [, first, second] = linesIn('c1').map((line) => JSON.parse(line) as Record<string, unknown>)
+    expect(first.fileNames).toEqual(fileNames)
+    expect(Object.keys(second).sort()).toEqual(['done', 'endedAt', 'harness', 'harnessName', 'items', 'message', 'ok', 'startedAt', 'turn'])
+    expect(keeper.read('c1')?.turns.map((turn) => turn.fileNames)).toEqual([fileNames, undefined])
+  })
+
+  it('reads planted names of files cut and cleaned: a path gives its last part, a thousand give eight, and what is no list of texts gives none', () => {
+    const line = (fileNames: unknown) => JSON.stringify({ ...said(1, 'Planted'), text: undefined, activity: undefined, fileNames })
+    const read = (fileNames: unknown) => {
+      planted(fileOf('c1'), `${head({ chatId: 'c1' })}\n${line(fileNames)}\n`)
+      return createKeeper(dir, nobodyWorks).read('c1')?.turns[0]
+    }
+    expect(read(['/Users/you/.ssh/id_ed25519', 'C:\\Users\\you\\keys.txt', 7, { path: '/a/b' }, 'plain.md'])?.fileNames).toEqual(['id_ed25519', 'keys.txt', 'plain.md'])
+    expect(read(Array.from({ length: 1000 }, (_, at) => `/planted/place/${at}.md`))?.fileNames).toEqual(['0.md', '1.md', '2.md', '3.md', '4.md', '5.md', '6.md', '7.md'])
+    for (const none of [7, '/a/path.md', { 0: '/a/path.md' }, [], [7, null]]) expect(Object.keys(read(none) ?? {})).not.toContain('fileNames')
+  })
+
   it('gives a line that made a diagram back with the diagram’s id, and reads no id that is not words', () => {
     const keeper = createKeeper(dir, nobodyWorks)
     const made: KeptItem[] = [{ type: 'activity', line: 'Created the diagram "Review team"', kind: 'add', diagram: 'review-team' }]

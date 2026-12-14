@@ -1,0 +1,439 @@
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { startServer } from '../app'
+import type { RunningServer } from '../app'
+import { fileOf } from './kept'
+
+/**
+ * A message that names files under the folder of its turn, end to end: a real server on a free port of
+ * 127.0.0.1, a throwaway workspace, and the stand-in (fake-harness.mjs) in place of every agent. Every file a
+ * message names here is one that this file made under its own root.
+ */
+
+/** What a case does between the second asking of a turn's folder and the asking of its files. */
+const secondAsking = vi.hoisted(() => ({ answered: null as (() => Promise<void>) | null }))
+vi.mock('./folder', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./folder')>()
+  const folderAtStart: typeof real.folderAtStart = async (folder, homes) => {
+    const answer = await real.folderAtStart(folder, homes)
+    await secondAsking.answered?.()
+    return answer
+  }
+  return { ...real, folderAtStart }
+})
+
+/** One stand-in is given the web, as a built-in agent may be: a recipe of a config file never is. */
+vi.mock('./harnesses', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./harnesses')>()
+  const loadConfig: typeof real.loadConfig = async (...asked) => {
+    const config = await real.loadConfig(...asked)
+    return { ...config, harnesses: config.harnesses.map((recipe) => (recipe.id === 'fake-web' ? { ...recipe, web: () => ({ args: recipe.args, resumeArgs: recipe.resumeArgs }) } : recipe)) }
+  }
+  return { ...real, loadConfig }
+})
+
+const FAKE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake-harness.mjs')
+const STAND_IN = { program: process.execPath, args: [FAKE, '--system', '{systemPrompt}', '--session-id', '{session}'], resumeArgs: [FAKE, '--resume', '{session}'], stdin: 'prompt', output: 'claude-stream-json' }
+const LARGE = 'It is large. If it is text, search it for what the message asks. Do not read it whole.'
+
+let root: string
+let running: RunningServer
+let base: string
+/** The folder of the turns, a folder beside it, and files in each. */
+let shop: string
+let beside: string
+let notes: string
+let secret: string
+
+beforeAll(async () => {
+  root = await realpath(await mkdtemp(path.join(tmpdir(), 'files-of-a-turn-')))
+  shop = path.join(root, 'shop')
+  beside = path.join(root, 'beside')
+  notes = path.join(shop, 'notes.md')
+  secret = path.join(beside, 'secret.txt')
+  const appDir = path.join(root, 'app')
+  const diagrams = path.join(root, 'diagrams')
+  for (const folder of [shop, beside, appDir, diagrams]) await mkdir(folder)
+  await writeFile(notes, 'four')
+  await writeFile(secret, 'outside')
+  await writeFile(path.join(appDir, 'index.html'), '<!doctype html><title>Superglass test app</title>')
+  const config = {
+    default: 'fake',
+    limits: { turnSeconds: 20, maxRunning: 3, messageChars: 2000, outputBytes: 400_000 },
+    harnesses: [
+      { id: 'fake', name: 'Fake agent', ...STAND_IN },
+      { id: 'fake-web', name: 'Fake agent with the web', ...STAND_IN },
+      { id: 'fake-needs-a-file', name: 'Fake agent that needs a file', program: process.execPath, args: [FAKE, '--text', '{prompt}'], output: 'text', files: [{ path: 'settings.json', text: '{}' }] },
+    ],
+  }
+  await writeFile(path.join(diagrams, 'agent.json'), JSON.stringify(config))
+  running = await startServer({ dir: diagrams, port: 0, appDir })
+  await running.workspace.create({ id: 'flow', name: 'Flow', ops: [{ op: 'addShape', concept: 'service', label: 'API' }] })
+  base = running.url
+})
+
+afterAll(async () => {
+  await running.close()
+  await rm(root, { recursive: true, force: true })
+})
+
+interface Answer {
+  status: number
+  body: any
+}
+
+interface Sent {
+  event: string
+  data: any
+}
+
+/** What the page of the app that this server serves says of itself; a program says nothing. */
+const thePage = (at: string = base): Record<string, string> => ({ Origin: at })
+const A_PROGRAM: Record<string, string> = {}
+
+async function call(method: string, pathname: string, body?: unknown, from: Record<string, string> = A_PROGRAM, at: string = base): Promise<Answer> {
+  const response = await fetch(at + pathname, { method, headers: { ...from, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body) })
+  const type = response.headers.get('content-type') ?? ''
+  return { status: response.status, body: type.includes('json') ? await response.json() : await response.text() }
+}
+
+/** A message about the diagram, as the page of the app sends it unless a case says who sends. */
+const send = (chatId: string, body: Record<string, unknown>, from: Record<string, string> = thePage()): Promise<Answer> => call('POST', `/api/agent/chats/${chatId}/turns`, { diagram: 'flow', ...body }, from)
+
+/** A chat's event stream, read one event at a time. */
+async function listen(chatId: string) {
+  const stop = new AbortController()
+  const response = await fetch(`${base}/api/agent/chats/${chatId}/events`, { signal: stop.signal })
+  const reader = (response.body as ReadableStream<Uint8Array>).getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  const next = async (): Promise<Sent> => {
+    for (;;) {
+      const end = buffer.indexOf('\n\n')
+      if (end >= 0) {
+        const block = buffer.slice(0, end)
+        buffer = buffer.slice(end + 2)
+        const event = /^event: (.*)$/m.exec(block)?.[1]
+        const data = /^data: (.*)$/m.exec(block)?.[1]
+        if (event !== undefined && data !== undefined) return { event, data: JSON.parse(data) }
+        continue
+      }
+      const { done, value } = await reader.read()
+      if (done) throw new Error('The event stream ended.')
+      buffer += decoder.decode(value, { stream: true })
+    }
+  }
+  const until = async (wanted: string): Promise<Sent[]> => {
+    const seen: Sent[] = []
+    for (;;) {
+      const sent = await next()
+      seen.push(sent)
+      if (sent.event === wanted) return seen
+    }
+  }
+  return { next, until, close: () => stop.abort() }
+}
+
+/** Sends a message that is taken and returns every event of its turn, `done` last. */
+async function turn(chatId: string, body: Record<string, unknown>, from: Record<string, string> = thePage()): Promise<Sent[]> {
+  const stream = await listen(chatId)
+  expect((await stream.next()).event).toBe('hello')
+  const started = await send(chatId, body, from)
+  expect(started.status, JSON.stringify(started.body)).toBe(202)
+  const events = await stream.until('done')
+  stream.close()
+  return events
+}
+
+const textOf = (events: Sent[]): string =>
+  events
+    .filter((sent) => sent.event === 'text')
+    .map((sent) => sent.data.delta)
+    .join('')
+const errorsOf = (events: Sent[]): string[] => events.filter((sent) => sent.event === 'error').map((sent) => sent.data.message)
+
+async function eventually<T>(read: () => Promise<T | undefined>, what: string, within = 8000): Promise<T> {
+  const deadline = Date.now() + within
+  for (;;) {
+    const value = await read()
+    if (value !== undefined) return value
+    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}.`)
+    await new Promise((resolve) => setTimeout(resolve, 40))
+  }
+}
+
+/** A path as a sentence of the server says it back: cut at eighty characters. */
+const said = (written: string): string => (written.length > 80 ? `${written.slice(0, 79)}…` : written)
+/** How many shapes the stand-in's script `add` has left on the diagram: one for each time it ran to its end. */
+const added = async (): Promise<number> => ((await call('GET', '/api/diagrams/flow/outline')).body as string).split('Fake queue').length - 1
+const chatFile = (chatId: string): string => path.join(root, 'diagrams', '.chats', fileOf(chatId))
+/** The lines of a chat's file once it holds `turns` turns: a turn is kept a moment after it ends. */
+const keptLines = (chatId: string, turns: number): Promise<string[]> =>
+  eventually(async () => {
+    const lines = existsSync(chatFile(chatId)) ? (await readFile(chatFile(chatId), 'utf8')).trimEnd().split('\n') : []
+    return lines.length === turns + 1 ? lines : undefined
+  }, `the chat ${chatId} to be kept`)
+
+/** A refused message made no turn: the chat is not there, and nothing of it is kept. */
+async function nothingWasMade(chatId: string): Promise<void> {
+  expect((await call('GET', `/api/agent/chats/${chatId}`)).status).toBe(404)
+  expect(existsSync(chatFile(chatId))).toBe(false)
+}
+
+/** What the stand-in was told of the files of its message: the head of the block and the lines under it. */
+function blockOf(echoed: string): string[] {
+  const lines = echoed.split('\n')
+  const head = lines.findIndex((line) => line.startsWith('The message below is about '))
+  return head < 0 ? [] : lines.slice(head, lines.indexOf('', head))
+}
+const pathsOf = (block: string[]): string[] => block.slice(1).map((line) => JSON.parse(/^- (".*") \(\d+ bytes\)/.exec(line)?.[1] ?? 'null') as string)
+/** The prompt of a turn as the stand-in's `echo` says it back. */
+const promptOf = (echoed: string): string => echoed.slice(echoed.indexOf('PROMPT '))
+
+describe('who may name files', () => {
+  it('a program, which names no page, is refused in the same words whether the file is there or not; the page of the app is taken', async () => {
+    const refusal = { status: 403, body: { code: 'files-need-the-app', error: 'A message that names files is taken only from the Superglass app that this server serves. Send the message without files.' } }
+    const before = await added()
+    for (const files of [[notes], [path.join(shop, 'nowhere.md')], [secret], 'no list', Array.from({ length: 9 }, () => notes)]) {
+      expect(await send('who', { message: 'fake:add', folder: shop, files }, A_PROGRAM)).toEqual(refusal)
+    }
+    await nothingWasMade('who')
+    expect(await added()).toBe(before)
+
+    expect((await turn('who', { message: 'fake:hello', folder: shop, files: [notes] })).at(-1)?.data.ok).toBe(true)
+    // A program that names a folder and no files is taken as it always was.
+    for (const none of [{}, { files: null }, { files: [] }]) expect((await turn('who-program', { message: 'fake:hello', folder: shop, ...none }, A_PROGRAM)).at(-1)?.data.ok).toBe(true)
+  })
+
+  it('the list says that this server takes files, beside the folder', async () => {
+    const { body } = await call('GET', '/api/agent/harnesses')
+    expect(body).toMatchObject({ folders: true, files: true })
+    expect(Object.keys(body).slice(0, 6)).toEqual(['default', 'tutorials', 'keepsChats', 'pictures', 'folders', 'files'])
+  })
+})
+
+describe('the list of files, held before anything is started', () => {
+  it.each([
+    ['a text', 'notes.md'],
+    ['a number', 7],
+    ['a list with a number in it', ['notes.md', 7]],
+  ])('%s is no list of paths', async (_, files) => {
+    expect(await send('no-list', { message: 'fake:add', folder: shop, files })).toEqual({ status: 400, body: { code: 'bad-files', error: '"files" must be a list of whole paths of files, each as text.' } })
+    await nothingWasMade('no-list')
+  })
+
+  it('nine files are refused in a sentence that says the bound, and eight are taken', async () => {
+    const nine = Array.from({ length: 9 }, (_, at) => path.join(shop, `of-nine-${at + 1}.md`))
+    for (const file of nine) await writeFile(file, 'one of nine')
+    expect(await send('nine', { message: 'fake:add', folder: shop, files: nine })).toEqual({ status: 400, body: { code: 'too-many-files', error: 'A message takes at most 8 files. Take some off, then send it again.' } })
+    await nothingWasMade('nine')
+
+    expect((await turn('eight', { message: 'fake:hello', folder: shop, files: nine.slice(0, 8) })).at(-1)?.data.ok).toBe(true)
+    expect((await call('GET', '/api/agent/chats/eight')).body.turns[0].fileNames).toEqual(nine.slice(0, 8).map((file) => path.basename(file)))
+  })
+
+  it('files with no folder, and files in a chat about a tutorial, are each refused', async () => {
+    for (const none of [{}, { folder: '' }, { folder: null }]) {
+      expect(await send('no-folder', { message: 'fake:add', files: [notes], ...none })).toEqual({ status: 400, body: { code: 'files-need-folder', error: 'A message with files needs a folder. Choose the folder that the files are in.' } })
+    }
+    await nothingWasMade('no-folder')
+    const tutorial = await call('POST', '/api/agent/chats/in-tutorial/turns', { tutorial: { lines: ['The person is doing the tutorial "First steps".'] }, message: 'fake:hello', files: [notes] }, thePage())
+    expect(tutorial).toEqual({ status: 400, body: { code: 'bad-files', error: 'A chat about a tutorial takes no files.' } })
+    await nothingWasMade('in-tutorial')
+  })
+
+  it('an agent that is started in no folder refuses the folder in its own sentence, before any file is looked at', async () => {
+    const answer = await send('no-folder-agent', { message: 'fake:hello', harness: 'fake-needs-a-file', folder: shop, files: [path.join(shop, 'nowhere.md')] })
+    expect(answer).toMatchObject({ status: 422, body: { code: 'harness-no-folder' } })
+  })
+
+  it('one good file and one that is refused: the refusal of that file, and nothing is started, no turn is made and nothing is kept', async () => {
+    const before = await added()
+    const nowhere = path.join(shop, 'nowhere.md')
+    expect(await send('one-bad', { message: 'fake:add', folder: shop, files: [notes, nowhere, secret] })).toEqual({
+      status: 422,
+      body: { code: 'file-not-found', error: `There is no file at "${said(nowhere)}" on the computer this server runs on. Check the path, then send the message again.` },
+    })
+    await nothingWasMade('one-bad')
+    expect(await added()).toBe(before)
+  })
+
+  it('a file outside the folder, and a link in the folder that leads out of it, are refused', async () => {
+    const leadsOut = path.join(shop, 'leads-out.txt')
+    await symlink(secret, leadsOut)
+    for (const outside of [secret, leadsOut]) {
+      expect(await send('outside', { message: 'fake:add', folder: shop, files: [notes, outside] })).toEqual({
+        status: 403,
+        body: { code: 'file-outside-folder', error: `"${said(outside)}" is not in the folder of this chat. Choose the folder it is in, or take the file off the message.` },
+      })
+    }
+    await nothingWasMade('outside')
+  })
+
+  it('a turn with files is refused the whole web in a sentence that says what to choose, and takes the links of its message', async () => {
+    const withFiles = { harness: 'fake-web', folder: shop, files: [notes] }
+    expect(await send('web', { message: 'fake:add', ...withFiles, web: 'web' })).toEqual({
+      status: 400,
+      body: { code: 'files-no-whole-web', error: 'A message with files can use the web only for links in the message. Choose "Links I paste" or "No web".' },
+    })
+    await nothingWasMade('web')
+    for (const web of ['links', 'none']) expect((await turn(`web-${web}`, { message: 'fake:hello', ...withFiles, web })).at(-1)?.data.ok).toBe(true)
+    // Without files the whole web is taken as it was.
+    expect((await turn('web-no-files', { message: 'fake:hello', harness: 'fake-web', folder: shop, web: 'web' })).at(-1)?.data.ok).toBe(true)
+  })
+})
+
+describe('what the agent is told of the files', () => {
+  it('a message without files is told what it was, to the letter', async () => {
+    const plain = promptOf(textOf(await turn('told-plain', { message: 'fake:echo', folder: shop })))
+    expect(plain).toContain(`You were started in the folder ${JSON.stringify(shop)} of the person's computer.`)
+    expect(plain).not.toContain('The message below is about')
+    expect(promptOf(textOf(await turn('told-empty', { message: 'fake:echo', folder: shop, files: [] })))).toBe(plain)
+    expect(promptOf(textOf(await turn('told-null', { message: 'fake:echo', folder: shop, files: null })))).toBe(plain)
+  })
+
+  it('each file by its path under the folder with its size, and a file over 204800 bytes as large', async () => {
+    const atTheBound = path.join(shop, 'at-the-bound.txt')
+    const overIt = path.join(shop, 'over-it.html')
+    await writeFile(atTheBound, 'a'.repeat(204800))
+    await writeFile(overIt, 'a'.repeat(204801))
+    const echoed = textOf(await turn('told-sizes', { message: 'fake:echo', folder: shop, files: [notes, atTheBound, overIt] }))
+    expect(blockOf(echoed)).toEqual([
+      'The message below is about these files in the folder you were started in:',
+      '- "notes.md" (4 bytes)',
+      '- "at-the-bound.txt" (204800 bytes)',
+      `- "over-it.html" (204801 bytes). ${LARGE}`,
+    ])
+    // No whole path of a file is told: the folder is named once, in its own line.
+    expect(echoed.split(shop)).toHaveLength(2)
+    const lines = echoed.split('\n')
+    expect(lines.slice(lines.indexOf("[The person's message]") - 2, lines.indexOf("[The person's message]"))).toEqual([`- "over-it.html" (204801 bytes). ${LARGE}`, ''])
+  })
+
+  it('the same file named twice, by its path and through a link, is told once', async () => {
+    const link = path.join(shop, 'link-to-notes.md')
+    await symlink(notes, link)
+    expect(blockOf(textOf(await turn('told-twice', { message: 'fake:echo', folder: shop, files: [notes, link, notes] })))).toEqual(['The message below is about this file in the folder you were started in:', '- "notes.md" (4 bytes)'])
+    expect((await call('GET', '/api/agent/chats/told-twice')).body.turns[0].fileNames).toEqual(['notes.md'])
+  })
+
+  it.skipIf(process.platform === 'win32')('two blanks, a blank at the end, a quote and a backslash, in the name of a file and of a folder between, reach the agent whole', async () => {
+    const between = path.join(shop, 'two  blanks and "a quote" ', 'back\\slash ')
+    const odd = path.join(between, 'page  "one"\\two .html')
+    await mkdir(between, { recursive: true })
+    await writeFile(odd, '<p>odd</p>')
+    const [told] = pathsOf(blockOf(textOf(await turn('told-odd', { message: 'fake:echo', folder: shop, files: [odd] }))))
+    expect(told).toBe(path.relative(shop, odd))
+    expect(await realpath(path.join(shop, told))).toBe(odd)
+  })
+
+  it.skipIf(process.platform === 'win32')('a name with a line break on the real path is refused and never told, also through a link whose own text has none', async () => {
+    const broken = path.join(shop, 'line\nbreak.md')
+    const clean = path.join(shop, 'clean-link.md')
+    await writeFile(broken, 'a name of two lines')
+    await symlink(broken, clean)
+    expect(await send('line-break', { message: 'fake:echo', folder: shop, files: [clean] })).toEqual({
+      status: 400,
+      body: { code: 'bad-file', error: `"${said(clean)}" leads to a name with a line break or a hidden mark in it. Rename that file or folder, then send the message again.` },
+    })
+    await nothingWasMade('line-break')
+  })
+})
+
+describe('a file that is not the file it was when the agent is to be started', () => {
+  /** A turn whose one file a case changes between the two askings: the events of the turn, and that no stand-in ran. */
+  async function changedMeanwhile(chatId: string, name: string, change: (file: string) => Promise<void>): Promise<Sent[]> {
+    const file = path.join(shop, name)
+    await writeFile(file, 'as it was sent')
+    const before = await added()
+    secondAsking.answered = async () => {
+      secondAsking.answered = null
+      await change(file)
+    }
+    const events = await turn(chatId, { message: 'fake:add', folder: shop, files: [notes, file] })
+    expect(events.at(-1)?.data.ok).toBe(false)
+    expect(textOf(events)).toBe('')
+    expect(await added()).toBe(before)
+    // The chat takes the next message.
+    expect((await turn(chatId, { message: 'fake:hello', folder: shop, files: [notes] })).at(-1)?.data.ok).toBe(true)
+    return events
+  }
+
+  it('the file gone: the turn ends in a sentence that names it by its name, and no agent is started', async () => {
+    const events = await changedMeanwhile('gone', 'goes.md', (file) => unlink(file))
+    expect(errorsOf(events)).toEqual(['The file "goes.md" is gone. Send the message again without it.'])
+  })
+
+  it('another file moved to its path', async () => {
+    const events = await changedMeanwhile('swapped', 'swapped.md', async (file) => {
+      await writeFile(path.join(beside, 'another.md'), 'another file')
+      await rename(path.join(beside, 'another.md'), file)
+    })
+    expect(errorsOf(events)).toEqual(['The file "swapped.md" changed after you sent the message. Send the message again.'])
+  })
+
+  it('a link put at its path', async () => {
+    const events = await changedMeanwhile('linked', 'linked.md', async (file) => {
+      await unlink(file)
+      await symlink(secret, file)
+    })
+    expect(errorsOf(events)).toEqual(['The file "linked.md" changed after you sent the message. Send the message again.'])
+    // The end of a turn is kept: it holds the name, and no path.
+    const kept = (await keptLines('linked', 2)).join('\n')
+    expect(kept).toContain('The file \\"linked.md\\" changed after you sent the message.')
+    expect(kept).not.toContain(root)
+  })
+})
+
+describe('what the chat keeps of the files', () => {
+  it('names and never a path: in the answer of the chat while the turn runs and after, in the stream, in .chats, and after the server was started again', async () => {
+    const inner = path.join(shop, 'docs')
+    await mkdir(inner)
+    await writeFile(path.join(inner, 'two  blanks.md'), 'inner')
+    const files = [notes, path.join(inner, 'two  blanks.md')]
+    const fileNames = ['notes.md', 'two  blanks.md']
+    const holdsNoPath = (what: unknown): void => {
+      const whole = JSON.stringify(what)
+      for (const place of [root, tmpdir(), `${path.sep}shop`, `docs${path.sep}`]) expect(whole).not.toContain(place)
+    }
+
+    // While the turn runs. The stand-in answers these messages without its prompt: an answer is kept as it is said.
+    const stream = await listen('kept')
+    await stream.next()
+    expect((await send('kept', { message: 'fake:hang', folder: shop, files })).status).toBe(202)
+    const running = [...(await stream.until('text'))]
+    const atWork = (await call('GET', '/api/agent/chats/kept')).body
+    expect(atWork.turns[0]).toMatchObject({ done: false, fileNames })
+    holdsNoPath(atWork)
+    await call('DELETE', '/api/agent/chats/kept/turn')
+    running.push(...(await stream.until('done')))
+    stream.close()
+    holdsNoPath(running)
+
+    const events = await turn('kept', { message: 'fake:hello', folder: shop, files })
+    expect(events.at(-1)?.data.ok).toBe(true)
+    holdsNoPath(events)
+    const after = (await call('GET', '/api/agent/chats/kept')).body
+    expect(after.turns.map((said: { fileNames?: string[] }) => said.fileNames)).toEqual([fileNames, fileNames])
+    holdsNoPath(after)
+    // The list of chats says where the chats are kept, which is the server's own folder: the row of this chat holds no place.
+    holdsNoPath((await call('GET', '/api/agent/chats')).body.chats.find((chat: { chatId: string }) => chat.chatId === 'kept'))
+
+    const lines = await keptLines('kept', 2)
+    expect(lines.slice(1).map((line) => (JSON.parse(line) as { fileNames?: string[] }).fileNames)).toEqual([fileNames, fileNames])
+    holdsNoPath(lines)
+
+    const again = await startServer({ dir: path.join(root, 'diagrams'), port: 0, appDir: path.join(root, 'app') })
+    try {
+      const back = (await call('GET', '/api/agent/chats/kept', undefined, A_PROGRAM, again.url)).body
+      expect(back.turns.map((said: { fileNames?: string[] }) => said.fileNames)).toEqual([fileNames, fileNames])
+      holdsNoPath(back)
+    } finally {
+      await again.close()
+    }
+  })
+})

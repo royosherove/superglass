@@ -8,7 +8,7 @@ description: Draw, update, read and export software-architecture, workflow and A
 Superglass draws box-and-arrow diagrams whose **layers stack in 3D**: clients above services above data, or people
 above agents above tools. You build a diagram from **shapes** (best taken from the **concept catalogue**: `service`,
 `database`, `claude-code`, `orchestrator`…), **connectors**, and **layers**. The user can keep the diagram open in
-the app and watch you draw: every change appears there as you make it. A diagram is also a **factory that runs** (work travels it; you can run a scenario, try a what-if and read what it costs and where it waits; every such result is simulated): read `factories.md` for that; a drawing that is not meant to run (an architecture drawing) says so with `{ "op": "setFactory", "picture": true }`, and the findings about running it rest.
+the app and watch you draw: every change appears there as you make it. A diagram that you make is not opened by itself: step 3 says how the user gets to see it. A diagram is also a **factory that runs** (work travels it; you can run a scenario, try a what-if and read what it costs and where it waits; every such result is simulated): read `factories.md` for that; a drawing that is not meant to run (an architecture drawing) says so with `{ "op": "setFactory", "picture": true }`, and the findings about running it rest.
 
 ## Two ways to work
 
@@ -46,7 +46,7 @@ does. A **diagram argument** is an id (`checkout`), a name (`"Checkout flow"`), 
 1. **Read the catalogue** and pick a concept for each part: `superglass catalogue --search "nightly schedule"` (any
    words; lists each concept's size and colour), `--group Architecture`, `--packs` (the packs the shapes come in), `--pack c4` (what each shape of a pack means) / tool `get_catalogue`.
 2. **Decide the layers**: one per tier or concern, top first (see the modelling rules below).
-3. **Create** it with its layers. **Add the shapes** by concept, each with a short, unique label and its layer. A thing that is in no catalogue and should stand in 3D (a lego person, a bicycle) is a shape of your own: `addShape` with `"parts"` (boxes, cylinders, cones, spheres, rods, outlines: `reference.md` says how) and no concept; a flat drawing of your own is `"artSvg"`.
+3. **Create** it with its layers. Nothing opens a new diagram by itself: tell the user its address at once (the answer has it), or open it for them with one call: `open_in_browser {id}` / `superglass open <id>`. **Add the shapes** by concept, each with a short, unique label and its layer. A thing that is in no catalogue and should stand in 3D (a lego person, a bicycle) is a shape of your own: `addShape` with `"parts"` (boxes, cylinders, cones, spheres, rods, outlines: `reference.md` says how) and no concept; a flat drawing of your own is `"artSvg"`.
    A group is a **zone**: add the zone, then its shapes with `"in": "<zone>"` (`--zone`).
 4. **Connect** by label. Add a word or two on a connector only where it adds meaning.
 5. **Lay out**: `layout` arranges a first draft and then **says in words what is still wrong** (a connector through
@@ -57,7 +57,7 @@ does. A **diagram argument** is an id (`checkout`), a name (`"Checkout flow"`), 
    the list and says which diagrams it checked (`--in g2` / `"diagram": "g2"`: one alone); work until it is empty. `superglass undo <diagram>` / `undo_change` takes back any change.
 7. **Look**: screenshot in 2D and 3D. A large diagram is unreadable in one picture: look per layer
    (`--layer Agents` / `layer`) or close in (`--shapes "A,B"` / `shapes`). Then give the user the address
-   (`superglass open <id> --print` / `open_in_browser`) and export what they asked for.
+   (`superglass open <id> --print` / `open_in_browser`) and export what they asked for. Several diagrams: open ONE and give the addresses of the others in your answer. Where the user has another diagram open, say there what you made: `say {id, message}` with that diagram's id / `superglass view <id> say "<message>"` (`superglass connect-agent` lists what is open).
 
 One batch of operations is the fastest route (`examples/software-factory.md`, 13 shapes; and
 `examples/ai-software-factory.md`, 25 shapes with zones and a diagram inside a shape):
@@ -105,7 +105,6 @@ A batch is applied as a whole or not at all; a refusal says which operation, whi
   { "op": "addShape", "kind": "cylinder", "label": "Ledger", "style": { "fill": "violet" } },
   { "op": "connect", "from": "Orders", "to": "Ledger", "label": "writes", "style": { "dash": "dashed" } },
   { "op": "updateShape", "shapes": "all", "style": { "fontSize": 18 } },
-  { "op": "updateConnector", "connector": "writes", "fromSide": "s", "toSide": "n" },
   { "op": "layout" }
 ]
 ```
@@ -116,7 +115,7 @@ A batch is applied as a whole or not at all; a refusal says which operation, whi
 - To draw: `addLayer` `updateLayer` `removeLayer` `mergeLayers` `addShape` `updateShape` `updateWhere` `removeShape`
   `moveToLayer` `connect` `updateConnector` `removeConnector` `addLoop` `updateLoop` `removeLoop` `setSettings` `rename` `createSubDiagram` `linkSubDiagram`
   `wrapShapes` `unwrapShape` `copyShapes` `saveView` `removeView` `layout`. Fields of each, and every other operation: `reference.md`, `superglass apply --help`, or tool `get_catalogue {operation: "<its name>"}` (`{operations: true}` lists them). A movie of a story (`setMovie`): `reference.md`, "Movies". What phases, scenarios, stories and movies are, and what makes each: `reference.md`, "Phases, scenarios, stories and movies". A loop (`addLoop` with `home` and `end`) runs from one shape out to another and back and is not a connector.
-- **Many things by a rule** ("every database…"): one `updateWhere`. **The whole look**: `setSettings` `shapeTheme`.
+- **Many things by a rule** ("every database…"): one `updateWhere`, as `{ "op": "updateWhere", "shapes": { "concept": "database" }, "set": { "style": { "fill": "teal" } } }`: the rule is `shapes` or `connectors` (`{}` matches all of them), `set` is what changes on everything that matches, `everywhere: true` reaches every diagram of the document; more rules: `reference.md`, "Changing a diagram that exists". **The whole look**: `setSettings` `shapeTheme`; the same look on several diagrams is one batch (`setSettings`, `setFactory` with `picture`, a `saveView` with `look`), written once: put it at the end of the batch that makes each diagram, or apply it to each.
 - **"Show me…", "only the…", "these"**: the view tools / `superglass view`. They never change the diagram. "Present it": `show_scenario {id, present: true}` / `superglass view <diagram> present`, and the person walks the slides (`reference.md`). "Play the data flow", "show only what the Rider sends": `set_view` with `flow` and `flowOnly` / `superglass view <diagram> flow play --only "<shape>"` (`--only Loops` keeps the arrowheads on loops moving).
 - **Sub-agents**: one sub-diagram each, `"diagram": "g1"` on every op, no `ifRevision`. All three: `reference.md`.
 
@@ -125,7 +124,7 @@ A batch is applied as a whole or not at all; a refusal says which operation, whi
 - **Layers are tiers or concerns** (People / Agents / Platform), not steps: a left-to-right flow belongs on one
   layer. Each layer becomes a band down the page in 2D and a sheet in 3D.
 - **Shapes that feed the same shape go on one layer**: `layout` sets them side by side with one bracket of connectors into it.
-- **Connect neighbouring layers.** A connector that skips a layer runs across the layer in between.
+- **Connect neighbouring layers.** `layout` then puts a shape over the shape it connects to on the next layer (five reviewers on a layer People, each over the step it checks on the layer below), and a connector picks its own sides: set no `position`, `fromSide` or `toSide` for that. A connector that skips a layer runs across the layer in between.
 - **A long chain** (over seven steps) is folded into rows by `layout`; a zone or sub-diagram keeps a stretch whole.
 - **About 15 shapes per diagram reads at a glance; 25 to 30 is the limit.** Past that, give a shape a diagram of its
   own: `{ "op": "createSubDiagram", "shape": "Orders" }` (`superglass explode`), then `"diagram": "g1"` on each op.
@@ -140,10 +139,10 @@ A batch is applied as a whole or not at all; a refusal says which operation, whi
   `waypoints: [{x, z}…]`. A connector that runs back along a row: `"fromSide": "n", "toSide": "n"`.
 - **After placing by hand, do not lay out again**: `layout` leaves a diagram alone when the check finds nothing
   wrong with it, but a diagram with one fault left is arranged afresh. `"force": true` arranges regardless;
-  `--dry-run` shows what would happen; `undo` takes it back. `"locked": true` pins single shapes.
+  `--dry-run` shows what would happen; `undo` takes it back. `"locked": true` pins single shapes; `layout` with `"layer": "People"` arranges that layer alone and lines it up with the layers that stay.
 - 3D pictures: `screenshot` turns labels to face the camera. In the diagram itself that is
-  `{ "op": "setSettings", "labelMode": "billboard" }`. For a closer camera save a view (`saveView` with
-  `position` and `target`) and use `--camera <name> --option framing=view`. The view a drawing opens with: `"start": true` on `saveView`.
+  `{ "op": "setSettings", "labelMode": "billboard" }`. A picture shows the whole diagram, fitted and centred: no zoom is needed.
+  A view without perspective needs no numbers: `{ "op": "saveView", "name": "Deck", "look": "iso", "projection": "orthographic" }`, the same on every diagram, then `--camera Deck`. The view a drawing opens with: `"start": true` on `saveView`.
 
 ## Concepts worth knowing
 
@@ -171,15 +170,16 @@ Kinds (16): `roundedBox` `box` `diamond` `ellipse` `hexagon` `parallelogram` `cl
 | Format | What you get | Needs |
 | --- | --- | --- |
 | `svg` | the flat diagram as vector artwork with real text | nothing |
-| `pptx` | an editable deck: the whole diagram, a slide per layer, a section per sub-diagram | nothing |
+| `pptx` | an editable deck: a title slide, the whole diagram, a slide per layer, a section per sub-diagram; the diagram alone: `--no-per-layer --no-include-inside`; its objects carry the labels of the shapes: `reference.md`, "Export options" | nothing |
 | `json` | the `.superglass.json` document | nothing |
 | `png` `jpeg` `webp` | a picture of the 3D view, or of the flat view with `--view 2d` | built app + Chromium |
 | `pdf` | pages: the 3D picture, the whole diagram, a page per layer | built app + Chromium |
 | `gif` `mp4` `webm` | a clip of the data flow and a camera move | built app + Chromium |
 | `glb` | the 3D model | built app + Chromium |
 
-`superglass export <diagram> --out file.<ext> [--view 2d|3d] [--camera iso|top|front|side|<saved view>] [--width --height]`
+`superglass export <diagram> --out file.<ext> [--view 2d|3d] [--camera iso|top|front|side|<saved view>] [--width --height] [--background transparent|<colour>]`
 / tool `export_diagram {id, format, options}`.
+**A picture for a slide**: `superglass export <diagram> --out slide.png --camera Deck --width 1920 --height 1080 --background transparent` (Deck is the saved view of "3D pictures" above; for a dark slide give the slide's own colour in place of `transparent`, as `--background "#101820"`). The picture is fitted to the whole diagram, and sheets that are hidden still keep their room in it. Pictures that must lie on each other: one saved view and `--option framing=view`; a fitted picture follows what is in it. With `framing=view` nothing is fitted: the picture is that view as it is saved, so give the view a `"zoom"` under 1 (0.75 held a drawing of three layers whole) and look at the largest picture first. A change for one export (larger names, a part taken out) goes on a file copy, never on the diagram that a person has open: `superglass export <diagram> --format json --out <a folder outside the workspace>/work.superglass.json`, then `apply` and `export` with that path as the diagram; the pictures kept in the workspace's store and the diagrams that a shape links to stay with the workspace (a picture of the copy draws a stored picture as a card that says "File not here", and the export names the file). A deck step by step is a story whose steps name what each brings (`"shows"` on a step), exported with `--what story --scenario <name> --format pptx`: a deck of its own, each slide one picture of the stage (2560 x 1440) with its caption on a band along the bottom; name every shape in a step, because a shape that no step names is on the stage from the first slide.
 
 ## When something goes wrong
 

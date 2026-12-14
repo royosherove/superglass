@@ -444,7 +444,7 @@ const NAMES: readonly string[] = [
 ]
 
 /** How many fields the walk finds: a field that an operation looked at, a text that an example sends, or the names of a map inside an example. */
-const FIELDS = 820
+const FIELDS = 822
 
 /**
  * The sentences that the walk finds breaking the rule, each told by words of its own: where it is written, the

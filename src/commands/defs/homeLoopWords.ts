@@ -35,3 +35,24 @@ export const ADDS_NOTHING = 'Enter adds nothing'
 export function loopAlready(from: string, to: string): Barred {
   return { row: 'Has a loop from here already', why: `${from} already has a loop to ${to}` }
 }
+
+/**
+ * Hiding one of the two parts of a picked loop. The arch is the trip that stands up in the 3D view and the shadow
+ * is the dashed line on the floor, the other trip: the same two words in the flat view, where both lie.
+ */
+export type LoopPart = 'arch' | 'shadow'
+
+/** The two commands in the list of commands, and the same two as rows of the menu of a loop. */
+export const HIDE_TITLE: Record<LoopPart, string> = { arch: 'Hide the arch of the loop', shadow: 'Hide the shadow of the loop' }
+export const HIDE_ROW: Record<LoopPart, string> = { arch: 'Hide the arch', shadow: 'Hide the shadow' }
+export const HIDE_KEYWORDS = 'show dashed line floor trip'
+/** The name of that menu, for whoever cannot see it. */
+export const LOOP_MENU = 'Loop menu'
+
+/** Why either is greyed with no loop picked. */
+export const PICK_LOOP_FIRST = 'Click a loop first'
+/** Why a part cannot be hidden: the other one is. */
+export const OTHER_IS_HIDDEN: Record<LoopPart, string> = {
+  arch: 'The shadow is hidden: a loop shows at least one of the two.',
+  shadow: 'The arch is hidden: a loop shows at least one of the two.',
+}

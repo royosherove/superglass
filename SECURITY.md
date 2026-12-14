@@ -122,6 +122,11 @@ and the folders above it, the places where programs keep keys and settings (the 
 whose names begin with a dot, Library, and AppData on Windows), and the system's own places. A
 server that other computers can reach refuses every folder. This road is not tried with a whole message.
 
+With a message, the server also takes the paths of files in that folder, from the app's own page alone. Each
+file passes the same checks as the folder, and is checked again just before the agent starts. The agent is
+told where each file is in the folder and how large it is, and it can read everything in that folder, not
+only those files; the server opens no file, and the chat keeps only the names of the files.
+
 **Kiro CLI, Codex CLI and Gemini CLI** have recipes of their own. Kiro CLI trusts the chat's Superglass tools
 alone (`--trust-tools`). Codex CLI keeps its shell, in a read-only sandbox (`--sandbox read-only`), and is
 never started in a folder of yours. Gemini CLI is allowed the Superglass MCP server alone

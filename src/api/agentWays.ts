@@ -113,6 +113,9 @@ const WAYS: AgentWayTable['ways'] = {
   'insert.aws': { tool: 'get_catalogue', chat: true },
   'insert.connectTo': { op: 'connect' },
   'insert.homeLoop': { op: 'addLoop' },
+  // The arch and the shadow of a person are a trip of the loop for an agent: "hidden" says which.
+  'edit.homeLoop.hideArch': { op: 'updateLoop' },
+  'edit.homeLoop.hideShadow': { op: 'updateLoop' },
   'insert.file': { op: 'addShape' },
   'insert.asPicture': { op: 'addShape' },
   // The shapes that a person keeps are kept by their browser alone.

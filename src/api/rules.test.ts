@@ -158,6 +158,43 @@ describe('updateWhere', () => {
     expect(refusal([{ op: 'updateWhere', connectors: {}, set: { kind: 'box' } }])).toMatch(/unknown field "set.kind"/)
     expect(refusal([{ op: 'updateWhere', shapes: {}, set: { layer: 'Agents' }, everywhere: true }])).toMatch(/cannot be used with "everywhere"/)
   })
+
+  describe('asked with a field named "where"', () => {
+    const TEAL = { style: { fill: 'teal' } }
+    const FIELDS = 'Fields here: "shapes", "connectors", "set", "everywhere".'
+    /** The example as the refusals beside it say it: the sentence for "where" must show the same one. */
+    const example = (): string => /like (\{.*\})\.$/.exec(refusal([{ op: 'updateWhere', shapes: {} }]))?.[1] ?? ''
+    const way = (): string => `Choose what to change with "shapes" (a rule for shapes) or "connectors" (a rule for connectors), in every diagram at once with "everywhere": true, and put the change in "set", like ${example()}.`
+
+    it('is refused in one line that says which fields take the rule and the change, before its list of fields', () => {
+      const message = refusal([{ op: 'updateWhere', where: { concept: 'database' }, set: TEAL }])
+      expect(message).toBe(`ops[0] (updateWhere): unknown field "where". ${way()} ${FIELDS}`)
+      expect(message).not.toContain('\n')
+      expect(message).not.toContain('Did you mean')
+    })
+
+    it('is refused with a rule beside it too, and nothing of the drawing changes', () => {
+      const doc = factory()
+      const lock: Op = { op: 'updateShape', shape: 'Planner', locked: true }
+      expect(refusal([lock, { op: 'updateWhere', shapes: { concept: 'database' }, where: { concept: 'queue' }, set: TEAL }], doc)).toBe(`ops[1] (updateWhere): unknown field "where". ${way()} ${FIELDS}`)
+      expect(doc).toEqual(factory())
+    })
+
+    it('shows an example that is taken as it stands', () => {
+      const { results, doc } = applyOps(factory(), [JSON.parse(example())])
+      expect(results[0]).toMatchObject({ matched: 2 })
+      expect(Object.values(doc.nodes).filter((node) => node.style.fill === swatch('teal')).map((node) => node.label)).toEqual(['Orders DB', 'Users DB'])
+    })
+
+    it.each(['wher', 'Where'])('says no such sentence for "%s": its list of fields is the answer', (field) => {
+      expect(refusal([{ op: 'updateWhere', [field]: { concept: 'database' }, set: TEAL }])).toBe(`ops[0] (updateWhere): unknown field "${field}". ${FIELDS}`)
+    })
+
+    it('says no such sentence on another operation, and addLayer keeps its own "where"', () => {
+      expect(refusal([{ op: 'updateShape', shape: 'Planner', where: { concept: 'database' } }])).toMatch(/^ops\[0\] \(updateShape\): unknown field "where"\. Fields here: /)
+      expect(applyOps(factory(), [{ op: 'addLayer', name: 'Top', where: 'above' }]).doc.layers.map((layer) => layer.name)).toContain('Top')
+    })
+  })
 })
 
 describe('a shape whose concept changes', () => {

@@ -171,7 +171,7 @@ describe('drawing a diagram', () => {
   it('creates one with its layers, top first', async () => {
     const created = await call('create_diagram', { name: 'Checkout flow', layers: ['Clients', 'Services', 'Data'] })
     expect(created.isError).toBeFalsy()
-    expect(created.text).toMatch(/^Created "checkout-flow" \("Checkout flow"\): 3 layers, 0 shapes, 0 connectors\.\nThe user can watch it at http:\/\/127\.0\.0\.1:\d+\/\?doc=checkout-flow$/)
+    expect(created.text).toMatch(/^Created "checkout-flow" \("Checkout flow"\): 3 layers, 0 shapes, 0 connectors\.\nNot opened yet: open_in_browser opens it for the user, or give them this address: http:\/\/127\.0\.0\.1:\d+\/\?doc=checkout-flow$/)
     const outline = (await call('get_diagram', { id: 'checkout-flow' })).text
     expect(outline.match(/Layer "[^"]+" \(l\d\)/g)).toEqual(['Layer "Clients" (l3)', 'Layer "Services" (l2)', 'Layer "Data" (l1)'])
     expect(outline).toContain('Layer "Data" (l1) ground, empty')

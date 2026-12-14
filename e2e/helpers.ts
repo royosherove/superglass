@@ -253,6 +253,56 @@ export const homeLoopPoint = (page: Page, id: string) =>
     return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height }
   }, id)
 /**
+ * The points of what the stage draws of a loop that are seen clear of every shape, on the page: of its line
+ * (`line`) or of its dashed line (`dashes`), the middle of each piece whose line of sight meets no shape, each
+ * shape taken as a box that is 4 wider on every side; the piece nearest the middle of them first. A press where a
+ * shape is seen is that shape's, so a loop is clicked where it is seen clear. None where the stage draws no such piece.
+ */
+export const homeLoopSeenClear = (page: Page, id: string, of: 'line' | 'dashes') =>
+  page.evaluate(
+    ([loopId, part]) => {
+      const { bridge, useDoc } = window.__app
+      type Table = Map<string, { sheaf: string; firstPiece: number; pieces: number; firstShadow: number; shadows: number }>
+      const loops = (bridge.root!.scene as unknown as { getObjectByName(name: string): (Omit<DrawnLoops, 'userData'> & { userData: { homeLoopsDrawn?: Table } }) | undefined }).getObjectByName('home-loops')
+      const stands = loops?.userData.homeLoopsDrawn?.get(loopId)
+      const clear: { x: number; y: number }[] = []
+      if (!stands) return clear
+      const [name, first, count] = part === 'line' ? ['home-loop-lines', stands.firstPiece, stands.pieces] : ['home-loop-shadows', stands.firstShadow, stands.shadows]
+      const all = loops?.getObjectByName(`${name}:${stands.sheaf}`)?.geometry.attributes.instanceStart.data.array
+      if (!all) return clear
+      const camera = bridge.root!.camera
+      camera.updateMatrixWorld()
+      const rect = bridge.root!.gl.domElement.getBoundingClientRect()
+      const nodes = Object.values(useDoc.getState().doc.nodes) as { position: { x: number; z: number }; size: { width: number; depth: number; height: number }; lift?: number }[]
+      const boxes = nodes.map(({ position, size, lift }) => ({
+        least: [position.x - size.width / 2 - 4, (lift ?? 0) - 4, position.z - size.depth / 2 - 4],
+        most: [position.x + size.width / 2 + 4, (lift ?? 0) + size.height + 4, position.z + size.depth / 2 + 4],
+      }))
+      // From the middle piece outwards: one, then the piece after it, then the piece before it, and so on.
+      for (let step = 0; step < count; step++) {
+        const piece = first + Math.floor(count / 2) + (step % 2 === 0 ? step / 2 : -(step + 1) / 2)
+        if (piece < first || piece >= first + count) continue
+        const middle = [0, 1, 2].map((axis) => (all[piece * 6 + axis] + all[piece * 6 + 3 + axis]) / 2)
+        const seen = camera.position.clone().set(middle[0], middle[1], middle[2]).project(camera)
+        // The sight through the point, from the near side of what the camera sees to the far side.
+        const [from, to] = [-1, 1].map((depth) => seen.clone().setZ(depth).unproject(camera).toArray())
+        const meetsNone = boxes.every(({ least, most }) => {
+          let [enters, leaves] = [0, 1]
+          for (let axis = 0; axis < 3; axis++) {
+            const run = to[axis] - from[axis]
+            const [one, other] = [(least[axis] - from[axis]) / run, (most[axis] - from[axis]) / run]
+            enters = Math.max(enters, Math.min(one, other))
+            leaves = Math.min(leaves, Math.max(one, other))
+          }
+          return enters > leaves
+        })
+        if (meetsNone) clear.push({ x: rect.left + ((seen.x + 1) / 2) * rect.width, y: rect.top + ((1 - seen.y) / 2) * rect.height })
+      }
+      return clear
+    },
+    [id, of] as const,
+  )
+/**
  * The small arrowheads that the stage draws on its loops right now, which travel along them while it plays: how
  * many there are, where the tip of the first of them stands, and the tip of each with its height, in the diagram's
  * units. None while nothing plays.

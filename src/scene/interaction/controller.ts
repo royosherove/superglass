@@ -920,13 +920,18 @@ function homeLoopUnder(ui: UIState, press: PointerSample): ID | null {
   return shapeInFrontOf(getDoc(), ray, found.piece, (node) => isNodeShown(node.id)) ? null : found.id
 }
 
+/** The loop that a click where the pointer is now would pick, or null: the menu of the stage asks, for a right click on the line of a loop. */
+export function homeLoopUnderPointer(): ID | null {
+  return pointer.known ? homeLoopUnder(useUI.getState(), { clientX: pointer.x, clientY: pointer.y, mods: pointer.mods }) : null
+}
+
 /**
  * Whether a click where the pointer is now would pick a loop. A connection dot asks (view/dotTake.ts): beside
  * what is drawn of it, on the line of a loop, it takes nothing, so that the press reaches the stage and picks the
  * loop instead of adding a shape.
  */
 export function loopUnderPointer(): boolean {
-  return pointer.known && homeLoopUnder(useUI.getState(), { clientX: pointer.x, clientY: pointer.y, mods: pointer.mods }) !== null
+  return homeLoopUnderPointer() !== null
 }
 
 /**

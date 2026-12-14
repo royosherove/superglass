@@ -11,8 +11,9 @@ import { homeLoopRefusalSays } from '../../ui/chrome/hints'
 import { commandHint, commandUnavailable } from '../meta'
 import { paletteRows } from '../palette/model'
 import { allCommands, getCommand, installHotkeys, isEnabled, runCommand } from '../registry'
-import { ADD_HOME_LOOP, addHomeLoopBetween } from './homeLoop'
-import { HINT_ONE, HINT_TWO, NO_END, SELECT_FIRST, TITLE } from './homeLoopWords'
+import { archedTrip, standAsArch, USUAL_ARCH } from '../../scene/homeLoops/arched'
+import { ADD_HOME_LOOP, addHomeLoopBetween, HIDE_LOOP_PART } from './homeLoop'
+import { HIDE_TITLE, HINT_ONE, HINT_TWO, NO_END, OTHER_IS_HIDDEN, PICK_LOOP_FIRST, SELECT_FIRST, TITLE } from './homeLoopWords'
 import { registerAllCommands } from './index'
 import { doc, LONG_NAME, press, resetApp, select, toasts, ui } from './testkit'
 
@@ -386,5 +387,90 @@ describe('the key of "Add a loop"', () => {
     } finally {
       field.remove()
     }
+  })
+})
+
+describe('"Hide the arch of the loop" and "Hide the shadow of the loop"', () => {
+  const { arch: ARCH, shadow: SHADOW } = HIDE_LOOP_PART
+  const usual = archedTrip()
+  afterEach(() => standAsArch(usual))
+  /** The trip that the one loop of the drawing hides. */
+  const hidden = () => homeLoopsOf(doc())[0].hidden
+  const ticks = () => [ARCH, SHADOW].map((id) => getCommand(id)!.checked!())
+  const greys = () => [ARCH, SHADOW].map((id) => (isEnabled(getCommand(id)!) ? null : commandUnavailable(id)))
+  /** A loop from Client to Route, picked as the command that makes it leaves it. */
+  const withLoop = () => addHomeLoopBetween('a', 'b')
+
+  it('stand in the list of commands under these titles, each a toggle with no key of its own', () => {
+    expect([ARCH, SHADOW].map((id) => getCommand(id)!.title)).toEqual(['Hide the arch of the loop', 'Hide the shadow of the loop'])
+    expect([HIDE_TITLE.arch, HIDE_TITLE.shadow]).toEqual(['Hide the arch of the loop', 'Hide the shadow of the loop'])
+    for (const id of [ARCH, SHADOW]) expect([getCommand(id)!.keys ?? [], typeof getCommand(id)!.checked]).toEqual([[], 'function'])
+    withLoop()
+    expect(listed('hide the arch')[0]).toBe(ARCH)
+    expect(listed('hide the shadow')[0]).toBe(SHADOW)
+  })
+
+  it('with no loop picked both are grey and say to click a loop first; while presenting they give the reason of "Add a loop"', () => {
+    expect(PICK_LOOP_FIRST).toBe('Click a loop first')
+    expect(greys()).toEqual([PICK_LOOP_FIRST, PICK_LOOP_FIRST])
+    expect(ticks()).toEqual([false, false])
+    withLoop()
+    expect(greys()).toEqual([null, null])
+    useUI.setState({ presenting: true })
+    select(['a'])
+    expect(greys()).toEqual([commandUnavailable(ADD_HOME_LOOP), commandUnavailable(ADD_HOME_LOOP)])
+    expect(greys()[0]).toMatch(/^Stop presenting/)
+  })
+
+  it('each is one step of Undo, ticks itself, greys the other with its reason, and leaves the loop picked; chosen again it shows the part', () => {
+    withLoop()
+    const picked = ui().pickedHomeLoopId
+    const before = steps()
+    runCommand(SHADOW)
+    expect([steps(), ui().pickedHomeLoopId]).toEqual([before + 1, picked])
+    expect(ticks()).toEqual([false, true])
+    expect(greys()).toEqual(['The shadow is hidden: a loop shows at least one of the two.', null])
+    expect(OTHER_IS_HIDDEN).toEqual({ arch: 'The shadow is hidden: a loop shows at least one of the two.', shadow: 'The arch is hidden: a loop shows at least one of the two.' })
+    runCommand(ARCH)
+    expect(steps()).toBe(before + 1)
+    runCommand(SHADOW)
+    expect([steps(), hidden(), ui().pickedHomeLoopId]).toEqual([before + 2, undefined, picked])
+    expect(ticks()).toEqual([false, false])
+    runCommand(ARCH)
+    expect(ticks()).toEqual([true, false])
+    expect(greys()).toEqual([null, 'The arch is hidden: a loop shows at least one of the two.'])
+    useDoc.getState().undo()
+    expect([hidden(), ticks()]).toEqual([undefined, [false, false]])
+  })
+
+  it('the arch is the trip that stands in the 3D view by the choice of the person, and the shadow is the other', () => {
+    expect(USUAL_ARCH).toBe('wayOut')
+    withLoop()
+    const loop = ui().pickedHomeLoopId as string
+    const cases = [
+      ['wayOut', ARCH, 'out'],
+      ['wayOut', SHADOW, 'back'],
+      ['wayBack', ARCH, 'back'],
+      ['wayBack', SHADOW, 'out'],
+    ] as const
+    for (const [stands, command, trip] of cases) {
+      useDoc.getState().updateHomeLoop(loop, { hidden: 'none' })
+      standAsArch(stands)
+      runCommand(command)
+      expect(hidden()).toBe(trip)
+    }
+    // The other trip chosen in Settings: the same hidden trip is now the other part.
+    standAsArch('wayOut')
+    expect(ticks()).toEqual([true, false])
+    standAsArch('wayBack')
+    expect(ticks()).toEqual([false, true])
+  })
+
+  it('the word loop typed into the list still leads with "Add a loop", and neither of the two stands among its first five rows', () => {
+    select(['a', 'b'])
+    const found = listed('loop')
+    expect(found[0]).toBe(ADD_HOME_LOOP)
+    expect(found).toEqual(expect.arrayContaining([ARCH, SHADOW]))
+    for (const typed of ['loop', 'loo']) expect(listed(typed).slice(0, 5).filter((id) => id === ARCH || id === SHADOW)).toEqual([])
   })
 })

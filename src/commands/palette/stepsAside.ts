@@ -1155,6 +1155,12 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     why: 'The command that adds a loop from one shape out to another and back has a title and keywords of everyday words ("add", "a", "make", "out", "back", "return", "round") and rests unless one or two shapes are selected. It stands behind until "loop" is typed whole and, while it cannot run, behind whatever is typed: "add", "make", "return" and "loo" lead with what they led with before it came. With "loop" typed whole where it can run it leads (its pair of the table above).',
   },
   {
+    commands: ['edit.homeLoop.hideArch', 'edit.homeLoop.hideShadow'],
+    words: ['hide', 'arch', 'shadow'],
+    alsoWhileItCannotRun: true,
+    why: 'The two commands that hide the arch or the shadow of the loop that runs from one shape out to another and back have titles of everyday words ("hide", "the", "of") and rest unless such a one is picked. They stand behind until "hide", "arch" or "shadow" is typed whole and, while they cannot run, behind whatever is typed: the word of their titles that is not their own leads with what it led with before the two came, row for row.',
+  },
+  {
     commands: ['settings.connections'],
     words: ['connections', 'connection'],
     why: 'The command that opens Settings at its part "Connections" is titled by the part’s heading, a shorter title than the connector tool’s that begins with "conn": it led "conn", "conne" and "connec", where that tool led (and, with shapes selected, the rows that draw a connector by keys, which the tool steps aside for), and by its second line "what answers", where a shape of AWS led. A new command takes no leading row from a typing that led before it came: it stands behind until the part’s name, "connections" or "connection", is typed whole. There it leads: a person who types the part’s name means the part, and the shape of AWS that led those two words stands right under it.',

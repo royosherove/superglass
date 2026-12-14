@@ -40,7 +40,20 @@ function standsIn(content: Loops): (loop: HomeLoop | null) => loop is HomeLoop {
 /** One of the two trips of a loop: from its home out to its end, or from its end back to its home. */
 export type HomeLoopTrip = 'out' | 'back'
 
-const TRIPS: readonly HomeLoopTrip[] = ['out', 'back']
+export const HOME_LOOP_TRIPS: readonly HomeLoopTrip[] = ['out', 'back']
+
+/**
+ * Whether this trip of the loop is drawn. The one place that reads which trip a loop hides: whatever draws,
+ * travels, picks or exports a trip asks here. What memory holds there and is no trip hides nothing.
+ */
+export function homeLoopTripShown(loop: HomeLoop, trip: HomeLoopTrip): boolean {
+  return loop.hidden !== trip
+}
+
+/** The trip of the loop that is not drawn; none where both are. */
+export function hiddenHomeLoopTrip(loop: HomeLoop): HomeLoopTrip | undefined {
+  return HOME_LOOP_TRIPS.find((trip) => !homeLoopTripShown(loop, trip))
+}
 
 /** Why a shape cannot be put among the shapes that a loop passes between its home and its end. */
 export type NoMember = { why: 'noShape' | 'zone' | 'isHome' | 'isEnd' | 'full' }
@@ -48,10 +61,10 @@ export type NoMember = { why: 'noShape' | 'zone' | 'isHome' | 'isEnd' | 'full' }
 /** Why an entry of a loop's list does not stand: a reason of `NoMember`, or the loop passes that shape already at an earlier place. */
 export type LostMember = NoMember['why'] | 'twice'
 
-/** The loop with these shapes on its two trips. A trip that passes none has no list. */
+/** The loop with these shapes on its two trips. A trip that passes none has no list. The trip that it hides stays hidden. */
 function withMembers(loop: HomeLoop, out: ID[], back: ID[]): HomeLoop {
-  const { id, home, end, color } = loop
-  return { id, home, end, color, ...(out.length > 0 ? { out } : {}), ...(back.length > 0 ? { back } : {}) }
+  const { id, home, end, color, hidden } = loop
+  return { id, home, end, color, ...(out.length > 0 ? { out } : {}), ...(back.length > 0 ? { back } : {}), ...(hidden === undefined ? {} : { hidden }) }
 }
 
 /**
@@ -82,7 +95,7 @@ export function trueHomeLoop(nodes: Loops['nodes'], loop: HomeLoop, left?: (trip
     return kept.out.length + kept.back.length >= most ? 'full' : null
   }
   let same = true
-  for (const trip of TRIPS) {
+  for (const trip of HOME_LOOP_TRIPS) {
     const held: unknown = loop[trip]
     if (held === undefined) continue
     const list: unknown[] = Array.isArray(held) ? held : []
@@ -319,13 +332,14 @@ function colorKept(color: Color): Color | null {
 
 /**
  * A new loop as its diagram keeps it, or null where the rules of a loop say no (`whyNoHomeLoop`) or what it was
- * given as a colour is none. A loop that is given no colour takes the next one at its home. With the `counts`
- * of the document no loop is counted again.
+ * given as a colour is none. A loop that is given no colour takes the next one at its home, and one that is told
+ * no trip to hide shows both. With the `counts` of the document no loop is counted again.
  */
-export function createHomeLoop(content: Loops, loop: Pick<HomeLoop, 'id' | 'home' | 'end'> & { color?: Color }, doc?: ArchDocument, counts?: HomeLoopCounts): HomeLoop | null {
+export function createHomeLoop(content: Loops, loop: Pick<HomeLoop, 'id' | 'home' | 'end'> & Pick<HomeLoopPatch, 'hidden'> & { color?: Color }, doc?: ArchDocument, counts?: HomeLoopCounts): HomeLoop | null {
   if (whyNoHomeLoop(content, loop.home, loop.end, undefined, doc, counts) !== null) return null
   const color = loop.color === undefined ? tallyOf(content, counts).nextColor(loop.home) : colorKept(loop.color)
-  return color === null ? null : { id: loop.id, home: loop.home, end: loop.end, color }
+  const hidden = loop.hidden === 'none' ? undefined : loop.hidden
+  return color === null ? null : { id: loop.id, home: loop.home, end: loop.end, color, ...(hidden === undefined ? {} : { hidden }) }
 }
 
 /**
@@ -333,7 +347,9 @@ export function createHomeLoop(content: Loops, loop: Pick<HomeLoop, 'id' | 'home
  * breaks a rule of a loop or where its new colour is none; the loop itself where the patch changes nothing.
  * The shapes that it passes stay, on whichever layers its new home and end stand, less one that became its new
  * home or end (`trueHomeLoop`). A patch that names its end as the new home and its home as the new end turns it
- * round: the two lists change places, each in its order, so that the ring passes the same shapes at the same places.
+ * round: the two lists change places, each in its order, so that the ring passes the same shapes at the same places,
+ * and the half of the ring that was hidden stays hidden. A patch that says which trip is hidden names it as the
+ * patched loop has it.
  */
 export function patchedHomeLoop(content: Loops, id: ID, patch: HomeLoopPatch): HomeLoop | null {
   const was = homeLoopsOf(content).find((loop) => loop.id === id)
@@ -342,9 +358,17 @@ export function patchedHomeLoop(content: Loops, id: ID, patch: HomeLoopPatch): H
   const end = patch.end ?? was.end
   const color = patch.color === undefined ? was.color : colorKept(patch.color)
   if (color === null || whyNoHomeLoop(content, home, end, id) !== null) return null
-  if (home === was.home && end === was.end && color === was.color) return was
   const turned = home === was.end && end === was.home
-  return trueHomeLoop(content.nodes, withMembers({ id, home, end, color }, (turned ? was.back : was.out) ?? [], (turned ? was.out : was.back) ?? []))
+  const hidden = hiddenAfter(was, patch.hidden, turned)
+  if (home === was.home && end === was.end && color === was.color && hidden === was.hidden) return was
+  return trueHomeLoop(content.nodes, withMembers({ id, home, end, color, ...(hidden === undefined ? {} : { hidden }) }, (turned ? was.back : was.out) ?? [], (turned ? was.out : was.back) ?? []))
+}
+
+/** The trip that a patched loop hides: the one that the patch names, else the half of the ring that was hidden, which is the other trip of a loop turned round. */
+function hiddenAfter(was: HomeLoop, asked: HomeLoopPatch['hidden'], turned: boolean): HomeLoopTrip | undefined {
+  if (asked !== undefined) return asked === 'none' ? undefined : asked
+  const trip = hiddenHomeLoopTrip(was)
+  return trip && turned ? HOME_LOOP_TRIPS.find((other) => other !== trip) : trip
 }
 
 /** The colour of a new loop at this home among the loops of this diagram. */

@@ -169,7 +169,7 @@ describe('an operation changes a loop', () => {
   })
 
   it('updateLoop with nothing to change is refused and says what it takes; reverse: false swaps nothing', () => {
-    const NOTHING = 'ops[0] (updateLoop): nothing to change: give "home", "end", "out", "back", "color" or "reverse".'
+    const NOTHING = 'ops[0] (updateLoop): nothing to change: give "home", "end", "out", "back", "color", "hidden" or "reverse".'
     expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east' }])).toBe(NOTHING)
     expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', reverse: false }])).toBe(NOTHING)
     expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', reverse: 'yes' }])).toBe('ops[0] (updateLoop): "reverse" must be true or false, not "yes".')
@@ -451,5 +451,64 @@ describe('a batch leaves no more loops than a file keeps', () => {
     expect(homeLoopsOf(applyOps(over, [wrap(['s0', 's1']), unwrap]).doc)).toHaveLength(came)
     expect(homeLoopsOf(applyOps(over, [{ op: 'removeLoop', loop: 'm0' }]).doc)).toHaveLength(came - 1)
     expect(refusal(over, [toMany('s0')])).toBe(`ops[0] (addLoop): ${FULL}`)
+  })
+})
+
+describe('the hidden trip of a loop, by an operation', () => {
+  const east = (doc: ArchDocument) => homeLoopsOf(doc).find((loop) => loop.id === 'h_east')
+
+  it('updateLoop hides a trip, hides the other, and shows both again with "none": each answer says what stands', () => {
+    const start = homeLoops()
+    const out = applyOps(start, [{ op: 'updateLoop', loop: 'h_east', hidden: 'out' }])
+    expect(out.results[0]).toEqual({ op: 'updateLoop', id: 'h_east', say: 'Updated the loop (h_east): the trip out hidden.' })
+    expect(east(out.doc)).toEqual({ ...east(start), hidden: 'out' })
+    const back = applyOps(out.doc, [{ op: 'updateLoop', loop: { home: 'Home', end: 'East' }, hidden: 'back' }])
+    expect(back.results[0].say).toBe('Updated the loop (h_east): the trip back hidden.')
+    expect(east(back.doc)).toEqual({ ...east(start), hidden: 'back' })
+    const none = applyOps(back.doc, [{ op: 'updateLoop', loop: 'h_east', hidden: 'none' }])
+    expect(none.results[0].say).toBe('Updated the loop (h_east): both trips shown.')
+    expect(serializeDocument(none.doc)).toBe(serializeDocument(start))
+    expect(homeLoopsOf(out.doc).filter((loop) => loop.id !== 'h_east')).toEqual(homeLoopsOf(start).filter((loop) => loop.id !== 'h_east'))
+  })
+
+  it('"hidden" stands beside the other fields, and "none" on a loop that shows both leaves the very loop', () => {
+    const start = homeLoops()
+    const { doc, results } = applyOps(start, [{ op: 'updateLoop', loop: 'h_east', end: 'n_north', home: 'n_east', color: '#cc79a7', hidden: 'back' }])
+    expect(results[0].say).toBe('Updated the loop (h_east): now from "East" to "North", colour #cc79a7, the trip back hidden.')
+    expect(east(doc)).toEqual({ id: 'h_east', home: 'n_east', end: 'n_north', color: '#cc79a7', hidden: 'back' })
+    const same = applyOps(start, [{ op: 'updateLoop', loop: 'h_east', hidden: 'none' }])
+    expect(same.results[0].say).toBe('Updated the loop (h_east): both trips shown.')
+    expect(serializeDocument(same.doc)).toBe(serializeDocument(start))
+  })
+
+  it('a loop turned round keeps the same half hidden, and "hidden" beside "reverse" names the trip of the turned loop', () => {
+    const hidden = applyOps(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', hidden: 'out' }]).doc
+    const turned = applyOps(hidden, [{ op: 'updateLoop', loop: 'h_east', reverse: true }])
+    expect(turned.results[0].say).toBe('Updated the loop (h_east): now from "East" to "Home".')
+    expect(east(turned.doc)).toMatchObject({ home: 'n_east', end: 'n_home', hidden: 'back' })
+    const named = applyOps(hidden, [{ op: 'updateLoop', loop: 'h_east', reverse: true, hidden: 'out' }])
+    expect(named.results[0].say).toBe('Updated the loop (h_east): now from "East" to "Home", the trip out hidden.')
+    expect(east(named.doc)).toMatchObject({ home: 'n_east', end: 'n_home', hidden: 'out' })
+  })
+
+  it.each([['"both"', 'both'], ['"OUT"', 'OUT'], ['7', 7], ['true', true]])('what is none of the three words (%s) is refused in one sentence that names them, by both operations', (shown, sent) => {
+    expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', hidden: sent }])).toBe(`ops[0] (updateLoop): "hidden" must be "out", "back" or "none", not ${shown}.`)
+    expect(refusal(homeLoops(), [{ op: 'addLoop', home: 'n_east', end: 'n_north', hidden: sent }])).toBe(`ops[0] (addLoop): "hidden" must be "out", "back" or "none", not ${shown}.`)
+  })
+
+  it('a list and a very long text are refused in a sentence that stays short', () => {
+    expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', hidden: ['out'] }])).toMatch(/^ops\[0\] \(updateLoop\): "hidden" must be "out", "back" or "none", not /)
+    expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', hidden: 'out'.repeat(100_000) }]).length).toBeLessThan(400)
+  })
+
+  it('addLoop takes it too: a new loop hides the trip it names, and none where it says "none" or nothing', () => {
+    const hidden = applyOps(homeLoops(), [{ op: 'addLoop', home: 'n_east', end: 'n_north', id: 'h_new', hidden: 'back' }])
+    expect(hidden.results[0].say).toBe('Added a loop from "East" to "North" (h_new), the trip back hidden.')
+    expect(homeLoopsOf(hidden.doc).at(-1)).toMatchObject({ id: 'h_new', hidden: 'back' })
+    const none = applyOps(homeLoops(), [{ op: 'addLoop', home: 'n_east', end: 'n_north', id: 'h_new', hidden: 'none' }])
+    const plain = applyOps(homeLoops(), [{ op: 'addLoop', home: 'n_east', end: 'n_north', id: 'h_new' }])
+    expect(none.results[0].say).toBe('Added a loop from "East" to "North" (h_new).')
+    expect(homeLoopsOf(none.doc)).toEqual(homeLoopsOf(plain.doc))
+    expect('hidden' in homeLoopsOf(none.doc).at(-1)!).toBe(false)
   })
 })

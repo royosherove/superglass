@@ -246,3 +246,31 @@ describe('an end of a loop that is moved to another shape', () => {
     expect(outer.end).toBe(third)
   })
 })
+
+describe('a trip of a loop that is hidden', () => {
+  beforeEach(() => s().setDocument(homeLoops()))
+
+  it('hiding a trip is one step, Undo gives back the very document of before, and showing both again is one more', () => {
+    const before = s().doc
+    expect(s().updateHomeLoop('h_east', { hidden: 'back' })).toBe(true)
+    expect(loopsNow().find((loop) => loop.id === 'h_east')).toEqual({ ...homeLoopsOf(before).find((loop) => loop.id === 'h_east'), hidden: 'back' })
+    expect(homeLoopsOf(s().doc).filter((loop) => loop.id !== 'h_east')).toEqual(homeLoopsOf(before).filter((loop) => loop.id !== 'h_east'))
+    expect(steps()).toBe(1)
+    s().undo()
+    expect(s().doc).toBe(before)
+    s().redo()
+    expect(s().updateHomeLoop('h_east', { hidden: 'none' })).toBe(true)
+    expect(steps()).toBe(2)
+    expect(serializeDocument(s().doc)).toBe(serializeDocument(before))
+  })
+
+  it('a patch that hides what is hidden, or shows what is shown, lays no step', () => {
+    expect(s().updateHomeLoop('h_east', { hidden: 'none' })).toBe(true)
+    expect([steps(), s().dirty]).toEqual([0, false])
+    expect(s().updateHomeLoop('h_east', { hidden: 'out' })).toBe(true)
+    const hidden = s().doc
+    expect(s().updateHomeLoop('h_east', { hidden: 'out' })).toBe(true)
+    expect(s().doc).toBe(hidden)
+    expect(steps()).toBe(1)
+  })
+})

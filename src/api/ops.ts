@@ -85,6 +85,7 @@ import type {
   Explanation,
   FactoryDoc,
   HomeLoop,
+  HomeLoopPatch,
   ID,
   LabelMode,
   Layer,
@@ -122,7 +123,7 @@ import { removeDecisionNamed, setDecision as setDecisionBy } from './decisions'
 import type { DecisionDoor } from './decisions'
 import { explanationField, heldByHandAlone } from './explanationField'
 import { didYouMean, distance, Fields, insideCurlyMarks, isRecord, isUsableId, LONGEST_SHOWN, OpError, show, showLines, showWhole } from './fields'
-import { homeLoopAdded, homeLoopListed, homeLoopPassesNoMore, homeLoopPassRefused, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, moreLeftHomeLoops, MOST_LEFT_SAID, noHomeLoopBetween, noHomeLoopCalled, noHomeLoopRef, noPassedList, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END, stillPassed, tooManyPassed } from './homeLoopSaid'
+import { HIDDEN_WORDS, homeLoopAdded, homeLoopListed, homeLoopPassesNoMore, homeLoopPassRefused, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, moreLeftHomeLoops, MOST_LEFT_SAID, noHomeLoopBetween, noHomeLoopCalled, noHiddenTrip, noHomeLoopRef, noPassedList, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END, stillPassed, tooManyPassed } from './homeLoopSaid'
 import type { LoopShapesSaid, NoPassed, ShapeSaid } from './homeLoopSaid'
 import { behindSays, readBy, sayAsRead } from './connectorRead'
 import type { ConnectorNoted } from './connectorRead'
@@ -507,6 +508,8 @@ export interface AddHomeLoopOp extends Targeted {
   back?: ShapeRef[]
   /** Left out: the next colour that no loop at the home wears. */
   color?: ColorInput
+  /** The trip that is not drawn. Left out or "none": both are drawn. */
+  hidden?: HomeLoopPatch['hidden']
   id?: string
 }
 
@@ -520,6 +523,8 @@ export interface UpdateHomeLoopOp extends Targeted {
   /** The shapes that it passes on the trip back, in place of those it passed there. An empty list: none. */
   back?: ShapeRef[]
   color?: ColorInput
+  /** The trip that is not drawn from now on; "none" draws both again. Beside `reverse`: the trip as the swapped loop has it. */
+  hidden?: HomeLoopPatch['hidden']
   /** Swaps home with end and `out` with `back`. Not together with any of the four. */
   reverse?: true
 }
@@ -2708,6 +2713,11 @@ function strictIn(c: Context, scope: Scope, path: string): StrictLookups {
 }
 
 const UPDATE_WHERE_EXAMPLE = '{ "op": "updateWhere", "shapes": { "concept": "database" }, "set": { "style": { "fill": "teal" } } }'
+/** A rule is often sent as "where", which updateWhere does not take: the refusal says which of its fields take the rule and the change. */
+const UPDATE_WHERE_ROADS: Roads = {
+  ...ROADS,
+  where: `Choose what to change with "shapes" (a rule for shapes) or "connectors" (a rule for connectors), in every diagram at once with "everywhere": true, and put the change in "set", like ${UPDATE_WHERE_EXAMPLE}.`,
+}
 
 const updateWhere: Handler = (c, f, scope) => {
   const shapes = f.object('shapes')
@@ -3327,6 +3337,13 @@ function tripSent(c: Context, f: Fields, trip: HomeLoopTrip): unknown[] | undefi
   return sent === undefined || Array.isArray(sent) ? sent : c.fail(noPassedList(trip, show(sent)))
 }
 
+/** What an operation sent as `hidden`: one of its three words, or undefined where it sent none. */
+function hiddenSent(c: Context, f: Fields): HomeLoopPatch['hidden'] {
+  const sent = f.peek('hidden')
+  if (sent === undefined) return undefined
+  return HIDDEN_WORDS.find((word) => word === sent) ?? c.fail(noHiddenTrip(show(sent)))
+}
+
 /**
  * The loop `bare`, which passes no shape between its two ends, with the shapes of the two lists on its two trips,
  * each list in its order. Too many are refused by their count, before one of them is looked up. Then each entry
@@ -3362,10 +3379,11 @@ const addLoop: Handler = (c, f, scope) => {
   const home = resolveShape(c, scope, homeSent, 'home')
   const end = resolveShape(c, scope, endSent, 'end')
   const color = f.color('color', { names: LINE_COLORS })
+  const hidden = hiddenSent(c, f)
   const id = idFor(c, f, 'h')
   f.finish()
   // The model decides, and answers no loop without a reason: it is asked why only then.
-  const bare = createHomeLoop(scope.content, { id, home: home.id, end: end.id, color }, c.doc, c.loopCounts)
+  const bare = createHomeLoop(scope.content, { id, home: home.id, end: end.id, color, hidden }, c.doc, c.loopCounts)
   if (!bare) return c.fail(homeLoopRefused(whyNoHomeLoop(scope.content, home.id, end.id, undefined, c.doc, c.loopCounts), loopShapes(home, end)))
   const loop = homeLoopThrough(c, scope, bare, lists)
   putHomeLoop(scope.content, loop, c.loopCounts)
@@ -3380,10 +3398,11 @@ const updateLoop: Handler = (c, f, scope) => {
   const was = resolveHomeLoop(c, scope, named, 'loop')
   const reverse = f.boolean('reverse') === true
   const color = f.color('color', { names: LINE_COLORS })
+  const hidden = hiddenSent(c, f)
   f.finish()
   const moves = newHome !== undefined || newEnd !== undefined || sent.out !== undefined || sent.back !== undefined
   if (reverse && moves) c.fail(REVERSE_BESIDE_AN_END)
-  if (!reverse && !moves && color === undefined) c.fail(NOTHING_TO_CHANGE)
+  if (!reverse && !moves && color === undefined && hidden === undefined) c.fail(NOTHING_TO_CHANGE)
   const { nodes } = scope.content
   const home = reverse ? nodes[was.end] : newHome === undefined ? nodes[was.home] : resolveShape(c, scope, newHome, 'home')
   const end = reverse ? nodes[was.home] : newEnd === undefined ? nodes[was.end] : resolveShape(c, scope, newEnd, 'end')
@@ -3392,7 +3411,7 @@ const updateLoop: Handler = (c, f, scope) => {
     if (was[trip]?.includes(home.id)) c.fail(stillPassed('home', nameShape(home), trip))
     if (was[trip]?.includes(end.id)) c.fail(stillPassed('end', nameShape(end), trip))
   }
-  const moved = patchedHomeLoop(scope.content, was.id, { home: home.id, end: end.id, ...(color === undefined ? {} : { color }) })
+  const moved = patchedHomeLoop(scope.content, was.id, { home: home.id, end: end.id, ...(color === undefined ? {} : { color }), ...(hidden === undefined ? {} : { hidden }) })
   if (!moved) return c.fail(homeLoopRefused(whyNoHomeLoop(scope.content, home.id, end.id, was.id), loopShapes(home, end)))
   // The model leaves out in silence a shape that became the new home or end. Here every shape is laid again and
   // judged, so that it is refused by name. A loop that is turned round keeps its ring: its lists change places, as the model has it.
@@ -3401,7 +3420,7 @@ const updateLoop: Handler = (c, f, scope) => {
   const bare = [...(moved.out ?? []), ...(moved.back ?? [])].reduce((loop, shape) => withoutMember(loop, shape), moved)
   const loop = homeLoopThrough(c, scope, bare, { out: sent.out ?? kept.out, back: sent.back ?? kept.back })
   putHomeLoop(scope.content, loop)
-  return { op: 'updateLoop', id: loop.id, say: homeLoopUpdated(loop, reverse || moves ? saidIn(scope) : undefined, color) }
+  return { op: 'updateLoop', id: loop.id, say: homeLoopUpdated(loop, reverse || moves ? saidIn(scope) : undefined, color, hidden !== undefined) }
 }
 
 /** What a batch says of a shape that it took out of the shapes that a loop passes, where the loop stays: the shape by the name it has, or had before the batch. */
@@ -5484,7 +5503,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     if (name !== 'addLoop') loopCounts = undefined
     else if (opName(ops[index + 1]) === 'addLoop') loopCounts ??= countHomeLoops(work)
     const c: Context = { doc: work, ids, placedForYou, scenariosSet, connectorsNoted, unexplained, written, loopCounts, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
-    const f = new Fields(raw as Record<string, unknown>, fail, '', name === 'setScenario' ? SCENARIO_ROADS : ROADS)
+    const f = new Fields(raw as Record<string, unknown>, fail, '', name === 'setScenario' ? SCENARIO_ROADS : name === 'updateWhere' ? UPDATE_WHERE_ROADS : ROADS)
     f.peek('op')
     const stood = thingsStanding(work)
     const before = work.decisions && MOVES_BETWEEN_DIAGRAMS.includes(name) ? whereThingsStand(work) : undefined

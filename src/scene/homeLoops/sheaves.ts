@@ -3,7 +3,8 @@ import type { ArchHeights, LoopTrip, PassedFoot, PassedHeights, Storey } from '.
 import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { risenPieces, risingWayBack, writeRisen } from '../../geometry/homeLoopRise'
 import type { RisingWayBack } from '../../geometry/homeLoopRise'
-import { homeLoopsOf } from '../../model/homeLoop'
+import { hiddenHomeLoopTrip, homeLoopsOf } from '../../model/homeLoop'
+import type { HomeLoopTrip } from '../../model/homeLoop'
 import { layerElevation } from '../../model/layers'
 import type { ArchDocument, Color, ID, NodeItem, Vec3 } from '../../model/types'
 import { LIMITS } from '../../model/validate'
@@ -62,6 +63,8 @@ export interface LoopToDraw {
   arch: ArchHeights | null
   behind?: number
   passed?: PassedHeights
+  /** The trip that the loop hides: nothing of it is drawn. Left out where it shows both. */
+  hidden?: HomeLoopTrip
 }
 
 /**
@@ -103,7 +106,8 @@ export function loopsToDraw(doc: ArchDocument, laid: ReadonlyMap<ID, LaidHomeLoo
     const home = doc.nodes[loop.home]
     const arch = arched ? archHeights(doc, ring) : null
     const passed = arched ? passedHeights(doc, ring) : undefined
-    return [{ id: loop.id, laid: ring, home, end: doc.nodes[loop.end], color: loop.color, background, level: levelOf(home.layerId), slot: index % slots, arch, ...(passed && { passed }) }]
+    const hidden = hiddenHomeLoopTrip(loop)
+    return [{ id: loop.id, laid: ring, home, end: doc.nodes[loop.end], color: loop.color, background, level: levelOf(home.layerId), slot: index % slots, arch, ...(passed && { passed }), ...(hidden && { hidden }) }]
   })
   return shareLap(drawn)
 }
@@ -496,7 +500,7 @@ interface Turning {
  * another, each cut as it is drawn: a hop that did not fit whole in the room does not turn, and none after it.
  */
 function turningOf(laid: LaidHomeLoop, { arch, height, segments }: DrawnHomeLoop): Turning[] {
-  if (!arch) return []
+  if (!arch || arch.away) return []
   const written = Math.min(segments.length / 2, PIECES_ROOM)
   if (!arch.hops) {
     const rising = risingWayBack(laid, arch.outside, arch.heights, height, Math.PI / piecesOfHalf(laid))
@@ -534,7 +538,7 @@ interface Switched {
   shadow: ArrayLike<number>
 }
 
-function switchedOf({ laid, home, end, color, background, level, drawn, trip }: Kept): Switched {
+function switchedOf({ laid, home, end, color, background, level, drawn, trip, hidden }: Kept): Switched {
   const { arch, height } = drawn
   const pieces = drawn.shadow?.pieces ?? []
   const uprights: Upright[] = []
@@ -545,9 +549,9 @@ function switchedOf({ laid, home, end, color, background, level, drawn, trip }: 
     uprights.push(from.y === height ? { piece, end: 4, floor: from.y, reaches: to.y } : { piece, end: 1, floor: to.y, reaches: from.y })
   }
   return {
-    lying: drawnHomeLoop(laid, home, end, color, background, level),
+    lying: drawnHomeLoop(laid, home, end, color, background, level, hidden),
     turning: turningOf(laid, drawn),
-    heads: switchHeads(laid, home, end, arch, trip),
+    heads: switchHeads(laid, home, end, arch, trip, hidden),
     uprights,
     shadow: linearColor(drawn.shadow?.color ?? drawn.color),
   }
@@ -594,8 +598,8 @@ const topOf = (drawn: DrawnHomeLoop): number => drawn.segments.reduce((most, poi
  * What is drawn of a loop: flat, or with one trip as an arch where it has the heights of one. The trip is the one
  * that the stage is told (`archedTrip`) where none is handed.
  */
-export const drawLoop = ({ laid, home, end, color, background, level, arch, passed }: Omit<LoopToDraw, 'id' | 'slot'>, trip: LoopTrip = archedTrip()): DrawnHomeLoop =>
-  arch ? archedHomeLoop(laid, home, end, color, background, level, arch, trip, passed) : drawnHomeLoop(laid, home, end, color, background, level)
+export const drawLoop = ({ laid, home, end, color, background, level, arch, passed, hidden }: Omit<LoopToDraw, 'id' | 'slot'>, trip: LoopTrip = archedTrip()): DrawnHomeLoop =>
+  arch ? archedHomeLoop(laid, home, end, color, background, level, arch, trip, passed, hidden) : drawnHomeLoop(laid, home, end, color, background, level, hidden)
 
 export function createHomeLoopSheaves(): HomeLoopSheaves {
   const sheaves = new Map<string, LoopSheaf>()
@@ -669,7 +673,7 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
     for (const loop of loops) {
       const was = kept.get(loop.id)
       const key = JSON.stringify([loop.slot, loop.home.layerId, loop.end.layerId])
-      const lies = was !== undefined && was.laid === loop.laid && was.home === loop.home && was.end === loop.end && was.level === loop.level && sameArch(was.arch, loop.arch) && samePassed(was.passed, loop.passed) && (loop.arch === null || was.trip === trip)
+      const lies = was !== undefined && was.laid === loop.laid && was.home === loop.home && was.end === loop.end && was.level === loop.level && sameArch(was.arch, loop.arch) && samePassed(was.passed, loop.passed) && was.hidden === loop.hidden && (loop.arch === null || was.trip === trip)
       const tinted = was !== undefined && was.color === loop.color && was.background === loop.background
       const stays = was?.sheaf.key === key
       const wears = mark?.id === loop.id ? mark.color : null

@@ -1,13 +1,16 @@
 import { homeLoopByHand } from '../../geometry/homeLoopLayout'
-import { homeLoopsOf } from '../../model/homeLoop'
-import type { ArchDocument, ID, NodeItem } from '../../model/types'
+import { homeLoopsOf, homeLoopTripShown } from '../../model/homeLoop'
+import type { HomeLoopTrip } from '../../model/homeLoop'
+import type { ArchDocument, HomeLoop, ID, NodeItem } from '../../model/types'
+import { archedTrip } from '../../scene/homeLoops/arched'
 import { useDoc } from '../../store/docStore'
 import { shapesShownIn } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { homeLoopRefusalSays } from '../../ui/chrome/hints'
 import { currentDoc, keyHint, reachableNodes, toast } from '../context'
 import type { CommandDef } from '../meta'
-import { HINT_ONE, HINT_TWO, KEYWORDS, NO_END, SELECT_FIRST, stopPresentingFirst, TITLE } from './homeLoopWords'
+import { HIDE_KEYWORDS, HIDE_TITLE, HINT_ONE, HINT_TWO, KEYWORDS, NO_END, OTHER_IS_HIDDEN, PICK_LOOP_FIRST, SELECT_FIRST, stopPresentingFirst, TITLE } from './homeLoopWords'
+import type { LoopPart } from './homeLoopWords'
 
 /**
  * "Add a loop": a loop made from the keyboard, in the 2D view and in the 3D view, while nobody presents. With two
@@ -85,7 +88,56 @@ function run(): void {
   else if (shapes) useUI.getState().openDialog('loopTo')
 }
 
-/** The command, for the app's list (`commandDefs`). */
+/** The two commands that hide a part of the picked loop: its arch, or its shadow. The menu of a loop has them as its rows. */
+export const HIDE_LOOP_PART: Record<LoopPart, string> = { arch: 'edit.homeLoop.hideArch', shadow: 'edit.homeLoop.hideShadow' }
+
+/**
+ * The trip of a loop that a person calls this part. The arch is the trip that stands up in the 3D view by their
+ * own choice (`archedTrip`), the shadow is the other, and so they are in the flat view too. The one place that
+ * turns the two words of a person into a trip.
+ */
+function tripOf(part: LoopPart): HomeLoopTrip {
+  return (archedTrip() === 'wayOut') === (part === 'arch') ? 'out' : 'back'
+}
+
+/** The loop that is picked, where the open diagram still has it. */
+function pickedLoop(): HomeLoop | undefined {
+  const id = useUI.getState().pickedHomeLoopId
+  return id === null ? undefined : homeLoopsOf(currentDoc()).find((loop) => loop.id === id)
+}
+
+/** Why this part of the picked loop cannot be hidden or shown now, as a person reads it; null while it can. */
+function whyNotHide(part: LoopPart): string | null {
+  if (useUI.getState().presenting) return stopPresentingFirst(keyHint('factory.present.end'))
+  const loop = pickedLoop()
+  if (!loop) return PICK_LOOP_FIRST
+  return homeLoopTripShown(loop, tripOf(part === 'arch' ? 'shadow' : 'arch')) ? null : OTHER_IS_HIDDEN[part]
+}
+
+/** Whether this part of the picked loop is hidden. */
+function partHidden(part: LoopPart): boolean {
+  const loop = pickedLoop()
+  return loop !== undefined && !homeLoopTripShown(loop, tripOf(part))
+}
+
+/** Hides this part of the picked loop, or shows it again where it is hidden: one undo step, and the loop stays picked. */
+function hidePart(part: LoopPart): void {
+  const loop = pickedLoop()
+  if (loop) useDoc.getState().updateHomeLoop(loop.id, { hidden: partHidden(part) ? 'none' : tripOf(part) })
+}
+
+const hideCommand = (part: LoopPart): CommandDef => ({
+  id: HIDE_LOOP_PART[part],
+  title: HIDE_TITLE[part],
+  group: 'Edit',
+  keywords: HIDE_KEYWORDS,
+  enabled: () => whyNotHide(part) === null,
+  checked: () => partHidden(part),
+  run: () => hidePart(part),
+  meta: { unavailable: () => whyNotHide(part) ?? undefined },
+})
+
+/** The commands of a loop, for the app's list (`commandDefs`). */
 export function homeLoopCommands(): CommandDef[] {
   return [
     {
@@ -101,5 +153,7 @@ export function homeLoopCommands(): CommandDef[] {
         unavailable: () => whyNot() ?? undefined,
       },
     },
+    hideCommand('arch'),
+    hideCommand('shadow'),
   ]
 }

@@ -81,6 +81,11 @@ export function cancelActiveGesture(): boolean {
   return controller.cancelActiveGesture()
 }
 
+/** The loop that a click where the pointer is now would pick, or null: the menu of the stage asks, for a right click. */
+export function homeLoopUnderPointer(): ID | null {
+  return controller.homeLoopUnderPointer()
+}
+
 export type { StageClick } from './controller'
 
 /**

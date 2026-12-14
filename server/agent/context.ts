@@ -21,6 +21,7 @@ import { BUILT_IN_SCENARIOS, factoryOf, isTour, scenariosOf } from '../../src/mo
 import type { ArchDocument, DiagramContent, Scenario } from '../../src/model/types'
 import { FACTORY_LIMITS, LIMITS } from '../../src/model/validate'
 import { NAME, TECH } from '../../src/name.mjs'
+import type { FilePlace } from './file'
 import { givesWeb, NO_WEB } from './web'
 import type { WebGiven } from './web'
 
@@ -670,6 +671,8 @@ export interface TurnContext {
   folder?: string | null
   /** The pictures the message came with, when it came with some. */
   pictures?: TurnPictures | null
+  /** The files the message is about, in the order of the request, when it names some: each one's path under that folder and its size in bytes. */
+  messageFiles?: ReadonlyArray<Pick<FilePlace, 'under' | 'size'>>
   /** The person's style for drawing, as their file holds it at this message (./style.ts); empty or left out: none is told. */
   style?: string | null
 }
@@ -768,6 +771,23 @@ function picturesLines(context: TurnContext): string[] {
   return picturesBlock(told.chat, told.turn, context.folder ? told.pictures.map(({ type, bytes }) => ({ type, bytes })) : told.pictures)
 }
 
+/** A file over this many bytes is told as large: about 200 KB, past which a program that reads a file whole may go over its own bound. */
+const LARGE_FILE_BYTES = 200 * 1024
+
+/**
+ * The lines on the files a turn's message is about, or none: an empty line, a head, and one line a file with
+ * its path under the folder the agent stands in, written as the folder's own is (in quotes, on one line and to
+ * the letter), and its size. No whole path is told: the line on the folder names the folder. The server reads
+ * no byte of a file and so does not know which is text: every file over the bound is told as large, and the
+ * sentence says the condition itself.
+ */
+function filesLines(context: TurnContext): string[] {
+  const files = context.messageFiles ?? []
+  if (files.length === 0) return []
+  const large = (size: number): string => (size > LARGE_FILE_BYTES ? '. It is large. If it is text, search it for what the message asks. Do not read it whole.' : '')
+  return ['', `The message below is about ${files.length > 1 ? 'these files' : 'this file'} in the folder you were started in:`, ...files.map(({ under, size }) => `- ${quotedPath(under)} (${size} bytes)${large(size)}`)]
+}
+
 /**
  * How every context block ends: the earlier turns, for a harness that does not remember them; what is said of the
  * pictures of this message (`pictures`), directly above the message, so that nothing retold stands between "the
@@ -845,7 +865,7 @@ export function turnPrompt(context: TurnContext): string {
   lines.push(outline.length > MOST_OUTLINE ? `${wholeLines(outline, MOST_OUTLINE)}\n… (the outline is cut here: read the rest with get_diagram)` : outline.trimEnd())
 
   lines.push(...styleLines(context.style))
-  lines.push(...ending(context.earlier, context.message, picturesLines(context)))
+  lines.push(...ending(context.earlier, context.message, [...picturesLines(context), ...filesLines(context)]))
   return lines.join('\n')
 }
 

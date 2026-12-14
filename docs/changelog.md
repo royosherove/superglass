@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- You can hide the arch or the dashed line of one loop. Right-click the loop and choose Hide the arch or Hide the
+  shadow; choose it again to show it. Agents set it with `updateLoop`.
+- The skill for agents now gives one command for a picture that fits a slide, and says how to make pictures that
+  line up, how to try a change for one export on a copy of the file, and how to build a deck step by step.
+- The `LOCAL.md` that a running app gives an agent now says when a command finds the app by itself, with no
+  `--server`. It names `SUPERGLASS_SERVER` for an app at another address, and `npm link`, after which
+  `superglass status` works in any folder.
+- The skill for agents now says how to export a deck with the diagram alone
+  (`--no-per-layer --no-include-inside`), what the slides of a deck hold, and shows an example of `updateWhere`.
+- When an agent makes a diagram, the answer of `create_diagram` and of `superglass new` now says that the
+  diagram is not open yet and what opens it: `open_in_browser` or `superglass open`.
+- An agent that sends `updateWhere` with a field named `where` is now told which fields to use: `shapes` or
+  `connectors` for the rule, `set` for the change, and `everywhere` for every diagram.
 - The card of a shape now appears in the corner of the diagram nearest to the shape, so it no longer covers the
   shape. To have it beside the shape instead, open Settings, Mouse, Card of a shape.
 - While presenting, Esc inside the diagram of a shape now goes back out to the diagram around it, one level for

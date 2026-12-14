@@ -372,10 +372,12 @@ export interface HomeLoop {
   out?: ID[]
   /** The shapes it passes on its trip from its end back to its home, in the order it meets them. Left out when there is none. */
   back?: ID[]
+  /** The trip that is not drawn. One at the most, so a loop always shows; left out when both are drawn. Asked through `homeLoopTripShown`. */
+  hidden?: 'out' | 'back'
 }
 
-/** What can be changed of a loop that is there. */
-export type HomeLoopPatch = Partial<Pick<HomeLoop, 'home' | 'end' | 'color'>>
+/** What can be changed of a loop that is there. `hidden: 'none'` draws both trips again. */
+export type HomeLoopPatch = Partial<Pick<HomeLoop, 'home' | 'end' | 'color'>> & { hidden?: NonNullable<HomeLoop['hidden']> | 'none' }
 
 /** The content of one diagram: its layers, shapes, connectors, loops and saved views. */
 export interface DiagramContent {

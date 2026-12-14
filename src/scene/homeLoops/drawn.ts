@@ -5,6 +5,7 @@ import type { RisingWayBack } from '../../geometry/homeLoopRise'
 import { ringPoint, ringRun, shownSpans, stretchesBetween } from '../../geometry/homeLoopLayout'
 import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { mix } from '../../model/colors'
+import type { HomeLoopTrip } from '../../model/homeLoop'
 import type { Color, NodeItem, Vec2, Vec3 } from '../../model/types'
 import type { HeadPlacement } from '../edges/layout'
 import { arrowSize, dashPattern, headThickness } from '../edges/look'
@@ -364,14 +365,15 @@ function standByArch(laid: LaidHomeLoop, arch: ArchedWayBack, place: number, y: 
  * points the way the loop runs there. It is written into `head`, so that a frame makes nothing. False where the
  * line is not drawn under the whole of it, from its tip to its foot (`shown`: the stretches of both halves), and
  * on a loop too short for arrowheads: what `head` holds then is not drawn. A loop with a trip that stands up as an
- * arch (`arch`) is travelled on its dashed line and over the arch (`standByArch`). With `least` it is grown to the length
+ * arch (`arch`) is travelled on its dashed line and over the arch (`standByArch`); one whose arch is not drawn
+ * (`arch.away`) on the stretches `shown`, which lie on the floor. With `least` it is grown to the length
  * that `least` says, as far as its line reaches behind its tip (`grown`); without, it is its own size.
  */
 export function travellerAt(laid: LaidHomeLoop, shown: readonly HomeLoopSpan[], place: number, y: number, head: HeadPlacement, arch?: ArchedWayBack, least?: LeastLength): boolean {
   if (laid.rx < HOME_LOOP_LOOK.leastHeadRx) return false
   head.length = TRAVELLER.length
   head.width = TRAVELLER.width
-  return arch ? standByArch(laid, arch, place, y, head, least) : standFlat(laid, shown, place, y, head, least)
+  return arch && !arch.away ? standByArch(laid, arch, place, y, head, least) : standFlat(laid, shown, place, y, head, least)
 }
 
 /**
@@ -414,6 +416,8 @@ export interface ArchedWayBack {
    * and each hop keeps the line that it is while the view switches. A trip that passes none has no such field.
    */
   hops?: readonly DrawnHop[]
+  /** The loop hides the trip that stands: the arch is not drawn, nothing travels over it and nothing of it turns in a switch. */
+  away?: true
 }
 
 /** The shadow of a loop: the straight pieces of its one dashed line as pairs of points, and their colour. */
@@ -422,14 +426,28 @@ export interface LoopShadow {
   color: Color
 }
 
+/** The stretches of the two halves of a loop: of its way out and of its way back. */
+type Halves = Record<LoopTrip, readonly HomeLoopSpan[]>
+
+/**
+ * The stretches of the two halves of a loop that are drawn where it hides a trip (`hidden`): none of that half.
+ * Where the other half has no stretch to draw, both halves as they are: something of every loop is drawn.
+ */
+function unhidden(spans: Halves, hidden: HomeLoopTrip | undefined): Halves {
+  if (hidden === undefined) return spans
+  const kept: Halves = hidden === 'out' ? { wayOut: [], wayBack: spans.wayBack } : { wayOut: spans.wayOut, wayBack: [] }
+  return kept.wayOut.length + kept.wayBack.length > 0 ? kept : spans
+}
+
 /**
  * What is drawn of a laid loop between its two shapes: its line outside them, less the gaps at their names, and
  * its arrowheads, a little over the plane of its home's layer, which lies at `level`; in its own colour as a
  * diagram of this background shows it. A loop that is drawn out to a place has no shape at its end (`end` is null).
+ * Of a trip that the loop hides (`hidden`) nothing is drawn (`unhidden`).
  */
-export function drawnHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem | null, color: Color, background: Color, level: number): DrawnHomeLoop {
+export function drawnHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem | null, color: Color, background: Color, level: number, hidden?: HomeLoopTrip): DrawnHomeLoop {
   const y = level + HOME_LOOP_LOOK.lift
-  const spans = shownSpans(laid, home, end)
+  const spans = unhidden(shownSpans(laid, home, end), hidden)
   const shown = [...spans.wayOut, ...spans.wayBack]
   return { segments: spanSegments(laid, shown, y), heads: ringHeads(laid, spans, y), color: tintOn(color, background), shown, height: y }
 }
@@ -480,15 +498,16 @@ export interface SwitchHeads {
  * Beside an upright arch the one on the other trip goes from about the middle of that half to the end of the
  * dashed line, and the one on the trip that stands from about its middle to where the arch lands. Under an arch
  * that winds, and on a loop with no arch (`arch` is not given), the other trip keeps its arrowhead where it is.
+ * A trip that the loop hides (`hidden`) has no arrowhead in either view.
  */
-export function switchHeads(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, arch: ArchedWayBack | undefined, trip: LoopTrip): SwitchHeads {
-  const spans = shownSpans(laid, home, end)
+export function switchHeads(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, arch: ArchedWayBack | undefined, trip: LoopTrip, hidden?: HomeLoopTrip): SwitchHeads {
+  const spans = unhidden(shownSpans(laid, home, end), hidden)
   const out = ringHeadAngle(laid, MIDDLE_OUT, spans.wayOut)
   const back = ringHeadAngle(laid, MIDDLE_BACK, spans.wayBack)
   const [stays, risen] = trip === 'wayOut' ? [back, out] : [out, back]
   return {
     lies: { lying: stays, standing: arch && !arch.outside.winds ? intoEndAngle(laid, arch.floor) : stays },
-    rises: { lying: risen, standing: arch && laid.rx >= HOME_LOOP_LOOK.leastHeadRx ? arch.outside.to : null },
+    rises: { lying: risen, standing: arch && !arch.away && laid.rx >= HOME_LOOP_LOOK.leastHeadRx ? arch.outside.to : null },
   }
 }
 
@@ -570,12 +589,16 @@ function uprightsToPassed(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, lie
  * nothing is drawn across the top of the shape, and the one arrowhead stands where the last hop lands. The trip
  * that lies is drawn as beside the one arch. `passed`: what the hops stand on and rise by, of a loop that passes
  * shown shapes (`passedHeights`).
+ * Of a trip that the loop hides (`hidden`) nothing is drawn. Hidden with the trip that stands: its arch or hops,
+ * the arrowhead where it lands and, of an arch that winds, the dashed line under it with its upright piece. Hidden
+ * with the trip that lies: its line, its arrowhead and its upright pieces. A trip is left out only where the other
+ * has a line to draw: something of every loop is drawn.
  */
-export function archedHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, color: Color, background: Color, level: number, heights: ArchHeights, trip: LoopTrip = archedTrip(), passed?: PassedHeights): DrawnHomeLoop {
+export function archedHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, color: Color, background: Color, level: number, heights: ArchHeights, trip: LoopTrip = archedTrip(), passed?: PassedHeights, hidden?: HomeLoopTrip): DrawnHomeLoop {
   const y = level + HOME_LOOP_LOOK.lift
   const spans = shownSpans(laid, home, end)
   const out = trip === 'wayOut'
-  const [stands, lies] = out ? [spans.wayOut, spans.wayBack] : [spans.wayBack, spans.wayOut]
+  const [stands, lain] = out ? [spans.wayOut, spans.wayBack] : [spans.wayBack, spans.wayOut]
   const hops = archHops(laid, home, end, heights, passed, trip)
   const hopping = hops.length > 0
   // The lines that stand: the one arch of the trip, or each of its hops, from foot to foot.
@@ -583,17 +606,21 @@ export function archedHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem
   const tint = tintOn(color, background)
   const outside: ArchSpan | null = hopping ? { from: hops[0].outside.from, to: hops[hops.length - 1].outside.to, ...(out && { wayOut: true as const }) } : archSpan(laid, home, end, trip)
   const upright = outside !== null && !outside.winds
+  const standing: HomeLoopTrip = out ? 'out' : 'back'
+  // A hidden trip is left out only where the other has a line to draw: the arch where the trip that lies shows, the trip that lies where the arch comes out.
+  const away = hidden === standing && lain.length > 0
+  const lies = hidden !== undefined && hidden !== standing && outside !== null ? [] : lain
   const lying = spanSegments(laid, lies, y)
-  const floor = upright ? lies : outside ? stands : []
+  const floor = upright ? lies : outside && !away ? stands : []
   const dashed = upright ? lying : spanSegments(laid, floor, y)
   const middle = dashed.length > 0 && !upright ? archMiddle(laid, home, end, heights, trip) : null
   // The way out ends at the end of the loop, and the way back begins there.
   const atEnd = out ? lying[0] : lying.at(-1)
   return {
-    segments: [...(upright ? [] : lying), ...lines.flatMap((line) => line.slice(1).flatMap((point, at) => [line[at], point]))],
-    heads: [...(upright ? headIntoEnd(laid, floor, y) : ringHeads(laid, out ? { wayOut: [], wayBack: lies } : { wayOut: lies, wayBack: [] }, y)), ...headAtEndOf(laid, lines[lines.length - 1].slice(-2))],
+    segments: [...(upright ? [] : lying), ...(away ? [] : lines.flatMap((line) => line.slice(1).flatMap((point, at) => [line[at], point])))],
+    heads: [...(upright ? headIntoEnd(laid, floor, y) : ringHeads(laid, out ? { wayOut: [], wayBack: lies } : { wayOut: lies, wayBack: [] }, y)), ...(away ? [] : headAtEndOf(laid, lines[lines.length - 1].slice(-2)))],
     color: tint,
-    shown: [...spans.wayOut, ...spans.wayBack],
+    shown: away ? lies : [...spans.wayOut, ...spans.wayBack],
     height: y,
     shadow: {
       pieces: [
@@ -604,6 +631,6 @@ export function archedHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem
       ],
       color: mix(tint, background, HOME_LOOP_SHADOW.toBackground),
     },
-    ...(outside && { arch: { outside, heights, floor, ...(hopping && { hops }) } }),
+    ...(outside && { arch: { outside, heights, floor, ...(hopping && { hops }), ...(away && { away }) } }),
   }
 }

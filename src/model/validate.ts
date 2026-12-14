@@ -55,7 +55,7 @@ import { pictureAllowance, readExplanation } from './explanationRead'
 import { DEFAULT_FACTORY_DOC, WORK_KINDS } from './factory'
 import { isMark, marksPattern, markWritten } from './formatMarks'
 import { dropLooseWords } from './group'
-import { homeLoopsOf, tallyHomeLoops, trueHomeLoop } from './homeLoop'
+import { HOME_LOOP_TRIPS, homeLoopsOf, tallyHomeLoops, trueHomeLoop } from './homeLoop'
 import type { HomeLoopTrip, LostMember, NoHomeLoop } from './homeLoop'
 import { newId } from './ids'
 import { keepSheet } from './layerSheet'
@@ -1817,7 +1817,10 @@ function buildHomeLoops(report: Report, value: unknown, nodes: Record<ID, NodeIt
       report.add(`Loop ${quote(item.id)}${report.within} was removed: ${homeLoopFault(no)}.`)
       continue
     }
-    const written: HomeLoop = { id: item.id, home, end, color: r.required('color', color, kept.nextColor(home)) }
+    const shade = r.required('color', color, kept.nextColor(home))
+    // The trip that is not drawn: one of the two words, else the loop is kept and drawn whole.
+    const hidden = r.optional('hidden', choice(HOME_LOOP_TRIPS))
+    const written: HomeLoop = { id: item.id, home, end, color: shade, ...(hidden === undefined ? {} : { hidden }) }
     const out = tripOf(r, 'out', resolveNode)
     const back = tripOf(r, 'back', resolveNode)
     // A loop that says no list is kept as it was read: nothing more is made for it.
@@ -3973,7 +3976,7 @@ const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 't
 const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
 const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'style', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until'])
-const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color', 'out', 'back'])
+const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color', 'out', 'back', 'hidden'])
 const EDGE_END_KEYS = keysOf<EdgeEnd>()(['nodeId', 'side', 'offset', 'inside', 'insideAt'])
 const INSIDE_PLACE_KEYS = keysOf<InsidePlace>()(['side', 'offset'])
 const EDGE_STYLE_KEYS = keysOf<EdgeStyle>()(['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity', 'fontSize'])

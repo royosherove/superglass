@@ -28,6 +28,7 @@ import { counts, jsonPrinted, plural, table } from '../format'
 import { serverLookedAt, startedApp } from '../host/found'
 import { commandName, webAppWords } from '../host/installed'
 import { stopLine } from '../host/words'
+import { notOpenedYet } from '../newDiagram'
 import { openOnce } from '../openOnce'
 import { LONGEST_PATH, pathSaid } from '../pathSaid'
 import { toCopy } from '../toCopy'
@@ -250,7 +251,7 @@ Examples
           summary: created.summary,
           results: created.results,
           warnings: created.warnings,
-          hint: `Open it at ${created.url}`,
+          hint: notOpenedYet(created.id, created.url),
         }
       } else {
         const created = await where.workspace.create({ name, id, ops }, 'cli')

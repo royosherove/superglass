@@ -1081,6 +1081,13 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   and the click follow that stretch. A new reader asks `archedTrip` or takes the stretch that it is handed, and
   never decides a trip itself. Tests: `scene/homeLoops/trips.test.ts`, `geometry/homeLoopTrips.test.ts`,
   `src/ui/settings/loopArchChoices.test.ts`, and `e2e/home-loop-trips.spec.ts`.
+- **A loop can hide one of its two trips: one function, `homeLoopTripShown` of `model/homeLoop.ts`, says whether
+  a trip is drawn.** The drawing keeps the trip (`hidden`: `out` or `back`), never the words arch and shadow, so
+  every person, an agent and a picture that the server makes see the same loop. `drawnHomeLoop` and
+  `archedHomeLoop` are handed the hidden trip and draw nothing of it; where the other trip has nothing to draw,
+  the loop is drawn whole. Play, the click, the switch between the views and the flat exports follow the drawing.
+  The two commands turn a person's words into a trip by `archedTrip` (`commands/defs/homeLoop.ts`). Tests:
+  `model/homeLoop.hidden.test.ts`, `scene/homeLoops/hiddenTrip.test.ts`, and `e2e/home-loop-hide.spec.ts`.
 - **At a zone a loop turns at the frame**: its tip lies `zoneTipDepth` inside the frame (`tipFrom` of
   `geometry/homeLoopLayout.ts`), so nothing of its line is drawn inside the zone, and by hand no loop runs between
   a zone and a shape that stands in it (`homeLoopByHand`).
@@ -1860,8 +1867,9 @@ stage ◀── the diagram's own event stream: document changes (they animate i
     CLI, Gemini CLI, plus any defined in the server's own config file (`agent.json` in the workspace folder, or
     `--agent-config`). Each is a program and an argument list with places for the prompt, the MCP config and
     the session to resume; programs are started without a shell. **A request never carries a command**: the
-    browser can pick a harness by name, and name ONE path, the folder the agent is started in (`folder` of a
-    turn about a diagram: the working folder of the process and never an argument of the agent's program;
+    browser can pick a harness by name, and name paths in two fields alone, the folder the agent is started in
+    and files under it that the message is about (`folder` and `files` of a
+    turn about a diagram: the folder is the working folder of the process and never an argument of the agent's program;
     `server/agent/folder.ts` checks it whole before anything is started, and on macOS and Linux with Node
     26.1 or newer the server starts its own launcher there,
     `server/agent/startInFolder.ts`, which BECOMES the program (`process.execve`, handed the turn's
@@ -4007,6 +4015,9 @@ last) · `insert.connectTo` ("Connect this shape to…": a connector from the on
 chosen by its name; no key; in Basic as in AI factory; §4.18) · `insert.homeLoop` Alt+Shift+L ("Add a loop": with
 two shapes selected a loop from the first selected to the second, with one a loop to a shape chosen by its name;
 a zone counts as a shape; the right-click menu of exactly two selected has it as a row)
+· `edit.homeLoop.hideArch` and `edit.homeLoop.hideShadow` ("Hide the arch of the loop", "Hide the shadow of the
+loop": the picked loop is drawn without that part until the command is chosen again; no key; the right-click
+menu of a loop has both as rows, and Delete)
 · `shape.putIn` Alt+I ("Put in…": a zone of a kind
 that fits is drawn round the selected shapes, which stay on the drawing; AI factory alone, `src/ui/putIn`)
 Insert a block… (`insert.block`, no chord; Insert, Connected shape, the last row): a part of a factory lands at the

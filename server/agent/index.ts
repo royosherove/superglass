@@ -24,6 +24,8 @@ import type { AtWorkFrom } from '../../src/api/atWork'
 import { NAME, TECH } from '../../src/name.mjs'
 import { readTutorial, readUi, systemPrompt, turnPrompt, tutorialPrompt } from './context'
 import type { EarlierTurn, TurnPictures, UiState } from './context'
+import { filesAsked, filesAtStart, filesTaken, wholeWebRefused } from './file'
+import type { MessageFile } from './file'
 import { folderAtStart, folderChanged, homeFolders, saidFromFolder, startFolder } from './folder'
 import { becomesProgram, checkedAsText, launcherEnded, launcherEnvironment } from './folderRule'
 import type { TurnFolder } from './folder'
@@ -67,8 +69,9 @@ import type { WebGiven } from './web'
  * harness id, the ids of a model and an effort from that harness's own lists, one of three ids for what the
  * agent is given of the web (./web.ts), a diagram id or what a tab says
  * of a tutorial, a message, at the most three pictures that go with it, each told by its first bytes and held
- * to a size (./pictures.ts), and at the most one path: the folder the agent is started in, which ./folder.ts
- * checks before anything is started and which is never part of a command), programs start from argument arrays
+ * to a size (./pictures.ts), and paths in two fields alone: the folder the agent is started in, which ./folder.ts
+ * checks before anything is started and which is never part of a command, and files under that folder that the
+ * message is about, which ./file.ts checks and of which this server reads no byte), programs start from argument arrays
  * without a shell, the agent gets the Superglass tools and, in such a folder, what its recipe says it reads with,
  * and every turn has limits and can be stopped, tree and all.
  */
@@ -188,6 +191,8 @@ interface Turn {
   chosen: Chosen
   /** The folder of the person's that the agent is started in for this turn (./folder.ts), or null: the chat's own working folder. Never kept. */
   folder: TurnFolder | null
+  /** The files the message is about, in the order of the request (./file.ts). The name of each is kept; where each lies and what it is lives here while this server runs. Never kept. */
+  messageFiles: MessageFile[]
   /** What the turn is given of the web (./web.ts): the hosts of the addresses in its own message, all of it, or none. Never kept. */
   web: WebGiven
   /** The stretches of the message that the app wrote into the message box, as the request named them and as far as they stand in it: the style tool's rule is asked without them (./style.ts). Never kept, never told to the agent. */
@@ -371,6 +376,7 @@ function describeTurn(turn: Turn): SaidTurn {
     turn: turn.turn,
     message: turn.message,
     ...(turn.pictures.length > 0 ? { pictures: turn.pictures } : {}),
+    ...(turn.messageFiles.length > 0 ? { fileNames: turn.messageFiles.map((file) => file.name) } : {}),
     harness: turn.harness,
     harnessName: turn.harnessName,
     // What the turn was asked with, by id and by name; left out for "as it is set up".
@@ -399,6 +405,8 @@ function turnFrom(said: SaidTurn): Turn {
     from: 'other',
     chosen: { model: chosen(said.model, said.modelName), effort: chosen(said.effort, said.effortName) },
     folder: null,
+    // Their names, and no place: a kept chat holds none.
+    messageFiles: (said.fileNames ?? []).map((name) => ({ name, place: null })),
     web: NO_WEB,
     suggested: [],
     // Its cards, and no picture: what a working folder held went with the server that made it.
@@ -890,6 +898,7 @@ export function createAgentService(context: AgentContext): AgentService {
       message: turn.message,
       folder,
       pictures,
+      messageFiles: turn.messageFiles.flatMap((file) => file.place ?? []),
       style: style.text,
     })
   }
@@ -1009,6 +1018,14 @@ export function createAgentService(context: AgentContext): AgentService {
       if (turn.done) return
       if (typeof checked === 'string') {
         end(chat, turn, { ok: false, error: checked })
+        return
+      }
+      // The files of the message are asked once more as well: one that went, or that is another file by now,
+      // ends the turn in a sentence that names it by its name alone, and nothing is started.
+      const lost = turn.folder === null || turn.messageFiles.length === 0 ? null : await filesAtStart(turn.messageFiles, turn.folder.is)
+      if (turn.done) return
+      if (lost !== null) {
+        end(chat, turn, { ok: false, error: lost })
         return
       }
       // Where the process stands. What the server wrote for it is in the chat's working folder, handed over by whole paths.
@@ -1136,13 +1153,22 @@ export function createAgentService(context: AgentContext): AgentService {
     if ('error' in model) return context.send(res, 400, { error: model.error, code: 'unknown-model', harness: recipe.id })
     const effort = chooseOption(recipe, 'effort', body.effort)
     if ('error' in effort) return context.send(res, 400, { error: effort.error, code: 'unknown-effort', harness: recipe.id })
+    // The files the message is about, where the request names some: who sent it is asked first, before the list
+    // is read and before any path is looked at (./file.ts).
+    const asked = filesAsked(body.files, req, { thisComputerOnly: context.thisComputerOnly === true, tutorial: subject.sort === 'tutorial' })
+    if ('status' in asked) return context.send(res, asked.status, { error: asked.error, code: asked.code })
     // What the agent is given of the web, by an id as well: one of three stands, or left out, which is none of it.
     const web = chooseWeb(body.web, recipe, { tutorial: subject.sort === 'tutorial', thisComputerOnly: context.thisComputerOnly === true })
     if ('error' in web) return context.send(res, web.status, { error: web.error, code: web.code, harness: recipe.id })
+    const noWholeWeb = wholeWebRefused(asked, web.stand)
+    if (noWholeWeb !== null) return context.send(res, noWholeWeb.status, { error: noWholeWeb.error, code: noWholeWeb.code })
     // The folder to start in, when the request names one: checked whole before anything is read or looked for, so
     // that a refusal starts nothing and asks no program for its version.
     const folder = await startFolder(body.folder, { tutorial: subject.sort === 'tutorial', thisComputerOnly: context.thisComputerOnly === true, recipe, homes: homeFolders() })
     if ('status' in folder) return context.send(res, folder.status, { error: folder.error, code: folder.code })
+    // Each file is checked whole, and must lie under that folder: one that is refused and the message is not taken.
+    const messageFiles = await filesTaken(asked, folder.folder === null ? null : folder.is, { homes: homeFolders() })
+    if ('status' in messageFiles) return context.send(res, messageFiles.status, { error: messageFiles.error, code: messageFiles.code })
     // The diagram must be there. Its name is what a list calls it while this turn works: the turn's end reads it again.
     const named = subject.sort === 'diagram' ? namedAs(subject.id, (await workspace.get(subject.id)).document) : null
     const status = await statusOf(recipe, settings.harnesses)
@@ -1176,6 +1202,7 @@ export function createAgentService(context: AgentContext): AgentService {
       from: fromOf(context.clientOf(req)),
       chosen: { model: model.option, effort: effort.option },
       folder: folder.folder === null ? null : { real: folder.folder, written: folder.written, is: folder.is },
+      messageFiles,
       web: webGiven(web.stand, message),
       suggested,
       pictures: taken.pictures.map(({ type, bytes }) => ({ type, bytes })),
@@ -1373,6 +1400,7 @@ export function createAgentService(context: AgentContext): AgentService {
         // `tutorials` says that this server takes a turn about a tutorial: a tab that does not find it sends none.
         // `keepsChats`, that it keeps and lists chats: a tab that does not find it offers no history.
         // `folders`, that a turn about a diagram may name the folder the agent is started in: a tab that does not find it shows no such field.
+        // `files`, that a message of such a turn may name files under that folder, when the app this server serves sends it: a tab that does not find it names none.
         // `pictures`, that a message may come with pictures: a tab that does not find it sends none, because an older server drops what it
         // does not know and answers as if it had them. A server that other computers reach says it too: a picture is data its sender brings.
         // Last, the rows with what setting the agent up says of each, and where the server runs (setup.ts): on a
@@ -1382,7 +1410,7 @@ export function createAgentService(context: AgentContext): AgentService {
           tutorials: true,
           keepsChats: true,
           pictures: true,
-          ...(context.thisComputerOnly === true ? { folders: true } : {}),
+          ...(context.thisComputerOnly === true ? { folders: true, files: true } : {}),
           ...(setup.configError(settings) !== undefined ? { configError: setup.configError(settings) } : {}),
           ...setup.fields(settings, harnesses),
         })

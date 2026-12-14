@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+import { FILES_A_MESSAGE, fileName, fileNamesRead } from './chatFiles'
+
+/** A mark that turns the direction of text and a break of the line, each by its number. */
+const TURNS_TEXT = String.fromCharCode(0x202e)
+const LINE_BREAK = String.fromCharCode(0x2028)
+
+describe('the files of a message, as a chat names them', () => {
+  it('a message names at most 8 files', () => {
+    expect(FILES_A_MESSAGE).toBe(8)
+  })
+
+  it('a name is the last part of a path, by either mark that parts one', () => {
+    expect(fileName('/Users/you/code/shop/notes.md')).toBe('notes.md')
+    expect(fileName('C:\\Users\\you\\code\\shop\\page.html')).toBe('page.html')
+    expect(fileName('~/code/shop/docs\\mixed/last.txt')).toBe('last.txt')
+    expect(fileName('notes.md')).toBe('notes.md')
+  })
+
+  it('a name keeps its blanks and its quote, and is one line with no unseen mark', () => {
+    expect(fileName('/code/two  blanks "here" .md')).toBe('two  blanks "here" .md')
+    expect(fileName(`/code/a${TURNS_TEXT}b\n${LINE_BREAK}c.md`)).toBe('abc.md')
+  })
+
+  it('a name is cut to what a file system takes for one, and never in the middle of a sign', () => {
+    expect(fileName(`/code/${'n'.repeat(400)}`)).toBe('n'.repeat(255))
+    const signs = fileName(`/code/${'\u{1F600}'.repeat(300)}`)
+    expect(Array.from(signs)).toEqual(Array.from({ length: 255 }, () => '\u{1F600}'))
+  })
+
+  it('a path that ends at a folder has no name', () => {
+    expect(fileName('/code/shop/')).toBe('')
+  })
+})
+
+describe('the names a kept chat holds, read as the text of a stranger', () => {
+  it('reads names as they were kept, in their order', () => {
+    expect(fileNamesRead(['notes.md', 'two  blanks.md'])).toEqual(['notes.md', 'two  blanks.md'])
+  })
+
+  it('a planted path gives its last part and never a place', () => {
+    expect(fileNamesRead(['/Users/you/.ssh/id_ed25519', 'C:\\Users\\you\\keys.txt', '../../up.md'])).toEqual(['id_ed25519', 'keys.txt', 'up.md'])
+  })
+
+  it('reads texts alone, and at most as many as a message takes', () => {
+    expect(fileNamesRead([7, null, { path: '/a/b' }, ['/a/b'], 'kept.md', ''])).toEqual(['kept.md'])
+    expect(fileNamesRead(Array.from({ length: 1000 }, (_, at) => `/planted/${at}.md`))).toEqual(Array.from({ length: FILES_A_MESSAGE }, (_, at) => `${at}.md`))
+  })
+
+  it('anything that is no list holds no name', () => {
+    for (const planted of [undefined, null, 7, '/a/path.md', { 0: '/a/path.md', length: 1 }]) expect(fileNamesRead(planted)).toEqual([])
+  })
+})

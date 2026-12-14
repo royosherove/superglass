@@ -81,9 +81,10 @@ type CompleteConnector = CompleteFields<Omit<EdgeItem, 'logic'>> & { logic?: nev
  * loop needs two shapes, and a file has the key `loops` only where a loop exists. The fixture's main diagram and
  * the first of its inner ones hold a loop; validate.homeLoops.test.ts holds that they do. A loop of the fixture
  * leaves out the shapes it passes on its two trips (`out`, `back`): a diagram of the fixture has too few shapes
- * for both. validate.homeLoops.lists.test.ts holds those lists.
+ * for both. validate.homeLoops.lists.test.ts holds those lists. And it hides no trip (`hidden`), as every loop
+ * drawn before a trip could be hidden: validate.homeLoops.hidden.test.ts holds that field.
  */
-type CompleteDiagram<T extends DiagramContent> = CompleteFields<Omit<T, 'loops'>> & { loops?: Record<ID, Required<Omit<HomeLoop, 'out' | 'back'>> & { out?: never; back?: never }> }
+type CompleteDiagram<T extends DiagramContent> = CompleteFields<Omit<T, 'loops'>> & { loops?: Record<ID, Required<Omit<HomeLoop, 'out' | 'back' | 'hidden'>> & { out?: never; back?: never; hidden?: never }> }
 
 /**
  * A layer that leaves nothing out. Its sheet has a number or is outline only, never both (`Layer.outlineOnly`),
@@ -1378,7 +1379,8 @@ export function problems(doc: ArchDocument): string[] {
       const pairs = new Set<string>()
       for (const [key, loop] of Object.entries(d.loops)) {
         const w = `${of}loop ${key}`
-        if (!plain(loop, w, ['id', 'home', 'end', 'color'], ['out', 'back'])) continue
+        if (!plain(loop, w, ['id', 'home', 'end', 'color'], ['out', 'back', 'hidden'])) continue
+        check(loop.hidden === undefined || loop.hidden === 'out' || loop.hidden === 'back', `${w} hides what is no trip`)
         check(loop.id === key && id(key), `${w} id`)
         check(hex(loop.color), `${w} colour`)
         check(loop.home !== loop.end && [loop.home, loop.end].every((shape) => typeof shape === 'string' && Object.hasOwn(d.nodes ?? {}, shape)), `${w} shapes`)

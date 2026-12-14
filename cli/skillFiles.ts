@@ -4,7 +4,9 @@ import { lstat, open, readdir, readFile, realpath } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import path from 'node:path'
 import { commandLine, earlierEntrySaid } from '../src/api/connect'
+import { variableWritten } from '../src/api/variables.mjs'
 import { NAME, TECH } from '../src/name.mjs'
+import { installedAs } from './host/installed'
 import { cliScript } from './paths'
 
 /**
@@ -160,17 +162,46 @@ export async function skillThere(source: string, destination: string): Promise<S
 /** The file added to a copy of the skill: how to run this installation, which the skill itself cannot know. */
 export const LOCAL_FILE = 'LOCAL.md'
 
+/** Who writes the notes, the examples that follow from it, and the one sentence under them on where a command finds an app. */
+interface WhereSaid {
+  from: string
+  examples: string[]
+  under: string
+}
+
+/**
+ * What the notes say of where a command finds an app. The installer writes for no app. A running app hands the
+ * notes out for itself: its examples reach it as they are written, with its address unless a command that is
+ * given none finds it (`byItself`), and none starts a server: one runs, and a second would open another workspace.
+ */
+function whereSaid(server: string | undefined, byItself: boolean): WhereSaid {
+  const variable = variableWritten('SERVER')
+  const another = (first: 'An' | 'an'): string =>
+    `${first} app at another address, or one that an agent session started, takes \`--server <its address>\` on each command, or \`${variable}=<its address>\` where the commands get their environment.`
+  if (server === undefined) {
+    const usual = `A command with no address finds the app that a person started on the usual port; ${another('an')}`
+    return { from: `Written by \`${NAME.command} skill install\`.`, examples: ['status', 'serve --background', 'catalogue --search database'], under: usual }
+  }
+  const handedOut = `Handed out by the ${NAME.display} app that runs at ${server}:`
+  if (byItself) return { from: `${handedOut} a command finds this app by itself, with neither \`--server\` nor a variable.`, examples: ['status', 'catalogue --search database'], under: another('An') }
+  return {
+    from: `${handedOut} put \`--server ${server}\` on every command.`,
+    examples: [`status --server ${server}`, `catalogue --search database --server ${server}`],
+    under: `\`${variable}=${server}\`, set where the commands get their environment, does the same as \`--server\`; in a shell that forgets a variable between two commands, keep \`--server\`.`,
+  }
+}
+
 /**
  * What an agent on this machine needs that the skill cannot say in general: the exact command that runs this
  * installation, and the MCP configuration that starts its server. `server`: the address of the running app
- * that hands the notes out. Its examples are then sent to that app, so that they reach it as they are written,
- * and none starts a server: one runs, and a second would open another workspace.
+ * that hands the notes out; `byItself`: a command that is given no address finds that app.
  */
-export function localNotes(root: string, mcpConfig: unknown, server?: string): string {
+export function localNotes(root: string, mcpConfig: unknown, server?: string, byItself = false): string {
   const command = commandLine(cliScript(root))
   const earlier = earlierEntrySaid()
-  const from = server === undefined ? `Written by \`${NAME.command} skill install\`.` : `Handed out by the ${NAME.display} app that runs at ${server}: put \`--server ${server}\` on every command.`
-  const examples = server === undefined ? ['status', 'serve --background', 'catalogue --search database'] : [`status --server ${server}`, `catalogue --search database --server ${server}`]
+  const { from, examples, under } = whereSaid(server, byItself)
+  // Only the repository is put on the PATH by a link, and the link is written into the folder of npm for the whole computer: the person's step.
+  const link = installedAs(root) === 'source' ? [`To type \`${NAME.command}\` in any folder, the person runs \`npm link\` once in \`${root}\`: that step is theirs, not yours.`, ''] : []
   return [
     `# ${NAME.display} on this machine`,
     '',
@@ -184,6 +215,9 @@ export function localNotes(root: string, mcpConfig: unknown, server?: string): s
     ...examples.map((example) => `${command} ${example}`),
     '```',
     '',
+    under,
+    '',
+    ...link,
     `(\`${NAME.npx} …\` works too, from inside \`${root}\`.) If it says it has not been built, run \`npm run build\` in that folder.`,
     '',
     '## The MCP server',

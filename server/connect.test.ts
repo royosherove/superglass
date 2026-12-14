@@ -7,6 +7,7 @@ import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { defaultServerUrl } from '../cli/client'
 import { cliScript, skillDir } from '../cli/paths'
 import { LOCAL_FILE } from '../cli/skillFiles'
 import { Backend } from '../mcp/backend'
@@ -14,7 +15,7 @@ import { createMcpServer } from '../mcp/server'
 import { AGENT_KINDS, connectPrompt, connectSteps, MCP_FILES, mcpEntry, readConnectFacts } from '../src/api/connect'
 import type { ConnectFacts } from '../src/api/connect'
 import { TECH } from '../src/name.mjs'
-import { startServer } from './app'
+import { foundByItself, startServer } from './app'
 import type { RunningServer } from './app'
 import { connectRoutes } from './connect'
 import { Workspace } from './workspace'
@@ -330,6 +331,47 @@ describe('GET /api/skill', () => {
     expect(examples.length).toBeGreaterThan(0)
     for (const example of examples) expect(example).toContain(` --server ${base}`)
     expect(local).not.toContain('serve --background')
+  })
+
+  /** The address that a command asks when it is given none: no row starts a server there. */
+  const usual = defaultServerUrl({})
+
+  /** LOCAL.md as the route writes it for a server at an address, told or not that a command finds that server by itself. */
+  async function localAt(address: string, byItself?: boolean): Promise<string> {
+    let text = ''
+    const res = { writeHead: () => res, end: (body: string) => void (text = body) } as unknown as ServerResponse
+    const told = byItself === undefined ? {} : { byItself }
+    await connectRoutes({ method: 'GET', headers: {} } as IncomingMessage, res, ['skill', LOCAL_FILE], new URLSearchParams(), { address, host: '127.0.0.1', workspace: new Workspace(path.join(root, 'diagrams')), followers: new Map(), tabsOn: () => 0, send: () => {}, ...told })
+    return text
+  }
+
+  it.each([
+    { address: usual, by: 'a person', found: true },
+    { address: usual, by: 'a program', startedBy: 'mcp', found: false },
+    { address: 'http://127.0.0.1:4318', by: 'a person', found: false },
+    { address: 'http://127.0.0.1:4318', by: 'a program', startedBy: 'mcp', found: false },
+    { address: 'http://localhost:4317', by: 'a person', found: false },
+  ])('a command that is given no address finds a server at $address that $by started: $found', ({ address, startedBy, found }) => {
+    expect(foundByItself(address, startedBy)).toBe(found)
+  })
+
+  it('writes LOCAL.md with no address on a command for a server that a command finds by itself, and keeps the address in the entry', async () => {
+    const local = await localAt(usual, true)
+    expect(local).toContain(`Handed out by the Superglass app that runs at ${usual}: a command finds this app by itself, with neither \`--server\` nor a variable.`)
+    expect(local).toContain(JSON.stringify(mcpEntry(cliScript(), { server: usual }), null, 2))
+    const examples = local.split('\n').filter((line) => line.startsWith('node '))
+    expect(examples.length).toBeGreaterThan(0)
+    for (const example of examples) expect(example).not.toContain('--server')
+    expect(local).not.toContain('serve --background')
+  })
+
+  it('writes LOCAL.md with the address on every command where it is not told that a command finds the server by itself, at the usual address too', async () => {
+    for (const local of [await localAt(usual), await localAt(usual, false)]) {
+      expect(local).toContain(`Handed out by the Superglass app that runs at ${usual}: put \`--server ${usual}\` on every command.`)
+      const examples = local.split('\n').filter((line) => line.startsWith('node '))
+      expect(examples.length).toBeGreaterThan(0)
+      for (const example of examples) expect(example).toContain(` --server ${usual}`)
+    }
   })
 
   it.each(['nothing.md', '..%2Fpackage.json', '..%2F..%2Fpackage.json', '%2Fetc%2Fpasswd', 'SKILL.md%2F..%2F..%2F..%2Fpackage.json'])('gives no file that is not in the list: %s', async (name) => {

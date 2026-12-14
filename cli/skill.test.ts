@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { TECH } from '../src/name.mjs'
+import { variableWritten } from '../src/api/variables.mjs'
+import { NPM_PACKAGE, TECH } from '../src/name.mjs'
 import { EXIT } from './errors'
 import type { Io } from './io'
 import { packageRoot, skillDir } from './paths'
@@ -14,6 +15,13 @@ import { earlierPlaceSaid, installSkill, listFiles, LOCAL_FILE, localNotes, skil
 import { isArch3dSkill, skillThere } from './skillFiles'
 
 let root: string
+
+/** The variable that names the server to every command, as it is written. */
+const SERVER = variableWritten('SERVER')
+
+/** The lines of the commands that LOCAL.md gives as examples, and the paragraph that stands under them. */
+const exampleLines = (notes: string): string[] | undefined => /```bash\n([\s\S]*?)\n```/.exec(notes)?.[1].split('\n')
+const underExamples = (notes: string): string | undefined => /```bash\n[\s\S]*?\n```\n\n(.*)\n/.exec(notes)?.[1]
 
 beforeAll(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'arch3d-skill-'))
@@ -171,10 +179,27 @@ describe('installSkill', () => {
     expect(await readFile(path.join(destination, LOCAL_FILE), 'utf8')).toBe(notes)
   })
 
-  it('LOCAL.md says who wrote it: the installer, or the running app with its address for every command', () => {
+  it('LOCAL.md says who wrote it: the installer, or the running app, with its address for every command unless a command finds that app by itself', () => {
     expect(localNotes('/opt/superglass', { mcpServers: {} })).toContain('Written by `superglass skill install`. Superglass is installed in `/opt/superglass`.')
     const served = localNotes('/opt/superglass', { mcpServers: {} }, 'http://127.0.0.1:5861')
     expect(served).toContain('Handed out by the Superglass app that runs at http://127.0.0.1:5861: put `--server http://127.0.0.1:5861` on every command. Superglass is installed in `/opt/superglass`.')
+    const found = localNotes('/opt/superglass', { mcpServers: {} }, 'http://127.0.0.1:4317', true)
+    expect(found).toContain('Handed out by the Superglass app that runs at http://127.0.0.1:4317: a command finds this app by itself, with neither `--server` nor a variable. Superglass is installed in `/opt/superglass`.')
+  })
+
+  it('LOCAL.md says once, for a copy that is the repository alone, that the person runs npm link once to type the command in any folder', async () => {
+    const here = packageRoot()
+    const said = `To type \`superglass\` in any folder, the person runs \`npm link\` once in \`${here}\`: that step is theirs, not yours.`
+    const times = (notes: string, words: string): number => notes.split(words).length - 1
+    for (const notes of [localNotes(here, { mcpServers: {} }), localNotes(here, { mcpServers: {} }, 'http://127.0.0.1:5861'), localNotes(here, { mcpServers: {} }, 'http://127.0.0.1:4317', true)]) {
+      expect(times(notes, said)).toBe(1)
+      expect(times(notes, 'npm link')).toBe(1)
+    }
+    // A copy that npm installed is not linked that way, and neither is a folder that holds no copy.
+    const fromNpm = path.join(root, 'from-npm')
+    await mkdir(fromNpm, { recursive: true })
+    await writeFile(path.join(fromNpm, 'package.json'), JSON.stringify({ name: NPM_PACKAGE }))
+    for (const elsewhere of [fromNpm, '/opt/superglass']) expect(localNotes(elsewhere, { mcpServers: {} })).not.toContain('npm link')
   })
 
   it('LOCAL.md says under its entry that an entry under an earlier key is this same server and works as it is: add no second one', () => {
@@ -191,11 +216,30 @@ describe('installSkill', () => {
   it('LOCAL.md of a running app sends every example to that app, and starts no second server', () => {
     const address = 'http://127.0.0.1:5861'
     const served = localNotes('/opt/superglass', { mcpServers: {} }, address)
-    const examples = /```bash\n([\s\S]*?)\n```/.exec(served)?.[1].split('\n')
-    expect(examples).toEqual([`node "/opt/superglass/cli/bin.js" status --server ${address}`, `node "/opt/superglass/cli/bin.js" catalogue --search database --server ${address}`])
-    // But for its first line and its examples it is the installer's text.
-    const rest = (text: string): string => text.replace(/^(Handed out|Written by).*$/m, '').replace(/```bash\n[\s\S]*?\n```/, '')
+    expect(exampleLines(served)).toEqual([`node "/opt/superglass/cli/bin.js" status --server ${address}`, `node "/opt/superglass/cli/bin.js" catalogue --search database --server ${address}`])
+    // But for its first line, its examples and the sentence under them it is the installer's text.
+    const rest = (text: string): string => text.replace(/^(Handed out|Written by).*$/m, '').replace(/```bash\n[\s\S]*?\n```\n\n.*$/m, '')
     expect(rest(served)).toBe(rest(localNotes('/opt/superglass', { mcpServers: {} })))
+  })
+
+  it('LOCAL.md of an app that a command finds by itself gives its examples with no address, and names --server for another app alone', () => {
+    const address = 'http://127.0.0.1:4317'
+    const found = localNotes('/opt/superglass', { mcpServers: {} }, address, true)
+    expect(exampleLines(found)).toEqual(['node "/opt/superglass/cli/bin.js" status', 'node "/opt/superglass/cli/bin.js" catalogue --search database'])
+    expect(underExamples(found)).toBe(`An app at another address, or one that an agent session started, takes \`--server <its address>\` on each command, or \`${SERVER}=<its address>\` where the commands get their environment.`)
+    expect(found).not.toContain(`--server ${address}`)
+  })
+
+  it('LOCAL.md of an app that takes its address on every command names the variable that does the same, and never says that the app is found by itself', () => {
+    const address = 'http://127.0.0.1:5861'
+    const served = localNotes('/opt/superglass', { mcpServers: {} }, address)
+    expect(underExamples(served)).toBe(`\`${SERVER}=${address}\`, set where the commands get their environment, does the same as \`--server\`; in a shell that forgets a variable between two commands, keep \`--server\`.`)
+    expect(served).not.toContain('by itself')
+  })
+
+  it('LOCAL.md of the installer says where a command finds an app: with no address the one a person started on the usual port, another by --server or the variable', () => {
+    const said = `A command with no address finds the app that a person started on the usual port; an app at another address, or one that an agent session started, takes \`--server <its address>\` on each command, or \`${SERVER}=<its address>\` where the commands get their environment.`
+    expect(underExamples(localNotes('/opt/superglass', { mcpServers: {} }))).toBe(said)
   })
 
   it('installs into an empty folder, refuses to copy the skill onto itself, and says when the skill is missing', async () => {

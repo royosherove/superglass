@@ -321,3 +321,36 @@ describe('a menu asked for by a key', () => {
     expect(targetByKey()).toBeNull()
   })
 })
+
+describe('a right-click on the line of a loop', () => {
+  const NOTHING = { nodeId: null, edgeId: null, onSceneObject: false }
+  let loop = ''
+  beforeEach(() => {
+    loop = store().addHomeLoop({ home: a, end: b }) as string
+  })
+
+  it('is on the loop that a click there would pick, where the scene names nothing under the pointer', () => {
+    expect(targetOf(NOTHING, { x: 550, y: 250 }, () => loop)).toEqual({ type: 'loop', id: loop })
+    expect(targetOf(NOTHING, { x: 550, y: 250 }, () => null)).toEqual({ type: 'empty' })
+    expect(targetOf(NOTHING, { x: 550, y: 250 })).toEqual({ type: 'empty' })
+  })
+
+  it('is on a shape, a connector or a handle as before: the loop is not asked', () => {
+    const never = () => {
+      throw new Error('asked')
+    }
+    expect(targetOf({ nodeId: a, edgeId: null, onSceneObject: true }, { x: 400, y: 300 }, never)).toEqual({ type: 'node', id: a })
+    expect(targetOf({ nodeId: null, edgeId: edge, onSceneObject: true }, { x: 550, y: 300 }, never)).toEqual({ type: 'edge', id: edge })
+    mountStage(1)
+    ui().select({ nodeIds: [a] })
+    expect(targetOf(pointedNow(), { x: 470, y: 300 }, never)).toEqual({ type: 'node', id: a })
+  })
+
+  it('picks the loop as a click picks it: what was selected is let go; and the key that opens the menu of the selection knows no loop', () => {
+    ui().select({ nodeIds: [a] })
+    selectTarget({ type: 'loop', id: loop })
+    expect([ui().pickedHomeLoopId, ui().selection]).toEqual([loop, { nodeIds: [], edgeIds: [] }])
+    mountStage(0)
+    expect(targetByKey()?.target).toEqual({ type: 'empty' })
+  })
+})

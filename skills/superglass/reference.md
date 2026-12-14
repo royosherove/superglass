@@ -41,8 +41,8 @@ Environment: `SUPERGLASS_SERVER` (the server to talk to), `SUPERGLASS_DIR` (the 
 **Where a command works**, in this order: `--server <url>`; `--dir <folder>` (the folder itself, no server);
 `SUPERGLASS_SERVER`; the server on `http://127.0.0.1:4317` when it answers; else the folder `SUPERGLASS_DIR` or
 `./diagrams`. A diagram argument that is a path (`./x.superglass.json`) always means that file, with no server involved.
-With an app that a person has open, put `--server <its address>` on every command: an app on another port than
-4317 is found no other way (`connect.md`).
+With an app that a person has open, put `--server <its address>` on every command: one that they started on
+port 4317 is found without it, an app on another port than 4317 is found no other way (`connect.md`).
 
 **Running the command.** `superglass` when it is on the PATH; otherwise `node <superglass folder>/cli/bin.js …`, or
 `npx superglass …` from inside the Superglass folder. It needs `npm run build` to have been run there once (and again
@@ -112,7 +112,7 @@ A failure prints `{ "error": "…", "exit": 4, "opIndex": 1 }` on standard error
 | Tool | Arguments | Returns |
 | --- | --- | --- |
 | `list_diagrams` | | every diagram: id, name, counts, revision; the workspace folder; the app's address |
-| `create_diagram` | `name`, `layers?` (top first), `ops?`, `id?` | the id, the address to watch it at, what the ops did |
+| `create_diagram` | `name`, `layers?` (top first), `ops?`, `id?` | the id; that the diagram is not opened yet, with the tool that opens it (`open_in_browser`) and its address; what the ops did |
 | `get_diagram` | `id`, `format?` (`outline` default, `json`) | the outline as text, or the document |
 | `get_catalogue` | `search?`, `group?`, `details?`, `id?` (a diagram: sizes as its shape theme draws them), `operations?` (`true`), `operation?` (the name of one operation) | kinds, colours, concept ids and the shape themes; with a filter, what each concept is; with `operations`, the rules of `apply_ops` and each operation in one line; with `operation`, what that operation does, its fields (`!` marks a required one) and an example |
 | `apply_ops` | `id`, `ops`, `ifRevision?` | one line per operation with new ids; the new revision; warnings. Its description names every operation; the fields of one: `get_catalogue {operation}` |
@@ -242,8 +242,8 @@ A list of JSON objects, each with an `op`. A batch is applied in order, as a who
 | `connect` | `from`!, `to`!, `label`, `labelAlong` (0 … 1: where the label stands along the line, 0 its start, 1 its end; only with a label; left out, the router places it; the result reads it back), `routing`: `orthogonal` (default) \| `straight` \| `curved`, `fromSide`, `toSide`: `auto` \| `n` \| `s` \| `e` \| `w` \| `up` \| `down`, `style` `{color, width, dash, arrowStart, arrowEnd, opacity, fontSize}`, `flow` `{enabled, speed, weight, color, size}`, `waypoints` `[{x, z}]`, `explanation` (the words the connector's card shows, as in `addShape`), `id`, `fromOffset`, `toOffset` (-1 … 1: where along a side `n`, `s`, `e` or `w` that end attaches; 0 is the middle), `fromInside`, `toInside` (where `from` or `to` has a diagram inside: the shape inside it, by id or label, that the connector comes out of or goes in at; the result then says so), `factory` (what it is in a run: `factories.md`). For a person who works in AI factory a new connector is drawn as what it is read as (a call thinner, uses dashed with a dot, a relation dotted, no data flow along a use or a relation); `style` and `flow` given here win. `phase`, `until`: the phase it comes in with and the phase it is gone from, as in `addShape` |
 | `updateConnector` | `connector`!, then any of `from`, `to` (re-attach that end to another shape), `label`, `labelAlong` (as in `connect`; `null` gives the label's place back to the router), `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset` (-1 … 1 along a side `n`, `s`, `e`, `w`; 0 the middle; `null` lets the router place it), `style`, `flow`, `waypoints` (`null` removes them), `explanation` (as in `connect`; `null` takes it off), `fromInside`, `toInside` (as in `connect`; `null` takes it off, and an end that is given another shape lets go of it), `reverse: true` (swaps the ends whole: a way in becomes a way out; in AI factory the result says what the turn did to a run), `phase`, `until` (as in `addShape`; `null` takes one off) |
 | `removeConnector` | `connector`! |
-| `addLoop` | `home`!, `end`! (two different shapes), `out`, `back` (the shapes passed on the trip out and on the trip back, in order; 6 at the most in all), `color` (left out: the next colour free at the home), `id`. A loop is a thing of its own, not a connector |
-| `updateLoop` | `loop`!, then any of `home`, `end` (another shape), `out`, `back` (a list replaces that list, an empty one empties it), `color`, `reverse: true` (swaps home with end and `out` with `back`; not together with any of the four) |
+| `addLoop` | `home`!, `end`! (two different shapes), `out`, `back` (the shapes passed on the trip out and on the trip back, in order; 6 at the most in all), `color` (left out: the next colour free at the home), `hidden` (`"out"` or `"back"`: the trip that is not drawn), `id`. A loop is a thing of its own, not a connector |
+| `updateLoop` | `loop`!, then any of `home`, `end` (another shape), `out`, `back` (a list replaces that list, an empty one empties it), `color`, `hidden` (`"out"` or `"back"`: the trip that is not drawn; `"none"` draws both again), `reverse: true` (swaps home with end and `out` with `back`; not together with any of the four) |
 | `removeLoop` | `loop`! |
 | `setSettings` | `background`, `layerSpacing` (0 to 2000; 0 flattens the stack), `showLayerPlanes`, `showGrid`, `showShadows`, `gridSize`, `snapToGrid`, `labelMode`: `flat` \| `billboard`, `shapeTheme`: `tiles` \| `notation` \| `schematic` \| `slate` \| `pictograms` \| `silhouettes` \| `factory-floor` \| `classic` (the pictures concept shapes are drawn with; switching restyles them all), `dimLevel`: `auto` \| 0.1 to 0.9 (how far the rest steps back while a step of a scenario is lit; `auto` reckons it from the background; 0.25 is what every drawing had before), `connectorFontSize`: 1 to 1000 (the size of the label of every connector that says none of its own; `null` goes back to 13), `sim` `{speed, maxPackets, seed, showCounters}` |
 | `rename` | `name`! (the document, or the sub-diagram named by `diagram`) |
@@ -252,13 +252,13 @@ A list of JSON objects, each with an `op`. A batch is applied in order, as a who
 | `wrapShapes` | `shapes`! (two or more, by id or label), `concept` or `kind` (what the new shape is; default: a rounded box), `label`, `layer` (the one of their layers it stands on; default: the one that holds most of them), `id`. They and the connectors between them become the diagram inside one new shape; connectors to other shapes end at it, each saying the shape it led to (`toInside`, `fromInside`) |
 | `unwrapShape` | `shape`! (one with a diagram inside that no other shape opens). The reverse of `wrapShapes`: the diagram inside comes back onto the diagram the shape stands on, each connector that ended at the shape ends at the shape inside it said, the scenarios follow, and the shape goes. The result lists the shapes that came out and says what was done, as the app's toast does: where the connectors that said no shape inside end and start now, and "1 story has steps that cannot happen now" where a scenario's story went through the shape in one step and has none for what came out |
 | `copyShapes` | `shapes`! (one or more, by id or label), `into` (the diagram the copies go to: a sub-diagram id or name, or `root`; default: the diagram the shapes are in), `layer` (every copy stands on this layer of that diagram; default: each on the layer of its original, and in another diagram on the same storeys, counted from its ground layer), `position` {x, z} (where the middle of the copies lands; default: beside the originals, or at their own places on another layer or in another diagram). Copies the shapes with the connectors between them; a copy opens the same diagram inside as its original. To move shapes into another diagram, copy them there and remove the originals in the same batch. The result lists the new shapes (`ids`, in the order named) and the new connectors (`connectors`). For three copies, send it three times. |
-| `saveView` | `name`, `look`: `iso` (default) \| `top` \| `front` \| `side`, or `position` and `target` (each `[x, y, z]`, y up), `projection`, `zoom`, `start`: `true` makes it the start view, the view the drawing opens with (one at the most for each diagram: with `diagram` it is the view from which a person who goes inside that shape is shown its diagram; `false` takes the mark off; with `start` and nothing of the camera a view that is there keeps its camera) |
+| `saveView` | `name`, `look`: `iso` (default) \| `top` \| `front` \| `side`, or `position` and `target` (each `[x, y, z]`, y up), `projection` (`perspective` or `orthographic`; it goes with `look` too), `zoom`, `start`: `true` makes it the start view, the view the drawing opens with (one at the most for each diagram: with `diagram` it is the view from which a person who goes inside that shape is shown its diagram; `false` takes the mark off; with `start` and nothing of the camera a view that is there keeps its camera) |
 | `removeView` | `view`! |
 | `setDecision` | `title` (what was decided, 140 characters at the most), `why`, `considered` (a list of eight at the most: an option in words, or `{what, why}`), `follows`, `state`: `decided` (default) \| `proposed` \| `replaced`, `replacedBy` (a tag, with `replaced`), `by`, `on` (a day as `2026-11-27`), `shapes` and `connectors` it is about (neither: the whole drawing); with `decision` (a tag as `"D2"`, or an id) that decision is changed: what is left out stays, `""` takes `why`, `follows`, `by` or `on` off, `[]` the options. A part that is too long or holds a mark that nobody sees is refused. The outline lists the decisions with their tags |
 | `removeDecision` | `decision`! (its tag or its id); the number is not given again |
 | `setPhase` | `name` (a new phase's name, or with `phase` its new name), `phase` (the id or the name of the one to change), `index` (its place in the order, 0 is the first; default: a new phase goes last), `about` (one sentence on what it is; `""` takes it off). A name that a phase has already finds that phase. The result gives its id (`p1`, `p2` …). A drawing has 12 phases at the most |
 | `removePhase` | `phase`! (its id or its name), `into`: `before` \| `after`. Without `into` nothing is deleted: what came in with the phase comes in with the next one. With `into` the phase is merged into that neighbour, and what is then in no phase is deleted; the result names it |
-| `layout` | `layer` (default: every layer), `direction`: `right` (default) \| `down`, `spacing` `{rank, node}`, `force: true` (arrange even a diagram the check finds nothing wrong with). A chain of more than seven steps is folded into rows; a zone with nothing in it goes past the end of its layer |
+| `layout` | `layer` (default: every layer; with it that layer alone is arranged and lined up with the layers that stay), `direction`: `right` (default) \| `down`, `spacing` `{rank, node}`, `force: true` (arrange even a diagram the check finds nothing wrong with). A chain of more than seven steps is folded into rows; a zone with nothing in it goes past the end of its layer |
 
 `style.fontSize`: 1 to 1000, the size of the label; `null` goes back to the size of the drawing. `style.dash`: `solid` \| `dashed` \| `dotted`. `style.arrowStart` / `arrowEnd`: `none` \| `arrow` \| `dot` \| `bar`, a short line across the end (the
 default is an arrow at the end only). Sides: `n` is the top of the page, `s` the bottom, `up` is towards the
@@ -366,14 +366,14 @@ it can be used.
   load). `superglass scenario <diagram> <name> --from <file>` / `set_scenario` writes it; `superglass run` /
   `run_scenario` runs it.
 - **A story**: the steps of a scenario, each with its caption: one continuous path of one piece of work along
-  existing connectors. It is written with its scenario; `--view story` / `view: "story"` shows it.
+  existing connectors. It is written with its scenario; `--view story` / `view: "story"` shows it. A step may name the shapes that it brings onto the stage (`shows`); exported with `--what story --scenario <name> --format pptx`, such a story is a deck of its own that brings the drawing in step by step: each slide is one picture of the stage with the step's caption on a band along the bottom, and a shape that no step names is on the stage from the first slide, so name every shape in a step.
 - **A movie**: a film of a story along its camera marks: `setMovie` (below); `--view movie` / `view: "movie"` shows it.
 - **A presentation**: the stage alone, with the interface hidden, which the person walks slide by slide with their own
   keys: a slide is a step of the story in AI factory, a saved view in Basic, a phase in the Phases view. Nothing is
   written for it: `superglass view <diagram> present` / `show_scenario {id, present: true}` starts it where the tab is,
   and the answer names the keys by which the person walks it.
 
-Asked for phases, make phases, never a story with a step for each phase.
+Asked for phases, make phases, never a story with a step for each phase. A drawing brought in part by part is a story with `shows`; phases are for a drawing that changes over time.
 
 ## Movies
 
@@ -572,10 +572,10 @@ emoji counts as two). A short word is not an id: `"concept":
 | CLI flag | Option | Applies to | |
 | --- | --- | --- | --- |
 | `--view 2d\|3d` | `mode` | pictures, video | the flat view from above, or 3D (default) |
-| `--camera <name>` | `view` | pictures, video | `iso` (default), `top`, `front`, `side`, or a saved view's name or id |
-| `--width`, `--height` | `width`, `height` | pictures, video | pixels (pictures default 3200 x 2000, video 1920 x 1080) |
+| `--camera <name>` | `view` | pictures, video | `iso` (default), `top`, `front`, `side`, or a saved view's name or id; the picture is fitted to the whole diagram as that camera sees it |
+| `--width`, `--height` | `width`, `height` | pictures, video | pixels (pictures default 3200 x 2000, video 1920 x 1080): the frame in which the fitted picture is centred |
 | `--scale <n>` | `scale` | pictures | a multiple of the 1600 x 1000 stage (default 2) |
-| `--background <c>` | `background` | all | `document` (default), `transparent`, or a colour |
+| `--background <c>` | `background` | all | `document` (default), `transparent`, or a colour; a transparent picture is inked for a light page, so for a dark page give its colour |
 | `--theme dark\|light` | `theme` | pictures | label inks on a transparent background |
 | `--in <g1>` | `diagram` | all | export the diagram inside a shape |
 | `--[no-]include-inside` | `includeSubDiagrams` | pptx, pdf | a section per sub-diagram (default on) |
@@ -583,6 +583,18 @@ emoji counts as two). A short word is not an id: `"concept":
 | `--[no-]per-layer` | `perLayer` | pptx, pdf | a slide or page per layer (default on) |
 | `--duration`, `--fps` | `duration`, `fps` | video | seconds; frames per second |
 | `--option key=value` | anything else | | `quality=0.9`, `pageSize=a4`, `embedFont=false`, `padding=40`, `viewport.width=1200`, `settle=1500`, `title="Q3 review"` |
+
+A deck with the diagram alone: `--no-per-layer` (`perLayer: false`) leaves out the slides per layer and
+`--no-include-inside` (`includeSubDiagrams: false`) the sections of the diagrams inside shapes; with both, the file
+is the title slide and the slide of the whole diagram (a diagram too large to read on one slide is followed by its
+parts). Every object of a slide is named after the label of its shape (`Orders`; a name that stands apart from its
+shape is `Orders (caption)`); a connector is `Orders to Billing`, and its label is an object of its own,
+`Label: paid`. A connector with a bend is its line and a short line of the same name with `(end)` or `(start)`
+that carries the arrowhead; an icon is a picture, so set its colours before the export. Text on a slide is the
+`fontSize` of its shape times the scale of the slide, in points; the diagram is fitted into the slide, and the
+usual names of a small diagram come out at 14 points.
+
+**A picture for a slide.** Save one view without perspective, the same on every diagram: `{ "op": "saveView", "name": "Deck", "look": "iso", "projection": "orthographic" }`. Then `superglass export <diagram> --out slide.png --camera Deck --width 1920 --height 1080 --background transparent` / tool `export_diagram { id, format: "png", options: { view: "Deck", width: 1920, height: 1080, background: "transparent" } }`. The picture is fitted to the whole diagram and centred in that frame; sheets that are hidden (`setSettings` with `showLayerPlanes: false`) still keep their room in it. For a dark slide give the slide's own colour as the background. **Pictures that must lie on each other** (a diagram, and the same diagram with parts taken out): one saved view and `--option framing=view` / `options: { framing: "view" }`, because a fitted picture follows what is in it. With `framing=view` nothing is fitted: the picture is that view as it is saved, so give the view a `zoom` under 1 until the largest picture is whole. **A change for one export** (larger names, a part taken out) goes on a file copy, never on the diagram that a person has open: `superglass export <diagram> --format json --out <a folder outside the workspace>/work.superglass.json`, then `superglass apply <that path> ops.json`, then `superglass export <that path> --out slide.png --camera Deck --width 1920 --height 1080`. The pictures kept in the workspace's store and the diagrams that a shape links to stay with the workspace: a picture of the copy draws a stored picture as a card that says "File not here", and the export names the file.
 
 ---
 

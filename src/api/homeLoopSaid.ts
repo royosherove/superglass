@@ -1,4 +1,4 @@
-import { HOME_LOOP_COLORS } from '../model/homeLoop'
+import { HOME_LOOP_COLORS, HOME_LOOP_TRIPS, hiddenHomeLoopTrip } from '../model/homeLoop'
 import type { HomeLoopTrip, LostMember, NoHomeLoop, NoMember } from '../model/homeLoop'
 import type { HomeLoop, ID } from '../model/types'
 import { LIMITS } from '../model/validate'
@@ -115,7 +115,13 @@ export const noPassedList = (trip: HomeLoopTrip, written: string): string => `"$
 
 export const REVERSE_BESIDE_AN_END = '"reverse" cannot be said together with "home", "end", "out" or "back": it swaps home with end and out with back.'
 
-export const NOTHING_TO_CHANGE = 'nothing to change: give "home", "end", "out", "back", "color" or "reverse".'
+export const NOTHING_TO_CHANGE = 'nothing to change: give "home", "end", "out", "back", "color", "hidden" or "reverse".'
+
+/** What `hidden` takes: a trip of the loop, or the word that shows both again. */
+export const HIDDEN_WORDS = [...HOME_LOOP_TRIPS, 'none'] as const
+
+/** What was sent as `hidden` is none of its three words: `written` is what was sent, as a sentence shows it. */
+export const noHiddenTrip = (written: string): string => `"hidden" must be "out", "back" or "none", not ${written}.`
 
 /** A new home or end (`field`) is a shape that the loop would still pass, on a trip whose list the operation did not send. */
 export const stillPassed = (field: 'home' | 'end', shape: string, trip: HomeLoopTrip): string =>
@@ -147,8 +153,20 @@ export function homeLoopTrip(loop: Pick<HomeLoop, 'end' | 'out' | 'back'>, name:
   return [...by(loop.out), `to ${name(loop.end)} and back`, ...by(loop.back)].join(' ')
 }
 
-/** A loop as the outline lists it under its home; `name` is how the outline names a shape. */
-export const homeLoopLine = (loop: HomeLoop, name: ShapeSaid): string => `loop ${homeLoopTrip(loop, name)} (${loop.id})`
+/** The trip of a loop that is not drawn, as an answer and the outline both word it. None where it shows both. */
+function hiddenSaid(loop: HomeLoop): string | undefined {
+  const trip = hiddenHomeLoopTrip(loop)
+  return trip && `the trip ${trip} hidden`
+}
+
+/** What stands after a loop where it hides a trip; nothing where it shows both. */
+function afterHidden(loop: HomeLoop): string {
+  const hidden = hiddenSaid(loop)
+  return hidden ? `, ${hidden}` : ''
+}
+
+/** A loop as the outline lists it under its home, with the trip that it hides; `name` is how the outline names a shape. */
+export const homeLoopLine = (loop: HomeLoop, name: ShapeSaid): string => `loop ${homeLoopTrip(loop, name)} (${loop.id})${afterHidden(loop)}`
 
 /** A loop from its home on, as an answer says it: its trip where it passes a shape between its two ends, else the two ends alone. */
 function fromHome(loop: HomeLoop, name: ShapeSaid): string {
@@ -156,11 +174,14 @@ function fromHome(loop: HomeLoop, name: ShapeSaid): string {
   return `from ${name(loop.home)} ${passes ? homeLoopTrip(loop, name) : `to ${name(loop.end)}`}`
 }
 
-export const homeLoopAdded = (loop: HomeLoop, name: ShapeSaid): string => `Added a loop ${fromHome(loop, name)} (${loop.id}).`
+export const homeLoopAdded = (loop: HomeLoop, name: ShapeSaid): string => `Added a loop ${fromHome(loop, name)} (${loop.id})${afterHidden(loop)}.`
 
-/** What stands after a change: the loop from its home on where the operation named a shape, sent a list or swapped (`name` says its shapes), the colour where it gave one. */
-export function homeLoopUpdated(loop: HomeLoop, name: ShapeSaid | undefined, color: string | undefined): string {
-  const now = [...(name ? [`now ${fromHome(loop, name)}`] : []), ...(color === undefined ? [] : [`colour ${color}`])]
+/**
+ * What stands after a change: the loop from its home on where the operation named a shape, sent a list or swapped
+ * (`name` says its shapes), the colour where it gave one, and which trip is hidden where it said so (`hidden`).
+ */
+export function homeLoopUpdated(loop: HomeLoop, name: ShapeSaid | undefined, color: string | undefined, hidden: boolean): string {
+  const now = [...(name ? [`now ${fromHome(loop, name)}`] : []), ...(color === undefined ? [] : [`colour ${color}`]), ...(hidden ? [hiddenSaid(loop) ?? 'both trips shown'] : [])]
   return `Updated the loop (${loop.id}): ${now.join(', ')}.`
 }
 

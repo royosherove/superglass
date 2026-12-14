@@ -14,7 +14,7 @@ A factory folder: 11 files read, 4,708 bytes.
 factory.yaml; 3 workers: coder, foreman, reviewer; 2 automations; 1 runner; 1 webhook; 1 skill; 1 scorer.
 Not read: README.md (not part of the spec).
 Created "ticket-line" on http://127.0.0.1:4317 (4 layers, 17 shapes, 17 connectors)
-Open it at http://127.0.0.1:4317/?doc=ticket-line
+Not opened yet. Open it with: superglass open "ticket-line", or give this address: http://127.0.0.1:4317/?doc=ticket-line
 Stays in the folder, not drawn: 10 prompts, 1 rubric, 5 conditions, 7 inputs and outputs, 6 descriptions, 1 setup command and the text of 1 skill.
 ```
 

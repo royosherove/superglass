@@ -4,6 +4,7 @@ import type { Stats } from 'node:fs'
 import path from 'node:path'
 import { picturesRead } from '../../src/api/chatPictures.mjs'
 import { CHAT_ID, CHAT_ID_SAID } from '../../src/api/atWork'
+import { fileNamesRead } from '../../src/api/chatFiles'
 import type { PictureCard } from '../../src/api/chatPictures.mjs'
 import { isRecord } from '../../src/api/fields'
 import { markKey, markWritten } from '../../src/model/formatMarks'
@@ -78,6 +79,8 @@ export interface SaidTurn {
   message: string
   /** The cards of the pictures the message came with, where it had some: each one's kind and size, and nothing that names a place. */
   pictures?: PictureCard[]
+  /** The names of the files the message is about, where it names some, in the order of the request: a name and never a path. */
+  fileNames?: string[]
   harness: string
   harnessName: string
   model?: string
@@ -369,10 +372,12 @@ function turnRead(kept: Record<string, unknown>, turn: number, own: string, now:
   const items = (Array.isArray(kept.items) ? kept.items : []).flatMap(itemRead)
   const error = words(kept.error, KEPT_BYTES)
   const pictures = picturesRead(kept.pictures)
+  const fileNames = fileNamesRead(kept.fileNames)
   return {
     turn,
     message: words(kept.message, KEPT_BYTES),
     ...(pictures.length > 0 ? { pictures } : {}),
+    ...(fileNames.length > 0 ? { fileNames } : {}),
     harness: words(kept.harness, MOST_NAME),
     harnessName: words(kept.harnessName, MOST_NAME),
     ...chosenRead(kept, 'model'),

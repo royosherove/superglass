@@ -1164,9 +1164,9 @@ shape changes nothing):
 
 `home` and `end`: two different shapes, each by id or label. A loop is a thing of its own, not a connector: it
 runs from its home out to its end and back. Optional: `color` (left out: the next colour that no other loop
-at its home has) and an `id` of your own. The result says the two shapes: `Added a loop from "Coding agent" to
-"Tests" (h1).` Refused: one shape as both `home` and `end`, and a second loop from the same home to the same
-end (one the other way round is fine).
+at its home has), `hidden` (`"out"` or `"back"`: the trip that is not drawn) and an `id` of your own. The
+result says the two shapes: `Added a loop from "Coding agent" to "Tests" (h1).` Refused: one shape as both
+`home` and `end`, and a second loop from the same home to the same end (one the other way round is fine).
 
 Optional too: `out` and `back`, the shapes that it passes between the two. `out` lists those on the trip out,
 in order from the home to the end, and `back` those on the trip back, in order from the end to the home, each
@@ -1188,7 +1188,8 @@ Five shapes in one operation:
 ### updateLoop
 
 `loop` (its id, or `{ "home": …, "end": … }`), then any of `home`, `end` (another shape), `out`, `back`,
-`color`, and `reverse: true`. `out` and `back` are read as in `addLoop`: a list that is sent replaces that
+`color`, `hidden` (`"out"` or `"back"`: the trip that is not drawn; `"none"` draws both again), and
+`reverse: true`. `out` and `back` are read as in `addLoop`: a list that is sent replaces that
 list, an empty list empties it, and a list that is left out stays. `reverse: true` swaps home with end and
 `out` with `back`, and is not sent together with any of the four. Refused where `addLoop` would refuse the
 result, and where a new `home` or `end` is a shape that a list still names: send that list without it in the
@@ -1337,7 +1338,7 @@ factory":
 
 Saves a camera position under a `name`, to come back to in the app or to [export](#exports) from. Either a
 ready-made `look` at the whole diagram (`iso` default, `top`, `front`, `side`), or an explicit `position` and
-`target`, each `[x, y, z]` with y up; `projection` (`perspective`, `orthographic`), `zoom`. A view with the
+`target`, each `[x, y, z]` with y up; `projection` (`perspective`, `orthographic`; it goes with `look` too), `zoom`. A view with the
 same name is replaced.
 
 `"start": true` makes it the **start view**, the view the drawing opens with from now on (what "Set this view as
@@ -1376,6 +1377,7 @@ film, Back and Forward, and an agent's own way in (the action `openDiagram`, and
 { "op": "saveView", "name": "Close on data", "position": [400, 300, 900], "target": [400, -240, 0] }
 { "op": "saveView", "name": "Overview", "start": true }
 { "op": "saveView", "name": "Floor plan", "position": [400, 2000, 0], "target": [400, 0, 0], "projection": "orthographic", "zoom": 1.5, "start": true }
+{ "op": "saveView", "name": "Deck", "look": "iso", "projection": "orthographic" }
 ```
 
 ### removeView
@@ -3315,7 +3317,8 @@ The agent skill, for an agent that has no command line where it runs. `GET /api/
 `{ "address", "files" }`: the files of `skills/superglass/` by their paths (`SKILL.md`, `connect.md`,
 `examples/software-factory.md`…) and `LOCAL.md`. `GET /api/skill/SKILL.md` gives one of them as plain text; a
 name that is not in the list is `404`. `LOCAL.md` is written for this server: the command that runs this
-installation, the MCP entry with this server's address, and the address to put on every command.
+installation, the MCP entry with this server's address, and how a command finds this server: by itself, or with
+the address on every command.
 
 ---
 

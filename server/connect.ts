@@ -38,6 +38,8 @@ export interface ConnectHost {
   send: (res: ServerResponse, status: number, body: unknown, headers?: Record<string, string>) => void
   /** The server takes live events. */
   live?: true
+  /** A command that is given no address finds this server and works in it. Where that is not said, LOCAL.md puts the address on every command. */
+  byItself?: boolean
 }
 
 /** What is read from the disk: once, and again when a request asks for it afresh. */
@@ -121,7 +123,7 @@ async function connectFacts(host: ConnectHost, fresh: boolean): Promise<ConnectF
 /** One file of the skill as text; LOCAL.md is written for this server. Null for a name that is not the skill's. */
 async function skillFile(host: ConnectHost, name: string): Promise<string | null> {
   const { script, skillFiles } = await installed(false)
-  if (name === LOCAL_FILE) return localNotes(packageRoot(), mcpEntry(script, { server: host.address }), host.address)
+  if (name === LOCAL_FILE) return localNotes(packageRoot(), mcpEntry(script, { server: host.address }), host.address, host.byItself)
   // Only a name of the list is read, so no path leaves the folder.
   return skillFiles.includes(name) ? readFile(path.join(skillDir(), name), 'utf8') : null
 }

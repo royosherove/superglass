@@ -72,6 +72,8 @@ import type { ChangeEvent } from './workspace'
  */
 
 export const DEFAULT_PORT = 4317
+/** Whether a command that is given no address finds a server and works in it: the server stands where such a command asks, and no program started it for its own use. */
+export const foundByItself = (address: string, startedBy?: string): boolean => address === `http://127.0.0.1:${DEFAULT_PORT}` && !startedBy
 export const DEFAULT_HOST = '127.0.0.1'
 /** Largest request body accepted. Diagrams may carry pictures, so this is generous. */
 export const DEFAULT_MAX_BODY = 64 * 1024 * 1024
@@ -476,7 +478,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if (first === 'linked') return linkedRoute({ req, res, parts: parts.slice(1), thisComputerOnly: LOCAL_HOST.test(boundName), dir: workspace.dir, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
     if (first === 'pack-install') return packInstallRoute({ req, res, parts: parts.slice(1), thisComputerOnly: LOCAL_HOST.test(boundName), dir: workspace.dir, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
     if (first === 'files') return fileRoute({ req, res, parts: parts.slice(1), query, by: clientOf(req), dir: workspace.dir, limit: options.maxFiles, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
-    if (first === 'connect' || first === 'skill') return connectRoutes(req, res, parts, query, { address: url, host, workspace, followers, tabsOn, send, live: true })
+    if (first === 'connect' || first === 'skill') return connectRoutes(req, res, parts, query, { address: url, host, workspace, followers, tabsOn, send, live: true, byItself: foundByItself(url, options.startedBy) })
 
     if (first === 'health' && parts.length === 1) {
       allow('GET')

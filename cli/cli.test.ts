@@ -18,6 +18,7 @@ import { exportOptions, formatFromFile } from './commands/output'
 import { mcpConfig } from './commands/running'
 import { catalogue } from '../src/api'
 import { EXIT } from './errors'
+import { commandName } from './host/installed'
 import type { Io } from './io'
 import { COMMANDS, commandHelp, run, topHelp } from './run'
 
@@ -466,6 +467,16 @@ describe('against a running server', () => {
     expect((await arch3d(['list', ...server])).out).toContain(`1 diagram on ${running.url}`)
     expect((await arch3d(['outline', 'checkout', ...server])).out).toContain('-> n2 "Orders DB" (e1 "SQL")')
     expect((await arch3d(['show', 'checkout', ...server, '--json'])).json()).toMatchObject({ id: 'checkout', revision: stored.revision })
+  })
+
+  it('says of a new diagram that it is not opened yet, with the command that opens it and its address', async () => {
+    const made = await arch3d(['new', 'Seen first', ...server])
+    expect([made.code, made.out.split('\n')]).toEqual([
+      EXIT.ok,
+      [`Created "seen-first" on ${running.url} (1 layer, 0 shapes, 0 connectors)`, `Not opened yet. Open it with: ${commandName()} open "seen-first", or give this address: ${running.url}/?doc=seen-first`],
+    ])
+    // The rows after this one find the workspace as they left it.
+    await arch3d(['delete', 'seen-first', ...server])
   })
 
   it('honours --if-revision, and passes the server\'s refusals on', async () => {

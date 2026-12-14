@@ -1081,7 +1081,7 @@ rest of the API: of web pages, only the app this server serves is answered (safe
     { "id": "codex", "name": "Codex CLI", "installed": false, "inFolder": false, "note": "Install Codex CLI (npm install -g @openai/codex), then run \"codex login\".",
       "pictureNote": "Codex CLI may answer without seeing a picture: nobody has tried it, and the chat cannot show whether it looked.",
       "signIn": ["login"], "signInBy": "login", "untested": true, "how": { "install": "npm install -g @openai/codex", "login": "codex login" } } ],
-  "tutorials": true, "keepsChats": true, "pictures": true, "folders": true, "place": "this-computer", "keys": false }
+  "tutorials": true, "keepsChats": true, "pictures": true, "folders": true, "files": true, "place": "this-computer", "keys": false }
 ```
 
 The default comes first. `"tutorials": true` says that this server takes a turn about a tutorial
@@ -1089,7 +1089,10 @@ The default comes first. `"tutorials": true` says that this server takes a turn 
 ([The chats that are kept](#the-chats-that-are-kept)): a page on a server from before either does not find the
 word, and offers neither. `"folders": true` says that a turn about a diagram may name the folder the agent is
 started in ([The folder the agent works in](#the-folder-the-agent-works-in)); a server that other computers
-can reach (`--host`) does not say it, and refuses every folder. A harness that is given something of its own
+can reach (`--host`) does not say it, and refuses every folder. `"files": true` says that the message of
+such a turn may name files under that folder
+([`POST /api/agent/chats/:chatId/turns`](#post-apiagentchatschatidturns)); a server that other computers can
+reach does not say it, and takes no files. A harness that is given something of its own
 in such a folder says so in one sentence, `folderNote` (Claude Code: "Claude Code is given tools that read files
 and none that changes one or runs a command. This was written from its documentation: nobody has tried it with
 a whole turn yet."). `"inFolder": true` on a harness says that a turn about a diagram may name a folder for it:
@@ -1141,7 +1144,7 @@ agent it names.
 ### `POST /api/agent/chats/:chatId/turns`
 
 `{ "diagram": "checkout", "message": "Add a cache in front of the database", "harness": "claude", "model": "opus",
-"effort": "high", "folder": "~/code/shop", "web": "links", "pictures": ["data:image/png;base64,…"], "ui": { … } }` → `202 { "chatId": "…", "turn": 1 }`. The turn then runs by itself; follow it on
+"effort": "high", "folder": "~/code/shop", "files": ["~/code/shop/docs/page.html"], "web": "links", "pictures": ["data:image/png;base64,…"], "ui": { … } }` → `202 { "chatId": "…", "turn": 1 }`. The turn then runs by itself; follow it on
 the event stream.
 
 - `chatId` is made up by the client: 1 to 64 letters, digits, `-` or `_`. The first turn creates the chat. A
@@ -1162,6 +1165,23 @@ the event stream.
   `/run` and what is inside them). Each answer is
   `{ "error": "<one sentence>", "code": "…" }`. [The folder the agent works in](#the-folder-the-agent-works-in)
   has the rest.
+- `files` is optional: at most 8 whole paths of files that the message is about, each under the folder that
+  `folder` names (`~` is the home folder, as there). Left out, `null` or `[]`, the message names none. It is
+  taken only with `diagram` and `folder`, and only from the Superglass app that this server serves. Each file
+  is checked before anything is started, and one file that is refused refuses the message:
+  `403 files-need-the-app` (the request names no page, as a program's does), `403 files-need-this-computer`
+  (the server was started with `--host`), `400 bad-files` (not a list of texts; a turn about a tutorial),
+  `400 too-many-files`, `400 files-need-folder`, `400 bad-file` (not text on one line of at most 4096
+  characters; not a whole path; a hidden mark that turns the direction of the text), `422 file-not-found`
+  (nothing there, a folder, not an ordinary file, or a file the server's user cannot read),
+  `403 file-folder-too-wide` (the file lies in a folder that `folder` would be refused for),
+  `403 file-outside-folder` (the file, or the file a link leads to, is not under the folder) and
+  `400 files-no-whole-web` (with `"web": "web"`: a message with files takes `"links"` or `"none"`). The agent
+  is told each file by its path under the folder and its size in bytes, and of a file over 200 KB to search
+  it and not to read it whole. The agent reads the files; the server opens none. Just before the agent is
+  started each file is asked about once more: where one is gone, or is another file by then, the turn ends
+  in a sentence and nothing is started. What the server keeps and says of the turn is the name of each file
+  (`"fileNames": ["page.html"]`), never its path.
 - `pictures` is optional: at most 3 pictures that go with the message, each a data address of its bytes
   (`"data:image/png;base64,…"`), in the message's own request: nothing is uploaded apart, and nothing is on the
   server before its message. Left out, `null` or `[]`, the turn has none. Each picture is checked
@@ -1745,12 +1765,14 @@ that are not served from this machine. On top of that:
    so a web page that points a name of its own at it is answered what a program is that sends no `Origin`: it
    can list and read the chats and the pictures of their messages, and can start, change and delete nothing
    ([running.md](running.md), "Do not open the port to a network").
-2. **A request never carries a command.** Not a program, an argument or an environment variable, and ONE path
-   alone: the folder the agent is started in. It is never part of the agent's command: it is the working
+2. **A request never carries a command.** Not a program, an argument or an environment variable. It carries
+   paths in two fields alone: `folder`, the folder the agent is started in, and `files`, files under that
+   folder that the message is about. The folder is never part of the agent's command: it is the working
    folder of the agent's process (where the server's own launcher is used it becomes that process, and what
    it is handed for that is no part of the agent's command either: "The folder the agent works in" says what
    stands in the launcher's own command line and who can read it), it is
-   checked before anything is started, and a server other computers can reach refuses it. A
+   checked before anything is started, and a server other computers can reach refuses it. The path of a
+   file is never part of a command either: the agent is told it in the context block. A
    request names a harness by id; unknown ids are refused; the message and the ids are data. Extra fields are
    ignored.
    The model and the effort of a turn are ids too: each is compared with the chosen harness's own list

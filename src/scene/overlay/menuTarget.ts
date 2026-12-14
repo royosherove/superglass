@@ -23,7 +23,7 @@ import { stageBox, stageMiddle } from './stageDom'
  * right-click on the selection.
  */
 
-export type MenuTarget = { type: 'node'; id: ID } | { type: 'edge'; id: ID } | { type: 'empty' }
+export type MenuTarget = { type: 'node'; id: ID } | { type: 'edge'; id: ID } | { type: 'loop'; id: ID } | { type: 'empty' }
 
 export interface Point {
   x: number
@@ -184,10 +184,15 @@ function distanceToSegment(p: Point, a: Point, b: Point): number {
   return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t))
 }
 
-/** What a right-click at `at` is on, given what the scene reported under the pointer. */
-export function targetOf(pointed: Pointed, at: Point): MenuTarget {
+/** What a right-click at `at` is on, given what the scene reported under the pointer and the loop that a click there would pick (`loopUnder`). */
+export function targetOf(pointed: Pointed, at: Point, loopUnder: () => ID | null = () => null): MenuTarget {
   const hovered = targetFromHover(pointed)
-  if (hovered.type !== 'empty' || !pointed.onSceneObject) return hovered
+  if (hovered.type !== 'empty') return hovered
+  if (!pointed.onSceneObject) {
+    // A loop is no object of the scene: where nothing of the scene is under the pointer, the loop that a click would pick.
+    const loop = loopUnder()
+    return loop === null ? hovered : { type: 'loop', id: loop }
+  }
   // On a piece of work that rests at a shape the tile took the pointer: the person means the shape it stands on.
   const stoodOn = pointedShape()
   if (stoodOn !== null && useDoc.getState().doc.nodes[stoodOn]) return { type: 'node', id: stoodOn }
@@ -197,10 +202,11 @@ export function targetOf(pointed: Pointed, at: Point): MenuTarget {
 /**
  * Right-clicking something that is not selected selects it (alone; a shape of a group with its group, as a press
  * on it does), so the menu always acts on what the pointer is on. Right-clicking inside the selection keeps it,
- * so the menu can act on all of it.
+ * so the menu can act on all of it. A loop is picked, as a click picks it.
  */
 export function selectTarget(target: MenuTarget): void {
   const ui = useUI.getState()
+  if (target.type === 'loop' && ui.pickedHomeLoopId !== target.id) ui.pickHomeLoop(target.id)
   if (target.type === 'node' && !ui.selection.nodeIds.includes(target.id)) {
     const { doc } = useDoc.getState()
     ui.select({ nodeIds: pressPicks(doc, ui.selection.nodeIds, target.id, (id) => nodeReacts(doc, doc.nodes[id])) })

@@ -164,6 +164,13 @@ describe('with --chat, the names of CHAT_TOOLS and the id of a chat', () => {
     expect([existsSync(file), opened.length - windows]).toEqual([false, 0])
     expect((await backend.call((client) => client.list())).map((diagram) => diagram.id)).toContain(id)
   })
+
+  it('answers create_diagram with the address alone: the answer names no tool that the chat is denied', async () => {
+    const answer = (await chat.callTool({ name: 'create_diagram', arguments: { name: 'Made in the chat' } })) as { isError?: boolean; content: Array<{ text?: string }> }
+    const text = answer.content.map((block) => block.text ?? '').join('\n')
+    expect([answer.isError ?? false, text]).toEqual([false, expect.stringMatching(/^Created "made-in-the-chat" \("Made in the chat"\): [^\n]+\.\nThe user can watch it at http:\/\/127\.0\.0\.1:\d+\/\?doc=made-in-the-chat$/)])
+    expect(DENIED_TOOLS.filter((name) => text.includes(name))).toEqual([])
+  })
 })
 
 describe('set_scenario for the chat', () => {

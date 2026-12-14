@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { layoutHomeLoops } from '../../geometry/homeLoopLayout'
 import { createLayer, createNode } from '../../model/defaults'
-import { homeLoopsOf, putHomeLoop } from '../../model/homeLoop'
+import { homeLoopsOf, patchedHomeLoop, putHomeLoop } from '../../model/homeLoop'
 import type { ArchDocument, Color, ID } from '../../model/types'
 import { homeLoops, nestedHomeLoops } from '../../samples/testing'
 import { drawnHomeLoop, HOME_LOOP_LOOK } from '../../scene/homeLoops/drawn'
@@ -51,6 +51,20 @@ describe('a loop in the flat diagram', () => {
       expect(loop.color).toBe(drawn.color)
       expect(loop.width).toBe(HOME_LOOP_LOOK.width)
     }
+  })
+
+  it.each(['out', 'back'] as const)('with the trip %s hidden is the other trip alone, as the 2D view draws it, and every other loop is as it was', (hidden) => {
+    const doc = homeLoops()
+    const whole = flatLoops(doc)
+    putHomeLoop(doc, patchedHomeLoop(doc, 'h_east', { hidden })!)
+    const stage = loopsToDraw(doc, layoutHomeLoops(doc), 1).find((loop) => loop.id === 'h_east')!
+    const drawn = drawnHomeLoop(stage.laid, stage.home, stage.end, stage.color, doc.settings.background, stage.level, stage.hidden)
+    const [east, ...others] = flatLoops(doc)
+    expect(stage.hidden).toBe(hidden)
+    expect([east.id, east.stretches.length, east.heads.length]).toEqual(['h_east', 1, 1])
+    expect(pairsOf(east)).toEqual(drawn.segments.map(({ x, z }) => ({ x, y: z })))
+    expect(pairsOf(whole[0])).toEqual(expect.arrayContaining(pairsOf(east)))
+    expect(others).toEqual(whole.slice(1))
   })
 
   it('is as many stretches and arrowheads as the stage draws of it', () => {

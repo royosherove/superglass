@@ -32,8 +32,9 @@ Then, in this order:
 
 1. **Use that address on every command**: write `--server <address>` on each one. (`SUPERGLASS_SERVER=<address>` in
    the environment does the same, but only where your shell keeps a variable from one command to the next, and
-   many agents' shells do not.) An app on another port than 4317 is found no other way: a command without the
-   address works on another server, or on a folder of files, and the person sees nothing happen.
+   many agents' shells do not.) An app that a person started at `http://127.0.0.1:4317` is found without it; an
+   app on another port than 4317 is found no other way: a command without the address works on another server,
+   or on a folder of files, and the person sees nothing happen.
 2. **See that your MCP tools speak to the same app**: the answer of `list_diagrams` ends with `App: <address>`.
    When that is another address, or the id is not in its list, the tools were set up without this app's
    address and started a server of their own, on another folder, where the person does not look. Use the
@@ -76,7 +77,8 @@ own last change. So:
   so. A scenario, the data flow, a message and a slide (`show_scenario {id, slide: "next"}` /
   `superglass view <id> present next`) are still taken.
 - **Say what you did** on their screen, in one short sentence: `say {id, message}` /
-  `superglass view <id> say "<message>"`. Your own words and tool calls are not shown beside the diagram, as the
+  `superglass view <id> say "<message>"`. When you made a diagram that the person does not have open, say so on
+  the one that they do have open. Your own words and tool calls are not shown beside the diagram, as the
   words of the chat inside the app are: by itself the app only notes for a moment that the diagram was updated.
 - **Look at your own work**: `screenshot_diagram {id}` / `superglass screenshot <id> --out <file.png>`, then read
   the picture. The server draws it in a browser of its own: nothing moves in the person's tab.
@@ -84,8 +86,9 @@ own last change. So:
   person asks to see something. Showing only some shapes hides the rest: say so, and bring everything back
   with `show_all`.
 
-When nobody has it open (`get_view` and `superglass view <id>` answer "Nobody has … open in the app"), nobody saw
-what you did: give the person the address (`superglass open <id> --print`).
+When nobody has it open (`get_view` and `superglass view <id>` answer "Nobody has … open in the app"; a diagram
+that you just made is such a diagram until somebody opens it), nobody saw what you did: give the person the
+address (`superglass open <id> --print`).
 
 ## You and the chat inside the app
 

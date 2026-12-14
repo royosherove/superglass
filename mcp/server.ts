@@ -509,7 +509,9 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         const layering = layerOps(layers ?? [])
         const batch = [...layering, ...(ops ?? [])]
         const created = await client.create({ name, id, ops: batch.length > 0 ? batch : undefined })
-        const lines = [`Created "${created.id}" (${show(created.name)}): ${counts(created.summary)}.`, `The user can watch it at ${created.url}`]
+        // Nothing opens a new diagram. The chat inside the app has no tool that opens one: it is told the address alone.
+        const reach = options.chat ? `The user can watch it at ${created.url}` : `Not opened yet: open_in_browser opens it for the user, or give them this address: ${created.url}`
+        const lines = [`Created "${created.id}" (${show(created.name)}): ${counts(created.summary)}.`, reach]
         // The layer operations are this tool's own; what the caller sent starts after them.
         const own = (created.results ?? []).slice(layering.length)
         if (own.length > 0) lines.push('', appliedText({ ...created, results: own }))

@@ -1,6 +1,6 @@
 import { layoutHomeLoops } from '../../geometry/homeLoopLayout'
 import type { LaidHomeLoop } from '../../geometry/homeLoopLayout'
-import { homeLoopsOf } from '../../model/homeLoop'
+import { hiddenHomeLoopTrip, homeLoopsOf } from '../../model/homeLoop'
 import type { ArchDocument, Color, HomeLoop, ID, NodeItem, Vec3 } from '../../model/types'
 import { drawnHomeLoop, HOME_LOOP_LOOK } from '../../scene/homeLoops/drawn'
 import { headPath } from './connectors'
@@ -63,7 +63,7 @@ const finite = (p: Pt): boolean => Number.isFinite(p.x) && Number.isFinite(p.y)
  */
 function flatHomeLoop({ loop, laid }: LaidLoop, home: NodeItem, end: NodeItem, background: Color, nameOf: (shape: NodeItem) => string): FlatHomeLoop | null {
   // Only what is seen from above is read, so the height of the layer does not matter.
-  const drawn = drawnHomeLoop(laid, home, end, soundHomeLoopColor(loop.color), background, 0)
+  const drawn = drawnHomeLoop(laid, home, end, soundHomeLoopColor(loop.color), background, 0, hiddenHomeLoopTrip(loop))
   const stretches = runsOf(drawn.segments)
   const heads = drawn.heads.map(({ at, direction }) => ({ tip: plan(at), direction: plan(direction) }))
   if (stretches.length === 0 || ![...stretches.flat(), ...heads.flatMap(({ tip, direction }) => [tip, direction])].every(finite)) return null
