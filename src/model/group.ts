@@ -68,6 +68,16 @@ function groupOfEach(content: Shapes): Map<ID, ID[]> {
   return groupOf
 }
 
+/** The word of the group of each shape of a diagram that is in one. A shape in no group has no entry, whatever word it wears. */
+export function groupWordByShape(content: Shapes): Map<ID, ID> {
+  const wordOf = new Map<ID, ID>()
+  for (const list of groupsOf(content)) {
+    const word = content.nodes[list[0]].groupId
+    if (word !== undefined) for (const id of list) wordOf.set(id, word)
+  }
+  return wordOf
+}
+
 /** The shapes of the group that a shape is in, itself among them, in the order of the diagram; none where it is in no group. */
 export function matesOf(content: Shapes, id: ID): ID[] {
   const shape = shapeIn(content)(id)
@@ -92,9 +102,15 @@ export function withMates(content: Shapes, ids: readonly ID[], can: Can = () => 
   const named = new Set(shapesAmong(content, ids))
   const groupOf = groupOfEach(content)
   const out = new Set<ID>()
+  // A group is walked once, at the first of its shapes that is named: a later one finds its mates gathered
+  // already. So naming every shape of a group costs the size of the group, not the square of it.
+  const walked = new Set<ID[]>()
   for (const id of named) {
     out.add(id)
-    for (const mate of groupOf.get(id) ?? []) if (named.has(mate) || can(mate)) out.add(mate)
+    const mates = groupOf.get(id)
+    if (mates === undefined || walked.has(mates)) continue
+    walked.add(mates)
+    for (const mate of mates) if (named.has(mate) || can(mate)) out.add(mate)
   }
   return [...out]
 }
@@ -130,7 +146,12 @@ export function group(content: Shapes, ids: readonly ID[], word: ID): ID[] {
  */
 export function ungroup(content: Shapes, ids: readonly ID[]): ID[] {
   const groupOf = groupOfEach(content)
-  const freed = new Set(shapesAmong(content, ids).flatMap((id) => groupOf.get(id) ?? []))
+  const freed = new Set<ID>()
+  for (const id of shapesAmong(content, ids)) {
+    // A shape that is freed already came with its whole group: a group is gathered once, however many of its shapes are named.
+    if (freed.has(id)) continue
+    for (const mate of groupOf.get(id) ?? []) freed.add(mate)
+  }
   for (const id of freed) delete content.nodes[id].groupId
   return [...freed]
 }
@@ -207,16 +228,23 @@ function withShapes(doc: ArchDocument, diagram: ID | null, nodes: Record<ID, Nod
  * above it, the closed ones) a shape that alone wears its word on its layer loses the word, so that memory holds
  * what a file would. `next` itself when nothing had to go. The shapes of a diagram are read only where they are
  * not the very ones of `prev`. Changes nothing in place.
+ *
+ * @param left hears each shape that the edit left without its group: one that loses its word here, unless it wore that word alone in `prev` already
  */
-export function settleGroups(prev: ArchDocument, next: ArchDocument): ArchDocument {
+export function settleGroups(prev: ArchDocument, next: ArchDocument, left?: (shape: NodeItem) => void): ArchDocument {
   if (next === prev) return next
   let before: Map<ID | null, Shapes> | undefined
   let out = next
   for (const { id, content } of liveDiagrams(next)) {
     before ??= new Map(liveDiagrams(prev).map((was) => [was.id, was.content]))
-    if (before.get(id)?.nodes === content.nodes) continue
+    const was = before.get(id)
+    if (was?.nodes === content.nodes) continue
     const ids = loose(content)
     if (ids.length === 0) continue
+    if (left) {
+      const alone = new Set(was ? loose(was) : [])
+      for (const shape of ids) if (!(alone.has(shape) && was?.nodes[shape].groupId === content.nodes[shape].groupId)) left(content.nodes[shape])
+    }
     const nodes = { ...content.nodes }
     for (const shape of ids) nodes[shape] = bare(nodes[shape])
     out = withShapes(out, id, nodes)

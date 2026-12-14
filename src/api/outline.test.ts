@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CONCEPTS, createDocument, KINDS } from '../model/defaults'
+import { group, groupWordByShape, ungroup } from '../model/group'
 import { phasesFixture } from '../model/phasesFixture'
 import { PNG } from '../model/testing/pictures'
 import type { ArchDocument } from '../model/types'
@@ -395,5 +396,84 @@ describe('a loop in the outline', () => {
 
   it('a drawing without loops says none', () => {
     expect(describeDocument(sample())).not.toMatch(/loop to/)
+  })
+})
+
+describe('the group of a shape in the outline', () => {
+  /** Lint, Unit tests and Build are the group u1 on the layer Checks with Deploy beside them; Review and Merge are the group "people" on the layer People. */
+  function grouped(): ArchDocument {
+    const doc = createDocument('Pipeline')
+    doc.layers[0].id = 'l1'
+    doc.layers[0].name = 'Checks'
+    doc.groundLayerId = 'l1'
+    return applyOps(doc, [
+      { op: 'addLayer', name: 'People' },
+      { op: 'addShape', id: 'lint', label: 'Lint', layer: 'Checks' },
+      { op: 'addShape', id: 'unit', label: 'Unit tests', layer: 'Checks', locked: true },
+      { op: 'addShape', id: 'build', label: 'Build', layer: 'Checks' },
+      { op: 'addShape', id: 'deploy', label: 'Deploy', layer: 'Checks' },
+      { op: 'addShape', id: 'review', label: 'Review', layer: 'People' },
+      { op: 'addShape', id: 'merge', label: 'Merge', layer: 'People' },
+      { op: 'groupShapes', shapes: ['lint', 'unit', 'build'] },
+      { op: 'groupShapes', shapes: ['review', 'merge'], id: 'people' },
+    ]).doc
+  }
+
+  /** The lines of the outline, each without its indent. */
+  const linesOf = (doc: ArchDocument): string[] => describeDocument(doc).split('\n').map((line) => line.trim())
+  /** The line of one shape. */
+  const lineOf = (doc: ArchDocument, id: string): string => linesOf(doc).find((line) => line.startsWith(`${id} `)) ?? ''
+
+  it('says the group on the line of each of its shapes, by its id, after "locked"', () => {
+    const doc = grouped()
+    expect(lineOf(doc, 'lint')).toMatch(/^lint "Lint" \[\w+\] at -?\d+,-?\d+, in group u1$/)
+    expect(lineOf(doc, 'unit')).toMatch(/, locked, in group u1$/)
+    expect(lineOf(doc, 'build')).toMatch(/, in group u1$/)
+    expect(lineOf(doc, 'merge')).toMatch(/, in group people$/)
+  })
+
+  it('says nothing of a group on the line of a shape that is in none', () => {
+    expect(lineOf(grouped(), 'deploy')).toMatch(/^deploy "Deploy" \[\w+\] at -?\d+,-?\d+$/)
+  })
+
+  it('stands before the diagram that a shape opens', () => {
+    const doc = applyOps(grouped(), [{ op: 'createSubDiagram', shape: 'build' }]).doc
+    expect(lineOf(doc, 'build')).toMatch(/, in group u1, explodes into g1$/)
+  })
+
+  it('the same id on two layers: each layer lists its own shapes, and each of them says it', () => {
+    const doc = grouped()
+    ungroup(doc, ['review'])
+    group(doc, ['review', 'merge'], 'u1')
+    const lines = linesOf(doc)
+    const people = lines.findIndex((line) => line.startsWith('Layer "People"'))
+    const checks = lines.findIndex((line) => line.startsWith('Layer "Checks"'))
+    expect(lines.slice(people + 1, checks).filter((line) => line.endsWith('in group u1')).map((line) => line.split(' ')[0])).toEqual(['review', 'merge'])
+    expect(lines.slice(checks + 1).filter((line) => line.endsWith('in group u1')).map((line) => line.split(' ')[0])).toEqual(['lint', 'unit', 'build'])
+  })
+
+  it('says the group of the shapes of a diagram inside a shape', () => {
+    const doc = applyOps(grouped(), [
+      { op: 'createSubDiagram', shape: 'deploy', name: 'Inside deploy' },
+      { op: 'addShape', id: 'plan', label: 'Plan', diagram: 'Inside deploy' },
+      { op: 'addShape', id: 'ship', label: 'Ship', diagram: 'Inside deploy' },
+      { op: 'groupShapes', shapes: ['plan', 'ship'], diagram: 'Inside deploy' },
+    ]).doc
+    expect(lineOf(doc, 'plan')).toMatch(/, in group u2$/)
+    expect(lineOf(doc, 'ship')).toMatch(/, in group u2$/)
+  })
+
+  it('says nothing for a shape that wears the id alone on its layer', () => {
+    const doc = grouped()
+    doc.nodes.merge.layerId = 'l1'
+    expect(lineOf(doc, 'merge')).not.toContain('in group')
+    expect(lineOf(doc, 'review')).not.toContain('in group')
+  })
+
+  it('says the id of every group of the drawing', () => {
+    const doc = grouped()
+    const text = describeDocument(doc)
+    expect([...new Set(groupWordByShape(doc).values())]).toEqual(['u1', 'people'])
+    for (const id of new Set(groupWordByShape(doc).values())) expect(text).toContain(`in group ${id}`)
   })
 })

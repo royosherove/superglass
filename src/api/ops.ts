@@ -53,7 +53,7 @@ import { applyWrap, planWrap, wrapShape } from '../model/wrap'
 import { layCopies, shiftOnto, storeysLacking } from '../model/copy'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
 import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
-import { groupWordsOf, settleGroups } from '../model/group'
+import { group, groupWordByShape, groupWordsOf, settleGroups, ungroup, whyNoGroup } from '../model/group'
 import { countHomeLoops, createHomeLoop, dropHomeLoops, homeLoopsOf, patchedHomeLoop, putHomeLoop, whyNoHomeLoop, whyNoMember, withMember, withoutLostHomeLoops, withoutMember } from '../model/homeLoop'
 import type { HomeLoopCounts, HomeLoopTrip, LeftMember } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
@@ -64,7 +64,7 @@ import { changeMark } from '../workMark/marked'
 import type { MarkChange } from '../workMark/marked'
 import { TEXT_SIZE_BOUNDS } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
-import { cleanText, FACTORY_LIMITS, isFactName, isOutcomeName, LIMITS } from '../model/validate'
+import { cleanText, FACTORY_LIMITS, isFactName, isOutcomeName, isUsableId as fileKeepsId, LIMITS } from '../model/validate'
 import { connectorTest, matchShapes, nameKey as normal, SHAPE_KINDS, shapeTest } from '../model/shapeFilter'
 import type { ColorInput, ConnectorFilter, LayerRef, ShapeFilter, ShapeRef, StrictLookups } from '../model/shapeFilter'
 import type { Rect2 } from '../model/geometry'
@@ -652,6 +652,23 @@ export interface CopyShapesOp extends Targeted {
   position?: Vec2
 }
 
+/** Makes a group of shapes of one layer, as Group does in the app: a person then picks and moves them as one. */
+export interface GroupShapesOp extends Targeted {
+  op: 'groupShapes'
+  shape?: ShapeRef
+  /** Two or more shapes of one layer, by id or label. A shape that is in another group brings its whole group. */
+  shapes?: ShapeRef[]
+  /** An id of your own for the group. Default: a fresh one (u1, u2…). */
+  id?: ID
+}
+
+/** Ends every group that a named shape is in: its shapes are separate shapes again. One shape of a group is enough. */
+export interface UngroupShapesOp extends Targeted {
+  op: 'ungroupShapes'
+  shape?: ShapeRef
+  shapes?: ShapeRef[]
+}
+
 /** Saves a camera position: a ready-made `look` at the whole diagram, or an explicit pose. */
 export interface SaveViewOp extends Targeted {
   op: 'saveView'
@@ -1020,6 +1037,8 @@ export type Op =
   | WrapShapesOp
   | UnwrapShapeOp
   | CopyShapesOp
+  | GroupShapesOp
+  | UngroupShapesOp
   | SaveViewOp
   | RemoveViewOp
   | LayoutOp
@@ -1145,6 +1164,8 @@ export const OP_NAMES: readonly OpName[] = [
   'wrapShapes',
   'unwrapShape',
   'copyShapes',
+  'groupShapes',
+  'ungroupShapes',
   'saveView',
   'removeView',
   'layout',
@@ -1527,11 +1548,15 @@ function resolveConnector(c: Context, scope: Scope, reference: unknown, field: s
 const REMOVED_ID_STAYS =
   'If an earlier operation of this batch removed it, it stays in use until the batch has ended: to change a shape\'s picture and keep the shape, use updateShape with "artSvg"; to put another thing under the id, send a second batch.'
 
-/** The id an op brought along, checked, or a fresh one. */
-function idFor(c: Context, f: Fields, prefix: 'n' | 'e' | 'l' | 'h'): ID {
+/**
+ * The id an op brought along, checked, or a fresh one.
+ *
+ * @param also a second rule that an id of the caller must pass, refused in the same sentence
+ */
+function idFor(c: Context, f: Fields, prefix: 'n' | 'e' | 'l' | 'h' | 'u', also: (id: ID) => boolean = () => true): ID {
   const written = f.text('id')
   if (written === undefined) return c.ids.make(prefix)
-  if (!isUsableId(written)) {
+  if (!isUsableId(written) || !also(written)) {
     return c.fail(`"id" ${show(written)} cannot be used: an id starts with a letter and holds only letters, digits, "_", "-", "." and ":" (64 at most).`)
   }
   if (c.ids.has(written)) return c.fail(`"id" ${show(written)} is already in use in this document. Leave "id" out to get a fresh one. ${REMOVED_ID_STAYS}`)
@@ -3902,6 +3927,55 @@ const copyShapes: Handler = (c, f, scope) => {
   return { op: 'copyShapes', ids, connectors: made.edgeIds, say: lines.join(' ') }
 }
 
+/* ---- groups: what a group is, which shapes come along and why one cannot be made are the answers of src/model/group.ts */
+
+/** Why these shapes cannot be made a group, as a refusal says it: what is wrong and what to send. */
+function noGroupSays(scope: Scope, nodes: readonly NodeItem[], why: NonNullable<ReturnType<typeof whyNoGroup>>): string {
+  switch (why) {
+    case 'few':
+      return `"shapes" must name two or more different shapes of one layer to group, not ${nameShape(nodes[0])} alone.`
+    case 'layers': {
+      const stoodOn = new Set(nodes.map((node) => node.layerId))
+      const layers = scope.content.layers.filter((layer) => stoodOn.has(layer.id)).map(nameLayer)
+      return `"shapes" names shapes of ${counted(stoodOn.size)} layers (${listed(layers, 3)}), and a group is shapes of one layer: put them on one layer first with moveToLayer, or name shapes of one layer.`
+    }
+    case 'already':
+      return `these shapes are one group already (${groupWordByShape(scope.content).get(nodes[0].id)}): name another shape of their layer in "shapes" as well to make the group larger, or leave this operation out.`
+  }
+}
+
+/** What a batch says of a shape that it left as the only one of its group on its layer: it is in no group any more, as on the page. */
+const inNoGroupAnyMore = (shape: NodeItem): string => `${nameShape(shape)} is in no group any more: no other shape of its group is on its layer.`
+
+/** The one line that counts such shapes after those that were said one by one. */
+const moreInNoGroup = (more: number): string => `${counted(more)} more ${more === 1 ? 'shape is' : 'shapes are'} in no group any more.`
+
+const groupShapes: Handler = (c, f, scope) => {
+  const nodes = shapesOf(c, f, scope)
+  // A list in which every place is empty names no shape: its first place is refused as any entry that is no text.
+  if (nodes.length === 0) resolveShape(c, scope, undefined, 'shapes[0]')
+  // The id of a group is written on its shapes, and the reader of a file keeps there only what its own rule
+  // of an id takes: the same rule is asked here, so that every group that is made is read back from its file.
+  const id = idFor(c, f, 'u', fileKeepsId)
+  f.finish()
+  const named = nodes.map((node) => node.id)
+  const why = whyNoGroup(scope.content, named)
+  if (why !== null) return c.fail(noGroupSays(scope, nodes, why))
+  return { op: 'groupShapes', id, ids: group(scope.content, named, id) }
+}
+
+const ungroupShapes: Handler = (c, f, scope) => {
+  const nodes = shapesOf(c, f, scope)
+  if (nodes.length === 0) resolveShape(c, scope, undefined, 'shapes[0]')
+  f.finish()
+  const ids = ungroup(scope.content, nodes.map((node) => node.id))
+  if (ids.length === 0) {
+    const none = nodes.length === 1 ? `${nameShape(nodes[0])} is in no group` : `none of these ${counted(nodes.length)} shapes is in a group (${listed(nodes.map(nameShape), 3)})`
+    return c.fail(`${none}, so there is nothing to ungroup: name a shape whose line in the outline says "in group".`)
+  }
+  return { op: 'ungroupShapes', ids }
+}
+
 /** A camera that takes in the whole diagram from one of the standard directions. */
 function lookAt(c: Context, scope: Scope, look: ViewLook): CameraPose {
   const { content } = scope
@@ -5312,6 +5386,8 @@ const HANDLERS: Record<OpName, Handler> = {
   wrapShapes,
   unwrapShape,
   copyShapes,
+  groupShapes,
+  ungroupShapes,
   saveView,
   removeView,
   layout,
@@ -5568,10 +5644,13 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   // shape leaves a loop without a word, and the answer stays short.
   // An explanation lives as long as an item shows it: what this batch left shown by nothing goes with it.
   const leftLoops: LeftMember[] = []
-  // And a shape that the batch left alone with the word of its group wears it no more, as on the page.
-  const left = withoutUnshown(settleGroups(start, withoutLostHomeLoops(start, work, (lost) => leftLoops.push(lost))))
+  // And a shape that the batch left alone with the word of its group wears it no more, as on the page: said like the loops.
+  const leftGroups: NodeItem[] = []
+  const left = withoutUnshown(settleGroups(start, withoutLostHomeLoops(start, work, (lost) => leftLoops.push(lost)), (shape) => leftGroups.push(shape)))
   warnings.push(...leftLoops.slice(0, MOST_LEFT_SAID).map(passesNoMore))
   if (leftLoops.length > MOST_LEFT_SAID) warnings.push(moreLeftHomeLoops(leftLoops.length - MOST_LEFT_SAID))
+  warnings.push(...leftGroups.slice(0, MOST_LEFT_SAID).map(inNoGroupAnyMore))
+  if (leftGroups.length > MOST_LEFT_SAID) warnings.push(moreInNoGroup(leftGroups.length - MOST_LEFT_SAID))
   // A file keeps so many explanations and leaves the rest out when it is read: a batch may not add past that.
   const explanations = Object.keys(left.explanations ?? {}).length
   if (explanations > LIMITS.explanations && explanations > Object.keys(doc.explanations ?? {}).length) {

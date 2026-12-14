@@ -205,6 +205,10 @@ export function resultLine(result: OpResult): string {
       return said(result) ?? `unwrapped ${plural(result.ids?.length ?? 0, 'shape')}`
     case 'copyShapes':
       return said(result) ?? `copied ${plural(result.ids?.length ?? 0, 'shape')}`
+    case 'groupShapes':
+      return `grouped ${plural(result.ids?.length ?? 0, 'shape')} as ${result.id}`
+    case 'ungroupShapes':
+      return `ungrouped ${plural(result.ids?.length ?? 0, 'shape')}`
     default:
       return String((result as { op: string }).op)
   }

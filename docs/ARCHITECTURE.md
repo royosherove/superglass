@@ -239,9 +239,10 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   another layer or in another diagram is another group. A word that makes no group is taken off (`settleGroups`)
   in three places: where a file is read, after every step of the document's store (in the diagrams whose shapes
   that step changed) and at the end of a batch of operations. Copies never join the group of their originals: copies made together out of one group wear one new
-  word, and a lone copy wears none (`layCopies` of `model/copy.ts`). What of a group the selection holds (a whole
-  group, one shape of a group, or neither) is asked in one place, `groupHeld` of `ui/groups/held.ts`: the status
-  line, the title of Properties and the commands that line shapes up read its answer.
+  word, and a lone copy wears none (`layCopies` of `model/copy.ts`). An agent groups and ungroups by the operations
+  `groupShapes` and `ungroupShapes` (`api/ops.ts`), which call that file and hold no rule of their own. What of a
+  group the selection holds (a whole group, one shape of a group, or neither) is asked in one place, `groupHeld` of
+  `ui/groups/held.ts`: the status line, the title of Properties and the commands that line shapes up read its answer.
 - Compass names for sides: `n` = −Z, `s` = +Z, `w` = −X, `e` = +X, `up` = +Y, `down` = −Y.
 - Colours may be `'auto'`: resolve with `model/colors.ts` (`resolveTextColor`, `resolveStroke`, `resolveEdgeColor`,
   `resolvePacketColor`, `inkFor`). Scene selection / hover colours: `selectionColor(bg)`, `hoverColor(bg)`.

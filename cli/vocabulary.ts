@@ -205,6 +205,20 @@ export const OPS: readonly OpDoc[] = [
     example: { op: 'copyShapes', shapes: ['Orders', 'Payments'] },
   },
   {
+    op: 'groupShapes',
+    does: 'group two or more shapes of one layer, as Group does in the app: a person picks and moves them as one',
+    fields: ['shape', 'shapes', 'id'],
+    signature: 'shape or shapes [..] (two or more of one layer; a shape of another group brings its group), id',
+    example: { op: 'groupShapes', shapes: ['Orders', 'Payments', 'Shipping'] },
+  },
+  {
+    op: 'ungroupShapes',
+    does: 'end every group that a named shape is in: its shapes are separate shapes again',
+    fields: ['shape', 'shapes'],
+    signature: 'shape or shapes [..] (one shape of a group is enough)',
+    example: { op: 'ungroupShapes', shape: 'Web shop' },
+  },
+  {
     op: 'saveView',
     does: 'save a camera position to come back to or to export from, or make it the start view: the view the drawing opens with',
     fields: ['name', 'look', 'position', 'target', 'projection', 'zoom', 'start'],
@@ -345,7 +359,7 @@ export const OPS: readonly OpDoc[] = [
 /** The rules that hold for every operation, in the fewest words that are still exact. */
 export const OPS_RULES = [
   'A shape is named by its id (n4) or its label ("API gateway"); a layer by its id (l2) or its name; a connector by its id (e3), its label, or { "from": …, "to": … }. A reference must fit exactly one thing.',
-  'New ids come back in the results: n1, n2… shapes, e1… connectors, l1… layers, g1… sub-diagrams, v1… saved views, p1… phases. An id that an earlier operation of the same batch removed (a shape, a connector, a layer, an unwrapped shape) stays in use until the batch has ended, and a new thing under it is refused: to change the picture of a shape and keep the shape, updateShape with artSvg; to put another thing under the id, send a second batch.',
+  'New ids come back in the results: n1, n2… shapes, e1… connectors, l1… layers, g1… sub-diagrams, v1… saved views, p1… phases, u1… groups. An id that an earlier operation of the same batch removed (a shape, a connector, a layer, an unwrapped shape) stays in use until the batch has ended, and a new thing under it is refused: to change the picture of a shape and keep the shape, updateShape with artSvg; to put another thing under the id, send a second batch.',
   'A batch is applied as a whole or not at all; the message of a refused batch names the operation by its position.',
   'Every operation except setSettings (and removeScenario, setMovie, removeMovie, adoptWhatIf, setWorkKind, removeWorkKind, setFactory, setPhase, removePhase, which are about the whole document) takes "diagram": "<sub-diagram id or name>" to work inside the diagram a shape explodes into.',
   'Colours are #rrggbb or a name: white, smoke, slate, ink, red, orange, yellow, green, teal, sky, blue, violet, pink (fills); ink, white, slate, red, orange, yellow, green, teal, blue, violet, pink or auto (lines, outlines, text).',

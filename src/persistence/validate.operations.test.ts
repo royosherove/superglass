@@ -65,6 +65,7 @@ const DRAWING: ArchDocument = applyOps(createDocument('Plain'), [
   { op: 'setDecision', title: 'Later' },
   { op: 'setPhase', name: 'Pilot' },
   { op: 'setPhase', name: 'Scale' },
+  { op: 'groupShapes', shapes: ['b', 'g'] },
   { op: 'setScenario', scenario: 'A day', steps: [{ hop: 'ab', say: 'one' }], whatIfs: [{ name: 'Two at B', changes: [{ shape: 'b', set: { workers: 2 } }] }] },
   { op: 'setMovie', movie: 'Film', run: 'A day', make: 'auto' },
 ]).doc
@@ -102,6 +103,8 @@ const EXAMPLES: Record<OpName, Sent[]> = {
   wrapShapes: [{ shapes: ['a', 'b'], label: 'Both' }],
   unwrapShape: [{ shape: 'E and F' }],
   copyShapes: [{ shapes: ['a', 'b'], layer: 'Top', position: { x: 400, z: 400 } }, { shapes: ['a', 'c'], into: 'Inside C' }],
+  groupShapes: [{ shapes: ['a', 'b'], id: 'team' }],
+  ungroupShapes: [{ shape: 'g' }],
   saveView: [{ name: 'Second' }],
   removeView: [{ view: 'Front door' }],
   layout: [{ spacing: {} }],
@@ -223,7 +226,7 @@ const KEPT: readonly string[] = [
  * The walk's figures. A field is a place where the marked text was laid: a field that an operation looked at, a
  * text that an example sends, or the names of a map inside an example; the place in a list is left out.
  */
-const FIGURES = { found: 821, refused: 756, nothingKept: 6, kept: KEPT.length }
+const FIGURES = { found: 830, refused: 765, nothingKept: 6, kept: KEPT.length }
 
 const peeked = vi.spyOn(Fields.prototype, 'peek')
 const asked = vi.spyOn(Fields.prototype, 'wrote')

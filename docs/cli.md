@@ -173,6 +173,8 @@ echo '[{"op":"wrapShapes","shapes":["Orders","Payments"],"label":"Ordering"}]' |
 echo '[{"op":"unwrapShape","shape":"Ordering"}]' | superglass apply checkout -
 # copy shapes with the connectors between them: the copies stand beside their originals
 echo '[{"op":"copyShapes","shapes":["Orders","Payments"]}]' | superglass apply checkout -
+# group shapes of one layer, so that a person picks and moves them as one
+echo '[{"op":"groupShapes","shapes":["Orders","Payments"]}]' | superglass apply checkout -
 # make two phases and say that a shape comes in with the second (superglass outline names the phases at its head)
 echo '[{"op":"setPhase","name":"Today"},{"op":"setPhase","name":"Pilot"},{"op":"updateShape","shape":"Web shop","phase":"Pilot"}]' | superglass apply checkout -
 # make a saved view the start view, the view the drawing opens with: it keeps its camera, and the line says

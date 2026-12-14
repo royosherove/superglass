@@ -509,7 +509,8 @@ curl -X POST http://127.0.0.1:4317/api/diagrams/agent-flow/ops -H 'Content-Type:
 where an operation has more to tell than an id: `mergeLayers`, `wrapShapes`, `unwrapShape`, `copyShapes`, `adoptWhatIf`, a
 `saveView` that made a view the start view or took that mark off it, a connector that says a shape inside, and an operation that left connectors without the shape inside they said). `warnings` are things that were applied
 but deserve a second look (a second shape with a label that is already in use, a duplicate connector, a locked
-shape the layout left alone, and after a `layout` everything [the check](#get-apidiagramsidcheck) still finds).
+shape the layout left alone, a shape that is in no group any more because the batch moved or removed the other
+shapes of its group, and after a `layout` everything [the check](#get-apidiagramsidcheck) still finds).
 Where an `addShape` lays its `file` in a drawing that has no room for it (2,000 files, or 16 MB of files kept
 inside the drawing), they say how many files that no shape names any more left the drawing to make room for it:
 their count and nothing else of them; undo brings them back.
@@ -631,8 +632,8 @@ An operation is a JSON object with an `op` name. Operations are what `POST /api/
 - A **loop** is named by its id (`h1`) or its two shapes: `{ "home": "Coding agent", "end": "Tests" }`. It has
   no label.
 - **New ids** are short and predictable: `n1, n2…` for shapes, `e1…` connectors, `h1…` loops, `l1…` layers,
-  `g1…` sub-diagrams, `v1…` saved views. They come back in `results`. `addLayer`, `addShape`, `connect`,
-  `addLoop` and `wrapShapes` also take an `id` of your own (a letter, then letters, digits, `_ - . :`), which
+  `g1…` sub-diagrams, `v1…` saved views, `u1…` groups. They come back in `results`. `addLayer`, `addShape`, `connect`,
+  `addLoop`, `wrapShapes` and `groupShapes` also take an `id` of your own (a letter, then letters, digits, `_ - . :`), which
   later ops in the same batch can use. An id that something of the document has is refused, and so is an id
   that an earlier op of the SAME batch removed: a batch keeps every id it has met until it has ended (the
   shapes a `removeShape` names and the connectors and loops that go with them, a `removeConnector`'s
@@ -1334,6 +1335,30 @@ factory":
 
 ```json
 { "op": "copyShapes", "shapes": ["Lint", "Unit tests"] }
+```
+
+### groupShapes
+
+`shape` or `shapes`: two or more shapes of one layer, by id or label. Makes them a group, as Group does in the
+app, Ctrl+G (Cmd+G on a Mac): a person then picks and moves them as one. A shape that is in another group
+brings its whole group along. Optional: `id`, an id of your own for the group.
+
+The result has `id`, the id of the group, and `ids`, every shape in it. Refused with one sentence and nothing
+changed: fewer than two shapes, shapes on two layers or more (put them on one layer first, with
+`moveToLayer`), shapes that are one group already.
+
+```json
+{ "op": "groupShapes", "shapes": ["Orders", "Payments", "Shipping"] }
+```
+
+### ungroupShapes
+
+`shape` or `shapes`: one shape of a group is enough. Every group that a named shape is in becomes separate
+shapes again, as Ungroup does in the app, Ctrl+Shift+G (Shift+Cmd+G on a Mac). The result has `ids`, the shapes
+that are separate again. Refused where no named shape is in a group.
+
+```json
+{ "op": "ungroupShapes", "shape": "Orders" }
 ```
 
 ### saveView
@@ -2660,7 +2685,8 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
 - Layers from the top of the stack down. After the name and id: `top`, `ground`, `hidden`, `locked` where they
   apply, then the number of shapes (or `empty`).
 - A shape line: `id "label" [concept, kind] at x,z`, then only what differs from a fresh shape of its sort:
-  `size WxDxH`, `fill #rrggbb`, `lift`, `rotated`, `locked`, `explodes into <sub-diagram id>`,
+  `size WxDxH`, `fill #rrggbb`, `lift`, `rotated`, `locked`, `in group <group id>` (a shape that is in a
+  group says so on its line: `in group u1`), `explodes into <sub-diagram id>`,
   `marks what leaves it (#rrggbb, icon <glyph>, form <form>)` for a shape with a mark.
 - Under a shape, one `->` line per connector that starts there: the target, `on "<layer>"` when it is on another
   layer, then in brackets the connector id, its label, and what is unusual about it (`dashed`, `curved`,

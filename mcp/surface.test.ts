@@ -250,6 +250,21 @@ describe('the five factory tools take what the specification gives them, and no 
     expect((await call('undo_change', { id: 'ticket-line' })).isError).toBeFalsy()
   })
 
+  it('apply_ops groups shapes of one layer and ungroups them, and says the id of the group', async () => {
+    expect((await call('create_diagram', { name: 'Grouped', layers: ['Top', 'Ground'], ops: [{ op: 'addShape', label: 'A', layer: 'Top' }, { op: 'addShape', label: 'B', layer: 'Top' }, { op: 'addShape', label: 'C', layer: 'Ground' }] })).isError).toBeFalsy()
+    const grouped = await call('apply_ops', { id: 'grouped', ops: [{ op: 'groupShapes', shapes: ['A', 'B'] }] })
+    expect(grouped.isError).toBeFalsy()
+    expect(grouped.text).toMatch(/1\. grouped 2 shapes as u1/)
+    const refused = await call('apply_ops', { id: 'grouped', ops: [{ op: 'groupShapes', shapes: ['A', 'C'] }] })
+    expect(refused.isError).toBe(true)
+    expect(refused.text).toContain('and a group is shapes of one layer: put them on one layer first with moveToLayer, or name shapes of one layer.')
+    const outline = (await call('get_diagram', { id: 'grouped' })).text
+    expect(outline.split('\n').filter((line) => line.endsWith(', in group u1'))).toHaveLength(2)
+    const ungrouped = await call('apply_ops', { id: 'grouped', ops: [{ op: 'ungroupShapes', shape: 'B' }] })
+    expect(ungrouped.isError).toBeFalsy()
+    expect(ungrouped.text).toMatch(/1\. ungrouped 2 shapes/)
+  })
+
   it('apply_ops merges layers and adopts a what-if, and says what each did', async () => {
     expect((await call('create_diagram', { name: 'Layers', layers: ['Top', 'Middle', 'Ground'], ops: [{ op: 'addShape', label: 'A', layer: 'Top' }, { op: 'addShape', label: 'B', layer: 'Middle' }] })).isError).toBeFalsy()
     const merged = await call('apply_ops', { id: 'layers', ops: [{ op: 'mergeLayers', layers: ['Top', 'Middle'], into: 'Middle' }] })

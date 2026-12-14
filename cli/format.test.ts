@@ -106,6 +106,8 @@ describe('resultLine', () => {
     // A copy says itself too, and without its sentence the line still counts the copies.
     expect(resultLine({ op: 'copyShapes', ids: ['n5', 'n6'], connectors: ['e4'], say: 'Copied 2 shapes and 1 connector beside their originals in the diagram: the new shapes are n5, n6 and the new connector is e4.' })).toBe('Copied 2 shapes and 1 connector beside their originals in the diagram: the new shapes are n5, n6 and the new connector is e4')
     expect(resultLine({ op: 'copyShapes', ids: ['n5', 'n6'] })).toBe('copied 2 shapes')
+    expect(resultLine({ op: 'groupShapes', id: 'u1', ids: ['n1', 'n2', 'n3'] })).toBe('grouped 3 shapes as u1')
+    expect(resultLine({ op: 'ungroupShapes', ids: ['n1', 'n2', 'n3'] })).toBe('ungrouped 3 shapes')
     // Nothing falls through to the bare operation name.
     for (const op of OP_NAMES) expect(resultLine({ op } as OpResult)).not.toBe(op)
   })

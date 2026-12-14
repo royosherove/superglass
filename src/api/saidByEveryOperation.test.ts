@@ -93,6 +93,7 @@ const PLAIN: ArchDocument = (() => {
     { op: 'setDecision', title: 'Later' },
     { op: 'setPhase', name: 'Pilot' },
     { op: 'setPhase', name: 'Scale' },
+    { op: 'groupShapes', shapes: ['b', 'g'] },
     { op: 'setScenario', scenario: 'A day', about: 'An ordinary day', steps: [{ hop: 'ab', say: 'one', title: 'One', notes: 'aside' }], starts: [{ at: 'a', label: 'Morning' }], whatIfs: [{ name: 'Two at B', about: 'why', changes: [{ shape: 'b', set: { workers: 2 }, say: 'more hands' }] }] },
   ])
   // The run is kept before the movie is made: keeping a run writes the drawing's factory part anew.
@@ -142,6 +143,8 @@ const EXAMPLES: Record<OpName, Sent[]> = {
   wrapShapes: [{ shapes: ['a', 'b'], label: 'Both' }],
   unwrapShape: [{ shape: 'E and F' }],
   copyShapes: [{ shapes: ['a', 'b'], layer: 'Top', position: { x: 400, z: 400 } }, { shapes: ['c'] }, { shapes: ['a', 'c'], into: 'Inside C' }, { shapes: ['deep'], diagram: 'Inside C', into: 'root' }],
+  groupShapes: [{ shapes: ['a', 'b'], id: 'team' }],
+  ungroupShapes: [{ shape: 'g' }],
   saveView: [{ name: 'Second' }, { name: 'Front door' }, { name: 'Front door', start: true }],
   removeView: [{ view: 'Front door' }],
   layout: [{ spacing: {} }],
@@ -444,7 +447,7 @@ const NAMES: readonly string[] = [
 ]
 
 /** How many fields the walk finds: a field that an operation looked at, a text that an example sends, or the names of a map inside an example. */
-const FIELDS = 822
+const FIELDS = 831
 
 /**
  * The sentences that the walk finds breaking the rule, each told by words of its own: where it is written, the

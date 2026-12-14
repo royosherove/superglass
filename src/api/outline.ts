@@ -2,6 +2,7 @@ import { CLASSIC_THEME } from '../art/registry'
 import { conceptById, createNode } from '../model/defaults'
 import { flattenToRoot } from '../model/diagrams'
 import { explanationOf, wordsOf } from '../model/explanation'
+import { groupWordByShape } from '../model/group'
 import { homeLoopsOf } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { sheetMark } from '../model/layerSheet'
@@ -57,6 +58,11 @@ import { ADD_A_PHASE } from './phases'
  *   Phases: p1 "Today", p2 "Pilot"
  *     n4 "Reviewer agent" [agent, roundedBox] at 280,0, comes in with p2
  *       -> n2 "Review" (e7, gone from p2)
+ *
+ * A shape that is in a group says the group, by its id: the shapes of one layer that say the same id are picked
+ * and moved as one. No operation takes that id: a group is ended by naming one of its shapes (ungroupShapes).
+ *
+ *     n5 "Lint" [step, roundedBox] at 0,0, in group u1
  *
  * A shape of a sub-diagram that a connector of the diagram above goes in at or comes out of has a line under it
  * for each such connector, naming the shape at its other end and the shape whose diagram this is:
@@ -131,7 +137,7 @@ function shapeName(node: NodeItem): string {
   return `${node.id} ${quotedWhole(node.label)}`
 }
 
-function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem): string {
+function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, inGroup: ID | undefined): string {
   const parts = [`${shapeName(node)} [${node.concept ? `${node.concept}, ` : ''}${node.kind}] at ${number(node.position.x)},${number(node.position.z)}`]
   // Only what differs from a freshly made shape of this sort is worth the words.
   // Compared in the shape theme the shape is drawn in: built-in artwork is named "<theme>/<concept id>".
@@ -153,6 +159,7 @@ function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem): 
   if (node.lift !== 0) parts.push(`lift ${number(node.lift)}`)
   if (node.rotation !== 0) parts.push(`rotated ${number(node.rotation)}`)
   if (node.locked) parts.push('locked')
+  if (inGroup !== undefined) parts.push(`in group ${inGroup}`)
   if (node.explodesTo) parts.push(`explodes into ${node.explodesTo}`)
   if (node.linkedDiagram) parts.push(`links to the diagram ${quotedWhole(node.linkedDiagram)}`)
   if (node.mark) parts.push(`marks what leaves it (${markSaid(node.mark)})`)
@@ -225,6 +232,7 @@ function describeContent(doc: ArchDocument, content: DiagramContent, indent: str
   const loopsFrom = new Map<ID, HomeLoop[]>()
   for (const loop of homeLoopsOf(content)) loopsFrom.set(loop.home, [...(loopsFrom.get(loop.home) ?? []), loop])
   const outside = outsideWays(doc, content)
+  const groupOf = groupWordByShape(content)
   const top = content.layers.length - 1
   for (let i = top; i >= 0; i--) {
     const layer = content.layers[i]
@@ -239,7 +247,7 @@ function describeContent(doc: ArchDocument, content: DiagramContent, indent: str
     if (sheet) marks.push(sheet)
     lines.push(`${indent}Layer ${quotedWhole(layer.name)} (${layer.id}) ${[marks.join(' '), nodes.length > 0 ? plural(nodes.length, 'shape') : 'empty'].filter(Boolean).join(', ')}`)
     for (const node of nodes) {
-      lines.push(`${indent}  ${shapeLine(doc, content, node)}`)
+      lines.push(`${indent}  ${shapeLine(doc, content, node, groupOf.get(node.id))}`)
       for (const way of outside.get(node.id) ?? []) lines.push(`${indent}    ${way}`)
       for (const edge of outgoing.get(node.id) ?? []) lines.push(`${indent}    ${connectorLine(doc, content, edge, node)}`)
       // A loop stands under the shape it starts from alone, after that shape's connectors: nothing under its end.

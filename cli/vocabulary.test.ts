@@ -36,6 +36,7 @@ function fixture() {
     { op: 'setDecision', title: 'Orders are kept for seven years' },
     { op: 'setPhase', name: 'Today' },
     { op: 'setPhase', name: 'Pilot' },
+    { op: 'groupShapes', shapes: ['Web shop', 'API gateway'] },
   ]).doc
 }
 

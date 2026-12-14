@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { sourcesOf } from '../testing/imports'
 import { createDocument, createLayer, createNode } from './defaults'
 import { contentOf, newSubDiagram } from './diagrams'
-import { dropLooseWords, group, groupCopies, groupWordsOf, groupsOf, isOneGroup, matesOf, pressPicks, settleGroups, ungroup, whyNoGroup, withMates } from './group'
+import { dropLooseWords, group, groupCopies, groupWordByShape, groupWordsOf, groupsOf, isOneGroup, matesOf, pressPicks, settleGroups, ungroup, whyNoGroup, withMates } from './group'
 import type { ArchDocument, DiagramContent, ID, NodeItem } from './types'
 
 /** A shape on a layer that wears this word, or none. */
@@ -213,11 +213,93 @@ describe('making and ending a group', () => {
   })
 })
 
+describe('naming many shapes of one group', () => {
+  /** Numbers from 0 up to 1 that are the same in every run. */
+  function seeded(seed: number): () => number {
+    let state = seed
+    return () => {
+      state = (state + 0x6d2b79f5) | 0
+      let mixed = Math.imul(state ^ (state >>> 15), 1 | state)
+      mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed
+      return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296
+    }
+  }
+
+  /**
+   * The named shapes and their mates as the rule says them, read one shape at a time by `matesOf`: each named
+   * shape, and after it the shapes of its group that are named or that `can` takes, each once.
+   */
+  function oneAtATime(content: Pick<DiagramContent, 'nodes'>, ids: readonly ID[], can: (id: ID) => boolean = () => true): ID[] {
+    const named = [...new Set(ids)].filter((id) => Object.hasOwn(content.nodes, id))
+    const out = new Set<ID>()
+    for (const id of named) {
+      out.add(id)
+      for (const mate of matesOf(content, id)) if (named.includes(mate) || can(mate)) out.add(mate)
+    }
+    return [...out]
+  }
+
+  /** The shapes of every group that a named shape is in, read one shape at a time by `matesOf`, each once. */
+  const freedOneAtATime = (content: Pick<DiagramContent, 'nodes'>, ids: readonly ID[]): ID[] => [...new Set([...new Set(ids)].flatMap((id) => matesOf(content, id)))]
+
+  it('every door answers the shapes, and in the order, that reading one named shape at a time answers: 300 drawings by chance', () => {
+    const chance = seeded(2026)
+    const upTo = (most: number): number => Math.floor(chance() * most)
+    let namedWhole = 0
+    for (let round = 0; round < 300; round++) {
+      const count = 2 + upTo(14)
+      const doc = drawing(
+        ...Array.from({ length: count }, (_, i): [ID, 'low' | 'high', ID?] => {
+          const layer = chance() < 0.6 ? 'low' : 'high'
+          return chance() < 0.3 ? [`n${i}`, layer] : [`n${i}`, layer, `w${upTo(4)}`]
+        }),
+      )
+      const list = Array.from({ length: upTo(2 * count) }, () => (chance() < 0.1 ? 'nobody' : `n${upTo(count)}`))
+      const off = new Set(Array.from({ length: 3 }, () => `n${upTo(count)}`))
+      const can = (id: ID): boolean => !off.has(id)
+      if (groupsOf(doc).some((mates) => mates.every((id) => list.includes(id)))) namedWhole++
+
+      expect(withMates(doc, list)).toEqual(oneAtATime(doc, list))
+      expect(withMates(doc, list, can)).toEqual(oneAtATime(doc, list, can))
+
+      const freed = freedOneAtATime(doc, list)
+      const ended = structuredClone(doc)
+      expect(ungroup(ended, list)).toEqual(freed)
+      expect(words(ended)).toEqual({ ...words(doc), ...Object.fromEntries(freed.map((id) => [id, null])) })
+
+      const all = whyNoGroup(doc, list) === null ? oneAtATime(doc, list) : []
+      const made = structuredClone(doc)
+      expect(group(made, list, 'made')).toEqual(all)
+      expect(words(made)).toEqual({ ...words(doc), ...Object.fromEntries(all.map((id) => [id, 'made'])) })
+    }
+    // In many of the drawings every shape of a group is named.
+    expect(namedWhole).toBeGreaterThan(50)
+  })
+})
+
 describe('the words that a drawing wears', () => {
   it('are every word of a shape, each once, a lone one too', () => {
     expect(groupWordsOf(mixed())).toEqual(['u1', 'u2'])
     expect(groupWordsOf(drawing(['a', 'low', 'u5'], ['b', 'low']))).toEqual(['u5'])
     expect(groupWordsOf(drawing(['a', 'low']))).toEqual([])
+  })
+})
+
+describe('the word of the group that a shape stands in', () => {
+  it('says the word for every shape of a group, and nothing for a shape in none', () => {
+    expect([...groupWordByShape(mixed())]).toEqual([['a', 'u1'], ['b', 'u1'], ['c', 'u1'], ['e', 'u2'], ['f', 'u2']])
+  })
+
+  it('says nothing for a shape that wears a word alone on its layer', () => {
+    expect([...groupWordByShape(drawing(['a', 'low', 'u1'], ['b', 'low', 'u1'], ['c', 'high', 'u1'], ['d', 'low', 'u2']))]).toEqual([['a', 'u1'], ['b', 'u1']])
+  })
+
+  it('says the same word for the shapes of two layers that wear it, two or more on each', () => {
+    expect([...groupWordByShape(drawing(['a', 'low', 'u1'], ['b', 'high', 'u1'], ['c', 'low', 'u1'], ['d', 'high', 'u1']))].sort()).toEqual([['a', 'u1'], ['b', 'u1'], ['c', 'u1'], ['d', 'u1']])
+  })
+
+  it('reads a word that names a property of every object as any other word', () => {
+    expect([...groupWordByShape(drawing(['a', 'low', 'constructor'], ['b', 'low', 'constructor']))]).toEqual([['a', 'constructor'], ['b', 'constructor']])
   })
 })
 
@@ -290,6 +372,33 @@ describe('the pass that takes off the words that make no group', () => {
   it('of a group of two, one deleted: the word of the other goes', () => {
     const prev = mixed()
     expect(words(settleGroups(prev, without(prev, 'e')))).toEqual({ a: 'u1', b: 'u1', c: 'u1', d: null, f: null })
+  })
+
+  it('tells whoever asks each shape that it takes the word off', () => {
+    const prev = mixed()
+    const left: ID[] = []
+    settleGroups(prev, without(withShape(prev, 'c', { layerId: 'high' }), 'e'), (shape) => left.push(shape.id))
+    expect(left.sort()).toEqual(['c', 'f'])
+  })
+
+  it('tells of both shapes of a group of two that ends, and of no shape of a group that stays or moved whole', () => {
+    const prev = mixed()
+    const left: ID[] = []
+    const whole = withShape(withShape(withShape(prev, 'a', { layerId: 'high' }), 'b', { layerId: 'high' }), 'c', { layerId: 'high' })
+    settleGroups(prev, withShape(whole, 'e', { layerId: 'low' }), (shape) => left.push(shape.id))
+    expect(left.sort()).toEqual(['e', 'f'])
+  })
+
+  it('tells nothing of a shape that wore its word alone before the edit', () => {
+    const prev = drawing(['a', 'low', 'u1'], ['b', 'low', 'u1'], ['c', 'high', 'u1'])
+    const left: ID[] = []
+    const settled = settleGroups(prev, withShape(prev, 'b', { layerId: 'high', position: { x: 300, z: 0 } }), (shape) => left.push(shape.id))
+    expect(groupsOf(settled)).toEqual([['b', 'c']])
+    expect(words(settled)).toEqual({ a: null, b: 'u1', c: 'u1' })
+    expect(left).toEqual(['a'])
+    const loose = drawing(['a', 'low', 'u1'], ['d', 'low'])
+    settleGroups(loose, withShape(loose, 'd', { locked: true }), (shape) => left.push(shape.id))
+    expect(left).toEqual(['a'])
   })
 
   it('a whole group sent to another layer arrives a group', () => {

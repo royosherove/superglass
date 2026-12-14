@@ -570,6 +570,25 @@ describe('what the commands say of findings and of the new operations', () => {
     expect(refused.code).toBe(EXIT.refused)
   })
 
+  it('groups and ungroups through the command line: a line each, and a refusal in the sentence of the operation', async () => {
+    const file = path.join(root, 'group.superglass.json')
+    await writeFile(path.join(root, 'group.ops.json'), JSON.stringify([{ op: 'addLayer', name: 'Data' }, { op: 'addShape', label: 'A' }, { op: 'addShape', label: 'B' }, { op: 'addShape', label: 'C', layer: 'Data' }]))
+    expect((await arch3d(['new', 'Group', '--file', file, '--from-ops', path.join(root, 'group.ops.json')])).code).toBe(EXIT.ok)
+    await writeFile(path.join(root, 'group.json'), JSON.stringify([{ op: 'groupShapes', shapes: ['A', 'B'] }]))
+    const grouped = await arch3d(['apply', file, path.join(root, 'group.json')])
+    expect(grouped.code).toBe(EXIT.ok)
+    expect(grouped.out).toContain('Grouped 2 shapes as u1')
+    await writeFile(path.join(root, 'two-layers.json'), JSON.stringify([{ op: 'groupShapes', shapes: ['A', 'C'] }]))
+    const refused = await arch3d(['apply', file, path.join(root, 'two-layers.json')])
+    expect(refused.code).toBe(EXIT.refused)
+    expect(refused.err).toContain('"shapes" names shapes of 2 layers')
+    await writeFile(path.join(root, 'ungroup.json'), JSON.stringify([{ op: 'ungroupShapes', shape: 'A' }]))
+    expect((await arch3d(['apply', file, path.join(root, 'ungroup.json')])).out).toContain('Ungrouped 2 shapes')
+    // From bare ids, as a caller says them that has the answer alone.
+    expect(resultLine({ op: 'groupShapes', id: 'u2', ids: ['n1', 'n2', 'n3'] })).toBe('grouped 3 shapes as u2')
+    expect(resultLine({ op: 'ungroupShapes', ids: ['n1'] })).toBe('ungrouped 1 shape')
+  })
+
   it('a start view is set through the command line: the line says it, the file holds the mark, the outline names it', async () => {
     const file = path.join(root, 'opens.superglass.json')
     await writeFile(path.join(root, 'opens.ops.json'), JSON.stringify([{ op: 'addShape', label: 'A' }, { op: 'saveView', name: 'Overview', look: 'top' }]))
