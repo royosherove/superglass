@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Zoom to fit (the key 1), the view a drawing opens in and a picture fitted to the drawing now take in every
+  loop whole.
 - An agent can copy shapes. Ask the agent in the chat for three more like this, or for the same shapes on
   another layer or in the diagram inside a shape: the copies come with the connectors between them, and one
   Undo takes them back. For agents that use the MCP server or the command line it is the new operation

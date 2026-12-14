@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { layoutHomeLoops, ringPoint, ringRun } from '../../geometry/homeLoopLayout'
+import type { LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { getRoutes } from '../../geometry/routing'
 import { boxAround, contentBounds, nodeBaseY, rotateLocal, sheetRect, unrotateLocal } from '../../model/geometry'
 import type { Box3, Rect2 } from '../../model/geometry'
@@ -93,6 +95,89 @@ function connectorsBox(doc: ArchDocument, shown: ReadonlySet<ID> | null = null):
   return Number.isFinite(min.x) ? { min, max } : null
 }
 
+/** The angles of its full turn at which the line of a loop is asked where it lies, before its turns are looked for. */
+const LOOP_ANGLES = 96
+
+/** How often the stretch between two of those angles is halved toward a turn of the line: to a millionth of a degree. */
+const TURN_HALVINGS = 24
+
+/**
+ * The angles at which a laid loop is asked for its box: evenly round its full turn and, wherever its line turns
+ * back toward the west or the east, or toward the north or the south, between two of them, on both sides of that
+ * turn. Which way the line runs is the layout's own answer (`ringRun`), for a ring and for a bent line alike, so
+ * the box holds the farthest points of the line itself and not only those of the angles asked.
+ */
+function farAngles(laid: LaidHomeLoop): number[] {
+  const step = (2 * Math.PI) / LOOP_ANGLES
+  const angles: number[] = []
+  let ran = { ...ringRun(laid, Math.PI) }
+  for (let at = 0; at < LOOP_ANGLES; at++) {
+    const from = Math.PI + at * step
+    const runs = { ...ringRun(laid, from + step) }
+    angles.push(from)
+    for (const side of ['x', 'z'] as const) {
+      if (ran[side] * runs[side] >= 0) continue
+      let [before, after] = [from, from + step]
+      for (let halving = 0; halving < TURN_HALVINGS; halving++) {
+        const middle = (before + after) / 2
+        if (ringRun(laid, middle)[side] * ran[side] > 0) before = middle
+        else after = middle
+      }
+      angles.push(before, after)
+    }
+    ran = runs
+  }
+  return angles
+}
+
+const sameIds = (one: ReadonlySet<ID>, other: ReadonlySet<ID>): boolean => one.size === other.size && [...one].every((id) => other.has(id))
+
+const loopsCache = new WeakMap<ArchDocument, { onStage: ReadonlySet<ID>; box: Box3 | null }>()
+
+/**
+ * The drawn loops as one box, or null when none is drawn. A loop may reach past the shapes it runs between (a
+ * ring wider than its two shapes, a line bent to the shapes it passes), and a tight frame around the shapes alone
+ * would cut it off. A loop counts as the stage lays it: among the shapes of the visible layers that are on the
+ * stage (`shown`: what "show only" left there; null: all of them), where both its shapes are among them and
+ * something of it is drawn. Its line is the one on the floor of the layer of its home, both of its halves: where
+ * that line lies is asked of the layout. A loop with a number that is not finite adds nothing.
+ *
+ * Kept for the document object and those shapes: a view that follows its drawing asks at every frame, and the
+ * same drawing with the same shapes is laid out once.
+ */
+export function loopsBox(doc: ArchDocument, shown: ReadonlySet<ID> | null = null): Box3 | null {
+  const onStage = new Set(
+    visibleNodes(doc)
+      .filter((node) => !shown || shown.has(node.id))
+      .map((node) => node.id),
+  )
+  const kept = loopsCache.get(doc)
+  if (kept && sameIds(kept.onStage, onStage)) return kept.box
+  const min = { x: Infinity, y: Infinity, z: Infinity }
+  const max = { x: -Infinity, y: -Infinity, z: -Infinity }
+  // The height of a layer is asked once for each layer: the answer walks every shape of the drawing.
+  const floors = new Map<ID, number>()
+  for (const laid of layoutHomeLoops(doc, { shown: onStage }).values()) {
+    if (laid.unseen) continue
+    const { layerId } = doc.nodes[laid.home]
+    const y = floors.get(layerId) ?? layerElevation(doc, layerId)
+    floors.set(layerId, y)
+    const points = farAngles(laid).map((angle) => ringPoint(laid, angle))
+    if (!points.every((point) => Number.isFinite(point.x + point.z + y))) continue
+    min.y = Math.min(min.y, y)
+    max.y = Math.max(max.y, y)
+    for (const point of points) {
+      min.x = Math.min(min.x, point.x)
+      min.z = Math.min(min.z, point.z)
+      max.x = Math.max(max.x, point.x)
+      max.z = Math.max(max.z, point.z)
+    }
+  }
+  const box = Number.isFinite(min.x) ? { min, max } : null
+  loopsCache.set(doc, { onStage, box })
+  return box
+}
+
 /**
  * The names that lie under the given shapes (pictures, people: `captionBlock`), as one box on the planes those
  * shapes stand on, or null when none of them has its name underneath. A caption turns with its shape.
@@ -159,15 +244,21 @@ export function shapesBox(doc: ArchDocument, ids: readonly ID[], spatial: boolea
   return captions ? boxAround([box, captions]) : box
 }
 
+/** A box grown to hold the connectors and the loops that are drawn among the shapes on the stage: both may reach past the shapes they join. */
+function withLines(box: Box3, doc: ArchDocument, shown: ReadonlySet<ID> | null = null): Box3 {
+  const lines = [connectorsBox(doc, shown), loopsBox(doc, shown)].filter((one) => one !== null)
+  return lines.length > 0 ? boxAround([box, ...lines]) : box
+}
+
 /**
- * What "fit" should frame: the given nodes, or everything visible (shapes with the names under them, and
- * connectors). `withSheets` says it is the 3D view: it adds the layer sheets with their name tabs (on the north
+ * What "fit" should frame: the given nodes, or everything visible (shapes with the names under them,
+ * connectors and loops). `withSheets` says it is the 3D view: it adds the layer sheets with their name tabs (on the north
  * side when the view is `fromNorth`), which are part of the picture there while the tabs are on the stage: with
  * the sheets switched on, and without them while the names stay (./sheets/nameTabs.ts).
  *
  * `shown` is the "show only" set (docs/ARCHITECTURE.md §4.17), or null when everything is on the stage. While it
- * is set, "everything" is the shapes that are shown and the connectors between them: what is out of sight does
- * not count, and neither do the sheets, which are as large as the whole diagram.
+ * is set, "everything" is the shapes that are shown with the connectors and the loops between them: what is out
+ * of sight does not count, and neither do the sheets, which are as large as the whole diagram.
  */
 export function fitBox(
   doc: ArchDocument,
@@ -185,15 +276,13 @@ export function fitBox(
         onStage.map((n) => n.id),
         withSheets,
       )
-      const connectors = connectorsBox(doc, shown)
-      return connectors ? boxAround([box, connectors]) : box
+      return withLines(box, doc, shown)
     }
   }
   let box = contentBounds(doc)
   const captions = captionsLieFlat(doc, withSheets) ? visibleCaptionsBox(doc) : null
   if (captions) box = boxAround([box, captions])
-  const connectors = connectorsBox(doc)
-  if (connectors) box = boxAround([box, connectors])
+  box = withLines(box, doc)
   const sheets = withSheets && nameTabsOnStage(doc) ? sheetsBox(doc, fromNorth) : null
   return sheets ? boxAround([box, sheets]) : box
 }

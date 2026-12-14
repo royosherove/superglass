@@ -1,9 +1,18 @@
 import * as THREE from 'three'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { goesRoundItsPair, layoutHomeLoops } from '../../geometry/homeLoopLayout'
 import { getRoutes } from '../../geometry/routing'
+import { drawingOf, passing } from '../../geometry/testing/homeLoops'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
-import { sheetRect } from '../../model/geometry'
+import { boxAround, sheetRect } from '../../model/geometry'
+import type { Box3 } from '../../model/geometry'
+import { layerHeights } from '../../model/layerRoom'
+import { layerElevation } from '../../model/layers'
 import type { ArchDocument } from '../../model/types'
+import { LIMITS } from '../../model/validate'
+import { shapesShownIn } from '../../store/selectors'
+import { standAsArch } from '../homeLoops/arched'
+import { drawLoop, loopsToDraw } from '../homeLoops/sheaves'
 import { captionBlock, CAPTION_GAP } from '../nodes/labelLayout'
 import {
   boxCorners,
@@ -11,6 +20,7 @@ import {
   clipVolume,
   fitBox,
   focusSlab,
+  loopsBox,
   pickDistance,
   pickNode,
   shadowVolume,
@@ -20,6 +30,18 @@ import {
   visibleElevations,
 } from './bounds'
 import { keepLayerNames } from './sheets/nameTabs'
+
+// The layout of the loops is counted, and answers what it always answers.
+vi.mock('../../geometry/homeLoopLayout', async (original) => {
+  const real = await original<typeof import('../../geometry/homeLoopLayout')>()
+  return { ...real, layoutHomeLoops: vi.fn(real.layoutHomeLoops) }
+})
+
+// The heights of the layers are counted too: each asking walks every shape of the drawing.
+vi.mock('../../model/layerRoom', async (original) => {
+  const real = await original<typeof import('../../model/layerRoom')>()
+  return { ...real, layerHeights: vi.fn(real.layerHeights) }
+})
 
 afterEach(() => keepLayerNames(true))
 
@@ -379,5 +401,221 @@ describe('show only (§4.17)', () => {
     // wheel zoom heads for what is on the stage
     const opts = { activeLayerId: doc.layers[0].id, shown: new Set(['a']) }
     expect(pickDistance(doc, above, down, opts)).toBeCloseTo(500 - 28)
+  })
+})
+
+describe('the loops are part of what is framed', () => {
+  /** A drawing by its shapes that are shown: all of a visible layer, or those that "show only" left of them. */
+  const shownOf = (doc: ArchDocument, only?: readonly string[]) => shapesShownIn(doc, only ?? null)
+
+  /** Every point that the flat view draws of every loop of a drawing. */
+  const drawnPoints = (doc: ArchDocument, only?: readonly string[]) => loopsToDraw(doc, layoutHomeLoops(doc, { shown: shownOf(doc, only) }), 12).flatMap((loop) => drawLoop(loop).segments)
+
+  /** The box of the loops of a drawing in which a loop is drawn. */
+  const boxOf = (doc: ArchDocument, only?: readonly string[]): Box3 => {
+    const box = loopsBox(doc, only ? new Set(only) : null)
+    if (!box) throw new Error('No loop of the drawing is drawn.')
+    return box
+  }
+
+  const ring = () =>
+    drawingOf(
+      [
+        { id: 'a', x: 0, z: 0 },
+        { id: 'b', x: 600, z: 0 },
+      ],
+      [['a', 'b']],
+    )
+  const aslant = () =>
+    drawingOf(
+      [
+        { id: 'a', x: 0, z: 0 },
+        { id: 'b', x: 600, z: 150 },
+      ],
+      [['a', 'b']],
+    )
+  const roundItsPair = () =>
+    drawingOf(
+      [
+        { id: 'a', x: 0, z: 0 },
+        { id: 'b', x: 20, z: 10, layer: 'upper' },
+      ],
+      [['a', 'b']],
+    )
+  const bent = () =>
+    passing(
+      drawingOf(
+        [
+          { id: 'a', x: 0, z: 0 },
+          { id: 'b', x: 800, z: 0 },
+          { id: 'p1', x: 250, z: -420 },
+          { id: 'p2', x: 550, z: -420 },
+        ],
+        [['a', 'b']],
+      ),
+      'a>b',
+      'a',
+      ['p1', 'p2'],
+    )
+  const twoOfOneHome = () =>
+    drawingOf(
+      [
+        { id: 'a', x: 0, z: 0 },
+        { id: 'b', x: 600, z: 0 },
+        { id: 'c', x: 600, z: 200 },
+      ],
+      [
+        ['a', 'b'],
+        ['a', 'c'],
+      ],
+    )
+
+  it.each<[string, () => ArchDocument, readonly string[] | undefined]>([
+    ['a plain ring wider than its two shapes', ring, undefined],
+    ['a ring that runs aslant', aslant, undefined],
+    ['a ring round its pair', roundItsPair, undefined],
+    ['a loop bent to two far shapes that it passes', bent, undefined],
+    ['a loop that shares its home, with "show only" on its own two shapes', twoOfOneHome, ['a', 'b']],
+  ])('with the shapes it holds every point that the flat view draws of %s, and reaches no further than they do', (_, drawing, only) => {
+    const doc = drawing()
+    const points = drawnPoints(doc, only)
+    expect(points.length).toBeGreaterThan(0)
+    const shapes = shapesBox(doc, [...shownOf(doc, only)], false)
+    const framed = boxAround([shapes, boxOf(doc, only)])
+    // The loop reaches past its shapes: the shapes alone would cut it.
+    expect(framed).not.toEqual(shapes)
+    for (const side of ['x', 'z'] as const) {
+      const drawn = points.map((point) => point[side])
+      expect(framed.min[side]).toBeLessThanOrEqual(Math.min(...drawn) + 1e-6)
+      expect(framed.max[side]).toBeGreaterThanOrEqual(Math.max(...drawn) - 1e-6)
+      expect(framed.min[side]).toBeGreaterThanOrEqual(Math.min(shapes.min[side], ...drawn) - 1)
+      expect(framed.max[side]).toBeLessThanOrEqual(Math.max(shapes.max[side], ...drawn) + 1)
+    }
+  })
+
+  it('the drawings of these rows are what they are called: one loop goes round its pair, one is bent', () => {
+    const { a, b } = roundItsPair().nodes
+    expect(goesRoundItsPair(a, b)).toBe(true)
+    const doc = bent()
+    expect(layoutHomeLoops(doc).get('a>b')?.bend).toBeDefined()
+    expect(boxOf(doc).min.z).toBeLessThan(-380)
+  })
+
+  it('a loop counts where the stage draws it: not with its end on a hidden layer, not with its end taken off by "show only", not where nothing of it can be drawn', () => {
+    const hidden = roundItsPair()
+    hidden.layers[1].visible = false
+    expect(loopsBox(hidden)).toBeNull()
+    expect(loopsBox(ring(), new Set(['a']))).toBeNull()
+    expect(boxOf(ring(), ['a', 'b'])).toEqual(boxOf(ring()))
+    const onEachOther = drawingOf(
+      [
+        { id: 'a', x: 0, z: 0 },
+        { id: 'b', x: 0, z: 0 },
+      ],
+      [['a', 'b']],
+    )
+    expect(layoutHomeLoops(onEachOther).get('a>b')?.unseen).toBe(true)
+    expect(loopsBox(onEachOther)).toBeNull()
+    expect(loopsBox(drawingOf([{ id: 'a', x: 0, z: 0 }], []))).toBeNull()
+  })
+
+  it('the layout is handed the shapes that the stage hands it, and no loop that a hand is drawing out', () => {
+    const doc = twoOfOneHome()
+    doc.layers.push(createLayer('Hidden', 1, 'l_hidden'))
+    doc.layers[1].visible = false
+    doc.nodes.d = createNode({ id: 'd', layerId: 'l_hidden', x: 0, z: 400 })
+    const asked = vi.mocked(layoutHomeLoops)
+    for (const only of [undefined, ['a', 'b', 'd']]) {
+      asked.mockClear()
+      loopsBox(doc, only ? new Set(only) : null)
+      expect(asked).toHaveBeenCalledTimes(1)
+      const [, handed] = asked.mock.calls[0]
+      expect(handed?.shown).toEqual(shownOf(doc, only))
+      expect(handed?.draft).toBeUndefined()
+    }
+  })
+
+  it('it lies on the floor of the layer of its home, in both views and whichever trip stands as an arch', () => {
+    const doc = roundItsPair()
+    doc.nodes.c = createNode({ id: 'c', layerId: 'upper', x: 700, z: 0 })
+    const { min, max } = boxOf({ ...doc })
+    expect([min.y, max.y]).toEqual([layerElevation(doc, doc.nodes.a.layerId), layerElevation(doc, doc.nodes.a.layerId)])
+    try {
+      standAsArch('wayOut')
+      expect(boxOf({ ...doc })).toEqual({ min, max })
+    } finally {
+      standAsArch('wayBack')
+    }
+  })
+
+  it('every number of it is finite: a loop between shapes at places that are no numbers, or too far to reckon, adds nothing', () => {
+    for (const far of [Number.NaN, Number.POSITIVE_INFINITY, 1e308, -1e308]) {
+      const doc = ring()
+      doc.nodes.b.position = { x: far, z: 0 }
+      doc.nodes.c = createNode({ id: 'c', layerId: doc.layers[0].id, x: 0, z: 500 })
+      const alone = loopsBox(doc)
+      if (alone) expect(Object.values(alone).flatMap((corner) => Object.values(corner)).every(Number.isFinite)).toBe(true)
+    }
+  })
+
+  it('the fit of everything holds a loop that reaches past its shapes, in the flat view and in 3D; a fit of named shapes counts no loop', () => {
+    for (const drawing of [ring, bent, roundItsPair]) {
+      const doc = drawing()
+      const loops = boxOf(doc)
+      for (const spatial of [false, true]) {
+        const framed = fitBox(doc, undefined, spatial)
+        expect(boxAround([framed, loops])).toEqual(framed)
+        expect(fitBox(doc, ['a', 'b'], spatial)).toEqual(shapesBox(doc, ['a', 'b'], spatial))
+      }
+    }
+    const doc = ring()
+    expect(fitBox(doc, undefined, false).min.z).toBeLessThan(shapesBox(doc, ['a', 'b'], false).min.z - 50)
+  })
+
+  it('with "show only" a loop counts when both its shapes are shown, as a connector does; a set that names nothing in the picture is not believed', () => {
+    const doc = twoOfOneHome()
+    const pair = fitBox(doc, undefined, false, new Set(['a', 'b']))
+    expect(boxAround([pair, boxOf(doc, ['a', 'b'])])).toEqual(pair)
+    expect(pair.min.z).toBeLessThan(shapesBox(doc, ['a', 'b'], false).min.z)
+    // the loop to the shape that is out of sight is not counted: the frame ends above it
+    expect(pair.max.z).toBeLessThan(doc.nodes.c.position.z)
+    expect(fitBox(doc, undefined, false, new Set(['a']))).toEqual(shapesBox(doc, ['a'], false))
+    expect(fitBox(doc, undefined, false, new Set(['gone']))).toEqual(fitBox(doc, undefined, false))
+  })
+
+  it('a drawing with no loop, and one whose loop lies inside the box of its shapes, is framed to the number as without it', () => {
+    const within = () => [
+      { id: 'a', x: 0, z: 0 },
+      { id: 'b', x: 500, z: 300 },
+    ]
+    for (const spatial of [false, true]) {
+      const bare = fitBox(drawingOf(within(), []), undefined, spatial)
+      expect(fitBox(drawingOf(within(), [['a', 'b']]), undefined, spatial)).toEqual(bare)
+      expect(fitBox(drawingOf(within(), [['a', 'b']]), undefined, spatial, new Set(['a', 'b']))).toEqual(fitBox(drawingOf(within(), []), undefined, spatial, new Set(['a', 'b'])))
+    }
+  })
+
+  it('a drawing with as many loops as a file keeps is laid out once, and the heights of its layers are asked once and not once a loop; a second asking of the same drawing and the same shown shapes lays nothing', () => {
+    const shapes = Array.from({ length: LIMITS.loops }, (_, at) => [
+      { id: `h${at}`, x: (at % 40) * 700, z: Math.floor(at / 40) * 400 },
+      { id: `e${at}`, x: (at % 40) * 700 + 400, z: Math.floor(at / 40) * 400 },
+    ]).flat()
+    const doc = drawingOf(
+      shapes,
+      Array.from({ length: LIMITS.loops }, (_, at) => [`h${at}`, `e${at}`] as const),
+    )
+    const asked = vi.mocked(layoutHomeLoops)
+    asked.mockClear()
+    const heights = vi.mocked(layerHeights)
+    heights.mockClear()
+    const first = boxOf(doc)
+    expect(boxOf(doc)).toBe(first)
+    expect(asked).toHaveBeenCalledTimes(1)
+    expect(heights.mock.calls.length).toBeLessThanOrEqual(doc.layers.length)
+    const some = shapes.slice(0, 80).map(({ id }) => id)
+    const fewer = boxOf(doc, some)
+    expect(fewer.max.z).toBeLessThan(first.max.z)
+    expect(boxOf(doc, [...some])).toBe(fewer)
+    expect(asked).toHaveBeenCalledTimes(2)
   })
 })

@@ -14,6 +14,7 @@ import { resetLiveChanges } from '../scene/liveChanges'
 import { CAPTION_GAP, captionBlock } from '../scene/nodes/labelLayout'
 import { isLowView, lowView, viewOf } from '../scene/nodes/labelView'
 import { wordsComingSince } from '../scene/nodes/wordsComing'
+import { boxCorners, loopsBox } from '../scene/stage/bounds'
 import { nameTabsOnStage } from '../scene/stage/sheets/nameTabs'
 import { roughTabWidth, TAB, tabLabel } from '../scene/stage/sheets/tabSlide'
 import { useDoc } from '../store/docStore'
@@ -283,12 +284,14 @@ export function captionBand(caption: { text: string; size?: 'normal' | 'large' }
 /**
  * The points a fitted frame must contain: the corners of everything on visible layers, the names that lie
  * under their shapes (outside the footprint, so the shapes' own bounds do not hold them), the bends of every
- * visible connector (a route can swing wide of the shapes it joins) and, where sheets are drawn, their corners.
+ * visible connector (a route can swing wide of the shapes it joins), the corners of the box of the drawn loops
+ * (a loop can reach past its shapes: the one box that the fit of the view counts) and, where sheets are drawn,
+ * their corners.
  *
  * `absent` lists layers that are visible in the document but not in the picture: the ones the stage has not
  * revealed yet (docs/ARCHITECTURE.md §4.9). Nothing on them is drawn, so the frame is fitted to the rest.
  * `shown` is the set "show only" has left on the stage (§4.17; null: everything): shapes outside it, and the
- * connectors that lead to them, are not in the picture either.
+ * connectors and the loops that lead to them, are not in the picture either.
  */
 export function framedPoints(
   doc: ArchDocument,
@@ -337,6 +340,8 @@ export function framedPoints(
   } catch {
     // Connectors that cannot be routed are not drawn either: the shapes alone decide the frame.
   }
+  const loops = loopsBox(drawn, only)
+  if (loops) points.push(...boxCorners(loops))
   if (withSheets) {
     const rect = sheetRect(doc)
     for (const layer of drawn.layers) {

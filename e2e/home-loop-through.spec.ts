@@ -273,12 +273,12 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     })
 
     let bent = before
-    await test.step('the third shape is dragged 120 across the loop: the line is at its outline again on both sides, and a loop of two of the same drawing has not moved by a number', async () => {
-      await drag(page, await onPage(page, stood), await onPage(page, { x: stood.x, z: stood.z - 120 }))
+    await test.step('the third shape is dragged 130 across the loop: the line is at its outline again on both sides, and a loop of two of the same drawing has not moved by a number', async () => {
+      await drag(page, await onPage(page, stood), await onPage(page, { x: stood.x, z: stood.z - 130 }))
       await viewAtRest(page)
       const moved = await boxOf(page, MERGE.passed)
       expect(Math.abs(moved.x - stood.x)).toBeLessThan(15)
-      expect(Math.abs(moved.z - (stood.z - 120))).toBeLessThan(15)
+      expect(Math.abs(moved.z - (stood.z - 130))).toBeLessThan(15)
       bent = await drawnAtRest(page, MERGE.id)
       cutAt(bent.solid, moved)
       expect(await drawnAtRest(page, 'h_between')).toEqual(two)

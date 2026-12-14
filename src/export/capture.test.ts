@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { afterEach, describe, expect, it } from 'vitest'
+import { drawingOf } from '../geometry/testing/homeLoops'
 import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import { nodeStandingHeight, sheetRect } from '../model/geometry'
 import { layerElevation } from '../model/layers'
@@ -8,6 +9,7 @@ import { sameContent } from '../persistence/wholeDocument'
 import { useDiagramTransition } from '../scene/diagramTransition'
 import { CAPTION_GAP, captionBlock } from '../scene/nodes/labelLayout'
 import { wordsComingMark } from '../scene/nodes/wordsComing'
+import { boxCorners, loopsBox } from '../scene/stage/bounds'
 import { keepLayerNames } from '../scene/stage/sheets/nameTabs'
 import { roughTabWidth, TAB, tabLabel } from '../scene/stage/sheets/tabSlide'
 import { useDoc } from '../store/docStore'
@@ -496,6 +498,60 @@ describe('framedPoints', () => {
     expect(two.minY).toBe(0)
     // A set that names nothing on a visible layer is not believed.
     expect(extent(framedPoints(doc, false, new Set(), new Set(['gone'])))).toEqual(everything)
+  })
+
+  describe('with loops that reach past their shapes', () => {
+    /** A home with a loop to a shape 600 to its east and one to a shape on the layer above, 600 to its south. */
+    const twoLoops = () =>
+      drawingOf(
+        [
+          { id: 'a', x: 0, z: 0 },
+          { id: 'b', x: 600, z: 0 },
+          { id: 'c', x: 0, z: 600, layer: 'upper' },
+        ],
+        [
+          ['a', 'b'],
+          ['a', 'c'],
+        ],
+      )
+    const south = (points: Array<{ z: number }>) => Math.max(...points.map((point) => point.z))
+    const north = (points: Array<{ z: number }>) => Math.min(...points.map((point) => point.z))
+
+    it('the corners of the box of the drawn loops are among the points: the frame reaches as far as the loops do', () => {
+      const doc = twoLoops()
+      const loops = loopsBox(doc)
+      expect(loops).not.toBeNull()
+      const points = framedPoints(doc, false)
+      for (const corner of boxCorners(loops!)) expect(points.some((point) => point.equals(corner))).toBe(true)
+      // the ring to the east is wider than its two shapes of 80: it swings north of them
+      expect(north(points)).toBeLessThan(-90)
+      expect(north(points)).toBe(loops!.min.z)
+    })
+
+    it('a loop to a layer that the picture does not show yet is not in it, and neither is one to a shape that "show only" took off', () => {
+      const doc = twoLoops()
+      const without = framedPoints(doc, false, new Set(['upper']))
+      expect(south(without)).toBeLessThan(300)
+      expect(north(without)).toBeLessThan(-90)
+      const pair = framedPoints(doc, false, new Set(), new Set(['a', 'b']))
+      expect(south(pair)).toBeLessThan(300)
+      expect(north(pair)).toBeLessThan(-90)
+      // the home alone: no loop has both its shapes in the picture
+      expect(extent(framedPoints(doc, false, new Set(), new Set(['a'])))).toEqual({ minX: -60, maxX: 60, minY: 0, maxY: doc.nodes.a.size.height })
+      expect(north(framedPoints(doc, false, new Set(), new Set(['a'])))).toBe(-40)
+    })
+
+    it('a drawing with no loop has the points it had, and a loop that lies inside the box of its shapes moves no side of the frame', () => {
+      const within = () => [
+        { id: 'a', x: 0, z: 0 },
+        { id: 'b', x: 500, z: 300 },
+      ]
+      const bare = framedPoints(drawingOf(within(), []), true)
+      expect(bare).toHaveLength(8 + 4)
+      const looped = framedPoints(drawingOf(within(), [['a', 'b']]), true)
+      expect(extent(looped)).toEqual(extent(bare))
+      expect([north(looped), south(looped)]).toEqual([north(bare), south(bare)])
+    })
   })
 })
 
