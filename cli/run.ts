@@ -32,6 +32,7 @@ import { EXIT, toCliError, UsageError } from './errors'
 import type { ExitCode } from './errors'
 import { jsonSaid, keptSaid } from './format'
 import { commandName } from './host/installed'
+import { AGENT_NATIVE } from './host/words'
 import { inLettersAlone } from './io'
 import type { Io } from './io'
 import { isPath } from './pathSaid'
@@ -69,6 +70,10 @@ export function topHelp(): string {
     return `${title}\n${lines.join('\n')}`
   })
   return `${NAME.command}: draw software architecture from the command line, and walk around it in 3D.
+
+${AGENT_NATIVE}
+Run ${NAME.command} start: it finds the agents on this computer and offers to set them up. Or by hand:
+${NAME.command} skill install, ${NAME.command} mcp --config (tools an agent calls), ${NAME.command} connect-agent
 
 Usage: ${NAME.command} <command> [arguments] [options]
 

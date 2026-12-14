@@ -153,19 +153,24 @@ function familiesOf(shape: NodeItem): string[] {
   return [...new Set([runsAs(shape), conceptById(shape.concept)?.group].flatMap((family) => family ?? []))]
 }
 
+/** True for the pack of a notation, whose shapes stay plain, as the C4 model's. */
+const ofNotation = (pack: (typeof SHIPPED_PACKS)[number] | undefined): boolean => pack?.shapes.some((shape) => shape.plain) === true
+
 /**
- * The pack a kind comes with, where its zones are offered first only among its own: the pack of a notation, whose shapes stay plain, as the C4 model's;
- * or a pack of zones alone, as Cloud's.
+ * The pack a kind comes with, where its zones are among the kinds of their family only for a selection with a
+ * shape of that pack: the pack of a notation, or a pack of zones alone, as Cloud's.
  */
 const packKeptToItsOwn = (id: string) =>
-  SHIPPED_PACKS.find((pack) => pack.shapes.some((shape) => shape.id === id) && (pack.shapes.some((shape) => shape.plain) || pack.shapes.every((shape) => shape.kind === 'zone')))
+  SHIPPED_PACKS.find((pack) => pack.shapes.some((shape) => shape.id === id) && (ofNotation(pack) || pack.shapes.every((shape) => shape.kind === 'zone')))
 
 /**
  * The kinds that fit the selection, the likeliest first: for ONE shape what usually goes round it by the table
  * of what goes with a shape (each row with the zones it counts too); then the surrounding kinds of the
  * families the selected shapes are of, the family of most of them first; then the two that fit anything.
  * A zone of a notation's pack or of a pack of zones alone is among a family's kinds only where a shape of that
- * pack is selected: for any other selection the first kinds are what they were before the pack came.
+ * pack is selected: for any other selection the first kinds are what they were before the pack came. Among the
+ * kinds of a family the zones of a notation's pack stand first, since whoever selected a shape of a notation
+ * draws in it; the zones of a pack of zones alone keep their place in the catalogue's order.
  */
 function fitting(content: DiagramContent, shapes: readonly NodeItem[]): string[] {
   const zones = surrounding()
@@ -182,8 +187,12 @@ function fitting(content: DiagramContent, shapes: readonly NodeItem[]): string[]
   const counts = new Map<string, number>()
   for (const family of shapes.flatMap(familiesOf)) counts.set(family, (counts.get(family) ?? 0) + 1)
   const families = [...counts.keys()].sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0))
-  const ofFamilies = families.flatMap((family) => zones.filter((zone) => zone.group === family && amongItsOwn(zone)).map((zone) => zone.id))
-  return [...new Set([...usual, ...ofFamilies, ...FITS_ANYTHING])]
+  const ofFamily = (family: string): ConceptSpec[] => {
+    const kinds = zones.filter((zone) => zone.group === family && amongItsOwn(zone))
+    const ofTheNotation = kinds.filter((zone) => ofNotation(packKeptToItsOwn(zone.id)))
+    return [...ofTheNotation, ...kinds.filter((zone) => !ofTheNotation.includes(zone))]
+  }
+  return [...new Set([...usual, ...families.flatMap(ofFamily).map((zone) => zone.id), ...FITS_ANYTHING])]
 }
 
 /**

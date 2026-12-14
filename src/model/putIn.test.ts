@@ -313,13 +313,29 @@ describe('the kinds and their order (rule 2)', () => {
     expect(firstFor('database')).toEqual(['Boundary', 'Tenant', 'Stage'])
   })
 
-  it('offers the two zones of the C4 model first only where a shape of that pack is selected: alone or with a shape of the app, before the two that fit anything', () => {
+  it('offers the two zones of the C4 model first only where a shape of that pack is selected, before Boundary and Tenant: alone or with a shape of the app', () => {
     const { doc, put } = drawing()
     const alone = kindsFor(doc, [put('c4-container', 0, 0).id])
-    expect(labels(alone.first)).toEqual(['Boundary', 'Tenant', 'System boundary', 'Deployment node'])
+    expect(labels(alone.first)).toEqual(['System boundary', 'Deployment node', 'Boundary', 'Tenant'])
     expect(labels(alone.more)).toEqual(['Agent runtime', 'App container', 'Durable workflow', 'Shared filesystem', 'Warm pool', 'Sandbox', 'Strands Box', 'Stage', ...CLOUD, 'Zone'])
-    expect(firstFor('c4-container', 'database')).toEqual(['Boundary', 'Tenant', 'System boundary', 'Deployment node'])
-    expect(firstFor('c4-deployment-node')).toEqual(['Boundary', 'Tenant', 'System boundary', 'Deployment node'])
+    expect(firstFor('c4-container', 'database')).toEqual(['System boundary', 'Deployment node', 'Boundary', 'Tenant'])
+    expect(firstFor('c4-deployment-node')).toEqual(['System boundary', 'Deployment node', 'Boundary', 'Tenant'])
+  })
+
+  it('offers a C4 person, whose own family has no zone, and three C4 shapes the same four in that order', () => {
+    expect(firstFor('c4-person')).toEqual(['System boundary', 'Deployment node', 'Boundary', 'Tenant'])
+    expect(firstFor('c4-container', 'c4-database', 'c4-queue')).toEqual(['System boundary', 'Deployment node', 'Boundary', 'Tenant'])
+  })
+
+  it('offers two agents with one C4 container the kind of the agents first, then the two zones of the C4 model before Boundary, and Tenant under "more"', () => {
+    const { doc, put } = drawing()
+    const kinds = kindsFor(doc, ['agent', 'agent', 'c4-container'].map((concept, i) => put(concept, i * 300, 0).id))
+    expect(labels(kinds.first)).toEqual(['Agent runtime', 'System boundary', 'Deployment node', 'Boundary'])
+    expect(labels(kinds.more)).toEqual(['App container', 'Durable workflow', 'Shared filesystem', 'Warm pool', 'Sandbox', 'Strands Box', 'Stage', 'Tenant', ...CLOUD, 'Zone'])
+  })
+
+  it('leaves a zone of the pack "Cloud" after Boundary and Tenant, and puts the two of the C4 model before them where a shape of each pack is selected', () => {
+    expect(firstFor('cloud-private-subnet', 'c4-container')).toEqual(['System boundary', 'Deployment node', 'Boundary', 'Tenant'])
   })
 
   it('offers a selection with no shape of the C4 model what it was offered before that pack came, and its two zones under "more", before the plain "Zone"', () => {

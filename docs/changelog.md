@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- With a C4 shape selected, Put in offers System boundary and Deployment node before Boundary and Tenant. In AI
+  factory, select the shapes and press Alt+I (Option+I on a Mac).
+- `superglass --help` now says in its first lines that an agent drives Superglass by the command line, the MCP
+  server or the skill, and how to set one up: `superglass start` finds your agents and offers to set them up, or
+  do it by hand with `superglass skill install`, `superglass mcp --config` and `superglass connect-agent`. The
+  command prints the same help when you type nothing after its name.
 - Right-click a tab of an open diagram and choose Duplicate tab to open a copy of that diagram in a new tab.
   The copy is a diagram of its own, named after the first with copy at its end; a copy of a workspace diagram
   is saved in the workspace as a new file.

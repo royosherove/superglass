@@ -20,6 +20,7 @@ import { mcpConfig } from './commands/running'
 import { catalogue } from '../src/api'
 import { EXIT } from './errors'
 import { commandName } from './host/installed'
+import { AGENT_NATIVE, startWords } from './host/words'
 import type { Io } from './io'
 import { COMMANDS, commandHelp, run, topHelp } from './run'
 
@@ -76,6 +77,39 @@ describe('help', () => {
     expect(ran.out).toBe(topHelp())
     expect((await arch3d([])).out).toBe(topHelp())
     expect((await arch3d(['help'])).out).toBe(topHelp())
+  })
+
+  /** What the help says between its first line and the line of its usage, with the empty line on each side. */
+  function underTheFirstLine(): string[] {
+    const lines = topHelp().split('\n')
+    expect(lines[0]).toBe('superglass: draw software architecture from the command line, and walk around it in 3D.')
+    return lines.slice(1, lines.indexOf('Usage: superglass <command> [arguments] [options]'))
+  }
+
+  it('says under its first line, in three lines at the most, that an agent drives it by the command line, the MCP server or the skill', () => {
+    const [before, ...said] = underTheFirstLine()
+    expect([before, said.pop()]).toEqual(['', ''])
+    expect(said).toEqual([
+      'Superglass is agent-native: an agent drives it by the command line, the MCP server or the skill.',
+      'Run superglass start: it finds the agents on this computer and offers to set them up. Or by hand:',
+      'superglass skill install, superglass mcp --config (tools an agent calls), superglass connect-agent',
+    ])
+    for (const line of said) expect(line.length).toBeLessThanOrEqual(100)
+    // The first line is the sentence that every start says, read from its one place.
+    expect(said[0]).toBe(AGENT_NATIVE)
+    expect(startWords.agentNative.startsWith(`${AGENT_NATIVE} `)).toBe(true)
+  })
+
+  it('names only commands that are there, as their own help writes them', () => {
+    // A command in these lines is the name, then its words up to a comma, a colon, a bracket or the end of the line.
+    const typed = new RegExp(`\\b${NAME.command} ([^\\s,:(]+(?: [^\\s,:(]+)*)`, 'g')
+    const named = [...underTheFirstLine().join('\n').matchAll(typed)].map((match) => match[1].split(' '))
+    expect(named.length).toBeGreaterThan(0)
+    for (const [name, ...behind] of named) {
+      const usage = COMMANDS.find((command) => command.name === name)?.usage.split(/[\s[\]|]+/)
+      expect(usage, `"${name}" is a command`).toBeDefined()
+      for (const word of behind) expect(usage, `"${word}" stands in the usage of ${name}`).toContain(word)
+    }
   })
 
   it('has the commands it began with', () => {

@@ -306,9 +306,12 @@ export const offerWords = {
       : `Could not write to ${pathSaid(folder)}, so nothing was written. To install it later: ${commandOf.skill(id, false)}`,
 }
 
+/** The three ways an agent drives the app, in the one sentence that every start and the help of the bare command say. */
+export const AGENT_NATIVE = `${NAME.display} is agent-native: an agent drives it by the command line, the MCP server or the skill.`
+
 export const startWords = {
   /** Said at every start, under its own lines: the three ways an agent drives the app, and the command that says how to connect one. */
-  agentNative: `${NAME.display} is agent-native: an agent drives it by the command line, the MCP server or the skill. To connect yours: ${RUN} connect-agent`,
+  agentNative: `${AGENT_NATIVE} To connect yours: ${RUN} connect-agent`,
   /**
    * The first case: the folder the command was run in has diagrams of its own. It is said only where
    * the app that shows now is on another folder, so the line to copy stops that app first: typed as it stands,

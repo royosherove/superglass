@@ -161,7 +161,7 @@ async function putIn(page: Page, shapes: string[], name: string): Promise<{ rows
   return { rows, zone }
 }
 
-test('"Put in…" offers three C4 shapes Boundary, Tenant, System boundary and Deployment node first, and the System boundary it draws holds the three', async ({ page }) => {
+test('"Put in…" offers three C4 shapes System boundary and Deployment node first, then Boundary and Tenant, and the System boundary it draws holds the three', async ({ page }) => {
   const errors = await newDrawing(page)
   await takeByTyping(page, 'c4 container', 'C4 container', 'c4-container')
   const container = await layAt(page, -320, 40)
@@ -171,7 +171,7 @@ test('"Put in…" offers three C4 shapes Boundary, Tenant, System boundary and D
   const queue = await layAt(page, 240, 40)
 
   const { rows, zone } = await putIn(page, [container, database, queue], 'System boundary')
-  expect(rows).toEqual(['Boundary', 'Tenant', 'System boundary', 'Deployment node', 'More kinds of zone'])
+  expect(rows).toEqual(['System boundary', 'Deployment node', 'Boundary', 'Tenant', 'More kinds of zone'])
   expect(await laid(page, zone)).toMatchObject({ concept: 'c4-boundary', label: 'System boundary', kind: 'zone' })
   for (const shape of [container, database, queue]) expect(await holds(page, zone, shape), shape).toBe(true)
   expect(errors).toEqual([])
