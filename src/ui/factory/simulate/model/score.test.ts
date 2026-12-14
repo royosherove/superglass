@@ -8,7 +8,7 @@ import { KEEP_ARRIVING_TITLE } from '../../../../factory/words/loadTitles'
 import { BUILT_IN_SCENARIOS, factoryOf, hasLoad, isTour, loadWords } from '../../../../model/factory'
 import type { Scenario, ScenarioChange, ScenarioStep } from '../../../../model/types'
 import { loadSample } from '../../../../samples'
-import { quickestOf } from '../../../../testing/time'
+import { countingList } from '../../../../testing/countingList'
 import { batchWithInbox, lineWithReviewer, runOf } from './fixtures'
 import { scorecard, wasIsSlow } from './score'
 import type { Scorecard, ScoreRow } from './score'
@@ -1292,32 +1292,35 @@ describe('the card to the figure, pinned (14.2, the second pass)', () => {
 })
 
 describe('scorecard: the cost of a card (5.5: the verdict and the findings of a run, 2 ms; 20 ms for a week\'s run)', () => {
-  it('a week of the example the owner knows is read well within its budget', () => {
+  /** The first card of a run of the example the owner knows, and a card asked again: how often each read an entry of the record, its spans and its items. */
+  function cardReads(told: Scenario): { spans: number; entries: number; rows: number; first: number; again: number } {
     const sample = loadSample('ai-software-factory')
     if (!sample) throw new Error('the sample ai-software-factory is gone')
     const graph = readFactory(sample)
-    const week5: Scenario = { ...(BUILT_IN_SCENARIOS.find((one) => one.id === 'builtin:day') as Scenario), id: 'week', name: 'A working week', clock: { day: 0, hour: 9, lasts: 5 * DAY, seed: 1 } }
-    const run = simulate(graph, week5)
-    expect(run.spans.length).toBeGreaterThan(20_000)
-    const reader = readRun(run, graph)
-    const input = { run, graph, scenario: week5, whatIf: null, compared: null, problems: graph.problems, reader }
-    const card = scorecard(input)
-    expect(card.rows.length).toBeGreaterThanOrEqual(5)
-    // The best of several tries: about eighty engineers share this machine while the wave runs, and one try
-    // says more about them than about the card. The first try also reads the record for the reader's lists.
-    expect(quickestOf(15, () => scorecard(input))).toBeLessThan(20)
+    const whole = simulate(graph, told)
+    let reads = 0
+    const run = { ...whole, spans: countingList(whole.spans, () => reads++), items: countingList(whole.items, () => reads++) }
+    const input = { run, graph, scenario: told, whatIf: null, compared: null, problems: graph.problems, reader: readRun(run, graph) }
+    const rows = scorecard(input).rows.length
+    const first = reads
+    scorecard(input)
+    return { spans: whole.spans.length, entries: whole.spans.length + whole.items.length, rows, first, again: reads - first }
+  }
+  const day = BUILT_IN_SCENARIOS.find((one) => one.id === 'builtin:day') as Scenario
+
+  it('a week of the example the owner knows is read once: at most 15 reads an entry for the first card, none for a card asked again', () => {
+    const week = cardReads({ ...day, id: 'week', name: 'A working week', clock: { day: 0, hour: 9, lasts: 5 * DAY, seed: 1 } })
+    expect(week.spans).toBeGreaterThan(20_000)
+    expect(week.rows).toBeGreaterThanOrEqual(5)
+    // Measured: 11.8 reads an entry. The first card also reads the record for the reader's lists.
+    expect(week.first / week.entries, `the first card read the ${week.entries} entries of a week's run ${week.first} times`).toBeLessThanOrEqual(15)
+    expect(week.again).toBe(0)
   })
 
-  it('a working day of the same example is read within 2 ms', () => {
-    const sample = loadSample('ai-software-factory')
-    if (!sample) throw new Error('the sample ai-software-factory is gone')
-    const graph = readFactory(sample)
-    const day = BUILT_IN_SCENARIOS.find((one) => one.id === 'builtin:day') as Scenario
-    const run = simulate(graph, day)
-    const reader = readRun(run, graph)
-    const input = { run, graph, scenario: day, whatIf: null, compared: null, problems: graph.problems, reader }
-    expect(scorecard(input).rows.length).toBeGreaterThanOrEqual(5)
-    // The best of several tries, as above; the first try has read the record for the reader's lists.
-    expect(quickestOf(25, () => scorecard(input))).toBeLessThan(2)
+  it('a working day of the same example is read once: at most 15 reads an entry for the first card, none for a card asked again', () => {
+    const { entries, rows, first, again } = cardReads(day)
+    expect(rows).toBeGreaterThanOrEqual(5)
+    expect(first / entries, `the first card read the ${entries} entries of a working day ${first} times`).toBeLessThanOrEqual(15)
+    expect(again).toBe(0)
   })
 })

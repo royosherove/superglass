@@ -3,10 +3,9 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { sourcesOf } from '../testing/imports'
-import { quickestOf, steadyMs } from '../testing/time'
 import { createDocument, createEdge, createNode, DEFAULT_NODE_STYLE, KINDS } from './defaults'
 import { boundMetBy, CONNECTOR_TEXT_SIZE, connectorTextSize, newShapeTextSize, scaledFontSize, SHAPE_TEXT_SIZE, TEXT_SIZE_BOUNDS, TEXT_SIZE_FIELD, withShapeTextSize } from './textSize'
-import type { ArchDocument } from './types'
+import type { ArchDocument, NodeItem } from './types'
 import { knownEdgeStyle, LIMITS, parseDocument, serializeDocument } from './validate'
 
 const { least, most } = TEXT_SIZE_BOUNDS
@@ -371,21 +370,35 @@ describe('the whole document with the text on its shapes at another size', () =>
     expect(boundMetBy({ ...open, openDiagramId: null }, 200)).toBe('most')
   })
 
-  it('takes one walk over the shapes: the most shapes a file may hold, a part of them in diagrams inside shapes, take under forty times what a tenth of them take', () => {
+  it('takes one walk over the shapes: the most shapes a file may hold, a part of them in diagrams inside shapes, are read ten times as often as a tenth of them', () => {
+    // Each shape counts how often its look is read: what the walk costs, the same figure on every machine.
+    let reads = 0
+    const counting = ({ style, ...rest }: NodeItem): NodeItem =>
+      Object.defineProperty(rest, 'style', {
+        enumerable: true,
+        get() {
+          reads++
+          return style
+        },
+      }) as NodeItem
     const many = (count: number): ArchDocument => {
       const doc = drawing()
       const layerId = doc.layers[0].id
-      const shapes = (mark: string, of: number) => Object.fromEntries(Array.from({ length: of }, (_, at) => [`${mark}${at}`, createNode({ id: `${mark}${at}`, kind: 'box', x: at, z: 0, layerId, style: { fontSize: SIZES_THAT_STAND[at % SIZES_THAT_STAND.length] } })]))
+      const shapes = (mark: string, of: number) => Object.fromEntries(Array.from({ length: of }, (_, at) => [`${mark}${at}`, counting(createNode({ id: `${mark}${at}`, kind: 'box', x: at, z: 0, layerId, style: { fontSize: SIZES_THAT_STAND[at % SIZES_THAT_STAND.length] } }))]))
       const content = { layers: doc.layers, groundLayerId: doc.groundLayerId, edges: {}, views: [] }
       return { ...doc, nodes: shapes('n', count / 2), diagrams: Object.fromEntries(Array.from({ length: 10 }, (_, at) => [`d${at}`, { ...content, id: `d${at}`, name: `Inside ${at}`, nodes: shapes(`d${at}n`, count / 20) }])) }
     }
     const [most, tenth] = [many(LIMITS.nodes), many(LIMITS.nodes / 10)]
     expect(Object.keys(sizesOf(most))).toHaveLength(LIMITS.nodes)
-    const there = (doc: ArchDocument) => () => withShapeTextSize(withShapeTextSize(doc, 20), SHAPE_TEXT_SIZE)
-    expect(sizesOf(there(most)())).toEqual(sizesOf(most))
-    there(tenth)()
-    const [ofMost, ofTenth] = [quickestOf(5, there(most), steadyMs), quickestOf(20, there(tenth), steadyMs)]
-    expect(ofMost).toBeLessThan(Math.max(ofTenth, 0.5) * 40)
+    expect(sizesOf(withShapeTextSize(withShapeTextSize(most, 20), SHAPE_TEXT_SIZE))).toEqual(sizesOf(most))
+    const readsIn = (doc: ArchDocument): number => {
+      reads = 0
+      withShapeTextSize(doc, 20)
+      return reads
+    }
+    const [ofMost, ofTenth] = [readsIn(most), readsIn(tenth)]
+    expect(ofTenth).toBeGreaterThanOrEqual(LIMITS.nodes / 10)
+    expect(ofMost).toBe(10 * ofTenth)
   })
 })
 

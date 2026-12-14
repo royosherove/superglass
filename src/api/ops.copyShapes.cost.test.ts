@@ -34,7 +34,7 @@ function copiesOfCopies(count: number): unknown[] {
 // (src/testing/time.ts): no row waits on a clock for a bound.
 describe('what copies cost in a batch', () => {
   it('a batch of 10,000 copyShapes is refused at the bound of shapes, at the operation that passes it, and the drawing it was handed is as it was', () => {
-    const room = 300
+    const room = 30
     const full = crowded(LIMITS.nodes - 3 - room)
     const before = JSON.stringify(full)
     expect(() => applyOps(full, copiesOfCopies(MAX_OPS))).toThrow(`ops[${room / 3}] (copyShapes): that would make ${LIMITS.nodes + 3} shapes in the document, and a document keeps ${LIMITS.nodes} at the most.`)

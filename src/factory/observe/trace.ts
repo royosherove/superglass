@@ -1361,7 +1361,7 @@ function isInside(station: StationId | null, outer: StationId): boolean {
  * holds from its first row until its join; where two hold a row the one asked for later wins, as if each had been
  * painted over the last in turn. One pass over the rows whatever the number of splits.
  */
-function markParts(rows: TraceRow[], list: number[], marks: Marking[]): void {
+export function markParts(rows: TraceRow[], list: number[], marks: Marking[]): void {
   /** True when a mark is over before a row; `after`: once the row has been marked. */
   const over = (mark: Marking, row: TraceRow, after: boolean): boolean => {
     const join = mark.join

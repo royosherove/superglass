@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { resolveEdgeFactory } from '../model/factory'
-import { quickestOf } from '../testing/time'
 import { sayShape } from './labelSaid'
 import { applyOps, createFromOps } from './ops'
 
@@ -8,6 +7,19 @@ import { applyOps, createFromOps } from './ops'
  * What the answer of `connect` says of a connector from an agent to a person or a channel that a run reads as a
  * call: what it is, why, and the field that makes it a hand-off. Every other connector is answered as it was.
  */
+
+/** How often what a connector is read as was asked since a row set it to nought: the real answer, counted. */
+const asked = vi.hoisted(() => ({ times: 0 }))
+vi.mock('../factory/advice/askedCall', async (original) => {
+  const real = await original<typeof import('../factory/advice/askedCall')>()
+  return {
+    ...real,
+    askedCall: (...handed: Parameters<typeof real.askedCall>) => {
+      asked.times++
+      return real.askedCall(...handed)
+    },
+  }
+})
 
 const DESK = { op: 'addShape', id: 'desk', concept: 'agent', label: 'Front desk' }
 const OWNER = { op: 'addShape', id: 'owner', concept: 'person', label: 'Owner' }
@@ -121,7 +133,7 @@ describe('the names in the sentence are said as the head says them', () => {
 describe('a batch of 400 such connectors', () => {
   const people = Array.from({ length: 400 }, (_, place) => ({ op: 'addShape', id: `p${place}`, concept: 'person', label: `Person ${place}` }))
   const before = drawn([DESK, ...people]).doc
-  const connects = (factory?: object) => people.map((person, place) => ({ op: 'connect', id: `e${place}`, from: 'desk', to: person.id, ...(factory ? { factory } : {}) }))
+  const connects = () => people.map((person, place) => ({ op: 'connect', id: `e${place}`, from: 'desk', to: person.id }))
 
   it('says the sentence whole for the first five and in one short sentence for each later one', () => {
     const { results } = applyOps(before, connects())
@@ -129,9 +141,9 @@ describe('a batch of 400 such connectors', () => {
     expect(results.slice(5).map((result) => result.say)).toEqual(people.slice(5).map((_, place) => `Connector e${place + 5} is a call in a run too, not a hand-off, for the reason said of e0: one of 400 such connectors in this batch.`))
   })
 
-  it('reads the roles once when the batch is done: under three times what the same batch takes that writes each role', () => {
-    const written = quickestOf(5, () => applyOps(before, connects({ role: 'call' })))
-    const read = quickestOf(5, () => applyOps(before, connects()))
-    expect(read).toBeLessThan(written * 3)
+  it('reads the roles once when the batch is done: what each of the 400 connectors is read as is asked once', () => {
+    asked.times = 0
+    applyOps(before, connects())
+    expect(asked.times).toBe(people.length)
   })
 })

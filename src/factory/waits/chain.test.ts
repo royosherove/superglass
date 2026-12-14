@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { scenariosOf } from '../../model/factory'
 import type { FactoryRun, RunSpan, Seconds, StationId } from '../../model/types'
 import { loadSample, SAMPLES } from '../../samples'
-import { quickestOf } from '../../testing/time'
+import { countingList } from '../../testing/countingList'
 import { readFactory, readRun, simulate, startSimulation } from '../engine'
 import type { FactoryGraph, RunReader } from '../engine'
 import { closedByChange, heldByTimer, WAIT_CASES, waitingPlace } from '../engine/testcases'
@@ -1355,7 +1355,7 @@ describe('its row of 5.5: 3 ms a moment on the reference\'s largest load, 25 ms 
     expect(indexesMade() - before).toBe(2)
   })
 
-  it('holds its time on the reference\'s largest load', () => {
+  it('holds its reads of the record on the reference\'s largest load: one index of eight reads an entry at the most, and a moment that reads at most as many entries as the record has on average and twice as many at the worst', () => {
     const doc = loadSample('agent-platform-2027')
     if (!doc) throw new Error('no reference')
     const graph = readFactory(doc)
@@ -1364,31 +1364,29 @@ describe('its row of 5.5: 3 ms a moment on the reference\'s largest load, 25 ms 
       const run = simulate(graph, told, { part: 'load' })
       if (largest === null || run.spans.length > largest.spans.length) largest = run
     }
-    const run = largest as FactoryRun
-    expect(run.scenario.name).toBe('A thousand agents on a hundred computers')
-    const reader = readRun(run, graph)
-    const moments = Array.from({ length: 48 }, (_, n) => (run.ended * (n + 1)) / 49)
-    // The quickest of several goes, as the other rows of 5.5 are held: a shared machine is held to what it can do.
-    // A record of its own each go: the index is kept by the record object, and what is kept is not speed.
-    const fresh = Array.from({ length: 9 }, (): FactoryRun => ({ ...run }))
-    const index = quickestOf(fresh.length, (go) => waitingAt(fresh[go], graph, reader, 0))
-    let worst = 0
-    let sum = 0
-    for (const time of moments) {
-      const best = quickestOf(15, () => waitingAt(run, graph, reader, time))
-      worst = Math.max(worst, best)
-      sum += best
+    const whole = largest as FactoryRun
+    expect(whole.scenario.name).toBe('A thousand agents on a hundred computers')
+    // The record counts how often one of its spans or of its items is read: the same figure on every machine.
+    let reads = 0
+    const run: FactoryRun = { ...whole, spans: countingList(whole.spans, () => reads++), items: countingList(whole.items, () => reads++) }
+    const readsIn = (work: () => void): number => {
+      reads = 0
+      work()
+      return reads
     }
-    console.info(
-      `waitingAt on "${run.scenario.name}" (${run.spans.length} spans, ${run.items.length} items): the index ${index.toFixed(2)} ms of 25 ms; a moment ${(sum / moments.length).toFixed(2)} ms on average, ${worst.toFixed(2)} ms at the worst of 48, of 3 ms`,
-    )
-    expect(index, `the index took ${index.toFixed(2)} ms`).toBeLessThan(25)
-    // The row's 3 ms is held of a moment on average. The worst of the 48 is held to twice that
-    // (it was 3): alone it takes under 2 ms on the machine it was measured on, but with a test worker a core at
-    // work beside it the worst moment took 3.3 to 4.2 ms, and a bound that the suite's own workers can miss
-    // says nothing. A reader that had gone wrong would be many times over both.
-    expect(sum / moments.length, `a moment took ${(sum / moments.length).toFixed(2)} ms on average`).toBeLessThan(3)
-    expect(worst, `the worst of 48 moments took ${worst.toFixed(2)} ms`).toBeLessThan(6)
+    const reader = readRun(run, graph)
+    const entries = run.spans.length + run.items.length
+    const moments = Array.from({ length: 48 }, (_, n) => (run.ended * (n + 1)) / 49)
+    const before = indexesMade()
+    const index = readsIn(() => waitingAt(run, graph, reader, 0))
+    const each = moments.map((time) => readsIn(() => waitingAt(run, graph, reader, time)))
+    const [sum, worst] = [each.reduce((all, one) => all + one, 0), Math.max(...each)]
+    expect(indexesMade() - before, 'indexes made for one record asked at 49 moments').toBe(1)
+    // Measured: 5.7 reads an entry for the index; a moment reads 0.7 of the record on average and 1.3 at the
+    // worst of the 48. A reader that makes its index again, or walks the record once more, is over each bound.
+    expect(index / entries, `the index read the ${entries} entries of the record ${index} times`).toBeLessThanOrEqual(8)
+    expect(sum / moments.length / entries, `a moment read ${(sum / moments.length).toFixed(0)} entries of ${entries} on average`).toBeLessThanOrEqual(1)
+    expect(worst / entries, `the worst of 48 moments read ${worst} entries of ${entries}`).toBeLessThanOrEqual(2)
   })
 })
 

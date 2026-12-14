@@ -3,7 +3,7 @@ import { CLASSIC_THEME } from '../../art/registry'
 import { scenariosOf } from '../../model/factory'
 import type { ArchDocument, FactoryRun, Scenario, ScenarioChange, StationId } from '../../model/types'
 import { loadSample } from '../../samples/index'
-import { quickestAndLast } from '../../testing/time'
+import { countingList } from '../../testing/countingList'
 import { readFactory, readRun, shiftsOf, simulate, usesOf, workersAt } from '../engine'
 import type { FactoryGraph, RunReader, SimulateOptions } from '../engine'
 import { askKeepsPlace, askLetsGo, heldByTimer, machineStarts, neverComes, twoFullInARow, waitForMachine, waitForParts, waitingPlace, waitInLine } from '../engine/testcases'
@@ -1311,42 +1311,39 @@ describe('a rule and a burst as the bottleneck of a run whose time was up (T6.1)
 
 /**
  * "The bottleneck and its findings · a load's record is ready, after the verdict, in idle time · 5 ms; 30 ms for
- * a week's run" (T9.5, the table of 5.5). What is timed is the rule and the five findings of a record that
- * nothing was asked of yet but what has rows of its own: the reader's index (25 ms once a record, the reader's
- * row) and the eight findings (the verdict's row). The quickest of several goes, each on a record of its own, as
- * the other rows of 5.5 are held: what the rule keeps by the record object is not speed.
+ * a week's run" (T9.5, the table of 5.5), held by counts: the reads of the spans and the items of a record by
+ * the rule and its five findings, for each entry of the record. The record was asked nothing yet but what has
+ * rows of its own: the reader's index (the reader's row) and the eight findings (the verdict's row).
  */
 describe('its row of 5.5: the bottleneck and its findings in 5 ms, 30 ms for a week\'s run', () => {
-  function quickest(sample: string, name: string): { ms: number; spans: number; five: number } {
+  /** The rule and its five findings on a record that counts the reads of its spans and of its items: the reads, the entries of the record, and how many findings the rule added. */
+  function readsOf(sample: string, name: string): { reads: number; entries: number; five: number } {
     const { doc, told } = shipped(sample, name)
     const graph = readFactory(doc)
     const run = simulate(graph, told, { part: 'load' })
     const reader = readRun(run, graph)
     const said = verdict(run, graph, reader, null)
-    const unread = Array.from({ length: 9 }, () => {
-      const fresh: FactoryRun = { ...run }
-      // Rows of their own: the reader's index for this record, and the eight findings.
-      waitingAt(fresh, graph, reader, fresh.ended)
-      return { fresh, eight: findingsOf(fresh, graph, reader).length }
-    })
-    const { ms, last: five } = quickestAndLast(unread.length, (go) => {
-      const { fresh, eight } = unread[go]
-      const c = constraintOf(fresh, graph, reader, said)
-      return findingsOf(fresh, graph, reader, { constraint: c }).length - eight
-    })
-    return { ms, spans: run.spans.length, five }
+    let reads = 0
+    const fresh: FactoryRun = { ...run, spans: countingList(run.spans, () => reads++), items: countingList(run.items, () => reads++) }
+    // Rows of their own: the reader's index for this record, and the eight findings.
+    waitingAt(fresh, graph, reader, fresh.ended)
+    const eight = findingsOf(fresh, graph, reader).length
+    reads = 0
+    const c = constraintOf(fresh, graph, reader, said)
+    const five = findingsOf(fresh, graph, reader, { constraint: c }).length - eight
+    return { reads, entries: run.spans.length + run.items.length, five }
   }
 
-  it('a week\'s run: the busy week of "Review becomes the bottleneck"', () => {
-    const week = quickest('review-bottleneck', 'One pull request in a busy week')
-    console.info(`the bottleneck and its ${week.five} findings on the busy week (${week.spans} spans): ${week.ms.toFixed(2)} ms of 30 ms`)
+  it('a week\'s run, the busy week of "Review becomes the bottleneck": at most four reads for each entry of the record', () => {
+    const week = readsOf('review-bottleneck', 'One pull request in a busy week')
     expect(week.five).toBe(4)
-    expect(week.ms, `the rule and its findings took ${week.ms.toFixed(2)} ms on a week's run`).toBeLessThan(30)
+    // Measured: 3.7 reads an entry. One more pass over the spans of the record is over the bound.
+    expect(week.reads / week.entries, `the rule and its findings read the ${week.entries} entries of a week's run ${week.reads} times`).toBeLessThanOrEqual(4)
   })
 
-  it('a working day of the same example', () => {
-    const day = quickest('review-bottleneck', 'A working day')
-    console.info(`the bottleneck and its ${day.five} findings on a working day (${day.spans} spans): ${day.ms.toFixed(2)} ms of 5 ms`)
-    expect(day.ms, `the rule and its findings took ${day.ms.toFixed(2)} ms on a working day`).toBeLessThan(5)
+  it('a working day of the same example: at most three reads for each entry of the record', () => {
+    const day = readsOf('review-bottleneck', 'A working day')
+    // Measured: 2.4 reads an entry.
+    expect(day.reads / day.entries, `the rule and its findings read the ${day.entries} entries of a working day ${day.reads} times`).toBeLessThanOrEqual(3)
   })
 })

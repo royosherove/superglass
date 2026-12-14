@@ -4,7 +4,7 @@ import { CLASSIC_THEME } from '../../art/registry'
 import { BUILT_IN_SCENARIOS, scenariosOf } from '../../model/factory'
 import type { ArchDocument, FactoryRun, Scenario } from '../../model/types'
 import { loadSample } from '../../samples/index'
-import { quickestOf } from '../../testing/time'
+import { countingList } from '../../testing/countingList'
 import { fixesFor } from '../advice'
 import { openCost, readFactory, readRun, simulate, startSimulation } from '../engine'
 import type { CaseSummary, SimulateOptions } from '../engine'
@@ -1832,43 +1832,40 @@ describe('a fork inside a loop: a copy the fork makes begins no lap of its own',
 
 describe('the budget of 5.5: 2 ms for a day\'s run, 20 ms for a week\'s', () => {
   /**
-   * The quickest of several goes, in milliseconds: a shared machine is held to what it can do, not to its worst
-   * moment. Each go reads the record afresh, with a reader of its own whose list of work is made before the
-   * clock starts (`cases()` has a row of its own in 5.5): nothing an earlier go remembered counts as speed.
+   * How often the findings read an entry of a record, its spans and its items: the same figure on every machine.
+   * The record is read afresh, with a reader of its own whose list of work is made before the count starts
+   * (`cases()` has a row of its own in 5.5): `asked` says what is asked of the findings.
    */
-  function quickest(run: FactoryRun, graph: ReturnType<typeof readFactory>, goes = 15): number {
-    // A record of its own each go: the list is remembered by the run, and what is remembered is not speed.
-    const unread = Array.from({ length: goes }, () => {
-      const fresh: FactoryRun = { ...run }
-      const reader = readRun(fresh, graph)
-      reader.cases()
-      return { fresh, reader }
-    })
-    return quickestOf(unread.length, (go) => findingsOf(unread[go].fresh, graph, unread[go].reader))
+  function readsOf(run: FactoryRun, graph: ReturnType<typeof readFactory>, asked?: { caseId: number }): { reads: number; entries: number } {
+    let reads = 0
+    const fresh: FactoryRun = { ...run, spans: countingList(run.spans, () => reads++), items: countingList(run.items, () => reads++) }
+    const reader = readRun(fresh, graph)
+    reader.cases()
+    reads = 0
+    findingsOf(fresh, graph, reader, asked)
+    return { reads, entries: run.spans.length + run.items.length }
   }
 
-  it('holds on "a busy line", where a tenth of the work goes round and the spans are passed over', () => {
-    const measured: string[] = []
-    for (const [told, budget, name] of [
-      [day, 2, 'a day'],
-      [week, 20, 'a week'],
+  it('holds on "a busy line", where a tenth of the work goes round and the spans are passed over: at most one and a half reads for each entry of a day\'s record and of a week\'s', () => {
+    for (const [told, name] of [
+      [day, 'a day'],
+      [week, 'a week'],
     ] as const) {
       const { run, graph, cases, list } = read(busyFactory(), told)
       expect(of(list, 'wentRound')).toHaveLength(1)
-      const took = quickest(run, graph)
-      measured.push(`${name} (${run.spans.length} spans, ${cases.length} pieces of work) ${took.toFixed(2)} ms of ${budget} ms`)
-      expect(took, `${run.spans.length} spans of ${cases.length} pieces of work took ${took.toFixed(2)} ms`).toBeLessThan(budget)
+      // Measured: 1.35 reads an entry, of a day and of a week alike. One more pass over the spans is over the bound.
+      const { reads, entries } = readsOf(run, graph)
+      expect(reads / entries, `${name}: ${reads} reads of ${entries} entries, of ${cases.length} pieces of work`).toBeLessThanOrEqual(1.5)
     }
-    console.info(`findingsOf on "a busy line", the quickest of 15 on a fresh reader: ${measured.join('; ')}`)
   })
 
-  it('holds for one piece of work of a week\'s run', () => {
-    const { run, graph, reader, cases } = read(busyFactory(), week)
+  it('holds for one piece of work of a week\'s run: it reads under a twentieth of the record', () => {
+    const { run, graph, cases } = read(busyFactory(), week)
     const round = cases.find((one) => one.laps > 0) ?? cases[0]
-    // With the reader the view has for the run: opening a piece of work is the trace's row of 5.5, not this one.
-    const took = quickestOf(9, () => findingsOf(run, graph, reader, { caseId: round.case }))
-    console.info(`findingsOf for one piece of work of ${cases.length} in a week of "a busy line": ${took.toFixed(3)} ms of 2 ms`)
-    expect(took, `one piece of work of ${cases.length} took ${took.toFixed(2)} ms`).toBeLessThan(2)
+    // Measured: 954 reads of 76,762 entries. With the reader the view has for the run: opening a piece of work
+    // is the trace's row of 5.5, not this one.
+    const { reads, entries } = readsOf(run, graph, { caseId: round.case })
+    expect(reads, `one piece of work of ${cases.length}: ${reads} reads of ${entries} entries`).toBeLessThan(entries / 20)
   })
 })
 

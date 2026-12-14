@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FactoryRun, RunSpan } from '../../model/types'
-import { quickestOf } from '../../testing/time'
+import { countingList } from '../../testing/countingList'
 import { readFactory } from '../engine/graph'
 import { spanName } from '../engine/names'
 import { readRun } from '../engine/reader'
@@ -10,7 +10,7 @@ import type { CaseSpec } from '../engine/testcases'
 import { casesOf, DAY, factory, factoryDoc, HOUR, scenario } from '../engine/testkit'
 import type { ConnectorSpec, ShapeSpec } from '../engine/testkit'
 import type { FactoryGraph, RunReader, SimulateOptions } from '../engine/types'
-import { findRow, GONE_TITLE, listRows, opensAtFirst, placeOf, rowAt, rowAtPlace, rowIdOf, traceOf, workRowId } from './trace'
+import { findRow, GONE_TITLE, listRows, markParts, opensAtFirst, placeOf, rowAt, rowAtPlace, rowIdOf, traceOf, workRowId } from './trace'
 import type { Trace, TraceRow } from './trace'
 
 /**
@@ -1035,25 +1035,38 @@ describe('V5 in a loop: a piece of work that splits on every round', () => {
     expect(faults(made, 0, true)).toEqual([])
   })
 
-  it('linear in the spans: four times the rounds take about four times as long, joined or not', () => {
-    // The small case is a few milliseconds: the least of a dozen runs keeps a busy machine out of the ratio.
-    const best = (made: Made, runs: number): number => quickestOf(runs, () => made.trace())
-    const said: string[] = []
-    for (const [name, loop] of [
-      ['joined', joined],
-      ['apart', apart],
-    ] as const) {
-      const small = loop(5_000)
-      const large = loop(20_000)
-      const [few, many] = [best(small, 12), best(large, 8)]
-      said.push(`${name}: ${small.run.spans.length} spans ${few.toFixed(0)} ms, ${large.run.spans.length} spans ${many.toFixed(0)} ms`)
-      // A pass over the rows for every split took 12 times as long for four times the rounds, and more with every doubling.
-      // Linear is about four; the bound is ten so that a slow or busy machine does not trip it.
-      expect(many / few).toBeLessThan(10)
-      expect(many).toBeLessThan(1500)
+  it('linear in the spans: each row of a piece of work that splits on every round is read once at the most, 5,000 rounds or 20,000, joined or not', () => {
+    // A pass over the rows for every split read the rows of 20,000 rounds two hundred million times. The rows
+    // that the marking is handed count their reads: the same figure on every machine.
+    type Marks = Parameters<typeof markParts>[2]
+    const rowsOf = (stations: string, rounds: number): TraceRow[] => Array.from({ length: rounds * stations.length }, (_, at) => ({ station: stations[at % stations.length], start: at, end: at + 1 }) as TraceRow)
+    /** The rows of one piece of work that goes round so often, in the order of the record, with the mark of each round's split. */
+    const loops = {
+      // a, x, j, b: the work is part 1 of 2 at x and at j, where the parts join.
+      joined: (rounds: number) => ({ rows: rowsOf('axjb', rounds), marks: Array.from({ length: rounds }, (_, round): Marks[number] => ({ part: [1, 2], from: round * 4 + 1, join: { station: 'j', time: round * 4 + 3 } })), marked: rounds * 2 }),
+      // a, x: the copy ends elsewhere, so from its first split on the work is part 1 of 2 of its latest split.
+      apart: (rounds: number) => ({ rows: rowsOf('ax', rounds), marks: Array.from({ length: rounds }, (_, round): Marks[number] => ({ part: [1, 2], from: round * 2 + 1, join: null })), marked: rounds * 2 - 1 }),
     }
-    console.log(`a split on every round of a loop, 5,000 and 20,000 rounds: ${said.join('; ')}`)
-  }, 120_000)
+    for (const [name, loop] of Object.entries(loops)) {
+      for (const rounds of [5_000, 20_000]) {
+        const { rows, marks, marked } = loop(rounds)
+        let reads = 0
+        const counting = new Proxy(rows, {
+          get(target, key, receiver) {
+            if (typeof key === 'string' && Number.isInteger(Number(key))) reads++
+            return Reflect.get(target, key, receiver)
+          },
+        })
+        markParts(
+          counting,
+          rows.map((_, at) => at),
+          marks,
+        )
+        expect(rows.filter((row) => row.part !== undefined), `${name}, ${rounds} rounds: the rows that say a part`).toHaveLength(marked)
+        expect(reads, `${name}, ${rounds} rounds: the reads of ${rows.length} rows`).toBeLessThanOrEqual(rows.length)
+      }
+    }
+  })
 })
 
 describe('V9 at a join: the order the parts reach it changes with a number, their places do not', () => {
@@ -1287,27 +1300,35 @@ describe('on real runs of the engine’s cases', () => {
     expect(rowAtShape(trace, 'model')).toMatchObject({ step: 's4', parent: rowAtShape(trace, 'gateway').id })
   })
 
-  it('case 9, a working week of the busy line: every trace holds, and one takes well under 2 ms', () => {
+  it('case 9, a working week of the busy line: every trace holds, and the traces read their own pieces of work at most one and a half times an entry and the record of the week less often than it has items', () => {
     const graph = graphOf(busyLine())
     const made = madeOf(graph, simulate(graph, scenario({ load: 'stream', clock: { lasts: 5 * DAY } })))
     const cases = casesOf(made.run)
     // How many a week sends is the engine's to say (14.2): several hundred, and every sixteenth is checked.
     expect(cases.length).toBeGreaterThan(500)
     expect(check(made, 16)).toBe(Math.ceil(cases.length / 16))
-    // Speed (5.5): every one of the week's traces, three times over; the best round counts.
-    let slowest = 0
-    let rows = 0
-    const best =
-      quickestOf(3, (round) => {
-        rows = 0
-        for (const item of cases) {
-          const one = performance.now()
-          rows += traceOf(made.run, graph, made.reader, item.id).rows.size
-          if (round > 0) slowest = Math.max(slowest, performance.now() - one)
+    // What a trace costs (5.5), by counts: the record of the week, and what the reader hands of one piece of
+    // work, count the reads of their entries. The same figures on every machine.
+    const read = { ofTheWeek: 0, ofItsOwn: 0, handed: 0 }
+    const week: FactoryRun = { ...made.run, spans: countingList(made.run.spans, () => read.ofTheWeek++), items: countingList(made.run.items, () => read.ofTheWeek++) }
+    const reader = new Proxy(made.reader, {
+      get(target, key) {
+        const held: unknown = Reflect.get(target, key, target)
+        if (key !== 'caseOf') return typeof held === 'function' ? held.bind(target) : held
+        return (id: number) => {
+          const record = target.caseOf(id)
+          read.handed += record.spans.length + record.items.length
+          return { spans: countingList(record.spans, () => read.ofItsOwn++), items: countingList(record.items, () => read.ofItsOwn++) }
         }
-      }) / cases.length
-    console.log(`busyLine, a working week: ${made.run.spans.length} spans, ${cases.length} pieces of work, ${rows} rows; one trace takes ${best.toFixed(3)} ms on average, ${slowest.toFixed(2)} ms at the slowest`)
-    expect(best).toBeLessThan(2)
+      },
+    })
+    let rows = 0
+    for (const item of cases) rows += traceOf(week, graph, reader, item.id).rows.size
+    expect(rows).toBeGreaterThan(cases.length)
+    // Measured: 1.2 reads for each entry that the reader hands, and 0.85 for each item of the week over all its
+    // traces. A trace that passes its spans once more, or walks the week, is over a bound.
+    expect(read.ofItsOwn / read.handed, `${read.ofItsOwn} reads of the ${read.handed} entries that the reader handed`).toBeLessThanOrEqual(1.5)
+    expect(read.ofTheWeek, `the reads of the week's record, of ${made.run.items.length} items`).toBeLessThan(made.run.items.length)
   })
 
   it('case 6, a day of mail: dropped at the filter, answered after an approval, a computer in use', () => {
