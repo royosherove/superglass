@@ -224,7 +224,11 @@ for (const [ui, query] of UIS) {
       await expect.poll(() => tabs(page)).toEqual([`${typed}*`])
       await expect.poll(async () => ((await (await request.get(`/api/diagrams/${id}`)).json()) as { document: { name: string } }).document.name).toBe(typed)
       expect(await linkedTo(page)).toBe(id)
-      expect(await listed(request)).toEqual(files)
+      // The cases beside this one make and remove diagrams of their own in the same workspace: what this rename
+      // could have made is a new file that carries this case's own tag.
+      const after = await listed(request)
+      expect(after).toContain(id)
+      expect(after.filter((each) => !files.includes(each) && each.toLowerCase().includes(tag))).toEqual([])
     } finally {
       await request.delete(`/api/diagrams/${id}`).catch(() => null)
     }

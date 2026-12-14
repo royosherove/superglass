@@ -354,8 +354,10 @@ test('no news, no card and nothing in the console: no server, a server that know
 test('a command that the page does not write itself is no card, and nothing of the answer is drawn: markup behind the command, a second command behind it, another package, a version that holds markup', async ({ page }) => {
   // Four loads of the page.
   test.slow()
-  const good = lineFor('0.4.0')
-  const answers = [newer('0.4.0', `${good} <b>now</b> <img src=x onerror=alert(1)>`), newer('0.4.0', `${good} && more-of-a-stranger`), newer('0.4.0', good.replace(NPM_PACKAGE, `${NPM_PACKAGE}-of-a-stranger`)), newer('<b>0.4.0</b>')]
+  // A version that no release has: the app's own version stands in the top bar, and the page may say that one.
+  const told = '97.96.95'
+  const good = lineFor(told)
+  const answers = [newer(told, `${good} <b>now</b> <img src=x onerror=alert(1)>`), newer(told, `${good} && more-of-a-stranger`), newer(told, good.replace(NPM_PACKAGE, `${NPM_PACKAGE}-of-a-stranger`)), newer(`<b>${told}</b>`)]
   const server = await standIn(page, answers[0])
   const errors = await openApp(page)
   for (const [at, update] of answers.entries()) {
@@ -365,7 +367,7 @@ test('a command that the page does not write itself is no card, and nothing of t
     }
     await answered(page, server, at + 1)
     await expect(card(page)).toHaveCount(0)
-    expect(await page.evaluate(() => document.body.innerHTML.includes('0.4.0'))).toBe(false)
+    expect(await page.evaluate((version) => document.body.innerHTML.includes(version), told)).toBe(false)
     expect(await page.evaluate(() => document.body.innerHTML.includes('stranger'))).toBe(false)
   }
   expect(errors).toEqual([])
