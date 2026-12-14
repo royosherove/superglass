@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A zone's title no longer has a dark band behind it when it is drawn small: the edge round its letters is now the
+  colour of the zone's floor, on the stage and in pictures.
 - On a plain diagram (Basic), rest the pointer on a shape and its card appears in the nearest corner, as in AI
   factory: the name of its kind, one sentence about it and a small map of the shapes it connects to. Press a
   neighbour in the map to go there.

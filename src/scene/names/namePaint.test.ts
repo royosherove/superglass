@@ -270,3 +270,16 @@ describe('the hairline as it is seen through its plate (the second check: 56 % o
     expect(line.fill).toBe('rebeccapurple')
   })
 })
+
+describe('a name whose place changes what it is read against, as the title of a zone', () => {
+  it('is painted anew for the other colour, and not twice for the same', () => {
+    const { plate, words, rims } = notingPlate()
+    const title: NameWords = { ...name('corner'), rim: '#153e45', align: 'left' }
+    paintName(plate, title)
+    paintName(plate, title)
+    expect(words).toEqual(['Batch'])
+    paintName(plate, { ...title, rim: GROUND })
+    expect(words).toEqual(['Batch', 'Batch'])
+    expect(rims).toEqual([1, 1])
+  })
+})

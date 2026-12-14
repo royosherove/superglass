@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Box } from '../factory/plateLayout'
 import { setTextBoxes, textBoxes } from '../factory/stageText'
-import { layOutNames } from './nameRules'
-import type { NameAsk, NameLayout, NameStage } from './nameRules'
+import { mix } from '../../model/colors'
+import { layOutNames, readAgainst } from './nameRules'
+import type { NameAsk, NameLayout, NamePlace, NameStage } from './nameRules'
 import drawing from './ShapeNames.tsx?raw'
 
 /*
@@ -88,5 +89,37 @@ describe('the drawing hands the book every name the layout has put, each step re
 
   it('every name in hand goes to the book as the first layout ends', () => {
     expect(drawing).toMatch(/\n    for \(const put of state\.layout\.names\.values\(\)\) if \(put\.hand\) boxes\.push\(put\.box\)\n    setTextBoxes\('hand', boxes\)\n/)
+  })
+})
+
+describe('what the rim of a zone’s title is coloured as', () => {
+  const GROUND = '#0f2440'
+  const FLOOR = '#153e45'
+
+  it('is the floor of its zone at the two places that lie in the zone, and the ground at the two outside it', () => {
+    const title = { rim: GROUND, floor: FLOOR }
+    expect(readAgainst(title, 'corner')).toBe(FLOOR)
+    expect(readAgainst(title, 'north-east')).toBe(FLOOR)
+    expect(readAgainst(title, 'above')).toBe(GROUND)
+    expect(readAgainst(title, 'south-west')).toBe(GROUND)
+    expect(readAgainst(title, null)).toBe(GROUND)
+  })
+
+  it('a name with no floor of its own is read against what it was made with, wherever it stands', () => {
+    const places: NamePlace[] = ['face', 'under', 'over', 'right', 'left', 'by-sign', 'corner', 'north-east']
+    for (const place of places) expect(readAgainst({ rim: GROUND, floor: null }, place)).toBe(GROUND)
+  })
+
+  it('the drawing makes a floor for a zone and for no other shape: the ground washed with the zone’s fill at the zone’s opacity', () => {
+    expect(drawing.match(/\n      floor: node\.kind === 'zone' \? mix\(background, node\.style\.fill, node\.style\.opacity\) : null,\n/g)).toHaveLength(1)
+    // A zone that is an outline alone has the ground for its floor.
+    expect(mix(GROUND, '#8a94a6', 0)).toBe(GROUND)
+  })
+
+  it('the drawing makes the words of a name with it, and paints a name anew in the very drawing in which its place changes it', () => {
+    expect(drawing).toMatch(/\n        rim: readAgainst\(entry, entry\.shown\.put \? entry\.shown\.put\.place : entry\.place\),\n/)
+    expect(drawing).toMatch(/\n      const rim = readAgainst\(named, next\.put\.place\)\n      if \(named\.words && \(tie !== named\.tie \|\| lines !== named\.words\.lines \|\| rim !== named\.words\.rim\)\) \{\n/)
+    expect(drawing).toMatch(/\n        named\.words = \{ \.\.\.named\.words, lines, rim, linkFrom: linkFrom\(named, lines\) \}\n/)
+    expect(drawing.match(/readAgainst\(/g)).toHaveLength(2)
   })
 })

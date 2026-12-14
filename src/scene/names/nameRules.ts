@@ -1225,6 +1225,14 @@ export function nameTie(put: Pick<NamePut, 'place' | 'out'>, outlined = false): 
   return put.place === 'over' ? 'down' : put.place === 'right' ? 'left' : put.place === 'left' ? 'right' : null
 }
 
+/**
+ * The colour a name is read against where it stands, which its rim is painted in. The title of a zone lies on
+ * the floor of its zone at two of its places and outside the zone, on the ground, at the other two.
+ */
+export function readAgainst(name: { rim: string; floor: string | null }, place: NamePlace | null): string {
+  return name.floor !== null && (place === 'corner' || place === 'north-east') ? name.floor : name.rim
+}
+
 /** How long that hairline is from the name's box: across the air to its shape and a little into it. */
 export const NAME_TIE_LENGTH = NAME_CLEAR + NAME_TIE_INTO
 

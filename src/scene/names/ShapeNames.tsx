@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial, Vector3 } from 'three'
 import type { Camera, Group, Material, Object3D, WebGLRenderer } from 'three'
 import { connectorLook, playbackIsAnimating, stagePicture, stageTies, stationLook, stepShapes } from '../../factory'
-import { resolveTextColor } from '../../model/colors'
+import { mix, resolveTextColor } from '../../model/colors'
 import { nodeLabelPlacement } from '../../model/defaults'
 import { resolveNodeFactory } from '../../model/factory'
 import { nodeStandingHeight, rotateLocal } from '../../model/geometry'
@@ -48,7 +48,7 @@ import { linkSaid, nameBlocks } from './nameLink'
 import { loadNameFonts, measureName, NAME_BLEED, paintName, plateOffset } from './namePaint'
 import type { NameWords } from './namePaint'
 import { roomBeforeMark, titleLines } from './titleMark'
-import { atRest, awaitsSize, cameraTaken, captureIsClip, choiceSeen, forcedNames, isSmall, layOutNames, lineWidth, lingers, NAME_GONE, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NO_STAGE, nameDrawOrder, nameFades, nameGround, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, restsAsOpened, seenAcross, sizeWaited, stageRemembered, stepClock, stepName, whoseLine } from './nameRules'
+import { atRest, awaitsSize, cameraTaken, captureIsClip, choiceSeen, forcedNames, isSmall, layOutNames, lineWidth, lingers, NAME_GONE, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NO_STAGE, nameDrawOrder, nameFades, nameGround, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, readAgainst, restsAsOpened, seenAcross, sizeWaited, stageRemembered, stepClock, stepName, whoseLine } from './nameRules'
 import type { ChoiceKept, NameAsk, NameClock, NameLayout, NamePlace, NameRank, NameShown, NameSign, NameSpot, NameStage, NameTie, Pt } from './nameRules'
 import { notesStoodOn, textAndNoteBoxes } from './textsAndNotes'
 import { drawnBaseY } from './travelling'
@@ -123,6 +123,8 @@ interface Named {
   italic: boolean
   ink: string
   rim: string
+  /** The floor of its zone, for the title of a zone: what it is read against where it stands in its zone. */
+  floor: string | null
   ends: boolean
   zone: boolean
   degree: number
@@ -375,6 +377,7 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
       ink: resolveTextColor(node, background),
       // What the words are read against: the shape's fill for a name that belongs on its face, else the diagram's ground.
       rim: lies === 'face' ? node.style.fill : background,
+      floor: node.kind === 'zone' ? mix(background, node.style.fill, node.style.opacity) : null,
       ends: endsWork(doc, node, starts),
       zone: node.kind === 'zone',
       degree: degree.get(node.id) ?? 0,
@@ -1286,9 +1289,11 @@ function Names() {
       const tie = nameTie(next.put, next.put.hand && state.outlined.has(named.id))
       // And its words as this drawing has them, on one line or on two.
       const lines = linesOf(named, next.put.twoLines === true)
-      if (named.words && (tie !== named.tie || lines !== named.words.lines)) {
+      // And the colour its rim is painted in, which follows where it stands.
+      const rim = readAgainst(named, next.put.place)
+      if (named.words && (tie !== named.tie || lines !== named.words.lines || rim !== named.words.rim)) {
         named.tie = tie
-        named.words = { ...named.words, lines, linkFrom: linkFrom(named, lines) }
+        named.words = { ...named.words, lines, rim, linkFrom: linkFrom(named, lines) }
         paintName(plate, { ...named.words, tie })
       }
       // From where the shape's middle is seen to the middle of the plate's top (y up): the box is on whole pixels.
@@ -1402,7 +1407,7 @@ function Names() {
         bold: entry.bold,
         italic: entry.italic,
         ink: entry.ink,
-        rim: entry.rim,
+        rim: readAgainst(entry, entry.shown.put ? entry.shown.put.place : entry.place),
         align: entry.lies === 'corner' ? 'left' : 'center',
         resolution,
       }

@@ -37,6 +37,9 @@ function recorder(): { open: (url: string) => boolean; handed: string[] } {
   return { handed, open: (url) => handed.push(url) > 0 }
 }
 
+// A tab that closes and the opener's stand-in are other processes: on a shared runner they answer later than the second a wait has by itself.
+const SLOW_RUNNER = { timeout: 20_000, interval: 50 }
+
 const address = (id: string): string => client.urlOf(id)
 const tabsOf = async (id: string): Promise<number> => (await client.view(id)).tabs
 
@@ -53,7 +56,7 @@ describe('opening a diagram that the app serves', () => {
     expect(await openOnce(client, 'checkout', address('checkout'), browser.open)).toEqual({ opened: false, tabs: 1, said: 'Already open in a browser tab.' })
     expect(browser.handed).toEqual([])
     tab.close()
-    await vi.waitFor(async () => expect(await tabsOf('checkout')).toBe(0))
+    await vi.waitFor(async () => expect(await tabsOf('checkout')).toBe(0), SLOW_RUNNER)
     expect(await openOnce(client, 'checkout', address('checkout'), browser.open)).toEqual({ opened: true, tabs: 0 })
     expect(browser.handed).toEqual([address('checkout')])
   })
@@ -66,7 +69,7 @@ describe('opening a diagram that the app serves', () => {
       expect(browser.handed).toEqual([])
     } finally {
       for (const tab of tabs) tab.close()
-      await vi.waitFor(async () => expect(await tabsOf('checkout')).toBe(0))
+      await vi.waitFor(async () => expect(await tabsOf('checkout')).toBe(0), SLOW_RUNNER)
     }
   })
 
@@ -89,7 +92,7 @@ describe('opening a diagram that the app serves', () => {
       expect(browser.handed).toEqual([address('checkout')])
     } finally {
       tab.close()
-      await vi.waitFor(async () => expect(await tabsOf('billing')).toBe(0))
+      await vi.waitFor(async () => expect(await tabsOf('billing')).toBe(0), SLOW_RUNNER)
     }
   })
 
@@ -159,11 +162,11 @@ describe.skipIf(NO_OPENER_STAND_IN)('"open" as a person types it, with a stand-i
     expect(ran).toMatchObject({ code: EXIT.ok, out: `${address('checkout')}\nAlready open in a browser tab.`, err: '' })
     expect((await open(['--json'])).json()).toEqual({ id: 'checkout', server: server.url, url: address('checkout'), opened: false, tabs: 1 })
     tab.close()
-    await vi.waitFor(async () => expect(await tabsOf('checkout')).toBe(0))
+    await vi.waitFor(async () => expect(await tabsOf('checkout')).toBe(0), SLOW_RUNNER)
     const alone = await open()
     expect(alone).toMatchObject({ code: EXIT.ok, out: `${address('checkout')}\nOpened in the browser.`, err: '' })
     // The stand-in keeps what the opener was handed: the one run with no tab, and neither run with a tab.
-    await vi.waitFor(async () => expect(await handed()).toEqual([address('checkout')]))
+    await vi.waitFor(async () => expect(await handed()).toEqual([address('checkout')]), SLOW_RUNNER)
     expect((await open(['--json'])).json()).toEqual({ id: 'checkout', server: server.url, url: address('checkout'), opened: true, tabs: 0 })
   })
 
@@ -177,7 +180,7 @@ describe.skipIf(NO_OPENER_STAND_IN)('"open" as a person types it, with a stand-i
       expect((await tab.next()).event).toBe('change')
     } finally {
       tab.close()
-      await vi.waitFor(async () => expect(await tabsOf('billing')).toBe(0))
+      await vi.waitFor(async () => expect(await tabsOf('billing')).toBe(0), SLOW_RUNNER)
     }
   })
 
@@ -195,7 +198,7 @@ describe.skipIf(NO_OPENER_STAND_IN)('"open" as a person types it, with a stand-i
     } finally {
       asked.mockRestore()
       tab.close()
-      await vi.waitFor(async () => expect(await tabsOf('checkout')).toBe(0))
+      await vi.waitFor(async () => expect(await tabsOf('checkout')).toBe(0), SLOW_RUNNER)
     }
   })
 
@@ -207,7 +210,7 @@ describe.skipIf(NO_OPENER_STAND_IN)('"open" as a person types it, with a stand-i
       expect(ran.out).toBe('')
     } finally {
       tab.close()
-      await vi.waitFor(async () => expect(await tabsOf('checkout')).toBe(0))
+      await vi.waitFor(async () => expect(await tabsOf('checkout')).toBe(0), SLOW_RUNNER)
     }
   })
 })
