@@ -10,8 +10,8 @@ import { fileNameParts } from '../../src/model/fileEnds'
 import { cutTo } from '../../src/model/line'
 import { cleanText, documentAnswered, LIMITS, serializeDocument } from '../../src/model/validate'
 import { NAME, TECH } from '../../src/name.mjs'
-import { factoryDrawing } from '../../src/api/openFactory'
-import { FACTORY_FILE, FACTORY_WITH_NO_NAME, factoryHolds, factorySummed, filesRefusedSaid, folderNamed, folderSaid, linesLeftSaid, notListedSaid, NOTHING_MADE, notWhole, readFactory, refusedSaid, staysSaid, tooLargeSaid, unreadable, USAGE, warningsSaid, withoutUnread, wordDrawn } from '../../src/openFactory'
+import { drawnKeepingItsFolder, factoryDrawing, notKept } from '../../src/api/openFactory'
+import { FACTORY_FILE, FACTORY_WITH_NO_NAME, factoryHolds, factorySummed, filesRefusedSaid, folderNamed, folderSaid, keptSaid, linesLeftSaid, looksSecret, looksSecretSaid, notListedSaid, NOTHING_MADE, notWhole, readFactory, refusedSaid, staysSaid, tooLargeSaid, unreadable, USAGE, warningsSaid, withoutUnread, wordDrawn } from '../../src/openFactory'
 import type { Factory, FactoryTree } from '../../src/openFactory'
 import { specAnswer, specChecked, specSaid } from '../../src/openFactory/schema'
 import type { SpecChecked } from '../../src/openFactory/schema'
@@ -125,6 +125,9 @@ function readFactoryFolderOf(ctx: Context, args: Parsed, written: string): Folde
   const read = readFactoryFolder(folder, { leaveOut })
   if (typeof read === 'string') throw new CliError(notListedSaid(read, named), read === 'missing' ? EXIT.notFound : EXIT.refused)
   if ('refused' in read.tree) throw new CliError(refusedSaid(read.tree, named), EXIT.refused)
+  // A drawing keeps the files of its folder, and a drawing is sent to other people: a folder with a file that looks like it holds a secret is not read.
+  const secret = looksSecret(read.files)
+  if (secret !== null) throw new CliError(looksSecretSaid(secret), EXIT.refused)
   const factory = readFactory(read.files)
   if ('refused' in factory) throw new CliError(filesRefusedSaid(factory), EXIT.refused)
   // A file that could not be read is left: the answer is of the others, and the exit code says where it is not of every file that the spec names.
@@ -218,6 +221,9 @@ Examples
     const id = text(args, 'id')
     const source = text(args, 'from-ops')
     const ops = drawing?.ops ?? (source === undefined ? undefined : await readSource(ctx.io, source).then((read) => readOps(read.text, read.label)))
+    // A factory folder is drawn here, so that the drawing keeps the files that were read: each door below is handed the whole drawing.
+    const kept = folder === undefined || drawing === undefined ? undefined : drawnKeepingItsFolder(cutTo(cleanText(name, 'name'), LIMITS.name), drawing, folder.factory)
+    const document = kept === undefined ? undefined : (JSON.parse(serializeDocument(kept.doc, { compact: true })) as unknown)
 
     let made: Made
     if (file !== undefined) {
@@ -230,7 +236,7 @@ Examples
       refuseSecondFile(path.dirname(target), target, 'new')
       // Even with no operations, so that the first layer has the id operations promise (l1). The name is held as a
       // workspace holds one, cleaned and cut as a file's reader would: the file keeps what is read from it.
-      const built = createFromOps(cutTo(cleanText(name, 'name'), LIMITS.name), ops ?? [])
+      const built = kept ?? createFromOps(cutTo(cleanText(name, 'name'), LIMITS.name), ops ?? [])
       await writeDiagramFile(target, built.doc)
       const said = shown(target, ctx.io.cwd)
       made = {
@@ -244,24 +250,24 @@ Examples
     } else {
       const where = await resolveWhere(ctx.globals, ctx.io)
       if (where.kind === 'server') {
-        const created = await where.client.create({ name, id, ops })
+        const created = await where.client.create(document === undefined ? { name, id, ops } : { name, id, document })
         made = {
           json: { id: created.id, server: where.client.url, name: created.name, revision: created.revision, url: created.url, ...(created.tabsTold === undefined ? {} : { tabsTold: created.tabsTold }) },
           where: `"${created.id}" on ${where.client.url}`,
           summary: created.summary,
-          results: created.results,
-          warnings: created.warnings,
+          results: kept?.results ?? created.results,
+          warnings: [...(kept?.warnings ?? []), ...created.warnings],
           hint: afterMaking(created),
         }
       } else {
-        const created = await where.workspace.create({ name, id, ops }, 'cli')
+        const created = await where.workspace.create(document === undefined ? { name, id, ops } : { name, id, document }, 'cli')
         const target = diagramFile(where.workspace.dir, created.id)
         made = {
           json: { id: created.id, file: target, name: created.document.name, revision: null },
           where: `"${created.id}" in ${where.workspace.dir}`,
           summary: summarize(created.document),
-          results: created.results,
-          warnings: created.warnings,
+          results: kept?.results ?? created.results,
+          warnings: [...(kept?.warnings ?? []), ...created.warnings],
           hint: `No server is running: start one with "${commandName()} serve --background" to open it in the app.`,
         }
       }
@@ -269,9 +275,12 @@ Examples
     const said = [`Created ${made.where} (${counts(made.summary)})`, made.hint]
     const json = { ...made.json, results: made.results ?? [], warnings: made.warnings, summary: made.summary }
     if (folder === undefined || drawing === undefined) return { json, text: said.join('\n'), warnings: made.warnings }
+    // A file that was read and whose name no drawing keeps is said, never left out unsaid.
+    const unkept = notKept(folder.factory)
+    const keptFiles = folder.factory.files.length - unkept.length
     return {
-      json: { ...folder.json, made: true, ...json, stays: drawing.stays, linesLeft: drawing.linesLeft },
-      text: folderSaid(folder.tree, folder.factory, [...said, ...linesLeftSaid(drawing.linesLeft), ...staysSaid(drawing.stays)]),
+      json: { ...folder.json, made: true, ...json, stays: drawing.stays, linesLeft: drawing.linesLeft, kept: keptFiles, notKept: unkept },
+      text: folderSaid(folder.tree, folder.factory, [...said, ...linesLeftSaid(drawing.linesLeft), ...staysSaid(drawing.stays), keptSaid(keptFiles, unkept.length)]),
       // The answer of --json has every warning; of a stranger's folder only the first few are printed.
       warnings: warningsSaid(made.warnings),
     }

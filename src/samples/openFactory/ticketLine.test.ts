@@ -58,10 +58,13 @@ describe('the examples of a factory folder', () => {
     })
   }
 
+  /** What a drawing's file is read with wherever it is opened: which paths a kept file of a factory folder may have, and the bounds. It reads no folder. */
+  const KEPT_PATH_RULE = ['src/openFactory/keptPath.ts', 'src/openFactory/limits.ts', 'src/openFactory/tree.ts']
+
   it(`loads nothing of the reader of a factory folder with the examples: no operations, no reader, no YAML (${EXAMPLES.map(({ folder }) => folder).join(', ')})`, () => {
     expect([...loadedWith(`${HERE}/ticketLine.ts`).others.keys()].sort()).toEqual(EXAMPLES.map(({ file }) => `${HERE}/${file}`).sort())
     for (const from of [`${HERE}/ticketLine.ts`, 'src/samples/index.ts']) {
-      expect(loadedWith(from).files.filter((file) => /^src\/(openFactory|yaml)\/|^src\/api\/ops\.ts$|^(cli|server|mcp)\//.test(file))).toEqual([])
+      expect(loadedWith(from).files.filter((file) => /^src\/(openFactory|yaml)\/|^src\/api\/ops\.ts$|^(cli|server|mcp)\//.test(file) && !KEPT_PATH_RULE.includes(file))).toEqual([])
     }
   })
 })

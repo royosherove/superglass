@@ -9,6 +9,7 @@ import { FACTORY_DRAWING_LIMITS, FACTORY_FOLDER_LIMITS } from './limits'
 import type { FactoryDrawingLimits, FactoryFolderLimits } from './limits'
 import { blueprintCounts, isForeman } from './model'
 import type { BlueprintCounts, Factory, FileRefused } from './model'
+import type { LooksSecret } from './secrets'
 import { FACTORY_FILE, factoryHolds, notWhole, placeOf } from './tree'
 import type { Because, FactoryHolds, FactoryTree, LeftGroup, Missed, MissedWhy, NotListed, Place, TreeRefused } from './tree'
 
@@ -335,6 +336,35 @@ function becauseSaid(because: Because | undefined): string {
 
 /** Why nothing of a factory folder is read: its factory.yaml cannot be, said with the line where there is one. */
 export const filesRefusedSaid = (refused: FileRefused): string => `${unreadableSaid({ path: refused.file, line: lineOf(refused), reason: whyUnread(refused) })} Nothing was read.`
+
+/** Why nothing of a factory folder is read: one of its files looks like it holds a secret. The file and the line are named, never the value, and then the way on. */
+export function looksSecretSaid({ file, line, looks }: LooksSecret): string {
+  const named = nameSaid(file)
+  const leaveOut = `the file out: --leave-out ${named}`
+  const wayOn = line === null ? `Leave ${leaveOut}` : file === FACTORY_FILE ? 'Take the value out.' : `Take the value out, or leave ${leaveOut}`
+  return `${named}${line === null ? ' looks like' : `, line ${line} looks like it holds`} ${looks}. A factory folder holds names of secrets, never a secret. Nothing was read. ${wayOn}`
+}
+
+/**
+ * The answer's line of a drawing that was made: how many files of the folder it keeps and who gets them with
+ * it; then how many it does not keep, where a file that was read has a name that no drawing keeps.
+ */
+export function keptSaid(files: number, notKept = 0): string {
+  const kept = files === 1 ? 'Kept in the drawing: 1 file, as it was read. Whoever gets this drawing gets that file.' : `Kept in the drawing: ${formatCount(files)} files, as they were read. Whoever gets this drawing gets those files.`
+  return notKept === 0 ? kept : `${kept} Not kept: ${counted(notKept, 'file')} whose name holds a backslash, a colon or a mark that is not seen.`
+}
+
+/** What a drawing keeps of the factory folder that it was made from, for the dry run of writing the folder again. */
+export const KEPT_FOLDER = {
+  /** The option that asks for it. */
+  what: 'open-factory',
+  said: (name: string | undefined, files: number): string =>
+    `The factory folder of ${name === undefined ? 'a factory with no name' : show(name)}: ${files === 1 ? '1 file, as it was read.' : `${formatCount(files)} files, all as they were read.`}`,
+  none: (command: string): string => `This drawing holds no factory folder. Draw one with: ${command} new --from-open-factory <folder>`,
+  dryRunOnly: '--what open-factory lists the files that a drawing keeps and writes nothing: add --dry-run.',
+  dryRunAlone: '--dry-run goes with --what open-factory.',
+  nothingElse: (option: string): string => `${option} does not go with --what open-factory --dry-run: nothing is written.`,
+} as const
 
 /** Why a listing is not looked at. `folder`: the folder as a sentence names it. */
 export function refusedSaid(refused: TreeRefused, folder: string, limits: FactoryFolderLimits = FACTORY_FOLDER_LIMITS): string {

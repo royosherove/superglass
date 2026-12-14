@@ -145,6 +145,36 @@ for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build'
   })
 }
 
+const CLOUD = 'From one server to two regions'
+/** What the window says of each later phase, in the order the arrow brings them. */
+const GROWS = [
+  { phase: 'Balanced', place: '2 of 3', brings: 'Balanced: 8 new, 3 taken away' },
+  { phase: 'Two regions', place: '3 of 3', brings: 'Two regions: 16 new, 1 taken away' },
+] as const
+
+for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build')) {
+  test(`in the ${ui} UI “From one server to two regions”, opened by its card under “Cloud”, stands in the flat view, in the view “Phases” on “One server”, 1 of 3: the window says what the phase brings, whole; two presses on the arrow bring “Two regions”, 3 of 3`, async ({ page }) => {
+    const errors = await openApp(page, query)
+    await viewAtRest(page)
+    await openExample(page, CLOUD, 'Cloud')
+    expect(await place(page)).toMatchObject({ drawing: CLOUD, appMode: 'factory', factoryView: 'phases', inHand: 'One server' })
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().viewMode)).toBe('2d')
+    const opened = says.replace(OPENED, `Opened ${CLOUD} on “One server”, phase 1 of 3`)
+    await expect(onScreen(page, opened)).toBeVisible()
+    expect(await cut(page, opened), 'the message stands whole').toBe(0)
+    expect(await windowSays(page)).toEqual({ phase: 'One server', place: '1 of 3', brings: 'One server: 8 shapes and 2 connectors', cut: 0 })
+
+    const next = win(page).getByRole('button', { name: 'Next phase', exact: true })
+    for (const grown of GROWS) {
+      await next.click()
+      await expect(win(page).locator('[role="radio"][aria-checked="true"]')).toHaveText(grown.phase)
+      await viewAtRest(page)
+      expect(await windowSays(page)).toEqual({ ...grown, cut: 0 })
+    }
+    expect(errors).toEqual([])
+  })
+}
+
 const STATION = 'One station, filled two ways'
 /** What the one station shows on "Design", by name: a gate, two stations and three slots, and no product. */
 const DESIGN = ['Build', 'Code sandbox', 'Coding agent', 'Model service', 'Spec gate', 'Verify']

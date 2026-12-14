@@ -1,0 +1,79 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { drawnKeepingItsFolder, factoryDrawing, notKept } from '../api/openFactory'
+import { parseDocument, serializeDocument } from '../model/validate'
+import { factoryOf, READABLE } from '../testing/factoryFolders'
+import { asOpened, openedFiles } from '../testing/keptFolders'
+import { FACTORY_FOLDER_LIMITS } from './limits'
+import type { OpenedFile } from './model'
+import { readFactory } from './read'
+import { looksSecret } from './secrets'
+import { placeOf } from './tree'
+import { factoryOfDrawing } from './undraw'
+import { writeFactory } from './write'
+
+/**
+ * A factory folder that is drawn, saved as a file, read again and handed out is the folder that was read, byte
+ * for byte. Held for every made-up folder, and for every folder under the path that the variable
+ * OPEN_FACTORY_EXAMPLES names: folders of somebody else, which are read here and never run or copied.
+ */
+
+/** The files that come back from the drawing of these files, or why the folder is not drawn. */
+function roundTrip(name: string, files: readonly OpenedFile[]): OpenedFile[] | string {
+  const secret = looksSecret(files)
+  if (secret !== null) return `${secret.file}${secret.line === null ? '' : `, line ${secret.line}`} looks like it holds ${secret.looks}`
+  const factory = readFactory(files)
+  if ('refused' in factory) return `${factory.file} is not read (${factory.refused})`
+  if (factory.unread.length > 0) return `${factory.unread.length} files are not read, the first ${factory.unread[0].file} (${factory.unread[0].refused})`
+  if (notKept(factory).length > 0) return 'a file has a name that no drawing keeps'
+  const drawing = factoryDrawing(factory)
+  if ('tooLarge' in drawing) return `it needs ${drawing.shapes} shapes and ${drawing.lines} lines`
+  const saved = serializeDocument(drawnKeepingItsFolder(name, drawing, factory).doc)
+  const read = parseDocument(saved)
+  expect(read.warnings.filter((warning) => warning.includes('factoryFolder'))).toEqual([])
+  const again = factoryOfDrawing(read.doc)
+  if (again === null || 'refused' in again) throw new Error(`the kept files of ${name} are not read again`)
+  return writeFactory(again)
+}
+
+describe('a factory folder comes back from its drawing byte for byte', () => {
+  it.each(READABLE)('the made-up folder "%s"', (name) => {
+    const files = factoryOf(openedFiles(name)).files
+    const back = roundTrip(name, files)
+    expect(typeof back).toBe('object')
+    expect(asOpened(back as OpenedFile[])).toEqual(asOpened(files))
+  })
+
+  /** The files of a folder on this disk that the spec names, within the bounds of a folder, factory.yaml first: plain files alone, and no link is followed. */
+  function filesUnder(folder: string, at = ''): OpenedFile[] {
+    const found = readdirSync(path.join(folder, at), { withFileTypes: true })
+      .sort((a, b) => (a.name < b.name ? -1 : 1))
+      .flatMap((entry): OpenedFile[] => {
+        const here = at === '' ? entry.name : `${at}/${entry.name}`
+        if (entry.isDirectory()) return entry.name.startsWith('.') ? [] : filesUnder(folder, here)
+        return entry.isFile() && placeOf(here) !== null ? [{ path: here, bytes: readFileSync(path.join(folder, here)) }] : []
+      })
+    return at === '' ? [...found.filter((file) => file.path === 'factory.yaml'), ...found.filter((file) => file.path !== 'factory.yaml')] : found
+  }
+
+  const examples = process.env.OPEN_FACTORY_EXAMPLES ?? ''
+
+  it.skipIf(examples === '')('every folder under the path that OPEN_FACTORY_EXAMPLES names (skipped: the variable names no path)', () => {
+    const folders = readdirSync(examples, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith('.')).map((entry) => entry.name).sort()
+    const notDrawn: string[] = []
+    let back = 0
+    for (const name of folders) {
+      const files = filesUnder(path.join(examples, name))
+      const within = files.length <= FACTORY_FOLDER_LIMITS.files && files.every((file) => file.bytes.length <= FACTORY_FOLDER_LIMITS.fileBytes)
+      const came = !files.some((file) => file.path === 'factory.yaml') ? 'it has no factory.yaml' : within ? roundTrip(name, files) : 'it is past the bounds of a folder'
+      if (typeof came === 'string') notDrawn.push(`${name}: ${came}`)
+      else {
+        expect(asOpened(came), name).toEqual(asOpened(files))
+        back += 1
+      }
+    }
+    // A folder that the command does not draw is not held here; where none of the folders is drawn, the row says why each is not.
+    expect(back, notDrawn.join('; ')).toBeGreaterThan(0)
+  })
+})

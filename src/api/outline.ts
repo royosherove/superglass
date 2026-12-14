@@ -6,6 +6,7 @@ import { groupWordByShape } from '../model/group'
 import { homeLoopsOf } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { sheetMark } from '../model/layerSheet'
+import { keptFilesOf } from '../model/factoryFolder'
 import { phasesOf } from '../model/phases'
 import type { Phased } from '../model/phases'
 import { startViewOf } from '../model/startView'
@@ -276,6 +277,8 @@ export function describeDocument(doc: ArchDocument): string {
     `Settings: shape theme ${shapeThemeOf(flat)}, background ${flat.settings.background}, grid ${number(flat.settings.gridSize)}, layer spacing ${number(flat.settings.layerSpacing)}`,
     // At the head: whoever reads the outline cut at a bound loses what stands last.
     phases.length > 0 ? `Phases: ${phases.map((phase) => `${phase.id} ${quotedWhole(phase.name)}`).join(', ')}` : `Phases: none. ${ADD_A_PHASE}`,
+    // The files that the drawing keeps from a factory folder are somebody else's words: counted, never shown.
+    ...(keptFilesOf(flat).length > 0 ? [`Keeps a factory folder: ${plural(keptFilesOf(flat).length, 'file')}, not shown here.`] : []),
     // Whoever comes later learns of the mark here: the findings about running the drawing rest (src/factory/picture.ts).
     ...(notMeantToRun(flat) ? [MARKED_LINE] : []),
     '',

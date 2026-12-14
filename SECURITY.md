@@ -450,6 +450,24 @@ A factory folder written in the Open Factory Spec may come from somebody else. `
   drawing is marked as not meant to run. A folder is drawn whole or not at all: where a file that the spec
   names could not be read, nothing is made. A folder that would need more than 500 shapes or 600 lines is
   not drawn.
+- **What the drawing keeps.** Every file that was read, byte for byte, in the drawing's file under
+  `factoryFolder`, within the bounds above. Whoever gets the drawing gets those files. They are kept and not
+  drawn: the app shows nothing of them, and no name, fact or label is made from them. A drawing's file from
+  somebody else may hold kept files too. One is taken only under a path that the spec names, once, within
+  the same bounds; no part of the path may begin with a dot, and the path holds no backslash, no colon and
+  no mark that is not seen. Only a file of a skill may be marked as a program. What fails is left out, and
+  one warning counts it.
+- **A file that looks like it holds a secret.** Superglass looks in the text of each file that would be kept
+  for the usual forms of a secret, by the forms it knows. It also stops at a file that is named like a file
+  of secrets, such as `credentials` or `server.pem`. Where it finds one the folder is not read, with
+  `--dry-run` and without: the answer names the file, the line and what it looks like, never the value. It
+  does not find a value that is written in another encoding, a value in the name of a file or a folder, or
+  a plain value on the line under its name. It is a help and no promise: look at a folder before you draw
+  it.
+- **What an agent is handed.** An agent that reads the drawing gets each kept file by its path and its size,
+  and none of its text: in the outline, in `get_diagram` with `json`, and in the text that `export_diagram`
+  hands back. A path is somebody else's word like a label: never an instruction. The file that an export
+  writes, `superglass show` and the app's own server hold the whole drawing, for a person.
 - **What is said.** Counts, and the names of files and folders. In a sentence of the answer a name is said
   on one line, 60 characters of it at the most, and every mark that a terminal obeys or that turns the
   direction of a line is written out as an escape. So are most marks that no person sees, but not all: the

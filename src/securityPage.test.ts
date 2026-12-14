@@ -319,6 +319,14 @@ describe('what SECURITY.md says of a factory folder from somebody else', () => {
   it.each(['No other file is opened.', 'No link is followed', 'Nothing in the folder is run or fetched, and nothing is written into it.', 'No prompt, rubric, condition of a transition, input, output, description, setup command or text of a skill is drawn', 'Every id in the drawing is made by Superglass, never from a word of a file.', 'A folder is drawn whole or not at all', 'A value that holds a line break is left out', 'a block after `>-` that YAML reads as one line is drawn as that line', 'The answer counts them by their kind where Superglass looks for each', 'it is not a count of everything that stays. No other value of a file is drawn either, and none of those is counted.', "is made from the diagram's name as for every new diagram", "A factory's name is never taken as the path of a file."])('says what the look never does: "%s"', (said) => {
     expect(part).toContain(said)
   })
+
+  // The check for a secret is a help: each page says what it looks at and what it does not find, and promises no more.
+  it.each(['../SECURITY.md', '../docs/open-factory.md'])('%s says what the check for a secret looks at, what it does not find, and that it is a help', (path) => {
+    const page = pageAt(path).replace(/\s+/g, ' ')
+    expect(page).toContain('for the usual forms of a secret, by the forms it knows.')
+    expect(page).toContain('It does not find a value that is written in another encoding, a value in the name of a file or a folder, or a plain value on the line under its name.')
+    expect(page).toContain('It is a help and no promise: look at a folder before you draw it.')
+  })
 })
 
 describe("what SECURITY.md says of a diagram's file in the workspace", () => {

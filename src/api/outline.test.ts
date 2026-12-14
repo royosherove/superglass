@@ -1,3 +1,5 @@
+import { keepFolder } from '../model/factoryFolder'
+import { drawingKeeping, EMPTY_FILE, MIXED_FILES } from '../testing/keptFolders'
 import { describe, expect, it } from 'vitest'
 import { CONCEPTS, createDocument, KINDS } from '../model/defaults'
 import { group, groupWordByShape, ungroup } from '../model/group'
@@ -78,6 +80,17 @@ describe('describeDocument', () => {
     ])
     // Nothing is said under a shape of the main diagram: no connector leads to it from outside.
     expect(lines.filter((line) => line.includes('outside by')).every((line) => line.startsWith('      l'))).toBe(true)
+  })
+
+  it('says in one line at its head that a drawing keeps the files of a factory folder, and nothing else of them', () => {
+    const doc = drawingKeeping()
+    const lines = describeDocument(doc).split('\n')
+    expect(lines[4]).toBe(`Keeps a factory folder: ${MIXED_FILES.length} files, not shown here.`)
+    expect(lines.filter((line) => /factory folder|stages\/|skills\/|worker\.md|SKILL/.test(line))).toEqual([lines[4]])
+    doc.factoryFolder = keepFolder([EMPTY_FILE])
+    expect(describeDocument(doc).split('\n')[4]).toBe('Keeps a factory folder: 1 file, not shown here.')
+    delete doc.factoryFolder
+    expect(describeDocument(doc)).not.toContain('factory folder')
   })
 
   it('describes an empty diagram', () => {

@@ -15,6 +15,7 @@ import type { Movie } from './movie'
 import type { ShapeParts } from '../solid/parts'
 import type { DocFile } from '../files/table'
 import type { Cover } from './cover'
+import type { FactoryFolder } from './factoryFolder'
 import type { DecisionTable } from './decisions'
 import type { LoopLogic } from './loopLogic'
 import type { Today } from './today'
@@ -511,6 +512,8 @@ export interface ArchDocument extends DiagramContent {
   decisions?: DecisionTable
   /** What a person typed for the design document's first page (model/cover.ts). Absent while nothing was typed. */
   cover?: Cover
+  /** The files of the factory folder that the drawing was made from, as they were read (model/factoryFolder.ts). Absent where it was made from none. */
+  factoryFolder?: FactoryFolder
 }
 
 /** Deep-partial style patches accepted by update actions. */

@@ -82,7 +82,7 @@ describe('the tabs of the examples, by their rule', () => {
 describe('the tabs of the examples, as they are today', () => {
   const tabs = exampleTabs()
 
-  it('are “Start here” with the first example of each kind that is marked for it and the blank diagram, then AI factories, Factory specs, Loop engineering, Architecture, C4, Data, Security, Process and Operations', () => {
+  it('are “Start here” with the first example of each kind that is marked for it and the blank diagram, then AI factories, Factory specs, Loop engineering, Architecture, C4, Cloud, Data, Security, Process and Operations', () => {
     expect(tabs.map((tab) => [tab.name, tab.cards.map((card) => card.id)])).toEqual([
       ['Start here', ['agent-platform-2027', 'layered-system', 'event-pipeline', 'workflow-3d', 'release-in-steps', BLANK]],
       [
@@ -106,6 +106,7 @@ describe('the tabs of the examples, as they are today', () => {
       ['Loop engineering', ['five-loops', 'inner-loop', 'failed-run', 'review-by-risk', 'from-production']],
       ['Architecture', ['layered-system']],
       ['C4', ['c4-three-levels', 'c4-deployment', 'c4-in-layers']],
+      ['Cloud', ['one-server-to-two-regions']],
       ['Data', ['event-pipeline', 'when-an-event-fails']],
       ['Security', ['threats-and-fixes', 'threats-in-layers']],
       ['Process', ['workflow-3d', 'dev-workflow', 'whiteboard-workflow']],

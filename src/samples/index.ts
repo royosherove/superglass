@@ -10,6 +10,7 @@ import { agentcoreOnAws } from './aws/agentcoreOnAws'
 import { c4Deployment } from './bikeShare/c4Deployment'
 import { c4InLayers } from './bikeShare/c4InLayers'
 import { c4Model } from './bikeShare/c4Model'
+import { oneServerToTwoRegions } from './bikeShare/cloud'
 import { releaseInSteps } from './bikeShare/release'
 import { threatsAndFixes, threatsInLayers } from './bikeShare/threats'
 import { eventPipeline, whenAnEventFails } from './eventPipeline'
@@ -339,6 +340,15 @@ const REGISTRY: Sample[] = [
     // Three sheets one over the other say little in the flat view: it opens in 3D, on its saved view of the whole.
     opens: { mode: '3d', view: 'Overview' },
     build: c4InLayers,
+  },
+  {
+    id: 'one-server-to-two-regions',
+    name: 'From one server to two regions',
+    description: "A bike share's booking site in the cloud grows in three phases: one server, then a load balancer and two servers, then a second region.",
+    category: 'cloud',
+    // One sheet of zones inside zones, whose servers come by phase: every name can be read in the flat view, so it opens there.
+    opens: { mode: '2d' },
+    build: oneServerToTwoRegions,
   },
   {
     id: 'five-loops',

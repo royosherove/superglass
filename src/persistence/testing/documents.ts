@@ -299,7 +299,7 @@ export type SavedDocument = Omit<ArchDocument, 'openDiagramId' | 'trail'>
  * that is the delicate case, a document from a build with more themes than this one. Both shapes carry artwork
  * of their own as well, so they stay artwork shapes whichever themes exist.
  */
-export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions' | 'cover'>> & Required<Pick<SavedDocument, 'phases'>> = {
+export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions' | 'cover' | 'factoryFolder'>> & Required<Pick<SavedDocument, 'phases'>> = {
   format: 'superglass',
   version: 1,
   id: 'd_full',
@@ -906,7 +906,7 @@ export function problems(doc: ArchDocument): string[] {
   }
 
   // Nothing but "diagrams" is optional at the top: a parsed document never says which diagram is open.
-  if (!plain(doc, 'document', ['format', 'version', 'id', 'name', 'layers', 'groundLayerId', 'nodes', 'edges', 'settings', 'views'], ['loops', 'diagrams', 'factory', 'explanations', 'files', 'phases', 'decisions', 'cover'])) {
+  if (!plain(doc, 'document', ['format', 'version', 'id', 'name', 'layers', 'groundLayerId', 'nodes', 'edges', 'settings', 'views'], ['loops', 'diagrams', 'factory', 'explanations', 'files', 'phases', 'decisions', 'cover', 'factoryFolder'])) {
     return found
   }
   check(doc.format === DOCUMENT_FORMAT, 'format')
@@ -1531,6 +1531,14 @@ export function problems(doc: ArchDocument): string[] {
     for (const [field, most] of Object.entries(COVER_LIMITS)) {
       const words = doc.cover[field]
       if (field in doc.cover) check(typeof words === 'string' && words.trim() !== '' && words.length <= most, `cover ${field}`)
+    }
+  }
+  // The kept files of a factory folder: its fixed line, and each file a path with its bytes in one form.
+  if ('factoryFolder' in doc && plain(doc.factoryFolder, 'factoryFolder', ['about', 'files'])) {
+    const files: unknown[] = Array.isArray(doc.factoryFolder.files) ? doc.factoryFolder.files : []
+    check(files.length > 0 && files.length <= 400, 'kept file count')
+    for (const file of files) {
+      if (plain(file, 'kept file', ['path'], ['program', 'text', 'base64'])) check(typeof file.path === 'string' && 'text' in file !== 'base64' in file, `kept file ${String(file.path).slice(0, 40)}`)
     }
   }
   // Each explanation: blocks of the four known kinds, and shown by a shape or a connector of some diagram.

@@ -160,7 +160,7 @@ function handsPassword(line: string): boolean {
 }
 
 /** What in the lines seems a secret, by the first line that holds one. */
-function firstInText(lines: readonly string[]): Found | null {
+function firstInText(lines: readonly string[], valueUnderName: boolean): Found | null {
   let named: { at: number; looks: string } | null = null
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
@@ -169,7 +169,7 @@ function firstInText(lines: readonly string[]): Found | null {
     const looks =
       mark ??
       (on?.plain ? `${on.looks} set to a plain value` : undefined) ??
-      (named !== null && i - named.at <= VALUE_WITHIN && setsPlainValue(line) ? `${named.looks} set to a plain value under its name` : undefined) ??
+      (valueUnderName && named !== null && i - named.at <= VALUE_WITHIN && setsPlainValue(line) ? `${named.looks} set to a plain value under its name` : undefined) ??
       (handsPassword(line) ? 'a password handed to a command' : undefined)
     if (looks !== undefined) return { line: i + 1, looks }
     if (on) named = { at: i, looks: on.looks }
@@ -183,9 +183,10 @@ const isStateLine = (line: string): boolean => line.trimStart().startsWith('"ter
 /**
  * What in `text` seems a secret, by the first line that holds one; else that it is a Terraform state by its
  * form; else what the name says; else null. No more of the text is read than an agent is handed, and no more of
- * the name than a name may be.
+ * the name than a name may be. `valueUnderName`: whether a plain value under a secret's name on a line above
+ * counts; a caller whose files list the names of secrets above other values asks without it.
  */
-export function seemsSecret(name: string, text: string): Seems | null {
+export function seemsSecret(name: string, text: string, valueUnderName = true): Seems | null {
   const lines = text.slice(0, HANDED_MOST).split('\n')
   const called = name.slice(0, NAME_MOST)
   const state = lines.findIndex(isStateLine)
@@ -194,7 +195,7 @@ export function seemsSecret(name: string, text: string): Seems | null {
     const known = NAMES.find((one) => one.name.test(called))
     return known ? { line: null, looks: known.looks } : null
   }
-  const found = firstInText(lines) ?? byForm ?? byName()
+  const found = firstInText(lines, valueUnderName) ?? byForm ?? byName()
   if (found === null) return null
   const keyFile = found.line === 1 && found.looks === PRIVATE_KEY
   return { ...found, mayBeSent: !(keyFile || byForm !== null || STATE_NAME.test(called)) }

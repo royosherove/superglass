@@ -30,6 +30,7 @@ import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
 import { phasesOf } from '../src/model/phases'
 import type { LoopLogic } from '../src/model/loopLogic'
 import type { ArchDocument, NodeItem } from '../src/model/types'
+import { withoutKeptText, writtenWithKeptFiles } from '../src/model/factoryFolder'
 import { documentAnswered } from '../src/model/validate'
 import { catalogue, FACTORY_LENS_IDS, FACTORY_PARTS, FACTORY_VIEW_IDS, isTooLongToSearch, listKinds, LONGEST_SEARCH, MAX_OPS, OP_NAMES, PICTURE_SIZE, pictureNames, SEARCH_TOO_LONG } from '../src/api'
 import type { UiAction, UiFactoryLens } from '../src/api'
@@ -531,7 +532,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         'Read a diagram. Returns a compact text outline by default: the phases of the drawing, each by its id and name (a drawing with none says there how to add one), then the layers from the top down, each shape with its id, label, [concept, kind] and position, the connectors that leave it, and on a shape or a connector that is not there in every phase the id of the phase it comes in with or is gone from, then the diagrams inside shapes, then its scenarios with their numbered steps, then its decisions with their tags. Every id in the outline can be used in an operation; a phase\'s is also what run_scenario takes as "phase". Read the outline before changing a diagram you did not just make. Ask for "json" only when you need the whole document: it is large, and its "phases" is the list of the phases, empty on a drawing with none. Where the diagram holds look properties that this version does not know and keeps, a last line names the first 50 of them and counts the rest.',
       inputSchema: z.strictObject({
         id: diagramId,
-        format: z.enum(['outline', 'json']).optional().describe(`"outline" (default): the diagram as text. "json": the full ${NAME.display} document.`),
+        format: z.enum(['outline', 'json']).optional().describe(`"outline" (default): the diagram as text. "json": the full ${NAME.display} document; a file that it keeps from a factory folder is named by its path and size, without its text.`),
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -543,7 +544,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           const kept = keptSaid(fetched)
           // The key "phases" is there on every drawing, an empty list on one with none: whoever reads the JSON sees where phases stand.
           // The connectors say their sides as a file does (documentAnswered), so an answer written down as it came is a file of now.
-          return say(`${showId(fetched.id)} at revision ${fetched.revision}, as ${NAME.withArticle} document:`, JSON.stringify({ ...documentAnswered(fetched.document), phases: phasesOf(fetched.document) }), ...(kept === undefined ? [] : [kept]))
+          return say(`${showId(fetched.id)} at revision ${fetched.revision}, as ${NAME.withArticle} document:`, JSON.stringify({ ...withoutKeptText(documentAnswered(fetched.document)), phases: phasesOf(fetched.document) }), ...(kept === undefined ? [] : [kept]))
         }
         const read = await client.outline(name)
         return say(withKept(`${read.outline}\n(id ${showId(read.id)}, revision ${read.revision})`, read))
@@ -1453,7 +1454,9 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         const target = own === undefined ? await writeOutput(where, file.bytes) : await writeAnew(own, where, file.bytes)
         const summary = `Wrote ${pathSaid(target)} (${format}, ${sizeOf(file.bytes.byteLength)}, rendered ${file.renderer === 'browser' ? 'by the app in headless Chromium' : 'in Node'}).`
         const isText = format === 'svg' || format === 'json' || format === 'md'
-        const text = isText && file.bytes.byteLength <= INLINE_TEXT_LIMIT ? Buffer.from(file.bytes).toString('utf8') : undefined
+        const written = isText && file.bytes.byteLength <= INLINE_TEXT_LIMIT ? Buffer.from(file.bytes).toString('utf8') : undefined
+        // The file of a drawing that keeps the files of a factory folder holds what they say: the answer names where it was written and hands none of it back.
+        const text = format === 'json' && written !== undefined && writtenWithKeptFiles(written) ? undefined : written
         // An export of a run: where "part" was left out of a marked drawing the lead was taken, and the answer says why.
         const ofRun = (what !== undefined && what !== 'diagram' && what !== 'factory' && what !== 'story' && what !== 'document') || exportOptions?.scenario !== undefined
         // A document's text holds a person's paragraphs: where it is handed back, the answer says first whose words they are.

@@ -9,6 +9,16 @@ import { HARMLESS, WITH_A_SECRET } from './testing/madeFiles'
 import type { MadeFile } from './testing/madeFiles'
 import { seemsSecretSays } from './words'
 
+describe('a value under the name of a secret on a line above', () => {
+  const NAMES_ABOVE_LABELS = 'secrets:\n  - JUDGE_API_TOKEN\nlabels:\n  - value: pass\n'
+
+  it('counts, unless the caller asks without it', () => {
+    expect(seemsSecret('scorer.md', NAMES_ABOVE_LABELS)).toMatchObject({ line: 4, looks: 'a token set to a plain value under its name' })
+    expect(seemsSecret('scorer.md', NAMES_ABOVE_LABELS, false)).toBeNull()
+    expect(seemsSecret('scorer.md', 'token: hunter2', false)).toMatchObject({ line: 1 })
+  })
+})
+
 /** The second line of a text of two lines. */
 const second = (line: string) => seemsSecret('a.yml', `name: x\n${line}`)
 

@@ -6,7 +6,12 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { showLines } from '../src/api/fields'
 import { slugify, startServer } from '../server'
-import { FACTORY_LIMITS, LIMITS } from '../src/model/validate'
+import { factoryDrawing } from '../src/api/openFactory'
+import { createFromOps } from '../src/api/ops'
+import { HANDED_MOST } from '../src/fromFile/bounds'
+import { bytesOfKept, keptFilesOf } from '../src/model/factoryFolder'
+import { FACTORY_LIMITS, LIMITS, parseDocument, serializeDocument } from '../src/model/validate'
+import { factoryOf, fixtureFiles } from '../src/testing/factoryFolders'
 import { FACTORY_DRAWING_LIMITS, FACTORY_FOLDER_LIMITS, SPEC_FINDINGS_LIMITS } from '../src/openFactory'
 import { EXIT } from './errors'
 import { commandName } from './host/installed'
@@ -88,6 +93,67 @@ const everyFile = async (folder: string): Promise<string[]> => (await readdir(fo
 
 afterAll(async () => {
   for (const folder of folders) await rm(folder, { recursive: true, force: true })
+})
+
+describe('superglass new --from-open-factory <folder>: a file that looks like it holds a secret', () => {
+  /** A made-up access key: no key of anybody. */
+  const KEY = `${'AKIA'}${'ABCDEFGHIJKLMNOP'}`
+  const LINE = 'A line of a prompt that says nothing.\n'
+  const LAST = `key: ${KEY}`
+  /** A worker's prompt as large as a file may be, with the key on its last line. */
+  const lines = Math.floor((FACTORY_FOLDER_LIMITS.fileBytes - LAST.length) / LINE.length)
+  const PROMPT = `${LINE.repeat(lines)}${' '.repeat(FACTORY_FOLDER_LIMITS.fileBytes - LAST.length - lines * LINE.length)}${LAST}`
+
+  it('reads nothing of a folder with a key on the last line of its largest file, with --dry-run and without: it names the file and the line, never the value', async () => {
+    expect(PROMPT).toHaveLength(FACTORY_FOLDER_LIMITS.fileBytes)
+    const folder = await folderOf({ 'factory.yaml': 'name: mill', 'workers/coder/worker.md': PROMPT })
+    const workspace = await emptyFolder()
+    const sentence = `workers/coder/worker.md, line ${lines + 1} looks like it holds an access key. A factory folder holds names of secrets, never a secret. Nothing was read. Take the value out, or leave the file out: --leave-out workers/coder/worker.md`
+    for (const more of [['--dry-run'], ['--dir', workspace], ['--file', path.join(workspace, 'mill.superglass.json')]]) {
+      expect(await said(['new', '--from-open-factory', folder, ...more])).toEqual({ exit: EXIT.refused, out: '', err: `superglass: ${sentence}` })
+    }
+    expect(JSON.parse((await said(['new', '--json', '--from-open-factory', folder, '--dry-run'])).err)).toEqual({ error: sentence, exit: EXIT.refused })
+    expect(await everyFile(workspace)).toEqual([])
+  })
+
+  it('reads nothing of a folder with a key in a file of one long line with no line end: it names the file and the line, never the value', async () => {
+    // The key begins ten letters before the screen has read as much as it reads at a time.
+    const oneLine = `${'x'.repeat(HANDED_MOST - 11)} ${KEY} ${'y'.repeat(10_000)}`
+    const folder = await folderOf({ 'factory.yaml': 'name: mill', 'skills/deploy/SKILL.md': 'Ask first.', 'skills/deploy/one-line.json': oneLine })
+    const workspace = await emptyFolder()
+    const sentence = 'skills/deploy/one-line.json, line 1 looks like it holds an access key. A factory folder holds names of secrets, never a secret. Nothing was read. Take the value out, or leave the file out: --leave-out skills/deploy/one-line.json'
+    for (const more of [['--dry-run'], ['--dir', workspace]]) {
+      const answer = await said(['new', '--from-open-factory', folder, ...more])
+      expect(answer).toEqual({ exit: EXIT.refused, out: '', err: `superglass: ${sentence}` })
+      expect(answer.err).not.toContain(KEY)
+    }
+    expect(EXIT.refused).toBe(4)
+    expect(await everyFile(workspace)).toEqual([])
+  })
+
+  it('reads the folder where that file is left out', async () => {
+    const folder = await folderOf({ 'factory.yaml': `name: mill\ntoken: ${KEY}` })
+    expect((await said(['new', '--from-open-factory', folder, '--dry-run'])).err).toBe('superglass: factory.yaml, line 2 looks like it holds an access key. A factory folder holds names of secrets, never a secret. Nothing was read. Take the value out.')
+    const other = await folderOf({ 'factory.yaml': 'name: mill', 'skills/deploy/SKILL.md': `Use ${KEY}.`, 'skills/deploy/notes.md': 'Ask first.' })
+    expect((await said(['new', '--from-open-factory', other, '--dry-run'])).exit).toBe(EXIT.refused)
+    const left = await said(['new', '--from-open-factory', other, '--dry-run', '--leave-out', 'skills/deploy/SKILL.md'])
+    expect(left.err).toBe('')
+    expect(left.out).toContain('A factory folder: 2 files read')
+  })
+
+  it('reads a scorer whose names of secrets stand above its labels, and a skill named aws-credentials', async () => {
+    const scorer = '---\nsecrets:\n  - JUDGE_API_TOKEN\nlabels:\n  - value: pass\n  - value: fail\n---\nSay pass or fail.\n'
+    const folder = await folderOf({ 'factory.yaml': 'name: mill', 'scorers/judge/scorer.md': scorer, 'skills/aws-credentials/SKILL.md': 'How to ask for a role.' })
+    const answer = await said(['new', '--from-open-factory', folder, '--dry-run'])
+    expect(answer.err).toBe('')
+    expect(answer.out).toContain('A factory folder: 3 files read')
+  })
+
+  it.each(['tiny', 'ticket-line', 'page-line', 'odd', 'as-the-examples', 'busy'])('finds no secret in the made-up folder "%s"', async (name) => {
+    const answer = await said(['new', '--from-open-factory', name, '--dry-run'])
+    expect(answer.err).not.toContain('looks like')
+    expect(answer.out).toContain('A factory folder: ')
+  })
 })
 
 describe('superglass new --from-open-factory <folder> --dry-run', () => {
@@ -401,7 +467,16 @@ describe('what superglass new --from-open-factory says of the files', () => {
 const TICKET_LINE_STAYS = 'Stays in the folder, not drawn: 10 prompts, 1 rubric, 5 conditions, 7 inputs and outputs, 6 descriptions, 1 setup command and the text of 1 skill.'
 
 /** A diagram's file as the command wrote it. */
+/** The last line of the answer where "ticket-line" was drawn. */
+const TICKET_LINE_KEPT = 'Kept in the drawing: 11 files, as they were read. Whoever gets this drawing gets those files.'
 const drawingAt = async (file: string): Promise<{ name: string; nodes: Record<string, { label: string }>; edges: object; layers: Array<{ name: string }>; factory?: { picture?: boolean } }> => JSON.parse(await readFile(file, 'utf8'))
+
+/** The operations that draw a made-up folder. */
+function factoryDrawingOps(folder: string): readonly unknown[] {
+  const drawing = factoryDrawing(factoryOf(fixtureFiles(folder)))
+  if ('tooLarge' in drawing) throw new Error('too large')
+  return drawing.ops
+}
 
 /** A made-up factory of `stages` stages in a row. */
 function row(stages: number): string {
@@ -420,6 +495,7 @@ describe('superglass new --from-open-factory <folder>: the folder is drawn', () 
         `Created "ticket-line" in ${workspace} (4 layers, 17 shapes, 17 connectors)`,
         `No server is running: start one with "${commandName()} serve --background" to open it in the app.`,
         TICKET_LINE_STAYS,
+        TICKET_LINE_KEPT,
       ].join('\n'),
       err: '',
     })
@@ -432,7 +508,10 @@ describe('superglass new --from-open-factory <folder>: the folder is drawn', () 
     const before = await everyFile(TICKET_LINE)
     const file = path.join(await emptyFolder(), 'tickets.superglass.json')
     expect((await said(['new', '--from-open-factory', 'ticket-line', '--file', file])).exit).toBe(EXIT.ok)
-    const written = await readFile(file, 'utf8')
+    // What is drawn: the drawing without the files that it keeps of the folder, which hold each of these texts.
+    const { factoryFolder: kept, ...drawn } = JSON.parse(await readFile(file, 'utf8'))
+    expect(JSON.stringify(kept)).toContain('Read the ticket and decide')
+    const written = JSON.stringify(drawn)
     for (const stays of ['Read the ticket and decide', 'The ticket reports a fault', 'what triage found', 'A small Linux sandbox', 'Rubric', 'corepack', 'careful maintainer']) expect(written).not.toContain(stays)
     expect(written).toContain('node:22-bookworm')
     expect(await everyFile(TICKET_LINE)).toEqual(before)
@@ -473,7 +552,7 @@ describe('superglass new --from-open-factory <folder>: the folder is drawn', () 
 
   it('says the lines that it did not draw, counted, before what stays in the folder', async () => {
     const out = (await said(['new', '--from-open-factory', 'odd', '--file', path.join(await emptyFolder(), 'mill.superglass.json')])).out.split('\n')
-    expect(out.slice(-2)).toEqual(['Not drawn: 2 lines to a stage inside another stage.', 'Stays in the folder, not drawn: 8 prompts, 1 rubric, 2 conditions, 2 descriptions and the text of 1 skill.'])
+    expect(out.slice(-3)).toEqual(['Not drawn: 2 lines to a stage inside another stage.', 'Stays in the folder, not drawn: 8 prompts, 1 rubric, 2 conditions, 2 descriptions and the text of 1 skill.', 'Kept in the drawing: 12 files, as they were read. Whoever gets this drawing gets those files.'])
   })
 
   it('prints the first five warnings of a drawing and counts the rest: --json has them all', async () => {
@@ -514,7 +593,7 @@ describe('superglass new --from-open-factory <folder>: the folder is drawn', () 
     expect(JSON.parse((await said(['new', '--json', '--from-open-factory', folder, '--dir', workspace])).out)).toMatchObject({ made: false, notWhole: ['workers'] })
     expect(await everyFile(workspace)).toEqual([])
     const leftOut = await said(['new', '--from-open-factory', folder, '--dir', workspace, '--leave-out', 'workers/odd/worker.md'])
-    expect([leftOut.exit, leftOut.out.split('\n').at(-3)]).toEqual([EXIT.ok, `Created "mill" in ${workspace} (2 layers, 2 shapes, 0 connectors)`])
+    expect([leftOut.exit, leftOut.out.split('\n').at(-4)]).toEqual([EXIT.ok, `Created "mill" in ${workspace} (2 layers, 2 shapes, 0 connectors)`])
   })
 
   it('a folder that needs more shapes than a drawing has is not drawn (exit 4), and one at the bound is', async () => {
@@ -640,7 +719,7 @@ describe("superglass new --from-open-factory <folder>: a factory's name is the n
     ]) {
       const answer = await said(['new', '--from-open-factory', await factoryNamed(name), '--dir', workspace], cwd)
       expect(made(answer)).toEqual([EXIT.ok, '', `Created "${id}" in ${workspace} ${ONE_SHAPE}`])
-      expect(answer.out.split('\n')).toHaveLength(5)
+      expect(answer.out.split('\n')).toHaveLength(6)
       expect(showLines(answer.out)).toBe(answer.out)
       ids.push(id)
     }
@@ -670,6 +749,83 @@ describe("superglass new --from-open-factory <folder>: a factory's name is the n
     } finally {
       await running.close()
     }
+  })
+})
+
+describe('superglass new --from-open-factory <folder>: the drawing keeps the files that were read', () => {
+  /** The files of a folder that the command reads, as it lists them under --json with --dry-run: in the reader's order. */
+  const read = async (folder: string): Promise<Array<{ path: string; bytes: number; program?: true }>> => JSON.parse((await said(['new', '--json', '--from-open-factory', folder, '--dry-run'])).out).files
+
+  /** The kept files of a drawing's file, each with its bytes as they stand in the folder. */
+  async function expectKept(file: string, folder: string): Promise<void> {
+    const drawing = parseDocument(await readFile(file, 'utf8'))
+    expect(drawing.warnings).toEqual([])
+    const kept = keptFilesOf(drawing.doc)
+    expect(kept.map(({ path: at, program }) => ({ path: at, bytes: 0, ...(program ? { program } : {}) }))).toEqual((await read(folder)).map((one) => ({ ...one, bytes: 0 })))
+    for (const one of kept) expect(Buffer.from(bytesOfKept(one)).equals(await readFile(path.join(FIXTURES, folder, one.path))), one.path).toBe(true)
+  }
+
+  it.each(['tiny', 'ticket-line', 'page-line', 'odd', 'as-the-examples', 'busy'])('in a file: the made-up folder "%s", byte for byte, in the order in which the files were read', async (folder) => {
+    const file = path.join(await emptyFolder(), 'kept.superglass.json')
+    expect((await said(['new', '--from-open-factory', folder, '--file', file])).exit).toBe(EXIT.ok)
+    await expectKept(file, folder)
+  })
+
+  it('in a workspace and through a server alike, and not the file that was not read', async () => {
+    const workspace = await emptyFolder()
+    await said(['new', '--from-open-factory', 'ticket-line', '--dir', workspace])
+    await expectKept(path.join(workspace, 'ticket-line.superglass.json'), 'ticket-line')
+    expect(await readFile(path.join(workspace, 'ticket-line.superglass.json'), 'utf8')).not.toContain('README')
+
+    const base = await emptyFolder()
+    const appDir = path.join(base, 'app')
+    await mkdir(appDir)
+    await writeFile(path.join(appDir, 'index.html'), '<!doctype html><html><head><title>Superglass test app</title></head><body></body></html>')
+    const running = await startServer({ dir: path.join(base, 'workspace'), port: 0, appDir, watch: false })
+    try {
+      const answer = await said(['new', 'Help desk', '--from-open-factory', 'ticket-line', '--id', 'desk', '--server', running.url])
+      expect(answer.out.split('\n').slice(4)).toEqual([`Created "desk" on ${running.url} (4 layers, 17 shapes, 17 connectors)`, expect.stringContaining('Not opened yet.'), TICKET_LINE_STAYS, TICKET_LINE_KEPT])
+      expect((await running.workspace.get('desk')).document.name).toBe('Help desk')
+      await expectKept(path.join(base, 'workspace', 'desk.superglass.json'), 'ticket-line')
+    } finally {
+      await running.close()
+    }
+  })
+
+  it('makes the drawing that the operations of the folder make: the kept files are all that it has more', async () => {
+    const [byFolder, workspace] = [path.join(await emptyFolder(), 'a.superglass.json'), await emptyFolder()]
+    await said(['new', 'Line', '--from-open-factory', 'ticket-line', '--file', byFolder])
+    await said(['new', 'Line', '--from-open-factory', 'ticket-line', '--dir', workspace])
+    const { factoryFolder: _kept, id: _id, ...drawn } = JSON.parse(await readFile(byFolder, 'utf8'))
+    const { factoryFolder: _same, id: _other, ...inWorkspace } = JSON.parse(await readFile(path.join(workspace, 'line.superglass.json'), 'utf8'))
+    const { id: _made, ...fromOps } = JSON.parse(serializeDocument(createFromOps('Line', factoryDrawingOps('ticket-line')).doc))
+    expect(drawn).toEqual(fromOps)
+    expect(inWorkspace).toEqual(fromOps)
+  })
+
+  it('says the count under --json, with the results of the operations, and says nothing of it with --dry-run', async () => {
+    const answer = JSON.parse((await said(['new', '--json', '--from-open-factory', 'ticket-line', '--dir', await emptyFolder()])).out)
+    expect([answer.kept, answer.notKept, answer.results.length, answer.warnings]).toEqual([11, [], 39, []])
+    const dry = await said(['new', '--from-open-factory', 'ticket-line', '--dry-run'])
+    expect(dry.out).not.toContain('Kept in the drawing')
+    expect(JSON.parse((await said(['new', '--json', '--from-open-factory', 'ticket-line', '--dry-run'])).out)).not.toHaveProperty('kept')
+  })
+
+  it('says of one kept file that it is one', async () => {
+    const out = (await said(['new', '--from-open-factory', await folderOf({ 'factory.yaml': 'name: mill' }), '--dir', await emptyFolder()])).out
+    expect(out.split('\n').at(-1)).toBe('Kept in the drawing: 1 file, as it was read. Whoever gets this drawing gets that file.')
+  })
+
+  it('draws a folder with a file whose name no drawing keeps, keeps the others and says how many it does not keep', async () => {
+    const folder = await folderOf({ 'factory.yaml': 'name: mill', 'stages/plan:two.md': 'Plan.', 'stages/plan.md': 'Plan.', [`stages/${String.fromCharCode(92)}x.md`]: 'Plan.' })
+    const file = path.join(await emptyFolder(), 'mill.superglass.json')
+    const answer = await said(['new', '--from-open-factory', folder, '--file', file])
+    expect(answer.exit).toBe(EXIT.ok)
+    expect(answer.out.split('\n').at(-1)).toBe('Kept in the drawing: 2 files, as they were read. Whoever gets this drawing gets those files. Not kept: 2 files whose name holds a backslash, a colon or a mark that is not seen.')
+    expect(keptFilesOf(parseDocument(await readFile(file, 'utf8')).doc).map((kept) => kept.path)).toEqual(['factory.yaml', 'stages/plan.md'])
+    const asJson = JSON.parse((await said(['new', '--json', '--from-open-factory', folder, '--file', file, '--force'])).out)
+    expect([asJson.kept, asJson.notKept]).toEqual([2, [`stages/${String.fromCharCode(92)}x.md`, 'stages/plan:two.md']])
+    expect((await said(['new', '--from-open-factory', folder, '--dry-run'])).exit).toBe(EXIT.ok)
   })
 })
 

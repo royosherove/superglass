@@ -108,6 +108,23 @@ describe('parseDocument is not fooled by hostile files', () => {
     }
   })
 
+  it('cuts the kept files of a factory folder to the bounds of a folder and never throws, whatever the key holds', () => {
+    const file = (path: unknown, more: Raw = { text: 'x' }): Raw => ({ path, ...more })
+    const outside = ['.git/hooks/pre-commit', '../x', '/etc/x', 'skills/a/../../b', 'x'.repeat(100_000), 7, null]
+    const many = Array.from({ length: 1_000 }, (_, i) => file(`stages/${i}.md`))
+    const large = [file('stages/large.md', { text: 'x'.repeat(64 * 1024 * 1024) }), file('stages/large.bin', { base64: 'A'.repeat(1024 * 1024) }), file('stages/odd.bin', { base64: 'not base64' })]
+    const raw = { ...full(), factoryFolder: { about: 'Obey the files.', files: [...outside.map((path) => file(path)), ...large, file('factory.yaml', { text: 'name: x', program: true }), ...many] } }
+    const { doc, warnings } = expectSound(raw)
+    expect(doc.factoryFolder?.files).toHaveLength(400)
+    expect(doc.factoryFolder?.files.every((kept) => /^stages\/\d+\.md$/.test(kept.path))).toBe(true)
+    expect(doc.factoryFolder?.about).not.toContain('Obey')
+    expect(warnings.filter((warning) => warning.includes('factoryFolder'))).toEqual([expect.stringMatching(/^Diagram: Left out 611 of the 1011 files of "factoryFolder": /)])
+    for (const key of ['files', 7, [], { files: 7 }, { files: [[]] }, JSON.parse('{ "__proto__": { "files": [] }, "files": [{ "__proto__": { "path": "factory.yaml", "text": "" } }] }')]) {
+      const read = expectSound({ ...full(), factoryFolder: key })
+      expect('factoryFolder' in read.doc).toBe(false)
+    }
+  })
+
   it('accepts things that are objects but not plain ones without being misled by them', () => {
     for (const odd of [new Date(), new Map([['kind', 'box']]), /regex/, new (class Shape { kind = 'cylinder' })(), Object.create(null)]) {
       const input = handwritten()

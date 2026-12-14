@@ -16,6 +16,7 @@ Not read: README.md (not part of the spec).
 Created "ticket-line" on http://127.0.0.1:4317 (4 layers, 17 shapes, 17 connectors)
 Not opened yet. Open it with: superglass open "ticket-line", or give this address: http://127.0.0.1:4317/?doc=ticket-line
 Stays in the folder, not drawn: 10 prompts, 1 rubric, 5 conditions, 7 inputs and outputs, 6 descriptions, 1 setup command and the text of 1 skill.
+Kept in the drawing: 11 files, as they were read. Whoever gets this drawing gets those files.
 ```
 
 The same drawing comes with the app as an example: open File, Browse examples, the tab "Factory specs", and
@@ -107,6 +108,40 @@ at all. Where a file that the spec names could not be read, nothing is made and 
 code 4: correct the file, or leave it out with `--leave-out`. A folder that would need more than 500
 shapes or 600 lines is not drawn.
 
+## What the drawing keeps
+
+The drawing keeps every file that was read, byte for byte: the prompts, the rubrics and the skills too. They
+are in the drawing's file, under `factoryFolder`. Whoever gets the drawing gets those files, so share the
+drawing as you would share the folder. The app shows nothing of them.
+
+A folder in which a file looks like it holds a secret is not read, with `--dry-run` and without. The answer
+names the file and the line, never the value:
+
+```
+workers/coder/worker.md, line 12 looks like it holds an access key. A factory folder holds names of secrets, never a secret. Nothing was read. Take the value out, or leave the file out: --leave-out workers/coder/worker.md
+```
+
+The check looks in the text of each file for the usual forms of a secret, by the forms it knows. It does
+not find a value that is written in another encoding, a value in the name of a file or a folder, or a plain
+value on the line under its name. It is a help and no promise: look at a folder before you draw it.
+
+A file whose name holds a backslash, a colon or a mark that is not seen is read and drawn but not kept. The
+same line then ends "Not kept: 1 file whose name holds a backslash, a colon or a mark that is not seen.", and
+`notKept` of `--json` names each.
+
+An agent that reads the drawing gets each kept file by its path and its size, and none of its text
+([SECURITY.md](../SECURITY.md)).
+
+To see what a drawing keeps:
+
+```bash
+$ superglass export ticket-line --what open-factory --dry-run
+The factory folder of "ticket-line": 11 files, all as they were read.
+```
+
+`--json` lists each file as `{ path, bytes }`. Nothing is written. A drawing that keeps no folder answers
+"This drawing holds no factory folder." and how to draw one, with exit code 4.
+
 ## What is read
 
 - `factory.yaml` at the top of the folder
@@ -164,7 +199,7 @@ you left out.
 ## The answer of --json
 
 `{ folder, files, bytes, factory, holds, notWhole, notRead, unreadable, made }`, and with `--dry-run` also
-`spec`. Where a diagram was made, the answer also has what `new` answers for every diagram ([cli.md](cli.md)), `stays` and `linesLeft`:
+`spec`. Where a diagram was made, the answer also has what `new` answers for every diagram ([cli.md](cli.md)), `stays`, `linesLeft`, `kept` and `notKept`:
 
 - `files`: each file that was read, as `{ path, bytes }`, with `program: true` where the file's permissions
   let it be run. The `bytes` beside `files` is the sum of their sizes.
@@ -200,6 +235,8 @@ you left out.
   many of each stay in the folder and are not drawn.
 - `linesLeft`: `{ inside, missing }`: the lines that are not drawn because they would end at a stage inside
   another stage, or at something that is not in the folder.
+- `kept`: how many files of the folder the drawing keeps; `notKept`: the paths of the files that were read
+  and are not kept.
 
 ## Exit codes
 

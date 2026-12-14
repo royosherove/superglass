@@ -48,6 +48,7 @@ import type { ConceptSpec } from './defaults'
 import { flattenToRoot } from './diagrams'
 import { DIM_AUTO, DIM_LEVEL } from './dimSetting'
 import { readCover } from './cover'
+import { readFactoryFolder } from './factoryFolder'
 import { readDecisions } from './decisionsRead'
 import { readToday, type Today } from './today'
 import { orderedExplanation, withoutUnshown } from './explanation'
@@ -3490,6 +3491,7 @@ function parse(input: unknown): ParsedDocument {
   const phases = readPhases(collect(report, top.peek('phases'), PHASES).items, (id, entry) => new Reader(report, `Phase ${quote(id)}`, 'a phase', entry))
   const decisions = readDecisions(top.peek('decisions'), (note) => top.warn(note))
   const cover = readCover(top.peek('cover'), (note) => top.warn(note))
+  const factoryFolder = readFactoryFolder(top.peek('factoryFolder'), (note) => top.warn(note))
   const loops = loopsToRead(report, raw, foundDiagrams.items)
   const whole: Whole = { resolveDiagram: foundDiagrams.resolve, artworks: new ArtworkTexts(), files, kinds, explanations, drawn: new Map(), loops, saved: typeof input === 'string' }
   const drawing = buildDrawing(report, top, null, whole)
@@ -3503,6 +3505,7 @@ function parse(input: unknown): ParsedDocument {
   if (files !== undefined) doc.files = files
   if (decisions !== undefined) doc.decisions = decisions
   if (cover !== undefined) doc.cover = cover
+  if (factoryFolder !== undefined) doc.factoryFolder = factoryFolder
   settleInsides(report, doc, whole)
   sayUngrouped(report, dropLooseWords(doc))
   const pointing: Pointing = { drawn: whole.drawn, diagram: foundDiagrams.resolve, kinds }
@@ -4054,7 +4057,7 @@ type SavedDocument = Omit<ArchDocument, 'openDiagramId' | 'trail'>
 
 // Small, document-level things first, so they are in view when the file is opened in an editor; then the content
 // of the main diagram; then the diagrams inside its shapes, each in the same order.
-const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name', 'settings', 'factory', 'explanations', 'decisions', 'cover', 'phases', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'diagrams', 'files'])
+const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name', 'settings', 'factory', 'explanations', 'decisions', 'cover', 'phases', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'diagrams', 'files', 'factoryFolder'])
 const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops'])
 const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'sim'])
 const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 'showCounters'])

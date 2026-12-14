@@ -2696,6 +2696,8 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
   which it is gone from, by the phase's id: `comes in with p2`, `gone from p3` (on a connector, among what stands
   in its brackets). The id, or the name as this line says it (a run of blanks as one), is what
   [a run](#post-apidiagramsidruns) takes as `phase`, and what an operation takes where it names a phase.
+- `Keeps a factory folder: 11 files, not shown here.` on the next line, where the drawing was made from a
+  [factory folder](open-factory.md): the outline counts the files that the drawing keeps and shows nothing of them.
 - Layers from the top of the stack down. After the name and id: `top`, `ground`, `hidden`, `locked` where they
   apply, then the number of shapes (or `empty`).
 - A shape line: `id "label" [concept, kind] at x,z`, then only what differs from a fresh shape of its sort:

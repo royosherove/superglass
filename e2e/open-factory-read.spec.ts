@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
-import { edgeCount, layerCount, nodeCount, openApp, viewAtRest } from './helpers.ts'
+import { drag, edgeCount, layerCount, nodeCount, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 
 /**
  * A factory folder written in the Open Factory Spec, drawn. The drawing is that of the made-up folder
@@ -18,10 +18,12 @@ const TICKET_LINE = fileURLToPath(new URL('../src/openFactory/fixtures/ticket-li
 
 /** What this file reads of a drawing. */
 interface Drawing {
-  nodes: Record<string, { id: string; label: string; factory?: { facts?: Record<string, string> } }>
+  nodes: Record<string, { id: string; label: string; position: { x: number; z: number }; factory?: { facts?: Record<string, string> } }>
   edges: Record<string, { label?: string }>
   layers: Array<{ name: string }>
   factory?: { picture?: boolean }
+  /** The files that the drawing keeps of its folder: each as text, or as base64 where it is none. */
+  factoryFolder?: { files: Array<{ path: string; text?: string; base64?: string }> }
 }
 
 type Rect = { minX: number; maxX: number; minZ: number; maxZ: number }
@@ -33,13 +35,14 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
  * app's own names of the layers and its own rule of the room that a shape takes with its name. The app's modules
  * are loaded through Vite, as the repository's scripts load them: the catalogue of shapes needs it. That Vite
  * keeps its cache apart, so that the server of the page keeps its own: in a folder that is made new for each
- * run, under a name that no other run and nobody else has, and taken away after.
+ * run, under a name that no other run and nobody else has, and taken away after. `keeping`: the drawing keeps the
+ * files of the folder, as the command's does.
  */
-async function drawingOfTicketLine(): Promise<{ file: string; shapes: number; layers: string[]; bodyOf: (node: unknown) => Rect }> {
+async function drawingOfTicketLine(keeping = false): Promise<{ file: string; shapes: number; layers: string[]; bodyOf: (node: unknown) => Rect }> {
   const cacheDir = await mkdtemp(path.join(tmpdir(), 'open-factory-read-vite-'))
   const vite = await createServer({ root: ROOT, configFile: path.join(ROOT, 'vite.config.ts'), cacheDir, logLevel: 'error', server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } })
   try {
-    const [{ readFactoryFolder }, { readFactory }, { factoryDrawing }, { createFromOps }, { serializeDocument }, { bodyOf }, { LAYERS }] = await Promise.all(
+    const [{ readFactoryFolder }, { readFactory }, { factoryDrawing, drawnKeepingItsFolder }, { createFromOps }, { serializeDocument }, { bodyOf }, { LAYERS }] = await Promise.all(
       ['/cli/factoryFolder.ts', '/src/openFactory/read.ts', '/src/api/openFactory.ts', '/src/api/ops.ts', '/src/model/validate.ts', '/src/api/check.ts', '/src/openFactory/fields.ts'].map((file) => vite.ssrLoadModule(file)),
     )
     const read = readFactoryFolder(TICKET_LINE, { leaveOut: [] })
@@ -48,7 +51,8 @@ async function drawingOfTicketLine(): Promise<{ file: string; shapes: number; la
     if ('refused' in factory) throw new Error('the made-up folder could not be read')
     const drawing = factoryDrawing(factory)
     if ('tooLarge' in drawing) throw new Error('the made-up folder is too large to draw')
-    return { file: serializeDocument(createFromOps('ticket-line', drawing.ops).doc), shapes: drawing.shapes, layers: [...LAYERS], bodyOf }
+    const made = keeping ? drawnKeepingItsFolder('ticket-line', drawing, factory) : createFromOps('ticket-line', drawing.ops)
+    return { file: serializeDocument(made.doc), shapes: drawing.shapes, layers: [...LAYERS], bodyOf }
   } finally {
     await vite.close()
     await rm(cacheDir, { recursive: true, force: true })
@@ -124,3 +128,26 @@ for (const [ui, query] of [
     expect(lying).toEqual([])
   })
 }
+
+test('the classic UI: the page keeps the files of a factory folder: a shape is moved, the move is undone, and the drawing still holds every file', async ({ page }) => {
+  const drawing = await drawingOfTicketLine(true)
+  await openApp(page, 'mode=2d')
+  await openAsFile(page, drawing.file)
+  await expect.poll(() => nodeCount(page)).toBe(drawing.shapes)
+  await viewAtRest(page)
+
+  const runner = Object.values((await openDiagram(page)).nodes).find((node) => node.label === 'linux-small')!
+  const placeOf = async () => (await openDiagram(page)).nodes[runner.id].position
+  const from = await shapeOnPage(page, runner.id)
+  await drag(page, from, { x: from.x + 90, y: from.y })
+  await expect.poll(placeOf).not.toEqual(runner.position)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(placeOf).toEqual(runner.position)
+
+  const kept = (await openDiagram(page)).factoryFolder?.files ?? []
+  expect(kept).toHaveLength(11)
+  for (const file of kept) {
+    const bytes = file.text === undefined ? Buffer.from(file.base64 ?? '', 'base64') : Buffer.from(file.text, 'utf8')
+    expect(bytes.equals(await readFile(path.join(TICKET_LINE, file.path))), file.path).toBe(true)
+  }
+})

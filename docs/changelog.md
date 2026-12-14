@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A drawing made with `superglass new --from-open-factory <folder>` keeps the files of the folder.
+  `superglass export <diagram> --what open-factory --dry-run` lists them. A folder in which a file looks like it
+  holds a secret is not drawn: the answer names the file and the line.
+- File, Browse examples has a new tab, "Cloud", with a first example: "From one server to two regions" shows a
+  bike share's booking site inside a cloud account, a region, a virtual network and its subnets, in three
+  phases. Press Next phase to go from one server to a load balancer with two servers, and on to a second region.
 - In AI factory, a new Inbox offers a person beside it: one click adds Human in the loop at the inbox's side,
   connected, and the inbox hands its work to that person. For an inbox that is already on the diagram, select it
   and press Alt+R (Option+R on a Mac). An inbox that already hands its work to another shape is not offered one.
