@@ -584,8 +584,10 @@ workspace. The folder is one pack, or holds several. Start its path with `./`, `
     Type y and Enter (anything else: nothing is installed).
 
 After y it writes each pack whole and says so. If the app is open, go back to its window: a card names the new
-pack, and its shapes are in the list of commands. When several packs are new, the card says how many and names
-the first two; a click shows the first in My shapes.
+pack, and its shapes are in the list of commands. Click the card to see the pack in the Library, where you can
+drag its shapes onto the drawing. A pack that brings only icons opens in My shapes, and so does every pack
+while the Library is not on screen. When several packs are new, the card says how many and names the first
+two; a click shows the first.
 
     superglass pack install ./examples/packs/hello --dir ./diagrams
 

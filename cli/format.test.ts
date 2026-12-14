@@ -39,6 +39,13 @@ describe('resultLine', () => {
     expect(['addLoop', 'updateLoop', 'removeLoop'].map((op) => resultLine({ op, id: 'h1' } as OpResult))).toEqual(['added loop h1', 'updated loop h1', 'removed loop h1'])
   })
 
+  it('a layout counts the connectors that went back to automatic sides beside those it chose sides for', () => {
+    const arranged: OpResult = { op: 'layout', ids: ['n1', 'n2', 'n3'], layers: ['l1', 'l2'], findings: 0, rerouted: ['e2'] }
+    expect(resultLine({ ...arranged, sidesReset: ['e4', 'e7', 'e9'], sidesResetCount: 3 })).toBe('arranged 2 layers (moved 3 shapes, chose sides for 1 connector, 3 connectors back on automatic sides)')
+    expect(resultLine({ ...arranged, rerouted: [], sidesReset: ['e4'], sidesResetCount: 1 })).toBe('arranged 2 layers (moved 3 shapes, 1 connector back on automatic sides)')
+    expect(resultLine(arranged)).toBe('arranged 2 layers (moved 3 shapes, chose sides for 1 connector)')
+  })
+
   it('has a sentence for what every operation does', () => {
     const { doc } = createFromOps('Lines', [
       { op: 'addLayer', name: 'Scratch' },

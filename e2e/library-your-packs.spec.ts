@@ -1,0 +1,217 @@
+import { expect, test } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+import { nodeCount, openApp, stageCentre } from './helpers.ts'
+
+/**
+ * The packs that a person installed, in the Library: by pack each is a section after the sections of the app,
+ * under the words "Your packs", and its shapes are dragged onto the drawing from there; the card "New pack
+ * installed" opens the Library at the pack. The server's mark on the page and its routes are stood in by the
+ * page's own routes, as e2e/pack-card.spec.ts stands them in: no server is behind the page and no network is asked.
+ * Every name and every picture of a pack is a stranger's: one name here is a line of markup, one is "AWS", and
+ * the picture is hostile.
+ */
+
+test.use({ viewport: { width: 1280, height: 720 } })
+
+/** A drawing that tries to run a script, to load a picture from outside and to lead away. */
+const HOSTILE =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" onload="window.__hit=1"><script>window.__hit=2</script><rect x="10" y="60" width="100" height="40" fill="#c2255c"/><image href="https://example.invalid/x.png" width="10" height="10"/><a href="javascript:window.__hit=3"><circle cx="60" cy="30" r="20" fill="#1c7ed6"/></a></svg>'
+const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="10" y="30" width="80" height="40" rx="8" fill="#1c7ed6"/></svg>'
+
+/** The files of the shapes, by their names: the router has a picture of its own, and "Queue" is named as a shape of the app. */
+const SHAPE_FILES: Record<string, string> = {
+  router: JSON.stringify({ name: 'Router', hint: 'Sends each request to the agent that can answer it', group: 'Agents', kind: 'hexagon', style: { fill: '#2f7de1' } }),
+  gate: JSON.stringify({ name: 'Gate', hint: 'Lets work through when it is ready', group: 'Tools', kind: 'diamond' }),
+  queue: JSON.stringify({ name: 'Queue', hint: 'Where my own work waits', group: 'Tools', kind: 'box' }),
+}
+
+const pack = (id: string, name: string, icons: string[], shapes: string[] = []) => ({ id, name, about: '', release: '1.0.0', from: null, mark: '1', icons, shapes, left: [], faults: [] })
+const MARKUP = '<b>Second</b> pack'
+const SECOND = pack('second', MARKUP, [], ['router', 'gate'])
+const NAMED_AWS = pack('mine', 'AWS', [], ['queue'])
+const ICONS_ALONE = pack('icons', 'Icons alone', ['bolt', 'nut'])
+
+/** The server's routes of the packs stood in: they answer the packs that `served` holds at that moment, and keep what was asked. A picture is handed only where it is asked for. */
+async function packRoutes(page: Page, served: { packs: unknown[] }): Promise<string[]> {
+  const asked: string[] = []
+  await page.route(
+    (url) => url.pathname.startsWith('/api/packs'),
+    async (route) => {
+      const url = new URL(route.request().url())
+      asked.push(`${url.pathname}${url.search}`)
+      if (url.pathname === '/api/packs') return route.fulfill({ json: { folder: '/home/me/superglass-diagrams/packs', packs: served.packs, left: [], unread: null } })
+      if (url.pathname.endsWith('/shapes')) {
+        const withPictures = url.searchParams.has('svg')
+        const shapes = url.searchParams.getAll('name').map((id) => ({ id, text: SHAPE_FILES[id], picture: id === 'router', svg: withPictures && id === 'router' ? HOSTILE : null }))
+        return route.fulfill({ json: { shapes }, headers: { 'X-Content-Type-Options': 'nosniff' } })
+      }
+      return route.fulfill({ json: { icons: url.searchParams.getAll('name').map((name) => ({ name, svg: ICON })) }, headers: { 'X-Content-Type-Options': 'nosniff' } })
+    },
+  )
+  return asked
+}
+
+/** The page as a server that reads packs hands it out: with its mark. */
+async function markedForPacks(page: Page): Promise<void> {
+  await page.route(
+    (url) => url.pathname === '/',
+    async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ response, body: (await response.text()).replace('<head>', '<head><meta name="superglass-packs" content="1">') })
+    },
+  )
+}
+
+const library = (page: Page): Locator => page.locator('.rail-library')
+const openLibrary = async (page: Page): Promise<void> => {
+  await page.locator('[data-rail="library"]').click()
+  await expect(library(page)).toBeVisible()
+}
+/** The words that stand over the areas of the index, in order. */
+const areas = (page: Page): Promise<string[]> => library(page).locator('.rail-library__area').allInnerTexts()
+/** The names of the index, in order. */
+const names = (page: Page): Promise<string[]> => library(page).locator('[data-section-jump] .rail-library__name').allInnerTexts()
+const nameOf = (page: Page, section: string): Locator => library(page).locator(`[data-section-jump="${section}"]`)
+const row = (page: Page, concept: string): Locator => library(page).locator(`[data-pick="${concept}"]`)
+/** The shape that is lit in the list. */
+const lit = (page: Page): Promise<string | null> => library(page).locator('[data-pick][data-active]').first().getAttribute('data-pick')
+/** What is in the hand: the concept that the next press on the drawing lays. */
+const inHand = (page: Page): Promise<string | null> =>
+  page.evaluate(() => {
+    const { tool, placing } = window.__app.useUI.getState() as { tool: string; placing: { concept?: string; own?: { concept: string } } | null }
+    return tool === 'place' ? (placing?.concept ?? placing?.own?.concept ?? null) : null
+  })
+
+test.describe('The packs of the workspace in the Library', () => {
+  test('the packs of the workspace are sections of the Library by pack, after the sections of the app and under the words Your packs; a row dragged onto the drawing lays the shape with its own picture; by category and with no pack the Library is as it was', async ({ page }) => {
+    const served = { packs: [SECOND, NAMED_AWS] as unknown[] }
+    await markedForPacks(page)
+    const asked = await packRoutes(page, served)
+    const errors = await openApp(page)
+    // The page starts with two packs: their list and their shapes are asked once, and no picture.
+    await expect.poll(() => asked).toEqual(['/api/packs', '/api/packs/second/shapes?name=router&name=gate', '/api/packs/mine/shapes?name=queue'])
+
+    // The Library by its button: the index ends with the cloud services and then the two packs, from A to Z, under their own words.
+    await openLibrary(page)
+    expect(await areas(page)).toEqual(['Cloud services', 'Your packs'])
+    expect((await names(page)).slice(-2)).toEqual(['AWS', MARKUP])
+    const firstOfTheirs = await nameOf(page, 'packs/mine').evaluate((name) => [...name.parentElement!.querySelectorAll('[data-section-jump], .rail-library__area')].indexOf(name))
+    const yourPacks = await library(page).locator('.rail-library__area', { hasText: 'Your packs' }).evaluate((area) => [...area.parentElement!.querySelectorAll('[data-section-jump], .rail-library__area')].indexOf(area))
+    expect(firstOfTheirs).toBe(yourPacks + 1)
+    // A name is the text that it is, and the opening asked the server nothing.
+    await expect(library(page).locator('b, img, a, [href], [src]')).toHaveCount(0)
+    expect(asked).toHaveLength(3)
+
+    // The pack named AWS: a press on its name rolls the list to its own row and opens no door.
+    await nameOf(page, 'packs/mine').click()
+    await expect(row(page, 'x-mine.queue')).toBeInViewport()
+    await expect(row(page, 'x-mine.queue')).toHaveAttribute('data-active', 'true')
+    await expect(nameOf(page, 'packs/mine')).toHaveAttribute('aria-current', 'true')
+    await expect(library(page)).toBeVisible()
+    await expect(row(page, 'x-mine.queue')).toContainText('Queue · AWS')
+
+    // A row of a shape with a picture of its own is pressed, dragged out of the Library and let go on the drawing.
+    await nameOf(page, 'packs/second').click()
+    const router = row(page, 'x-second.router')
+    await expect(router).toBeInViewport()
+    await expect(router).toContainText(`Router · ${MARKUP}`)
+    const before = await nodeCount(page)
+    const from = (await router.boundingBox())!
+    // The Library lies over a part of the drawing: the drag ends beside it, on the drawing.
+    const flyout = (await page.locator('.rail-flyout--library').boundingBox())!
+    const to = { x: flyout.x + flyout.width + 150, y: (await stageCentre(page)).y + 120 }
+    expect(to.x).toBeLessThan(1280)
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+    await page.mouse.down()
+    // The press asks for the one picture; the shape is in the hand once the picture is in.
+    await expect.poll(() => inHand(page)).toBe('x-second.router')
+    for (const part of [0.25, 0.5, 0.75, 1]) await page.mouse.move(from.x + (to.x - from.x) * part, from.y + (to.y - from.y) * part)
+    await expect(library(page)).toHaveCount(0)
+    await page.mouse.up()
+    await expect.poll(() => nodeCount(page)).toBe(before + 1)
+    const laid = await page.evaluate(() => {
+      const node = Object.values(window.__app.useDoc.getState().doc.nodes).find((one) => (one as { concept?: string }).concept === 'x-second.router') as { label: string; artSvg?: string } | undefined
+      return node ? { label: node.label, artSvg: node.artSvg ?? '' } : null
+    })
+    expect(laid?.label).toBe('Router')
+    // The picture is what the importer rebuilt: its shapes, and nothing that runs, loads or leads away.
+    expect(laid?.artSvg).toContain('<rect')
+    expect(laid?.artSvg).not.toMatch(/script|onload|href|javascript|example\.invalid/)
+    expect(await page.evaluate(() => (window as { __hit?: number }).__hit)).toBeUndefined()
+    expect(asked.slice(3)).toEqual(['/api/packs/second/shapes?name=router&svg=1'])
+    await page.keyboard.press('Escape')
+
+    // A word that names a shape of the app and a shape of a pack lights the shape of the app; the pack's row follows the app's.
+    await openLibrary(page)
+    await page.keyboard.type('queue')
+    await expect(row(page, 'x-mine.queue')).toHaveCount(1)
+    expect(await lit(page)).not.toBe('x-mine.queue')
+    expect((await lit(page))?.startsWith('x-')).toBe(false)
+    expect(await library(page).locator('[data-section]').last().getAttribute('data-section')).toBe('packs/mine')
+
+    // By category: no installed pack is named, and the index ends as it did.
+    await page.keyboard.press('Escape')
+    await page.getByRole('radio', { name: 'By category' }).click()
+    expect(await areas(page)).toEqual(['Cloud services'])
+    await expect(library(page).locator('[data-section^="packs/"], [data-section-jump^="packs/"]')).toHaveCount(0)
+    await page.getByRole('radio', { name: 'By pack' }).click()
+    expect(await areas(page)).toEqual(['Cloud services', 'Your packs'])
+
+    // A page with no pack: the Library by pack says nothing of packs.
+    served.packs = []
+    await page.reload()
+    await expect.poll(() => asked.at(-1)).toBe('/api/packs')
+    await openLibrary(page)
+    expect(await areas(page)).toEqual(['Cloud services'])
+    await expect(library(page).locator('[data-section-jump^="packs/"]')).toHaveCount(0)
+    expect(errors).toEqual([])
+  })
+
+  test('a click on the card New pack installed of a pack that brings shapes opens the Library at that pack; a pack of icons alone opens My shapes', async ({ page }) => {
+    const served = { packs: [NAMED_AWS] as unknown[] }
+    await markedForPacks(page)
+    const asked = await packRoutes(page, served)
+    const errors = await openApp(page)
+    await page.clock.install()
+    await expect.poll(() => asked).toEqual(['/api/packs', '/api/packs/mine/shapes?name=queue'])
+    const card = page.locator('.pack-card')
+    const comesForward = async (): Promise<void> => {
+      await page.clock.fastForward(1_000)
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    }
+
+    // A pack with shapes comes while the page is open, and the window comes forward: the card says where a press shows it.
+    served.packs = [NAMED_AWS, SECOND]
+    await comesForward()
+    await expect(card).toBeVisible()
+    expect((await card.locator('.pack-card__show > span').allInnerTexts()).at(-1)).toBe('Show in the Library')
+
+    // A press: the card is gone and the Library is open by pack, at that pack.
+    await card.locator('.pack-card__show').click()
+    await expect(card).toHaveCount(0)
+    await expect(library(page)).toBeVisible()
+    await expect(page.getByRole('radio', { name: 'By pack' })).toHaveAttribute('aria-checked', 'true')
+    await expect(row(page, 'x-second.router')).toHaveAttribute('data-active', 'true')
+    await expect(row(page, 'x-second.router')).toBeInViewport()
+    await expect(nameOf(page, 'packs/second')).toHaveAttribute('aria-current', 'true')
+    await expect(page.getByRole('combobox', { name: 'Search concepts' })).toBeFocused()
+    await expect(page.getByRole('dialog', { name: 'My shapes' })).toHaveCount(0)
+    // Enter takes that row in hand, once its picture is in.
+    await page.keyboard.press('Enter')
+    await expect.poll(() => inHand(page)).toBe('x-second.router')
+    await expect(library(page)).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    // Nothing of it is kept by the browser but the shape that was picked.
+    expect(await page.evaluate(() => Object.entries(localStorage).filter(([key, value]) => /shapeGrouping|barPacks/.test(key) || /second|Second/.test(`${value}`.replace('x-second.router', ''))))).toEqual([])
+
+    // A pack of icons alone comes: its card opens My shapes, as it did.
+    served.packs = [NAMED_AWS, SECOND, ICONS_ALONE]
+    await comesForward()
+    await expect(card).toBeVisible()
+    expect((await card.locator('.pack-card__show > span').allInnerTexts()).at(-1)).toBe('Show in My shapes')
+    await card.locator('.pack-card__show').click()
+    await expect(page.getByRole('dialog', { name: 'My shapes' })).toBeVisible()
+    await expect(library(page)).toHaveCount(0)
+    expect(errors).toEqual([])
+  })
+})

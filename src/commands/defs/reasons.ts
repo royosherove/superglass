@@ -58,11 +58,16 @@ const REASONS: Array<[pattern: RegExp, reason: string]> = [
   [/^agent\.stop$/, 'No agent is working on this diagram'],
 ]
 
+/** The table's sentence for a command, for one that rests for the reason of another: the sentence stays in its row. */
+export function reasonOf(id: string): string | undefined {
+  return REASONS.find(([pattern]) => pattern.test(id))?.[1]
+}
+
 /** The same commands, each greyed-out-for-a-common-reason one now saying why. */
 export function withReasons(defs: readonly CommandDef[]): CommandDef[] {
   return defs.map((def) => {
     if (!def.enabled || def.meta?.unavailable) return def
-    const reason = REASONS.find(([pattern]) => pattern.test(def.id))?.[1]
+    const reason = reasonOf(def.id)
     return reason ? { ...def, meta: { ...def.meta, unavailable: reason } } : def
   })
 }

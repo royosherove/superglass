@@ -313,7 +313,7 @@ describe('the look for the packs of the workspace', () => {
     listed = [pack('one'), pack('early'), pack('hello', ['router']), pack('late')]
     takesTheKeyboard()
     await laid(2)
-    await vi.waitFor(() => expect(useNewPacks.getState().card).toEqual({ heading: '2 new packs installed', names: 'Packs “hello pack”, “late pack”', brings: null, press: 'Show in My shapes', folder: 'hello' }))
+    await vi.waitFor(() => expect(useNewPacks.getState().card).toEqual({ heading: '2 new packs installed', names: 'Packs “hello pack”, “late pack”', brings: null, press: 'Show in the Library', folder: 'hello' }))
   })
 
   it('raises the card at a look that is asked for at once, as after an install by the app itself, though a look ran within the second before', async () => {

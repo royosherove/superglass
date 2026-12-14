@@ -167,7 +167,7 @@ export function resultLine(result: OpResult): string {
       return `removed view ${result.id}`
     case 'layout':
       if (result.kept) return 'left the arrangement as it is (the check finds nothing to fix)'
-      return `arranged ${plural(result.layers?.length ?? 0, 'layer')} (moved ${plural(result.ids?.length ?? 0, 'shape')}${result.rerouted?.length ? `, chose sides for ${plural(result.rerouted.length, 'connector')}` : ''})`
+      return `arranged ${plural(result.layers?.length ?? 0, 'layer')} (moved ${plural(result.ids?.length ?? 0, 'shape')}${result.rerouted?.length ? `, chose sides for ${plural(result.rerouted.length, 'connector')}` : ''}${result.sidesResetCount ? `, ${plural(result.sidesResetCount, 'connector')} back on automatic sides` : ''})`
     case 'setScenario':
       return `${result.created === false ? 'changed' : 'made'} scenario ${result.id}${said(result) ? `: ${said(result)}` : ''}`
     case 'removeScenario':

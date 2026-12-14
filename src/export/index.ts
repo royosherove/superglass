@@ -27,11 +27,12 @@ import { docOnStage } from '../store/docOnStage'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { useWorkspaceNames } from '../ui/linkedDiagram/workspaceNames'
+import { count } from '../ui/wrap/words'
 import { whenDiagramIsSteady, withCaptureLock } from './capture'
 import type { CaptureBackground, CaptureFraming } from './capture'
 import { useExportRun } from './dialog/run'
 import { downloadBlob, exportFileName, safeFileName } from './download'
-import { captureImage } from './image'
+import { captureImage, DEFAULT_IMAGE_SCALE } from './image'
 import type { CapturedImage, ImageFormat } from './image'
 import { stageHoldsModels } from './modelsInHand'
 import { captureStory, stageFor } from './story/capture'
@@ -1016,9 +1017,24 @@ export async function quickExport(format: ExportFormat): Promise<void> {
   await saveExport(format)
 }
 
-/** Copies a PNG of the current view to the system clipboard. */
-export async function copyImageToClipboard(): Promise<void> {
+/**
+ * A picture of the selected shapes alone, with the connectors between them, as the view draws them: on a
+ * see-through background, without the run, at least as sharp as the screen shows them.
+ */
+function pictureOfShapes(shapes: readonly ID[]): Promise<CapturedImage> {
+  const scale = Math.max(DEFAULT_IMAGE_SCALE, window.devicePixelRatio || 1)
+  return captureImage({ format: 'png', only: shapes, scale, background: 'transparent', run: false, legend: false })
+}
+
+/**
+ * Copies a PNG to the system clipboard: of the current view, or (`'selection'`) of the selected shapes alone.
+ * The command rests and says why while no shape is selected: nothing is copied then.
+ */
+export async function copyImageToClipboard(of: 'view' | 'selection' = 'view'): Promise<void> {
   const ui = useUI.getState()
+  // Read at the press: by the time the picture is drawn something else may be selected.
+  const shapes = of === 'selection' ? ui.selection.nodeIds : null
+  if (shapes?.length === 0) return
   if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
     ui.toast('This browser cannot copy pictures to the clipboard. Export a PNG instead.', 'error')
     return
@@ -1028,10 +1044,10 @@ export async function copyImageToClipboard(): Promise<void> {
     // No picture is copied with an official picture's square that lacks its sign, nor with a stand-in for a set of
     // the open document's that is on its way: the document is named, as the export above names it.
     const png = officialArtReady(useDoc.getState().doc)
-      .then(() => captureImage({ format: 'png' }))
+      .then(() => (shapes ? pictureOfShapes(shapes) : captureImage({ format: 'png' })))
       .then((image) => image.blob)
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
-    ui.toast('Copied a picture of the view', 'success')
+    ui.toast(shapes ? `Copied ${count(shapes.length, 'shape')} as an image` : 'Copied a picture of the view', 'success')
   } catch (error) {
     console.error('Copying the view to the clipboard failed', error)
     const blocked = error instanceof DOMException && error.name === 'NotAllowedError'

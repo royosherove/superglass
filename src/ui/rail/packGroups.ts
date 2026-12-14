@@ -2,6 +2,7 @@ import { packArtwork, serializeArtwork } from '../../art'
 import { cloudMakers } from '../../model/cloudMakers'
 import { CONCEPT_GROUPS, conceptLook, CONCEPTS, SHIPPED_PACKS } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
+import { laidPacks } from '../myShapes/packsLaid'
 import { GENERAL_GROUPS } from './families'
 import type { Family } from './families'
 
@@ -23,7 +24,7 @@ type ShippedPack = (typeof SHIPPED_PACKS)[number]
 const lettersOf = (name: string): string => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 
 /** The Library's order: from A to Z by their names, capitals and marks not counted: "C4 model" before "Channels", "CI/CD" after it. */
-function fromAToZ(packs: readonly ShippedPack[]): ShippedPack[] {
+function fromAToZ<Named extends { name: string }>(packs: readonly Named[]): Named[] {
   return packs
     .map((pack) => ({ pack, letters: lettersOf(pack.name) }))
     .sort((a, b) => (a.letters < b.letters ? -1 : a.letters > b.letters ? 1 : 0))
@@ -57,6 +58,22 @@ const asGroup = (pack: ShippedPack): PackGroup => ({ group: pack.name, pack: pac
 /** Every pack that ships shapes, in the Library's order, with its shapes in the catalogue's order. */
 export function packGroups(): PackGroup[] {
   return fromAToZ(shipped()).map(asGroup)
+}
+
+/**
+ * What tells the section of an installed pack from every section of the app and from every other installed pack:
+ * the pack's folder in the workspace. A pack's name is a stranger's and may be any title of the Library.
+ */
+export const installedSection = (folder: string): string => `packs/${folder}`
+
+export interface InstalledGroup extends Family {
+  /** The section's key (`installedSection`). */
+  section: string
+}
+
+/** The packs of the workspace that brought shapes, each under the name it is called by, from A to Z by that name, with its shapes as they were laid. */
+export function installedPackGroups(): InstalledGroup[] {
+  return fromAToZ(laidPacks()).map((pack) => ({ group: pack.name, section: installedSection(pack.folder), concepts: [...pack.shapes] }))
 }
 
 /** The name of the pack a shape ships in, or null when no pack has it (or it is not a shape at all). */

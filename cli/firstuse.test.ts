@@ -137,6 +137,28 @@ describe('fixing a diagram step by step, without writing JSON', () => {
     expect(nothing.code).toBe(EXIT.refused)
     expect(nothing.err).toContain('nothing to undo')
   })
+
+  it('names the connectors whose sides a layout sets back to automatic, in a dry run before anything moves', async () => {
+    const sided = path.join(root, 'sided.superglass.json')
+    await arch3d(['new', 'Sided', '--file', sided])
+    await arch3d(['add-shape', sided, '--kind', 'roundedBox', '--label', 'A', '--at', '0,0'])
+    await arch3d(['add-shape', sided, '--kind', 'roundedBox', '--label', 'B', '--at', '37,300'])
+    await arch3d(['connect', sided, 'A', 'B', '--from-side', 'e', '--to-side', 'w'])
+    const ends = async (): Promise<string[]> => {
+      const edge = (await arch3d(['show', sided, '--json'])).json().document.edges.e1
+      return [edge.source.side, edge.target.side]
+    }
+
+    const tried = await arch3d(['layout', sided, '--force', '--dry-run'])
+    expect(tried.out).toMatch(/Arranged 1 layer \(moved \d shapes?, 1 connector back on automatic sides\)\nDry run: nothing was changed\./)
+    expect(tried.err).toContain('starts again from automatic sides (e1)')
+    expect(await ends()).toEqual(['e', 'w'])
+
+    const done = await arch3d(['layout', sided, '--force'])
+    expect(done.out).toMatch(/Arranged 1 layer \(moved \d shapes?, 1 connector back on automatic sides\)/)
+    expect(done.err).toContain('starts again from automatic sides (e1)')
+    expect(await ends()).toEqual(['auto', 'auto'])
+  })
 })
 
 describe('which workspace a command uses', () => {

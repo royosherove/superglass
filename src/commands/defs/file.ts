@@ -22,6 +22,7 @@ import { inNewTab } from '../../ui/docTabs/openTabs'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { CommandDef } from '../meta'
+import { reasonOf } from './reasons'
 
 const EXPORTS: Array<{ format: ExportFormat; title: string; keywords: string; key?: string }> = [
   { format: 'png', title: 'Export as PNG', keywords: 'image picture screenshot bitmap', key: 'Shift+Mod+E' },
@@ -169,6 +170,10 @@ function recoveryCommands(): CommandDef[] {
   ]
 }
 
+function shapesSelected(): boolean {
+  return useUI.getState().selection.nodeIds.length > 0
+}
+
 export function fileCommands(): CommandDef[] {
   return [
     {
@@ -263,6 +268,20 @@ export function fileCommands(): CommandDef[] {
       run: () => copyImageToClipboard(),
       enabled: () => !useUI.getState().exporting,
       meta: { hint: 'A picture of the view, ready to paste elsewhere' },
+    },
+    {
+      id: 'file.copyImage.selection',
+      title: 'Copy selection as image',
+      group: 'File',
+      keys: ['Alt+Shift+Mod+C'],
+      keywords: 'clipboard picture png paste selected shapes',
+      run: () => copyImageToClipboard('selection'),
+      enabled: () => shapesSelected() && !useUI.getState().exporting,
+      // Two reasons, each in the sentence of the command that rests for it: Copy, and Copy as image.
+      meta: {
+        hint: 'A picture of the selected shapes, ready to paste elsewhere',
+        unavailable: () => reasonOf(shapesSelected() ? 'file.copyImage' : 'edit.copy'),
+      },
     },
   ]
 }

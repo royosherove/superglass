@@ -96,12 +96,12 @@ export function PickList({
     >
       {sections.map((section) => (
         <div
-          key={section.title ?? ''}
+          key={section.key ?? section.title ?? ''}
           role="group"
           aria-label={section.title}
           aria-description={[section.about, section.more].filter(Boolean).join(' ') || undefined}
           className="picks__group"
-          data-section={section.title}
+          data-section={section.key ?? section.title}
         >
           {section.title && <SectionTitle title={section.title} about={section.about} onTitle={onTitle} />}
           <div className="picks__rows">

@@ -119,6 +119,24 @@ describe('a single picture says that it is one picture (ai-factory-toc.md, T2.7)
   })
 })
 
+describe('the frame of a picture of chosen shapes alone', () => {
+  it('counts each shape by its own corners: no point of it stands where no shape does, as a corner of the one box of them all would', () => {
+    const doc = createDocument('Two layers')
+    const ground = doc.layers[0].id
+    doc.layers.push({ ...doc.layers[0], id: 'above', name: 'Above' })
+    doc.nodes.low = createNode({ id: 'low', layerId: ground, label: 'Low', x: -200, z: 0 })
+    doc.nodes.high = createNode({ id: 'high', layerId: 'above', label: 'High', x: 200, z: 0 })
+    const chosen = new Set(['low', 'high'])
+    const top = (points: Array<{ x: number; y: number }>, side: (x: number) => boolean) => Math.max(...points.filter((point) => side(point.x)).map((point) => point.y))
+    const together = framedPoints(doc, false, new Set(), chosen)
+    const alone = framedPoints(doc, false, new Set(), chosen, true)
+    // Over the low shape the one box reaches as high as the high shape; counted alone, the low shape ends at its own top.
+    expect(top(together, (x) => x < 0)).toBe(top(together, (x) => x > 0))
+    expect(top(alone, (x) => x < 0)).toBeLessThan(top(alone, (x) => x > 0))
+    expect(top(alone, (x) => x > 0)).toBe(top(together, (x) => x > 0))
+  })
+})
+
 describe('a picture of a drawing with a loop', () => {
   it('is framed on the loop too: the place of the loop’s sign lies inside what a fitted picture holds, and every number of it is one', () => {
     const doc = createDocument('A loop')

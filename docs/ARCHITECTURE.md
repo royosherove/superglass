@@ -715,7 +715,7 @@ dotted line that is whole again shares every dotted line's program.
 type ExportFormat = 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf' | 'pptx' | 'mp4' | 'webm' | 'gif' | 'glb' | 'json' | 'md'
 exportDiagram(format, options?, onProgress?): Promise<{ blob: Blob; filename: string }>
 quickExport(format): Promise<void>            // export with defaults, download, toast
-copyImageToClipboard(): Promise<void>
+copyImageToClipboard(of?): Promise<void>      // 'view' (default), or 'selection': the selected shapes alone, see-through
 // capture.ts / image.ts (export-3d)
 captureImage(opts?): Promise<{ blob: Blob; dataUrl: string; width: number; height: number }>
 // svg.ts / pptx.ts / pdf.ts (export-2d): pure functions of the document, usable in Node tests
@@ -2215,6 +2215,12 @@ of its tool line shows the same families (4.28), and "Advanced bars here" brings
   services, those whose small file says `"bar": false`, stand last, after AWS (`cloudMakerPacks`), under one line
   and the words Cloud services. A row of that area shows its maker alone (`makerAlone` of `packGroups.ts`: the
   pack's name less its last word), and the index shows a soft edge where it goes on, by pack and by category.
+  By pack the packs of the workspace that brought shapes follow as sections of their own, from A to Z, under one
+  line and the words Your packs (`installedPackGroups` of `packGroups.ts`, read from
+  `src/ui/myShapes/packsLaid.ts` as the Library opens). Such a section is told by its folder and not by its
+  name, which is a stranger's (`installedSection`): a pack named AWS or Recently used takes nothing of the
+  section of the app that is named so. A typed word finds their shapes after everything of the app, and lights
+  one only where the app has no match (`withInstalled` of `library.ts`).
   By pack a pack's name is a search
   word too, the weakest one. Where the list by category finds a shape, both lists highlight the same row; a
   shape found only by its pack's name is highlighted only where no shape is found without one (`rank` and
@@ -2891,7 +2897,8 @@ the command line, the bounds and the contract of each kind in full. The app regi
   folder the list before did not hold, that is read and brings an icon or a shape, raises one card, New pack
   installed (`src/ui/packs`): it says the word Pack and then the pack's name in a chip of its own
   (`src/ui/kit/NameChip.tsx`), which a screen reader hears between curly quotation marks, goes after ten
-  seconds, and a press opens the pack in My shapes. Several new packs are one card that says how many and
+  seconds, and a press shows the pack (`src/ui/packs/show.ts`): in the Library, at the section of the pack,
+  where the pack brought shapes, the Library stands and groups shapes by pack; else in My shapes. Several new packs are one card that says how many and
   names the first two, each in a chip of its own, and a press opens the first. A pack whose folder stood raises no card and is laid anew. A name of which nothing
   shows is said as the folder's name (`packNameOf` of `src/ui/myShapes/packs.ts`).
 
@@ -4245,7 +4252,8 @@ src/ui/phases/actions.ts).
 **File** `file.new` Alt+Mod+N · `file.open` Mod+O · `file.save` Mod+S · `file.saveAs` Shift+Mod+S ·
 `file.reopenPrevious` Alt+Mod+Z (the diagram that was open before the last New, Open or example) ·
 `file.recent.1…9` · `file.examples` Alt+Mod+O · `file.export` Mod+E · `file.export.<format>` (png has
-Shift+Mod+E) · `file.copyImage` Alt+Shift+C · `file.rename` · `file.downloadSetAside` (a copy this browser
+Shift+Mod+E) · `file.copyImage` Alt+Shift+C · `file.copyImage.selection` Alt+Shift+Mod+C (the selected shapes
+alone, with the connectors between them) · `file.rename` · `file.downloadSetAside` (a copy this browser
 kept and could not open at all) · `file.downloadAsFound` (the diagram as it was before the repairs: enabled
 while the diagram on the stage was restored from the browser with repairs) · `file.repairs` (the list of what
 was repaired) · `extend.manage` (File, Extensions: what the app is made of and what was added) ·

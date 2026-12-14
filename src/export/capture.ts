@@ -20,6 +20,7 @@ import { layerSheet } from '../scene/stage/sheets/sheetBox'
 import { roughTabWidth, TAB, tabLabel } from '../scene/stage/sheets/tabSlide'
 import { stillOnStage, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
+import { ALONE_MARGIN, aloneSize, drawnAlone } from './shapesAlone'
 
 /**
  * Rendering the stage for an exporter, on the stage's own WebGL canvas.
@@ -66,6 +67,11 @@ export interface CaptureRequest extends PixelSize {
    * Default true. Not read in Basic.
    */
   run?: boolean
+  /**
+   * The picture is of these shapes alone, with the connectors and the loops between them: nothing else of the
+   * drawing is in it, and it is framed to them wherever the view stands (./shapesAlone.ts). `framing` is not read.
+   */
+  only?: readonly ID[]
 }
 
 export interface CaptureSession extends PixelSize {
@@ -292,13 +298,16 @@ export function captionBand(caption: { text: string; size?: 'normal' | 'large' }
  * `absent` lists layers that are visible in the document but not in the picture: the ones the stage has not
  * revealed yet (docs/ARCHITECTURE.md §4.9). Nothing on them is drawn, so the frame is fitted to the rest.
  * `shown` is the set "show only" has left on the stage (§4.17; null: everything): shapes outside it, and the
- * connectors and the loops that lead to them, are not in the picture either.
+ * connectors and the loops that lead to them, are not in the picture either. `eachAlone` counts every shape of
+ * that set by its own corners: the one box of them all has corners where no shape stands (two shapes of two
+ * layers, seen at a slant), and a picture of those shapes alone would keep room for them.
  */
 export function framedPoints(
   doc: ArchDocument,
   withSheets: boolean,
   absent: ReadonlySet<ID> = new Set(),
   shown: ReadonlySet<ID> | null = null,
+  eachAlone = false,
 ): THREE.Vector3[] {
   // The same diagram with the absent layers switched off: everything below then goes by what is visible.
   const drawn: ArchDocument =
@@ -311,10 +320,13 @@ export function framedPoints(
   const shapes = shown ? visibleNodes(drawn).filter((node) => shown.has(node.id)) : []
   // A set that names nothing in the picture is not believed: the stage never shows nothing at all.
   const only = shapes.length > 0 ? shown : null
-  const { min, max } = only ? contentBounds(drawn, shapes.map((node) => node.id)) : contentBounds(drawn)
-  for (const x of [min.x, max.x]) {
-    for (const y of [min.y, max.y]) {
-      for (const z of [min.z, max.z]) points.push(new THREE.Vector3(x, y, z))
+  const ids = shapes.map((node) => node.id)
+  const boxes = !only ? [contentBounds(drawn)] : eachAlone ? ids.map((id) => contentBounds(drawn, [id])) : [contentBounds(drawn, ids)]
+  for (const { min, max } of boxes) {
+    for (const x of [min.x, max.x]) {
+      for (const y of [min.y, max.y]) {
+        for (const z of [min.z, max.z]) points.push(new THREE.Vector3(x, y, z))
+      }
     }
   }
   // A name under its shape (an icon tile's, a picture's) lies on the sheet south of the footprint and may be
@@ -414,6 +426,27 @@ export function stagePoints(tabsSeenBy?: {
     }
   }
   return points
+}
+
+/** The points of chosen shapes, of their names and of what runs between them, as `framedPoints` counts them: no sheet. */
+function pointsAlone(only: readonly ID[]): THREE.Vector3[] {
+  return framedPoints(useDoc.getState().doc, false, new Set(unrevealedLayerIds()), new Set(only), true)
+}
+
+/**
+ * The size of a picture of chosen shapes alone (`CaptureRequest.only`): the room they take on the stage as the
+ * view's camera sees them, `scale` times as large, with its margin (`aloneSize`). Null before the scene has
+ * mounted, and where the camera stands among the shapes: one level with it or behind it has no place in its picture.
+ */
+export function sizeAlone(only: readonly ID[], scale: number, maxSide?: number): PixelSize | null {
+  const root = bridge.root
+  if (!root) return null
+  root.camera.updateMatrixWorld()
+  const box = projectedBox(pointsAlone(only), root.camera)
+  if (!box || !(box.maxX > box.minX) || !(box.maxY > box.minY)) return null
+  const onStage = { width: ((box.maxX - box.minX) / 2) * root.size.width, height: ((box.maxY - box.minY) / 2) * root.size.height }
+  const size = aloneSize(onStage, scale)
+  return clampCaptureSize(size.width, size.height, maxSide)
 }
 
 /**
@@ -903,7 +936,10 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
     //    perspective, orthographic and hand-built projections. A zoom in clip space is a longer lens from the
     //    same spot: the angle and the perspective of the view do not change.
     //    A fitted frame is fitted to what the picture shows: layers the stage has not revealed yet are not in it.
-    const fitted = request.framing === 'fit' ? stagePoints() : null
+    //    A picture of chosen shapes is fitted to them alone, with the margin its size was reckoned with.
+    const only = request.only
+    const fitted = only ? pointsAlone(only) : request.framing === 'fit' ? stagePoints() : null
+    const margin = only ? 2 * ALONE_MARGIN : FIT_MARGIN
     // The caption of a run is fixed to the bottom of the frame: a fitted diagram is fitted above it.
     const told = fitted && !bare && useUI.getState().appMode === 'factory' && useRun.getState().run ? useRun.getState().caption : null
     const band = captionBand(told, root.size, size)
@@ -916,23 +952,28 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
       if (!fitted && squeeze.x === 1 && squeeze.y === 1 && wider === 1) return { changed: false, zoom: null }
       scaleClipSpace(camera.projectionMatrix, squeeze.x * wider, squeeze.y * wider)
       const box = fitted ? projectedBox(fitted, camera) : null
-      const fit = box ? fitFrame(box, FIT_MARGIN, band) : null
+      const fit = box ? fitFrame(box, margin, band) : null
       if (fit) {
         scaleClipSpace(camera.projectionMatrix, fit.zoom, fit.zoom)
         shiftClipSpace(camera.projectionMatrix, fit.x, fit.y)
       }
       return { changed: true, zoom: fit ? fit.zoom : null }
     }
+    /** The zoom a fitted frame finds for this camera, tried on a copy of its projection: null where it finds none. */
+    const fitZoom = (camera: THREE.Camera, stage: PixelSize): number | null => {
+      const before = camera.projectionMatrix.clone()
+      camera.updateMatrixWorld()
+      const { zoom } = frame(camera, stage)
+      camera.projectionMatrix.copy(before)
+      return zoom
+    }
     const rig = bridge.camera
     if (fitted && rig && (root.camera as THREE.PerspectiveCamera).isPerspectiveCamera) {
-      // Try the fit on a copy of the projection: when the lens would have to open up too far, the camera is too
-      // close for a good picture of the whole diagram. Such a view was set by hand, so moving the camera back
-      // for the capture (and returning it afterwards) takes nothing away from the rig's automatic framing.
-      const before = root.camera.projectionMatrix.clone()
-      root.camera.updateMatrixWorld()
-      const trial = frame(root.camera, root.size)
-      root.camera.projectionMatrix.copy(before)
-      if (trial.zoom === null || trial.zoom < WIDEST_LENS_ZOOM) {
+      // When the lens would have to open up too far, the camera is too close for a good picture of the whole
+      // diagram. Such a view was set by hand, so moving the camera back for the capture (and returning it
+      // afterwards) takes nothing away from the rig's automatic framing.
+      const trial = fitZoom(root.camera, root.size)
+      if (trial === null || trial < WIDEST_LENS_ZOOM) {
         const pose = rig.getPose()
         undo.push(() => void rig.setPose(pose, { animate: false }).catch(() => undefined))
         rig.fit('all', { animate: false })
@@ -978,8 +1019,9 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
     undo.push(() => {
       for (const [material, resolution] of lineResolutions) material.resolution?.copy(resolution)
     })
-    const fitLines = (stage: PixelSize) => {
-      const k = Math.min(size.width / stage.width, size.height / stage.height)
+    // `zoom`: how much larger than the stage's scale a picture of chosen shapes draws them: its lines grow with its shapes.
+    const fitLines = (stage: PixelSize, zoom: number) => {
+      const k = Math.min(size.width / stage.width, size.height / stage.height) * zoom
       if (!(k > 0)) return
       const x = size.width / k
       const y = size.height / k
@@ -1008,11 +1050,13 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
         now.setFrameloop('never')
         now.internal.frames = 0
       }
-      fitLines(now.size)
+      fitLines(now.size, only ? (fitZoom(now.camera, now.size) ?? 1) : 1)
       // The frame's delta is the timestamp minus the clock's last time, so pin the clock rather than trust it.
       now.clock.elapsedTime = time
       time += Math.max(0, delta)
-      now.advance(time)
+      const draw = () => now.advance(time)
+      if (only) drawnAlone(only, scene, draw)
+      else draw()
       // A picture with a background has no see-through pixel in it. The stage's does: connectors are smoothed by
       // coverage, which leaves the right colour and a wrong alpha along their edges, and a PNG laid on a white
       // page would show them pale and broken. The colours are final as drawn; only the alpha is set straight.

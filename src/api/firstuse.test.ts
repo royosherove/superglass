@@ -306,6 +306,98 @@ describe('layout chooses sides for connectors its arrangement would hide', () =>
   })
 })
 
+describe('layout names the connectors whose sides went back to automatic', () => {
+  const box = (label: string, x: number, z: number, layer?: string): unknown => ({ op: 'addShape', kind: 'roundedBox', label, position: { x, z }, layer })
+  /** Three shapes on "Agents" that a layout of that layer moves, and two on "Above" that it leaves. */
+  const drawing: unknown[] = [
+    { op: 'addLayer', name: 'Above' },
+    box('A', 0, 0),
+    box('B', 37, 300),
+    box('C', 500, 110),
+    box('X', 0, 0, 'Above'),
+    box('Y', 400, 0, 'Above'),
+    { op: 'connect', from: 'A', to: 'B', fromSide: 'e', toSide: 'w' },
+    { op: 'connect', from: 'B', to: 'C' },
+    { op: 'connect', from: 'A', to: 'X', fromSide: 'up' },
+    { op: 'connect', from: 'X', to: 'Y', fromSide: 'e', toSide: 'w' },
+  ]
+  const arrange = { op: 'layout', layer: 'Agents', force: true }
+  const sides = (doc: ArchDocument): Record<string, string> =>
+    Object.fromEntries(Object.values(doc.edges).map((edge) => [edge.id, `${edge.source.side} ${edge.target.side}`]))
+
+  it('names a connector of a moved shape that had a side and has none now, and no other', () => {
+    const { doc, results, warnings } = build([...drawing, arrange])
+    const result = results[results.length - 1]
+    expect(result.ids).toEqual(expect.arrayContaining(['n1', 'n2', 'n3']))
+    expect(sides(doc)).toEqual({ e1: 'auto auto', e2: 'auto auto', e3: 'up auto', e4: 'e w' })
+    expect(result.sidesReset).toEqual(['e1'])
+    expect(result.sidesResetCount).toBe(1)
+    expect(warnings).toEqual([
+      'ops[10] (layout): 1 connector of moved shapes starts again from automatic sides (e1). Where you want a side, set it again after the layout with updateConnector fromSide / toSide.',
+    ])
+  })
+
+  it('a place along a side goes with the side', () => {
+    const { doc } = build([...drawing, { op: 'updateConnector', connector: 'e1', fromOffset: 0.5, toOffset: -0.5 }, arrange])
+    expect(doc.edges.e1.source).toEqual({ nodeId: 'n1', side: 'auto' })
+    expect(doc.edges.e1.target).toEqual({ nodeId: 'n2', side: 'auto' })
+  })
+
+  it('says nothing the second time, nor where no connector had a side, nor where the drawing is left as it is', () => {
+    const once = build([...drawing, arrange]).doc
+    const again = build([arrange], once)
+    expect(again.results[0]).not.toHaveProperty('sidesReset')
+    expect(again.results[0]).not.toHaveProperty('sidesResetCount')
+    expect(again.warnings).toEqual([])
+
+    const plain = build([box('A', 0, 0), box('B', 37, 300), { op: 'connect', from: 'A', to: 'B' }, { op: 'layout', force: true }])
+    expect(plain.results[3]).toEqual({ op: 'layout', ids: plain.results[3].ids, layers: ['l1'], findings: 0, rerouted: [] })
+    expect(plain.warnings).toEqual([])
+
+    const tidy = build([box('A', 0, 0), box('B', 0, 400), { op: 'connect', from: 'A', to: 'B', fromSide: 'e', toSide: 'e' }]).doc
+    const left = build([{ op: 'layout' }], tidy)
+    expect(left.results[0]).toEqual({ op: 'layout', ids: [], layers: ['l1'], kept: true, findings: 0 })
+    expect(sides(left.doc)).toEqual({ e1: 'e e' })
+  })
+
+  it('lists the first eight in the order of the drawing and counts them all', () => {
+    const shapes = Array.from({ length: 13 }, (_, i) => box(`S${i}`, (i % 4) * 37, i * 53))
+    const connectors = Array.from({ length: 12 }, (_, i) => ({ op: 'connect', from: `S${i}`, to: `S${i + 1}`, fromSide: 'n' }))
+    const { results, warnings } = build([...shapes, ...connectors, { op: 'layout', force: true }])
+    const result = results[results.length - 1]
+    expect(result.sidesReset).toEqual(['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8'])
+    expect(result.sidesResetCount).toBe(12)
+    expect(warnings[0]).toBe(
+      'ops[25] (layout): 12 connectors of moved shapes start again from automatic sides (e1, e2, e3, e4, e5, e6, e7, e8 and 4 more). Where you want a side, set it again after the layout with updateConnector fromSide / toSide.',
+    )
+  })
+
+  it('misses no connector that lost a side: one that got another side is among those it chose sides for', () => {
+    const ops: unknown[] = [
+      box('Plan', 0, 0),
+      box('Act', 37, 300),
+      box('Reflect', 500, 110),
+      box('Hand off', 90, 620),
+      { op: 'connect', from: 'Plan', to: 'Act', fromSide: 'n', toSide: 'n' },
+      { op: 'connect', from: 'Act', to: 'Reflect', fromSide: 'w' },
+      { op: 'connect', from: 'Reflect', to: 'Hand off', toSide: 's' },
+      { op: 'connect', from: 'Reflect', to: 'Plan', label: 'not yet: replan', fromSide: 'e', toSide: 'w' },
+      { op: 'connect', from: 'Hand off', to: 'Plan', fromSide: 'n', toSide: 'n' },
+    ]
+    const before = build(ops).doc
+    const { doc, results } = build([...ops, { op: 'layout', force: true }])
+    const result = results[results.length - 1]
+    const compass = (side: string): boolean => side !== 'auto' && side !== 'up' && side !== 'down'
+    const ends = (from: ArchDocument, id: string): string[] => [from.edges[id].source.side, from.edges[id].target.side]
+    const wentBack = Object.keys(before.edges).filter((id) => ends(before, id).some((side, end) => compass(side) && ends(doc, id)[end] === 'auto'))
+    const gotAnother = Object.keys(before.edges).filter((id) => ends(before, id).some((side, end) => compass(side) && compass(ends(doc, id)[end]) && ends(doc, id)[end] !== side))
+    expect(result.sidesResetCount ?? 0).toBe(wentBack.length)
+    expect(result.sidesReset ?? []).toEqual(wentBack.slice(0, 8))
+    expect(result.rerouted).toEqual(expect.arrayContaining(gotAnother))
+    expect(wentBack.length + gotAnother.length).toBeGreaterThan(0)
+  })
+})
+
 describe('messages', () => {
   it('a misspelt concept is suggested once, and points at the catalogue, not at an HTTP endpoint first', () => {
     const message = refusal([{ op: 'addShape', concept: 'orchestator', label: 'X' }])

@@ -333,6 +333,7 @@ function shapeRows(): CommandRow[] {
     { command: 'arrange.ungroup', whileItCanRun: true },
     { command: 'arrange.liftUp' },
     { command: 'arrange.liftDown' },
+    { command: 'file.copyImage.selection' },
   ]
 }
 

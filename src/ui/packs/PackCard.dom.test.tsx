@@ -5,7 +5,9 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useUI } from '../../store/uiStore'
 import { GRACE_MS } from '../chrome/toastTiming'
+import { keepLaidPacks } from '../myShapes/packsLaid'
 import { packToShow, packWasShown } from '../myShapes/shownPack'
+import { libraryOpensAt, setLibraryOpen } from '../rail/libraryOpen'
 import { CARD_STAYS_MS } from './clock'
 import { PackCard } from './PackCard'
 import { endCard, raiseCard } from './raised'
@@ -256,6 +258,17 @@ describe('the card New pack installed', () => {
     act(() => useUI.setState({ dialog: null }))
     pass(CARD_STAYS_MS)
     expect(card()).toBeNull()
+  })
+
+  it('shows a pack whose shapes are laid in the Library on a press, where the card says so, and is gone for good', async () => {
+    keepLaidPacks([{ folder: 'hello', name: 'Hello pack', shapes: [{ id: 'x-hello.router', name: 'Router · Hello pack', group: 'Tools', kind: 'box', label: 'Router', hint: '' }] }])
+    await raised({ ...HELLO, press: 'Show in the Library' })
+    act(() => show().click())
+    expect([useUI.getState().dialog, libraryOpensAt(), packToShow()]).toEqual([null, 'hello', null])
+    pass(CARD_STAYS_MS)
+    expect(card()).toBeNull()
+    keepLaidPacks([])
+    setLibraryOpen(false)
   })
 
   it('gives its place to a card that comes while it stands, whose ten seconds begin anew', async () => {

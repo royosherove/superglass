@@ -314,7 +314,7 @@ layer above.
 | Stop the server | `superglass stop` | | |
 
 `layout` answers with `findings` (how many things the check still finds), `rerouted` (connectors it gave sides
-to) and `kept: true` when it left a tidy diagram alone. The findings are `overlap`, `stacked` (shapes of different
+to), `sidesReset` (connectors whose sides went back to automatic: set them again with `updateConnector`) and `kept: true` when it left a tidy diagram alone. The findings are `overlap`, `stacked` (shapes of different
 layers on top of each other in 2D), `through`, `shared`, `label`, `empty-zone`, `tight-label` (a label the app
 cannot fit on its shape even at its smallest letters) and `loop` (a connector that doubles back, crosses itself or
 goes round its own end: its sentence ends in the operation that straightens it; `layout` does not count it).

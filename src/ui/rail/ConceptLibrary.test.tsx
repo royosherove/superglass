@@ -3,17 +3,23 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CONCEPT_GROUPS, CONCEPTS, createDocument } from '../../model/defaults'
+import { CLASSIC_THEME } from '../../art'
+import { CONCEPT_GROUPS, CONCEPTS, createDocument, layCopiedConcepts } from '../../model/defaults'
+import type { ConceptSpec } from '../../model/defaults'
 import { packFacts } from '../../model/packFacts'
 import { useDoc } from '../../store/docStore'
 import { chooseShapeGrouping } from '../../store/shapeGrouping'
 import { useUI } from '../../store/uiStore'
 import { MAKER_SHAPES, PACKS_OFF_THE_BAR } from '../../testing/makerPacks'
+import { keepLaidPacks } from '../myShapes/packsLaid'
+import type { LaidPack } from '../myShapes/packsLaid'
+import { YOUR_PACKS } from '../settings/packsWords'
 import { armedConcept } from './arm'
 import { AWS_SECTION, awsForLibrary, awsTypesFound, searchWithAws, withTypes } from './aws'
 import { ConceptLibrary } from './ConceptLibrary'
 import type { ConceptLibraryProps } from './ConceptLibrary'
 import { libraryEntries, RECENT_SECTION } from './library'
+import { openLibraryAt } from './libraryOpen'
 import { CLOUD_AREA, makerAlone, packGroups } from './packGroups'
 import { forgetRecentConcepts, rememberConcept } from './recent'
 
@@ -649,5 +655,138 @@ describe('a pack’s page, in place of the shapes', () => {
     expect([pageName(), useUI.getState().tool]).toEqual(['C4 model', 'select'])
     choose('By category')
     expect([page(), listed().length > 0]).toEqual([null, true])
+  })
+})
+
+describe('the packs that a person installed, in the Library', () => {
+  const shape = (folder: string, own: string, pack: string): ConceptSpec => ({ id: `x-${folder}.${own.toLowerCase()}`, name: `${own} · ${pack}`, group: 'Tools', kind: 'box', label: own, hint: `What ${own} is for`, style: { fill: '#2f7de1' } })
+  const laid = (folder: string, name: string, ...shapes: string[]): LaidPack => ({ folder, name, shapes: shapes.map((own) => shape(folder, own, name)) })
+  /** The packs as a laying leaves them: kept for the Library, their shapes concepts of the model. */
+  const lay = (...packs: LaidPack[]): void => {
+    keepLaidPacks(packs)
+    layCopiedConcepts(packs.flatMap((pack) => pack.shapes))
+  }
+  const MARKUP = '<b>Bold</b>'
+  const areas = () => [...(indexBar()?.querySelectorAll('.rail-library__area') ?? [])].map((area) => area.textContent)
+  const names = () => indexRows().map((row) => row.querySelector('.rail-library__name')?.textContent)
+  const row = (id: string) => library()?.querySelector(`[data-pick="${id}"]`) ?? null
+  const inHand = () => {
+    const { tool, placing } = useUI.getState()
+    return armedConcept(tool, placing)
+  }
+  /** The Library as a list of lines: Left and Right in the empty field step from section to section there. */
+  const asLines = (): void => {
+    const doc = createDocument('Lines')
+    doc.settings.shapeTheme = CLASSIC_THEME
+    useDoc.getState().setDocument(doc)
+  }
+
+  afterEach(() => {
+    lay()
+    useUI.getState().setTool('select')
+  })
+
+  it('are sections by pack after the sections of the app, from A to Z, under the words “Your packs” in the index; a name and a row are text', () => {
+    lay(laid('zed', 'Zed', 'Gate'), laid('markup', MARKUP, 'Router', 'Switch'))
+    open()
+    expect(sections()).toEqual([...BY_PACK, 'packs/markup', 'packs/zed'])
+    expect(index()).toEqual([...indexOf(BY_PACK), 'packs/markup', 'packs/zed'])
+    expect(areas()).toEqual([CLOUD_AREA, YOUR_PACKS])
+    expect(names().slice(-2)).toEqual([MARKUP, 'Zed'])
+    expect(titles().slice(-2).map((title) => title.textContent)).toEqual([MARKUP, 'Zed'])
+    expect(library()?.querySelector('b')).toBeNull()
+    const router = row('x-markup.router')
+    expect([router?.querySelector('.pick__name')?.textContent, router?.querySelector('.pick__hint')?.textContent]).toEqual([`Router · ${MARKUP}`, 'What Router is for'])
+  })
+
+  it('have a title that is words and no button, say nothing to a pointer at rest on their name, and open no page by the Right arrow on it', () => {
+    lay(laid('mine', 'Kiro', 'Gate'))
+    open()
+    const title = titles()[titles().length - 1]
+    expect([title.textContent, title.querySelector('button')]).toEqual(['Kiro', null])
+    const name = indexRows()[indexRows().length - 1]
+    expect(saidAtRest(name)).toBeNull()
+    act(() => void name.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })))
+    expect(sections()).toEqual([...BY_PACK, 'packs/mine'])
+  })
+
+  it('give a pack named “AWS” a section of its own: a press on its name in the index lights its first row and leaves the Library open', () => {
+    lay(laid('mine', 'AWS', 'Gate', 'Wall'))
+    open()
+    expect(names().filter((name) => name === 'AWS')).toHaveLength(2)
+    press(indexRows()[indexRows().length - 1])
+    expect([lit(), litName(), library() !== null]).toEqual(['x-mine.gate', 'packs/mine', true])
+  })
+
+  it('are walked section by section with Left and Right, two packs of one name too', () => {
+    asLines()
+    lay(laid('a', 'Twin', 'One'), laid('b', 'Twin', 'One'))
+    open()
+    key('ArrowLeft')
+    expect([lit(), litName()]).toEqual(['x-b.one', 'packs/b'])
+    key('ArrowLeft')
+    expect([lit(), litName()]).toEqual(['x-a.one', 'packs/a'])
+    key('ArrowRight')
+    expect([lit(), litName()]).toEqual(['x-b.one', 'packs/b'])
+  })
+
+  it('are searched by a typed word after every section of the app: the word lights the shape of the app that it lit, and a shape of a pack where the app has none', () => {
+    open()
+    type('agent')
+    const alone = lit()
+    click(button())
+    lay(laid('mine', 'Mine', 'Agent', 'Zzgizmo'))
+    click(button())
+    type('agent')
+    expect([lit(), sections()[sections().length - 1], row('x-mine.agent') !== null]).toEqual([alone, 'packs/mine', true])
+    type('zzgizmo')
+    expect([lit(), sections()]).toEqual(['x-mine.zzgizmo', ['packs/mine']])
+  })
+
+  it('are not named by category, and with no pack the Library by pack is as it was', () => {
+    open()
+    expect([areas(), sections(), index()]).toEqual([[CLOUD_AREA], BY_PACK, indexOf(BY_PACK)])
+    click(button())
+    lay(laid('mine', 'Mine', 'Gate'))
+    click(button())
+    choose('By category')
+    expect([areas(), sections().some((section) => section?.startsWith('packs/')), row('x-mine.gate')]).toEqual([[CLOUD_AREA], false, null])
+  })
+
+  it('are read as the Library opens: a row takes its shape in hand, a pack that went is gone at the next opening, and a row of a pack that went meanwhile takes nothing in hand', () => {
+    lay(laid('mine', 'Mine', 'Gate'))
+    open()
+    click(row('x-mine.gate'))
+    expect(inHand()).toBe('x-mine.gate')
+    useUI.getState().setTool('select')
+    click(button())
+    lay()
+    expect(sections()[sections().length - 1]).toBe('packs/mine')
+    click(row('x-mine.gate'))
+    expect([inHand(), useUI.getState().placing]).toEqual([null, null])
+    click(button())
+    expect(sections()).toEqual(BY_PACK)
+  })
+
+  it('open on the pack that was asked for from outside, its first row lit and its name lit in the index; an opening by the button is as ever, and the Library is closed when the bar comes back', () => {
+    lay(laid('a', 'Alpha', 'One'), laid('mine', 'Mine', 'Gate', 'Wall'))
+    act(() => root.render(<ConceptLibrary armed={null} />))
+    vi.useFakeTimers()
+    try {
+      act(() => {
+        openLibraryAt('mine')
+        vi.runAllTimers()
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+    expect([lit(), litName()]).toEqual(['x-mine.gate', 'packs/mine'])
+    click(button())
+    expect(library()).toBeNull()
+    click(button())
+    expect(litName()).not.toBe('packs/mine')
+    act(() => root.render(null))
+    act(() => root.render(<ConceptLibrary armed={null} />))
+    expect(library()).toBeNull()
   })
 })

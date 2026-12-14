@@ -26,6 +26,8 @@ export interface LibraryEntry {
   aliases: string
   /** The title it stands under where that is not its `group`: the name of its pack, in a list by pack. */
   under?: string
+  /** What tells its section from every other where the title does not: the folder of an installed pack, whose name is a stranger's. */
+  section?: string
   /** Its place in the list by category, in a list of another order: what a search breaks a tie by. */
   rank?: number
 }
@@ -74,17 +76,18 @@ export function libraryEntries(
 /**
  * Every concept of `groups`, group after group, each under its group's title: the list by pack. A row keeps its
  * category and knows its place in the list by category, so that a search lights the row it lights there,
- * wherever it finds one there.
+ * wherever it finds one there. A group that names a `section` is told by it and not by its title.
  */
 export function groupedEntries(
-  groups: ReadonlyArray<{ group: string; concepts: readonly ConceptSpec[] }>,
+  groups: ReadonlyArray<{ group: string; concepts: readonly ConceptSpec[]; section?: string }>,
   themeId: string = CLASSIC_THEME,
 ): LibraryEntry[] {
   const byCategory = new Map(libraryEntries().map((entry, place) => [entry.id, place]))
-  return groups.flatMap(({ group, concepts }) =>
+  return groups.flatMap(({ group, concepts, section }) =>
     concepts.map((concept) => {
       const entry = toEntry(concept, themeId)
       if (group !== entry.group) entry.under = group
+      if (section !== undefined) entry.section = section
       entry.rank = byCategory.get(entry.id) ?? byCategory.size
       return entry
     }),
@@ -113,11 +116,26 @@ function titleOf(entry: LibraryEntry): string {
   return entry.under ?? entry.group
 }
 
-/** A search's matches with those that stand under one of `titles` after all the others, each in the order it had; the closest match stays the closest. */
-export function withLast<Found extends { entries: LibraryEntry[]; best: number }>(found: Found, titles: readonly string[]): Found {
-  const isLast = (entry: LibraryEntry) => titles.includes(titleOf(entry))
+/** What tells the section of an entry from every other section: its title, or the key that the entry names. */
+function sectionOf(entry: LibraryEntry): string {
+  return entry.section ?? titleOf(entry)
+}
+
+/** A search's matches with those of the sections `last` after all the others, each in the order it had; the closest match stays the closest. */
+export function withLast<Found extends { entries: LibraryEntry[]; best: number }>(found: Found, last: readonly string[]): Found {
+  const isLast = (entry: LibraryEntry) => last.includes(sectionOf(entry))
   const entries = [...found.entries.filter((entry) => !isLast(entry)), ...found.entries.filter(isLast)]
   return { ...found, entries, best: entries.indexOf(found.entries[found.best]) }
+}
+
+/**
+ * A search's matches with those among the shapes of installed packs (`theirs`) after them all. The closest match
+ * stays the one of the app wherever the app has one, whatever a pack's shape is called: a shape of a pack is the
+ * closest only where nothing of the app was found.
+ */
+export function withInstalled<Found extends { entries: LibraryEntry[]; best: number }>(found: Found, theirs: LibrarySearch): Found {
+  const best = found.best >= 0 || theirs.best < 0 ? found.best : found.entries.length + theirs.best
+  return { ...found, entries: [...found.entries, ...theirs.entries], best }
 }
 
 /** True when the theme draws at least one of the entries with artwork: the library then shows pictures in a grid. */
@@ -125,9 +143,9 @@ export function hasArtwork(entries: readonly LibraryEntry[]): boolean {
   return entries.some((entry) => entry.art !== undefined)
 }
 
-/** The groups that have entries, in the order they appear. */
+/** The sections that have entries, in the order they appear. */
 export function groupsOf(entries: readonly LibraryEntry[]): string[] {
-  return [...new Set(entries.map(titleOf))]
+  return [...new Set(entries.map(sectionOf))]
 }
 
 function words(text: string): string[] {
@@ -275,8 +293,10 @@ export function recentEntries(entries: readonly LibraryEntry[], ids: readonly st
 }
 
 export interface LibrarySection {
-  /** The heading: a group of the catalogue or the name of a pack, or `RECENT_SECTION`. */
+  /** What tells the section from every other: its heading (a group of the catalogue, the name of a pack of the app, `RECENT_SECTION`) or the key of an installed pack. */
   group: string
+  /** The heading, where `group` is not it. */
+  title?: string
   /** Each row with its position in the flat list, which is what the arrow keys walk. */
   rows: Array<{ entry: LibraryEntry; index: number }>
 }
@@ -291,8 +311,9 @@ export function sections(entries: readonly LibraryEntry[], recent: readonly Libr
   if (recent.length > 0) out.push({ group: RECENT_SECTION, rows: recent.map((entry) => ({ entry, index: index++ })) })
   for (const entry of entries) {
     const last = out[out.length - 1]
-    if (last && last.group === titleOf(entry) && last.group !== RECENT_SECTION) last.rows.push({ entry, index })
-    else out.push({ group: titleOf(entry), rows: [{ entry, index }] })
+    const group = sectionOf(entry)
+    if (last && last.group === group && last.group !== RECENT_SECTION) last.rows.push({ entry, index })
+    else out.push({ group, ...(entry.section !== undefined && { title: titleOf(entry) }), rows: [{ entry, index }] })
     index++
   }
   return out

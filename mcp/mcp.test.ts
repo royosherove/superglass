@@ -357,6 +357,27 @@ describe('what a first-time agent user ran into', () => {
     await call('delete_diagram', { id: 'crossing' })
   })
 
+  it('layout_diagram names the connectors whose sides go back to automatic, in a dry run before anything moves', async () => {
+    await call('create_diagram', { name: 'Sided', ops: [
+      { op: 'addShape', kind: 'roundedBox', label: 'A', position: { x: 0, z: 0 } },
+      { op: 'addShape', kind: 'roundedBox', label: 'B', position: { x: 37, z: 300 } },
+      { op: 'connect', from: 'A', to: 'B', fromSide: 'e', toSide: 'w' },
+    ] })
+    const ends = async (): Promise<string[]> => {
+      const edge = JSON.parse((await call('get_diagram', { id: 'sided', format: 'json' })).content[1].text ?? '').edges.e1
+      return [edge.source.side, edge.target.side]
+    }
+    const tried = await call('layout_diagram', { id: 'sided', force: true, dryRun: true })
+    expect(tried.text).toContain('1 connector back on automatic sides)')
+    expect(tried.text).toContain('starts again from automatic sides (e1)')
+    expect(await ends()).toEqual(['e', 'w'])
+    const done = await call('layout_diagram', { id: 'sided', force: true })
+    expect(done.text).toContain('1 connector back on automatic sides)')
+    expect(done.text).toContain('starts again from automatic sides (e1)')
+    expect(await ends()).toEqual(['auto', 'auto'])
+    await call('delete_diagram', { id: 'sided' })
+  })
+
   it('add_shapes puts shapes in a zone', async () => {
     await call('create_diagram', { name: 'Zoned' })
     const added = await call('add_shapes', { id: 'zoned', shapes: [{ concept: 'sandbox', label: 'Sandbox' }, { concept: 'service', label: 'Worker', in: 'Sandbox' }] })

@@ -1065,6 +1065,10 @@ export interface OpResult {
   findings?: number
   /** layout: connectors that were given sides to keep them clear of shapes and of each other. */
   rerouted?: ID[]
+  /** layout: the first connectors of moved shapes of which a side went back to automatic; absent where none did. */
+  sidesReset?: ID[]
+  /** layout: how many such connectors there are in all. */
+  sidesResetCount?: number
   /** copyShapes: the new connectors, between the new shapes (`ids`: those, in the order their originals were named). */
   connectors?: ID[]
   /** updateWhere: how many shapes or connectors the rule matched (they are listed in `ids`). */
@@ -4012,7 +4016,7 @@ function warnOfLoops(c: Context, arranged: ID | null): void {
   if (clause) c.warn(clause)
 }
 
-/** How many findings of a layout are spelt out in the warnings; the rest are counted. */
+/** How many findings, and how many connectors set back to automatic sides, a layout spells out; the rest are counted. */
 const FINDINGS_SHOWN = 8
 
 const layout: Handler = (c, f, scope) => {
@@ -4050,14 +4054,27 @@ const layout: Handler = (c, f, scope) => {
   // moved they start again from automatic, and the ones whose automatic route crosses a shape or shares a
   // line with an unrelated connector are given the sides that keep them clear.
   const moved = new Set(outcome.moved)
+  const sidedEnds = new Map<ID, EdgeItem['source'][]>()
   for (const edge of Object.values(scope.content.edges)) {
     if (!moved.has(edge.source.nodeId) && !moved.has(edge.target.nodeId)) continue
+    const sided = [edge.source, edge.target].filter((end) => isCompass(end.side))
+    if (sided.length > 0) sidedEnds.set(edge.id, sided)
+    // A place along a side goes with the side, as in updateConnector.
+    for (const end of sided) delete end.offset
     if (edge.source.side !== 'up' && edge.source.side !== 'down') edge.source.side = 'auto'
     if (edge.target.side !== 'up' && edge.target.side !== 'down') edge.target.side = 'auto'
   }
   const rerouted = chooseSides(c.doc, scope.content, moved)
+  // Nothing in a file says who set a side: every connector of which a side stood and is automatic now is named.
+  const reset = [...sidedEnds].filter(([, ends]) => ends.some((end) => end.side === 'auto')).map(([id]) => id)
   if (outcome.locked.length > 0) {
     c.warn(`left ${outcome.locked.length} locked ${outcome.locked.length === 1 ? 'shape' : 'shapes'} where ${outcome.locked.length === 1 ? 'it is' : 'they are'} (${listed(outcome.locked)}).`)
+  }
+  if (reset.length > 0) {
+    c.warn(
+      `${reset.length} ${reset.length === 1 ? 'connector of moved shapes starts' : 'connectors of moved shapes start'} again from automatic sides (${listed(reset, FINDINGS_SHOWN)}). ` +
+        `Where you want a side, set it again after the layout with updateConnector fromSide / toSide.`,
+    )
   }
   // What the picture cannot be trusted to show, in words: the layout places shapes, it does not route around them.
   const after = checkContent(c.doc, scope.content, scope.diagramId)
@@ -4068,7 +4085,8 @@ const layout: Handler = (c, f, scope) => {
     for (const finding of findings.slice(0, FINDINGS_SHOWN)) c.warn(finding.message)
     if (findings.length > FINDINGS_SHOWN) c.warn(`and ${findings.length - FINDINGS_SHOWN} more: the check lists them all.`)
   }
-  return { op: 'layout', ids: outcome.moved, layers: layers.map((l) => l.id), findings: findings.length, rerouted }
+  const sidesReset = reset.length > 0 ? { sidesReset: reset.slice(0, FINDINGS_SHOWN), sidesResetCount: reset.length } : {}
+  return { op: 'layout', ids: outcome.moved, layers: layers.map((l) => l.id), findings: findings.length, rerouted, ...sidesReset }
 }
 
 /* --------------------------------------------- scenarios, kinds, office hours */

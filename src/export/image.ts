@@ -1,8 +1,9 @@
 import { stillPicture } from '../factory/stage'
 import { workStill } from '../factory/workShown'
+import type { ID } from '../model/types'
 import { setLegendCorner } from '../scene/factory/stageText'
 import { useUI } from '../store/uiStore'
-import { beginCapture, clampCaptureSize, maxTextureSize, stageSize, whenDiagramIsSteady, withCaptureLock } from './capture'
+import { beginCapture, clampCaptureSize, maxTextureSize, sizeAlone, stageSize, whenDiagramIsSteady, withCaptureLock } from './capture'
 import type { CaptureBackground, CaptureFraming, PixelSize } from './capture'
 import { blobToDataUrl } from './download'
 
@@ -31,6 +32,12 @@ export interface CaptureImageOptions {
   run?: boolean
   /** AI factory: `false` leaves the legend's plate out of the picture, as a movie's film has none. Default true. */
   legend?: boolean
+  /**
+   * The picture is of these shapes alone, with the connectors and the loops between them, framed to them with a
+   * small even margin wherever the view stands. Its size is its own (`sizeAlone`): `width`, `height` and
+   * `framing` are not read, and `scale` is how many pixels of the picture a pixel of the stage becomes.
+   */
+  only?: readonly ID[]
 }
 
 export interface CapturedImage {
@@ -94,7 +101,9 @@ export function captureImage(options: CaptureImageOptions = {}): Promise<Capture
     if (!stage) throw new Error('The stage is not ready yet. Try again in a moment.')
     const format: ImageFormat = options.format === 'jpeg' || options.format === 'webp' ? options.format : 'png'
     const quality = Math.min(1, Math.max(0.05, positive(options.quality) ?? 0.92))
-    const requested = resolveImageSize(options, stage, maxTextureSize() ?? undefined)
+    const largest = maxTextureSize() ?? undefined
+    const alone = options.only ? sizeAlone(options.only, positive(options.scale) ?? DEFAULT_IMAGE_SCALE, largest) : null
+    const requested = alone ?? resolveImageSize(options, stage, largest)
     const background = format === 'jpeg' && options.background === 'transparent' ? 'document' : options.background
 
     const framing = options.framing === 'fit' ? 'fit' : 'view'
@@ -107,7 +116,7 @@ export function captureImage(options: CaptureImageOptions = {}): Promise<Capture
     else workStill(true)
     if (options.legend === false) setLegendCorner('none')
     try {
-      const session = await beginCapture({ ...requested, background, framing, run: options.run !== false })
+      const session = await beginCapture({ ...requested, background, framing, run: options.run !== false, only: options.only })
       size = { width: session.width, height: session.height }
       try {
         session.render(0)

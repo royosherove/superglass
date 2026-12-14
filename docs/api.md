@@ -1416,6 +1416,8 @@ Tidies a diagram: arranges the shapes of every layer (or of one: `layer`) as a f
   Connectors are settled one after another, so in a dense diagram one that is settled later can still come to
   meet one that was settled before it, and a connector that changes sides to get out of another's way can
   cross a connector it did not cross before: fewer two-headed arrows at the price of a few more crossings.
+  The connectors that had a side and are on automatic now are named in the answer (`sidesReset`: the first eight,
+  with `sidesResetCount` for how many in all), and a dry run names them before anything moves.
   Nor does the layout route around everything: a shape that is still crossed and a line that is still shared
   with an unrelated connector are in `warnings`, one sentence each, and counted in `findings`; a head-to-tail
   meeting that is left is not reported (the check lets connectors of one shape share a line).
@@ -1433,7 +1435,7 @@ Tidies a diagram: arranges the shapes of every layer (or of one: `layer`) as a f
   starting under the end of the one before. A zone with nothing in it is set past the far end of its layer.
 - The same diagram always gives the same result, and laying out twice changes nothing more.
 
-Result: `ids` (the shapes that moved), `layers`, `findings`, `rerouted`, `kept`.
+Result: `ids` (the shapes that moved), `layers`, `findings`, `rerouted`, `sidesReset` with `sidesResetCount`, `kept`.
 
 ```json
 { "op": "layout" }

@@ -245,7 +245,7 @@ function shapeMenu(at: Point): MenuItem[] {
     [...present([ofRegistry(WORK_MARK, at)]), ...breakpointRows(at)],
   ])
   const more = grouped([
-    [command('edit.cut', 'Cut', at)],
+    [command('edit.cut', 'Cut', at), ...present([ofRegistry('file.copyImage.selection', at)])],
     [
       // What usually goes with this shape (ui/suggest), then a sandbox, a runtime or another zone drawn round the
       // selection (ui/putIn): the commands' rows, in the commands' words; the second in AI factory alone.

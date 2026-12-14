@@ -1,12 +1,14 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { CLASSIC_THEME, shapeThemes } from '../../art'
 import { readManifest } from '../../extend/packs/manifest'
 import { CONCEPT_GROUPS, CONCEPTS, SHIPPED_PACKS } from '../../model/defaults'
+import type { ConceptSpec } from '../../model/defaults'
 import { PACKS_OFF_THE_BAR } from '../../testing/makerPacks'
+import { keepLaidPacks } from '../myShapes/packsLaid'
 import { AWS_SECTION } from './aws'
 import { BASIC_SHAPES, factoryFamilies } from './families'
 import { RECENT_SECTION } from './library'
-import { barPacks, cloudMakerPacks, heardAsDoor, isGeneralPack, makerAlone, OPENS, packGroups, packOfConcept, shownBeforeUse } from './packGroups'
+import { barPacks, CLOUD_AREA, cloudMakerPacks, heardAsDoor, installedPackGroups, installedSection, isGeneralPack, makerAlone, OPENS, packGroups, packOfConcept, shownBeforeUse } from './packGroups'
 
 /** The packs that ship shapes, as the Library lists them: each under its name, from A to Z. */
 const NAMES = [
@@ -258,5 +260,37 @@ describe('the word that a row of the area of cloud makers draws for a pack', () 
     expect(new Set(short).size).toBe(short.length)
     const others = [...packGroups().map((pack) => pack.group), ...CONCEPT_GROUPS, AWS_SECTION, RECENT_SECTION, BASIC_SHAPES]
     expect(short.filter((word) => others.includes(word))).toEqual([])
+  })
+})
+
+describe('the packs that a person installed, as groups of the Library', () => {
+  const shape = (id: string): ConceptSpec => ({ id, name: id, group: 'Tools', kind: 'box', label: id, hint: '' })
+  const laid = (folder: string, name: string) => ({ folder, name, shapes: [shape(`x-${folder}.one`)] })
+
+  afterEach(() => keepLaidPacks([]))
+
+  it('are none while no pack brought a shape', () => {
+    expect(installedPackGroups()).toEqual([])
+  })
+
+  it('stand from A to Z by the name shown, capitals and marks not counted, each told by its folder and with its shapes as they were laid', () => {
+    keepLaidPacks([laid('zeta', 'zeta'), laid('b', '“Beta”'), laid('a', 'alpha')])
+    expect(installedPackGroups().map(({ group, section, concepts }) => [group, section, concepts.map((concept) => concept.id)])).toEqual([
+      ['alpha', 'packs/a', ['x-a.one']],
+      ['“Beta”', 'packs/b', ['x-b.one']],
+      ['zeta', 'packs/zeta', ['x-zeta.one']],
+    ])
+  })
+
+  it('leave the packs of the app as they were: the Library’s, the left bar’s and the cloud makers’ name no installed pack, whatever it is called', () => {
+    const before = [packGroups(), barPacks(), cloudMakerPacks()]
+    keepLaidPacks([laid('aws', 'AWS'), laid('kiro', 'Kiro'), laid('azure', 'Azure services')])
+    expect([packGroups(), barPacks(), cloudMakerPacks()]).toEqual(before)
+    expect(packOfConcept('x-kiro.one')).toBeNull()
+  })
+
+  it('are told by a key that no section, no area and no pack of the app has', () => {
+    const ofTheApp = [...packGroups().map((pack) => pack.group), ...CONCEPT_GROUPS, RECENT_SECTION, AWS_SECTION, CLOUD_AREA]
+    expect(ofTheApp.filter((title) => title.startsWith(installedSection('')))).toEqual([])
   })
 })

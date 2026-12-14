@@ -217,6 +217,7 @@ const FILE: MenuSpec = {
     cmd('file.export', 'Export'),
     sub('Export as', [list('exportFormats')]),
     cmd('file.copyImage', 'Copy as image'),
+    titled('file.copyImage.selection'),
     sep,
     // A person's own choices, kept in this browser and never in the drawing (src/ui/settings): the last row, where
     // a person looks for "Settings" or "Preferences"; in both interfaces, by its command's title, with its key.

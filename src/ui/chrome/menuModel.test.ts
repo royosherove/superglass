@@ -187,6 +187,16 @@ describe('resolveMenu', () => {
     })
   })
 
+  it('offers the copy of the selected shapes under File, right under “Copy as image”, by its command’s own title', () => {
+    const rows = resolveMenu(
+      menu('file'),
+      context([command('file.copyImage', { title: 'Copy as image' }), command('file.copyImage.selection', { title: 'Copy selection as image' })]),
+    )
+    const ids = rows.flatMap((row) => (row.type === 'command' ? [row.id] : []))
+    expect(ids.slice(ids.indexOf('file.copyImage')).slice(0, 2)).toEqual(['file.copyImage', 'file.copyImage.selection'])
+    expect(findCommand(rows, 'file.copyImage.selection')).toMatchObject({ title: 'Copy selection as image', enabled: true })
+  })
+
   it('leaves out a command beyond the documented set until something registers it', () => {
     const without = resolveMenu(menu('view'), context())
     expect(commandIdsIn(without)).not.toContain('view.zoomReset')

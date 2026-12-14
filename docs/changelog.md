@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- You can copy the shapes you selected as an image. Select one shape or several and press Ctrl+Alt+Shift+C
+  (Option+Shift+Cmd+C on a Mac), or right-click one of them and choose More, then Copy selection as image. The
+  picture has the selected shapes and the lines between them on a clear background, ready to paste into a slide, a
+  mail or a chat. It works in the simple UI and in the advanced UI.
+- A pack that you installed is now a section of the Library, under Your packs, when the Library groups shapes
+  by pack: drag its shapes onto the drawing from there. A click on the card New pack installed opens the
+  Library at that pack.
+- After a layout, an agent is told which connectors went back to automatic sides: the answer lists them in
+  `sidesReset`, and a dry run says it before anything moves.
 - `superglass pack install` takes a whole repository, such as
   `superglass pack install royosherove/superglass-extra-shapes`: it lists every pack in it, and you type y for
   all or the numbers of the ones you want. In Settings, Icon packs, the dialog that installs from an address

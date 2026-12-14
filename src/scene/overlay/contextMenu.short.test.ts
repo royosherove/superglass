@@ -69,6 +69,8 @@ const withAGroup = (selected: string[]) => () => {
 }
 /** Under “More”, the last block of several shapes: Wrap, and before it Ungroup where it can run and is not the row of the first level. */
 const WRAP_BLOCK = ['-', 'diagram.wrap']
+/** Under “More”, the first block: Cut, then a picture of what is selected for the clipboard. */
+const CUT_BLOCK = ['edit.cut', 'file.copyImage.selection']
 
 interface Selection {
   of: string
@@ -87,15 +89,15 @@ const PLACE_IN_BASIC = ['suggest.open', 'layer', 'arrange.taller', 'arrange.shor
 const ITS_DIAGRAM = ['-', 'similar', 'diagram.remove', 'diagram.unwrap']
 
 const SELECTIONS: Selection[] = [
-  { of: 'one shape in AI factory', appMode: 'factory', choose: one, first: firstLevel('diagram.open'), explainAndPlay: RUN, more: ['edit.cut', '-', ...PLACE, '-', 'edit.lock'], had: [...ALWAYS, ...IN_AI_FACTORY, ...OF_ONE_SHAPE] },
-  { of: 'one shape in Basic', appMode: 'basic', choose: one, first: firstLevel('diagram.open'), explainAndPlay: RUN_IN_BASIC, more: ['edit.cut', '-', ...PLACE_IN_BASIC, '-', 'edit.lock'], had: [...ALWAYS, ...OF_ONE_SHAPE] },
+  { of: 'one shape in AI factory', appMode: 'factory', choose: one, first: firstLevel('diagram.open'), explainAndPlay: RUN, more: [...CUT_BLOCK, '-', ...PLACE, '-', 'edit.lock'], had: [...ALWAYS, ...IN_AI_FACTORY, ...OF_ONE_SHAPE] },
+  { of: 'one shape in Basic', appMode: 'basic', choose: one, first: firstLevel('diagram.open'), explainAndPlay: RUN_IN_BASIC, more: [...CUT_BLOCK, '-', ...PLACE_IN_BASIC, '-', 'edit.lock'], had: [...ALWAYS, ...OF_ONE_SHAPE] },
   {
     of: 'a shape with a diagram inside, in AI factory',
     appMode: 'factory',
     choose: withADiagramInside,
     first: firstLevel('diagram.open'),
     explainAndPlay: RUN,
-    more: ['edit.cut', '-', ...PLACE, '-', 'edit.lock', ...ITS_DIAGRAM],
+    more: [...CUT_BLOCK, '-', ...PLACE, '-', 'edit.lock', ...ITS_DIAGRAM],
     had: [...ALWAYS, ...IN_AI_FACTORY, ...OF_ONE_SHAPE, ...OF_ITS_DIAGRAM],
   },
   {
@@ -104,15 +106,15 @@ const SELECTIONS: Selection[] = [
     choose: withADiagramInside,
     first: firstLevel('diagram.open'),
     explainAndPlay: RUN_IN_BASIC,
-    more: ['edit.cut', '-', ...PLACE_IN_BASIC, '-', 'edit.lock', ...ITS_DIAGRAM],
+    more: [...CUT_BLOCK, '-', ...PLACE_IN_BASIC, '-', 'edit.lock', ...ITS_DIAGRAM],
     had: [...ALWAYS, ...OF_ONE_SHAPE, ...OF_ITS_DIAGRAM],
   },
-  { of: 'two shapes in AI factory', appMode: 'factory', choose: two, first: firstLevel(GROUP, ADD_HOME_LOOP), explainAndPlay: RUN, more: ['edit.cut', '-', ...PLACE, 'arrangeShapes', '-', 'edit.lock', ...WRAP_BLOCK], had: [...OF_TWO, GROUP, ...IN_AI_FACTORY] },
-  { of: 'two shapes in Basic', appMode: 'basic', choose: two, first: firstLevel(GROUP, ADD_HOME_LOOP), explainAndPlay: RUN_IN_BASIC, more: ['edit.cut', '-', ...PLACE_IN_BASIC, 'arrangeShapes', '-', 'edit.lock', ...WRAP_BLOCK], had: [...OF_TWO, GROUP] },
-  { of: 'two shapes that are one group', appMode: 'factory', choose: withAGroup(['a', 'b']), first: firstLevel(UNGROUP, ADD_HOME_LOOP), explainAndPlay: RUN, more: ['edit.cut', '-', ...PLACE, 'arrangeShapes', '-', 'edit.lock', ...WRAP_BLOCK], had: [...OF_TWO, UNGROUP, ...IN_AI_FACTORY] },
-  { of: 'a group and a loose shape', appMode: 'factory', choose: withAGroup(['a', 'b', 'c']), first: firstLevel(GROUP), explainAndPlay: RUN, more: ['edit.cut', '-', ...PLACE, 'arrangeShapes', '-', 'edit.lock', '-', UNGROUP, 'diagram.wrap'], had: [...ALWAYS, ...OF_SEVERAL, GROUP, UNGROUP, ...IN_AI_FACTORY] },
-  { of: 'one shape of a group', appMode: 'factory', choose: withAGroup(['a']), first: firstLevel('diagram.open'), explainAndPlay: RUN, more: ['edit.cut', '-', ...PLACE, '-', 'edit.lock', '-', UNGROUP], had: [...ALWAYS, ...IN_AI_FACTORY, ...OF_ONE_SHAPE, UNGROUP] },
-  { of: 'two shapes of two layers', appMode: 'factory', choose: () => select(['a', 'm']), first: firstLevel(GROUP, ADD_HOME_LOOP), explainAndPlay: RUN, more: ['edit.cut', '-', ...PLACE, 'arrangeShapes', '-', 'edit.lock', ...WRAP_BLOCK], had: [...OF_TWO, GROUP, ...IN_AI_FACTORY] },
+  { of: 'two shapes in AI factory', appMode: 'factory', choose: two, first: firstLevel(GROUP, ADD_HOME_LOOP), explainAndPlay: RUN, more: [...CUT_BLOCK, '-', ...PLACE, 'arrangeShapes', '-', 'edit.lock', ...WRAP_BLOCK], had: [...OF_TWO, GROUP, ...IN_AI_FACTORY] },
+  { of: 'two shapes in Basic', appMode: 'basic', choose: two, first: firstLevel(GROUP, ADD_HOME_LOOP), explainAndPlay: RUN_IN_BASIC, more: [...CUT_BLOCK, '-', ...PLACE_IN_BASIC, 'arrangeShapes', '-', 'edit.lock', ...WRAP_BLOCK], had: [...OF_TWO, GROUP] },
+  { of: 'two shapes that are one group', appMode: 'factory', choose: withAGroup(['a', 'b']), first: firstLevel(UNGROUP, ADD_HOME_LOOP), explainAndPlay: RUN, more: [...CUT_BLOCK, '-', ...PLACE, 'arrangeShapes', '-', 'edit.lock', ...WRAP_BLOCK], had: [...OF_TWO, UNGROUP, ...IN_AI_FACTORY] },
+  { of: 'a group and a loose shape', appMode: 'factory', choose: withAGroup(['a', 'b', 'c']), first: firstLevel(GROUP), explainAndPlay: RUN, more: [...CUT_BLOCK, '-', ...PLACE, 'arrangeShapes', '-', 'edit.lock', '-', UNGROUP, 'diagram.wrap'], had: [...ALWAYS, ...OF_SEVERAL, GROUP, UNGROUP, ...IN_AI_FACTORY] },
+  { of: 'one shape of a group', appMode: 'factory', choose: withAGroup(['a']), first: firstLevel('diagram.open'), explainAndPlay: RUN, more: [...CUT_BLOCK, '-', ...PLACE, '-', 'edit.lock', '-', UNGROUP], had: [...ALWAYS, ...IN_AI_FACTORY, ...OF_ONE_SHAPE, UNGROUP] },
+  { of: 'two shapes of two layers', appMode: 'factory', choose: () => select(['a', 'm']), first: firstLevel(GROUP, ADD_HOME_LOOP), explainAndPlay: RUN, more: [...CUT_BLOCK, '-', ...PLACE, 'arrangeShapes', '-', 'edit.lock', ...WRAP_BLOCK], had: [...OF_TWO, GROUP, ...IN_AI_FACTORY] },
 ]
 
 beforeAll(() => {
@@ -139,7 +141,7 @@ describe.each(SELECTIONS)('the menu of $of', ({ appMode, choose, first, explainA
   })
 
   it('has every row the one long list had, at its first level or one level down, and none but those that came since', () => {
-    expect(leafIds(menu()).sort()).toEqual([...had, ...START_AND_END].sort())
+    expect(leafIds(menu()).sort()).toEqual([...had, ...START_AND_END, 'file.copyImage.selection'].sort())
   })
 })
 

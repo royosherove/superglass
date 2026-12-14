@@ -119,7 +119,7 @@ function Card({ card }: { card: NewPacksCard }) {
   }
   const show = (): void => {
     endCard()
-    showPack(card.folder)
+    showPack(card.folder, card.press)
   }
   return (
     <div

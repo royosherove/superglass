@@ -249,6 +249,7 @@ describe('the list “More” of what is pressed', () => {
     title('arrange.liftUp'),
     // A shape that stands on its layer cannot be lowered: the row is grey and says its command's own reason.
     `${title(LOWER)} (grey) | ${commandUnavailable(LOWER)}`,
+    title('file.copyImage.selection'),
     '-',
     `${CLASSIC_BARS_HERE} | ${CLASSIC_BARS_SAYS}`,
   ]
@@ -345,6 +346,7 @@ describe('the list “More” of what is pressed', () => {
       ...(group ? [title('arrange.group')] : []),
       title('arrange.liftUp'),
       `${title(LOWER)} (grey) | ${commandUnavailable(LOWER)}`,
+      title('file.copyImage.selection'),
       '-',
       `${CLASSIC_BARS_HERE} | ${CLASSIC_BARS_SAYS}`,
     ]

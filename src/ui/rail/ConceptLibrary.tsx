@@ -2,11 +2,13 @@ import { History, Library, Search } from 'lucide-react'
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { shapeThemes } from '../../art'
-import { CONCEPT_GROUPS, CONCEPTS } from '../../model/defaults'
+import { conceptById, CONCEPT_GROUPS, CONCEPTS } from '../../model/defaults'
 import { packFacts } from '../../model/packFacts'
+import { isCopiedShapeId } from '../../packs/id'
 import { chooseShapeGrouping, useShapeGrouping } from '../../store/shapeGrouping'
 import type { ShapeGrouping } from '../../store/shapeGrouping'
 import { Button, cx, IconButton, isImeKey, Popover, Segmented, TextField, Toolbar, Tooltip } from '../kit'
+import { YOUR_PACKS } from '../settings/packsWords'
 import { armConcept } from './arm'
 import { BarChooser } from './BarChooser'
 import { AWS_SECTION, awsAbout, awsForLibrary, awsListed, awsPick, awsTypesFound, isAwsEntry, isAwsOnly, moreTypesLine, searchWithAws, withTypes } from './aws'
@@ -30,10 +32,11 @@ import {
   sections,
   sectionStart,
   stepIndex,
+  withInstalled,
   withLast,
 } from './library'
 import type { LibraryEntry } from './library'
-import { CLOUD_AREA, cloudMakerPacks, makerAlone, packGroups } from './packGroups'
+import { CLOUD_AREA, cloudMakerPacks, installedPackGroups, installedSection, makerAlone, packGroups } from './packGroups'
 import { PackPage } from './PackPage'
 import { packSentenceWithCount } from './packSays'
 import { BREAK, pickRowId } from './pick'
@@ -44,6 +47,7 @@ import { useShapeTheme } from './themes'
 import { ThemeSwitcher } from './ThemeSwitcher'
 import { useCutEdges } from './useCutEdges'
 import { useFlyoutPick } from './useFlyoutPick'
+import { libraryOpensAt, setLibraryOpen, useLibraryOpen } from './libraryOpen'
 
 export interface ConceptLibraryProps {
   /** Id of the concept the place tool is armed with, or null. */
@@ -64,14 +68,21 @@ const GROUPINGS: Array<{ value: ShapeGrouping; label: string; title: string }> =
  * The library button and its flyout: ready-made concepts, each a shape with a colour, a label and a
  * data-flow role, shown the way the diagram's shape theme draws them. One list holds them all, section
  * after section, with what was picked lately repeated at the top; the index beside it jumps to a section
- * and shows which one is in view. A section is a pack or, by the choice beside the search field, a category. In a theme with artwork the list is a grid of pictures, and the theme
+ * and shows which one is in view. A section is a pack or, by the choice beside the search field, a category; by pack the packs that
+ * a person installed follow those of the app, under the words “Your packs”. In a theme with artwork the list is a grid of pictures, and the theme
  * itself is chosen at the top. Type to search every section, arrows to move, Enter to pick. By pack a press on a
  * section's title puts the pack's page in place of the list: what the pack is and what each of its shapes means.
  */
 export function ConceptLibrary({ armed, onBar = onFamilyIcon }: ConceptLibraryProps) {
   const byPack = useShapeGrouping() === 'pack'
+  /** The open state lives outside (./libraryOpen.ts): the card of a new pack opens the Library too, on that pack. */
+  const stands = useLibraryOpen()
+  // The bar leaves (the simple UI, presenting): a Library that stood open is not open when the bar comes back.
+  useEffect(() => () => setLibraryOpen(false), [])
   return (
     <Popover
+      open={stands}
+      onOpenChange={setLibraryOpen}
       side="right"
       align="start"
       label="Concept library"
@@ -110,11 +121,16 @@ function toPick(entry: LibraryEntry): PickEntry {
 
 /**
  * What a typing finds in the Library: the catalogue's matches, then in one section "AWS" the services of AWS
- * and their parts with the resource types of AWS CloudFormation after them, and last the matches under each of `makers`.
+ * and their parts with the resource types of AWS CloudFormation after them, then the matches under each of `makers`,
+ * and after all that is the app's the matches among `theirs`, the shapes of installed packs.
  */
-function searchEverything(all: readonly LibraryEntry[], themeId: string, query: string, makers: readonly string[]) {
-  return withLast(withTypes(searchWithAws(all, awsForLibrary(themeId), query), awsTypesFound(query, themeId, AWS_SECTION)), makers)
+function searchEverything(app: readonly LibraryEntry[], theirs: readonly LibraryEntry[], themeId: string, query: string, makers: readonly string[]) {
+  const found = withLast(withTypes(searchWithAws(app, awsForLibrary(themeId), query), awsTypesFound(query, themeId, AWS_SECTION)), makers)
+  return withInstalled(found, searchLibrary(theirs, query))
 }
+
+/** Whether a row can still be taken in hand: a shape of an installed pack only while it is laid, so that no shape is armed under the id of a pack that went since the Library opened. */
+const canBeTaken = (conceptId: string): boolean => !isCopiedShapeId(conceptId) || conceptById(conceptId) !== undefined
 
 function LibraryPanel({ armed, close }: { armed: string | null; close: () => void }) {
   const listId = useId()
@@ -126,14 +142,26 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
   /** The packs of cloud makers' services, which stand last either way: their sections end the list and their names the index, after AWS. */
   const makerPacks = useMemo(() => cloudMakerPacks(), [])
   const makers = useMemo(() => makerPacks.map((pack) => pack.group), [makerPacks])
-  const all = useMemo(
+  /** The shapes of the app. */
+  const app = useMemo(
     () => laidLast(grouping === 'pack' ? groupedEntries(packGroups(), themeId) : libraryEntries(CONCEPTS, CONCEPT_GROUPS, themeId), makerPacks),
     [grouping, themeId, makerPacks],
   )
+  /**
+   * The packs that a person installed, as they were laid when the Library opened: by pack each is a section after
+   * every section of the app. One that comes or goes while the Library stands open is read at the next opening.
+   */
+  const [laidAtOpening] = useState(installedPackGroups)
+  const installed = useMemo(() => (grouping === 'pack' ? laidAtOpening : []), [grouping, laidAtOpening])
+  const theirs = useMemo(() => groupedEntries(installed, themeId), [installed, themeId])
+  const theirSections = useMemo(() => installed.map((pack) => pack.section), [installed])
+  /** What the section of each installed pack is called, by its key. */
+  const theirNames = useMemo(() => new Map(installed.map((pack) => [pack.section, pack.group])), [installed])
+  const all = useMemo(() => [...app, ...theirs], [app, theirs])
   /** Pictures deserve room: a theme with artwork is laid out as a grid of tiles, the basic shapes as a list. */
   const grid = useMemo(() => hasArtwork(all), [all])
   /** The sections of the catalogue, without those that the area lists. */
-  const groups = useMemo(() => groupsOf(all).filter((group) => !makers.includes(group)), [all, makers])
+  const groups = useMemo(() => groupsOf(app).filter((group) => !makers.includes(group)), [app, makers])
   /**
    * What was picked lately, as it stood when the library opened. A pick is remembered the moment a row is
    * pressed; taking it in right away would shuffle the rows under the pointer that is still pressing.
@@ -148,8 +176,8 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
    * makers' packs. Until something is typed the library is the catalogue alone, and nothing of AWS's is made or drawn.
    */
   const found = useMemo(
-    () => (searching ? searchEverything(all, themeId, query, makers) : { ...searchLibrary(all, query), moreTypes: 0 }),
-    [all, query, searching, themeId, makers],
+    () => (searching ? searchEverything(app, theirs, themeId, query, makers) : { ...searchLibrary(all, query), moreTypes: 0 }),
+    [app, theirs, all, query, searching, themeId, makers],
   )
   /** The list as shown. A search does not repeat the recent picks: they are in the catalogue anyway. */
   const shown = useMemo(() => sections(found.entries, searching ? [] : recent), [found, recent, searching])
@@ -159,7 +187,8 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
   const picks = useMemo(
     () =>
       shown.map((section) => ({
-        title: section.group,
+        title: section.title ?? section.group,
+        key: section.group,
         about: says.get(section.group),
         rows: section.rows.map(({ entry, index }) => ({ entry: toPick(entry), index })),
         // The types that were found and are not drawn are told under the section they stand in.
@@ -169,14 +198,14 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
   )
   /**
    * The index ends with one area: "AWS", with the door's count until something is typed (the row opens the door) and
-   * then AWS's matches, and under it each cloud maker's pack.
+   * then AWS's matches, and under it each cloud maker's pack. Where packs are installed a second area follows: their names.
    */
   const index = useMemo(
     () =>
       searching
-        ? sectionIndex([...groups, AWS_SECTION, ...makers], shown, recent.length > 0)
-        : [...sectionIndex(groups, shown, recent.length > 0), { group: AWS_SECTION, count: awsListed().length }, ...sectionIndex(makers, shown, false)],
-    [groups, makers, shown, recent, searching],
+        ? sectionIndex([...groups, AWS_SECTION, ...makers, ...theirSections], shown, recent.length > 0)
+        : [...sectionIndex(groups, shown, recent.length > 0), { group: AWS_SECTION, count: awsListed().length }, ...sectionIndex([...makers, ...theirSections], shown, false)],
+    [groups, makers, theirSections, shown, recent, searching],
   )
 
   // Open on the armed concept when there is one (as a rule the latest pick, so the first row), else at the top.
@@ -192,7 +221,9 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
   const column = useRef<number | null>(null)
   /** The section at the top of the list, kept up to date while the pointer scrolls it. */
   const [inView, setInView] = useState<string | null>(null)
-  const { onPress, pick, carry, surface } = useFlyoutPick((entry, keep) => armConcept(entry.id, keep), close)
+  const { onPress, pick, carry, surface } = useFlyoutPick((entry, keep) => {
+    if (canBeTaken(entry.id)) armConcept(entry.id, keep)
+  }, close)
   /**
    * What stands in place of the shapes, by pack alone: the page of the pack `page` (a press on its title, the
    * Right arrow on its name in the index) or, with no pack named, the packs for the left bar ("Show on left
@@ -216,8 +247,13 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
     const facts = pageOf === undefined ? undefined : packFacts().find((pack) => pack.name === pageOf)
     return facts && { facts, shapes: (sections(all).find((section) => section.group === facts.name)?.rows ?? []).map(({ entry }) => toPick(entry)) }
   }, [pageOf, all])
-  /** A section that was asked for while the shapes were not drawn: jumped to once they are. */
-  const jumpNext = useRef<string | null>(null)
+  /** The section of the installed pack that this opening was asked to show, if it was asked from outside. */
+  const [opensAt] = useState(() => {
+    const folder = libraryOpensAt()
+    return folder === null ? null : installedSection(folder)
+  })
+  /** A section that was asked for while the shapes were not drawn: jumped to once they are. At first the one that the opening shows. */
+  const jumpNext = useRef<string | null>(opensAt)
 
   /**
    * The section the index marks: the one the highlighted row is in while the keyboard drives, the one at
@@ -247,7 +283,7 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
     setInstead(null)
     setQuery(text)
     // The closest match while searching; back at the top once the field is empty again.
-    highlight(text.trim() === '' ? (all.length > 0 ? 0 : -1) : searchEverything(all, themeId, text, makers).best)
+    highlight(text.trim() === '' ? (all.length > 0 ? 0 : -1) : searchEverything(app, theirs, themeId, text, makers).best)
   }
 
   /** Brings a section to the top of the list and highlights its first row, ready for Enter. */
@@ -416,6 +452,7 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
           {index.map((entry) => (
             <Fragment key={entry.group}>
               {entry.group === AWS_SECTION && <div className="rail-library__area">{CLOUD_AREA}</div>}
+              {entry.group === theirSections[0] && <div className="rail-library__area">{YOUR_PACKS}</div>}
               <Tooltip content={says.get(entry.group)} side="right">
                 <Button
                   variant="ghost"
@@ -447,7 +484,7 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
                     if (e.detail === 0) field.current?.focus()
                   }}
                 >
-                  <span className="rail-library__name">{makers.includes(entry.group) ? makerAlone(entry.group) : entry.group}</span>
+                  <span className="rail-library__name">{theirNames.get(entry.group) ?? (makers.includes(entry.group) ? makerAlone(entry.group) : entry.group)}</span>
                   {(searching || entry.group === AWS_SECTION || makers.includes(entry.group)) && entry.count > 0 && <span className="rail-library__count">{entry.count}</span>}
                 </Button>
               </Tooltip>

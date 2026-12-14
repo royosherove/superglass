@@ -642,6 +642,7 @@ const KEYS: Record<string, string[]> = {
   'file.export.png': ['Shift+Mod+E'],
   'file.export.pdf': [],
   'file.copyImage': ['Alt+Shift+C'],
+  'file.copyImage.selection': ['Alt+Shift+Mod+C'],
   'file.rename': [],
   'file.reopenPrevious': ['Alt+Mod+Z'],
   'file.settings': ['Mod+,'],

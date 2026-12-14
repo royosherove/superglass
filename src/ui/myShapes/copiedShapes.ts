@@ -33,6 +33,7 @@ import { canNameShapes, copiedShapeId, packOfCopiedShape } from '../../packs/id'
 import { useDoc } from '../../store/docStore'
 import { MY_SHAPES } from './kept'
 import { artworkOf, packNameAmong } from './packs'
+import { keepLaidPacks } from './packsLaid'
 import { keepListedPacks, listedPack } from './packsListed'
 import type { ListedPack } from './packsListed'
 
@@ -262,7 +263,7 @@ let laying: Promise<void> = Promise.resolve()
  * commands, in place of what was laid before, wherever a pack came, went or changed. A pack whose mark did not
  * move keeps what was read of it and is not asked again; one a request failed for keeps what it had. A shape
  * says its pack as the list names it (`packNameAmong`), so a pack is named anew when another of the same name
- * comes or goes. Then how each listed pack stands is kept, and the open drawing says which of its shapes are not
+ * comes or goes. The packs that brought shapes are kept for the Library. Then how each listed pack stands is kept, and the open drawing says which of its shapes are not
  * laid, and why. One laying at a time: one that begins while another runs waits for it, and then finds what that
  * one read.
  */
@@ -305,6 +306,7 @@ async function lay(list: PackList, roads: ShapeRoads): Promise<void> {
     layCopiedConcepts(shapes.map((shape) => shape.concept))
     layCopiedRuns(new Map(shapes.flatMap((shape) => (shape.run ? [[shape.concept.id, shape.run] as const] : []))))
     layCopiedShapeCommands(shapes)
+    keepLaidPacks([...read].map(([folder, pack]) => ({ folder, name: pack.name, shapes: pack.shapes.map((shape) => shape.concept) })))
     // The open drawing was read with the shapes as they were: its graph and its run are looked at again.
     readDrawingAnew()
   }

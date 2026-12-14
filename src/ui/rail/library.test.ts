@@ -24,6 +24,7 @@ import {
   sections,
   sectionStart,
   stepIndex,
+  withInstalled,
   withLast,
 } from './library'
 import type { LibraryEntry } from './library'
@@ -1120,5 +1121,57 @@ describe('a search’s matches with those of some titles last', () => {
 
   it('say that nothing is closest where nothing was', () => {
     expect(withLast({ entries: [], best: -1 }, ['First maker'])).toEqual({ entries: [], best: -1 })
+  })
+})
+
+describe('the sections of installed packs, each told by its folder', () => {
+  const shape = (id: string, name: string): ConceptSpec => ({ id, name, group: 'Tools', kind: 'box', label: name, hint: 'A shape of a pack' })
+  /** The rows of installed packs: each pack by its folder and its name, its shapes by their names. */
+  const installed = (...packs: Array<[folder: string, name: string, ...shapes: string[]]>): LibraryEntry[] =>
+    groupedEntries(packs.map(([folder, name, ...shapes]) => ({ group: name, section: `packs/${folder}`, concepts: shapes.map((own) => shape(`x-${folder}.${own.toLowerCase()}`, own)) })))
+  const app = groupedEntries(packGroups())
+
+  it('gives a pack named as a section of the app or as “Recently used” a section of its own, after the app’s and with its own rows alone; the sections of the app are as they were', () => {
+    const recent = recentEntries(app, ['agent'])
+    for (const name of ['AWS', RECENT_SECTION, 'Agents', 'Kiro', 'Azure services']) {
+      const list = sections([...app, ...installed(['mine', name, 'One', 'Two'])], recent)
+      const last = list[list.length - 1]
+      expect([last.group, last.title, last.rows.map((row) => row.entry.id)], name).toEqual(['packs/mine', name, ['x-mine.one', 'x-mine.two']])
+      expect(list.slice(0, -1), name).toEqual(sections(app, recent))
+      expect([sectionStart(list, 'packs/mine'), sectionAt(list, last.rows[1].index)], name).toEqual([last.rows[0].index, 'packs/mine'])
+      expect(sectionIndex(['packs/mine'], list, false), name).toEqual([{ group: 'packs/mine', count: 2 }])
+    }
+  })
+
+  it('keeps two packs of one name two sections, in the list and among the groups', () => {
+    const twins = installed(['a', 'Twin', 'One'], ['b', 'Twin', 'One'])
+    expect(sections(twins).map((section) => [section.group, section.title, section.rows.length])).toEqual([
+      ['packs/a', 'Twin', 1],
+      ['packs/b', 'Twin', 1],
+    ])
+    expect(groupsOf(twins)).toEqual(['packs/a', 'packs/b'])
+  })
+
+  it('lays a pack named as a cloud maker’s pack nowhere among the cloud makers', () => {
+    const mine = installed(['mine', 'Azure services', 'Blob'])
+    expect(withLast({ entries: [...mine, ...app], best: 0 }, ['Azure services']).entries[0].id).toBe('x-mine.blob')
+  })
+
+  it('lights for a typed word the row that the word lights with no pack installed, though a shape of a pack is named by that very word; the rows of the packs follow the rows of the app', () => {
+    for (const word of ['agent', 'stage', 'open', 'tasks', 'queue']) {
+      const alone = searchLibrary(app, word)
+      const both = withInstalled(alone, searchLibrary(installed(['mine', 'Mine', word]), word))
+      expect(both.entries[both.best].id, word).toBe(alone.entries[alone.best].id)
+      expect(both.entries.slice(0, alone.entries.length), word).toEqual(alone.entries)
+      expect(both.entries.slice(alone.entries.length).map((entry) => entry.id), word).toEqual([`x-mine.${word}`])
+    }
+  })
+
+  it('lights a shape of an installed pack only where the word finds no shape of the app', () => {
+    const none = searchLibrary(app, 'zzgizmo')
+    expect(none.best).toBe(-1)
+    const found = withInstalled(none, searchLibrary(installed(['mine', 'Mine', 'Other', 'Zzgizmo']), 'zzgizmo'))
+    expect(found.entries[found.best].id).toBe('x-mine.zzgizmo')
+    expect(withInstalled(none, searchLibrary(installed(['mine', 'Mine', 'Other']), 'zzgizmo'))).toEqual({ entries: [], best: -1 })
   })
 })

@@ -18,6 +18,7 @@ import { useUI } from '../../store/uiStore'
 import { isGateway } from '../factory/simulate/model/fields'
 import { layCopiedShapes, notLaidIn, notLaidSays } from './copiedShapes'
 import type { ShapeRoads } from './copiedShapes'
+import { laidPacks } from './packsLaid'
 
 const ROUTER = { name: 'Router', hint: 'Sends each request to the agent that can answer it', group: 'Agents', kind: 'hexagon', style: { fill: '#2f7de1' }, size: { width: 120, depth: 90, height: 24 }, words: 'dispatcher switchboard' }
 const SLOW = { name: 'Slow step', hint: 'A step that takes its time', group: 'Tools', kind: 'box', run: { takes: 0.25 } }
@@ -531,5 +532,24 @@ describe('what a copied shape may hold and be', () => {
     await layCopiedShapes(list(pack({ shapes: ['helper'] })), standIns({ helper: { ...HELPER, run: { takes: 77 } } }).roads)
     const { doc, nodes } = drawingWith('x-hello.helper')
     expect(resolveNodeFactory(doc, nodes[0])).toMatchObject({ by: 'agent', takes: 77 })
+  })
+})
+
+describe('what a laying keeps for the Library', () => {
+  it('is, by folder, the name of each pack that brought a shape with its shapes as they are laid; a pack of icons alone is not kept, and a pack that went is gone', async () => {
+    await layCopiedShapes(list(pack({ shapes: ['router'] }), pack({ id: 'icons', name: 'Icons alone', icons: ['a.svg'] })), standIns({ router: ROUTER }).roads)
+    expect(laidPacks()).toEqual([{ folder: 'hello', name: 'Hello pack', shapes: [conceptById('x-hello.router')] }])
+    await layCopiedShapes(list(), standIns({}).roads)
+    expect(laidPacks()).toEqual([])
+  })
+
+  it('says the name that a pack has now: its folder after it once another pack of the same name is listed', async () => {
+    const { roads } = standIns({ router: ROUTER })
+    await layCopiedShapes(list(pack({ shapes: ['router'] })), roads)
+    await layCopiedShapes(list(pack({ shapes: ['router'] }), pack({ id: 'twin', shapes: ['router'], mark: 'm2' })), roads)
+    expect(laidPacks().map(({ folder, name, shapes }) => [folder, name, shapes[0].name])).toEqual([
+      ['hello', 'Hello pack (hello)', 'Router · Hello pack (hello)'],
+      ['twin', 'Hello pack (twin)', 'Router · Hello pack (twin)'],
+    ])
   })
 })

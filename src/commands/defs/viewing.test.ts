@@ -457,6 +457,29 @@ describe('file', () => {
     expect(enabled('file.copyImage')).toBe(false)
   })
 
+  it('copies the selected shapes as an image by its key', () => {
+    select(['a', 'b'])
+    press('Alt+Shift+Mod+C')
+    expect(copyImageToClipboard).toHaveBeenCalledTimes(1)
+    expect(copyImageToClipboard).toHaveBeenLastCalledWith('selection')
+  })
+
+  it('rests the copy of the selected shapes while no shape is selected, and while an export is made, each with the sentence of the command that rests so', () => {
+    const copy = 'file.copyImage.selection'
+    for (const nothing of [() => select([]), () => select([], ['ab'])]) {
+      nothing()
+      expect(enabled(copy)).toBe(false)
+      expect(commandUnavailable(copy)).toBe(commandUnavailable('edit.copy'))
+      press('Alt+Shift+Mod+C')
+    }
+    expect(copyImageToClipboard).not.toHaveBeenCalled()
+    select(['a'])
+    expect(enabled(copy)).toBe(true)
+    ui().setExporting(true)
+    expect(enabled(copy)).toBe(false)
+    expect(commandUnavailable(copy)).toBe(commandUnavailable('file.copyImage'))
+  })
+
   it('starts renaming the diagram, bringing the interface back when it is hidden', () => {
     ui().setShowUI(false)
     runCommand('file.rename')
