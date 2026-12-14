@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cornerHeldSays, GROUP_AT_LEAST, groupedSays, GROUP_HINT, GROUP_TITLE, groupTitle, NO_GROUP_SELECTED, oneOfGroupSays, UNGROUP_HINT, UNGROUP_TITLE, UNGROUP_TO_LINE_UP, ungroupedSays, wholeGroupSays, whyNoGroupSays } from './words'
+import { cornerHeldSays, GROUP_AT_LEAST, GROUP_COUNTS_AS_ONE, groupedSays, GROUP_HINT, GROUP_TITLE, groupTitle, NO_GROUP_SELECTED, oneOfGroupSays, UNGROUP_HINT, UNGROUP_TITLE, UNGROUP_TO_LINE_UP, ungroupedSays, wholeGroupSays, whyNoGroupSays } from './words'
 
 const EVERY_SENTENCE = [
   GROUP_TITLE,
@@ -18,6 +18,7 @@ const EVERY_SENTENCE = [
   oneOfGroupSays(3),
   groupTitle(3),
   UNGROUP_TO_LINE_UP,
+  GROUP_COUNTS_AS_ONE,
   // The word of the key is handed in by the line that says the sentence: here a word that is no key.
   cornerHeldSays(3, 'that key'),
   GROUP_AT_LEAST,
@@ -36,7 +37,7 @@ describe('the words of Group and Ungroup', () => {
   })
 
   it('ends no reason with a full stop, as the reasons of the other commands', () => {
-    for (const reason of [whyNoGroupSays('few', 1), whyNoGroupSays('already', 1), whyNoGroupSays('layers', 2), NO_GROUP_SELECTED, UNGROUP_TO_LINE_UP]) expect(reason).not.toMatch(/\.$/)
+    for (const reason of [whyNoGroupSays('few', 1), whyNoGroupSays('already', 1), whyNoGroupSays('layers', 2), NO_GROUP_SELECTED, UNGROUP_TO_LINE_UP, GROUP_COUNTS_AS_ONE]) expect(reason).not.toMatch(/\.$/)
   })
 
   it('counts the shapes in the two messages', () => {

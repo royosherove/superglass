@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { sourcesOf } from '../testing/imports'
 import { createDocument, createLayer, createNode } from './defaults'
 import { contentOf, newSubDiagram } from './diagrams'
-import { dropLooseWords, group, groupCopies, groupWordByShape, groupWordsOf, groupsOf, isOneGroup, matesOf, pressPicks, settleGroups, ungroup, whyNoGroup, withMates } from './group'
+import { blocksOf, dropLooseWords, group, groupCopies, groupWordByShape, groupWordsOf, groupsOf, isOneGroup, matesOf, pressPicks, settleGroups, ungroup, whyNoGroup, withMates } from './group'
 import type { ArchDocument, DiagramContent, ID, NodeItem } from './types'
 
 /** A shape on a layer that wears this word, or none. */
@@ -483,5 +483,42 @@ describe('the word of a group in the sources', () => {
       .split('\n')
       .filter((line) => /\bgroupId\b/.test(line))
     expect(lines.map((line) => line.trim().replace(/\(\[.*$/, ''))).toEqual(["const groupId = r.optional('groupId', anId)", 'if (groupId !== undefined) node.groupId = groupId', 'const NODE_KEYS = keysOf<NodeItem>()'])
+  })
+})
+
+describe('the blocks that named shapes make', () => {
+  it('a group of which every shape is named is one block, every other named shape is a block of its own, in the order named', () => {
+    const doc = mixed()
+    expect(blocksOf(doc, ['a', 'b', 'c', 'd']), 'a group and a loose shape').toEqual([['a', 'b', 'c'], ['d']])
+    expect(blocksOf(doc, ['d', 'c', 'a', 'b']), 'the loose shape named first').toEqual([['d'], ['c', 'a', 'b']])
+    expect(blocksOf(doc, ['e', 'a', 'f', 'b', 'c']), 'two groups').toEqual([['e', 'f'], ['a', 'b', 'c']])
+    expect(blocksOf(doc, ['a', 'b', 'c']), 'one whole group').toEqual([['a', 'b', 'c']])
+    expect(blocksOf(doc, ['a', 'b', 'c', 'e']), 'a group and one shape of another group').toEqual([['a', 'b', 'c'], ['e']])
+  })
+
+  it('some shapes of a group are each a block of their own while another of its shapes can be selected', () => {
+    const doc = drawing(['a', 'low', 'u1'], ['b', 'low', 'u1'], ['c', 'low', 'u1'], ['d', 'low', 'u1'])
+    expect(blocksOf(doc, ['a', 'b', 'c'])).toEqual([['a'], ['b'], ['c']])
+  })
+
+  it('a group is whole without its shapes that cannot be selected, and a named shape is not asked', () => {
+    const notC = (id: ID) => id !== 'c'
+    expect(blocksOf(mixed(), ['a', 'b'], notC)).toEqual([['a', 'b']])
+    expect(blocksOf(mixed(), ['a', 'b'])).toEqual([['a'], ['b']])
+    expect(blocksOf(mixed(), ['a', 'b', 'c'], notC)).toEqual([['a', 'b', 'c']])
+    expect(blocksOf(mixed(), ['a', 'd'], (id) => id === 'a'), 'the one shape of a group that can be selected is a block of one').toEqual([['a'], ['d']])
+  })
+
+  it('passes over an id that is no shape and counts an id that is named twice once', () => {
+    expect(blocksOf(mixed(), ['gone', 'd', 'a', 'd', '__proto__', 'b', 'c', 'a'])).toEqual([['d'], ['a', 'b', 'c']])
+  })
+
+  it('only a group of which every shape that can be selected is named makes a block of two shapes or more', () => {
+    const doc = mixed()
+    const several = (ids: ID[], can?: (id: ID) => boolean) => blocksOf(doc, ids, can).filter((block) => block.length > 1)
+    expect(several(['a', 'b', 'd', 'e'])).toEqual([])
+    expect(several(['d'])).toEqual([])
+    expect(several(['e', 'f', 'a'])).toEqual([['e', 'f']])
+    expect(several(['a', 'c'], (id) => id !== 'b')).toEqual([['a', 'c']])
   })
 })

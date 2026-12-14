@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Align and Space evenly now move a selected group as one: select a group together with other shapes and the
+  group keeps its arrangement. Make the same size makes a group larger or smaller as a whole.
 - A drawing's file can say how wide a loop is: `wide` on a loop, from just above 0 for a thin loop to 1 for a full
   circle. Agents set it with `wide` in `addLoop` and `updateLoop`.
 - Arrange the shapes in the app now puts each shape straight over the shape it connects to on the next layer, also

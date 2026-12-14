@@ -97,6 +97,7 @@ describe('Align, Space evenly and Make the same size in the menu Arrange', () =>
     rowOfCommand('arrange', GROUP)?.onSelect?.()
     expect(liningUp()).toEqual(said(UNGROUP_TO_LINE_UP, UNGROUP_TO_LINE_UP, 'carried'))
     select(['a', 'b', 'c', loose])
-    expect(liningUp().filter((row) => row !== '-').every((row) => row.endsWith(' (runs)') && !row.includes(':') && !row.includes('['))).toBe(true)
+    // The six of Align and Make the same size run; the two of Space evenly are grey with no second line and no title.
+    expect(liningUp()).toEqual([...['Align left', 'Align centre', 'Align right', 'Align top', 'Align middle', 'Align bottom'].map((row) => `${row} (runs)`), '-', 'Space evenly left to right', 'Space evenly top to bottom', 'Make the same size (runs)', '-'])
   })
 })

@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { createNode } from '../model/defaults'
-import { footprintBounds } from '../model/geometry'
+import { footprintBounds, footprintUnion } from '../model/geometry'
+import type { Rect2 } from '../model/geometry'
 import type { NodeItem } from '../model/types'
 import { EXTENT } from '../model/validate'
 import {
   alignPositions,
   clampHeight,
   distributePositions,
+  matchFactors,
   matchFootprints,
   MAX_HEIGHT,
   MIN_HEIGHT,
@@ -15,7 +17,7 @@ import {
   stepLift,
   stepRotation,
 } from './arrange'
-import type { Positions } from './arrange'
+import type { AlignEdge, Axis, Positions } from './arrange'
 
 function box(id: string, x: number, z: number, width = 100, depth = 60, rotation = 0): NodeItem {
   return createNode({ id, layerId: 'l', kind: 'box', x, z, size: { width, depth }, rotation })
@@ -183,5 +185,108 @@ describe('matchFootprints', () => {
     const nodes = [box('a', 0, 0, 120, 70), box('b', 0, 0, 100, 60), box('c', 0, 0, 120, 70)]
     expect(matchFootprints(nodes)).toEqual({ b: { width: 120, depth: 70 } })
     expect(matchFootprints([])).toEqual({})
+  })
+})
+
+describe('a group among the shapes that are lined up', () => {
+  /** Two shapes that are one block: its box runs from -50 to 190 across and from -30 to 120 down. */
+  const pair = (): NodeItem[] => [box('a', 0, 0, 100, 60), box('b', 150, 100, 80, 40)]
+  const boxOf = (nodes: NodeItem[]): Rect2 => footprintUnion(nodes)!
+  /** Where the low edge, the middle or the high edge of a box is along an axis. */
+  const at = (rect: Rect2, axis: Axis, edge: AlignEdge): number => {
+    const [low, high] = axis === 'x' ? [rect.minX, rect.maxX] : [rect.minZ, rect.maxZ]
+    return edge === 'min' ? low : edge === 'max' ? high : (low + high) / 2
+  }
+  /** How far the second shape of a pair stands from the first. */
+  const apart = ([first, second]: NodeItem[]) => ({ x: second.position.x - first.position.x, z: second.position.z - first.position.z })
+
+  it.each([
+    ['x', 'min'],
+    ['x', 'center'],
+    ['x', 'max'],
+    ['z', 'min'],
+    ['z', 'center'],
+    ['z', 'max'],
+  ] as const)('along %s the %s of the box of a group comes onto the line of a loose shape, and its shapes keep their places in it', (axis, edge) => {
+    const [group, loose] = [pair(), box('c', 400.25, 300.5, 60, 40)]
+    const after = moved([...group, loose], alignPositions([group, loose], axis, edge))
+    expect(apart(after)).toEqual(apart(group))
+    expect(at(boxOf(after.slice(0, 2)), axis, edge)).toBeCloseTo(at(footprintBounds(after[2]), axis, edge), 9)
+    // The line is where it is for two shapes of these two boxes: the outermost edge, or the middle of both.
+    const outer = boxOf([...group, loose])
+    expect(at(footprintBounds(after[2]), axis, edge)).toBeCloseTo(at(outer, axis, edge), 9)
+  })
+
+  it('two groups line up box to box', () => {
+    const [one, two] = [pair(), [box('d', 600, 0), box('e', 700, 200)]]
+    const after = moved([...one, ...two], alignPositions([one, two], 'x', 'min'))
+    expect(boxOf(after.slice(2)).minX).toBe(boxOf(one).minX)
+    expect(apart(after.slice(2))).toEqual(apart(two))
+    expect(after.slice(0, 2)).toEqual(one)
+  })
+
+  it('a block that is the line stays, and the group comes to it', () => {
+    const [group, loose] = [pair(), box('c', 400, 300, 60, 40)]
+    expect(alignPositions([group, loose], 'x', 'max', [loose])).toEqual({ a: { x: 240, z: 0 }, b: { x: 390, z: 100 } })
+  })
+
+  it('the box of a group is that of the turned footprints of its shapes', () => {
+    // A shape of 100 by 60 turned a quarter stands 60 wide: the box begins at -30.
+    const [group, loose] = [[box('t', 0, 0, 100, 60, 90), box('u', 200, 0)], box('c', -100, 300, 60, 40)]
+    expect(boxOf(group).minX).toBeCloseTo(-30, 9)
+    const to = alignPositions([group, loose], 'x', 'min')
+    expect(Object.keys(to)).toEqual(['t', 'u'])
+    expect(to.t.x).toBeCloseTo(-100, 9)
+    expect(to.u.x).toBeCloseTo(100, 9)
+  })
+
+  it('Space evenly moves a group between two shapes as one, to equal gaps', () => {
+    const blocks = [box('l', -300, 0), pair(), box('r', 600, 0)]
+    expect(distributePositions(blocks, 'x')).toEqual({ a: { x: 80, z: 0 }, b: { x: 230, z: 100 } })
+  })
+
+  it('Space evenly leaves a group that is an outer block where it is', () => {
+    const blocks = [pair(), box('m', 300, 0), box('r', 600, 0)]
+    expect(distributePositions(blocks, 'x')).toEqual({ m: { x: 370, z: 0 } })
+  })
+
+  it('Space evenly takes three blocks or more: a group and one shape are two', () => {
+    expect(distributePositions([pair(), box('r', 600, 0)], 'x')).toEqual({})
+  })
+})
+
+describe('Make the same size with a group among the blocks', () => {
+  /** Two shapes that are one block: the box round them is 240 wide and 150 deep. */
+  const pair = (): NodeItem[] => [box('a', 0, 0, 100, 60), box('b', 150, 100, 80, 40)]
+
+  it('a shape after a group gets the width and depth of the box round the group, and no shape of the group a size', () => {
+    expect(matchFootprints([pair(), box('c', 0, 0)])).toEqual({ c: { width: 240, depth: 150 } })
+  })
+
+  it('holds each side of that box at the longest side that a file keeps for a shape', () => {
+    const wide = [box('a', 0, 0), box('b', 3 * EXTENT, 0)]
+    expect(matchFootprints([wide, box('c', 0, 0)])).toEqual({ c: { width: EXTENT, depth: 60 } })
+  })
+
+  it('passes over a group that is not the first: it is resized whole, by one factor', () => {
+    const blocks = [box('m', 0, 0, 120, 90), pair(), box('c', 0, 0)]
+    expect(matchFootprints(blocks)).toEqual({ c: { width: 120, depth: 90 } })
+    // The largest factor at which the box of 240 by 150 is no wider than 120 and no deeper than 90.
+    expect(matchFactors(blocks)).toEqual([{ shapes: blocks[1], factor: 0.5 }])
+    expect(matchFactors([box('m', 0, 0, 480, 180), pair()])).toEqual([{ shapes: pair(), factor: 1.2 }])
+  })
+
+  it('leaves out a group whose box is as large as fits within the first already, a hundredth more or less', () => {
+    expect(matchFactors([box('m', 0, 0, 240, 200), pair()])).toEqual([])
+    expect(matchFactors([box('m', 0, 0, 240.01, 200), pair()])).toEqual([])
+    expect(matchFactors([box('m', 0, 0, 241, 200), pair()])).toHaveLength(1)
+  })
+
+  it('measures by the box of the first group for a second group, and answers nothing for shapes alone or one block', () => {
+    const second = [box('d', 0, 0, 100, 60), box('e', 380, 0, 100, 60)]
+    expect(matchFactors([pair(), second])).toEqual([{ shapes: second, factor: 0.5 }])
+    expect(matchFactors([box('m', 0, 0), box('c', 0, 0, 10, 10)])).toEqual([])
+    expect(matchFactors([pair()])).toEqual([])
+    expect(matchFactors([])).toEqual([])
   })
 })

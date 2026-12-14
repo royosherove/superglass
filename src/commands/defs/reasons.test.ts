@@ -12,7 +12,7 @@ import { explanationOf } from '../../model/explanation'
 import { factoryOf, hasLoad, isTour } from '../../model/factory'
 import { notMeantToRun } from '../../model/notMeantToRun'
 import { offersFor } from '../../model/goesWith'
-import { group, isOneGroup, matesOf } from '../../model/group'
+import { blocksOf, group, isOneGroup, matesOf } from '../../model/group'
 import { phasesOf } from '../../model/phases'
 import { isNodeEditable, layerById } from '../../model/layers'
 import { addressLinkedBy } from '../../model/linkedDiagram'
@@ -249,6 +249,8 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^Select a group first$/, () => ui().selection.nodeIds.every((id) => matesOf(doc(), id).length === 0)],
   // Align, Space evenly and Make the same size (./arrange.ts) rest while the selected shapes are one whole group.
   [/^Ungroup first to line up the shapes of a group$/, () => isOneGroup(doc(), ui().selection.nodeIds)],
+  // Space evenly over two blocks of which one is a group that is selected whole.
+  [/^A group counts as one shape\. Select three shapes or more first$/, () => blocksOf(doc(), ui().selection.nodeIds).length === 2 && shapes().length > 2],
   // The three about the copy that the workspace keeps of a linked diagram (./diagrams.ts): they speak of the web address that the one selected Diagram shape links to, or of the kept copy that stands in front.
   [/^Select a Diagram shape with a web address first$/, () => addressLinkedBy(shapes().length === 1 ? shapes()[0] : undefined) === undefined && copyInFront() === undefined],
   [/^Select one shape that has a diagram inside first$/, () => !(shapes().length === 1 && Object.keys(doc().diagrams?.[shapes()[0]?.explodesTo ?? '']?.nodes ?? {}).length > 0)],
@@ -623,6 +625,11 @@ const STATES: Record<string, () => void> = {
     useDoc.getState().apply((draft) => void group(draft, ['a', 'b', 'c'], 'u_test'))
     select(['a', 'b', 'c'])
     expect(reason('arrange.alignLeft')).toBe('Ungroup first to line up the shapes of a group')
+  },
+  'a group and a loose shape': () => {
+    useDoc.getState().apply((draft) => void group(draft, ['a', 'b'], 'u_test'))
+    select(['a', 'b', 'c'])
+    expect(reason('arrange.distributeX')).toBe('A group counts as one shape. Select three shapes or more first')
   },
 }
 

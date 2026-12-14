@@ -140,6 +140,8 @@ test('in Basic only what a person set wears a flag', async ({ page }) => {
 })
 
 test('Settings, by keys alone: "Start and end flags" is reached with Tab, Space on its switch takes the flags off at once and holds after a reload, the reset brings them back', async ({ page }) => {
+  // As in a new browser: a shape's card is a choice of "Mouse", and this case holds what the foot shows where no choice of that tab differs.
+  await page.addInitScript(() => window.localStorage.setItem('superglass.cardAppears', '{"appears":"corner"}'))
   await openApp(page, 'sample=ticket-to-pull-request&mode=2d')
   await expect.poll(async () => (await flags(page)).length).toBe(2)
   await page.keyboard.press('ControlOrMeta+,')

@@ -1,4 +1,4 @@
-import { isOneGroup, matesOf } from '../../model/group'
+import { blocksOf, matesOf } from '../../model/group'
 import type { DiagramContent, ID } from '../../model/types'
 
 /**
@@ -24,7 +24,7 @@ export function groupHeld(content: Pick<DiagramContent, 'nodes'>, selected: { no
   const mates = matesOf(content, shapes[0])
   if (mates.length === 0) return null
   if (shapes.length === 1) return selected.edgeIds.length === 0 ? { kind: 'one', shapes: mates.length } : null
-  const others = mates.filter((id) => !shapes.includes(id))
-  const whole = isOneGroup(content, [...shapes, ...others]) && !others.some(can)
-  return whole ? { kind: 'whole', shapes: mates.length, notSelected: others.length } : null
+  // Two shapes or more that make one block: a group that is whole without its shapes that cannot be selected now.
+  const whole = blocksOf(content, shapes, can).length === 1
+  return whole ? { kind: 'whole', shapes: mates.length, notSelected: mates.length - shapes.length } : null
 }

@@ -116,6 +116,35 @@ export function withMates(content: Shapes, ids: readonly ID[], can: Can = () => 
 }
 
 /**
+ * The blocks that these shapes make, in the order named: a group is one block where every shape of it is named
+ * or is one that `can` refuses, and every other named shape is a block of its own. What lines shapes up moves
+ * and resizes a block as one. The named shapes are not asked of `can`. An id that is no shape is passed over.
+ */
+export function blocksOf(content: Shapes, ids: readonly ID[], can: Can = () => true): ID[][] {
+  const named = new Set(shapesAmong(content, ids))
+  const groupOf = groupOfEach(content)
+  const blocks: ID[][] = []
+  // A group is walked once, at the first of its shapes that is named: its block where it is whole, null where not.
+  const blockOf = new Map<ID[], ID[] | null>()
+  for (const id of named) {
+    const mates = groupOf.get(id)
+    if (mates === undefined) {
+      blocks.push([id])
+      continue
+    }
+    let block = blockOf.get(mates)
+    if (block === undefined) {
+      block = mates.every((mate) => named.has(mate) || !can(mate)) ? [] : null
+      blockOf.set(mates, block)
+      if (block) blocks.push(block)
+    }
+    if (block) block.push(id)
+    else blocks.push([id])
+  }
+  return blocks
+}
+
+/**
  * Why these shapes cannot be made a group: 'few' under two shapes, 'layers' where they stand on two layers or
  * more, 'already' where they are one whole group and nothing else. Null where they can. An id that is no shape
  * is passed over.

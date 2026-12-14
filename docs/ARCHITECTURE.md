@@ -242,8 +242,9 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   word, and a lone copy wears none (`layCopies` of `model/copy.ts`). An agent groups and ungroups by the operations
   `groupShapes` and `ungroupShapes` (`api/ops.ts`), which call that file and hold no rule of their own. What of a
   group the selection holds (a whole group, one shape of a group, or neither) is asked in one place, `groupHeld` of
-  `ui/groups/held.ts`: the status line, the title of Properties, the commands that line shapes up and the frame of a group
-  among the handles read its answer.
+  `ui/groups/held.ts`: the status line, the title of Properties and the frame of a group among the handles read its
+  answer. The commands that line shapes up ask `blocksOf` of `model/group.ts`, which says which blocks the selected
+  shapes make.
 - Compass names for sides: `n` = −Z, `s` = +Z, `w` = −X, `e` = +X, `up` = +Y, `down` = −Y.
 - Colours may be `'auto'`: resolve with `model/colors.ts` (`resolveTextColor`, `resolveStroke`, `resolveEdgeColor`,
   `resolvePacketColor`, `inkFor`). Scene selection / hover colours: `selectionColor(bg)`, `hoverColor(bg)`.
@@ -4182,6 +4183,8 @@ becomes separate shapes again) ·
 anew) · `arrange.shapes.right` · `arrange.shapes.down` (the shapes laid out along the connectors) ·
 `arrange.layer.right` · `arrange.layer.down` (the shapes of one layer laid out so, lined up with the layers that stay).
 The align and distribute commands and `arrange.matchSize` rest while the selected shapes are one whole group.
+Among other selected shapes a group that is selected whole is one block: it is moved by one distance and resized
+by one factor (`resizeTogether`).
 
 **Style** `style.bold` Mod+B · `style.italic` Mod+I · `style.fontLarger` Shift+Mod+. · `style.fontSmaller`
 Shift+Mod+, · `style.fill.<swatchId>` · `style.text.auto` · `style.text.<swatchId>` ("Text colour: White": the colour of what is

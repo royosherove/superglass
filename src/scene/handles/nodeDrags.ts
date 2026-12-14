@@ -14,6 +14,7 @@ import { releaseBesideMoved } from './bendRemoval'
 import { beginHandleDrag } from './drag'
 import { FRAME, useHandleState } from './handleStore'
 import { resizeRefused } from './laterShape'
+import { layResizedTogether } from './layResized'
 import { zonePassengers } from './moveSet'
 import { planePoint, rayAt, snapStep } from './pointer'
 import { keepsAspect, pictureAspect, resizeHandlePoint, resizeNode, resizeTogether } from './resizeMath'
@@ -192,18 +193,7 @@ export function startGroupResize(e: ThreeEvent<PointerEvent>, nodeIds: readonly 
       if (!next) return
       // Held at a larger factor than the pointer asks for: the first shape has reached its least size.
       useHandleState.setState({ atLeast: next.factor > factor })
-      useDoc.getState().apply((d) => {
-        next.shapes.forEach(({ id, position, width, depth }, i) => {
-          const node = d.nodes[id]
-          if (!node) return
-          node.position = position
-          Object.assign(node.size, sizedByHandles(starts[i], { width, depth }, false, doc.files))
-        })
-        for (const { id, waypoints } of next.bends) {
-          const edge = d.edges[id]
-          if (edge) edge.waypoints = waypoints
-        }
-      })
+      useDoc.getState().apply((d) => layResizedTogether(d, starts, next, doc.files))
     },
     done: () => useHandleState.setState({ atLeast: false }),
   })

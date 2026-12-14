@@ -50,8 +50,14 @@ export const cornerHeldSays = (shapes: number, alt: string): string => `${groupT
 /** The status line while a corner is held where the first shape of the group has reached its least size. */
 export const GROUP_AT_LEAST = 'This group cannot get smaller.'
 
-/** What a greyed Align, Space evenly or Make the same size says while a whole group is selected. */
+/** What a greyed Align, Space evenly or Make the same size says while one whole group is selected and nothing else. */
 export const UNGROUP_TO_LINE_UP = 'Ungroup first to line up the shapes of a group'
+
+/**
+ * What a greyed Space evenly says first while a group is one of two selected blocks; the sentence of too few
+ * shapes follows it.
+ */
+export const GROUP_COUNTS_AS_ONE = 'A group counts as one shape'
 
 /** The message after Group ran, with the count of the shapes of the new group. */
 export const groupedSays = (shapes: number): string => `Grouped ${shapes} shapes.`

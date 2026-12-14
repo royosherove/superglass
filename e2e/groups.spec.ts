@@ -25,6 +25,27 @@ const places = (page: Page): Promise<Place[]> => Promise.all(ALL.map(async (id) 
 const movedSince = async (page: Page, before: Place[]) => (await places(page)).map((now, i) => ({ x: Math.round((now.x - before[i].x) * 1000), z: Math.round((now.z - before[i].z) * 1000) }))
 const STILL = { x: 0, z: 0 }
 
+interface Footprint extends Place {
+  width: number
+  depth: number
+}
+/** The place and the footprint of each of the four shapes, in the drawing's own units. */
+const footprints = (page: Page): Promise<Footprint[]> =>
+  page.evaluate((ids) => {
+    const { nodes } = window.__app.useDoc.getState().doc as unknown as { nodes: Record<string, { position: Place; size: { width: number; depth: number } }> }
+    return ids.map((id) => ({ x: nodes[id].position.x, z: nodes[id].position.z, width: nodes[id].size.width, depth: nodes[id].size.depth }))
+  }, ALL)
+/** The upright box round the three shapes of the group (none of them is turned). */
+const boxOf = (shapes: Footprint[]) => {
+  const group = shapes.slice(0, GROUP.length)
+  return {
+    minX: Math.min(...group.map((s) => s.x - s.width / 2)),
+    maxX: Math.max(...group.map((s) => s.x + s.width / 2)),
+    minZ: Math.min(...group.map((s) => s.z - s.depth / 2)),
+    maxZ: Math.max(...group.map((s) => s.z + s.depth / 2)),
+  }
+}
+
 /**
  * The drawing as a file: the page's own drawing with its shapes replaced by four boxes in a row on one layer, far
  * enough apart that a press lands on one of them. The first three carry the word of one group; the fourth is loose.
@@ -411,15 +432,68 @@ test.describe('What the app says of a group', () => {
     await expect(page.locator('.k-menu').first().locator(':scope > [role^="menuitem"]').first()).toContainText('Ungroup first to line up the shapes of a group')
     await page.keyboard.press('Escape')
 
-    // With the loose shape added the key brings the four to one left edge in one step, and the row can run.
+    // With the loose shape added the key brings it alone to the left edge of the group in one step: no shape
+    // of the group moves, and the row can run.
     await addTheLooseShape(page)
     await pressChord(page, 'Shift+Mod+ArrowLeft', 'windows')
     await expect.poll(() => undoSteps(page)).toBe(steps + 1)
-    const lefts = (await places(page)).map((place) => place.x)
-    expect(lefts).toEqual([before[0].x, before[0].x, before[0].x, before[0].x])
+    const after = await places(page)
+    expect(after.slice(0, 3)).toEqual(before.slice(0, 3))
+    expect(after[3].x).toBe(before[0].x)
     await openArrange()
     await expect(alignLeft).not.toHaveAttribute('aria-disabled', 'true')
     await page.keyboard.press('Escape')
+    expect(errors).toEqual([])
+  })
+
+  test('with a group and a loose shape selected Space evenly rests and says that a group counts as one shape, and Make the same size resizes the group as a whole', async ({ page }) => {
+    test.slow()
+    const errors = await openApp(page, 'sample=tiny&mode=2d')
+    await openByKey(page, await fileWithAGroup(page))
+    const row = (name: RegExp) => page.locator('.k-menu').first().locator(':scope > [role^="menuitem"]').filter({ hasText: name })
+
+    // A group and one loose shape are two: Space evenly takes three, and says so on the bar over the shapes.
+    await pressTheGroup(page)
+    await addTheLooseShape(page)
+    await page.getByRole('button', { name: 'Align and space' }).click()
+    await expect(row(/^Space evenly left to right/)).toHaveAttribute('aria-disabled', 'true')
+    await expect(row(/^Space evenly left to right/)).toContainText('A group counts as one shape. Select three shapes or more first')
+    await page.keyboard.press('Escape')
+
+    // The loose shape first, then the group added with Shift: the loose shape is the measure.
+    await clickEmptyGround(page)
+    const loose = await at(page, LOOSE)
+    await page.mouse.click(loose.x, loose.y)
+    await expect.poll(() => selected(page)).toEqual([LOOSE])
+    const one = await at(page, 'one')
+    await page.keyboard.down('Shift')
+    await page.mouse.click(one.x, one.y)
+    await page.keyboard.up('Shift')
+    await expect.poll(async () => (await selected(page)).toSorted()).toEqual(ALL.toSorted())
+    expect((await selected(page))[0]).toBe(LOOSE)
+
+    // Make the same size: every shape of the group by one factor about the middle of its box, read from the box
+    // before and after. These boxes reach their least size before the group is as small as the loose shape.
+    const [before, steps] = [await footprints(page), await undoSteps(page)]
+    await page.getByRole('menubar').getByRole('menuitem', { name: 'Arrange', exact: true }).click()
+    await row(/^Make the same size/).click()
+    await expect.poll(() => undoSteps(page)).toBe(steps + 1)
+    const after = await footprints(page)
+    const [was, now] = [boxOf(before), boxOf(after)]
+    const factor = (now.maxX - now.minX) / (was.maxX - was.minX)
+    const middle = { x: (was.minX + was.maxX) / 2, z: (was.minZ + was.maxZ) / 2 }
+    expect(factor).toBeLessThan(0.95)
+    GROUP.forEach((id, i) => {
+      expect(after[i].x, `${id}: its place across`).toBeCloseTo(middle.x + (before[i].x - middle.x) * factor, 2)
+      expect(after[i].z, `${id}: its place down`).toBeCloseTo(middle.z + (before[i].z - middle.z) * factor, 2)
+      expect(after[i].width, `${id}: its width`).toBeCloseTo(before[i].width * factor, 2)
+      expect(after[i].depth, `${id}: its depth`).toBeCloseTo(before[i].depth * factor, 2)
+    })
+    expect(after[3], 'the loose shape').toEqual(before[3])
+
+    // One Undo: every place and size as before.
+    await pressChord(page, 'Mod+Z', 'windows')
+    await expect.poll(() => footprints(page)).toEqual(before)
     expect(errors).toEqual([])
   })
 })
@@ -431,26 +505,6 @@ test.describe('Resizing a group', () => {
   const AT_REST = 'Group of 3 shapes. Drag to move it. Drag a corner to resize it.'
   const CORNER_HELD = 'Group of 3 shapes. Hold Alt to resize it from the centre. Esc cancels.'
 
-  interface Footprint extends Place {
-    width: number
-    depth: number
-  }
-  /** The place and the footprint of each of the four shapes, in the drawing's own units. */
-  const footprints = (page: Page): Promise<Footprint[]> =>
-    page.evaluate((ids) => {
-      const { nodes } = window.__app.useDoc.getState().doc as unknown as { nodes: Record<string, { position: Place; size: { width: number; depth: number } }> }
-      return ids.map((id) => ({ x: nodes[id].position.x, z: nodes[id].position.z, width: nodes[id].size.width, depth: nodes[id].size.depth }))
-    }, ALL)
-  /** The upright box round the three shapes of the group (none of them is turned). */
-  const boxOf = (shapes: Footprint[]) => {
-    const group = shapes.slice(0, GROUP.length)
-    return {
-      minX: Math.min(...group.map((s) => s.x - s.width / 2)),
-      maxX: Math.max(...group.map((s) => s.x + s.width / 2)),
-      minZ: Math.min(...group.map((s) => s.z - s.depth / 2)),
-      maxZ: Math.max(...group.map((s) => s.z + s.depth / 2)),
-    }
-  }
   /** Which of these handles are drawn now. */
   const drawn = async (page: Page, ids: string[]) => (await Promise.all(ids.map(async (id) => ((await handle(page, id)) ? id : null)))).filter((id) => id !== null)
   /** Waits until the shapes stand still, then says where they stand. */

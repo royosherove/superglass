@@ -1,18 +1,22 @@
 import { hasOfficialArt } from '../../art'
 import { kindHasBody } from '../../geometry/shapes3d'
 import { isNodeEditable } from '../../model/layers'
-import type { ArchDocument, NodeItem, Vec2 } from '../../model/types'
+import { blocksOf } from '../../model/group'
+import type { ArchDocument, ID, NodeItem, Vec2 } from '../../model/types'
 import { bridge } from '../../scene/bridge'
 import { looksDownTheUpright } from '../../scene/handles/heightStand'
+import { layResizedTogether } from '../../scene/handles/layResized'
+import { resizeTogether } from '../../scene/handles/resizeMath'
+import { nodeReacts } from '../../scene/interaction/reach'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { bendsGivenBack } from '../../ui/connectors/handling/moved'
-import { groupHeldNow } from '../../ui/groups/heldNow'
-import { UNGROUP_TO_LINE_UP } from '../../ui/groups/words'
+import { GROUP_COUNTS_AS_ONE, UNGROUP_TO_LINE_UP } from '../../ui/groups/words'
 import {
   alignPositions,
   distributePositions,
   HEIGHT_STEP,
+  matchFactors,
   matchFootprints,
   stepHeight,
   stepLift,
@@ -41,10 +45,6 @@ function selectedCount(): number {
  */
 function whyNoLift(otherwise: string): string {
   return selectionIsTheStorys() ? 'The scenario left this shape selected. Click it first' : otherwise
-}
-
-function hasEditable(): boolean {
-  return editableSelection().length > 0
 }
 
 function axisOf(v: Vec2): Axis {
@@ -80,11 +80,43 @@ function alignTarget(mode: AlignMode): { axis: Axis; edge: AlignEdge } {
   }
 }
 
-function move(positions: Positions): void {
-  const moves = planMoves(currentDoc(), positions)
+/**
+ * The blocks that the selected shapes make, in the order they were selected: a group that is selected whole is
+ * one block, and every other shape is a block of its own. A shape can be selected where a press on the stage
+ * would reach it.
+ */
+function selectedBlocks(): NodeItem[][] {
+  const doc = currentDoc()
+  return blocksOf(doc, useUI.getState().selection.nodeIds, (id) => nodeReacts(doc, doc.nodes[id])).map((ids) => ids.map((id) => doc.nodes[id]))
+}
+
+/** Whether a block may be moved or resized: every shape of it may be changed, so that a group never comes apart. */
+function canChange(doc: ArchDocument, block: readonly NodeItem[]): boolean {
+  return block.every((node) => isNodeEditable(doc, node))
+}
+
+/**
+ * Gives the shapes of each block one distance, to the last digit. A place that is read back as a distance
+ * differs in its last digit from shape to shape, and the bends between two shapes follow only where both make
+ * the same move.
+ */
+function asOne(moves: ReadonlyMap<ID, Vec2>, blocks: readonly NodeItem[][]): void {
+  for (const block of blocks) {
+    const distances = block.flatMap((node) => moves.get(node.id) ?? [])
+    for (const distance of distances) Object.assign(distance, distances[0])
+  }
+}
+
+function move(positions: Positions, blocks: readonly NodeItem[][]): void {
+  const doc = currentDoc()
+  const places = { ...positions }
+  // A block that may not be changed stays, whole: each of its shapes is sent to the place it has.
+  for (const block of blocks) if (!canChange(doc, block)) for (const node of block) places[node.id] = node.position
+  const moves = planMoves(doc, places)
   if (moves.size === 0) return
+  asOne(moves, blocks)
   // A bend point beside a shape that moves alone goes where the line would loop back on itself, in this step.
-  const given = bendsGivenBack(currentDoc(), moves)
+  const given = bendsGivenBack(doc, moves)
   useDoc.getState().apply((draft) => {
     applyMoves(draft, moves)
     given.write(draft)
@@ -98,18 +130,45 @@ function tellLocked(): void {
 
 function align(mode: AlignMode): void {
   const doc = currentDoc()
-  const nodes = selectedNodes()
-  const fixed = nodes.filter((node) => !isNodeEditable(doc, node))
-  if (fixed.length === nodes.length) return tellLocked()
+  const blocks = selectedBlocks()
+  const fixed = blocks.filter((block) => !canChange(doc, block))
+  if (fixed.length === blocks.length) return tellLocked()
   const { axis, edge } = alignTarget(mode)
-  // Shapes that cannot move become the reference: the others line up with them.
-  move(alignPositions(nodes, axis, edge, fixed.length > 0 ? fixed : nodes))
+  // Blocks that cannot move become the reference: the others line up with them.
+  move(alignPositions(blocks, axis, edge, fixed.length > 0 ? fixed : blocks), blocks)
 }
 
 function distribute(along: 'right' | 'up'): void {
-  if (!hasEditable()) return tellLocked()
+  const doc = currentDoc()
+  const blocks = selectedBlocks()
+  if (!blocks.some((block) => canChange(doc, block))) return tellLocked()
   const axes = currentAxes()
-  move(distributePositions(selectedNodes(), axisOf(along === 'right' ? axes.right : axes.up)))
+  move(distributePositions(blocks, axisOf(along === 'right' ? axes.right : axes.up)), blocks)
+}
+
+/** The corner that a group is resized from where the middle of its box stays: any corner answers alike. */
+const ANY_CORNER = { x: 1, z: 1 } as const
+
+/**
+ * Gives the selected blocks the size of the first one, in one step: a shape gets its width and depth and keeps
+ * its centre; a group that is selected whole is made larger or smaller as one, about the middle of its box, as
+ * a drag of a corner of its frame with the middle held does, until its box fits within the first.
+ */
+function matchSize(): void {
+  const doc = currentDoc()
+  const blocks = selectedBlocks()
+  const sizes = matchFootprints(blocks)
+  const ids = Object.keys(sizes).filter((id) => isNodeEditable(doc, doc.nodes[id]))
+  const groups = matchFactors(blocks).flatMap(({ shapes, factor }) => {
+    const next = canChange(doc, shapes) ? resizeTogether(shapes, ANY_CORNER, factor, Object.values(doc.edges), true) : null
+    // A factor of one: a shape of the group stands at its least or its greatest size already.
+    return next && next.factor !== 1 ? [{ shapes, next }] : []
+  })
+  if (ids.length === 0 && groups.length === 0) return
+  useDoc.getState().apply((draft) => {
+    for (const id of ids) Object.assign(draft.nodes[id].size, sizes[id])
+    for (const { shapes, next } of groups) layResizedTogether(draft, shapes, next, doc.files)
+  })
 }
 
 /** Changes one number on every editable selected shape; quick repeats are a single undo step. */
@@ -184,19 +243,26 @@ function heightHint(): string | undefined {
   return tallSelection().length > 0 ? HANDLE_HINT : undefined
 }
 
-/** A whole group stays as it was made: nothing lines up, spaces or sizes its shapes one by one. */
-const wholeGroupSelected = (): boolean => groupHeldNow()?.kind === 'whole'
+/**
+ * Why a command that lines shapes up rests: its own sentence of too few shapes; one whole group alone is
+ * ungrouped first; and a group among too few blocks is said to count as one shape before that sentence.
+ */
+function whyNotLinedUp(id: string): string | undefined {
+  const blocks = selectedBlocks()
+  const few = reasonOf(id)
+  if (!blocks.some((block) => block.length > 1)) return few
+  return blocks.length === 1 ? UNGROUP_TO_LINE_UP : `${GROUP_COUNTS_AS_ONE}. ${few}`
+}
 
 /**
- * A command that lines the selected shapes up, spaces them or makes them one size: it takes `least` shapes or
- * more, and rests while they are one whole group. Resting, it says to ungroup first, or else its own sentence
- * of too few shapes.
+ * A command that lines the selected shapes up, spaces them or makes them one size: it takes `least` blocks or
+ * more, a group that is selected whole being one block. Resting, it says why.
  */
 function liningUp(least: number, def: CommandDef): CommandDef {
   return {
     ...def,
-    enabled: () => selectedCount() >= least && !wholeGroupSelected(),
-    meta: { ...def.meta, unavailable: () => (wholeGroupSelected() ? UNGROUP_TO_LINE_UP : reasonOf(def.id)) },
+    enabled: () => selectedBlocks().length >= least,
+    meta: { ...def.meta, unavailable: () => whyNotLinedUp(def.id) },
   }
 }
 
@@ -339,13 +405,7 @@ export function arrangeCommands(): CommandDef[] {
       title: 'Make the same size',
       group: 'Arrange',
       keywords: 'equal width depth resize match uniform',
-      run: () => {
-        const doc = currentDoc()
-        const sizes = matchFootprints(selectedNodes())
-        const ids = Object.keys(sizes).filter((id) => isNodeEditable(doc, doc.nodes[id]))
-        if (ids.length === 0) return
-        useDoc.getState().updateNodes(ids, (node) => ({ size: sizes[node.id] }))
-      },
+      run: matchSize,
       meta: { hint: 'As wide and deep as the first one selected' },
     }),
   ]
