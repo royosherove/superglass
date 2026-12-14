@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest'
+import { createDocument, createEdge, createNode } from '../model/defaults'
+import type { ArchDocument, DiagramContent, ID, NodeItem } from '../model/types'
+import { quickestOf, steadyMs } from '../testing/time'
+import { layoutDiagram } from './layout'
+import { placeShapes } from './layoutShapes'
+import { applyOps } from './ops'
+
+/**
+ * A drawing of so many shapes f0, f1, … in rows of 200, 300 apart. The first `joined` of them are a chain, each
+ * handing work to the next: the check of a drawing reads every connector against every other, so a row that
+ * times a whole operation joins only a few.
+ */
+function rows(count: number, joined: number): ArchDocument {
+  const doc = createDocument('Rows')
+  const first = createNode({ id: 'f0', layerId: doc.layers[0].id, x: 0, z: 0, label: 'F0' })
+  for (let at = 0; at < count; at++) {
+    doc.nodes[`f${at}`] = { ...structuredClone(first), id: `f${at}`, label: `F${at}`, position: { x: (at % 200) * 300, z: Math.floor(at / 200) * 300 } }
+    if (at > 0 && at < joined) doc.edges[`g${at}`] = createEdge({ id: `g${at}`, source: `f${at - 1}`, target: `f${at}` })
+  }
+  return doc
+}
+
+const times = <T>(count: number, entry: T): T[] => Array.from({ length: count }, () => entry)
+
+/**
+ * The rows of so many loose shapes, and as many square zones of one width far from them, in rows of their own.
+ * One more shape, `last`, stands in the first zone: the shapes are not all in one zone, so the block has no
+ * place and the search for room goes to its last step. With `around`, one more zone lies around all of it: every
+ * shape then stands in a zone at every step. `read` counts every reading of the place of a zone.
+ */
+function amongZones(count: number, width: number, around: boolean, read: { places: number }): ArchDocument {
+  const doc = rows(count, 0)
+  const layerId = doc.layers[0].id
+  const inRow = Math.ceil(Math.sqrt(count))
+  const zone = (id: ID, x: number, z: number, side: number): void => {
+    const made: NodeItem = createNode({ id, layerId, kind: 'zone', x: 0, z: 0, label: id, size: { width: side, depth: side } })
+    const position = { x, z }
+    Object.defineProperty(made, 'position', {
+      enumerable: true,
+      get: () => {
+        read.places++
+        return position
+      },
+    })
+    doc.nodes[id] = made
+  }
+  for (let at = 0; at < count; at++) zone(`z${at}`, 400_000 + (at % inRow) * (width + 100), 400_000 + Math.floor(at / inRow) * (width + 100), width)
+  if (around) zone('around', 0, 0, 2_000_000)
+  doc.nodes.last = createNode({ id: 'last', layerId, x: 400_000, z: 400_000, label: 'Last' })
+  return doc
+}
+
+// The times are read on the processor's clock, as the least of several runs, and held against each other
+// (src/testing/time.ts): no row waits on a clock for a bound.
+describe('what a layout of some shapes costs', () => {
+  it('in a drawing of 4,000 shapes, a list of 2,000 shapes, one id 10,000 times and one label 10,000 times each take at most four times a layout of every layer', () => {
+    const runs = 2
+    const drawing = rows(4_000, 3)
+    const half = Object.keys(drawing.nodes).slice(0, 2_000)
+    let moved: ID[] | undefined = []
+    const arranging = (fields: Record<string, unknown>): number => quickestOf(runs, () => void (moved = applyOps(drawing, [{ op: 'layout', ...fields }]).results[0].ids), steadyMs)
+    const everyLayer = arranging({ force: true })
+    expect(moved).toHaveLength(4_000)
+    const thousands = arranging({ shapes: half })
+    const oneId = arranging({ shapes: [...times(10_000, 'f0'), 'f1'] })
+    const oneLabel = arranging({ shapes: [...times(10_000, ' f0 '), 'f1'] })
+    expect(moved).toEqual(['f0'])
+    const said = `${everyLayer.toFixed(0)} ms for every layer; ${thousands.toFixed(0)} ms for 2,000 shapes, ${oneId.toFixed(0)} ms for one id, ${oneLabel.toFixed(0)} ms for one label`
+    expect(Math.max(thousands, oneId, oneLabel) / everyLayer, said).toBeLessThan(4)
+  }, 120_000)
+
+  it('in a drawing of 19,000 shapes, placing 9,000 of them beside the 10,000 that stay takes at most twelve times what arranging those 9,000 alone takes', () => {
+    const runs = 3
+    const drawing = rows(19_000, 19_000)
+    const asked = Object.keys(drawing.nodes).slice(0, 9_000)
+    const movable = new Set(asked)
+    const alone = (): DiagramContent => {
+      const copy: DiagramContent = { layers: drawing.layers, groundLayerId: drawing.groundLayerId, nodes: {}, edges: {}, views: [] }
+      for (const id of asked) copy.nodes[id] = structuredClone(drawing.nodes[id])
+      for (const edge of Object.values(drawing.edges)) if (movable.has(edge.source.nodeId) && movable.has(edge.target.nodeId)) copy.edges[edge.id] = structuredClone(edge)
+      return copy
+    }
+    let tried = 0
+    const placing = quickestOf(runs, () => void (tried = placeShapes(drawing, { shapes: asked, movable, grid: drawing.settings.gridSize }).noRoom?.shapes ?? 0), steadyMs)
+    const arranging = quickestOf(runs, () => void layoutDiagram(alone(), { layerIds: [drawing.layers[0].id], grid: drawing.settings.gridSize }), steadyMs)
+    // The block is tried in every place of the search: among the rows that stay there is no room for it.
+    expect(tried).toBe(9_000)
+    expect(placing / arranging, `${placing.toFixed(0)} ms for the placing, ${arranging.toFixed(0)} ms for the arrangement alone`).toBeLessThan(12)
+  }, 120_000)
+
+  // Held by a count and by no clock: how often the place of a zone is read while the shapes are placed.
+  it('placing 2,400 shapes in a drawing of 2,400 zones reads the places of the zones under five times as often as placing 600 among 600: small zones, wide zones, and one zone around them all', () => {
+    const drawings = [
+      { zones: 'zones 200 wide', width: 200, around: false },
+      { zones: 'zones 6,000 wide', width: 6_000, around: false },
+      { zones: 'zones 200 wide in one zone around everything', width: 200, around: true },
+    ]
+    const said: string[] = []
+    const growth = drawings.map(({ zones, width, around }) => {
+      const [few, many] = [600, 2_400].map((count) => {
+        const read = { places: 0 }
+        const drawing = amongZones(count, width, around, read)
+        const asked = Object.keys(drawing.nodes).filter((id) => drawing.nodes[id].kind !== 'zone')
+        const placed = placeShapes(drawing, { shapes: asked, movable: new Set(asked), grid: drawing.settings.gridSize })
+        // Every step of the search was tried: the shapes stand apart, and nothing is placed.
+        expect(placed).toEqual({ nodes: {}, stayed: 0, noRoom: { shapes: count + 1, apart: true } })
+        return read.places
+      })
+      said.push(`${zones}: their places are read ${few} times among 600 and ${many} times among 2,400`)
+      return many / few
+    })
+    expect(Math.max(...growth), said.join('; ')).toBeLessThan(5)
+  }, 300_000)
+})

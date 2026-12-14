@@ -149,10 +149,13 @@ export function showLines(text: string): string {
 /** The most values that a message names one by one. */
 export const MOST_SHOWN = 5
 
-/** Several values named for a message: each as `show` says it, or as `each` does, five at the most, then how many more there are. */
-export function showSome<Value>(values: readonly Value[], each: (value: Value) => string = show): string {
-  const said = values.slice(0, MOST_SHOWN).map(each).join(', ')
-  return values.length > MOST_SHOWN ? `${said} and ${values.length - MOST_SHOWN} more` : said
+/** The most ids, short names or numbers that a message names one by one where whoever reads it must be able to tell each. */
+export const MOST_IDS_SHOWN = 12
+
+/** Several values named for a message: each as `show` says it, or as `each` does, five at the most or `most` of them, then how many more there are. */
+export function showSome<Value>(values: readonly Value[], each: (value: Value) => string = show, most = MOST_SHOWN): string {
+  const said = values.slice(0, most).map(each).join(', ')
+  return values.length > most ? `${said} and ${values.length - most} more` : said
 }
 
 /** Edit distance, for "did you mean". Small inputs only (names, labels, ids). */

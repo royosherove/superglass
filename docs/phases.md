@@ -48,8 +48,8 @@ and a connector. In "Phases", with a phase in hand, Play (Space) runs the drawin
 travels only where the phase has a shape and a connector, with the numbers that the phases up to it change. In
 every other view, and with "All phases at once", a run, a story and the numbers of Simulate and Observe are of
 every phase at once. While such a run is on the stage and the phase in hand leaves something out, the status bar
-says "This run is of all phases at once." It says so too wherever a thing is gone from a phase or a phase
-changes a number.
+says "This run is of all phases at once." It says so too wherever a thing is gone from a phase, a phase
+changes a number, or a shape is another shape from a later phase on.
 
 ## Say when a thing comes and goes
 

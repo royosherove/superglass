@@ -24,7 +24,7 @@ import { signsShown } from './waitSource'
  * `legendOf` says.
  *
  * Under the kinds of work it has the block of what work waits for (ai-factory-toc.md, T2.5 and T2.7), once a
- * sign has been on the open view's board in the run that is in the picture and while the signs are shown: the
+ * sign has been on the open board (this diagram in this view) in the run that is in the picture and while the signs are shown: the
  * signs that have been on that board in this run with their words, each glyph that is
  * on the stage with its word, how many signs and ties are shown when some are left out (one line, as
  * `legendWaits` says it), and one sentence that only the plate has, because nobody can

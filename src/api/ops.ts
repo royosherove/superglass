@@ -122,7 +122,7 @@ import { findConcept } from './conceptNamed'
 import { removeDecisionNamed, setDecision as setDecisionBy } from './decisions'
 import type { DecisionDoor } from './decisions'
 import { explanationField, heldByHandAlone } from './explanationField'
-import { didYouMean, distance, Fields, insideCurlyMarks, isRecord, isUsableId, LONGEST_SHOWN, OpError, show, showLines, showWhole } from './fields'
+import { didYouMean, distance, Fields, insideCurlyMarks, isRecord, isUsableId, LONGEST_SHOWN, MOST_IDS_SHOWN, OpError, show, showLines, showWhole } from './fields'
 import { HIDDEN_WORDS, homeLoopAdded, homeLoopListed, homeLoopPassesNoMore, homeLoopPassRefused, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, moreLeftHomeLoops, MOST_LEFT_SAID, noHomeLoopBetween, noHomeLoopCalled, noHiddenTrip, noHomeLoopRef, noPassedList, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END, stillPassed, tooManyPassed } from './homeLoopSaid'
 import type { LoopShapesSaid, NoPassed, ShapeSaid } from './homeLoopSaid'
 import { behindSays, readBy, sayAsRead } from './connectorRead'
@@ -131,6 +131,7 @@ import { oneLine, quoted, saidApart, sayShape, withShapesSaid } from './labelSai
 import type { Fail, Roads } from './fields'
 import { readConnectorFilter, readShapeFilter } from './filterRead'
 import { layoutDiagram, ZONE_PADDING, ZONE_TITLE } from './layout'
+import { noRoom, placeShapes } from './layoutShapes'
 import { farEndSaid, isLoop } from './loopSaid'
 import { layPhaseMarks, PHASES_BY_SET_PHASE, readPhaseMarks, removePhase as removePhaseBy, setPhase as setPhaseBy } from './phases'
 import type { PhaseDoor } from './phases'
@@ -142,7 +143,7 @@ import { marksOnGoneSteps, moviesOfGoneScenario, removeMovie as removeMovieBy, s
 import type { MovieDoor } from './movies'
 import type { MovieMode, MovieShape } from '../model/movie'
 import { keptExtensionRefused } from './view'
-import type { LayoutDirection, LeftToFix } from './layout'
+import type { LayoutDirection, LayoutOptions, LayoutOutcome, LeftToFix } from './layout'
 import { DREW_A_ZONE, isDrawnAsZone } from './zoneConcepts'
 
 /**
@@ -697,10 +698,20 @@ export interface RemoveViewOp extends Targeted {
   view: string
 }
 
-/** Tidies a layer, or every layer (default), into a layered flow on the grid. See api/layout.ts. */
+/**
+ * Tidies a layer, or every layer (default), into a layered flow on the grid (api/layout.ts); or, with `shapes`,
+ * only the shapes named (api/layoutShapes.ts).
+ */
 export interface LayoutOp extends Targeted {
   op: 'layout'
   layer?: LayerRef | 'all'
+  /**
+   * Two or more shapes of the diagram, by id or label: only they are arranged, among themselves, by the
+   * connectors between them. They keep their middle and are set down clear of every shape that stays, each in
+   * the zone it stood in; nothing else moves, and a zone in the list is left out. Not with `layer`. `force` is
+   * not asked: naming shapes is the asking.
+   */
+  shapes?: ShapeRef[]
   direction?: LayoutDirection
   spacing?: { rank?: number; node?: number }
   /**
@@ -1379,7 +1390,7 @@ const insideCurly = (text: string): string => insideCurlyMarks(plainly(text))
 const curly = (text: string): string => `“${insideCurly(text)}”`
 
 /** Names in a sentence, `limit` at the most and the rest counted. `of` is how many there are, where only the first names were made. */
-function listed(names: readonly string[], limit = 12, of = names.length): string {
+function listed(names: readonly string[], limit = MOST_IDS_SHOWN, of = names.length): string {
   const shown = names.slice(0, limit).join(', ')
   return of > limit ? `${shown} and ${of - limit} more` : shown
 }
@@ -4151,8 +4162,65 @@ export function arrangedLeaves(
   return { rerouted, findings: checkContent(doc, content, diagramId).filter(arrangingCures), reset }
 }
 
+const LAYOUT_SHAPES_EXAMPLE = '{ "op": "layout", "shapes": ["Lint", "Unit tests"] }'
+
+/**
+ * The shapes that `shapes` of a layout names, in the order of the drawing whatever the order of the list, and
+ * the zones among them apart: an arrangement of some shapes moves and resizes no zone.
+ */
+function shapesToArrange(c: Context, scope: Scope, written: unknown): { shapes: NodeItem[]; zones: NodeItem[] } {
+  if (!Array.isArray(written) || written.length === 0) return c.fail(`"shapes" must be a list of the shapes to arrange, two or more of them by id or label, like ${LAYOUT_SHAPES_EXAMPLE}.`)
+  // A text that was read is not looked for again: one label written ten thousand times is one walk of the drawing.
+  const read = new Map<unknown, NodeItem>()
+  written.forEach((reference, i) => {
+    if (!read.has(reference)) read.set(reference, resolveShape(c, scope, reference, `shapes[${i}]`))
+  })
+  const named = new Set(read.values())
+  const inDrawing = Object.values(scope.content.nodes).filter((node) => named.has(node))
+  const zones = inDrawing.filter((node) => node.kind === 'zone')
+  const shapes = inDrawing.filter((node) => node.kind !== 'zone')
+  if (shapes.length < 2) {
+    const noZone = zones.length > 0 ? ' that is not a zone' : ''
+    return c.fail(
+      `"shapes" names ${shapes.length === 1 ? `one shape${noZone}, ${nameShape(shapes[0])}` : `no shape${noZone}`}: ` +
+        `arranging takes two or more different shapes of ${scope.where}${zones.length > 0 ? ', zones aside' : ''}, like ${LAYOUT_SHAPES_EXAMPLE}.`,
+    )
+  }
+  return { shapes, zones }
+}
+
+/**
+ * Arranges the shapes named among themselves and sets them down clear of what stays (./layoutShapes.ts): only
+ * their places are written. Where the drawing does not allow it nothing moves and a warning says why: the
+ * list was well written, and a refusal would take the whole batch with it.
+ */
+function arrangeNamed(c: Context, scope: Scope, written: unknown, options: Omit<LayoutOptions, 'layerIds'>, leftToFix: LeftToFix): { outcome: LayoutOutcome; layers: Layer[] } {
+  const { shapes, zones } = shapesToArrange(c, scope, written)
+  if (zones.length > 0) c.warn(`left ${zones.length} ${zones.length === 1 ? 'zone' : 'zones'} of "shapes" out (${listed(zones.map(nameShape))}): arranging shapes moves and resizes no zone.`)
+  const onLayers = new Set(shapes.map((node) => node.layerId))
+  const layers = scope.content.layers.filter((layer) => onLayers.has(layer.id))
+  // A shape can move that a layout of layers moves: one that is not locked.
+  const free = shapes.filter((node) => !node.locked)
+  const locked = shapes.filter((node) => node.locked).map((node) => node.id)
+  if (free.length < 2) {
+    c.warn(free.length === 1 ? `moved nothing: only ${nameShape(free[0])} is free to move, and one shape alone is not arranged.` : 'moved nothing: none of the shapes named is free to move.')
+    return { outcome: { moved: [], locked }, layers }
+  }
+  const placed = placeShapes(scope.content, { ...options, shapes: shapes.map((node) => node.id), movable: new Set(free.map((node) => node.id)) }, leftToFix)
+  if (placed.noRoom) c.warn(noRoom(placed.noRoom.shapes, placed.noRoom.apart))
+  const moved = free.filter((node) => placed.nodes[node.id]).map((node) => node.id)
+  for (const id of moved) scope.content.nodes[id].position = placed.nodes[id].position
+  // Bend points describe the old arrangement, of a connector that leaves the list too: they go, as after every layout.
+  const among = new Set(moved)
+  for (const edge of Object.values(scope.content.edges)) {
+    if (edge.waypoints && (among.has(edge.source.nodeId) || among.has(edge.target.nodeId))) delete edge.waypoints
+  }
+  return { outcome: { moved, locked }, layers }
+}
+
 const layout: Handler = (c, f, scope) => {
   const reference = f.peek('layer')
+  const written = f.peek('shapes')
   const direction = f.oneOf('direction', ['right', 'down'] as const)
   const spacing = f.object('spacing')
   const rankGap = spacing?.number('rank', 0, 10_000)
@@ -4160,18 +4228,24 @@ const layout: Handler = (c, f, scope) => {
   spacing?.finish()
   const force = f.boolean('force')
   f.finish()
-  const layers = reference === undefined || reference === 'all' ? scope.content.layers : [resolveLayer(c, scope, reference, 'layer')]
-  const options = { layerIds: layers.map((l) => l.id), grid: c.doc.settings.gridSize, direction, rankGap, nodeGap }
+  if (written !== undefined && reference !== undefined) {
+    c.fail('"shapes" and "layer" both say what to arrange: give one of them ("layer" for a whole layer, "shapes" for those shapes alone).')
+  }
+  const spaced = { grid: c.doc.settings.gridSize, direction, rankGap, nodeGap }
   // The layout cannot count what it leaves: that takes the document, and the sides the connectors get afterwards.
   const leftToFix: LeftToFix = (arranged, moved) => arrangedLeaves(c.doc, arranged, scope.diagramId, moved).findings.length
+  const named = written === undefined ? undefined : arrangeNamed(c, scope, written, spaced, leftToFix)
+  const layers = named?.layers ?? (reference === undefined || reference === 'all' ? scope.content.layers : [resolveLayer(c, scope, reference, 'layer')])
+  const options = { ...spaced, layerIds: layers.map((l) => l.id) }
 
   // A diagram the check finds nothing wrong with is tidy already, most likely because someone arranged it by
   // hand: it is left as it is unless the op insists. Not so a first draft: shapes this very batch dropped in the
-  // next free spot were never arranged by anyone, however clean the router makes their connectors look.
+  // next free spot were never arranged by anyone, however clean the router makes their connectors look. Nor
+  // where shapes are named: naming them is the asking.
   const draft = Object.keys(scope.content.nodes).some((id) => c.placedForYou.has(id))
   // A connector that loops over itself is not counted: arranging does not cure it, and a clause says so.
-  const before = checkContent(c.doc, scope.content, scope.diagramId)
-  if (!force && !draft && Object.keys(scope.content.nodes).length > 0 && before.filter(arrangingCures).length === 0) {
+  const nothingToFix = (): boolean => checkContent(c.doc, scope.content, scope.diagramId).filter(arrangingCures).length === 0
+  if (!named && !force && !draft && Object.keys(scope.content.nodes).length > 0 && nothingToFix()) {
     const trial = layoutDiagram(structuredClone(scope.content), options, leftToFix)
     if (trial.moved.length > 0) {
       c.warn(
@@ -4183,7 +4257,7 @@ const layout: Handler = (c, f, scope) => {
     }
   }
 
-  const outcome = layoutDiagram(scope.content, options, leftToFix)
+  const outcome = named?.outcome ?? layoutDiagram(scope.content, options, leftToFix)
   const { rerouted, findings, reset } = arrangedLeaves(c.doc, scope.content, scope.diagramId, outcome.moved)
   if (outcome.locked.length > 0) {
     c.warn(`left ${outcome.locked.length} locked ${outcome.locked.length === 1 ? 'shape' : 'shapes'} where ${outcome.locked.length === 1 ? 'it is' : 'they are'} (${listed(outcome.locked)}).`)
@@ -4419,7 +4493,7 @@ class Inside {
   say(): string[] {
     const lines: string[] = []
     for (const { scope, numbers } of this.steps.values()) {
-      const list = numbers.length <= 12 ? numbers.join(', ').replace(/, (?=[^,]*$)/, ' and ') : `${numbers.slice(0, 12).join(', ')} and ${numbers.length - 12} more`
+      const list = numbers.length <= MOST_IDS_SHOWN ? numbers.join(', ').replace(/, (?=[^,]*$)/, ' and ') : `${numbers.slice(0, MOST_IDS_SHOWN).join(', ')} and ${numbers.length - MOST_IDS_SHOWN} more`
       lines.push(numbers.length === 1 ? `Step ${list} is ${insideWords(scope)}.` : `Steps ${list} are ${insideWords(scope)}.`)
     }
     return [...lines, ...this.rest]

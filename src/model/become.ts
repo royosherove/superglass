@@ -1,6 +1,6 @@
 import { hasOfficialArt } from '../art/registry'
 import { bodyParts, namesModel } from '../solid/body'
-import { conceptById, createNode } from './defaults'
+import { conceptById, createNode, KINDS } from './defaults'
 import type { ConceptSpec } from './defaults'
 import type { KindChoice, NodeItem, ShapeKind } from './types'
 
@@ -96,15 +96,21 @@ export function becomeConcept(docTheme: string, node: NodeItem, concept: Concept
 /**
  * Lays a ready-made shape or a basic outline on a shape, as the window does: a ready-made shape as "Change
  * shape…" lays it (`becomeConcept`, and a turned shape that has just become an official picture stands upright),
- * an outline as "Change shape to …" does (`becomeOutline`). Answers whether it laid anything: a ready-made shape
- * that nobody knows lays nothing.
+ * an outline as "Change shape to …" does (`becomeOutline`). What a shape is from a later phase on is worked out
+ * by it too (`shapeAsOf`, model/phases.ts). Answers whether it laid anything. Whatever it is handed that is no
+ * choice lays nothing: what is no object, what says both or neither, an outline that there is not and a
+ * ready-made shape that nobody knows.
  */
 export function become(docTheme: string, node: NodeItem, choice: KindChoice): boolean {
-  if ('kind' in choice) {
-    becomeOutline(node, choice.kind)
+  if (typeof choice !== 'object' || choice === null) return false
+  const { kind, concept: id }: { kind?: unknown; concept?: unknown } = choice
+  if ((kind === undefined) === (id === undefined)) return false
+  if (kind !== undefined) {
+    if (typeof kind !== 'string' || !Object.hasOwn(KINDS, kind)) return false
+    becomeOutline(node, kind as ShapeKind)
     return true
   }
-  const concept = conceptById(choice.concept)
+  const concept = typeof id === 'string' ? conceptById(id) : undefined
   if (!concept) return false
   const wasOfficial = hasOfficialArt(node)
   becomeConcept(docTheme, node, concept)

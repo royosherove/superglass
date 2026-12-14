@@ -4,10 +4,13 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../commands/defs'
-import { connectorsFrom, doc, node, resetApp, select, ui } from '../commands/defs/testkit'
+import { connectorsFrom, doc, node, resetApp, select, toasts, ui } from '../commands/defs/testkit'
+import { shortcutLabel } from '../commands/registry'
 import { askWhichShape, waitingPull } from '../scene/interaction/pullWaits'
+import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { CommandPalette } from './CommandPalette'
+import { connectedToast } from './connectTo/words'
 
 vi.mock('../export', async () => (await import('../commands/defs/standIns')).exportStandIn())
 vi.mock('../persistence', async () => (await import('../commands/defs/standIns')).persistenceStandIn())
@@ -19,6 +22,9 @@ vi.mock('../scene/interaction', async () => (await import('../commands/defs/stan
  * back in the ×'s place, and what Enter, Option+Enter and a press on the row then do. The rule of when a pick connects, and the deed, are src/commands/palette/pickLands.ts
  * and are tested there; this is the component's wiring, on the commands' small document (the selected shape is
  * "Store"). Where the line stands on the screen, and that the rows do not move, is e2e/list-connects.spec.ts.
+ *
+ * And on the row of a shape that is already on the drawing: the line says the key and the two shapes it connects,
+ * Option+Enter draws that connector, and Enter and a press go to the shape as they did.
  *
  * And the same list as a new connector opens it that was pulled out of a shape and let go on empty space: the
  * list of shapes for that connector (src/commands/palette/pullLands.ts). The pull by a real pointer, and where
@@ -199,6 +205,125 @@ describe('a shape picked in the list of commands while one shape is selected', (
     key('Enter', { altKey: true })
     expect(ui().dialog).toBeNull()
     expect(ui().selection.nodeIds.length).toBeGreaterThan(1)
+  })
+})
+
+/** The list for a word, with the highlight walked down to the row of this shape of the drawing. */
+function litOn(word: string, item: string): void {
+  listFor(word)
+  for (let presses = 0; presses < 12 && litRow()?.dataset.item !== item; presses++) key('ArrowDown')
+  expect(litRow()?.dataset.item).toBe(item)
+}
+
+const connectors = () => Object.keys(doc().edges).length
+const undoSteps = () => useDoc.getState().past.length
+
+/** What a key or a press on a row of the drawing left, counted from the commands' small document (four shapes, two connectors). */
+function leftOnDrawing() {
+  return { listOpen: ui().dialog === 'palette', shapes: shapes(), connectors: connectors(), selected: ui().selection.nodeIds, ringed: ui().hoveredNodeId }
+}
+
+const GONE_TO_CLIENT = { listOpen: false, shapes: 4, connectors: 2, selected: ['a'], ringed: null }
+
+describe.each([
+  ['the AI factory interface', 'factory'],
+  ['Basic', 'basic'],
+] as const)('the row of a shape that is already on the drawing while one shape is selected, in %s', (_name, appMode) => {
+  beforeEach(() => useUI.setState({ appMode }))
+
+  it('is said by the line: the caps of the key first, then the two shapes it connects, and no button; the row still ends in “Go to” and is described by the line', () => {
+    select(['c'])
+    litOn('client', 'a')
+    expect(lineSays()).toEqual({ says: 'connects Store to Client', canBeTakenOff: false, key: expect.stringMatching(/^(⌥⏎|AltEnter)$/) })
+    expect(line()?.firstElementChild?.tagName).toBe('KBD')
+    expect(line()?.querySelector('button')).toBeNull()
+    expect(litRow()?.textContent).toMatch(/Go to$/)
+    expect(litRow()?.getAttribute('aria-describedby')).toBe(line()?.id)
+  })
+
+  it('gets a connector from the selected shape with Option+Enter: the list is closed, the same shape is still selected, the app says which two it joined, and one Undo takes the connector', () => {
+    select(['c'])
+    litOn('client', 'a')
+    const steps = undoSteps()
+    key('Enter', { altKey: true })
+    expect(leftOnDrawing()).toEqual({ listOpen: false, shapes: 4, connectors: 3, selected: ['c'], ringed: null })
+    expect(connectorsFrom('c', 'a')).toHaveLength(1)
+    expect(toasts()).toEqual([connectedToast('Store', 'Client', shortcutLabel('edit.undo'))])
+    expect(undoSteps() - steps).toBe(1)
+    act(() => useDoc.getState().undo())
+    expect(connectors()).toBe(2)
+  })
+
+  it('is gone to with Enter, as it always was: nothing is connected', () => {
+    select(['c'])
+    litOn('client', 'a')
+    key('Enter')
+    expect(leftOnDrawing()).toEqual(GONE_TO_CLIENT)
+  })
+
+  it.each([
+    ['', false],
+    [' with Option held', true],
+  ])('is gone to by a press on it%s, once the press is over: nothing is connected', async (_held, altKey) => {
+    select(['c'])
+    litOn('client', 'a')
+    await act(async () => {
+      litRow()?.dispatchEvent(new MouseEvent('click', { bubbles: true, altKey }))
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+    expect(leftOnDrawing()).toEqual(GONE_TO_CLIENT)
+  })
+})
+
+describe('a row of the drawing where there is nothing to connect, while one shape is selected', () => {
+  it('of the selected shape itself: the line keeps its room and says nothing, the row is not described by it, and Option+Enter goes to the shape as Enter does', () => {
+    select(['c'])
+    litOn('store', 'c')
+    expect(line()).not.toBeNull()
+    expect(line()?.textContent).toBe('')
+    expect(litRow()?.hasAttribute('aria-describedby')).toBe(false)
+    key('Enter', { altKey: true })
+    expect(leftOnDrawing()).toEqual({ ...GONE_TO_CLIENT, selected: ['c'] })
+  })
+
+  it('of a shape that a connector already leads to from the selected one: the line says nothing, and Option+Enter goes to the shape and draws no second connector', () => {
+    select(['a'])
+    litOn('route', 'b')
+    expect(line()?.textContent).toBe('')
+    key('Enter', { altKey: true })
+    expect(leftOnDrawing()).toEqual({ ...GONE_TO_CLIENT, selected: ['b'] })
+    expect(connectorsFrom('a', 'b')).toHaveLength(1)
+  })
+
+  it('of a shape on a layer that is not shown, a greyed row: the line says nothing and Option+Enter does nothing, as Enter', () => {
+    act(() => useDoc.getState().updateLayer('mid', { visible: false }))
+    select(['c'])
+    litOn('cache', 'm')
+    expect(line()?.textContent).toBe('')
+    key('Enter', { altKey: true })
+    expect(leftOnDrawing()).toMatchObject({ listOpen: true, connectors: 2, selected: ['c'] })
+  })
+
+  it('that begins “All”: the line says nothing and Option+Enter opens the dialog of every shape found, as Enter does', () => {
+    act(() => {
+      for (let n = 1; n <= 6; n++) useDoc.getState().addNode({ layerId: 'base', x: n * 240, z: 600, label: `Worker ${n}` })
+    })
+    select(['c'])
+    litOn('worker', 'all')
+    expect(line()?.textContent).toBe('')
+    key('Enter', { altKey: true })
+    expect({ dialog: ui().dialog, connectors: connectors(), selected: ui().selection.nodeIds }).toEqual({ dialog: 'shapeByName', connectors: 2, selected: ['c'] })
+  })
+
+  it.each([
+    ['nothing is selected', () => {}, []],
+    ['two shapes are selected', () => select(['b', 'c']), ['b', 'c']],
+  ])('where the list has no line because %s: Option+Enter goes to the shape as Enter does', (_where, arrange) => {
+    arrange()
+    litOn('client', 'a')
+    expect(line()).toBeNull()
+    key('Enter', { altKey: true })
+    expect(leftOnDrawing()).toEqual(GONE_TO_CLIENT)
   })
 })
 

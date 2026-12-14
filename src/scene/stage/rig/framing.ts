@@ -5,16 +5,16 @@ import { getDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { withRim } from '../../inside/rimBox'
 import { fadeDistances, withoutCut } from '../../layerDive'
-import { TURN_MARGIN } from '../../nodes/labelView'
 import * as THREE from 'three'
 import { boxCorners, fitBox, groundLevel, visibleElevations } from '../bounds'
 import { BAR_CORNER, BAR_ROOM, FIT_PADDING, FULL_TAN, MAX_FIT_SCALE, MAX_SCALE, MIN_SCALE } from '../constants'
 import { shapesFramedAlone, shapesInSight } from '../fitNow'
-import { clamp, frameCorners, partFrame, scaleForDistance, targetAtScale, viewHolds, viewProjector } from '../math'
+import { clamp, frameCorners, partFrame, scaleForDistance, targetAtScale, viewBasis, viewHolds, viewProjector } from '../math'
 import type { Framing, Placement, StagePart, Viewport } from '../math'
 import { nameTabsOnStage } from '../sheets/nameTabs'
+import { nameColumns, namePlate, NAMES_BACK_OFF, plateCorners } from '../sheets/namePlate'
 import { layerSheet } from '../sheets/sheetBox'
-import { roughTabWidth, TAB, tabGrowthLimit, tabLabel } from '../sheets/tabSlide'
+import { roughTabWidth, tabLabel } from '../sheets/tabSlide'
 import { shownSet } from './dive'
 import { largestScale, scaleOnGround } from './keep'
 import type { Closest } from './keep'
@@ -101,39 +101,49 @@ function solidScale(doc: ArchDocument, framing: Framing, polar: number, viewport
 const BARS_BACK_OFF = 0.6
 
 /**
- * Whether a view of the stack leaves a layer's name tab under the view bars in the bottom right-hand corner of
- * the stage (`BAR_CORNER`). Each tab is taken where it hangs (sheets/NameTab.tsx: at the corner of its sheet to
- * the reader's left, `fromNorth` at the north-east one), as wide as its name and grown as far as it may be.
+ * The four corners of the plate of every layer's name for a view of the stack: each where it hangs for that view
+ * (sheets/namePlate.ts), from whichever side it looks, as wide as its name and as large as the view draws it.
  */
-function tabUnderBars(doc: ArchDocument, view: Placement, viewport: Viewport, tanHalf: number | null, fromNorth: boolean): boolean {
-  const side = fromNorth ? -1 : 1
+function namePlates(doc: ArchDocument, view: Placement, viewport: Viewport, tanHalf: number | null): THREE.Vector3[][] {
   const project = viewProjector(view, viewport, tanHalf)
+  const axes = viewBasis(view.azimuth, view.polar)
   const point = new THREE.Vector3()
-  // Tabs of sheets on one plane queue up along the edge (scene/LayerSheets.tsx).
-  const queued = new Map<number, number>()
-  for (const layer of doc.layers) {
-    if (!layer.visible) continue
-    const rect = layerSheet(doc, layer.id)
-    const cornerX = fromNorth ? rect.maxX : rect.minX
-    const edgeZ = fromNorth ? rect.minZ : rect.maxZ
-    const y = layerElevation(doc, layer.id)
-    const offset = queued.get(y) ?? 0
-    const width = roughTabWidth(tabLabel(layer.name))
-    queued.set(y, offset + width + TAB.gap)
-    const corner = project(point.set(cornerX, y, edgeZ))
-    if (!corner) continue
-    const growth = tabGrowthLimit(corner.pixels)
+  const plates: THREE.Vector3[][] = []
+  // The names of sheets on one plane stand as a column at one corner (sheets/namePlate.ts, `nameColumns`).
+  const shown = doc.layers.filter((layer) => layer.visible).map((layer) => ({ rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)) }))
+  nameColumns(shown).forEach((column, index) => {
+    const { y, width } = shown[index]
+    // A place behind the lens is not in the picture, and so no name is drawn there.
+    let inSight = true
+    const plate = namePlate(
+      axes,
+      column.rect,
+      width,
+      ({ head }) => {
+        const at = project(point.set(head.x, y, head.z))
+        inSight = at !== null
+        return at?.pixels ?? 1
+      },
+      column.widest,
+    )
+    if (inSight) plates.push(plateCorners(plate, y, width, column.down).map((corner) => new THREE.Vector3(corner.x, corner.y, corner.z)))
+  })
+  return plates
+}
+
+/**
+ * Whether a view of the stack leaves a layer's name tab under the view bars in the bottom right-hand corner of
+ * the stage (`BAR_CORNER`).
+ */
+function tabUnderBars(doc: ArchDocument, view: Placement, viewport: Viewport, tanHalf: number | null): boolean {
+  const project = viewProjector(view, viewport, tanHalf)
+  for (const corners of namePlates(doc, view, viewport, tanHalf)) {
     let left = Infinity
     let top = Infinity
     let right = -Infinity
     let bottom = -Infinity
-    for (const [along, out] of [
-      [offset, 0],
-      [offset + width, 0],
-      [offset, TAB.height],
-      [offset + width, TAB.height],
-    ]) {
-      const at = project(point.set(cornerX + side * along * growth, y, edgeZ + side * out * growth))
+    for (const corner of corners) {
+      const at = project(corner)
       if (!at) continue
       left = Math.min(left, at.x)
       right = Math.max(right, at.x)
@@ -151,8 +161,8 @@ function tabUnderBars(doc: ArchDocument, view: Placement, viewport: Viewport, ta
  * when none is there as it is framed.
  *
  * "Fit" keeps a strip along the bottom of the stage free for the bars (`BAR_ROOM`), but in the 3D view the
- * Camera bar stands above that strip at its right-hand end. Seen from the east or the west the near corner of
- * the stack, where the lowest layer's tab hangs, lands just there: the view backs off until the tab is clear.
+ * Camera bar stands above that strip at its right-hand end. Where the name of a low layer lands just there, the
+ * view backs off until the name is clear.
  */
 function barsClearScale(
   doc: ArchDocument,
@@ -163,12 +173,7 @@ function barsClearScale(
   lens: boolean,
   targetAt: (scale: number) => THREE.Vector3,
 ): number {
-  // Tabs go round to the north edge once the camera is well past side-on, and come back the same way: near
-  // side-on they may hang at either end, depending on where the camera came from.
-  const facing = Math.cos(azimuth)
-  const ends = facing > TURN_MARGIN ? [false] : facing < -TURN_MARGIN ? [true] : [false, true]
-  const under = (scale: number) =>
-    ends.some((fromNorth) => tabUnderBars(doc, { target: targetAt(scale), azimuth, polar, scale }, viewport, lens ? FULL_TAN : null, fromNorth))
+  const under = (scale: number) => tabUnderBars(doc, { target: targetAt(scale), azimuth, polar, scale }, viewport, lens ? FULL_TAN : null)
   if (!under(framing.scale)) return Infinity
   // Backing off draws everything nearer the middle of the stage (or of its free part), away from that corner.
   let clear = framing.scale * BARS_BACK_OFF
@@ -180,6 +185,46 @@ function barsClearScale(
     else clear = between
   }
   return clear
+}
+
+/**
+ * The most a view of the whole stack may be zoomed in with the name of every layer whole in the picture, or
+ * Infinity when each is whole as the view is framed (`framing`: by its box and the bars).
+ *
+ * The box that "fit" frames stands still while a view turns (../bounds.ts), and a name hangs where its own view
+ * sees it: left of its sheet as a drawing opens, by as much as the name is long. Where that is past an edge of
+ * the picture, or in the strip kept for the bars (`reserve`), or under a card (`free`), the view backs off until
+ * the name is whole, by a tenth of the scale that its box and the bars give it at the most (`NAMES_BACK_OFF`). A
+ * name that needs more ends at the edge of the picture.
+ */
+function namesWholeScale(
+  doc: ArchDocument,
+  framing: Framing,
+  azimuth: number,
+  polar: number,
+  viewport: Viewport,
+  lens: boolean,
+  targetAt: (scale: number) => THREE.Vector3,
+  reserve: number,
+  free: StagePart | null,
+): number {
+  const tanHalf = lens ? FULL_TAN : null
+  const cut = (scale: number) => {
+    const view = { target: targetAt(scale), azimuth, polar, scale }
+    return namePlates(doc, view, viewport, tanHalf).some((corners) => !viewHolds(corners, view, viewport, tanHalf, reserve, free))
+  }
+  if (!cut(framing.scale)) return Infinity
+  // Backing off draws everything nearer the middle of the picture, and a name with it: away from every edge.
+  let whole = framing.scale * NAMES_BACK_OFF
+  // As far as the view goes for a name: so the fit never steps as a view turns past where a name stops being whole.
+  if (cut(whole)) return whole
+  let cutAt = framing.scale
+  for (let i = 0; i < 16; i++) {
+    const between = Math.sqrt(whole * cutAt)
+    if (cut(between)) cutAt = between
+    else whole = between
+  }
+  return whole
 }
 
 /**
@@ -213,7 +258,7 @@ export function frameContent(what: FitSubject, azimuth: number, polar: number, v
   // The bars only float over the stage while the interface is showing, and never in a picture being exported
   // (unless the picture is to be the stage's own: `asShown`); a part the caller names has none in it.
   const reserve = !opts.into && ui.showUI && (!ui.exporting || opts.asShown) ? BAR_ROOM : 0
-  // The sheets' name tabs hang from the edges nearest the camera: the north ones when it looks from the north.
+  // The reach of the sheets' names is toward the reader: past the north edges when the view looks from the north.
   const corners = boxCorners(withRim(fitBox(doc, ids, opts.spatial, shown, Math.cos(azimuth) < 0), everything && !shown, opts.into ?? opts.free ?? viewport))
   // What floats over the stage is there with the interface, as the bars are, or before a room, where a slide's
   // title stands (`standsBeforeARoom` of ../freeNow.ts); a part that is named counts always.
@@ -225,6 +270,8 @@ export function frameContent(what: FitSubject, azimuth: number, polar: number, v
   const targetAt = (scale: number) => (into ? targetAtScale(fitted, scale, azimuth, polar, into.dx, into.dy) : fitted.target)
   // The sheets' name tabs stay out from under the view bars as well, which stand taller than that strip in the 3D view.
   if (sheets && reserve > 0) framing.scale = Math.min(framing.scale, barsClearScale(doc, framing, azimuth, polar, viewport, opts.lens, targetAt))
+  // And each name is whole in the picture, where it hangs for this view, as far as a tenth of that scale brings it.
+  if (sheets) framing.scale = Math.min(framing.scale, namesWholeScale(doc, framing, azimuth, polar, viewport, opts.lens, targetAt, reserve, free))
   // The whole stack is framed from outside the fade (what "show only" leaves on the stage is framed like a selection).
   if (everything && !shown && opts.lens && ui.dive) {
     const solid = solidScale(doc, framing, polar, viewport)

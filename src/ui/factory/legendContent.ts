@@ -178,7 +178,7 @@ export type LegendName = LegendSign['sign'] | 'work'
 
 /**
  * The legend's block of what work waits for (T2.5), worked out once for its two painters: the card and the
- * plate. Its first line lists a sign from its first time on the open view's board in this run and keeps it
+ * plate. Its first line lists a sign from its first time on the open board (this diagram in this view) in this run and keeps it
  * there until the run goes, so that it names nothing that was never on that board, grows while a run plays and never
  * flickers; the rest only while a sign is on the stage.
  */
@@ -244,7 +244,7 @@ export interface StageWaits {
   causes: readonly WaitCause[]
   shown: string | null
   says: string | null
-  /** Which signs, and whether the ring of a shape at work, have been on the open view's board since the run on it came: in the order they first came there. */
+  /** Which signs, and whether the ring of a shape at work, have been on the open board (this diagram in this view) since the run on it came: in the order they first came there. */
   seen: readonly LegendName[]
 }
 
@@ -289,7 +289,7 @@ export function legendShown(signs: SignsShown | null | undefined, ties: string |
  * of them the scene drew where some gave way (`signs`; absent or null: all of them).
  *
  * Null with no run on the stage (and for a picture with the run left out, whose painter hands in none), and
- * while the signs are shown and the open view's board has shown neither a sign nor a ring in this run: no block.
+ * while the signs are shown and the open board has shown neither a sign nor a ring in this run: no block.
  * With the signs turned off the first line alone, the three signs whatever was seen: its eye turns them on again.
  * Else the signs that have been on that board in this run; and while one is on it: each cause once, in the stage's
  * order, four at the most (a cause the table of words does not know is left out), how many signs and ties are

@@ -15,6 +15,7 @@ import { wordsAreAll } from '../../model/wordsAreAll'
 import { getDoc, useDoc } from '../../store/docStore'
 import type { DocState } from '../../store/docStore'
 import { isLayerInert, isNodeShown } from '../../store/selectors'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import type { UIState } from '../../store/uiStore'
 import { escLetGo, nameLeads } from '../../ui/chrome/leanPlace'
@@ -305,7 +306,7 @@ function stageBusy(ui: UIState): boolean {
 
 /** True for a shape that offers its dots now: one that takes a connector. */
 function connectable(id: ID): boolean {
-  const doc = getDoc()
+  const doc = withShapesOnStage(getDoc())
   const node = doc.nodes[id]
   return !!node && offersDots(doc, node)
 }
@@ -363,7 +364,7 @@ function workUnderPointer(): boolean {
 /** True while the pointer is close enough to a shape to be on its way to one of its dots. */
 function pointerNearDots(id: ID): boolean {
   if (!pointer.known) return false
-  const doc = getDoc()
+  const doc = withShapesOnStage(getDoc())
   const node = doc.nodes[id]
   return !!node && nearDots(doc, node, { x: pointer.x, y: pointer.y })
 }
@@ -408,7 +409,8 @@ function publishHover(): void {
   const ui = useUI.getState()
   let next: { nodeId: ID | null; edgeId: ID | null } = { nodeId: null, edgeId: null }
   if (hoverAllowed(ui) && enteredNodes.size + enteredEdges.size > 0) {
-    const doc = getDoc()
+    // What is in front where the pointer is, is reckoned from the shapes as the stage draws them.
+    const doc = withShapesOnStage(getDoc())
     for (const id of enteredNodes) if (!doc.nodes[id]) enteredNodes.delete(id)
     for (const id of enteredEdges) if (!doc.edges[id]) enteredEdges.delete(id)
     const routes = getRoutes(doc)
@@ -483,7 +485,7 @@ function nameCovers(clientX: number, clientY: number): boolean {
   const ray = rayAt(clientX, clientY)
   const name = ray && nameOnRay(ray)
   if (!ray || !name) return false
-  const doc = getDoc()
+  const doc = withShapesOnStage(getDoc())
   const front = pickNode(doc, ray, (n) => nodeReacts(doc, n))
   // A zone is a see-through backdrop: a name behind one is seen.
   if (!front || front.kind === 'zone') return true
@@ -493,7 +495,7 @@ function nameCovers(clientX: number, clientY: number): boolean {
 
 /** A connector as the rules for what covers it need it: the pointer ray, its line, and what is drawn of it. */
 function connectorUnder(edgeId: ID, clientX: number, clientY: number) {
-  const doc = getDoc()
+  const doc = withShapesOnStage(getDoc())
   const edge = doc.edges[edgeId]
   const ray = rayAt(clientX, clientY)
   const route = getRoutes(doc).get(edgeId)

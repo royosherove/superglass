@@ -1417,7 +1417,8 @@ film, Back and Forward, and an agent's own way in (the action `openDiagram`, and
 
 ### layout
 
-Tidies a diagram: arranges the shapes of every layer (or of one: `layer`) as a flow on the grid, left to right
+Tidies a diagram: arranges the shapes of every layer (or of one: `layer`; or only some shapes: `shapes`) as a flow
+on the grid, left to right
 (`direction: "down"` for top to bottom), with no overlaps. `spacing`: `rank` between steps of the flow (120),
 `node` between neighbours (60).
 
@@ -1433,6 +1434,10 @@ Tidies a diagram: arranges the shapes of every layer (or of one: `layer`) as a f
   that has a place to itself keeps it, and the group moves aside.
 - When one layer is arranged, the others stay as they are: besides lining up with its partners, the layer moves
   clear of every shape on the layers that stay, so nothing lands on anything in the 2D view.
+- With `shapes` (a list of ids or labels, two or more) only those shapes are arranged, among themselves, by the
+  connectors between them. They stay around the middle of where they stood, clear of every shape that stays and
+  in the zone they stood in; a zone in the list is left out. Nothing else moves. Where there is no room nothing
+  moves and a warning says why. `shapes` cannot be given with `layer`, and needs no `force`.
 - A zone and the shapes inside it are arranged as one thing: the shapes among themselves, the zone fitted around
   them, the whole placed like any shape. Locked shapes are left where they are.
 - Connectors of shapes that moved start again from automatic sides (as their bend points are dropped; a connector
@@ -1469,6 +1474,7 @@ Result: `ids` (the shapes that moved), `layers`, `findings`, `rerouted`, `sidesR
 ```json
 { "op": "layout" }
 { "op": "layout", "layer": "Services", "direction": "down", "spacing": { "rank": 80 } }
+{ "op": "layout", "shapes": ["Lint", "Unit tests", "Build"] }
 ```
 
 ### Run properties: `factory` on addShape, updateShape, connect, updateConnector and updateWhere
@@ -2709,7 +2715,10 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
 - Where there is something to say about a run, it is said: on a shape line, the run properties that were set
   and differ from its concept's (`in a run: 2 at once, 3 laps at most`); on a connector, its role when it is
   not a hand-off and what it asks for (`call x8`, `uses`, `relation`, `on failed`, `share 30%`); and at the
-  end a block `Scenarios:` with each of the document's scenarios, what it sends and its numbered steps. For the
+  end a block `Scenarios:` with each of the document's scenarios, what it sends and its numbered steps. Under a
+  step that has them, a line says the shapes the step brings onto the stage (`shows`: the ids of the first
+  twelve, then how many more), the first 48 letters of its notes in quotes (`notes`) and its camera (`shot`);
+  the whole of each is in the document (`GET /api/diagrams/:id`). The text of a scenario says the same. For the
   example of [Factories and scenarios](#factories-and-scenarios):
 
 ```bash
@@ -3859,7 +3868,7 @@ facing the screen, so a small name stays small; with no `labelMode` the picture 
 names and all. Whatever is asked: where labels face the camera, the name under a picture shape (a person, a
 standing figure, artwork, an image, every concept the shape theme draws as a picture) still lies on its layer (one
 too small to read there is drawn again facing the screen), so such a picture shows names both ways; a connector's
-label always faces the camera in 3D; a layer's tab always lies on its sheet; and a camera lower than 20 degrees
+label always faces the camera in 3D; a layer's name always faces the camera; and a camera lower than 20 degrees
 (`front`, `side`) stands every name up. With `scenario`, add `shapes` to close in on a step: the picture shows
 those shapes with the step lit (in a picture of the whole drawing a step is two small shapes). In a picture made with
 `scenario`, while a step is lit the rest steps back to a level reckoned from the drawing's background (about 0.47

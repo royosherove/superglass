@@ -38,9 +38,10 @@
 }
 
 /*
- * What a pick of the lit row does with the one selected shape, between the field and the rows. Its room is kept
- * for the whole opening, so the rows stand still while the highlight passes from a shape's row to a command's:
- * on a row that is no shape it is empty. In a low window the list gives up the height the line takes.
+ * What a pick of the lit row does with the one selected shape, between the field and the rows; on the row of a
+ * shape of the drawing, the key that connects the two and their names. Its room is kept for the whole opening, so
+ * the rows stand still while the highlight passes from a shape's row to a command's: on a row with nothing to
+ * connect it is empty. In a low window the list gives up the height the line takes.
  */
 .palette__joins {
   display: flex;

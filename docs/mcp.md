@@ -402,8 +402,8 @@ Notes on a few of them:
   to the camera.` With `"billboard"` (the default), and with `"document"` on a diagram whose labels face the
   camera, the name under a picture shape (a person, a standing figure, artwork, an image, every concept the shape
   theme draws as a picture) still lies on its layer, and one too small to read there is drawn again facing the
-  screen: such a picture shows names both ways. A connector's label always faces the camera in 3D, a layer's tab
-  always lies on its sheet, and a camera lower than 20 degrees (`front`, `side`) stands every name up, whatever
+  screen: such a picture shows names both ways. A connector's label always faces the camera in 3D, a layer's name
+  always faces the camera, and a camera lower than 20 degrees (`front`, `side`) stands every name up, whatever
   is asked.
 - **A step of a scenario is small in a picture of the whole drawing** (two shapes of about 50 px). With
   `scenario`, add `shapes` to close in on a step: the picture shows those shapes with the step lit. The answer of

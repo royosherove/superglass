@@ -97,6 +97,8 @@ export interface CommandRow {
   detail?: string
   /** Greyed, this row says why by itself, whatever the menu it is in does (`CommandEntry.saysWhy`). Absent: as the menu does. */
   saysWhy?: boolean
+  /** Greyed for this reason, and for no other, this row says why by itself (`CommandEntry.saysOnly`). */
+  saysOnly?: string
 }
 
 export interface SeparatorRow {
@@ -400,7 +402,7 @@ export function resolveMenu(entries: MenuEntry[], ctx: MenuContext): MenuRow[] {
         if (entry.whenAvailable && !(command && isEnabled(command))) break
         listed.add(entry.id)
         const title = entry.label ?? command?.title ?? entry.fallback
-        const row = { ...commandRow(ctx, entry.id, title, knownChecked(ctx, entry.id)), ...(entry.saysWhy ? { saysWhy: true } : {}) }
+        const row = { ...commandRow(ctx, entry.id, title, knownChecked(ctx, entry.id)), ...(entry.saysWhy ? { saysWhy: true } : {}), ...(entry.saysOnly ? { saysOnly: entry.saysOnly } : {}) }
         rows.push(entry.saysHint ? withHint(ctx, row) : row)
         break
       }

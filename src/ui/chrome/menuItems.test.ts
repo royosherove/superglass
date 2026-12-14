@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MenuActionItem, MenuItem } from '../kit'
-import { toMenuItems } from './menuItems'
+import { saidReasons, toMenuItems } from './menuItems'
 import type { MenuRow } from './menuModel'
 
 function action(item: MenuItem | undefined): MenuActionItem {
@@ -65,5 +65,38 @@ describe('toMenuItems', () => {
     action(items[1]).onSelect?.()
     action(action(items[3]).submenu?.[0]).onSelect?.()
     expect(ran).toEqual(['view.grid', 'insert.concept.step'])
+  })
+})
+
+describe('a row that says one reason only', () => {
+  const row = (reason: string, enabled = false): MenuRow => ({ type: 'command', id: 'arrange.alignLeft', title: 'Align left', enabled, reason, saysOnly: 'Ungroup first' })
+
+  it('prints that reason and no other', () => {
+    expect(action(toMenuItems([row('Ungroup first')], 'arrange', () => {})[0]).description).toBe('Ungroup first')
+    const other = action(toMenuItems([row('Select two shapes or more first')], 'arrange', () => {})[0])
+    expect(other.description).toBeUndefined()
+    expect(other).not.toHaveProperty('title')
+    expect(other.disabled).toBe(true)
+  })
+
+  it('prints nothing while its command can run', () => {
+    expect(action(toMenuItems([row('Ungroup first', true)], 'arrange', () => {})[0]).description).toBeUndefined()
+  })
+})
+
+describe('saidReasons', () => {
+  it('prints a reason under the first row of a run and lets the rows after it carry it, until a row with another reason or none', () => {
+    const say = saidReasons()
+    expect(say('Select a shape first')).toEqual({ description: 'Select a shape first' })
+    expect(say('Select a shape first')).toEqual({ title: 'Select a shape first' })
+    expect(say('Select a connector first')).toEqual({ description: 'Select a connector first' })
+    expect(say(undefined)).toBeUndefined()
+    expect(say('Select a connector first')).toEqual({ description: 'Select a connector first' })
+  })
+
+  it('starts anew for every list', () => {
+    const first = saidReasons()
+    first('Select a shape first')
+    expect(saidReasons()('Select a shape first')).toEqual({ description: 'Select a shape first' })
   })
 })

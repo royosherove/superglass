@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { splitDefs } from '../../../commands/meta'
 import { registerCommands } from '../../../commands/registry'
 import { Toolbar } from '../../kit'
 import { AlignMenu } from './parts'
@@ -61,5 +62,23 @@ describe('the words of "Align and space" on the floating toolbar', () => {
     expect(spacing()).toEqual(['Space evenly, side to side (test)', 'Space evenly top to bottom'])
     expect(entries()).toContain('Align left edges (test)')
     expect(entries()).not.toContain('Align left')
+  })
+
+  it('says why its rows rest: once in each of its three blocks, under the first row', () => {
+    const resting = { group: 'Arrange' as const, run: () => {}, enabled: () => false, meta: { unavailable: () => 'Ungroup first (test)' } }
+    const modes = ['alignLeft', 'alignCenterX', 'alignRight', 'alignTop', 'alignCenterZ', 'alignBottom', 'distributeX', 'distributeZ']
+    registerCommands(splitDefs(modes.map((mode, index) => ({ ...resting, id: `arrange.${mode}`, title: `Row ${index + 1}` }))))
+    const button = host.querySelector<HTMLButtonElement>('button[aria-label="Align and space"]')!
+    act(() => button.click())
+    const rows = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    const said = rows.map((row) => row.textContent?.replace('Ungroup first (test)', ': why').trim())
+    act(() => button.click())
+    expect(rows.every((row) => row.getAttribute('aria-disabled') === 'true')).toBe(true)
+    expect(said).toEqual(['Row 1: why', 'Row 2', 'Row 3', 'Row 4: why', 'Row 5', 'Row 6', 'Row 7: why', 'Row 8'])
+  })
+
+  it('says no reason under a row that can run', () => {
+    registerCommands(splitDefs([{ id: 'arrange.alignTop', title: 'Align top (test)', group: 'Arrange', run: () => {}, meta: { unavailable: () => 'Not said (test)' } }]))
+    expect(entries().some((text) => text.includes('Not said (test)'))).toBe(false)
   })
 })

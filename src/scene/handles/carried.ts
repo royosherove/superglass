@@ -2,6 +2,8 @@ import { useSyncExternalStore } from 'react'
 import { getRoutes, lineToPoint, routesRisen, routeToPoint } from '../../geometry/routing'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import type { ArchDocument, EdgeItem, ID, Vec3 } from '../../model/types'
+import { withShapesOnStage } from '../../store/shapeOnStage'
+import { useUI } from '../../store/uiStore'
 import { onShapesInHand, shapesInHand } from '../layerMotion/motion'
 import { useHandleState } from './handleStore'
 import type { EndPreview, HandleState } from './handleStore'
@@ -17,6 +19,10 @@ import type { EndPreview, HandleState } from './handleStore'
  * AND WHILE A HAND CARRIES A SHAPE UP OR DOWN THE STACK (scene/layerCarry) its connectors go with it: the
  * document's own routes, their heights raised with the shape as the last frame drew it (`routesRisen`: no router
  * runs in a frame), from the first lean until the shape is drawn at rest.
+ *
+ * THE DOCUMENT's ROUTES ARE THOSE OF ITS SHAPES AS THE STAGE DRAWS THEM (store/shapeOnStage.ts): while a phase
+ * is shown from which a shape is another shape, its connectors end on that shape's outline and go round it, as
+ * an export of the phase draws them.
  *
  * THE ONE RULE: whatever is DRAWN on or along a connector asks here, so that it travels with the line: the line
  * with its arrowheads and text (EdgesView), its handles (EdgeHandles), its tags, the work and the data flow on
@@ -70,7 +76,9 @@ function drawnWith(doc: ArchDocument, carried: InTheAir | null, rises: Rises): D
 /** What was last answered, and for what: the same document, the same end in the air and the same shapes in hand are the same routes. */
 let last: ({ doc: ArchDocument; carried: InTheAir | null; rises: Rises } & Drawn) | null = null
 
-function drawnNow(doc: ArchDocument): Drawn {
+function drawnNow(asked: ArchDocument): Drawn {
+  // A connector ends on its shapes, and goes round them, as the stage draws them.
+  const doc = withShapesOnStage(asked)
   const carried = endInTheAir(useHandleState.getState())
   const rises = shapesInHand()
   if (last?.doc !== doc || last.carried !== carried || last.rises !== rises) last = { doc, carried, rises, ...drawnWith(doc, carried, rises) }
@@ -97,11 +105,12 @@ export function lineUnderShape(doc: ArchDocument, edgeId: ID): boolean {
 }
 
 /**
- * `drawnRoutes` for a component: it is drawn again whenever an end in the air moves, lands or is put down, and
- * whenever a frame has drawn a shape in hand elsewhere.
+ * `drawnRoutes` for a component: it is drawn again whenever an end in the air moves, lands or is put down,
+ * whenever a frame has drawn a shape in hand elsewhere, and whenever a press on a phase makes a shape another.
  */
 export function useDrawnRoutes(doc: ArchDocument): ReadonlyMap<ID, RoutedEdge> {
   useHandleState(endInTheAir)
   useSyncExternalStore(onShapesInHand, shapesInHand)
+  useUI(() => withShapesOnStage(doc))
   return drawnRoutes(doc)
 }

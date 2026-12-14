@@ -19,6 +19,7 @@ import { nodePulse, nodeWorking } from '../../sim/pulse'
 import { bodyParts, namesModel } from '../../solid/body'
 import { PictureOf } from '../../remote/files'
 import { useDoc } from '../../store/docStore'
+import { useShapeOnStage } from '../../store/shapeOnStage'
 import { useLayerOutOfFocus, useNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { interaction } from '../interaction'
@@ -365,7 +366,7 @@ function LiveNode({ node }: { node: NodeItem }) {
  * A shape that "show only" has taken off the stage is not drawn at all, like a shape on a hidden layer.
  */
 export const NodeMesh = memo(function NodeMesh({ id }: { id: ID }) {
-  const node = useDoc((s) => s.doc.nodes[id])
+  const node = useShapeOnStage(id)
   const shown = useNodeShown(id)
   useEffect(() => {
     if (node) noteOnStage(node, shown)

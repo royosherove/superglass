@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupedSays, GROUP_HINT, GROUP_TITLE, groupTitle, NO_GROUP_SELECTED, oneOfGroupSays, UNGROUP_HINT, UNGROUP_TITLE, UNGROUP_TO_LINE_UP, ungroupedSays, wholeGroupSays, whyNoGroupSays } from './words'
+import { cornerHeldSays, GROUP_AT_LEAST, groupedSays, GROUP_HINT, GROUP_TITLE, groupTitle, NO_GROUP_SELECTED, oneOfGroupSays, UNGROUP_HINT, UNGROUP_TITLE, UNGROUP_TO_LINE_UP, ungroupedSays, wholeGroupSays, whyNoGroupSays } from './words'
 
 const EVERY_SENTENCE = [
   GROUP_TITLE,
@@ -18,6 +18,9 @@ const EVERY_SENTENCE = [
   oneOfGroupSays(3),
   groupTitle(3),
   UNGROUP_TO_LINE_UP,
+  // The word of the key is handed in by the line that says the sentence: here a word that is no key.
+  cornerHeldSays(3, 'that key'),
+  GROUP_AT_LEAST,
 ]
 
 /** The most shapes that a drawing holds, and so the most that a group does. */
@@ -42,23 +45,29 @@ describe('the words of Group and Ungroup', () => {
   })
 
   it('says a group that is selected whole, with the count of its shapes and of those that are hidden', () => {
-    expect(wholeGroupSays(3, 0)).toBe('Group of 3 shapes. Drag to move it.')
-    expect(wholeGroupSays(3, 1)).toBe('Group of 3 shapes. Drag to move it. 1 shape of this group is hidden.')
-    expect(wholeGroupSays(4, 2)).toBe('Group of 4 shapes. Drag to move it. 2 shapes of this group are hidden.')
+    expect(wholeGroupSays(3, 0)).toBe('Group of 3 shapes. Drag to move it. Drag a corner to resize it.')
+    expect(wholeGroupSays(3, 1)).toBe('Group of 3 shapes. Drag to move it. Drag a corner to resize it. 1 shape of this group is hidden.')
+    expect(wholeGroupSays(4, 2)).toBe('Group of 4 shapes. Drag to move it. Drag a corner to resize it. 2 shapes of this group are hidden.')
+    expect(GROUP_HINT).toBe('They move and resize as one')
+  })
+
+  it('says a corner of the frame of a group that is held, with the word of the key that it is handed, and the stop at the least size', () => {
+    expect(cornerHeldSays(3, 'Alt')).toBe('Group of 3 shapes. Hold Alt to resize it from the centre. Esc cancels.')
+    expect(cornerHeldSays(12, 'Option')).toBe('Group of 12 shapes. Hold Option to resize it from the centre. Esc cancels.')
+    expect(GROUP_AT_LEAST).toBe('This group cannot get smaller.')
   })
 
   it('says one shape of a group, the title of a group and why lining up rests', () => {
-    expect(oneOfGroupSays(3)).toBe('One shape of a group of 3.')
+    expect(oneOfGroupSays(3)).toBe('One shape of a group of 3. To select the whole group, click an empty place, then one of its shapes.')
     expect(groupTitle(3)).toBe('Group of 3 shapes')
     expect(UNGROUP_TO_LINE_UP).toBe('Ungroup first to line up the shapes of a group')
   })
 
-  it('keeps the status line of the largest group within 120 letters, with room for 28 more', () => {
-    expect(wholeGroupSays(MOST, MOST - 2).length + 28).toBeLessThanOrEqual(120)
-    expect(oneOfGroupSays(MOST).length).toBeLessThanOrEqual(120)
+  it('keeps every status line of the largest group within 120 letters, with the longest word of a key', () => {
+    for (const sentence of [wholeGroupSays(MOST, MOST - 2), oneOfGroupSays(MOST), cornerHeldSays(MOST, 'Option'), GROUP_AT_LEAST]) expect(sentence.length, sentence).toBeLessThanOrEqual(120)
   })
 
-  it('names no key, and says neither "member" nor "resize"', () => {
-    for (const sentence of EVERY_SENTENCE) expect(sentence).not.toMatch(/member|resize|Ctrl|Cmd|Alt|Option|Enter|Return|Shift/i)
+  it('types no key by hand and says no "member"', () => {
+    for (const sentence of EVERY_SENTENCE) expect(sentence).not.toMatch(/member|Ctrl|Cmd|Alt|Option|Enter|Return|Shift/i)
   })
 })

@@ -3,7 +3,7 @@ import { DEFAULT_FACTORY_DOC } from '../model/factory'
 import type { Scenario, WhatIf } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
-import { lineWithReviewer } from './engine/testcases'
+import { doorway, lineWithReviewer } from './engine/testcases'
 import { factoryDoc, scenario } from './engine/testkit'
 import { registerConstraint, runBeats, runInternals, useRun } from './runStore'
 import { advancePlayback, chainOfCard, connectorLook, hideRun, playbackIsAnimating, restBeatsFrom, stageLeast, stageMoment, stageTies, stageWaits, stationLook, stepShapes, stillPicture, waitCard } from './stage'
@@ -83,9 +83,9 @@ const stop = (over: Partial<Stop> = {}): Stop => ({ at: 'reviewer', cause: 'clos
 const row = (whatIf: string | null, at: string | undefined, done: number): TriedRun => ({ whatIf, name: whatIf ?? 'No what-if', ground: '', summary: { totals: { done } } as TriedRun['summary'], constraint: null, ...(at === undefined ? {} : { at }) })
 const NAMED: Constraint = { none: null, at: 'reviewer', seenAt: null, kind: 'hours', rule: false, limits: 'done', share: 0.5, closedShare: 0.7, also: null, second: null, room: [], moment: 0, usual: false }
 
-/** The fixture on the stage with a stream of four hours, in time, at the start. */
-function load(): void {
-  show([scenario({ id: 's_load', name: 'Load', load: 'stream', clock: { lasts: 4 * HOUR } })])
+/** The fixture (or another drawing) on the stage with a stream of four hours, in time, at the start. */
+function load(spec = lineWithReviewer()): void {
+  show([scenario({ id: 's_load', name: 'Load', load: 'stream', clock: { lasts: 4 * HOUR } })], spec)
   ui().setFactoryView('simulate')
   run().setPart('load')
   run().setMotion('time')
@@ -105,8 +105,7 @@ function lead(): void {
   expect(run().motion).toBe('beats')
 }
 
-function show(scenarios: Scenario[]): void {
-  const spec = lineWithReviewer()
+function show(scenarios: Scenario[], spec = lineWithReviewer()): void {
   const doc = factoryDoc(spec.shapes, spec.connectors, spec.inner)
   doc.factory = { scenarios, kinds: [], office: DEFAULT_FACTORY_DOC.office, kept: [] }
   useDoc.getState().setDocument(doc)
@@ -1466,6 +1465,140 @@ describe('what the stage has shown of the run on it, for the legend', () => {
     expect(SHAPES.some((id) => stationLook(id).working !== undefined)).toBe(false)
     expect(stageWaits().seen).toEqual([])
     open('build')
+    expect(stageWaits().seen).toEqual(['work'])
+  })
+
+  /* The rows from here on go into the diagram inside a shape. "A doorway" is on the stage for them: work reaches
+     the diagram that "Build" and "Build again" share, so the one record of the run is read in every diagram. */
+
+  /** "Build" waits for "Build again", which holds its work up: three signs on the main diagram. */
+  const above = { waits: [wait({ at: 'first', end: 'second', via: ['d2'], then: 'second' })], stops: [stop({ at: 'second', from: ['second', 'first'] })] }
+  /** "Test" holds work up inside a shape: one sign on the diagram in there. */
+  const heldInside = (shape: string): { waits: Wait[]; stops: Stop[] } => ({ waits: [], stops: [stop({ at: `${shape}/test`, from: [`${shape}/test`] })] })
+  const shapesOnStage = (): string[] => Object.keys(useDoc.getState().doc.nodes)
+  /** One frame of the diagram on the stage, and the sign that each of its shapes then wears. */
+  const signsOnStage = (): Record<string, string> => {
+    advancePlayback(FRAME, true)
+    return Object.fromEntries(shapesOnStage().flatMap((id) => (stationLook(id).wait ? [[id, `${stationLook(id).wait?.sign}`]] : [])))
+  }
+  const someShapeAtWork = (): boolean => shapesOnStage().some((id) => stationLook(id).working !== undefined)
+  /** Goes into the diagram inside a shape; the run stays the one of the whole drawing. */
+  const goInside = (shape: string): void => {
+    const whole = run().run
+    expect(useDoc.getState().enterDiagram(shape)).toBe(true)
+    expect(run().run).toBe(whole)
+  }
+  const goBackAbove = (): void => {
+    useDoc.getState().exitDiagram()
+  }
+
+  it('says inside a shape nothing that the diagram above showed, and says it again in its order when that diagram is back', () => {
+    // On the main diagram a wait and its tie come first, and what holds the work up an hour later.
+    said.at = (time) => (time >= 2 * HOUR ? above : time >= HOUR ? { waits: above.waits, stops: [] } : { waits: [], stops: [] })
+    load(doorway())
+    run().seek(HOUR)
+    watch(0.3)
+    expect(signsSeen()).toEqual(['waits', 'tie'])
+    run().seek(2 * HOUR)
+    watch(0.3)
+    expect(signsOnStage()).toEqual({ first: 'waits', second: 'holds' })
+    expect(signsSeen()).toEqual(['waits', 'tie', 'holds'])
+    // Back where nothing waits, and into "Build": its diagram has shown no sign, and none is said of it.
+    run().seek(0.5 * HOUR)
+    watch(3)
+    goInside('first')
+    expect(signsOnStage()).toEqual({})
+    expect(signsSeen()).toEqual([])
+    // The main diagram is said as it was left, in the order in which its signs first came.
+    goBackAbove()
+    expect(signsOnStage()).toEqual({})
+    expect(signsSeen()).toEqual(['waits', 'tie', 'holds'])
+  })
+
+  it('says inside a shape what its diagram has shown, each time it is opened, and the diagram above does not gain it', () => {
+    said.at = fromTheSecondHour([], heldInside('first').stops)
+    load(doorway())
+    goInside('first')
+    run().seek(HOUR)
+    watch(0.3)
+    expect(signsOnStage()).toEqual({ test: 'holds' })
+    expect(signsSeen()).toEqual(['holds'])
+    // Back where nothing waits, and out: the main diagram has shown no sign.
+    run().seek(0.5 * HOUR)
+    watch(3)
+    goBackAbove()
+    expect(signsOnStage()).toEqual({})
+    expect(signsSeen()).toEqual([])
+    goInside('first')
+    expect(signsSeen()).toEqual(['holds'])
+  })
+
+  it('sees at once a sign that stands on the diagram inside a shape as it opens, and no other', () => {
+    // First the three signs of the main diagram; from the third hour on, only what stands still inside "Build".
+    said.at = (time) => (time >= 2 * HOUR ? heldInside('first') : time >= HOUR ? above : { waits: [], stops: [] })
+    load(doorway())
+    run().seek(HOUR)
+    watch(0.3)
+    expect(signsSeen()).toEqual(['holds', 'waits', 'tie'])
+    run().seek(2 * HOUR)
+    watch(0.3)
+    // The shape wears the sign of what stands still inside it.
+    expect(signsOnStage()).toEqual({ first: 'holds' })
+    goInside('first')
+    expect(signsSeen()).toEqual(['holds'])
+    expect(signsOnStage()).toEqual({ test: 'holds' })
+  })
+
+  it('says of the diagram that opens no sign that stood on the diagram it leaves while the run played, though the legend asks at every change of the run', () => {
+    said.at = fromTheSecondHour(above.waits, above.stops)
+    load(doorway())
+    run().seek(HOUR)
+    run().play()
+    watch(0.3)
+    expect(run().playing).toBe(true)
+    expect(signsOnStage()).toEqual({ first: 'waits', second: 'holds' })
+    // The run plays on while the diagram opens: the legend asks at each change of the drawing and of the run.
+    const asked: string[][] = []
+    const stopAsking = [useDoc.subscribe(() => asked.push(signsSeen())), useRun.subscribe(() => asked.push(signsSeen()))]
+    goInside('first')
+    watch(0.3)
+    for (const stopOne of stopAsking) stopOne()
+    expect(asked.length).toBeGreaterThan(1)
+    expect(asked.flat()).toEqual([])
+    expect(signsOnStage()).toEqual({})
+    expect(signsSeen()).toEqual([])
+  })
+
+  it('keeps a list for each shape that opens a diagram which two shapes share', () => {
+    said.at = fromTheSecondHour([], heldInside('first').stops)
+    load(doorway())
+    goInside('first')
+    run().seek(HOUR)
+    watch(0.3)
+    expect(signsOnStage()).toEqual({ test: 'holds' })
+    expect(signsSeen()).toEqual(['holds'])
+    // "Build again" opens the same diagram, and nothing stands still in it there.
+    goBackAbove()
+    goInside('second')
+    expect(shapesOnStage()).toEqual(['start', 'build', 'test'])
+    expect(signsOnStage()).toEqual({})
+    expect(signsSeen()).toEqual([])
+  })
+
+  it('sees the ring of a shape at work by the diagram too', () => {
+    load(doorway())
+    ui().setWaits(false)
+    advancePlayback(FRAME, true)
+    expect(someShapeAtWork()).toBe(true)
+    expect(stageWaits().seen).toEqual(['work'])
+    // Between two pieces of work no shape is at work: the diagram inside "Build", opened there, has shown no ring.
+    run().seek(300)
+    watch(3)
+    goInside('first')
+    advancePlayback(FRAME, true)
+    expect(someShapeAtWork()).toBe(false)
+    expect(stageWaits().seen).toEqual([])
+    goBackAbove()
     expect(stageWaits().seen).toEqual(['work'])
   })
 })

@@ -1,17 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument, createLayer, createNode } from '../../../model/defaults'
 import { layerHeights } from '../../../model/layerRoom'
+import { layerElevation } from '../../../model/layers'
 import type { ArchDocument } from '../../../model/types'
+import { loadSample } from '../../../samples'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { presenceTargets } from '../../layerDive'
 import { captionBlock, CAPTION_GAP } from '../../nodes/labelLayout'
 import * as THREE from 'three'
 import { boxCorners, fitBox } from '../bounds'
-import { stackSheet } from '../sheets/sheetBox'
 import { BAR_CORNER, BAR_ROOM, FIT_PADDING, FULL_TAN, ISO_AZIMUTH, ISO_POLAR, MAX_FIT_SCALE } from '../constants'
-import { distanceForScale, frameCorners, viewProjector } from '../math'
+import { distanceForScale, frameCorners, viewBasis, viewHolds, viewProjector } from '../math'
+import { nameColumns, namePlate, NAMES_BACK_OFF, plateCorners } from '../sheets/namePlate'
 import { keepLayerNames } from '../sheets/nameTabs'
+import { layerSheet } from '../sheets/sheetBox'
+import { roughTabWidth, tabLabel } from '../sheets/tabSlide'
 import { arrivedNodes, frameContent, framingFollows, shapesOnStage, sizeOnWholeStage, stackChanged, viewHoldsNodes } from './framing'
 import { closestByItself } from './hand'
 import { scaleOnGround } from './keep'
@@ -21,6 +25,13 @@ vi.mock('../../../model/layerRoom', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../model/layerRoom')>()
   return { ...real, layerHeights: vi.fn(real.layerHeights) }
 })
+
+// Whether a view holds a set of points, as it is: a row may have every name called whole, to ask what the box and the bars alone give.
+vi.mock('../math', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../math')>()
+  return { ...real, viewHolds: vi.fn(real.viewHolds) }
+})
+const { viewHolds: holdsAsItIs } = await vi.importActual<typeof import('../math')>('../math')
 
 const VIEWPORT = { width: 1250, height: 930 }
 const flat = { spatial: false, lens: false }
@@ -113,82 +124,102 @@ describe('3D: no layer name is left under the view bars', () => {
   }
 
   /** The view as it was framed before: the strip along the bottom kept free, and no more. */
-  const plain = (azimuth: number) => {
+  const plain = (azimuth: number, stage = STAGE) => {
     const doc = useDoc.getState().doc
     const corners = boxCorners(fitBox(doc, undefined, true, null, Math.cos(azimuth) < 0))
-    return frameCorners(corners, azimuth, ISO_POLAR, STAGE, FIT_PADDING.sheets, FULL_TAN, BAR_ROOM)
+    return frameCorners(corners, azimuth, ISO_POLAR, stage, FIT_PADDING.sheets, FULL_TAN, BAR_ROOM)
   }
-  const fitted = (azimuth: number) => {
-    const framing = frameContent('all', azimuth, ISO_POLAR, STAGE, lens)
+  const fitted = (azimuth: number, stage = STAGE) => {
+    const framing = frameContent('all', azimuth, ISO_POLAR, stage, lens)
     if (!framing) throw new Error('the stage has a size')
     return framing
   }
   /**
-   * Whether the corner of the lowest sheet, where its name tab hangs, is drawn in the corner the bars take: the
-   * south-west corner, or the north-east one once the tabs have gone round (`north`).
+   * The same stack with the two shapes of its lowest layer in one corner (east or west, south or north): the sheet
+   * of that layer is small and lies in that corner, and so does its name.
    */
-  const cornerUnderBars = (framing: { target: THREE.Vector3; scale: number }, azimuth: number, north = Math.cos(azimuth) < 0, stage = STAGE) => {
-    const rect = stackSheet(useDoc.getState().doc)
-    const corner = new THREE.Vector3(north ? rect.maxX : rect.minX, 0, north ? rect.minZ : rect.maxZ)
-    const at = viewProjector({ ...framing, azimuth, polar: ISO_POLAR }, stage, FULL_TAN)(corner)
-    return at !== null && at.x > stage.width - BAR_CORNER.width && at.y > stage.height - BAR_CORNER.height
+  const lowInCorner = (east: number, south: number) => {
+    square()
+    const doc = structuredClone(useDoc.getState().doc)
+    for (const node of Object.values(doc.nodes)) if (node.layerId === 'base') node.position = { x: east * 1100, z: south * 950 }
+    useDoc.getState().setDocument(doc)
   }
+  /** The corner that is near and to the right for a camera so many quarter turns round from the south. */
+  const NEAR_RIGHT = [
+    [1, 1],
+    [1, -1],
+    [-1, -1],
+    [-1, 1],
+  ]
 
-  it('seen from the west or the east, where the lowest tab would land under the Camera bar, the view backs off', () => {
-    square()
-    let cases = 0
-    for (const degrees of [-76, -72, -68, -64, 100, 104, 107, 110]) {
-      const azimuth = degrees * DEG
-      const before = plain(azimuth)
-      if (!cornerUnderBars(before, azimuth)) continue
-      cases++
-      const after = fitted(azimuth)
-      expect(cornerUnderBars(after, azimuth)).toBe(false)
-      expect(after.scale).toBeLessThan(before.scale)
-      // no further than it takes, and the picture stays where it was framed
-      expect(after.scale).toBeGreaterThan(before.scale * 0.75)
-      expect(after.target.distanceTo(before.target)).toBeLessThan(1e-6)
-    }
-    expect(cases).toBeGreaterThanOrEqual(2)
-  })
+  /** Whether the name of a layer, where it hangs for this view and as large as the view draws it, reaches into the corner the bars take. */
+  const nameUnderBars = (framing: { target: THREE.Vector3; scale: number }, azimuth: number, stage = STAGE): boolean => {
+    const doc = useDoc.getState().doc
+    const project = viewProjector({ ...framing, azimuth, polar: ISO_POLAR }, stage, FULL_TAN)
+    return doc.layers.some((layer) => {
+      const y = layerElevation(doc, layer.id)
+      const width = roughTabWidth(tabLabel(layer.name))
+      const plate = namePlate(viewBasis(azimuth, ISO_POLAR), layerSheet(doc, layer.id), width, ({ head }) => project(new THREE.Vector3(head.x, y, head.z))?.pixels ?? 1)
+      const seen = plateCorners(plate, y, width).map((corner) => project(new THREE.Vector3(corner.x, corner.y, corner.z))!)
+      return Math.max(...seen.map((at) => at.x)) > stage.width - BAR_CORNER.width && Math.max(...seen.map((at) => at.y)) > stage.height - BAR_CORNER.height
+    })
+  }
+  /** Round the drawing, every four degrees. */
+  const ROUND = [...Array(90).keys()].map((step) => step * 4 * DEG)
+  // the stage of a 1280 by 720 window, where the corner the bars take is a larger part of it
+  const SMALL = { width: 932, height: 650 }
 
-  it('near side-on the tabs may hang at either end (they turn late, and turn back late): neither is left under the bars', () => {
-    square()
-    // the stage of a 1280 by 720 window, where the corner the bars take is a larger part of it
-    const small = { width: 932, height: 650 }
+  it.each(['south', 'east', 'north', 'west'])('seen from the %s, a low layer whose small sheet lies in the near right-hand corner has its name under the Camera bar: the view backs off until it is clear, and no further', (side) => {
+    const quarter = ['south', 'east', 'north', 'west'].indexOf(side)
+    lowInCorner(NEAR_RIGHT[quarter][0], NEAR_RIGHT[quarter][1])
     let cases = 0
-    for (const stage of [STAGE, small]) {
-      for (const degrees of [-98, -95, -92, -89, -86, -83, 83, 86, 89, 92, 95, 98]) {
-        const azimuth = degrees * DEG
-        const corners = boxCorners(fitBox(useDoc.getState().doc, undefined, true, null, Math.cos(azimuth) < 0))
-        const before = frameCorners(corners, azimuth, ISO_POLAR, stage, FIT_PADDING.sheets, FULL_TAN, BAR_ROOM)
-        const after = frameContent('all', azimuth, ISO_POLAR, stage, lens)
-        if (!after) throw new Error('the stage has a size')
-        for (const north of [false, true]) {
-          // the end the tabs would not be at, had the camera come the short way round
-          if (north === Math.cos(azimuth) < 0 || !cornerUnderBars(before, azimuth, north, stage)) continue
-          cases++
-          expect(cornerUnderBars(after, azimuth, north, stage)).toBe(false)
-        }
+    for (const stage of [STAGE, SMALL]) {
+      for (const degrees of [0, 4, 8, 12, 16, 20, 24]) {
+        const azimuth = (quarter * 90 + degrees) * DEG
+        const before = plain(azimuth, stage)
+        const after = fitted(azimuth, stage)
+        expect(nameUnderBars(after, azimuth, stage), `${degrees} degrees past the ${side} on a stage ${stage.width} wide`).toBe(false)
+        if (!nameUnderBars(before, azimuth, stage)) continue
+        cases++
+        expect(after.scale).toBeLessThan(before.scale)
+        expect(after.scale).toBeGreaterThan(before.scale * 0.75)
+        expect(after.target.distanceTo(before.target)).toBeLessThan(1e-6)
       }
     }
-    expect(cases).toBeGreaterThanOrEqual(1)
+    expect(cases).toBeGreaterThanOrEqual(4)
   })
 
-  it('the views a diagram opens in are framed as they were: no tab is near that corner', () => {
+  it('from whichever side a view looks at a stack of sheets of one size, the name of no layer is under the bars, and the view backs off by a tenth at the most', () => {
+    square()
+    for (const stage of [STAGE, SMALL]) {
+      for (const azimuth of ROUND) {
+        const view = fitted(azimuth, stage)
+        expect(nameUnderBars(view, azimuth, stage), `${Math.round(azimuth / DEG)} degrees round on a stage ${stage.width} wide`).toBe(false)
+        // as the box of the stack frames it, or as far out as a name needs to be whole in the picture
+        expect(view.scale).toBeLessThanOrEqual(plain(azimuth, stage).scale)
+        expect(view.scale / plain(azimuth, stage).scale, `${Math.round(azimuth / DEG)} degrees round on a stage ${stage.width} wide`).toBeGreaterThan(0.9)
+      }
+    }
+  })
+
+  it('the views a diagram opens in back off for no bar: no name is near that corner', () => {
     square()
     for (const degrees of [35, 0, -35, 180, -156]) {
       const azimuth = degrees * DEG
-      expect(fitted(azimuth).scale).toBeCloseTo(plain(azimuth).scale, 10)
+      expect(nameUnderBars(plain(azimuth), azimuth), `${degrees} degrees round`).toBe(false)
+      // framed as the box of the stack frames them, or the little further out that a long name needs to be whole
+      expect(fitted(azimuth).scale).toBeLessThanOrEqual(plain(azimuth).scale)
+      expect(fitted(azimuth).scale / plain(azimuth).scale, `${degrees} degrees round`).toBeGreaterThan(0.95)
     }
     useDoc.getState().setDocument(stack())
     useUI.setState({ dive: false })
-    expect(fitted(ISO_AZIMUTH).scale).toBeCloseTo(plain(ISO_AZIMUTH).scale, 10)
+    expect(nameUnderBars(plain(ISO_AZIMUTH), ISO_AZIMUTH)).toBe(false)
+    expect(fitted(ISO_AZIMUTH).scale / plain(ISO_AZIMUTH).scale).toBeGreaterThan(0.95)
   })
 
   it('only while the bars are there, and only when the sheets and their tabs are drawn', () => {
-    square()
-    const azimuth = -68 * DEG
+    lowInCorner(1, 1)
+    const azimuth = 12 * DEG
     const backedOff = fitted(azimuth).scale
     expect(backedOff).toBeLessThan(plain(azimuth).scale)
     // the sheets are hidden and the names stay: the tabs are drawn, and the view backs off as with the sheets
@@ -197,13 +228,270 @@ describe('3D: no layer name is left under the view bars', () => {
     // no sheets, no tabs: the shapes are framed with the strip kept free, as before
     keepLayerNames(false)
     const doc = useDoc.getState().doc
-    const shapes = frameCorners(boxCorners(fitBox(doc, undefined, true)), azimuth, ISO_POLAR, STAGE, FIT_PADDING.content, FULL_TAN, BAR_ROOM)
+    const shapes = frameCorners(boxCorners(fitBox(doc, undefined, true, null, Math.cos(azimuth) < 0)), azimuth, ISO_POLAR, STAGE, FIT_PADDING.content, FULL_TAN, BAR_ROOM)
     expect(fitted(azimuth).scale).toBeCloseTo(shapes.scale, 10)
     useDoc.getState().updateSettings({ showLayerPlanes: true })
     // a picture has no bars over it
     useUI.setState({ exporting: true })
-    const corners = boxCorners(fitBox(useDoc.getState().doc, undefined, true))
+    const corners = boxCorners(fitBox(useDoc.getState().doc, undefined, true, null, Math.cos(azimuth) < 0))
     expect(fitted(azimuth).scale).toBeCloseTo(frameCorners(corners, azimuth, ISO_POLAR, STAGE, FIT_PADDING.sheets, FULL_TAN, 0).scale, 10)
+  })
+})
+
+describe('3D: the name of every layer is whole in the picture', () => {
+  const DEG = Math.PI / 180
+  // The stages of a 1280 by 720 window and of a 1440 by 900 one, and a narrow one, where a name is a larger part of the picture.
+  const STAGES = [
+    { width: 932, height: 614 },
+    { width: 1092, height: 830 },
+    { width: 652, height: 614 },
+  ]
+  type Stage = (typeof STAGES)[number]
+
+  const fitted = (azimuth: number, polar: number, stage: Stage) => {
+    const framing = frameContent('all', azimuth, polar, stage, lens)
+    if (!framing) throw new Error('the stage has a size')
+    return framing
+  }
+  /** The view as the box of the stack alone frames it: the sheets, the reach of a name past the near edge, the strip of the bars. */
+  const plain = (azimuth: number, polar: number, stage: Stage, reserve = BAR_ROOM) => {
+    const corners = boxCorners(fitBox(useDoc.getState().doc, undefined, true, null, Math.cos(azimuth) < 0))
+    return frameCorners(corners, azimuth, polar, stage, FIT_PADDING.sheets, FULL_TAN, reserve)
+  }
+  /**
+   * How far out of the picture the name that is cut most reaches, in pixels, and whose it is: each name where it
+   * hangs for this view and as large as the view draws it. Nought or less: every name is whole.
+   */
+  const cutMost = (framing: { target: THREE.Vector3; scale: number }, azimuth: number, polar: number, stage: Stage, reserve = BAR_ROOM) => {
+    const doc = useDoc.getState().doc
+    const project = viewProjector({ ...framing, azimuth, polar }, stage, FULL_TAN)
+    let most = { by: -Infinity, name: '' }
+    const shown = doc.layers.filter((layer) => layer.visible).map((layer) => ({ name: layer.name, rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)) }))
+    nameColumns(shown).forEach((column, index) => {
+      const { name, y, width } = shown[index]
+      const plate = namePlate(viewBasis(azimuth, polar), column.rect, width, ({ head }) => project(new THREE.Vector3(head.x, y, head.z))?.pixels ?? 1, column.widest)
+      for (const corner of plateCorners(plate, y, width, column.down)) {
+        const at = project(new THREE.Vector3(corner.x, corner.y, corner.z))
+        if (!at) throw new Error(`the name ${name} is behind the lens`)
+        const by = Math.max(-at.x, at.x - stage.width, -at.y, at.y - (stage.height - reserve))
+        if (by > most.by) most = { by, name }
+      }
+    })
+    return most
+  }
+  /** The view as the box of the stack and the bars alone frame it: the fit with every name called whole and no layer held from fading. */
+  const unnamed = (azimuth: number, polar: number, stage: Stage) => {
+    const { dive } = useUI.getState()
+    useUI.setState({ dive: false })
+    vi.mocked(viewHolds).mockReturnValue(true)
+    try {
+      return fitted(azimuth, polar, stage)
+    } finally {
+      vi.mocked(viewHolds).mockImplementation(holdsAsItIs)
+      useUI.setState({ dive })
+    }
+  }
+  /** Round a drawing: the sides it opens from, then every fifteen degrees. */
+  const ROUND = [ISO_AZIMUTH, 0, -35 * DEG, Math.PI, -156 * DEG, ...[...Array(24).keys()].map((step) => step * 15 * DEG)]
+  /** As a drawing opens, nearly from straight above, nearly level, and from below. */
+  const HEIGHTS = [ISO_POLAR, 5 * DEG, 85 * DEG, 100 * DEG]
+
+  it.each(['layered-system', 'agent-platform-2027', 'ticket-to-pull-request'])(
+    'the example %s, fitted as it opens, from every side and at every height, on a wide stage and on a narrow one: no name is cut by an edge of the picture or lies in the strip of the bars, or the view has backed off for the names by its whole tenth',
+    (id) => {
+      useDoc.getState().setDocument(loadSample(id)!)
+      const cut: string[] = []
+      for (const stage of STAGES) {
+        for (const polar of HEIGHTS) {
+          for (const azimuth of ROUND) {
+            const view = fitted(azimuth, polar, stage)
+            const most = cutMost(view, azimuth, polar, stage)
+            const atItsBound = view.scale <= unnamed(azimuth, polar, stage).scale * NAMES_BACK_OFF * (1 + 1e-9)
+            if (most.by > 0.5 && !atItsBound) cut.push(`"${most.name}" by ${most.by.toFixed(1)} px from ${Math.round(azimuth / DEG)} degrees round, ${Math.round(90 - polar / DEG)} down, on a stage ${stage.width} wide`)
+          }
+        }
+      }
+      expect(cut).toEqual([])
+    },
+  )
+
+  it('a view backs off for a name that would be cut, no further than that name needs, and by a tenth at the most', () => {
+    useDoc.getState().setDocument(loadSample('ticket-to-pull-request')!)
+    // a picture, so that no bar is there to back off for, and nothing fades
+    useUI.setState({ exporting: true, dive: false })
+    let whole = 0
+    let atItsBound = 0
+    for (const stage of STAGES) {
+      for (const azimuth of ROUND) {
+        const before = plain(azimuth, ISO_POLAR, stage, 0)
+        const after = fitted(azimuth, ISO_POLAR, stage)
+        const at = `${Math.round(azimuth / DEG)} degrees round on a stage ${stage.width} wide`
+        if (cutMost(before, azimuth, ISO_POLAR, stage, 0).by <= 0.5) {
+          expect(after.scale, at).toBe(Math.min(before.scale, MAX_FIT_SCALE))
+          continue
+        }
+        // the picture stays about the place it was framed about
+        expect(after.target.distanceTo(before.target)).toBeLessThan(1e-6)
+        expect(after.scale).toBeLessThan(before.scale)
+        const room = -cutMost(after, azimuth, ISO_POLAR, stage, 0).by
+        if (room < -0.5) {
+          // a tenth is not enough for this name: the view gives it that tenth, and the name ends at the edge
+          atItsBound++
+          expect(after.scale, at).toBe(before.scale * NAMES_BACK_OFF)
+          continue
+        }
+        // the name that needed the room has it to within a few pixels
+        whole++
+        expect(after.scale, at).toBeGreaterThan(before.scale * NAMES_BACK_OFF)
+        expect(room, `pixels to spare ${at}`).toBeLessThan(3)
+      }
+    }
+    expect(whole).toBeGreaterThanOrEqual(6)
+    expect(atItsBound).toBeGreaterThanOrEqual(6)
+  })
+
+  it('a stack of short names that are whole already opens exactly where the box of the stack frames it, to the last digit', () => {
+    // Data, Services and Experience, as that example opens and from the north-west
+    useDoc.getState().setDocument(loadSample('layered-system')!)
+    useUI.setState({ dive: false })
+    for (const stage of STAGES.slice(0, 2)) {
+      for (const azimuth of [ISO_AZIMUTH, Math.PI + ISO_AZIMUTH]) {
+        const before = plain(azimuth, ISO_POLAR, stage)
+        expect(cutMost(before, azimuth, ISO_POLAR, stage).by).toBeLessThan(0)
+        const after = fitted(azimuth, ISO_POLAR, stage)
+        expect(after.scale).toBe(before.scale)
+        expect(after.target.toArray()).toEqual(before.target.toArray())
+      }
+    }
+  })
+
+  it('the names of eight layers on one plane stand as a column at the corner: fitted as a drawing opens the column is in the picture from its first plate to its last, and where its longest names still end at the left edge the view has backed off by its whole tenth', () => {
+    const flat = loadSample('agent-platform-2027')!
+    flat.settings.layerSpacing = 0
+    useDoc.getState().setDocument(flat)
+    // nothing fades, so that only the names decide how far the view backs off
+    useUI.setState({ dive: false })
+    const doc = useDoc.getState().doc
+    for (const stage of STAGES) {
+      const after = fitted(ISO_AZIMUTH, ISO_POLAR, stage)
+      const on = `on a stage ${stage.width} wide`
+      const project = viewProjector({ ...after, azimuth: ISO_AZIMUTH, polar: ISO_POLAR }, stage, FULL_TAN)
+      const shown = doc.layers.map((layer) => ({ rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)) }))
+      const plates = nameColumns(shown).map((column, index) => {
+        const { y, width } = shown[index]
+        const plate = namePlate(viewBasis(ISO_AZIMUTH, ISO_POLAR), column.rect, width, ({ head }) => project(new THREE.Vector3(head.x, y, head.z))?.pixels ?? 1, column.widest)
+        return plateCorners(plate, y, width, column.down).map((corner) => project(new THREE.Vector3(corner.x, corner.y, corner.z))!)
+      })
+      // a column: no plate above the picture, in the strip of the bars or past the right edge, and each ends at one line
+      for (const corners of plates) {
+        expect(Math.min(...corners.map((at) => at.y)), on).toBeGreaterThanOrEqual(0)
+        expect(Math.max(...corners.map((at) => at.y)), on).toBeLessThanOrEqual(stage.height - BAR_ROOM)
+        expect(Math.max(...corners.map((at) => at.x)), on).toBeLessThanOrEqual(stage.width)
+        expect(Math.max(...corners.map((at) => at.x)), on).toBeCloseTo(Math.max(...plates[0].map((at) => at.x)), 6)
+      }
+      const cut = cutMost(after, ISO_AZIMUTH, ISO_POLAR, stage).by
+      if (cut > 0.5) expect(after.scale, on).toBe(unnamed(ISO_AZIMUTH, ISO_POLAR, stage).scale * NAMES_BACK_OFF)
+      // in a row the names reached 348 px past the left edge of the stage of a 1280 by 720 window: the longest name of the column ends 31 px past it
+      if (stage === STAGES[0]) expect(cut, on).toBeLessThan(31)
+    }
+  })
+
+  it('where the layers stand apart no name queues: fitted as a drawing opens, the plate of each of eight names stands where it stood, to the unit', () => {
+    const apart = loadSample('agent-platform-2027')!
+    apart.settings.layerSpacing = 240
+    useDoc.getState().setDocument(apart)
+    const doc = useDoc.getState().doc
+    const [stage] = STAGES
+    const project = viewProjector({ ...fitted(ISO_AZIMUTH, ISO_POLAR, stage), azimuth: ISO_AZIMUTH, polar: ISO_POLAR }, stage, FULL_TAN)
+    const shown = doc.layers.map((layer) => ({ name: layer.name, rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)) }))
+    const stands = nameColumns(shown).map((column, index) => {
+      const { name, y, width } = shown[index]
+      const plate = namePlate(viewBasis(ISO_AZIMUTH, ISO_POLAR), column.rect, width, ({ head }) => project(new THREE.Vector3(head.x, y, head.z))?.pixels ?? 1, column.widest)
+      const [first, , , last] = plateCorners(plate, y, width, column.down)
+      return [name, ...[first.x, first.y, first.z, last.x, last.y, last.z].map((value) => Math.round(value) + 0)]
+    })
+    // each name: where its plate begins at its foot, and where its head ends (the corner of its own sheet, on its own plane)
+    expect(stands).toEqual([
+      ['Systems of record', -332, -111, 1815, 240, 0, 1320],
+      ['Computers', -1071, 120, 1368, -720, 240, 1020],
+      ['Shared filesystem', -594, 365, 1234, 0, 480, 720],
+      ['Models and tools', -1780, 593, 883, -1160, 720, 340],
+      ['Agents', -1465, 832, 415, -1200, 960, 120],
+      ['Workflows', -1330, 1073, 187, -960, 1200, -180],
+      ['Signals in', -1557, 1310, -157, -1140, 1440, -560],
+      ['People and surfaces', -1887, 1549, -146, -1140, 1680, -780],
+    ])
+  })
+
+  it('a picture, which has no bars over it, holds every name whole to its lower edge where a tenth brings it there; with the names switched off a view backs off for none', () => {
+    useDoc.getState().setDocument(loadSample('ticket-to-pull-request')!)
+    const [, wide, narrow] = STAGES
+    const azimuth = ISO_AZIMUTH
+    useUI.setState({ exporting: true })
+    expect(cutMost(plain(azimuth, ISO_POLAR, wide, 0), azimuth, ISO_POLAR, wide, 0).by).toBeGreaterThan(0.5)
+    expect(cutMost(fitted(azimuth, ISO_POLAR, wide), azimuth, ISO_POLAR, wide, 0).by).toBeLessThanOrEqual(0.5)
+    expect(fitted(azimuth, ISO_POLAR, wide).scale).toBeGreaterThan(plain(azimuth, ISO_POLAR, wide, 0).scale * NAMES_BACK_OFF)
+    useUI.setState({ exporting: false, dive: false })
+    useDoc.getState().updateSettings({ showLayerPlanes: false })
+    keepLayerNames(false)
+    const doc = useDoc.getState().doc
+    const shapes = frameCorners(boxCorners(fitBox(doc, undefined, true)), azimuth, ISO_POLAR, narrow, FIT_PADDING.content, FULL_TAN, BAR_ROOM)
+    expect(fitted(azimuth, ISO_POLAR, narrow).scale).toBeCloseTo(Math.min(shapes.scale, MAX_FIT_SCALE), 10)
+  })
+})
+
+describe('3D: a view backs off for the names of the layers by a tenth at the most', () => {
+  const DEG = Math.PI / 180
+  /** The stage of a 1280 by 720 window. */
+  const STAGE = { width: 932, height: 614 }
+  type Stage = typeof STAGE
+
+  const fitted = (azimuth: number, stage: Stage) => {
+    const framing = frameContent('all', azimuth, ISO_POLAR, stage, lens)
+    if (!framing) throw new Error('the stage has a size')
+    return framing.scale
+  }
+  /** The scale that the box of the stack and the bars alone give: the fit with every name called whole. */
+  const unnamed = (azimuth: number, stage: Stage) => {
+    vi.mocked(viewHolds).mockReturnValue(true)
+    try {
+      return fitted(azimuth, stage)
+    } finally {
+      vi.mocked(viewHolds).mockImplementation(holdsAsItIs)
+    }
+  }
+  /** By how many times one scale is the other, whichever is the larger. */
+  const step = (a: number, b: number) => Math.max(a / b, b / a)
+
+  it.each([
+    ['layered-system', 0.34874],
+    ['agent-platform-2027', 0.14644],
+    ['ticket-to-pull-request', 0.35125],
+  ])('in a window of 1280 by 720 the example %s is fitted as its box frames it, at %f: its names are whole there already', (id, scale) => {
+    useDoc.getState().setDocument(loadSample(id)!)
+    expect(fitted(ISO_AZIMUTH, STAGE)).toBe(unnamed(ISO_AZIMUTH, STAGE))
+    expect(fitted(ISO_AZIMUTH, STAGE)).toBeCloseTo(scale, 5)
+  })
+
+  it.each([652, 480])('on a stage %i wide a drawing with long layer names opens at nine tenths of the size its box gives it, and no smaller', (width) => {
+    useDoc.getState().setDocument(loadSample('ticket-to-pull-request')!)
+    const stage = { width, height: 614 }
+    const size = fitted(ISO_AZIMUTH, stage) / unnamed(ISO_AZIMUTH, stage)
+    expect(size).toBeGreaterThanOrEqual(NAMES_BACK_OFF - 1e-9)
+    expect(size).toBeLessThanOrEqual(1)
+  })
+
+  it.each([0, 240])('round a drawing of eight layers %i apart, a degree at a time, the fit steps by no more than its box steps, times ten ninths', (spread) => {
+    const doc = loadSample('agent-platform-2027')!
+    doc.settings.layerSpacing = spread
+    useDoc.getState().setDocument(doc)
+    const round = [...Array(361).keys()].map((degrees) => ({ fit: fitted(degrees * DEG, STAGE), box: unnamed(degrees * DEG, STAGE) }))
+    round.slice(1).forEach((now, degrees) => {
+      const was = round[degrees]
+      expect(step(now.fit, was.fit), `from ${degrees} to ${degrees + 1} degrees round`).toBeLessThanOrEqual(step(now.box, was.box) / NAMES_BACK_OFF + 1e-9)
+      expect(now.fit / now.box, `${degrees + 1} degrees round`).toBeGreaterThanOrEqual(NAMES_BACK_OFF - 1e-9)
+      expect(now.fit, `${degrees + 1} degrees round`).toBeLessThanOrEqual(now.box)
+    })
   })
 })
 
@@ -226,8 +514,8 @@ describe('a view of everything shows every layer', () => {
   it('which means backing off when the stack is seen along its long side', () => {
     const along = frame('all', lens, Math.PI / 2, ISO_POLAR).scale
     useUI.setState({ dive: false })
-    // with diving off nothing fades, and the same view may come closer
-    expect(frame('all', lens, Math.PI / 2, ISO_POLAR).scale).toBeGreaterThan(along * 1.05)
+    // with diving off nothing fades, and the same view may come closer: up to where the lowest name is whole in the picture
+    expect(frame('all', lens, Math.PI / 2, ISO_POLAR).scale).toBeGreaterThan(along * 1.02)
   })
 
   it('does not hold back a view that fits anyway, nor one of a selection', () => {
@@ -501,7 +789,7 @@ describe('a fit keeps clear of what floats over the stage (the free part)', () =
     const targets = presenceTargets(useDoc.getState().doc, { y, forwardY: -Math.cos(ISO_POLAR), tanHalfFov: FULL_TAN, aspect: wide.width / wide.height })
     expect(Math.min(...targets.values())).toBe(1)
     useUI.setState({ dive: false })
-    expect(frame().scale).toBeGreaterThan(along.scale * 1.05)
+    expect(frame().scale).toBeGreaterThan(along.scale * 1.02)
     // backed off, the picture is still about the middle of the free part
     const project = viewProjector({ ...along, azimuth: Math.PI / 2, polar: ISO_POLAR }, wide, FULL_TAN)
     const xs = boxCorners(fitBox(useDoc.getState().doc, undefined, true)).map((corner) => project(corner)?.x ?? Number.NaN)

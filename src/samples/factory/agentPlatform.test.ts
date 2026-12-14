@@ -10,7 +10,8 @@ import { layerElevation } from '../../model/layers'
 import type { ArchDocument, CameraPose, EdgeFactory, EdgeItem, EdgeStyle, LinkRole, NodeFactory, NodeItem } from '../../model/types'
 import { badgeBox, badgeClears, badgeSpot, pinUnder } from '../../scene/factory/badgeRules'
 import { BAR_ROOM, FOV_DEG, FULL_TAN } from '../../scene/stage/constants'
-import { insetFrame, roughTabWidth, spanInside, TAB, tabGrowthLimit, tabLabel, tabSlide } from '../../scene/stage/sheets/tabSlide'
+import { namePlate, plateCorners } from '../../scene/stage/sheets/namePlate'
+import { insetFrame, roughTabWidth, spanInside, TAB, tabLabel, tabSlide } from '../../scene/stage/sheets/tabSlide'
 import type { ClipPoint } from '../../scene/stage/sheets/tabSlide'
 import { loadSample } from '../index'
 import { lineColor } from '../palette'
@@ -285,37 +286,38 @@ function lineUnder(drawn: ArchDocument, key: string, camera: PerspectiveCamera, 
 }
 
 /**
- * The plate of a layer's name on a stage, its four corners: the scene's own sums (the frame callback of
- * scene/stage/sheets/NameTab.tsx, over tabSlide.ts), with no scene. The plate lies flat on its layer, south of the
- * sheet's south edge from its south-west corner, and grows until its words are 12 px tall on screen; where that
- * corner is out of the picture it slides along the edge. As wide as it is before its words are measured, which is
- * its widest: every name of this drawing measures narrower (the app's own plates, to the pixel).
+ * The plate of a layer's name on a stage, its four corners round it: the scene's own sums (the frame callback of
+ * scene/stage/sheets/NameTab.tsx, over namePlate.ts and tabSlide.ts), with no scene. The plate hangs from the rim
+ * of the sheet, outside it, faces the camera and grows until its words are 12 px tall on screen; where its place
+ * is out of the picture it slides along the edge. As wide as it is before its words are measured, which is its
+ * widest: every name of this drawing measures narrower (the app's own plates, to the pixel).
  */
 function nameTab(drawn: ArchDocument, layerId: string, camera: PerspectiveCamera, stage: Stage): Point[] {
   const rect = sheetRect(drawn)
   // A sheet lies half a unit under its layer's plane (`SHEET_DROP` of LayerSheet.tsx), and its name with it.
   const y = layerElevation(drawn, layerId) - 0.5
   const width = roughTabWidth(tabLabel(drawn.layers.find((layer) => layer.id === layerId)?.name ?? ''))
-  const length = rect.maxX - rect.minX
-  const clipAt = (x: number, z: number): ClipPoint => {
-    const clip = new Vector4(x, y, z, 1).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix)
+  const clipAt = (x: number, up: number, z: number): ClipPoint => {
+    const clip = new Vector4(x, y + up, z, 1).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix)
     return { x: clip.x, y: clip.y, w: clip.w }
   }
   // Tabs keep 6 px inside the stage (`EDGE_ROOM` of NameTab.tsx).
   const frame = insetFrame(stage.width, stage.height, 6)
-  const edge = [clipAt(rect.minX, rect.maxZ), clipAt(rect.maxX, rect.maxZ)] as const
-  const cornerX = rect.minX + (spanInside(edge[0], edge[1], frame)?.[0] ?? 0) * length
-  // How much it grows: by what its words lack of 12 px between two lines as they are seen, and no more than the lens allows there.
-  const depth = new Vector3(cornerX, y, rect.maxZ).sub(camera.position).dot(camera.getWorldDirection(new Vector3()))
-  const at = seenOn(camera, cornerX, y, rect.maxZ, stage)
-  const east = seenOn(camera, cornerX + 1, y, rect.maxZ, stage)
-  const north = seenOn(camera, cornerX, y, rect.maxZ - 1, stage)
-  const tall = Math.abs((east.x - at.x) * (north.y - at.y) - (east.y - at.y) * (north.x - at.x)) / Math.hypot(east.x - at.x, east.y - at.y)
-  const growth = Math.min(Math.max(TAB.minTextPixels / (TAB.fontSize * tall), 1), tabGrowthLimit(stage.height / (2 * depth * FULL_TAN)))
-  const south = rect.maxZ + TAB.height * growth
-  const from = rect.minX + tabSlide({ edge, outer: [clipAt(rect.minX, south), clipAt(rect.maxX, south)], length, run: width * growth, frame })
-  const to = from + width * growth
-  return [seenOn(camera, from, y, south, stage), seenOn(camera, to, y, south, stage), seenOn(camera, to, y, rect.maxZ, stage), seenOn(camera, from, y, rect.maxZ, stage)]
+  const axes = { right: new Vector3(1, 0, 0).applyQuaternion(camera.quaternion), up: new Vector3(0, 1, 0).applyQuaternion(camera.quaternion) }
+  let edge: readonly [ClipPoint, ClipPoint] = [clipAt(0, 0, 0), clipAt(0, 0, 0)]
+  const plate = namePlate(axes, rect, width, ({ head, along, left }) => {
+    edge = [clipAt(head.x, 0, head.z), clipAt(head.x + along.x * left, 0, head.z + along.z * left)]
+    // As large as its words need where its edge comes into the picture.
+    const shown = (spanInside(edge[0], edge[1], frame)?.[0] ?? 0) * left
+    const depth = new Vector3(head.x + along.x * shown, y, head.z + along.z * shown).sub(camera.position).dot(camera.getWorldDirection(new Vector3()))
+    return stage.height / (2 * depth * FULL_TAN)
+  })
+  const { head, along, left, right, up, growth, back, drop } = plate
+  const tall = -drop - TAB.height * growth
+  const outer = [clipAt(head.x + up.x * tall, up.y * tall, head.z + up.z * tall), clipAt(head.x + along.x * left + up.x * tall, up.y * tall, head.z + along.z * left + up.z * tall)] as const
+  const slide = tabSlide({ edge, outer, length: left, run: (width * growth - back) * Math.max(0, right.x * along.x + right.z * along.z), frame })
+  const [from, to, headFrom, headTo] = plateCorners({ ...plate, head: { x: head.x + along.x * slide, z: head.z + along.z * slide } }, y, width)
+  return [from, to, headTo, headFrom].map((corner) => seenOn(camera, corner.x, corner.y, corner.z, stage))
 }
 
 /** The box a shape takes on a stage: round its footprint on its layer and at its top. */

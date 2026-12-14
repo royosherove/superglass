@@ -19,6 +19,21 @@ export interface MenuItemOptions {
  */
 export type SaidReason = { description: string } | { title: string }
 
+/**
+ * The rule of the reasons for one list of rows, read by every list that says why its greyed rows rest: handed
+ * the reason of each row in turn (undefined for a row that says none, and for a line between rows), it prints
+ * a reason under the first row of a run and lets the rows after it carry it.
+ */
+export function saidReasons(): (reason: string | undefined) => SaidReason | undefined {
+  /** The reason the greyed row just above gave, while the rows greyed for it follow one another. */
+  let said: string | undefined
+  return (reason) => {
+    const says: SaidReason | undefined = reason === undefined ? undefined : reason !== said ? { description: reason } : { title: reason }
+    said = reason
+    return says
+  }
+}
+
 /** A row's own second line (`CommandRow.detail`), under its name; a greyed row's reason is said in its place. */
 function secondLine(row: { detail?: string }): { description?: string } {
   return row.detail ? { description: row.detail } : {}
@@ -37,13 +52,10 @@ export function toMenuItems(
   run: (id: string) => unknown = runCommand,
   options: MenuItemOptions = {},
 ): MenuItem[] {
-  /** The reason the greyed row just above gave, while the rows greyed for it follow one another. */
-  let said: string | undefined
+  const say = saidReasons()
   return rows.map((row, index): MenuItem => {
     const id = `${path}/${index}`
-    const reason = row.type === 'command' && !row.enabled && (options.reasons || row.saysWhy) ? row.reason : undefined
-    const says: SaidReason | undefined = reason === undefined ? undefined : reason !== said ? { description: reason } : { title: reason }
-    said = reason
+    const says = say(row.type === 'command' && !row.enabled && (options.reasons || row.saysWhy || row.saysOnly === row.reason) ? row.reason : undefined)
     switch (row.type) {
       case 'separator':
         return { type: 'separator' }

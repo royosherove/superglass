@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- With a run on the stage, the legend inside a shape's diagram lists a sign for waiting work once that diagram
+  has shown it. Back in the diagram above, it lists the signs that were shown there.
+- Select a whole group and drag a corner of its frame to make all its shapes larger or smaller together. Hold Alt
+  (Option on a Mac) to resize from the centre.
+- Connect the selected shape to a shape that is already on the drawing without leaving the keyboard: press / and
+  type its name, go down to its row under On this drawing, and press Alt+Enter (Option+Return on a Mac). Enter
+  (Return on a Mac) still goes to that shape.
+- A shape can be another shape from a later phase on: a drawing file says so with `later` on the shape. Press
+  that phase in the window Phases and the stage draws the later shape, as the SVG, the PDF and the slides of
+  that phase do. To resize such a shape, show an earlier phase.
+- An agent or a script can arrange just some shapes of a drawing: the operation `layout` takes `shapes`, a list
+  of ids or labels. Those shapes are arranged among themselves and set down clear of the rest; nothing else
+  moves.
+- An agent that reads a story back now also reads, under each step, the shapes the step brings onto the stage,
+  the beginning of its notes and its camera: in the outline and in the text of a scenario.
+- In the 3D view the name of each layer turns and tilts with the view as you move a drawing, so it faces you
+  from every side and height. With Spread at 0 the names stand one under the other at the corner.
 - With a C4 shape selected, Put in offers System boundary and Deployment node before Boundary and Tenant. In AI
   factory, select the shapes and press Alt+I (Option+I on a Mac).
 - `superglass --help` now says in its first lines that an agent drives Superglass by the command line, the MCP
@@ -26,8 +43,8 @@
   phase to see the drawing as of it. To add phases there, press Ctrl+K (Cmd+K on a Mac) and choose Add phases to
   this drawing.
 - When a whole group is selected, Properties is titled Group of 3 shapes, and in Basic the status bar reads:
-  Group of 3 shapes. Drag to move it. Align, Space evenly and Make the same size leave a whole group as it is:
-  ungroup first to line up its shapes.
+  Group of 3 shapes. Drag to move it. Drag a corner to resize it. Align, Space evenly and Make the same size
+  leave a whole group as it is: ungroup first to line up its shapes.
 - Layout keeps a shape straight above or below the shape it connects to on the next layer when it has that
   place to itself. Shapes that share a place stand side by side and move aside together.
 - Raise a layer in the 3D view to look under it: with a layer active, Alt+Shift+] (Option+Shift+] on a Mac)

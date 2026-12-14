@@ -7,6 +7,8 @@ import type { WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getRoutes } from '../../../geometry/routing'
 import { createDocument, createEdge, createLayer, createNode } from '../../../model/defaults'
+import { thereIn } from '../../../model/phases'
+import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixtureTurned } from '../../../model/phasesFixture'
 import type { ArchDocument } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
@@ -366,5 +368,38 @@ describe('the connection dots while a name is being typed on the stage', () => {
     useUI.setState({ editing: { type: 'node', id: 'a' }, selection: { nodeIds: ['a'], edgeIds: [] } })
     open(200, '')
     expect(drawn()).toBe(4)
+  })
+})
+
+/*
+ * "Review", a reviewer of "Today", is a database of 120 x 120 from "Pilot" on: its dots stand 14 px outside the
+ * body that the stage draws.
+ */
+describe('the connection dots of a shape that is another shape from a later phase on', () => {
+  afterEach(() => useUI.getState().holdPhase(null))
+
+  it('stand outside the body that is drawn: by the shape of the file, and by the other shape while its phase is shown', () => {
+    const doc = phasesFixtureTurned()
+    const review = doc.nodes[FIXTURE_TURNED.shape]
+    useDoc.getState().setDocument(doc)
+    useUI.setState({ activeLayerId: review.layerId })
+    useVisuals.setState({ dotHostId: review.id, hotDot: null, onWork: false })
+    act(() => {
+      store = root.render(<ConnectionDots />)
+    })
+    bridge.store = store
+    frame()
+    frame()
+    /** Who takes a press 14 px north of the north side of a body of that depth. */
+    const northOf = (depth: number) => taker(review.position.x, review.position.z - depth / 2 - 14)
+    expect(northOf(review.size.depth)).toBe(`${review.id}:n`)
+    expect(northOf(120)).toBeNull()
+
+    const { shapes, gone } = thereIn(doc, FIXTURE_PHASES.pilot, null)
+    act(() => useUI.getState().holdPhase({ phase: FIXTURE_PHASES.pilot, shapes, gone }))
+    frame()
+    frame()
+    expect(northOf(120)).toBe(`${review.id}:n`)
+    expect(northOf(review.size.depth)).toBeNull()
   })
 })

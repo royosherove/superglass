@@ -43,7 +43,9 @@ import type {
   StationId,
   WhatIf,
 } from '../model/types'
-import { quotedWhole, saidBare, textSaid } from './labelSaid'
+import { idSaid } from '../factory/advice/askedCall'
+import { MOST_IDS_SHOWN, showSome } from './fields'
+import { quoted as quotedCut, quotedWhole, saidBare, textSaid } from './labelSaid'
 import { logicNoted } from './loopSaid'
 import { SHOWS_ADDS, STARTS_AGAIN_FOR_AGENT } from './stepWords'
 import { workToFollow } from './view'
@@ -649,19 +651,47 @@ function expectationLine(check: ScenarioCheck, graph: FactoryGraph): string {
   return `${said} (${oneLine(sayExpectation(measured, graph))})`
 }
 
+/** A shape that a step brings onto the stage, by its id alone: the outline names every shape on a line of its own. */
+function broughtId(doc: ArchDocument, ref: NodeRef): string {
+  return `${idSaid(ref.node)}${contentOf(doc, ref.diagram)?.nodes[ref.node] ? '' : ' (not in the diagram)'}${ref.diagram ? ` in ${idSaid(ref.diagram)}` : ''}`
+}
+
+/**
+ * What a step holds beside its line, each part by the name of its field as an operation takes it: the shapes it
+ * brings onto the stage, the beginning of its notes and its camera in words. Empty for a step that has none.
+ * The whole of each stays in the document.
+ */
+function besideStep(doc: ArchDocument, step: ScenarioStep): string {
+  // A document made in memory may hold anything here: what is no list, no reference to a shape or no text is not said.
+  const shows = Array.isArray(step.shows) ? step.shows.filter((ref) => typeof ref?.node === 'string') : []
+  const notes = typeof step.notes === 'string' ? step.notes.trim() : ''
+  const shot = step.shot === 'whole' ? 'whole' : step.shot && typeof step.shot === 'object' ? 'a camera of its own' : ''
+  return [
+    shows.length > 0 ? `shows: ${showSome(shows, (ref) => broughtId(doc, ref), MOST_IDS_SHOWN)}` : '',
+    notes ? `notes: ${quotedCut(notes)}` : '',
+    shot ? `shot: ${shot}` : '',
+  ]
+    .filter(Boolean)
+    .join('; ')
+}
+
 /**
  * The steps of a scenario, numbered, one line each: the hop and the caption. A step with a hop and no caption
- * is no stop of its own (4.6): it is told with the step before it, and stands indented under it.
+ * is no stop of its own (4.6): it is told with the step before it, and stands indented under it. Under a step
+ * that brings shapes, has notes or a camera, one line more says them (`besideStep`): further in than the line
+ * of its step and begun with the name of a field, so that nothing reads it as a step.
  */
 function stepLines(doc: ArchDocument, scenario: Scenario): string[] {
   const steps = scenario.steps ?? []
-  return steps.map((step, index) => {
+  return steps.flatMap((step, index) => {
     const hops = (step.hops ?? []).map((hop) => `${edgeName(doc, hop, hop.back === true)}${hop.label ? ` as ${quoted(hop.label)}` : ''}`)
     const moves = hops.length > 0 ? hops.join(' and ') : `caption${step.at ? ` at ${nodeName(doc, step.at)}` : ''}`
     const again = step.startsAgain ? `the work starts again at ${leftBy(doc, step) ?? 'a connector that is not in the diagram'}; ` : ''
     const caption = saidBare(oneLine(step.say ?? ''))
     const folded = index > 0 && hops.length > 0 && caption === ''
-    return `${folded ? '   ' : ''}${index + 1}. ${step.title ? `[${saidBare(step.title)}] ` : ''}${again}${moves}${caption ? `: ${caption}` : ''}`
+    const indent = folded ? '   ' : ''
+    const beside = besideStep(doc, step)
+    return [`${indent}${index + 1}. ${step.title ? `[${saidBare(step.title)}] ` : ''}${again}${moves}${caption ? `: ${caption}` : ''}`, ...(beside ? [`${indent}    ${beside}`] : [])]
   })
 }
 

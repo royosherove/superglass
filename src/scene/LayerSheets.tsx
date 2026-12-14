@@ -18,10 +18,10 @@ import { followFloors } from './stage/sheets/floorSelection'
 import { GridPlane } from './stage/sheets/GridPlane'
 import { followCut } from './stage/sheets/layerCut'
 import { LayerSheet } from './stage/sheets/LayerSheet'
+import { nameColumns } from './stage/sheets/namePlate'
 import { followActiveLayer, onLayerInHand } from './stage/sheets/pulse'
 import { layerSheet } from './stage/sheets/sheetBox'
 import { endStepBack, isSteppingBack, keepStepBackFor, startStepBack } from './stage/sheets/stepBack'
-import { TAB } from './stage/sheets/tabSlide'
 import { stageView } from './stage/viewState'
 
 /**
@@ -36,7 +36,7 @@ const SHEETS_FRAME_PRIORITY = -0.25
 const sheetOf = (layer: Layer) => ({ layerId: layer.id, name: layer.name, tint: layer.color, solid: layer.solid ?? 0, outlineOnly: layer.outlineOnly === true })
 
 /** A sheet that has left has no name tab, and so no width to report. */
-const noTab = { tabOffset: 0, tabRun: 0, onTabWidth: () => {} }
+const noTab = { tabColumn: null, onTabWidth: () => {} }
 
 /**
  * The layers as you see them in space: in the 3D view every visible layer is a faint tinted sheet with a border and
@@ -167,15 +167,11 @@ export function LayerSheets() {
   const visibleElevations = elevations.filter((_, i) => layers[i].visible)
   const floor = Math.min(activeElevation, ...visibleElevations)
 
-  // Sheets on the same plane would stack their tabs on top of each other: line them up along the edge instead.
-  const tabEnd = new Map<number, number>()
-  // How long each of those queues is: a queue slides along its edge as one (stage/sheets/tabSlide.ts).
-  const tabRun = new Map<number, number>()
-  layers.forEach((layer, index) => {
-    if (!hasTab(layer)) return
-    const before = tabRun.get(elevations[index])
-    tabRun.set(elevations[index], (before === undefined ? 0 : before + TAB.gap) + (tabWidths[layer.id] ?? 0))
-  })
+  // Sheets on the same plane would hang their tabs on top of each other: those stand as a column at one corner
+  // instead (stage/sheets/namePlate.ts).
+  const tabbed = layers.flatMap((layer, index) => (hasTab(layer) ? [{ index, rect: rects[index], y: elevations[index], width: tabWidths[layer.id] ?? 0 }] : []))
+  const laid = nameColumns(tabbed)
+  const tabColumns = new Map(tabbed.map(({ index }, place) => [index, laid[place]]))
 
   return (
     <group name="layer-sheets">
@@ -183,8 +179,6 @@ export function LayerSheets() {
         layers.map((layer, index) => {
           if (!hasTab(layer)) return null
           const elevation = elevations[index]
-          const tabOffset = tabEnd.get(elevation) ?? 0
-          tabEnd.set(elevation, tabOffset + (tabWidths[layer.id] ?? 0) + TAB.gap)
           return (
             <LayerSheet
               key={layer.id}
@@ -199,8 +193,7 @@ export function LayerSheets() {
               bare={!showSheets}
               shadows={showShadows}
               index={index}
-              tabOffset={tabOffset}
-              tabRun={tabRun.get(elevation) ?? 0}
+              tabColumn={tabColumns.get(index) ?? null}
               onTabWidth={reporterFor(layer.id)}
             />
           )

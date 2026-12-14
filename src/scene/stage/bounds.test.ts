@@ -101,11 +101,12 @@ describe('each layer sheet around its own shapes: a wide ground under a narrow u
     const west = (volume: ReturnType<typeof clipVolume>) => Math.min(...volume.corners.map((corner) => corner.x))
     const own = clipVolume(doc)
     expect(clipVolume(doc)).toBe(own)
-    expect(west(own)).toBe(-160)
+    // As far past the west edge of the stack as a tab reaches.
+    expect(west(own)).toBe(-160 - TAB_REACH)
     fitSheetsToOwnShapes(false)
-    expect(west(clipVolume(doc))).toBe(-140)
+    expect(west(clipVolume(doc))).toBe(-140 - TAB_REACH)
     fitSheetsToOwnShapes(true)
-    expect(west(clipVolume(doc))).toBe(-160)
+    expect(west(clipVolume(doc))).toBe(-160 - TAB_REACH)
   })
 
   it('while diving, empty space under the pointer is a sheet only where that sheet lies: beside the narrow sheet the ray goes on to the wide one under it', () => {
@@ -131,7 +132,7 @@ describe('what to frame', () => {
   it('3D: the sheets and their name tabs are part of the picture', () => {
     const doc = twoLayers()
     const rect = sheetRect(doc)
-    // the tabs hang from the edges nearest the camera: the south ones as a diagram opens
+    // the reach of the tabs is past the edges nearest the camera: the south ones as a diagram opens
     const box = fitBox(doc, undefined, true)
     expect(box.min.x).toBe(rect.minX)
     expect(box.max.x).toBe(rect.maxX)

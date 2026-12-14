@@ -7,8 +7,9 @@ import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
  * was selected is joined to the new one by itself (the list has a way to leave the connector out).
  * These steps at 1280 x 720 with real keys and a real pointer, in the classic UI and in the simple one
  * (switched on by a press on the status bar's switch): "Product" pressed, the list's key, "database", Return.
- * And the same road in Basic, where the list offers outlines: "cylinder". What the list says is read from the
- * page; what landed, from the app's drawing.
+ * And the same road in Basic, where the list offers outlines: "cylinder". And to a shape that is already on the
+ * drawing: "developer", Down to its row, Option+Return. What the list says is read from the page; what landed,
+ * from the app's drawing.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -111,6 +112,13 @@ async function listFor(page: Page, word: string): Promise<void> {
 
 const lit = (page: Page) => page.locator(LIT).getAttribute('data-command')
 
+/** Down the list until the lit row is the row of the shape of the drawing that has this name. */
+async function downToDrawn(page: Page, name: string): Promise<void> {
+  const onIt = async (): Promise<boolean> => (await page.locator(LIT).getAttribute('data-item')) !== null && (await page.locator(`${LIT} .palette__title`).innerText()) === name
+  for (let presses = 0; presses < 20 && !(await onIt()); presses++) await page.keyboard.press('ArrowDown')
+  expect(await onIt()).toBe(true)
+}
+
 /** Where the field's band ends and where the rows begin, on the page. */
 async function fieldAndRows(page: Page): Promise<{ fieldEnds: number; rowsBegin: number }> {
   const search = (await page.locator(SEARCH).boundingBox())!
@@ -211,6 +219,41 @@ for (const shell of ['classic', 'simple'] as const) {
       await expect
         .poll(() => drawn(page))
         .toEqual({ ...before, shapes: before.shapes + 1, connectors: before.connectors + 1, selected: ['Database'], nameOpenOn: 'Database', fromProduct: [...before.fromProduct, 'Database'].sort() })
+    })
+
+    test('Option+Return on the row of a shape that is already on the drawing connects Product to it: the line says so while the row is lit, one connector more leads from Product to Developer, Product is still selected and the list is closed; one Undo takes the connector; Return on the same row goes to Developer and draws nothing', async ({ page }) => {
+      await open(page, shell)
+      const before = await productPressed(page)
+      expect(before.fromProduct).toEqual(['Chat message'])
+
+      // A shape that Product leads to already: the line is there and says nothing.
+      await listFor(page, 'chat')
+      await downToDrawn(page, 'Chat message')
+      await expect(page.locator(LINE)).toHaveCount(1)
+      await expect(page.locator(LINE)).toHaveText('')
+      const withNothingToConnect = await fieldAndRows(page)
+      await page.keyboard.press('Escape')
+      await expect(page.locator(FIELD)).toHaveCount(0)
+
+      await listFor(page, 'developer')
+      await downToDrawn(page, 'Developer')
+      await expect(page.locator(`${LINE} kbd.k-kbd`)).toBeVisible()
+      await expect(page.locator(`${LINE} kbd.k-kbd__key`)).toHaveCount(2)
+      await expect(page.locator(SAYS)).toHaveText('connects Product to Developer')
+      await expect(page.locator(BUTTON)).toHaveCount(0)
+      expect(await fieldAndRows(page)).toEqual(withNothingToConnect)
+
+      await page.keyboard.press('Alt+Enter')
+      await expect(page.locator(FIELD)).toHaveCount(0)
+      await expect.poll(() => drawn(page)).toEqual({ ...before, connectors: before.connectors + 1, fromProduct: ['Chat message', 'Developer'] })
+      await page.keyboard.press('ControlOrMeta+z')
+      await expect.poll(() => drawn(page)).toEqual(before)
+
+      await listFor(page, 'developer')
+      await downToDrawn(page, 'Developer')
+      await page.keyboard.press('Enter')
+      await expect(page.locator(FIELD)).toHaveCount(0)
+      await expect.poll(() => drawn(page)).toEqual({ ...before, selected: ['Developer'] })
     })
   })
 }

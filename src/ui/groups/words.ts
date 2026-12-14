@@ -9,7 +9,7 @@ export const GROUP_TITLE = 'Group'
 export const UNGROUP_TITLE = 'Ungroup'
 
 /** The second, quieter line of each row, where a row has one. */
-export const GROUP_HINT = 'They move as one'
+export const GROUP_HINT = 'They move and resize as one'
 export const UNGROUP_HINT = 'They are separate shapes again'
 
 /** Why the selected shapes cannot be made a group, as the model says it. */
@@ -29,17 +29,26 @@ export const NO_GROUP_SELECTED = 'Select a group first'
 export const groupTitle = (shapes: number): string => `Group of ${shapes} shapes`
 
 /**
- * The status line while a whole group is selected. `hidden`: how many shapes of the group are kept off the stage
- * and so are not selected with the others.
+ * The status line while a whole group is selected: one frame stands round it. `hidden`: how many shapes of the
+ * group are kept off the stage and so are not selected with the others.
  */
 export function wholeGroupSays(shapes: number, hidden: number): string {
-  const whole = `${groupTitle(shapes)}. Drag to move it.`
+  const whole = `${groupTitle(shapes)}. Drag to move it. Drag a corner to resize it.`
   if (hidden === 0) return whole
   return `${whole} ${hidden === 1 ? '1 shape of this group is' : `${hidden} shapes of this group are`} hidden.`
 }
 
-/** The status line while one shape of a group is selected alone, with the count of all shapes of its group. */
-export const oneOfGroupSays = (shapes: number): string => `One shape of a group of ${shapes}.`
+/**
+ * The status line while one shape of a group is selected alone, with the count of all shapes of its group, and
+ * how the whole group is selected again.
+ */
+export const oneOfGroupSays = (shapes: number): string => `One shape of a group of ${shapes}. To select the whole group, click an empty place, then one of its shapes.`
+
+/** The status line while a corner of the frame of a group is dragged. `alt`: the word of that key on this keyboard. */
+export const cornerHeldSays = (shapes: number, alt: string): string => `${groupTitle(shapes)}. Hold ${alt} to resize it from the centre. Esc cancels.`
+
+/** The status line while a corner is held where the first shape of the group has reached its least size. */
+export const GROUP_AT_LEAST = 'This group cannot get smaller.'
 
 /** What a greyed Align, Space evenly or Make the same size says while a whole group is selected. */
 export const UNGROUP_TO_LINE_UP = 'Ungroup first to line up the shapes of a group'

@@ -1,0 +1,214 @@
+import { describe, expect, it } from 'vitest'
+import { createDocument, createEdge, createNode } from '../model/defaults'
+import { zoneOfNode } from '../model/factory'
+import type { ArchDocument, ID } from '../model/types'
+import { liesOn, noRoom, placeShapes, zoneFinder } from './layoutShapes'
+import type { ShapesAsked } from './layoutShapes'
+import { placesOf, yard } from './testing/yard'
+
+/** Every shape that is not locked can move, as at the operation. */
+function asked(doc: ArchDocument, shapes: readonly ID[], more: Partial<ShapesAsked> = {}): ShapesAsked {
+  const movable = new Set(Object.values(doc.nodes).filter((node) => !node.locked).map((node) => node.id))
+  return { shapes, movable, grid: doc.settings.gridSize, ...more }
+}
+
+function frozen<T>(value: T): T {
+  if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
+    Object.freeze(value)
+    for (const inner of Object.values(value)) frozen(inner)
+  }
+  return value
+}
+
+describe('some shapes arranged among themselves (placeShapes)', () => {
+  // The places a person's "Arrange the shapes" gave this selection before the placing stood here.
+  const RIGHT = { a: '-240, 120', b: '40, 120', c: '320, 120' }
+  const DOWN = { a: '460, -140', b: '460, 60', c: '460, 260' }
+
+  it('a, b and c stand in a row along their connectors, or in a column top to bottom, where a selection of a person stood', () => {
+    const doc = yard()
+    expect(placesOf(placeShapes(doc, asked(doc, ['a', 'b', 'c'])).nodes)).toEqual(RIGHT)
+    expect(placesOf(placeShapes(doc, asked(doc, ['a', 'b', 'c'], { direction: 'right' })).nodes)).toEqual(RIGHT)
+    expect(placesOf(placeShapes(doc, asked(doc, ['a', 'b', 'c'], { direction: 'down' })).nodes)).toEqual(DOWN)
+  })
+
+  it('the same shapes in another order, or named twice, stand in the same places', () => {
+    const doc = yard()
+    expect(placesOf(placeShapes(doc, asked(doc, ['c', 'b', 'a'])).nodes)).toEqual(RIGHT)
+    expect(placesOf(placeShapes(doc, asked(doc, ['a', 'b', 'a', 'c', 'c'], { direction: 'down' })).nodes)).toEqual(DOWN)
+  })
+
+  it('only the place of a shape is new: its size, its turn, its layer and its look are as they were', () => {
+    const doc = yard()
+    doc.nodes.b.rotation = 90
+    const { nodes } = placeShapes(doc, asked(doc, ['a', 'b', 'c']))
+    for (const node of Object.values(nodes)) expect({ ...node, position: null }).toEqual({ ...doc.nodes[node.id], position: null })
+  })
+
+  it('reads the diagram and never writes it', () => {
+    const doc = frozen(yard())
+    expect(placesOf(placeShapes(doc, asked(doc, ['a', 'b', 'c'])).nodes)).toEqual(RIGHT)
+  })
+
+  it('a zone and a name of no shape among the asked are passed over; a shape that cannot move stays and is counted', () => {
+    const doc = yard()
+    const placed = placeShapes(doc, asked(doc, ['a', 'zone', 'b', 'lock', 'nobody', 'c']))
+    expect(placesOf(placed.nodes)).toEqual(RIGHT)
+    expect(placed.stayed).toBe(1)
+  })
+
+  it('fewer than two shapes that can move: nothing is placed', () => {
+    const doc = yard()
+    expect(placeShapes(doc, asked(doc, ['a', 'lock']))).toEqual({ nodes: {}, stayed: 1 })
+    expect(placeShapes(doc, asked(doc, ['a']))).toEqual({ nodes: {}, stayed: 0 })
+    expect(placeShapes(doc, asked(doc, []))).toEqual({ nodes: {}, stayed: 0 })
+  })
+
+  it('the block is set down clear of every shape that stays, of another layer too: across the flow, by the fewest grid steps', () => {
+    const doc = yard()
+    const beside = placeShapes(doc, asked(doc, ['a', 'b', 'c'])).nodes
+    expect(liesOn(Object.values(beside), [doc.nodes.lock])).toEqual([])
+    // One grid step less and b would lie on the locked shape.
+    const nearer = Object.values(beside).map((node) => ({ ...node, position: { x: node.position.x, z: node.position.z - doc.settings.gridSize } }))
+    expect(liesOn(nearer, [doc.nodes.lock])).toEqual([doc.nodes.lock])
+    // Without the locked shape, u1 of the upper layer stands in the way two steps earlier.
+    delete doc.nodes.lock
+    expect(placesOf(placeShapes(doc, asked(doc, ['a', 'b', 'c'])).nodes)).toEqual({ a: '-240, 80', b: '40, 80', c: '320, 80' })
+  })
+
+  it('a shape of a hidden layer does not stand in the way: the block stands round the middle of where its shapes stood', () => {
+    const doc = yard()
+    delete doc.nodes.lock
+    doc.layers[1].visible = false
+    expect(placesOf(placeShapes(doc, asked(doc, ['a', 'b', 'c'])).nodes)).toEqual({ a: '-240, 60', b: '40, 60', c: '320, 60' })
+  })
+
+  it('shapes of a zone stay in their zone, and the zone is not moved', () => {
+    const doc = yard()
+    for (const direction of ['right', 'down'] as const) {
+      const { nodes, noRoom: none } = placeShapes(doc, asked(doc, ['z1', 'z2'], { direction }))
+      expect(none).toBeUndefined()
+      expect(Object.keys(nodes).sort()).toEqual(['z1', 'z2'])
+      for (const node of Object.values(nodes)) expect(zoneOfNode(doc, node)?.id).toBe('zone')
+    }
+  })
+
+  it('shapes of two zones, or of a zone and of none, have no place as one block: the answer says that they stand apart', () => {
+    const doc = yard()
+    expect(placeShapes(doc, asked(doc, ['a', 'z1']))).toEqual({ nodes: {}, stayed: 0, noRoom: { shapes: 2, apart: true } })
+  })
+
+  it('a zone too small for its shapes arranged: no room, after every step of the search', () => {
+    const doc = createDocument('Zone')
+    const layerId = doc.layers[0].id
+    doc.nodes.zone = createNode({ id: 'zone', layerId, kind: 'zone', x: 0, z: 0, label: 'Zone', size: { width: 520, depth: 140 } })
+    doc.nodes.a = createNode({ id: 'a', layerId, x: -120, z: 0, label: 'a' })
+    doc.nodes.b = createNode({ id: 'b', layerId, x: 120, z: 0, label: 'b' })
+    doc.edges.ab = createEdge({ id: 'ab', source: 'a', target: 'b' })
+    expect(placeShapes(doc, asked(doc, ['a', 'b'], { direction: 'down' }))).toEqual({ nodes: {}, stayed: 0, noRoom: { shapes: 2, apart: false } })
+    const right = placeShapes(doc, asked(doc, ['a', 'b']))
+    expect(right.noRoom).toBeUndefined()
+    for (const node of Object.values(right.nodes)) expect(zoneOfNode(doc, node)?.id).toBe('zone')
+  })
+
+  it('shapes of two layers are arranged, each layer in its band', () => {
+    const doc = yard()
+    expect(placesOf(placeShapes(doc, asked(doc, ['a', 'u1', 'u2', 'b'])).nodes)).toEqual({ a: '-100, 320', u1: '-100, 120', u2: '180, 120', b: '180, 320' })
+  })
+
+  it('the gaps are those of the layout, or the ones handed in', () => {
+    const doc = yard()
+    delete doc.nodes.lock
+    expect(placesOf(placeShapes(doc, asked(doc, ['a', 'b', 'c'], { rankGap: 300 })).nodes)).toEqual({ a: '-420, 80', b: '40, 80', c: '500, 80' })
+    const column = placeShapes(doc, asked(doc, ['a', 'b', 'c'], { direction: 'down', nodeGap: 200, rankGap: 40 })).nodes
+    expect(column.b.position.z - column.a.position.z).toBe(120)
+  })
+
+  it('hands the count of what is left to fix to the layout, which asks it of both arrangements of shapes tied to partners on another layer', () => {
+    const doc = yard()
+    doc.edges.au = createEdge({ id: 'au', source: 'u1', target: 'a' })
+    doc.edges.bu = createEdge({ id: 'bu', source: 'u2', target: 'b' })
+    const counted: number[] = []
+    placeShapes(doc, asked(doc, ['a', 'b', 'u1', 'u2']), (arranged, moved) => {
+      expect(Object.keys(arranged.nodes).sort()).toEqual(['a', 'b', 'u1', 'u2'])
+      return counted.push(moved.length)
+    })
+    expect(counted).toHaveLength(2)
+  })
+})
+
+describe('which shapes a placed shape lies on (liesOn)', () => {
+  const at = (id: ID, x: number, z: number, size?: { width: number; depth: number }) => createNode({ id, layerId: 'l', x, z, label: id, ...(size ? { size } : {}) })
+
+  it('a shape far larger than its neighbours lies on those under it, on both sides of zero, and on none beside it', () => {
+    const large = at('large', 0, 0, { width: 5000, depth: 5000 })
+    const under = [at('one', 2000, 2000), at('two', -2400, 0), at('three', 0, -2440)]
+    const beside = [at('four', 2600, 0), at('five', 0, 2560), at('six', -9000, -9000)]
+    expect(liesOn([large], [...under, ...beside])).toEqual(under)
+    expect(liesOn(under, [large, ...beside])).toEqual([large])
+  })
+
+  it('shapes that touch along an edge do not lie on each other', () => {
+    expect(liesOn([at('a', 0, 0)], [at('b', 160, 0), at('c', 0, 80), at('d', 150, 70)]).map((node) => node.id)).toEqual(['d'])
+  })
+})
+
+describe('which zone a shape stands in, asked many times (zoneFinder)', () => {
+  it('names the zone that zoneOfNode names for every shape and zone of a drawing: zones of every width, turned, one in another, two of one area in one place, on two layers, and shapes on their edges', () => {
+    const doc = yard()
+    // The same numbers in every run.
+    let seed = 20_261_214
+    const next = (): number => {
+      seed = (Math.imul(seed, 1_103_515_245) + 12_345) | 0
+      return (seed >>> 8) / 2 ** 24
+    }
+    const pick = <T>(of: readonly T[]): T => of[Math.floor(next() * of.length)]
+    const somewhere = (): number => Math.round((next() - 0.5) * 20_000)
+    for (let at = 0; at < 240; at++) {
+      const size = { width: pick([40, 200, 399, 400, 401, 800, 1_600, 3_200, 6_400]), depth: pick([40, 200, 400, 800, 3_200]) }
+      const zone = createNode({ id: `zn${at}`, layerId: pick(['ground', 'upper']), kind: 'zone', x: somewhere(), z: somewhere(), label: `Zone ${at}`, size })
+      zone.rotation = pick([0, 0, 0, 30, 45, 90, 200])
+      doc.nodes[zone.id] = zone
+      // Every sixth zone has a twin of its area in its place, and a shape on its edge and on its corner.
+      if (at % 6 !== 0) continue
+      doc.nodes[`twin${at}`] = { ...structuredClone(zone), id: `twin${at}` }
+      doc.nodes[`edge${at}`] = createNode({ id: `edge${at}`, layerId: zone.layerId, x: zone.position.x + size.width / 2, z: zone.position.z, label: 'Edge' })
+      doc.nodes[`corner${at}`] = createNode({ id: `corner${at}`, layerId: zone.layerId, x: zone.position.x - size.width / 2, z: zone.position.z - size.depth / 2, label: 'Corner' })
+    }
+    doc.nodes.strip = createNode({ id: 'strip', layerId: 'upper', kind: 'zone', x: 0, z: 5_000, label: 'Strip', size: { width: 40_000, depth: 3_000 } })
+    for (let at = 0; at < 1_200; at++) doc.nodes[`sh${at}`] = createNode({ id: `sh${at}`, layerId: pick(['ground', 'upper']), x: somewhere(), z: somewhere(), label: `Shape ${at}` })
+    const find = zoneFinder(doc)
+    const found = new Map<ID | null, number>()
+    for (const node of Object.values(doc.nodes)) {
+      const zone = find(node)
+      expect(zone?.id ?? null, node.id).toBe(zoneOfNode(doc, node)?.id ?? null)
+      found.set(zone?.id ?? null, (found.get(zone?.id ?? null) ?? 0) + 1)
+    }
+    // Hundreds stand in no zone, and the rest in a hundred zones and more.
+    expect(found.get(null)).toBeGreaterThan(200)
+    expect(found.size).toBeGreaterThan(100)
+  })
+
+  it('a zone without a width, a depth or a place of its own holds no shape, and a shape without a place stands in no zone', () => {
+    const doc = yard()
+    const zone = (id: ID, size: { width: number; depth: number }, x = 0): void => {
+      doc.nodes[id] = createNode({ id, layerId: 'ground', kind: 'zone', x, z: 0, label: id, size })
+    }
+    zone('endless', { width: Infinity, depth: 400 })
+    zone('none', { width: NaN, depth: 400 })
+    zone('nowhere', { width: 400, depth: 400 }, NaN)
+    zone('inside out', { width: -400, depth: 400 })
+    doc.nodes.lost = createNode({ id: 'lost', layerId: 'ground', x: NaN, z: 0, label: 'Lost' })
+    const find = zoneFinder(doc)
+    for (const node of Object.values(doc.nodes)) expect(find(node)?.id ?? null, node.id).toBe(zoneOfNode(doc, node)?.id ?? null)
+    expect(find(doc.nodes.a)).toBeNull()
+    expect(find(doc.nodes.z1)?.id).toBe('zone')
+  })
+})
+
+describe('the sentence of no room (noRoom)', () => {
+  it('says how many shapes, and what to do', () => {
+    expect(noRoom(3)).toBe('There is no room here to arrange these 3 shapes. Move them clear of the rest, or make their zone larger, first.')
+    expect(noRoom(3, true)).toBe('These 3 shapes are not all in one zone, and an arrangement moves no shape out of its zone. Arrange those of one zone at a time.')
+  })
+})

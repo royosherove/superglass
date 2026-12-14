@@ -1,9 +1,12 @@
-import { isAlready } from './become'
+import { officialArtVersion, shapeThemesVersion } from '../art/registry'
+import { become, isAlready } from './become'
 import { conceptById, KINDS } from './defaults'
+import type { ConceptSpec } from './defaults'
 import { adoptChanges, everyContent, withoutRefs } from './factory'
 import { newId } from './ids'
 import { insideCurlyMarks } from './line'
 import { nameKey } from './shapeFilter'
+import { shapeThemeOf } from './themes'
 import type { ArchDocument, DiagramFrame, EdgeItem, ID, KindChoice, LaterShape, NodeItem, Phase, ScenarioChange, ShapeKind, SubDiagram } from './types'
 import { cleanText, LIMITS } from './validate'
 
@@ -16,6 +19,9 @@ import { cleanText, LIMITS } from './validate'
  * ONE rule says what is there as of a phase, in three readings of it: `thereAsOf` for one item's own two fields,
  * `thereIn` for a diagram (it holds the clauses that need the document) and `docAsOf` for the whole document.
  * Nothing else answers that question. The engine knows no phase: a run as of a phase is the engine on `docAsOf`.
+ *
+ * A shape may say that it is another shape from a later phase on (`later`). What it is as of a phase is
+ * `shapeAsOf`'s to say, and `docAsOf` hands every shape on as that; who is there does not depend on it.
  *
  * A phase is the plan; the marks built, planned and someone else's say what is true in the world today. Nothing
  * here sets one from the other.
@@ -125,11 +131,97 @@ export function thereIn(doc: ArchDocument, phaseId: ID, diagramId: ID | null): T
   return content ? { shapes: Object.keys(content.nodes), connectors: Object.keys(content.edges), gone: [] } : nothingThere()
 }
 
-/** `items` without those that are not among `ids`; each a copy of its own when a change may be written into it. */
-function kept<Item extends { id: ID }>(items: Record<ID, Item>, ids: readonly ID[], copied: boolean): Record<ID, Item> {
+/** `items` without those that are not among `ids`, each as `as` hands it on; each a copy of its own when a change may be written into it. */
+function kept<Item extends { id: ID }>(items: Record<ID, Item>, ids: readonly ID[], copied: boolean, as: (item: Item) => Item = (item) => item): Record<ID, Item> {
   const out: Record<ID, Item> = {}
-  for (const id of ids) out[id] = copied ? { ...items[id] } : items[id]
+  for (const id of ids) out[id] = copied ? { ...as(items[id]) } : as(items[id])
   return out
+}
+
+/* ------------------------------------------------------- a shape as of a phase */
+
+/** What memory holds as a change of shape, read: a phase by a text, and one of a ready-made shape and an outline that a shape can be from a later phase on. Undefined for anything else. */
+function laterHeld(held: unknown): LaterShape | undefined {
+  if (typeof held !== 'object' || held === null) return undefined
+  const { from, concept, kind } = held as Record<string, unknown>
+  if (typeof from !== 'string' || (concept === undefined) === (kind === undefined)) return undefined
+  const change: LaterShape | undefined = typeof concept === 'string' ? { from, concept } : typeof kind === 'string' ? { from, kind: kind as ShapeKind } : undefined
+  return change && canBeLater(change) ? change : undefined
+}
+
+/** What a shape changes into up to and including the phase of rank `at`, in the order of the phases. Whatever memory holds under `later`: what is no change is passed over. */
+function changesUpTo(shape: NodeItem, at: number, ranks: ReadonlyMap<ID, number>): KindChoice[] {
+  const later: unknown = shape.later
+  if (!Array.isArray(later)) return []
+  const held: Array<[rank: number, choice: KindChoice]> = []
+  for (const entry of later) {
+    const change = laterHeld(entry)
+    const rank = change === undefined ? undefined : ranks.get(change.from)
+    if (change !== undefined && rank !== undefined && rank > 0 && rank <= at) held.push([rank, change])
+  }
+  return held.sort(([a], [b]) => a - b).map(([, choice]) => choice)
+}
+
+/**
+ * `shape` with these changes laid in order, each from the one before, by the rule every door has (`become`).
+ * The shape handed is never written: each change is laid on a copy, and one that lays nothing or cannot be laid
+ * leaves the shape as it was just before.
+ */
+function laid(theme: string, shape: NodeItem, choices: readonly KindChoice[]): NodeItem {
+  let now = shape
+  for (const choice of choices) {
+    const next: NodeItem = { ...now, size: { ...now.size }, style: { ...now.style } }
+    try {
+      if (become(theme, next, choice)) now = next
+    } catch {
+      // Whatever memory holds, the answer is a whole shape: this change is passed over.
+    }
+  }
+  return now
+}
+
+/** An answer of `laterAsOf` and what it was worked out from: the pictures there were, and each ready-made shape as the catalogue handed it. */
+interface Remembered {
+  shape: NodeItem
+  themes: number
+  official: number
+  concepts: ReadonlyArray<ConceptSpec | undefined>
+}
+
+/** The answers by the shape they are of (they go when the document goes), each under its shape theme and the changes laid. */
+const remembered = new WeakMap<NodeItem, Map<string, Remembered>>()
+
+/**
+ * `shapeAsOf` for the phase of rank `at`, the ranks and the shape theme read once by the caller. A shape that
+ * says no `later` costs one look. An answer is given again while the pictures and the ready-made shapes are
+ * what they were: what a concept looks like is asked at that moment, and a set of pictures or a pack may come.
+ */
+function laterAsOf(theme: string, shape: NodeItem, at: number, ranks: ReadonlyMap<ID, number>): NodeItem {
+  if (shape.later === undefined || shape.kind === 'zone') return shape
+  const choices = changesUpTo(shape, at, ranks)
+  if (choices.length === 0) return shape
+  const key = [theme, ...choices.map((choice) => ('concept' in choice ? `concept ${choice.concept}` : `kind ${choice.kind}`))].join('\n')
+  const now = { themes: shapeThemesVersion(), official: officialArtVersion(), concepts: choices.map((choice) => ('concept' in choice ? conceptById(choice.concept) : undefined)) }
+  const answers = remembered.get(shape) ?? new Map<string, Remembered>()
+  const had = answers.get(key)
+  if (had && had.themes === now.themes && had.official === now.official && had.concepts.every((concept, index) => concept === now.concepts[index])) return had.shape
+  const made = laid(theme, shape, choices)
+  remembered.set(shape, answers.set(key, { shape: made, ...now }))
+  return made
+}
+
+/**
+ * A shape AS OF a phase: the shape itself, the same object, where it says no `later`, for a null, a word that
+ * is no phase, the first phase and a phase before its first change; else a copy on which every change up to and
+ * including that phase is laid in the order of the phases, each from the one before, by the rule that "Change
+ * shape" has (`become`). The copy keeps `later` and the two fields. Pure and total: it never writes the shape
+ * it is handed and never throws, whatever a file says under `later`; asked again it answers the same object.
+ */
+export function shapeAsOf(doc: ArchDocument, shape: NodeItem, phaseId: ID | null): NodeItem {
+  if (shape.later === undefined || phaseId === null) return shape
+  const ranks = ranksOf(phasesOf(doc))
+  const at = ranks.get(phaseId)
+  return at === undefined ? shape : laterAsOf(shapeThemeOf(doc), shape, at, ranks)
 }
 
 /**
@@ -137,14 +229,18 @@ function kept<Item extends { id: ID }>(items: Record<ID, Item>, ids: readonly ID
  * diagram inside, the shapes and connectors that are not there are left out; what the scenarios say of them is
  * cleaned as a deletion cleans it; then the changes of every phase up to and including this one are laid in
  * order (a later phase's change of the same property wins; a change of something that is not there is passed
- * over). It keeps `phases` and every item's two fields, so it can be asked again.
+ * over). Every shape is what it is as of the phase (`shapeAsOf`), before the changes are laid: a change that
+ * names a concept meets the shape as it is then. It keeps `phases` and every item's fields, so it can be asked again.
  *
  * A document with no phases, a null and an id that is no phase's: the document itself, the same object.
  */
 export function docAsOf(doc: ArchDocument, phaseId: ID | null): ArchDocument {
+  if (phaseId === null) return doc
   const phases = phasesOf(doc)
-  const at = phaseId === null ? undefined : ranksOf(phases).get(phaseId)
+  const ranks = ranksOf(phases)
+  const at = ranks.get(phaseId)
   if (at === undefined) return doc
+  const theme = shapeThemeOf(doc)
   const read = readAsOf(doc, at)
   const changes = phases.slice(0, at + 1).flatMap((phase) => phase.changes ?? [])
   let factory = doc.factory
@@ -157,7 +253,7 @@ export function docAsOf(doc: ArchDocument, phaseId: ID | null): ArchDocument {
     }
     if (factory && gone.nodes.size + gone.edges.size > 0) factory = withoutRefs(factory, { ...gone, diagram })
     const copied = changes.length > 0
-    return { ...content, nodes: kept(content.nodes, there.shapes, copied), edges: kept(content.edges, there.connectors, copied) }
+    return { ...content, nodes: kept(content.nodes, there.shapes, copied, (shape) => laterAsOf(theme, shape, at, ranks)), edges: kept(content.edges, there.connectors, copied) }
   }
   const out: ArchDocument = asOf(doc, doc.openDiagramId ?? null)
   if (Array.isArray(doc.trail)) out.trail = doc.trail.map((frame) => asOf(frame, frame.diagramId))
@@ -173,8 +269,9 @@ export function docAsOf(doc: ArchDocument, phaseId: ID | null): ArchDocument {
 
 /**
  * True when the drawing AS THE FILE HAS IT is the factory of no phase: something is gone from a phase (the old
- * way and the new way are both drawn) or a phase changes a number (no phase's changed numbers are in it). The
- * one reader of that: whoever shows or runs the whole drawing asks it and then says so in words.
+ * way and the new way are both drawn), a phase changes a number (no phase's changed numbers are in it) or a
+ * shape is another shape from a later phase on (it is drawn as it starts). The one reader of that: whoever shows
+ * or runs the whole drawing asks it and then says so in words.
  */
 export function isNoMoment(doc: ArchDocument): boolean {
   const phases = phasesOf(doc)
@@ -182,7 +279,8 @@ export function isNoMoment(doc: ArchDocument): boolean {
   if (phases.some((phase) => (phase.changes?.length ?? 0) > 0)) return true
   const ranks = ranksOf(phases)
   const goes = (item: Phased): boolean => Number.isFinite(goesAt(item, ranks))
-  return everyContent(doc).some((content) => Object.values(content.nodes).some(goes) || Object.values(content.edges).some(goes))
+  const goesOrChanges = (shape: NodeItem): boolean => goes(shape) || (Array.isArray(shape.later) && shape.later.length > 0)
+  return everyContent(doc).some((content) => Object.values(content.nodes).some(goesOrChanges) || Object.values(content.edges).some(goes))
 }
 
 /* ------------------------------------------------------------------- news */

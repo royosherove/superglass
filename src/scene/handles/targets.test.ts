@@ -123,6 +123,62 @@ describe('which handles to show', () => {
   })
 })
 
+describe('one whole group', () => {
+  /** `a` and `b` selected, and they are one whole group: what the question of the groups answers is handed in. */
+  const whole = (over: Partial<HandleContext> = {}) => ctx({ selection: two, wholeGroup: true, ...over })
+
+  it('gets one frame in the flat view and in the 3D view; with the gizmo on in 3D the gizmo and the handle of the heights of several stand too', () => {
+    const doc = sample()
+    expect(resolveHandleTargets(doc, whole())).toEqual({ kind: 'group', nodeIds: ['a', 'b'], several: false })
+    expect(resolveHandleTargets(doc, whole({ gizmo: false }))).toEqual({ kind: 'group', nodeIds: ['a', 'b'], several: false })
+    expect(resolveHandleTargets(doc, whole({ viewMode: '3d' }))).toEqual({ kind: 'group', nodeIds: ['a', 'b'], several: true })
+    expect(resolveHandleTargets(doc, whole({ viewMode: '3d', gizmo: false }))).toEqual({ kind: 'group', nodeIds: ['a', 'b'], several: false })
+  })
+
+  it('gets it with connectors selected beside its shapes too', () => {
+    expect(resolveHandleTargets(sample(), whole({ selection: { nodeIds: ['a', 'b'], edgeIds: ['ab'] } }))).toEqual({ kind: 'group', nodeIds: ['a', 'b'], several: false })
+  })
+
+  it('several shapes that are not one whole group get what they always got', () => {
+    const doc = sample()
+    for (const wholeGroup of [false, undefined]) {
+      expect(resolveHandleTargets(doc, ctx({ selection: two, wholeGroup }))).toEqual({ kind: 'none' })
+      expect(resolveHandleTargets(doc, ctx({ selection: two, wholeGroup, viewMode: '3d' }))).toEqual({ kind: 'several', nodeIds: ['a', 'b'] })
+      expect(resolveHandleTargets(doc, ctx({ selection: two, wholeGroup, viewMode: '3d', gizmo: false }))).toEqual({ kind: 'none' })
+    }
+  })
+
+  it('one shape gets the handles of one shape', () => {
+    expect(resolveHandleTargets(sample(), ctx({ selection: one }))).toEqual({ kind: 'node', nodeId: 'a', vertical: false, gizmo: false })
+  })
+
+  it('the frame takes the selected shapes that can be changed: not a locked one, not one that is kept off the stage, and none on a layer that does not react', () => {
+    const doc = sample()
+    doc.nodes.b.locked = true
+    expect(resolveHandleTargets(doc, whole())).toEqual({ kind: 'group', nodeIds: ['a'], several: false })
+    doc.nodes.a.locked = true
+    expect(resolveHandleTargets(doc, whole())).toEqual({ kind: 'none' })
+    expect(resolveHandleTargets(doc, whole({ viewMode: '3d' }))).toEqual({ kind: 'none' })
+
+    expect(resolveHandleTargets(sample(), whole({ shown: (id) => id !== 'b' }))).toEqual({ kind: 'group', nodeIds: ['a'], several: false })
+    expect(resolveHandleTargets(sample(), whole({ layerInert: () => true }))).toEqual({ kind: 'none' })
+  })
+
+  it('has no frame while a picture is made, while the stage swaps diagrams, with another tool and while a text is typed', () => {
+    const doc = sample()
+    expect(resolveHandleTargets(doc, whole({ exporting: true }))).toEqual({ kind: 'none' })
+    expect(resolveHandleTargets(doc, whole({ diagramTransition: 'entering' }))).toEqual({ kind: 'none' })
+    expect(resolveHandleTargets(doc, whole({ tool: 'connect' }))).toEqual({ kind: 'none' })
+    expect(resolveHandleTargets(doc, whole({ editing: { type: 'node', id: 'a' } }))).toEqual({ kind: 'none' })
+  })
+
+  it('has none under the gesture of another module, and keeps it during the drag of one of its own corners', () => {
+    const doc = sample()
+    for (const gesture of ['move', 'marquee', 'connect', 'resize'] as const) expect(resolveHandleTargets(doc, whole({ gesture }))).toEqual({ kind: 'none' })
+    expect(resolveHandleTargets(doc, whole({ gesture: 'resize', ownDrag: true }))).toEqual({ kind: 'group', nodeIds: ['a', 'b'], several: false })
+  })
+})
+
 describe('when handles stay away', () => {
   it('while exporting, with another tool, or while a label is being typed', () => {
     const doc = sample()

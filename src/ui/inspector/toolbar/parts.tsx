@@ -23,6 +23,8 @@ import { drawnFill } from '../../../model/shapeColours'
 import type { ID, NodeItem } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
+import { saidReasons } from '../../chrome/menuItems'
+import { registryLookup } from '../../chrome/menuModel'
 import { Button, IconButton, MenuButton, Swatch, ToolbarGroup, Tooltip } from '../../kit'
 import type { MenuItem, Side } from '../../kit'
 import { ColoursChip } from '../../shapeColours/ColoursChip'
@@ -145,22 +147,29 @@ const ARRANGE_ITEMS: Array<Array<{ mode: ArrangeMode; label: string; icon: React
 
 /** The six ways to line shapes up and the two ways to space them out. */
 export function AlignMenu({ count, away }: { count: number; away: Side }) {
-  const items = (): MenuItem[] =>
-    ARRANGE_ITEMS.flatMap((group, index) => [
+  const items = (): MenuItem[] => {
+    // A greyed row says why as a greyed row of the menu bar does, by the same rule: a line starts a run anew.
+    const say = saidReasons()
+    return ARRANGE_ITEMS.flatMap((group, index) => [
       ...(index > 0 ? [{ type: 'separator' } as const] : []),
-      ...group.map(
-        ({ mode, label, icon }): MenuItem => ({
+      ...group.map(({ mode, label, icon }, place): MenuItem => {
+        if (place === 0) say(undefined)
+        const command = getCommand(`arrange.${mode}`)
+        const disabled = !canArrange(mode, count)
+        return {
           id: mode,
           // The command's own words, so the bar, the Arrange menu and the palette say the same thing; the
           // words above stand in only where the command is not registered.
-          label: getCommand(`arrange.${mode}`)?.title ?? label,
+          label: command?.title ?? label,
           icon,
           shortcut: chordOf(`arrange.${mode}`),
-          disabled: !canArrange(mode, count),
+          ...say(disabled && command ? registryLookup.why?.(command) : undefined),
+          disabled,
           onSelect: () => quick.arrange(mode),
-        }),
-      ),
+        }
+      }),
     ])
+  }
   return <MenuButton label="Align and space" icon={<AlignStartVertical />} items={items} tooltipSide={away} />
 }
 

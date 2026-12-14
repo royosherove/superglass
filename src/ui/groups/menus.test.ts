@@ -4,8 +4,10 @@ import { registerAllCommands } from '../../commands/defs'
 import { doc, resetApp, select } from '../../commands/defs/testkit'
 import { shortcutLabel } from '../../commands/registry'
 import { groupsOf } from '../../model/group'
+import { useDoc } from '../../store/docStore'
 import { barMenu, rowOfCommand, rowsOf } from './barMenuTestkit'
 import { GROUP, UNGROUP } from './commands'
+import { UNGROUP_TO_LINE_UP } from './words'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -52,5 +54,49 @@ describe('Group and Ungroup in the menu Arrange', () => {
     // None of the five stands at the first level any more.
     const firstLevel = barMenu('arrange').flatMap((item) => (item.type === 'separator' || item.type === 'label' ? [] : [item.command]))
     for (const row of rows) expect(firstLevel).not.toContain(row.command)
+  })
+})
+
+/**
+ * The nine rows of the menu Arrange that line shapes up, in their order, with a line where the menu has one:
+ * a row by its words; a reason that is printed under it follows a colon, one that it carries as its title
+ * stands in brackets.
+ */
+const liningUp = (): string[] => {
+  const menu = barMenu('arrange')
+  const first = menu.findIndex((item) => item.type !== 'separator' && item.type !== 'label' && item.command === 'arrange.alignLeft')
+  return menu.slice(first, first + 11).map((item) => {
+    if (item.type === 'separator' || item.type === 'label') return '-'
+    const carried = 'title' in item ? ` [${String(item.title)}]` : ''
+    return `${item.label}${item.description ? `: ${item.description}` : ''}${carried}${item.disabled ? '' : ' (runs)'}`
+  })
+}
+
+/** The eleven places with one reason for Align and Make the same size and one for Space evenly, as a menu prints them. */
+const said = (align: string, space: string, same: 'printed' | 'carried'): string[] => [
+  `Align left: ${align}`,
+  ...['Align centre', 'Align right', 'Align top', 'Align middle', 'Align bottom'].map((row) => `${row} [${align}]`),
+  '-',
+  `Space evenly left to right: ${space}`,
+  `Space evenly top to bottom [${space}]`,
+  same === 'printed' ? `Make the same size: ${align}` : `Make the same size [${align}]`,
+  '-',
+]
+
+describe('Align, Space evenly and Make the same size in the menu Arrange', () => {
+  it('are grey with no second line with nothing selected and with one shape: the menu stays inside a small window', () => {
+    const grey = ['Align left', 'Align centre', 'Align right', 'Align top', 'Align middle', 'Align bottom', '-', 'Space evenly left to right', 'Space evenly top to bottom', 'Make the same size', '-']
+    expect(liningUp()).toEqual(grey)
+    select(['a'])
+    expect(liningUp()).toEqual(grey)
+  })
+
+  it('say to ungroup first over a whole group, once under the first row of each run, and nothing over a group and a loose shape', () => {
+    const loose = useDoc.getState().addNode({ layerId: 'base', x: 720, z: 120 })!
+    select(['a', 'b', 'c'])
+    rowOfCommand('arrange', GROUP)?.onSelect?.()
+    expect(liningUp()).toEqual(said(UNGROUP_TO_LINE_UP, UNGROUP_TO_LINE_UP, 'carried'))
+    select(['a', 'b', 'c', loose])
+    expect(liningUp().filter((row) => row !== '-').every((row) => row.endsWith(' (runs)') && !row.includes(':') && !row.includes('['))).toBe(true)
   })
 })

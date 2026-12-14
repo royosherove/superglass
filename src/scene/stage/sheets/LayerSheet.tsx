@@ -11,6 +11,7 @@ import { layerPresence, presenceOpacity } from '../../layerDive'
 import { FIELD, standAbout } from '../../layerMotion/field'
 import { sheetField, sheetSlide } from '../../layerMotion/motion'
 import { stageView } from '../viewState'
+import type { NameColumn } from './namePlate'
 import { NameTab } from './NameTab'
 import { noRaycast } from './noRaycast'
 import { ACTIVE, sheetColors } from './palette'
@@ -89,10 +90,8 @@ export interface LayerSheetProps {
   shadows: boolean
   /** Position in the stack, bottom = 0. */
   index: number
-  /** Where the name tab starts along the edge it hangs from, from the corner, in tab units (tabs of coplanar sheets queue up). */
-  tabOffset: number
-  /** Length of the queue of tabs on this sheet's plane, this one included, in tab units. */
-  tabRun: number
+  /** Where the name tab hangs among the names of this sheet's plane (namePlate.ts, `nameColumns`); null for a sheet that has no tab. */
+  tabColumn: NameColumn | null
   onTabWidth: (width: number) => void
 }
 
@@ -142,7 +141,7 @@ export interface LayerSheetProps {
  * is this same component under the name `layer-sheet-leaving`, never `layer-sheet`. And a layer that stands at
  * another height because the stack changed slides there. At rest every number is the sheet's own.
  */
-export function LayerSheet({ layerId, rect, elevation, name, tint, background, active, lit, gone, hidden, bare, solid, outlineOnly, shadows, index, tabOffset, tabRun, onTabWidth }: LayerSheetProps) {
+export function LayerSheet({ layerId, rect, elevation, name, tint, background, active, lit, gone, hidden, bare, solid, outlineOnly, shadows, index, tabColumn, onTabWidth }: LayerSheetProps) {
   const dimmed = useLayerOutOfFocus(layerId)
   /** How much of the sheet shows right now, for the name tab: the 2D ↔ 3D fade times the layer's presence. */
   const showing = useRef(0)
@@ -311,14 +310,12 @@ export function LayerSheet({ layerId, rect, elevation, name, tint, background, a
         </>
       )}
       {/* The label font loads asynchronously; never let that blank the rest of the scene. A sheet that has left has no tab. */}
-      {!gone && (
+      {!gone && tabColumn && (
         <Suspense fallback={null}>
           <NameTab
             layerId={layerId}
             name={name}
-            rect={rect}
-            offset={tabOffset}
-            run={tabRun}
+            column={tabColumn}
             fill={tabFill}
             hoverFill={colors.tabHover}
             textColor={colors.tabText}

@@ -3,12 +3,16 @@ import { compareTotals } from '../factory/engine/measures'
 import { markNotMeantToRun } from '../model/notMeantToRun'
 import { docAsOf, phasesOf } from '../model/phases'
 import { FIXTURE_PHASES, phasesFixture } from '../model/phasesFixture'
-import { createDocument } from '../model/defaults'
+import { createDocument, createNode } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { runScenario } from '../testing/workedRun'
 import { planRoadmap, readRoadmap } from './roadmap'
+import { runOfPhaseSaid } from './roadmapText'
 
 const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
+
+/** The last sentence of a run with no phase asked, on a drawing that is the factory of no one phase. */
+const RUN_OF_ALL_PHASES = 'This run is of all phases at once: what a later phase takes away is still in it, and what a later phase changes is as it starts. Say "phase" for the run of one.'
 
 /** The fixture with something done to it before it is read. */
 function fixtureWith(change: (doc: ArchDocument) => void): ArchDocument {
@@ -133,7 +137,19 @@ describe('a run as of a phase, by the doors’ one function', () => {
   })
 
   it('says of a run with no phase asked that it is of all phases at once, where a later phase takes something away', () => {
-    expect(runScenario(doc).text.trimEnd().endsWith('This run is of all phases at once, also what a later phase takes away. Say "phase" for the run of one.')).toBe(true)
+    expect(runScenario(doc).text.trimEnd().endsWith(RUN_OF_ALL_PHASES)).toBe(true)
+  })
+
+  it('says the same of a drawing in which a shape is only another shape from a later phase on, and nothing where no phase takes away or changes anything', () => {
+    const drawing = createDocument('Two phases')
+    drawing.phases = [
+      { id: 'p_today', name: 'Today' },
+      { id: 'p_pilot', name: 'Pilot' },
+    ]
+    drawing.nodes.review = createNode({ id: 'review', concept: 'reviewer', layerId: drawing.layers[0].id })
+    expect(runOfPhaseSaid(drawing, undefined)).toBe('')
+    drawing.nodes.review.later = [{ from: 'p_pilot', concept: 'database' }]
+    expect(runOfPhaseSaid(drawing, undefined)).toBe(RUN_OF_ALL_PHASES)
   })
 
   it('says nothing of phases in the run of a drawing that has none', () => {

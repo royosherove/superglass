@@ -13,6 +13,7 @@ import { group } from '../../model/group'
 import { useLiveFeed } from '../../sim/liveFeed'
 import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
+import { IDLE as NO_HANDLE, useHandleState } from '../../scene/handles/handleStore'
 import { useUI } from '../../store/uiStore'
 import type { AppMode, FactoryView } from '../../store/uiStore'
 import { HOVER_DELAY } from '../kit/Tooltip'
@@ -330,14 +331,35 @@ describe('the status bar’s hint is the open view’s when nothing else has one
     use('basic')
     act(() => root.render(<StatusBar />))
     select([a, b, c])
-    expect(hint()).toBe('Group of 3 shapes. Drag to move it.')
+    expect(hint()).toBe('Group of 3 shapes. Drag to move it. Drag a corner to resize it.')
     select([a])
-    expect(hint()).toBe('One shape of a group of 3.')
+    expect(hint()).toBe('One shape of a group of 3. To select the whole group, click an empty place, then one of its shapes.')
     act(() => useUI.getState().showOnly([a, b]))
     select([a, b])
-    expect(hint()).toBe('Group of 3 shapes. Drag to move it. 1 shape of this group is hidden.')
+    expect(hint()).toBe('Group of 3 shapes. Drag to move it. Drag a corner to resize it. 1 shape of this group is hidden.')
     act(() => useUI.getState().showOnly(null))
     expect(hint(), 'two of three while the third can be selected').toBe('Drag to move them together. Use the Arrange menu to line them up or space them evenly.')
+  })
+
+  it('in both views says while a corner of the frame of a group is dragged how to resize it from the centre, at the least size that it cannot get smaller, and the group again after the release', () => {
+    const [a, b, c] = diagram()
+    act(() => useDoc.getState().apply((draft) => void group(draft, [a, b, c], 'u_test')))
+    use('basic')
+    act(() => root.render(<StatusBar />))
+    select([a, b, c])
+    const HELD = /^Group of 3 shapes\. Hold (Alt|Option) to resize it from the centre\. Esc cancels\.$/
+    for (const viewMode of ['2d', '3d'] as const) {
+      act(() => useUI.setState({ viewMode }))
+      act(() => (useUI.getState().setGesture('resize'), useHandleState.setState({ pressed: 'frame:se', dragging: true })))
+      expect(hint()).toMatch(HELD)
+      act(() => useHandleState.setState({ atLeast: true }))
+      expect(hint()).toBe('This group cannot get smaller.')
+      act(() => useHandleState.setState({ atLeast: false }))
+      expect(hint()).toMatch(HELD)
+      act(() => (useUI.getState().setGesture(null), useHandleState.setState({ ...NO_HANDLE })))
+      expect(hint()).toBe('Group of 3 shapes. Drag to move it. Drag a corner to resize it.')
+    }
+    act(() => useUI.setState({ viewMode: '2d' }))
   })
 
   /** The pointer on a shape whose dots are up for it, or on none. */

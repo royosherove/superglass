@@ -6,10 +6,15 @@ import { nodeStandingHeight, sheetRect } from '../model/geometry'
 import { layerElevation } from '../model/layers'
 import type { ArchDocument } from '../model/types'
 import { sameContent } from '../persistence/wholeDocument'
+import { loadSample } from '../samples'
 import { useDiagramTransition } from '../scene/diagramTransition'
 import { CAPTION_GAP, captionBlock, nameOnStage } from '../scene/nodes/labelLayout'
 import { wordsComingMark } from '../scene/nodes/wordsComing'
 import { boxCorners, loopsBox } from '../scene/stage/bounds'
+import { FOV_DEG, FULL_TAN, ISO_AZIMUTH, ISO_POLAR } from '../scene/stage/constants'
+import { distanceForScale, orbitOffset } from '../scene/stage/math'
+import { frameContent } from '../scene/stage/rig/framing'
+import { nameColumns, namePlate, NAMES_BACK_OFF, plateCorners } from '../scene/stage/sheets/namePlate'
 import { keepLayerNames } from '../scene/stage/sheets/nameTabs'
 import { layerSheet } from '../scene/stage/sheets/sheetBox'
 import { roughTabWidth, TAB, tabLabel } from '../scene/stage/sheets/tabSlide'
@@ -27,6 +32,7 @@ import {
   MAX_CAPTURE_PIXELS,
   MAX_CAPTURE_SIDE,
   stagePoints,
+  stillFit,
   textBeingLaidOut,
   TURN_MARGIN,
   whenDiagramIsSteady,
@@ -616,10 +622,11 @@ describe('stagePoints', () => {
     const rect = onStage()
     useUI.setState({ shownNodeIds: ['n_b'] })
     // The sheets are still drawn, so a turn about the one shape that is shown would swing them out of the frame:
-    // they are counted, and beyond their east edge the names that lie along it once the camera has gone round to it.
-    const east = widest(stagePoints({ camera: cameraAt(5000), stage, turning: whole }))
-    expect(east).toBeGreaterThan(rect.maxX)
-    expect(east).toBeLessThanOrEqual(rect.maxX + TAB.height * TAB.maxGrowth)
+    // they are counted, and over them the names that stand on their rims as the camera goes round.
+    const points = stagePoints({ camera: cameraAt(5000), stage, turning: whole })
+    expect(widest(points)).toBeGreaterThanOrEqual(rect.maxX)
+    expect(widest(points)).toBeLessThanOrEqual(rect.maxX + TAB.height * TAB.maxGrowth)
+    expect(Math.max(...points.map((point) => point.y))).toBeGreaterThan(layerElevation(useDoc.getState().doc, 'l_upper') + TAB.height - 1e-6)
   })
 
   it('leaves the sheets out of a turn that begins zoomed in on the shapes that are shown: the frame cuts them already', () => {
@@ -639,7 +646,7 @@ describe('stagePoints', () => {
     expect(widest(stagePoints({ camera, stage: narrow, turning: whole }))).toBe(380)
     const wider = containScale(narrow.width / narrow.height, 16 / 9)
     const east = widest(stagePoints({ camera, stage: narrow, turning: wider }))
-    expect(east).toBeGreaterThan(rect.maxX)
+    expect(east).toBeGreaterThanOrEqual(rect.maxX)
     expect(east).toBeLessThanOrEqual(rect.maxX + TAB.height * TAB.maxGrowth)
   })
 
@@ -660,96 +667,302 @@ describe('stagePoints', () => {
     return { x: (at.x * stage.width) / 2, y: (at.y * stage.height) / 2 }
   }
 
-  it.each([
-    ['level with the stack, from the south', 0, 10],
-    ['level with the stack, from the west', 270, 10],
-    ['from under the stack, from the south', 0, -20],
-    ['from under the stack, from the west', 270, -20],
-  ])('keeps the names of the lowest and the top layer, which stand then, inside the frame of a camera that looks %s', (_, side, down) => {
+  /** The corner of a sheet at which the foot of its name stands for a camera so many quarter turns round from the south. */
+  const footCorner = (rect: { minX: number; maxX: number; minZ: number; maxZ: number }, quarter: number): [number, number] =>
+    [
+      [rect.minX, rect.maxZ],
+      [rect.maxX, rect.maxZ],
+      [rect.maxX, rect.minZ],
+      [rect.minX, rect.minZ],
+    ][quarter] as [number, number]
+
+  it.each(
+    [
+      ['at the height a drawing opens at', 35],
+      ['level with the stack', 10],
+      ['from under the stack', -20],
+    ].flatMap(([height, down]) => (['south', 'east', 'north', 'west'] as const).map((from, quarter) => [`${height}, from the ${from}`, quarter, down] as [string, number, number])).concat([['straight down', 0, 90]]),
+  )('keeps the names of the lowest and the top layer whole inside the frame of a camera that looks %s', (_, quarter, down) => {
     onStage()
     const doc = useDoc.getState().doc
-    const camera = cameraFrom(side, down)
+    const camera = cameraFrom(quarter * 90, down)
     const framed = stagePoints({ camera, stage }).map((point) => seen(point, camera))
     const frame = { left: Math.min(...framed.map((p) => p.x)), right: Math.max(...framed.map((p) => p.x)), bottom: Math.min(...framed.map((p) => p.y)), top: Math.max(...framed.map((p) => p.y)) }
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion)
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion)
     for (const layer of [doc.layers[0], doc.layers.at(-1)!]) {
-      // The name stands on the edge of its own sheet at the south-west corner and faces the camera, grown until it can be read.
-      const rect = layerSheet(doc, layer.id)
-      const foot = new THREE.Vector3(rect.minX, layerElevation(doc, layer.id), rect.maxZ)
+      // The name hangs from the rim of its own sheet at the corner to the reader's left, its head along the edge, and faces the camera, grown until it can be read.
+      const [x, z] = footCorner(layerSheet(doc, layer.id), quarter)
+      const foot = new THREE.Vector3(x, layerElevation(doc, layer.id), z)
       const depth = foot.clone().sub(camera.position).dot(camera.getWorldDirection(new THREE.Vector3()))
       const pixels = stage.height / (2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))
       const growth = THREE.MathUtils.clamp(TAB.minTextPixels / (TAB.fontSize * pixels), 1, TAB.maxGrowth)
-      const far = seen(foot.clone().addScaledVector(up, TAB.height * growth).addScaledVector(right, roughTabWidth(tabLabel(layer.name)) * growth), camera)
-      expect(far.x, `${layer.name}: the end of its name`).toBeLessThanOrEqual(frame.right + 1e-6)
-      expect(far.x, `${layer.name}: the end of its name`).toBeGreaterThanOrEqual(frame.left - 1e-6)
-      expect(far.y, `${layer.name}: the top of its name`).toBeLessThanOrEqual(frame.top + 1e-6)
-      expect(far.y, `${layer.name}: the top of its name`).toBeGreaterThanOrEqual(frame.bottom - 1e-6)
-    }
-  })
-
-  it.each([
-    ['east', 90],
-    ['west', 270],
-  ])('keeps the names of the lowest and the top layer, which lie along the %s edge then, inside the frame of a camera that looks down on the stack from there', (_, side) => {
-    onStage()
-    const doc = useDoc.getState().doc
-    const camera = cameraFrom(side, 35)
-    const framed = stagePoints({ camera, stage }).map((point) => seen(point, camera))
-    const frame = { left: Math.min(...framed.map((p) => p.x)), right: Math.max(...framed.map((p) => p.x)), bottom: Math.min(...framed.map((p) => p.y)), top: Math.max(...framed.map((p) => p.y)) }
-    // Out of its own sheet across that edge, and along it from the corner to the reader's left.
-    const out = side === 90 ? 1 : -1
-    for (const layer of [doc.layers[0], doc.layers.at(-1)!]) {
-      const rect = layerSheet(doc, layer.id)
-      const corner = new THREE.Vector3(out > 0 ? rect.maxX : rect.minX, layerElevation(doc, layer.id), out > 0 ? rect.maxZ : rect.minZ)
-      const depth = corner.clone().sub(camera.position).dot(camera.getWorldDirection(new THREE.Vector3()))
-      const pixels = stage.height / (2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))
-      const growth = THREE.MathUtils.clamp((TAB.minTextPixels / (TAB.fontSize * pixels)) * TAB.maxLean, 1, TAB.maxGrowth)
-      const along = Math.min(roughTabWidth(tabLabel(layer.name)) * growth, rect.maxZ - rect.minZ)
-      for (const far of [corner.clone().add(new THREE.Vector3(out * TAB.height * growth, 0, 0)), corner.clone().add(new THREE.Vector3(out * TAB.height * growth, 0, -out * along))]) {
-        const at = seen(far, camera)
-        expect(at.x, `${layer.name}: an outer corner of its name`).toBeLessThanOrEqual(frame.right + 1e-6)
-        expect(at.x, `${layer.name}: an outer corner of its name`).toBeGreaterThanOrEqual(frame.left - 1e-6)
-        expect(at.y, `${layer.name}: an outer corner of its name`).toBeLessThanOrEqual(frame.top + 1e-6)
-        expect(at.y, `${layer.name}: an outer corner of its name`).toBeGreaterThanOrEqual(frame.bottom - 1e-6)
+      const wide = roughTabWidth(tabLabel(layer.name)) * growth
+      for (const [along, across] of [
+        [0, 0],
+        [wide, 0],
+        [0, -TAB.height * growth],
+        [wide, -TAB.height * growth],
+      ]) {
+        const at = seen(foot.clone().addScaledVector(right, along).addScaledVector(up, across), camera)
+        expect(at.x, `${layer.name}: a corner of its name`).toBeLessThanOrEqual(frame.right + 1e-6)
+        expect(at.x, `${layer.name}: a corner of its name`).toBeGreaterThanOrEqual(frame.left - 1e-6)
+        expect(at.y, `${layer.name}: a corner of its name`).toBeLessThanOrEqual(frame.top + 1e-6)
+        expect(at.y, `${layer.name}: a corner of its name`).toBeGreaterThanOrEqual(frame.bottom - 1e-6)
       }
     }
   })
 
-  it('reckons a name along the east and the west edge only for a camera that looks from there or goes round: from the south and the north as before', () => {
+  it('reckons a name where the camera it is handed sees it: outside the edge nearest that camera and under the plane of its layer', () => {
     const rect = onStage()
-    const reach = (side: number, turning?: { x: number; y: number }) => {
-      const points = stagePoints({ camera: cameraFrom(side, 35), stage, turning })
+    const ground = layerElevation(useDoc.getState().doc, useDoc.getState().doc.layers[0].id)
+    const reach = (side: number) => {
+      const points = stagePoints({ camera: cameraFrom(side, 35), stage })
       const of = (pick: (point: THREE.Vector3) => number) => points.map(pick)
-      return { west: Math.min(...of((p) => p.x)), east: Math.max(...of((p) => p.x)), north: Math.min(...of((p) => p.z)), south: Math.max(...of((p) => p.z)) }
+      return { west: Math.min(...of((p) => p.x)), east: Math.max(...of((p) => p.x)), north: Math.min(...of((p) => p.z)), south: Math.max(...of((p) => p.z)), lowest: Math.min(...of((p) => p.y)) }
     }
-    for (const side of [0, 180]) {
-      const { west, east, north, south } = reach(side)
-      expect([west, east], `from ${side} degrees round`).toEqual([rect.minX, rect.maxX])
-      expect(north, `from ${side} degrees round`).toBeLessThan(rect.minZ - TAB.height + 1e-6)
-      expect(south, `from ${side} degrees round`).toBeGreaterThan(rect.maxZ + TAB.height - 1e-6)
-    }
-    for (const side of [90, 270]) {
-      const { west, east, north, south } = reach(side)
-      expect([north, south], `from ${side} degrees round`).toEqual([rect.minZ, rect.maxZ])
-      expect(west, `from ${side} degrees round`).toBeLessThan(rect.minX - TAB.height + 1e-6)
-      expect(east, `from ${side} degrees round`).toBeGreaterThan(rect.maxX + TAB.height - 1e-6)
-    }
-    // A camera that goes round sees the name along every edge in its turn.
-    const round = reach(0, whole)
-    expect(round.west).toBeLessThan(rect.minX - TAB.height + 1e-6)
-    expect(round.east).toBeGreaterThan(rect.maxX + TAB.height - 1e-6)
-    expect(round.north).toBeLessThan(rect.minZ - TAB.height + 1e-6)
-    expect(round.south).toBeGreaterThan(rect.maxZ + TAB.height - 1e-6)
+    // Looked down on by 35 degrees a plate hangs out from its edge by the sine of that and down by the cosine.
+    const out = TAB.height * Math.sin(THREE.MathUtils.degToRad(35)) - 1e-6
+    const south = reach(0)
+    expect(south.south).toBeGreaterThan(rect.maxZ + out)
+    expect([south.west, south.east, south.north]).toEqual([rect.minX, rect.maxX, rect.minZ])
+    expect(south.lowest).toBeLessThan(ground - TAB.height * Math.cos(THREE.MathUtils.degToRad(35)) + 1e-6)
+    expect(reach(90).east).toBeGreaterThan(rect.maxX + out)
+    expect(reach(180).north).toBeLessThan(rect.minZ - out)
+    expect(reach(270).west).toBeLessThan(rect.minX - out)
   })
 
-  it('reckons a name that lies, as before, for a camera that looks down on the stack', () => {
-    const rect = onStage()
-    const points = stagePoints({ camera: cameraFrom(0, 35), stage })
-    expect(Math.max(...points.map((point) => point.z))).toBeGreaterThan(rect.maxZ + TAB.height - 1e-6)
-    // Nothing is reckoned above the corner of the top sheet, where its name would stand.
-    const top = layerElevation(useDoc.getState().doc, 'l_upper')
-    expect(points.filter((point) => point.x === rect.minX && point.z === rect.maxZ && point.y > top)).toEqual([])
+  it('reckons a name at every stand of the turn for a camera that goes round: at each corner of its sheet in its turn', () => {
+    onStage()
+    const doc = useDoc.getState().doc
+    const top = layerElevation(doc, 'l_upper')
+    const rect = layerSheet(doc, 'l_upper')
+    const points = stagePoints({ camera: cameraFrom(0, 35), stage, turning: whole })
+    for (const quarter of [0, 1, 2, 3]) {
+      const [x, z] = footCorner(rect, quarter)
+      const feet = points.filter((point) => Math.abs(point.x - x) < 1e-6 && Math.abs(point.z - z) < 1e-6 && Math.abs(point.y - top) < 1e-6)
+      expect(feet.length, `a foot at corner ${quarter} of the top sheet`).toBeGreaterThan(0)
+    }
+    // A camera that stands still sees it at one place alone.
+    const still = stagePoints({ camera: cameraFrom(0, 35), stage })
+    expect(points.length).toBeGreaterThan(still.length * 10)
+  })
+})
+
+describe('stillFit', () => {
+  afterEach(() => {
+    keepLayerNames(true)
+    useDoc.getState().setDocument(createDocument())
+    useUI.setState({ shownNodeIds: null })
+  })
+
+  const stage = { width: 1600, height: 900 }
+
+  /** Two layers with long names and a shape on each, on the stage in the 3D view. */
+  function onStage() {
+    const doc = createDocument('Stack')
+    doc.layers[0].name = 'What the agent uses'
+    const upper = createLayer('People and conversation', 1, 'l_upper')
+    doc.layers.push(upper)
+    const a = createNode({ id: 'n_a', layerId: doc.layers[0].id, x: -200, z: 0 })
+    const b = createNode({ id: 'n_b', layerId: upper.id, x: 300, z: 100 })
+    doc.nodes[a.id] = a
+    doc.nodes[b.id] = b
+    useDoc.getState().setDocument(doc)
+    useUI.setState({ viewMode: '3d' })
+    return useDoc.getState().doc
+  }
+
+  /** The stage's camera `side` degrees round from the south, looking down on the stack by so many degrees (up from under it when negative). */
+  function cameraFrom(side: number, down: number, distance = 5000, of = stage) {
+    const camera = new THREE.PerspectiveCamera(35, of.width / of.height, 1, 100000)
+    const turn = THREE.MathUtils.degToRad(side)
+    const tilt = THREE.MathUtils.degToRad(down)
+    camera.position.set(Math.sin(turn) * Math.cos(tilt), Math.sin(tilt), Math.cos(turn) * Math.cos(tilt)).multiplyScalar(distance).add(new THREE.Vector3(0, 120, 0))
+    camera.lookAt(0, 120, 0)
+    camera.updateMatrixWorld()
+    return camera
+  }
+
+  /** How far past the margin of a fitted frame the name that reaches furthest lands, as a part of half the frame: nought or less when every name is whole inside the margin. */
+  function pastTheMargin(doc: ArchDocument, camera: THREE.PerspectiveCamera, fit: { zoom: number; x: number; y: number }, of = stage): number {
+    const axes = { right: new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), up: new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion) }
+    const ahead = camera.getWorldDirection(new THREE.Vector3())
+    let past = -Infinity
+    for (const layer of doc.layers) {
+      const y = layerElevation(doc, layer.id)
+      const width = roughTabWidth(tabLabel(layer.name))
+      const plate = namePlate(axes, layerSheet(doc, layer.id), width, ({ head }) => {
+        const depth = new THREE.Vector3(head.x, y, head.z).sub(camera.position).dot(ahead)
+        return of.height / (2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))
+      })
+      for (const corner of plateCorners(plate, y, width)) {
+        const at = new THREE.Vector3(corner.x, corner.y, corner.z).project(camera)
+        past = Math.max(past, Math.abs(at.x * fit.zoom + fit.x) - (1 - FIT_MARGIN), Math.abs(at.y * fit.zoom + fit.y) - (1 - FIT_MARGIN))
+      }
+    }
+    return past
+  }
+
+  /** The fit of a still to its drawing alone, with no name counted: what the stage showed, for a camera that sees no stack. */
+  function fitOfDrawing(camera: THREE.PerspectiveCamera, shown: THREE.Vector3[], of = stage) {
+    useUI.setState({ viewMode: '2d' })
+    try {
+      return stillFit(camera, of, 0, shown)!
+    } finally {
+      useUI.setState({ viewMode: '3d' })
+    }
+  }
+
+  /** How far past the margin of a fitted frame the point of the drawing that reaches furthest lands, as a part of half the frame. */
+  function drawingPastTheMargin(camera: THREE.PerspectiveCamera, shown: THREE.Vector3[], fit: { zoom: number; x: number; y: number }): number {
+    return Math.max(
+      ...shown.map((point) => {
+        const at = point.clone().project(camera)
+        return Math.max(Math.abs(at.x * fit.zoom + fit.x), Math.abs(at.y * fit.zoom + fit.y)) - (1 - FIT_MARGIN)
+      }),
+    )
+  }
+
+  it.each([
+    ['a picture 480 wide', { width: 480, height: 900 }],
+    ['a picture 760 wide', { width: 760, height: 900 }],
+  ])('fits a still as far under nine tenths of the size its drawing alone is fitted at as its names need, with every name and the drawing whole inside the margin: %s of a stack with long names', (_, narrow) => {
+    const doc = onStage()
+    const camera = cameraFrom(35, 35, 5000, narrow)
+    const shown = stagePoints()
+    const fit = stillFit(camera, narrow, 0, shown)!
+    const alone = fitOfDrawing(camera, shown, narrow)
+    // The tenth that the fit of the stage gives its names is not enough here: a still gives more.
+    expect(pastTheMargin(doc, camera, { ...alone, zoom: alone.zoom * NAMES_BACK_OFF }, narrow)).toBeGreaterThan(0)
+    expect(fit.zoom).toBeLessThan(alone.zoom * NAMES_BACK_OFF)
+    expect(pastTheMargin(doc, camera, fit, narrow)).toBeLessThanOrEqual(1e-6)
+    expect(drawingPastTheMargin(camera, shown, fit)).toBeLessThanOrEqual(1e-9)
+  })
+
+  /** The stage of a window of 1280 by 720. */
+  const inWindow = { width: 932, height: 584 }
+
+  /** The camera of a stage as the drawing on it opens, with its picture squeezed for a still of another shape, as a capture squeezes it. */
+  function openingCamera(of: { width: number; height: number }, picture: { width: number; height: number }) {
+    const framing = frameContent('all', ISO_AZIMUTH, ISO_POLAR, of, { spatial: true, lens: true })
+    if (!framing) throw new Error('the stage has a size')
+    const camera = new THREE.PerspectiveCamera(FOV_DEG, of.width / of.height, 1, 1000000)
+    camera.position.copy(orbitOffset(ISO_AZIMUTH, ISO_POLAR).multiplyScalar(distanceForScale(framing.scale, of.height, FULL_TAN)).add(framing.target))
+    camera.lookAt(framing.target)
+    camera.updateMatrixWorld()
+    const squeeze = containScale(of.width / of.height, picture.width / picture.height)
+    const e = camera.projectionMatrix.elements
+    for (let column = 0; column < 4; column++) {
+      e[column * 4] *= squeeze.x
+      e[column * 4 + 1] *= squeeze.y
+    }
+    return camera
+  }
+
+  /**
+   * The plate of every layer's name in a fitted still, in pixels of that still from its upper left corner: each
+   * where the stage hangs it for the camera, in its column where its plane has one, as large as the stage draws it.
+   */
+  function platesInStill(doc: ArchDocument, camera: THREE.PerspectiveCamera, fit: { zoom: number; x: number; y: number }, of: { width: number; height: number }, picture: { width: number; height: number }) {
+    const axes = { right: new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), up: new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion) }
+    const ahead = camera.getWorldDirection(new THREE.Vector3())
+    const named = doc.layers.filter((layer) => layer.visible).map((layer) => ({ name: layer.name, rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)) }))
+    return nameColumns(named).map((column, index) => {
+      const { name, y, width } = named[index]
+      const plate = namePlate(axes, column.rect, width, ({ head }) => of.height / (2 * new THREE.Vector3(head.x, y, head.z).sub(camera.position).dot(ahead) * FULL_TAN), column.widest)
+      const corners = plateCorners(plate, y, width, column.down).map((corner) => {
+        const at = new THREE.Vector3(corner.x, corner.y, corner.z).project(camera)
+        return { x: ((at.x * fit.zoom + fit.x + 1) / 2) * picture.width, y: ((1 - (at.y * fit.zoom + fit.y)) / 2) * picture.height }
+      })
+      const across = corners.map((corner) => corner.x)
+      const down = corners.map((corner) => corner.y)
+      return { name, left: Math.min(...across), right: Math.max(...across), top: Math.min(...down), bottom: Math.max(...down) }
+    })
+  }
+
+  it.each([
+    ['480 by 480', { width: 480, height: 480 }],
+    ['760 by 540', { width: 760, height: 540 }],
+  ])('fits a still of %s of the example ticket-to-pull-request, as it opens in a window of 1280 by 720, with the plate of every layer name whole inside the frame', (_, picture) => {
+    useDoc.getState().setDocument(loadSample('ticket-to-pull-request')!)
+    useUI.setState({ viewMode: '3d' })
+    const doc = useDoc.getState().doc
+    const camera = openingCamera(inWindow, picture)
+    const fit = stillFit(camera, inWindow, 0, stagePoints())!
+    const plates = platesInStill(doc, camera, fit, inWindow, picture)
+    expect(plates.map((plate) => plate.name)).toEqual(['What the agent uses', 'The line', 'People and conversation'])
+    for (const plate of plates) {
+      expect(plate.left, `${plate.name} at its left`).toBeGreaterThanOrEqual(0)
+      expect(plate.top, `${plate.name} at its top`).toBeGreaterThanOrEqual(0)
+      expect(plate.right, `${plate.name} at its right`).toBeLessThanOrEqual(picture.width)
+      expect(plate.bottom, `${plate.name} at its foot`).toBeLessThanOrEqual(picture.height)
+    }
+  })
+
+  it.each([
+    ['1600 by 900', { width: 1600, height: 900 }],
+    ['480 by 480', { width: 480, height: 480 }],
+  ])('fits a still of %s of the example agent-platform-2027 with no space between its layers with its eight names whole inside the frame, as one column: each under the one before from the top layer down, all ending at one line', (_, picture) => {
+    const sample = loadSample('agent-platform-2027')!
+    sample.settings.layerSpacing = 0
+    useDoc.getState().setDocument(sample)
+    useUI.setState({ viewMode: '3d' })
+    const doc = useDoc.getState().doc
+    const camera = openingCamera(inWindow, picture)
+    const fit = stillFit(camera, inWindow, 0, stagePoints())!
+    const plates = platesInStill(doc, camera, fit, inWindow, picture)
+    expect(plates).toHaveLength(8)
+    for (const plate of plates) {
+      expect(plate.left, `${plate.name} at its left`).toBeGreaterThanOrEqual(0)
+      expect(plate.top, `${plate.name} at its top`).toBeGreaterThanOrEqual(0)
+      expect(plate.right, `${plate.name} at its right`).toBeLessThanOrEqual(picture.width)
+      expect(plate.bottom, `${plate.name} at its foot`).toBeLessThanOrEqual(picture.height)
+    }
+    // The top layer is the last of the document: its name is the first of the column.
+    const column = [...plates].reverse()
+    column.slice(1).forEach((plate, index) => {
+      const above = column[index]
+      expect(plate.top, `${plate.name} under ${above.name}`).toBeGreaterThanOrEqual(above.bottom)
+      expect(plate.right, `${plate.name} ends where ${above.name} ends`).toBeCloseTo(above.right, 6)
+    })
+  })
+
+  it.each([
+    ['as a drawing opens', 35, 35],
+    ['from the east', 90, 35],
+    ['from the north-east', 135, 35],
+    ['from the north-west', 225, 35],
+    ['from the south-west', 315, 35],
+    ['from the east, level with the stack', 90, 5],
+    ['from under the stack', 35, -20],
+    ['straight down', 0, 89],
+  ])('fits a still around the name of every layer where the camera of that still sees it: %s no name is cut by the frame or lies in its margin', (_, side, down) => {
+    const doc = onStage()
+    const camera = cameraFrom(side, down)
+    const fit = stillFit(camera, stage)
+    if (!fit) throw new Error('the stack is in front of the camera')
+    expect(pastTheMargin(doc, camera, fit)).toBeLessThanOrEqual(1e-6)
+  })
+
+  it('fits a still above the band that the caption of a run takes, and has no answer for a camera that stands inside the drawing', () => {
+    const doc = onStage()
+    const camera = cameraFrom(35, 35)
+    const plain = stillFit(camera, stage)!
+    const banded = stillFit(camera, stage, 0.2)!
+    expect(banded.zoom).toBeLessThanOrEqual(plain.zoom)
+    expect(banded.y).toBeGreaterThan(plain.y)
+    expect(pastTheMargin(doc, camera, plain)).toBeLessThanOrEqual(1e-6)
+    expect(stillFit(cameraFrom(35, 35, 10), stage)).toBeNull()
+  })
+
+  it('with the names of the layers switched off, fits a still to the shapes alone: closer than with the names', () => {
+    onStage()
+    const camera = cameraFrom(35, 35)
+    const named = stillFit(camera, stage)!
+    useDoc.getState().updateSettings({ showLayerPlanes: false })
+    keepLayerNames(false)
+    expect(stillFit(camera, stage)!.zoom).toBeGreaterThan(named.zoom)
   })
 })
 

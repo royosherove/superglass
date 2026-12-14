@@ -147,7 +147,7 @@ const EXAMPLES: Record<OpName, Sent[]> = {
   ungroupShapes: [{ shape: 'g' }],
   saveView: [{ name: 'Second' }, { name: 'Front door' }, { name: 'Front door', start: true }],
   removeView: [{ view: 'Front door' }],
-  layout: [{ spacing: {} }],
+  layout: [{ spacing: {} }, { shapes: ['a', 'b'] }],
   setScenario: [
     {
       scenario: 'A day',
@@ -449,7 +449,7 @@ const NAMES: readonly string[] = [
 ]
 
 /** How many fields the walk finds: a field that an operation looked at, a text that an example sends, or the names of a map inside an example. */
-const FIELDS = 835
+const FIELDS = 838
 
 /**
  * The sentences that the walk finds breaking the rule, each told by words of its own: where it is written, the

@@ -14,7 +14,7 @@ import { TAB } from './tabSlide'
 /**
  * A layer's name tab says where its plate is to whoever asks which name a ray lands on (`nameOnRay`, tabHit.ts):
  * the stage asks, so that a press on the name is the name's where a connector runs across it. The real tab in a
- * scene with no graphics card, lying on its layer; the ray comes straight down on a point of the plate.
+ * scene with no graphics card, facing the camera of the stage; the ray comes straight at a point of the plate.
  */
 
 vi.mock('@react-three/drei', async () => (await import('../../nodes/fontGate.testkit')).gatedDrei)
@@ -30,13 +30,15 @@ function tab(): THREE.Object3D {
   return (found as THREE.Object3D | null)!
 }
 
-/** A ray straight down onto the point of the tab's own frame (x along the name, y across it), from `HIGH` above it. */
-function downOn(x: number, y: number) {
+/** A ray straight at the point of the tab's own frame (x along the name, y across it), from `HIGH` in front of its plate. */
+function straightAt(x: number, y: number) {
   const plate = tab()
   // No picture is drawn here, so nothing has said where the tab and its parts stand in the world: said now.
   plate.updateWorldMatrix(true, true)
   const at = new THREE.Vector3(x, y, 0).applyMatrix4(plate.matrixWorld)
-  return { origin: { x: at.x, y: at.y + HIGH, z: at.z }, direction: { x: 0, y: -1, z: 0 } }
+  const out = new THREE.Vector3(0, 0, 1).transformDirection(plate.matrixWorld)
+  const from = at.clone().addScaledVector(out, HIGH)
+  return { origin: { x: from.x, y: from.y, z: from.z }, direction: { x: -out.x, y: -out.y, z: -out.z } }
 }
 
 beforeEach(async () => {
@@ -44,7 +46,7 @@ beforeEach(async () => {
   useUI.setState({ tool: 'select', gesture: null, presenting: false, diagramTransition: null })
   Object.assign(stageView, { flat: 0, width: 800, height: 600 })
   const layerId = useDoc.getState().doc.layers[0].id
-  show(<NameTab layerId={layerId} name="Agents" rect={RECT} offset={0} run={0} fill="#222222" hoverFill="#333333" textColor="#ffffff" showing={{ current: 1 }} renderOrder={1} onWidth={() => {}} />)
+  show(<NameTab layerId={layerId} name="Agents" column={{ rect: RECT, widest: 0, down: 0, tall: 0 }} fill="#222222" hoverFill="#333333" textColor="#ffffff" showing={{ current: 1 }} renderOrder={1} onWidth={() => {}} />)
   await fontComes(labelFont(true, false))
   frame()
 })
@@ -58,21 +60,21 @@ describe("where the plate of a layer's name tab is, for whoever asks which name 
     const layerId = useDoc.getState().doc.layers[0].id
     const { width, height } = tab().userData as { width: number; height: number }
     expect(height).toBe(TAB.height)
-    const middle = nameOnRay(downOn(width / 2, height / 2))
+    const middle = nameOnRay(straightAt(width / 2, height / 2))
     expect(middle?.layerId).toBe(layerId)
     expect(middle?.distance).toBeCloseTo(HIGH, 6)
-    expect(nameOnRay(downOn(1, 1))?.layerId).toBe(layerId)
-    expect(nameOnRay(downOn(width - 1, height - 1))?.layerId).toBe(layerId)
+    expect(nameOnRay(straightAt(1, 1))?.layerId).toBe(layerId)
+    expect(nameOnRay(straightAt(width - 1, height - 1))?.layerId).toBe(layerId)
     // Past its ends and its edges: the tab's own press forgives a few pixels there, the plate is not there.
-    expect(nameOnRay(downOn(-2, height / 2))).toBeNull()
-    expect(nameOnRay(downOn(width + 2, height / 2))).toBeNull()
-    expect(nameOnRay(downOn(width / 2, -2))).toBeNull()
-    expect(nameOnRay(downOn(width / 2, height + 2))).toBeNull()
+    expect(nameOnRay(straightAt(-2, height / 2))).toBeNull()
+    expect(nameOnRay(straightAt(width + 2, height / 2))).toBeNull()
+    expect(nameOnRay(straightAt(width / 2, -2))).toBeNull()
+    expect(nameOnRay(straightAt(width / 2, height + 2))).toBeNull()
   })
 
   it('is said only while name tabs take the pointer: not with the Hand tool, in front of a room or in the flat view', () => {
     const { width, height } = tab().userData as { width: number; height: number }
-    const middle = () => nameOnRay(downOn(width / 2, height / 2))
+    const middle = () => nameOnRay(straightAt(width / 2, height / 2))
     expect(middle()).not.toBeNull()
     useUI.setState({ tool: 'hand' })
     expect(middle()).toBeNull()
@@ -87,7 +89,7 @@ describe("where the plate of a layer's name tab is, for whoever asks which name 
 
   it('is forgotten when the tab goes', () => {
     const { width, height } = tab().userData as { width: number; height: number }
-    const at = downOn(width / 2, height / 2)
+    const at = straightAt(width / 2, height / 2)
     expect(nameOnRay(at)).not.toBeNull()
     show(null)
     expect(nameOnRay(at)).toBeNull()

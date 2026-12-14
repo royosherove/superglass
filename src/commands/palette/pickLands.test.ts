@@ -4,10 +4,17 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { registerAllCommands } from '../defs'
 import { FIND_A_COMMAND } from '../defs/help'
+import { loadSample } from '../../samples'
+import { othersOf } from '../../ui/connectTo/commands'
+import { reachOf } from '../../ui/find/drawingItems'
+import { itemsFound } from '../../ui/find/useItemsFound'
 import { connectorsFrom, doc, node, resetApp, select, ui } from '../defs/testkit'
 import { allCommands } from '../registry'
+import { paletteRows } from './model'
 import type { PaletteItem } from './model'
-import { connectsFrom, connectsSays, LANDS_ON_ITS_OWN, runRow } from './pickLands'
+import { isItemRow, listsThemHere, withItems } from './onDrawing'
+import type { DrawingItemRow, DrawingRow } from './onDrawing'
+import { chordConnects, chordConnectsSays, connectsFrom, connectsSays, LANDS_ON_ITS_OWN, runRow } from './pickLands'
 import { listed } from './testkit'
 
 vi.mock('../../export', async () => (await import('../defs/standIns')).exportStandIn())
@@ -131,5 +138,87 @@ describe('where a pick would not connect, the list says nothing and its pick is 
     const selectAll = row('select all', 'select.all')
     expect(connectsFrom(selectAll)).toBeNull()
     expect(after(() => runRow(selectAll, { connected: true }))).toMatchObject({ shapes: 0, connectors: 0, inHand: null, editing: null })
+  })
+})
+
+/** The rows of the drawing that the list shows for what was typed, with the rows that begin “All”. */
+function drawnRows(typed: string): DrawingRow[] {
+  const rows = withItems(paletteRows(allCommands(), typed, []), itemsFound(doc(), reachOf(doc()), typed), typed)
+  return rows.flatMap((one) => (one.type === 'drawing' ? [one] : []))
+}
+
+/** The row of this shape of the open drawing, as the list finds it for the word typed. */
+function drawnRow(typed: string, id: string): DrawingItemRow {
+  const found = drawnRows(typed).find((one): one is DrawingItemRow => isItemRow(one) && one.found.item.id === id && !one.found.item.where)
+  if (!found) throw new Error(`“${typed}” does not find ${id}`)
+  return found
+}
+
+const lock = (layerId: string) => useDoc.getState().updateLayer(layerId, { locked: true })
+
+describe.each(INTERFACES)('the key that connects on the row of a shape that is already on the drawing, in $name', ({ appMode }) => {
+  beforeEach(() => useUI.setState({ appMode }))
+
+  it('would connect the one selected shape to the shape of the row, and the list says so by their two names', () => {
+    select(['c'])
+    const answer = chordConnects(drawnRow('client', 'a'))
+    expect(answer).toEqual({ from: node('c'), to: node('a') })
+    expect(chordConnectsSays(answer!)).toBe(`connects ${node('c').label} to ${node('a').label}`)
+  })
+
+  it('would connect to a shape of another layer that the keyboard can reach', () => {
+    select(['c'])
+    expect(chordConnects(drawnRow('cache', 'm'))).toEqual({ from: node('c'), to: node('m') })
+  })
+
+  it('answers for a zone as “Connect this shape to…” does: the zone is among the shapes that command offers', () => {
+    const zone = useDoc.getState().addNode({ kind: 'zone', layerId: 'base', x: 0, z: 300, label: 'Edge' })
+    select(['c'])
+    expect(othersOf(doc(), node('c')).others).toContain(node(zone))
+    expect(chordConnects(drawnRow('edge', zone))).toEqual({ from: node('c'), to: node(zone) })
+  })
+})
+
+describe('where the key on a row of the drawing would connect nothing, the list is asked and answers nothing', () => {
+  const nothing: Array<[where: string, arrange: () => void, lit: () => DrawingItemRow]> = [
+    ['with nothing selected', () => {}, () => drawnRow('client', 'a')],
+    ['with two shapes selected', () => select(['b', 'c']), () => drawnRow('client', 'a')],
+    ['with a sticky note selected', () => select([useDoc.getState().addNode({ kind: 'note', layerId: 'base', x: 0, z: 300 })]), () => drawnRow('client', 'a')],
+    ['with a zone selected', () => select([useDoc.getState().addNode({ kind: 'zone', layerId: 'base', x: 0, z: 300 })]), () => drawnRow('client', 'a')],
+    ['while the layer in hand is locked', () => (useUI.setState({ activeLayerId: 'mid' }), lock('mid'), select(['c'])), () => drawnRow('client', 'a')],
+    ['on the row of the selected shape itself', () => select(['c']), () => drawnRow('store', 'c')],
+    ['on the row of a shape that a connector already leads to from the selected one', () => select(['a']), () => drawnRow('route', 'b')],
+    ['on the row of a shape of a locked layer', () => (lock('mid'), select(['c'])), () => drawnRow('cache', 'm')],
+    ['on the greyed row of a shape of a layer that is not shown', () => (useDoc.getState().updateLayer('mid', { visible: false }), select(['c'])), () => drawnRow('cache', 'm')],
+  ]
+
+  it.each(nothing)('%s', (_where, arrange, lit) => {
+    arrange()
+    expect(chordConnects(lit())).toBeNull()
+  })
+
+  it('on a row that is no shape of the drawing: a shape to add, a command, no row at all', () => {
+    select(['c'])
+    expect([database(), row('select all', 'select.all'), undefined].map(chordConnects)).toEqual([null, null, null])
+  })
+
+  it('on the row that begins “All” under more shapes of the drawing than the list shows', () => {
+    for (let n = 1; n <= 6; n++) useDoc.getState().addNode({ layerId: 'base', x: n * 240, z: 600, label: `Worker ${n}` })
+    select(['c'])
+    const all = drawnRows('worker').filter((one) => !isItemRow(one))
+    expect(all).toHaveLength(1)
+    expect(chordConnects(all[0])).toBeNull()
+    expect(chordConnects(drawnRows('worker')[0])).not.toBeNull()
+  })
+
+  it('on the rows of another drawing of the document: the shapes inside a shape, and the row that lists them all', () => {
+    const example = loadSample('ai-software-factory')!
+    resetApp(example)
+    const idOf = (label: string) => Object.values(example.nodes).find((shape) => shape.label === label)!.id
+    select([idOf('Product')])
+    expect(chordConnects(drawnRow('developer', idOf('Developer')))).toEqual({ from: node(idOf('Product')), to: node(idOf('Developer')) })
+    const elsewhere = drawnRows('decision').filter((one) => (isItemRow(one) ? one.found.item.where !== undefined : listsThemHere(one)))
+    expect(elsewhere.map(isItemRow)).toEqual(expect.arrayContaining([true, false]))
+    expect(elsewhere.map(chordConnects)).toEqual(elsewhere.map(() => null))
   })
 })

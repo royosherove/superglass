@@ -105,6 +105,16 @@ function stories(): Scenario[] {
   ]
 }
 
+/** The shape of Today that `phasesFixtureTurned` turns, and what it is from Pilot on. */
+export const FIXTURE_TURNED = { shape: 'n_review', later: [{ from: PILOT, concept: 'database' }] } as const
+
+/** The drawing in three phases in which "Review", a shape of Today, is a database from Pilot on. */
+export function phasesFixtureTurned(): ArchDocument {
+  const doc = phasesFixture()
+  doc.nodes[FIXTURE_TURNED.shape].later = FIXTURE_TURNED.later.map((change) => ({ ...change }))
+  return doc
+}
+
 export function phasesFixture(): ArchDocument {
   const doc = createDocument('Ticket to pull request in three phases')
   const line = createLayer('The line', 0, 'l_line')

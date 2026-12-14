@@ -918,16 +918,42 @@ describe('a group in the status line', () => {
 
   it('says a group that is selected whole, in both views, with connectors selected beside it too', () => {
     for (const viewMode of VIEWS) {
-      expect(contextHint(ctx({ viewMode, selection: { nodes: 3, edges: 0, group: whole(3) } }))).toBe('Group of 3 shapes. Drag to move it.')
-      expect(contextHint(ctx({ viewMode, selection: { nodes: 3, edges: 2, group: whole(3) } }))).toBe('Group of 3 shapes. Drag to move it.')
+      expect(contextHint(ctx({ viewMode, selection: { nodes: 3, edges: 0, group: whole(3) } }))).toBe('Group of 3 shapes. Drag to move it. Drag a corner to resize it.')
+      expect(contextHint(ctx({ viewMode, selection: { nodes: 3, edges: 2, group: whole(3) } }))).toBe('Group of 3 shapes. Drag to move it. Drag a corner to resize it.')
     }
   })
 
   it('says after it how many shapes of the group are hidden, where some are kept off the stage', () => {
     for (const viewMode of VIEWS) {
-      expect(contextHint(ctx({ viewMode, selection: { nodes: 2, edges: 0, group: whole(3, 1) } }))).toBe('Group of 3 shapes. Drag to move it. 1 shape of this group is hidden.')
-      expect(contextHint(ctx({ viewMode, selection: { nodes: 2, edges: 0, group: whole(4, 2) } }))).toBe('Group of 4 shapes. Drag to move it. 2 shapes of this group are hidden.')
+      expect(contextHint(ctx({ viewMode, selection: { nodes: 2, edges: 0, group: whole(3, 1) } }))).toBe('Group of 3 shapes. Drag to move it. Drag a corner to resize it. 1 shape of this group is hidden.')
+      expect(contextHint(ctx({ viewMode, selection: { nodes: 2, edges: 0, group: whole(4, 2) } }))).toBe('Group of 4 shapes. Drag to move it. Drag a corner to resize it. 2 shapes of this group are hidden.')
     }
+  })
+
+  it('says while a corner of its frame is held that Alt resizes it from the centre, in both views, with the word of the key of this keyboard', () => {
+    for (const viewMode of VIEWS) {
+      const held = (keys: HintContext['keys']) => contextHint(ctx({ viewMode, keys, gesture: 'resize', frameCorner: 'held', selection: { nodes: 3, edges: 0, group: whole(3) } }))
+      expect(held(keyNames(false))).toBe('Group of 3 shapes. Hold Alt to resize it from the centre. Esc cancels.')
+      expect(held(keyNames(true))).toBe('Group of 3 shapes. Hold Option to resize it from the centre. Esc cancels.')
+    }
+  })
+
+  it('says at the least size that the group cannot get smaller, and the sentence of the held corner again when the pointer comes back', () => {
+    for (const viewMode of VIEWS) {
+      const at = (frameCorner: HintContext['frameCorner']) => contextHint(ctx({ viewMode, keys: keyNames(false), gesture: 'resize', frameCorner, selection: { nodes: 3, edges: 0, group: whole(3) } }))
+      expect(at('least')).toBe('This group cannot get smaller.')
+      expect(at('held')).toBe('Group of 3 shapes. Hold Alt to resize it from the centre. Esc cancels.')
+    }
+  })
+
+  it('counts the selected shapes where a shape of the group went while the corner was held', () => {
+    expect(contextHint(ctx({ keys: keyNames(false), gesture: 'resize', frameCorner: 'held', selection: { nodes: 2, edges: 0, group: null } }))).toBe('Group of 2 shapes. Hold Alt to resize it from the centre. Esc cancels.')
+  })
+
+  it('keeps the sentence of the handle of the heights of several shapes over a group', () => {
+    const heights = contextHint(ctx({ viewMode: '3d', keys: keyNames(false), gesture: 'resize', selection: { nodes: 3, edges: 0, group: whole(3) } }))
+    expect(heights).toBe('Drag to resize. Hold Ctrl to ignore the grid. Esc cancels.')
+    expect(contextHint(ctx({ viewMode: '3d', keys: keyNames(false), gesture: 'resize', frameCorner: null, selection: { nodes: 3, edges: 0, group: whole(3) } }))).toBe(heights)
   })
 
   it('keeps the sentence of locked shapes for a group whose shapes are all locked', () => {
@@ -935,10 +961,10 @@ describe('a group in the status line', () => {
   })
 
   it('says one shape of a group where the line taught a plain shape, a text, a file shape and the 3D view', () => {
-    expect(contextHint(ctx({ selection: { nodes: 1, edges: 0, onlyKind: 'box', group: one } }))).toBe('One shape of a group of 3.')
-    expect(contextHint(ctx({ selection: { nodes: 1, edges: 0, onlyKind: 'text', group: one }, commandKeys: { rename: 'F2' } }))).toBe('One shape of a group of 3.')
-    expect(contextHint(ctx({ selection: { nodes: 1, edges: 0, onlyKind: 'image', givesFile: true, group: one } }))).toBe('One shape of a group of 3.')
-    expect(contextHint(ctx({ viewMode: '3d', selection: { nodes: 1, edges: 0, onlyKind: 'box', group: one } }))).toBe('One shape of a group of 3.')
+    expect(contextHint(ctx({ selection: { nodes: 1, edges: 0, onlyKind: 'box', group: one } }))).toBe('One shape of a group of 3. To select the whole group, click an empty place, then one of its shapes.')
+    expect(contextHint(ctx({ selection: { nodes: 1, edges: 0, onlyKind: 'text', group: one }, commandKeys: { rename: 'F2' } }))).toBe('One shape of a group of 3. To select the whole group, click an empty place, then one of its shapes.')
+    expect(contextHint(ctx({ selection: { nodes: 1, edges: 0, onlyKind: 'image', givesFile: true, group: one } }))).toBe('One shape of a group of 3. To select the whole group, click an empty place, then one of its shapes.')
+    expect(contextHint(ctx({ viewMode: '3d', selection: { nodes: 1, edges: 0, onlyKind: 'box', group: one } }))).toBe('One shape of a group of 3. To select the whole group, click an empty place, then one of its shapes.')
   })
 
   it('keeps the sentence of a locked shape, of a zone and of a shape with a diagram inside for one shape of a group', () => {

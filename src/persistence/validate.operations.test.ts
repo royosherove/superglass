@@ -107,7 +107,7 @@ const EXAMPLES: Record<OpName, Sent[]> = {
   ungroupShapes: [{ shape: 'g' }],
   saveView: [{ name: 'Second' }],
   removeView: [{ view: 'Front door' }],
-  layout: [{ spacing: {} }],
+  layout: [{ spacing: {} }, { shapes: ['a', 'b'] }],
   setScenario: [
     {
       scenario: 'A day',
@@ -230,7 +230,7 @@ const KEPT: readonly string[] = [
  * The walk's figures. A field is a place where the marked text was laid: a field that an operation looked at, a
  * text that an example sends, or the names of a map inside an example; the place in a list is left out.
  */
-const FIGURES = { found: 834, refused: 765, nothingKept: 6, kept: KEPT.length }
+const FIGURES = { found: 837, refused: 768, nothingKept: 6, kept: KEPT.length }
 
 const peeked = vi.spyOn(Fields.prototype, 'peek')
 const asked = vi.spyOn(Fields.prototype, 'wrote')

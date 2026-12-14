@@ -46,7 +46,7 @@ const TEXTS: StageText[] = [
     bold: true,
     words: 'Agents',
     put: (key) => (
-      <NameTab key={key} layerId={useDoc.getState().doc.layers[0].id} name="Agents" rect={{ minX: 0, minZ: 0, maxX: 400, maxZ: 300 }} offset={0} run={0} fill="#222222" hoverFill="#333333" textColor="#ffffff" showing={{ current: 1 }} renderOrder={1} onWidth={() => {}} />
+      <NameTab key={key} layerId={useDoc.getState().doc.layers[0].id} name="Agents" column={{ rect: { minX: 0, minZ: 0, maxX: 400, maxZ: 300 }, widest: 0, down: 0, tall: 0 }} fill="#222222" hoverFill="#333333" textColor="#ffffff" showing={{ current: 1 }} renderOrder={1} onWidth={() => {}} />
     ),
   },
   {

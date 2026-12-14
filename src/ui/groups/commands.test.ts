@@ -42,7 +42,7 @@ describe('the commands "Group" and "Ungroup"', () => {
   it('are in Arrange on Mod+G and Shift+Mod+G, each with a second line, and no other command stands on those keys', () => {
     expect(getCommand(GROUP)).toMatchObject({ title: 'Group', group: 'Arrange', keys: ['Mod+G'] })
     expect(getCommand(UNGROUP)).toMatchObject({ title: 'Ungroup', group: 'Arrange', keys: ['Shift+Mod+G'] })
-    expect(commandMeta(GROUP)?.hint).toBe('They move as one')
+    expect(commandMeta(GROUP)?.hint).toBe('They move and resize as one')
     expect(commandMeta(UNGROUP)?.hint).toBe('They are separate shapes again')
     expect(commandsForChord('Mod+G').map((command) => command.id)).toEqual([GROUP])
     expect(commandsForChord('Shift+Mod+G').map((command) => command.id)).toEqual([UNGROUP])

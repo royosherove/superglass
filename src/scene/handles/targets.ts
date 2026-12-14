@@ -36,6 +36,11 @@ export interface HandleContext {
   /** True while one of the handles is itself being dragged: that gesture must not hide them. */
   ownDrag: boolean
   /**
+   * True where the selected shapes are exactly one whole group (`groupHeld` of ui/groups answers `whole`).
+   * Left out: they are not.
+   */
+  wholeGroup?: boolean
+  /**
    * The loop that is picked, where it is there for the pointer (`homeLoopReacts` in interaction/reach.ts) and the
    * stage is not shown to a room. Left out or null: no loop is picked, or the picked one takes no handles.
    */
@@ -48,6 +53,11 @@ export type HandleTargets =
   | { kind: 'node'; nodeId: ID; vertical: boolean; gizmo: boolean }
   /** Several shapes in the 3D view with the gizmo on: one gizmo that moves the editable ones together. */
   | { kind: 'several'; nodeIds: ID[] }
+  /**
+   * One whole group: one frame with four corners round those of its shapes that can be changed. `several`: the
+   * gizmo and the handle of the heights of several shapes stand too (the 3D view with the gizmo on).
+   */
+  | { kind: 'group'; nodeIds: ID[]; several: boolean }
   /** One connector: end and bend handles. */
   | { kind: 'edge'; edgeId: ID }
   /** The picked loop: a handle on each of its two ends. A picked loop is no selection: nothing else is selected with it. */
@@ -109,9 +119,11 @@ export function resolveHandleTargets(doc: ArchDocument, ctx: HandleContext): Han
   }
 
   if (nodes.length > 1) {
-    if (!in3d || !ctx.gizmo) return NONE
+    const several = in3d && ctx.gizmo
+    if (!several && !ctx.wholeGroup) return NONE
     const nodeIds = nodes.filter((n) => nodeTakesHandles(doc, ctx, n)).map((n) => n.id)
-    return nodeIds.length > 0 ? { kind: 'several', nodeIds } : NONE
+    if (nodeIds.length === 0) return NONE
+    return ctx.wholeGroup ? { kind: 'group', nodeIds, several } : { kind: 'several', nodeIds }
   }
 
   if (ctx.selection.edgeIds.length === 1) {

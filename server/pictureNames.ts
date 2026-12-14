@@ -68,7 +68,7 @@ export const LABELS_WAYS =
   '"document" is as the diagram is set: flat, or facing the camera.'
 
 /** What no value of "labels" changes. */
-export const LABELS_NEVER_REACH = 'A connector\'s label always faces the camera in 3D, a layer\'s tab always lies on its sheet, and a camera lower than 20 degrees ("front", "side") stands every name up, whatever is asked.'
+export const LABELS_NEVER_REACH = 'A connector\'s label always faces the camera in 3D, a layer\'s name always faces the camera, and a camera lower than 20 degrees ("front", "side") stands every name up, whatever is asked.'
 
 /** Said by both doors wherever a picture of a scenario is described: a step is small in a picture of the whole drawing, and this closes in on it. It stands with the names' words because this is the file of a picture's words that both doors read. */
 export const CLOSE_IN_ON_STEP = 'With "scenario", add "shapes" to close in on a step: the picture shows those shapes with the step lit.'

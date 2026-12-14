@@ -16,8 +16,8 @@ import { layerSheet, stackSheet } from './sheets/sheetBox'
  */
 
 /**
- * How far the layer name tabs stick out past the edge of the sheet they hang from, in world units: the south
- * edge, or the north edge when the stack is seen from the north (see sheets/NameTab.tsx).
+ * How far a layer's name reaches from the rim of the sheet it hangs from, in world units, where a view has not
+ * said how large it draws it yet: the height of its plate (see sheets/NameTab.tsx).
  */
 export const TAB_REACH = 34
 
@@ -46,8 +46,11 @@ export function boxCorners(box: Box3): THREE.Vector3[] {
 }
 
 /**
- * The stack of visible layer sheets (with their name tabs) as one box, or null when no layer is visible.
- * `fromNorth`: the stack is seen from the north, so the tabs hang from the north edges rather than the south.
+ * The stack of visible layer sheets as one box, with the reach of a name past the edge nearest the reader, or
+ * null when no layer is visible. `fromNorth`: the stack is seen from the north, so that edge is the north one
+ * rather than the south one. The box stands still while a view turns within either half: a name that hangs
+ * further out for one view (sheets/namePlate.ts) is given room by the framing itself, a tenth of its scale at
+ * the most (rig/framing.ts, `namesWholeScale`).
  */
 function sheetsBox(doc: ArchDocument, fromNorth: boolean): Box3 | null {
   const elevations = visibleElevations(doc)
@@ -236,9 +239,10 @@ function withLines(box: Box3, doc: ArchDocument, shown: ReadonlySet<ID> | null =
 
 /**
  * What "fit" should frame: the given nodes, or everything visible (shapes with the names under them,
- * connectors and loops). `withSheets` says it is the 3D view: it adds the layer sheets with their name tabs (on the north
- * side when the view is `fromNorth`), which are part of the picture there while the tabs are on the stage: with
- * the sheets switched on, and without them while the names stay (./sheets/nameTabs.ts).
+ * connectors and loops). `withSheets` says it is the 3D view: it adds the layer sheets with the reach of their
+ * names past the south edge (past the north one when the view is `fromNorth`), which are part of the picture there
+ * while the tabs are on the stage: with the sheets switched on, and without them while the names stay
+ * (./sheets/nameTabs.ts).
  *
  * `shown` is the "show only" set (docs/ARCHITECTURE.md §4.17), or null when everything is on the stage. While it
  * is set, "everything" is the shapes that are shown with the connectors and the loops between them: what is out
@@ -284,10 +288,10 @@ export function clipVolume(doc: ArchDocument): { corners: THREE.Vector3[]; reach
   let volume = clipCache.get(r)
   if (volume) return volume
   const elevations = doc.layers.map((l) => layerElevation(doc, l.id))
-  // The name tabs hang from the south edges or from the north ones, depending on where the camera is.
+  // The names hang from the rims of the sheets, outside them and under them, wherever the camera is.
   const sheets: Box3 = {
-    min: { x: r.minX, y: Math.min(0, ...elevations), z: r.minZ - TAB_REACH },
-    max: { x: r.maxX, y: Math.max(0, ...elevations), z: r.maxZ + TAB_REACH },
+    min: { x: r.minX - TAB_REACH, y: Math.min(0, ...elevations) - TAB_REACH, z: r.minZ - TAB_REACH },
+    max: { x: r.maxX + TAB_REACH, y: Math.max(0, ...elevations), z: r.maxZ + TAB_REACH },
   }
   const box = boxAround([contentBounds(doc), sheets])
   const size = Math.hypot(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z)

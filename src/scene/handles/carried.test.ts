@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { getRoutes } from '../../geometry/routing'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
+import { docAsOf, thereIn } from '../../model/phases'
+import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixtureTurned } from '../../model/phasesFixture'
 import type { ArchDocument, ID, Vec3 } from '../../model/types'
+import { useUI } from '../../store/uiStore'
 import { holdShapes, layerMotionFrame, letGoOfShapes, resetLayerMotion } from '../layerMotion/motion'
 import { drawnRoutes, lineUnderShape, useDrawnRoutes } from './carried'
 import { IDLE, useHandleState } from './handleStore'
@@ -201,6 +204,69 @@ describe('the routes as they are drawn now', () => {
     act(() => void layerMotionFrame(1060))
     expect(seen[seen.length - 1]).toBe(routes)
     expect(drawnRoutes(doc)).toBe(getRoutes(doc))
+    act(() => root.unmount())
+  })
+})
+
+/*
+ * A shape that is another shape from a later phase on: "Review", a reviewer of "Today", is a database of
+ * 120 x 120 from "Pilot" on.
+ */
+describe('the routes while a phase is shown from which a shape is another shape', () => {
+  const REVIEW = FIXTURE_TURNED.shape
+  /** A press on a phase, as the window makes it. */
+  const hold = (doc: ArchDocument, phase: ID): void => {
+    const { shapes, gone } = thereIn(doc, phase, null)
+    useUI.getState().holdPhase({ phase, shapes, gone })
+  }
+  /** The two ends of every connector of "Review" that is among `ids`, by its id. */
+  const endsAtReview = (doc: ArchDocument, routes: ReadonlyMap<ID, RoutedEdge>, ids: readonly ID[]) =>
+    ids
+      .filter((id) => [doc.edges[id].source.nodeId, doc.edges[id].target.nodeId].includes(REVIEW))
+      .map((id) => [id, routes.get(id)!.points[0], lastOf(routes.get(id)!)] as const)
+
+  afterEach(() => useUI.getState().holdPhase(null))
+
+  it('are the document’s own while no phase holds the stage and as of a phase before the change', () => {
+    const doc = phasesFixtureTurned()
+    expect(drawnRoutes(doc)).toBe(getRoutes(doc))
+    hold(doc, FIXTURE_PHASES.today)
+    expect(drawnRoutes(doc)).toBe(getRoutes(doc))
+  })
+
+  it('end on the outline of the shape as the stage draws it, where an export of that phase ends them', () => {
+    const doc = phasesFixtureTurned()
+    const before = endsAtReview(doc, getRoutes(doc), Object.keys(doc.edges))
+    hold(doc, FIXTURE_PHASES.pilot)
+    const exported = docAsOf(doc, FIXTURE_PHASES.pilot)
+    const there = Object.keys(exported.edges)
+    const drawn = endsAtReview(doc, drawnRoutes(doc), there)
+    expect(drawn.length).toBeGreaterThan(0)
+    expect(drawn).toEqual(endsAtReview(exported, getRoutes(exported), there))
+    expect(drawn).not.toEqual(before.filter(([id]) => there.includes(id)))
+    // Nothing was laid into the document: its own routes are what they were.
+    expect(endsAtReview(doc, getRoutes(doc), Object.keys(doc.edges))).toEqual(before)
+  })
+
+  it('a component that asks through the hook is drawn again by a press on a phase that makes a shape another, and by no other press', () => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    const doc = phasesFixtureTurned()
+    const seen: Array<ReadonlyMap<ID, RoutedEdge>> = []
+    function Reader() {
+      seen.push(useDrawnRoutes(doc))
+      return null
+    }
+    const root = createRoot(document.createElement('div'))
+    act(() => root.render(createElement(Reader)))
+    act(() => hold(doc, FIXTURE_PHASES.today))
+    expect(seen).toEqual([getRoutes(doc)])
+    act(() => hold(doc, FIXTURE_PHASES.pilot))
+    expect(seen).toHaveLength(2)
+    expect(seen[1]).toBe(drawnRoutes(doc))
+    act(() => hold(doc, FIXTURE_PHASES.scale))
+    expect(seen).toHaveLength(2)
+    act(() => useUI.getState().holdPhase(null))
+    expect(seen[seen.length - 1]).toBe(getRoutes(doc))
     act(() => root.unmount())
   })
 })

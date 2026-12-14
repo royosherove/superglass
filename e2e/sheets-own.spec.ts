@@ -39,8 +39,8 @@ interface Named {
 interface Drawn {
   /** The sheet as it is drawn, in the ground plane. */
   sheet: Box
-  /** Where its name tab hangs. */
-  tab: { x: number; z: number }
+  /** The plate of its name as it is drawn: where the name begins and where its upper edge ends, and how wide the plate is before it grows. */
+  tab: { x: number; z: number; ends: { x: number; z: number }; wide: number }
   /** The shapes of its layer, as the drawing has them. */
   shapes: Box
 }
@@ -61,7 +61,7 @@ async function sheetsDrawn(page: Page): Promise<Record<string, Drawn>> {
       minZ: Math.round(Math.min(...points.map((point) => point.z))),
       maxZ: Math.round(Math.max(...points.map((point) => point.z))),
     })
-    const drawn: Record<string, { sheet: Box; tab: { x: number; z: number }; shapes: Box }> = {}
+    const drawn: Record<string, { sheet: Box; tab: { x: number; z: number; ends: { x: number; z: number }; wide: number }; shapes: Box }> = {}
     // oxlint-disable-next-line typescript/no-explicit-any
     scene.traverse((object: any) => {
       if (object.name !== 'layer-sheet') return
@@ -78,10 +78,12 @@ async function sheetsDrawn(page: Page): Promise<Record<string, Drawn>> {
       // The fill is a square of one unit, scaled to its sheet: its corners are the sheet's.
       const corners = [[-0.5, -0.5], [-0.5, 0.5], [0.5, -0.5], [0.5, 0.5]].map(([x, y]) => fill.localToWorld(camera.position.clone().set(x, y, 0)))
       const hangs = tab.getWorldPosition(camera.position.clone())
+      // The plate's own frame: along the name, then up the plate. Its upper edge ends at (width, height).
+      const ends = tab.localToWorld(camera.position.clone().set(tab.userData.width, tab.userData.height, 0))
       const shapes = nodes.filter((node) => node.layerId === layer.id)
       drawn[layer.name] = {
         sheet: around(corners),
-        tab: { x: Math.round(hangs.x), z: Math.round(hangs.z) },
+        tab: { x: Math.round(hangs.x), z: Math.round(hangs.z), ends: { x: Math.round(ends.x), z: Math.round(ends.z) }, wide: tab.userData.width },
         shapes: around(shapes.flatMap((node) => [-1, 1].map((side) => ({ x: node.position.x + (side * node.size.width) / 2, z: node.position.z + (side * node.size.depth) / 2 })))),
       }
     })
@@ -123,11 +125,12 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     expect(Object.keys(own).sort()).toEqual(['Data', 'Experience', 'Services'])
     for (const [layer, one] of Object.entries(own)) {
       expectAroundItsShapes(layer, one)
-      expect(one.tab.x, `${layer}: its name at the west corner of its own sheet`).toBeGreaterThanOrEqual(one.sheet.minX)
-      expect(one.tab.x, layer).toBeLessThan(one.sheet.minX + widthOf(one.sheet) / 2)
-      // A name lies just south of the south edge of its sheet, as far out as it has grown to stay readable.
-      expect(one.tab.z - one.sheet.maxZ, `${layer}: its name along the south edge of its own sheet`).toBeGreaterThan(0)
-      expect(one.tab.z - one.sheet.maxZ, layer).toBeLessThanOrEqual(TAB.height * TAB.maxGrowth)
+      // The plate of a name hangs from the rim of its own sheet, outside it: as a drawing opens its upper edge ends at the south-west corner.
+      expect(Math.abs(one.tab.ends.x - one.sheet.minX), `${layer}: its name ends at the west corner of its own sheet`).toBeLessThanOrEqual(2)
+      expect(Math.abs(one.tab.ends.z - one.sheet.maxZ), `${layer}: its name ends at the south edge of its own sheet`).toBeLessThanOrEqual(2)
+      // It begins west of its sheet, as far out as the name is long once it has grown to stay readable.
+      expect(one.tab.x, `${layer}: its name begins outside its own sheet`).toBeLessThan(one.sheet.minX)
+      expect(one.sheet.minX - one.tab.x, layer).toBeLessThanOrEqual(one.tab.wide * TAB.maxGrowth)
     }
     expect(widthOf(own.Experience.sheet)).toBeGreaterThan(widthOf(own.Services.sheet) + 400)
     expect(widthOf(own.Experience.sheet)).toBeGreaterThan(widthOf(own.Data.sheet) + 400)

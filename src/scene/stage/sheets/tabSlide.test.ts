@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { insetFrame, roughTabWidth, spanInside, TAB, tabGrowthLimit, tabLabel, tabSlide } from './tabSlide'
+import { insetFrame, roughTabWidth, spanInside, TAB, tabGrowth, tabLabel, tabSlide } from './tabSlide'
 import type { ClipPoint, NdcRect } from './tabSlide'
 
 const WHOLE: NdcRect = { minX: -1, maxX: 1, minY: -1, maxY: 1 }
@@ -50,13 +50,12 @@ describe('how big a tab is', () => {
     expect(roughTabWidth('Agents')).toBe(6 * 7 + 2 * TAB.pad)
   })
 
-  it('grows to stay readable when zoomed out, within limits', () => {
+  it('grows to hold readable letters when zoomed out and no further, within limits: it faces the camera', () => {
     // at 100 % the text is 14 px tall: no need to grow
-    expect(tabGrowthLimit(1)).toBeCloseTo((12 / 14) * TAB.maxLean)
-    expect(tabGrowthLimit(4)).toBe(1)
-    // at 30 % it grows to hold 12 px, and by as much again as lying flat may cost it
-    expect(tabGrowthLimit(0.3)).toBeCloseTo((12 / (14 * 0.3)) * TAB.maxLean)
-    expect(tabGrowthLimit(0.01)).toBe(TAB.maxGrowth)
+    expect(tabGrowth(1)).toBe(1)
+    expect(tabGrowth(4)).toBe(1)
+    expect(tabGrowth(0.3)).toBeCloseTo(12 / (14 * 0.3))
+    expect(tabGrowth(0.01)).toBe(TAB.maxGrowth)
   })
 })
 

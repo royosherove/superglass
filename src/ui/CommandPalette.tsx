@@ -13,7 +13,8 @@ import type { DrawingRow } from '../commands/palette/onDrawing'
 import { openedToAddAShape } from '../commands/palette/openedFor'
 import { withoutQuestion } from '../commands/palette/order'
 import type { PaletteItem } from '../commands/palette/model'
-import { connectsFrom, connectsSays, LANDS_ON_ITS_OWN, PICK_ON_ITS_OWN_CHORD, PUT_THE_CONNECTION_BACK, runRow, TAKE_THE_CONNECTION_OFF } from '../commands/palette/pickLands'
+import { chordConnects, chordConnectsSays, connectsFrom, connectsSays, LANDS_ON_ITS_OWN, PICK_ON_ITS_OWN_CHORD, PUT_THE_CONNECTION_BACK, runRow, TAKE_THE_CONNECTION_OFF } from '../commands/palette/pickLands'
+import type { Connection } from '../commands/palette/pickLands'
 import { besideThePull, CHOOSE_A_SHAPE, landAtPull, rowsForPull, SAME_SHAPE_AGAIN, shapesToLeadTo, TYPE_A_SHAPE } from '../commands/palette/pullLands'
 import { noteRecentCommand, recentCommandIds } from '../commands/palette/recent'
 import { shapeAPickJoins } from '../commands/place'
@@ -26,6 +27,7 @@ import { waitingPull } from '../scene/interaction/pullWaits'
 import type { WaitingPull } from '../scene/interaction/pullWaits'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
+import { connectTo } from './connectTo/commands'
 import { goFromList, useRingOf } from './find/go'
 import { ItemRow } from './find/ItemRow'
 import { useItemsFound } from './find/useItemsFound'
@@ -61,7 +63,9 @@ function listedCommands(): Command[] {
  *
  * While one shape is selected, a shape picked here lands connected from it (../commands/palette/pickLands.ts):
  * a line under the field says so, and its × or Option+Enter takes the connection off; the button that then stands
- * in the ×'s place puts it back.
+ * in the ×'s place puts it back. On the row of a shape that is already on the drawing the line shows that key and
+ * the two shapes it connects: Option+Enter draws the connector from the selected shape to that one, and Enter
+ * goes to it.
  *
  * Opened by a new connector that was let go on empty space, it is the list of shapes for that connector
  * (../commands/palette/pullLands.ts): it stands beside the place, offers shapes only, the same shape again first,
@@ -134,12 +138,15 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
   const active = pickedAt >= 0 ? pickedAt : nextCommandIndex(rows, -1, 1)
   const activeRow = active >= 0 ? rows[active] : undefined
   useRingOf(activeRow)
-  // The line that says what a pick of the lit row does with the selected shape keeps its room for the whole
-  // opening wherever a pick could connect, so the rows stand still while the highlight passes from a shape's
-  // row to a command's. What its × takes off is on again at the next opening: the list is mounted afresh.
+  // The line that says what a pick of the lit row, or the key on the row of a shape of the drawing, does with the
+  // selected shape keeps its room for the whole opening wherever a pick could connect, so the rows stand still
+  // while the highlight passes from a shape's row to a command's. What its × takes off is on again at the next
+  // opening: the list is mounted afresh.
   const [mayConnect] = useState(() => shapeAPickJoins() !== null)
   const [connected, setConnected] = useState(true)
   const from = connectsFrom(activeRow)
+  // The key connects only where the line is there to say so.
+  const connects = mayConnect ? chordConnects(activeRow) : null
   /** The shape a pulled connector came from: every pick of its list is joined from that one. */
   const pulledFrom = pull ? useDoc.getState().doc.nodes[pull.sourceId] : undefined
   const joinsId = `${listId}-joins`
@@ -212,6 +219,16 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
   }
 
   /**
+   * Option+Enter on the row of a shape of the drawing that the selected shape can be connected to. The list closes
+   * first, as for a command, and the connector is drawn within the key press: the one that “Connect this shape
+   * to…” draws, with its message. The selected shape stays selected. It is no command: nothing is noted as used.
+   */
+  const connect = ({ from, to }: Connection) => {
+    flushSync(() => useUI.getState().openDialog(null))
+    connectTo(from.id, to.id)
+  }
+
+  /**
    * Enter or a press on a row of the drawing. The row that lists every item of the other drawings does so in this
    * list, which stays open with the highlight where it was; any other row is gone to.
    */
@@ -237,7 +254,7 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    // Option goes with one key here: Enter, which picks with the connection taken off.
+    // Option goes with one key here: Enter, which picks with the connection taken off, or connects to the lit shape of the drawing.
     if (e.nativeEvent.isComposing || e.metaKey || e.ctrlKey || (e.altKey && e.key !== 'Enter')) return
     switch (e.key) {
       case 'ArrowDown':
@@ -263,6 +280,7 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
         break
       case 'Enter':
         if (activeRow?.type === 'command') run(activeRow, 'key', connected && !e.altKey)
+        else if (e.altKey && connects) connect(connects)
         else if (activeRow?.type === 'drawing') choose(activeRow, 'key')
         break
       default:
@@ -338,6 +356,13 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
               <Kbd chord={PICK_ON_ITS_OWN_CHORD} className={cx(!connected && 'is-unseen')} />
             </>
           )}
+          {connects && (
+            <>
+              {/* The key first, where a row has its picture, then what it does on this row: there is nothing to take off. */}
+              <Kbd chord={PICK_ON_ITS_OWN_CHORD} />
+              <span className="palette__joins-says">{chordConnectsSays(connects)}</span>
+            </>
+          )}
         </div>
       )}
       <div
@@ -391,6 +416,7 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
                     id={`${listId}-${index}`}
                     row={row}
                     active={index === active}
+                    describedBy={index === active && connects ? joinsId : undefined}
                     style={place}
                     onPoint={() => pick(index, 'pointer')}
                     onChoose={() => choose(row, 'click')}

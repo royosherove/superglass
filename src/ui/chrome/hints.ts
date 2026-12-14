@@ -10,7 +10,7 @@ import type { Scroll } from '../../pointer/scroll'
 import { boxAtRest, PAN_BY_DRAG, panWhileOrbiting, viewAtRest, whilePanning, zoomInSentence } from '../../pointer/words'
 import type { GestureKind, PlacingSpec, Tool, ViewMode } from '../../store/uiStore'
 import type { GroupHeld } from '../groups/held'
-import { oneOfGroupSays, wholeGroupSays } from '../groups/words'
+import { cornerHeldSays, GROUP_AT_LEAST, oneOfGroupSays, wholeGroupSays } from '../groups/words'
 import { cutSentence } from '../layers/layerMath'
 import type { CutWords } from '../layers/layerMath'
 
@@ -88,6 +88,12 @@ export interface HintContext {
    * Both report their drag as a move, so the gesture alone does not say. Null or absent when it is not known.
    */
   handle?: ConnectorHandle | null
+  /**
+   * While a corner of the frame of a group is dragged: `least` where its shapes have stopped at their least size,
+   * `held` otherwise (`frameCorner` of scene/handles/handleStore.ts). The handle of the heights of several shapes
+   * reports a resize too, so the gesture alone does not say. Null or absent while no such corner is dragged.
+   */
+  frameCorner?: 'held' | 'least' | null
   /**
    * What letting go would do while a shape is carried to another layer in the 3D view (scene/layerCarry). A carry
    * reports its drag as a move too, and what Shift means in a move is not true of it. Null or absent at rest.
@@ -170,7 +176,7 @@ function scrollOf(ctx: HintContext): Scroll {
 }
 
 function gestureHint(gesture: GestureKind, ctx: HintContext, keys: KeyNames): string {
-  const { nodes, edges, onlyKind } = ctx.selection
+  const { nodes, edges, onlyKind, group } = ctx.selection
   switch (gesture) {
     case 'move':
       // The handle on an end of a picked loop reports its drag as a move, as the handle on the end of a connector does.
@@ -222,6 +228,9 @@ function gestureHint(gesture: GestureKind, ctx: HintContext, keys: KeyNames): st
       return `${homeLoopRefusalSays(why, draft.home, end)} Esc cancels.`
     }
     case 'resize':
+      // A corner of the frame of a group: all its shapes by one factor, off the grid, in both views.
+      if (ctx.frameCorner === 'least') return GROUP_AT_LEAST
+      if (ctx.frameCorner === 'held') return cornerHeldSays(group?.kind === 'whole' ? group.shapes : nodes, keys.alt)
       // In the 3D view this may be the height handle, where only the grid modifier applies.
       if (ctx.viewMode === '3d') return `Drag to resize. Hold ${keys.mod} to ignore the grid. Esc cancels.`
       // A picture and an artwork shape keep their proportions by themselves; for them Shift is what lets them go.
@@ -398,7 +407,7 @@ function selectionHint(ctx: HintContext, keys: KeyNames): string {
       const how = open ? `Press ${open} to open the diagram inside it.` : 'Open the diagram inside it from the View menu.'
       return `${how} Drag to move it, press Enter for its options.`
     }
-    // One shape of a group: that it is one of several is the thing to know, where the line would teach a plain shape.
+    // One shape of a group: that it is one of several, and how the whole group is selected again, is the thing to know, where the line would teach a plain shape.
     if (group?.kind === 'one') return oneOfGroupSays(group.shapes)
     if (in3d) {
       return 'Drag to move it on its layer. Hold Shift and drag up or down to move it to another layer. Drag the upright arrow to lift it. Press Enter for its options.'

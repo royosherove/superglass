@@ -51,7 +51,7 @@ export const PHASE_NOT_KEPT = 'A run as of a phase is not kept yet: leave out "k
  */
 export function runOfPhaseSaid(doc: ArchDocument, phase: Phase | undefined): string {
   if (phase) return `This run is of the drawing as of “${insideCurlyMarks(saidBare(phase.name))}”.`
-  return isNoMoment(doc) ? 'This run is of all phases at once, also what a later phase takes away. Say "phase" for the run of one.' : ''
+  return isNoMoment(doc) ? 'This run is of all phases at once: what a later phase takes away is still in it, and what a later phase changes is as it starts. Say "phase" for the run of one.' : ''
 }
 
 /** The one number beside the bar: which of the three it is. */

@@ -7,6 +7,8 @@ import type { WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument, createNode } from '../../model/defaults'
 import { putHomeLoop } from '../../model/homeLoop'
+import { thereIn } from '../../model/phases'
+import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixtureTurned } from '../../model/phasesFixture'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { bridge } from '../bridge'
@@ -182,5 +184,38 @@ describe('the handles of the picked loop', () => {
     act(() => useDoc.getState().updateNode('b', { position: { x: -200, z: 0 } }))
     frame()
     expect(onStage()).toEqual([])
+  })
+})
+
+describe('the handles of a shape that is another shape from a later phase on', () => {
+  /** How far the resize handles reach, in the diagram's units: from the westmost to the eastmost, from the northmost to the southmost. */
+  function reach(): { width: number; depth: number } {
+    const at = visibleHandles()
+      .filter(({ entry }) => entry.id.startsWith('resize:'))
+      .map(({ entry }) => entry.extent(state().camera, state().size.height)!.a)
+    const [east, south] = [at.map((p) => p.x), at.map((p) => p.z)]
+    return { width: Math.max(...east) - Math.min(...east), depth: Math.max(...south) - Math.min(...south) }
+  }
+
+  it('stand at the corners of the body that the stage draws: the shape of the file, and the other shape while its phase is shown', () => {
+    const doc = phasesFixtureTurned()
+    const { width, depth } = doc.nodes[FIXTURE_TURNED.shape].size
+    useDoc.getState().setDocument(doc)
+    useUI.setState({ selection: { nodeIds: [FIXTURE_TURNED.shape], edgeIds: [] } })
+    act(() => {
+      store = root.render(<Handles />)
+    })
+    bridge.store = store
+    frame()
+    expect(reach()).toEqual({ width, depth })
+
+    const { shapes, gone } = thereIn(doc, FIXTURE_PHASES.pilot, null)
+    act(() => useUI.getState().holdPhase({ phase: FIXTURE_PHASES.pilot, shapes, gone }))
+    frame()
+    expect(reach()).toEqual({ width: 120, depth: 120 })
+
+    act(() => useUI.getState().holdPhase(null))
+    frame()
+    expect(reach()).toEqual({ width, depth })
   })
 })

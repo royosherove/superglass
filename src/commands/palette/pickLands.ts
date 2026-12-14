@@ -1,14 +1,16 @@
 import type { NodeItem } from '../../model/types'
 import { useUI } from '../../store/uiStore'
 import type { PlacingSpec } from '../../store/uiStore'
+import { othersOf } from '../../ui/connectTo/commands'
 import { shapeName } from '../../ui/wrap/words'
 import { addPickedShape } from '../connectedShape'
-import { layerForNewShapes } from '../context'
+import { currentDoc, layerForNewShapes } from '../context'
 import { passOverRepeatsOfEnter } from '../defs/edit'
 import { shapeOnItsWay } from '../defs/packs'
-import { isArmed, letGoToDropAlone, shapeJoinedByPicking, shapeToJoin } from '../place'
+import { isArmed, letGoToDropAlone, shapeAPickJoins, shapeJoinedByPicking, shapeToJoin } from '../place'
 import { runCommand } from '../registry'
 import type { PaletteItem } from './model'
+import { isItemRow } from './onDrawing'
 import type { ListRow } from './onDrawing'
 import { whatRowIs } from './order'
 import { runWithName } from './typedName'
@@ -30,6 +32,11 @@ import { runWithName } from './typedName'
  * Written once, for every list that offers shapes: the list of commands (src/ui/CommandPalette.tsx) runs its rows
  * by `runRow`; a list of another kind runs its own row and then calls `landThePick`, and says `connectsSays` of
  * `shapeJoinedByPicking` first.
+ *
+ * A SHAPE THAT IS ALREADY ON THE DRAWING IS CONNECTED TO FROM ITS ROW: the list of commands also finds the shapes
+ * of the drawing, and Enter goes to one. With one shape selected, the key of `PICK_ON_ITS_OWN_CHORD` on such a
+ * row draws the connector from the selected shape to that one instead: the one that “Connect this shape to…”
+ * draws. Which two shapes, if any, is `chordConnects`; the list says them first (`chordConnectsSays`).
  */
 
 /** "Drop the shape in hand" (../defs/edit.ts): the command a second Enter ran, before a pick landed its shape. */
@@ -54,7 +61,11 @@ export const TAKE_THE_CONNECTION_OFF = 'Take the connection off'
 /** What the button in the ×'s place is called once the connection was taken off. */
 export const PUT_THE_CONNECTION_BACK = 'Put the connection back'
 
-/** The key that picks with the connection taken off, once. */
+/**
+ * One key for what the lit row can do with the selected shape, once: on the row of a shape to add it picks with
+ * the connection taken off; on the row of a shape that is already on the drawing it draws the connector to it
+ * (`chordConnects`).
+ */
 export const PICK_ON_ITS_OWN_CHORD = 'Alt+Enter'
 
 /** The shape a row of the list of commands puts in the hand; null for a row that is no shape. */
@@ -72,6 +83,33 @@ export function connectsFrom(row: ListRow | undefined): NodeItem | null {
   if (row?.type !== 'command' || !row.enabled) return null
   const shape = shapeOfRow(row.command.id)
   return shape && shapeJoinedByPicking(shape)
+}
+
+/** Two shapes of the open drawing that a connector would join: it leads from the first to the second. */
+export interface Connection {
+  from: NodeItem
+  to: NodeItem
+}
+
+/**
+ * The two shapes that the key of `PICK_ON_ITS_OWN_CHORD` on this row would connect, asked before the key: the
+ * shape that a pick joins (`shapeAPickJoins`, so the list speaks of a connection here exactly where it does for a
+ * shape to add) and the shape of the row, where “Connect this shape to…” would offer it (`othersOf`: a shape that
+ * the keyboard can reach and that no connector leads to yet from the selected one). Null for every other row: one
+ * that is no shape of the open drawing, the selected shape's own, and wherever there is nothing to connect.
+ */
+export function chordConnects(row: ListRow | undefined): Connection | null {
+  if (row?.type !== 'drawing' || !isItemRow(row) || row.found.item.where) return null
+  const from = shapeAPickJoins()
+  if (!from) return null
+  const { others, joined } = othersOf(currentDoc(), from)
+  const to = others.find((node) => node.id === row.found.item.id)
+  return to && !joined.has(to.id) ? { from, to } : null
+}
+
+/** A list's line while that key on its lit row would connect; it follows the key's caps. */
+export function chordConnectsSays({ from, to }: Connection): string {
+  return `connects ${shapeName(from)} to ${shapeName(to)}`
 }
 
 /** The shape that the pick joins the shape in the hand to; null where it joins nothing, and with nothing in the hand. */

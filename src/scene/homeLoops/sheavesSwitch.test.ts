@@ -1,12 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { LoopTrip } from '../../geometry/homeLoopArch'
 import { layoutHomeLoops, ringPoint } from '../../geometry/homeLoopLayout'
 import { drawingOf, HOP_FLATTEST, HOP_STEEPEST, passing, riseOverFeet } from '../../geometry/testing/homeLoops'
 import type { Placed } from '../../geometry/testing/homeLoops'
 import { nodeTopY, pointInFootprint } from '../../model/geometry'
 import type { ArchDocument, Vec3 } from '../../model/types'
-import { LIMITS } from '../../model/validate'
-import { quickestOf } from '../../testing/time'
 import { linearColor } from '../flow/packetBuffers'
 import { standAsArch } from './arched'
 import { homeLoopAt } from './homeLoopAt'
@@ -17,6 +15,24 @@ import type { HomeLoopSheaves, LoopSheaf } from './sheaves'
 
 // These rows hold the 3D drawing as it is with the way back chosen as the arch.
 standAsArch('wayBack')
+
+/** The work of the switch that was done since this file was loaded: the arches written, the pieces of those arches, and the trips worked out, which a loop needs once for a switch. */
+const done = vi.hoisted(() => ({ arches: 0, pieces: 0, tripsWorkedOut: 0 }))
+vi.mock('../../geometry/homeLoopRise', async (original) => {
+  const rise = await original<typeof import('../../geometry/homeLoopRise')>()
+  return {
+    ...rise,
+    risingWayBack: (...handed: Parameters<typeof rise.risingWayBack>) => {
+      done.tripsWorkedOut++
+      return rise.risingWayBack(...handed)
+    },
+    writeRisen: (...handed: Parameters<typeof rise.writeRisen>) => {
+      done.arches++
+      done.pieces += rise.risenPieces(handed[0])
+      return rise.writeRisen(...handed)
+    },
+  }
+})
 
 /** The loops through the switch between the flat view and the 3D view, as numbers: what a frame of it writes into the arrays that stand. */
 
@@ -262,26 +278,28 @@ describe('the loops through the switch between the views with the way back chose
     expect(all().map((array) => [...array])).toEqual(numbers)
   })
 
-  it('a frame of the switch for 2,000 loops takes less than twelve times what the flat view takes to place the travellers of the same loops', () => {
-    const doc = pairsOf(LIMITS.loops)
-    const placed = (drawn: HomeLoopSheaves) => {
-      const sheaves = [...drawn.sheaves.values()]
-      const matrices = sheaves.map((sheaf) => new Float32Array(sheaf.ids.length * TRAVELLERS_ROOM * TRAVELLER_NUMBERS))
-      return (lap: number): number => {
-        sheaves.forEach((sheaf, at) => placeTravellers(sheaf, () => lap, () => 0, matrices[at]))
-        return matrices[0][12]
-      }
-    }
-    const lying = placed(taken(doc, false))
-    const standing = taken(doc, true)
-    const travel = placed(standing)
-    standing.turn(0.99)
-    const flatFrame = quickestOf(12, (run) => lying(run / 12))
-    const switchFrame = quickestOf(12, (run) => {
-      standing.turn(0.9 - run / 15)
-      return travel(run / 12)
+  it('a frame of the switch writes the arch of each loop once and works out no trip again: twice the loops or twice the frames are twice the work', () => {
+    const LOOPS = 400
+    const [all, half] = [LOOPS, LOOPS / 2].map((loops) => {
+      const standing = taken(pairsOf(loops), true)
+      // The first frame of a switch works out, once, what each loop needs for it.
+      standing.turn(0.99)
+      return standing
     })
-    expect(switchFrame).toBeLessThan(12 * flatFrame)
+    let step = 0
+    /** What the next frames of the switch do for these loops: each a step further, none at an end of the switch. */
+    const work = (standing: HomeLoopSheaves, frames: number) => {
+      const before = { ...done }
+      for (let frame = 0; frame < frames; frame++) standing.turn(0.9 - step++ / 20)
+      return { arches: done.arches - before.arches, pieces: done.pieces - before.pieces, tripsWorkedOut: done.tripsWorkedOut - before.tripsWorkedOut }
+    }
+    const frame = work(all, 1)
+    expect(frame.arches).toBe(LOOPS)
+    expect(frame.pieces).toBeGreaterThan(0)
+    expect(frame.pieces).toBeLessThanOrEqual(LOOPS * HOME_LOOP_LOOK.mostPieces)
+    expect(frame.tripsWorkedOut).toBe(0)
+    expect(work(all, 12)).toEqual({ arches: 12 * frame.arches, pieces: 12 * frame.pieces, tripsWorkedOut: 0 })
+    expect(work(half, 1)).toEqual({ arches: frame.arches / 2, pieces: frame.pieces / 2, tripsWorkedOut: 0 })
   })
 })
 

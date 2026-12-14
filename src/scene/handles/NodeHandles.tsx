@@ -7,6 +7,7 @@ import { footprintBounds, footprintCorners, rotateLocal } from '../../model/geom
 import { layerElevation } from '../../model/layers'
 import type { ID, NodeItem, ShapeKind, Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { useShapeOnStage } from '../../store/shapeOnStage'
 import { worldToScreen } from '../bridge'
 import type { Ray3 } from './axisMath'
 import { gizmoStand, standCorner } from './crowding'
@@ -67,7 +68,8 @@ function resizeCursor(node: NodeItem, handle: ResizeHandle, at: Vec3): string {
  * over the shape they grab only on what is drawn of them, and the 3D controls stand beside it, not on it.
  */
 export function NodeHandles({ nodeId, vertical, gizmo }: NodeHandlesProps) {
-  const node = useDoc((s) => s.doc.nodes[nodeId])
+  // The frame and the handles stand on the body that is drawn.
+  const node = useShapeOnStage(nodeId)
   const elevation = useDoc((s) => {
     const n = s.doc.nodes[nodeId]
     return n ? layerElevation(s.doc, n.layerId) : 0

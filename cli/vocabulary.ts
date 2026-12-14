@@ -237,8 +237,10 @@ export const OPS: readonly OpDoc[] = [
   {
     op: 'layout',
     does: 'arrange the diagram: a flow on the grid, a band per layer, zones around their shapes; warns about what is left to fix',
-    fields: ['layer', 'direction', 'spacing', 'force'],
-    signature: 'layer (default: every layer), direction: right|down (default right), spacing {rank, node}, force: true (arrange even a diagram the check finds nothing wrong with; without it such a diagram is left as it is)',
+    fields: ['layer', 'shapes', 'direction', 'spacing', 'force'],
+    signature:
+      'layer (default: every layer), shapes [two or more ids or labels: only those are arranged, among themselves, and nothing else moves; not with layer], ' +
+      'direction: right|down (default right), spacing {rank, node}, force: true (arrange even a diagram the check finds nothing wrong with; without it such a diagram is left as it is)',
     example: { op: 'layout' },
   },
   {

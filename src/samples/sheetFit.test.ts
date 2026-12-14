@@ -37,7 +37,7 @@ describe('the layer sheets of every example', () => {
       const { fit, clip, picture } = viewOf(doc)
       expect([fit.min.x <= one.minX, fit.max.x >= one.maxX, fit.min.z <= one.minZ, fit.max.z >= one.maxZ + TAB_REACH], `${id}: the fit`).toEqual([true, true, true, true])
       const clipped = spanOf(clip.corners)
-      expect([clipped.x[0] <= one.minX, clipped.x[1] >= one.maxX, clipped.z[0] <= one.minZ - TAB_REACH, clipped.z[1] >= one.maxZ + TAB_REACH], `${id}: the clip`).toEqual([true, true, true, true])
+      expect([clipped.x[0] <= one.minX - TAB_REACH, clipped.x[1] >= one.maxX + TAB_REACH, clipped.z[0] <= one.minZ - TAB_REACH, clipped.z[1] >= one.maxZ + TAB_REACH], `${id}: the clip`).toEqual([true, true, true, true])
       const corners = framedPoints(doc, true)
       for (const layer of shown) {
         const y = layerElevation(doc, layer.id)

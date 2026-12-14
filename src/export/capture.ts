@@ -12,12 +12,12 @@ import { useDiagramTransition } from '../scene/diagramTransition'
 import { unrevealedLayerIds } from '../scene/layerDive'
 import { resetLiveChanges } from '../scene/liveChanges'
 import { nameOnStage } from '../scene/nodes/labelLayout'
-import { isLowView, labelSide, lowView, sideOf, viewOf } from '../scene/nodes/labelView'
 import { wordsComingSince } from '../scene/nodes/wordsComing'
 import { boxCorners, loopsBox } from '../scene/stage/bounds'
 import { nameTabsOnStage } from '../scene/stage/sheets/nameTabs'
 import { layerSheet } from '../scene/stage/sheets/sheetBox'
-import { roughTabWidth, TAB, tabLabel } from '../scene/stage/sheets/tabSlide'
+import { nameColumns, namePlate, plateCorners } from '../scene/stage/sheets/namePlate'
+import { roughTabWidth, tabLabel } from '../scene/stage/sheets/tabSlide'
 import { stillOnStage, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { ALONE_MARGIN, aloneSize, drawnAlone } from './shapesAlone'
@@ -401,30 +401,34 @@ export function stagePoints(tabsSeenBy?: {
   }
   const points = framedPoints(doc, withSheets, absent, shownIds ? new Set(shownIds) : null)
   if (!withSheets || !tabsSeenBy) return points
+  points.push(...namePoints(doc, absent, tabsSeenBy))
+  return points
+}
 
-  // A sheet's name tab lies outside it, along the edge nearest the camera, and grows as the view backs off so
-  // that the name can still be read: the south and the north edge are counted, or the east and the west one for
-  // a camera on those sides. A camera that goes round sees it on every edge: all four are counted.
-  // Seen from near level or from below it stands on the edge instead and faces the camera (the low view).
-  const { camera, stage, turning } = tabsSeenBy
-  const view = viewOf(camera)
-  const standing = view !== null && isLowView(view.elevation, lowView())
-  const sideways = view !== null && sideOf(view, labelSide()) % 2 === 1
-  for (const layer of doc.layers) {
-    if (!layer.visible || absent.has(layer.id)) continue
-    const y = layerElevation(doc, layer.id)
-    const rect = layerSheet(doc, layer.id)
-    const growth = tabGrowth(camera, stage, rect, standing)
-    const reach = TAB.height * growth
-    if (standing) points.push(...standingTabPoints(camera, rect, y, roughTabWidth(tabLabel(layer.name)) * growth, reach, turning !== undefined))
-    else {
-      for (const [beyondX, beyondZ] of turning ? [[0, reach], [reach, 0]] : sideways ? [[reach, 0]] : [[0, reach]]) {
-        for (const x of [rect.minX - beyondX, rect.maxX + beyondX]) {
-          for (const z of [rect.minZ - beyondZ, rect.maxZ + beyondZ]) points.push(new THREE.Vector3(x, y, z))
-        }
-      }
+/**
+ * The corners of the plate of every layer's name that is in the picture, for a camera. A sheet's name hangs from
+ * the rim of its sheet, outside it, and faces the camera, grown until it can be read
+ * (scene/stage/sheets/namePlate.ts): its plate is counted where this camera sees it, and for a camera that goes
+ * round (`turning`) at every stand of its turn.
+ */
+function namePoints(doc: ArchDocument, absent: ReadonlySet<ID>, seenBy: { camera: THREE.Camera; stage: PixelSize; turning?: { x: number; y: number } }): THREE.Vector3[] {
+  const points: THREE.Vector3[] = []
+  const { camera, stage, turning } = seenBy
+  const seen = { right: new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), up: new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion) }
+  const stands = turning ? TURN_STANDS.map((turn) => ({ right: seen.right.clone().applyAxisAngle(UPRIGHT, turn), up: seen.up.clone().applyAxisAngle(UPRIGHT, turn) })) : [seen]
+  // The names of sheets on one plane stand as a column at one corner (`nameColumns`).
+  const named = doc.layers
+    .filter((layer) => layer.visible && !absent.has(layer.id))
+    .map((layer) => ({ rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)) }))
+  nameColumns(named).forEach(({ rect, widest, down }, index) => {
+    const { y, width } = named[index]
+    // Where the camera will stand on its turn is the clip's to say: there a name is as large as at the middle of its sheet.
+    const middle = pixelsAt(camera, stage, (rect.minX + rect.maxX) / 2, y, (rect.minZ + rect.maxZ) / 2)
+    for (const axes of stands) {
+      const plate = namePlate(axes, rect, width, ({ head }) => (turning ? middle : pixelsAt(camera, stage, head.x, y, head.z)), widest)
+      for (const corner of plateCorners(plate, y, width, down)) points.push(new THREE.Vector3(corner.x, corner.y, corner.z))
     }
-  }
+  })
   return points
 }
 
@@ -450,44 +454,40 @@ export function sizeAlone(only: readonly ID[], scale: number, maxSide?: number):
 }
 
 /**
- * How far a name tab that stands reaches from its sheet: its foot is on the sheet's edge at the south-west or the
- * north-east corner and it faces the camera, so it reaches up the screen by its height and along the screen by
- * its width. A camera that goes round swings it about its foot: then every side of the foot is counted.
+ * The zoom and shift that fit a still to what the stage shows (`fitFrame`), for the camera that takes it. The
+ * name of a layer hangs where its camera sees it, so the names are counted for that camera, as large as a stage
+ * of that size draws them, beside `shown`: what the stage showed when the capture began (`stagePoints()`). Null
+ * when a part of that is level with or behind the camera, or when there is nothing to fit.
+ *
+ * A still backs off for the names as far as they need, so that every name is whole in it. It does not ask the
+ * bound of the stage's fit (`NAMES_BACK_OFF` of scene/stage/sheets/namePlate.ts): a stage can be panned to a
+ * name, a picture cannot.
  */
-function standingTabPoints(camera: THREE.Camera, rect: { minX: number; maxX: number; minZ: number; maxZ: number }, y: number, width: number, height: number, turning: boolean): THREE.Vector3[] {
-  const up = new THREE.Vector3(0, height, 0).applyQuaternion(camera.quaternion)
-  const along = new THREE.Vector3(width, 0, 0).applyQuaternion(camera.quaternion)
-  let sides = [along]
-  if (turning) {
-    const round = width + Math.hypot(up.x, up.z)
-    sides = [new THREE.Vector3(round, 0, 0), new THREE.Vector3(-round, 0, 0), new THREE.Vector3(0, 0, round), new THREE.Vector3(0, 0, -round)]
-    up.set(0, up.y, 0)
-  }
-  const points: THREE.Vector3[] = []
-  for (const foot of [new THREE.Vector3(rect.minX, y, rect.maxZ), new THREE.Vector3(rect.maxX, y, rect.minZ)]) {
-    for (const side of sides) points.push(foot.clone().add(up), foot.clone().add(side), foot.clone().add(side).add(up))
-  }
-  return points
+export function stillFit(camera: THREE.Camera, stage: PixelSize, band = 0, shown: readonly THREE.Vector3[] = stagePoints()): { zoom: number; x: number; y: number } | null {
+  const box = projectedBox([...shown, ...namesOfStill(camera, stage)], camera)
+  return box ? fitFrame(box, FIT_MARGIN, band) : null
 }
 
-const tabCentre = new THREE.Vector3()
-const tabAhead = new THREE.Vector3()
+/** The plates of the layers' names in a still of the stage: where the stack is the picture (as `stagePoints` has it), for the camera of the still. */
+function namesOfStill(camera: THREE.Camera, stage: PixelSize): THREE.Vector3[] {
+  const doc = useDoc.getState().doc
+  const { viewMode, shownNodeIds } = useUI.getState()
+  if (!nameTabsOnStage(doc) || viewMode !== '3d' || shownNodeIds !== null) return []
+  return namePoints(doc, new Set(unrevealedLayerIds()), { camera, stage })
+}
 
-/**
- * The most a name tab grows for this camera: enough for its name to stay readable from where the camera stands
- * (scene/stage/sheets/NameTab.tsx). A tab that lies grows for being seen at a slant as well; one that stands
- * faces the camera and needs none of that.
- */
-function tabGrowth(camera: THREE.Camera, stage: PixelSize, rect: { minX: number; maxX: number; minZ: number; maxZ: number }, standing: boolean): number {
-  let pixels = (camera as THREE.OrthographicCamera).zoom || 1
+const UPRIGHT = new THREE.Vector3(0, 1, 0)
+/** The stands of a camera that goes round at which a name is counted: every three degrees of a whole turn. */
+const TURN_STANDS = Array.from({ length: 120 }, (_, step) => (step * Math.PI) / 60)
+const placeSeen = new THREE.Vector3()
+const lookingAlong = new THREE.Vector3()
+
+/** How many pixels of the stage a world unit covers at a point: the zoom of a parallel camera, or what the lens makes of its depth. */
+function pixelsAt(camera: THREE.Camera, stage: PixelSize, x: number, y: number, z: number): number {
   const lens = camera as THREE.PerspectiveCamera
-  if (lens.isPerspectiveCamera) {
-    tabCentre.set((rect.minX + rect.maxX) / 2, 0, (rect.minZ + rect.maxZ) / 2)
-    const depth = tabCentre.sub(camera.position).dot(camera.getWorldDirection(tabAhead))
-    pixels = stage.height / (2 * Math.max(depth, 1e-3) * Math.tan(THREE.MathUtils.degToRad(lens.fov) / 2))
-  }
-  const growth = (TAB.minTextPixels / (TAB.fontSize * Math.max(pixels, 1e-6))) * (standing ? 1 : TAB.maxLean)
-  return Math.max(1, Math.min(TAB.maxGrowth, growth))
+  if (!lens.isPerspectiveCamera) return (camera as THREE.OrthographicCamera).zoom || 1
+  const depth = placeSeen.set(x, y, z).sub(camera.position).dot(camera.getWorldDirection(lookingAlong))
+  return stage.height / (2 * Math.max(depth, 1e-3) * Math.tan(THREE.MathUtils.degToRad(lens.fov) / 2))
 }
 
 /** Size of the stage in CSS pixels, or null before the scene has mounted. */
@@ -951,8 +951,9 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
       const squeeze = containScale(stage.width / stage.height, size.width / size.height)
       if (!fitted && squeeze.x === 1 && squeeze.y === 1 && wider === 1) return { changed: false, zoom: null }
       scaleClipSpace(camera.projectionMatrix, squeeze.x * wider, squeeze.y * wider)
-      const box = fitted ? projectedBox(fitted, camera) : null
-      const fit = box ? fitFrame(box, margin, band) : null
+      // The names of the layers are counted where the camera of this render sees them; a picture of chosen shapes has none.
+      const box = fitted && only ? projectedBox(fitted, camera) : null
+      const fit = !fitted ? null : only ? (box ? fitFrame(box, margin, band) : null) : stillFit(camera, stage, band, fitted)
       if (fit) {
         scaleClipSpace(camera.projectionMatrix, fit.zoom, fit.zoom)
         shiftClipSpace(camera.projectionMatrix, fit.x, fit.y)

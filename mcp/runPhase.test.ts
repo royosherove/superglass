@@ -57,7 +57,7 @@ describe('run_scenario with "phase"', () => {
   })
 
   it('says of a run with no phase that it is of all phases at once', async () => {
-    expect((await run({})).text).toContain('This run is of all phases at once, also what a later phase takes away. Say "phase" for the run of one.')
+    expect((await run({})).text).toContain('This run is of all phases at once: what a later phase takes away is still in it, and what a later phase changes is as it starts. Say "phase" for the run of one.')
   })
 
   it('refuses a name that is no phase with the phases there are', async () => {

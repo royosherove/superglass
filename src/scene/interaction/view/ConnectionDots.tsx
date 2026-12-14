@@ -5,6 +5,7 @@ import { selectionColor } from '../../../model/colors'
 import { isNodeEditable } from '../../../model/layers'
 import type { ID } from '../../../model/types'
 import { getDoc, useDoc } from '../../../store/docStore'
+import { withShapesOnStage } from '../../../store/shapeOnStage'
 import { useLayerInert, useNodeShown } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
 import { dotHover, dotPointerDown, loopUnderPointer } from '../controller'
@@ -50,10 +51,10 @@ function Dot({ nodeId, side, hot, color, halo }: DotProps) {
   useEffect(() => get().invalidate(), [get, aside])
 
   // Placed every frame from the document and the camera: the dot keeps its size on screen and its distance
-  // from the shape however the view is zoomed or turned.
+  // from the shape, as the stage draws it, however the view is zoomed or turned.
   useFrame(({ camera, size }) => {
     const g = group.current
-    const doc = getDoc()
+    const doc = withShapesOnStage(getDoc())
     const node = doc.nodes[nodeId]
     if (!g || !node) return
     const scale = placeDot(doc, node, side, camera, size, g.position)
@@ -77,7 +78,7 @@ function Dot({ nodeId, side, hot, color, halo }: DotProps) {
   const hitTest = useMemo(() => {
     return function (this: THREE.Object3D, raycaster: THREE.Raycaster, hits: THREE.Intersection[]): void {
       const camera = raycaster.camera
-      const doc = getDoc()
+      const doc = withShapesOnStage(getDoc())
       const node = doc.nodes[nodeId]
       if (!camera || !node) return
       const asked = askDotAtRest(doc, node, side, raycaster.ray, { camera, viewport: get().size, grabPx: GRAB_PX, onLoopLine: loopUnderPointer })

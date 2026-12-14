@@ -7,9 +7,9 @@ import { ISO_POLAR } from '../scene/stage/constants'
 import { loadSample, SAMPLES } from './index'
 
 /**
- * The names of layers on the examples. In the 3D view they lie on their tabs while a drawing is looked down on and
- * stand up facing the camera in the low view (scene/nodes/labelView.ts). Every example opens looking down on its
- * drawing, so it opens with its names lying; the kept views that look from low down are named here.
+ * The names of shapes on the examples. In the 3D view a name that lies flat stands up facing the camera in the low
+ * view (scene/nodes/labelView.ts). Every example opens looking down on its drawing, so it opens with its names
+ * lying; the kept views that look from low down are named here.
  */
 
 /** By how many degrees a kept view looks down on its drawing, as the names on the stage reckon it. */
@@ -25,7 +25,7 @@ function keptViews(): { view: string; down: number }[] {
   return SAMPLES.flatMap(({ id }) => loadSample(id)!.views.map((view) => ({ view: `${id}: ${view.name}`, down: looksDownBy(view.pose) })))
 }
 
-describe('the names of layers on the examples', () => {
+describe('the names of shapes on the examples', () => {
   it('lie where every example opens: none opens with a kept view or with labels that face the camera, and a drawing opens looking down by more than names need to lie', () => {
     for (const { id } of SAMPLES) {
       const doc = loadSample(id)!

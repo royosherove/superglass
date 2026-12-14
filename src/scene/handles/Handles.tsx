@@ -5,9 +5,11 @@ import { homeLoopsOf } from '../../model/homeLoop'
 import { useDoc } from '../../store/docStore'
 import { isLayerInert, isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
+import { useGroupHeld } from '../../ui/groups/heldNow'
 import { clearHandleCursors } from './cursor'
 import { cancelHandleDrag } from './drag'
 import { EdgeHandles } from './EdgeHandles'
+import { GroupFrame } from './GroupFrame'
 import { SeveralHandles } from './SeveralHandles'
 import { homeLoopReacts } from '../interaction/reach'
 import { IDLE, useHandleState } from './handleStore'
@@ -42,6 +44,7 @@ function cameraChanged(camera: THREE.Camera, seen: Float64Array): boolean {
  *                    (the 3ds Max side), standing beside the shape, never on it. Artwork has the four corner
  *                    handles only, and they scale it as a whole unless Shift is held
  *   several shapes   in the 3D view with the gizmo on: one gizmo that moves them together
+ *   one whole group  one frame with four corner handles that make its shapes larger or smaller together, and what several shapes have
  *   one connector    a handle on each end (drag it along its shape's edge, to the middle of the shape, or onto
  *                    another shape) and on each bend
  *   the picked loop  a handle on each of its two ends (drag it onto another shape)
@@ -65,6 +68,7 @@ export function Handles() {
   const viewMode = useUI((s) => s.viewMode)
   const gizmo = useUI((s) => s.gizmo)
   const ownDrag = useHandleState((s) => s.pressed !== null)
+  const wholeGroup = useGroupHeld()?.kind === 'whole'
   // In front of a room the picked loop is drawn as every loop: it has no handles there.
   const pickedLoop = useUI((s) => (s.presenting ? null : s.pickedHomeLoopId))
   // `isLayerInert` answers from the layers in focus and the layers the dive has ghosted. Following both lists
@@ -86,6 +90,7 @@ export function Handles() {
     layerInert: isLayerInert,
     shown: isNodeShown,
     ownDrag,
+    wholeGroup,
     pickedLoopId: homeLoopsOf(doc).some((one) => one.id === pickedLoop && homeLoopReacts(doc, one)) ? pickedLoop : null,
   })
 
@@ -127,6 +132,8 @@ export function Handles() {
       return <NodeHandles key={targets.nodeId} nodeId={targets.nodeId} vertical={targets.vertical} gizmo={targets.gizmo} />
     case 'several':
       return <SeveralHandles nodeIds={targets.nodeIds} />
+    case 'group':
+      return <GroupFrame nodeIds={targets.nodeIds} several={targets.several} />
     case 'edge':
       return <EdgeHandles key={targets.edgeId} edgeId={targets.edgeId} />
     case 'homeLoop':

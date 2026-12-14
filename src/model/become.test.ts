@@ -5,7 +5,7 @@ import { arriveUpright, become, becomeConcept, becomeOutline, changeKind, isAlre
 import { namesModel } from '../solid/body'
 import { conceptById, createDocument, createNode, DEFAULT_NODE_STYLE, KINDS } from './defaults'
 import { shapeThemeOf } from './themes'
-import type { NodeItem } from './types'
+import type { KindChoice, NodeItem } from './types'
 
 /**
  * The rule of becoming another sort of shape (./become.ts), which a script's `updateShape` and the window's
@@ -255,6 +255,38 @@ describe('the one rule that both doors of the window ask', () => {
     const before = structuredClone(node)
     expect(become(theme, node, { concept: 'no-such-shape' })).toBe(false)
     expect(node).toEqual(before)
+  })
+
+  /** `become` handed what a file or a script can say in place of a choice: nothing is laid, and the shape is to the byte what it was. */
+  const laysNothing = (said: unknown): void => {
+    const node = { ...made('queue'), id: 'n_1' }
+    const before = JSON.stringify(node)
+    expect(become(theme, node, said as KindChoice)).toBe(false)
+    expect(JSON.stringify(node)).toBe(before)
+  }
+
+  it.each(['no-such-outline', '__proto__', 'constructor', 'toString'])('lays nothing and answers false for the kind %s, which is no outline', (kind) => {
+    laysNothing({ kind })
+  })
+
+  it.each(['__proto__', 'constructor', 'toString'])('lays nothing and answers false for the ready-made shape %s', (concept) => {
+    laysNothing({ concept })
+  })
+
+  it.each([
+    ['null', null],
+    ['undefined', undefined],
+    ['a number', 7],
+    ['a text', 'cylinder'],
+    ['a list', ['cylinder']],
+  ])('lays nothing, answers false and does not throw for a choice that is no object: %s', (_name, said) => {
+    laysNothing(said)
+  })
+
+  it('refuses a choice that says both a ready-made shape and an outline, and one that says neither', () => {
+    laysNothing({ concept: 'database', kind: 'cylinder' })
+    laysNothing({})
+    laysNothing({ from: 'p_2' })
   })
 })
 

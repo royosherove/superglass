@@ -242,7 +242,8 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   word, and a lone copy wears none (`layCopies` of `model/copy.ts`). An agent groups and ungroups by the operations
   `groupShapes` and `ungroupShapes` (`api/ops.ts`), which call that file and hold no rule of their own. What of a
   group the selection holds (a whole group, one shape of a group, or neither) is asked in one place, `groupHeld` of
-  `ui/groups/held.ts`: the status line, the title of Properties and the commands that line shapes up read its answer.
+  `ui/groups/held.ts`: the status line, the title of Properties, the commands that line shapes up and the frame of a group
+  among the handles read its answer.
 - Compass names for sides: `n` = −Z, `s` = +Z, `w` = −X, `e` = +X, `up` = +Y, `down` = −Y.
 - Colours may be `'auto'`: resolve with `model/colors.ts` (`resolveTextColor`, `resolveStroke`, `resolveEdgeColor`,
   `resolvePacketColor`, `inkFor`). Scene selection / hover colours: `selectionColor(bg)`, `hoverColor(bg)`.
@@ -517,14 +518,25 @@ for no frame itself.
   not, so a tab on a lower layer can be clicked "through" the sheets above it as long as no shape is in front.
   Where a connector's line runs across a tab on the screen, a press on the tab's plate is the tab's: the
   connector is not lit there and lets the press through (`nameCovers`, `scene/interaction/controller.ts`).
-  A tab hangs from the edge of its sheet nearest the camera at the reader's left-hand corner, so its name runs
-  left to right from every side: the south edge at the south-west corner as a diagram opens, then a quarter
-  turn round the sheet for each side the camera goes round, to the east edge at the south-east corner, the
-  north edge at the north-east one and the west edge at the north-west one. It changes edges five degrees
-  past a diagonal, every tab of a diagram in the same frame (`labelSide` of `scene/nodes/labelView.ts`). When
-  the camera is near level or below the sheets the tab stands up at the south-west corner, or at the
-  north-east one when flat names have turned, its foot on the edge of its sheet, and faces the camera, in the
-  frame in which the names of shapes are told to stand (`lowView`). The active layer's name is drawn in
+  A tab hangs from the rim of its own sheet, outside it, and faces the camera at every angle: it takes the
+  camera's turn in every frame, so it lies flat as print seen from straight above, tilts as the camera comes
+  down, hangs upright when the camera is level and leans on toward the reader from below. It hangs at the
+  corner nearest the reader on the left: the south-west one seen from the south, the south-east one from the
+  east, the north-east one from the north, the north-west one from the west. Seen square to a side its upper
+  edge lies along the edge of the sheet from that corner. Seen from further round, where that edge falls to
+  the right on the screen, it moves back until it ends at the corner, left of every sheet and on no shape.
+  Half way to the next side it glides along the rim to the next corner. Where it hangs is a matter of the
+  camera's angle alone, with nothing kept from the frame before, so nothing jumps. One pure function says
+  where the plate hangs for a camera, `namePlate` of `scene/stage/sheets/namePlate.ts`: the stage, the fit
+  and the frame of a clip (`export/capture.ts`) read it. The fit frames the stack of sheets, a box that stands
+  still while the view turns within either half of a turn, and then backs off for the names of the layers by
+  one tenth at the most (`namesWholeScale` of `scene/stage/rig/framing.ts`, `NAMES_BACK_OFF`): as far as
+  brings every name whole into the picture where a tenth is enough, and by that tenth where it is not. A name
+  that needs more ends at the edge of the stage, a pan away. A fitted picture cannot be panned, so it does not
+  ask that bound: it backs off as far as its names need (`stillFit` of `export/capture.ts`), by the width
+  that `roughTabWidth` reckons for a name: a name of very wide letters can still end at the frame.
+  The names of layers whose sheets lie on one plane, a stack with no space between its layers,
+  stand as a column at one corner, each under the one before (`nameColumns`). The active layer's name is drawn in
   ink; its stronger tab, tint and border say which layer it is. The numbers are `ACTIVE` and `INACTIVE` in
   `scene/stage/sheets/palette.ts`: a wash of 0.24 of the layer's colour on a dark diagram and 0.22 on a light
   one, where every other sheet has 0.07 and 0.06, a border of 4 px with a line of light along it, and a tab
@@ -543,12 +555,11 @@ for no frame itself.
   (`needsSystemFont` in `scene/nodes/labelText.ts`, `<SystemText>` in `scene/nodes/systemText.tsx`), so no text
   of the scene makes a network request for fonts. Every file that hands text to the text renderer asks
   `needsSystemFont` first; `src/scene/textRenderer.test.ts` holds them to it.
-- In the 3D view a name that lies flat turns half round when the camera is on its far side, and every name,
-  of a shape and of a layer, stands up facing the camera when the camera looks down by less than about 20
-  degrees or from below, whatever the labels setting says (`scene/nodes/labelView.ts`: `labelHeading`,
-  `isTurned`, `textFacing`, `useLowView`, and `lowView` for a frame callback). The name of a layer, which lies
-  along an edge of its sheet, goes a quarter round for each side the camera is on (`sideOf`, and `labelSide`
-  for a frame callback).
+- In the 3D view the name of a shape that lies flat turns half round when the camera is on its far side, and
+  stands up facing the camera when the camera looks down by less than about 20 degrees or from below, whatever
+  the labels setting says (`scene/nodes/labelView.ts`: `labelHeading`, `isTurned`, `textFacing`, `useLowView`,
+  and `lowView` for a frame callback). The name of a layer has no such steps: it faces the camera at every
+  angle (`namePlate`, above).
   The 2D view does neither: there the diagram is exactly what is drawn, and what the flat exports show.
 - Node and edge meshes contain **no interaction logic**. They forward pointer events to
   `interaction` (`src/scene/interaction/index.ts`): `nodePointerDown(e, id)`, `nodePointerEnter(id)`,
@@ -594,7 +605,7 @@ for no frame itself.
 | Cmd/Ctrl + drag a connection dot | Let go on another shape, or on the frame, the title or the empty ground of a zone, it makes a loop from the first shape to that one and picks it (`scene/interaction/gestures/homeLoop.ts`; the ghost of the drag is `view/HomeLoopDraft.tsx`). A zone that the first shape stands in is empty space to the drag. A release on empty space adds a shape like the first there with the loop to it and opens its name (`addCopyWithLoop` in `scene/interaction/create.ts`), and no loop is made that would overlap another (`homeLoopByHand` in `geometry/homeLoopLayout.ts`); the status line says why. In the 3D view the ghost over a shape is what that view draws of the loop (`archedHomeLoop`), and a release that meets no floor of the layer makes nothing and `sayNoSpot` says why. A click on the dot and a plain drag are as without the key. |
 | Connect tool | Drag (or click, then click) from one shape to another. |
 | Shape armed from the rail / a hotkey | A ghost follows the pointer on the active layer; click drops it, opens it for typing and goes back to the Select tool. With Shift held on the click the tool stays armed and the shape does not open for typing (free text and notes do). A shape armed with Shift held on its tile or button, or with `keep` on its spec, stays armed the same way without Shift: every click drops one, until Esc or another tool. Esc cancels. |
-| Selected shape handles | Corner / side handles resize (Shift on a corner keeps the proportions; the corners of a picture and of artwork, which has corners only, keep them unless Shift is held); the round knob just outside its north-east corner rotates; in 3D a vertical arrow lifts it off the layer, an upright capsule with an arrowhead up and one down sets its height and the gizmo moves it along one axis. The 3D controls stand beside the shape, never on it, level with its top face: the arrow and the gizmo 24 px outside the corner of its bounds that is furthest left on screen (the south-west one as the 3D view opens; `gizmoStand` in `scene/handles/crowding.ts`), the height's handle at the corner opposite, the one furthest right (`scene/handles/heightStand.ts`). On a touch screen a finger on a handle leaves the camera listening until it drags; a second finger before that is a pinch and the handle lets go. |
+| Selected shape handles | Corner / side handles resize (Shift on a corner keeps the proportions; the corners of a picture and of artwork, which has corners only, keep them unless Shift is held); the round knob just outside its north-east corner rotates; in 3D a vertical arrow lifts it off the layer, an upright capsule with an arrowhead up and one down sets its height and the gizmo moves it along one axis. The 3D controls stand beside the shape, never on it, level with its top face: the arrow and the gizmo 24 px outside the corner of its bounds that is furthest left on screen (the south-west one as the 3D view opens; `gizmoStand` in `scene/handles/crowding.ts`), the height's handle at the corner opposite, the one furthest right (`scene/handles/heightStand.ts`). On a touch screen a finger on a handle leaves the camera listening until it drags; a second finger before that is a pinch and the handle lets go. A group picked whole has one frame with four corners: a corner makes every shape of it larger or smaller by one factor about the corner across (Alt: about the middle), all stopping together at the least size of any of them (`resizeTogether` in `scene/handles/resizeMath.ts`). |
 | Scroll up and down over the diagram, no key held | What the person chose under "Scrolling on the diagram" in Settings (`pointer/scroll.ts`; kept in the browser under `superglass.scroll`, never in a file), in both views. **Zooms** (the default): zoom about the pointer, whatever the device. **Pans, as on a track pad**: pan, a mouse wheel too. **Mouse zooms, track pad pans**: the stage tells a trackpad from a mouse wheel by the shape of the wheel events (`wheelKind` in `scene/stage/input.ts`, which asks `notchesOf` whether an event is a wheel's notch, at any zoom of the page and on any screen). No field of a wheel event tells a Magic Mouse or a wheel made smooth by its driver from a trackpad, which is why the default zooms. Where a scroll zooms, a sideways one (a tilt wheel, a sideways swipe) pans sideways; `scrollDoes` gives the verdict for one event. |
 | Pinch, Cmd/Ctrl + scroll; Shift + scroll | Under every choice a pinch and Cmd/Ctrl + scroll zoom about the pointer, and Shift + scroll pans (a mouse wheel sideways). |
 | The Hand tool | Pans, in both views, under every choice (the diagram moves under the hand). |
@@ -2199,7 +2210,10 @@ of its tool line shows the same families (4.28), and "Advanced bars here" brings
   drop. While the lit row is such a shape the list says "Connects from <name>" between its field and its rows
   (`connectsFrom`); the line's × takes the connection off for that opening and Alt+Enter for that pick: the
   shape then stays in the hand, and in AI factory the selected shape is let go (`letGoToDropAlone`), while in Basic
-  the selected shape stays selected. Nothing is remembered: the next opening
+  the selected shape stays selected; on the row of a shape that is already on the open drawing the line shows the
+  caps of Alt+Enter (Option+Return on a Mac) and "connects <name> to <name>" wherever "Connect this shape to…"
+  would offer that shape (`chordConnects`), and that key draws the connector while Enter still goes to the shape.
+  Nothing is remembered: the next opening
   connects again. The simple UI's list of shapes (4.28) hears the same key and ends its own way: there the
   shape is dropped at once, on its own, and nothing stays in the hand. A shape taken from the rail or by its single key waits in the hand for Enter. A shape that the list's Enter has landed stands with its name open, and the next Enter closes the name
   at once, as it does after a press on the row. Opened by "/", the key that adds a shape by its name, the list
@@ -2232,9 +2246,9 @@ of its tool line shows the same families (4.28), and "Advanced bars here" brings
   that may be changed, in one undo step, and the selection and the view stay as they are (`change.ts`). One command
   stands behind every door to it: the bar over a selected shape, the shape's right click, the Edit menu and the list
   of commands. **The rule a maintainer keeps: how a shape becomes another sort of shape is written once,
-  `src/model/become.ts`** (pure): `becomeConcept` for a ready-made shape, which the store's action of the same name
-  and the operation `updateShape` of `src/api/ops.ts` both call, and `becomeOutline` for a basic outline, which
-  "Change shape to …" calls (`src/commands/defs/style.ts`). Whatever of the shape is still as its old sort made it
+  `src/model/become.ts`** (pure): `become` lays a ready-made shape (`becomeConcept`) or a basic outline
+  (`becomeOutline`): the store's action `becomeConcept` and "Change shape to …" (`src/commands/defs/style.ts`) both
+  call it, and the operation `updateShape` of `src/api/ops.ts` calls `becomeConcept` itself. Whatever of the shape is still as its old sort made it
   (a dimension, a style value, the label) becomes as the new sort makes it, and what a person changed since is kept.
   `secondPress.ts` keeps the second press of a hand that double-clicks by habit from reaching the row, the backdrop
   or the stage that came under it. Tests: `src/model/become.test.ts`, beside the code in `src/ui/turnInto`, and
@@ -2584,10 +2598,11 @@ paper: a working note that is not published ([CONTRIBUTING.md](../CONTRIBUTING.m
   speaks no message is drawn as a pop-up: it stands at that line's right (`src/ui/chrome/leanStands.ts`; the
   paragraph of the simple UI's voice under "the top of the window is two lines of words"). A greyed row of a menu that says why
   (`saysWhy` in `src/ui/chrome/menuSpec.ts`: of a menu, the Factory menu; of a submenu, among them "Connector",
-  "Ticked layers" and "Diagram inside"; or of one row) prints its command's reason under its name;
+  "Ticked layers" and "Diagram inside"; or of one row; `saysOnly` for a row that says one of its reasons alone, as
+  Align, Space evenly and Make the same size say only to ungroup a group first) prints its command's reason under its name;
   rows greyed for one
   reason one after another print it once, under the first of them, and each of the others carries it as its `title`
-  (`src/ui/chrome/menuItems.ts`). A view's hint in the status bar (`FactoryViewParts.hint`) is asked again whenever
+  (`saidReasons` in `src/ui/chrome/menuItems.ts`; "Align and space" on the bar over the shapes reads the same rule). A view's hint in the status bar (`FactoryViewParts.hint`) is asked again whenever
   a store says it may have changed, and twice a second besides (`ASK_AGAIN_MS` in `useStatus.ts`), since a load that
   plays changes its counts with no store saying so; the bar draws again only when the sentence differs. As the
   status bar narrows it lets its least important fact go first (`chrome.css`, whose rules read the bar's inner
@@ -3739,6 +3754,7 @@ As of a phase is a state of the window; the engine knows no phase: a run as of a
 | a phase | `changes?` | What is different in the numbers from this phase on, in the form of a what-if's changes: "Review: 6 at once". Each holds for the whole run: none has a `from` or an `until`. At most 40. |
 | a shape, a connector | `phase?` | The id of the phase it comes in with. Absent: it is there from the first. The first phase is never written. |
 | a shape, a connector | `until?` | The id of the phase it is gone from. Absent: it stays. Always a phase after the one it comes in with. |
+| a shape | `later?` | What the shape is from a later phase on: a list of `{ from, concept }` (a ready-made shape) or `{ from, kind }` (a basic outline), one for a phase at the most, in the order of the phases. The other fields say what the shape is in the first phase it is in; how it looks later is worked out, not stored. Absent: it is one shape in every phase. |
 
 The two fields are on the shapes and connectors of every diagram, also of a diagram inside a shape; a phase's id
 is the document's.
@@ -3747,7 +3763,10 @@ is the document's.
 every other repair is: a `phase` or an `until` that names no phase is dropped; a `phase` that names the first
 phase is dropped; an `until` that is not after its `phase` is dropped; a second name alike gets a number ("Pilot
 2"); of more than 12 phases the first 12 are kept; a change that cannot be read is dropped, and a change's `from`
-and `until` are dropped. The file's version does not move.
+and `until` are dropped. Of a shape's `later`, a change is dropped that is from no phase between the one the shape
+comes in with and the one it is gone from, that is a second one for its phase, that makes the shape what it
+already is, or that names no ready-made shape or outline a shape can change into; a zone keeps none. The file's
+version does not move.
 
 **Changing the list.** Only removing a phase can delete a shape or a connector, and it says which before it does:
 
@@ -3800,15 +3819,23 @@ and connectors that are there, and `gone`, the connectors that are not there tho
 main diagram and in every diagram inside; what the scenarios say of those things is cleaned as a deletion cleans
 it (a story's step that loses its last hop keeps its caption); then the `changes` of every phase up to and
 including this one are laid in order, a later phase winning over an earlier one. A change of a thing that is not
-there is passed over. A document with
+there is passed over. Before the changes are laid, each shape is what `shapeAsOf(doc, shape, phaseId)` answers: the
+shape itself, or a copy on which every change of its `later` up to this phase is laid in order by `become`, the
+rule of "Change shape…". A document with
 no phases, and a word that is no phase's id, answer the document itself.
+
+On the stage a shape is what `shapeOnStage` answers (src/store/shapeOnStage.ts: `shapeAsOf` for the phase that
+holds the stage, the shape of the file itself where none does), and the connectors are routed from the document
+with those shapes (`withShapesOnStage`). The document of the store stays the file: showing a phase writes
+nothing, and every edit goes to the shape of the file.
 
 `newsOf(doc, phaseId)` is what a phase brings: what comes (there as of this phase and not as of the one before),
 what leaves (the other way round; the first phase takes nothing away) and the phase's own changes, each by the
 name a person reads.
 
-**The whole drawing is the factory of no phase** as soon as one thing is gone from a phase or a phase changes a
-number: the file then holds the old way and the new way at once (`isNoMoment`). Whoever shows or runs the whole
+**The whole drawing is the factory of no phase** as soon as one thing is gone from a phase, a phase changes a
+number or a shape is another shape from a later phase on: the file then holds the old way and the new way at once
+(`isNoMoment`). Whoever shows or runs the whole
 drawing of such a document says so in words.
 
 A word for a phase is read in one way everywhere (`phaseNamed`: an id first, then a name, letter case and blanks

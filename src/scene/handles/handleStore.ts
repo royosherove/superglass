@@ -7,7 +7,7 @@ import type { ID, Vec3 } from '../../model/types'
  * window listeners (see drag.ts), independent of which components happen to be mounted.
  *
  * Handle ids are `family` or `family:part`: `resize:ne`, `rotate`, `height`, `lift`, `axis:x`, `axis:z`,
- * `axis:plane`, `end:source`, `end:target`, `waypoint:2`, `mid:0`, `loopEnd:home`, `loopEnd:end`.
+ * `axis:plane`, `end:source`, `end:target`, `waypoint:2`, `mid:0`, `loopEnd:home`, `loopEnd:end`, `frame:se`.
  */
 export interface HandleState {
   /** Handle under the pointer. */
@@ -30,7 +30,12 @@ export interface HandleState {
    * stands (under the pointer, on the line), with "Let go to remove it" beside it.
    */
   givenBack: Vec3 | null
+  /** While a corner of the frame of a group is dragged: its shapes have stopped at the least size of one of them. */
+  atLeast: boolean
 }
+
+/** The family of the four corners of the one frame round a group: `frame:nw`, `frame:ne`, `frame:se`, `frame:sw`. */
+export const FRAME = 'frame'
 
 /** A bend point of a connector, by its place in `waypoints` (`NONE_LEFT`: the connector, for one press of the key). */
 export interface BendInHand {
@@ -69,7 +74,7 @@ export interface EndPreview {
   anchor: Vec3 | null
 }
 
-export const IDLE: HandleState = { hovered: null, pressed: null, dragging: false, endPreview: null, inHand: null, givenBack: null }
+export const IDLE: HandleState = { hovered: null, pressed: null, dragging: false, endPreview: null, inHand: null, givenBack: null, atLeast: false }
 
 export const useHandleState = create<HandleState>()(() => ({ ...IDLE }))
 
@@ -86,4 +91,14 @@ export function hotHandle(state: HandleState): string | null {
 /** The handle being dragged right now, if any. */
 export function draggedHandle(state: HandleState): string | null {
   return state.dragging ? state.pressed : null
+}
+
+/**
+ * The corner of the frame of a group that is dragged right now: `least` while its shapes stand at the least
+ * size and can get no smaller, `held` otherwise; null while no such corner is dragged. The one place that
+ * knows it: the handle of the heights of several shapes reports a resize too, and is none.
+ */
+export function frameCorner(state: HandleState): 'held' | 'least' | null {
+  if (handleFamily(draggedHandle(state)) !== FRAME) return null
+  return state.atLeast ? 'least' : 'held'
 }

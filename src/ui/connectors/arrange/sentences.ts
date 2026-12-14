@@ -177,12 +177,9 @@ export function inTheWay(staying: number, held: HeldBy = 'lock'): string {
 }
 
 /**
- * A selection has no place to be arranged in. `apart`: its shapes do not all stand in one zone (or all in none):
- * moving them clear of the rest would not help, so the sentence says what does. (A selection of every shape
- * that can move is arranged as everything is, each zone carried with what is in it; it comes here only where
- * a shape that stays stands in the way of that, and the shapes are then arranged as a selection after all.)
+ * A selection has no place to be arranged in: the sentence of the placing itself, which an agent reads too. (A
+ * selection of every shape that can move is arranged as everything is, each zone carried with what is in it; it
+ * comes here only where a shape that stays stands in the way of that, and the shapes are then arranged as a
+ * selection after all.)
  */
-export function noRoom(shapes: number, apart = false): string {
-  if (apart) return `These ${shapes} shapes are not all in one zone, and an arrangement moves no shape out of its zone. Arrange those of one zone at a time.`
-  return `There is no room here to arrange these ${shapes} shapes. Move them clear of the rest, or make their zone larger, first.`
-}
+export { noRoom } from '../../../api/layoutShapes'

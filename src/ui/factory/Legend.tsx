@@ -44,7 +44,7 @@ import './legend.css'
  * - The kinds of the run stand under a rule, also where the lens lists nothing above it (the lenses that
  *   only print on shapes). With the lens Nothing they follow the title on its line.
  * - The mark that unfolds points another way than the title's own mark, which opens the menu.
- * - Once the open view's board has shown a sign or a ring in the run on it, under everything else: the block of what work
+ * - Once the open board (this diagram in this view) has shown a sign or a ring in the run on it, under everything else: the block of what work
  *   waits for (ai-factory-toc.md, T2.5). Its first line, the signs that have been on
  *   that board in this run as the stage draws them, with an eye at its end that turns them off and on
  *   (`factory.waits`; turned off, the line names all three); under it each glyph that is on the stage with its word, how many signs and ties

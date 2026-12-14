@@ -52,7 +52,7 @@ describe('superglass run --phase <name>', () => {
 
   it('says of a run with no phase that it is of all phases at once', async () => {
     const all = await arch3d(['run', 'three-phases', '--dir', dir])
-    expect(all.out).toContain('This run is of all phases at once, also what a later phase takes away.')
+    expect(all.out).toContain('This run is of all phases at once: what a later phase takes away is still in it, and what a later phase changes is as it starts.')
   })
 
   it('refuses a name that is no phase, and --phase together with --keep, each in words', async () => {

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { drag, nodePosition, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { drag, handle, nodePosition, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 import { pressChord } from './keys.ts'
 
 /*
@@ -370,14 +370,14 @@ test.describe('What the app says of a group', () => {
       await openByKey(page, await fileWithAGroup(page))
 
       await pressTheGroup(page)
-      await expect(hint(page)).toHaveText('Group of 3 shapes. Drag to move it.', { timeout: 15_000 })
+      await expect(hint(page)).toHaveText('Group of 3 shapes. Drag to move it. Drag a corner to resize it.', { timeout: 15_000 })
       if (name === 'classic') await expect(page.locator('.insp__title')).toHaveText('Group of 3 shapes')
 
       // A click again on the same shape: that one shape alone.
       const one = await at(page, 'one')
       await page.mouse.click(one.x, one.y)
       await expect.poll(() => selected(page)).toEqual(['one'])
-      await expect(hint(page)).toHaveText('One shape of a group of 3.', { timeout: 15_000 })
+      await expect(hint(page)).toHaveText('One shape of a group of 3. To select the whole group, click an empty place, then one of its shapes.', { timeout: 15_000 })
 
       // The group and a loose shape are several shapes, as they always were.
       await clickEmptyGround(page)
@@ -404,6 +404,11 @@ test.describe('What the app says of a group', () => {
     expect(await undoSteps(page)).toBe(steps)
     await openArrange()
     await expect(alignLeft).toHaveAttribute('aria-disabled', 'true')
+    await expect(alignLeft).toContainText('Ungroup first to line up the shapes of a group')
+    await page.keyboard.press('Escape')
+    // "Align and space" on the bar over the shapes says it under its first row too.
+    await page.getByRole('button', { name: 'Align and space' }).click()
+    await expect(page.locator('.k-menu').first().locator(':scope > [role^="menuitem"]').first()).toContainText('Ungroup first to line up the shapes of a group')
     await page.keyboard.press('Escape')
 
     // With the loose shape added the key brings the four to one left edge in one step, and the row can run.
@@ -415,6 +420,173 @@ test.describe('What the app says of a group', () => {
     await openArrange()
     await expect(alignLeft).not.toHaveAttribute('aria-disabled', 'true')
     await page.keyboard.press('Escape')
+    expect(errors).toEqual([])
+  })
+})
+
+test.describe('Resizing a group', () => {
+  const hint = (page: Page) => page.locator('.chrome-status__hint').first()
+  const undoSteps = (page: Page) => page.evaluate(() => (window.__app.useDoc.getState() as unknown as { past: unknown[] }).past.length)
+  const CORNERS = ['frame:nw', 'frame:ne', 'frame:se', 'frame:sw']
+  const AT_REST = 'Group of 3 shapes. Drag to move it. Drag a corner to resize it.'
+  const CORNER_HELD = 'Group of 3 shapes. Hold Alt to resize it from the centre. Esc cancels.'
+
+  interface Footprint extends Place {
+    width: number
+    depth: number
+  }
+  /** The place and the footprint of each of the four shapes, in the drawing's own units. */
+  const footprints = (page: Page): Promise<Footprint[]> =>
+    page.evaluate((ids) => {
+      const { nodes } = window.__app.useDoc.getState().doc as unknown as { nodes: Record<string, { position: Place; size: { width: number; depth: number } }> }
+      return ids.map((id) => ({ x: nodes[id].position.x, z: nodes[id].position.z, width: nodes[id].size.width, depth: nodes[id].size.depth }))
+    }, ALL)
+  /** The upright box round the three shapes of the group (none of them is turned). */
+  const boxOf = (shapes: Footprint[]) => {
+    const group = shapes.slice(0, GROUP.length)
+    return {
+      minX: Math.min(...group.map((s) => s.x - s.width / 2)),
+      maxX: Math.max(...group.map((s) => s.x + s.width / 2)),
+      minZ: Math.min(...group.map((s) => s.z - s.depth / 2)),
+      maxZ: Math.max(...group.map((s) => s.z + s.depth / 2)),
+    }
+  }
+  /** Which of these handles are drawn now. */
+  const drawn = async (page: Page, ids: string[]) => (await Promise.all(ids.map(async (id) => ((await handle(page, id)) ? id : null)))).filter((id) => id !== null)
+  /** Waits until the shapes stand still, then says where they stand. */
+  async function settled(page: Page): Promise<Footprint[]> {
+    let last = ''
+    await expect
+      .poll(async () => {
+        const now = JSON.stringify(await footprints(page))
+        const still = now === last
+        last = now
+        return still
+      })
+      .toBe(true)
+    return footprints(page)
+  }
+
+  /** A press on the first shape of the group: its three shapes are selected and the four corners of the frame are drawn. */
+  async function pressTheGroup(page: Page): Promise<void> {
+    const one = await at(page, 'one')
+    await page.mouse.click(one.x, one.y)
+    await expect.poll(() => selected(page)).toEqual(['two', 'three', 'one'])
+    await expect.poll(() => drawn(page, CORNERS)).toEqual(CORNERS)
+  }
+
+  for (const view of ['2d', '3d'] as const) {
+    for (const [name, shell] of [
+      ['classic', ''],
+      ['simple', '&shell=lean'],
+    ] as const) {
+      test(`${view} view, ${name} interface: a drag of a corner of the frame of a group makes every shape of it larger or smaller by one factor, the corner across stays, and one Undo takes it back`, async ({ page }) => {
+        test.slow()
+        const errors = await openApp(page, `sample=tiny&mode=${view}&app=basic${shell}`)
+        await openByKey(page, await fileWithAGroup(page))
+        expect(await ui<string>(page, 'viewMode')).toBe(view)
+
+        await pressTheGroup(page)
+        await expect(hint(page)).toHaveText(AT_REST, { timeout: 15_000 })
+
+        // The south-east corner dragged outward: one factor about the north-west corner of the box, read from the box before and after.
+        const [before, steps] = [await footprints(page), await undoSteps(page)]
+        await viewAtRest(page)
+        const corner = (await handle(page, 'frame:se'))!
+        const across = (await handle(page, 'frame:nw'))!
+        const out = { x: corner.x - across.x, y: corner.y - across.y }
+        await drag(page, corner, { x: corner.x + out.x * 0.2, y: corner.y + out.y * 0.2 })
+        await expect.poll(() => undoSteps(page)).toBe(steps + 1)
+        const after = await settled(page)
+        const [was, now] = [boxOf(before), boxOf(after)]
+        const factor = (now.maxX - now.minX) / (was.maxX - was.minX)
+        expect(factor).toBeGreaterThan(1.05)
+        expect(now.minX).toBeCloseTo(was.minX, 1)
+        expect(now.minZ).toBeCloseTo(was.minZ, 1)
+        GROUP.forEach((id, i) => {
+          expect(after[i].x, `${id}: its place across`).toBeCloseTo(was.minX + (before[i].x - was.minX) * factor, 1)
+          expect(after[i].z, `${id}: its place down`).toBeCloseTo(was.minZ + (before[i].z - was.minZ) * factor, 1)
+          expect(after[i].width, `${id}: its width`).toBeCloseTo(before[i].width * factor, 1)
+          expect(after[i].depth, `${id}: its depth`).toBeCloseTo(before[i].depth * factor, 1)
+        })
+        expect(after[3], 'the loose shape').toEqual(before[3])
+        expect(await selected(page)).toEqual(['two', 'three', 'one'])
+
+        // One Undo: every place and size as before.
+        await pressChord(page, 'Mod+Z', 'windows')
+        await expect.poll(() => footprints(page)).toEqual(before)
+
+        // A click again on a shape: that one shape, with its own corners and no corner of the frame.
+        await expect.poll(() => selected(page)).toEqual(['two', 'three', 'one'])
+        const one = await at(page, 'one')
+        await page.mouse.click(one.x, one.y)
+        await expect.poll(() => selected(page)).toEqual(['one'])
+        await expect(hint(page)).toHaveText('One shape of a group of 3. To select the whole group, click an empty place, then one of its shapes.', { timeout: 15_000 })
+        await expect.poll(() => handle(page, 'resize:se')).not.toBeNull()
+        expect(await drawn(page, CORNERS)).toEqual([])
+
+        // The whole group again, and the loose shape added by Shift and a click: no corner of the frame.
+        await clickEmptyGround(page)
+        await pressTheGroup(page)
+        const loose = await at(page, LOOSE)
+        await page.keyboard.down('Shift')
+        await page.mouse.click(loose.x, loose.y)
+        await page.keyboard.up('Shift')
+        await expect.poll(() => selected(page)).toEqual(['two', 'three', 'one', LOOSE])
+        await expect.poll(() => drawn(page, CORNERS)).toEqual([])
+        expect(errors).toEqual([])
+      })
+    }
+  }
+
+  test('with Alt held the middle of the frame stays; dragged far inward the shapes stop together at the least size and the line says so; Escape puts all back', async ({ page }) => {
+    test.slow()
+    const errors = await openApp(page, 'sample=tiny&mode=2d&app=basic')
+    await openByKey(page, await fileWithAGroup(page))
+    await pressTheGroup(page)
+    const [before, steps] = [await footprints(page), await undoSteps(page)]
+    const was = boxOf(before)
+    await viewAtRest(page)
+    const corner = (await handle(page, 'frame:se'))!
+    const across = (await handle(page, 'frame:nw'))!
+    const middle = between(corner, across)
+    const outward = { x: corner.x + (corner.x - middle.x) * 0.2, y: corner.y + (corner.y - middle.y) * 0.2 }
+
+    // The corner held with Alt, dragged outward: the line says how, the box grows and its middle stays.
+    await page.mouse.move(corner.x, corner.y)
+    await page.mouse.down()
+    await page.keyboard.down('Alt')
+    await page.mouse.move(outward.x, outward.y, { steps: 6 })
+    await expect(hint(page)).toHaveText(CORNER_HELD, { timeout: 15_000 })
+    const grown = boxOf(await settled(page))
+    expect(grown.maxX - grown.minX).toBeGreaterThan((was.maxX - was.minX) * 1.05)
+    expect((grown.minX + grown.maxX) / 2).toBeCloseTo((was.minX + was.maxX) / 2, 1)
+    expect((grown.minZ + grown.maxZ) / 2).toBeCloseTo((was.minZ + was.maxZ) / 2, 1)
+
+    // Far inward, to the middle of the frame: the shapes stop together, by one factor, and the line says that they can get no smaller.
+    await page.mouse.move(middle.x, middle.y, { steps: 6 })
+    await expect(hint(page)).toHaveText('This group cannot get smaller.', { timeout: 15_000 })
+    const least = await settled(page)
+    const factor = least[0].width / before[0].width
+    expect(factor).toBeLessThan(0.9)
+    GROUP.forEach((id, i) => {
+      expect(least[i].width / before[i].width, `${id}: its width`).toBeCloseTo(factor, 2)
+      expect(least[i].depth / before[i].depth, `${id}: its depth`).toBeCloseTo(factor, 2)
+    })
+    // Further, beyond the middle: nothing moves.
+    await page.mouse.move(across.x, across.y, { steps: 6 })
+    expect(await settled(page)).toEqual(least)
+    await expect(hint(page)).toHaveText('This group cannot get smaller.')
+
+    // Back outward: the sentence of the held corner again. Escape: all as before, and no step of Undo.
+    await page.mouse.move(outward.x, outward.y, { steps: 6 })
+    await expect(hint(page)).toHaveText(CORNER_HELD, { timeout: 15_000 })
+    await page.keyboard.press('Escape')
+    await expect.poll(() => footprints(page)).toEqual(before)
+    await page.keyboard.up('Alt')
+    await page.mouse.up()
+    expect(await undoSteps(page)).toBe(steps)
+    await expect(hint(page)).toHaveText(AT_REST, { timeout: 15_000 })
     expect(errors).toEqual([])
   })
 })

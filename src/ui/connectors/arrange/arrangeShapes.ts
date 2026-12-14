@@ -1,10 +1,8 @@
-import { shrink, SLACK } from '../../../api/check'
 import { layoutDiagram } from '../../../api/layout'
 import type { LayoutDirection } from '../../../api/layout'
+import { liesOn, placeShapes, shownShapes } from '../../../api/layoutShapes'
 import { tidy as toThreeDecimals } from '../../../commands/arrange'
 import { zoneOfNode } from '../../../model/factory'
-import { footprintBounds } from '../../../model/geometry'
-import type { Rect2 } from '../../../model/geometry'
 import { isLoop } from '../../../model/loopLogic'
 import type { ArchDocument, EdgeItem, ID, NodeItem } from '../../../model/types'
 import { connectorsThrough, planTidy, tidied } from './tidy'
@@ -22,11 +20,9 @@ import { connectorsThrough, planTidy, tidied } from './tidy'
  *    then stand in another zone than it stood in, or in none: a run reads a shape's zone from where it stands.
  *  - One layer: everything, asked of that layer alone. The other layers stay as they are and are not counted
  *    as stayed; the layout lines the layer up with the shapes it connects to there and moves it clear of them.
- *  - A selection: the copy holds only the selected shapes and the connectors between two of them, so they are
- *    arranged among themselves and keep their middle. The block is never set down where a moved shape lies on a
- *    shape that stays, nor where a shape would stand in another zone than it stood in (a run reads which zone a
- *    shape stands in from where the shape is): it moves across the flow, a grid step at a time, until neither
- *    is so. A selection never moves or resizes a zone.
+ *  - A selection: the shapes are arranged among themselves, keep their middle and are set down clear of what
+ *    stays, each in the zone it stood in, as the operation `layout` arranges the shapes it is given
+ *    (`placeShapes`, api/layoutShapes.ts). A selection never moves or resizes a zone.
  * Every connector within reach that has a moved shape at an end is then given up (its bend points describe the
  * old arrangement) and tidied as a selection is (./tidy.ts). Connectors between shapes that did not move keep
  * every hand-made thing, also where a moved shape now stands on their line: the plan counts every connector of
@@ -88,31 +84,6 @@ export interface ArrangePlan {
   held: number
   /** Why nothing is planned, where that is so. */
   refusal?: ArrangeRefusal
-}
-
-/** How far a selection's block is moved across the flow to find room, in grid steps. */
-export const ROOM_STEPS = 60
-
-function overlap(a: Rect2, b: Rect2): boolean {
-  return a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ
-}
-
-function face(node: NodeItem): Rect2 {
-  return shrink(footprintBounds(node), SLACK)
-}
-
-/** The shapes of `staying` that one of `placed` lies on, by footprint. */
-function liesOn(placed: readonly NodeItem[], staying: readonly NodeItem[]): NodeItem[] {
-  const faces = placed.map(face)
-  return staying.filter((node) => {
-    const own = face(node)
-    return faces.some((other) => overlap(other, own))
-  })
-}
-
-function shownShapes(doc: ArchDocument): NodeItem[] {
-  const hidden = new Set(doc.layers.filter((layer) => !layer.visible).map((layer) => layer.id))
-  return Object.values(doc.nodes).filter((node) => node.kind !== 'zone' && !hidden.has(node.layerId))
 }
 
 function nothing(stayed: number, refusal?: ArrangeRefusal, held = 0): ArrangePlan {
@@ -234,36 +205,9 @@ function arrangeEverything(doc: ArchDocument, request: ArrangeRequest): ArrangeP
 }
 
 function arrangeSelection(doc: ArchDocument, selection: readonly ID[], request: ArrangeRequest): ArrangePlan {
-  const asked = [...new Set(selection)].filter((id) => !!doc.nodes[id] && doc.nodes[id].kind !== 'zone')
-  const moving = asked.filter((id) => request.movable.has(id))
-  const stayed = asked.length - moving.length
-  if (moving.length < 2) return nothing(stayed)
-  const among = new Set(moving)
-  const whole = structuredClone(doc)
-  const copy: ArchDocument = { ...whole, nodes: {}, edges: {} }
-  for (const id of moving) copy.nodes[id] = whole.nodes[id]
-  for (const edge of Object.values(whole.edges)) if (among.has(edge.source.nodeId) && among.has(edge.target.nodeId)) copy.edges[edge.id] = edge
-  const layerIds = copy.layers.filter((layer) => moving.some((id) => copy.nodes[id].layerId === layer.id)).map((layer) => layer.id)
-  layoutDiagram(copy, { layerIds, grid: doc.settings.gridSize, direction: request.direction })
-
-  const grid = Math.max(1, doc.settings.gridSize)
-  const staying = shownShapes(doc).filter((node) => !among.has(node.id))
-  const zoneWas = new Map(moving.map((id) => [id, zoneOfNode(doc, doc.nodes[id])?.id ?? null]))
-  for (let step = 0; step <= ROOM_STEPS; step++) {
-    // Across the flow: down for left to right, right for top to bottom.
-    const dx = request.direction === 'down' ? step * grid : 0
-    const dz = request.direction === 'down' ? 0 : step * grid
-    const placed = moving.map((id): NodeItem => ({ ...copy.nodes[id], position: { x: copy.nodes[id].position.x + dx, z: copy.nodes[id].position.z + dz } }))
-    if (liesOn(placed, staying).length > 0) continue
-    if (placed.some((node) => (zoneOfNode(doc, node)?.id ?? null) !== zoneWas.get(node.id))) continue
-    const nodes: Record<ID, NodeItem> = {}
-    for (const node of placed) {
-      const was = doc.nodes[node.id]
-      if (was.position.x !== node.position.x || was.position.z !== node.position.z) nodes[node.id] = node
-    }
-    return withConnectors(doc, nodes, request, stayed)
-  }
-  return nothing(stayed, { kind: 'no-room', shapes: moving.length, apart: new Set(zoneWas.values()).size > 1 })
+  const placed = placeShapes(doc, { shapes: selection, movable: request.movable, direction: request.direction, grid: doc.settings.gridSize })
+  if (placed.noRoom) return nothing(placed.stayed, { kind: 'no-room', ...placed.noRoom })
+  return withConnectors(doc, placed.nodes, request, placed.stayed)
 }
 
 /** The plan of one press of "Arrange the shapes left to right" or "… top to bottom". */

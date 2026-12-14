@@ -13,6 +13,8 @@ interface ItemRowProps {
   id: string
   row: DrawingRow
   active: boolean
+  /** The id of what the list says more of this row, heard after its name; absent where it says nothing more. */
+  describedBy?: string
   /** Where the list places the row. */
   style: CSSProperties
   onPoint: () => void
@@ -29,7 +31,7 @@ interface ItemRowProps {
  * item's row has a name of its own for a screen reader: the shape's name and its kind, and why it cannot be
  * gone to as usual where it cannot (`namedAloud`).
  */
-export function ItemRow({ id, row, active, style, onPoint, onChoose }: ItemRowProps) {
+export function ItemRow({ id, row, active, describedBy, style, onPoint, onChoose }: ItemRowProps) {
   const background = useDoc((s) => s.doc.settings.background)
   const shared = { id, role: 'option', 'aria-selected': active, style, onMouseMove: onPoint, onClick: onChoose } as const
   if (!isItemRow(row)) {
@@ -45,6 +47,7 @@ export function ItemRow({ id, row, active, style, onPoint, onChoose }: ItemRowPr
     <div
       {...shared}
       aria-label={namedAloud(found, says.why)}
+      aria-describedby={describedBy}
       aria-disabled={found.away || undefined}
       data-item={found.item.id}
       className={cx('palette__row', 'find-row', active && 'is-active', found.away && 'is-disabled')}

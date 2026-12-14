@@ -8,7 +8,7 @@ import type { RunState } from '../../factory'
 import { canEnter, isInsideSubDiagram, openDiagramName } from '../../model/diagrams'
 import { homeLoopsOf } from '../../model/homeLoop'
 import type { ArchDocument, ID } from '../../model/types'
-import { handleFamily, useHandleState } from '../../scene/handles/handleStore'
+import { frameCorner, handleFamily, useHandleState } from '../../scene/handles/handleStore'
 import { dropBarSentence, useDropInto } from '../../scene/dropInto/offer'
 import { useVisuals } from '../../scene/interaction/visuals'
 import { carryBarSentence, useLayerCarry } from '../../scene/layerCarry/carry'
@@ -166,6 +166,8 @@ function useHintContext(): HintContext {
   const selection = useUI((s) => s.selection)
   // The handle stays pressed for the whole drag, so this is known before the gesture is and until after it.
   const handle = useHandleState((s) => connectorHandle(s.pressed))
+  // A corner of the frame of a group in hand, and whether its shapes have stopped at their least size.
+  const corner = useHandleState(frameCorner)
   const layerCarry = useLayerCarry(carryBarSentence)
   const dropInto = useDropInto(dropBarSentence)
   // A zone cannot be connected to itself: where a connection starts from one, the Connect tool's hint promises no such connector.
@@ -233,6 +235,7 @@ function useHintContext(): HintContext {
     aside,
     cut,
     handle,
+    frameCorner: corner,
     layerCarry,
     dropInto,
     firstTakesLoop,

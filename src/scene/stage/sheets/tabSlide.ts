@@ -1,7 +1,7 @@
 /**
- * How big a layer's name tab is and where along its edge it goes (see NameTab.tsx). A tab hangs at a corner of
- * its sheet. When that corner is out of the picture (the view is zoomed in or panned away), the tab slides along
- * the edge to the first place where all of it shows. A layer's name, and the click on it that makes the layer
+ * How big a layer's name tab is and where along its edge it goes (see NameTab.tsx). A tab stands on the rim of
+ * its sheet (namePlate.ts). When that place is out of the picture (the view is zoomed in or panned away), the tab
+ * slides along the edge to the first place where all of it shows. A layer's name, and the click on it that makes the layer
  * active or brings a faded one back, is then there for as long as its edge is in view. Pure.
  */
 
@@ -11,7 +11,7 @@ export const TAB = {
   height: 25,
   pad: 10,
   radius: 6,
-  /** Gap between the tabs of sheets that share a plane (layer spacing 0), which queue up along the edge. */
+  /** Gap between the tabs of sheets that share a plane (layer spacing 0), which stand as a column, one under the other. */
   gap: 4,
   /** Rough width of a glyph in the label font, as a fraction of the font size: sizes the tab until the text is measured. */
   glyph: 0.5,
@@ -21,11 +21,6 @@ export const TAB = {
    */
   minTextPixels: 12,
   maxGrowth: 8,
-  /**
-   * The tab lies flat, so seen from the side its text is squashed: it grows to make up for that as well, but by
-   * no more than this. Seen nearly edge-on no size would make it readable, and it must not swallow the view.
-   */
-  maxLean: 1.8,
 } as const
 
 /** What a tab says: the layer's name, or a stand-in for a layer without one. */
@@ -39,12 +34,11 @@ export function roughTabWidth(label: string): number {
 }
 
 /**
- * The most a tab grows where a world unit covers `pixels` screen pixels: enough for readable text, with all the
- * allowance for lying flat.
+ * How many times its drawn size a tab is where a world unit covers `pixels` screen pixels: enough for readable
+ * text. The tab faces the camera, so it needs nothing more for being seen at a slant.
  */
-export function tabGrowthLimit(pixels: number): number {
-  const facing = TAB.minTextPixels / (TAB.fontSize * Math.max(pixels, 1e-6))
-  return Math.min(Math.max(facing * TAB.maxLean, 1), TAB.maxGrowth)
+export function tabGrowth(pixels: number): number {
+  return Math.min(Math.max(TAB.minTextPixels / (TAB.fontSize * Math.max(pixels, 1e-6)), 1), TAB.maxGrowth)
 }
 
 /** A point as the camera's projection leaves it, before the divide by `w` (clip space). */
@@ -102,7 +96,7 @@ export interface TabRun {
   outer: readonly [ClipPoint, ClipPoint]
   /** Length of the edge, in world units. */
   length: number
-  /** Length of the run of tabs along it (one tab, or those of sheets on one plane side by side), in world units. */
+  /** How much of it the tabs take beyond their place (one tab, or the widest of a column of them), in world units. */
   run: number
   /** The part of the picture tabs are kept in. */
   frame: NdcRect

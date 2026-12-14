@@ -1647,13 +1647,14 @@ const NO_WAITS: LegendBlock = Object.freeze({ any: false, causes: Object.freeze(
 type Seen = 'waits' | 'holds' | 'tie' | 'work'
 const NONE_SEEN: readonly Seen[] = Object.freeze([])
 /**
- * What the stage has shown of each run on each view's board since the run came into the store, in the order it
- * first came there. The legend lists a sign from its first time on the open view's board and keeps it there until
- * the run goes, so that it names nothing that was never on that board, and where its line has no room for every
- * name those first seen stand; another run begins with nothing seen, and another view with what stands on its
- * board as it opens.
+ * What the stage has shown of each run on each board since the run came into the store, in the order it first
+ * came there. A board is one diagram as one view draws it (`openBoard`). The legend lists a sign from its first
+ * time on the open board and keeps it there until the run goes, so that it names nothing that was never on that
+ * board, and where its line has no room for every name those first seen stand; another run begins with nothing
+ * seen, and another view or the diagram inside a shape with what stands on its board as it opens. A board that
+ * is opened again says what it said before.
  */
-const seenOf = new WeakMap<FactoryRun, Map<UIState['factoryView'], readonly Seen[]>>()
+const seenOf = new WeakMap<FactoryRun, Map<string, readonly Seen[]>>()
 /**
  * The view whose board the stage is on. It follows the interface from here, which is after the run's store has
  * heard of the view (./runStore is imported above, so it listens first): that store rests the run and then takes
@@ -1663,6 +1664,14 @@ let board = useUI.getState().factoryView
 useUI.subscribe(() => {
   board = useUI.getState().factoryView
 })
+
+/**
+ * The open board, as the list names it: the view, then the diagram as the run names it. That is the way in,
+ * so a diagram that two shapes share has a list for each of them.
+ */
+function openBoard(): string {
+  return `${useUI.getState().factoryView} ${stageScope()}`
+}
 
 /** Notes that the stage shows this now on the board it is on, of the run in the store; with no run there is nothing to list it for. */
 function noteSeen(sign: Seen): void {
@@ -1674,8 +1683,9 @@ function noteSeen(sign: Seen): void {
     boards = new Map()
     seenOf.set(run, boards)
   }
-  const before = boards.get(board) ?? NONE_SEEN
-  if (!before.includes(sign)) boards.set(board, Object.freeze([...before, sign]))
+  const open = openBoard()
+  const before = boards.get(open) ?? NONE_SEEN
+  if (!before.includes(sign)) boards.set(open, Object.freeze([...before, sign]))
 }
 
 /** Notes the signs and the ties a dressing lays on the stage. */
@@ -2535,16 +2545,16 @@ let travelling: { from: readonly StageTie[]; travel: number; ties: readonly Stag
  * glyphs that are on the stage, four at the most, those that stand for most work first. `shown`: "5 of 14
  * shown", null when no tie is left out. `says`: the sentence for the legend's plate (`sayLegend`, T2.5): the
  * bottleneck's when a load is on the stage and one is named, else that of the shape that holds most work up.
- * `seen`: which of the three signs, and whether the ring of a shape at work, have been on the open view's board
- * since the run on it came, in the order they first came there; with the signs turned off the stage lays none,
- * and notes none.
+ * `seen`: which of the three signs, and whether the ring of a shape at work, have been on the open board (this
+ * diagram in this view) since the run on it came, in the order they first came there; with the signs turned off
+ * the stage lays none, and notes none.
  */
 export function stageWaits(): { any: boolean; causes: readonly WaitCause[]; shown: string | null; says: string | null; seen: readonly ('waits' | 'holds' | 'tie' | 'work')[] } {
   const now = waitsForCaller()
-  // A change of view lays nothing on the stage anew: the signs that stand there are noted for the open view's board at every ask.
+  // A change of view lays nothing on the stage anew: the signs that stand there are noted for the open board at every ask.
   if (now !== null) noteSigns(now)
   const { run } = useRun.getState()
-  return { ...(now?.legend ?? NO_WAITS), seen: (run && seenOf.get(run)?.get(useUI.getState().factoryView)) ?? NONE_SEEN }
+  return { ...(now?.legend ?? NO_WAITS), seen: (run && seenOf.get(run)?.get(openBoard())) ?? NONE_SEEN }
 }
 
 /**

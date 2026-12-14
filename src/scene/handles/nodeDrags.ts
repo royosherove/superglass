@@ -1,7 +1,8 @@
 import type { ThreeEvent } from '@react-three/fiber'
 import { artworkFor } from '../../art'
 import { KINDS } from '../../model/defaults'
-import { nodeTopY } from '../../model/geometry'
+import { footprintUnion, nodeTopY } from '../../model/geometry'
+import { layerElevation } from '../../model/layers'
 import { drawnInHand } from '../../model/phases'
 import type { ID, NodeItem, Selection, Vec2, Vec3 } from '../../model/types'
 import { sizedByHandles } from '../../solid/solid'
@@ -11,9 +12,11 @@ import { screenToVertical, worldToScreen } from '../bridge'
 import { closestOnAxis, heightsFromDrag, liftTravel, snappedTravel } from './axisMath'
 import { releaseBesideMoved } from './bendRemoval'
 import { beginHandleDrag } from './drag'
+import { FRAME, useHandleState } from './handleStore'
+import { resizeRefused } from './laterShape'
 import { zonePassengers } from './moveSet'
 import { planePoint, rayAt, snapStep } from './pointer'
-import { keepsAspect, pictureAspect, resizeHandlePoint, resizeNode } from './resizeMath'
+import { keepsAspect, pictureAspect, resizeHandlePoint, resizeNode, resizeTogether } from './resizeMath'
 import type { ResizeHandle } from './resizeMath'
 import { pointerAngle, ROTATE_SNAP_DEGREES, rotationFromDrag } from './rotateMath'
 import { cursorForScreenDirection } from './screenSpace'
@@ -49,7 +52,7 @@ export function axisCursor(at: Vec3, axis: Vec3): string {
 export function startResize(e: ThreeEvent<PointerEvent>, nodeId: ID, handle: ResizeHandle, cursor: string): void {
   const doc = useDoc.getState().doc
   const start = doc.nodes[nodeId]
-  if (!start) return
+  if (!start || resizeRefused(e, [nodeId], `resize:${handle.id}`, cursor)) return
   // Handles sit on the top face, so that is the plane the pointer is followed on.
   const planeY = nodeTopY(doc, start)
   const from = resizeHandlePoint(start, handle)
@@ -131,7 +134,7 @@ function shapesAtPress(nodeIds: readonly ID[]): NodeItem[] {
  */
 export function startHeight(e: ThreeEvent<PointerEvent>, nodeIds: readonly ID[], at: Vec3, cursor: string): void {
   const starts = shapesAtPress(nodeIds)
-  if (starts.length === 0) return
+  if (starts.length === 0 || resizeRefused(e, nodeIds, 'height', cursor)) return
   const heights = starts.map((n) => n.size.height)
   const { x, z } = at
   const grabY = screenToVertical(e.clientX, e.clientY, x, z)
@@ -152,6 +155,57 @@ export function startHeight(e: ThreeEvent<PointerEvent>, nodeIds: readonly ID[],
         })
       })
     },
+  })
+}
+
+/**
+ * Makes the shapes larger or smaller together, by one factor, from a corner of the one frame round them
+ * (resizeMath.ts `resizeTogether`). `corner` is the corner in hand: the corner across from it stays where it is,
+ * and with Alt held the middle of the frame does. The pointer is followed on the sheet of their layer; no grid
+ * holds it. The factor is how far along the line from the point that stays through the corner at the press the
+ * pointer is now, so a pointer that leaves that line sideways does not resize.
+ */
+export function startGroupResize(e: ThreeEvent<PointerEvent>, nodeIds: readonly ID[], corner: ResizeHandle, cursor: string): void {
+  const starts = shapesAtPress(nodeIds)
+  const box = footprintUnion(starts)
+  if (!box) return
+  const { doc } = useDoc.getState()
+  const planeY = layerElevation(doc, starts[0].layerId)
+  const from = { x: corner.x > 0 ? box.maxX : box.minX, z: corner.z > 0 ? box.maxZ : box.minZ }
+  const across = { x: box.minX + box.maxX - from.x, z: box.minZ + box.maxZ - from.z }
+  const middle = { x: (from.x + across.x) / 2, z: (from.z + across.z) / 2 }
+  const down = planePoint(e.clientX, e.clientY, planeY)
+  // Keep the spot that was grabbed under the pointer, rather than jumping the corner to it.
+  const grab = down ? { x: from.x - down.x, z: from.z - down.z } : { x: 0, z: 0 }
+
+  beginHandleDrag(e, {
+    handleId: `${FRAME}:${corner.id}`,
+    gesture: 'resize',
+    cursor,
+    update: (input) => {
+      const p = planePoint(input.clientX, input.clientY, planeY)
+      if (!p || Math.hypot(p.x - from.x, p.z - from.z) > MAX_REACH) return
+      const stays = input.alt ? middle : across
+      const reach = { x: from.x - stays.x, z: from.z - stays.z }
+      const factor = ((p.x + grab.x - stays.x) * reach.x + (p.z + grab.z - stays.z) * reach.z) / (reach.x ** 2 + reach.z ** 2)
+      const next = resizeTogether(starts, corner, factor, Object.values(doc.edges), input.alt)
+      if (!next) return
+      // Held at a larger factor than the pointer asks for: the first shape has reached its least size.
+      useHandleState.setState({ atLeast: next.factor > factor })
+      useDoc.getState().apply((d) => {
+        next.shapes.forEach(({ id, position, width, depth }, i) => {
+          const node = d.nodes[id]
+          if (!node) return
+          node.position = position
+          Object.assign(node.size, sizedByHandles(starts[i], { width, depth }, false, doc.files))
+        })
+        for (const { id, waypoints } of next.bends) {
+          const edge = d.edges[id]
+          if (edge) edge.waypoints = waypoints
+        }
+      })
+    },
+    done: () => useHandleState.setState({ atLeast: false }),
   })
 }
 

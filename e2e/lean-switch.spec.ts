@@ -29,6 +29,8 @@ const BUILD = 'sample=ai-software-factory&mode=2d'
 const OBSERVE = 'sample=ai-software-factory&view=observe&mode=2d'
 /** The reference drawing of e2e/text-size-fit.spec.ts: the bar that file's cases speak of. */
 const REFERENCE = 'sample=agent-platform-2027&theme=dark'
+/** The two interfaces of the app: the word of the address, and the name a person reads. */
+const INTERFACES = [['factory', 'AI factory'], ['basic', 'Basic']] as const
 const SWITCH = 'button.chrome-status__shell'
 const PAIR = '.chrome-status__text-size'
 /** The simple UI's foot line: it holds the way back once the simple UI's lines have come. */
@@ -604,15 +606,17 @@ test('in the classic UI the switch stands only where the bar has room for it bes
   expect(errors).toEqual([])
 })
 
-test('in the simple UI the way back never gives way: it is seen and answers a press on its centre at every size of the text, in both interfaces of the app, with nothing and with one shape selected, and at a breakpoint’s stop; no button of the bar is deaf and no letter is cut', async ({ page }) => {
-  const errors: string[] = []
-  const held = async (where: string) => {
-    await barAtRest(page)
-    const read = await bar(page)
-    expect(read.switch, `${where}: the way back`).toEqual({ seen: true, answers: true, says: TO_CLASSIC, lettersWhole: true })
-    expect([read.deaf, read.sentence.toItsFeet], `${where}: every button answers, the sentence whole to its feet`).toEqual([[], true])
-  }
-  for (const app of ['factory', 'basic']) {
+/** What the simple UI holds of its bar wherever it is read: the way back is seen, answers a press and says its words whole; no button is deaf and the sentence stands whole to its feet. */
+async function held(page: Page, where: string): Promise<void> {
+  await barAtRest(page)
+  const read = await bar(page)
+  expect(read.switch, `${where}: the way back`).toEqual({ seen: true, answers: true, says: TO_CLASSIC, lettersWhole: true })
+  expect([read.deaf, read.sentence.toItsFeet], `${where}: every button answers, the sentence whole to its feet`).toEqual([[], true])
+}
+
+for (const [app, name] of INTERFACES) {
+  test(`in the simple UI of ${name} the way back never gives way: it is seen and answers a press on its centre at every size of the text, with nothing and with one shape selected; no button of the bar is deaf and no letter is cut`, async ({ page }) => {
+    const errors: string[] = []
     for (const selected of [false, true]) {
       errors.push(...(await openApp(page, `app=${app}&${REFERENCE}&shell=lean`)))
       await inSimpleUI(page)
@@ -620,18 +624,22 @@ test('in the simple UI the way back never gives way: it is seen and answers a pr
       for (const size of SIZES) {
         const where = `${app}, ${selected ? 'one shape selected' : 'nothing selected'}, ${size}%`
         expect(size === '100' ? await textSize(page) : await textTo(page, 'settings.textLarger'), where).toBe(size)
-        await held(where)
+        await held(page, where)
       }
       await textTo(page, 'settings.textUsual')
     }
-  }
-  // Observe, at the second pause of a breakpoint on “Review agent”: at the usual text and at the largest.
-  errors.push(...(await openApp(page, `${OBSERVE}&shell=lean`)))
+    expect(errors).toEqual([])
+  })
+}
+
+test('in the simple UI the way back never gives way at the stop of a breakpoint in Observe: it is seen and answers a press on its centre at the usual text and at the largest; no button of the bar is deaf and no letter is cut', async ({ page }) => {
+  // The second pause of a breakpoint on “Review agent”.
+  const errors = await openApp(page, `${OBSERVE}&shell=lean`)
   await playToTheStop(page)
   expect(await textSize(page)).toBe('100')
-  await held('Observe at the stop, 100%')
+  await held(page, 'Observe at the stop, 100%')
   while ((await textTo(page, 'settings.textLarger')) !== '150');
-  await held('Observe at the stop, 150%')
+  await held(page, 'Observe at the stop, 150%')
   await textTo(page, 'settings.textUsual')
   expect(errors).toEqual([])
 })
