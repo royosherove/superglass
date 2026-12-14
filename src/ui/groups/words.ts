@@ -1,7 +1,7 @@
 import type { whyNoGroup } from '../../model/group'
 
 /*
- * Every sentence of Group and Ungroup, in one place. A key is never typed here: the row that shows one prints
+ * Every sentence of a group, in one place. A key is never typed here: the row that shows one prints
  * it from the registry.
  */
 
@@ -24,6 +24,25 @@ export function whyNoGroupSays(why: WhyNoGroup, layers: number): string {
 
 /** What a greyed "Ungroup" says. */
 export const NO_GROUP_SELECTED = 'Select a group first'
+
+/** The title of Properties while a whole group is selected, with the count of all shapes of the group. */
+export const groupTitle = (shapes: number): string => `Group of ${shapes} shapes`
+
+/**
+ * The status line while a whole group is selected. `hidden`: how many shapes of the group are kept off the stage
+ * and so are not selected with the others.
+ */
+export function wholeGroupSays(shapes: number, hidden: number): string {
+  const whole = `${groupTitle(shapes)}. Drag to move it.`
+  if (hidden === 0) return whole
+  return `${whole} ${hidden === 1 ? '1 shape of this group is' : `${hidden} shapes of this group are`} hidden.`
+}
+
+/** The status line while one shape of a group is selected alone, with the count of all shapes of its group. */
+export const oneOfGroupSays = (shapes: number): string => `One shape of a group of ${shapes}.`
+
+/** What a greyed Align, Space evenly or Make the same size says while a whole group is selected. */
+export const UNGROUP_TO_LINE_UP = 'Ungroup first to line up the shapes of a group'
 
 /** The message after Group ran, with the count of the shapes of the new group. */
 export const groupedSays = (shapes: number): string => `Grouped ${shapes} shapes.`

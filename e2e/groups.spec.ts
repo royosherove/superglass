@@ -339,3 +339,82 @@ test.describe('Group and Ungroup', () => {
     expect(errors).toEqual([])
   })
 })
+
+test.describe('What the app says of a group', () => {
+  const hint = (page: Page) => page.locator('.chrome-status__hint').first()
+  const undoSteps = (page: Page) => page.evaluate(() => (window.__app.useDoc.getState() as unknown as { past: unknown[] }).past.length)
+
+  /** A press on the first shape of the group: its three shapes are selected. */
+  async function pressTheGroup(page: Page): Promise<void> {
+    const one = await at(page, 'one')
+    await page.mouse.click(one.x, one.y)
+    await expect.poll(() => selected(page)).toEqual(['two', 'three', 'one'])
+  }
+
+  /** Shift with a click on the loose shape: it joins what is selected. */
+  async function addTheLooseShape(page: Page): Promise<void> {
+    const loose = await at(page, LOOSE)
+    await page.keyboard.down('Shift')
+    await page.mouse.click(loose.x, loose.y)
+    await page.keyboard.up('Shift')
+    await expect.poll(() => selected(page)).toEqual(['two', 'three', 'one', LOOSE])
+  }
+
+  for (const [name, shell, several] of [
+    ['classic', '', 'Drag to move them together. Use the Arrange menu to line them up or space them evenly.'],
+    ['simple', '&shell=lean', 'Drag to move them together. Use Menu, Arrange to line them up or space them evenly.'],
+  ] as const) {
+    test(`${name} interface: the status line says a group when one is selected whole and one shape of a group after a click again; with a loose shape added it says what it always said`, async ({ page }) => {
+      test.slow()
+      const errors = await openApp(page, `sample=tiny&mode=2d&app=basic${shell}`)
+      await openByKey(page, await fileWithAGroup(page))
+
+      await pressTheGroup(page)
+      await expect(hint(page)).toHaveText('Group of 3 shapes. Drag to move it.', { timeout: 15_000 })
+      if (name === 'classic') await expect(page.locator('.insp__title')).toHaveText('Group of 3 shapes')
+
+      // A click again on the same shape: that one shape alone.
+      const one = await at(page, 'one')
+      await page.mouse.click(one.x, one.y)
+      await expect.poll(() => selected(page)).toEqual(['one'])
+      await expect(hint(page)).toHaveText('One shape of a group of 3.', { timeout: 15_000 })
+
+      // The group and a loose shape are several shapes, as they always were.
+      await clickEmptyGround(page)
+      await pressTheGroup(page)
+      await addTheLooseShape(page)
+      await expect(hint(page)).toHaveText(several, { timeout: 15_000 })
+      expect(errors).toEqual([])
+    })
+  }
+
+  test('Align rests on a group that is selected whole, and runs again with a loose shape added', async ({ page }) => {
+    test.slow()
+    const errors = await openApp(page, 'sample=tiny&mode=2d')
+    await openByKey(page, await fileWithAGroup(page))
+    const alignLeft = page.locator('.k-menu').first().locator(':scope > [role^="menuitem"]').filter({ hasText: /^Align left/ })
+    const openArrange = () => page.getByRole('menubar').getByRole('menuitem', { name: 'Arrange', exact: true }).click()
+
+    // The whole group: the key of Align left moves no shape and adds no step of Undo, and the row is greyed.
+    await pressTheGroup(page)
+    const [before, steps] = [await places(page), await undoSteps(page)]
+    await pressChord(page, 'Shift+Mod+ArrowLeft', 'windows')
+    await viewAtRest(page)
+    expect(await movedSince(page, before)).toEqual([STILL, STILL, STILL, STILL])
+    expect(await undoSteps(page)).toBe(steps)
+    await openArrange()
+    await expect(alignLeft).toHaveAttribute('aria-disabled', 'true')
+    await page.keyboard.press('Escape')
+
+    // With the loose shape added the key brings the four to one left edge in one step, and the row can run.
+    await addTheLooseShape(page)
+    await pressChord(page, 'Shift+Mod+ArrowLeft', 'windows')
+    await expect.poll(() => undoSteps(page)).toBe(steps + 1)
+    const lefts = (await places(page)).map((place) => place.x)
+    expect(lefts).toEqual([before[0].x, before[0].x, before[0].x, before[0].x])
+    await openArrange()
+    await expect(alignLeft).not.toHaveAttribute('aria-disabled', 'true')
+    await page.keyboard.press('Escape')
+    expect(errors).toEqual([])
+  })
+})

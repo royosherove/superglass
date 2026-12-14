@@ -9,6 +9,8 @@ import { DEFAULT_SCROLL } from '../../pointer/scroll'
 import type { Scroll } from '../../pointer/scroll'
 import { boxAtRest, PAN_BY_DRAG, panWhileOrbiting, viewAtRest, whilePanning, zoomInSentence } from '../../pointer/words'
 import type { GestureKind, PlacingSpec, Tool, ViewMode } from '../../store/uiStore'
+import type { GroupHeld } from '../groups/held'
+import { oneOfGroupSays, wholeGroupSays } from '../groups/words'
 import { cutSentence } from '../layers/layerMath'
 import type { CutWords } from '../layers/layerMath'
 
@@ -35,6 +37,8 @@ export interface SelectionSummary {
   hasDiagram?: boolean
   /** True when exactly one shape is selected and a double click on it gives its file back: a file shape that holds no diagram inside. */
   givesFile?: boolean
+  /** What of a group the selection holds: a whole group, one shape of a group, or neither (null or absent). */
+  group?: GroupHeld
 }
 
 /** How the options of the one selected shape or connector are opened, as every sentence of the line says it. */
@@ -368,7 +372,7 @@ function placeHint(ctx: HintContext): string | null {
 }
 
 function selectionHint(ctx: HintContext, keys: KeyNames): string {
-  const { nodes, edges, onlyKind, locked } = ctx.selection
+  const { nodes, edges, onlyKind, locked, group } = ctx.selection
   const in3d = ctx.viewMode === '3d'
   const pickedLoop = pickedLoopHint(ctx)
   if (pickedLoop !== null) return pickedLoop
@@ -394,6 +398,8 @@ function selectionHint(ctx: HintContext, keys: KeyNames): string {
       const how = open ? `Press ${open} to open the diagram inside it.` : 'Open the diagram inside it from the View menu.'
       return `${how} Drag to move it, press Enter for its options.`
     }
+    // One shape of a group: that it is one of several is the thing to know, where the line would teach a plain shape.
+    if (group?.kind === 'one') return oneOfGroupSays(group.shapes)
     if (in3d) {
       return 'Drag to move it on its layer. Hold Shift and drag up or down to move it to another layer. Drag the upright arrow to lift it. Press Enter for its options.'
     }
@@ -415,6 +421,7 @@ function selectionHint(ctx: HintContext, keys: KeyNames): string {
 
   if (nodes === 0) return 'Restyle them together from the toolbar. Press Delete to remove them.'
   if (locked) return 'These shapes are locked. Unlock them from the Edit menu to change them.'
+  if (group?.kind === 'whole') return wholeGroupSays(group.shapes, group.notSelected)
   return 'Drag to move them together. Use the Arrange menu to line them up or space them evenly.'
 }
 

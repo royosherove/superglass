@@ -11,7 +11,27 @@ import { arrowTo, openUnder, openUnderByKeys, shapeMenu } from './shape-menu.ts'
  * down) and gives way: it opens upward from the pointer, or just under the toolbar, or wholly over the toolbar,
  * and in a window as low as a laptop's one of the three always has room. Both are whole in the window.
  *
- * Real right clicks and real keys, on every shape of two drawings, in the windows of three laptops.
+ * Real right clicks and real keys, on a few shapes of two drawings, in the windows of three laptops. Every other
+ * place of the pointer and of the toolbar is walked by reckoning, in the unit tests:
+ *
+ * - The rows of the first level, whatever the shape: src/scene/overlay/contextMenu.short.test.ts, “the menu of
+ *   $of”, “has ten rows at the most at its first level: what a person reaches for most, then the two rows that
+ *   open the rest”.
+ * - Where the menu opens: src/ui/kit/placement.test.ts, “place, with a box to keep off”, “always has a place off
+ *   a bar 38 px tall for an element of 320 px in a page 720 px tall or taller, wherever the bar and the pointer
+ *   are”, and “place”, “opens a context menu at a point and keeps it on screen in the corner”.
+ * - That the menu is told where the toolbar stands: src/scene/overlay/StageContextMenu.test.tsx, “a menu of
+ *   shapes and the toolbar of the selection”, “opens upward from the pointer where the toolbar stands under it”,
+ *   “opens downward, as ever, where the toolbar stands over the pointer”, “is drawn again, off the toolbar, in
+ *   the pass that tells the toolbar its place for a shape just selected” and “gives way to no toolbar that is
+ *   hidden for want of room”.
+ * - That a toolbar no wider than the stage is whole on it: src/stageRoom/bar.test.ts, “the first wish of a thing
+ *   that follows the selection”, “is pinned to the top edge, over the selection, where neither side has room” and
+ *   “is centred on the part of the selection in sight and kept 8 px inside the stage”, and “the candidates, in
+ *   the order tried”, “never leave the stage but for its margin”.
+ *
+ * What only a page can say stays here: how tall a real menu and a real toolbar are, that a real right click and
+ * the real key bring a menu that does not meet the real toolbar, and that both are whole in the real window.
  */
 
 const WINDOWS = [
@@ -20,12 +40,39 @@ const WINDOWS = [
   { width: 1512, height: 860 },
 ]
 
-/** What the first level of a shape's menu is at the most: with it the menu has room over a toolbar or under it in the lowest window. */
+/**
+ * What the first level of a shape's menu is at the most, and how tall the toolbar is at the most: with them the
+ * menu has room over a toolbar or under it in the lowest window. The two heights are the figures that the test
+ * of src/ui/kit/placement.test.ts named above supposes.
+ */
 const ROWS_MOST = 10
 const HEIGHT_MOST = 320
+const TOOLBAR_MOST = 38
 
-/** "AI software factory", and the example the app opens with. */
-const DRAWINGS = ['ai-software-factory', 'agent-platform-2027']
+/**
+ * "AI software factory", and the example the app opens with: of each, the few shapes that are right-clicked, by
+ * their names. They stand at the top, the foot, the left edge and the right edge of the stage, where the menu
+ * and the toolbar have the least room, and between; in a flat view the toolbar stands under some of them and
+ * over the others. A press at the middle of a shape meets that shape in a flat view; in 3D it does only where
+ * the shape stands on the ground layer, and `metIn3D` says how many of these do: the example has only its two.
+ */
+const WALKS = [
+  {
+    drawing: 'ai-software-factory',
+    // The last four stand on the ground layer; “Always-on agent” and “CI pipeline” hold a diagram inside.
+    press: ['Chat message', 'Webhook', 'Skills', 'Always-on agent', 'Task', 'CI pipeline', 'Dev', 'Staging'],
+    metIn3D: 4,
+  },
+  {
+    drawing: 'agent-platform-2027',
+    // The last two stand on the ground layer; no shape of this drawing holds a diagram inside.
+    press: ['Partner', 'Agent console', 'Month-end', 'Lead agent', 'Checkpoint', 'Budget', 'Ledger system', 'Filing system'],
+    metIn3D: 2,
+  },
+]
+
+/** In a flat view the walk of a drawing is red where fewer of its shapes than this opened their own menu. */
+const OWN_LEAST = 4
 
 /**
  * Each interface, flat, and AI factory in 3D, in the classic UI: the simple UI lays no toolbar over what is
@@ -61,6 +108,8 @@ const meet = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a
 const selected = async (page: Page) => (await ui<{ nodeIds: string[] }>(page, 'selection')).nodeIds
 const lockedShapes = (page: Page) =>
   page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as { id: string; locked?: boolean }[]).filter((node) => node.locked).map((node) => node.id))
+const shapesWithADiagramInside = (page: Page) =>
+  page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as { id: string; explodesTo?: string }[]).filter((node) => node.explodesTo).map((node) => node.id))
 
 /** The shapes of the drawing whose middle is on the stage, each where it is on the page. */
 const shapesOnStage = (page: Page): Promise<Shape[]> =>
@@ -79,8 +128,8 @@ const shapesOnStage = (page: Page): Promise<Shape[]> =>
   })
 
 /**
- * With the menu of `name` open: it is short, it does not meet the shape's toolbar, and both are whole in the
- * window. Answers the side of the shape the toolbar stands on, or null where the stage has no room for a toolbar
+ * With the menu of `name` open: it is short, the shape's toolbar is no taller than a menu can keep off, the two
+ * do not meet, and both are whole in the window. Answers the side of the shape the toolbar stands on, or null where the stage has no room for a toolbar
  * at this shape and shows none.
  */
 async function menuBesideToolbar(page: Page, name: string): Promise<Side | null> {
@@ -106,6 +155,7 @@ async function menuBesideToolbar(page: Page, name: string): Promise<Side | null>
     expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, `whole in the window, at "${name}": ${JSON.stringify(box)}`).toBe(true)
   }
   if (!bar) return null
+  expect(bar.height, `the height of the toolbar at "${name}"`).toBeLessThanOrEqual(TOOLBAR_MOST)
   expect(meet(menu, bar), `the menu of "${name}" lies on its toolbar (the menu ${JSON.stringify(menu)}, the toolbar ${JSON.stringify(bar)})`).toBe(false)
   return side
 }
@@ -153,29 +203,52 @@ async function putAway(page: Page): Promise<void> {
   await expect.poll(() => selected(page)).toEqual([])
 }
 
-/**
- * The menu's own key for a selected shape that has its toolbar, then a row one level down: by the keys alone
- * from that menu (the arrows to “More”, into it, to “Lock”, Return), and by the pointer from the menu of a right
- * click, where the same row says “Unlock” by then.
- */
-async function byItsKeyAndOneLevelDown(page: Page, under: Shape): Promise<void> {
-  await page.mouse.click(under.x, under.y)
+/** A click selects the shape; once it has its toolbar, the menu's own key opens the menu of what is selected. */
+async function menuByItsKey(page: Page, shape: Shape): Promise<void> {
+  await page.mouse.click(shape.x, shape.y)
   await expect(page.locator(`${TOOLBAR_TOLD}[data-placed="true"]`)).toBeVisible()
   await page.keyboard.press('Alt+Shift+Enter')
-  expect(await menuBesideToolbar(page, under.name), 'the toolbar stands beside the menu the key opened').not.toBeNull()
+}
 
-  const byKeys = await openUnderByKeys(page, MORE)
-  expect((await byKeys.boundingBox())!.height, 'the height of what stands under “More”').toBeLessThanOrEqual(HEIGHT_MOST)
-  await arrowTo(page, byKeys, /^Lock/)
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('menu')).toHaveCount(0)
-  await expect.poll(() => lockedShapes(page)).toEqual([under.id])
+/** A drawing of `WALKS`, opened in a place: what the page says is wrong, and the shapes to right-click, each where it is on the page. */
+async function openWalk(page: Page, { drawing, press }: (typeof WALKS)[number], query: string): Promise<{ errors: string[]; shapes: Shape[] }> {
+  const errors = await openApp(page, `sample=${drawing}&${query}`)
+  await viewAtRest(page)
+  return { errors, shapes: (await shapesOnStage(page)).filter((shape) => press.includes(shape.name)) }
+}
 
-  await page.mouse.click(under.x, under.y, { button: 'right' })
-  await (await openUnder(page, MORE)).getByRole('menuitem', { name: /^Unlock/ }).click()
-  await expect(page.getByRole('menu')).toHaveCount(0)
-  await expect.poll(() => lockedShapes(page)).toEqual([])
-  await putAway(page)
+/**
+ * A right click on each of these shapes in turn: its menu is read beside its toolbar and put away. Answers how
+ * many opened their own menu, and those that had a toolbar by the side of the shape it stood on. With `oneUnder`
+ * the shapes after the first whose toolbar stood under it are left alone.
+ */
+async function rightClickEach(page: Page, shapes: Shape[], oneUnder = false): Promise<{ own: number } & Record<Side, Shape[]>> {
+  const stood: { own: number } & Record<Side, Shape[]> = { own: 0, above: [], below: [] }
+  for (const shape of shapes) {
+    if (oneUnder && stood.below.length > 0) break
+    await page.mouse.move(shape.x, shape.y, { steps: 2 })
+    await page.mouse.click(shape.x, shape.y, { button: 'right' })
+    await expect(page.getByRole('menu').first()).toBeVisible()
+    // A press at a shape's middle may meet what stands in front of it (in 3D, or a shape inside a zone): that menu is not this case's.
+    if ((await selected(page)).join() === shape.id) {
+      stood.own += 1
+      const side = await menuBesideToolbar(page, shape.name)
+      if (side) stood[side].push(shape)
+    }
+    await putAway(page)
+  }
+  return stood
+}
+
+const NONE_OVER = 'no toolbar stood over a shape here: the case needs another drawing'
+const NONE_UNDER = 'no toolbar stood under a shape here: the case needs another drawing'
+
+/** One of these shapes with its toolbar under it where there is one, as there is in a flat view: that is where the menu has to give way. */
+async function oneWithItsToolbar(page: Page, shapes: Shape[], flat: boolean): Promise<Shape> {
+  const stood = await rightClickEach(page, shapes, true)
+  if (flat) expect(stood.below.length, NONE_UNDER).toBeGreaterThan(0)
+  else expect(stood.above.length + stood.below.length, NONE_OVER).toBeGreaterThan(0)
+  return [...stood.below, ...stood.above][0]
 }
 
 /**
@@ -237,38 +310,60 @@ for (const window of WINDOWS) {
     test.use({ viewport: window })
 
     for (const { where, query, flat } of PLACES) {
-      test(`${where}: the menu of every right-clicked shape is short and never lies on that shape’s toolbar; nor does the menu its key opens; a row one level down is reached by the keys alone and by the pointer`, async ({ page }) => {
+      test(`${where}: the right-click menu of a shape is short and stays off the toolbar of that shape, with the toolbar ${flat ? 'under the shape and over it' : 'over the shape'}`, async ({ page }) => {
         // The marker of a selection as a new person's browser has it: its pin stands over the shape, so the toolbar
         // stands under the shape more often than over it.
         await markerOn(page)
         const stood = { above: 0, below: 0 }
-        let oneLevelDown = false
 
-        for (const drawing of DRAWINGS) {
-          const errors = await openApp(page, `sample=${drawing}&${query}`)
-          await viewAtRest(page)
-          const withToolbar: Record<Side, Shape[]> = { above: [], below: [] }
-          for (const shape of await shapesOnStage(page)) {
-            await page.mouse.move(shape.x, shape.y, { steps: 2 })
-            await page.mouse.click(shape.x, shape.y, { button: 'right' })
-            await expect(page.getByRole('menu').first()).toBeVisible()
-            // A press at a shape's middle may meet what stands in front of it (in 3D, or a shape inside a zone): that menu is not this case's.
-            const side = (await selected(page)).join() === shape.id ? await menuBesideToolbar(page, shape.name) : null
-            if (side) withToolbar[side].push(shape)
-            await putAway(page)
-          }
-          stood.above += withToolbar.above.length
-          stood.below += withToolbar.below.length
-          // For a shape with its toolbar under it where there is one: that is where the menu had to give way.
-          const [one] = [...withToolbar.below, ...withToolbar.above]
-          if (!oneLevelDown && one) {
-            await byItsKeyAndOneLevelDown(page, one)
-            oneLevelDown = true
-          }
+        for (const walk of WALKS) {
+          const { errors, shapes } = await openWalk(page, walk, query)
+          const { own, above, below } = await rightClickEach(page, shapes)
+          expect(own, `the shapes of ${walk.drawing} that opened their own menu: the case needs other shapes`).toBeGreaterThanOrEqual(flat ? OWN_LEAST : walk.metIn3D)
+          stood.above += above.length
+          stood.below += below.length
           expect(errors).toEqual([])
         }
-        expect(stood.above, 'no toolbar stood over a shape here: the case needs another drawing').toBeGreaterThan(0)
-        if (flat) expect(stood.below, 'no toolbar stood under a shape here: the case needs another drawing').toBeGreaterThan(0)
+        expect(stood.above, NONE_OVER).toBeGreaterThan(0)
+        if (flat) expect(stood.below, NONE_UNDER).toBeGreaterThan(0)
+      })
+
+      test(`${where}: the menu that its key opens for a selected shape is short and stays off the toolbar of that shape`, async ({ page }) => {
+        await markerOn(page)
+        const { errors, shapes } = await openWalk(page, WALKS[0], query)
+        const one = await oneWithItsToolbar(page, shapes, flat)
+        await menuByItsKey(page, one)
+        expect(await menuBesideToolbar(page, one.name), 'the toolbar stands beside the menu the key opened').not.toBeNull()
+        await putAway(page)
+        expect(errors).toEqual([])
+      })
+
+      // By the keys alone from the menu its key opened (the arrows to “More”, into it, to “Lock”, Return), and by the
+      // pointer from the menu of a right click, where the same row says “Unlock” by then.
+      test(`${where}: a row one level down, under “${MORE}”, is reached by the keys alone and by the pointer`, async ({ page }) => {
+        await markerOn(page)
+        const { errors, shapes } = await openWalk(page, WALKS[0], query)
+        const inside = await shapesWithADiagramInside(page)
+        const one = await oneWithItsToolbar(
+          page,
+          shapes.filter((shape) => !inside.includes(shape.id)),
+          flat,
+        )
+        await menuByItsKey(page, one)
+
+        const byKeys = await openUnderByKeys(page, MORE)
+        expect((await byKeys.boundingBox())!.height, 'the height of what stands under “More”').toBeLessThanOrEqual(HEIGHT_MOST)
+        await arrowTo(page, byKeys, /^Lock/)
+        await page.keyboard.press('Enter')
+        await expect(page.getByRole('menu')).toHaveCount(0)
+        await expect.poll(() => lockedShapes(page)).toEqual([one.id])
+
+        await page.mouse.click(one.x, one.y, { button: 'right' })
+        await (await openUnder(page, MORE)).getByRole('menuitem', { name: /^Unlock/ }).click()
+        await expect(page.getByRole('menu')).toHaveCount(0)
+        await expect.poll(() => lockedShapes(page)).toEqual([])
+        await putAway(page)
+        expect(errors).toEqual([])
       })
     }
   })

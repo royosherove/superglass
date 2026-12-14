@@ -2,6 +2,8 @@ import { conceptById, KINDS } from '../../model/defaults'
 import { conceptSentence } from '../../model/shapeWords'
 import type { EdgeItem, ID, NodeItem } from '../../model/types'
 import { packOfCopiedShape } from '../../packs/id'
+import type { GroupHeld } from '../groups/held'
+import { groupTitle } from '../groups/words'
 import { listedPack } from '../myShapes/packsListed'
 import { fromCopiedPack, fromPackAway, goneFromPack } from './packWords'
 
@@ -13,13 +15,15 @@ function counted(count: number, noun: string): string {
 
 /**
  * "Diagram" when nothing is selected, "Shape" / "Connector" for a single item,
- * "3 shapes", "2 connectors", or "2 shapes, 1 connector" for a mixed selection.
+ * "3 shapes", "2 connectors", or "2 shapes, 1 connector" for a mixed selection. Where the shapes are one whole
+ * group (`group`), "Group of 3 shapes" stands for the count of the shapes.
  */
-export function selectionTitle(shapes: number, connectors: number): string {
+export function selectionTitle(shapes: number, connectors: number, group?: GroupHeld): string {
   if (shapes <= 0 && connectors <= 0) return 'Diagram'
-  if (connectors <= 0) return shapes === 1 ? 'Shape' : counted(shapes, 'shape')
+  const shapesSaid = group?.kind === 'whole' ? groupTitle(group.shapes) : counted(shapes, 'shape')
+  if (connectors <= 0) return shapes === 1 ? 'Shape' : shapesSaid
   if (shapes <= 0) return connectors === 1 ? 'Connector' : counted(connectors, 'connector')
-  return `${counted(shapes, 'shape')}, ${counted(connectors, 'connector')}`
+  return `${shapesSaid}, ${counted(connectors, 'connector')}`
 }
 
 /** The first line of a text a person typed that holds words; undefined where it holds none. */

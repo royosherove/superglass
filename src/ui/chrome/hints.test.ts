@@ -909,3 +909,55 @@ describe('what is said after an end of a loop was let go', () => {
     expect(loopPassesNoLongerSays(['Check', 'Scan', 'Search'])).toBe('The loop no longer passes 3 shapes that it passed.')
   })
 })
+
+describe('a group in the status line', () => {
+  const whole = (shapes: number, notSelected = 0) => ({ kind: 'whole', shapes, notSelected }) as const
+  const one = { kind: 'one', shapes: 3 } as const
+  const SEVERAL = 'Drag to move them together. Use the Arrange menu to line them up or space them evenly.'
+  const VIEWS = ['2d', '3d'] as const
+
+  it('says a group that is selected whole, in both views, with connectors selected beside it too', () => {
+    for (const viewMode of VIEWS) {
+      expect(contextHint(ctx({ viewMode, selection: { nodes: 3, edges: 0, group: whole(3) } }))).toBe('Group of 3 shapes. Drag to move it.')
+      expect(contextHint(ctx({ viewMode, selection: { nodes: 3, edges: 2, group: whole(3) } }))).toBe('Group of 3 shapes. Drag to move it.')
+    }
+  })
+
+  it('says after it how many shapes of the group are hidden, where some are kept off the stage', () => {
+    for (const viewMode of VIEWS) {
+      expect(contextHint(ctx({ viewMode, selection: { nodes: 2, edges: 0, group: whole(3, 1) } }))).toBe('Group of 3 shapes. Drag to move it. 1 shape of this group is hidden.')
+      expect(contextHint(ctx({ viewMode, selection: { nodes: 2, edges: 0, group: whole(4, 2) } }))).toBe('Group of 4 shapes. Drag to move it. 2 shapes of this group are hidden.')
+    }
+  })
+
+  it('keeps the sentence of locked shapes for a group whose shapes are all locked', () => {
+    expect(contextHint(ctx({ selection: { nodes: 3, edges: 0, locked: true, group: whole(3) } }))).toBe('These shapes are locked. Unlock them from the Edit menu to change them.')
+  })
+
+  it('says one shape of a group where the line taught a plain shape, a text, a file shape and the 3D view', () => {
+    expect(contextHint(ctx({ selection: { nodes: 1, edges: 0, onlyKind: 'box', group: one } }))).toBe('One shape of a group of 3.')
+    expect(contextHint(ctx({ selection: { nodes: 1, edges: 0, onlyKind: 'text', group: one }, commandKeys: { rename: 'F2' } }))).toBe('One shape of a group of 3.')
+    expect(contextHint(ctx({ selection: { nodes: 1, edges: 0, onlyKind: 'image', givesFile: true, group: one } }))).toBe('One shape of a group of 3.')
+    expect(contextHint(ctx({ viewMode: '3d', selection: { nodes: 1, edges: 0, onlyKind: 'box', group: one } }))).toBe('One shape of a group of 3.')
+  })
+
+  it('keeps the sentence of a locked shape, of a zone and of a shape with a diagram inside for one shape of a group', () => {
+    for (const selection of [
+      { nodes: 1, edges: 0, onlyKind: 'box', locked: true },
+      { nodes: 1, edges: 0, onlyKind: 'zone' },
+      { nodes: 1, edges: 0, onlyKind: 'roundedBox', hasDiagram: true },
+    ] as const) {
+      expect(contextHint(ctx({ selection: { ...selection, group: one } }))).toBe(contextHint(ctx({ selection })))
+    }
+  })
+
+  it('says what it always said of several shapes that are no whole group', () => {
+    expect(contextHint(ctx({ selection: { nodes: 3, edges: 0 } }))).toBe(SEVERAL)
+    expect(contextHint(ctx({ selection: { nodes: 4, edges: 1, group: null } }))).toBe(SEVERAL)
+  })
+
+  it('gives way to a drag, as every sentence of a selection does', () => {
+    const resting = contextHint(ctx({ selection: { nodes: 3, edges: 0, group: whole(3) } }))
+    expect(contextHint(ctx({ gesture: 'move', selection: { nodes: 3, edges: 0, group: whole(3) } }))).not.toBe(resting)
+  })
+})

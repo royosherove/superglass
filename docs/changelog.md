@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- When a whole group is selected, Properties is titled Group of 3 shapes, and in Basic the status bar reads:
+  Group of 3 shapes. Drag to move it. Align, Space evenly and Make the same size leave a whole group as it is:
+  ungroup first to line up its shapes.
 - Layout keeps a shape straight above or below the shape it connects to on the next layer when it has that
   place to itself. Shapes that share a place stand side by side and move aside together.
 - Raise a layer in the 3D view to look under it: with a layer active, Alt+Shift+] (Option+Shift+] on a Mac)

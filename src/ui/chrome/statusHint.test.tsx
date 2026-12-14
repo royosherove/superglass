@@ -9,6 +9,7 @@ import { sayHeldBack } from '../../scene/interaction/view/dotsHeldBack'
 import { useVisuals } from '../../scene/interaction/visuals'
 import { useRun } from '../../factory'
 import { createDocument } from '../../model/defaults'
+import { group } from '../../model/group'
 import { useLiveFeed } from '../../sim/liveFeed'
 import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
@@ -321,6 +322,22 @@ describe('the status bar’s hint is the open view’s when nothing else has one
     select([])
     act(() => useUI.getState().showOnly([a, b]))
     expect(hint()).toMatch(/^Showing only 2 of 3 shapes/)
+  })
+
+  it('in Basic says a group that is selected whole, one shape of it when that one is selected, and how many of its shapes "show only" keeps off the stage', () => {
+    const [a, b, c] = diagram()
+    act(() => useDoc.getState().apply((draft) => void group(draft, [a, b, c], 'u_test')))
+    use('basic')
+    act(() => root.render(<StatusBar />))
+    select([a, b, c])
+    expect(hint()).toBe('Group of 3 shapes. Drag to move it.')
+    select([a])
+    expect(hint()).toBe('One shape of a group of 3.')
+    act(() => useUI.getState().showOnly([a, b]))
+    select([a, b])
+    expect(hint()).toBe('Group of 3 shapes. Drag to move it. 1 shape of this group is hidden.')
+    act(() => useUI.getState().showOnly(null))
+    expect(hint(), 'two of three while the third can be selected').toBe('Drag to move them together. Use the Arrange menu to line them up or space them evenly.')
   })
 
   /** The pointer on a shape whose dots are up for it, or on none. */

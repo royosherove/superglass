@@ -22,6 +22,7 @@ import { isFileShape } from '../fileShape/fileShape'
 import { useGestures } from '../settings/choices'
 import { useScroll } from '../settings/scrollChoices'
 import { factoryViewParts, onFactoryViewsChanged } from '../factory/slots'
+import { useGroupHeld } from '../groups/heldNow'
 import { useInsideHint, useRimDragHint } from '../inside/useInsideHint'
 import { dialogStands, inFloatingLayer } from '../kit/focus'
 import { useFromTheFirstNotice, useMovedInEveryPhaseNotice, useRunOfAllVoice } from '../phases/statusVoice'
@@ -204,6 +205,7 @@ function useHintContext(): HintContext {
   const only = nodes === 1 && edges === 0 ? selection.nodeIds[0] : null
   const onlyKind = useDoc((s) => (only ? s.doc.nodes[only]?.kind : undefined))
   const locked = useDoc((s) => allLocked(s.doc, selection.nodeIds))
+  const group = useGroupHeld()
   const hasDiagram = useDoc((s) => only !== null && canEnter(s.doc, only))
   const givesFile = useDoc((s) => {
     const node = only === null ? undefined : s.doc.nodes[only]
@@ -224,7 +226,7 @@ function useHintContext(): HintContext {
     // Asked at each render: the interaction module marks the spec as the store takes it, before this runs.
     staysArmed: staysArmed(placing),
     joinsAfter,
-    selection: { nodes, edges, onlyKind, locked, hasDiagram, givesFile },
+    selection: { nodes, edges, onlyKind, locked, hasDiagram, givesFile, group },
     empty: total === 0,
     inside,
     showing: shown === null ? null : { shown, total: there ?? total },

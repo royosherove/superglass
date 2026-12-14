@@ -7,6 +7,8 @@ import { looksDownTheUpright } from '../../scene/handles/heightStand'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { bendsGivenBack } from '../../ui/connectors/handling/moved'
+import { groupHeldNow } from '../../ui/groups/heldNow'
+import { UNGROUP_TO_LINE_UP } from '../../ui/groups/words'
 import {
   alignPositions,
   distributePositions,
@@ -25,6 +27,7 @@ import type { CommandDef } from '../meta'
 import { applyMoves, planMoves } from '../move'
 import { currentAxes, directionVector } from '../screenAxes'
 import { selectionIsTheStorys } from '../storySelection'
+import { reasonOf } from './reasons'
 import { whyNoShapeChanges } from './style'
 
 function selectedCount(): number {
@@ -181,16 +184,31 @@ function heightHint(): string | undefined {
   return tallSelection().length > 0 ? HANDLE_HINT : undefined
 }
 
-function alignCommand(id: string, title: string, mode: AlignMode, key: string, keywords: string): CommandDef {
+/** A whole group stays as it was made: nothing lines up, spaces or sizes its shapes one by one. */
+const wholeGroupSelected = (): boolean => groupHeldNow()?.kind === 'whole'
+
+/**
+ * A command that lines the selected shapes up, spaces them or makes them one size: it takes `least` shapes or
+ * more, and rests while they are one whole group. Resting, it says to ungroup first, or else its own sentence
+ * of too few shapes.
+ */
+function liningUp(least: number, def: CommandDef): CommandDef {
   return {
+    ...def,
+    enabled: () => selectedCount() >= least && !wholeGroupSelected(),
+    meta: { ...def.meta, unavailable: () => (wholeGroupSelected() ? UNGROUP_TO_LINE_UP : reasonOf(def.id)) },
+  }
+}
+
+function alignCommand(id: string, title: string, mode: AlignMode, key: string, keywords: string): CommandDef {
+  return liningUp(2, {
     id: `arrange.${id}`,
     title,
     group: 'Arrange',
     keys: [key],
     keywords: `${keywords} line up edge tidy`,
     run: () => align(mode),
-    enabled: () => selectedCount() >= 2,
-  }
+  })
 }
 
 export function arrangeCommands(): CommandDef[] {
@@ -201,24 +219,22 @@ export function arrangeCommands(): CommandDef[] {
     alignCommand('alignBottom', 'Align bottom', 'bottom', 'Shift+Mod+ArrowDown', 'edges'),
     alignCommand('alignCenterX', 'Align centre', 'centre', 'Alt+Shift+H', 'center horizontal centres column'),
     alignCommand('alignCenterZ', 'Align middle', 'middle', 'Alt+Shift+V', 'center vertical centres row'),
-    {
+    liningUp(3, {
       id: 'arrange.distributeX',
       title: 'Space evenly left to right',
       group: 'Arrange',
       keywords: 'distribute horizontally spacing gaps equal spread tidy',
       run: () => distribute('right'),
-      enabled: () => selectedCount() >= 3,
       meta: { hint: 'The outer two stay put' },
-    },
-    {
+    }),
+    liningUp(3, {
       id: 'arrange.distributeZ',
       title: 'Space evenly top to bottom',
       group: 'Arrange',
       keywords: 'distribute vertically spacing gaps equal spread tidy',
       run: () => distribute('up'),
-      enabled: () => selectedCount() >= 3,
       meta: { hint: 'The outer two stay put' },
-    },
+    }),
     {
       id: 'arrange.rotateCw',
       title: 'Rotate right',
@@ -318,7 +334,7 @@ export function arrangeCommands(): CommandDef[] {
       enabled: () => tallSelection().length > 0,
       meta: { hint: heightHint, unavailable: whyNoHeight },
     },
-    {
+    liningUp(2, {
       id: 'arrange.matchSize',
       title: 'Make the same size',
       group: 'Arrange',
@@ -330,8 +346,7 @@ export function arrangeCommands(): CommandDef[] {
         if (ids.length === 0) return
         useDoc.getState().updateNodes(ids, (node) => ({ size: sizes[node.id] }))
       },
-      enabled: () => selectedCount() >= 2,
       meta: { hint: 'As wide and deep as the first one selected' },
-    },
+    }),
   ]
 }

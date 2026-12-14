@@ -8,6 +8,7 @@ import { HEIGHT_ROW } from '../../commands/heightSays'
 import { forgetCommandMeta, splitDefs } from '../../commands/meta'
 import { IS_MAC, installHotkeys, registerCommands, unregisterCommands } from '../../commands/registry'
 import { conceptById, createDocument, createEdge, createLayer, createNode, layCopiedConcepts } from '../../model/defaults'
+import { group } from '../../model/group'
 import type { ArchDocument, Selection } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { startStoreSync } from '../../store/sync'
@@ -138,6 +139,15 @@ describe('Inspector', () => {
     expect(detail()).toBe('Alpha to Beta')
     select({ nodeIds: ['a', 'b'], edgeIds: ['ab'] })
     expect(title()).toBe('2 shapes, 1 connector')
+    // The two shapes as a group: the title says the group, with the connector beside it too; one of them is a shape.
+    act(() => useDoc.getState().apply((draft) => void group(draft, ['a', 'b'], 'u_test')))
+    expect(title()).toBe('Group of 2 shapes, 1 connector')
+    select({ nodeIds: ['a', 'b'] })
+    expect(title()).toBe('Group of 2 shapes')
+    expect(detail()).toBe('')
+    select({ nodeIds: ['a'] })
+    expect(title()).toBe('Shape')
+    expect(detail()).toBe('Alpha')
   })
 
   it('shows the sections that fit the selection and hides the rest', () => {

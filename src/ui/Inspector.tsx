@@ -5,6 +5,7 @@ import { useDoc } from '../store/docStore'
 import { useSelectedEdges, useSelectedNodes } from '../store/selectors'
 import { useUI } from '../store/uiStore'
 import { ExplainSection } from './explain/ExplainSection'
+import { useGroupHeld } from './groups/heldNow'
 import { WaysList } from './inside/WaysList'
 import { ConnectorSections } from './inspector/ConnectorSections'
 import { DiagramSections, WholeDocumentNote } from './inspector/DiagramSections'
@@ -68,11 +69,12 @@ export function Inspector() {
   const detail = selectionDetail(nodes, edges, allNodes, diagramName)
   const hint = factory ? selectionHint(nodes, edges) : ''
   const pack = factory ? selectionPack(nodes, edges) : ''
+  const group = useGroupHeld()
 
   return (
     <section ref={root} className="insp" aria-label="Properties" data-testid="inspector">
       <header className="insp__head">
-        <h2 className="insp__title">{selectionTitle(nodes.length, edges.length)}</h2>
+        <h2 className="insp__title">{selectionTitle(nodes.length, edges.length, group)}</h2>
         {detail && <span className="insp__detail">{detail}</span>}
       </header>
       {/* Pinned like the header it qualifies: it must not scroll away from the settings it is about. */}

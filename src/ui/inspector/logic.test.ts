@@ -22,6 +22,11 @@ describe('selectionTitle', () => {
     expect(selectionTitle(0, 4)).toBe('4 connectors')
     expect(selectionTitle(2, 1)).toBe('2 shapes, 1 connector')
     expect(selectionTitle(1, 2)).toBe('1 shape, 2 connectors')
+    expect(selectionTitle(3, 0, { kind: 'whole', shapes: 3, notSelected: 0 })).toBe('Group of 3 shapes')
+    expect(selectionTitle(2, 0, { kind: 'whole', shapes: 3, notSelected: 1 })).toBe('Group of 3 shapes')
+    expect(selectionTitle(3, 2, { kind: 'whole', shapes: 3, notSelected: 0 })).toBe('Group of 3 shapes, 2 connectors')
+    expect(selectionTitle(1, 0, { kind: 'one', shapes: 3 })).toBe('Shape')
+    expect(selectionTitle(3, 0, null)).toBe('3 shapes')
   })
 })
 
