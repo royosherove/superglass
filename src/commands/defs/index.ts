@@ -87,7 +87,8 @@ export { refreshThemeCommands } from './themes'
  */
 export function commandDefs(): CommandDef[] {
   return withReasons([
-    // Heard first: Esc ends presenting, and the clicker's keys step (`presentCommands` of ../present.ts).
+    // Heard first: Esc goes out of a shape's diagram or ends presenting, and the clicker's keys step
+    // (`presentCommands` of ../present.ts).
     ...presentingBlock(),
     ...toolCommands(),
     ...insertCommands(),

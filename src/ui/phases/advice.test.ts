@@ -58,15 +58,17 @@ describe('the check reads the drawing on the stage', () => {
 
   it('reads the whole drawing where no phase holds the stage, whatever is in hand', () => {
     showPhase(TODAY)
-    useUI.setState({ factoryView: 'simulate' })
+    useUI.setState({ factoryView: 'bottleneck' })
     expect(useUI.getState().phaseHolds).toBeNull()
     expect(aboutLone()).toBe(true)
   })
 
-  it('in Build reads the whole drawing: what comes in with a later phase is to fix there whatever the view has in hand', () => {
+  it('in Build reads the drawing as of the phase in hand, as the view Phases does, and the whole drawing with all phases at once', () => {
     showPhase(TODAY)
     useUI.setState({ factoryView: 'build' })
-    expect(useUI.getState().phaseHolds).toBeNull()
+    expect(useUI.getState().phaseHolds?.phase).toBe(TODAY)
+    expect(aboutLone()).toBe(false)
+    showPhase(null)
     expect(aboutLone()).toBe(true)
   })
 

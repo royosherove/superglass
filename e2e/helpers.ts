@@ -33,6 +33,11 @@ export async function openApp(page: Page, query = 'sample=tiny&mode=2d'): Promis
   await page.addInitScript(() => {
     if (window === window.top && window.localStorage.getItem('superglass.lean.interface') === null) window.localStorage.setItem('superglass.lean.interface', 'factory')
   })
+  // The card of a shape stands beside the shape, where it stood before it had a corner of the stage (src/ui/whatIs/corner.ts),
+  // so that every other test's card is where it was, unless the test kept a choice of its own under the key before it opened the app.
+  await page.addInitScript(() => {
+    if (window === window.top && window.localStorage.getItem('superglass.cardAppears') === null) window.localStorage.setItem('superglass.cardAppears', '{"appears":"beside"}')
+  })
   await page.goto(`/?${query}`)
   // A test that only runs out of time names nothing to put right: when the scene never mounts, the failure says
   // what the page said (a source file that does not load while someone is saving it, most often).

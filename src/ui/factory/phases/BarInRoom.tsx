@@ -153,7 +153,9 @@ function Said({ bar, roomKept, heard }: { bar: BarSaid; roomKept: boolean; heard
  * than under the bar the window came from: at a laptop's size by a seventh, at 1920 x 1080 in 3D by a point; so
  * the pin of a shape at the stage's top may stand under the window, as it stood under that bar). What the fit
  * then is, and where the tools of a selection stand, is the room's one function (src/stageRoom: its sum keeps the
- * band of the tools at the stage's foot too); no line of this view makes one thing keep off another. The phases' bar stands in this view alone (src/ui/phases/hold.ts).
+ * band of the tools at the stage's foot too); no line of this view makes one thing keep off another. The same word
+ * is said wherever a phase holds the stage (src/ui/phases/hold.ts): in this view by its card, in another through
+ * the window's seat (./index.ts), where `fitsEachPhase` is false: a press on a phase there moves no camera.
  *
  * THE ONE DECLARATION STANDS IN EVERY STATE OF THE WINDOW: at its first place it is the window at its tallest;
  * put away or moved it is the same thing with no height (`OFF_ITS_PLACE`), so the fit stays the room's sum, and
@@ -172,7 +174,7 @@ function Said({ bar, roomKept, heard }: { bar: BarSaid; roomKept: boolean; heard
  * Measured whenever the bar tells the stage its height (`--ph-h` on the stage's element: the bar's own telling)
  * and whenever the stage changes size.
  */
-export function BarInRoom() {
+export function BarInRoom({ fitsEachPhase }: { fitsEachPhase: boolean }) {
   const offItsPlace = usePhasesWindow((s) => s.away || s.at !== null)
   const [{ bar, seen }, setBars] = useState<{ bar: BarSaid | null; seen: BarSaid | null }>({ bar: null, seen: null })
   const [stageSized, setStageSized] = useState(0)
@@ -200,6 +202,6 @@ export function BarInRoom() {
   const roomKept = useRoomKept(offItsPlace ? (seen ?? OFF_ITS_PLACE) : bar, stageSized)
   const [inRoom, setInRoom] = useState(false)
   const heard = useCallback(() => setInRoom(true), [])
-  useFitOfPhase(inRoom)
+  useFitOfPhase(inRoom && fitsEachPhase)
   return said && <Said bar={said} roomKept={roomKept} heard={heard} />
 }

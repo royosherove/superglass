@@ -40,6 +40,8 @@
 .whatis {
   position: fixed;
   z-index: var(--z-popover);
+  /* In a corner of the stage (`--whatis-widest`, set by the component there alone) never wider than the stage: the words wrap. */
+  max-width: min(var(--whatis-width), var(--whatis-widest, var(--whatis-width)));
   max-height: var(--whatis-most);
   overflow: hidden;
   pointer-events: none;

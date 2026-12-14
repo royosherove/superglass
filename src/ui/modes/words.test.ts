@@ -16,6 +16,12 @@ describe('the sentences that say how to leave a mode', () => {
     expect(presentingKeys('view')).toBe('Presenting. Right click or → for the next view, ← to go back, Esc ends.')
   })
 
+  it('says what Esc does where presenting starts inside the diagram of a shape: it leaves that diagram first', () => {
+    expect(presentingKeys('step', true)).toBe('Presenting. Right click or → for the next step, ← to go back, Space plays by itself, Esc leaves this diagram, then ends.')
+    expect(presentingKeys('view', true)).toBe('Presenting. Right click or → for the next view, ← to go back, Esc leaves this diagram, then ends.')
+    expect(presentingKeys('view', false)).toBe(presentingKeys('view'))
+  })
+
   it('says what is presented and how far it is, with no count before the first step or with nothing to step through, and says the last with the key that goes back to the start', () => {
     const steps = (at: number, count: number, inside?: string) => presentingLine('A working day', { word: 'step', at, count, inside, empty: false }, 'Save this view', 'Home')
     expect(steps(2, 7)).toBe('Presenting “A working day”, step 2 of 7.')

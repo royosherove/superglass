@@ -1337,8 +1337,8 @@ function onKeyDown(e: KeyboardEvent): void {
   if (e.defaultPrevented) return
   if (e.key === 'Escape') {
     if (isTextInput(e.target) || useUI.getState().dialog !== null) return
-    // While the AI factory is presenting, Esc ends that before it does anything else (the specification's 2.8):
-    // the key is the shared command's (`factory.present.end`), and a tool that is armed stays armed.
+    // While presenting, Esc is presenting's own before it does anything else (the specification's 2.8): the key
+    // is the shared command's (`factory.present.end`), and a tool that is armed stays armed.
     if (useUI.getState().presenting) return
     // The next shape joins the one in hand: the first Esc lets go of that shape and keeps the armed one (commands/place.ts).
     if (!letGoToDropAlone() && !cancelByEscape()) return

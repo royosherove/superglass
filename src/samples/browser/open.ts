@@ -11,7 +11,7 @@ import { rememberLeftIn } from '../../ui/canvas/takesTheStage'
 import { whenFramed } from '../../ui/canvas/whenFramed'
 import { viewName } from '../../ui/factory/views'
 import { goToView } from '../../ui/inspector/views'
-import { phaseHoldsIn, VIEW_OF_PHASES } from '../../ui/phases/hold'
+import { inViewOfPhases, VIEW_OF_PHASES } from '../../ui/phases/hold'
 import { showWindow } from '../../ui/phases/windowKept'
 import { loadSample, SAMPLES } from '../index'
 
@@ -143,15 +143,15 @@ function giveBackLater(before: Place): void {
 }
 
 /**
- * Shows the open drawing as of `first`, its first phase: where a phase holds the stage (AI factory's view of
- * phases), with the phases' window in sight, since the message points at its arrows. Called once the example
+ * Shows the open drawing as of `first`, its first phase: in AI factory's view of phases, with the phases'
+ * window in sight, since the message points at its arrows. Called once the example
  * is on the stage: the phase in hand is set back as a drawing takes the stage (ui/phases/hold.ts).
  *
  * @returns the place the person was moved from; null where they were in the view of phases already
  */
 function showFirstPhase(first: Phase): Place | null {
   const ui = useUI.getState()
-  const from = phaseHoldsIn(ui) ? null : { appMode: ui.appMode, factoryView: ui.factoryView }
+  const from = inViewOfPhases(ui) ? null : { appMode: ui.appMode, factoryView: ui.factoryView }
   if (from) {
     useUI.setState({ appMode: 'factory', ...withView(VIEW_OF_PHASES) })
     giveBackLater(from)

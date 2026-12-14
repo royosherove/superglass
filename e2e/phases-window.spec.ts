@@ -265,7 +265,7 @@ test('the x puts the window away and leaves the chip “Show phases” at the to
   expect(errors).toEqual([])
 })
 
-test('the window comes back by the menu Factory, Phases, by the list of commands and by a press on the open tab “Phases”; from Build “Show the phases’ window” opens the view', async ({ page }) => {
+test('the window comes back by the menu Factory, Phases, by the list of commands and by a press on the open tab “Phases”; in Build “Show the phases’ window” shows it there', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await openApp(page, EXAMPLE)
   await putAway(page)
@@ -286,24 +286,25 @@ test('the window comes back by the menu Factory, Phases, by the list of commands
   await page.locator('.factory-tabs [role="tab"]', { hasText: /^Phases$/ }).click()
   await expect(win(page)).toBeVisible()
 
-  // From Build, with the window away: the menu's row says "Show" and goes to the view.
+  // In Build, with the window away, the chip stands: the menu's row says "Show" and shows the window where the person is.
   await putAway(page)
   await page.locator('.factory-tabs [role="tab"]', { hasText: /^Build$/ }).click()
-  await expect(chip(page)).toHaveCount(0)
+  await expect(chip(page)).toBeVisible()
   await page.locator('[data-menu="factory"]').click()
   await page.getByRole('menuitem', { name: 'Phases', exact: true }).click()
   await page.locator('[data-menu-command="phase.window"]').click()
-  await expect.poll(() => view(page)).toBe('phases')
   await expect(win(page)).toBeVisible()
+  expect(await view(page)).toBe('build')
 })
 
-test('put away stays put away: after Build and back, after a reload, and on the drawing opened anew the chip is there and the window is not', async ({ page }) => {
+test('put away stays put away: in Build and back, after a reload, and on the drawing opened anew the chip is there and the window is not', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await openApp(page, EXAMPLE)
   await putAway(page)
   expect(JSON.parse((await page.evaluate(() => window.localStorage.getItem('superglass.phasesWindow.v1')))!)).toEqual({ away: true, at: null })
   await page.locator('.factory-tabs [role="tab"]', { hasText: /^Build$/ }).click()
-  await expect(chip(page)).toHaveCount(0)
+  await expect(chip(page)).toBeVisible()
+  await expect(win(page)).toHaveCount(0)
   await page.locator('.factory-tabs [role="tab"]', { hasText: /^Phases$/ }).click()
   await expect(chip(page)).toBeVisible()
   await expect(win(page)).toHaveCount(0)
@@ -339,7 +340,7 @@ test('both x pressed: the stage is as tall as Build’s with its dock closed and
   await expect(page.getByTestId('phases-dock')).toBeVisible()
 })
 
-test('with the window away the app’s floating bars start at the stage’s top, as in Build; with the window at its first place they start under it', async ({ page }) => {
+test('in the view Phases with the window away the app’s floating bars start at the stage’s top; with the window at its first place they start under it', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await openApp(page, EXAMPLE)
   await viewAtRest(page)

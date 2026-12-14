@@ -6,8 +6,8 @@ import { phasesOf } from '../../model/phases'
 import { FIXTURE_INSIDE, FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import { useDoc } from '../../store/docStore'
 import { isEdgeShown, isNodeShown } from '../../store/selectors'
-import { useUI } from '../../store/uiStore'
-import { arrived, firstNotThere, holdsFor, nearestWith, phaseOnStage, startHolding, whereItIs } from './hold'
+import { FACTORY_VIEWS, useUI } from '../../store/uiStore'
+import { arrived, firstNotThere, holdsFor, inViewOfPhases, nearestWith, phaseOnStage, startHolding, whereItIs } from './hold'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -87,7 +87,7 @@ describe('where a phase holds the stage', () => {
     expect(isEdgeShown(doc().edges.e_build_review)).toBe(true)
   })
 
-  it.each(['build', 'story', 'simulate', 'observe', 'bottleneck', 'movie', 'x-added'] as const)(
+  it.each(['bottleneck', 'movie', 'x-added'] as const)(
     'shows every phase in the view %s, where what is drawn is there from the first, and the phase in hand is as it was back in the view Phases, with no message',
     (view) => {
       ui().showPhase(PILOT)
@@ -108,7 +108,61 @@ describe('where a phase holds the stage', () => {
     const naming: string[] = []
     for (const [path, read] of Object.entries(sources)) if (/factoryView\s*[!=]==\s*'|setFactoryView\(|FACTORY_VIEW_INFO\.\w/.test((await read()) as string)) naming.push(path)
     expect(naming).toEqual([])
-    expect((await sources['./hold.ts']()) as string).toContain("const HOLDS_IN: readonly AnyView[] = ['phases']")
+    expect((await sources['./hold.ts']()) as string).toContain("const HOLDS_IN: readonly AnyView[] = ['phases', 'build', 'story', 'simulate', 'observe']")
+  })
+
+  it('knows the view Phases itself apart from where a phase holds the stage: that view of AI factory, and no other place', () => {
+    expect(inViewOfPhases({ appMode: 'factory', factoryView: 'phases' })).toBe(true)
+    for (const view of FACTORY_VIEWS.filter((one) => one !== 'phases')) expect(inViewOfPhases({ appMode: 'factory', factoryView: view })).toBe(false)
+    expect(inViewOfPhases({ appMode: 'basic', factoryView: 'phases' })).toBe(false)
+  })
+
+  it('holds the stage in Build, Story, Simulate and Observe as in the view Phases, with the phase that a new thing comes in with, and in none of Bottleneck, Movie and Basic', () => {
+    ui().showPhase(PILOT)
+    const inTheView = holdsFor(doc(), { appMode: 'factory', factoryView: 'phases', phaseAt: PILOT })
+    for (const view of ['build', 'story', 'simulate', 'observe'] as const) {
+      ui().setFactoryView(view)
+      expect(ui().phaseHolds, view).toEqual(inTheView)
+      expect(ui().shownNodeIds, view).toEqual(inTheView?.shapes)
+      expect(useDoc.getState().phaseForNew, view).toBe(PILOT)
+    }
+    for (const view of ['bottleneck', 'movie'] as const) {
+      ui().setFactoryView(view)
+      expect(ui().phaseHolds, view).toBeNull()
+      expect(ui().shownNodeIds, view).toBeNull()
+      expect(useDoc.getState().phaseForNew, view).toBeNull()
+    }
+    ui().setFactoryView('build')
+    useUI.setState({ appMode: 'basic' })
+    expect(ui().phaseHolds).toBeNull()
+  })
+
+  it('keeps one phase in hand from view to view: chosen in Build it is in hand in Story, Simulate, Observe and the view Phases, and back', () => {
+    ui().setFactoryView('build')
+    ui().showPhase(SCALE)
+    for (const view of ['build', 'story', 'simulate', 'observe', 'phases'] as const) {
+      ui().setFactoryView(view)
+      expect(ui().phaseAt, view).toBe(SCALE)
+      expect(ui().phaseHolds?.phase, view).toBe(SCALE)
+    }
+    ui().showPhase(TODAY)
+    ui().setFactoryView('build')
+    expect(ui().phaseHolds?.phase).toBe(TODAY)
+  })
+
+  it('draws every phase while presenting from Build, and the phase in hand holds the stage again when presenting ends; presenting from the view Phases keeps the phase on the stage', () => {
+    ui().showPhase(PILOT)
+    ui().setFactoryView('build')
+    useUI.setState({ presenting: true })
+    expect(ui().phaseHolds).toBeNull()
+    expect(ui().shownNodeIds).toBeNull()
+    expect(ui().phaseAt).toBe(PILOT)
+    useUI.setState({ presenting: false })
+    expect(ui().phaseHolds?.phase).toBe(PILOT)
+    ui().setFactoryView('phases')
+    useUI.setState({ presenting: true })
+    expect(ui().phaseHolds?.phase).toBe(PILOT)
+    useUI.setState({ presenting: false })
   })
 
   it('holds nothing in Basic: the whole drawing shows', () => {
@@ -302,7 +356,7 @@ describe('a pick of a thing that is not there', () => {
     ui().showPhase(PILOT)
     ui().setScenario('s_ticket')
     expect(ui().scenarioId).toBe('s_ticket')
-    useUI.setState({ factoryView: 'simulate' })
+    useUI.setState({ factoryView: 'bottleneck' })
     ui().showPhase(SCALE)
     expect(ui().scenarioId).toBe('s_ticket')
   })

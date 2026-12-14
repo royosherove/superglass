@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { drag, openApp, ui } from './helpers.ts'
+import { drag, openApp, ui, viewAtRest } from './helpers.ts'
 import { PLAY_KEY } from './keys.ts'
 
 /*
@@ -390,3 +390,105 @@ test('Basic: presenting keeps the screen awake with the browser’s wake lock, a
   await expect.poll(wake, { message: 'ending presenting gives the lock back' }).toBe('request:screen,release')
   expect(errors).toEqual([])
 })
+
+/*
+ * Esc inside the diagram of a shape, while presenting. A person goes into it by the mark on the shape; there Esc
+ * goes back out to the diagram around it, one level a press, and presenting goes on. On the top diagram Esc ends
+ * presenting. With a real pointer and real keys, two diagrams deep: three presses.
+ */
+
+const openDiagram = (page: Page) => page.evaluate(() => (window.__app.useDoc.getState().doc.openDiagramId ?? null) as string | null)
+
+/** A new drawing with one box that holds a diagram, whose one box holds a diagram too: made before the room, seen from outside. */
+async function boxesTwoDiagramsDeep(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const { useDoc, useUI, runCommand } = window.__app
+    const doc = () => useDoc.getState()
+    /** A box on the diagram on the stage, with a diagram of its own, and the stage inside it. */
+    const boxWithADiagram = (label: string) => {
+      const box = doc().addNode({ kind: 'box', layerId: doc().doc.layers[0].id, label, x: 0, z: 0 }) as string
+      doc().createSubDiagram(box, `Inside ${label}`)
+      doc().enterDiagram(box)
+    }
+    doc().newDocument('Nested')
+    boxWithADiagram('Billing')
+    boxWithADiagram('Ledger')
+    // A diagram inside that is left empty is not kept: the innermost gets a shape.
+    doc().addNode({ kind: 'box', layerId: doc().doc.layers[0].id, label: 'Entry', x: 0, z: 0 })
+    doc().exitDiagram()
+    doc().exitDiagram()
+    useUI.getState().select({ nodeIds: [] })
+    runCommand('view.fit')
+  })
+  expect(await openDiagram(page), 'seen from outside').toBeNull()
+  await viewAtRest(page)
+}
+
+/** Where the one mark of a diagram inside takes a press, on the page: the middle of its square. */
+const markOnPage = (page: Page) =>
+  page.evaluate(() => {
+    const { root } = window.__app.bridge
+    const rect = root.gl.domElement.getBoundingClientRect()
+    // oxlint-disable-next-line typescript/no-explicit-any
+    const marks: any[] = []
+    root.scene.traverse((thing: { name: string }) => {
+      if (thing.name === 'node-badge') marks.push(thing)
+    })
+    if (marks.length !== 1) throw new Error(`${marks.length} marks on the stage`)
+    const taking = marks[0].children.find((child: { visible: boolean }) => !child.visible)
+    const seen = taking.getWorldPosition(root.camera.position.clone()).project(root.camera)
+    return { x: rect.left + ((seen.x + 1) / 2) * rect.width, y: rect.top + ((1 - seen.y) / 2) * rect.height }
+  })
+
+/** A press of the pointer on the mark of the one shape that holds a diagram: the stage goes into it. */
+async function goesInsideByTheMark(page: Page): Promise<string> {
+  const outside = await openDiagram(page)
+  const mark = await markOnPage(page)
+  await page.mouse.move(mark.x, mark.y)
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect.poll(() => openDiagram(page), 'a press on the mark goes into the diagram, in front of a room too').not.toBe(outside)
+  await viewAtRest(page)
+  return (await openDiagram(page))!
+}
+
+/** One press of Esc, and where presenting stands when the stage is at rest again. */
+async function afterEsc(page: Page): Promise<{ presenting: boolean; open: string | null }> {
+  await page.keyboard.press('Escape')
+  // The way out of a diagram runs for a moment, and it begins a moment after the key.
+  await page.waitForTimeout(400)
+  await viewAtRest(page)
+  return { presenting: await presenting(page), open: await openDiagram(page) }
+}
+
+for (const [where, query] of [
+  ['the classic interface, Basic, flat', 'sample=tiny&mode=2d&app=basic&shell=full'],
+  ['the simple interface, AI factory, in 3D', 'sample=tiny&mode=3d&shell=lean'],
+]) {
+  test(`${where}: while presenting, Esc inside the diagram of a shape goes back out, one level a press, and ends presenting on the top diagram`, async ({ page }) => {
+    // Four swaps of diagrams, each waited for until the stage is at rest: given room on a busy machine.
+    test.slow()
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const errors = await openApp(page, query)
+    await boxesTwoDiagramsDeep(page)
+    await page.locator('button[data-command="factory.present"]').first().click()
+    await expect.poll(() => presenting(page)).toBe(true)
+    await viewAtRest(page)
+
+    const billing = await goesInsideByTheMark(page)
+    const ledger = await goesInsideByTheMark(page)
+    expect(ledger, 'two diagrams deep').not.toBe(billing)
+    // What the line says of Esc there: it is on the way out, and "End presenting" names no key.
+    await lineComes(page)
+    await expect(page.locator(`${LINE} button[data-command="diagram.close"]`)).toHaveText(/^Back to the diagram above\s*Esc$/)
+    await expect(page.locator(`${LINE} button[data-command="factory.present.end"]`)).toHaveText('End presenting')
+
+    expect(await afterEsc(page), 'the first Esc: out of “Ledger”, and presenting goes on').toEqual({ presenting: true, open: billing })
+    expect(await afterEsc(page), 'the second Esc: out of “Billing”, and presenting goes on').toEqual({ presenting: true, open: null })
+    expect(await interfaceShown(page), 'the stage is still alone').toBe(false)
+    await expect(page.locator(`${LINE} button[data-command="factory.present.end"]`), 'on the top diagram Esc is on "End presenting"').toHaveText(/^End presenting\s*Esc$/)
+    expect(await afterEsc(page), 'the third Esc, on the top diagram: presenting ends').toEqual({ presenting: false, open: null })
+    expect(await interfaceShown(page)).toBe(true)
+    expect(errors).toEqual([])
+  })
+}

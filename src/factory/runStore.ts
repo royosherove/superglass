@@ -817,11 +817,18 @@ export function readDrawingAnew(): void {
 }
 
 /**
- * The drawing that a run is of: the document as the stage shows it. Where a phase holds the stage that is the
- * drawing as of the phase, so work starts and travels only where the phase has a shape and a connector.
+ * The drawing that a run is of. In the view "Phases" it is the document as the stage shows it: where a phase
+ * holds the stage that is the drawing as of the phase, so work starts and travels only where the phase has a
+ * shape and a connector. In every other view a run is of every phase at once, whatever phase is in hand there,
+ * and the status line says so (`useRunOfAllVoice`).
  */
+function drawingOfRun(doc: ArchDocument): ArchDocument {
+  const { appMode, factoryView } = useUI.getState()
+  return appMode === 'factory' && factoryView === 'phases' ? docOnStage(doc) : doc
+}
+
 function drawingRun(): ArchDocument {
-  return docOnStage(useDoc.getState().doc)
+  return drawingOfRun(useDoc.getState().doc)
 }
 
 /**
@@ -830,7 +837,7 @@ function drawingRun(): ArchDocument {
  */
 function scenarioRun(scenario: Scenario): Scenario {
   const { doc } = useDoc.getState()
-  const drawing = docOnStage(doc)
+  const drawing = drawingOfRun(doc)
   return drawing === doc ? scenario : (scenariosOf(drawing).find((one) => one.id === scenario.id) ?? scenario)
 }
 

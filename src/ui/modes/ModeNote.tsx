@@ -117,7 +117,7 @@ const OWN_KEYS = new Set(['Enter', ' ', 'Tab'])
 /**
  * A key pressed while the keyboard is on a control of the line (Tab brought it there). The control keeps what
  * presses it and what leaves it. Every other key is offered to the stage first, pressed again on the page: where
- * a command hears it there (a clicker's key turns the slide, Esc ends presenting), the key was the stage's, and
+ * a command hears it there (a clicker's key turns the slide, Esc is presenting's own), the key was the stage's, and
  * so is the keyboard from then on. Without this the keyboard keeps an arrow and a Page key for the control it is
  * on (src/commands/registry.ts), and the clicker would be dead for as long as a button of the line had it.
  *
@@ -142,11 +142,14 @@ function backToStage(event: ReactKeyboardEvent<HTMLElement>): void {
   event.stopPropagation()
 }
 
-/** A button of the line that runs a command and is that command's: its title, its key, greyed where it cannot run. */
-function CommandOfLine({ command }: { command: string }) {
+/**
+ * A button of the line that runs a command and is that command's: its title, its key, greyed where it cannot run.
+ * `shortcut` is the key to show where another key runs the command before a room.
+ */
+function CommandOfLine({ command, shortcut }: { command: string; shortcut?: string }) {
   const { title, chord, enabled } = useCommand(command)
   return (
-    <Button shortcut={chord} disabled={!enabled} data-command={command} onClick={() => runCommand(command)}>
+    <Button shortcut={shortcut ?? chord} disabled={!enabled} data-command={command} onClick={() => runCommand(command)}>
       {title}
     </Button>
   )
@@ -186,6 +189,9 @@ function SpotlightBox() {
  * factory, "Save this view" in Basic (a saved view is a slide there), and "End presenting". With the pointer
  * at rest the stage is bare, as the specification's 2.8 has it.
  *
+ * Esc IS ON THE BUTTON IT PRESSES: inside the diagram of a shape Esc goes back out (src/commands/present.ts), so
+ * the way out shows Esc there and "End presenting" names no key; on the top diagram Esc is on "End presenting".
+ *
  * It comes with a move of the pointer, with a button of it pressed, with a "next" that the last slide held and,
  * the pointer at rest, with every change of slide (`useAwake`), and waits until the keys are no longer said
  * (`useKeysAreSaid`): the two never stand together. What it says of the slides is the slides' one rule
@@ -214,6 +220,8 @@ export default function ModeNote() {
   const saveView = useCommand(SAVE_VIEW)
   const end = useCommand(END_PRESENTING_COMMAND)
   const first = useCommand(FIRST_SLIDE)
+  // Inside the diagram of a shape Esc goes back out: the way out shows the key there, and "End presenting" none.
+  const endKey = slides.inside === undefined ? end.chord : undefined
   // A control that has the keyboard is always seen, beside the keys' sentence too.
   const shown = hasKeyboard || (awake && !keysAreSaid)
   return (
@@ -243,9 +251,9 @@ export default function ModeNote() {
         <Button shortcut={next.chord} disabled={!slides.canGoOn} data-command={NEXT_SLIDE} onClick={() => runCommand(NEXT_SLIDE)}>
           {SLIDE_NEXT}
         </Button>
-        {slides.inside !== undefined && <CommandOfLine command={OUT_OF_DIAGRAM} />}
+        {slides.inside !== undefined && <CommandOfLine command={OUT_OF_DIAGRAM} shortcut={end.chord} />}
         {factory ? <SpotlightBox /> : <CommandOfLine command={SAVE_VIEW} />}
-        <Button shortcut={end.chord} data-command={END_PRESENTING_COMMAND} onClick={() => runCommand(END_PRESENTING_COMMAND)}>
+        <Button shortcut={endKey} data-command={END_PRESENTING_COMMAND} onClick={() => runCommand(END_PRESENTING_COMMAND)}>
           {END_PRESENTING}
         </Button>
       </span>

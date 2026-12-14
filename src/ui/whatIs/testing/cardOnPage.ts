@@ -11,6 +11,7 @@ import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import type { UIState } from '../../../store/uiStore'
 import { HOVER_DELAY } from '../../kit/Tooltip'
+import { chooseCardAppears } from '../../settings/cardAppearsChoices'
 import { WhatIsCard } from '../WhatIsCard'
 
 /*
@@ -76,6 +77,8 @@ export function theCardOnAPage(): void {
   beforeEach(() => {
     ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
     vi.useFakeTimers()
+    // Every file's card stands beside its shape, where it stood before a card had a corner; a file that holds the corner chooses it.
+    chooseCardAppears('beside')
     registerCommands(WALK)
     const doc = createDocument()
     const layerId = doc.layers[0].id

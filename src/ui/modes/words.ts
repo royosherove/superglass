@@ -65,11 +65,13 @@ type SlideWord = Slides['word']
  * What is said for three seconds when presenting starts: the right button and the keys, for the slides of the
  * interface that is presented. The chrome tells this message by its first word (`saysPresentingKeys` in
  * src/ui/chrome/toastList.ts): it must go on beginning "Presenting. ". The key of Play plays a run by itself; a row of saved
- * views has nothing to play.
+ * views has nothing to play. Where presenting starts inside the diagram of a shape (`inside`), Esc leaves that
+ * diagram before it ends presenting, and the sentence says so.
  */
-export function presentingKeys(slide: SlideWord): string {
+export function presentingKeys(slide: SlideWord, inside = false): string {
   const plays = slide === 'step' ? ` ${PLAY_KEY} plays by itself,` : ''
-  return `Presenting. Right click or → for the next ${slide}, ← to go back,${plays} Esc ends.`
+  const esc = inside ? 'Esc leaves this diagram, then ends' : 'Esc ends'
+  return `Presenting. Right click or → for the next ${slide}, ← to go back,${plays} ${esc}.`
 }
 
 /** What the line while presenting says of the slides: read from the slides' one rule (src/commands/slides.ts). */

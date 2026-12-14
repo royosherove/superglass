@@ -2,7 +2,8 @@ import { boxesOverlap, place } from '../kit/placement'
 import type { Box, PlaceOptions } from '../kit/placement'
 
 /**
- * Where the card that says what a shape is stands (./WhatIsCard.tsx): beside the pointer, or under the shape a
+ * Where the card that says what a shape is stands (./WhatIsCard.tsx) for a person who has it beside the shape,
+ * and wherever no corner of the stage has room for it (./corner.ts): beside the pointer, or under the shape a
  * walk by keys arrived at; turned to another side where the stage ends, and off what it should not lie on (what
  * the shape it explains shows of its own, before all: its readable name, its line of numbers, its connection
  * dots). The maths is the kit's (`place`): this chooses among the sides (`cardPlace`), says what the choice is
@@ -12,7 +13,7 @@ import type { Box, PlaceOptions } from '../kit/placement'
 /** How far the card stands from the pointer, to its right and below it. */
 const FROM_POINTER = 12
 /** How far it stands from the room of a shape. */
-const FROM_SHAPE = 8
+export const FROM_SHAPE = 8
 /** How far a card keeps from the edge of the stage. */
 export const FROM_EDGE = 8
 
@@ -304,6 +305,9 @@ function chosen(pointer: Box | null, size: { width: number; height: number }, se
   return first ? cardPlace([first, ...more], size, seen.stage, pointer ? [seen.texts, never] : [never]) : null
 }
 
+/** A place for a card among what is seen, asked for before the places beside the pointer and at the shape; null where it has none. */
+export type FirstPlace = (pointer: Box | null, size: { width: number; height: number }, seen: Seen) => Corner | null
+
 /** A box that has moved by less than this has not moved: the camera's arithmetic is not exact to the last digit. */
 const STILL = 0.5
 
@@ -331,8 +335,10 @@ function still(a: readonly Box[], b: readonly Box[]): boolean {
  * not move its card (the card goes once the scene no longer finds the shape there: ./hands.ts). An `order` of
  * the pointer's four places is asked for only when the place is chosen: once as the card comes, never in a frame.
  * `from`: how far from the pointer those four places stand, for a card that has a distance of its own.
+ * `first`: a place that is asked for before every other whenever the place is chosen (a corner of the stage:
+ * ./corner.ts); where it has none, and for a card that hands none in, the card stands as said above.
  */
-export function steadyPlace(near: Nearness): (pointer: Box | null, size: { width: number; height: number }, seen: Seen, order?: PlaceOrder, from?: number) => Corner | null {
+export function steadyPlace(near: Nearness, first?: FirstPlace): (pointer: Box | null, size: { width: number; height: number }, seen: Seen, order?: PlaceOrder, from?: number) => Corner | null {
   let standing: { for: readonly Box[]; corner: Corner; onBar: boolean; model: readonly Box[] } | null = null
   return (pointer, size, seen, order, from) => {
     const at = pointer ?? seen.shape
@@ -340,7 +346,7 @@ export function steadyPlace(near: Nearness): (pointer: Box | null, size: { width
     const onBar = (corner: Corner): boolean => seen.bars.some((bar) => boxesOverlap({ ...corner, ...size }, bar))
     const modelCame = (chosenFor: readonly Box[]): boolean => seen.model.length > 0 && !still(chosenFor, seen.model)
     if (standing && still(standing.for, stoodFor) && (standing.onBar || !onBar(standing.corner)) && !modelCame(standing.model)) return standing.corner
-    const corner = chosen(pointer, size, seen, near, order, from)
+    const corner = first?.(pointer, size, seen) ?? chosen(pointer, size, seen, near, order, from)
     standing = corner && { for: stoodFor, corner, onBar: onBar(corner), model: seen.model }
     return corner
   }

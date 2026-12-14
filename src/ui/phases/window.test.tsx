@@ -209,17 +209,17 @@ describe('the phases’ window: its x and the ways back', () => {
     expect([getCommand('phase.window')!.keys ?? [], getCommand('phase.windowHide')!.keys ?? []]).toEqual([[], []])
   })
 
-  it('from another view “Show the phases’ window” can run, goes to the view Phases and shows a window that was away; “Hide” cannot run there', () => {
+  it('from a view that shows every phase “Show the phases’ window” can run, goes to the view Phases and shows a window that was away; “Hide” cannot run there', () => {
     act(() => putWindowAway())
-    act(() => useUI.setState({ factoryView: 'simulate' }))
+    act(() => useUI.setState({ factoryView: 'bottleneck' }))
     expect(isEnabled(getCommand('phase.windowHide')!)).toBe(false)
     act(() => void runCommand('phase.window'))
     expect(ui().factoryView).toBe('phases')
     expect(away()).toBe(false)
   })
 
-  it('from another view with the window not away “Show” can still run: the window is not in sight there', () => {
-    act(() => useUI.setState({ factoryView: 'build' }))
+  it('from a view that shows every phase, with the window not away, “Show” can still run: the window is not in sight there', () => {
+    act(() => useUI.setState({ factoryView: 'bottleneck' }))
     expect(isEnabled(getCommand('phase.window')!)).toBe(true)
     act(() => void runCommand('phase.window'))
     expect(ui().factoryView).toBe('phases')
@@ -329,13 +329,13 @@ describe('the phases’ window: moved by a person', () => {
     expect(find('phase-bar')!.hasAttribute('data-moved')).toBe(true)
   })
 
-  it('“Return the phases’ window to its place” is greyed while the window is in its place, and says why; moved, it runs from any view: it goes to Phases and shows the window at its first place', () => {
+  it('“Return the phases’ window to its place” is greyed while the window is in its place, and says why; moved, it runs from any view: from one that shows every phase it goes to Phases and shows the window at its first place', () => {
     expect(isEnabled(getCommand('phase.windowHome')!)).toBe(false)
     expect(commandUnavailable('phase.windowHome')).toBe(words.WINDOW.home.cannot)
     act(() => {
       placeWindow(PLACE)
       putWindowAway()
-      useUI.setState({ factoryView: 'build' })
+      useUI.setState({ factoryView: 'bottleneck' })
     })
     expect(isEnabled(getCommand('phase.windowHome')!)).toBe(true)
     act(() => void runCommand('phase.windowHome'))

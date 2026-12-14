@@ -68,6 +68,14 @@ const takeInHand = (phase: string | null) => {
   view('phases')
 }
 
+/** The fixture as a drawing whose phases only add things: nothing is gone from a phase and no phase changes a number. */
+function onlyAdds(): ArchDocument {
+  const plain = phasesFixture()
+  plain.phases = plain.phases!.map(({ changes: _changes, ...phase }) => phase)
+  for (const content of [plain, ...Object.values(plain.diagrams ?? {})]) for (const item of [...Object.values(content.nodes), ...Object.values(content.edges)]) delete item.until
+  return plain
+}
+
 /** The phase of each shape an act brings into the drawing. */
 function phasesOfWhatComes(bring: () => void): (string | undefined)[] {
   const before = new Set(Object.keys(doc().nodes))
@@ -129,11 +137,25 @@ describe('what a run is of, in the status line', () => {
     act(() => useUI.setState({ appMode: 'basic' }))
     expect(said.run).toBeNull()
     act(() => useUI.setState({ appMode: 'factory' }))
-    const plain = phasesFixture()
-    plain.phases = plain.phases!.map(({ changes: _changes, ...phase }) => phase)
-    for (const content of [plain, ...Object.values(plain.diagrams ?? {})]) for (const item of [...Object.values(content.nodes), ...Object.values(content.edges)]) delete item.until
-    act(() => useDoc.getState().setDocument(plain))
+    act(() => useDoc.getState().setDocument(onlyAdds()))
     run(true)
+    expect(said.run).toBeNull()
+  })
+
+  it('says it in Build on a drawing whose phases only add things while the phase on the stage leaves something out, and nothing there with all phases at once or the last phase in hand; in the view Phases the run is of the phase in hand', () => {
+    act(() => useDoc.getState().setDocument(onlyAdds()))
+    run(true)
+    view('build')
+    expect(said.run).toBeNull()
+    act(() => useUI.getState().showPhase(TODAY))
+    expect(said.run).toBe(IN_SHORT)
+    view('phases')
+    expect(said.run).toBeNull()
+    view('build')
+    expect(said.run).toBe(IN_SHORT)
+    act(() => useUI.getState().showPhase(SCALE))
+    expect(said.run).toBeNull()
+    act(() => useUI.getState().showPhase(null))
     expect(said.run).toBeNull()
   })
 
@@ -155,9 +177,10 @@ describe('what a run is of, in the status line', () => {
 
 describe('a move made with a later phase in hand, and how the app says it', () => {
   // The first case of this file that moves a shape of an earlier phase while a later one is in hand: the sentence is said once in a visit of the page, which a file's run is.
-  it('is said once in a visit, after the move: not in Build, not with all phases at once or the first in hand, not for a shape that came in with the phase in hand', () => {
+  it('is said once in a visit, after the move: not in Bottleneck, not with all phases at once or the first in hand, not for a shape that came in with the phase in hand', () => {
     vi.useFakeTimers()
-    // In Build no phase holds the stage, whatever the view has in hand.
+    // In Bottleneck no phase holds the stage, whatever is in hand.
+    view('bottleneck')
     act(() => useUI.getState().showPhase(PILOT))
     act(() => shift('n_review'))
     expect(said.moved).toBeNull()
@@ -225,12 +248,13 @@ const CHANGES = [
 
 describe('a rename, a resize, a change of look and of a connector’s ends made with a later phase in hand, and how the app says them', () => {
   // The first case of this file that makes such a change while a later phase is in hand: the sentence is said once in a visit of the page, which a file's run is.
-  it('the first of them is said once in a visit, after its step: not in Build, not with all phases at once or the first in hand, not for a shape that came in with the phase in hand; a second change of any of the four says nothing', () => {
+  it('the first of them is said once in a visit, after its step: not in Bottleneck, not with all phases at once or the first in hand, not for a shape that came in with the phase in hand; a second change of any of the four says nothing', () => {
     vi.useFakeTimers()
     const rename = (id: string, label: string) => act(() => useDoc.getState().updateNode(id, { label }))
-    // In Build no phase holds the stage, whatever the view has in hand.
+    // In Bottleneck no phase holds the stage, whatever is in hand.
+    view('bottleneck')
     act(() => useUI.getState().showPhase(PILOT))
-    rename('n_review', 'Renamed in Build')
+    rename('n_review', 'Renamed in Bottleneck')
     expect(said.moved).toBeNull()
     for (const inHand of [null, TODAY]) {
       takeInHand(inHand)
@@ -288,7 +312,8 @@ describe('what a new shape comes in with, and how the app says it', () => {
     expect(said.notice).toBeNull()
   })
 
-  it('in Build a drawn shape is there from the first phase whatever the view has in hand, and its row reads the first phase’s name', () => {
+  it('in Bottleneck a drawn shape is there from the first phase whatever is in hand, and its row reads the first phase’s name', () => {
+    view('bottleneck')
     act(() => useUI.getState().showPhase(PILOT))
     draw('n_new')
     expect(doc().nodes.n_new.phase).toBeUndefined()
@@ -297,22 +322,27 @@ describe('what a new shape comes in with, and how the app says it', () => {
     expect(host.textContent).toBe('Comes in withTodayGone fromit stays')
   })
 
-  it('in the view Phases with Pilot in hand it comes in with Pilot; an operation that names a phase is given that phase in every view', () => {
+  it('in the view Phases and in Build with Pilot in hand it comes in with Pilot; an operation that names a phase is given that phase in every view', () => {
     act(() => useUI.getState().showPhase(PILOT))
     view('phases')
     draw('n_in_view')
     expect(doc().nodes.n_in_view.phase).toBe(PILOT)
     view('build')
+    draw('n_in_build')
+    expect(doc().nodes.n_in_build.phase).toBe(PILOT)
     draw('n_named', SCALE)
     expect(doc().nodes.n_named.phase).toBe(SCALE)
   })
 
-  it('a copy made in Build keeps its original’s phase', () => {
+  it('a copy made in Build with all phases at once keeps its original’s phase; with a phase in hand it comes in with that phase', () => {
     act(() => select(['n_reviewer_agent']))
     expect(phasesOfWhatComes(() => void runCommand('edit.duplicate'))).toEqual([PILOT])
+    act(() => useUI.getState().showPhase(SCALE))
+    act(() => select(['n_reviewer_agent']))
+    expect(phasesOfWhatComes(() => void runCommand('edit.duplicate'))).toEqual([SCALE])
   })
 
-  it('a connector made by “Connect the selected shapes” is there from the first phase in Build, whatever the view has in hand; in the view Phases it comes in with the phase in hand', () => {
+  it('a connector made by “Connect the selected shapes” is there from the first phase in Bottleneck, whatever is in hand; in Build and in the view Phases it comes in with the phase in hand', () => {
     const phasesOfConnectors = (from: string, to: string): (string | undefined)[] => {
       const before = new Set(Object.keys(doc().edges))
       act(() => select([from, to]))
@@ -321,24 +351,31 @@ describe('what a new shape comes in with, and how the app says it', () => {
         .filter((id) => !before.has(id))
         .map((id) => doc().edges[id].phase)
     }
+    view('bottleneck')
     act(() => useUI.getState().showPhase(PILOT))
     expect(phasesOfConnectors('n_ticket', 'n_review')).toEqual([undefined])
+    view('build')
+    expect(phasesOfConnectors('n_build', 'n_production')).toEqual([PILOT])
     view('phases')
     expect(phasesOfConnectors('n_ticket', 'n_manual_deploy')).toEqual([PILOT])
   })
 
-  it('a paste keeps its original’s phase in Build; in the view Phases it comes in with the phase in hand', () => {
+  it('a paste keeps its original’s phase with all phases at once; in Build and in the view Phases it comes in with the phase in hand', () => {
     act(() => select(['n_reviewer_agent']))
     const copied = copySelection() as string
     expect(phasesOfWhatComes(() => void pasteText(copied))).toEqual([PILOT])
     act(() => useUI.getState().showPhase(SCALE))
+    expect(phasesOfWhatComes(() => void pasteText(copied))).toEqual([SCALE])
     view('phases')
     expect(phasesOfWhatComes(() => void pasteText(copied))).toEqual([SCALE])
   })
 
-  it('a block inserted in Build is there from the first phase whatever the view has in hand; in the view Phases it comes in with the phase in hand', () => {
+  it('a block inserted in Bottleneck is there from the first phase whatever is in hand; in Build and in the view Phases it comes in with the phase in hand', () => {
+    view('bottleneck')
     act(() => useUI.getState().showPhase(PILOT))
     expect(new Set(phasesOfWhatComes(() => void useDoc.getState().insertBlock(reviewBlock(), { on: 'e_ticket_build' })))).toEqual(new Set([undefined]))
+    view('build')
+    expect(new Set(phasesOfWhatComes(() => void useDoc.getState().insertBlock(reviewBlock(), { on: 'e_reviewer_agent_review' })))).toEqual(new Set([PILOT]))
     view('phases')
     expect(new Set(phasesOfWhatComes(() => void useDoc.getState().insertBlock(reviewBlock(), { on: 'e_build_reviewer_agent' })))).toEqual(new Set([PILOT]))
   })
@@ -346,6 +383,7 @@ describe('what a new shape comes in with, and how the app says it', () => {
   it.each([
     ['one drawn in Build', (now: ArchDocument) => now, 'build', 1],
     ['one drawn in Simulate', (now: ArchDocument) => now, 'simulate', 1],
+    ['one drawn in Movie', (now: ArchDocument) => now, 'movie', 1],
     ['one drawn in the view Phases, where the bar says its phase', (now: ArchDocument) => now, 'phases', 0],
     ['one that names a phase of its own', (now: ArchDocument) => ({ ...now, nodes: { ...now.nodes, n_new: { ...now.nodes.n_new, phase: PILOT } } }), 'build', 0],
     ['another drawing', (now: ArchDocument) => ({ ...now, id: 'other' }), 'build', 0],
@@ -353,13 +391,19 @@ describe('what a new shape comes in with, and how the app says it', () => {
   ] as const)('counts the shapes that came in from the first phase: %s', (_name, change, factoryView, count) => {
     const before = doc()
     draw('n_new')
-    expect(cameFromTheFirst(before, change(doc()), { appMode: 'factory', factoryView })).toBe(count)
+    expect(cameFromTheFirst(before, change(doc()), { appMode: 'factory', factoryView, phaseHolds: null })).toBe(count)
+  })
+
+  it('counts nothing while a phase holds the stage: what is drawn there comes in with it, and the window says the phase', () => {
+    const before = doc()
+    draw('n_new')
+    expect(cameFromTheFirst(before, doc(), { appMode: 'factory', factoryView: 'build', phaseHolds: { phase: TODAY, shapes: [], gone: [] } })).toBe(0)
   })
 
   it('counts nothing in Basic and when no shape came', () => {
     const before = doc()
     draw('n_new')
-    expect(cameFromTheFirst(before, doc(), { appMode: 'basic', factoryView: 'build' })).toBe(0)
-    expect(cameFromTheFirst(doc(), doc(), { appMode: 'factory', factoryView: 'build' })).toBe(0)
+    expect(cameFromTheFirst(before, doc(), { appMode: 'basic', factoryView: 'build', phaseHolds: null })).toBe(0)
+    expect(cameFromTheFirst(doc(), doc(), { appMode: 'factory', factoryView: 'build', phaseHolds: null })).toBe(0)
   })
 })

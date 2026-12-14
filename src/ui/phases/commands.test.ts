@@ -109,12 +109,14 @@ describe('the phases’ commands', () => {
     expect(commandUnavailable('phase.earlier')).toBe('This is the first phase')
     ui().showPhase(SCALE)
     expect(commandUnavailable('phase.later')).toBe('This is the last phase')
-    for (const view of ['build', 'simulate'] as const) {
+    for (const view of ['bottleneck', 'movie'] as const) {
       useUI.setState({ factoryView: view })
       for (const id of ['phase.rename', 'phase.earlier', 'phase.later', 'phase.remove']) expect(commandUnavailable(id), `${id} in ${view}`).toBe('Open the tab “Phases” first')
     }
-    useUI.setState({ factoryView: 'phases' })
-    expect(commandUnavailable('phase.remove')).toBeUndefined()
+    for (const view of ['phases', 'build'] as const) {
+      useUI.setState({ factoryView: view })
+      expect(commandUnavailable('phase.remove'), view).toBeUndefined()
+    }
   })
 
   it('the three commands of the selected shapes run in every view: outside the view the options hold the two fields', () => {
@@ -128,8 +130,8 @@ describe('the phases’ commands', () => {
     expect(doc().nodes.n_reviewer_agent.phase).toBeUndefined()
   })
 
-  it('outside the view the two commands that end in “…” open the options and put the keyboard on their row there, not on a bar', () => {
-    useUI.setState({ factoryView: 'build', showUI: true, sidePanel: 'agent' })
+  it('where no window of phases is in sight the two commands that end in “…” open the options and put the keyboard on their row there, not on a bar', () => {
+    useUI.setState({ factoryView: 'bottleneck', showUI: true, sidePanel: 'agent' })
     select(['n_ticket'])
     const side = document.createElement('div')
     side.className = 'side'

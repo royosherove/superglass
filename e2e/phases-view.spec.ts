@@ -105,7 +105,7 @@ test('on a drawing with no shape the press takes “Today” in hand, and the ba
   await expect(page.getByTestId('phase-card')).toContainText('What you draw now is in “Today”. When today’s factory is drawn, press “Next”: what you draw then comes in with “Next”.')
 })
 
-test('on the example the stage shows the drawing as of the phase in hand under the phases’ window, Build shows every phase and no window, the window’s head names it at the app’s size and the dock holds every phase on one line', async ({ page }) => {
+test('on the example the stage shows the drawing as of the phase in hand under the phases’ window, Build shows the same phase under the same window, the window’s head names it at the app’s size and the dock holds every phase on one line', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   const errors = await openApp(page, EXAMPLE)
   // At a first visit no phase is in hand: the press of the tab changes nothing on the stage.
@@ -114,13 +114,13 @@ test('on the example the stage shows the drawing as of the phase in hand under t
   await expect(named(page)).toHaveText('All phases at once')
   await expect(row(page, 'p_today')).toHaveAttribute('aria-selected', 'false')
 
-  // Scale pressed on the bar: the stage draws it. Build shows no bar and every phase; back in the view Scale stands under the bar where it stood.
+  // Scale pressed on the bar: the stage draws it. Build shows the bar and the same phase; back in the view Scale stands under the bar where it stood.
   await bar(page).locator('[role="radio"]', { hasText: 'Scale' }).click()
   await viewAtRest(page)
   const inView = { shown: (await now(page)).shown, box: await bar(page).boundingBox() }
   await page.keyboard.press('Shift+1')
-  await expect(bar(page)).toHaveCount(0)
-  expect(await now(page)).toMatchObject({ view: 'build', holds: null, shown: null })
+  await expect(bar(page).locator('[role="radio"][aria-checked="true"]')).toHaveText('Scale')
+  expect(await now(page)).toMatchObject({ view: 'build', holds: 'p_scale', shown: inView.shown })
   await toPhases(page)
   expect(await now(page)).toMatchObject({ view: 'phases', holds: 'p_scale', shown: inView.shown })
   expect(await bar(page).boundingBox()).toEqual(inView.box)
@@ -504,11 +504,11 @@ const roomNow = (page: Page) =>
 const fitStartsUnder = (page: Page, y: number) =>
   page.waitForFunction((under) => ((window.__app as unknown as { stageRoom: { fit: Box | null } | null }).stageRoom?.fit?.y ?? -1) >= under, y)
 
-test('the view says the phases’ window to the stage’s room, once: each phase is framed under the window and over the band of a selection’s tools, a press changes neither the window’s box nor the fit; put away it is the same thing with no height and the fit is taller; Build says nothing', async ({ page }) => {
+test('the view says the phases’ window to the stage’s room, once: each phase is framed under the window and over the band of a selection’s tools, a press changes neither the window’s box nor the fit; put away it is the same thing with no height and the fit is taller; Build says the same thing', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 820 })
   await markerOn(page)
   await openApp(page, EXAMPLE)
-  expect((await roomNow(page)).out, 'in Build').toEqual([])
+  expect((await roomNow(page)).out.map(({ id }) => id), 'in Build').toEqual(['phases-bar'])
 
   await toPhases(page)
   await WAYS.bar(page, 'Scale')
@@ -557,7 +557,7 @@ test('the view says the phases’ window to the stage’s room, once: each phase
 
   await page.locator('.factory-tabs [role="tab"]', { hasText: /^Build$/ }).click()
   await viewAtRest(page)
-  expect((await roomNow(page)).out, 'back in Build').toEqual([])
+  expect((await roomNow(page)).out, 'back in Build, with the window away').toEqual([{ id: 'phases-bar', keeps: 'largest', gives: [], tall: [0, 0] }])
 })
 
 // The fit follows the room a moment after the bar has spoken (`watchFree` of src/scene/stage/Rig.ts): read at rest, twice.

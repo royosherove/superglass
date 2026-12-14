@@ -296,17 +296,28 @@ describe('the line while presenting', () => {
     expect(line()).toBe(`Presenting “${name}”, view ${saved + 1} of ${saved + 1}, the last: “Overview”.`)
   })
 
-  it('has the way out of a diagram inside a shape while the stage is in one, by that command’s own title and key', () => {
+  it('has the way out of a diagram inside a shape while the stage is in one, by that command’s own title, and with Esc on it: there Esc goes back out, and "End presenting" names no key', () => {
     act(() => {
       useDoc.getState().setDocument(sampleDocument())
       useDoc.getState().createSubDiagram('b', 'Inside it')
       useDoc.getState().enterDiagram('b')
     })
     expect(line()).toContain('inside “Inside it”')
+    expect(controls().map((button) => button.textContent)).toEqual(['Back←', 'Next→', 'Back to the diagram aboveEsc', 'Spotlight', 'End presenting'])
     const out = control('Back to the diagram above')
-    expect(out.getAttribute('aria-keyshortcuts')).toBeTruthy()
+    expect(out.getAttribute('aria-keyshortcuts')).toBe('Escape')
+    expect(control('End presenting').getAttribute('aria-keyshortcuts')).toBeNull()
     act(() => out.click())
     expect(ran).toEqual(['diagram.close'])
+    // "End presenting" ends it from inside the diagram too, by a press.
+    act(() => control('End presenting').click())
+    expect(useUI.getState().presenting).toBe(false)
+    // On the top diagram Esc is the key of "End presenting" again.
+    act(() => {
+      useUI.setState({ presenting: true })
+      useDoc.getState().setDocument(sampleDocument())
+    })
+    expect(control('End presenting').textContent).toBe('End presentingEsc')
   })
 
   it('takes the keyboard by Tab alone: each control can be tabbed to, the line says what it is and stands while one has the keyboard, and a press with the pointer moves no focus', () => {
@@ -367,10 +378,31 @@ describe('the line while presenting', () => {
     // No button of the pointer is down: with one down the kit leaves Esc to the gesture, which is another rule.
     window.dispatchEvent(new Event('pointerup'))
     try {
+      // On the top diagram: inside the diagram of a shape Esc goes back out first (the next test).
+      act(() => useDoc.getState().setDocument(sampleDocument()))
       act(() => control('Next').focus())
       expect(pressOn(control('Next'), 'Escape').defaultPrevented).toBe(true)
       expect(useUI.getState().presenting).toBe(false)
     } finally {
+      uninstall()
+    }
+  })
+
+  it('goes back out of the diagram inside a shape at Esc from a control that has the keyboard, and presenting goes on', () => {
+    const uninstall = installHotkeys(window)
+    window.dispatchEvent(new Event('pointerup'))
+    try {
+      act(() => {
+        useDoc.getState().setDocument(sampleDocument())
+        useDoc.getState().createSubDiagram('b', 'Inside it')
+        useDoc.getState().enterDiagram('b')
+      })
+      act(() => control('Next').focus())
+      expect(pressOn(control('Next'), 'Escape').defaultPrevented).toBe(true)
+      expect(ran).toEqual(['diagram.close'])
+      expect(useUI.getState().presenting).toBe(true)
+    } finally {
+      act(() => useDoc.getState().setDocument(sampleDocument()))
       uninstall()
     }
   })

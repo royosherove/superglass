@@ -694,7 +694,7 @@ const FACTORY: MenuSpec = {
       // there only while a view is added (a submenu with nothing in it is no row).
       sub(MORE_VIEWS, [list('addedViews')]),
     ]),
-    // The phases' bar stands in the view Phases alone: from every other view these rows
+    // The phases' window stands where a phase holds the stage (src/ui/phases/hold.ts): from every view these rows
     // are the way to a drawing's first phases, to the roadmap's sheet and to the phases' window. Each is titled by its command;
     // the window's row is the one of its two commands that can run.
     sub(PHASES_MENU, [extra('phase.start', PHASE_TITLES.start), extra('roadmap.show', ROADMAP_TITLE), { ...extra('phase.window', PHASE_WINDOW.show.title), whenAvailable: true }, { ...extra('phase.windowHide', PHASE_WINDOW.hide.title), whenAvailable: true }, { ...extra('phase.windowMove', PHASE_WINDOW.move.title), whenAvailable: true }, { ...extra('phase.windowHome', PHASE_WINDOW.home.title), whenAvailable: true }]),

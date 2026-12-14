@@ -436,6 +436,24 @@ describe('hotkeys', () => {
     unregisterCommands(['t.asks'])
   })
 
+  it('says Escape for an Escape that was kept through a swap of diagrams: it runs as the press of the key that it was', () => {
+    vi.useFakeTimers()
+    const chords: (string | null)[] = []
+    unregisterCommands(['t.cancel'])
+    registerCommands([{ id: 't.asks', title: 'Asks', group: 'Tools', keys: ['Escape'], run: () => void chords.push(chordThatRuns()) }])
+    try {
+      useUI.setState({ diagramTransition: 'leaving' })
+      press({ key: 'Escape', code: 'Escape' })
+      useUI.setState({ diagramTransition: null })
+      vi.runAllTimers()
+      expect(chords).toEqual(['Escape'])
+      expect(chordThatRuns()).toBeNull()
+    } finally {
+      unregisterCommands(['t.asks'])
+      vi.useRealTimers()
+    }
+  })
+
   it('leaves Mod+C to the browser while text is selected on the page, and takes it otherwise', () => {
     registerCommands([{ id: 't.copy', title: 'Copy', group: 'Edit', keys: ['Mod+C'], run: () => void ran.push('copy') }])
     const answer = document.createElement('p')

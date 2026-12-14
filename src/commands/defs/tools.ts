@@ -60,7 +60,7 @@ async function wayOut(): Promise<LetGo | undefined> {
  * cut (the layers above one layer taken off the stage: every layer is shown again), and when none of those is
  * in the way, the diagram that is open inside a shape, which collapses back into it. One press does one of
  * these, never two. (Dialogs and the inline text editor take Escape themselves before it gets here, and
- * while the AI factory is presenting Escape ends that first: `factory.present.end`, ../present.ts.)
+ * while presenting Escape is presenting's own first: `factory.present.end`, ../present.ts.)
  *
  * It answers what it let go, one word a rung, and nothing where it had nothing to let go. In the simple UI
  * (UI-v2) two rungs follow the drawing's own: the panel under the drawing, then the page at the right, which

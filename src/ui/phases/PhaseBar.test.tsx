@@ -14,12 +14,13 @@ import { FIXTURE_INSIDE, FIXTURE_PHASES, phasesFixture } from '../../model/phase
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { USUAL } from '../settings/textSizeChoice'
-import { phaseFactChanged, registerBarPart, registerPhaseFact } from './barParts'
+import { phaseFactChanged, registerBarPart, registerPhaseFact, registerWindowSeat } from './barParts'
 import { PhaseRows } from './marks'
 import { PhaseBar } from './PhaseBar'
 import { windowWidth } from './barMath'
 import { Picker } from './Picker'
 import { askRemoval, rename, showFirstCard, usePhaseBar } from './store'
+import { putWindowAway, showWindow } from './windowKept'
 import { atTheEnd, firstCard, firstCardFromTheFirst } from './words'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
@@ -119,7 +120,7 @@ describe('when the bar is drawn', () => {
     expect(find('phase-news')?.textContent).toBe('Every phase is drawn and checked together. Press a phase to see it.')
   })
 
-  it.each(['build', 'story', 'simulate', 'observe', 'bottleneck', 'movie', 'x-added'] as const)('draws nothing of phases over the stage in the view %s: no bar, no chip, and no plate while presenting from it', (view) => {
+  it.each(['bottleneck', 'movie', 'x-added'] as const)('draws nothing of phases over the stage in the view %s: no bar, no chip, and no plate while presenting from it', (view) => {
     act(() => useUI.getState().showPhase(PILOT))
     act(() => useUI.setState({ factoryView: view }))
     expect(host.innerHTML).toBe('')
@@ -127,7 +128,31 @@ describe('when the bar is drawn', () => {
     expect(host.innerHTML).toBe('')
   })
 
-  it('is drawn in the view Phases alone: the bar with the interface shown, the plate while presenting from it', () => {
+  it.each(['build', 'story', 'simulate', 'observe'] as const)('is drawn in the view %s as in the view Phases while the interface is shown, and presenting from it draws nothing of phases: no plate', (view) => {
+    act(() => useUI.getState().showPhase(PILOT))
+    act(() => useUI.setState({ factoryView: view }))
+    expect(find('phase-bar')).not.toBeNull()
+    expect(find('phase-named')?.textContent).toContain('Pilot')
+    act(() => useUI.setState({ showUI: false, presenting: true }))
+    expect(host.innerHTML).toBe('')
+  })
+
+  it('in Build draws what is registered as the window’s seat: its word to the stage’s room, and the chip in the window’s band while the window is put away; the view Phases has both in its own card', () => {
+    const take = registerWindowSeat({ room: () => <i data-testid="seat-room" />, away: (phases) => <b data-testid="seat-away">{phases.length}</b> })
+    act(() => useUI.setState({ factoryView: 'build' }))
+    expect(find('seat-room')).not.toBeNull()
+    expect(find('seat-away')).toBeNull()
+    act(() => putWindowAway())
+    expect(find('phase-bar')).toBeNull()
+    expect(find('seat-away')?.textContent).toBe('3')
+    expect(find('seat-away')?.closest('.ph-band')).not.toBeNull()
+    act(() => useUI.setState({ factoryView: 'phases' }))
+    expect([find('seat-room'), find('seat-away')]).toEqual([null, null])
+    act(() => showWindow())
+    take()
+  })
+
+  it('in the view Phases draws the bar with the interface shown, and the plate while presenting from it', () => {
     act(() => useUI.getState().showPhase(PILOT))
     expect(find('phase-bar')).not.toBeNull()
     expect(find('phase-plate')).toBeNull()
@@ -439,12 +464,12 @@ describe('what the bar does', () => {
     expect(ways()).toEqual(['phase-remove-now'])
   })
 
-  it('mounts the parts other seats register on the bar, and none of them outside the view', () => {
+  it('mounts the parts other seats register on the bar, and none of them where no phase holds the stage', () => {
     const takes = [registerBarPart({ id: 'number', order: 1, render: () => <span data-testid="part-number">Lead time 3 days</span> }), registerBarPart({ id: 'roadmap', order: 2, render: () => <span data-testid="part-roadmap">Roadmap</span> })]
     act(() => radios()[0].click())
     expect(find('part-number')).not.toBeNull()
     expect(find('part-roadmap')).not.toBeNull()
-    act(() => useUI.setState({ factoryView: 'simulate' }))
+    act(() => useUI.setState({ factoryView: 'bottleneck' }))
     expect(find('part-number')).toBeNull()
     expect(find('part-roadmap')).toBeNull()
     act(() => useUI.setState({ factoryView: 'phases' }))
@@ -506,7 +531,7 @@ describe('a phase that the “+” made', () => {
   })
 
   it.each([
-    ['in another view', () => useUI.setState({ factoryView: 'build' })],
+    ['in a view that shows every phase', () => useUI.setState({ factoryView: 'bottleneck' })],
     ['while the interface is hidden', () => useUI.setState({ showUI: false })],
     ['while the stage is taken (`hidden`)', () => root.render(<PhaseBar hidden />)],
   ])('stands as it is, one step, where its name’s field is no longer drawn: %s', (_, go) => {
@@ -559,8 +584,8 @@ describe('a phase that the “+” made', () => {
     expect(store().past).toHaveLength(steps + 1)
   })
 
-  it('asked for from another view by “Add a phase”, is fresh in the view Phases as after the “+”: Escape takes it back', async () => {
-    act(() => useUI.setState({ factoryView: 'build' }))
+  it('asked for from a view that shows every phase by “Add a phase”, is fresh in the view Phases as after the “+”: Escape takes it back', async () => {
+    act(() => useUI.setState({ factoryView: 'bottleneck' }))
     await act(async () => void runCommand('phase.add'))
     expect(ui().factoryView).toBe('phases')
     expect(usePhaseBar.getState().fresh?.phase).toBe(ui().phaseAt)

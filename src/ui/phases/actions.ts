@@ -11,7 +11,7 @@ import { useUI } from '../../store/uiStore'
 import { ABOUT_FOLD } from '../aws/standsFor/open'
 import { unfold } from '../factory/build/panel/fieldParts'
 import { FACTORY_VIEW_INFO } from '../factory/views'
-import { phaseHoldsIn, VIEW_OF_PHASES } from './hold'
+import { inViewOfPhases, phaseHoldsIn, VIEW_OF_PHASES } from './hold'
 import { askRemoval, freshSettled, keyboardOnBar, MARK_ROW, nameFresh, rename, showFirstCard } from './store'
 import type { Mark } from './store'
 import { placeWindow, showWindow, usePhasesWindow } from './windowKept'
@@ -45,17 +45,24 @@ export function toWhereAPhaseHolds(): void {
   if (!phaseHoldsIn(useUI.getState())) void runCommand(FACTORY_VIEW_INFO[VIEW_OF_PHASES].command)
 }
 
+/** To the view "Phases", through the view's own command, from everywhere else. */
+function toViewOfPhases(): void {
+  if (!inViewOfPhases(useUI.getState())) void runCommand(FACTORY_VIEW_INFO[VIEW_OF_PHASES].command)
+}
+
 /**
- * `phase.start`: on a drawing with no phases, makes the first two as one undo step and puts the first card up:
- * the second is in hand, so that what is drawn next comes in with it; on a drawing with no shape the FIRST is,
- * so that today's factory is drawn into it. On a drawing that has phases it puts the keyboard on the bar.
+ * `phase.start`: on a drawing with no phases, in the view "Phases" (its card says what phases are), makes the
+ * first two as one undo step and puts the first card up: the second is in hand, so that what is drawn next comes
+ * in with it; on a drawing with no shape the FIRST is, so that today's factory is drawn into it. On a drawing
+ * that has phases it puts the keyboard on the bar, where a phase holds the stage.
  */
 export function startPhases(): void {
-  toWhereAPhaseHolds()
   if (phasesOf(currentDoc()).length > 0) {
+    toWhereAPhaseHolds()
     keyboardOnBar()
     return
   }
+  toViewOfPhases()
   const nothingDrawn = Object.keys(currentDoc().nodes).length === 0
   const ids = setPhases(FIRST_NAMES.map((name) => ({ name })))
   if (!ids) return

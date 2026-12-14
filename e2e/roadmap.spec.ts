@@ -96,7 +96,7 @@ test('from Build “Show the roadmap” opens the sheet: a row a phase, what was
   expect((await windowNow(page)).dialog).toBeNull()
 })
 
-test('by keys alone, from Build: the list of commands, “roadmap”, Enter, an arrow, Enter shows that phase in the view Phases', async ({ page }) => {
+test('by keys alone, from Build: the list of commands, “roadmap”, Enter, an arrow, Enter shows that phase in Build', async ({ page }) => {
   await page.locator('.factory-tabs [role="tab"]', { hasText: /^Build$/ }).click()
   await page.keyboard.press('Control+k')
   await page.keyboard.type('roadmap')
@@ -104,7 +104,7 @@ test('by keys alone, from Build: the list of commands, “roadmap”, Enter, an 
   await expect(row(page, 'p_today')).toBeFocused()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
-  await expect.poll(() => windowNow(page)).toMatchObject({ dialog: null, phaseAt: 'p_pilot', view: 'phases' })
+  await expect.poll(() => windowNow(page)).toMatchObject({ dialog: null, phaseAt: 'p_pilot', view: 'build' })
   await expect(number(page)).toHaveText('Done 16 a day, was 16 a day (the same)')
   // The keyboard is on that phase of the bar, not where the sheet was opened from: the arrows go on from it.
   await expect(page.locator('[data-testid="phase-bar"] [role="radio"][aria-checked="true"]')).toBeFocused()
@@ -156,9 +156,13 @@ test('a file of the drawing made with a phase in hand says the phase in its name
   expect(file.text).toContain('data-id="e_build_reviewer_agent"')
 })
 
-test('a file of the drawing made in Build claims no phase in its name and holds every phase, whatever the view has in hand', async ({ page }) => {
+test('a file of the drawing made in Build with a phase in hand is of that phase and says so in its name; with all phases at once it claims no phase and holds every phase', async ({ page }) => {
   await page.locator('[data-testid="phase-bar"] [role="radio"]', { hasText: 'Pilot' }).first().click()
   await page.locator('.factory-tabs [role="tab"]', { hasText: /^Build$/ }).click()
+  const ofPilot = await exported(page, 'SVG')
+  expect(ofPilot.name).toBe('Ticket to pull request in three phases, as of Pilot.svg')
+  expect(ofPilot.text).not.toContain('data-id="e_build_review"')
+  await page.getByTestId('phase-all').click()
   const file = await exported(page, 'SVG')
   expect(file.name).toBe('Ticket to pull request in three phases.svg')
   expect(file.text).toContain('data-id="e_build_review"')

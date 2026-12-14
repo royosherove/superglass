@@ -1,8 +1,8 @@
 /*
  * The phases' window (./PhaseBar.tsx): the kit's window (`.k-window` of src/styles/kit.css: its frame, its head,
  * its body) with the class `.ph-bar`. It stands in the band at the top of the stage that the "Show only" bar has
- * (src/scene/overlay/overlay.css), centred: it is drawn in the view Phases alone, while a person has not put it
- * away. The window is one width for a drawing whatever it says (as wide as the names of its phases need whole,
+ * (src/scene/overlay/overlay.css), centred: it is drawn where a phase holds the stage, while a person has not put
+ * it away. The window is one width for a drawing whatever it says (as wide as the names of its phases need whole,
  * never wider than the stage less its air: `windowWidth` of ./barMath.ts), so that no control moves under the
  * pointer when a line comes or goes. What stands under it (the "Show only" bar, the app's floating bars) starts where it ends, whatever it
  * holds: the window tells the stage its height as it is drawn (`--ph-h`, `useHeightTold` of ./PhaseBar.tsx).
@@ -409,13 +409,28 @@
   pointer-events: none;
 }
 
-/* Both bars stand, in the view Phases: the phases' first, "Show only" under it. Before
+/* WHAT STAYS IN THE WINDOW'S SEAT WHILE IT IS PUT AWAY, outside the view Phases (`Away` of ./PhaseBar.tsx): the
+   chip, framed as a card of the stage. */
+.ph-away {
+  grid-column: 2;
+  justify-self: center;
+  max-width: 100%;
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--text-md);
+  pointer-events: auto;
+}
+
+/* Both bars stand where a phase holds the stage: the phases' first, "Show only" under it. Before
    the bar has told its height (no layout yet) it is the bar's two rows. */
 .app__stage:has(.ph-band) .so-shown {
   top: calc(var(--sp-3) + var(--ph-h, 74px) + var(--sp-2));
 }
 
-/* The band is the bar's: the app's floating bars (the bar over a selection) start under it, as under "Show only". */
+/* The band is the bar's: the app's floating bars (the open view's card, the bar over a selection) start under it, as under "Show only". */
 .app__stage:has(.ph-band) > .app__overlay:not(:has(.scene-overlay)) {
   top: calc(var(--sp-3) + var(--ph-h, 74px));
 }

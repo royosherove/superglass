@@ -5,7 +5,7 @@ import type { Phase } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { closingSlideName, phaseFact } from './barParts'
-import { phaseHoldsIn } from './hold'
+import { inViewOfPhases } from './hold'
 import { showClosing, usePhaseBar } from './store'
 import { afterLastPhase } from './words'
 
@@ -22,9 +22,9 @@ function phasesNow(): readonly Phase[] {
   return phasesOf(useDoc.getState().doc)
 }
 
-/** Where presenting walks the phases: where a phase holds the stage, with two phases or more. */
+/** Where presenting walks the phases: from the view "Phases", with two phases or more. */
 export function walksPhases(): boolean {
-  return phaseHoldsIn(useUI.getState()) && phasesNow().length >= 2
+  return inViewOfPhases(useUI.getState()) && phasesNow().length >= 2
 }
 
 /** Puts the closing slide up or takes it down, and tells whoever shows the slides: the bar's store is not among what they hear. */

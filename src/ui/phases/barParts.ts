@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { ID } from '../../model/types'
+import type { ID, Phase } from '../../model/types'
 
 /**
  * THE SLOT of the phases' bar: what other seats mount on it without a line in the bar's own files. The roadmap
@@ -25,9 +25,20 @@ export interface PhaseFact {
   stood?: string
 }
 
+/**
+ * What stands with the window where a phase holds the stage and the open view stands nothing for it (the view
+ * "Phases" has both in its own card): `room` tells the stage's room of the window, and `away` is what stays in
+ * the window's seat while a person has put it away.
+ */
+export interface WindowSeat {
+  room: () => ReactNode
+  away: (phases: readonly Phase[]) => ReactNode
+}
+
 type Take = () => void
 
 let parts: readonly BarPart[] = []
+let seat: WindowSeat | null = null
 let teller: ((phaseId: ID) => PhaseFact) | null = null
 let closing: { name: string; render: () => ReactNode } | null = null
 const listeners = new Set<() => void>()
@@ -54,6 +65,21 @@ export function barParts(): readonly BarPart[] {
 export function onBarPartsChanged(listener: () => void): Take {
   listeners.add(listener)
   return () => listeners.delete(listener)
+}
+
+/** Registers the window's seat; who hears of the parts hears of it. Answers the function that takes it off again. */
+export function registerWindowSeat(next: WindowSeat): Take {
+  seat = next
+  changed()
+  return () => {
+    if (seat !== next) return
+    seat = null
+    changed()
+  }
+}
+
+export function windowSeat(): WindowSeat | null {
+  return seat
 }
 
 /** Registers who tells a phase's one fact: it answers a sentence in EVERY state (the number, "Working out…", or why there is none). */

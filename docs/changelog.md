@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- The card of a shape now appears in the corner of the diagram nearest to the shape, so it no longer covers the
+  shape. To have it beside the shape instead, open Settings, Mouse, Card of a shape.
+- While presenting, Esc inside the diagram of a shape now goes back out to the diagram around it, one level for
+  each press; press it again on the top diagram to end the presentation. On the whole screen this needs a browser
+  that lets a page keep Esc, such as Chrome or Edge (hold Esc there to leave the whole screen); in other browsers
+  Esc on the whole screen ends the presentation.
+- On a drawing with phases, the window "Phases" now also stands in Build, Story, Simulate and Observe, where
+  phases showed in the view "Phases" alone before. Press a phase there to see the drawing as of it; what you
+  draw or delete there belongs to that phase.
 - Shapes of one layer can be grouped. Select them and press Ctrl+G (Cmd+G on a Mac): from then on a click on
   one of them selects them all, and they move together. Ctrl+Shift+G (Shift+Cmd+G on a Mac) makes them separate
   shapes again. Wrap, which had these keys, is in the menu View, on a right click and in the list of commands; it

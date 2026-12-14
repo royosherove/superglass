@@ -19,7 +19,8 @@ other, and a card over the drawing then offers to have the shapes with the statu
 
 ## See the drawing as of a phase
 
-In the view "Phases", a drawing with phases has one window at the top of the drawing, named "Phases".
+In Build, Story, Simulate, Observe and the view "Phases", a drawing with phases has one window at the top of the
+drawing, named "Phases". The phase in hand is the same in all five.
 
 - **The phases by name.** Press a name to take that phase in hand: the drawing is shown, counted and checked as of
   it. What comes in later is not drawn, and neither is what is gone by then. The two arrows beside the names,
@@ -35,21 +36,23 @@ In the view "Phases", a drawing with phases has one window at the top of the dra
   pressing a phase takes it by itself where no other can be meant.
 - **Keys.** While the names have the keyboard, the arrow keys choose a phase and Shift+Enter renames it. "Next
   phase" and "Previous phase" in the list of commands put the keyboard there; Escape gives it back.
-- **The x** hides the window, and "Show phases" at the top left of the drawing brings it back. Drag the window by
-  its top to move it; press its top twice to put it back. This browser keeps both, for every drawing.
+- **The x** hides the window in every view, and "Show phases" at the top of the drawing brings it back. Drag the
+  window by its top to move it; press its top twice to put it back. This browser keeps both, for every drawing.
 
-In Build, Story, Simulate, Observe, Bottleneck and Movie every phase is drawn and nothing of phases stands over
-the drawing; so too in the Basic interface. In "Phases", with a phase in hand, Play (Space) runs the drawing as
-of that phase: work starts and travels only where the phase has a shape and a connector, with the numbers that
-the phases up to it change. With "All phases at once", and in every other view, a run is of every phase at
-once: where a thing is gone from a phase, or a phase changes a number, the status bar says "This run is of all
-phases at once."
+In Bottleneck and Movie every phase is drawn and nothing of phases stands over the drawing; so too in the Basic
+interface. In "Phases", with a phase in hand, Play (Space) runs the drawing as of that phase: work starts and
+travels only where the phase has a shape and a connector, with the numbers that the phases up to it change. In
+every other view, and with "All phases at once", a run, a story and the numbers of Simulate and Observe are of
+every phase at once. While such a run is on the stage and the phase in hand leaves something out, the status bar
+says "This run is of all phases at once." It says so too wherever a thing is gone from a phase or a phase
+changes a number.
 
 ## Say when a thing comes and goes
 
-- **Draw it in its phase.** In the view "Phases", what you draw while a phase is in hand comes in with that phase:
-  a shape, a connector, a block and a copy (Duplicate, Paste, a drag with Alt held, or Option on a Mac). With "All phases at
-  once" and in every other view, what you draw is there from the first phase; a copy keeps what its original says.
+- **Draw it in its phase.** Where the window stands, what you draw while a phase is in hand comes in with that
+  phase: a shape, a connector, a block and a copy (Duplicate, Paste, a drag with Alt held, or Option on a Mac). With
+  "All phases at once", and in Bottleneck, Movie and Basic, what you draw is there from the first phase; a copy
+  keeps what its original says.
 - **Choose for what is selected.** While shapes or connectors are selected, the window shows two fields, "Comes in
   with" and "Gone from" ("it stays": gone from no phase), in place of what the phase brings, its number, "Roadmap"
   and "Present". One choice is one step of Undo for the whole selection, and "Gone from" takes a later phase than
@@ -65,8 +68,8 @@ phases at once."
 - **Delete with a later phase in hand** leaves what was there in an earlier phase: the thing is gone from the
   phase in hand and stays in the phases before, and a message says so: '"Ticket" is gone from "Scale". It stays in
   earlier phases.' What came in with the phase in hand itself is deleted. Both are one step of Undo.
-- **Delete with "All phases at once"** or the first phase in hand, and in every other view, takes a thing out of
-  every phase; where it was drawn in more than one, the message says "from every phase".
+- **Delete with "All phases at once"** or the first phase in hand, and in Bottleneck, Movie and Basic, takes a
+  thing out of every phase; where it was drawn in more than one, the message says "from every phase".
 - **Cut with a later phase in hand** takes a thing out as Delete does. **Paste** always makes a new thing, which
   comes in with the phase in hand.
 - **A shape has one place, name, size and look.** A change of one shows in every phase. With a later phase in hand
@@ -99,16 +102,17 @@ the shape where work waits longest. Each number is held against the phase before
   "Scenario" over the table; a phase in which nothing was done has no numbers and says why.
 - The window shows one number of the phase in hand, such as "Done 42 a day, was 16 a day (better)". Press it to
   choose among "Done", "Lead time" and "Cost each".
-- From every other view, Factory, Phases, "Show the roadmap" opens the table as a sheet. "Copy as text" there puts
-  it on the clipboard, to paste into a mail or a document as a table.
+- From every other view, "Roadmap" in the window or Factory, Phases, "Show the roadmap" opens the table as a
+  sheet. "Copy as text" there puts it on the clipboard, to paste into a mail or a document as a table.
 
 ## Present and export
 
 - **"Present"** in the window (Shift+5 in the view "Phases"), from two phases on, shows the phases one by one on a
   bare stage, from the phase in hand, or the first when none is: the Right arrow shows the next, the Left
   arrow the one before, Escape ends. A plate names each phase with its place ("2 of 3") and its one number, and
-  after the last phase comes the roadmap's table. From every other view Present tells the story in hand.
-- **An export** made with a phase in hand in the view "Phases" is of the drawing as of that phase, and its name
+  after the last phase comes the roadmap's table. From every other view Present tells the story in hand, with
+  every phase drawn.
+- **An export** made with a phase in hand, where the window stands, is of the drawing as of that phase, and its name
   says so: "Ticket to pull request in three phases, as of Pilot.svg". JSON is the file itself, always whole. A
   file of a running view (the results, the story, the trace, the bottleneck, a movie) runs all phases at once,
   or the phase in hand when it is made in "Phases" with one.

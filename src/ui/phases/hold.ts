@@ -19,17 +19,19 @@ import { allOfPhaseShows, comesInWith, everythingOf, goneFrom, showingWhereComes
  * the interface changes, and hands the answer to the store (`useUI.holdPhase`, the only writer of the phase's
  * set). It writes no clause of what is there as of a phase: that is the model's one rule.
  *
- * WHERE A PHASE HOLDS: in AI factory's view Phases, and nowhere else (phases are seen in
- * the view "Phases" alone): `phaseHoldsIn` is the ONE reader of that, and nothing else in the phases' and the
- * roadmap's folders names a view. Everywhere else, Build too, `phaseHolds` is null and the stage shows every
- * phase, whatever is in hand; back in the view the phase in hand is as it was. What is drawn while a phase holds
- * comes in with it (`useDoc.phaseForNew`); what is drawn anywhere else is there from the first phase.
+ * WHERE A PHASE HOLDS: in the views of AI factory that `HOLDS_IN` names, and nowhere else: `phaseHoldsIn` is the
+ * ONE reader of that, and nothing else in the phases' and the roadmap's folders names a view. Everywhere else
+ * `phaseHolds` is null and the stage shows every phase, whatever is in hand. The phase in hand is one: chosen in
+ * one of those views it is in hand in the others, and back where a phase holds it is as it was. While presenting
+ * from another view than "Phases" no phase holds: the story is told on a stage with every phase drawn. What is
+ * drawn while a phase holds comes in with it (`useDoc.phaseForNew`); what is drawn anywhere else is there from
+ * the first phase.
  */
 
-type Where = Pick<UIState, 'appMode' | 'factoryView' | 'phaseAt'>
+type Where = Pick<UIState, 'appMode' | 'factoryView' | 'phaseAt'> & Partial<Pick<UIState, 'presenting'>>
 
 /** The views of AI factory in which the stage shows the drawing as of the phase in hand. */
-const HOLDS_IN: readonly AnyView[] = ['phases']
+const HOLDS_IN: readonly AnyView[] = ['phases', 'build', 'story', 'simulate', 'observe']
 /** The view "show this phase" goes to from a view in which no phase holds. */
 export const VIEW_OF_PHASES: FactoryView = 'phases'
 
@@ -39,17 +41,27 @@ export function phaseHoldsIn(ui: Pick<UIState, 'appMode' | 'factoryView'>): bool
 }
 
 /**
- * A press on the tab of the view that is open already: where a phase holds the stage, on a drawing with phases,
- * it shows a window that was put away (the tab is the first place a person looks for the phases). The shell
- * tells of every such press and names no view.
+ * Whether the person is in the view "Phases" itself: the one reader of that. It is the view's own things that
+ * ask it (presenting that walks the phases with its plate, a press on the view's open tab, an example that
+ * opens on its first phase, the first two phases of a drawing); what follows the phase on the stage asks
+ * `phaseHoldsIn`.
  */
-export function openTabPressed(): void {
-  if (phaseHoldsIn(useUI.getState()) && phasesOf(useDoc.getState().doc).length > 0) showWindow()
+export function inViewOfPhases(ui: Pick<UIState, 'appMode' | 'factoryView'>): boolean {
+  return ui.appMode === 'factory' && ui.factoryView === VIEW_OF_PHASES
 }
 
-/** The phase in hand, where a phase holds the stage. */
+/**
+ * A press on the tab of the view that is open already: in the view "Phases", on a drawing with phases, it shows
+ * a window that was put away (the tab is the first place a person looks for the phases). The shell tells of
+ * every such press and names no view.
+ */
+export function openTabPressed(): void {
+  if (inViewOfPhases(useUI.getState()) && phasesOf(useDoc.getState().doc).length > 0) showWindow()
+}
+
+/** The phase in hand, where a phase holds the stage. None while presenting from another view than "Phases": that tells a story, on every phase. */
 function phaseToHold(doc: ArchDocument, ui: Where): Phase | undefined {
-  if (!phaseHoldsIn(ui) || ui.phaseAt === null) return undefined
+  if (!phaseHoldsIn(ui) || ui.phaseAt === null || (ui.presenting && !inViewOfPhases(ui))) return undefined
   return phasesOf(doc).find((phase) => phase.id === ui.phaseAt)
 }
 
@@ -272,7 +284,7 @@ export function startHolding(): void {
   if (useUI.getState().phaseAt === null) useUI.getState().showPhase(phaseKeptFor(useDoc.getState().doc))
   useUI.subscribe((state, prev) => {
     if (state.phaseAt !== prev.phaseAt) rememberPhase(useDoc.getState().doc.id, state.phaseAt)
-    const moved = state.phaseAt !== prev.phaseAt || state.appMode !== prev.appMode || state.factoryView !== prev.factoryView
+    const moved = state.phaseAt !== prev.phaseAt || state.appMode !== prev.appMode || state.factoryView !== prev.factoryView || state.presenting !== prev.presenting
     if (moved || state.shownNodeIds !== prev.shownNodeIds) keep()
     if (state.phaseAt !== prev.phaseAt) takeStoryThatFits()
     if (state.selection !== prev.selection) followPick()

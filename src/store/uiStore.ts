@@ -177,7 +177,7 @@ export interface UIState {
   /** The phase in hand on the bar (src/ui/phases): a way of looking, as "show only" is. Null: all phases at once. Not saved, not undone. */
   phaseAt: ID | null
   /**
-   * Set where a phase holds the stage (AI factory's Build), null where the stage shows every phase whatever is in
+   * Set where a phase holds the stage (src/ui/phases/hold.ts names the views), null where the stage shows every phase whatever is in
    * hand: WHERE A PHASE HOLDS is asked of this, never of `phaseAt`. Kept by src/ui/phases/hold.ts alone.
    */
   phaseHolds: PhaseHolds | null

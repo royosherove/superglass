@@ -60,10 +60,10 @@ nothing of a check. Made in Basic, where nothing runs, a drawing that holds no s
 what is drawn ("The drawing at a glance"), with nothing of a check. A scenario that cannot be run says why in one line and shows no figure. Eight scenarios are
 run at the most; more are named.
 
-On a drawing with phases the document says which phase it is of, under its title and in short. Made in the view Phases with
-a phase in hand on the phases' bar, it is of the drawing as of that phase: its counts, its pictures and every
+On a drawing with phases the document says which phase it is of, under its title and in short. Made in Build, Story, Simulate, Observe or the view Phases with
+a phase in hand in the phases' window, it is of the drawing as of that phase: its counts, its pictures and every
 scenario's figures, which are the roadmap's figures for that phase. Made with "All phases at once", or in a view
-whose stage shows every phase (Build and the views that run), it draws every phase together, lists what each phase brings, and gives each
+whose stage shows every phase (Bottleneck and Movie), it draws every phase together, lists what each phase brings, and gives each
 scenario a row a phase with the roadmap's figures of that phase. A drawing with no phases says none of this.
 
 No code name of the app is in the document: a shape is said by its name and its kind by its plain name.

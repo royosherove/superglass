@@ -1,11 +1,14 @@
+import { isInsideSubDiagram } from '../model/diagrams'
+import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { presentingKeys } from '../ui/modes/words'
 import { untoast } from './context'
 import type { CommandDef } from './meta'
-import { END_PRESENTING_COMMAND, FIRST_SLIDE, NEXT_SLIDE, SLIDE_BEFORE } from './presentIds'
+import { END_PRESENTING_COMMAND, FIRST_SLIDE, NEXT_SLIDE, OUT_OF_DIAGRAM, SLIDE_BEFORE } from './presentIds'
 import { keepScreenAwake } from './presentAwake'
 import { holdPointerAtRest, keepWhatIsInHand } from './presentPointer'
-import { askForScreen, leaveScreen, onScreen, onScreenChanged } from './screen'
+import { chordThatRuns, runCommand } from './registry'
+import { askForScreen, keepEscape, leaveScreen, onScreen, onScreenChanged } from './screen'
 import { beginSlides, endSlides, nextSlide, restBeforeSlides, slidesNow } from './slides'
 
 /**
@@ -17,15 +20,16 @@ import { beginSlides, endSlides, nextSlide, restBeforeSlides, slidesNow } from '
  * ONE WAY IN: `startPresenting()`, which `factory.present` runs (src/commands/defs/factory.ts).
  *
  * ONE WAY OUT: `useUI.presenting` turns false. Everything that ends presenting does that one thing and nothing
- * else: `factory.present` pressed again, `factory.present.end` (Esc), the browser leaving the whole screen
- * (this file listens, through ./screen.ts), and `src/store/sync.ts` when the interface is shown again or the other
- * interface is opened (by the list of commands or a script: their keys are silent in front of a room,
- * ./presentKeys.ts). This file follows the store, and when `presenting` turns false it gives the one
+ * else: `factory.present` pressed again, `factory.present.end` (Esc, on the top diagram), the browser leaving the
+ * whole screen (this file listens, through ./screen.ts), and `src/store/sync.ts` when the interface is shown
+ * again or the other interface is opened (by the list of commands or a script: their keys are silent in front of
+ * a room, ./presentKeys.ts). This file follows the store, and when `presenting` turns false it gives the one
  * answer: the interface is shown again, the whole screen is left and the slides give back what they took (in AI
  * factory the camera's hold; in Basic the data flow and the view that was on the stage: ./slides.ts), whoever
  * ended it, once.
  *
- * While presenting, and before every other command (`presentCommands()`): Esc ends it, and the arrows, Enter,
+ * While presenting, and before every other command (`presentCommands()`): Esc goes out of the diagram inside a
+ * shape, one level a press, and on the top diagram ends presenting (`outOrEnd`); and the arrows, Enter,
  * Backspace, the Page keys and Home are a clicker's keys, whatever is selected. Space plays and pauses, as everywhere. A key of the editor does
  * nothing meanwhile: ./presentKeys.ts lists the few commands a key still runs in front of a room.
  *
@@ -64,7 +68,8 @@ function unsayKeys(): void {
 /** Says the keys of the slides on the stage for three seconds, in place of what was said of them before. */
 function sayKeys(): void {
   unsayKeys()
-  said = presentingKeys(slidesNow().word)
+  const { word, inside } = slidesNow()
+  said = presentingKeys(word, inside !== undefined)
   useUI.getState().toast(said)
   saidTimer = setTimeout(unsayKeys, SAID_FOR_MS)
 }
@@ -94,6 +99,10 @@ let session: Session | null = null
  * already is noted as found and not asked for. Refused, presenting goes on in the window, and nothing more is
  * said of it. Resolves when the browser has answered: until then the stage may still change its size, and the
  * first slide waits for it (./slides.ts).
+ *
+ * Given, Esc is kept for the page where the browser can do that (./screen.ts): on the whole screen a browser
+ * takes Esc for itself and leaves, the page never hears the key, and presenting would end at every Esc, inside
+ * the diagram of a shape too. Kept, Esc does what `outOrEnd` says, and holding it leaves the whole screen.
  */
 function takeScreen(mine: Session): Promise<void> {
   if (onScreen()) {
@@ -103,12 +112,17 @@ function takeScreen(mine: Session): Promise<void> {
   return askForScreen().then((given) => {
     if (!given) return
     // Whoever presents now has the screen that was given. Over before the browser answered: it is not kept.
-    if (session) session.tookScreen = true
-    else leaveScreen()
+    if (session) {
+      session.tookScreen = true
+      void keepEscape()
+    } else leaveScreen()
   })
 }
 
-/* The browser left the whole screen (its own Esc, or its own button): presenting is over. */
+/*
+ * The browser left the whole screen (its own Esc where the page could not keep the key, Esc held where it could,
+ * its own button): presenting is over.
+ */
 onScreenChanged(() => {
   if (session && (session.tookScreen || session.foundOnScreen) && !onScreen()) endPresenting()
 })
@@ -183,8 +197,23 @@ function presenting(): boolean {
 const NOT_PRESENTING = 'Only while presenting'
 
 /**
+ * WHAT Esc DOES WHILE PRESENTING, IN ORDER. First, as everywhere, whatever has the key before any command hears
+ * it keeps it: a dialog, a menu or a card that is open closes, a drag is called off. Then, inside the diagram of
+ * a shape, Esc goes back out to the diagram around it, one level a press, and presenting goes on. On the top
+ * diagram Esc ends presenting.
+ *
+ * Only the key goes out first. Whatever else runs this command (the line's "End presenting", the list of
+ * commands, a script) ends presenting wherever the stage is.
+ */
+function outOrEnd(): void {
+  if (chordThatRuns() === 'Escape' && isInsideSubDiagram(useDoc.getState().doc)) runCommand(OUT_OF_DIAGRAM)
+  else endPresenting()
+}
+
+/**
  * The commands that are heard before every other while presenting (2.8), in both interfaces:
- * `factory.present.end` on Esc, which ends presenting before Esc does anything else, and the clicker's keys as
+ * `factory.present.end` on Esc, which goes out of a diagram inside a shape and ends presenting on the top diagram
+ * before Esc does anything else (`outOrEnd`), and the clicker's keys as
  * hidden commands of their own, which run while presenting WHATEVER IS SELECTED: → ↓ Enter PageDown the
  * next slide (a control that has the keyboard keeps Enter to press it, as everywhere: `WIDGET_KEYS` of
  * ./registry.ts; Space is the key of Play in front of a room too, and no key of the slides),
@@ -209,7 +238,7 @@ export function presentCommands(): CommandDef[] {
       group: 'Factory',
       keys: ['Escape'],
       hidden: true,
-      run: endPresenting,
+      run: outOrEnd,
       enabled: presenting,
       meta: { unavailable: NOT_PRESENTING },
     },

@@ -83,7 +83,7 @@ afterEach(() => {
 describe('the phases’ bar, said to the stage’s room', () => {
   it('is one declaration: a fit keeps out of the window as it stands, with no pin’s room under it, and the window gives way in nothing', async () => {
     drawBar(92)
-    await act(async () => root.render(<BarInRoom />))
+    await act(async () => root.render(<BarInRoom fitsEachPhase />))
     expect(declared).toEqual([
       {
         id: 'phases-bar',
@@ -104,7 +104,7 @@ describe('the phases’ bar, said to the stage’s room', () => {
 
   it('keeps the tallest the bar has been: a row that says one line for a moment where it said two moves nothing of the fit', async () => {
     drawBar(92)
-    await act(async () => root.render(<BarInRoom />))
+    await act(async () => root.render(<BarInRoom fitsEachPhase />))
     const stage = host.querySelector<HTMLElement>('.app__stage')!
     const bar = host.querySelector<HTMLElement>('.ph-bar')!
     bar.getBoundingClientRect = () => ({ left: 198, top: 92, width: 640, height: 74, right: 838, bottom: 166, x: 198, y: 92, toJSON: () => ({}) })
@@ -116,7 +116,7 @@ describe('the phases’ bar, said to the stage’s room', () => {
   it('put away, the window is the SAME thing with no height, no gap above and no pin’s room; in sight again, the window as it stands', async () => {
     drawBar(92)
     putWindowAway()
-    await act(async () => root.render(<BarInRoom />))
+    await act(async () => root.render(<BarInRoom fitsEachPhase />))
     expect(declared).toHaveLength(1)
     expect(declared[0]).toMatchObject({ id: 'phases-bar', kind: 'card', sizes: [{ width: 0, height: 0 }, { width: 0, height: 0 }], keeps: 'largest', pinRoom: 0, gap: 0, fit: 'out', gives: [] })
     await act(async () => showWindow())
@@ -128,7 +128,7 @@ describe('the phases’ bar, said to the stage’s room', () => {
     const bar = host.querySelector<HTMLElement>('.ph-bar')!
     bar.setAttribute('data-moved', '')
     placeWindow({ x: 268, y: 290 })
-    await act(async () => root.render(<BarInRoom />))
+    await act(async () => root.render(<BarInRoom fitsEachPhase />))
     expect(declared).toHaveLength(1)
     expect(declared[0]).toMatchObject({ id: 'phases-bar', kind: 'card', sizes: [{ width: 0, height: 0 }, { width: 0, height: 0 }], keeps: 'largest', pinRoom: 0, gap: 0, fit: 'out', gives: [] })
     // Back at its first place the window tells the stage its height again: that word is what the view measures by.
@@ -144,14 +144,14 @@ describe('the phases’ bar, said to the stage’s room', () => {
     host.innerHTML = '<div class="app__stage"><div id="card"></div></div>'
     root = createRoot(host.querySelector('#card')!)
     putWindowAway()
-    await act(async () => root.render(<BarInRoom />))
+    await act(async () => root.render(<BarInRoom fitsEachPhase />))
     expect(declared.map((thing) => [thing.id, thing.fit, thing.sizes[0].height])).toEqual([['phases-bar', 'out', 0]])
   })
 
   it('a thing of no height is taken by the room’s sum: the fit is the free part less the tools’ band, and nothing of the top', async () => {
     drawBar(92)
     putWindowAway()
-    await act(async () => root.render(<BarInRoom />))
+    await act(async () => root.render(<BarInRoom fitsEachPhase />))
     const stage = { width: 932, height: 414 }
     // The chip is a bar at the top to the free part: 40 px of the stage's top are not free.
     const free = { x: 0, y: 40, width: 932, height: 324 }
@@ -161,7 +161,7 @@ describe('the phases’ bar, said to the stage’s room', () => {
 
   it('stands on an element that draws nothing, takes no press and is no bar of the stage', async () => {
     drawBar(92)
-    await act(async () => root.render(<BarInRoom />))
+    await act(async () => root.render(<BarInRoom fitsEachPhase />))
     const said = host.querySelector<HTMLElement>('[data-testid="phases-bar-said"]')!
     expect(said.getAttribute('aria-hidden')).toBe('true')
     expect(said.hasAttribute('data-stage-bar')).toBe(false)
@@ -174,7 +174,7 @@ describe('the phases’ bar, said to the stage’s room', () => {
     bridge.camera = { fit } as unknown as typeof bridge.camera
     try {
       drawBar(92)
-      await act(async () => root.render(<BarInRoom />))
+      await act(async () => root.render(<BarInRoom fitsEachPhase />))
       expect(fit).not.toHaveBeenCalled()
       await act(async () => roomTells(null, { x: 0, y: 0 }))
       expect(fit.mock.calls).toEqual([['all']])
@@ -183,15 +183,32 @@ describe('the phases’ bar, said to the stage’s room', () => {
     }
   })
 
+  it('asks no fit where another view holds the window: the room has the same word, and another phase on the stage moves no camera', async () => {
+    const fit = vi.fn()
+    const camera = bridge.camera
+    bridge.camera = { fit } as unknown as typeof bridge.camera
+    try {
+      drawBar(92)
+      await act(async () => root.render(<BarInRoom fitsEachPhase={false} />))
+      await act(async () => roomTells(null, { x: 0, y: 0 }))
+      expect(host.querySelector('[data-testid="phases-bar-said"]')).not.toBeNull()
+      act(() => useUI.setState({ phaseHolds: { phase: 'p_pilot', shapes: [], gone: [] } }))
+      expect(fit).not.toHaveBeenCalled()
+    } finally {
+      bridge.camera = camera
+      act(() => useUI.setState({ phaseHolds: null }))
+    }
+  })
+
   it('says nothing where no bar is drawn, and takes its word back when the view goes', async () => {
     host.innerHTML = '<div class="app__stage"><div id="card"></div></div>'
     root = createRoot(host.querySelector('#card')!)
-    await act(async () => root.render(<BarInRoom />))
+    await act(async () => root.render(<BarInRoom fitsEachPhase />))
     expect(declared).toEqual([])
 
     act(() => root.unmount())
     drawBar(92)
-    await act(async () => root.render(<BarInRoom />))
+    await act(async () => root.render(<BarInRoom fitsEachPhase />))
     await act(async () => root.render(null))
     expect(takenBack).toBe(1)
   })
@@ -211,14 +228,14 @@ describe('the floor of the view’s room, on a stage of 932 x 414 with nothing a
 
   it('asks the stage how large the drawing itself would stand in the room’s own sum for the window at its tallest: under the window’s foot, over the tools’ band', async () => {
     drawBar(92)
-    await act(async () => root.render(<BarInRoom />))
+    await act(async () => root.render(<BarInRoom fitsEachPhase />))
     expect(fitPercentOfDrawing).toHaveBeenLastCalledWith(WITH_ROOM)
   })
 
   it('is judged for the stage as the page has it, whatever size the camera still draws: the panel under the drawing has made the page’s stage 414 px high and the camera has yet to be given it', async () => {
     vi.spyOn(bridge, 'root', 'get').mockReturnValue({ size: { width: 932, height: 614 } } as unknown as typeof bridge.root)
     drawBar(92)
-    await act(async () => root.render(<BarInRoom />))
+    await act(async () => root.render(<BarInRoom fitsEachPhase />))
     expect(fitPercentOfDrawing).toHaveBeenLastCalledWith(WITH_ROOM)
     expect(freeOf, 'the bars’ boxes are read from the page as it stands now').toHaveBeenLastCalledWith({ width: 932, height: 414 }, true)
   })
@@ -226,7 +243,7 @@ describe('the floor of the view’s room, on a stage of 932 x 414 with nothing a
   it('is judged again when the page gives the stage another size, with no wait: the room is given up in the same breath, and the bars’ boxes are read from the page anew', async () => {
     stands(31)
     drawBar(92)
-    await act(async () => root.render(<BarInRoom />))
+    await act(async () => root.render(<BarInRoom fitsEachPhase />))
     expect(declared.at(-1)).not.toHaveProperty('room')
     stands(12)
     vi.mocked(freeOf).mockClear()
@@ -239,13 +256,13 @@ describe('the floor of the view’s room, on a stage of 932 x 414 with nothing a
   it('each side of the floor: at 20 per cent the room is kept, under it the window gives its room up and is still said at its own sizes, a fit keeping out of it', async () => {
     stands(20)
     drawBar(92)
-    await act(async () => root.render(<BarInRoom />))
+    await act(async () => root.render(<BarInRoom fitsEachPhase />))
     expect(declared.at(-1)).toMatchObject(IN_SIGHT)
     expect(declared.at(-1)).not.toHaveProperty('room')
     act(() => root.unmount())
     stands(19.9)
     root = createRoot(host.querySelector('#card')!)
-    await act(async () => root.render(<BarInRoom />))
+    await act(async () => root.render(<BarInRoom fitsEachPhase />))
     expect(declared.at(-1)).toMatchObject({ ...IN_SIGHT, room: 'none' })
     expect(host.querySelector('[data-testid="phases-bar-said"]')!.getAttribute('data-view-room'), 'the page says which way the view is').toBe('none')
   })
@@ -253,7 +270,7 @@ describe('the floor of the view’s room, on a stage of 932 x 414 with nothing a
   it('is the same answer in every state: a phase in hand asks of the same part, and the window put away is judged as it was last in sight', async () => {
     stands(11)
     drawBar(92)
-    await act(async () => root.render(<BarInRoom />))
+    await act(async () => root.render(<BarInRoom fitsEachPhase />))
     await act(async () => useUI.setState({ shownNodeIds: ['n_ticket'], shownBy: 'phase' }))
     await act(async () => putWindowAway())
     expect(declared.at(-1)).toMatchObject({ fit: 'out', room: 'none', sizes: [{ width: 0, height: 0 }, { width: 0, height: 0 }], gap: 0 })
@@ -267,7 +284,7 @@ describe('the floor of the view’s room, on a stage of 932 x 414 with nothing a
     layStage()
     root = createRoot(host.querySelector('#card')!)
     putWindowAway()
-    await act(async () => root.render(<BarInRoom />))
+    await act(async () => root.render(<BarInRoom fitsEachPhase />))
     expect(fitPercentOfDrawing).toHaveBeenLastCalledWith({ x: 0, y: 0, width: 932, height: 414 - TOOLS_BAND })
     expect(declared.at(-1)).not.toHaveProperty('room')
   })
@@ -276,7 +293,7 @@ describe('the floor of the view’s room, on a stage of 932 x 414 with nothing a
     vi.useFakeTimers()
     stands(31)
     drawBar(92)
-    await act(async () => root.render(<BarInRoom />))
+    await act(async () => root.render(<BarInRoom fitsEachPhase />))
     expect(declared.at(-1)).not.toHaveProperty('room')
     stands(12)
     await act(async () => vi.advanceTimersByTime(400))
@@ -290,7 +307,7 @@ describe('the floor of the view’s room, on a stage of 932 x 414 with nothing a
   it('keeps the room where there is nothing to judge by: no stage, or no shape in sight', async () => {
     stands(null)
     drawBar(92)
-    await act(async () => root.render(<BarInRoom />))
+    await act(async () => root.render(<BarInRoom fitsEachPhase />))
     expect(declared.at(-1)).not.toHaveProperty('room')
   })
 })

@@ -96,12 +96,22 @@ describe('Delete while a later phase is in hand', () => {
     }
   })
 
-  it('in Build, where every phase is drawn, takes the shape out of every phase whatever phase the view Phases has in hand, and says so', () => {
+  it('in Bottleneck, where every phase is drawn, takes the shape out of every phase whatever phase is in hand, and says so', () => {
+    useUI.setState({ factoryView: 'bottleneck' })
     useUI.getState().showPhase(SCALE)
     select(['n_ticket'])
     runCommand('edit.delete')
     expect(node('n_ticket')).toBeUndefined()
     expect(toasts()).toEqual([`Deleted Ticket and 1 connector from every phase. ${undoKey()} brings them back.`])
+  })
+
+  it('in Build with a later phase in hand leaves the shape in the phases before, with the message of the view Phases', () => {
+    useUI.setState({ factoryView: 'build' })
+    useUI.getState().showPhase(SCALE)
+    select(['n_ticket'])
+    runCommand('edit.delete')
+    expect(thereAsOf('n_ticket')).toEqual([true, true, false])
+    expect(toasts()).toEqual([`“Ticket” is gone from “Scale”. It stays in earlier phases. ${undoKey()} puts it back.`])
   })
 
   it('says nothing of every phase where what is deleted was in one phase alone, or the drawing has no phases', () => {

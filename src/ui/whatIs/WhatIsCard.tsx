@@ -36,6 +36,7 @@ import { useMergedRef } from '../kit/refs'
 import { HOVER_DELAY } from '../kit/Tooltip'
 import { useFloating } from '../kit/useFloating'
 import { layerSignBox } from '../layerSign/box'
+import { cardAppears } from '../settings/cardAppearsChoices'
 import { LineSays } from '../lineCard/LineSays'
 import { CLEAR_OF_NEXT, placeOrder } from '../lineCard/placeOrder'
 import { offersBox } from '../suggest/box'
@@ -46,10 +47,11 @@ import { StopRows } from '../runWatch/StopRows'
 import { useDotsWordsOf } from '../../scene/interaction'
 import { shapeName } from '../wrap/words'
 import { WHAT_IS_OPEN } from './commands'
+import { cornerOfOneCard } from './corner'
 import { connectorName, factsNow, headOf } from './facts'
 import { cardStands, handCameFrom, handsNow, letGoOfPointed, lookAgainUnderPointer, movedUnderPointer, onHands, restedElsewhere, restStillAhead } from './hands'
 import { InsideRow } from './InsideRow'
-import { aroundOnScreen, asBox, cardSizes, connectorOnScreen, leastOf, shapeOnScreen, stageOnScreen } from './onStage'
+import { aroundOnScreen, asBox, cardSizes, connectorOnScreen, inCornersOnScreen, leastOf, shapeOnScreen, stageOnScreen, widestInCorner } from './onStage'
 import { openCard, useOpenCard } from './open'
 import { OpenCard } from './OpenCard'
 import { givenWay, standsStill, steadyPlace } from './place'
@@ -195,9 +197,10 @@ const NO_SHAPES: readonly ID[] = []
  * null for a walk's. `keptOff`: the shapes the card never lies on while another place is whole on the stage:
  * the two a connector joins, for a connector's card. `by`: the hand that brought the card: the pointer's card
  * keeps off the small 3D model that stands beside a shape; the keys take every model away, and their card asks
- * for none. Null where there is no stage.
+ * for none. `inCorner`: the card stands in a corner of the stage, where the view cube and the cards of the page
+ * that stand in a corner are bars to it too. Null where there is no stage.
  */
-function seenNow(node: ID | null, pointer: Box | null, keptOff: readonly ID[], by: WhatIsAt['by']): Seen | null {
+function seenNow(node: ID | null, pointer: Box | null, keptOff: readonly ID[], by: WhatIsAt['by'], inCorner: boolean): Seen | null {
   const stage = stageOnScreen()
   if (!stage) return null
   const onWindow = (box: { x: number; y: number; width: number; height: number }): Box => ({ left: stage.left + box.x, top: stage.top + box.y, width: box.width, height: box.height })
@@ -221,7 +224,7 @@ function seenNow(node: ID | null, pointer: Box | null, keptOff: readonly ID[], b
     names: textBoxesOf('hand').map(onWindow),
     lines: textBoxesOf('badges').map(onWindow),
     texts: textBoxes().map(onWindow),
-    bars: [...stageBars().map(onWindow), ...(wait ? [onWindow(wait)] : []), ...(work ? [work] : []), ...(sign ? [sign] : []), ...(offers ? [offers] : []), ...ends],
+    bars: [...stageBars().map(onWindow), ...(wait ? [onWindow(wait)] : []), ...(work ? [work] : []), ...(sign ? [sign] : []), ...(offers ? [offers] : []), ...ends, ...(inCorner ? inCornersOnScreen(stage) : [])],
     model: by === 'pointer' ? modelKeeps().map(onWindow) : [],
   }
 }
@@ -305,7 +308,10 @@ function useGoneInto(card: RefObject<HTMLElement | null>, item: WhatIsItem, name
 }
 
 /**
- * The place of a `card` among what is seen: beside the pointer where it rested as the card came, else at the
+ * The place of a `card` among what is seen. For a person who has the card in the nearest corner (the ONE place
+ * that asks: src/ui/settings/cardAppearsChoices.ts, as the card comes) it is the corner of the stage nearest to
+ * its item (./corner.ts), and the card is no wider than the stage; where no corner has room, and for a person
+ * who chose "Beside the shape": beside the pointer where it rested as the card came, else at the
  * shape. `node`: the shape the card is for; null for a connector's card, which is for no shape and keeps off
  * `keptOff`, the two shapes it joins, and may hand in an `order` of its four places beside the pointer (./place.ts:
  * the fixed order where it hands none) and how far `from` the pointer they stand (every card's distance where it
@@ -318,14 +324,15 @@ function useGoneInto(card: RefObject<HTMLElement | null>, item: WhatIsItem, name
 function useCardPlace(card: RefObject<HTMLDivElement | null>, by: WhatIsAt['by'], besidePointer: boolean, node: ID | null, keptOff: readonly ID[] = NO_SHAPES, order?: PlaceOrder, from?: number) {
   // Where the pointer rested as the card came: a hand that moves on over the same shape does not take the card along.
   const [pointer] = useState(pointerNow)
+  const [inCorner] = useState(() => cardAppears() === 'corner')
   // This card's place: chosen as it comes and kept while what it stands at stands still on the screen (./place.ts).
-  const [placeOf] = useState(() => steadyPlace(NEAR))
+  const [placeOf] = useState(() => steadyPlace(NEAR, inCorner ? cornerOfOneCard() : undefined))
   // A card with no free place gives way in height, and keeps what it gave way to for as long as it shows.
   const [lowered, setLowered] = useState<number | null>(null)
   const [away, setAway] = useState(false)
   const spot = (): Box | null => {
     const shown = card.current
-    const seen = shown && seenNow(node, besidePointer ? pointer : null, keptOff, by)
+    const seen = shown && seenNow(node, besidePointer ? pointer : null, keptOff, by, inCorner)
     const stands = shown && seen && placeOf(besidePointer ? pointer : null, { width: shown.offsetWidth, height: shown.offsetHeight }, seen, order, from)
     // Set only where it changes, as the height below: the model alone leaves a card that is on the page no place.
     const none = Boolean(seen && !stands && seen.model.length > 0)
@@ -345,7 +352,8 @@ function useCardPlace(card: RefObject<HTMLDivElement | null>, by: WhatIsAt['by']
   // pointer's keeps its place, and goes once the scene no longer finds its shape there (`useSceneLooksAgain`).
   // While the small map has the view out no place is asked for: the card is pinned under the hand.
   useEffect(() => addAfterEffect(() => void (viewIsOut() || update())), [update])
-  return { ref, style: away ? { ...style, visibility: 'hidden' as const } : style, lowered, away }
+  const sized = inCorner ? { ...style, ...widestInCorner(stageOnScreen()) } : style
+  return { ref, style: away ? { ...sized, visibility: 'hidden' as const } : sized, lowered, away }
 }
 
 /**
@@ -392,7 +400,8 @@ function More({ item, by }: { item: WhatIsItem; by: WhatIsAt['by'] }) {
  * shape's card shows a shape): what the connector is called; in AI factory
  * what it is, when it is taken and what its tags say (`LineSays`); a person's own words where it shows an
  * explanation; and last, in AI factory, the two shapes it joins, each a tile to press (`LineEnds`). In Basic a
- * connector has a card only where it shows an explanation: its name and the words. Beside the pointer, and in
+ * connector has a card only where it shows an explanation: its name and the words. It stands where every card
+ * stands (`useCardPlace`); where that is beside the pointer, in
  * AI factory never on the two shapes it joins while another of its places is whole on the stage
  * (a hand that goes on along the line comes onto the shape, not into this card; Basic's card stands
  * where it stood). Of its four places it takes, in AI factory, the one that lies on the fewest of those two
@@ -476,16 +485,17 @@ function Card({ at }: { at: ShapeAt }) {
 /**
  * The card that says what a shape is (for showing a drawing to an audience, where somebody points
  * and asks "what is that?"). In AI factory, in every view: where the pointer has rested on a shape for as long
- * as a tooltip waits, a small card beside it says the name of the shape's kind and the one sentence about it;
- * a person who walks the shapes by keys (Tab, Alt with an arrow) gets the same card under the shape they
- * arrived at. While someone presents it is as large as a caption. A shape that is a named product says, in the
+ * as a tooltip waits, a small card says the name of the shape's kind and the one sentence about it;
+ * a person who walks the shapes by keys (Tab, Alt with an arrow) gets the same card for the shape they
+ * arrived at. It stands in the corner of the stage nearest to its shape, or beside the shape for a person who
+ * chose that in Settings (`useCardPlace`). While someone presents it is as large as a caption. A shape that is a named product says, in the
  * place of that sentence, what the product is in two sentences and links to its maker's page, in Basic too
  * (./ProductSays.tsx). A shape that holds a diagram inside shows a
  * row for it in its card, in Basic too (there the card is headed by the shape's own name), with a small picture
  * of it where `showsPicture` says so (./when.ts), and a click on that row goes inside (./InsideRow.tsx). A shape
  * that shows an explanation says the person's own words under
- * what it is, in Basic too and on a text, a sticky note and a picture; a connector has a card of its own beside
- * the pointer (`ConnectorCard`): in AI factory every connector, in Basic one that shows an explanation. `whatIsFor` (./when.ts) says when and for which item; ./hands.ts
+ * what it is, in Basic too and on a text, a sticky note and a picture; a connector has a card of its own
+ * (`ConnectorCard`): in AI factory every connector, in Basic one that shows an explanation. `whatIsFor` (./when.ts) says when and for which item; ./hands.ts
  * what the hands did last, what follows when the drawing moves under a pointer at rest, and how the pointer goes
  * onto a card; ./place.ts where the card stands.
  *

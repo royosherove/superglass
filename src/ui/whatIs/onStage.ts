@@ -5,12 +5,14 @@ import type { ID } from '../../model/types'
 import { bridge, worldToScreen } from '../../scene/bridge'
 import { textBoxesOf } from '../../scene/factory/stageText'
 import { drawnRoutes } from '../../scene/handles/carried'
+import { cubeCornerOf } from '../../scene/stage/freeNow'
 import { useDoc } from '../../store/docStore'
 import { screenBounds, selectionWorldPoints } from '../inspector/anchor'
 import type { ScreenRect } from '../inspector/anchor'
 import type { Box } from '../kit/placement'
 import { boxOf } from '../kit/useFloating'
 import type { Around } from '../lineCard/placeOrder'
+import { FROM_EDGE } from './place'
 import { audienceSizes } from './sizes'
 
 /*
@@ -67,6 +69,28 @@ export function labelOnScreen(id: ID): Box | null {
  */
 export function aroundOnScreen(ends: readonly ID[]): Around {
   return { ends: ends.map(shapeOnScreen).filter((box) => box !== null) }
+}
+
+/** The cards of the page that stand in a corner of the stage and are no bar of it: the list of the layers hidden here, the cards at the top right (a newer release, an extension's offer) and the card of a new pack. */
+const CARDS_IN_CORNERS = '.layers-hidden, .xt-corner, .pack-card'
+
+/**
+ * What stands in the corners of `stage` beside its bars, for a card that stands in a corner (./corner.ts): the
+ * view cube, which the scene draws, and the cards of the page there. Boxes of the window, read as the card's
+ * place is asked for.
+ */
+export function inCornersOnScreen(stage: Box): Box[] {
+  const cube = cubeCornerOf(stage)
+  const cards = [...document.querySelectorAll(CARDS_IN_CORNERS)]
+    .map((card) => card.getBoundingClientRect())
+    .filter((box) => box.width > 0 && box.height > 0)
+    .map(({ left, top, width, height }) => ({ left, top, width, height }))
+  return [...(cube ? [{ left: stage.left + cube.x, top: stage.top + cube.y, width: cube.width, height: cube.height }] : []), ...cards]
+}
+
+/** How wide a card in a corner of `stage` may be, for its sheet to read (./whatIs.css): the stage less the card's distance from both edges. */
+export function widestInCorner(stage: Box | null): CSSProperties {
+  return stage ? ({ '--whatis-widest': `${stage.width - 2 * FROM_EDGE}px` } as CSSProperties) : {}
 }
 
 /** How much of the stage's height a card takes at the most: its words give way first (./whatIs.css). */

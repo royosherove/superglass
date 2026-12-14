@@ -2,10 +2,12 @@ import { createElement } from 'react'
 import { phasesOf } from '../../../model/phases'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
-import { registerBarPart } from '../../phases/barParts'
+import { registerBarPart, registerWindowSeat } from '../../phases/barParts'
 import { roadmapShowsIn } from '../../roadmap/show'
 import { registerFactoryView } from '../slots'
+import { BarInRoom } from './BarInRoom'
 import { Card } from './Card'
+import { Chip } from './Chip'
 import { Dock } from './Dock'
 import { Present } from './Present'
 import { keyboardOnTable } from './store'
@@ -38,6 +40,10 @@ function hint(): string | null {
 
 // "Present" stands in the phases' window after the roadmap's parts, through the window's slot.
 registerBarPart({ id: 'phases.present', order: 30, render: () => createElement(Present) })
+
+// Where a phase holds the stage in another view the window has the same seat: its word to the stage's room, with
+// no fit of each phase (a press on a phase there moves no camera), and the chip while a person has put it away.
+registerWindowSeat({ room: () => createElement(BarInRoom, { fitsEachPhase: false }), away: (phases) => createElement(Chip, { phases }) })
 
 registerFactoryView('phases', {
   Card,

@@ -11,7 +11,7 @@ import { drag, edgeCount, lastNodeIds, nodeCount, nodePosition, openApp, shapeOn
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
-/** The example in Build, where nothing of phases stands over the stage. */
+/** The example in Build, where it opens with all phases at once. */
 const IN_BUILD = 'sample=ticket-in-three-phases&mode=2d'
 /** The example in the view Phases, where the bar stands. */
 const EXAMPLE = `${IN_BUILD}&view=phases`
@@ -120,15 +120,16 @@ test('a drawing with no phases has no bar; Factory, Views, "Phases view" opens t
   expect(errors).toEqual([])
 })
 
-test('the list of commands makes phases too: typed in Build it ends in the view Phases, and back in Build nothing of them stands over the stage', async ({ page }) => {
+test('the list of commands makes phases too: typed in Build it ends in the view Phases, and back in Build the window stands with the same phase in hand', async ({ page }) => {
   await openApp(page, 'sample=ticket-to-pull-request&mode=2d')
   await typed(page, 'Add phases to this drawing')
   await expect(bar(page)).toBeVisible()
   expect(await stage(page)).toMatchObject({ phases: ['Today', 'Next'], inHand: 'Next', view: 'phases' })
 
   await tab(page, 'Build').click()
-  await expect(overStage(page)).toHaveCount(0)
-  expect(await stage(page)).toMatchObject({ view: 'build', inHand: 'Next', shown: null })
+  await expect(bar(page)).toBeVisible()
+  await expect(phase(page, 'Next')).toHaveAttribute('aria-checked', 'true')
+  expect(await stage(page)).toMatchObject({ view: 'build', inHand: 'Next' })
 })
 
 test('pressing Today, Pilot, Scale shows the drawing as of each; the keys move the phase while the bar has the keyboard', { tag: '@smoke' }, async ({ page }) => {
@@ -735,7 +736,7 @@ test('while the first card is up, “Show only” stands under the whole bar, th
   expect(showOnly.y).toBeGreaterThanOrEqual(phases.y + phases.height)
 })
 
-for (const name of ['Story', 'Simulate', 'Observe', 'Bottleneck', 'Movie']) {
+for (const name of ['Bottleneck', 'Movie']) {
   test(`in ${name} nothing of phases stands over the stage, every phase is drawn, and the status line says whole that the run is of all phases at once`, { tag: '@smoke' }, async ({ page }) => {
     await openApp(page, IN_BUILD)
     await tab(page, name).click()
@@ -747,10 +748,11 @@ for (const name of ['Story', 'Simulate', 'Observe', 'Bottleneck', 'Movie']) {
   })
 }
 
-test('Build on three phases shows nothing of phases over the stage and every shape of every phase, framed as the same drawing with its phases taken out', async ({ page }) => {
+test('Build on three phases opens with the window Phases over the stage and every shape of every phase under it, as wide as the same drawing with its phases taken out', async ({ page }) => {
   const errors = await openApp(page, IN_BUILD)
   await viewAtRest(page)
-  await expect(overStage(page)).toHaveCount(0)
+  await expect(bar(page)).toBeVisible()
+  const windowBox = (await bar(page).boundingBox())!
   expect(await stage(page)).toMatchObject({ view: 'build', shown: null, phases: ['Today', 'Pilot', 'Scale'] })
   const places = async (): Promise<Array<{ x: number; y: number }>> => {
     const at = []
@@ -758,8 +760,8 @@ test('Build on three phases shows nothing of phases over the stage and every sha
     return at
   }
   const withPhases = await places()
-  // The top shape's place is on the page, under no bar: the strip the bar took is the drawing's again.
-  expect(Math.min(...withPhases.map((at) => at.y))).toBeGreaterThan(0)
+  // The top shape's place is under the window: the drawing is framed in the room that the window leaves.
+  expect(Math.min(...withPhases.map((at) => at.y))).toBeGreaterThan(windowBox.y + windowBox.height)
   // The same drawing with no phases: every mark and the list itself out of the file, then the app's own fit.
   await page.evaluate(() => {
     const store = window.__app.useDoc.getState()
@@ -771,14 +773,12 @@ test('Build on three phases shows nothing of phases over the stage and every sha
   await page.evaluate(() => window.__app.runCommand('view.fit'))
   await viewAtRest(page)
   const without = await places()
-  for (const [at, place] of withPhases.entries()) {
-    expect(Math.abs(place.x - without[at].x), `x of shape ${at}`).toBeLessThanOrEqual(0.5)
-    expect(Math.abs(place.y - without[at].y), `y of shape ${at}`).toBeLessThanOrEqual(0.5)
-  }
+  // This drawing is wide: its width bounds the fit, so under the window it is as large as with no window, and stands lower by the window's room alone.
+  for (const [at, place] of withPhases.entries()) expect(Math.abs(place.x - without[at].x), `x of shape ${at}`).toBeLessThanOrEqual(0.5)
   expect(errors).toEqual([])
 })
 
-test('from Build the menu Factory, “Phases” leads to the roadmap’s sheet, whose row goes to the view, and on a drawing with no phases to its first phases', async ({ page }) => {
+test('from Build the menu Factory, “Phases” leads to the roadmap’s sheet, whose row shows that phase in Build, and on a drawing with no phases to its first phases in the view Phases', async ({ page }) => {
   await openApp(page, IN_BUILD)
   await page.locator('[data-menu="factory"]').click()
   await page.getByRole('menuitem', { name: 'Phases', exact: true }).click()
@@ -787,8 +787,8 @@ test('from Build the menu Factory, “Phases” leads to the roadmap’s sheet, 
   expect(await page.evaluate(() => window.__app.useUI.getState().dialog)).toBe('roadmap')
   await page.locator('[data-roadmap="row"][data-phase="p_scale"]').focus()
   await page.keyboard.press('Enter')
-  await expect(bar(page)).toBeVisible()
-  expect(await stage(page)).toMatchObject({ view: 'phases', inHand: 'Scale' })
+  await expect(phase(page, 'Scale')).toHaveAttribute('aria-checked', 'true')
+  expect(await stage(page)).toMatchObject({ view: 'build', inHand: 'Scale' })
 
   await openApp(page, 'sample=ticket-to-pull-request&mode=2d')
   await page.locator('[data-menu="factory"]').click()
@@ -813,7 +813,6 @@ test('in Build a shape’s and a connector’s phase is set in its options, and 
   await expect(page.locator('.side .ph-mark-gone-from')).toContainText('it stays')
   await setInOptions(page, 'gone-from', 'Scale')
   expect(await page.evaluate(() => (window.__app.useDoc.getState().doc.edges.e_build_reviewer_agent as unknown as { until?: string }).until)).toBe('p_scale')
-  await expect(overStage(page)).toHaveCount(0)
 
   await tab(page, 'Phases').click()
   await phase(page, 'Today').click()
@@ -823,12 +822,8 @@ test('in Build a shape’s and a connector’s phase is set in its options, and 
   expect(await page.evaluate(() => (window.__app.useUI.getState() as unknown as { shownNodeIds: string[] }).shownNodeIds)).toContain('n_ticket')
 })
 
-test('a shape drawn in Build is there from the first phase: its row and the status line say so, and the view shows it as of Today; drawn in the view with Pilot in hand it is not in Today', async ({ page }) => {
+test('a shape drawn in Build with all phases at once is there from the first phase: its row and the status line say so, and the view shows it as of Today; drawn in the view with Pilot in hand it is not in Today', async ({ page }) => {
   await openApp(page, IN_BUILD)
-  // Pilot is in hand in the view; Build draws from the first all the same.
-  await tab(page, 'Phases').click()
-  await phase(page, 'Pilot').click()
-  await tab(page, 'Build').click()
   await viewAtRest(page)
   const shapes = await nodeCount(page)
   const review = await shapeOnPage(page, 'n_review')
@@ -879,7 +874,7 @@ async function addRoundOfPilot(page: Page): Promise<void> {
   })
 }
 
-test('in Build the check reads the whole drawing, whatever phase the view has in hand: what comes in with Pilot is to fix there', async ({ page }) => {
+test('in Build the check reads the drawing as of the phase in hand: what comes in with Pilot is to fix with all phases at once, and not as of Today', async ({ page }) => {
   await openApp(page, IN_BUILD)
   const check = page.locator('.bc-check .bc-note')
   await expect(check).toHaveText('Nothing to fix, 1 idea')
@@ -887,9 +882,10 @@ test('in Build the check reads the whole drawing, whatever phase the view has in
   await expect(check).toHaveText('1 to fix, 1 idea')
   await expect(page.getByTestId('run-chip')).toContainText('1 worth fixing')
 
-  await tab(page, 'Phases').click()
   await phase(page, 'Today').click()
-  await tab(page, 'Build').click()
+  await expect(check).toHaveText('Nothing to fix, 1 idea')
+  await expect(page.getByTestId('run-chip')).not.toContainText('worth fixing')
+  await page.getByTestId('phase-all').click()
   await expect(check).toHaveText('1 to fix, 1 idea')
   await expect(page.getByTestId('run-chip')).toContainText('1 worth fixing')
 })

@@ -470,7 +470,7 @@ export function isEnabled(cmd: Command): boolean {
   }
 }
 
-/** The chord whose press is running a command now; null while a command runs any other way (a menu, a button, the list, an Escape kept until a swap ended). */
+/** The chord whose press is running a command now, an Escape kept until a swap ended among them; null while a command runs any other way (a menu, a button, the list). */
 let chordInHand: string | null = null
 
 /**
@@ -813,7 +813,7 @@ export function installHotkeys(target: Window = window): () => void {
       if (inInput && !cmd.allowInInputs) continue
       if (dialogOpen && !cmd.allowInDialogs) continue
       if (!runsByKey(cmd)) continue
-      runCommand(cmd.id)
+      runByChord(cmd.id, 'Escape')
       return
     }
   }

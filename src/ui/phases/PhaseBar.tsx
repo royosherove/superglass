@@ -1,6 +1,6 @@
 import { Ellipsis } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { MouseEvent, RefObject } from 'react'
+import type { MouseEvent, ReactNode, RefObject } from 'react'
 import { ALL_PHASES_AT_ONCE } from '../../api/roadmapText'
 import { keyHint } from '../../commands/context'
 import { getCommand, runCommand } from '../../commands/registry'
@@ -14,9 +14,9 @@ import { useTextSize } from '../settings/textSizeChoices'
 import type { MenuItem } from '../kit'
 import { comeInWith, keepFresh, nameIt, removePhase, showPhase, takeBackFresh } from './actions'
 import { namesRow, plannedFromTheFirst, windowWidth } from './barMath'
-import { barParts, onBarPartsChanged } from './barParts'
+import { barParts, onBarPartsChanged, windowSeat } from './barParts'
 import { useFactDrawn } from './factDrawn'
-import { phaseHoldsIn } from './hold'
+import { inViewOfPhases, phaseHoldsIn } from './hold'
 import { COMES_IN_ID, GONE_FROM_ID, pressedByKey, useKeyboardAsked } from './keyboardAsked'
 import { ComesInField, GoneFromField } from './marks'
 import { Picker } from './Picker'
@@ -29,10 +29,10 @@ import * as words from './words'
 import './phases.css'
 
 /**
- * THE PHASES' WINDOW, at the top of the stage in the view "Phases": everything of phases a person sees over the
+ * THE PHASES' WINDOW, at the top of the stage where a phase holds it: everything of phases a person sees over the
  * drawing, found with no key, in ONE window (the kit's `FloatWindow`).
  *
- * Where a phase holds the stage (./hold.ts: AI factory's view Phases), on a drawing that has phases. ITS HEAD: its
+ * Where a phase holds the stage (./hold.ts), on a drawing that has phases. ITS HEAD: its
  * name, the phase in hand by name with its place and its one number (`PhaseNamed` of ./Plate.tsx, at the app's
  * own sizes: ./phases.css), and the x at its right, which puts the window away (./windowKept.ts: the view's chip
  * "Show phases" stays and brings it back; Escape never puts it away). ITS BODY: the phases by name between their
@@ -49,8 +49,9 @@ import './phases.css'
  * apply, the story's line and the first card. In every other view the stage shows every phase and NOTHING of phases stands
  * over it. What a run on the stage is of is said in the status line in every view, this one too (./statusVoice.ts):
  * the window is as tall with a run as without. A drawing with no phases, Basic, the
- * hidden interface: nothing is drawn, but while presenting from where a phase holds: there the phase on the
- * stage is named on a plate (./Plate.tsx).
+ * hidden interface: nothing is drawn, but while presenting from the view "Phases": there the phase on the
+ * stage is named on a plate (./Plate.tsx). OUTSIDE THAT VIEW the window's seat is drawn here too (`Seat`): the
+ * view "Phases" stands the same two things in its own card.
  *
  * A PERSON MOVES IT BY ITS HEAD (the kit's part: a pointer, a finger, or the arrow keys on its grip): it stays
  * inside the stage's free part (./windowFrame.ts), and its place is kept in this browser (./windowKept.ts). Moved,
@@ -66,13 +67,15 @@ import './phases.css'
 export function PhaseBar({ hidden = false }: { hidden?: boolean }) {
   const inFactory = useUI((s) => s.appMode === 'factory')
   const holds = useUI(phaseHoldsIn)
+  const walked = useUI(inViewOfPhases)
   const showUI = useUI((s) => s.showUI)
   const presenting = useUI((s) => s.presenting)
   const away = usePhasesWindow((s) => s.away)
   const phases = useDoc((s) => s.doc.phases)
   const renaming = usePhaseBar((s) => phases?.find((phase) => phase.id === s.renaming))
   const fresh = usePhaseBar((s) => s.fresh?.phase)
-  const drawn = inFactory && !hidden && holds && phases !== undefined && phases.length > 0
+  const has = phases !== undefined && phases.length > 0
+  const drawn = inFactory && !hidden && holds && has
   const bar = drawn && showUI && !away
   // The phase that "+" made closes the step of its press where its name's field is left (`NameField`). Where that
   // field is not drawn at all (the window put away or hidden, another view, another phase's name asked for, the
@@ -91,8 +94,43 @@ export function PhaseBar({ hidden = false }: { hidden?: boolean }) {
     document.addEventListener('visibilitychange', pageLeft)
     return () => document.removeEventListener('visibilitychange', pageLeft)
   }, [fieldOfFresh, fresh])
-  if (bar) return <Bar phases={phases} renaming={renaming} />
-  return drawn && !showUI && presenting ? <Plate phases={phases} /> : null
+  return (
+    <>
+      {bar && <Bar phases={phases} renaming={renaming} />}
+      {holds && has && !walked && <Seat phases={phases} chip={drawn && showUI && away} />}
+      {drawn && walked && !showUI && presenting && <Plate phases={phases} />}
+    </>
+  )
+}
+
+/* ------------------------------------------------------- the window's seat */
+
+/**
+ * WHAT STANDS WITH THE WINDOW OUTSIDE THE VIEW "PHASES", from the slot (./barParts.ts): the window's word to the
+ * stage's room, through a capture too, and the chip that brings a window back that a person put away.
+ */
+function Seat({ phases, chip }: { phases: readonly Phase[]; chip: boolean }) {
+  const seat = useSyncExternalStore(onBarPartsChanged, windowSeat, windowSeat)
+  if (!seat) return null
+  return (
+    <>
+      {chip && <Away>{seat.away(phases)}</Away>}
+      {seat.room()}
+    </>
+  )
+}
+
+/** The chip in the window's own seat, the band at the stage's top: it tells the stage its height as the window does, so what stands under the band starts where the chip ends. */
+function Away({ children }: { children: ReactNode }) {
+  const chip = useRef<HTMLDivElement>(null)
+  useHeightTold(chip, true)
+  return (
+    <div className="ph-band">
+      <div ref={chip} className="ph-away" data-stage-bar="">
+        {children}
+      </div>
+    </div>
+  )
 }
 
 /* ------------------------------------------------------- where a phase holds */

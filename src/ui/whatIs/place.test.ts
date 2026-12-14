@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Box } from '../kit/placement'
 import { around, AT_POINTER, AT_SHAPE, cardPlace, givenWay, hangingAt, openSpot, standsStill, steadyPlace } from './place'
 import type { CardSpot, Nearness, Seen } from './place'
@@ -479,6 +479,31 @@ describe('the place one card keeps for as long as it shows', () => {
 
   it('a walk’s card has no place for a shape the camera does not see', () => {
     expect(steadyPlace(NEAR)(null, CARD, seen({}))).toBeNull()
+  })
+
+  it('handed no place to ask first, as a card beside its shape hands none, answers what it always answered: for the pointer’s card, the card that keys brought and a connector’s card', () => {
+    expect(steadyPlace(NEAR)(pointer(450, 300), CARD, seen({ shape: SHAPE }))).toEqual({ left: 462, top: 312 })
+    expect(steadyPlace(NEAR)(null, CARD, seen({ shape: TICKET, dots: DOTS }))).toEqual({ left: 291, top: 499 })
+    expect(steadyPlace(NEAR)(pointer(450, 300), CARD, seen({}), undefined, 29)).toEqual({ left: 479, top: 329 })
+  })
+
+  it('stands where the place it is handed to ask first says, and where that has none, where it always stood', () => {
+    const inCorner = steadyPlace(NEAR, () => ({ left: 108, top: 58 }))
+    const noCorner = steadyPlace(NEAR, () => null)
+
+    expect(inCorner(pointer(450, 300), CARD, seen({ shape: SHAPE }))).toEqual({ left: 108, top: 58 })
+    expect(noCorner(pointer(450, 300), CARD, seen({ shape: SHAPE }))).toEqual({ left: 462, top: 312 })
+  })
+
+  it('asks the place it is handed only when a place is chosen: as the card comes, and again when the card has another size', () => {
+    const first = vi.fn(() => ({ left: 108, top: 58 }))
+    const placeOf = steadyPlace(NEAR, first)
+    placeOf(pointer(450, 300), CARD, seen({ shape: SHAPE }))
+    placeOf(pointer(450, 300), CARD, seen({ shape: SHAPE }))
+    expect(first).toHaveBeenCalledTimes(1)
+
+    placeOf(pointer(450, 300), { ...CARD, height: 90 }, seen({ shape: SHAPE }))
+    expect(first).toHaveBeenCalledTimes(2)
   })
 
   describe('beside a shape whose small 3D model stands', () => {

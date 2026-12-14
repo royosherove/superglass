@@ -63,7 +63,7 @@ export function Card() {
   return (
     <>
       {away && <Chip phases={phases} />}
-      <BarInRoom />
+      <BarInRoom fitsEachPhase />
     </>
   )
 }

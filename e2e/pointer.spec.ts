@@ -549,11 +549,13 @@ test.describe('Settings: which gesture pans, rotates and selects with a box', ()
   }
 
   test('Ctrl+, opens it; the box takes the plain left drag and one line names what moved; the stage, the sheet and the bar follow; kept after a reload; "Reset to defaults" brings the three back', async ({ page }) => {
-    // `openApp` keeps the start and end flags and the marker off the stage, which is not their default, and this case
-    // holds what the foot shows with every part at its defaults: it keeps each of those parts' own default first.
+    // `openApp` keeps the start and end flags and the marker off the stage and a shape's card beside its shape, which
+    // are not their defaults, and this case holds what the foot shows with every part at its defaults: it keeps each
+    // of those parts' own default first.
     await page.addInitScript(() => {
       window.localStorage.setItem('superglass.startEnd', '{"shown":"always"}')
       window.localStorage.setItem('superglass.marker', '{"shown":"always"}')
+      window.localStorage.setItem('superglass.cardAppears', '{"appears":"corner"}')
     })
     const home = await openReference(page)
     await page.keyboard.press('ControlOrMeta+,')

@@ -143,7 +143,7 @@ test('in 3D the camera’s row stands on the zoom’s buttons: a window let go a
   await expect.poll(() => standsAt(page), 'back in the flat view').toEqual(CORNERS[0].at)
 })
 
-test('a moved window stands where it was let go: after a reload, after its x and “Show phases”, after Build and back; in a browser window 400 px narrower it is brought inside and the key is as it was', async ({ page }) => {
+test('a moved window stands where it was let go: after a reload, after its x and “Show phases”, after Bottleneck and back; in a browser window 400 px narrower it is brought inside and the key is as it was', async ({ page }) => {
   await open(page)
   const place = CORNERS[0].at
   await dragBy(page, 2000, 2000)
@@ -154,10 +154,11 @@ test('a moved window stands where it was let go: after a reload, after its x and
   await win(page).getByRole('button', { name: 'Hide the phases’ window' }).click()
   await page.getByTestId('phases-chip').getByRole('button', { name: 'Show the phases’ window' }).click()
   await expect.poll(() => standsAt(page), 'after the x and “Show phases”').toEqual(place)
-  await page.locator('.factory-tabs [role="tab"]', { hasText: /^Build$/ }).click()
+  // Bottleneck draws every phase and has no window of phases; Build has the window since phases show there.
+  await page.locator('.factory-tabs [role="tab"]', { hasText: /^Bottleneck$/ }).click()
   await expect(win(page)).toHaveCount(0)
   await page.locator('.factory-tabs [role="tab"]', { hasText: /^Phases$/ }).click()
-  await expect.poll(() => standsAt(page), 'after Build and back').toEqual(place)
+  await expect.poll(() => standsAt(page), 'after Bottleneck and back').toEqual(place)
 
   await page.setViewportSize({ width: 880, height: 720 })
   const fromTheRight = async () => {

@@ -1906,12 +1906,12 @@ const THE_FIELDS_OF_A_SHAPES_PHASES: FirstRows[] = [
  * the window and can run on a drawing with phases while it is NOT in sight (from another view it goes to the view first); `phase.windowHide` hides it and can run
  * while it is. Each has its own verbs among its keywords ("show", "open"; "hide", "close") and they share the nouns alone. The one that cannot run stands behind
  * everything (their family in ./stepsAside.ts); the pairs ask which can run.
- *   THE WINDOW AWAY (PHW_AWAY), and in another view on a drawing with phases (PH0):
+ *   THE WINDOW AWAY (PHW_AWAY):
  *     “show phases”, “open phases”, “phases window”, “show phases window”   lead with the command that shows it.
  *     “hide phases”          leads with the row that led before the two came and can run; the command that hides, greyed, stands behind it. No word of hiding
  *                            finds the command that shows.
  *     “hide phases window”   finds the command that hides alone: greyed, it says the window is not in sight, and Enter does nothing.
- *   THE WINDOW IN SIGHT (PHW_IN):
+ *   THE WINDOW IN SIGHT (PHW_IN, and in Build on a drawing with phases: PH0):
  *     “show phases”          leads with the row that shows every phase together, as before the window came; “open phases” with the row that goes to the view.
  *     “show pha”             on the way to it: the row that led before. No word of showing finds the command that hides (its keywords and its second line say none).
  *     “show phases window”   the row that led before the window came (the one that puts the keyboard on the window); the command that shows, greyed, after it
@@ -1949,10 +1949,10 @@ const THE_PHASES_WINDOW: FirstRows[] = [
   { typed: 'window', state: 'PHW_IN', first: ['view.windowBack', 'phase.windowHide'], rule: NO_OTHER_PHRASE_LOSES_ITS_ROW },
   { typed: 'back as before', state: 'PHW_AWAY', first: ['factory.waits.previous', 'phase.window'], greyed: ['factory.waits.previous'], rule: NO_OTHER_PHRASE_LOSES_ITS_ROW },
   { typed: 'window', state: 'B0', first: ['view.windowBack', 'focus.next'], listed: ['phase.window', 'phase.windowHide'], rule: WITHOUT_PHASES_NEITHER_LEADS },
-  { typed: 'show phases', state: 'PH0', first: ['phase.window', 'phase.everything'], rule: THE_COMMAND_THAT_CAN_RUN_LEADS },
+  { typed: 'show phases', state: 'PH0', first: ['phase.everything', 'phase.start'], listed: ['phase.window'], rule: NO_OTHER_PHRASE_LOSES_ITS_ROW },
   { typed: 'show phases', state: 'B0', first: ['phase.everything', 'phase.start'], greyed: ['phase.everything'], listed: ['phase.window'], rule: WITHOUT_PHASES_NEITHER_LEADS },
   { typed: 'show phases', state: 'SIM', first: ['phase.everything', 'phase.start'], greyed: ['phase.everything'], listed: ['phase.window'], rule: WITHOUT_PHASES_NEITHER_LEADS },
-  { typed: 'open phases', state: 'PH0', first: ['phase.window', 'factory.view.phases'], rule: THE_COMMAND_THAT_CAN_RUN_LEADS },
+  { typed: 'open phases', state: 'PH0', first: ['factory.view.phases', 'phase.start'], rule: NO_OTHER_PHRASE_LOSES_ITS_ROW },
   { typed: 'open phases', state: 'B0', first: ['factory.view.phases'], listed: ['phase.window'], rule: WITHOUT_PHASES_NEITHER_LEADS },
   { typed: 'phases window', state: 'B0', first: ['phase.start'], listed: ['phase.window', 'phase.windowHide'], rule: WITHOUT_PHASES_NEITHER_LEADS },
   { typed: 'show phases window', state: 'B0', first: ['phase.start', 'phase.window'], greyed: ['phase.window'], whole: true, rule: WITHOUT_PHASES_NEITHER_LEADS },

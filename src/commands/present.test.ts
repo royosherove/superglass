@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRun } from '../factory'
 import type { CameraPose } from '../model/types'
+import { whenDiagramSteady } from '../scene/diagramTransition'
 import { useDoc } from '../store/docStore'
 import { FACTORY_VIEWS, useUI } from '../store/uiStore'
 import { presentingKeys } from '../ui/modes/words'
@@ -314,5 +315,105 @@ describe('ending it: each way out ends it once', () => {
     expect(ui().showUI).toBe(false)
     press('Escape')
     expect(ui()).toMatchObject({ presenting: false, showUI: true })
+  })
+})
+
+describe('Esc inside the diagram of a shape', () => {
+  /** The diagram on the stage, by its id; null on the top diagram. */
+  const open = () => useDoc.getState().doc.openDiagramId ?? null
+  /** Into a new diagram inside a shape of the diagram on the stage, as a press on the shape's mark goes into one. */
+  const goInside = (shape: string, name: string) => {
+    useDoc.getState().createSubDiagram(shape, name)
+    useDoc.getState().enterDiagram(shape)
+    return open()
+  }
+  /** Two diagrams deep: inside "b", and there inside a box of that diagram. The id of the diagram in between. */
+  const twoDeep = () => {
+    const outer = goInside('b', 'Inside Route')
+    const box = useDoc.getState().addNode({ kind: 'box', layerId: useDoc.getState().doc.layers[0].id, label: 'Ledger', x: 0, z: 0 })
+    expect(goInside(box!, 'Inside Ledger')).not.toBe(outer)
+    return outer
+  }
+  /** One press of Esc, and where presenting stands once the way out, where there was one, has ended. */
+  const afterEsc = async () => {
+    press('Escape')
+    await whenDiagramSteady()
+    return { presenting: ui().presenting, open: open() }
+  }
+
+  it('goes back out to the diagram around it, one level a press, and presenting goes on; on the top diagram Esc ends presenting', async () => {
+    startPresenting()
+    await answered()
+    const outer = twoDeep()
+    expect(await afterEsc()).toEqual({ presenting: true, open: outer })
+    expect(await afterEsc()).toEqual({ presenting: true, open: null })
+    // Presenting went on untouched: the stage alone, on the whole screen.
+    expect(ui().showUI).toBe(false)
+    expect(document.fullscreenElement).toBe(document.documentElement)
+    expect(ended).toBe(0)
+    expect(await afterEsc()).toEqual({ presenting: false, open: null })
+    expect(ui().showUI).toBe(true)
+  })
+
+  it('says in the keys’ sentence what Esc does there, where presenting starts inside the diagram of a shape', () => {
+    goInside('b', 'Inside Route')
+    startPresenting()
+    expect(toasts()).toEqual([presentingKeys('step', true)])
+    expect(toasts()[0]).toMatch(/ Esc leaves this diagram, then ends\.$/)
+  })
+
+  it('leaves the key to what has it before any command, as before: a dialog that is open closes by its own Esc, and the stage stays where it is', async () => {
+    startPresenting()
+    goInside('b', 'Inside Route')
+    ui().openDialog('palette')
+    expect(press('Escape').defaultPrevented).toBe(false)
+    await whenDiagramSteady()
+    expect({ presenting: ui().presenting, inside: open() !== null }).toEqual({ presenting: true, inside: true })
+  })
+
+  it('ends presenting wherever the stage is when it is ended by anything but the key: the line’s "End presenting", the list of commands, a script', async () => {
+    startPresenting()
+    const inside = goInside('b', 'Inside Route')
+    expect(runCommand('factory.present.end')).toBe(true)
+    await whenDiagramSteady()
+    expect({ presenting: ui().presenting, open: open() }).toEqual({ presenting: false, open: inside })
+  })
+
+  it('goes out with an Esc that was pressed while one diagram was swapped for another, when the swap is over: Esc straight after a press on a mark comes back out', async () => {
+    startPresenting()
+    goInside('b', 'Inside Route')
+    useUI.setState({ diagramTransition: 'entering' })
+    press('Escape')
+    expect({ presenting: ui().presenting, inside: open() !== null }).toEqual({ presenting: true, inside: true })
+    useUI.setState({ diagramTransition: null })
+    await answered()
+    await whenDiagramSteady()
+    expect({ presenting: ui().presenting, open: open() }).toEqual({ presenting: true, open: null })
+  })
+})
+
+describe('Esc on the whole screen', () => {
+  /** A browser that can keep keys for the page (Chromium's lock on keys), for as long as one test lasts. */
+  const lock = { lock: vi.fn(async (_keys: readonly string[]) => {}), unlock: vi.fn() }
+  const browserHasLock = (has: boolean) => Object.defineProperty(navigator, 'keyboard', { configurable: true, value: has ? lock : undefined })
+  beforeEach(() => browserHasLock(true))
+  afterEach(() => browserHasLock(false))
+
+  it('is kept for the page once the browser has given the whole screen, where the browser can: there a browser takes Esc for itself, leaves the whole screen, and the page never hears the key', async () => {
+    startPresenting()
+    await answered()
+    expect(lock.lock.mock.calls).toEqual([[['Escape']]])
+    expect(lock.unlock).not.toHaveBeenCalled()
+    // The key is the browser's again when presenting gives the whole screen back.
+    press('Escape')
+    expect(ui().presenting).toBe(false)
+    expect(lock.unlock).toHaveBeenCalledTimes(1)
+  })
+
+  it('is asked for nothing where the browser refuses the whole screen: in the window the key reaches the page as it is', async () => {
+    screen.given = false
+    startPresenting()
+    await answered()
+    expect(lock.lock).not.toHaveBeenCalled()
   })
 })

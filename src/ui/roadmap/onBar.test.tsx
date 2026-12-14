@@ -181,11 +181,13 @@ describe('the command “Show the roadmap”', () => {
     expect(useUI.getState().dialog).toBe('roadmap')
   })
 
-  it('shows a phase where the person is in the view Phases, and goes to it from a view that shows every phase, Build too', () => {
-    useUI.setState({ factoryView: 'phases' })
-    showPhaseOnStage(PILOT)
-    expect(useUI.getState()).toMatchObject({ factoryView: 'phases', phaseAt: PILOT, dialog: null })
-    for (const view of ['build', 'simulate'] as const) {
+  it('shows a phase where the person is, in the view Phases and in Build, and goes to the view Phases from a view that shows every phase', () => {
+    for (const view of ['phases', 'build'] as const) {
+      useUI.setState({ factoryView: view })
+      showPhaseOnStage(PILOT)
+      expect(useUI.getState(), view).toMatchObject({ factoryView: view, phaseAt: PILOT, dialog: null })
+    }
+    for (const view of ['bottleneck', 'movie'] as const) {
       useUI.setState({ factoryView: view })
       showPhaseOnStage(SCALE)
       expect(useUI.getState(), view).toMatchObject({ factoryView: 'phases', phaseAt: SCALE })

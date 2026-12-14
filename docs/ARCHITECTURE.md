@@ -1198,7 +1198,8 @@ the rest, Esc folds it back into the shape, and several shapes can share one dia
 - The small 3D model of the diagram inside: `src/scene/miniature`. In the 3D view a pointer at rest on a shape
   that holds a diagram raises a model of that diagram next to the shape; a click on it opens the diagram.
   `modelKeeps` (`state.ts`) says what the standing model keeps of the canvas: its box, its box grown under the
-  pointer and the way from the shape to it. The card beside the pointer lies on none of them (§4.29).
+  pointer and the way from the shape to it. The pointer's card lies on none of them, in its corner of the stage
+  or beside the pointer (§4.29).
   `make.ts` makes it with the 3D export's `buildModel`; that code is loaded at the first shape that may get
   a model, never with the page. `answers` (`when.ts`) is the one rule for when a model may be there: the 3D
   view, the Select tool, a mouse or a pen, a diagram that can be opened and is not empty; not while someone
@@ -3592,9 +3593,13 @@ that a decision names.
   next frame. The handles ask it when one appears under a resting pointer, when a press on one ends and when the
   drawing changes under them, and the card asks it through `lookAgainUnderPointer` of `hands.ts`. **The rule a
   maintainer keeps: ask the scene, and write no second guess of what lies under the pointer.**
-- **Where it stands** (`place.ts`): beside the pointer, or under the shape a walk arrived at; turned to
-  another side where the stage ends, and off what the shape it explains shows of its own (its readable name,
-  its line of numbers, its connection dots). The maths is the kit's `place`; the choice is kept while the hand
+- **Where it stands**: as the app opens, in the corner of the stage nearest to its shape or connector
+  (`corner.ts`: `cornerPlace` alone chooses the corner; the card stands against the bars, the view cube and the
+  cards of that corner, never on its item, and takes the next nearest corner where one has no room). Where no
+  corner has room, and for a person who chose "Beside the shape" in Settings
+  (`src/ui/settings/cardAppearsChoices.ts`), it stands by `place.ts`: beside the pointer, or under the shape a
+  walk arrived at; turned to another side where the stage ends, and off what the shape it explains shows of its
+  own (its readable name, its line of numbers, its connection dots). The maths is the kit's `place`; the choice is kept while the hand
   is still. In the 3D view the pointer's card never lies on the small 3D model next to a shape, on the model
   grown under the pointer or between the shape and its model (`modelKeeps` of `src/scene/miniature/state.ts`):
   it takes the first of its places that is clear of them, and where none is, no card shows until the model
@@ -3781,7 +3786,11 @@ with no height, so the fit stays the room's sum; under the floor of `roomFloor.t
 phases at once by `fitPercentOfDrawing` of `src/scene/stage/Rig.ts`, the same thing says `room: 'none'`: the
 view still frames the drawing itself and the fit is the free part); `Present.tsx` mounts “Present” in the
 window through the window's slot; `Dock.tsx` mounts `RoadmapTable` and `PhaseLists` of `src/ui/roadmap`, which
-the sheet mounts too). In which view a phase holds the stage is asked of `phaseHoldsIn` (`src/ui/phases/hold.ts`),
+the sheet mounts too). In which views a phase holds the stage (Build, Story, Simulate, Observe and Phases) is asked
+of `phaseHoldsIn` (`src/ui/phases/hold.ts`), and whether the open view is Phases itself (presenting that walks the
+phases, an example that opens on its first phase, a drawing's first phases) of `inViewOfPhases` beside it; outside
+that view the window's word to the stage's room and its chip are mounted through `registerWindowSeat`
+(`src/ui/phases/barParts.ts`);
 where “show this phase” goes of `toWhereAPhaseHolds` (`src/ui/phases/actions.ts`), and what “Show the roadmap”
 brings up of `roadmapShowsIn` (`src/ui/roadmap/show.ts`).
 
@@ -4167,8 +4176,9 @@ working week) · `scenario.duplicate` · `scenario.rename` · `scenario.delete`
 The commands that are heard first while presenting (the keys of a clicker, and Escape to end it) are a block
 of their own at the head of `commandDefs()` (`src/commands/defs/index.ts`), before the tools, so that they are heard
 first (Rules, below). They are hidden, and they are
-`presentCommands()` of `src/commands/present.ts`: `factory.present.end` Escape ("Stop presenting": it ends
-presenting before Escape does anything else) · `run.stepForward.present` → ↓ Enter PageDown ·
+`presentCommands()` of `src/commands/present.ts`: `factory.present.end` Escape ("Stop presenting": before Escape
+does anything else, the key goes back out of the diagram inside a shape, one level a press, and ends presenting on
+the top diagram; run any other way it ends presenting) · `run.stepForward.present` → ↓ Enter PageDown ·
 `run.stepBack.present` ← ↑ Backspace PageUp · `run.restart.present` Home (these three run only while presenting,
 whatever is selected, once for each press).
 
