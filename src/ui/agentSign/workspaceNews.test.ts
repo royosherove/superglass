@@ -60,11 +60,12 @@ describe('a tab on a drawing of its own', () => {
     expect(diagrams()).toEqual([])
   })
 
-  it('hears nothing but who is at work: a change of the workspace and a strange news change nothing and throw nothing', () => {
+  it('hears who is at work and of a diagram that an agent made, and nothing else: a change of the workspace and a strange news change nothing and throw nothing', () => {
     hearWorkspace(open)
     stream.says('agents', news(AT_WORK))
     stream.says('change', '{"id":"shop","kind":"saved"}')
     stream.says('extensions', '{"packs":[]}')
+    stream.says('made', '<b>not a news</b>')
     stream.says('agents', '<b>not a list</b>')
     stream.says('agents', news({ ...AT_WORK, chat: '../x' }))
     expect(diagrams()).toEqual(['shop'])

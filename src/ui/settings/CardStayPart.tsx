@@ -24,7 +24,7 @@ const OFFERED = CARD_STAYS.map(({ value, label }) => ({ value, label: value === 
  * from the card for a time that a person can set): how long the card stays
  * once the pointer is on neither the shape nor the card, and where the card appears: in the corner of the diagram
  * nearest to the shape, or beside the shape. A choice holds at once. The list marks the usual time
- * and the dialog's own reset brings both rows back: the part has no button of its own.
+ * and the dialog's own reset brings both rows back, open or closed: the part has no button of its own.
  */
 function CardStayPart() {
   const stay = useCardStay()
@@ -45,6 +45,8 @@ function CardStayPart() {
 export const CARD_STAY_PART: SettingsPart = {
   id: 'cardStay',
   title: CARD_STAY_TITLE,
+  // Set once and then left: the two rows stand behind the heading, and the tab shows whole without them.
+  folds: true,
   Body: CardStayPart,
   atDefaults: () => cardStay() === USUAL_STAY && cardAppears() === USUAL_APPEARS,
   reset: () => {

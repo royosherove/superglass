@@ -2,14 +2,13 @@ import { LINK_SAYS, placeOfLink } from '../../model/linkedDiagram'
 import type { LinkPlace } from '../../model/linkedDiagram'
 import type { NodeItem } from '../../model/types'
 import { openDiagramOfWorkspace } from '../../remote/openDiagram'
-import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { readWorkspaceNames } from '../linkedDiagram/workspaceNames'
 import { noNewTab } from './commands'
+import { tabOfWorkspace } from './made'
 import { inNewTab } from './openTabs'
 import { useDocTabs } from './store'
 import { bringToFront, handIsBusy } from './swap'
-import { linkedAs } from './taken'
 
 /**
  * Following the link of a Diagram shape (src/model/linkedDiagram.ts): the diagram of the workspace it names
@@ -24,13 +23,6 @@ import { linkedAs } from './taken'
  * the shape and nowhere else (src/ui/linked/goInside.ts). Whoever comes this way with one is a program or the
  * app itself, and for them nothing is opened, asked or said.
  */
-
-/** The key of the tab that shows the workspace's diagram `id`, where one does. */
-function tabOfWorkspace(id: string): string | undefined {
-  const { strip, kept } = useDocTabs.getState()
-  if (linkedAs(useDoc.getState()) === id) return strip.front
-  return strip.tabs.find((tab) => kept[tab.key]?.workspace === id)?.key
-}
 
 /** The workspace's id of the diagram a path leads to, or the one sentence that says why it opens nothing. */
 async function leadsTo(place: Exclude<LinkPlace, { kind: 'address' }> | undefined): Promise<{ id: string } | { says: string }> {

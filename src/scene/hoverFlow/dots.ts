@@ -4,14 +4,15 @@ import type { ArchDocument, Color, ID, NodeItem } from '../../model/types'
 import { edgeLook, leastLinePx, ownWidth } from '../edges/look'
 import { routeTable, sampleRoute } from '../flow/routeTable'
 import type { RouteTable } from '../flow/routeTable'
-import { DOT_PER_LINE, DOT_PX, MOST_A_LINE, ROOM, SPACE_PX } from './figures'
+import { DOT_PER_LINE, DOT_PX, HEAD_PER_DOT, MOST_A_LINE, ROOM, SPACE_PX } from './figures'
 
 /*
  * The dots that show on the drawing which way a shape's connectors carry, as numbers: which connectors get a
  * row of dots, how far apart its dots stand for a camera, and where each stands at a moment of the beat. No
  * WebGL and no React: everything is handed in. Which connectors carry is the rule's (src/hoverFlow/rule.ts); a
  * route begins at the shape its connector leaves, so a row that runs from the start of its route to the end
- * moves toward the shape on what comes in and away from it on what goes out.
+ * moves toward the shape on what comes in and away from it on what goes out. Where less motion is asked a line
+ * gets one still arrowhead at its middle instead: its place and the direction of the line there.
  */
 
 /** One connector that carries, with the row of its dots. The list makes it; `spaceDots` writes its last four fields. */
@@ -106,6 +107,38 @@ export function placeDots(lines: readonly FlowLine[], phase: number, out: Float3
       sampleRoute(along, reached / along.length, out, at + 12)
       standing++
     }
+  }
+  return standing
+}
+
+/**
+ * Writes one still arrowhead for every line that has slots into `out`, sixteen numbers in the first slot of the
+ * line: how long it is in pixels, then what it points along (the direction of its line at its place, of length
+ * 1), and its place in the last column. It stands at the middle of the table that the dots of the line are
+ * placed by and points along the stretch of that table it stands on, from the shape the connector leaves to the
+ * shape it arrives at. The other slots of the line have no size. Answers how many arrowheads stand. Makes nothing.
+ */
+export function placeHeads(lines: readonly FlowLine[], out: Float32Array): number {
+  let standing = 0
+  for (const line of lines) {
+    const along = line.along
+    if (along === null || line.slots === 0) continue
+    for (let k = 1; k < line.slots; k++) out[(line.first + k) * 16] = 0
+    const at = line.first * 16
+    out[at] = HEAD_PER_DOT * line.px
+    out[at + 15] = 1
+    sampleRoute(along, 0.5, out, at + 12)
+    // The stretch that the middle is read from.
+    const from = Math.min(along.segments - 1, Math.floor(along.segments / 2)) * 3
+    const points = along.points
+    const x = points[from + 3] - points[from]
+    const y = points[from + 4] - points[from + 1]
+    const z = points[from + 5] - points[from + 2]
+    const span = Math.hypot(x, y, z) || 1
+    out[at + 1] = x / span
+    out[at + 2] = y / span
+    out[at + 3] = z / span
+    standing++
   }
   return standing
 }

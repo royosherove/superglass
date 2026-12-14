@@ -1,5 +1,5 @@
 import { firstFewSaid, saidName } from '../drop/words'
-import { MAX_TABS } from './tabs'
+import { MAX_MADE_TABS, MAX_TABS } from './tabs'
 
 /**
  * Every word of the diagrams' tabs, once. The app's own word is "tab"; the strip is "Open
@@ -77,6 +77,13 @@ export const WHY_NOT = {
 
 /** Said of an opening that asked for a tab of its own and took the one in front, since every tab is taken. */
 export const EVERY_TAB_TAKEN = `${MOST_ARE_OPEN}, so this diagram took the tab in front.`
+
+/**
+ * Said once of the diagrams that an agent made and that got no tab of their own, by how many they are: it names
+ * no diagram and nobody.
+ */
+export const moreMade = (count: number): string =>
+  `${count === 1 ? 'One more new diagram is' : `${count} more new diagrams are`} in the workspace. New tabs open ${MAX_MADE_TABS} at a time: visit or close a tab to make room.`
 
 /** Where the changes of a closed diagram are: how every sentence of a closing ends. */
 const ARE_KEPT = 'are kept: File, Recent diagrams.'

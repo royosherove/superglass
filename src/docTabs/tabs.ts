@@ -36,6 +36,12 @@ export interface Strip {
  */
 export const MAX_TABS = 8
 
+/**
+ * How many tabs that came by themselves, for diagrams that an agent made, can stand at once before a person has
+ * visited or closed one: a run of many new diagrams does not take the strip over.
+ */
+export const MAX_MADE_TABS = 4
+
 /** How many tabs have a key of their own ("Go to tab 1" to "Go to tab 9"). */
 export const TABS_WITH_A_KEY = 9
 

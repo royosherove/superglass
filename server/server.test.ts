@@ -352,8 +352,9 @@ describe('GET /api/diagrams/:id/events', () => {
     expect(first.data).toMatchObject({ id: 'live', kind: 'updated', revision: 2, by: 'cli' })
     expect(typeof first.data.modified).toBe('string')
 
-    // Changes to other diagrams are not this stream's business.
+    // Changes to other diagrams are not this stream's business: of a diagram that was made it hears the news alone.
     await call('POST', '/api/diagrams', { id: 'elsewhere' })
+    expect(await stream.next()).toEqual({ event: 'made', data: { id: 'elsewhere', by: 'api' } })
     const { document } = (await call('GET', '/api/diagrams/live')).body
     document.name = 'Live, edited'
     await call('PUT', '/api/diagrams/live', document, { 'X-Superglass-Client': 'browser-abc123' })

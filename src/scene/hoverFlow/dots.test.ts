@@ -12,9 +12,10 @@ import { keptFromHand } from '../../ui/connectTo/reach'
 import { sidesOf } from '../../ui/neighbours/map'
 import { onStageOf, wayOfTile } from '../../ui/neighbours/ways'
 import { shapeName } from '../../ui/wrap/words'
-import { flowLines, placeDots, spaceDots } from './dots'
+import { sampleRoute } from '../flow/routeTable'
+import { flowLines, placeDots, placeHeads, spaceDots } from './dots'
 import type { FlowLine } from './dots'
-import { MOST_A_LINE, SPACE_PX } from './figures'
+import { HEAD_PER_DOT, MOST_A_LINE, SPACE_PX } from './figures'
 
 /*
  * Which connectors of a shape get dots and where each dot stands at a moment of the beat: numbers alone, on a
@@ -248,6 +249,135 @@ describe('every dot is a point of its route', () => {
   })
 })
 
+type Head = Spot & { px: number; along: Spot }
+
+/** The still arrowhead of each line that has one, by the line's connector: where it stands, how long it is and what it points along. */
+function headsOf(lines: readonly FlowLine[]): Map<ID, Head> {
+  const out = new Float32Array(lines.reduce((sum, line) => sum + line.slots, 0) * 16)
+  placeHeads(lines, out)
+  const heads = new Map<ID, Head>()
+  for (const line of lines) {
+    const at = line.first * 16
+    if (line.slots > 0 && out[at] > 0) heads.set(line.id, { px: out[at], x: out[at + 12], y: out[at + 13], z: out[at + 14], along: { x: out[at + 1], y: out[at + 2], z: out[at + 3] } })
+  }
+  return heads
+}
+
+/** A point a tenth of a unit on from an arrowhead, the way it points. */
+const ahead = (head: Head): Spot => ({ x: head.x + head.along.x / 10, y: head.y + head.along.y / 10, z: head.z + head.along.z / 10 })
+
+/** How far up a line a point of it is, in stretches of the line's table, in space. */
+function upLine(points: Float32Array, spot: Spot): number {
+  let [least, up] = [Infinity, 0]
+  for (let i = 0; i + 5 < points.length; i += 3) {
+    const [dx, dy, dz] = [points[i + 3] - points[i], points[i + 4] - points[i + 1], points[i + 5] - points[i + 2]]
+    const span = dx * dx + dy * dy + dz * dz
+    const t = span > 0 ? Math.min(1, Math.max(0, ((spot.x - points[i]) * dx + (spot.y - points[i + 1]) * dy + (spot.z - points[i + 2]) * dz) / span)) : 0
+    const off = Math.hypot(spot.x - points[i] - dx * t, spot.y - points[i + 1] - dy * t, spot.z - points[i + 2] - dz * t)
+    if (off < least) [least, up] = [off, i / 3 + t]
+  }
+  return up
+}
+
+/** How much farther from `shape` along its line the point ahead of a line's arrowhead is than the arrowhead, in stretches of the line's table: under nought, it points toward the shape. */
+function pointsAway(doc: ArchDocument, shape: ID, line: FlowLine, head: Head): number {
+  const { points, segments } = line.table
+  const gain = upLine(points, ahead(head)) - upLine(points, head)
+  const at = doc.nodes[shape].position
+  const leaves = far({ x: points[0], z: points[2] }, at) < far({ x: points[segments * 3], z: points[segments * 3 + 2] }, at)
+  return leaves ? gain : -gain
+}
+
+/** The stretches of a table as directions of length 1, each once. */
+function stretchesOf(points: Float32Array): string[] {
+  const seen = new Set<string>()
+  for (let i = 0; i + 5 < points.length; i += 3) {
+    const [x, y, z] = [points[i + 3] - points[i], points[i + 4] - points[i + 1], points[i + 5] - points[i + 2]]
+    const span = Math.hypot(x, y, z)
+    if (span > 0) seen.add([x, y, z].map((part) => (part / span).toFixed(2)).join(' '))
+  }
+  return [...seen]
+}
+
+describe('the still arrowhead of a line', () => {
+  const doc = oneOfEachKind()
+  const lines = linesOf(doc, 'hub')
+  const heads = headsOf(lines)
+  const lineOf = (id: ID) => lines.find((line) => line.id === id)!
+
+  it('a hand-off that comes in: its arrowhead points toward the shape', () => {
+    expect(pointsAway(doc, 'hub', lineOf('in'), heads.get('in')!)).toBeLessThan(0)
+  })
+
+  it('a hand-off that goes out: its arrowhead points away from the shape', () => {
+    expect(pointsAway(doc, 'hub', lineOf('out'), heads.get('out')!)).toBeGreaterThan(0)
+  })
+
+  it('exactly the lines that have dots have one, arrows at both ends too, and it points the way of the connector', () => {
+    expect([...heads.keys()]).toEqual(['in', 'out', 'call', 'bothEnds'])
+    expect(pointsAway(doc, 'hub', lineOf('bothEnds'), heads.get('bothEnds')!)).toBeGreaterThan(0)
+  })
+
+  it('stands at the middle of the table that the dots of its line are placed by, and is longer than a dot of that line is wide', () => {
+    const middle = new Float32Array(3)
+    for (const line of lines) {
+      const head = heads.get(line.id)!
+      sampleRoute(line.along!, 0.5, middle, 0)
+
+      expect([head.x, head.y, head.z], line.id).toEqual([...middle])
+      expect(head.px, line.id).toBe(HEAD_PER_DOT * line.px)
+      expect(head.px, line.id).toBeGreaterThan(line.px)
+    }
+  })
+
+  it('a line shorter than two spaces of dots on the screen: no arrowhead', () => {
+    const short = (lineOf('out').table.length / (2 * SPACE_PX)) * 1.01
+
+    expect(headsOf(linesOf(doc, 'hub', { units: short })).has('out')).toBe(false)
+    expect(headsOf(linesOf(doc, 'hub', { units: short / 1.02 })).has('out')).toBe(true)
+  })
+
+  it('one arrowhead a line: every other slot of the line has no size', () => {
+    const out = new Float32Array(lines.reduce((sum, line) => sum + line.slots, 0) * 16).fill(7)
+
+    expect(placeHeads(lines, out)).toBe(lines.length)
+    for (const line of lines) {
+      expect(line.slots).toBeGreaterThan(1)
+      for (let slot = line.first; slot < line.first + line.slots; slot++) expect(out[slot * 16] > 0, `${line.id} ${slot}`).toBe(slot === line.first)
+    }
+  })
+
+  it('a line that turns a corner: it points along the stretch it stands on', () => {
+    const bent = drawing(['low'], [wire('turns', 'low', 'aside')])
+    bent.nodes.aside = createNode({ id: 'aside', layerId: bent.layers[0].id, kind: 'box', label: 'aside', x: 400, z: 300 })
+    const [line] = linesOf(bent, 'low')
+    const head = headsOf([line]).get('turns')!
+    const turns = stretchesOf(line.table.points)
+
+    expect(turns.length).toBeGreaterThan(1)
+    expect(turns).toContain([head.along.x, head.along.y, head.along.z].map((part) => part.toFixed(2)).join(' '))
+    expect(offRoute(ahead(head), line.table.points, false)).toBeLessThan(0.01)
+  })
+
+  it('between two layers: in 3D it stands on its route in space, and seen from straight above on the line as that camera sees it, where it has a way on the ground', () => {
+    const tall = drawing(['low'], [wire('climbs', 'low', 'high')])
+    tall.layers.push(createLayer('Above', 1, 'above'))
+    tall.nodes.high = createNode({ id: 'high', layerId: 'above', kind: 'box', label: 'high', x: 400, z: 300 })
+
+    for (const plan of [true, false]) {
+      const [line] = linesOf(tall, 'low', { plan })
+      const head = headsOf([line]).get('climbs')!
+
+      expect(offRoute(head, line.table.points, plan), `${plan}`).toBeLessThan(0.1)
+      expect(Math.hypot(head.along.x, head.along.y, head.along.z), `${plan}`).toBeCloseTo(1, 5)
+      expect(pointsAway(tall, 'low', line, head), `${plan}`).toBeGreaterThan(0)
+    }
+    const [seenFromAbove] = linesOf(tall, 'low', { plan: true })
+    const { along } = headsOf([seenFromAbove]).get('climbs')!
+    expect(Math.hypot(along.x, along.z)).toBeGreaterThan(0.01)
+  })
+})
+
 describe('the example "Agent platform 2027" as it stands', () => {
   const doc = agentPlatform()
   const idOf = (name: string): ID => Object.values(doc.nodes).find((node) => shapeName(node) === name)!.id
@@ -265,5 +395,15 @@ describe('the example "Agent platform 2027" as it stands', () => {
 
   it('"Cloud computers": none', () => {
     expect(flowLines(doc, idOf('Cloud computers'), routes, everyShape, noWait)).toEqual([])
+  })
+
+  it('"Lead agent" with room for each line: seven arrowheads, one toward it and six away', () => {
+    const lead = idOf('Lead agent')
+    const lines = linesOf(doc, lead, { units: 0.1 })
+    const ways = lines.map((line) => Math.sign(pointsAway(doc, lead, line, headsOf(lines).get(line.id)!)))
+
+    expect(ways.filter((way) => way < 0)).toHaveLength(1)
+    expect(ways.filter((way) => way > 0)).toHaveLength(6)
+    expect(lines.filter((line, at) => (doc.edges[line.id].target.nodeId === lead) === ways[at] < 0)).toHaveLength(7)
   })
 })

@@ -952,6 +952,7 @@ class Session {
     })
     events.addEventListener('extensions', (event) => workspaceNews((event as MessageEvent<string>).data))
     events.addEventListener('agents', (event) => agentsNews((event as MessageEvent<string>).data))
+    events.addEventListener('made', (event) => heardMade((event as MessageEvent<string>).data))
     events.addEventListener('error', () => {
       agentsNewsLost()
       useRemote.setState({ connected: false })
@@ -1462,6 +1463,14 @@ export function readWorkspaceDiagrams(ids: readonly string[]): Promise<Workspace
   const linkedTo = new URLSearchParams(window.location.search).get('doc')
   const there = ids.length > 0 && mayHaveServer(linkedTo) ? serverIsThere() : Promise.resolve(false)
   return ids.map(async (id) => ((await there) ? readDiagram(id) : null))
+}
+
+/** Who is handed the news of a diagram that an agent made in the workspace, as this tab's stream brought it. */
+let heardMade: (news: string) => void = () => undefined
+
+/** Asks to be handed that news: whoever gives such a diagram a tab among the open diagrams. */
+export function tellOfMade(hear: (news: string) => void): void {
+  heardMade = hear
 }
 
 /** Ends the link to the workspace diagram, if there is one (for tests). */

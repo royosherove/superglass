@@ -15,12 +15,14 @@ export interface Follower {
 }
 
 /**
- * Follows the stream of the diagram `id` on the server at `base`, as `client` where one is given (a tab of the
- * app names itself "browser-…"). Answers once the server has said "hello": the follower is counted from then on.
+ * Follows the stream of the diagram `id` on the server at `base`, or the stream of the whole workspace where
+ * `id` is null, as `client` where one is given (a tab of the app names itself "browser-…"). Answers once the
+ * server has said "hello": the follower is counted from then on.
  */
-export async function follow(base: string, id: string, client = ''): Promise<Follower> {
+export async function follow(base: string, id: string | null, client = ''): Promise<Follower> {
   const stop = new AbortController()
-  const response = await fetch(`${base}/api/diagrams/${id}/events${client ? `?client=${client}` : ''}`, { signal: stop.signal })
+  const stream = id === null ? '/api/events' : `/api/diagrams/${id}/events`
+  const response = await fetch(`${base}${stream}${client ? `?client=${client}` : ''}`, { signal: stop.signal })
   const reader = (response.body as ReadableStream<Uint8Array>).getReader()
   const decoder = new TextDecoder()
   let buffer = ''

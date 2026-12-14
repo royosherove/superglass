@@ -80,6 +80,12 @@ export function workspace(diagrams: Record<string, ArchDocument> = {}) {
     holds: (place: string): ArchDocument | undefined => held.get(place),
     /** Another hand (an agent) writes into a diagram of the workspace. */
     change: (place: string, next: ArchDocument): void => void write(place, next, 'mcp'),
+    /** An agent (`by`) makes the diagram `doc` at `place`, and every open stream says so once, as the server does. */
+    make: (place: string, doc: ArchDocument, by = 'mcp'): void => {
+      held.set(place, doc)
+      revisions.set(place, 1)
+      for (const stream of Stream.open) if (stream.readyState === 1) stream.emit('made', { id: place, by })
+    },
     /** The answer to this request waits for `answers`. */
     heldBack(request: string): void {
       let comes = (): void => undefined

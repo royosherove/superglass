@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { openApp, shapeOnPage, toSettingsTab, viewAtRest } from './helpers.ts'
 
 /**
@@ -88,14 +88,20 @@ async function standsInCorner(page: Page, shape: { x: number; y: number }, right
   expect(meets(card, { x: shape.x - 20, y: shape.y - 20, width: 40, height: 40 }), 'the card does not lie on its shape').toBe(false)
 }
 
-/** Sets the row "A shape’s card appears" of Settings to "Beside the shape" by keys, and leaves the dialog. */
+/** Sets the row "A shape’s card appears" of Settings to "Beside the shape" by keys, behind the heading "Card of a shape", and leaves the dialog. */
 async function chooseBesideTheShape(page: Page): Promise<void> {
   await page.keyboard.press('ControlOrMeta+Comma')
   await expect(dialog(page)).toBeVisible()
   await toSettingsTab(page, 'Mouse')
   const row = dialog(page).locator('.k-field', { hasText: 'A shape’s card appears' }).locator('.k-select')
-  const onTheRow = (): Promise<boolean> => row.evaluate((select) => select === document.activeElement || select.contains(document.activeElement))
-  for (let tabs = 0; tabs < 40 && !(await onTheRow()); tabs++) await page.keyboard.press('Tab')
+  const tabTo = async (stop: Locator): Promise<void> => {
+    const there = (): Promise<boolean> => stop.evaluate((el) => el === document.activeElement || el.contains(document.activeElement))
+    for (let tabs = 0; tabs < 40 && !(await there()); tabs++) await page.keyboard.press('Tab')
+  }
+  await tabTo(dialog(page).getByRole('button', { name: 'Card of a shape', exact: true }))
+  await page.keyboard.press('Enter')
+  await expect(row).toBeVisible()
+  await tabTo(row)
   await expect(row).toContainText('In the nearest corner')
   await page.keyboard.press('Enter')
   await page.keyboard.press('ArrowDown')

@@ -8,16 +8,18 @@ import { worldPerPixel } from '../edges/screen'
 import { stageFrame } from '../factory/frame'
 import { NAME_ORDER } from '../names/nameRules'
 import { noRaycast } from '../nodes/constants'
-import { flowLines, placeDots, spaceDots } from './dots'
+import { flowLines, placeDots, placeHeads, spaceDots } from './dots'
 import type { FlowLine } from './dots'
-import { RIM_PX, ROOM } from './figures'
+import { HEAD_WIDE, RIM_PX, ROOM } from './figures'
 
 /*
- * The dots that show on the drawing which way a shape's connectors carry, as ONE instanced mesh: one draw call
- * while a dot is alive and none while none is. Its `frame` is handed for which shape the way is shown now and
- * the camera; everything else it reads through what it was made with. It makes the list of the connectors
- * that carry only when the shape, the routes as they are drawn or the picture of a run changed, spaces the
- * dots anew only when the camera moved, and otherwise writes where each dot stands into buffers made once.
+ * The marks that show on the drawing which way a shape's connectors carry, as ONE instanced mesh: dots that
+ * run, or where less motion is asked one arrowhead a connector that stands still; one draw call while a mark
+ * stands and none while none does. Its `frame` is handed for which shape the way is shown now and the camera;
+ * everything else it reads through what it was made with. It makes the list of the connectors that carry only
+ * when the shape, the routes as they are drawn or the picture of a run changed, spaces the dots anew only when
+ * the camera moved, and otherwise writes where each dot stands into buffers made once. Arrowheads are laid
+ * only when the list is made or the camera moved, and ask for no frame.
  */
 
 /** The name of the mesh on the stage. */
@@ -48,8 +50,10 @@ export interface FlowReads {
 export interface FlowFigures {
   /** How many connectors have dots now. */
   connectors: number
-  /** How many dots stand now. */
+  /** How many dots stand now, or how many arrowheads. */
   dots: number
+  /** True while what stands are arrowheads that stand still, where less motion is asked: they ask for no frame. */
+  still: boolean
   /** How far the beat had gone at the last frame with dots, from 0 up to 1. */
   phase: number
   /** How many frames the dots asked for. */
@@ -62,28 +66,41 @@ export interface FlowFigures {
 
 export interface FlowMesh {
   mesh: InstancedMesh<BufferGeometry, ShaderMaterial>
+  /** What the mesh says of itself: the object it wears as `userData.flow`. */
+  flow: FlowFigures
   /**
-   * Writes one frame: the dots of `flowing` under `camera` on a stage `height` pixels high, or none where
-   * nothing travels. Answers whether a dot is alive: the caller then asks for the next frame.
+   * Writes one frame: the marks of `flowing` under `camera` on a stage `height` pixels high: dots that run, or
+   * arrowheads that stand still where nothing travels. Answers whether a dot is alive: the caller then asks
+   * for the next frame.
    */
   frame(flowing: Flowing | null, camera: Camera, height: number): boolean
   dispose(): void
 }
 
-// A disc that faces the camera and keeps its size in pixels: the quad is laid out round the dot's place on the screen.
+// A mark that faces the camera and keeps its size in pixels: the quad is laid out round its place on the screen.
+// A dot is a disc. An arrowhead is told what it points along under its size, and is cut along that as the screen
+// shows it; where its line runs straight at the eye it has nothing to point along there, and is a disc too.
 const VERTEX = /* glsl */ `
   uniform vec2 resolution;
   uniform float pixelRatio;
   uniform float rim;
+  uniform float still;
+  uniform float wide;
   varying vec2 vAt;
   varying float vHalf;
   varying vec3 vInk;
+  varying vec2 vAlong;
 
   void main() {
     float size = instanceMatrix[0][0];
     vec4 place = projectionMatrix * modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0);
     vHalf = (size * 0.5 + rim) * pixelRatio;
-    vAt = position.xy * vHalf;
+    vec4 ahead = projectionMatrix * modelViewMatrix * vec4(instanceMatrix[3].xyz + instanceMatrix[0].yzw, 1.0);
+    vec2 seen = (ahead.xy / ahead.w - place.xy / place.w) * resolution;
+    float span = length(seen);
+    vAlong = still > 0.5 && span > 0.0001 ? seen / span : vec2(0.0);
+    // The quad of an arrowhead holds its base whichever way it points.
+    vAt = position.xy * (vAlong == vec2(0.0) ? vHalf : vHalf * sqrt(1.0 + wide * wide) + rim * pixelRatio);
     vInk = instanceColor;
     place.xy += vAt * 2.0 / resolution * place.w;
     gl_Position = size > 0.0 ? place : vec4(2.0, 2.0, 2.0, 1.0);
@@ -94,15 +111,23 @@ const FRAGMENT = /* glsl */ `
   uniform vec3 ground;
   uniform float pixelRatio;
   uniform float rim;
+  uniform float wide;
   varying vec2 vAt;
   varying float vHalf;
   varying vec3 vInk;
+  varying vec2 vAlong;
 
   void main() {
+    float core = vHalf - rim * pixelRatio;
     float reach = length(vAt);
+    if (vAlong != vec2(0.0)) {
+      // A triangle: its tip stands half its length ahead of its place and its base as far behind.
+      float on = dot(vAt, vAlong);
+      float beside = abs(dot(vAt, vec2(-vAlong.y, vAlong.x)));
+      reach = core + max(-on - core, ((on - core) * wide + 2.0 * beside) / sqrt(wide * wide + 4.0));
+    }
     float alpha = 1.0 - smoothstep(vHalf - 1.0, vHalf, reach);
     if (alpha <= 0.0) discard;
-    float core = vHalf - rim * pixelRatio;
     gl_FragColor = vec4(mix(vInk, ground, smoothstep(core - 0.5, core + 0.5, reach)), alpha);
     #include <colorspace_fragment>
   }
@@ -130,7 +155,7 @@ export function createFlowMesh(reads: FlowReads): FlowMesh {
   const material = new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    uniforms: { resolution: stageFrame.resolution, pixelRatio: stageFrame.pixelRatio, rim: { value: RIM_PX }, ground: { value: ground } },
+    uniforms: { resolution: stageFrame.resolution, pixelRatio: stageFrame.pixelRatio, rim: { value: RIM_PX }, ground: { value: ground }, still: { value: 0 }, wide: { value: HEAD_WIDE } },
     transparent: true,
     depthWrite: false,
     toneMapped: false,
@@ -146,7 +171,7 @@ export function createFlowMesh(reads: FlowReads): FlowMesh {
   mesh.frustumCulled = false
   mesh.matrixAutoUpdate = false
   mesh.raycast = noRaycast
-  const flow: FlowFigures = { connectors: 0, dots: 0, phase: 0, asked: 0, lists: 0, ms: 0 }
+  const flow: FlowFigures = { connectors: 0, dots: 0, still: false, phase: 0, asked: 0, lists: 0, ms: 0 }
   mesh.userData.flow = flow
 
   const places = mesh.instanceMatrix.array as Float32Array
@@ -208,7 +233,7 @@ export function createFlowMesh(reads: FlowReads): FlowMesh {
     upload(mesh.instanceColor!, slots)
   }
 
-  /** No dot: the mesh is hidden and the list forgotten. */
+  /** No mark: the mesh is hidden and the list forgotten. */
   function rest(): boolean {
     if (listedFor === null) return false
     listedFor = null
@@ -219,27 +244,36 @@ export function createFlowMesh(reads: FlowReads): FlowMesh {
     mesh.count = 0
     flow.connectors = 0
     flow.dots = 0
+    flow.still = false
     return false
   }
 
   return {
     mesh,
+    flow,
     frame(flowing, camera, height) {
-      if (!flowing || !flowing.travel || !reads.drawn()) return rest()
+      if (!flowing || !reads.drawn()) return rest()
       const began = reads.clock()
       const doc = reads.doc()
       const routes = reads.routes(doc)
       const picture = reads.picture()
       const listed = flowing !== listedFor || routes !== listedRoutes || picture !== listedPicture
       if (listed) list(flowing, doc, routes, picture)
-      if (cameraMoved(camera, height) || listed) space(camera, height)
-      flow.phase = phaseAt(began, flowing.since)
-      flow.dots = placeDots(lines, flow.phase, places)
-      mesh.count = slots
-      upload(mesh.instanceMatrix, slots)
+      const spaced = cameraMoved(camera, height) || listed
+      if (spaced) space(camera, height)
+      if (flowing.travel) {
+        flow.phase = phaseAt(began, flowing.since)
+        flow.dots = placeDots(lines, flow.phase, places)
+      } else if (spaced) flow.dots = placeHeads(lines, places)
+      if (flowing.travel || spaced) {
+        mesh.count = slots
+        upload(mesh.instanceMatrix, slots)
+      }
       mesh.visible = flow.dots > 0
+      flow.still = mesh.visible && !flowing.travel
+      material.uniforms.still.value = flow.still ? 1 : 0
       flow.ms = reads.clock() - began
-      if (!mesh.visible) return false
+      if (!mesh.visible || flow.still) return false
       flow.asked++
       return true
     },

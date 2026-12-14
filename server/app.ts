@@ -224,6 +224,18 @@ function clientOf(req: IncomingMessage): string {
   return typeof header === 'string' && /^[\w .:@-]{1,60}$/.test(header) ? header : 'api'
 }
 
+/** Whether a label is that of a tab of the app: a tab names itself `browser`, or `browser-` and its own id. */
+const ofATab = (label: string | null): boolean => label !== null && label.startsWith('browser')
+
+/**
+ * Whether a change is a diagram that an agent made: one that the workspace gained under a label that is neither
+ * that of a file which appeared in its folder nor that of a tab of the app. The label is what the caller wrote:
+ * a rule, not a fence.
+ */
+function madeByAgent(change: ChangeEvent): boolean {
+  return change.kind === 'created' && change.by !== 'file' && !ofATab(change.by)
+}
+
 /**
  * The built-in view a view stands like where a list of actions is held against a run: itself for one of the
  * five; for a view that was added, the one that plays the part its description says (the load as Simulate does,
@@ -442,9 +454,11 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if (at.length > 0) write('agents', { at })
     const stop = workspace.onChange((change: ChangeEvent) => {
       if (id === null || change.id === id) write('change', change)
+      // Every stream hears of a diagram that an agent made, after the change of the same making where it hears both.
+      if (madeByAgent(change)) write('made', { id: change.id, by: change.by })
     })
     // A tab of the app says who it is (`?client=browser-…`); it is sent the view actions meant for its diagram.
-    const follower = { tab: client !== null && client.startsWith('browser'), send: write, waiting: () => res.writableLength }
+    const follower = { tab: ofATab(client), send: write, waiting: () => res.writableLength }
     if (id !== null) followers.set(id, (followers.get(id) ?? new Set()).add(follower))
     // Proxies drop connections that stay silent.
     const beat = setInterval(() => res.write(': keep-alive\n\n'), 20_000)

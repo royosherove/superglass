@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { saidName } from '../drop/words'
 import { MAX_TABS } from './tabs'
-import { closedSeveral, closedWithChanges, closeLabel, copyNotSaved, DUPLICATE_HINT, EVERY_TAB_TAKEN, goToTitle, KEPT, KEYWORDS, LANDING_IN_PRACTICE, landingRule, notOpenAgain, shownAsKept, PINNED, RENAME_BY_DOUBLE_CLICK, STRIP_KEYS, STRIP_NAME, TAB_MENU, TITLE, WHY_NOT } from './words'
+import { closedSeveral, closedWithChanges, closeLabel, copyNotSaved, DUPLICATE_HINT, EVERY_TAB_TAKEN, goToTitle, KEPT, KEYWORDS, LANDING_IN_PRACTICE, landingRule, moreMade, notOpenAgain, shownAsKept, PINNED, RENAME_BY_DOUBLE_CLICK, STRIP_KEYS, STRIP_NAME, TAB_MENU, TITLE, WHY_NOT } from './words'
 
-const said = [STRIP_NAME, ...Object.values(TITLE), goToTitle(2), landingRule('Ctrl'), landingRule('Cmd'), LANDING_IN_PRACTICE, WHY_NOT.oneTab, WHY_NOT.full, WHY_NOT.practice, WHY_NOT.noSuchTab(3), WHY_NOT.noneToRight, WHY_NOT.othersPinned, WHY_NOT.pinned, WHY_NOT.notPinned, PINNED, ...Object.values(TAB_MENU), EVERY_TAB_TAKEN, closedWithChanges('Plan'), closedSeveral(5, 2), shownAsKept('Plan'), notOpenAgain(['browser']), notOpenAgain(['workspace', 'unanswered', 'unanswered']), ...Object.values(KEPT), STRIP_KEYS, RENAME_BY_DOUBLE_CLICK]
+const said = [STRIP_NAME, ...Object.values(TITLE), goToTitle(2), landingRule('Ctrl'), landingRule('Cmd'), LANDING_IN_PRACTICE, WHY_NOT.oneTab, WHY_NOT.full, WHY_NOT.practice, WHY_NOT.noSuchTab(3), WHY_NOT.noneToRight, WHY_NOT.othersPinned, WHY_NOT.pinned, WHY_NOT.notPinned, PINNED, ...Object.values(TAB_MENU), EVERY_TAB_TAKEN, closedWithChanges('Plan'), closedSeveral(5, 2), shownAsKept('Plan'), notOpenAgain(['browser']), notOpenAgain(['workspace', 'unanswered', 'unanswered']), ...Object.values(KEPT), STRIP_KEYS, RENAME_BY_DOUBLE_CLICK, moreMade(1), moreMade(46)]
 
 describe('the words of the diagrams’ tabs', () => {
   it('say where an opening lands, with the key as each platform names it', () => {
@@ -21,6 +21,12 @@ describe('the words of the diagrams’ tabs', () => {
     expect(notOpenAgain(['workspace', 'workspace'])).toBe('2 tabs are not open again: the workspace no longer has their diagrams.')
     expect(notOpenAgain(['unanswered'])).toBe('One tab is not open again: the workspace did not answer.')
     expect(notOpenAgain(['unanswered', 'unanswered'])).toBe('2 tabs are not open again: the workspace did not answer.')
+  })
+
+  it('say how many diagrams that an agent made got no tab, by their count alone, in 120 letters at the most', () => {
+    expect(moreMade(46)).toBe('46 more new diagrams are in the workspace. New tabs open 4 at a time: visit or close a tab to make room.')
+    expect(moreMade(1)).toBe('One more new diagram is in the workspace. New tabs open 4 at a time: visit or close a tab to make room.')
+    expect(moreMade(999_999).length).toBeLessThanOrEqual(120)
   })
 
   it('say one sentence for each reason where tabs are not open again for several, each with its own count', () => {

@@ -10,6 +10,7 @@ import { heldInFile, openWorkspaceDiagram } from '../../remote/sync'
 import { useDoc } from '../../store/docStore'
 import { noteOutsideChange } from '../../store/flags'
 import { useUI } from '../../store/uiStore'
+import { neverShown } from './made'
 import { browserKeeps } from './remembered'
 import { useDocTabs } from './store'
 import type { Kept } from './store'
@@ -47,11 +48,12 @@ function keepFront(): void {
 /**
  * What others changed in a workspace diagram while its tab was behind: every item of `now`, the diagram as the
  * workspace has it, that differs from the copy that its tab `kept` wears a flag. Nobody is named: the page heard
- * nothing of the diagram meanwhile. Nothing is flagged for a tab of the browser's own, or where the workspace
- * holds another drawing by now.
+ * nothing of the diagram meanwhile. Nothing is flagged for a tab of the browser's own, where the workspace
+ * holds another drawing by now, or for a tab that came by itself and that the person sees for the first time
+ * (./made.ts): they saw no earlier state of its diagram.
  */
 function flagChangedBehind(kept: Kept, now: ArchDocument): void {
-  if (kept.workspace !== null && now.id === kept.doc.id) noteOutsideChange(kept.doc, now, { by: null })
+  if (kept.workspace !== null && now.id === kept.doc.id && !neverShown(kept)) noteOutsideChange(kept.doc, now, { by: null })
 }
 
 /** The tab `key` is the one in front from here on, and keeps nothing beside the stage. */

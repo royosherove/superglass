@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useRemote } from '../../remote/status'
+import { hearMade } from '../docTabs/made'
 import { agentsNews, agentsNewsLost } from './news'
 import { usePageSeen } from './tail'
 
@@ -14,8 +15,8 @@ export interface Stream {
 }
 
 /**
- * Listens to the workspace's stream for who is at work, and for nothing else of it: for a tab that is linked to
- * no workspace diagram, which has no diagram's stream to hear it from. Gives back what hangs up. An answer that
+ * Listens to the workspace's stream for who is at work and for a diagram that an agent made, and for nothing
+ * else of it: for a tab that is linked to no workspace diagram, which has no diagram's stream to hear them from. Gives back what hangs up. An answer that
  * is no stream closes the source in the browser, which then asks no more. A stream that drops is asked again by
  * the browser itself, without end, whether it was refused or had come and said hello: after `TRIES` drops within
  * `WITHIN_MS` it is closed here, until this is called again. Every drop, and the hanging up, lets what was known
@@ -25,6 +26,7 @@ export function hearWorkspace(open: (address: string) => Stream = (address) => n
   const events = open('/api/events')
   let drops: number[] = []
   events.addEventListener('agents', (event) => agentsNews((event as MessageEvent<string>).data))
+  events.addEventListener('made', (event) => hearMade((event as MessageEvent<string>).data))
   events.addEventListener('error', () => {
     agentsNewsLost()
     const now = Date.now()
@@ -39,7 +41,7 @@ export function hearWorkspace(open: (address: string) => Stream = (address) => n
 
 /**
  * Keeps the one listener of the workspace's stream while this tab is linked to no workspace diagram, a server
- * of the app answers and the page is seen. A tab that is linked hears who is at work from its diagram's stream.
+ * of the app answers and the page is seen. A tab that is linked hears both from its diagram's stream.
  * A listener that was closed for its drops begins again when the tab is hidden and seen, linked and unlinked, or loaded.
  */
 export function useWorkspaceNews(): void {

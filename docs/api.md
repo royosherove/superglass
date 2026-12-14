@@ -3157,6 +3157,11 @@ data: {"id":"checkout","kind":"deleted","revision":5,"by":"api","modified":"2026
 - `change`: `kind` is `created`, `updated` or `deleted`; `revision` is the revision after the change; `by` is
   the [client label](#conventions) of whoever made it, or `file` when the file was changed on disk by another
   program.
+- `made`: a new diagram that an agent or a script made in the workspace, on every stream:
+  `{"id":"checkout-v2","by":"mcp"}`, the id of the diagram and the [client label](#conventions) of who made it.
+  Where a stream gets both, it comes after the `change` of the same diagram. It does not come for a diagram
+  that a tab of the app saved (a label that begins with `browser`), for a file that appeared in the folder, or
+  for a diagram that was changed or deleted.
 - `agents`: who is at work, on every stream that the app's own page or a program opens (a page served from
   another port of this machine gets the stream's other events, not this one): one entry for each chat whose
   agent is working on a diagram of the workspace now,

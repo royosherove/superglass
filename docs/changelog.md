@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- In AI factory, with reduced motion, the drawing now shows which way a shape's connectors carry work too: rest
+  the pointer on a shape, and while its card shows, a small still arrowhead on each of those connectors points
+  the way the work goes, in the flat view and in the 3D view.
+- When an agent makes a diagram while Superglass is open, a tab for it appears among your open diagrams. Your view
+  stays where it is: click the tab to see the diagram.
+- In Settings, on the Mouse tab, the two choices for the card of a shape now open when you press the heading
+  Card of a shape, so the whole tab shows without scrolling.
 - With a run on the stage, the legend inside a shape's diagram lists a sign for waiting work once that diagram
   has shown it. Back in the diagram above, it lists the signs that were shown there.
 - Select a whole group and drag a corner of its frame to make all its shapes larger or smaller together. Hold Alt

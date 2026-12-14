@@ -190,6 +190,74 @@ const dotsOf = (page: Page) =>
     return { visible: mesh.visible, flow: { ...mesh.userData.flow }, dots, card: motion ? (Number(motion.currentTime) % beat) / beat : null }
   }, BEAT_MS)
 
+/**
+ * The mesh where less motion is asked: whether it shows, what it says of itself (`still` among it), and each
+ * arrowhead against the lines of the connectors of `shape` (of every connector where none is named) as the scene
+ * draws them: the names of the shape its
+ * connector leaves and of the shape it arrives at, how far to the side of that line it stands, and how far it
+ * points up it (1: straight along the line where it stands, from the shape the connector leaves to the shape it
+ * arrives at). Where lines lie on one another the arrowhead is held against one of them: they run the same way
+ * there. In space, or `fromAbove` as the camera of the flat view sees it, which looks straight down.
+ */
+const headsOf = (page: Page, shape = '', fromAbove = false) =>
+  page.evaluate(([of, flat]) => {
+    type Numbers = { count: number; getX(at: number): number; getY(at: number): number; getZ(at: number): number }
+    type Part = { matrixWorld: { elements: number[] }; geometry?: { instanceCount?: number; getAttribute(name: string): Numbers | undefined }; traverse(visit: (part: Part) => void): void }
+    type Mesh = { visible: boolean; count: number; instanceMatrix: { array: Float32Array }; userData: { flow: { connectors: number; dots: number; still: boolean; asked: number } } }
+    const { bridge, useDoc } = window.__app
+    const scene = bridge.root!.scene as unknown as { getObjectByName(name: string): unknown }
+    const doc = useDoc.getState().doc as { nodes: Record<string, { label: string }>; edges: Record<string, { source: { nodeId: string }; target: { nodeId: string } }> }
+    const name = (id: string) => doc.nodes[id].label.replace(/\s+/g, ' ')
+
+    // Every piece of each line as the scene draws it, from the start of its connector's route to the end.
+    const pieces: { connector: string; from: number[]; to: number[] }[] = []
+    for (const [connector, { source, target }] of Object.entries(doc.edges)) {
+      if (of !== '' && name(source.nodeId) !== of && name(target.nodeId) !== of) continue
+      ;(scene.getObjectByName(`edge:${connector}`) as Part | undefined)?.traverse((part) => {
+        const [starts, ends] = [part.geometry?.getAttribute('instanceStart'), part.geometry?.getAttribute('instanceEnd')]
+        if (!starts || !ends) return
+        const m = part.matrixWorld.elements
+        const inScene = (numbers: Numbers, at: number) => {
+          const [x, y, z] = [numbers.getX(at), numbers.getY(at), numbers.getZ(at)]
+          return [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]]
+        }
+        for (let at = 0; at < Math.min(starts.count, part.geometry?.instanceCount ?? Infinity); at++) pieces.push({ connector, from: inScene(starts, at), to: inScene(ends, at) })
+      })
+    }
+
+    const mesh = scene.getObjectByName('hover-flow') as Mesh
+    const placed = mesh.instanceMatrix.array
+    const seen = (spot: number[]) => (flat ? [spot[0], 0, spot[2]] : spot)
+    const heads = []
+    for (let slot = 0; slot < mesh.count; slot++) {
+      const at = slot * 16
+      if (!(placed[at] > 0)) continue
+      // An arrowhead is told what it points along in the three numbers under its size.
+      const [place, along] = [[placed[at + 12], placed[at + 13], placed[at + 14]], [placed[at + 1], placed[at + 2], placed[at + 3]]]
+      // A line leaves a gap where its text stands: an arrowhead there is held against the piece before the gap or after it.
+      let on = { connector: '', off: Infinity, up: 0 }
+      let least = Infinity
+      const way = seen(along)
+      for (const { connector, from, to } of pieces) {
+        const run = seen(to.map((end, axis) => end - from[axis]))
+        const span = run.reduce((sum, part) => sum + part * part, 0)
+        if (!(span > 0)) continue
+        const reach = seen(place.map((part, axis) => part - from[axis]))
+        const share = run.reduce((sum, part, axis) => sum + reach[axis] * part, 0) / span
+        const off = Math.hypot(...run.map((part, axis) => reach[axis] - part * share))
+        const past = Math.max(0, -share, share - 1) * Math.sqrt(span)
+        if (past > 60 || off + past >= least) continue
+        least = off + past
+        on = { connector, off, up: run.reduce((sum, part, axis) => sum + way[axis] * part, 0) / Math.sqrt(span) / Math.hypot(...way) }
+      }
+      if (on.connector === '') throw new Error(`An arrowhead stands on no line of a connector of ${of}`)
+      const { source, target } = doc.edges[on.connector]
+      heads.push({ slot, x: place[0], y: place[1], z: place[2], along, leaves: name(source.nodeId), arrivesAt: name(target.nodeId), off: on.off, up: on.up })
+    }
+    const { connectors, dots, still, asked } = mesh.userData.flow
+    return { visible: mesh.visible, flow: { connectors, dots, still, asked }, heads }
+  }, [shape, fromAbove] as const)
+
 /** The shape with this name: where it stands in the drawing, how high its top is in the scene, and where the middle of its top is on the page. */
 const topOf = (page: Page, name: string) =>
   page.evaluate((label) => {
@@ -356,7 +424,7 @@ test('the dots move in the 3D view too', async ({ page }) => {
   })
 })
 
-test('no dot on the drawing while a run plays, where less motion is asked, or for a pointer that only passes', async ({ page }) => {
+test('no dot on the drawing while a run plays or for a pointer that only passes; where less motion is asked a still arrowhead stands on each connector that carries, points its way, and the stage rests', async ({ page }) => {
   // Three pages are loaded anew, one for each step.
   test.slow()
   await test.step('while a run plays the card comes and no dot shows; with the run paused the dots move', async () => {
@@ -371,14 +439,54 @@ test('no dot on the drawing while a run plays, where less motion is asked, or fo
     await expect.poll(async () => (await dotsOf(page)).flow.asked).toBeGreaterThan(asked)
   })
 
-  await test.step('where less motion is asked the card shows the way and the drawing stays still', async () => {
+  await test.step('where less motion is asked a still arrowhead stands on each connector of the shape that carries and points its way, nothing moves, and the stage rests', async () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await openApp(page, SAMPLE)
-    await restOn(page, 'Lead agent')
+    const before = await written(page)
 
+    // Nearer, by the wheel over the shape, until each of its seven lines has room.
+    await viewAtRest(page)
+    const lead = await topOf(page, 'Lead agent')
+    await page.mouse.move(lead.onPage.x, lead.onPage.y)
+    let notches = 0
+    for (; notches < 12 && (await ui<number>(page, 'zoomPercent')) < 50; notches++) await page.mouse.wheel(0, -300)
+    expect(await ui<number>(page, 'zoomPercent')).toBeGreaterThanOrEqual(50)
+    await leave(page)
+    const asked = (await headsOf(page)).flow.asked
+
+    await restOn(page, 'Lead agent')
     await expect(page.locator(MAP)).toHaveAttribute('data-flow', 'still')
+    await expect.poll(async () => await headsOf(page)).toMatchObject({ visible: true, flow: { still: true, connectors: 7, dots: 7, asked } })
+
+    // One arrowhead on the line of each of the seven connectors, and each points along its line as it is drawn, from the shape its
+    // connector leaves: toward the shape on the one that comes in from "Conversation", away from it on the six that go out.
+    const { heads } = await headsOf(page, 'Lead agent', true)
+    expect(heads).toHaveLength(7)
+    for (const head of heads) expect(head, JSON.stringify(head)).toMatchObject({ off: expect.closeTo(0, 0), up: expect.closeTo(1, 1) })
+    expect(heads.filter((head) => head.arrivesAt === 'Lead agent').map((head) => head.leaves)).toEqual(['Conversation'])
+    expect(heads.filter((head) => head.leaves === 'Lead agent')).toHaveLength(6)
+
+    // Nothing moves: a reading a moment later is the same to the number, no frame was asked, and the stage draws none.
+    await page.waitForTimeout(300)
+    expect(await headsOf(page, 'Lead agent', true)).toEqual({ visible: true, flow: { still: true, connectors: 7, dots: 7, asked }, heads })
     await expect.poll(() => drawnAtRest(page), { timeout: 20_000 }).toBe(0)
-    expect(await dotsOf(page)).toMatchObject({ visible: false, dots: [], flow: { asked: 0 } })
+
+    // The card goes: no arrowhead, and the stage draws nothing more.
+    await leave(page)
+    await expect.poll(async () => await headsOf(page)).toMatchObject({ visible: false, flow: { still: false, dots: 0, asked }, heads: [] })
+    await expect.poll(() => drawnAtRest(page), { timeout: 20_000 }).toBe(0)
+
+    // Out again by the wheel, as far as it went in. A shape that is only used: its card comes, and nothing stands on the drawing.
+    await page.mouse.move(lead.onPage.x, lead.onPage.y)
+    for (; notches > 0; notches--) await page.mouse.wheel(0, 300)
+    await leave(page)
+    await restOn(page, 'Cloud computers')
+    await expect(page.locator(`${MAP} .neighbours__stroke`).first()).toBeVisible()
+    await expect.poll(() => drawnAtRest(page), { timeout: 20_000 }).toBe(0)
+    expect(await headsOf(page)).toMatchObject({ visible: false, flow: { still: false, dots: 0, asked }, heads: [] })
+    await leave(page)
+
+    expect(await written(page)).toEqual(before)
     await page.emulateMedia({ reducedMotion: 'no-preference' })
   })
 
@@ -418,4 +526,24 @@ test('no dot on the drawing while a run plays, where less motion is asked, or fo
     // A dot that shows asks for a frame and is counted: none was asked, so none showed at any moment.
     expect(await dotsOf(page)).toMatchObject({ visible: false, dots: [], flow: { asked: before } })
   })
+})
+
+test('where less motion is asked the still arrowheads stand in the 3D view too', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await openApp(page, 'sample=agent-platform-2027&mode=3d')
+  await restOnTop(page, 'Lead agent')
+  await expect.poll(async () => await headsOf(page)).toMatchObject({ visible: true, flow: { still: true } })
+
+  // One arrowhead a connector that has room, on its line and pointing along it as it is drawn. Of the connectors that carry, the one
+  // from "Conversation" alone comes down from a layer above: its arrowhead points down that line, toward the shape.
+  const lead = await topOf(page, 'Lead agent')
+  const { heads, flow } = await headsOf(page, 'Lead agent')
+  expect(heads.length).toBeGreaterThan(0)
+  expect(heads.length).toBe(flow.connectors)
+  for (const head of heads) expect(head, JSON.stringify(head)).toMatchObject({ off: expect.closeTo(0, 0), up: expect.closeTo(1, 1) })
+  expect(heads.filter((head) => head.y > lead.top + 1).map((head) => `${head.leaves} to ${head.arrivesAt}`)).toEqual(['Conversation to Lead agent'])
+  await expect.poll(() => drawnAtRest(page), { timeout: 20_000 }).toBe(0)
+
+  await leave(page)
+  await expect.poll(async () => await headsOf(page)).toMatchObject({ visible: false, heads: [] })
 })

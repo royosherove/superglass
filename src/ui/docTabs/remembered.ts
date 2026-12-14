@@ -63,8 +63,13 @@ interface Waiting {
 /** Null: no tab is waited for. */
 let waiting: Waiting | null = null
 
-/** What a tab keeps of a diagram that was read as the page began: the document, and nothing of what the page before it held. */
-function keptAsRead(doc: ArchDocument, from: Pick<Kept, 'dirty' | 'workspace' | 'picturesUnder'>): Kept {
+/** Whether tabs of workspace diagrams are still waited for as the page begins: they have places on the strip that it does not show yet. */
+export function tabsAwaited(): boolean {
+  return waiting !== null
+}
+
+/** What a tab keeps of a diagram that was read from where it is kept, and that this page never had on its stage: the document, and nothing of what a page before held. */
+export function keptAsRead(doc: ArchDocument, from: Pick<Kept, 'dirty' | 'workspace' | 'picturesUnder'>): Kept {
   return {
     doc,
     past: [],

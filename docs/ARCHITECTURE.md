@@ -936,7 +936,10 @@ Exports in the AI factory interface (§4.20):
   workspace knows the diagram by, and the workspace is asked for it as the page begins (`readWorkspaceDiagrams`
   of `src/remote/sync.ts`): its tab stands at the place it had when the answer has come, with the diagram as
   the workspace has it. A tab whose diagram is gone or cannot be had is left out, and one message says so when
-  every answer has come. An example opened by its link and a tutorial's practice are not told of, and nothing
+  every answer has come. A diagram that an agent makes in the workspace while the app is open gets a tab at the
+  end of the strip, behind the one in front (`src/ui/docTabs/made.ts`, told by the news `made` of the event
+  streams). At most four such tabs stand that nobody has visited or closed, and the last free place of the
+  strip is never taken. An example opened by its link and a tutorial's practice are not told of, and nothing
   stands again there. A right click on a tab, or the menu key with the keyboard on it, opens the tab's menu
   (`tabMenu.ts`). "Duplicate tab" copies the whole document of a tab under a new id before anything keeps it
   (`duplicateOf` of `src/docTabs/duplicate.ts`), opens the copy by the same road as every opening that asks for
@@ -3733,8 +3736,9 @@ that a decision names.
   named `hover-flow` (`dotMesh.ts`); `dots.ts` works out where each dot stands and `figures.ts` holds the
   sizes. The list of connectors is made only when the shape, the routes as they are drawn or the picture of a
   run changes, and the dots are spaced anew only when the camera moves. While no card is up the mesh is not
-  visible, costs no draw call and asks for no frame. Nothing is drawn with reduced motion, in a saved picture
-  or in Basic.
+  visible, costs no draw call and asks for no frame. With reduced motion each of those connectors wears one
+  small still arrowhead at its middle instead of dots, drawn by the same mesh; it points the way the connector
+  carries and asks for no frame while it stands. Nothing is drawn in a saved picture or in Basic.
 - **Tests**: `when.test.ts`, `hands.test.ts`, `place.test.ts`, `WhatIsCard.test.tsx`, `mount.test.ts` and
   `panelSentence.test.ts` beside the code.
 
