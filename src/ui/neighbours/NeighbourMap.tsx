@@ -552,7 +552,20 @@ function useRowsThatFit(mapRef: MapRef, counted: number, gaveWayTo: number | und
   return { rows, beside }
 }
 
-function MapOf(props: NeighbourMapProps) {
+/**
+ * The small map of a shape's neighbours, the last part of the card that says what a shape is (a small flat
+ * map that shows what else is connected to the shape, each of them to press), in both interfaces: what comes
+ * in on the left, the shape in the middle, what goes out on the right, each neighbour by its picture and name
+ * with what its line says. A press on a neighbour goes to it, and its own card comes where this one stood
+ * (./hop.ts); in a card a hop arrived at the map's first row leads back (./trail.ts). A press on a
+ * part of the map that is no button is the card's to answer, as anywhere on its plate: the stage's on a card
+ * that came to a hand (../whatIs/stageButtons.ts). In a diagram inside a shape, the shapes OUTSIDE it that lead
+ * to the shape stand last on their side, marked as outside, and a press on one leaves the diagram for it
+ * (./OutsideTile.tsx). Nothing for a shape that no connector joins to another shape
+ * of the open diagram and that the doorway of the open diagram does not lead to. The marks of the way of the
+ * work are AI factory's alone, as they are on the stage (./useHoverFlow.ts).
+ */
+export function NeighbourMap(props: NeighbourMapProps) {
   const { shape, by } = props
   const doc = useDoc((s) => s.doc)
   const presenting = useUI((s) => s.presenting)
@@ -611,20 +624,3 @@ function MapOf(props: NeighbourMapProps) {
   )
 }
 
-/**
- * The small map of a shape's neighbours, the last part of the card that says what a shape is (a small flat
- * map that shows what else is connected to the shape, each of them to press): what comes
- * in on the left, the shape in the middle, what goes out on the right, each neighbour by its picture and name
- * with what its line says. A press on a neighbour goes to it, and its own card comes where this one stood
- * (./hop.ts); in a card a hop arrived at the map's first row leads back (./trail.ts). A press on a
- * part of the map that is no button is the card's to answer, as anywhere on its plate: the stage's on a card
- * that came to a hand (../whatIs/stageButtons.ts). In a diagram inside a shape, the shapes OUTSIDE it that lead
- * to the shape stand last on their side, marked as outside, and a press on one leaves the diagram for it
- * (./OutsideTile.tsx). Nothing for a shape that no connector joins to another shape
- * of the open diagram and that the doorway of the open diagram does not lead to. AI factory's alone: Basic has
- * no map.
- */
-export function NeighbourMap(props: NeighbourMapProps) {
-  const factory = useUI((s) => s.appMode === 'factory')
-  return factory ? <MapOf {...props} /> : null
-}

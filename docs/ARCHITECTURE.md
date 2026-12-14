@@ -274,7 +274,9 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
 - `useDoc` (`store/docStore.ts`): the document + undo history (the last `HISTORY_LIMIT` steps, 200). All edits
   go through its actions or `apply(recipe)`. **Gestures** (drags, sliders, scrubbing) must be wrapped in
   `begin()` … `commit()` so they become one undo step (`cancel()` to abort; a cancelled gesture leaves the
-  unsaved mark as it was). Undo and redo do nothing while a gesture is open. `rebaseGesture(doc)` makes the
+  unsaved mark as it was). Undo and redo do nothing while a gesture is open. A gesture that only shows what its
+  release would do says so (`previewHeld`): while it is open, what the browser keeps and what is sent to a file
+  is the document of before it (`keptNow`), so nothing of a preview outlives a drag that is dropped. `rebaseGesture(doc)` makes the
   open gesture count as begun on `doc` (for remote changes gliding in, §4.15). `historyStep()` tells a store
   listener that the change it is called for is an undo or a redo. Never mutate `doc` in place. A step through
   the history leaves what is not an edit as it is (`keepWatching`): how the data flow is watched (its speed,
@@ -603,7 +605,7 @@ for no frame itself.
 | Double-click empty space | Drop a rounded box there and start typing. |
 | Press while typing a label | Finishes the text and acts as the press it is (select, drag, marquee, double-click to add the next box). |
 | Hover a shape (Select tool) | Four connection dots appear on its sides; the south dot of a shape with its name underneath stands below the name, on the sheet, where a connector leaving southward starts. A shape that stands taller than 32 units (`standsTall` in `scene/interaction/dots.ts`: at its catalogue size a database, a queue and a standing figure; a 3D model or any shape made that tall) has the dots of the sides whose walls face the eye on the sheet at the foot of the wall, where a connector leaves it, and the dots of its far sides at its top (`placeDot` in `scene/interaction/view/dotPlacement.ts`); seen from straight above the foot and the top are one place, so the flat view shows no difference. Drag from a dot to another shape to connect them, or onto the frame, the title or the empty ground of a zone to connect to the zone (a shape that stands in the zone comes first; the zone that the dot's own shape stands in counts as empty space); drop on empty space to choose the shape that goes there: the list of shapes opens beside the place with the keyboard in its search, its first row the same shape again, and the shape that is picked lands there, joined by the connector (Esc makes nothing). With Shift held in the 3D view a press on a dot is the shape's own (`dotPointerDown` in `scene/interaction/controller.ts`): seen from the front the dots stand over a shape's whole face, and Shift is how a shape is carried to another layer. The new shape is brought into view; through a lens (3D, perspective) the view slides over the ground for that and keeps its height and angle. |
-| Cmd/Ctrl + drag a connection dot | Let go on another shape, or on the frame, the title or the empty ground of a zone, it makes a loop from the first shape to that one and picks it (`scene/interaction/gestures/homeLoop.ts`; the ghost of the drag is `view/HomeLoopDraft.tsx`). A zone that the first shape stands in is empty space to the drag. A release on empty space adds a shape like the first there with the loop to it and opens its name (`addCopyWithLoop` in `scene/interaction/create.ts`), and no loop is made that would overlap another (`homeLoopByHand` in `geometry/homeLoopLayout.ts`); the status line says why. In the 3D view the ghost over a shape is what that view draws of the loop (`archedHomeLoop`), and a release that meets no floor of the layer makes nothing and `sayNoSpot` says why. A click on the dot and a plain drag are as without the key. |
+| Cmd/Ctrl + drag a connection dot | Let go on another shape, or on the frame, the title or the empty ground of a zone, it makes a loop from the first shape to that one and picks it (`scene/interaction/gestures/homeLoop.ts`; the ghost of the drag is `view/HomeLoopDraft.tsx`). A zone that the first shape stands in is empty space to the drag. A release on empty space adds a shape like the first there with the loop to it and opens its name (`addCopyWithLoop` in `scene/interaction/create.ts`), and no loop is made that would overlap another (`homeLoopByHand` in `geometry/homeLoopLayout.ts`); the status line says why. In the 2D view, once the pointer has rested on the shape, the shapes that the new line would cover step aside as a preview (`scene/interaction/roomGlide.ts`, by the one rule `homeLoopRoom` in `geometry/homeLoopRoom.ts`): off the shape, on Esc and with Alt held they are back, and a release keeps the loop and the moves as one undo step; where they cannot step aside the loop is made over them and one sentence says why. In the 3D view the ghost over a shape is what that view draws of the loop (`archedHomeLoop`), and a release that meets no floor of the layer makes nothing and `sayNoSpot` says why. A click on the dot and a plain drag are as without the key. |
 | Connect tool | Drag (or click, then click) from one shape to another. |
 | Shape armed from the rail / a hotkey | A ghost follows the pointer on the active layer; click drops it, opens it for typing and goes back to the Select tool. With Shift held on the click the tool stays armed and the shape does not open for typing (free text and notes do). A shape armed with Shift held on its tile or button, or with `keep` on its spec, stays armed the same way without Shift: every click drops one, until Esc or another tool. Esc cancels. |
 | Selected shape handles | Corner / side handles resize (Shift on a corner keeps the proportions; the corners of a picture and of artwork, which has corners only, keep them unless Shift is held); the round knob just outside its north-east corner rotates; in 3D a vertical arrow lifts it off the layer, an upright capsule with an arrowhead up and one down sets its height and the gizmo moves it along one axis. The 3D controls stand beside the shape, never on it, level with its top face: the arrow and the gizmo 24 px outside the corner of its bounds that is furthest left on screen (the south-west one as the 3D view opens; `gizmoStand` in `scene/handles/crowding.ts`), the height's handle at the corner opposite, the one furthest right (`scene/handles/heightStand.ts`). On a touch screen a finger on a handle leaves the camera listening until it drags; a second finger before that is a pinch and the handle lets go. A group picked whole has one frame with four corners: a corner makes every shape of it larger or smaller by one factor about the corner across (Alt: about the middle), all stopping together at the least size of any of them (`resizeTogether` in `scene/handles/resizeMath.ts`). |
@@ -2131,6 +2133,11 @@ stage ◀── the diagram's own event stream: document changes (they animate i
   are in the one plain module, which the stand-in agent reads too (its word `fake:pictures` proves the road with
   no model): a figure or a kind written a second time is a fault. Tests: `src/api/chatPictures.test.ts`,
   `server/agent/pictures.test.ts`, `mcp/pictures.test.ts`.
+- **Files added to a message** (`src/ui/agent/files.ts`, `FilesAbove.tsx`; `docs/agent.md`, "The folder the agent
+  works in"). `agent.addFiles` opens the browser's file chooser (`pickFiles`). `addFilesToMessage` asks the server
+  once where the chosen files lie under the chat's folder (`filePlaces`: by name, size and date) and lays each
+  place, joined to that folder, above the message box (the store's `files`, by the chat's key). `post` names them
+  in the turn's `files`. The page reads no byte of a chosen file and keeps no path in the browser's memory.
 
 ### 4.17 Show only
 
@@ -3657,14 +3664,13 @@ window" says which file holds what.
 
 ### 4.29 The card that says what a shape is
 
-Somebody in the room points and asks "what is that?". In AI factory, in every view, a small card answers: the
+Somebody in the room points and asks "what is that?". In both interfaces, in every view, a small card answers: the
 name of the shape's kind and the one sentence about it. For a shape that holds a diagram inside, in BOTH
 interfaces, the card also shows a row with a small picture of that diagram, and a click on that row goes inside
 (`InsideRow.tsx`, `src/ui/diagramPicture`); in the 3D view the pointer's card shows the row without the picture,
 because the small 3D model next to the shape shows the diagram, and keeps the picture only while someone presents
-or a run plays, when no model comes (`showsPicture` of `when.ts`). Basic has a card for a shape that holds a
-diagram inside, for a shape that is a named product, and for a shape or a connector that shows an explanation or
-that a decision names.
+or a run plays, when no model comes (`showsPicture` of `when.ts`). A connector of Basic has a card only where it
+shows an explanation or a decision names it.
 
 - **Where it lives** (`src/ui/whatIs`, mounted by `src/App.tsx`). The words are `kindName` and `kindSentence`
   of `src/model/shapeWords.ts`, their one place; the side panel's header reads its sentence from the same
@@ -3681,7 +3687,7 @@ that a decision names.
 - **When** (`when.ts`, pure). `whatIsFor(facts)` is the one answer over the facts of the moment: the shape
   or the connector the pointer has rested on, or the shape a walk by keys arrived at (Tab, Shift+Tab, Alt
   with an arrow), the keys first. Nothing for an item that has nothing to say (`saysSomething`): a card
-  comes for a shape whose kind has a sentence (not a text, a sticky note or a picture; no shape of Basic),
+  comes for a shape whose kind has a sentence (not a text, a sticky note or a picture),
   for a shape that holds a diagram inside (`holdsDiagram`), for a shape that is a named product (`productOf`),
   for a shape or a connector that shows an
   explanation (`explains`) or that a decision names (`decided`), and in AI factory for every connector that
@@ -4389,7 +4395,8 @@ again goes back to Design) · `agent.chat.fromField` Mod+J (hidden: the same fro
 `agent.chooseEffort` (no keys: each opens the Agent tab on one of the three selects of the chat's header, its
 list showing; docs/agent.md, "Choosing the agent, the model and the effort") · `agent.chooseFolder` (no keys:
 opens the Agent tab on the field of the folder the agent is started in, its text selected; docs/agent.md, "The
-folder the agent works in")
+folder the agent works in") · `agent.addFiles` ("Add files to the message…", no keys: opens the browser's file
+chooser, and each chosen file that the server finds in the chat's folder waits above the message box)
 
 **Help** `help.palette` Mod+K, / · `help.palette.fromField` Mod+K (hidden: the same from inside a text field) ·
 `help.shortcuts` Shift+/ · `help.singleKeys` ("Use single-key shortcuts", a switch) · `help.tutorials` Alt+Mod+/, F1 ·

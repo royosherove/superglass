@@ -184,6 +184,7 @@ describe('the command set', () => {
       'agent.chooseModel',
       'agent.chooseEffort',
       'agent.chooseFolder',
+      'agent.addFiles',
       // The specification's grammar for the keys (2.4, 2.6 to 2.8): the lenses, presenting, a scenario from what is here.
       'factory.present',
       'factory.lens.next',
@@ -554,6 +555,7 @@ const KEYS: Record<string, string[]> = {
   'agent.chooseModel': [],
   'agent.chooseEffort': [],
   'agent.chooseFolder': [],
+  'agent.addFiles': [],
   'flow.toggle': ['Space'],
   'flow.stop': ['Shift+P'],
   'flow.burst': ['E'],

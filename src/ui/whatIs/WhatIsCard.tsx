@@ -253,8 +253,9 @@ function useLooksAgainWhenMoved(watched: ID | null, onScreen: (id: ID) => Box | 
  * Has the scene look again where the pointer rests (`lookAgainUnderPointer`, ./hands.ts) whenever what it said
  * of the pointer may be old: when the pointer's card becomes wanted, and after every frame in which the shape
  * the scene says the pointer is on has moved on the screen, whether its card is wanted or not (the card of a
- * wait may speak for it meanwhile). The scene's word is AI factory's alone to doubt, and never while a picture
- * or a clip is made: Basic's hover and every picture are what they are without the card. The item of a card
+ * wait may speak for it meanwhile). The scene's word of a shape is doubted in both interfaces, as a shape has
+ * its card in both; its word of a connector in AI factory alone, where every connector has a card; and never
+ * while a picture or a clip is made: every picture is what it is without the card. The item of a card
  * the pointer has gone onto is watched in both interfaces: that card goes when its item moves away from it.
  * A connector the pointer is on is doubted as a shape is: it has moved when the two shapes it joins have.
  */
@@ -263,7 +264,7 @@ function useSceneLooksAgain(wanted: WhatIsAt | null): void {
     if (wanted?.by === 'pointer') lookAgainUnderPointer()
   }, [wanted])
   const kept = useSyncExternalStore(onHands, keptNow)
-  const pointed = useUI((s) => (s.appMode === 'factory' && !s.exporting ? s.hoveredNodeId : null))
+  const pointed = useUI((s) => (s.exporting ? null : s.hoveredNodeId))
   useLooksAgainWhenMoved(kept && 'node' in kept ? kept.node : pointed, shapeOnScreen)
   const connector = useUI((s) => (s.appMode === 'factory' && !s.exporting && s.hoveredNodeId === null ? s.hoveredEdgeId : null))
   useLooksAgainWhenMoved(kept && 'connector' in kept ? kept.connector : connector, connectorOnScreen)
@@ -454,7 +455,6 @@ function usePictureFacts(): PictureFacts {
 function Card({ at }: { at: ShapeAt }) {
   const shape = useDoc((s) => shapeIn(s.doc.nodes, at.node))
   const picture = showsPicture(at.by, usePictureFacts())
-  const factory = useUI((s) => s.appMode === 'factory')
   const presenting = useUI((s) => s.presenting)
   const card = useRef<HTMLDivElement | null>(null)
   // Where the card of a wait speaks, that card stands over the shape and this one at the shape, under it.
@@ -463,7 +463,7 @@ function Card({ at }: { at: ShapeAt }) {
   const goneInto = useGoneInto(card, item, shape ? shapeName(shape) : '', away)
   const dots = useDotsWordsOf(at.node)
   if (!shape) return null
-  const head = headOf(shape, factory)
+  const head = headOf(shape)
   const product = productOf(shape)
   return (
     <Portal>
@@ -484,17 +484,17 @@ function Card({ at }: { at: ShapeAt }) {
 
 /**
  * The card that says what a shape is (for showing a drawing to an audience, where somebody points
- * and asks "what is that?"). In AI factory, in every view: where the pointer has rested on a shape for as long
+ * and asks "what is that?"). In both interfaces, in every view: where the pointer has rested on a shape for as long
  * as a tooltip waits, a small card says the name of the shape's kind and the one sentence about it;
  * a person who walks the shapes by keys (Tab, Alt with an arrow) gets the same card for the shape they
  * arrived at. It stands in the corner of the stage nearest to its shape, or beside the shape for a person who
  * chose that in Settings (`useCardPlace`). While someone presents it is as large as a caption. A shape that is a named product says, in the
- * place of that sentence, what the product is in two sentences and links to its maker's page, in Basic too
+ * place of that sentence, what the product is in two sentences and links to its maker's page
  * (./ProductSays.tsx). A shape that holds a diagram inside shows a
- * row for it in its card, in Basic too (there the card is headed by the shape's own name), with a small picture
+ * row for it in its card, with a small picture
  * of it where `showsPicture` says so (./when.ts), and a click on that row goes inside (./InsideRow.tsx). A shape
  * that shows an explanation says the person's own words under
- * what it is, in Basic too and on a text, a sticky note and a picture; a connector has a card of its own
+ * what it is, on a text, a sticky note and a picture too; a connector has a card of its own
  * (`ConnectorCard`): in AI factory every connector, in Basic one that shows an explanation. `whatIsFor` (./when.ts) says when and for which item; ./hands.ts
  * what the hands did last, what follows when the drawing moves under a pointer at rest, and how the pointer goes
  * onto a card; ./place.ts where the card stands.

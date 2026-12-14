@@ -788,7 +788,7 @@ export function dotPointerDown(e: ThreeEvent<PointerEvent>, nodeId: ID, side: Do
   const press = pressOf(native)
   // With Mod held at the press the drag draws a loop out of the shape, in both views; out of a zone as out of any shape.
   const drawsLoop = press.mods.mod
-  start(drawsLoop ? createHomeLoopGesture(press, { nodeId, side }) : createConnectGesture(press, { nodeId, side }), native)
+  start(drawsLoop ? createHomeLoopGesture(press, { nodeId, side }, abort) : createConnectGesture(press, { nodeId, side }), native)
 }
 
 export function dotHover(nodeId: ID, side: DotSide | null): void {

@@ -1,4 +1,5 @@
 import { homeLoopByHand } from '../../geometry/homeLoopLayout'
+import type { HomeLoopRoom } from '../../geometry/homeLoopRoom'
 import { homeLoopsOf, homeLoopTripShown } from '../../model/homeLoop'
 import type { HomeLoopTrip } from '../../model/homeLoop'
 import type { ArchDocument, HomeLoop, ID, NodeItem } from '../../model/types'
@@ -9,7 +10,8 @@ import { useUI } from '../../store/uiStore'
 import { homeLoopRefusalSays } from '../../ui/chrome/hints'
 import { currentDoc, keyHint, reachableNodes, toast } from '../context'
 import type { CommandDef } from '../meta'
-import { HIDE_KEYWORDS, HIDE_TITLE, HINT_ONE, HINT_TWO, KEYWORDS, NO_END, OTHER_IS_HIDDEN, PICK_LOOP_FIRST, SELECT_FIRST, stopPresentingFirst, TEXT_KEYWORDS, TEXT_TITLE, TITLE } from './homeLoopWords'
+import { shortcutLabel } from '../registry'
+import { HIDE_KEYWORDS, HIDE_TITLE, HINT_ONE, HINT_TWO, KEYWORDS, loopRoomRefusalSays, movedAsideSays, NO_END, OTHER_IS_HIDDEN, PICK_LOOP_FIRST, SELECT_FIRST, stopPresentingFirst, TEXT_KEYWORDS, TEXT_TITLE, TITLE } from './homeLoopWords'
 import type { LoopPart } from './homeLoopWords'
 
 /**
@@ -70,16 +72,27 @@ function whyNot(): string | null {
  * (`homeLoopByHand`: the two have their loop, no more loops fit, one is a zone that the other stands in, or it
  * would overlap another) nothing changes and
  * one sentence says why. A drag from a connection dot makes its loop here too.
+ * @returns whether the loop was made
  */
-export function addHomeLoopBetween(homeId: ID, endId: ID): void {
+export function addHomeLoopBetween(homeId: ID, endId: ID): boolean {
   const doc = currentDoc()
   const ui = useUI.getState()
   const { why } = homeLoopByHand(doc, homeId, endId, shapesShownIn(doc, ui.shownNodeIds))
   if (why !== null) toast(homeLoopRefusalSays(why, doc.nodes[homeId].label, doc.nodes[endId].label))
   const id = why === null ? useDoc.getState().addHomeLoop({ home: homeId, end: endId }) : null
-  if (id === null) return
+  if (id === null) return false
   ui.pickHomeLoop(id)
   if (ui.tool !== 'select') ui.setTool('select')
+  return true
+}
+
+/**
+ * What a drag says once its loop is laid where shapes stood under the new line: how many stepped aside, with
+ * the key of Undo, which takes the loop and the moves back together; or why none did, by the name of the shape.
+ */
+export function sayLoopRoom(room: { moved: number } | NonNullable<HomeLoopRoom['refused']>): void {
+  if ('moved' in room) toast(movedAsideSays(room.moved, shortcutLabel('edit.undo')), 'success')
+  else toast(loopRoomRefusalSays(room.why, currentDoc().nodes[room.shape]?.label ?? ''))
 }
 
 function run(): void {

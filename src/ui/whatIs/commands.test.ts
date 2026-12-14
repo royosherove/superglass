@@ -56,10 +56,12 @@ describe('"What is this shape?" in the list of commands', () => {
     expect(opened()).toBeNull()
   })
 
-  it('says that a shape has nothing to say where it has no card: every plain shape of Basic', () => {
+  it('in Basic opens the card of a plain shape, and says that a text has nothing to say: it has no card', () => {
     useUI.setState({ appMode: 'basic' })
     select(['a'])
+    expect(enabled()).toBe(true)
 
+    useDoc.setState(({ doc }) => ({ doc: { ...doc, nodes: { ...doc.nodes, a: { ...doc.nodes.a, kind: 'text' } } } }))
     expect(enabled()).toBe(false)
     expect(commandUnavailable(WHAT_IS_OPEN)).toBe('This shape has nothing to say')
   })

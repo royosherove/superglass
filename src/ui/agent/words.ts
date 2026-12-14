@@ -1,8 +1,11 @@
 /**
  * Words the agent panel says in more than one place, and the ones worth testing.
  */
+import { FILES_A_MESSAGE } from '../../api/chatFiles'
 import { PICTURE_BYTES, PICTURE_FILE_BYTES, PICTURE_PIXELS, PICTURES_A_MESSAGE } from '../../api/chatPictures.mjs'
 import { sizeWords } from '../../files/words'
+import type { Seems } from '../../fromFile/secrets'
+import { fileNamed, seemsSecretSays } from '../../fromFile/words'
 import { NAME } from '../../name.mjs'
 
 /** The one command that starts the local server and opens the app from it. */
@@ -270,6 +273,61 @@ export const savedToWorkspace = (id: string, example: boolean): string => `Saved
  * reader alike: that the chat has not started, then the reason, which the state goes on showing under its button.
  * By its first sentence that toast is known again, and taken down once a save has come through (./agent.ts).
  */
+/**
+ * Files of the chat's folder that go with the next message (./files.ts, ./FilesAbove.tsx; docs/agent.md, "The
+ * folder the agent works in"). The row of the chat's menu, which is the title of the command as well.
+ */
+export const ADD_FILES_ROW = 'Add files to the message…'
+/** What the command says of itself in the list of commands. */
+export const ADD_FILES_HINT = 'Pick files for your next message'
+
+/** What the command says where the chat takes no files, and opens nothing. */
+export const NO_FILES_HERE = 'This server takes no files with a message: it is an older server, or one that other computers can reach.'
+export const NO_FILES_IN_TUTORIAL = 'A chat about a tutorial takes no files.'
+export const NO_CHAT_FOR_FILES = 'Files go with a message about a diagram of the workspace. The Agent tab says what is missing.'
+export const noFolderForAgent = (agentName: string): string => `${agentName} works in no folder, so a message to it takes no files. Choose another agent.`
+/** With no folder in the field: said as the keyboard goes there. */
+export const FOLDER_FIRST = 'First choose the folder your files are in: type or paste it here.'
+
+/** The name of the list of files above the message box. */
+export const FILES_WAIT = 'Files to go with your next message'
+/** The x of a waiting file. */
+export const removeFile = (name: string): string => `Remove ${name}`
+/** What a screen reader is told of a waiting file after its name: where it lies. */
+export const fileLiesAt = (path: string): string => `at ${path}`
+/** Under the box while files wait and the box holds no word: files alone are no message. */
+export const sayWhatToDoWithFiles = (files: number, pictures: number): string =>
+  pictures > 0 ? 'Say what to do with the files and pictures.' : `Say what to do with the ${files === 1 ? 'file' : 'files'}.`
+/** Under the box while the server looks for the chosen files. */
+export const LOOKING_FOR_FILES = 'Looking for the files in the folder…'
+/** What a screen reader hears as files come and go: heard, not seen. */
+export const filesAdded = (count: number): string => `${count === 1 ? '1 file' : `${count} files`} added to your next message.`
+export const fileRemoved = (name: string): string => `${name} removed.`
+
+/** The first of some files by its name, and how many more there are. */
+const firstAndMore = (names: readonly string[]): string => (names.length === 1 ? fileNamed(names[0]) : `${fileNamed(names[0])} and ${names.length - 1} more`)
+const isOrAre = (names: readonly string[], one: string, several: string): string => (names.length === 1 ? one : several)
+/** Above the box: files that the server did not find in the whole folder of the chat. */
+export const notInFolder = (names: readonly string[]): string =>
+  `${firstAndMore(names)} ${isOrAre(names, 'is', 'are')} not in the folder of this chat. Choose the folder ${isOrAre(names, 'it is', 'they are')} in, then add ${isOrAre(names, 'it', 'them')} again.`
+/** Above the box: files that were not found in the part of the folder that the server looked through. */
+export const notInSearched = (names: readonly string[]): string => `${firstAndMore(names)} ${isOrAre(names, 'was', 'were')} not found in what the server could search of the folder.`
+/**
+ * Above the box: a file whose name reads as one that holds a secret is not added. The sentence begins as the one
+ * for a file that is drawn from (src/fromFile/words.ts) and ends with what is true here: the file was read by nobody.
+ */
+export const secretByName = (name: string, seems: Seems): string => {
+  const said = seemsSecretSays(name, seems, '')
+  return `${said.slice(0, said.lastIndexOf('. Nothing was sent'))}, so it was not added to the message.`
+}
+/** Above the box: what found no room. */
+export const tooManyFiles = (left: number): string => `A message takes ${FILES_A_MESSAGE} files: ${left === 1 ? '1 more was' : `${left} more were`} not added.`
+/** Above the box: a server from before the search, and a search that got no answer. */
+export const NO_FILE_SEARCH = 'This server cannot look for files: it is older than this page. Stop the server and start it again.'
+export const FILES_NOT_LOOKED_FOR = 'The server did not answer about the files. Add them again.'
+/** Above the box at Enter: the files wait for a folder that the field no longer holds. */
+export const FILES_NEED_FOLDER = 'These files need a folder. Choose the folder they are in, or take them off (the x on each).'
+
 export const CHAT_COULD_NOT_START = 'The chat could not start on this diagram.'
 export const chatCouldNotStart = (why: string): string => `${CHAT_COULD_NOT_START} ${why}`
 

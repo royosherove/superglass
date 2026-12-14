@@ -98,9 +98,15 @@ function dragTo(...places: (readonly [number, number])[]): Gesture {
 const kept = () => ({ doc: doc(), steps: steps(), selection: useUI.getState().selection, picked: useUI.getState().pickedHomeLoopId, toasts: toasts() })
 
 beforeEach(() => {
+  // A drag that a row leaves on a shape waits there for its rest: that wait never runs out under another row.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   load()
   vi.mocked(layoutHomeLoops).mockClear()
   vi.mocked(homeLoopByHand).mockClear()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('a loop drawn out of a connection dot', () => {

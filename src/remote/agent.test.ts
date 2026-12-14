@@ -620,6 +620,11 @@ describe('asking the server where files lie under a folder', () => {
     return { server, asked: createAgentClient({ fetch: server.fetch }) }
   }
 
+  it('the list says that the server takes files with a message, read tolerantly', () => {
+    expect(parseHarnessList({ harnesses: [], files: true })).toEqual({ default: '', harnesses: [], files: true })
+    expect(parseHarnessList({ harnesses: [], files: 'yes' })).toEqual({ default: '', harnesses: [] })
+  })
+
   it('posts the folder and each file by name, size and time, and reads a place for each in the order asked', async () => {
     const { server, asked } = client({ status: 200, body: { files: [{ place: 'site/index.html' }, { place: null, look: 'whole' }] } })
     expect(await asked.filePlaces(FOLDER, [page, photo])).toEqual({ search: 'done', files: [{ place: 'site/index.html' }, { place: null, whole: true }] })

@@ -63,6 +63,11 @@ export interface HomeLoopDraftShown {
   /** The ghost: the loop as it will lie where a release makes it, else out to the shape that a release adds. Null where none is drawn. */
   drawn: DrawnHomeLoop | null
   /**
+   * Over a shape that can be the end, once the pointer has rested there and shapes under the new line can step
+   * aside: how many a release moves, and whether the key that moves none is held (they are back then). Absent otherwise.
+   */
+  room?: { moves: number; held: boolean }
+  /**
    * While an end of a loop of the diagram is carried by its handle: the loop, which of its two ends, and where the
    * pointer has the end. While `at` is a place the stage draws the ghost in the place of that loop; null back where
    * the end was picked up and over the shape that it is on: the loop is drawn as it was.

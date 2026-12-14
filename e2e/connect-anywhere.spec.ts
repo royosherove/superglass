@@ -1133,9 +1133,9 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
         expect(errors).toEqual([])
       })
 
-      // Observe has a sentence of rest of its own; Basic has no card at the pointer, and its bar is what it was.
-      for (const [where, query, card] of [['Observe', 'sample=tiny&mode=2d&theme=dark&view=observe', DRAG], ['Basic', 'app=basic&sample=tiny&mode=2d&theme=dark', null]] as const) {
-        test(`${where}: a new person rests on "Client": ${card === null ? 'no card comes' : 'the card says it'}, and the line keeps its own sentence`, async ({ page }) => {
+      // Observe has a sentence of rest of its own, and the bar of Basic is what it was: the card says the drag in both.
+      for (const [where, query] of [['Observe', 'sample=tiny&mode=2d&theme=dark&view=observe'], ['Basic', 'app=basic&sample=tiny&mode=2d&theme=dark']] as const) {
+        test(`${where}: a new person rests on "Client": the card says it, and the line keeps its own sentence`, async ({ page }) => {
           await asANewPerson(page)
           const errors = await openApp(page, query)
           await viewAtRest(page)
@@ -1146,8 +1146,7 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
           expect((await dotsDrawn(page)).length).toBe(4)
           // Longer than the rest that brings the card, and the dots' voice to a line that hears it.
           await page.waitForTimeout(700)
-          if (card === null) await expect(page.locator('.whatis')).toHaveCount(0)
-          else await expect(cardLine(page)).toHaveText(card)
+          await expect(cardLine(page)).toHaveText(DRAG)
           await expect(hint(page)).toHaveText(own)
           expect(errors).toEqual([])
         })

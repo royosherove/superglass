@@ -535,9 +535,11 @@ describe('the pointer map', () => {
     const inputs = POINTER_MAP.map((row) => row.input)
     const made = POINTER_MAP[inputs.indexOf('Hover a shape, then drag one of its dots') + 1]
     expect(made.input).toMatch(/^(Cmd|Ctrl) \+ drag one of a shape’s dots$/)
-    expect(made.result).toBe('Makes a loop from the first shape out to the shape you drop on and back. Dropped on empty space, adds a shape like the first there with the loop to it.')
+    expect(made.result).toMatch(
+      /^Makes a loop from the first shape out to the shape you drop on and back\. Dropped on empty space, adds a shape like the first there with the loop to it\. In the 2D view, rest on the shape and the shapes under the new loop move aside; hold (Alt|Option) as you let go to keep them where they are\.$/,
+    )
     const found = (query: string) => filterPointerMap(POINTER_MAP, query).map((row) => row.input)
-    for (const words of ['loop', 'out back', 'Cmd', 'Ctrl']) expect(found(words), words).toContain(made.input)
+    for (const words of ['loop', 'out back', 'Cmd', 'Ctrl', 'Alt', 'Option', 'aside']) expect(found(words), words).toContain(made.input)
   })
 
   it('names the gestures that select with a box, pan and orbit by the person’s table: with the defaults, Mod + drag, a plain drag and a right drag', () => {
@@ -688,7 +690,7 @@ describe('the pointer map', () => {
 
   it('the mouse part of the sheet says Option-drag on a Mac and Alt-drag elsewhere, and is found by either name on both', async () => {
     try {
-      for (const [platform, alt] of [['MacIntel', 'Option'], ['Linux x86_64', 'Alt']] as const) {
+      for (const [platform, alt, mod] of [['MacIntel', 'Option', 'Cmd'], ['Linux x86_64', 'Alt', 'Ctrl']] as const) {
         vi.resetModules()
         vi.stubGlobal('navigator', { platform, userAgent: '' })
         const model = await import('./model')
@@ -696,6 +698,7 @@ describe('the pointer map', () => {
         const held = said(model.POINTER_MAP).filter((row) => /\b(?:Alt|Option)\b/.test(row))
         expect(held, platform).toEqual([
           `Drag a shape: Moves it with the rest of the selection, snapping to the grid and to other shapes. ${alt}-drag duplicates, Shift keeps to one axis. A zone carries the shapes inside it.`,
+          `${mod} + drag one of a shape’s dots: Makes a loop from the first shape out to the shape you drop on and back. Dropped on empty space, adds a shape like the first there with the loop to it. In the 2D view, rest on the shape and the shapes under the new loop move aside; hold ${alt} as you let go to keep them where they are.`,
           `Right-drag, ${alt}-drag, middle-drag, or Shift and right-drag: Orbits the 3D view. Pans the 2D view.`,
           `Drop or paste an SVG picture: Makes a shape of the picture, which stands up as a layered relief in 3D. Hold ${alt} as you drop it to keep it a flat picture.`,
         ])

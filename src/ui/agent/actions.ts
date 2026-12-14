@@ -181,9 +181,7 @@ function folderField(panel: HTMLElement): HTMLInputElement | null {
  */
 export function goToAgentFolder(): void {
   if (typeof document === 'undefined') return
-  const ui = useUI.getState()
-  if (!ui.showUI) ui.setShowUI(true)
-  if (ui.sidePanel !== 'agent') ui.setSidePanel('agent')
+  agentTabForward()
   const request = ++pending
   let tries = 0
   /** One look for the field; true when there is nothing more to look for. */
@@ -257,11 +255,16 @@ export function leaveAgentChat(): void {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
 }
 
-/** Shows the Agent tab and puts the cursor in its message box. */
-export function showAgentChat(): void {
+/** Brings the Agent tab forward where another tab shows, or none: the keyboard stays where it is. */
+export function agentTabForward(): void {
   const ui = useUI.getState()
   if (!ui.showUI) ui.setShowUI(true)
   if (ui.sidePanel !== 'agent') ui.setSidePanel('agent')
+}
+
+/** Shows the Agent tab and puts the cursor in its message box. */
+export function showAgentChat(): void {
+  agentTabForward()
   focusAgentChat()
 }
 

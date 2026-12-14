@@ -1,0 +1,61 @@
+/*
+ * The files that go with the next message: a row of chips above the message box (./FilesAbove.tsx). A chip is
+ * the file's name and its x. Every size is said in the tokens' steps, so a chip grows with the text alone.
+ */
+
+.agent__files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+/* The conversation gives its spare room to the chips as it does to pictures that wait: a row of chips moves nothing. */
+.agent:has(.agent__files) .agent__log,
+.agent:has(.agent__files) .agent__start {
+  min-height: 0;
+}
+
+/* Two rows of chips are in sight at the most: more of them scroll inside the strip, so that the message box stays in the window. */
+.agent__files-wait {
+  max-height: calc(2 * var(--agent-waiting-side) + var(--sp-1));
+  overflow-y: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+/*
+ * A chip: a plate with a hairline, never wider than the row. A long name is cut at its end and whole in the tip.
+ * It is as high as a picture that waits, so one row of chips takes exactly the room the conversation gives up.
+ */
+.agent__file {
+  box-sizing: border-box;
+  min-height: var(--agent-waiting-side);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  max-width: 100%;
+  min-width: 0;
+  padding-left: var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+
+.agent__file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent__file > .k-iconbtn {
+  flex: none;
+}

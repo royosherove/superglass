@@ -137,6 +137,11 @@ that it was not found. It answers a place only where the disk, asked again, says
 name, size and date is at that path under the folder; it follows no link that it sees and opens no file. Its
 log has counts, never a name or a path.
 
+When you add files to a message in the Agent tab, the page reads each file's name, size and date and nothing
+of what the file holds: it asks this search with those three, and the message then names the places that the
+server answered. A file whose name is a usual name of a key file or of a file of settings for a program
+(`prod.env`, `id_rsa`, `.npmrc`) is not added. That check reads the name alone, never the file.
+
 **Kiro CLI, Codex CLI and Gemini CLI** have recipes of their own. Kiro CLI trusts the chat's Superglass tools
 alone (`--trust-tools`). Codex CLI keeps its shell, in a read-only sandbox (`--sandbox read-only`), and is
 never started in a folder of yours. Gemini CLI is allowed the Superglass MCP server alone

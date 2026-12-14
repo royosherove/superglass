@@ -1,4 +1,4 @@
-import { Copy, Ellipsis, FolderOpen, History, ScrollText, SlidersHorizontal, SquarePen, TriangleAlert } from 'lucide-react'
+import { Copy, Ellipsis, FolderOpen, History, Paperclip, ScrollText, SlidersHorizontal, SquarePen, TriangleAlert } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import { TAB_REQUEST } from '../../api/describeRepo'
@@ -27,7 +27,7 @@ import { canAnswer, effortInUse, folderInUse, folderRefused, harnessInUse, model
 import { putInMessageBox } from './suggestions'
 import { aboutTutorial } from './aboutTutorial'
 import { WebRow } from './WebRow'
-import { answeredBy, AS_SET_UP, cannotAnswerWords, CHOOSE_A_FOLDER, DESCRIBE_REPO, describeRepoDoes, FOLDER, FOLDER_DESCRIPTION, FOLDER_FIELD, FOLDER_ROW, folderSetWords } from './words'
+import { ADD_FILES_ROW, answeredBy, AS_SET_UP, cannotAnswerWords, CHOOSE_A_FOLDER, DESCRIBE_REPO, describeRepoDoes, FOLDER, FOLDER_DESCRIPTION, FOLDER_FIELD, FOLDER_ROW, folderSetWords } from './words'
 import './settings.css'
 
 export interface AgentHeaderProps {
@@ -335,6 +335,9 @@ export function AgentHeader({ diagram, started, tutorial = null }: AgentHeaderPr
   // The folder's row is there where the server starts an agent in a folder and the chat is about a diagram.
   const hasFolder = useAgent((s) => s.takesFolders) && !practice
   const folder = useAgent((s) => folderInUse(s, diagram))
+  // Files are added where the folder's row stands and the server takes files with a message.
+  const takesFiles = useAgent((s) => s.takesFiles) && hasFolder
+  const filesWait = useAgent((s) => (s.files[diagram]?.length ?? 0) > 0)
   // The note is away for the folder AND for what the agent in use is given there: another agent's sentence brings it back.
   const given = inUse?.folderNote ?? null
   const folderNoted = useAgent((s) => noteIsAway(s.folders[diagram], given))
@@ -394,6 +397,7 @@ export function AgentHeader({ diagram, started, tutorial = null }: AgentHeaderPr
               // The keyboard goes to the first of the three selects; Tab goes on to the other two.
               { id: 'settings', label: 'Agent, model and effort…', icon: <SlidersHorizontal />, onSelect: () => chooseAgentSetting('agent', false) },
               ...(hasFolder ? [{ id: 'folder', label: FOLDER_ROW, icon: <FolderOpen />, onSelect: goToAgentFolder }] : []),
+              ...(takesFiles ? [{ id: 'files', label: ADD_FILES_ROW, icon: <Paperclip />, onSelect: () => runCommand('agent.addFiles') }] : []),
               // What the agent is told about drawing with every message: its field is a part of the dialog "Settings".
               { id: 'style', label: STYLE_GUIDE_ROW, icon: <ScrollText />, onSelect: () => openSettingsAt(AGENT_STYLE_PART_ID) },
             ]}
@@ -402,7 +406,7 @@ export function AgentHeader({ diagram, started, tutorial = null }: AgentHeaderPr
       </div>
       {hasFolder && <FolderRow folder={folder} refused={refused} />}
       {/* What the agent may read of the web, where this server gives an agent the web and the chat is about a diagram. */}
-      {!practice && harnesses.some((h) => h.web === true) && <WebRow harness={inUse} folderSet={hasFolder && folder !== null} />}
+      {!practice && harnesses.some((h) => h.web === true) && <WebRow harness={inUse} folderSet={hasFolder && folder !== null} withFiles={filesWait} />}
       {/* One line and one element for every agent, whether it can answer or not; a pointer that rests on it is told the whole of it. */}
       {words !== null && (
         <p className="agent__answers" data-agent-answers="" title={words}>

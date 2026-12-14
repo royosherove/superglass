@@ -99,6 +99,25 @@ describe('a loop that is drawn out of a shape, in the status line', () => {
     expect(contextHint(ctx({ gesture: 'homeLoop', homeLoopDraft: { home: 'Team', over: { end: 'Review', why: 'inside' } } }))).toBe('No loop between "Team" and "Review": one is inside the other. Esc cancels.')
   })
 
+  it('says what a release moves once shapes under the new line have stepped aside, with the key that moves none as this keyboard names it; and with that key held, that none moves', () => {
+    const rested = (room: { moves: number; held: boolean }, mac: boolean) => contextHint(ctx({ gesture: 'homeLoop', keys: keyNames(mac), homeLoopDraft: { home: 'Client', over: { end: 'Orders', why: null }, room } }))
+    expect(rested({ moves: 2, held: false }, true)).toBe('Release to make the loop to "Orders" and move 2 shapes aside. Hold Option to move none. Esc cancels.')
+    expect(rested({ moves: 1, held: false }, false)).toBe('Release to make the loop to "Orders" and move 1 shape aside. Hold Alt to move none. Esc cancels.')
+    expect(rested({ moves: 2, held: true }, true)).toBe('Release to make the loop to "Orders". No shape moves. Esc cancels.')
+    // Before the rest, and where no shape is under the line, the line says what it said.
+    expect(drawn({ end: 'Orders', why: null })).toBe('Release to make the loop to "Orders". Esc cancels.')
+    // A reason why no loop is made is said before anything of room.
+    expect(contextHint(ctx({ gesture: 'homeLoop', homeLoopDraft: { home: 'Client', over: { end: 'Orders', why: 'taken' }, room: { moves: 2, held: false } } }))).toBe('There is already a loop from "Client" to "Orders". Esc cancels.')
+  })
+
+  it('fits the line with the longest name, the most shapes and the longer word of the key', () => {
+    const long = 'A shape whose name goes on and on and on'
+    for (const held of [false, true]) {
+      const sentence = contextHint(ctx({ gesture: 'homeLoop', keys: keyNames(true), homeLoopDraft: { home: long, over: { end: long, why: null }, room: { moves: 8, held } } }))
+      expect(sentence.length).toBeLessThanOrEqual(120)
+    }
+  })
+
   it('fits the line with two long names, and names no key', () => {
     const long = 'A shape whose name goes on and on and on'
     const said = (['taken', 'noRoom', 'onEachOther', 'full', 'inside', null] as const).map((why) => contextHint(ctx({ gesture: 'homeLoop', homeLoopDraft: { home: long, over: { end: long, why } } })))

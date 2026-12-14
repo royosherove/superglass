@@ -21,14 +21,15 @@ const OPTIONS = WEB_STANDS.map((stand) => ({ value: stand, label: WEB_WORDS[stan
  * For an agent the server gives no web the select is switched off and shows "No web"; why is its description
  * and what a resting pointer is told, as for a model or an effort that cannot be chosen. One line under the
  * select says what the stand in use can cost: the whole web by itself, and any of the web together with a
- * folder that is set for the diagram (./webReach.ts, `webCost`).
+ * folder that is set for the diagram (./webReach.ts, `webCost`). While files wait to go with the next message
+ * (`withFiles`) and the whole web is chosen, the line says that the message goes with its links alone.
  */
-export function WebRow({ harness, folderSet }: { harness: AgentHarness | null; folderSet: boolean }) {
+export function WebRow({ harness, folderSet, withFiles = false }: { harness: AgentHarness | null; folderSet: boolean; withFiles?: boolean }) {
   const whyId = useId()
   const stand = useWebReach((s) => s.stand)
   const choose = useWebReach((s) => s.choose)
   const given = harness?.web === true
-  const cost = given ? webCost(stand, folderSet) : null
+  const cost = given ? webCost(stand, folderSet, withFiles) : null
   const why = harness === null || given ? '' : noWebWords(harness.name)
   return (
     <div className="agent__web" data-agent-setting="web" title={given ? WEB_WORDS[stand].does : why || undefined}>

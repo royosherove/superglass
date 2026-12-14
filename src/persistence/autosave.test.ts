@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerShapeTheme } from '../art/registry'
 import { createDocument, createNode } from '../model/defaults'
 import { bridge } from '../scene/bridge'
-import { useDoc } from '../store/docStore'
+import { previewHeld, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { AUTOSAVE_DELAY_MS, AUTOSAVE_MAX_HOLD_MS, AUTOSAVE_MAX_WAIT_MS } from './autosave'
 import { initPersistence, shutdownPersistence } from './index'
@@ -154,6 +154,66 @@ describe('autosave timing', () => {
     vi.advanceTimersByTime(AUTOSAVE_MAX_HOLD_MS + 1000)
     expect(writes(AUTOSAVE_KEY)).toBe(2)
     expect(autosaved()!.nodes[id].position.x).toBe(456)
+    store.cancel()
+  })
+
+  it('keeps nothing of a preview that a drag only shows: not when the page is hidden or left, not after the longest wait, and the unsaved mark stays what it was', () => {
+    initPersistence()
+    const store = useDoc.getState()
+    const id = edit('Steps aside')
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS)
+    store.markSaved()
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS)
+    const [text, meta] = [localStorage.getItem(AUTOSAVE_KEY), localStorage.getItem(AUTOSAVE_META_KEY)]
+    expect(autosaveMeta()).toMatchObject({ dirty: false })
+
+    // As a drag that shows where shapes would go: places written inside a bracket that it marks as a preview.
+    store.begin()
+    previewHeld(true)
+    store.updateNode(id, { position: { x: 900 } })
+    hidePage()
+    leavePage()
+    vi.advanceTimersByTime(AUTOSAVE_MAX_HOLD_MS * 3)
+    expect([localStorage.getItem(AUTOSAVE_KEY), localStorage.getItem(AUTOSAVE_META_KEY)]).toEqual([text, meta])
+
+    store.cancel()
+    previewHeld(false)
+    vi.advanceTimersByTime(AUTOSAVE_MAX_HOLD_MS)
+    expect([localStorage.getItem(AUTOSAVE_KEY), localStorage.getItem(AUTOSAVE_META_KEY)]).toEqual([text, meta])
+  })
+
+  it('keeps what the person changed before a preview when the page is left while it stands, and the preview once its release kept it', () => {
+    initPersistence()
+    const store = useDoc.getState()
+    const id = edit('Steps aside')
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS)
+    // Changed a moment before the drag, inside the half second that a write waits.
+    edit('Just before the drag')
+    store.begin()
+    previewHeld(true)
+    store.updateNode(id, { position: { x: 900 } })
+    leavePage()
+    expect(labels(autosaved()!)).toContain('Just before the drag')
+    expect(autosaved()!.nodes[id].position.x).toBe(40)
+
+    // The release lays what it makes inside the bracket and closes it.
+    store.updateNode(id, { label: 'Stepped aside' })
+    previewHeld(false)
+    store.commit()
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS)
+    expect(autosaved()!.nodes[id].position.x).toBe(900)
+    expect(labels(autosaved()!)).toContain('Stepped aside')
+  })
+
+  it('a drag that moves a shape by hand is kept when the page is left in mid drag, as before', () => {
+    initPersistence()
+    const store = useDoc.getState()
+    const id = edit('Dragged')
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS)
+    store.begin()
+    store.updateNode(id, { position: { x: 900 } })
+    leavePage()
+    expect(autosaved()!.nodes[id].position.x).toBe(900)
     store.cancel()
   })
 

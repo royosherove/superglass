@@ -2,6 +2,7 @@ import { useLayoutEffect, useSyncExternalStore } from 'react'
 import { useRun } from '../../factory/runStore'
 import type { ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
 import { useReducedMotion } from '../tutorials/useReducedMotion'
 import { useOpenCard } from '../whatIs/open'
 import { pageFlow } from './flowPlace'
@@ -15,15 +16,16 @@ export type FlowWorn = 'travel' | 'still'
  * For the map in the card of a shape: tells the page's place (./flowPlace.ts) that this card is up, and answers
  * what the map's box wears for it. The place hears whether a run plays and whether less motion is asked BEFORE
  * it hears of the card: it never answers what is untrue for a moment. Nothing is told and nothing worn in the
- * card that is open, and for a shape that has no map. The card is told by its id alone: a map is drawn many
- * times while one card stands.
+ * card that is open, for a shape that has no map, and in Basic, where the stage shows no way either
+ * (src/scene/hoverFlow). The card is told by its id alone: a map is drawn many times while one card stands.
  */
 export function useHoverFlow(kind: 'shape', id: ID): FlowWorn | undefined {
   const playing = useRun((run) => run.playing)
   const lessMotion = useReducedMotion()
   const mapped = useDoc((s) => hasMap(s.doc, id))
   const open = useOpenCard((card) => card.item !== null)
-  const told = mapped && !open
+  const factory = useUI((s) => s.appMode === 'factory')
+  const told = factory && mapped && !open
   useLayoutEffect(() => pageFlow.tellPlaying(playing), [playing])
   useLayoutEffect(() => pageFlow.tellLessMotion(lessMotion), [lessMotion])
   useLayoutEffect(() => {

@@ -70,6 +70,8 @@ export interface AgentHarnessList {
   folders?: true
   /** True when a message may come with pictures (docs/agent.md, "A picture in a message"): a server that does not say it is sent none. */
   pictures?: true
+  /** True when a message may name files under the folder the agent works in (docs/agent.md, "The folder the agent works in"): a server that does not say it is sent none. */
+  files?: true
 }
 
 /**
@@ -145,6 +147,8 @@ export type AgentTurnRequest = AgentTurnSubject & {
   suggested?: string[]
   /** The pictures that go with the message, each a data address of its bytes: only with `diagram`, and only to a server whose list says `pictures`. */
   pictures?: string[]
+  /** The files the message is about, each a whole path under `folder`: only with `folder`, and only to a server whose list says `files`. */
+  files?: string[]
 }
 
 /** One thing the agent's turn produced, as it happens. `seq` counts the events of a turn when the server numbers them. */
@@ -525,6 +529,7 @@ export function parseHarnessList(body: unknown): AgentHarnessList {
     ...(source.keepsChats === true ? { keepsChats: true } : {}),
     ...(source.folders === true ? { folders: true } : {}),
     ...(source.pictures === true ? { pictures: true } : {}),
+    ...(source.files === true ? { files: true } : {}),
   }
 }
 

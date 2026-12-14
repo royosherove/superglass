@@ -1,5 +1,6 @@
 import { createStore } from 'zustand/vanilla'
 import type { StoreApi } from 'zustand/vanilla'
+import { FILES_A_MESSAGE, fileName } from '../../api/chatFiles'
 import { PICTURES_A_MESSAGE } from '../../api/chatPictures.mjs'
 import { suggestedIn } from '../../api/suggestedWords'
 import { IN_THE_FOLDER } from '../../files/words'
@@ -19,7 +20,7 @@ import { forgetRecentFolder, rememberFolder } from './recentFolders'
 import { backInChat, newChatSays, retoldAfterReload, THE_AGENT, whatIsLeft } from './history/words'
 import type { Taken, WaitingPicture } from './pictures'
 import { webAsked } from './webReach'
-import { chatCouldNotStart, folderChosen, NO_FOLDER_CHOSEN, NO_PICTURES_HERE, NO_PICTURES_IN_TUTORIAL, PICTURE_TOO_HEAVY, PICTURE_TOO_LARGE, pictureRemoved, picturesAdded, savedToWorkspace, SERVE_COMMAND, tooManyPictures } from './words'
+import { chatCouldNotStart, fileRemoved, FILES_NEED_FOLDER, filesAdded, folderChosen, NO_FOLDER_CHOSEN, NO_PICTURES_HERE, NO_PICTURES_IN_TUTORIAL, PICTURE_TOO_HEAVY, PICTURE_TOO_LARGE, pictureRemoved, picturesAdded, savedToWorkspace, SERVE_COMMAND, tooManyPictures } from './words'
 
 /**
  * The agent chat's state and what drives it (docs/ARCHITECTURE.md §4.16): whether the local server and its
@@ -69,6 +70,8 @@ export interface AgentState {
   takesFolders: boolean
   /** True when the server says that a message may come with pictures: a server that does not is sent none. */
   takesPictures: boolean
+  /** True when the server says that a message may name files under the folder the agent works in: a server that does not is sent none. */
+  takesFiles: boolean
   /** The folder the agent works in, for each workspace diagram by its id, as this browser remembers it (./folderMemory.ts). */
   folders: Folders
   /**
@@ -96,6 +99,12 @@ export interface AgentState {
   pictureTrouble: Record<string, string>
   /** How many pasted pictures the door is still reading, per chat. */
   readingPictures: Record<string, number>
+  /** The files that wait above the message box to go with the chat's next message, each by its whole path, per chat as the drafts are. Never kept by the browser. */
+  files: Record<string, readonly string[]>
+  /** Why a chosen file was not added, per chat: one sentence, until it is put away, a file is taken off, the next ones come in or a message is sent. */
+  fileTrouble: Record<string, string>
+  /** The chats for which the server is looking for chosen files: nothing is sent meanwhile. */
+  lookingForFiles: Record<string, true>
   /** The turn the person asked to stop, until the server confirms. */
   stopping: string | null
   /** True while "Save to the workspace and continue" is under way. */
@@ -190,6 +199,16 @@ export interface Agent {
   refusePaste: (why: string) => void
   /** Puts that sentence away. */
   putPictureTroubleAway: () => void
+  /** The key of the chat on the stage: a workspace diagram's id, the tutorial's key, or null where there is none. */
+  chatKey: () => string | null
+  /** Lays files above the message box of `chat`, each once and as many as a message takes, and says `said` there (null: nothing). */
+  layFiles: (chat: string, paths: readonly string[], said: string | null) => void
+  /** The server looks for the files chosen for `chat`, or has ended. */
+  lookForFiles: (chat: string, looking: boolean) => void
+  /** Takes a waiting file of the chat on the stage off, by its path. */
+  removeFile: (path: string) => void
+  /** Puts the sentence about files away. */
+  putFileTroubleAway: () => void
   /** Says a sentence that stands on the page once more, to a screen reader: at a press that it answers. */
   say: (sentence: string) => void
   /** Adds a line of the app's own to the chat on the stage: it is shown there and never sent. `byPerson` where it says something the person did themselves. */
@@ -276,7 +295,7 @@ export const TUTORIAL_CHAT = '(tutorial)'
  * object carries ("constructor"), so they are kept without a prototype: read by an id, they answer only what
  * was put there.
  */
-const BY_DRAWING = ['folders', 'refusedFolders', 'chats', 'restoring', 'drafts', 'suggested', 'pictures', 'pictureTrouble', 'readingPictures'] as const satisfies ReadonlyArray<keyof AgentState>
+const BY_DRAWING = ['folders', 'refusedFolders', 'chats', 'restoring', 'drafts', 'suggested', 'pictures', 'pictureTrouble', 'readingPictures', 'files', 'fileTrouble', 'lookingForFiles'] as const satisfies ReadonlyArray<keyof AgentState>
 
 /** The key of no chat among the drafts: under it stands what is kept for a message box that is not there yet. */
 const KEPT_FOR_THE_BOX = ''
@@ -411,6 +430,7 @@ export function createAgent(deps: AgentDeps): Agent {
     keepsChats: false,
     takesFolders: false,
     takesPictures: false,
+    takesFiles: false,
     folders: readFolders(),
     refusedFolders: {},
     chats: {},
@@ -420,6 +440,9 @@ export function createAgent(deps: AgentDeps): Agent {
     pictures: {},
     pictureTrouble: {},
     readingPictures: {},
+    files: {},
+    fileTrouble: {},
+    lookingForFiles: {},
     stopping: null,
     saving: false,
     saveError: null,
@@ -435,6 +458,8 @@ export function createAgent(deps: AgentDeps): Agent {
   const announce = (text: string): void => set((s) => ({ announcement: { n: s.announcement.n + 1, text } }))
   /** How many waiting pictures were named so far: each gets a name of the page's own. */
   let picturesNamed = 0
+  /** The files each message of this tab went with, by its turn's key: "Try again" sends them again. Held here alone: no record and no memory of the browser has a path. */
+  const wentWith = new Map<string, readonly string[]>()
 
   /** The tutorial in hand, where this tab has no workspace diagram: what its chat is about. Null otherwise. */
   const tutorialInHand = (): Told | null => (deps.diagramId() ? null : (deps.tutorial?.() ?? null))
@@ -786,6 +811,7 @@ export function createAgent(deps: AgentDeps): Agent {
    * Sends a message as a new turn of the chat on the stage: the diagram's, or the tutorial's.
    * `fromBox`: it was typed in the message box (and goes back there if the server will not take it yet).
    * `pictures` go with it, each with its bytes; `backAbove` puts them back above the box where the words go back.
+   * `files` go with it by their paths, where the turn has a folder and the server takes files.
    */
   /**
    * True, and said above the box, where pictures are to go to a server that does not say it takes them. Asked as
@@ -813,6 +839,7 @@ export function createAgent(deps: AgentDeps): Agent {
     pictures: ReadonlyArray<TurnPicture & { data: string }> = [],
     backAbove: () => void = () => undefined,
     written: readonly string[] = [],
+    files: readonly string[] = [],
   ): Promise<void> => {
     const diagram = chatKey()
     const said = message.trim()
@@ -835,11 +862,14 @@ export function createAgent(deps: AgentDeps): Agent {
     const next = beginTurn(chat, said, deps.now(), harness?.name ?? null, using?.model?.name ?? null, using?.effort?.name ?? null, pictures, suggested)
     const key = next.turns[next.turns.length - 1].key
     const { chatId } = chat
+    // The files go only with a folder, about a diagram, to a server that takes them; "Try again" sends the same ones.
+    const named = folder !== null && get().takesFiles && diagram !== TUTORIAL_CHAT ? files : []
+    if (named.length > 0) wentWith.set(key, named)
     // A message that was typed in the box leaves it empty, and what is known of the app's words in it goes with the
     // message. What waited above the box went with it too, and a sentence that stood there. A message that is
     // asked again came from no box: what is being typed stays.
     const emptied = (s: AgentState): Partial<AgentState> =>
-      fromBox ? { drafts: { ...s.drafts, [diagram]: '' }, suggested: without(s.suggested, diagram), pictures: without(s.pictures, diagram), pictureTrouble: without(s.pictureTrouble, diagram) } : {}
+      fromBox ? { drafts: { ...s.drafts, [diagram]: '' }, suggested: without(s.suggested, diagram), pictures: without(s.pictures, diagram), pictureTrouble: without(s.pictureTrouble, diagram), files: without(s.files, diagram), fileTrouble: without(s.fileTrouble, diagram) } : {}
     set((s) => ({ chats: { ...s.chats, [diagram]: next }, ...emptied(s) }))
     announce('Message sent. The agent is working.')
 
@@ -851,7 +881,7 @@ export function createAgent(deps: AgentDeps): Agent {
         // Read as the turn is sent: a turn about a tutorial says the task as it stands at this moment.
         const tutorial = tutorialInHand()
         const started = await api.startTurn(chatId, {
-          ...(tutorial ? { tutorial: { lines: tutorial.lines() } } : { diagram, ui: deps.uiContext(), ...(folder !== null ? { folder } : {}), ...(pictures.length > 0 ? { pictures: pictures.map((one) => one.data) } : {}) }),
+          ...(tutorial ? { tutorial: { lines: tutorial.lines() } } : { diagram, ui: deps.uiContext(), ...(folder !== null ? { folder } : {}), ...(pictures.length > 0 ? { pictures: pictures.map((one) => one.data) } : {}), ...(named.length > 0 ? { files: [...named] } : {}) }),
           message: said,
           // Which of its words the app wrote: they are not read as the person asking.
           ...(suggested.length > 0 ? { suggested } : {}),
@@ -861,7 +891,7 @@ export function createAgent(deps: AgentDeps): Agent {
           ...(using?.model ? { model: using.model.id } : {}),
           ...(using?.effort ? { effort: using.effort.id } : {}),
           // What the agent may read of the web, where the agent in use is given it: the stand of the header's row.
-          ...webAsked(harness, !tutorial),
+          ...webAsked(harness, !tutorial, named.length > 0),
         })
         // A name that another turn of this chat has: the server was started again and counts from the start (see
         // `turnAccepted`). The stream in hand has brought nothing of the new server's: it may be the old server's,
@@ -1010,7 +1040,7 @@ export function createAgent(deps: AgentDeps): Agent {
         // again whenever it is drawn does not keep it looking).
         const had = get().harnesses
         const harnesses = quiet && JSON.stringify(list.harnesses) === JSON.stringify(had) ? had : list.harnesses
-        set({ service: 'ready', serviceError: null, harnesses, defaultHarness: list.default || null, configError: list.configError ?? null, tutorials: list.tutorials === true, keepsChats: list.keepsChats === true, takesFolders: list.folders === true, takesPictures: list.pictures === true })
+        set({ service: 'ready', serviceError: null, harnesses, defaultHarness: list.default || null, configError: list.configError ?? null, tutorials: list.tutorials === true, keepsChats: list.keepsChats === true, takesFolders: list.folders === true, takesPictures: list.pictures === true, takesFiles: list.files === true })
         dropGoneChoices(harnesses)
       } catch (error) {
         const reason = error instanceof AgentApiError ? error.reason : 'refused'
@@ -1124,10 +1154,16 @@ export function createAgent(deps: AgentDeps): Agent {
     async send(message) {
       const key = chatKey()
       const waiting = key === null ? [] : (get().pictures[key] ?? [])
-      if (notTaken(waiting)) return
+      const files = key === null ? [] : (get().files[key] ?? [])
+      // Nothing goes while the server still looks for files that are to go with it.
+      if (notTaken(waiting) || (key !== null && get().lookingForFiles[key])) return
+      // Files that wait for a folder the field no longer holds are not dropped without a word: the sentence says the two ways out.
+      if (key !== null && files.length > 0 && (!get().takesFiles || folderInUse(get(), key) === null)) return set((s) => ({ fileTrouble: { ...s.fileTrouble, [key]: FILES_NEED_FOLDER } }))
       // A busy server puts them back above the box where the words go back, unless something waits there by then, or is being read for there.
-      const backAbove = (): void => set((s) => (key === null || (s.pictures[key]?.length ?? 0) > 0 || (s.readingPictures[key] ?? 0) > 0 ? s : { pictures: { ...s.pictures, [key]: [...waiting] } }))
-      await post(message, true, waiting, backAbove, key === null ? [] : namedBy(get().suggested[key] ?? NONE_OF_THE_APPS, message))
+      const picturesBack = (s: AgentState): Partial<AgentState> => (key === null || (s.pictures[key]?.length ?? 0) > 0 || (s.readingPictures[key] ?? 0) > 0 ? {} : { pictures: { ...s.pictures, [key]: [...waiting] } })
+      const filesBack = (s: AgentState): Partial<AgentState> => (key === null || files.length === 0 || (s.files[key]?.length ?? 0) > 0 ? {} : { files: { ...s.files, [key]: files } })
+      const backAbove = (): void => set((s) => ({ ...picturesBack(s), ...filesBack(s) }))
+      await post(message, true, waiting, backAbove, key === null ? [] : namedBy(get().suggested[key] ?? NONE_OF_THE_APPS, message), files)
     },
 
     async addPictures(files) {
@@ -1182,6 +1218,33 @@ export function createAgent(deps: AgentDeps): Agent {
       if (key !== null) set((s) => ({ pictureTrouble: without(s.pictureTrouble, key) }))
     },
 
+    chatKey,
+
+    layFiles(chat, paths, said) {
+      const before = get().files[chat] ?? []
+      const files = [...new Set([...before, ...paths])].slice(0, FILES_A_MESSAGE)
+      set((s) => ({ files: files.length > 0 ? { ...s.files, [chat]: files } : s.files, fileTrouble: said === null ? without(s.fileTrouble, chat) : { ...s.fileTrouble, [chat]: said } }))
+      if (files.length > before.length) announce(filesAdded(files.length - before.length))
+    },
+
+    lookForFiles(chat, looking) {
+      set((s) => ({ lookingForFiles: looking ? { ...s.lookingForFiles, [chat]: true } : without(s.lookingForFiles, chat) }))
+    },
+
+    removeFile(path) {
+      const key = chatKey()
+      const waiting = key === null ? [] : (get().files[key] ?? [])
+      if (key === null || !waiting.includes(path)) return
+      // The sentence goes with the file: what found no room has room now.
+      set((s) => ({ files: { ...s.files, [key]: waiting.filter((one) => one !== path) }, fileTrouble: without(s.fileTrouble, key) }))
+      announce(fileRemoved(fileName(path)))
+    },
+
+    putFileTroubleAway() {
+      const key = chatKey()
+      if (key !== null) set((s) => ({ fileTrouble: without(s.fileTrouble, key) }))
+    },
+
     appSays(text, byPerson) {
       const key = chatKey()
       if (!key) return
@@ -1197,7 +1260,7 @@ export function createAgent(deps: AgentDeps): Agent {
       const pictures = (turn.pictures ?? []).flatMap((picture) => (picture.data === undefined ? [] : [{ ...picture, data: picture.data }]))
       if (pictures.length < (turn.pictures?.length ?? 0) || notTaken(pictures)) return
       // Which words of a turn that came back from the server the app wrote, nobody knows any more: all of it is named so, which asks less of the agent and never more.
-      await post(turn.message, false, pictures, undefined, turn.suggested ?? [turn.message])
+      await post(turn.message, false, pictures, undefined, turn.suggested ?? [turn.message], wentWith.get(turnKey))
     },
 
     async stop() {

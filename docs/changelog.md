@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- On a plain diagram (Basic), rest the pointer on a shape and its card appears in the nearest corner, as in AI
+  factory: the name of its kind, one sentence about it and a small map of the shapes it connects to. Press a
+  neighbour in the map to go there.
+- In the 2D view, when you drag a dot with Ctrl (Cmd on a Mac) held onto another shape to make a loop, rest
+  there for a moment: the shapes that the loop would run over move aside, so you see the result before you let
+  go. Let go to keep it; move on or press Esc and they are back. Hold Alt (Option on a Mac) as you let go to
+  make the loop and move nothing. One Undo takes back the loop and the moves.
+- In the Agent tab you can add files to a message: open the chat menu and choose Add files to the message, or press
+  Ctrl+K (Cmd+K on a Mac) and type add files. Choose files in the folder the agent works in. Each one stands above
+  the message box until you send, and the agent is told where it is.
 - A new shape, Table, is in the Architecture pack: one table of a database. Press `/` and type table, or open the
   Library and look under Architecture. In the bike share examples under "C4", open Rentals database: its five
   tables are now Table shapes and follow the icon set you choose.

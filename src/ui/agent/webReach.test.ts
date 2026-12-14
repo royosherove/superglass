@@ -3,7 +3,7 @@ import { parseHarnessList } from '../../remote/agent'
 import type { AgentHarness, AgentHarnessList } from '../../remote/agent'
 import { memoryStorage } from '../../store/testkit'
 import { KEEPING, setup } from './testing/fakeAgent'
-import { DEFAULT_WEB_STAND, savedWebStand, useWebReach, webAsked, webCost } from './webReach'
+import { DEFAULT_WEB_STAND, savedWebStand, standWith, useWebReach, webAsked, webCost } from './webReach'
 import { noWebWords, WEB_IN_A_FOLDER, WEB_KEY, WEB_WORDS, WHOLE_WEB_COST } from './webWords'
 
 /**
@@ -74,6 +74,17 @@ describe('the stand a message names', () => {
     useWebReach.getState().choose('none')
     await ask('Add a queue')
     expect(sent()[2]).toMatchObject({ web: 'none' })
+  })
+
+  it('a message with files names the links of the message where the whole web is chosen, and the other two stands as they are', () => {
+    expect((['web', 'links', 'none'] as const).map((stand) => [standWith(stand, true), standWith(stand, false)])).toEqual([['links', 'web'], ['links', 'links'], ['none', 'none']])
+    useWebReach.getState().choose('web')
+    expect([webAsked(CLAUDE, true, true), webAsked(CLAUDE, true)]).toEqual([{ web: 'links' }, { web: 'web' }])
+  })
+
+  it('while files wait and the whole web is chosen, the line under the row says what the message goes with and what that can cost', () => {
+    expect(webCost('web', true, true)).toBe('With files, the agent reads only the links in your message. A page you link could get it to leak your files.')
+    expect([webCost('links', true, true), webCost('none', true, true), webCost('web', true, false)]).toEqual([webCost('links', true), null, webCost('web', true)])
   })
 
   it('a message to an agent that is given no web names none, whatever the stand in use', async () => {

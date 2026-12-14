@@ -774,10 +774,10 @@ describe('inside a diagram', () => {
 })
 
 describe('Basic', () => {
-  it('has no map', () => {
+  it('has the same map', () => {
     act(() => useUI.setState({ appMode: 'basic' }))
     show('agent', { by: 'pointer' })
 
-    expect(map()).toBeNull()
+    expect(heads()).toEqual(['Comes in · 2', 'Goes out · 3'])
   })
 })

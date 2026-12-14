@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { act } from 'react'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { registerCommands, unregisterCommands } from '../../commands/registry'
 import { AgentApiError, agentApi } from '../../remote/agent'
 import type { AgentHarness, FolderDialogAnswer } from '../../remote/agent'
 import { useRemote } from '../../remote/status'
@@ -19,6 +20,7 @@ import { recentFolders, rememberFolder } from './recentFolders'
 import { Suggestions } from './States'
 import { CLAUDE_FOLDER_NOTE } from './testing/fakeAgent'
 import { countWhatIsInThePageAsOnScreen, nothingOnScreenYet, placeInPage, takeOutOfPage } from './testing/panelDom'
+import { ADD_FILES_ROW } from './words'
 
 /**
  * The folder the agent works in, in the chat's header (docs/agent.md, "The folder the agent works in"), in a DOM
@@ -532,6 +534,24 @@ describe('the ways to the field', () => {
     act(() => agent.store.setState({ takesFolders: false }))
     act(() => host.querySelector<HTMLElement>('[aria-label="Chat menu"]')?.click())
     expect(menuRows()).toEqual(['Copy the conversation', 'New chat', 'Chat history…', 'Agent, model and effort…', 'Style guide…'])
+  })
+
+  it('the chat\'s menu has the row that adds files right after the folder\'s, where the server takes files with a message, and it runs the command', () => {
+    const ran = vi.fn()
+    registerCommands([{ id: 'agent.addFiles', title: ADD_FILES_ROW, group: 'Agent', run: ran }])
+    agent.store.setState({ takesFiles: true })
+    show()
+    act(() => host.querySelector<HTMLElement>('[aria-label="Chat menu"]')?.click())
+    expect(menuRows()).toEqual(['Copy the conversation', 'New chat', 'Chat history…', 'Agent, model and effort…', 'Folder the agent works in…', ADD_FILES_ROW, 'Style guide…'])
+    act(() => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')][5].click())
+    expect(ran).toHaveBeenCalledTimes(1)
+
+    // No row of the folder, no row for files: a server that other computers can reach says neither.
+    act(() => agent.store.setState({ takesFolders: false }))
+    act(() => host.querySelector<HTMLElement>('[aria-label="Chat menu"]')?.click())
+    expect(menuRows()).toEqual(['Copy the conversation', 'New chat', 'Chat history…', 'Agent, model and effort…', 'Style guide…'])
+    unregisterCommands(['agent.addFiles'])
+    agent.store.setState({ takesFiles: false })
   })
 
   it('a folder button of the kit stands in the row after the field, named "Choose a folder…"', () => {

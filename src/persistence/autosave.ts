@@ -2,7 +2,7 @@ import { produce } from 'immer'
 import type { ArchDocument } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { NAME } from '../name.mjs'
-import { useDoc } from '../store/docStore'
+import { keptNow, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { notify, saveShortcut } from './notify'
 import { canKeepPictures, keepPictures, pictureHomes, restorePictures } from './pictures'
@@ -268,7 +268,8 @@ export function startAutosave(holds: StorageHolds = 'nothing'): () => void {
   const save = (force: boolean): void => {
     if (timer !== null) clearTimeout(timer)
     timer = null
-    const state = useDoc.getState()
+    // What a drag only shows before its release is not kept: the drawing is asked as it is the person's now.
+    const state = { ...keptNow(), inGesture: useDoc.getState().inGesture }
     // How long the oldest unwritten change has been waiting. Nothing waiting: nothing to hold back.
     const held = waitingSince === null ? Infinity : Date.now() - waitingSince
     // An export changes the document for as long as it lasts (the background it is drawn on, how far the layers

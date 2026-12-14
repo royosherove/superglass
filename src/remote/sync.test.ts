@@ -36,7 +36,7 @@ import { groundOf } from '../factory/waits'
 import type { TriedRun } from '../factory/waits'
 import { lineAtReviewer } from '../factory/waits/testkit'
 import { isHeldByWorkspace } from '../persistence/replace'
-import { useDoc } from '../store/docStore'
+import { previewHeld, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { keeping } from '../ui/chrome/keeping'
 import { keepingFacts } from '../ui/chrome/useKeeping'
@@ -726,6 +726,60 @@ describe('shapes on their way after an agent moved them', () => {
     expect(server.saved.map((body) => sent(body).nodes.n2.position.x)).toEqual(server.saved.map(() => 900))
     useDoc.getState().exitDiagram()
     expect(useDoc.getState().doc.nodes.n2.position).toEqual({ x: 900, z: 0 })
+  })
+})
+
+describe('a preview that a drag only shows, in a linked tab', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    useUI.setState({ toasts: [] })
+  })
+
+  afterEach(() => {
+    useDoc.getState().cancel()
+    previewHeld(false)
+    disconnectFromWorkspace()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  /** A linked tab with a rename that is not sent yet, as a person leaves it a moment before a drag. */
+  async function renamedAndLinked(): Promise<{ before: ArchDocument; server: FakeServer }> {
+    const before = workspaceDiagram()
+    const server = fakeServer(before)
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    useDoc.getState().renameDocument('Renamed, not sent yet')
+    return { before, server }
+  }
+
+  it('is not sent when the page is left while it stands: what the person changed before it is; and it is sent once its release kept it', async () => {
+    const { before, server } = await renamedAndLinked()
+    const store = useDoc.getState()
+    store.begin()
+    previewHeld(true)
+    store.updateNode('n2', { position: { x: 900 } })
+
+    window.dispatchEvent(new Event('pagehide'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(server.saved).toHaveLength(1)
+    expect(sent(server.saved[0]).name).toBe('Renamed, not sent yet')
+    expect(sent(server.saved[0]).nodes.n2.position).toEqual(before.nodes.n2.position)
+
+    previewHeld(false)
+    store.commit()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(sent(server.saved[server.saved.length - 1]).nodes.n2.position.x).toBe(900)
+  })
+
+  it('a drag that moves a shape by hand is sent as it stands when the page is left in mid drag, as before', async () => {
+    const { server } = await renamedAndLinked()
+    const store = useDoc.getState()
+    store.begin()
+    store.updateNode('n2', { position: { x: 900 } })
+    window.dispatchEvent(new Event('pagehide'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sent(server.saved[0]).nodes.n2.position.x).toBe(900)
+    store.cancel()
   })
 })
 

@@ -141,7 +141,7 @@ export interface HintContext {
    * While an end of a picked loop is carried by its handle it is here too: `carried` says which end, `home` names
    * the shape at the end that stays, and `over` the shape under the pointer with why the end would not move there.
    */
-  homeLoopDraft?: { home: string; over: { end: string; why: HomeLoopRefused | HomeLoopEndRefused | null } | null; overEmpty?: boolean; carried?: HomeLoopEnd } | null
+  homeLoopDraft?: { home: string; over: { end: string; why: HomeLoopRefused | HomeLoopEndRefused | null } | null; overEmpty?: boolean; room?: { moves: number; held: boolean }; carried?: HomeLoopEnd } | null
   /**
    * The person's table of gestures (src/pointer/gestures.ts): which drag pans, orbits and selects with a box.
    * Absent: the defaults.
@@ -219,13 +219,17 @@ function gestureHint(gesture: GestureKind, ctx: HintContext, keys: KeyNames): st
     case 'homeLoop': {
       // What a release would do where the pointer is: over empty space, over a shape that can be the end, and
       // over one that cannot, with the reason; before the first move and back on its own shape, what the drag
-      // wants. Nothing speaks after the release: a loop that is made is picked, and a new shape has its name open.
+      // wants. This line says nothing after the release: a loop that is made is picked, and a new shape has its name open.
+      // Once shapes under the new line have stepped aside, the line says what a release moves and which key
+      // moves none; with that key held, that none moves.
       const draft = ctx.homeLoopDraft
       if (draft?.overEmpty) return 'Release on a shape to make the loop, or on empty space to add a shape with the loop to it. Esc cancels.'
       if (!draft?.over) return 'Release on a shape to make the loop. Esc cancels.'
       const { end, why } = draft.over
-      if (why === null) return `Release to make the loop to ${loopShapeSays(end)}. Esc cancels.`
-      return `${homeLoopRefusalSays(why, draft.home, end)} Esc cancels.`
+      if (why !== null) return `${homeLoopRefusalSays(why, draft.home, end)} Esc cancels.`
+      if (draft.room?.held) return `Release to make the loop to ${loopShapeSays(end)}. No shape moves. Esc cancels.`
+      if (draft.room) return `Release to make the loop to ${loopShapeSays(end)} and move ${shapesSay(draft.room.moves)} aside. Hold ${keys.alt} to move none. Esc cancels.`
+      return `Release to make the loop to ${loopShapeSays(end)}. Esc cancels.`
     }
     case 'resize':
       // A corner of the frame of a group: all its shapes by one factor, off the grid, in both views.
@@ -300,6 +304,9 @@ export function homeLoopRefusalSays(why: HomeLoopRefused | HomeLoopEndRefused, h
       return `No room for a loop to ${loopShapeSays(end)}: it would overlap another loop.`
   }
 }
+
+/** So many shapes, as a sentence counts them. */
+export const shapesSay = (count: number): string => (count === 1 ? '1 shape' : `${count} shapes`)
 
 /**
  * The picked loop, said by its two shapes, with the key that removes it where Delete has one: `Loop from "Home"

@@ -56,20 +56,19 @@ export function factsNow(): WhatIsFacts {
     explains: (item) => explanationOf(doc, explainedBy(doc, item)) !== undefined,
     decided: (item) => decidedAbout(doc, item).length > 0,
     joins: (connector) => joinedBy(doc, connector) !== undefined,
-    // Basic has no map.
-    hasMap: (node) => ui.appMode === 'factory' && hasMap(doc, node),
+    hasMap: (node) => hasMap(doc, node),
     shape: (id) => shapeIn(doc.nodes, id),
   }
 }
 
 /**
- * How the card of a shape is headed: by the name of its kind over the kind's one sentence, where the kind has a
- * sentence in this interface; else by the shape's own name alone, whole (a name of two lines on one). Basic says
- * no kind's sentence anywhere, and a text, a sticky note and a picture have none. A named product says its two
- * sentences in the place of that one sentence, under the same name (./ProductSays.tsx).
+ * How the card of a shape is headed, in both interfaces: by the name of its kind over the kind's one sentence,
+ * where the kind has a sentence; else by the shape's own name alone, whole (a name of two lines on one): a text,
+ * a sticky note and a picture have no sentence. A named product says its two sentences in the place of that one
+ * sentence, under the same name (./ProductSays.tsx).
  */
-export function headOf(shape: NodeItem, factory: boolean): { name: string; sentence: string } {
-  const sentence = factory ? kindSentence(shape) : ''
+export function headOf(shape: NodeItem): { name: string; sentence: string } {
+  const sentence = kindSentence(shape)
   return { name: sentence !== '' ? kindName(shape) : shapeName(shape), sentence }
 }
 

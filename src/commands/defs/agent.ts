@@ -1,6 +1,8 @@
 import { useUI } from '../../store/uiStore'
 import { agentIsWorking, chooseAgentSetting, goToAgentFolder, newAgentChat, stopAgent, toggleAgentChat } from '../../ui/agent/actions'
+import { addFilesFromChooser } from '../../ui/agent/files'
 import { openChatHistory } from '../../ui/agent/history/open'
+import { ADD_FILES_HINT, ADD_FILES_ROW } from '../../ui/agent/words'
 import { showWork, workCanBeShown } from '../../ui/agentSign/tail'
 import type { CommandDef } from '../meta'
 
@@ -135,6 +137,16 @@ export function agentCommands(): CommandDef[] {
       keywords: 'directory working codebase checkout cwd',
       run: () => goToAgentFolder(),
       meta: { hint: 'Opens the Agent tab on the folder the agent is started in' },
+    },
+    {
+      // Files of the chat's folder that go with the next message (docs/agent.md, "The folder the agent works
+      // in"): the browser's file chooser opens, and each file that the server finds in the folder waits above
+      // the message box. Titled as its row of the chat's menu; no key and no word of its own.
+      id: 'agent.addFiles',
+      title: ADD_FILES_ROW,
+      group: 'Agent',
+      run: () => addFilesFromChooser(),
+      meta: { hint: ADD_FILES_HINT },
     },
     {
       // Where a person learns that an agent can write a figure that stands: it opens the chat and sends nothing.

@@ -4,13 +4,14 @@ import { runCommand } from '../../commands/registry'
 import { focusAgentChat } from './actions'
 import { agent, useAgent } from './agent'
 import { fromTheBoxItself } from './appsWords'
+import { FilesAbove } from './FilesAbove'
 import { useKeyboardStays } from './keyboardStays'
 import { leaveOnEsc } from './leaveOnEsc'
 import { PicturesAbove } from './PicturesAbove'
 import { ViewSuggestions } from './States'
 import { TUTORIAL_CHAT } from './store'
 import { TutorialAsks } from './TutorialChat'
-import { NO_PICTURES_HERE, readingPictures, sayWhatToDo, takeOffToSend } from './words'
+import { LOOKING_FOR_FILES, NO_PICTURES_HERE, readingPictures, sayWhatToDo, sayWhatToDoWithFiles, takeOffToSend } from './words'
 import { heardOnAButton } from './wordsIntoBox'
 import { FaultLine, HeardLine, MicButton } from '../voice/MicButton'
 import { useTalking } from '../voice/useTalking'
@@ -33,7 +34,8 @@ export interface ComposerProps {
  * back to the drawing: a task's key that is typed into the box does no task. Beside Send, in a chat about a
  * diagram, is the microphone (../voice): what is said is laid in this box and sent by this `send`. A paste that
  * carries a picture, heard in the box or on a button of the chat's panel, lays the picture above the box
- * (./PicturesAbove.tsx): it goes with the next message. The conversation above gives the row its room, so nothing
+ * (./PicturesAbove.tsx): it goes with the next message. Files that were added to the message wait under the
+ * pictures, right above the box (./FilesAbove.tsx). The conversation above gives the row its room, so nothing
  * of the composer moves for it wherever the conversation has that much to give. Who has the keyboard on a button
  * of the chat's panel is writing a message: what is typed or pasted there is laid in this box and the keyboard
  * goes with it (./wordsIntoBox.ts; the panel's root hears both). Where the panel takes the box off the page with
@@ -47,11 +49,14 @@ export function Composer({ diagram, tutorial = false, working, blocked }: Compos
   const stopping = useAgent((s) => s.stopping !== null)
   const waiting = useAgent((s) => s.pictures[diagram]?.length ?? 0)
   const reading = useAgent((s) => s.readingPictures[diagram] ?? 0)
+  const files = useAgent((s) => s.files[diagram]?.length ?? 0)
+  const looking = useAgent((s) => s.lookingForFiles[diagram] === true)
   // Pictures that wait for a server that takes none any more (an older one was started behind this page): the
   // message would be refused, so it is not sent, and neither Send nor the voice says of it that it went.
   const notTaken = useAgent((s) => !s.takesPictures) && waiting > 0
-  // A message needs words, and nothing is sent while the door still reads a picture that is to go with it.
-  const canSend = !working && blocked === null && draft.trim().length > 0 && reading === 0 && !notTaken
+  // A message needs words, and nothing is sent while the door still reads a picture that is to go with it, or the
+  // server still looks for a file that is.
+  const canSend = !working && blocked === null && draft.trim().length > 0 && reading === 0 && !looking && !notTaken
   // The line under the box says why the waiting pictures cannot go: it wears a refusal's tone then, and a press
   // that sends nothing for it (Return, or a press where Send stands dead) says the line to a screen reader.
   const refusing = !working && blocked === null && reading === 0 && notTaken
@@ -73,7 +78,9 @@ export function Composer({ diagram, tutorial = false, working, blocked }: Compos
   if (working) hint = tutorial ? 'The agent is working. Esc stops it.' : 'The agent is working; the diagram stays yours to edit. Esc stops it.'
   else if (blocked) hint = blocked
   else if (reading > 0) hint = readingPictures(reading)
+  else if (looking) hint = LOOKING_FOR_FILES
   else if (refusing) hint = saidAbove ? takeOffToSend(waiting) : refusal
+  else if (files > 0 && draft.trim() === '') hint = sayWhatToDoWithFiles(files, waiting)
   else if (waiting > 0 && draft.trim() === '') hint = sayWhatToDo(waiting)
   // A spoken message goes where Enter goes, and is refused where Enter is, in the same words.
   const talking = useTalking({ send, canSend, whyNot: refusing ? refusal : working || blocked || notTaken ? hint : null }, !tutorial)
@@ -93,6 +100,7 @@ export function Composer({ diagram, tutorial = false, working, blocked }: Compos
       }}
     >
       <PicturesAbove diagram={diagram} />
+      <FilesAbove diagram={diagram} />
       <TextArea
         className="agent__box"
         data-agent-message=""

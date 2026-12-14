@@ -174,23 +174,23 @@ describe('the card on pointing', () => {
     expect(says()).toBeNull()
   })
 
-  it('is not in Basic for a shape that shows no explanation and holds no diagram inside', () => {
+  it('is in Basic for a shape that shows no explanation and holds no diagram inside: the name of its kind over its sentence', () => {
     now({ appMode: 'basic' })
 
     pointAt('agent')
     rest()
 
-    expect(says()).toBeNull()
+    expect(says()).toEqual(AGENT)
   })
 
-  it('is in Basic for a shape that shows an explanation: under the shape’s own name, with no sentence, the person’s own words', () => {
+  it('is in Basic for a shape that shows an explanation: under the name of its kind and its sentence, the person’s own words', () => {
     now({ appMode: 'basic' })
     explain(['agent'])
 
     pointAt('agent')
     rest()
 
-    expect(says()).toEqual(['Coding agent', ''])
+    expect(says()).toEqual(AGENT)
     expect(words()).toBe('Never merges. The runbook (wiki.example.com)')
   })
 })
@@ -307,6 +307,18 @@ describe('the card on a stage the scene has drawn', () => {
   })
 
   it('goes once the camera has carried its shape from under a pointer at rest: the scene, asked to look again, finds no shape there', () => {
+    restOn('agent')
+    rest()
+    expect(says()).toEqual(AGENT)
+
+    cameraGoes(400)
+
+    expect(pointedAt()).toBeNull()
+    expect(says()).toBeNull()
+  })
+
+  it('goes in Basic too once the camera has carried its shape from under a pointer at rest', () => {
+    now({ appMode: 'basic' })
     restOn('agent')
     rest()
     expect(says()).toEqual(AGENT)
@@ -477,17 +489,14 @@ describe('the card on a stage the scene has drawn', () => {
     expect(says()).toEqual(AGENT)
   })
 
-  it.each<[string, Partial<UIState>, Partial<UIState>]>([
-    ['in Basic', { appMode: 'basic' }, { appMode: 'factory' }],
-    ['while a picture was made', { exporting: true }, { exporting: false }],
-  ])('does not come for a shape that was carried away %s, where the scene is not asked: it is asked as soon as the card is wanted', (_when, then, after) => {
-    now(then)
+  it('does not come for a shape that was carried away while a picture was made, where the scene is not asked: it is asked as soon as the card is wanted', () => {
+    now({ exporting: true })
     restOn('agent')
     cameraGoes(400)
     expect(asked).toBe(0)
     expect(pointedAt()).toBe('agent')
 
-    now(after)
+    now({ exporting: false })
     wait(HOVER_DELAY * 3)
 
     expect(pointedAt()).toBeNull()

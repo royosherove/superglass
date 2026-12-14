@@ -18,7 +18,7 @@ export type WhatIsItem = { node: ID } | { connector: ID }
 
 /** The facts of the moment the card is asked over. */
 export interface WhatIsFacts {
-  /** The AI factory interface is in use: Basic says no kind's sentence, so its card is for what a shape has of its own alone (`showsItsOwn`). */
+  /** The AI factory interface is in use: there every connector that joins two shapes has a card. A shape's card asks no interface. */
   factory: boolean
   /** The shape the pointer is on. */
   pointedAt: ID | null
@@ -58,7 +58,7 @@ export interface WhatIsFacts {
   decided: (item: WhatIsItem) => boolean
   /** True for a connector of the drawing on the stage whose two ends are shapes of it: in AI factory its card says what it is and shows the two shapes it joins. */
   joins: (connector: ID) => boolean
-  /** True for a shape whose card ends in a map of its neighbours: in AI factory, one that a connector joins to another shape, or that the doorway of the open diagram leads to. */
+  /** True for a shape whose card ends in a map of its neighbours: one that a connector joins to another shape, or that the doorway of the open diagram leads to. */
   hasMap: (node: ID) => boolean
   /** A shape of the drawing on the stage, by its id. */
   shape: (id: ID) => Pick<NodeItem, 'concept' | 'kind'> | undefined
@@ -132,12 +132,12 @@ function showsItsOwn(facts: Pick<WhatIsFacts, 'holdsDiagram' | 'explains' | 'sha
 }
 
 /**
- * True for an item that has something to say: a shape of a kind that has a sentence (in AI factory; a text, a
- * sticky note, a picture and every shape of Basic have none), a shape that holds a diagram inside, a shape that
+ * True for an item that has something to say: a shape of a kind that has a sentence, in both interfaces (a
+ * text, a sticky note and a picture have none), a shape that holds a diagram inside, a shape that
  * is a named product (its card says what the product is and links to its maker's page), a shape or a
  * connector that shows an explanation, and in AI factory every connector that joins two shapes of the drawing:
  * its card says what it is and shows the two shapes (src/ui/lineCard). Basic's connector has a card for an
- * explanation alone, as Basic's shape has. The ONE answer to "has it a card": for the pointer, for the keys and
+ * explanation alone. The ONE answer to "has it a card": for the pointer, for the keys and
  * for the command that opens the card (./commands.ts).
  */
 export function saysSomething(facts: Pick<WhatIsFacts, 'factory' | 'shape' | 'holdsDiagram' | 'explains' | 'joins' | 'decided'>, item: WhatIsItem): boolean {
@@ -145,7 +145,7 @@ export function saysSomething(facts: Pick<WhatIsFacts, 'factory' | 'shape' | 'ho
   if (facts.decided(item)) return true
   if ('connector' in item) return facts.explains(item) || (facts.factory && facts.joins(item.connector))
   const shape = facts.shape(item.node)
-  return shape !== undefined && ((facts.factory && kindSentence(shape) !== '') || showsItsOwn(facts, item))
+  return shape !== undefined && (kindSentence(shape) !== '' || showsItsOwn(facts, item))
 }
 
 /**

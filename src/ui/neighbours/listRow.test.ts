@@ -6,12 +6,11 @@ import { WHAT_IS_OPEN, whatIsCommands } from '../whatIs/commands'
 
 /*
  * The row of "What is this shape?" in the list of commands: its second line names the map and the key that
- * travels only where the card that opens has a map. Basic's card has none, and Enter there goes into the
- * diagram inside: Basic's row says what it says on main.
+ * travels where the card that opens has shapes to go to. The card of a connector of Basic has none.
  */
 describe('what the row of “What is this shape?” says under its title', () => {
   beforeAll(() => void splitDefs(whatIsCommands()))
-  afterEach(() => useUI.setState({ appMode: 'factory' }))
+  afterEach(() => useUI.setState({ appMode: 'factory', selection: { nodeIds: [], edgeIds: [] } }))
 
   it('names what comes in and goes out, and the key that goes to one, in AI factory', () => {
     useUI.setState({ appMode: 'factory' })
@@ -19,9 +18,11 @@ describe('what the row of “What is this shape?” says under its title', () =>
     expect(commandHint(WHAT_IS_OPEN)).toMatch(/what comes in and goes out.*Enter goes to one/)
   })
 
-  it('names no map and no key that travels in Basic, whose card has neither', () => {
+  it('names them in Basic too, and for a connector of Basic no map and no key that travels: its card has neither', () => {
     useUI.setState({ appMode: 'basic' })
+    expect(commandHint(WHAT_IS_OPEN)).toMatch(/what comes in and goes out.*Enter goes to one/)
 
+    useUI.setState({ selection: { nodeIds: [], edgeIds: ['wire'] } })
     expect(commandHint(WHAT_IS_OPEN)).toBe('Opens the card of what is selected: Tab walks it, Esc closes it')
   })
 

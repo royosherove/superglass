@@ -1,10 +1,13 @@
+import type { HomeLoopRoomRefused } from '../../geometry/homeLoopRoom'
 import type { HomeLoopTrip } from '../../model/homeLoop'
+import { loopShapeSays, shapesSay } from '../../ui/chrome/hints'
 import type { Barred } from '../../ui/connectTo/words'
 
 /**
  * Every word of "Add a loop": the command's row in the list, why it is greyed, and the dialog that asks which
  * shape the loop goes to. One place, so that the list, the dialog and their tests say the same. A loop that was
  * made is named by the status line, and why none is made is said as a drag says it (src/ui/chrome/hints.ts).
+ * And what a drag says once it has laid a loop where shapes stood under the new line.
  */
 
 export const TITLE = 'Add a loop'
@@ -65,3 +68,34 @@ export const OTHER_IS_HIDDEN: Record<LoopPart, string> = {
 export const TEXT_TITLE: Record<HomeLoopTrip, string> = { out: 'Loop: text on the way out', back: 'Loop: text on the way back' }
 export const TEXT_KEYWORDS = 'label words write type say arch shadow'
 export const TEXT_FIELD: Record<HomeLoopTrip, string> = { out: 'Loop text, way out', back: 'Loop text, way back' }
+
+/**
+ * What is said once a drag has laid its loop among shapes that stepped aside for it: how many moved, and the
+ * key of Undo where it has one. One Undo takes the loop and the moves back together.
+ */
+export function movedAsideSays(count: number, undo: string | undefined): string {
+  return `Moved ${shapesSay(count)} aside for the loop.${undo ? ` ${undo} takes the loop and the moves back.` : ''}`
+}
+
+/**
+ * Why the shapes under a new loop did not step aside (`HomeLoopRoomRefused`), by the name of the shape that the
+ * reason is said of: said once, at the release that laid the loop over them.
+ */
+export function loopRoomRefusalSays(why: HomeLoopRoomRefused, shape: string): string {
+  const name = loopShapeSays(shape)
+  const first = `${name.charAt(0).toUpperCase()}${name.slice(1)}`
+  switch (why) {
+    case 'locked':
+      return `${first} is locked and stays under the loop.`
+    case 'inert':
+      return `${first} is on a layer that is not in use and stays under the loop.`
+    case 'zone':
+      return `${first} stays in its zone, under the loop.`
+    case 'tooMany':
+      return 'Too many shapes would have to move aside for the loop: they stay where they are.'
+    case 'noPlace':
+      return `No free place near ${name}: it stays under the loop.`
+    case 'line':
+      return `${first} stays under the loop: beside it another loop is in the way.`
+  }
+}

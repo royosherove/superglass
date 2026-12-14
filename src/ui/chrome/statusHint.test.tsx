@@ -213,6 +213,17 @@ describe('the status bar’s hint is the open view’s when nothing else has one
     expect(hint()).toBe('A test hint.')
   })
 
+  it('once shapes have stepped aside for the loop that is drawn out, the line says how many a release moves and the key that moves none; with the key held, that none moves', () => {
+    diagram()
+    act(() => root.render(<StatusBar />))
+    const aside = (room: { moves: number; held: boolean }): void => act(() => useVisuals.setState({ homeLoopDraft: { homeId: 'a', over: { endId: 'b', why: null }, drawn: null, room } }))
+    act(() => useUI.setState({ gesture: 'homeLoop' }))
+    aside({ moves: 2, held: false })
+    expect(hint()).toMatch(/^Release to make the loop to "B" and move 2 shapes aside\. Hold (Alt|Option) to move none\. Esc cancels\.$/)
+    aside({ moves: 2, held: true })
+    expect(hint()).toBe('Release to make the loop to "B". No shape moves. Esc cancels.')
+  })
+
   it('while a loop is drawn out of a shape the line says what a release would do, by the names of the two shapes', () => {
     diagram()
     act(() => root.render(<StatusBar />))

@@ -480,6 +480,21 @@ sees the diagram and no files.
   the folder dialog, as the folder button does: the folder you choose becomes the diagram's folder and the
   request is written. Close the dialog and nothing is written. When the agent has made the diagram, the chat's
   line that begins "Created the diagram" has the button "Open it".
+- **Files for a message.** To ask about files in the folder, open the chat's "…" menu and choose "Add files to the
+  message…", or press Ctrl+K (Cmd+K on a Mac), type "add files" and press Enter. The browser's file chooser opens:
+  choose up to 8 files that are in the folder of the field Folder, or in a folder inside it. The server looks for
+  each file in that folder by its name, size and date, and each file it finds stands above the message box as a
+  chip: the file's name and an x that takes it off. Rest the pointer on a chip to see where the file is. Type what
+  the agent should do with the files and press Enter: the message goes with the paths of the files, the chips are
+  gone, and the agent is told where each file is and reads it itself. The page reads a file's name, size and date,
+  and nothing of what the file holds. A file that is not added says why in one sentence above the box: "… is not in
+  the folder of this chat. Choose the folder it is in, then add it again."; "… was not found in what the server
+  could search of the folder."; "A message takes 8 files: 1 more was not added."; and, for a file whose name reads
+  as a key file or a file of settings for a program, "… seems to hold a secret (its name: a file of settings for a
+  program), so it was not added to the message." With no folder in the field no chooser opens: the app says "First
+  choose the folder your files are in: type or paste it here." and the keyboard goes to the field. While files wait
+  and the row Web is at "The whole web", the message asks for the links in your message alone, and the line under
+  the row says "With files, the agent reads only the links in your message."
 - **It is each diagram's, kept in this browser** (`superglass.agent.folder`: one entry for each workspace diagram,
   by its id). Another diagram has its own folder or none, and the next day the field holds it again. Every tab
   of this browser reads what is kept anew at each change, changes one diagram's entry and hears what another
@@ -2041,6 +2056,13 @@ that are not served from this machine. On top of that:
   app says so). **"This computer has no folder dialog that Superglass can open…"**: on Linux the button needs
   `zenity` or `kdialog` and a screen; without them, or with a server of before the dialog, type or paste the
   path. **"A folder dialog is open on this computer already…"**: another tab opened it: choose or close it there.
+- **A sentence above the message box after "Add files to the message…"**: a file was not added. **"… is not in the
+  folder of this chat…"**: set the field Folder to the folder the file is in, or to a folder above it, and add the
+  file again. **"… was not found in what the server could search of the folder."**: the search reads at most 20,000
+  names and goes 8 folders deep; set the field Folder to a folder nearer the file. **"A message takes 8 files…"**:
+  send these, then add the others to your next message. **"This server cannot look for files: it is older than this
+  page…"**: stop the server and start it again. **"These files need a folder…"** at Enter: the field Folder was
+  emptied while files waited; choose the folder again, or take the files off.
 - **"The Superglass tools for the agent have not been built"**: run `npm run build`, then start the server again.
 - **"The agent was stopped: it took longer than …"**: ask for less in one message, or raise `limits.turnSeconds`
   in `agent.json`.

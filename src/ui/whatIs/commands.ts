@@ -45,7 +45,7 @@ function whyNot(): string {
 
 /** The row's second line: what the card of what is selected holds. "Travel" stands in it and is no keyword: the list reads a keyword in Basic too, where the word plays the data flow. */
 const OPENS = {
-  // The card holds the map of what comes in and goes out in AI factory alone (src/ui/neighbours): Basic's row says what it always said.
+  // The card of a connector of Basic holds a person's words or a decision, and no shapes to go to.
   basic: 'Opens the card of what is selected: Tab walks it, Esc closes it',
   shape: 'Opens its card. Travel by what comes in and goes out: Enter goes to one',
   // The keyboard starts on the shape the connector arrives at (src/ui/neighbours/LineEnds.tsx).
@@ -53,9 +53,9 @@ const OPENS = {
 } as const
 
 function whatItOpens(): string {
-  if (useUI.getState().appMode !== 'factory') return OPENS.basic
   const item = selectedAlone()
-  return item && 'connector' in item ? OPENS.connector : OPENS.shape
+  if (!item || 'node' in item) return OPENS.shape
+  return useUI.getState().appMode === 'factory' ? OPENS.connector : OPENS.basic
 }
 
 export function whatIsCommands(): CommandDef[] {

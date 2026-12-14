@@ -60,10 +60,26 @@ const cardBox = (page: Page): Promise<Box> =>
       }),
   )
 
-/** The hand brings the pointer to rest on a shape, and that shape's card comes (its small map names it); answers where the pointer rests. */
-async function restOn(page: Page, id: string): Promise<{ x: number; y: number }> {
+/**
+ * Where the middle of a shape's body stands on the page, as the scene draws it. In 3D a shape stands on its
+ * layer, above the ground that `shapeOnPage` reckons its place on.
+ */
+const bodyOnPage = (page: Page, id: string): Promise<{ x: number; y: number }> =>
+  page.evaluate((nodeId) => {
+    const { bridge, useDoc } = window.__app
+    const { camera, scene, gl } = bridge.root
+    const { height } = (useDoc.getState().doc as { nodes: Record<string, { size: { height: number } }> }).nodes[nodeId].size
+    const stands = scene.getObjectByName(`node:${nodeId}`).position
+    camera.updateMatrixWorld()
+    const rect = gl.domElement.getBoundingClientRect()
+    const middle = camera.position.clone().set(stands.x, stands.y + height / 2, stands.z).project(camera)
+    return { x: rect.left + ((middle.x + 1) / 2) * rect.width, y: rect.top + ((1 - middle.y) / 2) * rect.height }
+  }, id)
+
+/** The hand brings the pointer to rest on a shape, found on the page by `find`, and that shape's card comes (its small map names it); answers where the pointer rests. */
+async function restOn(page: Page, id: string, find = shapeOnPage): Promise<{ x: number; y: number }> {
   await viewAtRest(page)
-  const at = await shapeOnPage(page, id)
+  const at = await find(page, id)
   const name = await page.evaluate((nodeId) => String(window.__app.useDoc.getState().doc.nodes[nodeId].label), id)
   await page.mouse.move(at.x - 40, at.y - 30)
   await page.mouse.move(at.x, at.y, { steps: 6 })
@@ -86,6 +102,45 @@ async function standsInCorner(page: Page, shape: { x: number; y: number }, right
   expect(foot ? stoodOn - (card.y + card.height) : card.y - stoodOn, 'the distance from the edge, or from what stands there').toBeCloseTo(FROM_EDGE, 0)
   expect(bars.filter((bar) => meets(card, bar)), 'the card lies on no bar').toEqual([])
   expect(meets(card, { x: shape.x - 20, y: shape.y - 20, width: 40, height: 40 }), 'the card does not lie on its shape').toBe(false)
+}
+
+/**
+ * The hand goes from the shape it rests on to a tile of the small map in the card, 20 px a step, and the card
+ * stands at every step; a press on the tile selects that neighbour. Then the card that the press opened is
+ * closed, nothing stays selected and the pointer is off the shape: the stage is as a person finds it.
+ */
+async function pressANeighbour(page: Page, from: { x: number; y: number }, away: { x: number; y: number }): Promise<void> {
+  const tile = page.locator('.whatis button.neighbours__tile').first()
+  const neighbour = await tile.locator('.neighbours__name').innerText()
+  const to = await tile.boundingBox()
+  const goal = { x: to!.x + to!.width / 2, y: to!.y + to!.height / 2 }
+  const steps = Math.ceil(Math.hypot(goal.x - from.x, goal.y - from.y) / 20)
+  for (let step = 1; step <= steps; step++) {
+    await page.mouse.move(from.x + ((goal.x - from.x) * step) / steps, from.y + ((goal.y - from.y) * step) / steps)
+    await expect(page.locator('.whatis'), `the card stands at step ${step} of ${steps}`).toBeVisible()
+  }
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds.map((id: string) => String(window.__app.useDoc.getState().doc.nodes[id]?.label)))).toEqual([neighbour])
+  const selected = (): Promise<number> => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds.length)
+  for (let presses = 0; presses < 3 && ((await selected()) > 0 || (await page.locator('.whatis-open__card').count()) > 0); presses++) await page.keyboard.press('Escape')
+  expect(await selected()).toBe(0)
+  await page.mouse.move(away.x, away.y)
+}
+
+/** A new person's browser keeps nothing: the corner. Laid only where nothing is kept, so that a reload reads what the app kept. */
+async function keepsNothing(page: Page): Promise<void> {
+  await page.addInitScript((key) => {
+    if (window === window.top && window.localStorage.getItem(key) === null) window.localStorage.setItem(key, '{"appears":"corner"}')
+  }, KEY)
+}
+
+/** The card stands beside the pointer that rests on the shape in the top left. */
+async function standsBesideThePointer(page: Page, find = shapeOnPage): Promise<void> {
+  const at = await restOn(page, TOP_LEFT, find)
+  const card = await cardBox(page)
+  const away = Math.hypot(Math.max(card.x - at.x, 0, at.x - (card.x + card.width)), Math.max(card.y - at.y, 0, at.y - (card.y + card.height)))
+  expect(away, 'the card stands beside the pointer').toBeLessThanOrEqual(40)
 }
 
 /** Sets the row "A shape’s card appears" of Settings to "Beside the shape" by keys, behind the heading "Card of a shape", and leaves the dialog. */
@@ -117,10 +172,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       // The example opens twice (the reload), and each opening may take a minute beside other runs.
       test.slow()
       await page.setViewportSize({ width: 1280, height: 800 })
-      // A new person's browser keeps nothing: the corner. Laid only where nothing is kept, so that the reload reads what the app kept.
-      await page.addInitScript((key) => {
-        if (window === window.top && window.localStorage.getItem(key) === null) window.localStorage.setItem(key, '{"appears":"corner"}')
-      }, KEY)
+      await keepsNothing(page)
       const errors = await openApp(page, query)
 
       const first = await restOn(page, TOP_LEFT)
@@ -132,37 +184,14 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       const second = await restOn(page, BOTTOM_RIGHT)
       await standsInCorner(page, second, true, true)
 
-      // The hand goes from the shape to a tile of the small map in the card, 20 px a step: the card stands at every step.
-      const tile = page.locator('.whatis button.neighbours__tile').first()
-      const neighbour = await tile.locator('.neighbours__name').innerText()
-      const to = await tile.boundingBox()
-      const goal = { x: to!.x + to!.width / 2, y: to!.y + to!.height / 2 }
-      const steps = Math.ceil(Math.hypot(goal.x - second.x, goal.y - second.y) / 20)
-      for (let step = 1; step <= steps; step++) {
-        await page.mouse.move(second.x + ((goal.x - second.x) * step) / steps, second.y + ((goal.y - second.y) * step) / steps)
-        await expect(page.locator('.whatis'), `the card stands at step ${step} of ${steps}`).toBeVisible()
-      }
-      await page.mouse.down()
-      await page.mouse.up()
-      await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds.map((id: string) => String(window.__app.useDoc.getState().doc.nodes[id]?.label)))).toEqual([neighbour])
-      // The card that the press opened is closed and nothing stays selected: the stage is as a person finds it.
-      const selected = (): Promise<number> => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds.length)
-      for (let presses = 0; presses < 3 && ((await selected()) > 0 || (await page.locator('.whatis-open__card').count()) > 0); presses++) await page.keyboard.press('Escape')
-      expect(await selected()).toBe(0)
-      await page.mouse.move(first.x - 40, first.y - 60)
+      await pressANeighbour(page, second, { x: first.x - 40, y: first.y - 60 })
 
       await chooseBesideTheShape(page)
-      const besideIt = async (): Promise<void> => {
-        const at = await restOn(page, TOP_LEFT)
-        const card = await cardBox(page)
-        const away = Math.hypot(Math.max(card.x - at.x, 0, at.x - (card.x + card.width)), Math.max(card.y - at.y, 0, at.y - (card.y + card.height)))
-        expect(away, 'the card stands beside the pointer').toBeLessThanOrEqual(40)
-      }
-      await besideIt()
+      await standsBesideThePointer(page)
 
       await page.reload()
       await page.waitForFunction(() => !!window.__app?.bridge?.root)
-      await besideIt()
+      await standsBesideThePointer(page)
       await page.mouse.move(first.x - 40, first.y - 60)
       await page.keyboard.press('ControlOrMeta+Comma')
       await toSettingsTab(page, 'Mouse')
@@ -171,3 +200,126 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     })
   })
 }
+
+/**
+ * The simple interface on a plain diagram, as a new person meets it: the pointer rests on a regular shape, one
+ * that holds no diagram inside. Its card stands in the corner of the stage nearest to it, with the name of its
+ * kind, one sentence and the small map; the hand goes to a neighbour in the map and a press goes there. Answers
+ * what the page complained of.
+ */
+async function cardOfARegularShape(page: Page, mode: '2d' | '3d'): Promise<string[]> {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await keepsNothing(page)
+  const errors = await openApp(page, `app=basic&sample=ai-software-factory&mode=${mode}&shell=lean`)
+  expect(await page.evaluate((id) => [window.__app.useUI.getState().appMode, window.__app.useDoc.getState().doc.nodes[id].explodesTo ?? null], TOP_LEFT)).toEqual(['basic', null])
+
+  const at = await restOn(page, TOP_LEFT, bodyOnPage)
+  const stage = await stageBox(page)
+  await standsInCorner(page, at, at.x >= stage.x + stage.width / 2, at.y >= stage.y + stage.height / 2)
+  await expect(page.locator('.whatis .whatis__name')).not.toBeEmpty()
+  await expect(page.locator('.whatis .whatis__sentence')).not.toBeEmpty()
+  await pressANeighbour(page, at, { x: at.x - 40, y: at.y - 60 })
+  return errors
+}
+
+test('on a plain diagram the card of a regular shape comes in the corner nearest to it, with the name of its kind, its sentence and its neighbours; a press on a neighbour goes there; no card comes on a shape that was just pressed; Beside the shape puts it beside the pointer', async ({ page }) => {
+  test.slow()
+  const errors = await cardOfARegularShape(page, '2d')
+
+  // A press lets the shape go: no card comes while the hand rests where it pressed.
+  await viewAtRest(page)
+  const at = await bodyOnPage(page, TOP_LEFT)
+  await page.mouse.move(at.x, at.y, { steps: 6 })
+  await page.mouse.down()
+  await page.mouse.up()
+  await page.waitForTimeout(1000)
+  await expect(page.locator('.whatis')).toHaveCount(0)
+  // The hand leaves and comes back: the card.
+  await page.mouse.move(at.x - 40, at.y - 60)
+  await restOn(page, TOP_LEFT, bodyOnPage)
+  await page.keyboard.press('Escape')
+  await page.mouse.move(at.x - 40, at.y - 60)
+
+  await chooseBesideTheShape(page)
+  await standsBesideThePointer(page, bodyOnPage)
+  expect(errors).toEqual([])
+})
+
+test('on a plain diagram no card of a regular shape comes while a person works: with the connector tool in hand, during a drag, while a name is typed, with a menu open and with a dialog open; it comes again once each is over', async ({ page }) => {
+  test.slow()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await keepsNothing(page)
+  const errors = await openApp(page, 'app=basic&sample=ai-software-factory&mode=2d&shell=lean')
+  let at = await restOn(page, TOP_LEFT, bodyOnPage)
+  const ui = (): Promise<{ tool: string; dragging: boolean; typing: boolean; selected: number }> =>
+    page.evaluate(() => {
+      const { tool, gesture, editing, selection } = window.__app.useUI.getState()
+      return { tool, dragging: gesture !== null, typing: editing !== null, selected: selection.nodeIds.length }
+    })
+  const leaves = (): Promise<void> => page.mouse.move(at.x - 40, at.y - 60)
+  /** Longer than the rest that brings a card. */
+  const noCardComes = async (why: string): Promise<void> => {
+    await page.waitForTimeout(1000)
+    await expect(page.locator('.whatis'), why).toHaveCount(0)
+  }
+  /** The hand leaves the shape and comes back to rest on it, without a press. */
+  const restsAgain = async (): Promise<void> => {
+    await leaves()
+    await page.mouse.move(at.x, at.y, { steps: 6 })
+  }
+  /** Nothing is in hand and nothing is selected; the hand leaves, rests on the shape, and its card comes. */
+  const cardComesAgain = async (): Promise<void> => {
+    for (let presses = 0; presses < 3 && (await ui()).selected > 0; presses++) await page.keyboard.press('Escape')
+    await leaves()
+    at = await restOn(page, TOP_LEFT, bodyOnPage)
+  }
+
+  await page.getByRole('button', { name: 'Connect', exact: true }).click()
+  await expect.poll(async () => (await ui()).tool).toBe('connect')
+  await restsAgain()
+  await noCardComes('no card while the connector tool is in hand')
+  await page.keyboard.press('Escape')
+  await expect.poll(async () => (await ui()).tool).toBe('select')
+  await cardComesAgain()
+
+  await leaves()
+  await page.mouse.move(at.x, at.y, { steps: 6 })
+  await page.mouse.down()
+  await page.mouse.move(at.x + 40, at.y + 30, { steps: 4 })
+  await expect.poll(async () => (await ui()).dragging).toBe(true)
+  await noCardComes('no card during a drag')
+  await page.mouse.up()
+  await page.keyboard.press('ControlOrMeta+z')
+  await cardComesAgain()
+
+  // A press selects the shape and Shift+Enter opens its name.
+  await page.mouse.click(at.x, at.y)
+  await page.keyboard.press('Shift+Enter')
+  await expect.poll(async () => (await ui()).typing).toBe(true)
+  await restsAgain()
+  await noCardComes('no card while a name is typed')
+  await page.keyboard.press('Escape')
+  await expect.poll(async () => (await ui()).typing).toBe(false)
+  await cardComesAgain()
+
+  await page.mouse.click(at.x, at.y, { button: 'right' })
+  await expect(page.getByRole('menu').first()).toBeVisible()
+  await noCardComes('no card with a menu open')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await cardComesAgain()
+
+  await page.keyboard.press('ControlOrMeta+Comma')
+  await expect(dialog(page)).toBeVisible()
+  await restsAgain()
+  await noCardComes('no card with a dialog open')
+  await dialog(page).getByRole('button', { name: 'Done' }).click()
+  await expect(dialog(page)).toBeHidden()
+  await cardComesAgain()
+  expect(errors).toEqual([])
+})
+
+test('on a plain diagram in the 3D view the card of a regular shape comes in the corner nearest to it, with the name of its kind, its sentence and its neighbours; a press on a neighbour goes there', async ({ page }) => {
+  test.slow()
+  expect(await cardOfARegularShape(page, '3d')).toEqual([])
+})

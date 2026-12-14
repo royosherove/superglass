@@ -868,6 +868,14 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: 'The command that goes to the folder the agent works in has "directory" among its own words, and a command’s own word leads. Before it came "directory" led with the shape "Folder" (the word is in that shape’s second line) and Enter armed the shape; with the command first, Enter on a server that starts the agent in no folder ends in a sentence that there is none. The shape leads as it did, in both interfaces, and the command stands right under it. "codebase" and "choose folder" lead with the command.',
   },
   {
+    aside: 'agent.addFiles',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['add file', 'files'],
+    inBasicToo: true,
+    why: 'The command that adds files to a message of the chat is titled "Add files to the message", and a title that begins with the typed words leads. Before it came "add file" led with "Add a drawing of your own" and then "Add a file of shapes", and "files" with the shape "Shared filesystem": Enter armed a shape or opened a chooser for a drawing. They lead as they did, in both interfaces, and the command stands right under them. "add files" typed whole leads with the command.',
+  },
+  {
     aside: 'debug.watchAway',
     for: 'debug.watch',
     when: 'while the other can run',

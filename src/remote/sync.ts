@@ -18,7 +18,7 @@ import { forgetWorkspaceDiagram, listWorkspaceDiagram, noteWorkspaceDiagram } fr
 import { isHeldByWorkspace, workspaceHolds } from '../persistence/replace'
 import { useRun } from '../factory/runStore'
 import { playbackIsAnimating } from '../factory/stage'
-import { beforeGesture, HISTORY_LIMIT, historyStep, useDoc } from '../store/docStore'
+import { beforeGesture, HISTORY_LIMIT, historyStep, keptNow, useDoc } from '../store/docStore'
 import { noteOutsideChange } from '../store/flags'
 import { useUI } from '../store/uiStore'
 import { agentsNews, agentsNewsLost } from '../ui/agentSign/news'
@@ -1055,8 +1055,9 @@ class Session {
       return
     }
     // What an export lays on the drawing for its own frames is no version of it: while one has the stage, the
-    // drawing as it stood when the export took it is what the file is asked about and what is sent.
-    const doc = (useUI.getState().exporting ? beforeGesture() : null) ?? state.doc
+    // drawing as it stood when the export took it is what the file is asked about and what is sent. Neither is
+    // what a drag only shows before its release (`keptNow`).
+    const doc = (useUI.getState().exporting ? beforeGesture() : null) ?? keptNow().doc
     // Where the file holds that drawing and the stage holds more (what the export laid on it, a drag of the
     // person's that is still held), the stage is asked about again after the usual wait: a move is sent once
     // its drag is over.

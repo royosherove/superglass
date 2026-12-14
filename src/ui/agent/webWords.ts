@@ -26,6 +26,9 @@ export const WEB_IN_A_FOLDER = {
   web: 'A page it reads could get it to leak your files.',
 } as const
 
+/** Under the select while files wait and the stand is the whole web: what the message will go with. */
+export const WEB_WITH_FILES = 'With files, the agent reads only the links in your message.'
+
 /**
  * What the whole web can cost with no folder set: a page could have the agent read any diagram of the workspace
  * and carry its words to a site. One line under the select; while a folder is set the folder's line stands in

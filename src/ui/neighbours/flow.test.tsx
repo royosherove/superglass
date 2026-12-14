@@ -135,6 +135,16 @@ describe('which shape the page shows the way for', () => {
     expect(worn()).toBe('still')
   })
 
+  it('tells nothing and wears nothing in Basic, where the stage shows no way: the map is there all the same', () => {
+    act(() => useUI.setState({ appMode: 'basic' }))
+    show('agent', { by: 'pointer' })
+
+    expect(box()).not.toBeNull()
+    expect(pageFlow.flowingNow()).toBeNull()
+    expect(told).toEqual([])
+    expect(worn()).toBeNull()
+  })
+
   it.each(['pointer', 'keys'] as const)('tells nothing and wears nothing in the card that is open, whichever hand opened it (%s)', (by) => {
     act(() => openCard({ node: 'agent' }, by))
 

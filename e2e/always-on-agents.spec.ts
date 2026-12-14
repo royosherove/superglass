@@ -169,7 +169,7 @@ const TEXT_SIZE_KEY = 'superglass.textSize'
 /** The first words of what the person of the case wrote about the agent. */
 const OWN_WORDS = 'My own words begin here: see '
 
-for (const { name, query, factory } of CARD_PLACES) {
+for (const { name, query } of CARD_PLACES) {
   test(`${name}: at the largest text the card of a named agent with words of a person and two neighbours shows the first lines of those words; the sentences about the product give way first; the link, More and the map are whole and nothing is drawn outside the card`, async ({ page, context, baseURL }) => {
     // No maker's site is asked: every request to another host than the app's own is answered here, and counted.
     const elsewhere: string[] = []
@@ -219,13 +219,13 @@ for (const { name, query, factory } of CARD_PLACES) {
     await expect(card.getByRole('button', { name: 'More' })).toBeVisible()
 
     // The sentences about the product gave way, to no fewer than two of their lines; the words have the room that leaves:
-    // three lines and more in Basic; in AI factory, whose card draws the map of the neighbours too, the first line and half the next.
+    // the card draws the map of the neighbours too, so the first line and half the next.
     const sentences = card.locator('.whatis__is')
     await expect(sentences).toHaveText(product.is)
     await expect(sentences).toHaveAttribute('data-cut', 'true')
     const lines = (box: typeof words) => box.evaluate((el) => Math.round((10 * el.getBoundingClientRect().height) / parseFloat(getComputedStyle(el.querySelector('p')!).lineHeight)) / 10)
     await expect.poll(() => lines(sentences), 'lines of the sentences about the product').toBeGreaterThanOrEqual(2)
-    await expect.poll(() => lines(words), 'lines of the person’s own words').toBeGreaterThanOrEqual(factory ? 1.5 : 3)
+    await expect.poll(() => lines(words), 'lines of the person’s own words').toBeGreaterThanOrEqual(1.5)
     expect(await words.evaluate((el) => el.querySelector('p')!.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1), 'the first line of the words is in their box').toBe(true)
 
     // The link is whole and in the card; nothing of the card is past its plate; the card is no higher than its most.
@@ -242,7 +242,7 @@ for (const { name, query, factory } of CARD_PLACES) {
       }
     })
     expect(drawn).toEqual({ past: [], link: true, over: 0 })
-    if (factory) await expect(card.locator('.neighbours')).toBeVisible()
+    await expect(card.locator('.neighbours')).toBeVisible()
 
     expect(elsewhere).toEqual([])
     expect(errors).toEqual([])

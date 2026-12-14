@@ -716,13 +716,13 @@ describe('the card of a shape that holds a diagram inside: a card a person can g
       expect(doors.makerAsked).toHaveBeenCalledTimes(1)
     })
 
-    it('in Basic a shape that holds only a diagram inside still gets its card with the row', () => {
+    it('in Basic a shape that holds a diagram inside gets the same card with the row', () => {
       now({ appMode: 'basic' })
 
       pointAt('ci')
       rest()
 
-      expect(says()).toEqual(['CI pipeline', ''])
+      expect(says()).toEqual(CI)
       expect(row()?.textContent).toMatch(/^Inside CI2 shapesClick to open/)
     })
   })
@@ -730,22 +730,21 @@ describe('the card of a shape that holds a diagram inside: a card a person can g
   describe('in Basic', () => {
     beforeEach(() => now({ appMode: 'basic' }))
 
-    it('is headed by the shape’s own name, says no sentence and shows the row', () => {
+    it('is headed by the name of the shape’s kind over its sentence, and shows the row', () => {
       pointAt('ci')
       rest()
 
-      expect(says()).toEqual(['CI pipeline', ''])
-      expect(card()?.querySelector('.whatis__sentence')).toBeNull()
+      expect(says()).toEqual(CI)
       expect(row()?.textContent).toMatch(/^Inside CI2 shapesClick to open/)
     })
 
-    it('says a name of two lines whole, on one line: at its head, in what the card is called and on its row', () => {
+    it('says a name of two lines whole, on one line: in what the card is called and on its row', () => {
       act(() => useDoc.setState(({ doc }) => ({ doc: { ...doc, nodes: { ...doc.nodes, ci: { ...doc.nodes.ci, label: 'DECISION\nMODEL' } } } })))
 
       pointAt('ci')
       rest()
 
-      expect(says()).toEqual(['DECISION MODEL', ''])
+      expect(says()).toEqual(CI)
       expect(card()?.getAttribute('aria-label')).toBe('What DECISION MODEL is')
       expect(row()?.getAttribute('aria-label')).toContain('DECISION MODEL')
     })
@@ -758,11 +757,12 @@ describe('the card of a shape that holds a diagram inside: a card a person can g
       expect(doors.opened).toHaveBeenCalledExactlyOnceWith('ci', { create: false, fromStart: true })
     })
 
-    it('does not come for a shape with no diagram inside', () => {
+    it('comes without the row for a shape with no diagram inside', () => {
       pointAt('box')
       rest()
 
-      expect(says()).toBeNull()
+      expect(says()).not.toBeNull()
+      expect(row()).toBeNull()
     })
   })
 })

@@ -399,12 +399,9 @@ test('in front of a room the tile is to read: no arrow, no press, and the map sa
   expect((await stands(page)).open).toBe('g_inside_ci')
 })
 
-test('Basic has no map: resting on the shape brings no card', async ({ page }) => {
+test('Basic has the map: resting on the shape brings its card with what goes out', async ({ page }) => {
   await insideCi(page, '&app=basic')
-  const at = await shapeOnPage(page, await idOf(page, 'PR event'))
-  await page.mouse.move(at.x - 60, at.y - 46)
-  await page.mouse.move(at.x, at.y, { steps: 4 })
-  await page.waitForTimeout(2500)
+  await restOn(page, 'PR event')
 
-  await expect(page.locator('.neighbours, [data-outside]')).toHaveCount(0)
+  expect((await rowsOf(card(page), 'out')).length).toBeGreaterThan(0)
 })

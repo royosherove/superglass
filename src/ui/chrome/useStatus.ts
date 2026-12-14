@@ -193,13 +193,14 @@ function useHintContext(): HintContext {
   const draftHomeId = useVisuals((s) => s.homeLoopDraft?.homeId)
   const draftOver = useVisuals(useShallow((s) => s.homeLoopDraft?.over ?? null))
   const draftOverEmpty = useVisuals((s) => s.homeLoopDraft?.overEmpty === true)
+  const draftRoom = useVisuals(useShallow((s) => s.homeLoopDraft?.room ?? null))
   // The end of a picked loop that is carried by its handle: the same ghost, said in its own words.
   const draftCarried = useVisuals((s) => s.homeLoopDraft?.carried?.end)
   const draftHome = useDoc((s) => (draftHomeId === undefined ? undefined : (s.doc.nodes[draftHomeId]?.label ?? '')))
   const draftEnd = useDoc((s) => (draftOver ? (s.doc.nodes[draftOver.endId]?.label ?? '') : null))
   const homeLoopDraft = useMemo(
-    () => (draftHome === undefined ? null : { home: draftHome, over: draftOver && draftEnd !== null ? { end: draftEnd, why: draftOver.why } : null, overEmpty: draftOverEmpty, ...(draftCarried && { carried: draftCarried }) }),
-    [draftHome, draftOver, draftEnd, draftOverEmpty, draftCarried],
+    () => (draftHome === undefined ? null : { home: draftHome, over: draftOver && draftEnd !== null ? { end: draftEnd, why: draftOver.why } : null, overEmpty: draftOverEmpty, ...(draftRoom && { room: draftRoom }), ...(draftCarried && { carried: draftCarried }) }),
+    [draftHome, draftOver, draftEnd, draftOverEmpty, draftRoom, draftCarried],
   )
 
   const nodes = selection.nodeIds.length

@@ -97,27 +97,38 @@ describe('when the card says what a shape is', () => {
     expect(pointingAt('box', { letGoAt: 'agent' })).toEqual({ node: 'box', by: 'pointer' })
   })
 
-  it('Basic has no card for a shape that shows no explanation and holds no diagram inside, by the pointer or by keys', () => {
-    expect(pointingAt('agent', { factory: false })).toBeNull()
-    expect(walkedTo('agent', { factory: false })).toBeNull()
+  it('Basic has the card of a shape whose kind has a sentence, by the pointer and by keys, and none for a text, a sticky note or a picture', () => {
+    for (const id of ['agent', 'box']) {
+      expect(pointingAt(id, { factory: false })).toEqual({ node: id, by: 'pointer' })
+      expect(walkedTo(id, { factory: false })).toEqual({ node: id, by: 'keys' })
+    }
+    for (const id of ['words', 'sticky', 'picture']) {
+      expect(pointingAt(id, { factory: false })).toBeNull()
+      expect(walkedTo(id, { factory: false })).toBeNull()
+    }
   })
 
-  it('Basic has the card of a shape that is a named product, by the pointer and by keys, and none for a shape of a copied pack that is named alike', () => {
+  it.each(BUSY)('says nothing in Basic while %s', (_what, busy) => {
+    expect(pointingAt('box', { factory: false, ...busy })).toBeNull()
+    expect(walkedTo('box', { factory: false, ...busy })).toBeNull()
+  })
+
+  it('Basic has the card of a shape that is a named product, by the pointer and by keys, and of a shape of a copied pack that is named alike', () => {
     expect(pointingAt('product', { factory: false })).toEqual({ node: 'product', by: 'pointer' })
     expect(walkedTo('product', { factory: false })).toEqual({ node: 'product', by: 'keys' })
-    expect(pointingAt('copied', { factory: false })).toBeNull()
+    expect(pointingAt('copied', { factory: false })).toEqual({ node: 'copied', by: 'pointer' })
   })
 
   it('comes where the card of a wait speaks for a shape that is a named product, in both interfaces: under that card, without its head', () => {
     for (const factory of [true, false]) expect(pointingAt('product', { factory, waitSpeaksFor: () => true })).toEqual({ node: 'product', by: 'pointer', underWait: true })
   })
 
-  it('Basic has the card of a shape that shows an explanation, by the pointer and by keys, and of no other', () => {
-    const basic = { factory: false, ...explaining('agent') }
+  it('Basic has the card of a text that shows an explanation, by the pointer and by keys, and of no other text', () => {
+    const basic = { factory: false, ...explaining('words') }
 
-    expect(pointingAt('agent', basic)).toEqual({ node: 'agent', by: 'pointer' })
-    expect(walkedTo('agent', basic)).toEqual({ node: 'agent', by: 'keys' })
-    expect(pointingAt('box', basic)).toBeNull()
+    expect(pointingAt('words', basic)).toEqual({ node: 'words', by: 'pointer' })
+    expect(walkedTo('words', basic)).toEqual({ node: 'words', by: 'keys' })
+    expect(pointingAt('sticky', basic)).toBeNull()
   })
 
   it('an item that a decision names has a card wherever cards are: Basic’s shape and connector, and in AI factory a text, a sticky note and a picture', () => {
@@ -125,7 +136,7 @@ describe('when the card says what a shape is', () => {
 
     expect(pointingAt('box', { factory: false, ...named('box') })).toEqual({ node: 'box', by: 'pointer' })
     expect(walkedTo('box', { factory: false, ...named('box') })).toEqual({ node: 'box', by: 'keys' })
-    expect(pointingAt('agent', { factory: false, ...named('box') })).toBeNull()
+    expect(whatIsFor({ ...QUIET, factory: false, pointedAtConnector: 'other', ...named('wire') })).toBeNull()
     for (const id of ['words', 'sticky', 'picture']) {
       expect(pointingAt(id)).toBeNull()
       expect(pointingAt(id, named(id))).toEqual({ node: id, by: 'pointer' })
@@ -133,12 +144,12 @@ describe('when the card says what a shape is', () => {
     expect(whatIsFor({ ...QUIET, factory: false, pointedAtConnector: 'wire', ...named('wire') })).toEqual({ connector: 'wire', by: 'pointer' })
   })
 
-  it('Basic has the card of a shape that holds a diagram inside, and of no other', () => {
-    const basic = { factory: false, ...holding('agent') }
+  it('Basic has the card of a picture that holds a diagram inside, and of no other picture', () => {
+    const basic = { factory: false, ...holding('picture') }
 
-    expect(pointingAt('agent', basic)).toEqual({ node: 'agent', by: 'pointer' })
-    expect(walkedTo('agent', basic)).toEqual({ node: 'agent', by: 'keys' })
-    expect(pointingAt('box', basic)).toBeNull()
+    expect(pointingAt('picture', basic)).toEqual({ node: 'picture', by: 'pointer' })
+    expect(walkedTo('picture', basic)).toEqual({ node: 'picture', by: 'keys' })
+    expect(pointingAt('words', basic)).toBeNull()
   })
 
   it('is for the shape whose card the pointer has gone onto, whatever the scene says the pointer is on', () => {

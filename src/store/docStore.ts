@@ -628,6 +628,29 @@ export function beforeGesture(): ArchDocument | null {
   return gestureBase
 }
 
+/** The base of the open bracket while it holds a preview alone (`previewHeld`). */
+let previewOf: ArchDocument | null = null
+
+/**
+ * Says that the bracket that is open holds a preview alone: places that a drag shows before its release decides
+ * whether they stay. The drag says so as it opens the bracket, and takes it back as it ends it. The mark ends
+ * with its bracket whoever closes it (`commit`, `cancel`, `setDocument`): the next bracket is nobody's preview.
+ */
+export function previewHeld(held: boolean): void {
+  previewOf = held ? gestureBase : null
+}
+
+/**
+ * The drawing to keep in the browser and to send to its file now, with whether it has unsaved changes: the
+ * document of the store, as it stands in mid drag too. While the open bracket holds a preview alone it is the
+ * document and the mark of before the bracket: what a preview shows is nobody's work until its release.
+ */
+export function keptNow(): { doc: ArchDocument; dirty: boolean } {
+  if (gestureBase !== null && gestureBase === previewOf) return { doc: gestureBase, dirty: gestureDirty }
+  const { doc, dirty } = useDoc.getState()
+  return { doc, dirty }
+}
+
 /**
  * A document as it goes on the stage, where `stage` stands, with `room` under its layers in place of whatever
  * it brings there. It goes on as the object it is where it already carries just this room and that was laid
@@ -716,6 +739,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
   commit: () => {
     const base = gestureBase
     gestureBase = null
+    previewOf = null
     const doc = get().doc
     if (!base || base === doc) return
     const left = withoutLayersLeftEmpty(base, doc)
@@ -729,6 +753,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
   cancel: () => {
     const base = gestureBase
     gestureBase = null
+    previewOf = null
     if (!base || base === get().doc) return
     set((s) => ({ doc: base, revision: s.revision + 1 }))
     // Nothing changed after all, so the diagram is as saved (or as unsaved) as it was when the gesture began.
@@ -785,6 +810,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
 
   setDocument: (doc) => {
     gestureBase = null
+    previewOf = null
     created = null
     set((s) => ({ doc: freeze(doc, true), past: [], future: [], revision: s.revision + 1, dirty: false }))
   },

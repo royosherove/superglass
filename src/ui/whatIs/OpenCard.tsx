@@ -138,9 +138,8 @@ function Opened({ item, name, by, close, onSize }: { item: WhatIsItem; name: str
   }, [onSize])
   const shape = useDoc((s) => ('node' in item ? shapeIn(s.doc.nodes, item.node) : undefined))
   const shows = useDoc((s) => ('node' in item ? shape : connectorIn(s.doc.edges, item.connector))?.explainedBy)
-  const factory = useUI((s) => s.appMode === 'factory')
   const presenting = useUI((s) => s.presenting)
-  const head = shape ? headOf(shape, factory) : { name, sentence: '' }
+  const head = shape ? headOf(shape) : { name, sentence: '' }
   const product = productOf(shape)
   // In front of a room every card is the pointer's, whoever opened this one.
   const hand = presenting ? 'pointer' : by
