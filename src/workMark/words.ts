@@ -143,7 +143,20 @@ export const SHOW_ALL = 'Show all'
  * computer, as the list of commands writes them.
  */
 export function showOnlyTip(shift: string, mod: string): string {
-  return `Show only this colour. Hold to look. ${shift}+click or ${mod}+click for several.`
+  return `Show only this colour. ${otherPresses(shift, mod)}`
+}
+
+/** The line of Basic's block for the loops of the diagram, which are one line together: the arrowheads that go round them while data flows. */
+export const LOOPS_LINE = 'Loops'
+
+/** The tip of that line, with the same two keys. */
+export function showOnlyLoopsTip(shift: string, mod: string): string {
+  return `Show only the loops. ${otherPresses(shift, mod)}`
+}
+
+/** What a line of Basic's block does beside a click, in the words of both tips. */
+function otherPresses(shift: string, mod: string): string {
+  return `Hold to look. ${shift}+click or ${mod}+click for several.`
 }
 
 /** What a line of Basic's block says after the name of a shape, where data comes into the open diagram from it. */

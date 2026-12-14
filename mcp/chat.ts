@@ -25,7 +25,7 @@ export const CHAT_EDITS: readonly ChatEdit[] = [
   { tool: 'screenshot_diagram', sentence: 'Use it after every round of changes. ', instead: '' },
   { tool: 'get_factory', sentence: 'Read it before changing how a factory behaves and before running a scenario. ', instead: '' },
   { tool: 'run_scenario', sentence: ', and after every change to see what the change did', instead: '' },
-  // The chat has one tool that adds: these two sent it to the two it is not offered.
+  // The chat's instructions ask for one batch: these two send it to apply_ops, where an agent outside is sent to add_shapes and connect_shapes first.
   { tool: 'create_diagram', sentence: 'Then add to it with add_shapes and connect_shapes.', instead: 'Then add to it with apply_ops.' },
   {
     tool: 'apply_ops',

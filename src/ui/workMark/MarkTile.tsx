@@ -25,6 +25,15 @@ function Outline({ form }: { form: MarkForm | undefined }) {
   }
 }
 
+/** A small ring in the colour of the words beside it, as large as a tile: it stands before a line that has no colour of its own. */
+export function RingTile() {
+  return (
+    <svg width={SIZE} height={SIZE} viewBox={`${-REACH} ${-REACH} ${2 * REACH} ${2 * REACH}`} aria-hidden="true" style={{ flex: 'none' }}>
+      <circle r={0.78} fill="none" stroke="currentColor" strokeWidth={0.3} />
+    </svg>
+  )
+}
+
 /**
  * A marked tile as the stage draws it (scene/factory/itemMeshes.ts), small, for the page: the mark's colour in
  * its form, with its glyph where it has one. In the legend it stands before "from" and the shape's name; in the

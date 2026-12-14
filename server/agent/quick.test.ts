@@ -92,10 +92,10 @@ describe('the standing instructions put the rule of acting at once first', () =>
     expect(points[5]).not.toContain('written by hand')
   })
 
-  it('say under "How you work" that the tools\' own descriptions were written for an agent outside the app', () => {
+  it('say under "How you work" that the tools\' own descriptions were written mostly for an agent outside the app', () => {
     const work = part('How you work')
     expect(work[1].startsWith('- Work only through the Superglass tools')).toBe(true)
-    expect(work[2]).toBe('- The tools\' own descriptions were written for an agent outside the app, which cannot see the page: where one says to read first, to check afterwards, to take a picture and look, or to add with add_shapes and connect_shapes, that is not for you. This text goes before them.')
+    expect(work[2]).toBe('- The tools\' own descriptions were written mostly for an agent outside the app, which cannot see the page: where one says to read first, to check afterwards, to take a picture and look, or to add with add_shapes and connect_shapes, that is not for you. This text goes before them.')
   })
 })
 

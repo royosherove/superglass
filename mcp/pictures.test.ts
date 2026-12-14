@@ -8,7 +8,8 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from '../server'
 import type { RunningServer } from '../server'
-import { builtinHarnesses, CHAT_TOOLS, MCP_SERVER } from '../server/agent/harnesses'
+import { AS_SET_UP, builtinHarnesses, CHAT_TOOLS, commandOf, fillJson, MCP_SERVER, PLACES } from '../server/agent/harnesses'
+import type { PlaceValues } from '../server/agent/harnesses'
 import { Backend } from './backend'
 import { createMcpServer } from './server'
 
@@ -189,18 +190,30 @@ describe('get_message_pictures', () => {
     expect(trusted).toContain('@superglass/get_message_pictures')
   })
 
-  it('every built-in agent\'s line that starts the Superglass tools tells the process its chat', () => {
+  it('every built-in agent\'s line that starts the Superglass tools tells the process its chat and hands it the chat\'s tools, the same list in every line', () => {
     /** Every list of arguments and every written line of a recipe that names the MCP server's script. */
     const startLines = (value: unknown): Array<string[] | string> => {
       if (typeof value === 'string') return value.includes('{mcpEntry') ? [value] : []
       if (Array.isArray(value)) return value.includes('{mcpEntry}') ? [value as string[]] : value.flatMap(startLines)
       return typeof value === 'object' && value !== null ? Object.values(value).flatMap(startLines) : []
     }
-    const told = (line: string[] | string): boolean => (typeof line === 'string' ? line.includes('"--chat-id", {chatId:json}') : line[line.indexOf('--chat-id') + 1] === '{chatId}' && line.includes('--chat-id'))
+    const after = (line: string[], option: string): string | undefined => (line.includes(option) ? line[line.indexOf(option) + 1] : undefined)
+    /** The list a line hands with `--chat`, and the place it fills after `--chat-id`. */
+    const handed = (line: string[] | string): Array<string | undefined> =>
+      typeof line === 'string' ? [/"--chat", "([^"]*)"/.exec(line)?.[1], /"--chat-id", \{(chatId):json\}/.exec(line)?.[1]] : [after(line, '--chat'), after(line, '--chat-id')?.slice(1, -1)]
     // Claude Code is handed the tools by a file the server writes from the same line (MCP_SERVER).
     const lines = [...builtinHarnesses().flatMap(startLines), ...startLines(MCP_SERVER)]
     expect(lines).toHaveLength(4)
-    expect(lines.filter((line) => !told(line))).toEqual([])
+    expect(lines.map(handed)).toEqual(lines.map(() => [CHAT_TOOLS.join(','), 'chatId']))
+  })
+
+  it('Codex CLI\'s line, filled as the server fills it, hands the same command and arguments as the line of the other agents', () => {
+    const values = Object.fromEntries(PLACES.map((place) => [place, `a "${place}" \\ of one's own`])) as PlaceValues
+    const codex = builtinHarnesses().find((recipe) => recipe.id === 'codex')
+    if (codex === undefined) throw new Error('no recipe for Codex CLI')
+    const { args } = commandOf(codex, false, AS_SET_UP, values)
+    const written = (key: string): unknown => JSON.parse(args.find((arg) => arg.includes(`.${key}=`))?.split('=').slice(1).join('=') ?? 'null')
+    expect({ command: written('command'), args: written('args') }).toEqual(fillJson(MCP_SERVER, values))
   })
 
   it('is listed by a process that was told its chat right after screenshot_diagram, read-only, with every argument described', async () => {

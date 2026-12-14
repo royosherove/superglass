@@ -7,14 +7,15 @@ import { handsSpaceOn, isWidget } from '../../commands/registry'
 import { createDocument, createNode } from '../../model/defaults'
 import { HOLD_MS, HOLD_SLOP } from '../../scene/stage/sheets/hold'
 import type { ArchDocument } from '../../model/types'
-import { showAll } from '../../sim/shownAlone'
+import { putHomeLoop } from '../../model/homeLoop'
+import { colourShown, loopsShown, showAll } from '../../sim/shownAlone'
 import { useSim } from '../../sim/simStore'
 import { twoAbove } from '../../sim/insideKit'
 import { docOf } from '../../sim/testkit'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { AUTO_ON_DARK } from '../../workMark/auto'
-import { FLOW_MARKS, OUTSIDE_THIS_DIAGRAM, SHOW_ALL, showOnlyTip } from '../../workMark/words'
+import { FLOW_MARKS, LOOPS_LINE, OUTSIDE_THIS_DIAGRAM, SHOW_ALL, showOnlyLoopsTip, showOnlyTip } from '../../workMark/words'
 import { FlowBar } from '../FlowBar'
 import { setMark } from './edits'
 import { FlowMarks } from './FlowMarks'
@@ -251,6 +252,57 @@ describe('Basic’s block of marks, where data starts at two or more shapes', ()
       act(() => useSim.getState().play())
       expect(pressed()).toEqual([])
       expect(lines()).toEqual(['from Shape a', 'from Shape b'])
+    })
+
+    describe('on a drawing with a loop', () => {
+      /** Two starting points and a loop from the first of them to "Store", long enough for arrowheads. */
+      const withLoop = (ids = ['a', 'b']): ArchDocument => {
+        const doc = starts(ids)
+        putHomeLoop(doc, { id: 'h_store', home: 'a', end: 's', color: '#ffb000' })
+        return doc
+      }
+      const loops = () => buttons().find((button) => button.textContent === LOOPS_LINE)!
+
+      it('has one line more, after the colours and what counts more of them: a button named Loops, not pressed, with a ring before its word and no "from"; at rest and without a loop it is not there', () => {
+        showBlock(starts(['a', 'b']), true)
+        expect(lines()).toEqual(['from Shape a', 'from Shape b'])
+        showBlock(withLoop(), false)
+        expect(block()).toBeNull()
+        showBlock(withLoop(), true)
+        expect(lines()).toEqual(['from Shape a', 'from Shape b', 'Loops'])
+        expect([loops().getAttribute('aria-pressed'), loops().classList.contains('is-grey')]).toEqual(['false', false])
+        expect(loops().querySelector('svg circle')?.getAttribute('fill')).toBe('none')
+        expect(loops().querySelector('svg circle')?.getAttribute('stroke')).toBe('currentColor')
+        // A dot of a colour stands before the two sources alone.
+        expect(dots()).toEqual([AUTO[0], AUTO[1]])
+        showBlock(withLoop(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']), true)
+        expect(lines().slice(-2)).toEqual(['and 2 more', 'Loops'])
+      })
+
+      it('is grey while a colour is shown alone and the loops stand still; Shift+click adds the loops and takes them away, and "Show all" stays the last line', () => {
+        showBlock(withLoop(), true)
+        click(line('Shape a'))
+        expect([pressed(), grey(), loopsShown()]).toEqual([['from Shape a'], ['from Shape b', 'Loops'], false])
+        click(loops(), { shiftKey: true })
+        expect([pressed(), grey(), loopsShown()]).toEqual([['from Shape a', 'Loops'], ['from Shape b'], true])
+        expect(lines()).toEqual(['from Shape a', 'from Shape b', 'Loops', SHOW_ALL])
+        click(loops(), { shiftKey: true })
+        expect([pressed(), loopsShown()]).toEqual([['from Shape a'], false])
+      })
+
+      it('a plain click on Loops shows the loops alone: no colour is shown, so no dot is drawn and no shape flashes; a second click shows all', () => {
+        showBlock(withLoop(), true)
+        click(loops())
+        expect([pressed(), grey(), loopsShown()]).toEqual([['Loops'], ['from Shape a', 'from Shape b'], true])
+        expect([AUTO[0], AUTO[1], null].map((colour) => colourShown(colour))).toEqual([false, false, false])
+        click(loops())
+        expect([pressed(), grey(), loopsShown()]).toEqual([[], [], true])
+      })
+
+      it('says its tip in one sentence with the keys of this computer', () => {
+        expect(showOnlyLoopsTip('Shift', 'Cmd')).toBe('Show only the loops. Hold to look. Shift+click or Cmd+click for several.')
+        expect(showOnlyLoopsTip('Shift', 'Ctrl')).toBe('Show only the loops. Hold to look. Shift+click or Ctrl+click for several.')
+      })
     })
 
     it('says its tip in one sentence with the keys of this computer', () => {

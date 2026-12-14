@@ -92,6 +92,41 @@ export function playingHomeLoops(): ArchDocument {
 }
 
 /**
+ * Two starting points whose data never meets, and a loop: "Orders" sends to "Pack" and on to "Ship", "Returns"
+ * sends to "Inspect" and on to "Restock", and a loop goes from "Pack" to "Inspect". The data flow of Basic gives
+ * each starting point a colour of its own, so the list of colours above the flow's bar has two lines.
+ */
+export function twoFlowsAndALoop(): ArchDocument {
+  const doc = createDocument('Two starting points and a loop')
+  const ground = createLayer('Layer 1', 0, 'l_ground')
+  doc.layers = [ground]
+  doc.groundLayerId = ground.id
+  const rows = [
+    [
+      ['n_orders', 'Orders'],
+      ['n_pack', 'Pack'],
+      ['n_ship', 'Ship'],
+    ],
+    [
+      ['n_returns', 'Returns'],
+      ['n_inspect', 'Inspect'],
+      ['n_restock', 'Restock'],
+    ],
+  ]
+  rows.forEach((row, down) => {
+    row.forEach(([id, label], along) => {
+      doc.nodes[id] = createNode({ id, layerId: ground.id, label, x: along * 380, z: down * 360 })
+      if (along === 0) return
+      const edge = createEdge({ id: `e_${id.slice(2)}`, source: row[along - 1][0], target: id })
+      doc.edges[edge.id] = edge
+    })
+    doc.nodes[row[0][0]].sim = { role: 'source', rate: 1 }
+  })
+  putHomeLoop(doc, { id: 'h_pack', home: 'n_pack', end: 'n_inspect', color: HOME_LOOP_COLORS[0] })
+  return doc
+}
+
+/**
  * Four loops that each pass a third shape, between two shapes that stand 560 apart, and one loop of two shapes.
  * Half-way along, the ring of such a loop lies about 135 from the line between its two shapes. "Check" stands on
  * the ring of its loop, on the trip out (to a fiftieth of a unit, on the grid of 10); "Estimate" about 55 outside

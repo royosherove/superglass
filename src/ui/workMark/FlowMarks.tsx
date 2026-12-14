@@ -1,15 +1,15 @@
 import type { MouseEvent } from 'react'
 import { keyWord } from '../../commands/registry'
-import { flowLines } from '../../sim/flowLines'
+import { flowLines, THE_LOOPS } from '../../sim/flowLines'
 import type { FlowLine } from '../../sim/flowLines'
 import { colourShown, showAll, someShownAlone, useShownAlone } from '../../sim/shownAlone'
 import { useDoc } from '../../store/docStore'
-import { FLOW_MARKS, FROM_OUTSIDE, fromShape, moreMarks, SHOW_ALL, showOnlyTip } from '../../workMark/words'
+import { FLOW_MARKS, FROM_OUTSIDE, fromShape, moreMarks, SHOW_ALL, showOnlyLoopsTip, showOnlyTip } from '../../workMark/words'
 import { cx, Tooltip } from '../kit'
 import { control } from '../kit/focus'
-import { useFlowGraph } from './autoShown'
+import { useFlowGraph, useLoopsTravel } from './autoShown'
 import { followLinePress, lineClicked } from './linePress'
-import { MarkTile } from './MarkTile'
+import { MarkTile, RingTile } from './MarkTile'
 import './flowMarks.css'
 
 /**
@@ -20,43 +20,46 @@ import './flowMarks.css'
  *
  * At rest it is a list and takes no press. While data flows each line is a button that shows the dots of its
  * colour alone (sim/shownAlone.ts, by the presses of ./linePress.ts), and while some are shown alone a last
- * line shows every colour again. They are controls of the kit: one that the pointer pressed lets the keyboard
+ * line shows every colour again. Where a loop of the diagram carries arrowheads, one line more, after the
+ * colours, is pressed as they are and shows the loops: a ring before its word, and no "from". They are controls of the kit: one that the pointer pressed lets the keyboard
  * go, as a button of the bar does, so that Space plays; one that Tab reached keeps Space and Enter.
  */
 export function FlowMarks({ flowing }: { flowing: boolean }) {
   const nodes = useDoc((s) => s.doc.nodes)
-  const { lines, more } = flowLines(nodes, useFlowGraph(), flowing)
+  const { lines, more } = flowLines(nodes, useFlowGraph(), flowing, useLoopsTravel())
   const alone = useShownAlone()
   if (lines.length === 0) return null
   const some = flowing && someShownAlone(alone)
+  const mark = (line: FlowLine) => (
+    <span key={line.key} className="flow-marks__mark" role="listitem">
+      {flowing ? (
+        <Tooltip content={(line.color === THE_LOOPS ? showOnlyLoopsTip : showOnlyTip)(keyWord('Shift'), keyWord('Mod'))}>
+          <button
+            {...control}
+            type="button"
+            className={cx('flow-marks__line', some && !colourShown(line.color, alone) && 'is-grey')}
+            aria-pressed={some && colourShown(line.color, alone)}
+            onPointerDown={(e) => followLinePress(e, line.color)}
+            onClick={(e) => lineClicked(e, line.color)}
+          >
+            <LineWords line={line} />
+          </button>
+        </Tooltip>
+      ) : (
+        <LineWords line={line} />
+      )}
+    </span>
+  )
   return (
     // `data-stage-bar`: the selection toolbar keeps off whatever floats on the stage, as it does off the readout.
     <div className="flow-marks" role="list" aria-label={FLOW_MARKS} data-testid="flow-marks" data-stage-bar="">
-      {lines.map((line) => (
-        <span key={line.key} className="flow-marks__mark" role="listitem">
-          {flowing ? (
-            <Tooltip content={showOnlyTip(keyWord('Shift'), keyWord('Mod'))}>
-              <button
-                {...control}
-                type="button"
-                className={cx('flow-marks__line', some && !colourShown(line.color, alone) && 'is-grey')}
-                aria-pressed={some && colourShown(line.color, alone)}
-                onPointerDown={(e) => followLinePress(e, line.color)}
-                onClick={(e) => lineClicked(e, line.color)}
-              >
-                <LineWords line={line} />
-              </button>
-            </Tooltip>
-          ) : (
-            <LineWords line={line} />
-          )}
-        </span>
-      ))}
+      {lines.filter((line) => line.color !== THE_LOOPS).map(mark)}
       {more > 0 && (
         <span className="flow-marks__mark" role="listitem">
           {moreMarks(more)}
         </span>
       )}
+      {lines.filter((line) => line.color === THE_LOOPS).map(mark)}
       {/* By what was picked and not by a look: the block does not move under a press that is held. */}
       {flowing && alone.picked.length > 0 && (
         <span className="flow-marks__mark flow-marks__mark--all" role="listitem">
@@ -69,8 +72,16 @@ export function FlowMarks({ flowing }: { flowing: boolean }) {
   )
 }
 
-/** A dot of the line's colour and where data in that colour is from. */
+/** A dot of the line's colour and where data in that colour is from; on the line of the loops a ring and its word. */
 function LineWords({ line }: { line: FlowLine }) {
+  if (line.color === THE_LOOPS) {
+    return (
+      <>
+        <RingTile />
+        <span className="flow-marks__name">{line.name}</span>
+      </>
+    )
+  }
   const name = <span className="flow-marks__name">{fromShape(line.name)}</span>
   return (
     <>

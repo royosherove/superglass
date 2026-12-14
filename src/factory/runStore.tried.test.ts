@@ -23,6 +23,7 @@ vi.mock('./waits', async (original) => ({
   },
 }))
 
+import { sameDrawing, stageGapsOf, withStageGaps } from '../model/stageGaps'
 import type { ArchDocument, FactoryRun } from '../model/types'
 import { docOf } from '../sim/testkit'
 import { useDoc } from '../store/docStore'
@@ -1201,6 +1202,32 @@ describe('what was tried (useRun.tried)', () => {
     moment()
     expect(run().comparing?.run?.part).toBe('lead')
     expect(tried()).toEqual([])
+  })
+
+  it('keeps the record on the stage and the trail as they are when room is laid under a layer of the drawing', () => {
+    useDoc.getState().addLayer()
+    const upper = useDoc.getState().doc.layers[1].id
+    stream()
+    openView('simulate')
+    idle()
+    const [record, trail] = [run().run, tried()]
+    expect(run().status).toBe('ready')
+    expect(trail).toHaveLength(1)
+
+    for (let gap = 10; gap <= 100; gap += 10) {
+      const before = useDoc.getState().doc
+      const laid = withStageGaps(before, { [upper]: gap })
+      expect(laid).not.toBe(before)
+      expect(stageGapsOf(laid)[upper]).toBe(gap)
+      expect(sameDrawing(laid, before)).toBe(true)
+      useDoc.setState({ doc: laid })
+      moment()
+      idle()
+    }
+
+    expect(run().status).toBe('ready')
+    expect(run().run).toBe(record)
+    expect(tried()).toBe(trail)
   })
 })
 

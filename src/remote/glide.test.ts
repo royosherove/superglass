@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { applyOps } from '../api/ops'
-import { createDocument } from '../model/defaults'
+import { createDocument, createLayer } from '../model/defaults'
 import { contentOf, flattenToRoot, subDiagramsOf } from '../model/diagrams'
+import { stageGapsOf, withStageGaps } from '../model/stageGaps'
 import type { ArchDocument } from '../model/types'
 import { easeInOut, glideFrame, landOn, movedShapes, openAlong, settled } from './glide'
 
@@ -249,5 +250,29 @@ describe('settled', () => {
     expect(next?.past[0]).toBe(from)
     expect(next?.past[1]).toBe(to)
     expect(next?.doc.nodes.n2.position).toEqual({ x: 700, z: 0 })
+  })
+
+  it('takes the frame, and a version from before the glide, for what it is where room stands under its layers', () => {
+    const from: ArchDocument = { ...base(), layers: [...base().layers, createLayer('Upper', 1, 'upper')] }
+    const to = applyOps(from, [{ op: 'updateShape', shape: 'B', position: { x: 700, z: 0 } }]).doc
+    const ids = movedShapes(from, to)
+    const frame = glideFrame(from, to, ids, 0.5)
+    const older = new Set([from])
+    const withRoom = (doc: ArchDocument): ArchDocument => {
+      const laid = withStageGaps(doc, { upper: 120 })
+      expect(laid).not.toBe(doc)
+      expect(stageGapsOf(laid).upper).toBe(120)
+      return laid
+    }
+
+    // The frame on the stage and as a step: the version takes its place, as it does for the frame itself.
+    expect(settled({ doc: withRoom(frame), past: [from], future: [] }, frame, to, ids, older)).toEqual({ doc: to, past: [from], future: [] })
+    const stepped = settled({ doc: from, past: [], future: [withRoom(frame)] }, frame, to, ids, older)
+    expect(stepped?.future[0]).toBe(to)
+    // Undo put the version from before the glide on the stage: with room under it, it stays as it stands.
+    const before = withRoom(from)
+    const undone = settled({ doc: before, past: [], future: [frame] }, frame, to, ids, older)
+    expect(undone?.doc).toBe(before)
+    expect(undone?.future[0]).toBe(to)
   })
 })

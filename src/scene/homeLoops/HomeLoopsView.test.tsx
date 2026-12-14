@@ -30,6 +30,8 @@ import { layerElevation } from '../../model/layers'
 import type { ArchDocument } from '../../model/types'
 import { LIMITS } from '../../model/validate'
 import { loadSample } from '../../samples'
+import { THE_LOOPS } from '../../sim/flowLines'
+import { addOrTake, showAll, showOnly } from '../../sim/shownAlone'
 import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -900,6 +902,36 @@ describe('the loops while it plays', () => {
     watch(1)
     expect(useSim.getState().playing).toBe(false)
     expect(travellers()).toBe(0)
+  })
+
+  it('while some colours of the data flow are shown alone no traveller is drawn and the arrays are as at rest; with the line of the loops shown too they travel again, from their first places; in a picture they travel whatever is shown', () => {
+    mountPlaying('basic')
+    const rest = atRest()
+    act(() => useSim.getState().play())
+    after(1 / 30)
+    watch(1.4)
+    expect(travellers()).toBeGreaterThan(0)
+    act(() => showOnly('#9178ff'))
+    after(1 / 30)
+    expect(travellers()).toBe(0)
+    for (const id of LOOPS) expect(travellersOf((standing().get(id) as LoopStanding).sheaf).visible).toBe(false)
+    expect(atRest()).toEqual(rest)
+    watch(1)
+    expect(travellers()).toBe(0)
+    // The loops added to what is shown: they begin anew, the first traveller of the first loop of every home under its home.
+    act(() => addOrTake(THE_LOOPS))
+    after(1 / 30)
+    for (const [id] of loopsByHome()) expect(travelling(id).has(0)).toBe(false)
+    watch(1.4)
+    expect(travellers()).toBeGreaterThan(0)
+    act(() => addOrTake(THE_LOOPS))
+    after(1 / 30)
+    expect(travellers()).toBe(0)
+    act(() => useUI.setState({ exporting: true }))
+    after(1 / 30)
+    watch(1.4)
+    expect(travellers()).toBeGreaterThan(0)
+    act(() => showAll())
   })
 
   it('when it pauses, the next frame draws no traveller and the arrays are as before it played', () => {

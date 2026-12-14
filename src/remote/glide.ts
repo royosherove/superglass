@@ -1,4 +1,5 @@
 import { canEnter, contentOf, subDiagramsOf, trailOf } from '../model/diagrams'
+import { sameDrawing } from '../model/stageGaps'
 import type { ArchDocument, DiagramFrame, ID, NodeItem } from '../model/types'
 
 /**
@@ -192,6 +193,9 @@ export interface Standing {
  *   Undo has put one of them on the stage. (They cannot be told by their numbers: the first frame of a glide
  *   has every shape where the version before had it.)
  *
+ * A document that differs from the frame, or from a step there was before the glide, by the room under its
+ * layers alone counts as that frame or step: room is no part of a version.
+ *
  * Null when there is nothing to put right.
  */
 export function settled(
@@ -201,7 +205,8 @@ export function settled(
   ids: readonly ID[],
   older: ReadonlySet<ArchDocument>,
 ): { doc: ArchDocument; past: ArchDocument[]; future: ArchDocument[] } | null {
-  const land = (entry: ArchDocument): ArchDocument => (entry === frame ? to : older.has(entry) ? entry : landOn(entry, frame, to, ids))
+  const before = (entry: ArchDocument): boolean => older.has(entry) || [...older].some((step) => sameDrawing(step, entry))
+  const land = (entry: ArchDocument): ArchDocument => (sameDrawing(entry, frame) ? to : before(entry) ? entry : landOn(entry, frame, to, ids))
   const doc = land(state.doc)
   const past = state.past.map(land)
   const future = state.future.map(land)

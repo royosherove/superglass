@@ -13,7 +13,7 @@ import type { FlowLine } from './flowLines'
 import { sourcesNamed } from './flowNamed'
 import type { SourcesNamed } from './flowNamed'
 import { layHandle } from './handle'
-import { playRefused } from './loopsPlay'
+import { playRefused, whyNoLoopTravels } from './loopsPlay'
 import { showAll, showExactly } from './shownAlone'
 import {
   connectLiveFeed,
@@ -601,7 +601,7 @@ export function flowAtRest(): boolean {
 
 /** The lines that the list of colours has while data flows, for the diagram on the stage. */
 export function linesWhileFlowing(): FlowLine[] {
-  return flowLines(useDoc.getState().doc.nodes, syncFlowTopology(), true).lines
+  return flowLines(useDoc.getState().doc.nodes, syncFlowTopology(), true, whyNoLoopTravels() === null).lines
 }
 
 /**

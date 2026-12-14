@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyOps } from '../api/ops'
-import { createDocument, createEdge } from '../model/defaults'
+import { createDocument, createEdge, createLayer } from '../model/defaults'
+import { stageGapsOf, withStageGaps } from '../model/stageGaps'
 import type { ArchDocument } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { openAlong } from './glide'
@@ -188,5 +189,22 @@ describe('rebaseUnsaved', () => {
     // The very change that arrived was the person's own: nothing is left to keep.
     const same = fromServer(live)
     expect(rebaseUnsaved([synced], synced, live, same)).toBeNull()
+  })
+
+  it('finds the version of the file in the history where it stands there with room under its layers, and takes room alone for no work of the person', () => {
+    const synced: ArchDocument = { ...base(), layers: [...base().layers, createLayer('Upper', 1, 'upper')] }
+    const withRoom = withStageGaps(synced, { upper: 120 })
+    expect(withRoom).not.toBe(synced)
+    expect(stageGapsOf(withRoom).upper).toBe(120)
+    const live = ops(synced, [{ op: 'updateShape', shape: 'B', position: { x: 440, z: 0 } }])
+    const theirs = fromServer(ops(synced, [{ op: 'addShape', kind: 'box', label: 'Added by the agent', position: { x: 0, z: 400 } }]))
+
+    const out = rebaseUnsaved([withRoom], synced, live, theirs)
+    expect(out?.past).toEqual([withRoom, theirs])
+    expect(out?.past[0]).toBe(withRoom)
+    expect(out?.doc.nodes.n2.position.x).toBe(440)
+    expect(Object.keys(out?.doc.nodes ?? {})).toEqual(['n1', 'n2', 'n3'])
+
+    expect(rebaseUnsaved([synced], synced, withRoom, theirs)).toBeNull()
   })
 })

@@ -3291,7 +3291,7 @@ A tab also says what is being watched in the AI factory interface. `view` has:
 | `whatIf` | the name of the what-if on the stage, or `null` |
 | `lens` | the lens of the open view (the thirteen ids of the `factory` action below) |
 | `playing`, `time`, `beat`, `steps` | whether it plays, the seconds into the run, the step (-1 before the first) and how many steps the run on the stage has |
-| `flow` | in the Basic interface, the data flow: `state` (`"playing"`, `"paused"` or `"stopped"`) and `only`, the labels of the shapes whose data is shown alone (empty: every colour is shown). Absent in AI factory |
+| `flow` | in the Basic interface, the data flow: `state` (`"playing"`, `"paused"` or `"stopped"`) and `only`, the labels of the shapes whose data is shown alone, with `Loops` where the row Loops is shown with them (empty: every colour is shown). Absent in AI factory |
 | `run` | `status` (`none`, `working`, `ready` or `old`) and `headline`, the sentence the strip shows ("Done in 1.2 h, $1.80"; for a tour "A tour in 8 steps: nothing travels") |
 | `presenting` | whether the tab is presenting (the interface hidden, only the stage shown): in AI factory the steps of the run, in Basic the drawing's saved views, one after another |
 | `following` | the name of the piece of work that is followed, or `null` |

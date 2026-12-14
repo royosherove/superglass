@@ -2,6 +2,7 @@ import type { Color, ID } from '../model/types'
 import { markOnLeaving } from '../workMark/firstMark'
 import { EventQueue } from './eventQueue'
 import { Pulses } from './pulses'
+import type { ColourCounts } from './pulses'
 import { RateMeter } from './rateMeter'
 import { Rng, weightedIndex } from './rng'
 import { closedShapes, EMPTY_TOPOLOGY } from './topology'
@@ -149,7 +150,7 @@ export interface FlowSnapshot {
   readonly turns: ReadonlyMap<ID, number>
   readonly colourTurns: ReadonlyMap<ID, number>
   readonly handled: ReadonlyMap<ID, number>
-  readonly pulses: ReadonlyMap<ID, number>
+  readonly pulses: ReadonlyMap<ID, ReadonlyMap<Color | null, number>>
   readonly numbers: Readonly<Record<string, number>>
 }
 
@@ -169,9 +170,11 @@ function colourOn(edge: FlowEdge, carried: Pick<Traits, 'mark' | 'tint' | 'auto'
  * the first marked shape it left, else Auto's colour of its starting point or the one it took as it came in
  * from outside; null where it has neither. The list of colours above the flow's bar names it by this one.
  */
-export function carriedColour(packet: FlowPacket): Color | null {
+export function carriedColour(packet: Partial<Pick<Traits, 'mark' | 'auto'>>): Color | null {
   return packet.mark ?? packet.auto ?? null
 }
+
+const NO_ARRIVAL: ReadonlyMap<Color | null, number> = new Map()
 
 /** The list of a packet that has not been anywhere it cannot leave (see `Flight.seen`). */
 const NOWHERE: readonly ID[] = []
@@ -292,8 +295,8 @@ export class FlowEngine {
   private looped = 0
   private refused = 0
   private changes = 0
-  /** The clock as it stood when a packet last arrived at each shape (`arrivedAt`). */
-  private arrivals = new Map<ID, number>()
+  /** The clock as it stood when a packet of each colour last arrived at each shape (`arrivedAt`). */
+  private arrivals = new Map<ID, Map<Color | null, number>>()
 
   /** The topology the engine is running on. */
   get topology(): FlowTopology {
@@ -321,12 +324,13 @@ export class FlowEngine {
   /**
    * How many packets are dwelling in each shape right now: the ones that are alive but not among `packets`.
    * Written into `out`, which is emptied first, and returned; only shapes with a packet in them are listed.
-   * For whoever has to say where the flow is and not only draw it. Ask between steps.
+   * For whoever has to say where the flow is and not only draw it. Ask between steps. With `counts`, only the
+   * packets that carry a colour that counts (`carriedColour`).
    */
-  dwelling(out: Map<ID, number> = new Map()): Map<ID, number> {
+  dwelling(out: Map<ID, number> = new Map(), counts?: ColourCounts): Map<ID, number> {
     out.clear()
     for (const wait of this.waits) {
-      if (wait.kind === HOLD) out.set(wait.nodeId, (out.get(wait.nodeId) ?? 0) + 1)
+      if (wait.kind === HOLD && (!counts || counts(carriedColour(wait)))) out.set(wait.nodeId, (out.get(wait.nodeId) ?? 0) + 1)
     }
     return out
   }
@@ -336,10 +340,13 @@ export class FlowEngine {
    * is delivered there; undefined where none has arrived since the run began or was put back. The clock moves a
    * step at a time, so this is the clock as the step that carried the packet there ended: after a step, the
    * shapes a packet reached in it are the ones that read `stats.time`. A packet that travels while the flow is
-   * paused arrives at the clock as it stands. Ask between steps.
+   * paused arrives at the clock as it stands. Ask between steps. With `counts`, the last arrival of a packet
+   * that carries a colour that counts.
    */
-  arrivedAt(nodeId: ID): number | undefined {
-    return this.arrivals.get(nodeId)
+  arrivedAt(nodeId: ID, counts?: ColourCounts): number | undefined {
+    let last: number | undefined
+    for (const [colour, at] of this.arrivals.get(nodeId) ?? NO_ARRIVAL) if ((last === undefined || at > last) && (!counts || counts(colour))) last = at
+    return last
   }
 
   /** How many of the packets alive are injected ones, which move even while the simulation is paused. */
@@ -380,9 +387,12 @@ export class FlowEngine {
     return this.handled.get(nodeId) ?? 0
   }
 
-  /** A shape's pulse: 1 the moment a packet arrives, easing to 0 over about half a second. */
-  pulse(nodeId: ID): number {
-    return this.pulses.of(nodeId)
+  /**
+   * A shape's pulse: 1 the moment a packet arrives, easing to 0 over about half a second. With `counts`, the
+   * pulse that the packets of the colours that count gave it.
+   */
+  pulse(nodeId: ID, counts?: ColourCounts): number {
+    return this.pulses.of(nodeId, counts)
   }
 
   /**
@@ -563,7 +573,7 @@ export class FlowEngine {
     const n = batchSize(count)
     if (!node || n === 0) return 0
     if (node.out.length === 0) {
-      // Nothing to send along, but show that the shape was poked.
+      // Nothing to send along, but show that the shape was poked: no packet is made, so the pulse is of no colour.
       this.pulses.bump(nodeId, SEND_PULSE)
       return 0
     }
@@ -707,9 +717,12 @@ export class FlowEngine {
     const edge = this.topo.edges.get(flight.edgeId)!
     const nodeId = flight.reverse ? edge.from : edge.to
     const node = this.topo.nodes.get(nodeId)!
-    this.pulses.bump(nodeId, 1)
+    const colour = carriedColour(flight)
+    this.pulses.bump(nodeId, 1, colour)
     this.count(nodeId, 1)
-    this.arrivals.set(nodeId, this.time)
+    let arrived = this.arrivals.get(nodeId)
+    if (!arrived) this.arrivals.set(nodeId, (arrived = new Map()))
+    arrived.set(colour, this.time)
     // Back at the shape that sent it: a reply reaching whoever asked, or a lap of a loop reaching its starter,
     // is a completed round trip, not something to pass on again.
     const home = nodeId === flight.origin
@@ -794,18 +807,20 @@ export class FlowEngine {
     const outputs = this.outputs(node)
     // A turn is taken by a dot that sets out, never by one that the packet limit refused.
     let traits: Traits | null = null
+    // The packets of one turn leave one shape with the same traits: they carry one colour.
+    let colour: Color | null = null
     let made = 0
     for (const edgeId of outputs) {
       if (this.alive >= this.topo.maxPackets) break
       traits ??= this.inTurn(node.id, sent)
-      this.launch(this.topo.edges.get(edgeId)!, at, this.nextId++, 0, node.id, NOWHERE, traits, false, false)
+      colour = carriedColour(this.launch(this.topo.edges.get(edgeId)!, at, this.nextId++, 0, node.id, NOWHERE, traits, false, false))
       made++
     }
     this.refused += outputs.length - made
     if (made === 0) return 0
     this.emitted += made
     this.count(node.id, made)
-    this.pulses.bump(node.id, SEND_PULSE)
+    this.pulses.bump(node.id, SEND_PULSE, colour)
     return made
   }
 
@@ -836,10 +851,10 @@ export class FlowEngine {
       return 0
     }
     const from = reverse ? edge.to : edge.from
-    this.launch(edge, at, this.nextId++, 0, from, NOWHERE, this.inTurn(from, traits), reverse, terminal)
+    const sent = this.launch(edge, at, this.nextId++, 0, from, NOWHERE, this.inTurn(from, traits), reverse, terminal)
     this.emitted++
     this.count(from, 1)
-    this.pulses.bump(from, SEND_PULSE)
+    this.pulses.bump(from, SEND_PULSE, carriedColour(sent))
     return 1
   }
 
@@ -866,7 +881,7 @@ export class FlowEngine {
     traits: Traits,
     reverse: boolean,
     terminal: boolean,
-  ): void {
+  ): Flight {
     // What leaves a marked shape has that shape's colour from there on (`NodeItem.mark`), whatever colour it
     // came in and whatever its connectors' own are, unless it left a marked shape before: the first mark stays.
     const left = this.topo.nodes.get(reverse ? edge.to : edge.from)
@@ -896,6 +911,7 @@ export class FlowEngine {
     this.alive++
     // Between steps it simply sits at the start of its connector until the next one.
     if (this.windowEnd >= 0) this.scheduleFlight(flight, at)
+    return flight
   }
 
   /** Queues an injected packet that leaves a little later (the rest of a train). Only called between steps. */

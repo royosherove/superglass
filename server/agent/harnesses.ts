@@ -285,18 +285,12 @@ export function commandOf(recipe: HarnessRecipe, resuming: boolean, chosen: Chos
 
 /* ------------------------------------------------------------------ the recipes */
 
-/**
- * How the Superglass MCP server is started for a chat's agent: on this server, and told its chat (`--chat-id`), which
- * makes it the one process that shows the pictures of that chat's messages (mcp/server.ts).
- */
-export const MCP_SERVER = { command: '{node}', args: ['{mcpEntry}', '--server', '{serverUrl}', '--chat-id', '{chatId}'] }
-
-/** The key under which every built-in recipe hands that server on, and of which the names of its tools are made. */
+/** The key under which every built-in recipe hands the Superglass MCP server on, and of which the names of its tools are made. */
 const KEY = TECH.mcpKey.written
 
 /**
  * The Superglass tools a chat's agent works with. An allow-list: a tool added to the MCP server is not the chat's
- * until it is named here.
+ * until it is named here. The tools' process of a chat is started with this list (`MCP_SERVER`) and lists no other.
  */
 export const CHAT_TOOLS = [
   'list_diagrams',
@@ -343,6 +337,17 @@ export const CHAT_TOOLS = [
  * reports what a system outside the app is doing.
  */
 export const DENIED_TOOLS = ['export_diagram', 'delete_diagram', 'open_in_browser', 'send_live_events']
+
+/**
+ * How the Superglass MCP server is started for a chat's agent: on this server, as the chat's (`--chat` with the
+ * names of `CHAT_TOOLS`: it lists those tools alone, described for the chat, and sends no instructions of its
+ * own: mcp/chat.ts), and told its chat (`--chat-id`), which makes it the one process that shows the pictures of
+ * that chat's messages (mcp/server.ts). Every recipe's start line is this one.
+ */
+export const MCP_SERVER = { command: '{node}', args: ['{mcpEntry}', '--server', '{serverUrl}', '--chat', CHAT_TOOLS.join(','), '--chat-id', '{chatId}'] }
+
+/** A word of that line as a `-c` of Codex CLI takes it (TOML): a place is filled as JSON, any other word is written as JSON. */
+const tomlWord = (word: string): string => (/^\{\w+\}$/.test(word) ? `${word.slice(0, -1)}:json}` : JSON.stringify(word))
 
 /** Claude Code's sub-agent tool, by the name its command line takes for it (the tool's own name is `Agent` since 2.1.63). */
 const SUB_AGENT_TOOL = 'Task'
@@ -618,9 +623,9 @@ export function builtinHarnesses(): HarnessRecipe[] {
         '--sandbox',
         'read-only',
         '-c',
-        `mcp_servers.${KEY}.command={node:json}`,
+        `mcp_servers.${KEY}.command=${tomlWord(MCP_SERVER.command)}`,
         '-c',
-        `mcp_servers.${KEY}.args=[{mcpEntry:json}, "--server", {serverUrl:json}, "--chat-id", {chatId:json}]`,
+        `mcp_servers.${KEY}.args=[${MCP_SERVER.args.map(tomlWord).join(', ')}]`,
         '-c',
         `mcp_servers.${KEY}.disabled_tools=${JSON.stringify(DENIED_TOOLS)}`,
         '{prompt}',

@@ -20,9 +20,11 @@ import { FILE_LIMITS } from '../files/limits'
 import { entry, factsOf } from '../files/table'
 import type { FileTable } from '../files/table'
 import { namedTableOf } from '../files/tableTestkit'
-import { createDocument } from '../model/defaults'
+import { createDocument, createNode } from '../model/defaults'
 import { flattenToRoot } from '../model/diagrams'
 import { fileNamesRead } from '../model/fileEnds'
+import { asDrawn, sameDrawing, stageGapsOf, withStageGaps } from '../model/stageGaps'
+import { storeys } from '../model/testing/drawing'
 import type { ArchDocument } from '../model/types'
 import { serializeDocument } from '../model/validate'
 import { NAME, TECH } from '../name.mjs'
@@ -32,13 +34,14 @@ import { openScenario, useRun } from '../factory/runStore'
 import { groundOf } from '../factory/waits'
 import type { TriedRun } from '../factory/waits'
 import { lineAtReviewer } from '../factory/waits/testkit'
+import { isHeldByWorkspace } from '../persistence/replace'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { keeping } from '../ui/chrome/keeping'
 import { keepingFacts } from '../ui/chrome/useKeeping'
 import { useRemote } from './status'
 import { agentTurnEnded, disconnectFromWorkspace, openWorkspaceDiagram, sayNothingOf } from './sync'
-import { Stream } from './testkit'
+import { Stream, workspace } from './testkit'
 import { currentViewState } from './uiActions'
 
 /** A workspace diagram with a shape that has a diagram inside it. */
@@ -1218,5 +1221,782 @@ describe('one turn of the agent is one step of Undo', () => {
     expect(shapes()).toBe(count + 2)
     useDoc.getState().undo()
     expect(shapes()).toBe(count)
+  })
+})
+
+describe('room under layers alone is no edit', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    nothingSaid()
+  })
+
+  afterEach(() => {
+    disconnectFromWorkspace()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  const TEN_SECONDS = 10_000
+  const link = (): string => useRemote.getState().state
+  const mark = (): boolean => useDoc.getState().dirty
+
+  /** A linked tab on a drawing of three layers, with what the file holds; `inside`: the diagram inside its shape b is on the stage. */
+  async function linked(inside = false): Promise<{ server: FakeServer; drawing: ArchDocument }> {
+    const drawing = storeys()
+    const server = fakeServer(drawing)
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    if (inside) expect(useDoc.getState().enterDiagram('b')).toBe(true)
+    return { server, drawing }
+  }
+
+  /** Lays room under the middle layer of the diagram on the stage, and holds that the document differs by nothing else. */
+  function layRoom(gap = 120): ArchDocument {
+    const before = useDoc.getState().doc
+    const laid = withStageGaps(before, { mid: gap })
+    expect(laid).not.toBe(before)
+    expect(stageGapsOf(laid).mid).toBe(gap)
+    expect(sameDrawing(laid, before)).toBe(true)
+    useDoc.setState({ doc: laid })
+    return laid
+  }
+
+  /** The stream of the diagram comes back and names another version than the tab stands on: the tab asks the file. */
+  function fileLookedAt(): void {
+    for (const stream of Stream.open) stream.emit('hello', { revision: 7 })
+  }
+
+  /** An agent adds a shape to what the file holds; the tab is told. */
+  function agentAdds(server: FakeServer, held: ArchDocument, id: string): ArchDocument {
+    const next = { ...held, nodes: { ...held.nodes, [id]: createNode({ id, layerId: 'mid', kind: 'box', label: id }) } }
+    server.change(next)
+    return next
+  }
+
+  it('leaves the link saying saved and sends nothing, then or later', async () => {
+    const { server } = await linked()
+    layRoom()
+    expect(link()).toBe('saved')
+    layRoom(300)
+    await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+    expect(server.madeOn).toEqual([])
+    expect([link(), mark()]).toEqual(['saved', false])
+  })
+
+  it('sends nothing when the page is left', async () => {
+    const { server } = await linked()
+    layRoom()
+    window.dispatchEvent(new Event('pagehide'))
+    await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+    expect(server.madeOn).toEqual([])
+  })
+
+  it('sends nothing when another diagram takes the stage, and the browser is told that the workspace holds the drawing', async () => {
+    const { server } = await linked()
+    const laid = layRoom()
+    useDoc.getState().setDocument(createDocument('Something else'))
+    expect(useRemote.getState().documentId).toBeNull()
+    await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+    expect(server.madeOn).toEqual([])
+    expect(isHeldByWorkspace(laid)).toBe(true)
+  })
+
+  it('sends nothing after a look at the file that finds the version the stage stands on', async () => {
+    const { server } = await linked()
+    layRoom()
+    fileLookedAt()
+    await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+    expect(server.madeOn).toEqual([])
+    expect(link()).toBe('saved')
+  })
+
+  it('leaves an edit that waits to be sent waiting: it goes out once, and the link then says saved with the room standing', async () => {
+    const { server } = await linked()
+    useDoc.getState().renameDocument('Edited')
+    layRoom()
+    expect(link()).toBe('unsaved')
+    await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+    expect(server.saved.map((body) => sent(body).name)).toEqual(['Edited'])
+    expect(server.madeOn).toHaveLength(1)
+    expect([link(), mark()]).toEqual(['saved', false])
+    expect(stageGapsOf(useDoc.getState().doc).mid).toBe(120)
+  })
+
+  it('leaves a refusal of the workspace standing as it was said, with the save that is tried again', async () => {
+    const { server } = await linked()
+    server.refuse(422, TWO_FILES)
+    useDoc.getState().renameDocument('Edited')
+    await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+    const refused = useRemote.getState().refused
+    expect([link(), refused]).toEqual(['error', TWO_FILES])
+    layRoom()
+    expect([link(), useRemote.getState().refused]).toEqual(['error', refused])
+    server.refuse(0)
+    await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+    expect(server.saved.map((body) => sent(body).name)).toEqual(['Edited'])
+    expect(link()).toBe('saved')
+  })
+
+  for (const first of ['the edit', 'the room'] as const) {
+    it(`carries an edit that was not sent onto a newer version of the file, ${first} having come first: the edit stays on the stage and is sent once`, async () => {
+      const { server, drawing } = await linked()
+      if (first === 'the room') layRoom()
+      useDoc.getState().renameDocument('Edited')
+      if (first === 'the edit') layRoom()
+      agentAdds(server, drawing, 'added')
+      await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+
+      const onStage = useDoc.getState().doc
+      expect([onStage.name, 'added' in onStage.nodes]).toEqual(['Edited', true])
+      expect(server.saved.map((body) => [sent(body).name, 'added' in sent(body).nodes])).toEqual([['Edited', true]])
+      expect([link(), mark()]).toEqual(['saved', false])
+    })
+  }
+
+  it('laid while a save is on its way sends nothing more: one request in all, and the link says saved', async () => {
+    const { server } = await linked()
+    server.slow(300)
+    useDoc.getState().renameDocument('Edited')
+    await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+    expect([server.madeOn.length, server.saved.length]).toEqual([1, 0])
+    layRoom()
+    await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+    expect([server.madeOn.length, server.saved.length]).toEqual([1, 1])
+    expect([link(), mark()]).toEqual(['saved', false])
+  })
+
+  it('laid while shapes glide after an agent moved them sends nothing: the shapes arrive, and no place in between stays in the history', async () => {
+    const { server, drawing } = await linked()
+    const x = (): number => useDoc.getState().doc.nodes.a.position.x
+    const from = x()
+    server.change({ ...drawing, nodes: { ...drawing.nodes, a: { ...drawing.nodes.a, position: { x: from + 600, z: 0 } } } })
+    await vi.advanceTimersByTimeAsync(100)
+    expect(x()).toBeGreaterThan(from)
+    expect(x()).toBeLessThan(from + 600)
+
+    layRoom()
+    await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+    expect(x()).toBe(from + 600)
+    expect(server.madeOn).toEqual([])
+    expect([link(), mark()]).toEqual(['saved', false])
+    const { past, future } = useDoc.getState()
+    expect([...past, ...future].map((step) => step.nodes.a.position.x)).toEqual([from])
+  })
+
+  it('standing when newer versions of the file arrive sends nothing back, and a run of changes by others stays one step of Undo, also where room is laid between two of them', async () => {
+    const { server, drawing } = await linked()
+    const shapes = (): number => Object.keys(useDoc.getState().doc.nodes).length
+    const count = shapes()
+    layRoom()
+    const held = agentAdds(server, drawing, 'first')
+    await vi.advanceTimersByTimeAsync(50)
+    layRoom(300)
+    agentAdds(server, held, 'second')
+    await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+
+    expect(shapes()).toBe(count + 2)
+    expect(server.madeOn).toEqual([])
+    expect([link(), mark()]).toEqual(['saved', false])
+    expect(useDoc.getState().past).toHaveLength(1)
+    useDoc.getState().undo()
+    expect(shapes()).toBe(count)
+  })
+
+  it('standing when the diagram inside a shape is opened and closed sends nothing, also after a look at the file', async () => {
+    const { server } = await linked()
+    layRoom()
+    expect(useDoc.getState().enterDiagram('b')).toBe(true)
+    fileLookedAt()
+    await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+    layRoom(300)
+    useDoc.getState().exitDiagram()
+    fileLookedAt()
+    await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+    expect(server.madeOn).toEqual([])
+    expect([link(), mark()]).toEqual(['saved', false])
+  })
+
+  for (const inside of [false, true]) {
+    const where = inside ? 'inside a shape' : 'on the main diagram'
+
+    it(`standing while the drawing is edited ${where}: each edit is sent once, and what goes out is the drawing alone, to the byte`, async () => {
+      const { server } = await linked(inside)
+      const edits: Array<() => void> = [
+        () => useDoc.getState().renameDocument('Edited over room'),
+        () => useDoc.getState().updateNode(inside ? 'in' : 'a', { position: { x: 500, z: 40 } }),
+        () => void useDoc.getState().addLayer({ name: 'Added over room' }),
+        // An edit and other room in one change.
+        () => useDoc.setState((state) => ({ doc: withStageGaps({ ...state.doc, name: 'Edited with room' }, { mid: 300 }), dirty: true })),
+      ]
+      layRoom()
+      for (const [at, edit] of edits.entries()) {
+        edit()
+        expect(link()).toBe('unsaved')
+        await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+        const onStage = useDoc.getState().doc
+        expect(stageGapsOf(onStage).mid).toBeGreaterThan(0)
+        expect(server.saved).toHaveLength(at + 1)
+        expect(server.saved[at]).toBe(serializeDocument(flattenToRoot(asDrawn(onStage)), { compact: true }))
+        expect(link()).toBe('saved')
+      }
+    })
+
+    it(`standing ${where} when another diagram takes the stage with an edit unsent: the last send is the drawing alone, to the byte`, async () => {
+      const { server } = await linked(inside)
+      layRoom()
+      useDoc.getState().renameDocument('Edited a moment before New')
+      const last = useDoc.getState().doc
+      expect(stageGapsOf(last).mid).toBe(120)
+      useDoc.getState().setDocument(createDocument('Something else'))
+      await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+      expect(server.saved).toEqual([serializeDocument(flattenToRoot(asDrawn(last)), { compact: true })])
+    })
+  }
+
+  it('standing when Undo and Redo step over an edit: each step is sent as the edit it is', async () => {
+    const { server } = await linked()
+    useDoc.getState().renameDocument('Edited')
+    await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+    layRoom()
+    useDoc.getState().undo()
+    await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+    useDoc.getState().redo()
+    await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+    expect(server.saved.map((body) => sent(body).name)).toEqual(['Edited', 'Storeys', 'Edited'])
+    expect([link(), mark()]).toEqual(['saved', false])
+  })
+
+  describe('an edit that brings the drawing back to what the file was last known to hold', () => {
+    const names = (server: FakeServer): string[] => server.saved.map((body) => sent(body).name)
+    const rename = (name: string): void => useDoc.getState().renameDocument(name)
+    const CHANGED_ELSEWHERE = 'This diagram was changed elsewhere while you were editing, so the latest version was loaded. Your last change was not saved.'
+    const NOW_ANOTHER_DIAGRAM = 'This tab now shows another diagram, so it is no longer linked to "checkout" in the workspace. It is kept in this browser from here on.'
+    const LAST_NOT_SAVED = 'Your last change to "checkout" was not saved to the workspace. The diagram is kept: File, Reopen previous.'
+
+    /** A linked tab that keeps what a failed save prints out of the run's own output. */
+    async function linkedQuietly(): Promise<FakeServer> {
+      const failures = vi.spyOn(console, 'error').mockImplementation(() => {})
+      onTestFinished(() => failures.mockRestore())
+      return (await linked()).server
+    }
+
+    /** The file takes the next save and its answer never arrives: to the tab, a request that got no answer. */
+    function nextAnswerLost(): void {
+      const asked = globalThis.fetch
+      let lose = true
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        const answer = await asked(input, init)
+        if (!lose || init?.method !== 'PUT' || String(input) !== '/api/diagrams/checkout') return answer
+        lose = false
+        throw new TypeError('Failed to fetch')
+      })
+    }
+
+    /** The name B is sent, the file takes it and the answer is lost: the link says that the save failed. */
+    async function savedUnanswered(server: FakeServer): Promise<void> {
+      nextAnswerLost()
+      rename('B')
+      await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+      expect([names(server), link()]).toEqual([['B'], 'error'])
+    }
+
+    /** The stream tells the link of its own save, as the workspace does of every save that it took. */
+    function toldOfOwnSave(server: FakeServer): void {
+      for (const stream of Stream.open) stream.emit('change', { kind: 'updated', revision: 2, by: server.saidBy[0][0] })
+    }
+
+    const backs: Array<[string, () => void]> = [
+      ['typed back', () => rename('Storeys')],
+      ['taken back by Undo', () => useDoc.getState().undo()],
+    ]
+
+    for (const room of [false, true]) {
+      const over = room ? ', with room laid around it' : ''
+
+      for (const [how, back] of backs) {
+        for (const lost of [false, true]) {
+          const save = lost ? 'a save that the file takes and whose answer is lost' : 'the save of the edit'
+          it(`${how} while ${save} is under way, a moment before another diagram takes the stage${over}: it is sent, and the file ends with the first name`, async () => {
+            const server = await linkedQuietly()
+            if (lost) nextAnswerLost()
+            server.slow(300)
+            rename('B')
+            await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+            expect([server.madeOn.length, server.saved.length]).toEqual([1, 0])
+
+            if (room) layRoom()
+            back()
+            if (room) layRoom(300)
+            const last = useDoc.getState().doc
+            useDoc.getState().setDocument(createDocument('Something else'))
+            await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+
+            expect(names(server)).toEqual(['B', 'Storeys'])
+            expect(server.saved[1]).toBe(serializeDocument(flattenToRoot(asDrawn(last)), { compact: true }))
+            expect(isHeldByWorkspace(last)).toBe(true)
+          })
+        }
+      }
+
+      for (const took of [true, false]) {
+        it(`typed back after a save that got no answer and that the file ${took ? 'took' : 'never saw'}${over}: the first name is sent once, and the link says saved over a file that holds it`, async () => {
+          const server = await linkedQuietly()
+          if (took) await savedUnanswered(server)
+          else {
+            server.reached(false)
+            rename('B')
+            await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+            expect([names(server), link()]).toEqual([[], 'error'])
+            server.reached(true)
+          }
+
+          if (room) layRoom()
+          rename('Storeys')
+          if (room) layRoom(300)
+          await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+
+          expect(names(server)).toEqual(took ? ['B', 'Storeys'] : ['Storeys'])
+          expect([link(), mark()]).toEqual(['saved', false])
+          expect(said).toEqual([KEEPS_TRYING])
+        })
+      }
+    }
+
+    it('typed back after a save whose answer was lost and of which the stream told: it is sent on the version that the file has', async () => {
+      const server = await linkedQuietly()
+      await savedUnanswered(server)
+      toldOfOwnSave(server)
+      rename('Storeys')
+      await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+      expect(names(server)).toEqual(['B', 'Storeys'])
+      expect(server.madeOn).toEqual(['"1"', '"2"'])
+      expect([link(), mark()]).toEqual(['saved', false])
+    })
+
+    it('typed back after such a save, and a look at the file finds the version that the link stands on: it is still sent', async () => {
+      const server = await linkedQuietly()
+      await savedUnanswered(server)
+      toldOfOwnSave(server)
+      rename('Storeys')
+      fileLookedAt()
+      await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+      expect(names(server)).toEqual(['B', 'Storeys'])
+      expect([link(), mark()]).toEqual(['saved', false])
+    })
+
+    it('typed back after such a save, a moment before the page is left: it goes out at once, as a send that outlives the page', async () => {
+      const server = await linkedQuietly()
+      await savedUnanswered(server)
+      const outlives: unknown[] = []
+      const asked = globalThis.fetch
+      vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'PUT' && String(input) === '/api/diagrams/checkout') outlives.push(init.keepalive)
+        return asked(input, init)
+      })
+      rename('Storeys')
+      window.dispatchEvent(new Event('pagehide'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(names(server)).toEqual(['B', 'Storeys'])
+      expect(outlives).toEqual([true])
+    })
+
+    it('typed back after such a save of which the stream did not tell, where the workspace turns down a save made on the older version: the stage takes what the file holds, and the person is told that the last change was not saved', async () => {
+      const failures = vi.spyOn(console, 'error').mockImplementation(() => {})
+      onTestFinished(() => failures.mockRestore())
+      // A workspace that holds what was saved and takes a save only on the version that its file has.
+      const server = workspace({ checkout: storeys() })
+      expect(await openWorkspaceDiagram('checkout')).toBe(true)
+      for (const stream of Stream.open) stream.readyState = 0
+      nextAnswerLost()
+      rename('B')
+      await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+      expect([server.holds('checkout')?.name, link()]).toEqual(['B', 'error'])
+
+      rename('Storeys')
+      await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+      expect([server.written, server.refused]).toEqual([['checkout'], ['checkout']])
+      expect([server.holds('checkout')?.name, useDoc.getState().doc.name]).toEqual(['B', 'B'])
+      expect([link(), mark()]).toEqual(['saved', false])
+      expect(said).toEqual([KEEPS_TRYING, CHANGED_ELSEWHERE])
+    })
+
+    describe('after a save that the workspace turned down because another hand had written into the file', () => {
+      const THE_SAVE_OF_IT = 'PUT /api/diagrams/checkout'
+      const BY_ANOTHER = 'by another'
+
+      /** What the tab asks of the diagram's file: each save as the name it carries and the version it names, and its body. */
+      interface Asked {
+        saves: string[]
+        bodies: string[]
+        /** The next look at the file gets no answer. */
+        nextLookFails: () => void
+      }
+
+      /**
+       * A linked tab on a workspace that takes a save only on the version that its file has. The stream is down
+       * and another hand has written into the file since: the tab stands on the older version and does not know.
+       */
+      async function linkedBehind(): Promise<{ server: ReturnType<typeof workspace>; asked: Asked }> {
+        const failures = vi.spyOn(console, 'error').mockImplementation(() => {})
+        onTestFinished(() => failures.mockRestore())
+        const server = workspace({ checkout: storeys() })
+        expect(await openWorkspaceDiagram('checkout')).toBe(true)
+        for (const stream of Stream.open) stream.readyState = 0
+        const held = server.holds('checkout')!
+        server.change('checkout', { ...held, nodes: { ...held.nodes, a: { ...held.nodes.a, label: BY_ANOTHER } } })
+
+        let fails = false
+        const asked: Asked = { saves: [], bodies: [], nextLookFails: () => void (fails = true) }
+        const ask = globalThis.fetch
+        vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+          if (String(input) !== '/api/diagrams/checkout') return ask(input, init)
+          if (init?.method === 'PUT') {
+            const body = String(init.body)
+            asked.saves.push(`${sent(body).name} on ${(init.headers as Record<string, string>)['If-Match']}${init.keepalive ? ', outliving the page' : ''}`)
+            asked.bodies.push(body)
+          } else if (fails) {
+            fails = false
+            throw new TypeError('Failed to fetch')
+          }
+          return ask(input, init)
+        })
+        return { server, asked }
+      }
+
+      /** The name on the stage and the label of shape a, which the other hand turned in the file. */
+      const onStage = (): string[] => [useDoc.getState().doc.name, useDoc.getState().doc.nodes.a.label]
+
+      for (const room of [false, true]) {
+        const over = room ? ', with room laid around it' : ''
+
+        it(`typed back after the look at the file that follows such a save got no answer${over}: the link asks the workspace again, the stage takes what the file holds, and the person is told that the last change was not saved`, async () => {
+          const { server, asked } = await linkedBehind()
+          asked.nextLookFails()
+          rename('B')
+          await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+          expect([asked.saves, server.refused, link(), onStage()]).toEqual([['B on "1"'], ['checkout'], 'error', ['B', 'Box']])
+
+          if (room) layRoom()
+          rename('Storeys')
+          if (room) layRoom(300)
+          const last = useDoc.getState().doc
+          await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+
+          expect(asked.saves).toEqual(['B on "1"', 'Storeys on "1"'])
+          expect(asked.bodies[1]).toBe(serializeDocument(flattenToRoot(asDrawn(last)), { compact: true }))
+          expect([server.written, server.refused]).toEqual([[], ['checkout', 'checkout']])
+          expect(onStage()).toEqual(['Storeys', BY_ANOTHER])
+          expect([link(), mark()]).toEqual(['saved', false])
+          expect(said).toEqual([CHANGED_ELSEWHERE])
+        })
+
+        it(`typed back while such a save is under way, a moment before another diagram takes the stage${over}: the first name is sent, and the person is told that the last change was not saved to the workspace`, async () => {
+          const { server, asked } = await linkedBehind()
+          server.heldBack(THE_SAVE_OF_IT)
+          rename('B')
+          await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+          expect([asked.saves, server.refused]).toEqual([['B on "1"'], []])
+
+          if (room) layRoom()
+          rename('Storeys')
+          if (room) layRoom(300)
+          const last = useDoc.getState().doc
+          useDoc.getState().setDocument(createDocument('Something else'))
+          await server.answers(THE_SAVE_OF_IT)
+          await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+
+          expect(asked.saves).toEqual(['B on "1"', 'Storeys on "1", outliving the page'])
+          expect(asked.bodies[1]).toBe(serializeDocument(flattenToRoot(asDrawn(last)), { compact: true }))
+          expect([server.written, server.refused]).toEqual([[], ['checkout', 'checkout']])
+          expect(said).toEqual([NOW_ANOTHER_DIAGRAM, LAST_NOT_SAVED])
+          expect(isHeldByWorkspace(last)).toBe(false)
+        })
+      }
+
+      it('an edit that is turned down stays on the stage over what the file holds and is sent once on that version; a name typed there and back after it sends nothing', async () => {
+        const { server, asked } = await linkedBehind()
+        rename('B')
+        await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+        expect(asked.saves).toEqual(['B on "1"', 'B on "2"'])
+        expect([server.written, server.refused]).toEqual([['checkout'], ['checkout']])
+        expect(onStage()).toEqual(['B', BY_ANOTHER])
+        expect([link(), mark()]).toEqual(['saved', false])
+        expect(said).toEqual([])
+
+        rename('C')
+        rename('B')
+        await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+        expect(asked.saves).toHaveLength(2)
+        expect(link()).toBe('saved')
+      })
+    })
+
+    describe('after a save that the workspace answered and did not take', () => {
+      /** What the tab asks of the diagram's file, and the workspace as the row turns it. */
+      interface Turned {
+        /** Each save as the name it carries and the version it names. */
+        saves: string[]
+        bodies: string[]
+        /** The answer of every save that is asked from here on waits for `answered`. */
+        heldBack: () => void
+        answered: () => Promise<void>
+        /** From here on the workspace answers every save with this status and this sentence; 0: it takes saves again. */
+        answersEvery: (status: number, sentence?: string) => void
+        /** The workspace answers one save with this status and this sentence, the one that waits or the next, and takes saves again after it. */
+        answersNext: (status: number, sentence: string) => void
+      }
+
+      /** A linked tab on a workspace that takes a save only on the version that its file has, until the row turns it. */
+      async function linkedTurning(): Promise<{ server: ReturnType<typeof workspace>; turned: Turned }> {
+        const failures = vi.spyOn(console, 'error').mockImplementation(() => {})
+        onTestFinished(() => failures.mockRestore())
+        const server = workspace({ checkout: storeys() })
+        expect(await openWorkspaceDiagram('checkout')).toBe(true)
+
+        let refusal: { status: number; sentence: string; once?: true } | null = null
+        let waits: Promise<void> | null = null
+        let comes = (): void => undefined
+        const turned: Turned = {
+          saves: [],
+          bodies: [],
+          heldBack: () => {
+            waits = new Promise<void>((resolve) => {
+              comes = resolve
+            })
+          },
+          answered: async () => {
+            comes()
+            waits = null
+            await vi.advanceTimersByTimeAsync(50)
+          },
+          answersEvery: (status, sentence = '') => {
+            refusal = status === 0 ? null : { status, sentence }
+          },
+          answersNext: (status, sentence) => {
+            refusal = { status, sentence, once: true }
+          },
+        }
+        const ask = globalThis.fetch
+        vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+          if (String(input) !== '/api/diagrams/checkout' || init?.method !== 'PUT') return ask(input, init)
+          const body = String(init.body)
+          turned.saves.push(`${sent(body).name} on ${(init.headers as Record<string, string>)['If-Match']}${init.keepalive ? ', outliving the page' : ''}`)
+          turned.bodies.push(body)
+          await waits
+          const no = refusal
+          if (no?.once) refusal = null
+          return no === null ? ask(input, init) : new Response(JSON.stringify({ error: no.sentence }), { status: no.status })
+        })
+        return { server, turned }
+      }
+
+      const ends: Array<[string, number, string]> = [
+        ['the diagram leaves the workspace', 404, 'Not here.'],
+        ['the workspace begins to turn every save down', 422, TWO_FILES],
+      ]
+
+      for (const room of [false, true]) {
+        const over = room ? ', with room laid around it' : ''
+
+        for (const [why, status, sentence] of ends) {
+          it(`typed back while a save is under way, ${why} and another diagram takes the stage${over}: the first name is sent, and the person is told that the last change was not saved to the workspace`, async () => {
+            const { server, turned } = await linkedTurning()
+            turned.heldBack()
+            rename('B')
+            await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+            expect(turned.saves).toEqual(['B on "1"'])
+            turned.answersEvery(status, sentence)
+
+            if (room) layRoom()
+            rename('Storeys')
+            if (room) layRoom(300)
+            const last = useDoc.getState().doc
+            useDoc.getState().setDocument(createDocument('Something else'))
+            await turned.answered()
+            await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+
+            expect(turned.saves).toEqual(['B on "1"', 'Storeys on "1", outliving the page'])
+            expect(turned.bodies[1]).toBe(serializeDocument(flattenToRoot(asDrawn(last)), { compact: true }))
+            expect(server.written).toEqual([])
+            expect(said).toEqual([NOW_ANOTHER_DIAGRAM, LAST_NOT_SAVED])
+            expect(isHeldByWorkspace(last)).toBe(false)
+          })
+        }
+
+        it(`typed back after a save that the workspace turned down as it turns every save down${over}: the link goes on asking and keeps the words of the workspace until a save is taken`, async () => {
+          const { server, turned } = await linkedTurning()
+          const words = (): string | null => useRemote.getState().refused
+          turned.answersEvery(422, TWO_FILES)
+          rename('B')
+          await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+          expect([turned.saves, link(), words()]).toEqual([['B on "1"'], 'error', TWO_FILES])
+
+          if (room) layRoom()
+          rename('Storeys')
+          if (room) layRoom(300)
+          const last = useDoc.getState().doc
+          await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+
+          expect(turned.saves).toEqual(['B on "1"', 'Storeys on "1"', 'Storeys on "1"', 'Storeys on "1"', 'Storeys on "1"'])
+          expect(turned.bodies[1]).toBe(serializeDocument(flattenToRoot(asDrawn(last)), { compact: true }))
+          expect([link(), words()]).toEqual(['error', TWO_FILES])
+          expect(said).toEqual([refusedSays(TWO_FILES)])
+
+          turned.answersEvery(0)
+          await vi.advanceTimersByTimeAsync(NEXT_TRY_MS)
+          expect([server.written, server.holds('checkout')?.name]).toEqual([['checkout'], 'Storeys'])
+          expect([link(), words(), mark()]).toEqual(['saved', null, false])
+        })
+      }
+
+      describe('and the diagram inside a shape is opened or left after the name is typed back', () => {
+        const words = (): string | null => useRemote.getState().refused
+        const goesInside = (): void => void expect(useDoc.getState().enterDiagram('b')).toBe(true)
+        /** New, Open or an example: another diagram takes the stage. The diagram as it left the stage. */
+        const takesAnother = (): ArchDocument => {
+          const last = useDoc.getState().doc
+          useDoc.getState().setDocument(createDocument('Something else'))
+          return last
+        }
+        const FIRST_NAME = 'Storeys on "1"'
+        const FIRST_NAME_LAST = 'Storeys on "1", outliving the page'
+        const times = (count: number): string[] => Array.from({ length: count }, () => FIRST_NAME)
+
+        /** The name B is sent and the workspace turns it down, as it turns every save down, or (`once`) that save alone; the first name is typed back. */
+        async function typedBackAfterRefusal(once = false): Promise<Awaited<ReturnType<typeof linkedTurning>>> {
+          const made = await linkedTurning()
+          if (once) made.turned.answersNext(422, TWO_FILES)
+          else made.turned.answersEvery(422, TWO_FILES)
+          rename('B')
+          await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+          expect([made.turned.saves, link(), words()]).toEqual([['B on "1"'], 'error', TWO_FILES])
+          rename('Storeys')
+          return made
+        }
+
+        it('opened at once where the workspace turns every save down: the link goes on asking and keeps the words of the workspace', async () => {
+          const { server, turned } = await typedBackAfterRefusal()
+          goesInside()
+          const onStage = useDoc.getState().doc
+          await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+
+          expect(turned.saves).toEqual(['B on "1"', ...times(4)])
+          expect(turned.bodies[1]).toBe(serializeDocument(flattenToRoot(onStage), { compact: true }))
+          expect([link(), words(), mark()]).toEqual(['error', TWO_FILES, true])
+          expect(said).toEqual([refusedSays(TWO_FILES)])
+          expect(server.written).toEqual([])
+        })
+
+        it('opened ten seconds later where the workspace turns every save down: the link goes on asking every three seconds and keeps the words of the workspace', async () => {
+          const { turned } = await typedBackAfterRefusal()
+          await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+          expect([turned.saves, link(), words()]).toEqual([['B on "1"', ...times(4)], 'error', TWO_FILES])
+
+          goesInside()
+          await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+          expect(turned.saves).toEqual(['B on "1"', ...times(7)])
+          await vi.advanceTimersByTimeAsync(2 * TEN_SECONDS)
+          expect(turned.saves).toEqual(['B on "1"', ...times(14)])
+          expect([link(), words(), mark()]).toEqual(['error', TWO_FILES, true])
+          expect(said).toEqual([refusedSays(TWO_FILES)])
+        })
+
+        it('left, where it was open before the edit and the workspace turns every save down: the link goes on asking and keeps the words of the workspace', async () => {
+          const { turned } = await linkedTurning()
+          goesInside()
+          await vi.advanceTimersByTimeAsync(2000)
+          expect(turned.saves).toEqual([])
+          turned.answersEvery(422, TWO_FILES)
+          rename('B')
+          await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+          rename('Storeys')
+          await vi.advanceTimersByTimeAsync(4000)
+          expect([turned.saves, link(), words()]).toEqual([['B on "1"', ...times(2)], 'error', TWO_FILES])
+
+          expect(useDoc.getState().exitDiagram()).toBe('b')
+          await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+          expect(turned.saves).toEqual(['B on "1"', ...times(5)])
+          expect([link(), words(), mark()]).toEqual(['error', TWO_FILES, true])
+          expect(said).toEqual([refusedSays(TWO_FILES)])
+        })
+
+        for (const later of [false, true]) {
+          it(`opened where the workspace turns every save down, and another diagram takes the stage ${later ? 'ten seconds later' : 'at once'}: the first name is sent, and the person is told that the last change was not saved to the workspace`, async () => {
+            const { server, turned } = await typedBackAfterRefusal()
+            goesInside()
+            if (later) await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+            const last = takesAnother()
+            await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+
+            expect(turned.saves).toEqual(['B on "1"', ...times(later ? 4 : 0), FIRST_NAME_LAST])
+            expect(server.written).toEqual([])
+            expect(said).toEqual([refusedSays(TWO_FILES), NOW_ANOTHER_DIAGRAM, LAST_NOT_SAVED])
+            expect(isHeldByWorkspace(last)).toBe(false)
+          })
+        }
+
+        it('opened while a save is under way that the workspace turns down as every save after it, and another diagram takes the stage: the first name is sent, and the person is told that the last change was not saved to the workspace', async () => {
+          const { server, turned } = await linkedTurning()
+          turned.heldBack()
+          rename('B')
+          await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+          expect(turned.saves).toEqual(['B on "1"'])
+          turned.answersEvery(422, TWO_FILES)
+
+          rename('Storeys')
+          goesInside()
+          const last = takesAnother()
+          await turned.answered()
+          await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+
+          expect(turned.saves).toEqual(['B on "1"', FIRST_NAME_LAST])
+          expect(server.written).toEqual([])
+          expect(said).toEqual([NOW_ANOTHER_DIAGRAM, LAST_NOT_SAVED])
+          expect(isHeldByWorkspace(last)).toBe(false)
+        })
+
+        it('opened where the workspace turned one save down: the first name is asked of the workspace and taken, and the link says saved', async () => {
+          const { server, turned } = await typedBackAfterRefusal(true)
+          goesInside()
+          await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+
+          expect(turned.saves).toEqual(['B on "1"', FIRST_NAME])
+          expect([server.written, server.holds('checkout')?.name]).toEqual([['checkout'], 'Storeys'])
+          expect([link(), words(), mark()]).toEqual(['saved', null, false])
+          expect(said).toEqual([refusedSays(TWO_FILES)])
+        })
+
+        it('opened where the workspace turned one save down, and another diagram takes the stage: the first name is sent and taken, and the browser is told that the workspace holds the diagram', async () => {
+          const { server, turned } = await typedBackAfterRefusal(true)
+          goesInside()
+          const last = takesAnother()
+          await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+
+          expect(turned.saves).toEqual(['B on "1"', FIRST_NAME_LAST])
+          expect([server.written, server.holds('checkout')?.name]).toEqual([['checkout'], 'Storeys'])
+          expect(said).toEqual([refusedSays(TWO_FILES), NOW_ANOTHER_DIAGRAM])
+          expect(isHeldByWorkspace(last)).toBe(true)
+        })
+
+        it('opened while a save is under way that the workspace turns down, that one alone, and another diagram takes the stage: the first name is sent and taken, and the browser is told that the workspace holds the diagram', async () => {
+          const { server, turned } = await linkedTurning()
+          turned.heldBack()
+          rename('B')
+          await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+          expect(turned.saves).toEqual(['B on "1"'])
+          turned.answersNext(422, TWO_FILES)
+
+          rename('Storeys')
+          goesInside()
+          const last = takesAnother()
+          await turned.answered()
+          await vi.advanceTimersByTimeAsync(TEN_SECONDS)
+
+          expect(turned.saves).toEqual(['B on "1"', FIRST_NAME_LAST])
+          expect([server.written, server.holds('checkout')?.name]).toEqual([['checkout'], 'Storeys'])
+          expect(said).toEqual([NOW_ANOTHER_DIAGRAM])
+          expect(isHeldByWorkspace(last)).toBe(true)
+        })
+      })
+    })
   })
 })

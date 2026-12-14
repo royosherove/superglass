@@ -1,6 +1,7 @@
 import { closest, show } from '../api/fields'
 import { flowNameTooLong, LONGEST_FLOW_NAME, named } from '../api/view'
 import type { Color } from '../model/types'
+import { THE_LOOPS } from './flowLines'
 import type { FlowLine } from './flowLines'
 
 /**
@@ -35,8 +36,9 @@ const listed = (items: readonly string[]): string => (items.length > 1 ? `${item
 /** Why a name that several lines of different colours have shows none of them. */
 function ambiguous(name: string, found: readonly FlowLine[]): string {
   const ids = found.flatMap((line) => (line.shapeId === undefined ? [] : [line.shapeId]))
-  const outside = found.length - ids.length
-  const which = [...ids, ...(outside === 0 ? [] : [outside === 1 ? 'one that comes in from outside' : `${outside} that come in from outside`])]
+  const theLoops = found.some((line) => line.color === THE_LOOPS)
+  const outside = found.length - ids.length - (theLoops ? 1 : 0)
+  const which = [...ids, ...(outside === 0 ? [] : [outside === 1 ? 'one that comes in from outside' : `${outside} that come in from outside`]), ...(theLoops ? ['the loops'] : [])]
   return `${show(name)} is the name of ${found.length} legend rows of different colours: ${listed(which)}.${ids.length > 0 ? ' Use the id of the shape.' : ''}`
 }
 

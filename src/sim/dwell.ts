@@ -2,7 +2,9 @@ import { beatStands } from '../factory/workShown'
 import type { ID } from '../model/types'
 import { afterRing, beatAt, lastShownAtWork, restBeat, shownAtWork, workingLook } from '../runDebug/working'
 import type { WorkingLook } from '../runDebug/working'
+import type { ColourCounts } from './pulses'
 import { flowEngine } from './runtime'
+import { countsOnStage } from './shownAlone'
 import { useSim } from './simStore'
 
 /**
@@ -20,15 +22,21 @@ import { useSim } from './simStore'
  * A flow that rests is not a flow in which nothing moves: a burst and a live event travel by themselves. Their
  * dots ring the shapes they pass through as any dot does, and each one that comes into a shape has the rings
  * beat anew.
+ *
+ * While some colours are shown alone (./shownAlone.ts) the dots of the colours that are shown are the only ones
+ * that count here: a shape that holds or took a dot of a hidden colour wears no ring. A press on the list is
+ * followed at once, also while the flow is paused, and is no dot that came in: no beat begins anew by it.
  */
 
-/** How many dots dwell in each shape, as the engine said at the step read last, and as it said at the one before. */
+/** How many dots that are shown dwell in each shape, as the engine said at the step read last, and as it said at the one before. */
 let held = new Map<ID, number>()
 let heldBefore = new Map<ID, number>()
 /** When each shape last held a dot, in seconds of watching. */
 const lastHeld = new Map<ID, number>()
 /** When a dot last came into each shape that held none while the flow played, in the same seconds. */
 const cameIn = new Map<ID, number>()
+/** The question of what is shown that the dots were counted by last (`countsOnStage`): none while every colour is shown. */
+let countsRead: ColourCounts | undefined
 /** The step of the flow that was read last (`flowEngine.revision`), and the flow's clock at it. */
 let stepRead = -1
 let clockRead = 0
@@ -39,9 +47,21 @@ let watched = 0
 /** The wall-clock moment the rings began their beats at rest; null while the flow plays, and until they are next asked about. */
 let restedAt: number | null = null
 
-/** Takes in what the flow says now. Costs one look unless the flow has taken a step since. */
+/** Takes in what the flow says now. Costs two looks unless what is shown alone has changed or the flow has taken a step since. */
 function readFlow(): void {
+  const counts = countsOnStage()
+  if (counts !== countsRead) readChoice(counts)
   if (flowEngine.revision !== stepRead) readStep(useSim.getState().playing)
+}
+
+/**
+ * Takes in another choice of what is shown, with no step of the flow: the dots that dwell are counted anew, and
+ * a shape that holds none that is shown keeps nothing of the dots it held before. No dot came in by it.
+ */
+function readChoice(counts: ColourCounts | undefined): void {
+  countsRead = counts
+  flowEngine.dwelling(held, counts)
+  for (const kept of [lastHeld, cameIn]) for (const id of kept.keys()) if (!held.has(id)) kept.delete(id)
 }
 
 /** Takes in the step the flow has just taken: its clock, the watching done, which shapes hold a dot. */
@@ -58,7 +78,7 @@ function readStep(playing: boolean): void {
   clockRead = clock
   const spare = heldBefore
   heldBefore = held
-  held = flowEngine.dwelling(spare)
+  held = flowEngine.dwelling(spare, countsRead)
   for (const id of held.keys()) {
     lastHeld.set(id, watched)
     if (playing && !heldBefore.has(id)) cameIn.set(id, watched)
@@ -78,9 +98,9 @@ function dotCameIn(): boolean {
   return false
 }
 
-/** Seconds of watching since a dot last arrived at a shape while the flow played; for ever where none did. */
+/** Seconds of watching since a dot that is shown last arrived at a shape while the flow played; for ever where none did. */
 function sinceArrival(nodeId: ID): number {
-  const at = flowEngine.arrivedAt(nodeId)
+  const at = flowEngine.arrivedAt(nodeId, countsRead)
   const { speed } = flowEngine.topology
   return at === undefined || at <= clockAtRest || !(speed > 0) ? Number.POSITIVE_INFINITY : (clockRead - at) / speed
 }

@@ -117,7 +117,7 @@ A batch is applied as a whole or not at all; a refusal says which operation, whi
   `moveToLayer` `connect` `updateConnector` `removeConnector` `addLoop` `updateLoop` `removeLoop` `setSettings` `rename` `createSubDiagram` `linkSubDiagram`
   `wrapShapes` `unwrapShape` `saveView` `removeView` `layout`. Fields of each, and every other operation: `reference.md`, `superglass apply --help`, or tool `get_catalogue {operation: "<its name>"}` (`{operations: true}` lists them). A movie of a story (`setMovie`): `reference.md`, "Movies". What phases, scenarios, stories and movies are, and what makes each: `reference.md`, "Phases, scenarios, stories and movies". A loop (`addLoop` with `home` and `end`) runs from one shape out to another and back and is not a connector.
 - **Many things by a rule** ("every database…"): one `updateWhere`. **The whole look**: `setSettings` `shapeTheme`.
-- **"Show me…", "only the…", "these"**: the view tools / `superglass view`. They never change the diagram. "Play the data flow", "show only what the Rider sends": `set_view` with `flow` and `flowOnly` / `superglass view <diagram> flow play --only "<shape>"`.
+- **"Show me…", "only the…", "these"**: the view tools / `superglass view`. They never change the diagram. "Play the data flow", "show only what the Rider sends": `set_view` with `flow` and `flowOnly` / `superglass view <diagram> flow play --only "<shape>"` (`--only Loops` keeps the arrowheads on loops moving).
 - **Sub-agents**: one sub-diagram each, `"diagram": "g1"` on every op, no `ifRevision`. All three: `reference.md`.
 
 ## Modelling rules that make a diagram lay out well

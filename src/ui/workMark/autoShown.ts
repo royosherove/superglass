@@ -1,4 +1,5 @@
 import type { Color, ID } from '../../model/types'
+import { whyNoLoopTravels } from '../../sim/loopsPlay'
 import { flowStandsDown, syncFlowTopology } from '../../sim/runtime'
 import type { BroughtIn, FlowTopology } from '../../sim/topology'
 import { useDoc } from '../../store/docStore'
@@ -19,6 +20,13 @@ export function useFlowGraph(): FlowTopology | null {
   useUI((s) => s.shownNodeIds)
   useUI((s) => s.appMode)
   return flowStandsDown() ? null : syncFlowTopology()
+}
+
+/** Whether arrowheads would travel round a loop of the diagram on the stage, asked anew whenever the drawing or what is shown of it changes. */
+export function useLoopsTravel(): boolean {
+  useDoc((s) => s.doc)
+  useUI((s) => s.shownNodeIds)
+  return whyNoLoopTravels() === null
 }
 
 /** Asks for Auto's colour of what leaves a shape: null where Auto gives it none. */

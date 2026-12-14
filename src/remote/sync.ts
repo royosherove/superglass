@@ -6,6 +6,7 @@ import { untoast } from '../commands/context'
 import { workspaceNews } from '../extend/workspace'
 import { tagOf, takesNoneSays } from '../model/decisions'
 import { flattenToRoot } from '../model/diagrams'
+import { sameDrawing } from '../model/stageGaps'
 import type { ArchDocument } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { NAME } from '../name.mjs'
@@ -353,11 +354,27 @@ class Session {
    */
   private readonly name = `${clientId}.${++links}`
   private revision: number
-  /** The document object the workspace file was last known to match. Documents are never changed in place. */
+  /**
+   * The document the workspace file was last known to match. It is known by its drawing: a document that differs
+   * from it by the room under its layers alone is this version too. Documents are never changed in place.
+   * The one exception: while a save is under way, and after one that did not end with the file taking it,
+   * another document of the same drawing is sent all the same (`fileHolds`).
+   */
   private synced: ArchDocument
   /** True while this session itself puts a document on the stage. */
   private applying = false
   private saving = false
+  /**
+   * True from a save that ended without the workspace saying what the file holds (no answer, a failure on the
+   * server, an answer that cannot be read, a file that has moved on or is gone) until a save is taken, or a
+   * version of the file is on the stage.
+   */
+  private unanswered = false
+  /**
+   * True from a save that the workspace refused (`SaveRefused`: the file holds what it held) until a save is
+   * taken, a version of the file is on the stage, or the stage holds the very document of the file again.
+   */
+  private turnedDown = false
   private timer: ReturnType<typeof setTimeout> | null = null
   private retry: ReturnType<typeof setTimeout> | null = null
   private events: EventSource | null = null
@@ -498,7 +515,7 @@ class Session {
     if (!next) return
     const change = (): void => useDoc.setState((s) => ({ ...next, revision: s.revision + 1 }))
     // With nothing of the person's on the stage this is still the arriving change, not an edit to send back.
-    if (state.doc === glide.frame) this.put(change)
+    if (sameDrawing(state.doc, glide.frame)) this.put(change)
     else change()
   }
 
@@ -532,7 +549,7 @@ class Session {
   private show(doc: ArchDocument): boolean {
     // Something of the person's went onto an in-between frame a moment ago: that glide ends first, so that
     // what is told apart from the newer version below is their change and not half-way positions.
-    if (this.glide && useDoc.getState().doc !== this.glide.frame) this.land()
+    if (this.glide && !sameDrawing(useDoc.getState().doc, this.glide.frame)) this.land()
     const live = useDoc.getState().doc
     // Read and emptied once, whichever way this goes: what is told of others is told of this version alone.
     const outside = this.outside
@@ -543,11 +560,13 @@ class Session {
       this.remoteStep = null
       this.put(() => useDoc.getState().setDocument(doc))
       this.synced = useDoc.getState().doc
+      this.unanswered = false
+      this.turnedDown = false
       return true
     }
     const file = openAlong(doc, (live.trail ?? []).map((frame) => frame.viaNodeId))
     // Mid-glide the stage holds an in-between frame of ours; what the person has is the version it was heading for.
-    const gliding = this.glide !== null && this.glide.frame === live
+    const gliding = this.glide !== null && sameDrawing(this.glide.frame, live)
     const had = gliding ? this.glide!.target : live
     this.endGlide()
 
@@ -563,12 +582,14 @@ class Session {
       sayOfDecisions(this.synced, had, kept.doc)
     } else {
       // History: the document as the person last had it becomes one undo step for the whole run of remote changes.
-      const sameRun = this.remoteStep !== null && past[past.length - 1] === this.remoteStep && had === this.synced
+      const sameRun = this.remoteStep !== null && past[past.length - 1] === this.remoteStep && sameDrawing(had, this.synced)
       nextPast = sameRun ? past : [...past, had].slice(-HISTORY_LIMIT)
       if (!sameRun) this.remoteStep = had
     }
     if (outside) noteOutsideChange(this.synced, file, outside)
     this.synced = file
+    this.unanswered = false
+    this.turnedDown = false
     // Frozen like a diagram after its first edit: what asks a layer's height reads its shapes once, not at every ask.
     const target = freeze(kept ? kept.doc : file, true)
     const matches = kept === null
@@ -589,7 +610,7 @@ class Session {
     const step = (): void => {
       if (this.glide !== glide) return
       const state = useDoc.getState()
-      if (state.doc !== glide.frame || state.inGesture()) {
+      if (!sameDrawing(state.doc, glide.frame) || state.inGesture()) {
         // Something of the person's reached the stage while shapes were on their way (a command, a step through
         // the history, a gesture begun by something other than a press): it stays, the shapes land, and no
         // in-between frame is left in the history. It goes to the server like any other edit.
@@ -686,13 +707,13 @@ class Session {
 
   start(doc: ArchDocument): void {
     const stage = useDoc.getState().doc
-    const sameDrawing = this.keep && stage.id === doc.id
-    if (sameDrawing && inFile(stage, doc)) {
+    const shownHere = this.keep && stage.id === doc.id
+    if (shownHere && inFile(stage, doc)) {
       // The stage already shows what the file holds: nothing is replaced, so nothing on screen changes.
       this.synced = stage
       useDoc.getState().markSaved()
       this.status('saved')
-    } else if (sameDrawing && this.sent) {
+    } else if (shownHere && this.sent) {
       this.goOnFrom(this.sent, doc)
     } else {
       this.put(() => useDoc.getState().setDocument(doc))
@@ -758,7 +779,8 @@ class Session {
 
     this.stops.push(
       useDoc.subscribe((state, previous) => {
-        if (this.applying || state.doc === previous.doc) return
+        // Room under the layers of the same drawing is no edit: the link says what it said, and nothing is sent.
+        if (this.applying || sameDrawing(state.doc, previous.doc)) return
         // New, Open or an example put a different diagram on the stage. It must not overwrite this one's file.
         // Looked at first: the diagram inside a shape may have been open, and a new one opens on its main diagram.
         if (state.doc.id !== this.synced.id && !state.dirty && state.past.length === 0) {
@@ -771,8 +793,9 @@ class Session {
         // Undo and Redo are another matter: they bring back the diagram that was open at the time together
         // with what it held, and that is a change to send like any other.
         if ((state.doc.openDiagramId ?? null) !== (previous.doc.openDiagramId ?? null) && historyStep() === null) {
-          // The file's version, seen from the other diagram: still what unsaved work is told apart from.
-          if (previous.doc === this.synced && state.doc.id === previous.doc.id) this.synced = state.doc
+          // The file's version, seen from the other diagram: still what unsaved work is told apart from. Another
+          // document of its drawing is that version only where the file is known to hold it (`fileHolds`).
+          if ((previous.doc === this.synced || this.fileHolds(previous.doc)) && state.doc.id === previous.doc.id) this.synced = state.doc
           return
         }
         this.status('unsaved')
@@ -910,6 +933,18 @@ class Session {
   }
 
   /**
+   * Whether the file is known to hold this drawing, so that nothing of it is left to send. Not while a save is
+   * under way, nor after one that ended without the workspace saying what the file holds: the file may hold what
+   * that save sent, or another version, or be gone. After a save that the workspace refused, only the very
+   * document of the file (Undo brings it back): another one of the same drawing (a name typed back) is asked of
+   * the workspace like any edit, and its answer says where the link stands.
+   */
+  private fileHolds(doc: ArchDocument): boolean {
+    if (this.saving || this.unanswered) return false
+    return this.turnedDown ? doc === this.synced : sameDrawing(doc, this.synced)
+  }
+
+  /**
    * The diagram is leaving the stage for another one (New, Open, an example) with something of the person's
    * that had not been sent yet: it goes to the file now, before the tab lets go. `doc` is the diagram as the
    * stage held it last. Sent once: there is no stage left to bring a newer version to, so when the file has
@@ -922,7 +957,7 @@ class Session {
     const glide = this.glide
     const last = glide ? (settled({ doc, past: [], future: [] }, glide.frame, glide.target, glide.ids, glide.older)?.doc ?? doc) : doc
     if (last.id !== this.synced.id) return
-    if (last === this.synced) {
+    if (this.fileHolds(last)) {
       workspaceHolds(this.id, doc)
       return
     }
@@ -930,7 +965,7 @@ class Session {
     const send = async (): Promise<void> => {
       // A save that is under way ends first: its answer carries the revision this one must name.
       while (this.saving) await new Promise((resolve) => setTimeout(resolve, SAVE_POLL_MS))
-      if (last === this.synced) return
+      if (this.fileHolds(last)) return
       const response = await fetch(address(this.id), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', 'If-Match': `"${this.revision}"`, ...headersSaying({ client: this.name }) },
@@ -968,7 +1003,8 @@ class Session {
       return
     }
     const doc = state.doc
-    if (doc === this.synced) {
+    if (this.fileHolds(doc)) {
+      this.turnedDown = false
       this.status('saved')
       return
     }
@@ -986,14 +1022,18 @@ class Session {
         headers: { 'Content-Type': 'application/json', 'If-Match': `"${this.revision}"`, ...headersSaying({ client: this.name }) },
         body: serializeDocument(flattenToRoot(doc), { compact: true }),
         // Lets a small diagram finish saving while the tab closes; browsers refuse large bodies this way.
-        keepalive: leaving && doc !== this.synced && Object.keys(doc.nodes).length < 50,
+        keepalive: leaving && Object.keys(doc.nodes).length < 50,
       })
       if (response.status === 409) {
+        // The file has moved on: what it holds is not known here until its version is on the stage.
+        this.unanswered = true
         this.outside = { by: null }
         await this.reload(null, 'This diagram was changed elsewhere while you were editing, so the latest version was loaded. Your last change was not saved.')
         return
       }
       if (response.status === 404) {
+        // The file is gone: nothing holds the drawing that the link stood on.
+        this.unanswered = true
         this.detach(`"${this.id}" is no longer in the workspace, so this copy is no longer saved there.`)
         return
       }
@@ -1004,6 +1044,8 @@ class Session {
       const { revision, warnings = [] } = (await response.json()) as { revision: number; warnings?: string[] }
       this.revision = Math.max(this.revision, revision)
       this.synced = doc
+      this.unanswered = false
+      this.turnedDown = false
       this.failureIsOver()
       if (warnings.length > 0) {
         // The file's reader left something out of what was sent. The person is told what, as at a file's
@@ -1014,7 +1056,7 @@ class Session {
         await this.reload(null)
         return
       }
-      if (useDoc.getState().doc === doc) {
+      if (sameDrawing(useDoc.getState().doc, doc)) {
         useDoc.getState().markSaved()
         this.status('saved')
       } else {
@@ -1023,6 +1065,10 @@ class Session {
       }
     } catch (error) {
       console.error(`Saving "${this.id}" to the workspace failed`, error)
+      // A refusal: the file holds what it held. No answer, a failure on the server, or an answer that cannot be
+      // read: whether the file took what was sent is not known.
+      if (error instanceof SaveRefused) this.turnedDown = true
+      else this.unanswered = true
       // Nothing is tried again once the tab has let go; what was not sent is `sendLast`'s to send or to report.
       if (this.stopped) return
       const refused = error instanceof SaveRefused ? error.message : null
@@ -1072,7 +1118,7 @@ class Session {
           if (revision === this.revision && message === undefined && this.repairedAt !== revision) {
             // The stage already stands on this version (it was put there while this was asked for again).
             // Whatever of the person's is still waiting to be sent goes out as it would have.
-            if (useDoc.getState().doc !== this.synced) this.schedule(SAVE_DELAY_MS)
+            if (!this.fileHolds(useDoc.getState().doc)) this.schedule(SAVE_DELAY_MS)
             // Nothing of others' is left to show: a later save of this tab's own is not told as theirs.
             this.outside = null
             continue

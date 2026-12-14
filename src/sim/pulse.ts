@@ -7,6 +7,7 @@ import { useDoc } from '../store/docStore'
 import { flowBeat, flowWorking } from './dwell'
 import { useLoopsAlone } from './loopsPlay'
 import { flowEngine, flowStandsDown } from './runtime'
+import { countsOnStage } from './shownAlone'
 import { useSim } from './simStore'
 
 /**
@@ -18,19 +19,20 @@ import { useSim } from './simStore'
 /**
  * Node "pulse": a 0..1 intensity that jumps to 1 when something arrives at a shape and eases back to 0 over
  * about half a second.
- * - In Basic the data flow writes it: a packet arrived (a little less when the shape sends one).
+ * - In Basic the data flow writes it: a packet arrived (a little less when the shape sends one). While some
+ *   colours are shown alone (./shownAlone.ts) it is the pulse of the packets that are shown.
  * - In AI factory it is the run's: work arrived at the shape or a visit there ended (`stationLook`). The data
  *   flow stands down there, so a pulse it was still fading when Basic was left is not shown; it is kept, and
  *   fades on when Basic is back.
  */
 export function nodePulse(nodeId: ID): number {
-  return flowStandsDown() ? stationLook(nodeId).pulse : flowEngine.pulse(nodeId)
+  return flowStandsDown() ? stationLook(nodeId).pulse : flowEngine.pulse(nodeId, countsOnStage())
 }
 
 /**
  * The ring a shape wears while it is working on something; nothing where it is not shown at work.
  * - In AI factory it is the run's: the engine counts work being done at the shape (`stationLook`).
- * - In Basic it is the data flow's: a dot dwells in the shape (`flowWorking`).
+ * - In Basic it is the data flow's: a dot that is shown dwells in the shape (`flowWorking`).
  */
 export function nodeWorking(nodeId: ID): WorkingLook | undefined {
   return flowStandsDown() ? stationLook(nodeId).working : flowWorking(nodeId)

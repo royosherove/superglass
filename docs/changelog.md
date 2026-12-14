@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The agent in the chat now works by one set of instructions, the one written for the chat, and its tools are
+  described for the chat too. Ask it for a small change: it makes the change and says so in one line.
+- In Basic, when you show only some colours of the data flow, shapes now flash only for the dots you can see,
+  and the arrowheads on loops stand still. To keep the loops moving, add the line Loops in the small list above
+  the play bar with Shift+click or Ctrl+click (Cmd+click on a Mac).
 - In the 3D view, the arch of a loop that passes through more shapes now comes down on each of them and rises
   again, so the loop is seen to go through every one. Play runs over each of these arches, and a click on any of
   them picks the loop.

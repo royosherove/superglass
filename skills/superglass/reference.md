@@ -411,7 +411,7 @@ change their VIEW and leave the diagram alone:
 | show only some shapes; everything again | `show_only`, `show_all` | `… show-only <shape>…`, `… show-all` |
 | dim all layers but some | `focus_layers` | `… focus <layer>…` |
 | 2D or 3D, a viewpoint, what fills the view | `set_view` | `… 3d --viewpoint iso --frame all`, `… frame <shape>…` |
-| play, pause or stop the data flow of Basic; show only the data that some shapes send (each by its label in the colour legend above the play bar, or by its id); every colour again | `set_view` with `flow`, `flowOnly` | `… flow play --only "Rider [Person]"`, `… flow pause`, `… flow --all` |
+| play, pause or stop the data flow of Basic; show only the data that some shapes send (each by its label in the colour legend above the play bar, or by its id; `Loops` names the row Loops, which keeps the arrowheads on loops moving); every colour again | `set_view` with `flow`, `flowOnly` | `… flow play --only "Rider [Person]"`, `… flow pause`, `… flow --all` |
 | open the diagram inside a shape; go back | `open_inner_diagram`, `close_inner_diagram` | `… open <shape>`, `… close` |
 | a short message on their screen | `say` | `… say "<message>"` |
 

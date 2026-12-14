@@ -16,11 +16,13 @@ import { variableNames } from '../../src/api/variables.mjs'
 import { createDocument } from '../../src/model/defaults'
 import { PNG } from '../../src/model/testing/pictures'
 import { TECH } from '../../src/name.mjs'
+import { INSTRUCTIONS } from '../../mcp/server'
+import { STYLE_TOOL } from '../../src/api/agentStyle'
 import { startServer } from '../app'
 import type { RunningServer } from '../app'
 import { answeredWithoutLooking, describeFailure, describeToolCall, lookedAtPictures } from './activity'
 import { readUi, turnPrompt } from './context'
-import { builtinHarnesses, CHAT_TOOLS, parseConfig } from './harnesses'
+import { builtinHarnesses, CHAT_TOOLS, DENIED_TOOLS, parseConfig } from './harnesses'
 import { SCRATCH_PREFIX } from './index'
 import { fileOf } from './kept'
 import { copiesToGo, writeCopies } from './pictures'
@@ -962,8 +964,13 @@ describe('a server of its own, for what goes wrong around the scratch folder', (
     const bytes = png(90)
     let line: { command: string; args: string[]; env: Record<string, string> }
     const environment = (): Record<string, string> => ({ ...getDefaultEnvironment(), ...line.env })
-    /** What a client is told by a process started with these arguments: the tools it lists, and the picture it is shown where it asks for one. */
-    const started = async (args: string[], look?: Record<string, unknown>): Promise<{ tools: string[]; shown?: string }> => {
+    /** How a process started with these arguments ends when nobody speaks to it. */
+    const ended = (args: string[]): [number | null, string] => {
+      const end = spawnSync(line.command, args, { env: environment(), input: '', timeout: 20_000 })
+      return [end.status, String(end.stderr)]
+    }
+    /** What a client is told by a process started with these arguments: the tools it lists, the instructions it sends, and the picture it is shown where it asks for one. */
+    const started = async (args: string[], look?: Record<string, unknown>): Promise<{ tools: string[]; instructions?: string; shown?: string }> => {
       const client = new Client({ name: 'arch3d-start-line-test', version: '1.0.0' })
       // What the script itself says as it ends (an option a stale build does not know) is the reason a case reads where it fails.
       const transport = new StdioClientTransport({ command: line.command, args, env: environment(), stderr: 'pipe' })
@@ -974,9 +981,10 @@ describe('a server of its own, for what goes wrong around the scratch folder', (
       try {
         await client.connect(transport)
         const tools = (await client.listTools()).tools.map((tool) => tool.name)
-        if (look === undefined) return { tools }
+        const instructions = client.getInstructions()
+        if (look === undefined) return { tools, instructions }
         const answer = (await client.callTool({ name: 'get_message_pictures', arguments: look })) as { content: Array<{ type: string; data?: string }> }
-        return { tools, shown: sha(Buffer.from(answer.content.find((block) => block.type === 'image')?.data ?? '', 'base64')) }
+        return { tools, instructions, shown: sha(Buffer.from(answer.content.find((block) => block.type === 'image')?.data ?? '', 'base64')) }
       } catch (error) {
         throw new Error(`${error instanceof Error ? error.message : String(error)}\nThe tools' process said: ${said}`, { cause: error })
       } finally {
@@ -990,19 +998,34 @@ describe('a server of its own, for what goes wrong around the scratch folder', (
     })
 
     it('lists the tool that shows a message\'s pictures, and shows the chat\'s picture', async () => {
-      expect(line.args.slice(-4)).toEqual(['--server', own.url, '--chat-id', 'h3'])
+      expect(line.args.slice(1)).toEqual(['--server', own.url, '--chat', CHAT_TOOLS.join(','), '--chat-id', 'h3'])
       const told = await started(line.args, { chat: 'h3', turn: 1, picture: 1 })
       expect([told.tools.includes('get_message_pictures'), told.shown]).toEqual([true, sha(bytes)])
     })
 
-    it('without the chat lists the 34 tools of an agent outside the app, and none that reaches a chat', async () => {
-      const { tools } = await started(line.args.slice(0, -2))
-      expect([tools.length, tools.includes('get_message_pictures')]).toEqual([34, false])
+    it('lists exactly the chat\'s tools, each once, none that the chat is denied, and sends no instructions', async () => {
+      const told = await started(line.args)
+      expect([...told.tools].sort()).toEqual([...CHAT_TOOLS].sort())
+      expect(told.tools.filter((tool) => DENIED_TOOLS.includes(tool))).toEqual([])
+      expect(told.instructions).toBeUndefined()
+    })
+
+    it('with neither the list nor the chat lists the 34 tools of an agent outside the app, none that reaches a chat, and sends its instructions', async () => {
+      const { tools, instructions } = await started(line.args.slice(0, -4))
+      expect([tools.length, tools.includes('get_message_pictures'), instructions]).toEqual([34, false, INSTRUCTIONS])
     })
 
     it('told an id that is no chat\'s does not start: it ends with 2 and says which option', () => {
-      const ended = spawnSync(line.command, [...line.args.slice(0, -1), '.'], { env: environment(), input: '', timeout: 20_000 })
-      expect([ended.status, String(ended.stderr)]).toEqual([2, expect.stringContaining('--chat-id must be the id of a chat')])
+      expect(ended([...line.args.slice(0, -1), '.'])).toEqual([2, expect.stringContaining('--chat-id must be the id of a chat')])
+    })
+
+    it('without the id of the chat does not start: it ends with 2 and says which names are no tools', () => {
+      expect(ended(line.args.slice(0, -2))).toEqual([2, expect.stringContaining(`--chat names "get_message_pictures", "${STYLE_TOOL}": no tool of this server is called that.`)])
+    })
+
+    it('handed one name more than the script has does not start: it ends with 2 and says which name', () => {
+      const more = line.args.map((word, index) => (line.args[index - 1] === '--chat' ? `${word},made_later` : word))
+      expect(ended(more)).toEqual([2, expect.stringContaining('--chat names "made_later": no tool of this server is called that.')])
     })
   })
 

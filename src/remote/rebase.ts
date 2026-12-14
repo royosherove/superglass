@@ -1,5 +1,6 @@
 import { decisionsOf, HIGHEST_NUMBER } from '../model/decisions'
 import type { Decision } from '../model/decisions'
+import { sameDrawing } from '../model/stageGaps'
 import type { ArchDocument, ID } from '../model/types'
 
 /**
@@ -194,11 +195,14 @@ export function carryOver(base: ArchDocument, mine: ArchDocument, theirs: ArchDo
  * back what the agent did, and only that), and each later step and the stage are redone on top of it.
  *
  * Null when there is nothing of the person's to keep (`live` is `synced`), when `synced` is not in the
- * history (they stepped back past it), or when a step cannot be carried over.
+ * history (they stepped back past it), or when a step cannot be carried over. A document is `synced` also
+ * where it differs from it by the room under its layers alone: that is no part of a version.
+ * The one exception is the link's: while a save is under way, and after one that did not end with the file taking
+ * it, it sends such a document all the same (`fileHolds`, sync.ts).
  */
 export function rebaseUnsaved(past: readonly ArchDocument[], synced: ArchDocument, live: ArchDocument, theirs: ArchDocument): { past: ArchDocument[]; doc: ArchDocument } | null {
-  if (live === synced) return null
-  const at = past.lastIndexOf(synced)
+  if (sameDrawing(live, synced)) return null
+  const at = past.findLastIndex((step) => sameDrawing(step, synced))
   if (at < 0) return null
   const redone: ArchDocument[] = []
   for (const step of [...past.slice(at + 1), live]) {

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { LONGEST_FLOW_NAME } from '../api/view'
 import { sourcesNamed } from './flowNamed'
+import { THE_LOOPS } from './flowLines'
 import type { FlowLine } from './flowLines'
 
 /** The marks that nobody sees and a terminal may obey, as ranges of their numbers. */
@@ -47,6 +48,16 @@ describe('the sources of the data flow that names stand for', () => {
     expect(sourcesNamed(same, ['Dock'])).toEqual({ colours: [DOCK] })
     const two: FlowLine[] = [...LINES, { key: 'n9', name: 'Dock', color: MECHANIC, shapeId: 'n9' }]
     expect(refusal(two, ['Dock'])).toBe('"Dock" is the name of 2 legend rows of different colours: n9 and one that comes in from outside. Use the id of the shape.')
+  })
+
+  it('finds the line of the loops by its word whatever the case, beside a source; and a shape that is itself named Loops is told from the loops', () => {
+    const withLoops: FlowLine[] = [...LINES, { key: 'the-loops', name: 'Loops', color: THE_LOOPS }]
+    expect(sourcesNamed(withLoops, ['n1', 'loops'])).toEqual({ colours: [RIDER, THE_LOOPS] })
+    expect(sourcesNamed(withLoops, ['LOOPS'])).toEqual({ colours: [THE_LOOPS] })
+    expect(refusal(withLoops, ['Loop'])).toContain('"Loops"')
+    const named: FlowLine[] = [...withLoops, { key: 'n9', name: 'Loops', color: MECHANIC, shapeId: 'n9' }]
+    expect(refusal(named, ['Loops'])).toBe('"Loops" is the name of 2 legend rows of different colours: n9 and the loops. Use the id of the shape.')
+    expect(sourcesNamed(named, ['n9'])).toEqual({ colours: [MECHANIC] })
   })
 
   it('refuses a name that matches no row of the legend: it names it back, says the rows that there are and the nearest', () => {

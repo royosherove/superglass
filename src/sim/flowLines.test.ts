@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ArchDocument } from '../model/types'
 import { AUTO_ON_DARK } from '../workMark/auto'
-import { flowLines, MOST_FLOWING } from './flowLines'
+import { flowLines, MOST_FLOWING, THE_LOOPS } from './flowLines'
 import { docOf, straightRoutes } from './testkit'
 import { buildTopology } from './topology'
 import type { BroughtIn } from './topology'
@@ -59,6 +59,36 @@ describe('the lines of the list of colours of the data flow', () => {
     expect(lines).toHaveLength(1 + MOST_FLOWING)
     expect(coloured).toBeGreaterThan(MOST_FLOWING)
     expect(more).toBe(coloured - MOST_FLOWING)
+  })
+
+  it('has one line for the loops after the lines of the colours, while data flows and arrowheads travel round a loop: its word, no shape, and what it is picked by where a colour would be', () => {
+    const doc = starts(['a', 'b'])
+    const { lines, more } = flowLines(doc.nodes, graphOf(doc), true, true)
+    expect(lines.map((line) => line.name)).toEqual(['Shape a', 'Shape b', 'Loops'])
+    expect(lines[2]).toEqual({ key: 'the-loops', name: 'Loops', color: THE_LOOPS })
+    expect(THE_LOOPS).not.toMatch(/^#/)
+    expect(more).toBe(0)
+  })
+
+  it('has no line for the loops at rest, where the data flow stands down, where no arrowhead travels, and where the list has no line of a colour', () => {
+    const doc = starts(['a', 'b'])
+    doc.nodes.s.mark = { color: '#009e73' }
+    const names = (graph: ReturnType<typeof graphOf> | null, flowing: boolean, loopsTravel?: boolean) => flowLines(doc.nodes, graph, flowing, loopsTravel).lines.map((line) => line.name)
+    expect(names(graphOf(doc), false, true)).toEqual(['Store'])
+    expect(names(null, true, true)).toEqual(['Store'])
+    expect(names(graphOf(doc), true)).toEqual(['Store', 'Shape a', 'Shape b'])
+    const one = starts(['a'])
+    expect(flowLines(one.nodes, graphOf(one), true, true)).toEqual({ lines: [], more: 0 })
+  })
+
+  it('does not count the line of the loops among the most lines of what flows', () => {
+    const doc = starts(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'])
+    const graph = graphOf(doc)
+    const without = flowLines(doc.nodes, graph, true)
+    const { lines, more } = flowLines(doc.nodes, graph, true, true)
+    expect(lines).toEqual([...without.lines, { key: 'the-loops', name: 'Loops', color: THE_LOOPS }])
+    expect(lines).toHaveLength(MOST_FLOWING + 1)
+    expect(more).toBe(without.more)
   })
 
   it('has the marked shapes alone where the data flow stands down', () => {

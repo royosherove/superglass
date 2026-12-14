@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useState } from 'react'
 import { laidHomeLoops, lessMotionHolds } from '../../sim/loopsPlay'
 import { somethingPlays, speedInUse } from '../../sim/pulse'
+import { loopsShown, shownOnStage } from '../../sim/shownAlone'
 import { selectionColor } from '../../model/colors'
 import { homeLoopsOf } from '../../model/homeLoop'
 import type { ID } from '../../model/types'
@@ -43,7 +44,8 @@ import { createTravelClock } from './travelClock'
  * While the data flow, a run or the loops alone play, small arrowheads travel along each loop and show which way
  * it runs (travelClock.ts): round it in the flat view, and in the 3D view over its arch on the trip that stands
  * and along the floor beside it on the other. A short loop is round sooner than a long one, in the same seconds in both views. A turn of
- * the view keeps them at their place of the lap. They are gone in the frame in which it pauses or ends.
+ * the view keeps them at their place of the lap. They are gone in the frame in which it pauses or ends, and
+ * while some colours of the data flow are shown alone without the loops (sim/shownAlone.ts).
  *
  * While the camera travels between the two views the loops move with it, by the number that moves the camera
  * (`stageView.flat`): the trip of each that stands rises from the floor into its arch or comes down from it, and
@@ -83,7 +85,7 @@ export function HomeLoopsView() {
   useLoopArch()
   // After the data flow and the run were moved on, which may end one in this very frame (-2), and before the loops
   // place what travels on them (0). A negative priority leaves the drawing of the stage to the library.
-  useFrame((_, delta) => travel.step(somethingPlays() && !lessMotionHolds(), speedInUse(), delta), -1)
+  useFrame((_, delta) => travel.step(somethingPlays() && !lessMotionHolds() && loopsShown(shownOnStage()), speedInUse(), delta), -1)
   // The one place that reads how far the switch between the views has come: the loops are drawn by that number.
   useFrame(() => {
     setLanded(stageView.flat === 1)

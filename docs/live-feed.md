@@ -126,7 +126,7 @@ app's earlier name still works: both names are the same object.
 | `emit(event)` or `emit([event, …])` | Shows one event or several. Returns how many could be shown. |
 | `play()`, `pause()`, `stop()` | The transport: stop also clears the packets and resets the counters. |
 | `burst()` or `burst(['Web app', …])` | One packet now from every source, or from the shapes named (by label or id). |
-| `only(['Rider [Person]', …])` | Shows only the data from these shapes. Name each by its label in the colour legend above the play bar, or by its shape id. `only([])` shows every colour again. |
+| `only(['Rider [Person]', …])` | Shows only the data from these shapes. Name each by its label in the colour legend above the play bar, or by its shape id. `'Loops'` names the row Loops, which keeps the arrowheads on loops moving. `only([])` shows every colour again. |
 | `connect(url)`, `disconnect()` | Open or close the WebSocket feed. |
 | `status()` | `{ playing, stats, feed }`: the transport state, the counters (`emitted`, `delivered`, `inFlight`, `throughput`, `perNode`, …) and the feed connection (`state`, `messages`, `shown`, `ignored`, `lastIgnored`, `problem`). |
 
