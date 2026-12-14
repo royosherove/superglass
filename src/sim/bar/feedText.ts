@@ -1,5 +1,6 @@
 import { commandLine, whoSpoke } from '../../api/connect'
 import type { ConnectFacts } from '../../api/connect'
+import { idAsWord } from '../../api/connectPrompt'
 import { LIVE_STOPPED } from '../../api/liveMessage'
 import { resolveEdgeFlow } from '../../model/defaults'
 import { visibleEdges } from '../../model/layers'
@@ -151,6 +152,5 @@ function shellQuoted(text: string): string {
  * diagram this tab has open, to the server behind this page.
  */
 export function feedCommand(example: FeedExample, facts: Pick<ConnectFacts, 'address' | 'command'>, id: string): string {
-  const diagram = /^[\w.-]+$/.test(id) ? id : shellQuoted(id)
-  return `echo ${shellQuoted(example.json)} | ${commandLine(facts.command.script)} live ${diagram} --server ${facts.address}`
+  return `echo ${shellQuoted(example.json)} | ${commandLine(facts.command.script)} live ${idAsWord(id, facts.command.script)} --server ${facts.address}`
 }

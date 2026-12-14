@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { liveWords, NO_SERVER, shownPath } from '../../api/connect'
+import { NO_SERVER, shownPath } from '../../api/connect'
+import { liveWords } from '../../api/connectPrompt'
 import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'

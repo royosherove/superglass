@@ -1,4 +1,5 @@
-import { show, showLines } from '../src/api/fields'
+import { show } from '../src/api/fields'
+import { isPath, LONGEST_PATH } from '../src/api/shellWord'
 
 /**
  * A file or a folder named in what the command line says. A path is said whole, so that a person reads which
@@ -6,13 +7,8 @@ import { show, showLines } from '../src/api/fields'
  * breaks and a terminal's escapes in it: that is named as a refusal names any text.
  */
 
-/** The longest path that a system takes (Linux; the others take less). */
-export const LONGEST_PATH = 4096
-
-/** Whether a text can be a path: no longer than a system takes, on one line, with no mark that a message writes out. */
-export function isPath(written: string): boolean {
-  return written.length <= LONGEST_PATH && !/[\n\t]/.test(written) && showLines(written) === written
-}
+/** Whether a text can be a path, and the longest one: said in src/api/shellWord.ts, which the page reads too, and handed on here. */
+export { isPath, LONGEST_PATH }
 
 /** A path as a sentence names it. */
 export function pathSaid(file: string): string {

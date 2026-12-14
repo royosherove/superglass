@@ -1,4 +1,5 @@
-import { AGENT_KINDS, agentReach, commandLine, connectPrompt, connectSteps, LIKE_THE_CHAT, NETWORK_WARNING, NOT_TRIED, notBuilt, openHere, readConnectFacts } from '../../src/api/connect'
+import { AGENT_KINDS, agentReach, commandLine, connectSteps, LIKE_THE_CHAT, NETWORK_WARNING, NOT_TRIED, notBuilt, readConnectFacts } from '../../src/api/connect'
+import { connectPrompt, idAsWord, openHere } from '../../src/api/connectPrompt'
 import { show } from '../../src/api/fields'
 import type { AgentKind, ConnectFacts, ConnectStep, OpenDiagram } from '../../src/api/connect'
 import { NAME as PRODUCT_NAME } from '../../src/name.mjs'
@@ -68,7 +69,7 @@ export function stepLines(step: ConnectStep): string[] {
 
 /** The line that prints the prompt for one open diagram, or for a new diagram where none is open. */
 function promptLine(facts: ConnectFacts, diagram: OpenDiagram | null): string {
-  return `  ${commandLine(facts.command.script)} ${NAME}${diagram === null ? '' : ` ${diagram.id}`} --prompt --server ${facts.address}`
+  return `  ${commandLine(facts.command.script)} ${NAME}${diagram === null ? '' : ` ${idAsWord(diagram.id, facts.command.script)}`} --prompt --server ${facts.address}`
 }
 
 /** The dialog's part "Connect an agent" as lines: the state, the open diagrams, the steps for one kind of agent, the way to the prompt. */

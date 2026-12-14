@@ -3,7 +3,9 @@
  * server says of itself (`GET /api/connect`) and every sentence said about it. The page (src/ui/connect), the
  * server (server/connect.ts) and the command line read these and write no second wording.
  *
- * Pure: nothing of the window and nothing of Node, so a path is quoted and shortened as text.
+ * Pure: nothing of the window and nothing of Node, so a path is quoted and shortened as text. It imports the
+ * name of the product alone, so that a browser test can import it by its file's name; the prompt that a person
+ * gives their agent needs more and stands beside it, in connectPrompt.ts.
  */
 
 import { NAME, TECH } from '../name.mjs'
@@ -334,7 +336,8 @@ const SENDERS: Record<string, { who: string; way: string }> = {
 
 const SHORT_NAME = 12
 
-const cut = (text: string, most: number): string => (text.length <= most ? text : `${text.slice(0, most - 1)}…`)
+/** A text cut to a length: one that is longer ends with an ellipsis. */
+export const cut = (text: string, most: number): string => (text.length <= most ? text : `${text.slice(0, most - 1)}…`)
 
 /**
  * A sender's words, the one place for them: the name the client gives itself, else what its label stands for,
@@ -406,75 +409,4 @@ export function connectSteps(facts: ConnectFacts, kind: AgentKind): ConnectStep[
 /** Said first where the command line of the installation has not been built. */
 export function notBuilt(facts: ConnectFacts): string | null {
   return facts.command.built ? null : `The command has not been built: run npm run build in ${installFolder(facts.command.script)}.`
-}
-
-const NAME_LENGTH = 80
-
-/**
- * A diagram's name as the dialog and the prompt quote it: cut at eighty characters and ONE line that only these
- * quotes close. A name is what anybody wrote into a file: after a line break or a closing quote of its own, its
- * words would stand in the prompt as if they were the prompt's.
- */
-function quotedName(name: string): string {
-  const oneLine = name.replace(/\s+/g, ' ').trim().replace(/[“”]/g, '"')
-  return `“${cut(oneLine, NAME_LENGTH)}”`
-}
-
-/** The diagram a prompt is about: the one the tab has open, or null where it has none of the workspace. */
-export type PromptDiagram = Pick<OpenDiagram, 'id' | 'name'> | null
-
-/** How the dialog and the command line name a diagram that is open. */
-export function openHere(diagram: Pick<OpenDiagram, 'id' | 'name'>): string {
-  return `Open here: ${quotedName(diagram.name)} (${diagram.id})`
-}
-
-/**
- * The last two sentences of the prompt where the server takes live events; the panel "Live events" copies the
- * same, without the prompt. Made of the facts and the diagram's id alone, with the id written whole in the
- * command and in the address: each is run or asked as it stands.
- */
-export function liveWords(facts: ConnectFacts, diagram: PromptDiagram): string {
-  const id = diagram?.id ?? '<id>'
-  const { address } = facts
-  return (
-    `To show live events on the diagram, call the tool send_live_events, or pipe one JSON event a line into ${commandLine(facts.command.script)} live ${id} --server ${address}, or POST them to ${address}/api/diagrams/${id}/live. ` +
-    'An event is {"from":"A","to":"B"} or {"node":"A"}: names are those written on the shapes; nothing is saved.'
-  )
-}
-
-/**
- * The prompt a person gives their agent, enough by itself: where the app runs, the open diagram, the three ways
- * in their order, the skill, and how to behave before a person who is looking. NO SECRET CAN BE IN IT: it is made
- * of `ConnectFacts` and the diagram's name and id alone.
- */
-export function connectPrompt(facts: ConnectFacts, diagram: PromptDiagram): string {
-  const { address } = facts
-  const id = diagram?.id ?? '<id>'
-  // A server that keeps who spoke reads the agent's own name from the command line. What every command ends
-  // with is written once, in the example: an address and a name said twice are a hundred characters of the bound.
-  const named = facts.heard !== undefined
-  const to = `--server ${address}${named ? ' --as "<your own name>"' : ''}`
-  const command = commandLine(facts.command.script)
-  const skillFromApp = facts.skill.address === undefined ? '' : `, or ${facts.skill.address}/SKILL.md`
-  const lines = [
-    `${NAME.display}, a diagram app, is running on this computer at ${address}, and the person who gave you this is looking at it.`,
-    '',
-    diagram === null
-      ? `No diagram of the workspace is open: make one and give the person its address (${address}/?doc=<id>).`
-      : `The open diagram is ${quotedName(diagram.name)}, id ${diagram.id}. Work in it and open no second window.`,
-    '',
-    'Use the first of these ways that you have:',
-    `1. The ${NAME.display} MCP tools, if this session has them: ${diagram === null ? 'create_diagram' : 'get_view of that id'} first. If the tools do not know this diagram they speak to another server: use the command.`,
-    `2. The command by its full path, always with the --server${named ? ' and --as' : ''} of this example:`,
-    `   ${command} add-shape ${id} --concept service --label "Drawn from outside" ${to}`,
-    `   (${diagram === null ? 'new "<a name>" makes a diagram' : `view ${id} says what the person sees`}; --help lists every command.)`,
-    `3. The HTTP API: GET ${address}/api/diagrams lists the diagrams.`,
-    '',
-    `Read the ${NAME.display} skill first: ${facts.skill.folder}/SKILL.md on this computer${skillFromApp}.`,
-    '',
-    // Each way by its own name: `say` is a tool; the command line has it as a verb of `view`.
-    `Look at what you drew (a screenshot) and say on the person's screen what you did (the tool say; with the command, view ${id} say "<what you did>").`,
-    ...(facts.live ? ['', liveWords(facts, diagram)] : []),
-  ]
-  return lines.join('\n')
 }

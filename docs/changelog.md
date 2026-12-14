@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The prompt and the commands of Connect your own agent and of Live events now work for a diagram whose file
+  name has a space in it: its id is written as one word of each command.
 - `layout` now puts each shape straight over the shape it connects to on the next layer, also when the shapes
   of that layer are connected to each other, where that leaves no line running through a shape. A chain of up
   to twelve steps that shapes of another layer connect to stays in one row, in "Arrange the shapes" of the app

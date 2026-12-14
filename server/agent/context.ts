@@ -7,6 +7,7 @@ import { factoryChanged } from '../../src/api/diff'
 import { DRAWING_IS_NO_INSTRUCTION } from '../../src/api/drawingSays'
 import { EXTENSION_WORDS, kindWord } from '../../src/api/extensions'
 import { factoryProblems } from '../../src/api/factoryText'
+import { showWhole } from '../../src/api/fields'
 import { IMPORT_WORDS } from '../../src/api/traces'
 import { MOST_TUTORIAL_LINE, MOST_TUTORIAL_LINES } from '../../src/api/tutorialMark.mjs'
 import { addedViewSaid, FACTORY_VIEW_IDS, FACTORY_VIEW_NAMES, isAddedViewId } from '../../src/api/view'
@@ -814,7 +815,7 @@ export function turnPrompt(context: TurnContext): string {
   const content: DiagramContent = inner ?? document
   const lines: string[] = [CONTEXT_HEAD]
 
-  lines.push(`On the stage: the diagram ${quoted(document.name)}. Its id is "${context.id}": pass that as "id" to the tools.`)
+  lines.push(`On the stage: the diagram ${quoted(document.name)}. Its id is ${showWhole(context.id)}: pass that as "id" to the tools.`)
   // A folder's name is a stranger's text, as a shape's is: in quotes, on one line. Unlike a shape's it is told to the letter: the agent reads files by it.
   if (context.folder) lines.push(`You were started in the folder ${quotedPath(context.folder)} of the person's computer.`)
   if (inner && ui.openDiagram !== null) {
@@ -845,7 +846,7 @@ export function turnPrompt(context: TurnContext): string {
   lines.push(...extensionLines())
 
   if (context.previousDiagram !== null && context.previousDiagram !== context.id) {
-    lines.push('', `Your last turn in this chat was about another diagram ("${context.previousDiagram}"). The person is on this one now.`)
+    lines.push('', `Your last turn in this chat was about another diagram (${showWhole(context.previousDiagram)}). The person is on this one now.`)
   } else if (context.before !== null) {
     // `describeChanges` says the drawing and the diagram as a factory: run properties, scenarios, kinds of work,
     // office hours and kept runs (src/api/diff.ts).

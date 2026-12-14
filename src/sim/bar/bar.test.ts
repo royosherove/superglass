@@ -212,6 +212,11 @@ describe('feedCommand', () => {
     const example = feedExample(docOf([{ id: 'a', label: "Bob's desk" }, { id: 'b', label: 'Orders' }], [{ id: 'e', source: 'a', target: 'b' }]))
     expect(feedCommand(example, facts, 'my file')).toBe(`echo '{ "from": "Bob'\\''s desk", "to": "Orders" }' | node "/opt/superglass/cli/bin.js" live 'my file' --server http://127.0.0.1:4317`)
   })
+
+  it('shows the place of the id where the id begins with a hyphen', () => {
+    const example = feedExample(docOf([{ id: 'a', label: 'Planner' }, { id: 'b', label: 'Orders' }], [{ id: 'e', source: 'a', target: 'b' }]))
+    expect(feedCommand(example, facts, '-rf')).toBe(`echo '{ "from": "Planner", "to": "Orders" }' | node "/opt/superglass/cli/bin.js" live <id> --server http://127.0.0.1:4317`)
+  })
 })
 
 describe('feedExample', () => {

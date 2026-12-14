@@ -1,5 +1,8 @@
-import { rotateLocal, snap, unrotateLocal } from '../../model/geometry'
-import type { NodeItem, ShapeKind, Vec2 } from '../../model/types'
+import { artworkFor } from '../../art'
+import { KINDS } from '../../model/defaults'
+import { footprintUnion, rotateLocal, snap, unrotateLocal } from '../../model/geometry'
+import type { EdgeItem, ID, NodeItem, ShapeKind, Vec2 } from '../../model/types'
+import { EXTENT, WORLD } from '../../model/validate'
 
 /**
  * Resizing a footprint by one of its eight handles. Pure: no scene, no store.
@@ -205,4 +208,108 @@ export function resizeNode(
     width: tidy(width),
     depth: tidy(depth),
   }
+}
+
+/** What a resize of several shapes reads of a connector: its two ends and the bends a person placed. */
+export type BendsBetween = Pick<EdgeItem, 'id' | 'source' | 'target' | 'waypoints'>
+
+export interface ResizedTogether {
+  /** How many times as large the shapes are now: the factor that was asked for, or the one it stopped at. */
+  factor: number
+  /** Every shape that was handed, in that order: where its footprint is now. */
+  shapes: (ResizeResult & { id: ID })[]
+  /** The connectors with bends that join two of the shapes (or one to itself), their bends moved along. */
+  bends: { id: ID; waypoints: Vec2[] }[]
+}
+
+function isFinitePoint(p: Vec2): boolean {
+  return Number.isFinite(p.x) && Number.isFinite(p.z)
+}
+
+/**
+ * The shape a resize of several starts from. Artwork that has the proportions of its picture is held to them and
+ * not to its own rounded size, as under its own corners (see `pictureAspect`); stretched artwork, and artwork
+ * whose picture is not loaded, goes by the size it has.
+ */
+function asPressed(shape: NodeItem): NodeItem {
+  const aspect = pictureAspect(shape.size, shape.kind === 'art' ? artworkFor(shape) : null)
+  return aspect === undefined ? shape : { ...shape, size: { ...shape.size, depth: shape.size.width / aspect } }
+}
+
+/** The largest factor at which a coordinate that moves away from `fixed` is still one a file holds. */
+function reach(coordinate: number, fixed: number): number {
+  const away = coordinate - fixed
+  return away === 0 ? Infinity : ((away > 0 ? WORLD : -WORLD) - fixed) / away
+}
+
+/**
+ * The factor a resize of several shapes is held to. All of them stop together: shrinking, where the first reaches
+ * the least size of its kind; growing, where the first footprint, place or moved bend reaches what a file holds.
+ * A shape that already stands outside those bounds stops the rest and makes nothing jump: a factor of 1 is always
+ * allowed. A factor of nought or under is held at the least, so the shapes never flip.
+ */
+function heldFactor(factor: number, shapes: readonly NodeItem[], movedBends: readonly Vec2[], fixed: Vec2): number {
+  let least = 0
+  let most = Infinity
+  for (const { kind, size } of shapes) {
+    const min = KINDS[kind].minSize
+    least = Math.max(least, min.width / size.width, min.depth / size.depth)
+    most = Math.min(most, EXTENT / size.width, EXTENT / size.depth)
+  }
+  for (const p of [...shapes.map((shape) => shape.position), ...movedBends]) most = Math.min(most, reach(p.x, fixed.x), reach(p.z, fixed.z))
+  return Math.min(Math.max(factor, Math.min(least, 1)), Math.max(most, 1))
+}
+
+/**
+ * Several shapes of one layer plane, made `factor` times as large from a corner of the upright box around their
+ * footprints: the corner across from `corner` stays where it is (with `fromCentre`, the middle of the box does),
+ * every place moves away from it by the factor and every footprint grows by it, so the box after is the box
+ * before, scaled, and a turned shape keeps its angle. The bends of the connectors between two of the shapes move
+ * as a place does; every other connector is left out. Heights, lifts, rotations and text are not touched.
+ * The factor is held where the first shape would be too small or too large (see `heldFactor`), and artwork keeps
+ * the proportions of its picture (see `asPressed`).
+ *
+ * Reckoned from the shapes as handed, which stay as they were. Nothing snaps to a grid. Null where there is
+ * nothing to resize: no shape, a box with no width or depth, a footprint that is not above nought, a handle that
+ * is no corner, or a number that is not finite, handed or answered.
+ */
+export function resizeTogether(
+  shapes: readonly NodeItem[],
+  corner: Pick<ResizeHandle, 'x' | 'z'>,
+  factor: number,
+  bends: Iterable<BendsBetween>,
+  fromCentre = false,
+): ResizedTogether | null {
+  if (!Number.isFinite(factor) || corner.x === 0 || corner.z === 0) return null
+  if (!shapes.every((shape) => shape.size.width > 0 && shape.size.depth > 0)) return null
+  const pressed = shapes.map(asPressed)
+  const box = footprintUnion(pressed)
+  if (!box || !(box.maxX > box.minX) || !(box.maxZ > box.minZ)) return null
+
+  const fixed = fromCentre
+    ? { x: (box.minX + box.maxX) / 2, z: (box.minZ + box.maxZ) / 2 }
+    : { x: corner.x > 0 ? box.minX : box.maxX, z: corner.z > 0 ? box.minZ : box.maxZ }
+  const ids = new Set(shapes.map((shape) => shape.id))
+  const between: ResizedTogether['bends'] = []
+  for (const { id, source, target, waypoints } of bends) {
+    if (waypoints?.length && ids.has(source.nodeId) && ids.has(target.nodeId)) between.push({ id, waypoints })
+  }
+
+  const held = heldFactor(factor, pressed, between.flatMap((edge) => edge.waypoints), fixed)
+  const moved = (p: Vec2): Vec2 => ({ x: tidy(fixed.x + (p.x - fixed.x) * held), z: tidy(fixed.z + (p.z - fixed.z) * held) })
+  const resized: ResizedTogether = {
+    factor: held,
+    shapes: pressed.map((shape) => ({
+      id: shape.id,
+      position: moved(shape.position),
+      width: tidy(shape.size.width * held),
+      depth: tidy(shape.size.depth * held),
+    })),
+    bends: between.map(({ id, waypoints }) => ({ id, waypoints: waypoints.map(moved) })),
+  }
+
+  const finite =
+    resized.shapes.every((shape) => isFinitePoint(shape.position) && Number.isFinite(shape.width) && Number.isFinite(shape.depth)) &&
+    resized.bends.every((edge) => edge.waypoints.every(isFinitePoint))
+  return finite ? resized : null
 }
