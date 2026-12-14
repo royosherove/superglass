@@ -404,8 +404,8 @@ function stageMenu(at: Point): MenuItem[] {
     ...clearAllRows(at),
     command('select.all', 'Select all', at),
     command('view.fit', 'Zoom to fit', at),
-    // One row for both: the connectors routed anew, and the shapes laid out along them.
-    ...[present([ofRegistry('arrange.tidyConnectors', at), ofRegistry('arrange.shapes.right', at), ofRegistry('arrange.shapes.down', at)])]
+    // One row for all: the connectors routed anew, and the shapes laid out along them, all of them or those of the layer in hand.
+    ...[present(['arrange.tidyConnectors', 'arrange.shapes.right', 'arrange.shapes.down', 'arrange.layer.right', 'arrange.layer.down'].map((id) => ofRegistry(id, at)))]
       .filter((rows) => rows.length > 0)
       .map((rows) => submenu('autoArrange', 'Auto arrange', rows)),
     // The canvas's own group, in its settled order: its colour, its properties, the view the drawing opens with.

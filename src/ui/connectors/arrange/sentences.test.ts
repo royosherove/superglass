@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { arrangedFacts, arrangedShownToast, arrangedToast, inTheWay, leftConnectors, noRoom, tidiedFacts, tidiedToast } from './sentences'
+import { keyWord } from '../../../commands/registry'
+import { NAME_ROOM_ALONE } from '../../phases/words'
+import {
+  ARRANGE_HINT,
+  ARRANGE_LAYER_DOWN_TITLE,
+  ARRANGE_LAYER_HINT,
+  ARRANGE_LAYER_NO_SHAPES,
+  ARRANGE_LAYER_NONE_FREE,
+  ARRANGE_LAYER_RIGHT_TITLE,
+  arrangedFacts,
+  arrangedLayerToast,
+  arrangedShownToast,
+  arrangedToast,
+  inTheWay,
+  leftConnectors,
+  noRoom,
+  tidiedFacts,
+  tidiedToast,
+} from './sentences'
 
 const NOTHING = { kept: 0, crossings: 0, crossingsBefore: 0, through: 0, freedOnly: 0, left: 0 }
 
@@ -78,5 +96,38 @@ describe('what an arrangement says', () => {
     expect(arrangedFacts({ handMade: 35, through: 3, stayed: 1, held: 7 })).toBe('3 connectors now run through a shape. 8 shapes stayed where they were: 1 is locked or not on the stage, and a zone stays whole.')
     // With no zone in it the sentence is the one it was.
     expect(arrangedFacts({ handMade: 0, through: 0, stayed: 2, held: 0 })).toBe('2 shapes that are locked or not on the stage stayed where they were.')
+  })
+})
+
+describe('what the arrangement of one layer says', () => {
+  it('first the count, the layer by its name, the direction and the way back', () => {
+    expect(arrangedLayerToast(5, 'Services', 'right', 'Ctrl+Z')).toBe('Arranged 5 shapes on Services, left to right. Ctrl+Z puts everything back.')
+    expect(arrangedLayerToast(1, 'Services', 'down', '⌘Z')).toBe('Arranged 1 shape on Services, top to bottom. ⌘Z puts everything back.')
+    expect(arrangedLayerToast(3, 'Data', 'down', undefined)).toBe('Arranged 3 shapes on Data, top to bottom. Undo puts everything back.')
+  })
+
+  it('a layer with no name reads "this layer"', () => {
+    expect(arrangedLayerToast(2, '', 'right', 'Ctrl+Z')).toBe('Arranged 2 shapes on this layer, left to right. Ctrl+Z puts everything back.')
+  })
+
+  it('while "Show only" is on it says that the shapes which are shown were arranged', () => {
+    expect(arrangedLayerToast(4, 'Services', 'right', 'Ctrl+Z', true)).toBe('Arranged the 4 shapes shown on Services, left to right. Ctrl+Z puts everything back.')
+    expect(arrangedLayerToast(2, '', 'down', 'Ctrl+Z', true)).toBe('Arranged the 2 shapes shown on this layer, top to bottom. Ctrl+Z puts everything back.')
+  })
+
+  it('has room in the status line with the longest name, a count of three figures and the key written out', () => {
+    const name = 'N'.repeat(NAME_ROOM_ALONE)
+    const undo = `${keyWord('Ctrl')}+Z`
+    for (const shownOnly of [false, true]) expect(arrangedLayerToast(999, name, 'down', undo, shownOnly).length).toBeLessThanOrEqual(120)
+  })
+
+  it('the titles, the reasons and the hints say "layer", "shape" and "arrange", and nothing of how it is done', () => {
+    expect([ARRANGE_LAYER_RIGHT_TITLE, ARRANGE_LAYER_DOWN_TITLE]).toEqual(['Arrange this layer left to right', 'Arrange this layer top to bottom'])
+    expect([ARRANGE_LAYER_NO_SHAPES, ARRANGE_LAYER_NONE_FREE]).toEqual(['This layer has no shapes yet', 'Every shape of this layer is hidden, locked or dimmed'])
+    expect(ARRANGE_LAYER_HINT).toBe('Only the shapes of this layer move. One undo step.')
+    expect(ARRANGE_HINT).toBe('Every shape moves, or the selected ones with their lines.')
+    for (const said of [ARRANGE_LAYER_RIGHT_TITLE, ARRANGE_LAYER_DOWN_TITLE, ARRANGE_LAYER_NO_SHAPES, ARRANGE_LAYER_NONE_FREE, ARRANGE_LAYER_HINT, ARRANGE_HINT, arrangedLayerToast(2, 'Services', 'right', 'Ctrl+Z')]) {
+      expect(said).not.toMatch(/layout|strategy|scope|flow/i)
+    }
   })
 })

@@ -1084,6 +1084,11 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     why: 'The two commands that arrange a drawing in lanes by team and put it back are found by everyday words ("team", "teams", "rows", "ownership", "my", "back", "undo", "restore", "drawing", "put", "shapes"): one of them led "my", "team" in three views, "by team" in one, "swimlane", "lane" and "ownership", and stood among the rows of the command that walls a selection in and of the shapes a person keeps. They stand behind until "lane", "lanes" or "swimlanes" is typed whole: every other typing leads with what it led with.',
   },
   {
+    commands: ['arrange.layer.right', 'arrange.layer.down'],
+    words: ['layer'],
+    why: 'The two commands that arrange the layer in hand have titles that begin as the two that arrange every shape do, and are found by the same words: one of them took the third row of "auto arrange", "layout", "untangle", "clean up", "reroute" and "organise", where the tidy and the two arrangements of every shape lead. They stand behind until "layer" is typed whole: "arrange", "arr" and "left to right" lead with what they led with, and "arrange this layer" and "arrange layer" lead with the two.',
+  },
+  {
     commands: ['deliver.document.save', 'deliver.document'],
     words: ['document', 'doc', 'markdown'],
     why: 'The two commands of the document of a design are found by everyday words ("design", "report", "word", "pdf", "html", "print", "export", "mail", "client"): one of them led "design", where the command that opens the panel of that name led. They stand behind until "document" is typed whole: every other typing leads with what it led with.',

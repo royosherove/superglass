@@ -7,10 +7,8 @@ import { useUI } from '../../store/uiStore'
 import { bridge, stageOnPage, worldToScreen } from '../bridge'
 import type { StageOnPage } from '../bridge'
 import { useLayerCarry } from '../layerCarry/carry'
-import { cubeCornerOf, freeNow, legendCornerOf } from '../stage/freeNow'
 import { drawnAtRest, framingOnItsWay } from '../stage/Rig'
 import { cameraHand } from '../stage/rig/hand'
-import { takenCorners } from '../stage/rig/keep'
 import { onActOver, prefersReducedMotion } from '../stage/sheets/pulse'
 import { layerChanges, layersBack, sameDiagram, stackChanges, stackUnclosed } from './changes'
 import type { LayersBack, StackChanges, Travel } from './changes'
@@ -18,6 +16,7 @@ import { heightOverTheTop, layerPoints } from './fromTheTop'
 import { landedInView } from './landing'
 import type { StageSeen } from './landing'
 import { beginLayerMotion, layerMotionActive, resetLayerMotion } from './motion'
+import { stageSeen } from './seen'
 
 /**
  * Hears every act that changed the document and puts on their way the shapes it sent to another layer and the
@@ -133,23 +132,6 @@ function drawnBy(onPage: typeof worldToScreen, stage: StageOnPage): StageSeen['d
   return (point) => {
     const at = onPage(point)
     return at && !at.behind ? { x: at.x - corner.x, y: at.y - corner.y } : null
-  }
-}
-
-/** The stage as ./landing.ts reads it: as the camera will draw it once a move of its own that is under way is over. Null where there is no stage. */
-function stageSeen(): StageSeen | null {
-  const stage = stageOnPage()
-  if (!stage) return null
-  const { showUI, exporting, viewMode } = useUI.getState()
-  return {
-    width: stage.width,
-    height: stage.height,
-    // Where a thing can be seen is the camera rig's to say, and it is asked as the page is now: what the bars and
-    // cards leave free of the stage, and the corners its own least move keeps a shape out of (the view buttons'
-    // in the 3D view while the interface shows, the legend's, the view cube's).
-    free: freeNow(true),
-    corners: takenCorners(stage, showUI && !exporting && viewMode === '3d', [legendCornerOf(stage), cubeCornerOf(stage)]),
-    draws: drawnBy(drawnAtRest() ?? worldToScreen, stage),
   }
 }
 

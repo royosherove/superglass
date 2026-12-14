@@ -4,9 +4,10 @@ import type { StagePart, Viewport } from '../stage/math'
 
 /**
  * Whether shapes that were sent to another layer landed in view: the ONE question that is asked before the
- * camera is (./follow.ts asks it, of every send). In view is where a thing can be seen: whole in the part of the
- * stage that the bars and cards of the interface leave free, and in none of the corners something stands in.
- * Both are the camera rig's to say (stage/freeNow.ts); no list of bars is kept here. The camera's own least move
+ * camera is (./follow.ts asks it, of every send; the arrangement of one layer asks it of that layer's shapes,
+ * ui/connectors/arrange/commands.ts). In view is where a thing can be seen: whole in the part of the stage
+ * that the bars and cards of the interface leave free, and in none of the corners something stands in. Both
+ * are the camera rig's to say (stage/freeNow.ts); no list of bars is kept here. The camera's own least move
  * keeps a shape inside the room a fit goes into, which is smaller: it leaves a strip free under the stage's top
  * where no bar stands. Asked of a shape that landed in that strip it brought the whole picture down, where the
  * landing place was in the window all along.

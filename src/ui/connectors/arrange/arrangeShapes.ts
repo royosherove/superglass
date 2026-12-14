@@ -20,6 +20,8 @@ import { connectorsThrough, planTidy, tidied } from './tidy'
  *    with ALL that is in it or not at all: where one shape of a zone stays (or the zone itself), the zone and
  *    everything in it stay, and are counted. And nothing is planned where any shape, moved or staying, would
  *    then stand in another zone than it stood in, or in none: a run reads a shape's zone from where it stands.
+ *  - One layer: everything, asked of that layer alone. The other layers stay as they are and are not counted
+ *    as stayed; the layout lines the layer up with the shapes it connects to there and moves it clear of them.
  *  - A selection: the copy holds only the selected shapes and the connectors between two of them, so they are
  *    arranged among themselves and keep their middle. The block is never set down where a moved shape lies on a
  *    shape that stays, nor where a shape would stand in another zone than it stood in (a run reads which zone a
@@ -35,6 +37,11 @@ export interface ArrangeRequest {
   direction: LayoutDirection
   /** The shapes to arrange among themselves (zones aside), or null for every shape of the open diagram. */
   selection: readonly ID[] | null
+  /**
+   * The one layer to arrange where every shape is asked for: the shapes of the other layers were not asked for
+   * and stay. Without it, every layer.
+   */
+  layer?: ID
   /** The shapes a person can reach and move. */
   movable: ReadonlySet<ID>
   /** The connectors a person can reach. */
@@ -175,20 +182,23 @@ function zoneWholes(doc: ArchDocument): ID[][] {
 
 function arrangeEverything(doc: ArchDocument, request: ArrangeRequest): ArrangePlan {
   const copy = structuredClone(doc)
-  const layerIds = copy.layers.filter((layer) => Object.values(copy.nodes).some((node) => node.layerId === layer.id && request.movable.has(node.id))).map((layer) => layer.id)
+  const asked = (id: ID): boolean => request.layer === undefined || doc.nodes[id]?.layerId === request.layer
+  // A shape of a layer that was not asked for stays as one that cannot move does, and is not counted.
+  const movable = request.layer === undefined ? request.movable : new Set([...request.movable].filter(asked))
+  const layerIds = copy.layers.filter((layer) => Object.values(copy.nodes).some((node) => node.layerId === layer.id && movable.has(node.id))).map((layer) => layer.id)
   // A zone is carried with all that is in it, or not at all: where a shape of a whole cannot move, the layout
   // would carry the zone off without it (or the shapes off without their zone). Such a whole stays, and each
   // shape of it that could have moved knows which shapes hold it there.
   const heldBy = new Map<ID, ID[]>()
   for (const whole of zoneWholes(doc)) {
-    const fixed = whole.filter((id) => !request.movable.has(id))
-    if (fixed.length > 0) for (const id of whole) if (request.movable.has(id)) heldBy.set(id, fixed)
+    const fixed = whole.filter((id) => !movable.has(id))
+    if (fixed.length > 0) for (const id of whole) if (movable.has(id)) heldBy.set(id, fixed)
   }
-  const stays = (id: ID): boolean => !request.movable.has(id) || heldBy.has(id)
+  const stays = (id: ID): boolean => !movable.has(id) || heldBy.has(id)
   let stayed = 0
   for (const node of Object.values(copy.nodes)) {
     if (!stays(node.id)) continue
-    if (!request.movable.has(node.id)) stayed++
+    if (!movable.has(node.id) && asked(node.id)) stayed++
     // The layout leaves a locked shape where it is.
     if (layerIds.includes(node.layerId)) node.locked = true
   }

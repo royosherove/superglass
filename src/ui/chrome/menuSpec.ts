@@ -384,6 +384,9 @@ const ARRANGE: MenuSpec = {
     sub('Arrange the shapes', [
       cmd('arrange.shapes.right', 'Arrange the shapes left to right', 'Left to right'),
       cmd('arrange.shapes.down', 'Arrange the shapes top to bottom', 'Top to bottom'),
+      // The layer in hand alone. Greyed, each says why: which layer is in hand is not seen in this menu.
+      { ...cmd('arrange.layer.right', 'Arrange this layer left to right', 'This layer, left to right'), saysWhy: true },
+      { ...cmd('arrange.layer.down', 'Arrange this layer top to bottom', 'This layer, top to bottom'), saysWhy: true },
     ]),
     sep,
     cmd('arrange.rotateCw', 'Rotate right'),

@@ -369,6 +369,30 @@ export const lastNodeIds = (page: Page, n: number) =>
 export const nodePosition = (page: Page, id: string) =>
   page.evaluate((nodeId) => window.__app.useDoc.getState().doc.nodes[nodeId].position as { x: number; z: number }, id)
 
+/**
+ * Whether a shape's body is whole on the stage as the camera shows it now: every corner of its box inside the
+ * canvas. `raised` asks it of the same body that many units higher: where it would stand on a layer above.
+ */
+export const wholeOnStage = (page: Page, id: string, raised = 0) =>
+  page.evaluate(
+    ([id, raised]) => {
+      const { bridge, useDoc } = window.__app
+      const { camera, scene, size } = bridge.root
+      const { size: body } = (useDoc.getState().doc as { nodes: Record<string, { size: { width: number; depth: number; height: number } }> }).nodes[id]
+      const at = scene.getObjectByName(`node:${id}`).position
+      for (const dx of [-body.width / 2, body.width / 2])
+        for (const dz of [-body.depth / 2, body.depth / 2])
+          for (const dy of [0, body.height]) {
+            const corner = camera.position.clone().set(at.x + dx, at.y + raised + dy, at.z + dz).project(camera)
+            const x = ((corner.x + 1) / 2) * size.width
+            const y = ((1 - corner.y) / 2) * size.height
+            if (x < 0 || x > size.width || y < 0 || y > size.height) return false
+          }
+      return true
+    },
+    [id, raised] as const,
+  ) as Promise<boolean>
+
 /** Drags with the given mouse button from one page point to another, in small steps like a hand would. */
 export async function drag(
   page: Page,

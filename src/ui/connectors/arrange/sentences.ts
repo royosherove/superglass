@@ -17,12 +17,18 @@ export const TIDY_LOOPS_STAY = 'A connector from a shape to itself stays as it i
 
 export const ARRANGE_RIGHT_TITLE = 'Arrange the shapes left to right'
 export const ARRANGE_DOWN_TITLE = 'Arrange the shapes top to bottom'
-export const ARRANGE_HINT = 'Every shape moves, or the selected ones. One undo step.'
+export const ARRANGE_HINT = 'Every shape moves, or the selected ones with their lines.'
 export const ARRANGE_NEEDS_TWO = 'Select two shapes or more, or nothing to arrange everything'
 export const ARRANGE_NO_SHAPES = 'The diagram has no shapes yet'
 export const ARRANGE_NONE_FREE = 'Every shape is hidden, locked or dimmed'
 export const ARRANGE_SELECTION_LOCKED = 'The selected shapes are locked, or on a hidden or locked layer'
 export const ARRANGE_ALREADY = 'These shapes are arranged already.'
+
+export const ARRANGE_LAYER_RIGHT_TITLE = 'Arrange this layer left to right'
+export const ARRANGE_LAYER_DOWN_TITLE = 'Arrange this layer top to bottom'
+export const ARRANGE_LAYER_HINT = 'Only the shapes of this layer move. One undo step.'
+export const ARRANGE_LAYER_NO_SHAPES = 'This layer has no shapes yet'
+export const ARRANGE_LAYER_NONE_FREE = 'Every shape of this layer is hidden, locked or dimmed'
 
 function count(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`
@@ -84,11 +90,14 @@ export function leftConnectors(left: number): string {
   return left === 1 ? '1 connector that is not on the stage was left as it was.' : `${left} connectors that are not on the stage were left as they were.`
 }
 
+function wayWord(direction: 'right' | 'down'): string {
+  return direction === 'right' ? 'left to right' : 'top to bottom'
+}
+
 /** The first toast of an arrangement. */
 export function arrangedToast(shapes: number, layers: number, direction: 'right' | 'down', undo: string | undefined): string {
   const where = layers > 1 ? ` on ${layers} layers` : ''
-  const way = direction === 'right' ? 'left to right' : 'top to bottom'
-  return `Arranged ${count(shapes, 'shape', 'shapes')}${where}, ${way}. ${undoWord(undo)} puts everything back.`
+  return `Arranged ${count(shapes, 'shape', 'shapes')}${where}, ${wayWord(direction)}. ${undoWord(undo)} puts everything back.`
 }
 
 /**
@@ -96,8 +105,17 @@ export function arrangedToast(shapes: number, layers: number, direction: 'right'
  * among themselves, as a selection is, and nothing that is off the stage moved.
  */
 export function arrangedShownToast(shapes: number, direction: 'right' | 'down', undo: string | undefined): string {
-  const way = direction === 'right' ? 'left to right' : 'top to bottom'
-  return `Arranged the ${shapes} shapes that are shown, ${way}. ${undoWord(undo)} puts everything back.`
+  return `Arranged the ${shapes} shapes that are shown, ${wayWord(direction)}. ${undoWord(undo)} puts everything back.`
+}
+
+/**
+ * The first toast where one layer was arranged. It names the layer, which the flat view does not show; a layer
+ * with no name is "this layer". `shownOnly`: "Show only" is on, and the shapes of the layer that are shown were
+ * arranged among themselves.
+ */
+export function arrangedLayerToast(shapes: number, layer: string, direction: 'right' | 'down', undo: string | undefined, shownOnly = false): string {
+  const what = shownOnly ? `the ${shapes} shapes shown` : count(shapes, 'shape', 'shapes')
+  return `Arranged ${what} on ${layer || 'this layer'}, ${wayWord(direction)}. ${undoWord(undo)} puts everything back.`
 }
 
 export interface ArrangeFacts {

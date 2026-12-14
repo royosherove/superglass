@@ -164,6 +164,8 @@ const WAYS: AgentWayTable['ways'] = {
   'arrange.shorter': { op: 'updateShape' },
   'arrange.shapes.right': { op: 'layout' },
   'arrange.shapes.down': { op: 'layout' },
+  'arrange.layer.right': { op: 'layout' },
+  'arrange.layer.down': { op: 'layout' },
   'style.bold': { op: 'updateShape' },
   'style.italic': { op: 'updateShape' },
   'style.fontLarger': { op: 'updateShape' },

@@ -466,7 +466,13 @@ describe('connector menu', () => {
       const stage = buildContextMenu({ type: 'empty' }, AT)
       const at = outline(stage).indexOf('Zoom to fit')
       expect(outline(stage).slice(at, at + 3)).toEqual(['Zoom to fit', 'Auto arrange', '-'])
-      expect(actions(entry(stage, 'Auto arrange').submenu!).map((row) => row.label)).toEqual(['Tidy the connectors', 'Arrange the shapes left to right', 'Arrange the shapes top to bottom'])
+      expect(actions(entry(stage, 'Auto arrange').submenu!).map((row) => row.label)).toEqual([
+        'Tidy the connectors',
+        'Arrange the shapes left to right',
+        'Arrange the shapes top to bottom',
+        'Arrange this layer left to right',
+        'Arrange this layer top to bottom',
+      ])
       // A connector: the tidy of the selection, after the rows about its routing and before Delete.
       ui().select({ edgeIds: [e] })
       const one = outline(buildContextMenu({ type: 'edge', id: e }, AT))

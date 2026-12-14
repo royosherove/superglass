@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- You can arrange one layer and leave the rest of a drawing where it is. Click a shape on the layer, right-click
+  the empty stage and choose Auto arrange, then Arrange this layer left to right (or top to bottom). Its shapes
+  line up with the shapes they connect to on other layers. In the advanced UI the same two rows are in the menu
+  Arrange, under Arrange the shapes. Both are also in the list of commands: press Ctrl+K (Cmd+K on a Mac).
 - The prompt and the commands of Connect your own agent and of Live events now work for a diagram whose file
   name has a space in it: its id is written as one word of each command.
 - `layout` now puts each shape straight over the shape it connects to on the next layer, also when the shapes

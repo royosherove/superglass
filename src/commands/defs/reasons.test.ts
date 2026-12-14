@@ -121,6 +121,9 @@ const builtInScenario = () => !factoryOf(doc()).scenarios.some((scenario) => sce
 const layersNow = () => doc().layers
 const tickedNow = () => layersNow().filter((layer) => tickedIds().includes(layer.id))
 const activeAt = () => layersNow().findIndex((layer) => layer.id === ui().activeLayerId)
+/** The shapes of the active layer, and whether a shape can be moved: it is on the stage, not locked, and its layer can be worked on. */
+const onActiveLayer = (): NodeItem[] => Object.values(doc().nodes).filter((n) => n.layerId === ui().activeLayerId)
+const canMove = (n: NodeItem) => !n.locked && !!layerOf(n)?.visible && !layerOf(n)?.locked && !isLayerInert(n.layerId) && isNodeShown(n.id)
 
 /**
  * Every sentence a greyed row can show, with what must be true of the app for the sentence to be true. A reason
@@ -222,10 +225,12 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
     /^Every shape is hidden, locked or dimmed$/,
     () => {
       const all = Object.values(doc().nodes)
-      const open = (n: NodeItem) => !n.locked && !!layerOf(n)?.visible && !layerOf(n)?.locked && !isLayerInert(n.layerId) && isNodeShown(n.id)
-      return all.length > 0 && !all.some(open)
+      return all.length > 0 && !all.some(canMove)
     },
   ],
+  // "Arrange this layer" (src/ui/connectors/arrange/commands.ts): the layer in hand needs one shape that can move.
+  [/^This layer has no shapes yet$/, () => onActiveLayer().length === 0],
+  [/^Every shape of this layer is hidden, locked or dimmed$/, () => onActiveLayer().length > 0 && !onActiveLayer().some(canMove)],
   [
     /^The active layer is hidden, locked or dimmed$/,
     () => {

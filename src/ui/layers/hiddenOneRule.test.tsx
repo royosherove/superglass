@@ -31,7 +31,13 @@ import { setTick, useTicks } from './ticks'
 vi.mock('@react-three/fiber', () => ({
   useThree: (pick: (three: { gl: { domElement: HTMLCanvasElement } }) => unknown) => pick({ gl: { domElement: document.createElement('canvas') } }),
 }))
-vi.mock('@react-three/drei', () => ({ Html: ({ children }: { children: ReactNode }) => children }))
+// The commands of the menu reach the camera rig (an arranged layer is kept in view): its controls extend this class.
+vi.mock('@react-three/drei', () => ({
+  Html: ({ children }: { children: ReactNode }) => children,
+  CameraControlsImpl: class {
+    static ACTION = {}
+  },
+}))
 
 let base = ''
 let middle = ''

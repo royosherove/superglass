@@ -9,13 +9,41 @@ import type { PaletteItem } from '../../../commands/palette/model'
 import { allCommands, chordConflicts, getCommand, installHotkeys, isEnabled, runCommand, shortcutLabel } from '../../../commands/registry'
 import { checkContent } from '../../../api/check'
 import { createDocument, createEdge, createNode } from '../../../model/defaults'
+import { footprintCorners } from '../../../model/geometry'
 import { agentPlatform } from '../../../samples/factory/agentPlatform'
+import { landedInView } from '../../../scene/layerMotion/landing'
+import type { StageSeen } from '../../../scene/layerMotion/landing'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
-import { arrangedFacts, arrangedShownToast, arrangedToast, inTheWay, noRoom, ARRANGE_ALREADY, ARRANGE_NEEDS_TWO, leftConnectors, tidiedFacts, tidiedToast, TIDY_ALREADY, TIDY_HINT, TIDY_LOOPS_STAY, TIDY_UNAVAILABLE } from './sentences'
+import { matesOf } from '../../../model/group'
+import { GROUP } from '../../groups/commands'
+import {
+  arrangedFacts,
+  arrangedLayerToast,
+  arrangedShownToast,
+  arrangedToast,
+  inTheWay,
+  noRoom,
+  ARRANGE_ALREADY,
+  ARRANGE_HINT,
+  ARRANGE_LAYER_HINT,
+  ARRANGE_LAYER_NO_SHAPES,
+  ARRANGE_LAYER_NONE_FREE,
+  ARRANGE_NEEDS_TWO,
+  leftConnectors,
+  tidiedFacts,
+  tidiedToast,
+  TIDY_ALREADY,
+  TIDY_HINT,
+  TIDY_LOOPS_STAY,
+  TIDY_UNAVAILABLE,
+} from './sentences'
 
 vi.mock('../../../export', async () => (await import('../../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../../persistence', async () => (await import('../../../commands/defs/standIns')).persistenceStandIn())
+/** The stage these tests look at: none, as no canvas is mounted here, until a test hands one over. */
+const looked = vi.hoisted(() => ({ at: null as StageSeen | null }))
+vi.mock('../../../scene/layerMotion/seen', () => ({ stageSeen: () => looked.at }))
 
 let uninstall = () => {}
 let undo: string | undefined
@@ -29,6 +57,9 @@ beforeAll(() => {
 afterAll(() => uninstall())
 beforeEach(() => {
   camera = resetApp()
+  // "Show only" of a test that failed halfway is not left on for the next.
+  ui().showOnly(null)
+  looked.at = null
 })
 
 const TIDY = 'arrange.tidyConnectors'
@@ -546,5 +577,319 @@ describe('the commands "Arrange the shapes"', () => {
     expect(lens.calls).toContainEqual(['fit', 'all'])
     useDoc.getState().undo()
     expect(doc()).toEqual(was)
+  })
+})
+
+describe('the commands "Arrange this layer"', () => {
+  const RIGHT = 'arrange.layer.right'
+  const DOWN = 'arrange.layer.down'
+  const OTHERS = ['a', 'b', 'c']
+  const places = (ids: readonly string[]) => ids.map((id) => ({ ...position(id)! }))
+
+  /**
+   * The sample with a second and a third shape on "Mid", out of line with the layer under them: Cache takes
+   * from Client, hands on to Queue, and Queue hands on to Store on the layer below and to Worker.
+   */
+  function midInHand(): void {
+    useDoc.getState().apply((d) => {
+      d.nodes.n = createNode({ id: 'n', layerId: 'mid', x: -400, z: 500, label: 'Queue' })
+      d.nodes.w = createNode({ id: 'w', layerId: 'mid', x: 700, z: -300, label: 'Worker' })
+      d.edges.am = createEdge({ id: 'am', source: 'a', target: 'm' })
+      d.edges.mn = createEdge({ id: 'mn', source: 'm', target: 'n', waypoints: [{ x: -200, z: 250 }] })
+      d.edges.nc = createEdge({ id: 'nc', source: 'n', target: 'c', waypoints: [{ x: 100, z: 300 }] })
+      d.edges.nw = createEdge({ id: 'nw', source: 'n', target: 'w' })
+    })
+    ui().setActiveLayer('mid')
+  }
+
+  it('are in Arrange with no chord and a hint of their own; the two that arrange everything say theirs', () => {
+    expect(getCommand(RIGHT)).toMatchObject({ title: 'Arrange this layer left to right', group: 'Arrange' })
+    expect(getCommand(DOWN)).toMatchObject({ title: 'Arrange this layer top to bottom', group: 'Arrange' })
+    for (const id of [RIGHT, DOWN]) {
+      expect(getCommand(id)!.keys ?? [], id).toEqual([])
+      expect(commandMeta(id)?.hint, id).toBe(ARRANGE_LAYER_HINT)
+    }
+    for (const id of ['arrange.shapes.right', 'arrange.shapes.down']) expect(commandMeta(id)?.hint, id).toBe(ARRANGE_HINT)
+    expect(chordConflicts().filter((clash) => /arrange\.layer/.test(JSON.stringify(clash)))).toEqual([])
+  })
+
+  it('are found by the words that find the arrangement of everything, behind the three that lead', () => {
+    const found = (query: string): string[] =>
+      paletteRows(allCommands(), query)
+        .filter((row): row is PaletteItem => row.type === 'command')
+        .map((row) => row.command.id)
+    for (const query of ['auto arrange', 'layout', 'untangle', 'clean up', 'reroute', 'organise']) {
+      expect(found(query), query).toEqual(expect.arrayContaining([RIGHT, DOWN]))
+      expect(found(query).slice(0, 3), query).not.toEqual(expect.arrayContaining([RIGHT]))
+    }
+  })
+
+  it('are greyed with a reason of their own: a layer with no shape, and a layer none of whose shapes can move', () => {
+    expect(enabled(RIGHT)).toBe(true)
+    // One shape is enough, and what is selected does not matter.
+    ui().setActiveLayer('mid')
+    expect(enabled(RIGHT)).toBe(true)
+    select(['a'])
+    expect([enabled(RIGHT), enabled(DOWN)]).toEqual([true, true])
+    select([], ['ab'])
+    expect(enabled(RIGHT)).toBe(true)
+    select([])
+    ui().setActiveLayer('top')
+    for (const id of [RIGHT, DOWN]) {
+      expect(enabled(id), id).toBe(false)
+      expect(commandUnavailable(id), id).toBe(ARRANGE_LAYER_NO_SHAPES)
+    }
+    const before = steps()
+    runCommand(RIGHT)
+    expect([steps(), toasts()]).toEqual([before, []])
+    ui().setActiveLayer('base')
+    for (const held of ['locked', 'hidden', 'every shape locked'] as const) {
+      useDoc.getState().apply((d) => {
+        d.layers[0].locked = held === 'locked'
+        d.layers[0].visible = held !== 'hidden'
+        for (const id of OTHERS) d.nodes[id].locked = held === 'every shape locked'
+      })
+      expect(enabled(DOWN), held).toBe(false)
+      expect(commandUnavailable(DOWN), held).toBe(ARRANGE_LAYER_NONE_FREE)
+    }
+  })
+
+  it.each([
+    ['factory', '2d'],
+    ['factory', '3d'],
+    ['basic', '2d'],
+    ['basic', '3d'],
+  ] as const)('in %s, %s: arrange the layer in hand and no other in one undo step, whatever is selected, name the layer and, with no stage to measure, leave the camera', (appMode, viewMode) => {
+    useUI.setState({ appMode, viewMode })
+    midInHand()
+    select(['a', 'b'], ['bc'])
+    const was = structuredClone(doc())
+    const before = steps()
+    const others = places(OTHERS)
+    expect(runCommand(RIGHT)).toBe(true)
+    expect(steps()).toBe(before + 1)
+    expect(places(OTHERS)).toEqual(others)
+    const moved = ['m', 'n', 'w'].filter((id) => position(id)!.x !== was.nodes[id].position.x || position(id)!.z !== was.nodes[id].position.z)
+    expect(moved.length).toBeGreaterThan(0)
+    // Left to right, along the connectors of the layer.
+    expect(position('n')!.x).toBeGreaterThan(position('m')!.x)
+    expect(position('w')!.x).toBeGreaterThan(position('n')!.x)
+    // The connectors of the moved shapes are routed anew, those that leave the layer too; the others are as they were.
+    expect([edge('mn').waypoints, edge('nc').waypoints]).toEqual([undefined, undefined])
+    expect([edge('ab'), edge('bc')]).toEqual([was.edges.ab, was.edges.bc])
+    expect(toasts()[0]).toBe(`Arranged ${moved.length} shapes on Mid, left to right. ${undo} puts everything back.`)
+    expect(toasts()[0]).toBe(arrangedLayerToast(moved.length, 'Mid', 'right', undo))
+    expect(toasts()[1]).toBe('2 hand-made routes went with the old arrangement.')
+    expect(camera.calls.filter(([name]) => name === 'fit')).toEqual([])
+    expect(ui().selection).toEqual({ nodeIds: ['a', 'b'], edgeIds: ['bc'] })
+    expect(ui().activeLayerId).toBe('mid')
+
+    // One Undo puts every shape and every connector back; one Redo lays them again.
+    const arranged = structuredClone(doc())
+    useDoc.getState().undo()
+    expect(doc()).toEqual(was)
+    useDoc.getState().redo()
+    expect(doc()).toEqual(arranged)
+
+    // A second press says that the shapes are arranged already and writes nothing.
+    const again = steps()
+    useUI.setState({ toasts: [] })
+    runCommand(RIGHT)
+    expect(steps()).toBe(again)
+    expect(toasts()).toEqual([ARRANGE_ALREADY])
+
+    // Top to bottom is a step of its own.
+    runCommand(DOWN)
+    expect(steps()).toBe(again + 1)
+    expect(places(OTHERS)).toEqual(others)
+    expect(position('n')!.z).toBeGreaterThan(position('m')!.z)
+    expect(toasts()).toContain(arrangedLayerToast(Object.keys(was.nodes).filter((id) => was.nodes[id].layerId === 'mid').length, 'Mid', 'down', undo))
+  })
+
+  /**
+   * A stage that looks straight down at one pixel a unit, with nothing floating over it: exactly as wide and as
+   * deep as the box round these shapes where they stand now.
+   */
+  function stageRound(ids: readonly string[]): StageSeen {
+    const corners = ids.flatMap((id) => footprintCorners(doc().nodes[id]))
+    const left = Math.min(...corners.map((corner) => corner.x))
+    const top = Math.min(...corners.map((corner) => corner.z))
+    const width = Math.max(...corners.map((corner) => corner.x)) - left
+    const height = Math.max(...corners.map((corner) => corner.z)) - top
+    return { width, height, free: null, corners: [], draws: (point) => ({ x: point.x - left, y: point.z - top }) }
+  }
+  const fits = () => camera.calls.filter(([name]) => name === 'fit')
+
+  it.each([
+    ['factory', '2d'],
+    ['factory', '3d'],
+    ['basic', '2d'],
+    ['basic', '3d'],
+  ] as const)(
+    'in %s, %s: where every shape of the layer stands whole in view after the press the camera stays; where one does not, by one unit, the view goes where "Zoom to fit" takes it, once, and Undo leaves it there',
+    (appMode, viewMode) => {
+      useUI.setState({ appMode, viewMode })
+      midInHand()
+      const was = structuredClone(doc())
+      // Where the press puts the shapes: pressed once with no stage to measure, and taken back.
+      runCommand(RIGHT)
+      const stage = stageRound(['m', 'n', 'w'])
+      const arranged = structuredClone(doc())
+      useDoc.getState().undo()
+      expect(fits()).toEqual([])
+
+      // The stage holds the layer as the press leaves it, to its very edge: nothing is asked of the camera.
+      looked.at = stage
+      runCommand(RIGHT)
+      expect(doc()).toEqual(arranged)
+      expect(fits()).toEqual([])
+      useDoc.getState().undo()
+
+      // The same stage, one unit narrower: one shape of the layer is cut at its edge, and the view is fitted once.
+      looked.at = { ...stage, width: stage.width - 1 }
+      useUI.setState({ toasts: [] })
+      runCommand(RIGHT)
+      expect(doc()).toEqual(arranged)
+      expect(fits()).toEqual([['fit', 'all']])
+      // The message is the one of every press: no word about the view.
+      const moved = ['m', 'n', 'w'].filter((id) => position(id)!.x !== was.nodes[id].position.x || position(id)!.z !== was.nodes[id].position.z)
+      expect(toasts()).toEqual([arrangedLayerToast(moved.length, 'Mid', 'right', undo), '2 hand-made routes went with the old arrangement.'])
+
+      // A second press moves nothing and asks nothing, though the stage still cuts that shape.
+      runCommand(RIGHT)
+      expect(fits()).toEqual([['fit', 'all']])
+      // Undo puts the shapes back and Redo lays them again: neither asks the camera anything.
+      useDoc.getState().undo()
+      expect(doc()).toEqual(was)
+      useDoc.getState().redo()
+      expect(doc()).toEqual(arranged)
+      expect(fits()).toEqual([['fit', 'all']])
+    },
+  )
+
+  it('a shape of the layer that is off the stage is not asked about: with "Show only" on, the shapes shown are held in view and the camera stays', () => {
+    midInHand()
+    ui().showOnly(['a', 'm', 'n'])
+    runCommand(RIGHT)
+    // The stage holds the two shapes shown; Worker, which is not on the stage, stands outside it.
+    looked.at = stageRound(['m', 'n'])
+    expect(landedInView(doc(), ['w'], looked.at)).toBe(false)
+    useDoc.getState().undo()
+    runCommand(RIGHT)
+    expect(landedInView(doc(), ['m', 'n'], looked.at)).toBe(true)
+    expect(fits()).toEqual([])
+  })
+
+  it('the selected shapes are arranged with the camera left alone, as before, where they stand out of view too', () => {
+    useDoc.getState().apply((d) => {
+      d.nodes.b.position = { x: 240, z: 200 }
+    })
+    // A stage that shows Store and neither of the two shapes that are arranged.
+    looked.at = stageRound(['c'])
+    select(['a', 'b'])
+    expect(runCommand('arrange.shapes.down')).toBe(true)
+    expect(position('b')!.x).toBe(position('a')!.x)
+    expect(landedInView(doc(), ['a', 'b'], looked.at)).toBe(false)
+    expect(fits()).toEqual([])
+  })
+
+  it('a layer with no name is said as "this layer", and a long name is cut as elsewhere', () => {
+    midInHand()
+    useDoc.getState().apply((d) => {
+      d.layers[1].name = '  '
+    })
+    runCommand(RIGHT)
+    expect(toasts()[0]).toMatch(/^Arranged \d shapes on this layer, left to right\. /)
+    useDoc.getState().undo()
+    useDoc.getState().apply((d) => {
+      d.layers[1].name = 'Services that answer the requests of people and of agents'
+    })
+    useUI.setState({ toasts: [] })
+    runCommand(RIGHT)
+    expect(toasts()[0]).toMatch(/^Arranged \d shapes on Services that answer the requests of [^,]*…, left to right\. /)
+    expect(toasts()[0].length).toBeLessThanOrEqual(120)
+  })
+
+  it('a locked shape of the layer stays and is counted; a locked or hidden layer beside it is not', () => {
+    midInHand()
+    useDoc.getState().apply((d) => {
+      d.nodes.w.locked = true
+      d.layers[0].locked = true
+    })
+    const was = structuredClone(doc())
+    runCommand(RIGHT)
+    expect(doc().nodes.w).toEqual(was.nodes.w)
+    expect(places(OTHERS)).toEqual(OTHERS.map((id) => was.nodes[id].position))
+    expect(toasts()[1]).toBe(arrangedFacts({ handMade: 2, through: 0, stayed: 1 }))
+    expect(toasts()[1]).toContain('1 shape that is locked or not on the stage stayed where it was.')
+  })
+
+  it('refuse where a shape of the layer that stays stands in the way, with the sentence of the arrangement of everything', () => {
+    midInHand()
+    runCommand(RIGHT)
+    const there = { ...position('n')! }
+    useDoc.getState().undo()
+    useDoc.getState().apply((d) => {
+      d.nodes.wall = createNode({ id: 'wall', layerId: 'mid', x: there.x, z: there.z, label: 'Wall' })
+      d.nodes.wall.locked = true
+    })
+    const was = structuredClone(doc())
+    const before = steps()
+    useUI.setState({ toasts: [] })
+    runCommand(RIGHT)
+    expect(toasts()).toEqual([inTheWay(1, 'lock')])
+    expect([steps(), doc()]).toEqual([before, was])
+  })
+
+  it('a zone of the layer is carried with what is in it, and a zone of another layer is neither moved nor fitted', () => {
+    midInHand()
+    useDoc.getState().apply((d) => {
+      d.nodes.zone = createNode({ id: 'zone', layerId: 'mid', kind: 'zone', x: 150, z: -150, label: 'Zone', size: { width: 1400, depth: 700 } })
+      d.nodes.wide = createNode({ id: 'wide', layerId: 'base', kind: 'zone', x: 240, z: 0, label: 'Wide', size: { width: 1600, depth: 900 } })
+    })
+    const was = structuredClone(doc())
+    runCommand(DOWN)
+    expect(doc().nodes.wide).toEqual(was.nodes.wide)
+    expect(places(OTHERS)).toEqual(OTHERS.map((id) => was.nodes[id].position))
+    const zone = doc().nodes.zone
+    for (const id of ['m', 'w']) {
+      expect(Math.abs(position(id)!.x - zone.position.x), id).toBeLessThan(zone.size.width / 2)
+      expect(Math.abs(position(id)!.z - zone.position.z), id).toBeLessThan(zone.size.depth / 2)
+    }
+  })
+
+  it('a group of the layer is still a group after the press', () => {
+    midInHand()
+    select(['m', 'n'])
+    expect(runCommand(GROUP)).toBe(true)
+    select([])
+    expect(matesOf(doc(), 'm').sort()).toEqual(['m', 'n'])
+    runCommand(RIGHT)
+    expect(matesOf(doc(), 'm').sort()).toEqual(['m', 'n'])
+    expect(matesOf(doc(), 'w')).toEqual([])
+  })
+
+  it('while "Show only" is on arrange the shapes of the layer that are shown, among themselves, and say so', () => {
+    midInHand()
+    ui().showOnly(['a', 'm', 'n'])
+    const was = structuredClone(doc())
+    const before = steps()
+    useUI.setState({ toasts: [] })
+    expect(runCommand(RIGHT)).toBe(true)
+    expect(steps()).toBe(before + 1)
+    expect(toasts()[0]).toBe(`Arranged the 2 shapes shown on Mid, left to right. ${undo} puts everything back.`)
+    // What is off the stage stayed, on the layer in hand too; and so did the layer below.
+    expect(doc().nodes.w).toEqual(was.nodes.w)
+    expect(places(OTHERS)).toEqual(OTHERS.map((id) => was.nodes[id].position))
+    expect(position('n')!.x).toBeGreaterThan(position('m')!.x)
+    expect(ui().shownNodeIds).toEqual(['a', 'm', 'n'])
+    useDoc.getState().undo()
+    expect(doc()).toEqual(was)
+
+    // One shown shape of the layer is not arranged alone: nothing is written.
+    ui().showOnly(['a', 'm'])
+    useUI.setState({ toasts: [] })
+    runCommand(RIGHT)
+    expect([steps(), toasts()]).toEqual([before, [ARRANGE_ALREADY]])
   })
 })

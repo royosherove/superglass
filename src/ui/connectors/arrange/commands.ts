@@ -2,23 +2,33 @@ import type { LayoutDirection } from '../../../api/layout'
 import { currentDoc, reachableEdges, reachableNodes, toast } from '../../../commands/context'
 import type { CommandDef } from '../../../commands/meta'
 import { runCommand, shortcutLabel } from '../../../commands/registry'
-import { isNodeEditable } from '../../../model/layers'
+import { isNodeEditable, layerById } from '../../../model/layers'
 import { isLoop } from '../../../model/loopLogic'
 import type { EdgeItem, ID, NodeItem } from '../../../model/types'
+import { landedInView } from '../../../scene/layerMotion/landing'
+import { stageSeen } from '../../../scene/layerMotion/seen'
 import { useDoc } from '../../../store/docStore'
 import { isNodeShown } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
+import { NAME_ROOM_ALONE, shortName } from '../../phases/words'
 import { planArrangement } from './arrangeShapes'
+import type { ArrangePlan } from './arrangeShapes'
 import {
   ARRANGE_ALREADY,
   ARRANGE_DOWN_TITLE,
   ARRANGE_HINT,
+  ARRANGE_LAYER_DOWN_TITLE,
+  ARRANGE_LAYER_HINT,
+  ARRANGE_LAYER_NO_SHAPES,
+  ARRANGE_LAYER_NONE_FREE,
+  ARRANGE_LAYER_RIGHT_TITLE,
   ARRANGE_NEEDS_TWO,
   ARRANGE_NONE_FREE,
   ARRANGE_NO_SHAPES,
   ARRANGE_RIGHT_TITLE,
   ARRANGE_SELECTION_LOCKED,
   arrangedFacts,
+  arrangedLayerToast,
   arrangedShownToast,
   arrangedToast,
   inTheWay,
@@ -36,8 +46,9 @@ import type { HeldBy } from './sentences'
 import { planTidy } from './tidy'
 
 /**
- * "Tidy the connectors" and "Arrange the shapes": the two things that "auto arrange" can mean. Neither ever runs
- * by itself; each is one undo step, says what it did and names the way back. The plans are pure (./tidy.ts,
+ * "Tidy the connectors" and "Arrange the shapes": the two things that "auto arrange" can mean. The shapes are
+ * arranged all of them, a selection among themselves, or those of the layer in hand ("Arrange this layer"). None
+ * ever runs by itself; each is one undo step, says what it did and names the way back. The plans are pure (./tidy.ts,
  * ./arrangeShapes.ts); this file asks what a person can reach, writes the plan in one step and says the toasts.
  * It is the same in the flat view and in 3D, in Basic and in AI factory.
  */
@@ -163,16 +174,28 @@ export function arrangeShapes(direction: LayoutDirection): void {
     whole = false
     plan = planArrangement(doc, { direction, selection: selected, movable, reach })
   }
+  const undo = shortcutLabel('edit.undo')
+  const moved = carryOut(plan, (shapes) => (shownOnly ? arrangedShownToast(free, direction, undo) : arrangedToast(shapes, plan.layers, direction, undo)))
+  // The arranged drawing may be far larger than the old one: when everything moved, show all of it.
+  if (moved && whole) runCommand('view.fit')
+}
+
+/**
+ * What a press does with its plan. Where nothing is planned it says why, or that the shapes are arranged
+ * already, and writes nothing: nothing is put on the undo stack. Else it writes the plan in one undo step, says
+ * what was done (`done`, told how many shapes moved) and what is so afterwards. True where shapes moved.
+ */
+function carryOut(plan: ArrangePlan, done: (shapes: number) => string): boolean {
   if (plan.refusal) {
     toast(plan.refusal.kind === 'in-the-way' ? inTheWay(plan.refusal.shapes, heldBy(plan.refusal.ids)) : noRoom(plan.refusal.shapes, plan.refusal.apart))
-    return
+    return false
   }
   const moved = Object.values(plan.nodes)
   if (moved.length === 0) {
     toast(ARRANGE_ALREADY)
     const stayed = arrangedFacts({ handMade: 0, through: 0, stayed: plan.stayed, held: plan.held })
     if (stayed) toast(stayed)
-    return
+    return false
   }
   useDoc.getState().apply((draft) => {
     for (const planned of moved) {
@@ -186,27 +209,91 @@ export function arrangeShapes(direction: LayoutDirection): void {
     }
     for (const planned of Object.values(plan.edges)) writeRoute(draft.edges[planned.id], planned)
   })
-  const undo = shortcutLabel('edit.undo')
-  toast(shownOnly ? arrangedShownToast(free, direction, undo) : arrangedToast(moved.length, plan.layers, direction, undo), 'success')
+  toast(done(moved.length), 'success')
   const facts = arrangedFacts({ handMade: plan.handMade, through: plan.through, throughOffStage: plan.throughOffStage, stayed: plan.stayed, held: plan.held })
   if (facts) toast(facts)
-  // The arranged drawing may be far larger than the old one: when everything moved, show all of it.
-  if (whole) runCommand('view.fit')
+  return true
+}
+
+/* ----------------------------------------------------------------- one layer */
+
+/** Those of `nodes` that are on the layer in hand, which "Select everything on this layer" reads in the same place. */
+function onLayerInHand(nodes: readonly NodeItem[]): NodeItem[] {
+  const { activeLayerId } = useUI.getState()
+  return nodes.filter((node) => node.layerId === activeLayerId)
+}
+
+/** Why the layer in hand cannot be arranged right now, or null when it can: one shape that can move is enough. */
+function whyNotArrangeLayer(): string | null {
+  if (onLayerInHand(Object.values(currentDoc().nodes)).length === 0) return ARRANGE_LAYER_NO_SHAPES
+  return onLayerInHand(movableShapes()).length === 0 ? ARRANGE_LAYER_NONE_FREE : null
+}
+
+/**
+ * The layer in hand stays in sight after it was arranged: its shapes may have gone clear of the layers that stay,
+ * far from where the view was. Where one of them that is on the stage is not whole in view (the question a shape
+ * that was sent to another layer is asked, scene/layerMotion/landing.ts), the view goes where "Zoom to fit" takes
+ * it, once; where every one is, and where there is no stage to measure, the view stays exactly where it is.
+ */
+function keepLayerInSight(): void {
+  const stage = stageSeen()
+  if (!stage) return
+  const doc = currentDoc()
+  const onStage = onLayerInHand(Object.values(doc.nodes))
+    .filter((node) => isNodeShown(node.id))
+    .map((node) => node.id)
+  if (!landedInView(doc, onStage, stage)) runCommand('view.fit')
+}
+
+/**
+ * Arranges the shapes of the layer in hand and no other, whatever is selected: lined up with the shapes they
+ * connect to on the other layers, which stay where they are. The selection is left alone, and so is the camera
+ * while the layer can be seen whole (`keepLayerInSight`).
+ */
+export function arrangeLayer(direction: LayoutDirection): void {
+  if (whyNotArrangeLayer()) return
+  const doc = currentDoc()
+  const { activeLayerId, shownNodeIds } = useUI.getState()
+  const movable = new Set(movableShapes().map((node) => node.id))
+  const reach = new Set(reachableEdges().map((edge) => edge.id))
+  // While "Show only" is on, the shapes of the layer that are shown are arranged as a selection is: among
+  // themselves and clear of what stays, so that nothing off the stage moves and nothing unseen stands in the way.
+  const shown =
+    shownNodeIds === null
+      ? null
+      : onLayerInHand(Object.values(doc.nodes))
+          .filter((node) => node.kind !== 'zone' && isNodeShown(node.id))
+          .map((node) => node.id)
+  const plan = planArrangement(doc, { direction, selection: shown, layer: activeLayerId, movable, reach })
+  const name = shortName((layerById(doc, activeLayerId)?.name ?? '').trim(), NAME_ROOM_ALONE)
+  const undo = shortcutLabel('edit.undo')
+  const moved = carryOut(plan, (shapes) => arrangedLayerToast(shown ? shown.filter((id) => movable.has(id)).length : shapes, name, direction, undo, shown !== null))
+  if (moved) keepLayerInSight()
 }
 
 /* ------------------------------------------------------------------ commands */
 
 const FOUND_BY = 'auto arrange layout untangle clean up reroute organise organize'
 
+/** What is arranged by a press: its hint, the press, why it cannot run, and the words that find it beside the shared ones. */
+interface Arranged {
+  hint: string
+  run: (direction: LayoutDirection) => void
+  why: () => string | null
+  words: string
+}
+const EVERYTHING: Arranged = { hint: ARRANGE_HINT, run: arrangeShapes, why: whyNotArrange, words: '' }
+const ONE_LAYER: Arranged = { hint: ARRANGE_LAYER_HINT, run: arrangeLayer, why: whyNotArrangeLayer, words: ' one active' }
+
 export function connectorArrangeCommands(): CommandDef[] {
-  const arrange = (id: string, title: string, direction: LayoutDirection, words: string): CommandDef => ({
+  const arrange = (id: string, title: string, direction: LayoutDirection, words: string, what: Arranged = EVERYTHING): CommandDef => ({
     id,
     title,
     group: 'Arrange',
-    keywords: `${FOUND_BY} tidy ${words} flow columns rows automatic`,
-    run: () => arrangeShapes(direction),
-    enabled: () => whyNotArrange() === null,
-    meta: { hint: ARRANGE_HINT, unavailable: () => whyNotArrange() ?? undefined },
+    keywords: `${FOUND_BY} tidy ${words} flow columns rows automatic${what.words}`,
+    run: () => what.run(direction),
+    enabled: () => what.why() === null,
+    meta: { hint: what.hint, unavailable: () => what.why() ?? undefined },
   })
   return [
     {
@@ -221,5 +308,7 @@ export function connectorArrangeCommands(): CommandDef[] {
     },
     arrange('arrange.shapes.right', ARRANGE_RIGHT_TITLE, 'right', 'horizontal'),
     arrange('arrange.shapes.down', ARRANGE_DOWN_TITLE, 'down', 'vertical'),
+    arrange('arrange.layer.right', ARRANGE_LAYER_RIGHT_TITLE, 'right', 'horizontal', ONE_LAYER),
+    arrange('arrange.layer.down', ARRANGE_LAYER_DOWN_TITLE, 'down', 'vertical', ONE_LAYER),
   ]
 }

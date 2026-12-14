@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkContent } from '../../../api/check'
+import { layoutDiagram } from '../../../api/layout'
 import { readFactory, simulate } from '../../../factory/engine'
 import { factoryDoc, scenario, story } from '../../../factory/engine/testkit'
 import { createDocument, createEdge, createLayer, createNode } from '../../../model/defaults'
@@ -153,6 +154,161 @@ describe('what stays where it is', () => {
 
 /** Which zone every shape of a document stands in, the zones too. */
 const zonesOf = (doc: ArchDocument): Record<ID, ID | null> => Object.fromEntries(Object.values(doc.nodes).map((node) => [node.id, zoneOfNode(doc, node)?.id ?? null]))
+
+describe('one layer arranged, the others staying where they are', () => {
+  /**
+   * Three layers with connectors between them: a tangle of four on the middle one; two shapes on the top one
+   * and two on the lowest, each pair with a connector; and connectors from the top to the middle, from the
+   * middle to the lowest, and from the top to the lowest past the middle.
+   */
+  function threeLayers(): ArchDocument {
+    const doc = createDocument('Three layers')
+    const low = doc.layers[0].id
+    doc.layers.push(createLayer('Services', 1, 'mid'), createLayer('People', 2, 'top'))
+    for (const [id, x, z] of [['a', 400, 300], ['b', 0, 0], ['c', 400, -200], ['d', -300, 200]] as const) doc.nodes[id] = createNode({ id, layerId: 'mid', x, z, label: id })
+    for (const [id, x, z] of [['p', -200, -700], ['q', 300, -700]] as const) doc.nodes[id] = createNode({ id, layerId: 'top', x, z, label: id })
+    for (const [id, x, z] of [['x', -100, 800], ['y', 500, 800]] as const) doc.nodes[id] = createNode({ id, layerId: low, x, z, label: id })
+    doc.edges.ab = createEdge({ id: 'ab', source: 'a', target: 'b', waypoints: [{ x: 200, z: 100 }] })
+    doc.edges.bc = createEdge({ id: 'bc', source: 'b', target: 'c' })
+    doc.edges.cd = createEdge({ id: 'cd', source: 'c', target: 'd' })
+    doc.edges.pq = createEdge({ id: 'pq', source: 'p', target: 'q', waypoints: [{ x: 0, z: -900 }] })
+    doc.edges.xy = createEdge({ id: 'xy', source: 'x', target: 'y' })
+    doc.edges.pa = createEdge({ id: 'pa', source: 'p', target: 'a', waypoints: [{ x: 300, z: -400 }] })
+    doc.edges.cx = createEdge({ id: 'cx', source: 'c', target: 'x', sourceSide: 's', sourceOffset: 0.4 })
+    doc.edges.px = createEdge({ id: 'px', source: 'p', target: 'x', waypoints: [{ x: -600, z: 0 }] })
+    return doc
+  }
+  const MIDDLE = ['a', 'b', 'c', 'd']
+  const OTHERS = ['p', 'q', 'x', 'y']
+  const places = (doc: ArchDocument, ids: readonly ID[]): Record<ID, unknown> => Object.fromEntries(ids.map((id) => [id, doc.nodes[id].position]))
+
+  it.each(['right', 'down'] as const)('%s: the shapes of the layer stand where the layout puts them when it is asked for that layer alone', (direction) => {
+    const doc = threeLayers()
+    const before = structuredClone(doc)
+    const plan = planArrangement(doc, { ...request(doc, direction), layer: 'mid' })
+    expect(doc, 'the document is read, never written').toEqual(before)
+    expect(plan.refusal).toBeUndefined()
+    const asked = structuredClone(doc)
+    const { moved } = layoutDiagram(asked, { layerIds: ['mid'], grid: doc.settings.gridSize, direction })
+    expect(moved.length).toBeGreaterThan(0)
+    expect(Object.keys(plan.nodes).sort()).toEqual([...moved].sort())
+    expect(places(applied(doc, plan), MIDDLE)).toEqual(places(asked, MIDDLE))
+    expect([plan.layers, plan.stayed, plan.held]).toEqual([1, 0, 0])
+    expect(overlaps(applied(doc, plan))).toEqual([])
+    // A second press moves nothing.
+    const after = applied(doc, plan)
+    const again = planArrangement(after, { ...request(after, direction), layer: 'mid' })
+    expect([Object.keys(again.nodes), Object.keys(again.edges)]).toEqual([[], []])
+  })
+
+  it('differs from everything arranged: there the other layers move too', () => {
+    const doc = threeLayers()
+    const all = planArrangement(doc, request(doc, 'right'))
+    expect(OTHERS.filter((id) => all.nodes[id]).length).toBeGreaterThan(0)
+    expect(all.layers).toBe(3)
+  })
+
+  it.each(['right', 'down'] as const)('%s: every shape of the other layers stays, a hidden and a locked layer among them, and none is counted as stayed', (direction) => {
+    const doc = threeLayers()
+    doc.layers[0].locked = true
+    doc.layers[2].visible = false
+    const plan = planArrangement(doc, { ...request(doc, direction), layer: 'mid' })
+    expect(plan.refusal).toBeUndefined()
+    expect(Object.keys(plan.nodes).length).toBeGreaterThan(0)
+    expect(OTHERS.filter((id) => plan.nodes[id])).toEqual([])
+    expect(places(applied(doc, plan), OTHERS)).toEqual(places(doc, OTHERS))
+    expect([plan.layers, plan.stayed, plan.held]).toEqual([1, 0, 0])
+  })
+
+  it('a locked shape of the layer and one that is off the stage stay and are counted', () => {
+    const doc = threeLayers()
+    doc.nodes.far = createNode({ id: 'far', layerId: 'mid', x: 4000, z: 4000, label: 'far' })
+    doc.nodes.far.locked = true
+    const asked = { ...request(doc, 'right'), layer: 'mid' }
+    const locked = planArrangement(doc, asked)
+    expect(locked.refusal).toBeUndefined()
+    expect(locked.nodes.far).toBeUndefined()
+    expect(locked.stayed).toBe(1)
+    // "Show only" has taken d off the stage: whoever asks says what can move.
+    const offStage = planArrangement(doc, { ...asked, movable: new Set([...asked.movable].filter((id) => id !== 'd')) })
+    expect([offStage.nodes.d, offStage.nodes.far]).toEqual([undefined, undefined])
+    expect(offStage.stayed).toBe(2)
+    expect(Object.keys(offStage.nodes).length).toBeGreaterThan(0)
+  })
+
+  it('a zone of the layer is carried with all that is in it; a zone of another layer is neither moved nor fitted', () => {
+    for (const direction of ['right', 'down'] as const) {
+      const doc = threeLayers()
+      doc.nodes.zone = createNode({ id: 'zone', layerId: 'mid', kind: 'zone', x: 400, z: 50, label: 'Zone', size: { width: 500, depth: 900 } })
+      // Far larger than the two shapes in it: a layout that fitted it would make it smaller.
+      doc.nodes.wide = createNode({ id: 'wide', layerId: doc.layers[0].id, kind: 'zone', x: 200, z: 800, label: 'Wide', size: { width: 1400, depth: 700 } })
+      expect(zonesOf(doc)).toMatchObject({ a: 'zone', c: 'zone', b: null, d: null, x: 'wide', y: 'wide' })
+      const plan = planArrangement(doc, { ...request(doc, direction), layer: 'mid' })
+      expect(plan.refusal, direction).toBeUndefined()
+      expect(['zone', 'a', 'c'].filter((id) => plan.nodes[id]).length, direction).toBeGreaterThan(0)
+      expect(zonesOf(applied(doc, plan)), direction).toEqual(zonesOf(doc))
+      expect([plan.nodes.wide, plan.nodes.x, plan.nodes.y], direction).toEqual([undefined, undefined, undefined])
+      expect([plan.stayed, plan.held], direction).toEqual([0, 0])
+    }
+  })
+
+  it('a zone of another layer that holds a locked shape is not counted: its shapes were not asked for', () => {
+    const doc = threeLayers()
+    doc.nodes.wide = createNode({ id: 'wide', layerId: doc.layers[0].id, kind: 'zone', x: 200, z: 800, label: 'Wide', size: { width: 1400, depth: 700 } })
+    doc.nodes.x.locked = true
+    const plan = planArrangement(doc, { ...request(doc, 'right'), layer: 'mid' })
+    expect(plan.refusal).toBeUndefined()
+    expect([plan.stayed, plan.held]).toEqual([0, 0])
+    // Everything arranged counts them: the locked shape, and the zone and the other shape that it holds there.
+    const all = planArrangement(doc, request(doc, 'right'))
+    expect([all.stayed, all.held]).toEqual([1, 2])
+  })
+
+  it('a connector that leaves the layer is routed anew, and a connector between two other layers is left as it is', () => {
+    const doc = threeLayers()
+    const plan = planArrangement(doc, { ...request(doc, 'right'), layer: 'mid' })
+    expect(plan.nodes.a).toBeDefined()
+    expect(plan.nodes.c).toBeDefined()
+    // From the top layer to a moved shape: the bend point described the old arrangement.
+    expect(plan.edges.pa.waypoints).toBeUndefined()
+    expect(plan.edges.cx.source.offset).toBeUndefined()
+    expect(plan.edges.ab.waypoints).toBeUndefined()
+    expect(plan.handMade).toBe(2)
+    const after = applied(doc, plan)
+    for (const id of ['pq', 'xy', 'px']) expect(after.edges[id], id).toBe(doc.edges[id])
+  })
+
+  it('refuses where a shape of the layer that stays stands in the way, and changes nothing', () => {
+    const doc = threeLayers()
+    const free = planArrangement(doc, { ...request(doc, 'right'), layer: 'mid' })
+    const wall = createNode({ id: 'wall', layerId: 'mid', x: free.nodes.b.position.x, z: free.nodes.b.position.z, label: 'wall' })
+    wall.locked = true
+    doc.nodes.wall = wall
+    const plan = planArrangement(doc, { ...request(doc, 'right'), layer: 'mid' })
+    expect(plan.refusal).toEqual({ kind: 'in-the-way', shapes: 1, ids: ['wall'] })
+    expect([plan.nodes, plan.edges]).toEqual([{}, {}])
+    expect(plan.stayed).toBe(1)
+  })
+
+  it('a layer with one shape: it is lined up with what it connects to', () => {
+    const doc = threeLayers()
+    for (const id of ['b', 'c', 'd']) delete doc.nodes[id]
+    for (const id of ['ab', 'bc', 'cd', 'cx']) delete doc.edges[id]
+    doc.nodes.a.position = { x: 900, z: 300 }
+    const plan = planArrangement(doc, { ...request(doc, 'right'), layer: 'mid' })
+    expect(plan.refusal).toBeUndefined()
+    expect(Object.keys(plan.nodes)).toEqual(['a'])
+    expect(overlaps(applied(doc, plan))).toEqual([])
+  })
+
+  it('a layer that holds no shape that can move plans nothing', () => {
+    const doc = threeLayers()
+    doc.layers[1].locked = true
+    const plan = planArrangement(doc, { ...request(doc, 'right'), layer: 'mid' })
+    expect([plan.nodes, plan.edges, plan.refusal]).toEqual([{}, {}, undefined])
+    expect(plan.stayed).toBe(4)
+  })
+})
 
 describe('everything arranged beside a shape that stays: a zone is carried with all that is in it, or not at all', () => {
   /** A zone round a and a smaller zone, which is round b; c and d stand in no zone, far to the right. */
@@ -501,6 +657,25 @@ describe('a run plays as before', () => {
       .map((node) => node.id)
     const part = planArrangement(doc, request(doc, 'right', some))
     if (!part.refusal) expect(runs(applied(doc, part))).toEqual(before)
+  })
+
+  it.each(EXAMPLES)('after one layer of %s is arranged: no shape lands on one that stays and none changes its zone', (_id, build) => {
+    const doc = build()
+    const before = runs(doc)
+    let arranged = 0
+    for (const layer of doc.layers) {
+      for (const direction of ['right', 'down'] as const) {
+        const plan = planArrangement(doc, { ...request(doc, direction), layer: layer.id })
+        if (plan.refusal || Object.keys(plan.nodes).length === 0) continue
+        arranged++
+        const after = applied(doc, plan)
+        for (const node of Object.values(plan.nodes)) expect(node.layerId, node.id).toBe(layer.id)
+        expect(overlaps(after), `${layer.name} ${direction}`).toEqual(overlaps(doc))
+        expect(zonesOf(after), `${layer.name} ${direction}`).toEqual(zonesOf(doc))
+        expect(runs(after), `${layer.name} ${direction}`).toEqual(before)
+      }
+    }
+    expect(arranged).toBeGreaterThan(0)
   })
 
   /**

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp } from './helpers.ts'
+import { openApp, wholeOnStage } from './helpers.ts'
 
 /**
  * A shape that is sent to another layer is seen travelling there (src/scene/layerMotion): what holds AT ANY FRAME
@@ -213,30 +213,6 @@ const marksMounted = (page: Page) =>
 
 /** The camera's pose, as one text. */
 const pose = (page: Page) => page.evaluate(() => JSON.stringify(window.__app.bridge.camera.getPose())) as Promise<string>
-
-/**
- * Whether a shape's body is whole on the stage as the camera shows it now: every corner of its box inside the
- * canvas. `raised` asks it of the same body that many units higher: where it would stand on a layer above.
- */
-const wholeOnStage = (page: Page, id: string, raised = 0) =>
-  page.evaluate(
-    ([id, raised]) => {
-      const { bridge, useDoc } = window.__app
-      const { camera, scene, size } = bridge.root
-      const { size: body } = (useDoc.getState().doc as Drawing).nodes[id]
-      const at = scene.getObjectByName(`node:${id}`).position
-      for (const dx of [-body.width / 2, body.width / 2])
-        for (const dz of [-body.depth / 2, body.depth / 2])
-          for (const dy of [0, body.height]) {
-            const corner = camera.position.clone().set(at.x + dx, at.y + raised + dy, at.z + dz).project(camera)
-            const x = ((corner.x + 1) / 2) * size.width
-            const y = ((1 - corner.y) / 2) * size.height
-            if (x < 0 || x > size.width || y < 0 || y > size.height) return false
-          }
-      return true
-    },
-    [id, raised] as const,
-  ) as Promise<boolean>
 
 test.describe('a shape that is sent to another layer travels there, in the 3D view', () => {
   test('Shift+] changes the document at once; the shape is drawn between the two sheets until it rests where the document has it', async ({ page }) => {

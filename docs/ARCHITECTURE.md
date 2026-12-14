@@ -4087,7 +4087,8 @@ becomes separate shapes again) ·
 `arrange.rotateCcw` Alt+Shift+R · `arrange.resetRotation` · `arrange.liftUp` PageUp ·
 `arrange.liftDown` PageDown · `arrange.dropToLayer` (lift back to 0) · `arrange.taller` Shift+PageUp ·
 `arrange.shorter` Shift+PageDown · `arrange.matchSize` · `arrange.tidyConnectors` Alt+Shift+T (the connectors routed
-anew) · `arrange.shapes.right` · `arrange.shapes.down` (the shapes laid out along the connectors)
+anew) · `arrange.shapes.right` · `arrange.shapes.down` (the shapes laid out along the connectors) ·
+`arrange.layer.right` · `arrange.layer.down` (the shapes of one layer laid out so, lined up with the layers that stay)
 
 **Style** `style.bold` Mod+B · `style.italic` Mod+I · `style.fontLarger` Shift+Mod+. · `style.fontSmaller`
 Shift+Mod+, · `style.fill.<swatchId>` · `style.text.auto` · `style.text.<swatchId>` ("Text colour: White": the colour of what is
