@@ -938,7 +938,8 @@ describe('where the command is told', () => {
       rows(await read('docs/cli.md'), '\n'),
       rows(await read('skills/superglass/reference.md'), '\n'),
       under(await read('SECURITY.md'), '## What Superglass reads from a factory folder'),
-      rows(under(await read('docs/changelog.md'), '## Unreleased'), '\n- '),
+      // Under whichever headings the rows stand: `## Unreleased`, or the version a release moved them under.
+      (await read('docs/changelog.md')).split('\n## ').map((part) => rows(part, '\n- ')).join('\n- '),
     ].map((text) => text.replace(/\s+/g, ' '))
     // What a page may say of validity: that the answer does not say it.
     const NOT_SAID = 'the answer does not say whether the factory is valid by the spec'
