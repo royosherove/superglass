@@ -96,6 +96,9 @@ describe('resultLine', () => {
     // A phase's operation says itself, and without its sentence the line still names the phase.
     expect(resultLine({ op: 'setPhase', id: 'p2', created: true, say: 'Added the phase p2 “Pilot”: it is phase 2 of 2.' })).toBe('Added the phase p2 “Pilot”: it is phase 2 of 2')
     expect([{ op: 'setPhase', id: 'p2' }, { op: 'setPhase', id: 'p2', created: false }, { op: 'removePhase', id: 'p2' }].map((result) => resultLine(result as OpResult))).toEqual(['added phase p2', 'changed phase p2', 'removed phase p2'])
+    // A copy says itself too, and without its sentence the line still counts the copies.
+    expect(resultLine({ op: 'copyShapes', ids: ['n5', 'n6'], connectors: ['e4'], say: 'Copied 2 shapes and 1 connector beside their originals in the diagram: the new shapes are n5, n6 and the new connector is e4.' })).toBe('Copied 2 shapes and 1 connector beside their originals in the diagram: the new shapes are n5, n6 and the new connector is e4')
+    expect(resultLine({ op: 'copyShapes', ids: ['n5', 'n6'] })).toBe('copied 2 shapes')
     // Nothing falls through to the bare operation name.
     for (const op of OP_NAMES) expect(resultLine({ op } as OpResult)).not.toBe(op)
   })

@@ -1,11 +1,11 @@
 import { HOME_LOOP_COLORS } from '../model/homeLoop'
-import type { NoHomeLoop } from '../model/homeLoop'
-import type { ID } from '../model/types'
+import type { HomeLoopTrip, NoHomeLoop, NoMember } from '../model/homeLoop'
+import type { HomeLoop, ID } from '../model/types'
 import { LIMITS } from '../model/validate'
 
 /**
- * What the API says of a loop, the thing that runs from one shape out to another and back: the answers of the
- * three operations, why one lays no loop, and its line in the outline. Every door (the API, the command line,
+ * What the API says of a loop, the thing that runs from one shape out to another and back, past the shapes of its
+ * two trips: the answers of the three operations, why one lays no loop, and its line in the outline. Every door (the API, the command line,
  * the MCP tool) hands these sentences on, so each is worded once, here.
  */
 
@@ -21,7 +21,7 @@ const OUT_AND_BACK = 'a loop goes from one shape out to another and back'
 
 const counted = (limit: number): string => limit.toLocaleString('en-US')
 
-const { loops: IN_A_DIAGRAM, loopsInAll: IN_A_DOCUMENT } = LIMITS
+const { loops: IN_A_DIAGRAM, loopsInAll: IN_A_DOCUMENT, loopMembers: MOST_PASSED } = LIMITS
 
 /** A diagram or a document holds as many loops as a file keeps: said of one loop more, and of a batch that would leave more. */
 export const NO_MORE_LOOPS_FIT = `no more loops fit: a diagram keeps ${counted(IN_A_DIAGRAM)} and a document ${counted(IN_A_DOCUMENT)}.`
@@ -46,9 +46,57 @@ export function homeLoopRefused(no: NoHomeLoop | { why: 'full' } | null, { home,
   }
 }
 
-export const REVERSE_BESIDE_AN_END = '"reverse" cannot be said together with "home" or "end": it swaps the two.'
+/** Why a shape cannot stand at a place of `out` or `back`: a reason of the model, or the operation names that shape at an earlier place (`first`). */
+export type NoPassed = NoMember | { why: 'twice'; first: string }
 
-export const NOTHING_TO_CHANGE = 'nothing to change: give "home", "end", "color" or "reverse".'
+/** What a refusal says beside a place of `out` or `back` ("out[1]"): the shape there and the shape where the loop begins, each with its id, and how many shapes each list names. */
+export interface PassedSaid {
+  place: string
+  shape: string
+  home: string
+  named: Record<HomeLoopTrip, number>
+}
+
+const PASSED_ONCE = 'a loop passes a shape once'
+
+/** The two lists name more shapes than a loop passes: said by their count, before one of them is looked up. */
+export function tooManyPassed(named: Record<HomeLoopTrip, number>): string {
+  const both = counted(named.out + named.back)
+  const lists = named.out > 0 && named.back > 0 ? `"out" and "back" name ${both}` : `"${named.out > 0 ? 'out' : 'back'}" names ${both}`
+  return `a loop passes ${MOST_PASSED} shapes at the most beside its two ends: ${lists}.`
+}
+
+/** Why a shape cannot be one that a loop passes: the reason of the model (`whyNoMember`), or a shape named twice, as the one sentence of every door. */
+export function homeLoopPassRefused(no: NoPassed, { place, shape, home, named }: PassedSaid): string {
+  const is = `"${place}" is ${shape}`
+  switch (no.why) {
+    case 'noShape':
+      return `"${place}" is not a shape of this diagram.`
+    case 'zone':
+      return `${is}, a zone: a loop passes no zone.`
+    case 'isHome':
+      return `${is}, where this loop begins: ${PASSED_ONCE}.`
+    case 'isEnd':
+      return `${is}, where this loop ends: ${PASSED_ONCE}.`
+    case 'twice':
+      return `${is}, which "${no.first}" names already: ${PASSED_ONCE}.`
+    case 'otherLayer':
+      return `${is}, on another layer than ${home}, where this loop begins: a loop passes shapes of that layer alone.`
+    case 'full':
+      return tooManyPassed(named)
+  }
+}
+
+/** What was sent as `out` or `back` is no list: `written` is what was sent, as a sentence shows it. */
+export const noPassedList = (trip: HomeLoopTrip, written: string): string => `"${trip}" must be a list of shape ids or labels, not ${written}.`
+
+export const REVERSE_BESIDE_AN_END = '"reverse" cannot be said together with "home", "end", "out" or "back": it swaps home with end and out with back.'
+
+export const NOTHING_TO_CHANGE = 'nothing to change: give "home", "end", "out", "back", "color" or "reverse".'
+
+/** A new home or end (`field`) is a shape that the loop would still pass, on a trip whose list the operation did not send. */
+export const stillPassed = (field: 'home' | 'end', shape: string, trip: HomeLoopTrip): string =>
+  `"${field}" is ${shape}, which this loop passes on the trip ${trip}: send "${trip}" without it in the same operation, or name another shape.`
 
 /** What names no loop at all: `written` is what was sent in `field`, as a sentence shows it. */
 export const noHomeLoopRef = (field: string, written: string): string => `"${field}" must be the id of a loop or { "home": …, "end": … }, not ${written}.`
@@ -64,15 +112,33 @@ export const noHomeLoopCalled = (written: string, where: string, there: string):
 export const noHomeLoopBetween = (home: string, end: string, back: ID | undefined): string =>
   `there is no loop from ${home} to ${end}.${back === undefined ? '' : ` There is one the other way round (${back}): swap "home" and "end", or use its id.`}`
 
-/** A loop as the outline lists it under its home; `end` is its end as the outline names a shape. */
-export const homeLoopLine = (end: string, id: ID): string => `loop to ${end} and back (${id})`
+/** How a sentence names a shape of a loop. */
+export type ShapeSaid = (shape: ID) => string
 
-export const homeLoopAdded = (id: ID, home: string, end: string): string => `Added a loop from ${home} to ${end} (${id}).`
+/**
+ * The trip of a loop after its home, as an answer and the outline both word it: the shapes that it passes on the
+ * trip out, its end, and those that it passes on the trip back. A trip that passes no shape adds no word.
+ */
+export function homeLoopTrip(loop: Pick<HomeLoop, 'end' | 'out' | 'back'>, name: ShapeSaid): string {
+  const by = (passed: readonly ID[] = []): string[] => (passed.length > 0 ? [`by ${passed.map(name).join(', ')}`] : [])
+  return [...by(loop.out), `to ${name(loop.end)} and back`, ...by(loop.back)].join(' ')
+}
 
-/** What stands after a change: the two shapes where the operation named a shape or swapped them, the colour where it gave one. */
-export function homeLoopUpdated(id: ID, moved: { home: string; end: string } | undefined, color: string | undefined): string {
-  const now = [...(moved ? [`now from ${moved.home} to ${moved.end}`] : []), ...(color === undefined ? [] : [`colour ${color}`])]
-  return `Updated the loop (${id}): ${now.join(', ')}.`
+/** A loop as the outline lists it under its home; `name` is how the outline names a shape. */
+export const homeLoopLine = (loop: HomeLoop, name: ShapeSaid): string => `loop ${homeLoopTrip(loop, name)} (${loop.id})`
+
+/** A loop from its home on, as an answer says it: its trip where it passes a shape between its two ends, else the two ends alone. */
+function fromHome(loop: HomeLoop, name: ShapeSaid): string {
+  const passes = (loop.out?.length ?? 0) + (loop.back?.length ?? 0) > 0
+  return `from ${name(loop.home)} ${passes ? homeLoopTrip(loop, name) : `to ${name(loop.end)}`}`
+}
+
+export const homeLoopAdded = (loop: HomeLoop, name: ShapeSaid): string => `Added a loop ${fromHome(loop, name)} (${loop.id}).`
+
+/** What stands after a change: the loop from its home on where the operation named a shape, sent a list or swapped (`name` says its shapes), the colour where it gave one. */
+export function homeLoopUpdated(loop: HomeLoop, name: ShapeSaid | undefined, color: string | undefined): string {
+  const now = [...(name ? [`now ${fromHome(loop, name)}`] : []), ...(color === undefined ? [] : [`colour ${color}`])]
+  return `Updated the loop (${loop.id}): ${now.join(', ')}.`
 }
 
 export const homeLoopRemoved = (id: ID, home: string, end: string): string => `Removed the loop from ${home} to ${end} (${id}).`

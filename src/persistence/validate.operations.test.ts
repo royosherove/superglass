@@ -92,8 +92,8 @@ const EXAMPLES: Record<OpName, Sent[]> = {
   connect: [{ from: 'b', to: 'a', phase: 'Scale' }, { id: 'ba', from: 'b', to: 'a', label: 'back', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
   updateConnector: [{ connector: 'ab', until: 'Scale' }, { connector: 'ab', label: 'on', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
   removeConnector: [{ connector: 'ab' }],
-  addLoop: [{ id: 'hba', home: 'b', end: 'a', color: '#cc79a7' }],
-  updateLoop: [{ loop: 'hab', color: '#cc79a7' }, { loop: { home: 'a', end: 'b' }, reverse: true }],
+  addLoop: [{ id: 'hba', home: 'b', end: 'a', color: '#cc79a7' }, { id: 'hbga', home: 'b', end: 'a', out: ['g'], back: [] }],
+  updateLoop: [{ loop: 'hab', color: '#cc79a7' }, { loop: { home: 'a', end: 'b' }, reverse: true }, { loop: 'hab', out: [], back: ['g'] }],
   removeLoop: [{ loop: 'hab' }, { loop: { home: 'a', end: 'b' } }],
   setSettings: [{ showGrid: true, sim: {} }],
   rename: [{ name: 'Renamed' }],
@@ -101,6 +101,7 @@ const EXAMPLES: Record<OpName, Sent[]> = {
   linkSubDiagram: [{ shape: 'b', to: 'Inside C' }],
   wrapShapes: [{ shapes: ['a', 'b'], label: 'Both' }],
   unwrapShape: [{ shape: 'E and F' }],
+  copyShapes: [{ shapes: ['a', 'b'], layer: 'Top', position: { x: 400, z: 400 } }, { shapes: ['a', 'c'], into: 'Inside C' }],
   saveView: [{ name: 'Second' }],
   removeView: [{ view: 'Front door' }],
   layout: [{ spacing: {} }],
@@ -222,7 +223,7 @@ const KEPT: readonly string[] = [
  * The walk's figures. A field is a place where the marked text was laid: a field that an operation looked at, a
  * text that an example sends, or the names of a map inside an example; the place in a list is left out.
  */
-const FIGURES = { found: 798, refused: 733, nothingKept: 6, kept: KEPT.length }
+const FIGURES = { found: 813, refused: 748, nothingKept: 6, kept: KEPT.length }
 
 const peeked = vi.spyOn(Fields.prototype, 'peek')
 const asked = vi.spyOn(Fields.prototype, 'wrote')

@@ -17,6 +17,7 @@ export type {
   ConnectorFactoryInput,
   ConnectorRef,
   ConnectorStyleInput,
+  CopyShapesOp,
   CreateSubDiagramOp,
   HomeLoopRef,
   HopInput,

@@ -7,6 +7,7 @@ import { namesModel } from '../solid/body'
 import { readParts } from '../solid/parts'
 import { ARROW_HEADS, DASHES, ICON_MODES, NODE_ROLES, NODE_ROUTINGS, ROUTINGS, SHAPE_FONTS, SIDES } from '../model/choices'
 import { isHexColor } from '../model/colors'
+import { storeysLacking } from '../model/copy'
 import { conceptById, createEdge, createNode, KINDS } from '../model/defaults'
 import { flattenToRoot, subDiagramsOf } from '../model/diagrams'
 import { explanationOf, sameWords } from '../model/explanation'
@@ -705,10 +706,9 @@ export function planPaste(fragment: ClipboardFragment, doc: ArchDocument, active
     const look = fragment.layerLooks?.[node.layerId]
     if (look && !lookAt.has(offset)) lookAt.set(offset, look)
   }
-  const layersAbove: Array<LayerLook | null> = []
-  for (let offset = top - active + 1; offset <= highest; offset++) layersAbove.push(lookAt.get(offset) ?? null)
-  const layersBelow: Array<LayerLook | null> = []
-  for (let offset = -active - 1; offset >= lowest; offset--) layersBelow.push(lookAt.get(offset) ?? null)
+  const lacking = storeysLacking(active, top, lowest, highest)
+  const layersAbove = lacking.above.map((offset) => lookAt.get(offset) ?? null)
+  const layersBelow = lacking.below.map((offset) => lookAt.get(offset) ?? null)
 
   const have = subDiagramsOf(doc)
   const from = isShapeTheme(fragment.theme) ? fragment.theme : CLASSIC_THEME

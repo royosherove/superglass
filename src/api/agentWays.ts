@@ -125,6 +125,11 @@ const WAYS: AgentWayTable['ways'] = {
   // Says only why Undo has nothing to undo: it has the key of Undo, and its row.
   'edit.undo.previousDiagram': { tool: 'undo_change', chat: true },
   'edit.delete': { op: 'removeShape' },
+  // Cut is a batch: copyShapes with "into", then removeShape of the originals. Copy and Paste are one copyShapes.
+  'edit.cut': { op: 'copyShapes' },
+  'edit.copy': { op: 'copyShapes' },
+  'edit.paste': { op: 'copyShapes' },
+  'edit.duplicate': { op: 'copyShapes' },
   'edit.text': { op: 'updateShape' },
   'edit.drop': { op: 'addShape' },
   'edit.name': { op: 'updateShape' },
@@ -247,6 +252,8 @@ const WAYS: AgentWayTable['ways'] = {
   'layer.colour.previous': { op: 'updateLayer' },
   'layer.delete': { op: 'removeLayer' },
   'layer.delete.inHand': { op: 'removeLayer' },
+  // A batch: addLayer, then copyShapes with "layer".
+  'layer.duplicate': { op: 'copyShapes' },
   'layer.merge': { op: 'mergeLayers' },
   'layer.mergeDown': { op: 'mergeLayers' },
   'layer.deleteTicked': { op: 'removeLayer' },
@@ -267,10 +274,6 @@ const OWED: AgentWayTable['owed'] = {
   // A family: the shapes of a pack that a person copied. No operation takes such a shape.
   'insert.concept.x-': 'packShape',
   'edit.redo': 'unplanned',
-  'edit.cut': 'copy',
-  'edit.copy': 'copy',
-  'edit.paste': 'copy',
-  'edit.duplicate': 'copy',
   'arrange.alignLeft': 'align',
   'arrange.alignRight': 'align',
   'arrange.alignTop': 'align',
@@ -283,7 +286,6 @@ const OWED: AgentWayTable['owed'] = {
   'arrange.tidyConnectors': 'tidy',
   'arrange.lanes.team': 'unplanned',
   'arrange.lanes.back': 'unplanned',
-  'layer.duplicate': 'copy',
 }
 
 const FAMILIES: AgentWayTable['families'] = ['insert.concept.', 'insert.concept.x-']

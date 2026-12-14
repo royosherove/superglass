@@ -1187,6 +1187,9 @@ describe('the factory tools of the chat\'s agent', () => {
   it('has words for every operation the server takes: a wrap and its reverse, a what-if made the drawing\'s own (T8.4), merged layers', () => {
     expect(describeOps([{ op: 'wrapShapes', shapes: ['Lint', 'Unit tests'], concept: 'ci-pipeline' }])).toEqual({ line: 'Wrapped shapes in a new shape', kind: 'change' })
     expect(describeOps([{ op: 'unwrapShape', shape: 'CI pipeline' }])).toEqual({ line: 'Unwrapped a shape', kind: 'change' })
+    // A copy is said once, as a copy, and not a second time as another change.
+    expect(describeOps([{ op: 'copyShapes', shapes: ['Lint', 'Unit tests'] }])).toEqual({ line: 'Copied shapes', kind: 'change' })
+    expect(describeOps([{ op: 'copyShapes', shapes: ['Lint'] }, { op: 'copyShapes', shapes: ['Lint'] }]).line).toBe('Copied shapes')
     expect(describeOps([{ op: 'unwrapShape', shape: 'CI pipeline' }, { op: 'unwrapShape', shape: 'Deploy' }, { op: 'layout' }]).line).toBe('Tidied the layout and unwrapped 2 shapes')
     // "Make the best one the drawing and guard it", the fifth sentence under the message box: the what-if is
     // written into the drawing ("Write the what-if into the drawing"), and the chat says that, not "made 1 other change".

@@ -8,7 +8,9 @@ import type { NewEdgeInput, NewNodeInput } from '../model/defaults'
 import { loopLogicOf } from '../model/loopLogic'
 import { canEnter, contentOf, countLinks, newSubDiagram, subDiagramNameFor, subDiagramsOf, trailOf } from '../model/diagrams'
 import { followDecisions } from '../model/decisionsFollow'
-import { changeExplanation, explainItems, keepExplanations, withoutUnshown } from '../model/explanation'
+import { layCopies } from '../model/copy'
+import type { Fragment } from '../model/copy'
+import { changeExplanation, explainItems, withoutUnshown } from '../model/explanation'
 import { adoptChanges, BUILT_IN_SCENARIOS, createScenario, DEFAULT_FACTORY_DOC, withoutRefs } from '../model/factory'
 import { markNotMeantToRun } from '../model/notMeantToRun'
 import { createHomeLoop, dropHomeLoops, homeLoopsOf, patchedHomeLoop, putHomeLoop, withoutLostHomeLoops } from '../model/homeLoop'
@@ -17,7 +19,7 @@ import { withoutLostInsides } from '../model/insideEnds'
 import { applyLayerMerge, layerIndex, planLayerMerge } from '../model/layers'
 import { dropEmptyLayers, layersLeftEmpty, thingsOnLayers } from '../model/layersLeft'
 import type { Movie } from '../model/movie'
-import { copyMarks, earliestOf, layPhases, layRemoval, phaseOfNew, planRemovePhase, planSetPhaseOf, planSetPhases, withoutStrayChanges } from '../model/phases'
+import { earliestOf, layPhases, layRemoval, phaseOfNew, planRemovePhase, planSetPhaseOf, planSetPhases, withoutStrayChanges } from '../model/phases'
 import type { MarksPlanned, MergeInto, PhaseInput, PhasesPlanned, RemovalPlanned } from '../model/phases'
 import { markStartView } from '../model/startView'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
@@ -67,13 +69,7 @@ import type {
 /** How many undo steps are kept. */
 export const HISTORY_LIMIT = 200
 
-/** A self-contained set of nodes and the edges between them (clipboard / duplicate / templates). */
-export interface Fragment {
-  nodes: NodeItem[]
-  edges: EdgeItem[]
-  /** The explanations that arrive with these items (a paste), by id: kept in the step that inserts the items that show them. */
-  explanations?: Record<ID, Explanation>
-}
+export type { Fragment }
 
 export type SettingsPatch = Partial<Omit<DocSettings, 'sim'>> & { sim?: Partial<SimSettings> }
 
@@ -898,42 +894,12 @@ export const useDoc = create<DocState>()((set, get) => ({
   removeHomeLoop: (id) => get().apply((d) => dropHomeLoops(d, [id])),
 
   insertFragment: (fragment, opts) => {
-    const nodeIds: ID[] = []
-    const edgeIds: ID[] = []
+    let created: { nodeIds: ID[]; edgeIds: ID[] } = { nodeIds: [], edgeIds: [] }
     const inHand = opts.keepsMarks ? null : get().phaseForNew
     get().apply((d) => {
-      // With the items that show them: an explanation that nothing shows does not outlive a step.
-      if (fragment.explanations) keepExplanations(d as ArchDocument, Object.values(fragment.explanations))
-      const map = new Map<ID, ID>()
-      for (const source of fragment.nodes) {
-        const copy: NodeItem = JSON.parse(JSON.stringify(source))
-        copyMarks(d, copy, inHand)
-        copy.id = newId('n')
-        if (opts.layerId) copy.layerId = opts.layerId
-        else if (!d.layers.some((l) => l.id === copy.layerId)) copy.layerId = opts.fallbackLayerId
-        copy.position.x += opts.offset?.x ?? 0
-        copy.position.z += opts.offset?.z ?? 0
-        map.set(source.id, copy.id)
-        d.nodes[copy.id] = copy
-        nodeIds.push(copy.id)
-      }
-      for (const source of fragment.edges) {
-        const a = map.get(source.source.nodeId)
-        const b = map.get(source.target.nodeId)
-        if (!a || !b) continue
-        const copy: EdgeItem = JSON.parse(JSON.stringify(source))
-        copyMarks(d, copy, inHand)
-        copy.id = newId('e')
-        copy.source.nodeId = a
-        copy.target.nodeId = b
-        if (copy.waypoints && opts.offset) {
-          copy.waypoints = copy.waypoints.map((p) => ({ x: p.x + opts.offset!.x, z: p.z + opts.offset!.z }))
-        }
-        d.edges[copy.id] = copy
-        edgeIds.push(copy.id)
-      }
+      created = layCopies(d as ArchDocument, d, fragment, { ...opts, inHand, id: newId })
     })
-    return { nodeIds, edgeIds }
+    return created
   },
 
   /* ------------------------------------------------------- saved views */

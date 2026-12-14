@@ -203,6 +203,8 @@ export function resultLine(result: OpResult): string {
       return said(result) ?? `wrapped ${plural(result.ids?.length ?? 0, 'shape')} in ${result.id ?? 'a new shape'}`
     case 'unwrapShape':
       return said(result) ?? `unwrapped ${plural(result.ids?.length ?? 0, 'shape')}`
+    case 'copyShapes':
+      return said(result) ?? `copied ${plural(result.ids?.length ?? 0, 'shape')}`
     default:
       return String((result as { op: string }).op)
   }

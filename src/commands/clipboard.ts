@@ -1,9 +1,9 @@
 import { artworkShapeFromFile } from '../art/importSvg'
 import { saidName } from '../drop/words'
+import { shiftOnto } from '../model/copy'
 import { KINDS } from '../model/defaults'
 import { keepExplanations } from '../model/explanation'
 import { isMark, marksRead } from '../model/formatMarks'
-import { rectCenter, snap } from '../model/geometry'
 import { isNodeEditable, layerElevation } from '../model/layers'
 import type { ArchDocument, ID, Vec2 } from '../model/types'
 import { openFromFile, openFromText } from '../persistence'
@@ -119,14 +119,7 @@ function pasteOffset(fragment: Fragment, layerId: ID, sourceText: string): Vec2 
   const bounds = fragmentBounds(fragment)
   if (bounds && pointerOnStage()) {
     const hit = stagePoint(layerElevation(doc, layerId))
-    if (hit) {
-      const centre = rectCenter(bounds)
-      const dx = hit.x - centre.x
-      const dz = hit.z - centre.z
-      // Snapping the shift (not the shapes) keeps them on the grid exactly as far as their originals were.
-      const { snapToGrid, gridSize } = doc.settings
-      return snapToGrid ? { x: snap(dx, gridSize), z: snap(dz, gridSize) } : { x: dx, z: dz }
-    }
+    if (hit) return shiftOnto(bounds, hit, doc.settings)
   }
   if (cascade.text !== sourceText) cascade = { text: sourceText, count: 0 }
   cascade.count += 1

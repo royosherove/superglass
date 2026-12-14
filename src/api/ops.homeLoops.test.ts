@@ -138,7 +138,7 @@ describe('an operation changes a loop', () => {
     const { doc, results } = applyOps(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', reverse: true }])
     expect(results[0].say).toBe('Updated the loop (h_east): now from "East" to "Home".')
     expect(homeLoopsOf(doc)[0]).toMatchObject({ home: 'n_east', end: 'n_home' })
-    const BESIDE = 'ops[0] (updateLoop): "reverse" cannot be said together with "home" or "end": it swaps the two.'
+    const BESIDE = 'ops[0] (updateLoop): "reverse" cannot be said together with "home", "end", "out" or "back": it swaps home with end and out with back.'
     expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', reverse: true, home: 'n_north' }])).toBe(BESIDE)
     expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', reverse: true, end: 'n_north' }])).toBe(BESIDE)
   })
@@ -158,7 +158,7 @@ describe('an operation changes a loop', () => {
   })
 
   it('updateLoop with nothing to change is refused and says what it takes; reverse: false swaps nothing', () => {
-    const NOTHING = 'ops[0] (updateLoop): nothing to change: give "home", "end", "color" or "reverse".'
+    const NOTHING = 'ops[0] (updateLoop): nothing to change: give "home", "end", "out", "back", "color" or "reverse".'
     expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east' }])).toBe(NOTHING)
     expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', reverse: false }])).toBe(NOTHING)
     expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', reverse: 'yes' }])).toBe('ops[0] (updateLoop): "reverse" must be true or false, not "yes".')

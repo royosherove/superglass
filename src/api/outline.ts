@@ -243,7 +243,7 @@ function describeContent(doc: ArchDocument, content: DiagramContent, indent: str
       for (const way of outside.get(node.id) ?? []) lines.push(`${indent}    ${way}`)
       for (const edge of outgoing.get(node.id) ?? []) lines.push(`${indent}    ${connectorLine(doc, content, edge, node)}`)
       // A loop stands under the shape it starts from alone, after that shape's connectors: nothing under its end.
-      for (const loop of loopsFrom.get(node.id) ?? []) lines.push(`${indent}    ${homeLoopLine(shapeName(content.nodes[loop.end]), loop.id)}`)
+      for (const loop of loopsFrom.get(node.id) ?? []) lines.push(`${indent}    ${homeLoopLine(loop, (shape) => shapeName(content.nodes[shape]))}`)
     }
   }
   if (content.views.length > 0) {

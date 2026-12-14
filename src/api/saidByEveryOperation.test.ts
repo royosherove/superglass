@@ -132,8 +132,8 @@ const EXAMPLES: Record<OpName, Sent[]> = {
   connect: [{ from: 'b', to: 'a', phase: 'Scale' }, { id: 'ba', from: 'b', to: 'a', label: 'back', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
   updateConnector: [{ connector: 'ab', until: 'Scale' }, { connector: 'ab', label: 'on', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
   removeConnector: [{ connector: 'ab' }],
-  addLoop: [{ id: 'hba', home: 'b', end: 'a', color: '#cc79a7' }],
-  updateLoop: [{ loop: 'hab', color: '#cc79a7' }, { loop: { home: 'a', end: 'b' }, reverse: true }],
+  addLoop: [{ id: 'hba', home: 'b', end: 'a', color: '#cc79a7' }, { id: 'hbga', home: 'b', end: 'a', out: ['g'], back: [] }],
+  updateLoop: [{ loop: 'hab', color: '#cc79a7' }, { loop: { home: 'a', end: 'b' }, reverse: true }, { loop: 'hab', out: [], back: ['g'] }],
   removeLoop: [{ loop: 'hab' }, { loop: { home: 'a', end: 'b' } }],
   setSettings: [{ showGrid: true, sim: {} }],
   rename: [{ name: 'Renamed' }, { name: 'Inside again', diagram: 'Inside C' }],
@@ -141,6 +141,7 @@ const EXAMPLES: Record<OpName, Sent[]> = {
   linkSubDiagram: [{ shape: 'b', to: 'Inside C' }, { shape: 'c', to: null }],
   wrapShapes: [{ shapes: ['a', 'b'], label: 'Both' }],
   unwrapShape: [{ shape: 'E and F' }],
+  copyShapes: [{ shapes: ['a', 'b'], layer: 'Top', position: { x: 400, z: 400 } }, { shapes: ['c'] }, { shapes: ['a', 'c'], into: 'Inside C' }, { shapes: ['deep'], diagram: 'Inside C', into: 'root' }],
   saveView: [{ name: 'Second' }, { name: 'Front door' }, { name: 'Front door', start: true }],
   removeView: [{ view: 'Front door' }],
   layout: [{ spacing: {} }],
@@ -443,7 +444,7 @@ const NAMES: readonly string[] = [
 ]
 
 /** How many fields the walk finds: a field that an operation looked at, a text that an example sends, or the names of a map inside an example. */
-const FIELDS = 799
+const FIELDS = 814
 
 /**
  * The sentences that the walk finds breaking the rule, each told by words of its own: where it is written, the

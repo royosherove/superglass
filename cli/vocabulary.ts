@@ -136,15 +136,15 @@ export const OPS: readonly OpDoc[] = [
   {
     op: 'addLoop',
     does: 'add a loop: a thing of its own that runs from one shape (its home) out to another (its end) and back; it is not a connector',
-    fields: ['home', 'end', 'color', 'id'],
-    signature: 'home!, end! (two different shapes, each by id or label), color (left out: the next colour that no loop at the home wears), id',
+    fields: ['home', 'end', 'out', 'back', 'color', 'id'],
+    signature: `home!, end! (two different shapes, each by id or label), out, back (lists of the shapes passed on the trip out and on the trip back, in order, each by id or label; ${LIMITS.loopMembers} at the most in all), color (left out: the next colour that no loop at the home wears), id`,
     example: { op: 'addLoop', home: 'Orders', end: 'Shipping' },
   },
   {
     op: 'updateLoop',
-    does: 'change a loop: its home, its end or its colour, or swap the two shapes',
-    fields: ['loop', 'home', 'end', 'color', 'reverse'],
-    signature: 'loop! (id or {home, end}), home, end (another shape), color, reverse: true (swaps home and end; not together with home or end)',
+    does: 'change a loop: its home, its end, the shapes that it passes or its colour, or swap the two shapes',
+    fields: ['loop', 'home', 'end', 'out', 'back', 'color', 'reverse'],
+    signature: 'loop! (id or {home, end}), home, end (another shape), out, back (a list replaces that list, an empty one empties it), color, reverse: true (swaps home with end and out with back; not together with any of the four)',
     example: { op: 'updateLoop', loop: { home: 'API gateway', end: 'Payments' }, color: '#ff8fb1' },
   },
   {
@@ -195,6 +195,13 @@ export const OPS: readonly OpDoc[] = [
     fields: ['shape'],
     signature: 'shape! (one with a diagram inside that no other shape opens)',
     example: { op: 'unwrapShape', shape: 'Payments' },
+  },
+  {
+    op: 'copyShapes',
+    does: 'copy shapes with the connectors between them: each copy holds what its original holds and opens the same diagram inside; the copies stand beside their originals, or at a position, on another layer or in another diagram of the document; the result lists the new shapes in the order they were named and the new connectors, and says what was copied',
+    fields: ['shapes', 'into', 'layer', 'position'],
+    signature: 'shapes! [..] (one or more, by id or label), into (the diagram the copies go to: a sub-diagram id or name, or root; default: the diagram the shapes are in), layer (every copy stands on this layer of the diagram they go to; default: each on the layer of its original, and in another diagram on the same storeys, counted from its ground layer), position {x, z} (where the middle of the copies lands; default: beside the originals, or at their own places on another layer or in another diagram)',
+    example: { op: 'copyShapes', shapes: ['Orders', 'Payments'] },
   },
   {
     op: 'saveView',

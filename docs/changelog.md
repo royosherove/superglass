@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- An agent can copy shapes. Ask the agent in the chat for three more like this, or for the same shapes on
+  another layer or in the diagram inside a shape: the copies come with the connectors between them, and one
+  Undo takes them back. For agents that use the MCP server or the command line it is the new operation
+  `copyShapes`.
+- An agent and `superglass apply` can now make a loop that passes more shapes than its two ends: `addLoop` and
+  `updateLoop` take `out` and `back`, the shapes on the trip out and on the trip back, and the outline lists
+  them. The diagram draws the loop through those shapes.
 - The agent in the chat now works by one set of instructions, the one written for the chat, and its tools are
   described for the chat too. Ask it for a small change: it makes the change and says so in one line.
 - In Basic, when you show only some colours of the data flow, shapes now flash only for the dots you can see,

@@ -28,6 +28,7 @@ import { planTurn, shapeOfTurn, turnedSays, whileLaidSays, whileLays, whileLeft,
 import type { LoopStep } from '../factory/build'
 import { adoptPatches, expand, expandPreset, FACTORY_PRESETS, inForce, offerOf, offersFor } from '../factory/simulate'
 import { nameNow } from '../factory/words/callWaits'
+import { copyOffsetAmong } from '../geometry/copyBeside'
 import { getRoutes } from '../geometry/routing'
 import { glyphIds, hasGlyph } from '../glyphs'
 import { keepFont, keepIconMode, present, readFont, readIconMode, sayFontWraps } from '../look/fields'
@@ -39,7 +40,7 @@ import { followDecisions } from '../model/decisionsFollow'
 import { contentOf, flattenToRoot, newSubDiagram, subDiagramNameFor } from '../model/diagrams'
 import { DIM_AUTO, DIM_LEVEL } from '../model/dimSetting'
 import { adoptChanges, BUILT_IN_SCENARIOS, connectDefaults, createWhatIf, DEFAULT_FACTORY_DOC, defaultLinkRole, edgeLookForRole, kindsOf, relookDefaults, resolveEdgeFactory, resolveNodeFactory, scenarioIdFromOutside, WORK_KINDS, withoutRefs } from '../model/factory'
-import { footprintBounds, pointInFootprint } from '../model/geometry'
+import { footprintBounds, footprintUnion, pointInFootprint } from '../model/geometry'
 import { PatternWork } from '../model/labelPattern'
 import { layerHeights } from '../model/layerRoom'
 import { LOOP_LOGIC_KINDS, loopLogicOf } from '../model/loopLogic'
@@ -48,10 +49,11 @@ import { applyLayerMerge, planLayerMerge } from '../model/layers'
 import { dropEmptyLayers, layersLeftEmpty, leftEmptySentence, thingsOnLayers, type Stack } from '../model/layersLeft'
 import { keepSheet } from '../model/layerSheet'
 import { applyWrap, planWrap, wrapShape } from '../model/wrap'
+import { layCopies, shiftOnto, storeysLacking } from '../model/copy'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
 import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
-import { countHomeLoops, createHomeLoop, dropHomeLoops, homeLoopsOf, patchedHomeLoop, putHomeLoop, whyNoHomeLoop, withoutLostHomeLoops } from '../model/homeLoop'
-import type { HomeLoopCounts } from '../model/homeLoop'
+import { countHomeLoops, createHomeLoop, dropHomeLoops, homeLoopsOf, patchedHomeLoop, putHomeLoop, whyNoHomeLoop, whyNoMember, withMember, withoutLostHomeLoops, withoutMember } from '../model/homeLoop'
+import type { HomeLoopCounts, HomeLoopTrip } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { reversedInPlace } from '../model/reverse'
 import { markStartView, startViewOf } from '../model/startView'
@@ -117,8 +119,8 @@ import { removeDecisionNamed, setDecision as setDecisionBy } from './decisions'
 import type { DecisionDoor } from './decisions'
 import { explanationField, heldByHandAlone } from './explanationField'
 import { didYouMean, distance, Fields, insideCurlyMarks, isRecord, isUsableId, LONGEST_SHOWN, OpError, show, showLines, showWhole } from './fields'
-import { homeLoopAdded, homeLoopListed, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, noHomeLoopBetween, noHomeLoopCalled, noHomeLoopRef, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END } from './homeLoopSaid'
-import type { LoopShapesSaid } from './homeLoopSaid'
+import { homeLoopAdded, homeLoopListed, homeLoopPassRefused, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, noHomeLoopBetween, noHomeLoopCalled, noHomeLoopRef, noPassedList, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END, stillPassed, tooManyPassed } from './homeLoopSaid'
+import type { LoopShapesSaid, NoPassed, ShapeSaid } from './homeLoopSaid'
 import { behindSays, readBy, sayAsRead } from './connectorRead'
 import type { ConnectorNoted } from './connectorRead'
 import { oneLine, quoted, saidApart, sayShape } from './labelSaid'
@@ -493,6 +495,10 @@ export interface AddHomeLoopOp extends Targeted {
   op: 'addLoop'
   home: ShapeRef
   end: ShapeRef
+  /** The shapes that the loop passes on the trip out, in order from its home to its end. */
+  out?: ShapeRef[]
+  /** The shapes that it passes on the trip back, in order from its end to its home. */
+  back?: ShapeRef[]
   /** Left out: the next colour that no loop at the home wears. */
   color?: ColorInput
   id?: string
@@ -503,8 +509,12 @@ export interface UpdateHomeLoopOp extends Targeted {
   loop: HomeLoopRef
   home?: ShapeRef
   end?: ShapeRef
+  /** The shapes that the loop passes on the trip out, in place of those it passed there. An empty list: none. */
+  out?: ShapeRef[]
+  /** The shapes that it passes on the trip back, in place of those it passed there. An empty list: none. */
+  back?: ShapeRef[]
   color?: ColorInput
-  /** Swaps home and end. Not together with `home` or `end`. */
+  /** Swaps home with end and `out` with `back`. Not together with any of the four. */
   reverse?: true
 }
 
@@ -606,6 +616,27 @@ export interface UnwrapShapeOp extends Targeted {
   op: 'unwrapShape'
   /** A shape with a diagram inside that no other shape opens. */
   shape: ShapeRef
+}
+
+/**
+ * Copies shapes of a diagram with the connectors between them, as the app's Duplicate does (model/copy.ts): each
+ * copy holds what its original holds, opens the same diagram inside, and is never locked. The copies stand
+ * beside their originals, or at `position`, or on `layer` or in the diagram `into` at the places of their
+ * originals.
+ */
+export interface CopyShapesOp extends Targeted {
+  op: 'copyShapes'
+  /** One or more shapes of the diagram, by id or label. A shape named twice is copied once. */
+  shapes: ShapeRef[]
+  /** The diagram the copies go to: a sub-diagram (its id or name), or "root". Default: the diagram the shapes are in. */
+  into?: string
+  /**
+   * The one layer of that diagram every copy stands on. Default: each copy on the layer of its original; in
+   * another diagram the copies keep their storeys, the lowest on its ground layer.
+   */
+  layer?: LayerRef
+  /** Where the middle of the copies together lands. Default: beside the originals. */
+  position?: Vec2
 }
 
 /** Saves a camera position: a ready-made `look` at the whole diagram, or an explicit pose. */
@@ -973,6 +1004,7 @@ export type Op =
   | LinkSubDiagramOp
   | WrapShapesOp
   | UnwrapShapeOp
+  | CopyShapesOp
   | SaveViewOp
   | RemoveViewOp
   | LayoutOp
@@ -1018,6 +1050,8 @@ export interface OpResult {
   findings?: number
   /** layout: connectors that were given sides to keep them clear of shapes and of each other. */
   rerouted?: ID[]
+  /** copyShapes: the new connectors, between the new shapes (`ids`: those, in the order their originals were named). */
+  connectors?: ID[]
   /** updateWhere: how many shapes or connectors the rule matched (they are listed in `ids`). */
   matched?: number
   /** mergeLayers: the layers that went (`id` is the one that stays, `ids` the shapes that moved to it). */
@@ -1042,7 +1076,8 @@ export interface OpResult {
    * change, and the ids of all its steps in order (src/api/steps.ts). addShape and updateShape: only for a shape of
    * "parts": what was built, how large it stands and how to look at it (src/api/sentParts.ts); addShape also where a
    * concept alone drew a zone: that it did, and the field that draws a plain shape (src/api/zoneConcepts.ts). addLoop, updateLoop
-   * and removeLoop: always, the loop by its two shapes (src/api/homeLoopSaid.ts). setPhase and removePhase: always,
+   * and removeLoop: always, the loop by its two shapes (src/api/homeLoopSaid.ts). copyShapes: always, how many shapes
+   * and connectors were copied, where to, and the first of their new ids. setPhase and removePhase: always,
    * the phase by its id and its name, and what came of the things that named a removed one (src/api/phases.ts).
    */
   say?: string
@@ -1090,6 +1125,7 @@ export const OP_NAMES: readonly OpName[] = [
   'linkSubDiagram',
   'wrapShapes',
   'unwrapShape',
+  'copyShapes',
   'saveView',
   'removeView',
   'layout',
@@ -2151,6 +2187,14 @@ function uniqueLayerName(c: Context, scope: Scope, name: string, except?: Layer)
   if (clash) c.fail(`a layer named ${show(clash.name)} already exists (${clash.id}). Layer names are unique, so that ops can refer to a layer by name.`)
 }
 
+/** The name of a layer that is added with none of its own: "Layer" and the first number that no layer of the stack has. */
+function nextLayerName(layers: readonly Layer[]): string {
+  for (let n = layers.length + 1; ; n++) {
+    const name = `Layer ${n}`
+    if (!layers.some((l) => normal(l.name) === normal(name))) return name
+  }
+}
+
 const addLayer: Handler = (c, f, scope) => {
   const layers = scope.content.layers
   const written = f.text('name', { max: NAME_MAX, empty: false, kept: 'name' })
@@ -2160,15 +2204,8 @@ const addLayer: Handler = (c, f, scope) => {
   const visible = f.boolean('visible')
   const locked = f.boolean('locked')
   if (layers.length >= MAX_LAYERS) c.fail(`a diagram holds ${MAX_LAYERS} layers at most.`)
-  let name = written?.replace(/\s+/g, ' ').trim()
-  if (name === undefined) {
-    for (let n = layers.length + 1; ; n++) {
-      name = `Layer ${n}`
-      if (!layers.some((l) => normal(l.name) === normal(name as string))) break
-    }
-  } else {
-    uniqueLayerName(c, scope, name)
-  }
+  const name = written?.replace(/\s+/g, ' ').trim() ?? nextLayerName(layers)
+  if (written !== undefined) uniqueLayerName(c, scope, name)
   const anchor = relativeTo === undefined ? (where === 'above' ? layers.length - 1 : 0) : layers.indexOf(resolveLayer(c, scope, relativeTo, 'relativeTo'))
   const id = idFor(c, f, 'l')
   f.finish()
@@ -3242,6 +3279,9 @@ function loopShapes(home: NodeItem, end: NodeItem): LoopShapesSaid {
   return { home: nameShape(home), end: nameShape(end), selfConnects: home.kind !== 'zone' }
 }
 
+/** How an answer names a shape of a loop of this diagram: as `sayShape` says it. */
+const saidIn = (scope: Scope): ShapeSaid => (shape) => sayShape(scope.content.nodes[shape])
+
 /** The loop that an operation names in `field`: by its id, or by its two shapes as { "home": …, "end": … }. */
 function resolveHomeLoop(c: Context, scope: Scope, reference: unknown, field: string): HomeLoop {
   const loops = homeLoopsOf(scope.content)
@@ -3259,36 +3299,89 @@ function resolveHomeLoop(c: Context, scope: Scope, reference: unknown, field: st
   return loops.find((loop) => loop.id === reference) ?? c.fail(noHomeLoopCalled(show(reference), scope.where, there))
 }
 
+const TRIPS: readonly HomeLoopTrip[] = ['out', 'back']
+
+/** What an operation sent as `out` or `back`: a list as it was written, or undefined where it sent none. Its form alone is read: nothing is looked up. */
+function tripSent(c: Context, f: Fields, trip: HomeLoopTrip): unknown[] | undefined {
+  const sent = f.peek(trip)
+  return sent === undefined || Array.isArray(sent) ? sent : c.fail(noPassedList(trip, show(sent)))
+}
+
+/**
+ * The loop `bare`, which passes no shape between its two ends, with the shapes of the two lists on its two trips,
+ * each list in its order. Too many are refused by their count, before one of them is looked up. Then each entry
+ * is read as every operation reads a shape, with its place as its name ("out[1]"), and the model says whether
+ * the loop as it stands so far may pass it (`whyNoMember`) and puts it in (`withMember`). One thing is judged
+ * here: a shape that the lists name at two places, which the model would move to the second.
+ */
+function homeLoopThrough(c: Context, scope: Scope, bare: HomeLoop, lists: Record<HomeLoopTrip, readonly unknown[]>): HomeLoop {
+  const named = { out: lists.out.length, back: lists.back.length }
+  if (named.out + named.back > LIMITS.loopMembers) c.fail(tooManyPassed(named))
+  const places = new Map<ID, string>()
+  let loop = bare
+  for (const trip of TRIPS) {
+    let before = trip === 'out' ? bare.home : bare.end
+    lists[trip].forEach((reference, at) => {
+      const place = `${trip}[${at}]`
+      const shape = resolveShape(c, scope, reference, place)
+      const first = places.get(shape.id)
+      const no: NoPassed | null = first === undefined ? whyNoMember(scope.content, loop, shape.id) : { why: 'twice', first }
+      if (no) c.fail(homeLoopPassRefused(no, { place, shape: nameShape(shape), home: nameShape(scope.content.nodes[bare.home]), named }))
+      places.set(shape.id, place)
+      loop = withMember(loop, shape.id, before)
+      before = shape.id
+    })
+  }
+  return loop
+}
+
 const addLoop: Handler = (c, f, scope) => {
-  const home = resolveShape(c, scope, f.peek('home'), 'home')
-  const end = resolveShape(c, scope, f.peek('end'), 'end')
+  const homeSent = f.peek('home')
+  const endSent = f.peek('end')
+  const lists = { out: tripSent(c, f, 'out') ?? [], back: tripSent(c, f, 'back') ?? [] }
+  const home = resolveShape(c, scope, homeSent, 'home')
+  const end = resolveShape(c, scope, endSent, 'end')
   const color = f.color('color', { names: LINE_COLORS })
   const id = idFor(c, f, 'h')
   f.finish()
   // The model decides, and answers no loop without a reason: it is asked why only then.
-  const loop = createHomeLoop(scope.content, { id, home: home.id, end: end.id, color }, c.doc, c.loopCounts)
-  if (!loop) return c.fail(homeLoopRefused(whyNoHomeLoop(scope.content, home.id, end.id, undefined, c.doc, c.loopCounts), loopShapes(home, end)))
+  const bare = createHomeLoop(scope.content, { id, home: home.id, end: end.id, color }, c.doc, c.loopCounts)
+  if (!bare) return c.fail(homeLoopRefused(whyNoHomeLoop(scope.content, home.id, end.id, undefined, c.doc, c.loopCounts), loopShapes(home, end)))
+  const loop = homeLoopThrough(c, scope, bare, lists)
   putHomeLoop(scope.content, loop, c.loopCounts)
-  return { op: 'addLoop', id, say: homeLoopAdded(id, sayShape(home), sayShape(end)) }
+  return { op: 'addLoop', id, say: homeLoopAdded(loop, saidIn(scope)) }
 }
 
 const updateLoop: Handler = (c, f, scope) => {
-  const was = resolveHomeLoop(c, scope, f.peek('loop'), 'loop')
+  const named = f.peek('loop')
   const newHome = f.peek('home')
   const newEnd = f.peek('end')
+  const sent = { out: tripSent(c, f, 'out'), back: tripSent(c, f, 'back') }
+  const was = resolveHomeLoop(c, scope, named, 'loop')
   const reverse = f.boolean('reverse') === true
   const color = f.color('color', { names: LINE_COLORS })
   f.finish()
-  const moves = newHome !== undefined || newEnd !== undefined
+  const moves = newHome !== undefined || newEnd !== undefined || sent.out !== undefined || sent.back !== undefined
   if (reverse && moves) c.fail(REVERSE_BESIDE_AN_END)
   if (!reverse && !moves && color === undefined) c.fail(NOTHING_TO_CHANGE)
   const { nodes } = scope.content
   const home = reverse ? nodes[was.end] : newHome === undefined ? nodes[was.home] : resolveShape(c, scope, newHome, 'home')
   const end = reverse ? nodes[was.home] : newEnd === undefined ? nodes[was.end] : resolveShape(c, scope, newEnd, 'end')
-  const loop = patchedHomeLoop(scope.content, was.id, { home: home.id, end: end.id, ...(color === undefined ? {} : { color }) })
-  if (!loop) return c.fail(homeLoopRefused(whyNoHomeLoop(scope.content, home.id, end.id, was.id), loopShapes(home, end)))
+  for (const trip of TRIPS) {
+    if (sent[trip] !== undefined) continue
+    if (was[trip]?.includes(home.id)) c.fail(stillPassed('home', nameShape(home), trip))
+    if (was[trip]?.includes(end.id)) c.fail(stillPassed('end', nameShape(end), trip))
+  }
+  const moved = patchedHomeLoop(scope.content, was.id, { home: home.id, end: end.id, ...(color === undefined ? {} : { color }) })
+  if (!moved) return c.fail(homeLoopRefused(whyNoHomeLoop(scope.content, home.id, end.id, was.id), loopShapes(home, end)))
+  // The model leaves out in silence what cannot stay beside a new home or end. Here every shape is laid again and
+  // judged, so that it is refused by name. A loop that is turned round keeps its ring: its lists change places, as the model has it.
+  const turned = home.id === was.end && end.id === was.home
+  const kept = { out: (turned ? was.back : was.out) ?? [], back: (turned ? was.out : was.back) ?? [] }
+  const bare = [...(moved.out ?? []), ...(moved.back ?? [])].reduce((loop, shape) => withoutMember(loop, shape), moved)
+  const loop = homeLoopThrough(c, scope, bare, { out: sent.out ?? kept.out, back: sent.back ?? kept.back })
   putHomeLoop(scope.content, loop)
-  return { op: 'updateLoop', id: loop.id, say: homeLoopUpdated(loop.id, reverse || moves ? { home: sayShape(home), end: sayShape(end) } : undefined, color) }
+  return { op: 'updateLoop', id: loop.id, say: homeLoopUpdated(loop, reverse || moves ? saidIn(scope) : undefined, color) }
 }
 
 const removeLoop: Handler = (c, f, scope) => {
@@ -3401,12 +3494,15 @@ const createSubDiagram: Handler = (c, f, scope) => {
   return { op: 'createSubDiagram', id: sub.id, created: true }
 }
 
+/** What is said where shapes of a diagram open that same diagram. */
+const pointAtTheirOwn = (sub: SubDiagram): string => `shapes inside ${show(sub.name)} (${sub.id}) now point at that same diagram; a diagram cannot be opened inside itself, so the link does nothing there.`
+
 const linkSubDiagram: Handler = (c, f, scope) => {
   const nodes = shapesOf(c, f, scope)
   if (!f.wrote('to')) c.fail('"to" is required: the id or name of a sub-diagram, or null to unlink.')
   const target = f.isNull('to') ? null : findSubDiagram(c, f.requiredText('to', 'the id or name of a sub-diagram, or null to unlink'), 'to')
   f.finish()
-  if (target && target.id === scope.diagramId) c.warn(`shapes inside ${show(target.name)} (${target.id}) now point at that same diagram; a diagram cannot be opened inside itself, so the link does nothing there.`)
+  if (target && target.id === scope.diagramId) c.warn(pointAtTheirOwn(target))
   for (const node of nodes) {
     if (target) node.explodesTo = target.id
     else delete node.explodesTo
@@ -3588,6 +3684,170 @@ const unwrapShape: Handler = (c, f, scope) => {
   const stories = cannot ? [...stepsThatCannot(c.doc)].filter(([id, steps]) => steps > (cannot.get(id) ?? 0)).length : 0
   if (stories > 0) lines.push(`${stories} ${stories === 1 ? 'story has' : 'stories have'} steps that cannot happen now.`)
   return { op: 'unwrapShape', ids: came, say: lines.join(' ') }
+}
+
+const COPY_EXAMPLE = '{ "op": "copyShapes", "shapes": ["Lint", "Unit tests"] }'
+
+/** How many shapes and connectors the whole document holds, the diagrams inside its shapes with it: what its file counts. */
+function heldInAll(doc: ArchDocument): { shapes: number; connectors: number } {
+  const held = { shapes: 0, connectors: 0 }
+  for (const { content } of allScopes(doc)) {
+    held.shapes += Object.keys(content.nodes).length
+    held.connectors += Object.keys(content.edges).length
+  }
+  return held
+}
+
+/**
+ * Refuses where a layer that would take copies is hidden or locked, as a person's Paste is refused on such a
+ * layer: the sentence names the layer and the operation that shows or unlocks it.
+ */
+function takesCopies(c: Context, layer: Layer): void {
+  const stand = `the copies would stand on layer ${nameLayer(layer)}`
+  const way = (field: string, to: boolean): string => `{ "op": "updateLayer", "layer": ${JSON.stringify(layer.id)}, "${field}": ${to} }, or name another layer with "layer"`
+  if (!layer.visible) c.fail(`${stand}, which is hidden: nobody would see them there. Show it first with ${way('visible', true)}.`)
+  if (layer.locked) c.fail(`${stand}, which is locked: nobody could move them there. Unlock it first with ${way('locked', false)}.`)
+}
+
+const groundOf = (content: DiagramContent): Layer => content.layers.find((layer) => layer.id === content.groundLayerId) ?? content.layers[0]
+
+/**
+ * The layers of another diagram that copies stand on where none is named, as a person's Paste keeps the storeys
+ * of what was copied (`storeysLacking` of the model has the rule for both): the lowest layer the originals
+ * stand on lands on the ground layer of that diagram, each other one as many layers above it, and a layer that
+ * the diagram lacks there is added on top, named and coloured as the layer of the originals.
+ *
+ * @param stood the layers of `from` that the originals stand on
+ * @returns the layer of `to` for each of them, and the layers that were added
+ */
+function storeysIn(c: Context, from: Scope, to: Scope, stood: ReadonlySet<ID>): { layerOf: Map<ID, Layer>; added: Layer[] } {
+  const sources = from.content.layers
+  const storeyOf = new Map([...stood].map((id) => [id, Math.max(0, sources.findIndex((layer) => layer.id === id))]))
+  const lowest = Math.min(...storeyOf.values())
+  const highest = Math.max(...storeyOf.values()) - lowest
+  const layers = to.content.layers
+  const ground = layers.indexOf(groundOf(to.content))
+  const lacking = storeysLacking(ground, layers.length - 1, 0, highest).above
+  if (layers.length + lacking.length > MAX_LAYERS) {
+    c.fail(`that would make ${layers.length + lacking.length} layers in ${to.where}, and a diagram keeps ${MAX_LAYERS} at the most: the copies keep the storeys of their originals. Name one layer for all of them with "layer".`)
+  }
+  const added = lacking.map((offset) => {
+    // As the layer the originals came from, where one of them stood that many storeys up.
+    const source = stood.has(sources[lowest + offset]?.id) ? sources[lowest + offset] : undefined
+    const layer = createLayer(source ? freeLayerName(layers, source.name) : nextLayerName(layers), layers.length, c.ids.make('l'))
+    if (source) layer.color = source.color
+    layers.push(layer)
+    return layer
+  })
+  return { layerOf: new Map([...storeyOf].map(([id, storey]) => [id, layers[ground + storey - lowest]])), added }
+}
+
+/** A name for a new layer of a stack: the one wanted, or with the first number after it that no layer has. Layer names are unique. */
+function freeLayerName(layers: readonly Layer[], wanted: string): string {
+  const taken = (name: string): boolean => layers.some((layer) => normal(layer.name) === normal(name))
+  if (!taken(wanted)) return wanted
+  for (let n = 2; ; n++) if (!taken(`${wanted} ${n}`)) return `${wanted} ${n}`
+}
+
+/**
+ * Warns where a copy stands in the diagram that it opens, or in one that this diagram holds further in: the
+ * copy is made, as a person's paste makes it, and it opens nothing from there.
+ */
+function warnOfOwnDiagrams(c: Context, target: Scope, copies: readonly Pick<NodeItem, 'explodesTo'>[]): void {
+  const opened = new Set(copies.flatMap((copy) => copy.explodesTo ?? []))
+  if (opened.size === 0 || target.diagramId === null) return
+  // Every diagram that holds the target, however far in: found from the target outwards.
+  const holders = new Set<ID>([target.diagramId])
+  for (let grew = true; grew; ) {
+    grew = false
+    for (const sub of Object.values(c.doc.diagrams ?? {})) {
+      if (holders.has(sub.id) || !Object.values(sub.nodes).some((node) => node.explodesTo !== undefined && holders.has(node.explodesTo))) continue
+      holders.add(sub.id)
+      grew = true
+    }
+  }
+  for (const id of opened) {
+    const sub = c.doc.diagrams?.[id]
+    if (!sub || !holders.has(id)) continue
+    c.warn(id === target.diagramId ? pointAtTheirOwn(sub) : `a copy in ${target.where} points at ${show(sub.name)} (${sub.id}), a diagram that holds this one; a diagram cannot be opened inside itself, so the link does nothing there.`)
+  }
+}
+
+/**
+ * Copies shapes as the app's Duplicate and Paste do: `layCopies` of the model is the one rule of a copy, the
+ * store's `insertFragment` and this operation its two callers, and where no place is given the copies stand
+ * where Duplicate lays them (`copyOffsetAmong` of src/geometry/copyBeside.ts), seeing every shape of a shown
+ * layer in their way. `ids` are the new shapes in the order their originals were named, `connectors` the new
+ * connectors.
+ */
+const copyShapes: Handler = (c, f, scope) => {
+  const written = f.peek('shapes')
+  if (!Array.isArray(written) || written.length === 0) return c.fail(`"shapes" is required: the shapes to copy, one or more of them by id or label, like ${COPY_EXAMPLE}.`)
+  const named = new Set<NodeItem>()
+  written.forEach((reference, i) => named.add(resolveShape(c, scope, reference, `shapes[${i}]`)))
+  const intoReference = f.text('into')
+  const target = intoReference === undefined ? scope : intoReference === 'root' ? rootScope(c.doc) : subScope(findSubDiagram(c, intoReference, 'into'))
+  const elsewhere = target.diagramId !== scope.diagramId
+  const layerReference = f.peek('layer')
+  const onto = layerReference === undefined ? undefined : resolveLayer(c, target, layerReference, 'layer')
+  const placing = f.peek('position')
+  const position = placing === undefined ? undefined : readPoint(c, placing, 'position')
+  f.finish()
+  // In the order of the drawing, so that the copies stack as their originals do.
+  const originals = Object.values(scope.content.nodes).filter((node) => named.has(node))
+  const among = new Set(originals.map((node) => node.id))
+  const between = Object.values(scope.content.edges).filter((edge) => among.has(edge.source.nodeId) && among.has(edge.target.nodeId))
+  const held = heldInAll(c.doc)
+  const kept = (count: number, things: string, most: number): void => {
+    if (count > most) c.fail(`that would make ${count} ${things} in the document, and a document keeps ${most} at the most.`)
+  }
+  kept(held.shapes + originals.length, 'shapes', LIMITS.nodes)
+  kept(held.connectors + between.length, 'connectors', LIMITS.edges)
+  const stood = new Set(originals.map((node) => node.layerId))
+  // Into another diagram the copies keep their storeys, as a person's paste keeps them.
+  const storeys = elsewhere && !onto ? storeysIn(c, scope, target, stood) : undefined
+  const taking = onto ? [onto] : storeys ? [...new Set(storeys.layerOf.values())] : scope.content.layers.filter((one) => stood.has(one.id))
+  for (const layer of taking) takesCopies(c, layer)
+
+  // A copy that would lie on its original stands beside it; on another layer or in another diagram it keeps the place of its original.
+  const beside = !elsewhere && position === undefined && (onto === undefined || stood.has(onto.id))
+  const bounds = footprintUnion(originals)
+  let offset: Vec2 = { x: 0, z: 0 }
+  if (position && bounds) offset = shiftOnto(bounds, position, c.doc.settings)
+  else if (beside) {
+    const shown = new Set(scope.content.layers.filter((layer) => layer.visible).map((layer) => layer.id))
+    const inSight = Object.values(scope.content.nodes).filter((node) => !among.has(node.id) && shown.has(node.layerId))
+    // Of the diagram as it stands: the model remembers the zones of a diagram by its list of shapes, which a batch changes in place.
+    offset = copyOffsetAmong(asItStands(scope.content), originals, inSight, c.doc.settings.gridSize)
+  }
+  const lands = [...originals.map((node) => node.position), ...between.flatMap((edge) => edge.waypoints ?? [])].map((at) => ({ x: at.x + offset.x, z: at.z + offset.z }))
+  const outside = lands.find((at) => Math.abs(at.x) > WORLD || Math.abs(at.z) > WORLD)
+  if (outside) c.fail(`a copy would land at x ${outside.x}, z ${outside.z}, which is outside what a position may be (${-WORLD} to ${WORLD}). Give a "position" nearer the middle.`)
+
+  const shapes = originals.map((node) => {
+    const { locked: _locked, ...copy } = node
+    // A copy opens the diagram its original opens; a name of a diagram that the document has not is not copied.
+    if (copy.explodesTo && !c.doc.diagrams?.[copy.explodesTo]) delete copy.explodesTo
+    return storeys ? { ...copy, layerId: storeys.layerOf.get(node.layerId)?.id ?? copy.layerId } : copy
+  })
+  if (elsewhere) warnOfOwnDiagrams(c, target, shapes)
+  // An agent has no phase in hand: each copy keeps what its original says of phases.
+  const made = layCopies(c.doc, target.content, { nodes: shapes, edges: between }, { offset, layerId: onto?.id, fallbackLayerId: groundOf(target.content).id, inHand: null, id: (prefix) => c.ids.make(prefix) })
+  const copyOf = new Map(originals.map((node, at) => [node, made.nodeIds[at]]))
+  const ids = [...named].flatMap((node) => copyOf.get(node) ?? [])
+
+  const some = (count: number, one: string): string => `${count} ${one}${count === 1 ? '' : 's'}`
+  const theirs = ids.length === 1 ? 'its original' : 'their originals'
+  const place = onto ? `layer ${nameLayer(onto)}${elsewhere ? ` of ${target.where}` : ''}` : target.where
+  const where = position ? `to x ${position.x}, z ${position.z} ${onto ? 'on' : 'in'} ${place}` : beside ? `beside ${theirs} in ${scope.where}` : `${onto ? 'onto' : 'into'} ${place}, at the ${ids.length === 1 ? 'place' : 'places'} of ${theirs}`
+  // The new ids are said too: a caller that reads the sentence alone goes on with them.
+  const are = (count: number, one: string): string => `the new ${one}${count === 1 ? ' is' : 's are'}`
+  const news = `${are(ids.length, 'shape')} ${listed(ids)}${made.edgeIds.length > 0 ? ` and ${are(made.edgeIds.length, 'connector')} ${listed(made.edgeIds)}` : ''}`
+  const lines = [`Copied ${some(ids.length, 'shape')}${made.edgeIds.length > 0 ? ` and ${some(made.edgeIds.length, 'connector')}` : ''} ${where}: ${news}.`]
+  if (storeys && storeys.added.length > 0) lines.push(`Added the ${storeys.added.length === 1 ? 'layer' : 'layers'} ${listed(storeys.added.map(nameLayer))} to keep the copies on the storeys of their originals.`)
+  const opening = shapes.filter((node) => node.explodesTo).length
+  if (opening > 0) lines.push(opening === 1 ? '1 copy opens the same diagram as its original.' : `${opening} copies open the same diagrams as their originals.`)
+  return { op: 'copyShapes', ids, connectors: made.edgeIds, say: lines.join(' ') }
 }
 
 /** A camera that takes in the whole diagram from one of the standard directions. */
@@ -4963,6 +5223,7 @@ const HANDLERS: Record<OpName, Handler> = {
   linkSubDiagram,
   wrapShapes,
   unwrapShape,
+  copyShapes,
   saveView,
   removeView,
   layout,
@@ -5111,6 +5372,30 @@ function leftTooManyLoops(before: ArchDocument, left: ArchDocument): boolean {
   return over.some(([id, held]) => held > (stood.get(id) ?? 0)) || (inAll(now) > aDocumentKeeps && inAll(now) > inAll(stood))
 }
 
+/**
+ * The answers of a batch as its end leaves the drawing: no answer of copyShapes names a copy that a later
+ * operation of the batch took away again (a removeShape, or the diagram it stood in going with its last link).
+ * Its lists keep what stands, and its sentence says so.
+ */
+function copiesThatStand(doc: ArchDocument, results: OpResult[]): OpResult[] {
+  if (!results.some((result) => result.op === 'copyShapes')) return results
+  const stands = new Set<ID>()
+  for (const { content } of allScopes(doc)) for (const id of [...Object.keys(content.nodes), ...Object.keys(content.edges)]) stands.add(id)
+  return results.map((result) => {
+    if (result.op !== 'copyShapes') return result
+    const made = [...(result.ids ?? []), ...(result.connectors ?? [])]
+    const left = made.filter((id) => stands.has(id))
+    if (left.length === made.length) return result
+    const still = left.length === 0 ? 'none stands' : `${listed(left)} ${left.length === 1 ? 'stands' : 'stand'}`
+    return {
+      ...result,
+      ids: (result.ids ?? []).filter((id) => stands.has(id)),
+      connectors: (result.connectors ?? []).filter((id) => stands.has(id)),
+      say: `A later operation of this batch took ${left.length === 0 ? 'the copies made here' : 'some of the copies made here'} away again: ${still} at its end.`,
+    }
+  })
+}
+
 /** The name of an operation as it was sent, or '' where it has none. */
 const opName = (raw: unknown): string => (isRecord(raw) && typeof raw.op === 'string' ? raw.op : '')
 
@@ -5193,7 +5478,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   // Nor does a file keep more loops than so many: a batch may not leave more than stood before it.
   if (leftTooManyLoops(start, left)) throw new OpError(0, 'batch', NO_MORE_LOOPS_FIT)
   // And a decision keeps the name that each thing it is about has now, as it does after every edit on the page.
-  return { doc: followDecisions(start, left), results, warnings }
+  return { doc: followDecisions(start, left), results: copiesThatStand(left, results), warnings }
 }
 
 /**

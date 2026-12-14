@@ -248,6 +248,20 @@ describe('drawing a diagram', () => {
     expect((await call('apply_ops', { id, ops: [{ op: 'removeLoop', loop: { home: 'Orders DB', end: 'Orders' } }] })).text).toContain('1. Removed the loop from "Orders DB" to "Orders" (h1)')
   })
 
+  it('apply_ops makes a loop of five shapes and get_diagram reads its line back; a list that cannot stand is an error that changes nothing', async () => {
+    const id = 'checkout-flow'
+    const more = ['Lint', 'Build', 'Review'].map((label) => ({ op: 'addShape', label, id: `n_${label.toLowerCase()}`, layer: 'Services' }))
+    const applied = await call('apply_ops', { id, ops: [...more, { op: 'addLoop', home: 'Orders', end: 'API gateway', out: ['Lint', 'Build'], back: ['Review'] }] })
+    expect(applied.text).toContain('4. Added a loop from "Orders" by "Lint", "Build" to "API gateway" and back by "Review" (h1)')
+    const outline = (await call('get_diagram', { id })).text
+    expect(outline).toContain('\n    loop by n_lint "Lint", n_build "Build" to n2 "API gateway" and back by n_review "Review" (h1)\n')
+    const refused = await call('apply_ops', { id, ops: [{ op: 'updateLoop', loop: 'h1', color: 'red' }, { op: 'updateLoop', loop: 'h1', back: ['Web shop'] }] })
+    expect(refused.isError).toBe(true)
+    expect(refused.text).toContain('ops[1] (updateLoop): "back[0]" is "Web shop" (n1), on another layer than "Orders" (n3), where this loop begins: a loop passes shapes of that layer alone.')
+    expect((await call('get_diagram', { id })).text).toBe(outline)
+    expect((await call('apply_ops', { id, ops: [{ op: 'removeLoop', loop: 'h1' }, { op: 'removeShape', shapes: more.map((shape) => shape.id) }] })).isError).toBeFalsy()
+  })
+
   it('answers a mistake with what is wrong and what would be right, and changes nothing', async () => {
     const before = (await call('get_diagram', { id: 'checkout-flow' })).text
     const typo = await call('apply_ops', { id: 'checkout-flow', ops: [{ op: 'layout' }, { op: 'connect', from: 'Orders', to: 'Orders DBB' }] })

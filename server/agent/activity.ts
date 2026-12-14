@@ -258,10 +258,11 @@ export function describeOps(ops: unknown): Activity {
   if (count('wrapShapes') > 0) other.push(count('wrapShapes') === 1 ? 'wrapped shapes in a new shape' : `wrapped shapes in ${count('wrapShapes')} new shapes`)
   // The reverse ("Unwrap this shape"): what was inside a shape stands on its diagram again, and the shape is gone.
   if (count('unwrapShape') > 0) other.push(count('unwrapShape') === 1 ? 'unwrapped a shape' : `unwrapped ${count('unwrapShape')} shapes`)
+  if (count('copyShapes') > 0) other.push('copied shapes')
 
   const known = [
     ...['addLayer', 'addShape', 'connect', 'createSubDiagram', 'linkSubDiagram', 'saveView', 'updateShape', 'moveToLayer', 'updateWhere', 'updateConnector', 'updateLayer', 'setSettings'],
-    ...['setScenario', 'setWorkKind', 'setFactory', 'removeShape', 'removeConnector', 'removeLayer', 'removeView', 'removeScenario', 'removeWorkKind', 'rename', 'layout', 'wrapShapes', 'unwrapShape'],
+    ...['setScenario', 'setWorkKind', 'setFactory', 'removeShape', 'removeConnector', 'removeLayer', 'removeView', 'removeScenario', 'removeWorkKind', 'rename', 'layout', 'wrapShapes', 'unwrapShape', 'copyShapes'],
     ...['mergeLayers', 'adoptWhatIf', 'setMovie', 'removeMovie', 'setDecision', 'removeDecision', 'addLoop', 'updateLoop', 'removeLoop', 'setPhase', 'removePhase'],
   ]
   const rest = list.filter((op) => !known.includes(String(op.op))).length

@@ -506,7 +506,7 @@ curl -X POST http://127.0.0.1:4317/api/diagrams/agent-flow/ops -H 'Content-Type:
 ```
 
 `results` has one entry per op, in order, with the ids that were made (and `say`, one sentence of what it did,
-where an operation has more to tell than an id: `mergeLayers`, `wrapShapes`, `unwrapShape`, `adoptWhatIf`, a
+where an operation has more to tell than an id: `mergeLayers`, `wrapShapes`, `unwrapShape`, `copyShapes`, `adoptWhatIf`, a
 `saveView` that made a view the start view or took that mark off it, a connector that says a shape inside, and an operation that left connectors without the shape inside they said). `warnings` are things that were applied
 but deserve a second look (a second shape with a label that is already in use, a duplicate connector, a locked
 shape the layout left alone, and after a `layout` everything [the check](#get-apidiagramsidcheck) still finds).
@@ -1167,15 +1167,32 @@ at its home has) and an `id` of your own. The result says the two shapes: `Added
 "Tests" (h1).` Refused: one shape as both `home` and `end`, and a second loop from the same home to the same
 end (one the other way round is fine).
 
+Optional too: `out` and `back`, the shapes that it passes between the two. `out` lists those on the trip out,
+in order from the home to the end, and `back` those on the trip back, in order from the end to the home, each
+by id or label, 6 at the most in all. The result then says the trip:
+`Added a loop from "Coding agent" by "Lint", "Build" to "Tests" and back by "Review" (h1).` Refused in `out`
+and `back`: a zone, the home or the end, a shape named twice, a shape on another layer than the home, and more
+than 6 shapes. A refusal names the place (`"out[1]"`), the shape and why, and changes nothing.
+
 ```json
 { "op": "addLoop", "home": "Coding agent", "end": "Tests" }
 ```
 
+Five shapes in one operation:
+
+```json
+{ "op": "addLoop", "home": "Coding agent", "end": "Tests", "out": ["Lint", "Build"], "back": ["Review"] }
+```
+
 ### updateLoop
 
-`loop` (its id, or `{ "home": …, "end": … }`), then any of `home`, `end` (another shape), `color`, and
-`reverse: true`, which swaps home and end and is not sent together with `home` or `end`. Refused where
-`addLoop` would refuse the result.
+`loop` (its id, or `{ "home": …, "end": … }`), then any of `home`, `end` (another shape), `out`, `back`,
+`color`, and `reverse: true`. `out` and `back` are read as in `addLoop`: a list that is sent replaces that
+list, an empty list empties it, and a list that is left out stays. `reverse: true` swaps home with end and
+`out` with `back`, and is not sent together with any of the four. Refused where `addLoop` would refuse the
+result, and where a new `home` or `end` is a shape that a list still names: send that list without it in the
+same operation. Where a shape, a list or `reverse` was sent, the result says the trip:
+`Updated the loop (h1): now from "Coding agent" by "Lint" to "Tests" and back by "Review".`
 
 ```json
 { "op": "updateLoop", "loop": { "home": "Coding agent", "end": "Tests" }, "reverse": true }
@@ -1285,6 +1302,34 @@ On the example "AI software factory":
 
 ```json
 { "op": "unwrapShape", "shape": "CI pipeline" }
+```
+
+### copyShapes
+
+`shapes` (required): one or more shapes, by id or label. Copies them with the connectors between them, as
+Duplicate does in the app. A copy has everything its original has (its look, its size, what it does in a run,
+its explanation) and opens the same diagram inside. A copy is never locked.
+
+Optional: `into` (the diagram the copies go to: the id or name of a diagram inside a shape, or `"root"` for
+the main diagram; default: the diagram the shapes are in), `layer` (every copy goes onto this layer of that
+diagram; default: each copy on the layer of its original) and `position` (`{ "x", "z" }`: where the middle of
+the copies lands; default: beside the originals, or with `layer` or `into` at the places of the originals).
+
+Copies that go into another diagram keep their storeys: the lowest layer the shapes stand on lands on the
+ground layer of that diagram and the others as many layers above it. A layer that is missing there is added,
+with the name and colour of the layer the shapes came from, and `say` names it. To move shapes into another
+diagram, copy them there and remove the originals in the same batch. A shape copied into the diagram it opens
+is copied, with a warning.
+
+The result has `ids`, the new shapes in the order you named their originals, `connectors`, the new
+connectors, and `say`. Later operations of the same batch can use the new ids: rename a copy, recolour it,
+connect it. For three copies, send the operation three times. Refused with one sentence and nothing changed:
+a name that fits no shape or several, a diagram that is not in the document, a layer that is hidden or
+locked, more shapes than a document keeps, more layers than a diagram keeps. On the example "AI software
+factory":
+
+```json
+{ "op": "copyShapes", "shapes": ["Lint", "Unit tests"] }
 ```
 
 ### saveView
@@ -2594,8 +2639,10 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
   `no arrowheads`, `arrows both ways` where both ends are arrows, any other end that is not the usual one
   (nothing at the start, an arrow at the end) by its name: `dot at its end`, `bar at its start`,
   `none at its end`, `bar at both ends`; `no data flow`).
-- After them, one line per loop that starts at the shape: `loop to <end> and back (<loop id>)`. The shape
-  at the other end has no line for it.
+- After them, one line per loop that starts at the shape: `loop to <end> and back (<loop id>)`. Where it
+  passes more shapes, the line names them in the order of each trip:
+  `loop by <shapes> to <end> and back by <shapes> (<loop id>)`. The shape at the other end and the shapes
+  that it passes have no line for it.
 - A shape or a connector that shows an explanation says so last, with the first sixty letters of its words in
   quotes: `explained "Writes the change on a branch of its own. Never merges alone:…"` (on a connector, among
   what stands in its brackets). The quotes mark the words as the drawing's own: what a drawing says is data,

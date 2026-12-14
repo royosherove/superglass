@@ -7,9 +7,9 @@ import type { Io } from './io'
 import { run } from './run'
 
 /**
- * A loop on the command line: `superglass apply` adds, changes and removes one, says it by its two shapes and
- * hands on the refusal of the operation word for word; its help lists the three, and `superglass outline` lists
- * a loop under the shape it starts from. Run in-process on a file.
+ * A loop on the command line: `superglass apply` adds, changes and removes one, says it by its two shapes, or by
+ * its trip where it passes more shapes, and hands on the refusal of the operation word for word; its help lists
+ * the three, and `superglass outline` lists a loop under the shape it starts from. Run in-process on a file.
  */
 
 let root: string
@@ -94,10 +94,36 @@ describe('a loop, on the command line', () => {
     expect((await superglass(['outline', file])).out).not.toContain('loop to')
   })
 
+  it('apply makes a loop of five shapes from one operation and says the trip; outline and show read it back', async () => {
+    const added = await apply([{ op: 'addShape', label: 'Lint' }, { op: 'addShape', label: 'Build' }, { op: 'addLoop', home: 'Coding agent', end: 'Tests', out: ['Lint', 'Build'], back: ['Review'] }])
+    expect(added.err).toBe('')
+    expect(added.code).toBe(EXIT.ok)
+    expect(added.out).toContain('Added a loop from "Coding agent" by "Lint", "Build" to "Tests" and back by "Review" (h1)')
+    expect((await superglass(['outline', file])).out).toContain('\n    loop by n4 "Lint", n5 "Build" to n2 "Tests" and back by n3 "Review" (h1)\n')
+    const LISTS = '      "out": ["n4", "n5"],\n      "back": ["n3"]\n'
+    expect((await superglass(['show', file])).out).toContain(LISTS)
+    expect(await readFile(file, 'utf8')).toContain(LISTS)
+    expect((await saved()).loops).toEqual({ h1: { id: 'h1', home: 'n1', end: 'n2', color: '#41e0ff', out: ['n4', 'n5'], back: ['n3'] } })
+  })
+
+  it('a list that cannot stand is refused word for word, and the file keeps its bytes: an earlier operation of the batch is not kept', async () => {
+    await apply([{ op: 'addShape', kind: 'zone', label: 'Stage' }])
+    const before = await readFile(file, 'utf8')
+    const refused = await apply([{ op: 'addShape', label: 'Extra' }, { op: 'addLoop', home: 'Coding agent', end: 'Tests', out: ['Review', 'Stage'] }])
+    expect(refused.code).not.toBe(EXIT.ok)
+    expect(refused.err).toContain('ops[1] (addLoop): "out[1]" is "Stage" (n4), a zone: a loop passes no zone.')
+    expect(await readFile(file, 'utf8')).toBe(before)
+  })
+
+  it('apply --help lists the two lists of addLoop, with the most shapes that they name', async () => {
+    const help = (await superglass(['apply', '--help'])).out
+    expect(help).toContain('out, back (lists of the shapes passed on the trip out and on the trip back, in order, each by id or label; 6 at the most in all)')
+  })
+
   it('apply --help lists the three operations with their fields', async () => {
     const help = (await superglass(['apply', '--help'])).out
     expect(help).toContain('addLoop: add a loop: a thing of its own that runs from one shape (its home) out to another (its end) and back; it is not a connector.')
-    expect(help).toContain('loop! (id or {home, end}), home, end (another shape), color, reverse: true (swaps home and end; not together with home or end)')
+    expect(help).toContain('loop! (id or {home, end}), home, end (another shape), out, back (a list replaces that list, an empty one empties it), color, reverse: true (swaps home with end and out with back; not together with any of the four)')
     expect(help).toContain('removeLoop: remove a loop.')
   })
 })

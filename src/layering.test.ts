@@ -86,6 +86,10 @@ const ROWS: Row[] = [
       'src/geometry/routing.ts -> src/scene/nodes/labelLayout.ts',
       'src/geometry/routing.ts -> src/scene/nodes/labelLayout.ts: types',
       'src/geometry/homeLoopLayout.ts -> src/scene/nodes/labelLayout.ts',
+      // Where a copy stands beside its original: the line of a zone's title is the scene's, the clear space round a shape is a constant of a file that reads the model alone.
+      'src/geometry/copyBeside.ts -> src/scene/nodes/labelLayout.ts',
+      'src/geometry/copyBeside.ts -> src/scene/nodes/textFit.ts',
+      'src/geometry/copyBeside.ts -> src/commands/connected.ts',
       'src/geometry/shapes3d.ts -> three',
     ],
   },

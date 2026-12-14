@@ -87,6 +87,18 @@ export function placeSizeOf(node: NodeItem): PlaceSize {
   return size
 }
 
+/**
+ * How far from its middle the room of a shape can reach at the most, reckoned without measuring its name: for
+ * whoever sorts out the shapes near a place before asking `roomOf` of each. Never less than the room reaches:
+ * a name wraps at `CAPTION_MIN_WIDTH` or wider, and no character is wider than its font size.
+ */
+export function roomReach(node: NodeItem): number {
+  const letters = node.label.length
+  const lines = letters + 1 + (letters * node.style.fontSize) / CAPTION_MIN_WIDTH
+  const south = node.size.depth / 2 + (letters === 0 ? 0 : CAPTION_GAP + lines * node.style.fontSize * CAPTION_LINE)
+  return Math.hypot(Math.max(node.size.width, CAPTION_MIN_WIDTH) / 2, south)
+}
+
 /** The room a shape takes on its layer: the bounds of its footprint and of its name when that is drawn under it. */
 export function roomOf(node: NodeItem): Rect2 {
   const name = nameUnder(node)
