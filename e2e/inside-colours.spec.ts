@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { chordOf, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 import { PLAY_KEY, pressChord } from './keys.ts'
 
 /**
@@ -33,8 +33,6 @@ interface Enough {
 const openDiagram = (page: Page) => page.evaluate(() => (window.__app.useDoc.getState().doc.openDiagramId ?? null) as string | null)
 const idOf = (page: Page, name: string) =>
   page.evaluate((first) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label.split('\n')[0] === first)!.id, name)
-const chordOf = (page: Page, command: string) =>
-  page.evaluate((id) => (window.__app.allCommands() as Array<{ id: string; keys?: string[] }>).find((one) => one.id === id)!.keys![0], command)
 const blockLines = (page: Page) => page.locator('[data-testid="flow-marks"] [role="listitem"]')
 const blockDots = (page: Page) => page.locator('[data-testid="flow-marks"] svg > g:first-child').evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute('fill')))
 const dotsSent = (page: Page) => page.evaluate(() => window.__app.sim.flowEngine.stats.emitted as number)

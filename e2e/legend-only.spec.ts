@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { chordOf, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 import { PLAY_KEY, pressChord, tellPlatform } from './keys.ts'
 import type { Platform } from './keys.ts'
 
@@ -27,8 +27,6 @@ const line = (page: Page, name: string) => block(page).getByRole('button', { nam
 const showAll = (page: Page) => block(page).getByRole('button', { name: 'Show all', exact: true })
 const readout = (page: Page) => page.locator('[data-testid="flow-readout"]')
 const playing = (page: Page) => page.evaluate(() => window.__app.sim.useSim.getState().playing as boolean)
-const chordOf = (page: Page, command: string) =>
-  page.evaluate((id) => (window.__app.allCommands() as Array<{ id: string; keys?: string[] }>).find((one) => one.id === id)!.keys![0], command)
 const idOf = (page: Page, name: string) =>
   page.evaluate((first) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label.split('\n')[0] === first)!.id, name)
 

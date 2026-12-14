@@ -84,7 +84,7 @@ whiteboard-workflow/drawing 45597 6b464378183effb6
 whiteboard-workflow/inside/g_inside_agent 28852 5228cd5ac5541f19
 whiteboard-workflow/inside/g_inside_ci 11553 18fda4053013f33d
 whiteboard-workflow/inside/g_inside_pipeline 12642 202d4416a579e733
-whiteboard-workflow/slides 12 358356 4eb18edeeab4c156
+whiteboard-workflow/slides 12 358303 d6c4874f8b51e762
 whiteboard-workflow/check 0 2 4f53cda18c2baa0c
 whiteboard-workflow/texts 10 1294 d5497186b39cacd9
 layered-system/drawing 25494 b76c9a14f488e59a

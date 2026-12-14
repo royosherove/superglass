@@ -591,7 +591,10 @@ emoji counts as two). A short word is not an id: `"concept":
 A deck with the diagram alone: `--no-per-layer` (`perLayer: false`) leaves out the slides per layer and
 `--no-include-inside` (`includeSubDiagrams: false`) the sections of the diagrams inside shapes; with both, the file
 is the title slide and the slide of the whole diagram (a diagram too large to read on one slide is followed by its
-parts). Every object of a slide is named after the label of its shape (`Orders`; a name that stands apart from its
+parts). Where the whole diagram is on one slide, the slide of each layer shows its shapes at the same place and
+size as on that slide, so objects copied from the layer slides onto one slide line up as the steps of a build; the
+slides of the layers leave out the connectors between two layers.
+Every object of a slide is named after the label of its shape (`Orders`; a name that stands apart from its
 shape is `Orders (caption)`); a connector is `Orders to Billing`, and its label is an object of its own,
 `Label: paid`. A connector with a bend is its line and a short line of the same name with `(end)` or `(start)`
 that carries the arrowhead; an icon is a picture, so set its colours before the export. Text on a slide is the

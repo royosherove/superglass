@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp } from './helpers.ts'
-import { PLAY_KEY } from './keys.ts'
+import { chordOf, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { PLAY_KEY, pressChord } from './keys.ts'
 
 /**
  * The legend lists a sign for waiting work only once one has been on the board in this run. Before, it listed
@@ -55,17 +55,20 @@ function fallen(page: Page): string[] {
   return said
 }
 
-/** Opens the example in Observe, in the interface asked for: the simple one by a real press on the switch. */
+/** A real press on the switch: the simple interface. */
+async function toSimple(page: Page): Promise<void> {
+  const box = (await page.locator(SWITCH).boundingBox())!
+  await page.mouse.move(box.x + box.width / 2 - 60, box.y - 40, { steps: 4 })
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 6 })
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(page.locator('.app')).toHaveClass(/(^| )app--lean( |$)/)
+}
+
+/** Opens the example in Observe, in the interface asked for. */
 async function open(page: Page, shell: 'classic' | 'simple', sample: string): Promise<string[]> {
   const errors = await openApp(page, `sample=${sample}&mode=2d&view=observe`)
-  if (shell === 'simple') {
-    const box = (await page.locator(SWITCH).boundingBox())!
-    await page.mouse.move(box.x + box.width / 2 - 60, box.y - 40, { steps: 4 })
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 6 })
-    await page.mouse.down()
-    await page.mouse.up()
-    await expect(page.locator('.app')).toHaveClass(/(^| )app--lean( |$)/)
-  }
+  if (shell === 'simple') await toSimple(page)
   await runIsReady(page)
   await expect(legend(page)).toBeVisible()
   return errors
@@ -171,6 +174,64 @@ test('in the classic UI, after a visit to Observe where a sign stood, the legend
   // Shift+4 opens Observe again, at the start still: no sign stands there, and its legend names what its board showed.
   await goTo(page, 'Shift+4', 'observe')
   expect(await signOnStage(page)).toBe(false)
+  await expect(listed(page)).toHaveText(seen)
+  await expect(eye(page)).toHaveCount(1)
+  expect(said).toEqual([])
+  expect(errors).toEqual([])
+})
+
+/** The diagram inside a shape that is open; null on the main diagram. */
+const openDiagram = (page: Page) => page.evaluate(() => (window.__app.useDoc.getState().doc.openDiagramId ?? null) as string | null)
+/** The signs for waiting work that the stage has shown in this run on the diagram that is open. */
+const signsShown = (page: Page) => page.evaluate(() => (window.__app.factory.stage.stageWaits().seen as string[]).filter((one) => one !== 'work'))
+
+test('in the simple UI, inside a shape the legend names no sign that only the diagram above showed, and back above it names what it named', async ({ page }) => {
+  const said = fallen(page)
+  const errors = await openApp(page, 'sample=ai-software-factory&mode=2d')
+  await toSimple(page)
+  // The simple UI keeps the legend off the drawing while its shapes show nothing: the key of "Shapes show: the next one" brings it.
+  await pressChord(page, await chordOf(page, 'factory.lens.next'), 'windows')
+  await expect(legend(page)).toBeVisible()
+  await expect(listed(page)).toHaveCount(0)
+
+  // Space plays the story, and the key of "Faster", three times, plays it at eight times its pace: the legend lists a
+  // sign once one stands on the main diagram, with its eye.
+  await page.keyboard.press(PLAY_KEY)
+  await page.waitForFunction(() => window.__app.factory.useRun.getState().playing === true, null, { timeout: 30_000 })
+  for (let press = 0; press < 3; press++) await pressChord(page, await chordOf(page, 'run.faster'), 'windows')
+  await expect(listed(page).first()).toBeVisible({ timeout: 60_000 })
+  await page.keyboard.press(PLAY_KEY)
+  await page.waitForFunction(() => window.__app.factory.useRun.getState().playing === false)
+  expect(await openDiagram(page)).toBeNull()
+  const shown = (await signsShown(page)).length
+  expect(shown).toBeGreaterThan(0)
+  await expect(listed(page)).toHaveCount(shown)
+  const seen = await listed(page).allTextContents()
+  await expect(eye(page)).toHaveCount(1)
+
+  // Back to the start, where nothing waits; a press on "CI pipeline" and the key of "Open the diagram inside".
+  await pressChord(page, await chordOf(page, 'run.restart'), 'windows')
+  await page.waitForFunction(() => window.__app.factory.useRun.getState().time === 0 && !window.__app.factory.stage.stageWaits().any)
+  const pipeline = await page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label.split('\n')[0] === 'CI pipeline')!.id)
+  const at = await shapeOnPage(page, pipeline)
+  await page.mouse.click(at.x, at.y)
+  await pressChord(page, await chordOf(page, 'diagram.open'), 'windows')
+  await expect.poll(() => openDiagram(page)).not.toBeNull()
+  await viewAtRest(page)
+  // The run in there is the run of the whole drawing, and this diagram has shown no sign: none is on the stage, and
+  // the legend lists none and has no eye for them.
+  expect(await page.evaluate(() => window.__app.factory.useRun.getState().alone)).toBe(false)
+  expect(await signOnStage(page)).toBe(false)
+  expect(await signsShown(page)).toEqual([])
+  await expect(legend(page)).toBeVisible()
+  await expect(listed(page)).toHaveCount(0)
+  await expect(eye(page)).toHaveCount(0)
+  for (const sign of [...THREE, ...SHORT]) await expect(legend(page)).not.toContainText(sign)
+
+  // The key of "Back to the diagram above": the legend lists what it listed there, with its eye.
+  await pressChord(page, await chordOf(page, 'diagram.close'), 'windows')
+  await expect.poll(() => openDiagram(page)).toBeNull()
+  await viewAtRest(page)
   await expect(listed(page)).toHaveText(seen)
   await expect(eye(page)).toHaveCount(1)
   expect(said).toEqual([])

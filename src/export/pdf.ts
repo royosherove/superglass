@@ -33,7 +33,8 @@ import { aTurnOfThePage } from './turn'
  *
  * Landscape pages: the picture of the view when the caller supplies one, the whole diagram as vector artwork
  * (followed by its parts when it is too large to be read on one page: flat/pages.ts), then one vector page
- * per layer (top layer first), framed on the layer itself when it could not be read in the diagram's frame. The artwork is the SVG from svg.ts converted with
+ * per layer (top layer first), in the frame and at the scale of the diagram's page where the diagram is one page and planned by itself where it is
+ * shown in parts. The artwork is the SVG from svg.ts converted with
  * svg2pdf.js, so the PDF and the SVG are the same drawing. Text stays text, set in the label font, which is
  * embedded in the file. Shapes made of artwork are vector too: the artwork's own outlines. The one exception
  * is artwork that is see-through: a PDF made this way cannot fade a group as a whole, and the artwork's

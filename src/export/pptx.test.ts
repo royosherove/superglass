@@ -1188,6 +1188,45 @@ describe('readable slides', () => {
   })
 })
 
+describe('the slides of the layers of a diagram that is on one slide', () => {
+  /** What places an object and sets its words: its name, its frame and the sizes of its text. */
+  const placed = (o: Obj) => JSON.stringify([o.name, frame(o.xml), [...o.xml.matchAll(/ sz="(\d+)"/g)].map((m) => m[1])])
+
+  it('draw every object where the slide of the whole diagram draws it, with text of the same size', async () => {
+    // Two people over two boxes over a cylinder: the name of a person is set smaller than that of a box.
+    const doc = createDocument('Publishing')
+    const pipeline = createLayer('Pipeline', 1)
+    const people = createLayer('People', 2)
+    doc.layers.push(pipeline, people)
+    docWith(
+      [
+        createNode({ id: 'p1', layerId: people.id, kind: 'person', x: 0, label: 'Writer' }),
+        createNode({ id: 'p2', layerId: people.id, kind: 'person', x: 300, label: 'Reviewer' }),
+        createNode({ id: 's1', layerId: pipeline.id, x: 0, label: 'Draft' }),
+        createNode({ id: 's2', layerId: pipeline.id, x: 300, label: 'Review' }),
+        createNode({ id: 'd1', layerId: doc.layers[0].id, kind: 'cylinder', x: 0, label: 'Drafts' }),
+      ],
+      [
+        createEdge({ id: 'e0', source: 'p1', target: 'p2', label: 'asks' }),
+        createEdge({ id: 'e1', source: 's1', target: 's2' }),
+        createEdge({ id: 'e2', source: 'p1', target: 's2' }),
+      ],
+      doc,
+    )
+    const { slides } = await deckOf(doc)
+    expect(slides.slice(1).map((slide) => texts(slide)[0])).toEqual(['Publishing', 'People', 'Pipeline', 'Layer 1'])
+    const whole = new Set(objects(slides[1]).map(placed))
+    const ofLayers = slides.slice(2).map((slide) => objects(slide).filter((o) => !['Title', 'Layer colour'].includes(o.name)))
+    for (const own of ofLayers) {
+      expect(own.length).toBeGreaterThan(0)
+      expect(own.map(placed).filter((o) => !whole.has(o))).toEqual([])
+    }
+    // a connector between two layers is on the slide of the whole diagram alone
+    expect(objects(slides[1]).map((o) => o.name)).toContain('Writer to Review')
+    expect(ofLayers.flat().map((o) => o.name)).not.toContain('Writer to Review')
+  })
+})
+
 describe('diagrams with nothing in them', () => {
   it('get no slide: the shape keeps its mark and is no link', async () => {
     const doc = nestedDocument()

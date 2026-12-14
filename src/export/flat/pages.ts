@@ -47,7 +47,8 @@ export interface PagePlan {
   /**
    * True when the usual names on this page can be read (within `WHOLE_TOLERANCE`): on such a page a deck holds
    * the few names that are set a little smaller at the smallest size too. False on an overview, and on a page
-   * that could not be split far enough.
+   * that could not be split far enough. A layer's page that is drawn as the page of the whole diagram is
+   * (`planSection`) has that page's answer.
    */
   readable: boolean
   /** Set on the page that shows the whole of a diagram whose parts follow it. */
@@ -88,13 +89,24 @@ export function planPages(flat: FlatDiagram, title: string, room: PageRoom, poin
   ]
 }
 
-/** The pages of one diagram's section: the whole of it, then its layers from the top down. */
+/**
+ * The pages of one diagram's section: the whole of it, then its layers from the top down.
+ *
+ * Where the whole diagram is one page, each layer is one page drawn as that page is: in its frame, at its
+ * scale and with its `readable`, so that a shape stands on the page of its layer exactly where it stands on
+ * the page of the whole diagram. Where the diagram is shown in parts, each layer is planned by itself.
+ */
 export function planSection(section: DiagramSection, perLayer: boolean, room: PageRoom, pointsPerUnit: number, flat: FlatDiagram = section.flat, whileWorking?: () => void): PagePlan[] {
   const { parent, title } = section
   const plans = planPages(flat, title, room, pointsPerUnit, undefined, whileWorking)
+  const whole = plans.length === 1 ? plans[0] : null
   for (const layer of layerPages(flat, perLayer).reverse()) {
     const name = layer.name || 'Layer'
-    plans.push(...planPages(isolateLayer(flat, layer.id), parent ? `${title}, ${name}` : name, room, pointsPerUnit, layer.color, whileWorking))
+    const layerTitle = parent ? `${title}, ${name}` : name
+    if (whole) {
+      whileWorking?.()
+      plans.push({ ...whole, flat: isolateLayer(whole.flat, layer.id), title: layerTitle, chip: layer.color })
+    } else plans.push(...planPages(isolateLayer(flat, layer.id), layerTitle, room, pointsPerUnit, layer.color, whileWorking))
   }
   return plans
 }

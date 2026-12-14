@@ -583,9 +583,9 @@ test('the button says the change in whole words where the bar has room and in it
   expect(errors).toEqual([])
 })
 
-test('in the classic UI the switch stands only where the bar has room for it beside the pair: wherever it is seen the pair is seen, the corner says its long wording and the sentence is whole, at every size of the text, in both interfaces of the app, with nothing and with one shape selected', async ({ page }) => {
-  const errors: string[] = []
-  for (const app of ['factory', 'basic']) {
+for (const [app, name] of INTERFACES) {
+  test(`in the classic UI of ${name} the switch stands only where the bar has room for it beside the pair: wherever it is seen the pair is seen, the corner says its long wording and the sentence is whole, at every size of the text, with nothing and with one shape selected`, async ({ page }) => {
+    const errors: string[] = []
     for (const selected of [false, true]) {
       errors.push(...(await openApp(page, `app=${app}&${REFERENCE}`)))
       if (selected) await page.evaluate(() => window.__app.useUI.getState().select({ nodeIds: [Object.keys(window.__app.useDoc.getState().doc.nodes)[0]], edgeIds: [] }))
@@ -602,9 +602,9 @@ test('in the classic UI the switch stands only where the bar has room for it bes
       }
       await textTo(page, 'settings.textUsual')
     }
-  }
-  expect(errors).toEqual([])
-})
+    expect(errors).toEqual([])
+  })
+}
 
 /** What the simple UI holds of its bar wherever it is read: the way back is seen, answers a press and says its words whole; no button is deaf and the sentence stands whole to its feet. */
 async function held(page: Page, where: string): Promise<void> {

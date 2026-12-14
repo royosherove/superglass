@@ -764,8 +764,10 @@ The flat exports (`src/export/flat/*`, shared by SVG, PDF and PowerPoint):
   `backPage`), for the deck and the PDF alike: one page when the diagram's usual names come out at 6 pt or
   within a fifth of it; otherwise the whole diagram first (the overview) and then its parts ("<title> (part 1
   of n)", `flat/parts.ts`), all at one scale; names never set larger than 14 pt (a two-shape diagram is not
-  blown up to fill the page); a layer's page is framed on the layer when the diagram's frame would make it
-  unreadable. `MIN_NAME_POINTS` and `MAX_NAME_POINTS` live there. A cell of one or two shapes is no part of
+  blown up to fill the page); a layer's page has the frame and the scale of the diagram's page where the
+  diagram is one page, and is planned by itself (framed on the layer, in parts when it needs them) where the
+  diagram is shown in parts.
+  `MIN_NAME_POINTS` and `MAX_NAME_POINTS` live there. A cell of one or two shapes is no part of
   its own (`joinSmallCells` in `flat/parts.ts`): it joins the nearest cell it can still be read with at 6 pt,
   or, when no neighbour allows that, within the tolerance of a fifth that keeps a whole diagram on one page
   (down to 5 pt: `planPages` passes `WHOLE_TOLERANCE` to `readableParts(flat, room, minScale, tolerance)`).

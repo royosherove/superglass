@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- In a PowerPoint or PDF export of a diagram that fits on one slide, the slide of each layer now shows its shapes
+  at the same place and size as the slide of the whole diagram. Copied onto one slide, the layers line up, so a
+  deck can build the diagram up layer by layer.
 - When an agent makes a diagram while Superglass is open, the answer now says that the open app adds the
   diagram as a tab and that a click on that tab shows it, in place of "Not opened yet".
 - While a layer is hidden in your window and a layer is raised, the list Layers hidden here ends with Put all

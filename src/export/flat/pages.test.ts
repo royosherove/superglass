@@ -149,6 +149,55 @@ describe('planPages', () => {
   })
 })
 
+describe('the pages of the layers of a diagram that is on one page', () => {
+  const sectionOf = (doc: ArchDocument): DiagramSection => ({ diagramId: null, name: doc.name, title: doc.name, doc, flat: buildFlatDiagram(doc), parent: null })
+  /** What decides where a page draws a shape and how large, and how small a deck lets its names be. */
+  const drawnAs = (plan: PagePlan) => ({ bounds: plan.flat.bounds, scale: plan.scale, readable: plan.readable })
+
+  it.each([
+    ['a slide', SLIDE, 72],
+    ['a PDF page', PAGE, 1],
+  ] as const)('draws each layer in the frame and at the scale of the whole diagram on %s', (_, room, pointsPerUnit) => {
+    const doc = createDocument('Desk')
+    const people = createLayer('People', 1)
+    doc.layers.push(people)
+    const writers = ['Writer', 'Reviewer'].map((label, i) => createNode({ id: `p${i}`, layerId: people.id, kind: 'person', x: i * 400, label }))
+    for (const n of [...boxes(2, 1, doc.layers[0].id), ...writers]) doc.nodes[n.id] = n
+    const section = sectionOf(doc)
+    // the case: the names of a person are set smaller than those of a box, so each layer alone has a scale of its own
+    expect(section.flat.layers.map((layer) => layer.shapes[0].label?.fontSize)).toEqual([15, 13])
+    expect(planPages(section.flat, 'Desk', room, pointsPerUnit)[0].scale).not.toBeCloseTo(planPages({ ...section.flat, layers: [section.flat.layers[0]] }, 'Boxes', room, pointsPerUnit)[0].scale, 6)
+
+    const [whole, ...layers] = planSection(section, true, room, pointsPerUnit)
+    expect(layers.map((plan) => plan.title)).toEqual(['People', 'Layer 1'])
+    for (const plan of layers) {
+      expect(plan.flat.layers).toHaveLength(1)
+      expect(plan.chip).toBe(plan.flat.layers[0].color)
+      expect(drawnAs(plan)).toEqual(drawnAs(whole))
+    }
+  })
+
+  // Planned alone, such a layer is framed on itself (its two shapes side by side) or cut into parts (far apart).
+  it.each([
+    ['side by side', 400],
+    ['far apart', 2400],
+  ] as const)('gives a layer whose names are smaller than the usual ones of the diagram one page, as the diagram has: two shapes %s', (_, apart) => {
+    const doc = createDocument('Print')
+    const upper = createLayer('Upper', 1)
+    doc.layers.push(upper)
+    const notes = [0, apart].map((x, i) => createNode({ id: `s${i}`, layerId: doc.layers[0].id, x, z: 600, label: `Note ${i}`, style: { fontSize: 12 } }))
+    for (const n of [...boxes(7, 2, upper.id), ...notes]) doc.nodes[n.id] = n
+    const plans = planSection(sectionOf(doc), true, SLIDE, 72)
+    expect(plans.map((plan) => plan.title)).toEqual(['Print', 'Upper', 'Layer 1'])
+    const [whole, , lower] = plans
+    // the usual names of the diagram can be read on its one page; names of 12 units alone could not be, at that scale
+    expect(whole.readable).toBe(true)
+    expect(12 * whole.scale * 72).toBeLessThan(MIN_NAME_POINTS / 1.2)
+    expect(lower.flat.layers.map((layer) => layer.shapes.map((shape) => shape.id))).toEqual([['s0', 's1']])
+    expect(drawnAs(lower)).toEqual(drawnAs(whole))
+  })
+})
+
 describe('the slides of the examples that are shown in parts', () => {
   const connectorsOf = (flat: FlatDiagram): FlatConnector[] => flat.layers.flatMap((layer) => layer.connectors)
   const same = (a: FlatConnector, b: FlatConnector) => a.points.length === b.points.length && a.points.every((p, i) => Math.abs(p.x - b.points[i].x) < 1e-6 && Math.abs(p.y - b.points[i].y) < 1e-6)

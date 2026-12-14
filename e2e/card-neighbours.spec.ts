@@ -296,27 +296,76 @@ test.describe('travelling from the card', () => {
   test('a second press at the same place, as a double click makes it, does nothing: the person is on the neighbour meant, with its card', async ({ page }) => {
     const errors = await openApp(page, SAMPLE)
     const start = await now(page)
+    // Two presses that the page hears this far apart, or further, are no double click: the half second of
+    // src/ui/neighbours/secondPress.ts.
+    const DOUBLE_CLICK_MS = 500
+    // A second press that is sent, and does not wait for the card, goes this long after the first: an unhurried double click.
+    const SENT_AFTER_MS = 250
+    type Noting = Window & { pressNoted: { x: number; y: number; at: number; gap: number; met: string | null; lies: () => string | null } }
+    // The page notes each press of the pointer before the app hears it, because the app ends every event of a second
+    // press: where the last click was, how long after it the pointer went down again, and what lay there at that
+    // moment, by the clock of the page.
+    await page.evaluate(() => {
+      /** What lies where the last click was: a tile of the open card, or the stage. */
+      const lies = () => {
+        const part = document.elementFromPoint(noted.x, noted.y)
+        const name = part?.closest('.whatis-open__card button.neighbours__tile')?.querySelector('.neighbours__name')?.textContent
+        return name ? `the tile “${name}”` : part?.tagName === 'CANVAS' ? 'the stage' : null
+      }
+      const noted: Noting['pressNoted'] = ((window as unknown as Noting).pressNoted = { x: 0, y: 0, at: 0, gap: 0, met: null, lies })
+      window.addEventListener('click', (click) => click.detail > 0 && Object.assign(noted, { x: click.clientX, y: click.clientY, at: click.timeStamp }), true)
+      window.addEventListener('pointerdown', (down) => Object.assign(noted, { gap: down.timeStamp - noted.at, met: lies() }), true)
+    })
+    /** The shape that the open card is about and what lies where the last click was; and of the press after that click, how long after it the pointer went down and what it met there. */
+    const noted = () =>
+      page.evaluate(() => {
+        const { gap, met, lies } = (window as unknown as Noting).pressNoted
+        return { card: document.querySelector('.whatis-open__card .neighbours__self-name')?.textContent ?? null, under: lies(), gap, met }
+      })
+    const letGo = async () => {
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Escape')
+      await page.mouse.move(640, 62)
+    }
 
     // The card of "Reviewer" gives way to its shape and leaves the stage under the pointer; the card of "Reviewer" that
-    // comes from "Coding agent" puts the tile "Reviewer agent" there.
-    for (const from of ['Main branch', 'Coding agent']) {
-      await restOn(page, from)
-      await pressOn(page, tile(page, '.whatis', 'Reviewer').first())
-      await page.waitForTimeout(150)
-      await page.mouse.down()
-      await page.mouse.up()
-      await expect(middle(page)).toHaveText('Reviewer')
+    // comes from "Coding agent" puts the tile "Reviewer agent" there. The second press of the first pair goes down once
+    // that is so.
+    for (const [from, meets] of [['Main branch', 'the stage'], ['Coding agent', 'the tile “Reviewer agent”']] as const) {
+      // A second press that waits for the card goes down several exchanges with the page after the first, and on a busy
+      // machine those alone can take the half second. A pair that the page heard so says nothing of a double click: it
+      // is made again with the second press sent, whatever the page is busy with.
+      const gaps: number[] = []
+      let met: string | null = null
+      do {
+        const reviewer = tile(page, '.whatis', 'Reviewer').first()
+        if (gaps.length === 0) {
+          await restOn(page, from)
+          await pressOn(page, reviewer)
+          await expect.poll(noted, `the first press opens the card of “Reviewer”, with ${meets} under the pointer`).toMatchObject({ card: 'Reviewer', under: meets })
+          await page.mouse.down()
+          await page.mouse.up()
+        } else {
+          await letGo()
+          await restOn(page, from)
+          await reviewer.hover()
+          const first = page.mouse.down().then(() => page.mouse.up())
+          const second = new Promise((resolve) => setTimeout(resolve, SENT_AFTER_MS)).then(() => page.mouse.down()).then(() => page.mouse.up())
+          await Promise.all([first, second])
+        }
+        const heard = await noted()
+        gaps.push(Math.round(heard.gap))
+        met = heard.met
+      } while (gaps.at(-1)! >= DOUBLE_CLICK_MS && gaps.length < 3)
+      expect(gaps.at(-1)! < DOUBLE_CLICK_MS, `one of three pairs of presses from “${from}” is a double click: the page heard them ${gaps.join(', ')} ms apart, the second and third with their second press sent ${SENT_AFTER_MS} ms after the first`).toBe(true)
+      await expect(middle(page), `after a pair of presses heard ${gaps.at(-1)} ms apart, the second on ${met}`).toHaveText('Reviewer')
       // What a second press would do, it would have done by now: a card comes within a quarter of a second.
       await page.waitForTimeout(600)
       await expect(middle(page)).toHaveText('Reviewer')
       const state = await now(page)
       expect(state.selected).toEqual(['Reviewer'])
       expect(state.drawing).toBe(start.drawing)
-      if (from === 'Main branch') {
-        await page.keyboard.press('Escape')
-        await page.keyboard.press('Escape')
-        await page.mouse.move(640, 62)
-      }
+      if (from === 'Main branch') await letGo()
     }
 
     // A press that comes later is a press: the tile that stands under the pointer now is gone to.

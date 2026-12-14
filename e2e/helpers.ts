@@ -130,6 +130,10 @@ export async function savedToTheWorkspace(page: Page): Promise<void> {
   await expect(page.locator(WHERE_KEPT).first()).toHaveText(keeping({ dirty: false, browserCopy: 'kept', hasFile: false, workspace: 'saved' }).label)
 }
 
+/** The key of a command, as the list of commands says it: a case presses the key that the app names, and types none. */
+export const chordOf = (page: Page, command: string) =>
+  page.evaluate((id) => (window.__app.allCommands() as Array<{ id: string; keys?: string[] }>).find((one) => one.id === id)!.keys![0], command)
+
 /**
  * The key that lands a kind of the list of shapes on its own, as the page says a chord: by the keyboard of the
  * machine its browser runs on, which is the machine of these cases.
