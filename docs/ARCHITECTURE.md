@@ -234,6 +234,12 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
 - A node has `position {x, z}` (footprint centre on its layer plane), `lift` (extra elevation of its base),
   `size {width (X), depth (Z), height (Y)}`, `rotation` (degrees, clockwise seen from above; three.js
   `rotation.y = nodeRotationY(node)`), a `kind` (shape) and a `style`.
+- Shapes of one layer can be a **group**: each wears the same `groupId`. `model/group.ts` alone reads that field.
+  To it a group is the shapes of one layer of one diagram that wear the same word, two or more; the same word on
+  another layer or in another diagram is another group. A word that makes no group is taken off (`settleGroups`)
+  in three places: where a file is read, after every step of the document's store (in the diagrams whose shapes
+  that step changed) and at the end of a batch of operations. Copies never join the group of their originals: copies made together out of one group wear one new
+  word, and a lone copy wears none (`layCopies` of `model/copy.ts`).
 - Compass names for sides: `n` = −Z, `s` = +Z, `w` = −X, `e` = +X, `up` = +Y, `down` = −Y.
 - Colours may be `'auto'`: resolve with `model/colors.ts` (`resolveTextColor`, `resolveStroke`, `resolveEdgeColor`,
   `resolvePacketColor`, `inkFor`). Scene selection / hover colours: `selectionColor(bg)`, `hoverColor(bg)`.
@@ -4030,7 +4036,10 @@ selected while Tab and Alt+arrows walk to another shape, which joins it) · `sel
 active layer) · `select.connectors` (the connectors of the selected shapes) · `select.sameKind` (every shape
 of the same kind)
 
-**Arrange** `arrange.alignLeft|alignRight|alignTop|alignBottom` Shift+Mod+arrows · `arrange.alignCenterX` Alt+Shift+H ·
+**Arrange** `arrange.group` Mod+G ("Group": the selected shapes of one layer become one group, with every shape
+of the groups they were in) · `arrange.ungroup` Shift+Mod+G ("Ungroup": every group that a selected shape is in
+becomes separate shapes again) ·
+`arrange.alignLeft|alignRight|alignTop|alignBottom` Shift+Mod+arrows · `arrange.alignCenterX` Alt+Shift+H ·
 `arrange.alignCenterZ` Alt+Shift+V · `arrange.distributeX` · `arrange.distributeZ` · `arrange.rotateCw` Shift+R ·
 `arrange.rotateCcw` Alt+Shift+R · `arrange.resetRotation` · `arrange.liftUp` PageUp ·
 `arrange.liftDown` PageDown · `arrange.dropToLayer` (lift back to 0) · `arrange.taller` Shift+PageUp ·
@@ -4216,10 +4225,10 @@ shape, creating its diagram the first time) · `diagram.close` Shift+Mod+Enter (
 and Esc when there is nothing else to cancel) · `diagram.root` ("Back to the top") · `diagram.rename` ("Rename
 this diagram": enabled inside a diagram, sets `useUI.renamingDiagram`) · `diagram.create` ("Create a diagram
 inside") · `diagram.remove` ("Remove the diagram inside") · `diagram.applySimilar.type|shape|text|colour`
-("Use this diagram for everything of the same type", and so on) · `diagram.wrap` Mod+G ("Wrap the selection in
+("Use this diagram for everything of the same type", and so on) · `diagram.wrap` ("Wrap the selection in
 a new shape": with two shapes or more selected, a dialog asks what the new shape is, its name and, for shapes
 of several layers, the layer it stands on; the selection becomes the diagram inside it) · `diagram.unwrap`
-Shift+Mod+G ("Unwrap this shape": with one shape selected that has a diagram inside with something in it, that
+("Unwrap this shape": with one shape selected that has a diagram inside with something in it, that
 diagram comes back onto this diagram and the shape goes, in one undo step, with no dialog) · `view.dive` Shift+V
 (fade layers as you zoom through them, §4.9)
 

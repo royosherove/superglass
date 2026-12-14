@@ -51,7 +51,7 @@ function tidy(value: number): number {
 /**
  * The distance to actually move, given how far the pointer travelled.
  * With a grid the anchor (the shape, or the first of several) lands on a grid line and everything else moves by
- * the same amount, so a group keeps its arrangement.
+ * the same amount, so several shapes keep their arrangement.
  */
 export function snappedTravel(anchorStart: number, travel: number, grid: number): number {
   return tidy(grid > 0 ? snap(anchorStart + travel, grid) - anchorStart : travel)
@@ -59,7 +59,7 @@ export function snappedTravel(anchorStart: number, travel: number, grid: number)
 
 /**
  * How far to raise or lower a set of shapes by their lift: snapped like `snappedTravel` (anchored on the first),
- * and stopped when the lowest of them touches its layer, so nothing sinks below the sheet and the group keeps its
+ * and stopped when the lowest of them touches its layer, so nothing sinks below the sheet and the shapes keep their
  * arrangement.
  */
 export function liftTravel(startLifts: readonly number[], travel: number, step: number): number {

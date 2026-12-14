@@ -793,8 +793,8 @@ const INTO_THE_DIAGRAM_INSIDE: FirstRows[] = [
 /**
  * “Put in…”: “put in”, “put i”,
  * “surround”, “enclose” and “wall round” lead with it in AI factory, greyed with nothing selected, and “Move into
- * the diagram inside…” stands right under it for “put in” where shapes are selected; “group” and “wrap” keep the
- * Wrap first. What a zone IS finds it second: “sandbox” by its keyword, “agent runtime”, “zone” and “boundary” as
+ * the diagram inside…” stands right under it for “put in” where shapes are selected; “group” leads with Group and
+ * “wrap” keeps the Wrap first. What a zone IS finds it second: “sandbox” by its keyword, “agent runtime”, “zone” and “boundary” as
  * wordings (./alsoSaid.ts), each right under the shape or the outline of that name (the pairs of ./stepsAside.ts).
  * On the way to its title, “pu” and “put”, what led before it came leads in every view and it stands right under
  * (the pair for the row under it). Basic has not the command.
@@ -806,7 +806,8 @@ const PUT_IN_A_ZONE: FirstRows[] = [
   ...inStates(['B0', 'SIM'], 'put in', ['shape.putIn'], A_GREYED_ROW_STAYS, { greyed: ['shape.putIn'], listed: ['diagram.moveInto'] }),
   ...inStates(['B0', 'SIM'], 'put i', ['shape.putIn'], A_GREYED_ROW_STAYS, { greyed: ['shape.putIn'] }),
   ...each('B1', 'the words a person says for it are its keywords', { surround: 'shape.putIn', enclose: 'shape.putIn', 'wall round': 'shape.putIn' }),
-  ...each('B2', AS_IT_WAS, { group: 'diagram.wrap', wrap: 'diagram.wrap' }),
+  ...each('B2', 'the title typed whole leads', { group: 'arrange.group' }),
+  ...each('B2', AS_IT_WAS, { wrap: 'diagram.wrap' }),
   ...inStates(['B0', 'SIM'], 'sandbox', [c('sandbox'), 'settings.zoneWalls', 'shape.putIn'], 'the shape of the name leads; the setting of a zone’s walls, asked for by that word, right under it; the command by its keyword, greyed', { greyed: ['shape.putIn'] }),
   // The three wordings in the five views, nothing selected: the shape or the outline of the name, then “Put in…”, greyed.
   ...(['B0', ...OTHER_VIEWS] as const).flatMap((state): FirstRows[] => [

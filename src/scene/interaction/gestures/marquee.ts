@@ -1,7 +1,8 @@
 import { getRoutes } from '../../../geometry/routing'
 import { stillAClick } from '../../../pointer/gestures'
+import { groupsOf } from '../../../model/group'
 import { visibleEdges, visibleNodes } from '../../../model/layers'
-import type { ID, Selection } from '../../../model/types'
+import type { ArchDocument, ID, Selection } from '../../../model/types'
 import { getDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { worldToScreen } from '../../bridge'
@@ -37,9 +38,31 @@ function union(a: readonly ID[], b: readonly ID[]): ID[] {
   return [...new Set([...a, ...b])]
 }
 
+/** For each shape the box can catch that is in a group: the shapes of its group that the box can catch too. */
+type Mates = Map<ID, ID[]>
+
+/** The groups as the box takes them, asked once as it begins. Empty for a drawing with no group. */
+function matesInReach(doc: ArchDocument, shapes: readonly MarqueeShape[]): Mates {
+  const mates: Mates = new Map()
+  const groups = groupsOf(doc)
+  if (groups.length === 0) return mates
+  const inReach = new Set(shapes.map((shape) => shape.id))
+  for (const group of groups) {
+    const ids = group.filter((id) => inReach.has(id))
+    for (const id of ids) mates.set(id, ids)
+  }
+  return mates
+}
+
+/** What the box holds of the shapes: what it caught, and with a shape of a group the rest of that group. */
+function withGroups(caught: ID[], mates: Mates): ID[] {
+  return mates.size === 0 ? caught : union(caught, caught.flatMap((id) => mates.get(id) ?? []))
+}
+
 /**
  * Press on empty space with the Select tool: a click clears the selection (unless Shift is held); a drag draws
- * a rectangle and selects, live, what it catches. Shift adds to what was selected before.
+ * a rectangle and selects, live, what it catches. Shift adds to what was selected before. A shape of a group
+ * brings its group along in the same frame, as far as the box could catch its shapes.
  */
 export function createMarqueeGesture(press: PressInfo, options: MarqueeOptions = {}): Gesture {
   const additive = press.mods.shift
@@ -50,6 +73,7 @@ export function createMarqueeGesture(press: PressInfo, options: MarqueeOptions =
   let dragging = false
   let shapes: MarqueeShape[] = []
   let connectors: MarqueeConnector[] = []
+  let mates: Mates = new Map()
   let origin = { left: 0, top: 0 }
 
   const begin = (): void => {
@@ -69,6 +93,7 @@ export function createMarqueeGesture(press: PressInfo, options: MarqueeOptions =
       const hull = screenHull(doc, node)
       if (hull) shapes.push({ id: node.id, hull, enclose: node.kind === 'zone' })
     }
+    mates = matesInReach(doc, shapes)
     const routes = getRoutes(doc)
     connectors = []
     for (const edge of visibleEdges(doc)) {
@@ -91,7 +116,8 @@ export function createMarqueeGesture(press: PressInfo, options: MarqueeOptions =
       },
     })
     const hits = marqueeHits(shapes, connectors, rect)
-    const nodeIds = additive ? union(before.nodeIds, hits.nodeIds) : hits.nodeIds
+    const caught = withGroups(hits.nodeIds, mates)
+    const nodeIds = additive ? union(before.nodeIds, caught) : caught
     const edgeIds = additive ? union(before.edgeIds, hits.edgeIds) : hits.edgeIds
     const ui = useUI.getState()
     if (!sameIds(ui.selection.nodeIds, nodeIds) || !sameIds(ui.selection.edgeIds, edgeIds)) {

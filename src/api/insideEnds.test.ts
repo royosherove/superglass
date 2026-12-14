@@ -470,7 +470,7 @@ describe('unwrapShape on "AI software factory"', () => {
   it('does what the app’s command does: the document “Unwrap this shape” leaves in the store, the toast’s sentence, and the run as it was', () => {
     const before = factory()
     const { doc, results } = applyOps(before, [{ op: 'unwrapShape', shape: 'CI pipeline' }])
-    // The app's command itself, however it finds its ways: the document in the store, CI pipeline selected, Shift+Mod+G.
+    // The app's command itself, however it finds its ways: the document in the store, CI pipeline selected, and Unwrap.
     forgetWraps()
     useUI.setState({ toasts: [] })
     useDoc.getState().setDocument(structuredClone(before))

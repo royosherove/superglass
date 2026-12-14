@@ -39,7 +39,7 @@ export function topCentre(doc: ArchDocument, node: NodeItem): Vec3 {
 }
 
 /** Where the gizmo of several shapes sits: the centre of the box around all of them. */
-export function groupCentre(doc: ArchDocument, nodes: readonly NodeItem[]): Vec3 | null {
+export function centreOfSeveral(doc: ArchDocument, nodes: readonly NodeItem[]): Vec3 | null {
   const plan = footprintUnion(nodes)
   if (!plan) return null
   let low = Infinity

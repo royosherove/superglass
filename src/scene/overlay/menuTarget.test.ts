@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setPointedWork } from '../../commands/pointedWork'
+import { group } from '../../model/group'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { bridge } from '../bridge'
@@ -181,6 +182,34 @@ describe('selecting the target', () => {
     expect(ui().selection).toEqual({ nodeIds: [a], edgeIds: [] })
     selectTarget({ type: 'edge', id: edge })
     expect(ui().selection).toEqual({ nodeIds: [], edgeIds: [edge] })
+  })
+
+  it('selects the whole group of an unselected shape, as a press on it does, and leaves out what is off the stage', () => {
+    const c = store().addNode({ layerId: layer, x: 600 })
+    const d = store().addNode({ layerId: layer, x: 900 })
+    store().apply((draft) => void group(draft, [a, b, c], 'u1'))
+    selectTarget({ type: 'node', id: b })
+    expect(ui().selection.nodeIds).toEqual([a, c, b])
+    selectTarget({ type: 'node', id: a })
+    expect(ui().selection.nodeIds).toEqual([a, c, b])
+    ui().select({ nodeIds: [d] })
+    selectTarget({ type: 'node', id: c })
+    expect(ui().selection.nodeIds).toEqual([a, b, c])
+    ui().select({ nodeIds: [a] })
+    selectTarget({ type: 'node', id: b })
+    expect(ui().selection.nodeIds).toEqual([b])
+    ui().select({ nodeIds: [] })
+    ui().showOnly([a, b, d])
+    selectTarget({ type: 'node', id: a })
+    expect(ui().selection.nodeIds).toEqual([b, a])
+  })
+
+  it('in a drawing with no group selects what it selected before there were groups', () => {
+    ui().select({ nodeIds: [a], edgeIds: [edge] })
+    selectTarget({ type: 'node', id: b })
+    expect(ui().selection).toEqual({ nodeIds: [b], edgeIds: [] })
+    selectTarget({ type: 'node', id: b })
+    expect(ui().selection).toEqual({ nodeIds: [b], edgeIds: [] })
   })
 })
 

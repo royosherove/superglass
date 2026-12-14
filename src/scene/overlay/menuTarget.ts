@@ -1,6 +1,7 @@
 import { pointedShape } from '../../commands/pointedWork'
 import { getRoutes } from '../../geometry/routing'
 import { footprintCorners, nodeBaseY, nodeStandingHeight } from '../../model/geometry'
+import { pressPicks } from '../../model/group'
 import { isLayerLocked, visibleEdges } from '../../model/layers'
 import type { ArchDocument, EdgeItem, ID, NodeItem, Selection } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -8,6 +9,7 @@ import { isEdgeShown, isLayerInert, isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { bridge, pointerRay, worldToScreen } from '../bridge'
 import { pickDropTarget } from '../handles/dropTarget'
+import { nodeReacts } from '../interaction/reach'
 import type { Projector } from './labelPlacement'
 import { stageBox, stageMiddle } from './stageDom'
 
@@ -193,12 +195,16 @@ export function targetOf(pointed: Pointed, at: Point): MenuTarget {
 }
 
 /**
- * Right-clicking something that is not selected selects it (alone), so the menu always acts on what the pointer
- * is on. Right-clicking inside the selection keeps it, so the menu can act on all of it.
+ * Right-clicking something that is not selected selects it (alone; a shape of a group with its group, as a press
+ * on it does), so the menu always acts on what the pointer is on. Right-clicking inside the selection keeps it,
+ * so the menu can act on all of it.
  */
 export function selectTarget(target: MenuTarget): void {
   const ui = useUI.getState()
-  if (target.type === 'node' && !ui.selection.nodeIds.includes(target.id)) ui.select({ nodeIds: [target.id] })
+  if (target.type === 'node' && !ui.selection.nodeIds.includes(target.id)) {
+    const { doc } = useDoc.getState()
+    ui.select({ nodeIds: pressPicks(doc, ui.selection.nodeIds, target.id, (id) => nodeReacts(doc, doc.nodes[id])) })
+  }
   if (target.type === 'edge' && !ui.selection.edgeIds.includes(target.id)) ui.select({ edgeIds: [target.id] })
 }
 

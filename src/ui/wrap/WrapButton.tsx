@@ -5,8 +5,8 @@ import type { Side } from '../kit'
 import { askWrap } from './commands'
 
 /**
- * The selection toolbar's button for several shapes: "Wrap in a new shape", a frame round two boxes, with the
- * command's chord in its tooltip. It runs the command when it is registered, else the same work directly.
+ * The selection toolbar's button for several shapes: "Wrap in a new shape", a frame round two boxes; its tooltip
+ * shows the command's key where it has one. It runs the command when it is registered, else the same work directly.
  */
 export function WrapButton({ away }: { away: Side }) {
   return (

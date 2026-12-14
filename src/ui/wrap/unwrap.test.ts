@@ -6,7 +6,7 @@ import { doc, fakeCamera, node, press, resetApp, select, toasts, ui } from '../.
 import { commandMeta, commandUnavailable } from '../../commands/meta'
 import { paletteRows } from '../../commands/palette/model'
 import type { PaletteItem } from '../../commands/palette/model'
-import { allCommands, chordConflicts, getCommand, installHotkeys, isEnabled, shortcutLabel } from '../../commands/registry'
+import { allCommands, getCommand, installHotkeys, isEnabled, runCommand, shortcutLabel } from '../../commands/registry'
 import { createEdge } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
 import { loadSample } from '../../samples'
@@ -46,22 +46,22 @@ function wrap(): string {
 }
 
 describe('the command "Unwrap this shape"', () => {
-  it('is in View with Shift+Mod+G, a hint, and words the owner would look for; no chord has two commands', () => {
+  it('is in View with no key, a hint, and words the owner would look for', () => {
     const command = getCommand('diagram.unwrap')!
-    expect(command).toMatchObject({ title: 'Unwrap this shape', group: 'View', keys: ['Shift+Mod+G'] })
+    expect(command).toMatchObject({ title: 'Unwrap this shape', group: 'View' })
+    expect(command.keys).toBeUndefined()
     expect(commandMeta('diagram.unwrap')?.hint).toBe('Its diagram inside comes back onto this diagram')
-    expect(command.keywords).toBe('ungroup expand flatten dissolve inside')
-    expect(chordConflicts().filter((clash) => JSON.stringify(clash).includes('diagram.unwrap'))).toEqual([])
+    expect(command.keywords).toBe('expand flatten dissolve inside')
   })
 
-  it('is found in the palette by "unwrap", "ungroup" and "flatten", and "explode" still lists "Open the diagram inside" first', () => {
+  it('is found in the palette by "unwrap" and "flatten" and not by "ungroup", and "explode" still lists "Open the diagram inside" first', () => {
     const found = (text: string): string[] =>
       paletteRows(allCommands(), text)
         .filter((row): row is PaletteItem => row.type === 'command')
         .map((row) => row.command.id)
     const first = (text: string): string | undefined => found(text)[0]
     expect(first('unwrap')).toBe('diagram.unwrap')
-    expect(found('ungroup')).toContain('diagram.unwrap')
+    expect(found('ungroup')).not.toContain('diagram.unwrap')
     expect(found('flatten')).toContain('diagram.unwrap')
     expect(first('explode')).toBe('diagram.open')
     expect(found('explode')).not.toContain('diagram.unwrap')
@@ -90,13 +90,12 @@ describe('the command "Unwrap this shape"', () => {
     expect(enabled()).toBe(true)
   })
 
-  it('brings the shapes back from its key, in one undo step, with no dialog: they are the selection and a toast counts them', () => {
+  it('brings the shapes back in one undo step, with no dialog: they are the selection and a toast counts them', () => {
     const before = doc()
     const id = wrap()
     const steps = useDoc.getState().past.length
     select([id])
-    const event = press('Shift+Mod+G')
-    expect(event.defaultPrevented).toBe(true)
+    runCommand('diagram.unwrap')
     expect(ui().dialog).toBeNull()
     expect(useDoc.getState().past.length).toBe(steps + 1)
     // The drawing as it was before the wrap: every shape, connector, layer and scenario.
@@ -111,7 +110,7 @@ describe('the command "Unwrap this shape"', () => {
     const id = wrap()
     select([id])
     const wrapped = doc()
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     const after = doc()
     press('Mod+Z')
     expect(doc()).toBe(wrapped)
@@ -146,7 +145,7 @@ describe('the command "Unwrap this shape"', () => {
     useDoc.getState().updateNode(id, { locked: true })
     select([id])
     const locked = doc()
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     expect(doc()).toBe(locked)
     expect(toasts().at(-1)).toBe('Checks is locked: unlock it to unwrap it.')
     useDoc.getState().updateNode(id, { locked: false })
@@ -163,7 +162,7 @@ describe('the command "Unwrap this shape"', () => {
     useDoc.getState().linkSubDiagram(['c'], node(id).explodesTo as string)
     select([id])
     const shared = doc()
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     expect(doc()).toBe(shared)
     expect(toasts().at(-1)).toBe('1 other shape opens “Inside Checks” too, so it cannot come out of this one.')
   })
@@ -176,7 +175,7 @@ describe('the command "Unwrap this shape"', () => {
     useDoc.getState().updateEdge(crossing.id, { source: { inside: undefined } })
     useDoc.getState().addEdge({ source: 'c', target: id })
     select([id])
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     // The app lets work in at Client, and Route is the last shape inside that no hand-off leaves.
     expect(doc().edges[crossing.id].source.nodeId).toBe('b')
     expect(Object.values(doc().edges).filter((edge) => edge.source.nodeId === 'c' && edge.target.nodeId === 'a')).toHaveLength(1)
@@ -195,7 +194,7 @@ describe('the command "Unwrap this shape"', () => {
       if (client) client.factory = { outcomes: { done: 0.5, failed: 0.5 } }
     })
     select([id])
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     // The plain one starts at the way out (Route, which no hand-off leaves); the one for failed work at Client.
     expect(doc().edges.bc.source).toEqual({ nodeId: 'b', side: 'auto' })
     expect(doc().edges[back].source).toEqual({ nodeId: 'a', side: 'auto' })
@@ -205,7 +204,7 @@ describe('the command "Unwrap this shape"', () => {
   it('does nothing and says nothing with no such shape selected', () => {
     select(['a'])
     const before = doc()
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     expect(unwrapSelected()).toBeNull()
     expect(doc()).toBe(before)
     expect(toasts()).toEqual([])
@@ -378,7 +377,7 @@ describe('the sides an Unwrap gives back, and the ones its toast counts', () => 
     expect(doc().edges[edge].source).toEqual({ nodeId: id, side: 's', inside: 'b' })
     expect(doc().edges[edge].waypoints).toEqual(KEPT)
     select([id])
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     expect(doc().edges[edge].source).toEqual({ nodeId: 'b', side: 'e' })
     expect(doc().edges[edge].waypoints).toEqual(BENDS)
     // The whole connector is what it was before the wrap.
@@ -395,7 +394,7 @@ describe('the sides an Unwrap gives back, and the ones its toast counts', () => 
     const id = wrapShapes(['b', 'c'], { concept: 'step', label: 'Checks' }) as string
     expect(doc().edges[edge].source).toEqual({ nodeId: id, side: 's', inside: 'b' })
     select([id])
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     expect(doc().edges[edge].source).toEqual({ nodeId: 'b', side: 'e', offset: 0.25 })
   })
 
@@ -404,7 +403,7 @@ describe('the sides an Unwrap gives back, and the ones its toast counts', () => 
     // Its bend points are taken away while it is wrapped: it keeps the south side the wrap gave it.
     useDoc.getState().updateEdge(edge, { waypoints: undefined })
     select([id])
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     expect(doc().edges[edge].source).toEqual({ nodeId: 'b', side: 's' })
     expect(toasts().at(-1)).toBe(`Unwrapped “Checks”: 2 shapes are back on this diagram. 1 connector did not get its side back. ${undo} wraps them again.`)
   })
@@ -417,7 +416,7 @@ describe('the sides an Unwrap gives back, and the ones its toast counts', () => 
       if (moved) moved.position = { x: moved.position.x + 40, z: moved.position.z }
     })
     select([id])
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     expect(doc().edges[edge].source).toEqual({ nodeId: 'b', side: 'e' })
     // The bend point the wrap took lay between the two shapes as they stood: they stand otherwise now.
     expect(doc().edges[edge].waypoints).toEqual(KEPT)
@@ -427,7 +426,7 @@ describe('the sides an Unwrap gives back, and the ones its toast counts', () => 
     const { id, edge } = hooked({ side: 'e' }, BENDS)
     forgetWraps()
     select([id])
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     // Nobody remembers the bend point the wrap took.
     expect(doc().edges[edge].waypoints).toEqual(KEPT)
     // From Route the south side faces the bend point too, but the connector would go east to it and run straight
@@ -454,7 +453,7 @@ describe('a wrap round a shape whose connectors say a shape inside it, and the U
     // A way is one level deep: wrapped again, the connector comes out of "Checks", and inside "Checks" the app chooses.
     expect(doc().edges.bc.source).toEqual({ nodeId: outer, side: 'auto', inside: first })
     select([outer])
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     expect(doc().edges.bc).toEqual(once.edges.bc)
     expect(doc().nodes[first]).toEqual(once.nodes[first])
     expect(doc().diagrams).toEqual(once.diagrams)
@@ -471,7 +470,7 @@ describe('a wrap round a shape whose connectors say a shape inside it, and the U
     const { first, outer } = nested()
     forgetWraps()
     select([outer])
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     expect(doc().edges.bc.source).toEqual({ nodeId: first, side: 'auto' })
     expect(toasts().at(-1)).toBe(`Unwrapped “Outer”: 2 shapes are back on this diagram. 1 connector of “Checks” does not say where it comes out. ${undo} wraps them again.`)
   })
@@ -479,7 +478,7 @@ describe('a wrap round a shape whose connectors say a shape inside it, and the U
   it('says nothing of a connector that said no shape inside before the wrap either', () => {
     const { first, outer } = nested(() => useDoc.getState().updateEdge('bc', { source: { inside: undefined } }))
     select([outer])
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     expect(doc().edges.bc.source).toEqual({ nodeId: first, side: 'auto' })
     expect(toasts().at(-1)).toBe(`Unwrapped “Outer”: 2 shapes are back on this diagram. ${undo} wraps them again.`)
   })
@@ -491,7 +490,7 @@ describe('a wrap round a shape whose connectors say a shape inside it, and the U
       delete d.diagrams?.[gone.once.nodes[gone.first].explodesTo as string]?.nodes.b
     })
     select([gone.outer])
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     expect(doc().edges.bc.source).toEqual({ nodeId: gone.first, side: 'auto' })
     expect(toasts().at(-1)).toBe(`Unwrapped “Outer”: 2 shapes are back on this diagram. 1 connector of “Checks” does not say where it comes out. ${undo} wraps them again.`)
 
@@ -501,7 +500,7 @@ describe('a wrap round a shape whose connectors say a shape inside it, and the U
     // The connector is said to come out of Cache while wrapped: it comes out at Cache, and nothing is given back.
     useDoc.getState().updateEdge('bc', { source: { inside: 'm' } })
     select([led.outer])
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     expect(doc().edges.bc.source).toEqual({ nodeId: 'm', side: 'auto' })
     expect(toasts().at(-1)).toBe(`Unwrapped “Outer”: 2 shapes are back on this diagram. ${undo} wraps them again.`)
   })
@@ -551,7 +550,7 @@ describe('a wrap inside a shape’s diagram of shapes that the diagram above goe
     // A way is one level deep: wrapped inside, both go in at "Inner", and inside it the app chooses.
     expect([above().ca.target.inside, above().cm.target.inside]).toEqual([inner, inner])
     select([inner])
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     expect(toasts().at(-1)).toBe(`Unwrapped “Inner”: 2 shapes are back on this diagram. ${undo} wraps them again.`)
     expect(above()).toEqual(once.edges)
     // One undo step: wrapped inside again, as the second wrap left it; one more: as the first wrap left it.
@@ -571,7 +570,7 @@ describe('a wrap inside a shape’s diagram of shapes that the diagram above goe
     const { first, inner } = nested()
     forgetWraps()
     select([inner])
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     const at = above().ca.target.inside as string
     expect(above().cm.target).toEqual({ nodeId: first, side: 'auto', inside: at })
     expect(['a', 'm']).toContain(at)
@@ -587,7 +586,7 @@ describe('a wrap inside a shape’s diagram of shapes that the diagram above goe
       delete d.diagrams?.[d.nodes[inner].explodesTo as string]?.nodes.m
     })
     select([inner])
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     expect(above().ca.target).toEqual({ nodeId: first, side: 'auto', inside: 'b' })
     expect(above().cm.target).toEqual({ nodeId: first, side: 'auto', inside: 'a' })
     expect(toasts().at(-1)).toBe(`Unwrapped “Inner”: 1 shape is back on this diagram. 1 connector of “Checks” now goes in at Client. ${undo} wraps it again.`)
@@ -597,7 +596,7 @@ describe('a wrap inside a shape’s diagram of shapes that the diagram above goe
     const { first, inner } = nested()
     useDoc.getState().exitDiagram()
     select([first])
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     expect([doc().edges.ca.target, doc().edges.cm.target]).toEqual([
       { nodeId: inner, side: 'auto', inside: 'a' },
       { nodeId: inner, side: 'auto', inside: 'm' },
@@ -619,7 +618,7 @@ describe('a wrap inside a shape’s diagram of shapes that the diagram above goe
     useDoc.getState().exitDiagram()
     useUI.setState({ toasts: [] })
     select([first])
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     expect([doc().edges.ca.target, doc().edges.cm.target]).toEqual([
       { nodeId: inner, side: 'auto' },
       { nodeId: inner, side: 'auto' },
@@ -652,20 +651,20 @@ describe('what the toast of an Unwrap says of the diagram above and of the stori
     const said = 'Unwrapped “CI pipeline”: 9 shapes are on this diagram, beside where it stood. 3 connectors that said no shape inside now end at PR event and start at Ready for review and Failed build.'
     resetApp(structuredClone(sample))
     select([ci])
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     expect(toasts().at(-1)).toBe(`${said} 1 story has steps that cannot happen now. ${undo} wraps them again.`)
     // The same Unwrap again says the same: the story could tell every step before it.
     press('Mod+Z')
     useUI.setState({ toasts: [] })
     select([ci])
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     expect(toasts().at(-1)).toBe(`${said} 1 story has steps that cannot happen now. ${undo} wraps them again.`)
 
     forgetWraps()
     resetApp(structuredClone(sample))
     useUI.setState({ appMode: 'basic' })
     select([ci])
-    press('Shift+Mod+G')
+    runCommand('diagram.unwrap')
     expect(toasts().at(-1)).toBe(`${said} ${undo} wraps them again.`)
     useUI.setState({ appMode: 'factory' })
   })

@@ -1,0 +1,341 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { drag, nodePosition, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { pressChord } from './keys.ts'
+
+/*
+ * Groups. Shapes of one layer that carry the same word in the file are one group: a press on one of them selects
+ * them all, so a drag moves them all, and a click again selects that one shape. By a real pointer, in a drawing
+ * that is opened from a file as a person opens one, in both views and in both interfaces.
+ */
+
+const GROUP = ['one', 'two', 'three']
+const LOOSE = 'loose'
+const ALL = [...GROUP, LOOSE]
+
+interface Place {
+  x: number
+  z: number
+}
+type Point = { x: number; y: number }
+
+const selected = async (page: Page) => (await ui<{ nodeIds: string[] }>(page, 'selection')).nodeIds
+const places = (page: Page): Promise<Place[]> => Promise.all(ALL.map(async (id) => ({ ...(await nodePosition(page, id)) })))
+/** How far each of the four shapes stands from where it stood, in the drawing's own units. */
+const movedSince = async (page: Page, before: Place[]) => (await places(page)).map((now, i) => ({ x: Math.round((now.x - before[i].x) * 1000), z: Math.round((now.z - before[i].z) * 1000) }))
+const STILL = { x: 0, z: 0 }
+
+/**
+ * The drawing as a file: the page's own drawing with its shapes replaced by four boxes in a row on one layer, far
+ * enough apart that a press lands on one of them. The first three carry the word of one group; the fourth is loose.
+ */
+async function fileWithAGroup(page: Page) {
+  const own = await page.evaluate(() => JSON.parse(JSON.stringify(window.__app.useDoc.getState().doc)) as Record<string, unknown> & { nodes: Record<string, object> })
+  const [box] = Object.values(own.nodes)
+  const shape = (id: string, x: number, word?: string) => [id, { ...box, id, label: id, position: { x, z: 0 }, ...(word ? { groupId: word } : {}) }]
+  const nodes = Object.fromEntries([shape('one', 0, 'u_k3x9q2ab'), shape('two', 300, 'u_k3x9q2ab'), shape('three', 600, 'u_k3x9q2ab'), shape(LOOSE, 1000)])
+  const { format, version, settings, layers, groundLayerId } = own
+  const drawing = { format, version, id: 'd_groups', name: 'Groups', settings, layers, groundLayerId, nodes, edges: {}, views: [] }
+  return { name: 'Groups.superglass.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(drawing)) }
+}
+
+/** The key of "Open diagram", answered with the file: the dialog is listened for before the key is pressed. */
+async function openByKey(page: Page, file: Awaited<ReturnType<typeof fileWithAGroup>>): Promise<void> {
+  const chooser = page.waitForEvent('filechooser')
+  await viewAtRest(page)
+  await page.keyboard.press('ControlOrMeta+o')
+  await (await chooser).setFiles(file)
+  await expect.poll(() => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes))).toEqual(ALL)
+}
+
+/** From now on every message that the app says is kept on the page, for `saidSince`. */
+const listenForMessages = (page: Page) =>
+  page.evaluate(() => {
+    const said: string[] = []
+    ;(window as unknown as { saidSince: string[] }).saidSince = said
+    const store = window.__app.useUI as unknown as { subscribe: (heard: (now: { toasts: Array<{ message: string }> }, was: { toasts: unknown[] }) => void) => void }
+    store.subscribe((now, was) => {
+      for (const toast of now.toasts) if (!was.toasts.includes(toast)) said.push(toast.message)
+    })
+  })
+const saidSince = (page: Page) => page.evaluate(() => (window as unknown as { saidSince: string[] }).saidSince)
+
+/** Where a shape is on the page once the view rests. */
+async function at(page: Page, id: string): Promise<Point> {
+  await viewAtRest(page)
+  return shapeOnPage(page, id)
+}
+
+const between = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+
+/** A click on the empty ground between the group and the loose shape: nothing is selected after it. */
+async function clickEmptyGround(page: Page): Promise<void> {
+  const empty = between(await at(page, 'three'), await at(page, LOOSE))
+  await page.mouse.click(empty.x, empty.y)
+  await expect.poll(() => selected(page)).toEqual([])
+}
+
+for (const view of ['2d', '3d'] as const) {
+  for (const [name, shell] of [
+    ['classic', ''],
+    ['simple', '&shell=lean'],
+  ] as const) {
+    test(`${view} view, ${name} interface: in a drawing whose file has a group a press on one of its shapes selects them all and a drag moves them all by the same amount; a click again selects that one shape and a drag moves it alone`, async ({ page }) => {
+      // Many steps by a real pointer, each after the view rests: three times the time of a short case.
+      test.slow()
+      const errors = await openApp(page, `sample=tiny&mode=${view}${shell}`)
+      await openByKey(page, await fileWithAGroup(page))
+      expect(await ui<string>(page, 'viewMode')).toBe(view)
+      await at(page, 'one')
+      await listenForMessages(page)
+
+      // A press on one of the three: the three are selected, the pressed one last, and the fourth is not.
+      // (The first of the row is pressed: in the 3D view the handle of several selected shapes stands at their middle, on the second.)
+      const one = await at(page, 'one')
+      await page.mouse.click(one.x, one.y)
+      await expect.poll(() => selected(page)).toEqual(['two', 'three', 'one'])
+
+      // A drag: the three move by the same amount and the fourth by none, and one Undo puts all three back.
+      const before = await places(page)
+      await drag(page, one, { x: one.x + 90, y: one.y + 70 })
+      await expect.poll(async () => (await movedSince(page, before))[0]).not.toEqual(STILL)
+      const [first, second, third, fourth] = await movedSince(page, before)
+      expect([second, third, fourth]).toEqual([first, first, STILL])
+      await page.keyboard.press('ControlOrMeta+z')
+      await expect.poll(() => places(page)).toEqual(before)
+
+      // A click again on one of them: that one alone is selected, and a drag moves it alone.
+      await expect.poll(() => selected(page)).toEqual(['two', 'three', 'one'])
+      const again = await at(page, 'one')
+      await page.mouse.click(again.x, again.y)
+      await expect.poll(() => selected(page)).toEqual(['one'])
+      await drag(page, again, { x: again.x + 90, y: again.y + 70 })
+      await expect.poll(async () => (await movedSince(page, before))[0]).not.toEqual(STILL)
+      const alone = await movedSince(page, before)
+      expect(alone.slice(1)).toEqual([STILL, STILL, STILL])
+      await page.keyboard.press('ControlOrMeta+z')
+      await expect.poll(() => places(page)).toEqual(before)
+
+      // A box over two of the three: the three are selected, from the frame in which the box takes the first of them.
+      await clickEmptyGround(page)
+      const [a, b, c, d] = [await at(page, 'one'), await at(page, 'two'), await at(page, 'three'), await at(page, LOOSE)]
+      const reach = 0.4 * Math.hypot(b.x - a.x, b.y - a.y)
+      const from = between(a, b)
+      const to = between(c, d)
+      await page.keyboard.down('ControlOrMeta')
+      await page.mouse.move(from.x, from.y - reach)
+      await page.mouse.down()
+      await page.mouse.move(b.x, b.y, { steps: 6 })
+      await expect.poll(async () => (await selected(page)).sort()).toEqual([...GROUP].sort())
+      await page.mouse.move(to.x, to.y + reach, { steps: 6 })
+      await page.mouse.up()
+      await page.keyboard.up('ControlOrMeta')
+      await expect.poll(async () => (await selected(page)).sort()).toEqual([...GROUP].sort())
+
+      // A right click on one: the three are selected and the menu is open.
+      await clickEmptyGround(page)
+      const two = await at(page, 'two')
+      await page.mouse.click(two.x, two.y, { button: 'right' })
+      await expect.poll(() => selected(page)).toEqual(['one', 'three', 'two'])
+      await expect(page.getByRole('menu').first()).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('menu')).toHaveCount(0)
+
+      // A double click on one: the options of that one shape are open, and it alone is selected.
+      await clickEmptyGround(page)
+      const three = await at(page, 'three')
+      await page.mouse.dblclick(three.x, three.y)
+      await expect(page.getByRole('dialog')).toContainText('three: options')
+      await expect.poll(() => selected(page)).toEqual(['three'])
+
+      expect(await saidSince(page), 'no message from the first press to the last').toEqual([])
+      expect(errors).toEqual([])
+    })
+  }
+}
+
+/*
+ * Group and Ungroup, the two commands, by real keys and a real pointer over the tiny example: Client, Route and
+ * Database stand on one layer. What is a group is read as a person meets it: by what "Ungroup" can do and by
+ * what a drag moves.
+ */
+test.describe('Group and Ungroup', () => {
+  const CLIENT = 'n_a'
+  const ROUTE = 'n_b'
+  const DATABASE = 'n_c'
+  const TINY = 'sample=tiny&mode=2d'
+  const GROUP_COMMAND = 'arrange.group'
+  const UNGROUP_COMMAND = 'arrange.ungroup'
+  const GROUPED = 'Grouped 2 shapes.'
+  const UNGROUPED = 'Ungrouped 2 shapes.'
+
+  const pickedShapes = async (page: Page) => (await ui<{ nodeIds: string[] }>(page, 'selection')).nodeIds
+  const undoSteps = (page: Page) => page.evaluate(() => (window.__app.useDoc.getState() as unknown as { past: unknown[] }).past.length)
+  /** Whether a command can run now, as its row would say. */
+  const canRun = (page: Page, id: string) =>
+    page.evaluate((command) => {
+      const found = (window.__app.allCommands() as Array<{ id: string; enabled?: () => boolean }>).find((one) => one.id === command)
+      return found !== undefined && (found.enabled?.() ?? true)
+    }, id)
+  /** Whether any shape of the drawing is in a group: with every shape selected, whether Ungroup could run. */
+  const someGroup = async (page: Page): Promise<boolean> => {
+    const before = await ui<{ nodeIds: string[]; edgeIds: string[] }>(page, 'selection')
+    const select = (selection: { nodeIds: string[]; edgeIds: string[] }) => page.evaluate((to) => window.__app.useUI.getState().select(to), selection)
+    await select({ nodeIds: [CLIENT, ROUTE, DATABASE], edgeIds: [] })
+    const answer = await canRun(page, UNGROUP_COMMAND)
+    await select(before)
+    return answer
+  }
+  /** Every message the app said since the page opened that speaks of a group. */
+  const saidOfGroups = (page: Page) => page.evaluate(() => (window.__app.useUI.getState().toasts as Array<{ message: string }>).map((toast) => toast.message).filter((message) => /roup/.test(message)))
+  const whereAll = (page: Page) => Promise.all([CLIENT, ROUTE, DATABASE].map((id) => nodePosition(page, id)))
+  /** How far Client, Route and Database stand from where they stood, in thousandths of the drawing's units. */
+  const movedSince = async (page: Page, before: Array<{ x: number; z: number }>) => (await whereAll(page)).map((now, i) => [Math.round((now.x - before[i].x) * 1000), Math.round((now.z - before[i].z) * 1000)])
+
+  /** Client selected by a click and Route added by Shift with a click. */
+  async function pickClientAndRoute(page: Page): Promise<void> {
+    await viewAtRest(page)
+    const client = await shapeOnPage(page, CLIENT)
+    const route = await shapeOnPage(page, ROUTE)
+    await page.mouse.click(client.x, client.y)
+    await page.keyboard.down('Shift')
+    await page.mouse.click(route.x, route.y)
+    await page.keyboard.up('Shift')
+    await expect.poll(() => pickedShapes(page)).toEqual([CLIENT, ROUTE])
+  }
+
+  /** A click on the empty drawing, under the gap between Route and Database: nothing is selected after. */
+  async function clickEmptyDrawing(page: Page): Promise<void> {
+    const route = await shapeOnPage(page, ROUTE)
+    const database = await shapeOnPage(page, DATABASE)
+    await page.mouse.click((route.x + database.x) / 2, route.y + 170)
+    await expect.poll(() => pickedShapes(page)).toEqual([])
+  }
+
+  /** A press on Client and a drag straight down. Returns how far each of the three shapes moved. */
+  async function dragClient(page: Page): Promise<number[][]> {
+    await viewAtRest(page)
+    const before = await whereAll(page)
+    const client = await shapeOnPage(page, CLIENT)
+    await drag(page, client, { x: client.x, y: client.y + 90 })
+    return movedSince(page, before)
+  }
+
+  for (const [shell, named] of [
+    ['full', 'the advanced interface'],
+    ['lean', 'the simple interface'],
+  ] as const) {
+    test(`Ctrl+G groups two picked shapes and says so, a drag of one then moves both, Ctrl+Shift+G ungroups them and a drag moves one: ${named}`, async ({ page }) => {
+      const errors = await openApp(page, `${TINY}&shell=${shell}`)
+      await pickClientAndRoute(page)
+      const steps = await undoSteps(page)
+
+      await pressChord(page, 'Mod+G', 'windows')
+      await expect(page.getByText(GROUPED, { exact: true }).first()).toBeVisible()
+      expect(await canRun(page, UNGROUP_COMMAND)).toBe(true)
+      expect(await pickedShapes(page), 'the same shapes stay selected').toEqual([CLIENT, ROUTE])
+      expect(await undoSteps(page)).toBe(steps + 1)
+
+      // Undo and Redo of the group are one step each, and the same shapes stay selected.
+      await pressChord(page, 'Mod+Z', 'windows')
+      expect([await undoSteps(page), await canRun(page, UNGROUP_COMMAND), await canRun(page, GROUP_COMMAND)]).toEqual([steps, false, true])
+      await pressChord(page, 'Shift+Mod+Z', 'windows')
+      expect([await undoSteps(page), await canRun(page, UNGROUP_COMMAND)]).toEqual([steps + 1, true])
+      expect(await pickedShapes(page)).toEqual([CLIENT, ROUTE])
+
+      // A press on one shape of the group and a drag: both go, by the same amount, and Database stays.
+      await clickEmptyDrawing(page)
+      const [client, route, database] = await dragClient(page)
+      expect(client[0] !== 0 || client[1] !== 0, `Client moved: ${JSON.stringify(client)}`).toBe(true)
+      expect(route, 'Route moved as Client did').toEqual(client)
+      expect(database).toEqual([0, 0])
+      expect((await pickedShapes(page)).sort(), 'the press selected the whole group').toEqual([CLIENT, ROUTE])
+
+      await pressChord(page, 'Shift+Mod+G', 'windows')
+      await expect(page.getByText(UNGROUPED, { exact: true }).first()).toBeVisible()
+      expect(await someGroup(page)).toBe(false)
+
+      // Separate shapes again: a drag of Client moves Client alone.
+      await clickEmptyDrawing(page)
+      const [alone, routeAfter, databaseAfter] = await dragClient(page)
+      expect(alone[0] !== 0 || alone[1] !== 0, `Client moved: ${JSON.stringify(alone)}`).toBe(true)
+      expect([routeAfter, databaseAfter]).toEqual([
+        [0, 0],
+        [0, 0],
+      ])
+      expect(errors).toEqual([])
+    })
+  }
+
+  test('Group and Ungroup by the right click, and in the simple interface by More', async ({ page }) => {
+    const errors = await openApp(page, `${TINY}&shell=full`)
+    await pickClientAndRoute(page)
+    const client = await shapeOnPage(page, CLIENT)
+    const firstLevel = page.locator('.k-menu').first().locator(':scope > [role^="menuitem"]')
+
+    await page.mouse.click(client.x, client.y, { button: 'right' })
+    await expect(firstLevel.filter({ hasText: /^Group/ })).toHaveCount(1)
+    await expect(firstLevel.filter({ hasText: /^Ungroup/ })).toHaveCount(0)
+    expect(await firstLevel.count(), 'the first level stays short').toBeLessThanOrEqual(10)
+    await firstLevel.filter({ hasText: /^More/ }).hover()
+    await expect(page.locator('.k-menu').nth(1).locator(':scope > [role^="menuitem"]').filter({ hasText: /^Wrap in a new shape/ })).toBeVisible()
+    await firstLevel.filter({ hasText: /^Group/ }).click()
+    await expect(page.getByText(GROUPED, { exact: true }).first()).toBeVisible()
+    expect(await someGroup(page)).toBe(true)
+
+    // The same place holds "Ungroup" for the group.
+    await page.mouse.click(client.x, client.y, { button: 'right' })
+    await expect(firstLevel.filter({ hasText: /^Ungroup/ })).toHaveCount(1)
+    await expect(firstLevel.filter({ hasText: /^Group/ })).toHaveCount(0)
+    await firstLevel.filter({ hasText: /^Ungroup/ }).click()
+    await expect(page.getByText(UNGROUPED, { exact: true }).first()).toBeVisible()
+    expect(await someGroup(page)).toBe(false)
+    expect(errors).toEqual([])
+
+    // The simple interface: "More" of what is pressed has each of the two rows only while it can run.
+    const errorsInSimple = await openApp(page, `${TINY}&shell=lean`)
+    await pickClientAndRoute(page)
+    const more = page.locator('[data-testid="lean-pressed"] button', { hasText: /^More/ })
+    const rows = page.locator('.k-menu').first().locator(':scope > [role^="menuitem"]')
+    await more.click()
+    await expect(rows.filter({ hasText: /^Group/ })).toHaveCount(1)
+    await expect(rows.filter({ hasText: /^Ungroup/ })).toHaveCount(0)
+    await rows.filter({ hasText: /^Group/ }).click()
+    await expect(page.getByText(GROUPED, { exact: true }).first()).toBeVisible()
+    await expect.poll(() => pickedShapes(page)).toEqual([CLIENT, ROUTE])
+    await more.click()
+    await expect(rows.filter({ hasText: /^Ungroup/ })).toHaveCount(1)
+    await expect(rows.filter({ hasText: /^Group/ })).toHaveCount(0)
+    await rows.filter({ hasText: /^Ungroup/ }).click()
+    await expect(page.getByText(UNGROUPED, { exact: true }).first()).toBeVisible()
+    expect(await someGroup(page)).toBe(false)
+    expect(errorsInSimple).toEqual([])
+  })
+
+  test('while a name is typed and in the box of the list of commands the two keys group nothing', async ({ page }) => {
+    const errors = await openApp(page, `${TINY}&shell=full`)
+
+    // The list of commands, with two shapes selected: its box has the keyboard.
+    await pickClientAndRoute(page)
+    await pressChord(page, 'Mod+K', 'windows')
+    await expect(page.locator('.palette__field input')).toBeFocused()
+    await pressChord(page, 'Mod+G', 'windows')
+    await pressChord(page, 'Shift+Mod+G', 'windows')
+    await page.keyboard.press('Escape')
+    expect(await pickedShapes(page)).toEqual([CLIENT, ROUTE])
+    expect([await saidOfGroups(page), await someGroup(page), await canRun(page, GROUP_COMMAND)]).toEqual([[], false, true])
+
+    // The name of Client, open on the drawing by the key of “Rename”.
+    const client = await shapeOnPage(page, CLIENT)
+    await page.mouse.click(client.x, client.y)
+    await pressChord(page, 'Shift+Enter', 'windows')
+    const name = page.locator('[data-testid="label-editor"] textarea')
+    await expect(name).toBeFocused()
+    await pressChord(page, 'Mod+G', 'windows')
+    await pressChord(page, 'Shift+Mod+G', 'windows')
+    await expect(name).toBeFocused()
+    await page.keyboard.press('Escape')
+    expect([await saidOfGroups(page), await someGroup(page)]).toEqual([[], false])
+    expect(errors).toEqual([])
+  })
+})

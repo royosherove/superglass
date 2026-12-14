@@ -315,15 +315,19 @@ describe('the diagram inside a shape', () => {
     }
   })
 
-  it('offers to wrap two shapes or more in a new shape, where the row that opens the diagram stands for one', () => {
+  it('offers Group for two shapes or more where the row that opens the diagram stands for one, and to wrap them in a new shape one level down', () => {
     const other = useDoc.getState().addNode({ layerId: layer, x: 300 })
     const edge = useDoc.getState().addEdge({ source: id, target: other })!
-    registerCommands([{ ...fake('diagram.wrap', ['Mod+G']), title: 'Wrap the selection in a new shape' }])
+    registerCommands([{ ...fake('diagram.wrap'), title: 'Wrap the selection in a new shape' }, { ...fake('arrange.group', ['Mod+G']), title: 'Group' }])
     try {
       ui().select({ nodeIds: [id, other], edgeIds: [edge] })
-      expect(outline(menu()).slice(0, 4)).toEqual(['edit.text', 'edit.options', 'Wrap in a new shape', 'Add connected shape'])
+      expect(outline(menu()).slice(0, 4)).toEqual(['edit.text', 'edit.options', 'Group', 'Add connected shape'])
+      expect(entry(menu(), 'Group')).toMatchObject({ shortcut: 'Mod+G', disabled: false })
+      // Wrap is the last row under “More”, in a block of its own, with no key.
+      expect(outline(rowsUnder(menu(), 'More')).slice(-2)).toEqual(['-', 'Wrap in a new shape'])
       const wrap = entry(menu(), 'Wrap in a new shape')
-      expect(wrap).toMatchObject({ shortcut: 'Mod+G', disabled: false })
+      expect(wrap.disabled).toBe(false)
+      expect(wrap.shortcut).toBeUndefined()
       wrap.onSelect?.()
       expect(ran).toEqual(['diagram.wrap'])
       // One shape, alone or with a connector: the menu is as it was.
@@ -332,7 +336,7 @@ describe('the diagram inside a shape', () => {
       ui().select({ nodeIds: [id], edgeIds: [edge] })
       expect(everyWord(menu())).not.toContain('Wrap in a new shape')
     } finally {
-      unregisterCommands(['diagram.wrap'])
+      unregisterCommands(['diagram.wrap', 'arrange.group'])
     }
     // No such command: no entry in its place.
     ui().select({ nodeIds: [id, other] })

@@ -1,5 +1,6 @@
 import { footprintBounds, footprintUnion, nodeBaseY } from '../../../model/geometry'
 import type { Rect2 } from '../../../model/geometry'
+import { pressPicks } from '../../../model/group'
 import { isNodeEditable, layerElevation, nodesOnLayer } from '../../../model/layers'
 import { drawnInHand } from '../../../model/phases'
 import type { ID, Selection, Vec2, Vec3 } from '../../../model/types'
@@ -13,6 +14,7 @@ import { standingHeight } from '../footprint'
 import type { Gesture } from '../gesture'
 import { dragThreshold, planePoint, rayAt, sightSine, travelled, unitsPerPixelAt } from '../pointer'
 import type { PointerSample, PressInfo } from '../pointer'
+import { nodeReacts } from '../reach'
 import { heldOverAShape } from '../../dropInto/heldOver'
 import { resolveDrag } from '../snapping'
 import type { Axis } from '../snapping'
@@ -99,8 +101,12 @@ interface Drag {
  * Press on a shape with the Select tool: selects it, and moves the selection once the pointer travels.
  *
  * Selection follows the Miro / Figma convention: pressing an unselected shape selects it at once (Shift adds
- * it); pressing a shape that is already selected changes nothing until release, so a group can be dragged by any
- * of its members, and only a plain click collapses the selection to that shape (Shift-click removes it).
+ * it); pressing a shape that is already selected changes nothing until release, so several selected shapes can be dragged by any
+ * one of them, and only a plain click collapses the selection to that shape (Shift-click removes it).
+ *
+ * A shape of a group stands for its group: the press selects the whole group, so the drag moves all of it, and
+ * Shift adds all of it. A click on one shape of a group that is selected and nothing else selects that one shape;
+ * while more than the group is selected, the click collapses the selection to the group (`pressPicks`).
  *
  * Connectors between the shapes that move keep their shape: their hand-placed bends travel with them, as they
  * do when the same shapes are moved with the arrow keys.
@@ -127,7 +133,12 @@ export function createMoveGesture(
   const wasSelected = ui.selection.nodeIds.includes(nodeId)
   /** What was selected before the press: put back when the press is called off before it has dragged anything. */
   const selectedBefore: Selection = { nodeIds: [...ui.selection.nodeIds], edgeIds: [...ui.selection.edgeIds] }
-  if (!wasSelected) ui.select({ nodeIds: [nodeId] }, { additive: press.mods.shift })
+  /** What a press on this shape selects, given the selected shapes: itself, or its group as far as the pointer could press it. */
+  const picks = (picked: readonly ID[]): ID[] => {
+    const doc = getDoc()
+    return pressPicks(doc, picked, nodeId, (id) => nodeReacts(doc, doc.nodes[id]))
+  }
+  if (!wasSelected) ui.select({ nodeIds: picks(ui.selection.nodeIds) }, { additive: press.mods.shift })
   if (pressed && (!wasSelected || !press.mods.shift)) ui.setActiveLayer(pressed.layerId)
 
   let drag: Drag | null = null
@@ -342,7 +353,7 @@ export function createMoveGesture(
       if (press.mods.shift) {
         now.select({ nodeIds: [nodeId] }, { toggle: true })
       } else if (now.selection.nodeIds.length + now.selection.edgeIds.length > 1) {
-        now.select({ nodeIds: [nodeId] })
+        now.select({ nodeIds: picks(now.selection.nodeIds) })
       }
       return 'done'
     },

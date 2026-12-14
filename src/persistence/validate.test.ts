@@ -366,6 +366,8 @@ describe('parseDocument fills in what is missing', () => {
     expect(warnings).toEqual([
       'Shape "n_a": the layer "l_gone" does not exist; moved it to the ground layer.',
       'Shape "n_b": "layerId" was an object, not the id of a layer; moved it to the ground layer.',
+      // "n_a" left the layer of the other shape of its group: neither is in a group any more.
+      'Ungrouped 2 shapes: each was the only shape of its group on its layer.',
     ])
   })
 })

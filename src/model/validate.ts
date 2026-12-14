@@ -54,6 +54,7 @@ import { orderedExplanation, withoutUnshown } from './explanation'
 import { pictureAllowance, readExplanation } from './explanationRead'
 import { DEFAULT_FACTORY_DOC, WORK_KINDS } from './factory'
 import { isMark, marksPattern, markWritten } from './formatMarks'
+import { dropLooseWords } from './group'
 import { homeLoopsOf, tallyHomeLoops, trueHomeLoop } from './homeLoop'
 import type { HomeLoopTrip, LostMember, NoHomeLoop } from './homeLoop'
 import { newId } from './ids'
@@ -1464,6 +1465,8 @@ function buildNode(
   if (look.parts !== undefined) node.parts = look.parts
   const locked = r.optional('locked', boolean)
   if (locked !== undefined) node.locked = locked
+  const groupId = r.optional('groupId', anId)
+  if (groupId !== undefined) node.groupId = groupId
   // A shape may explode into any diagram of the document, its own included. One that is not there is no diagram.
   const link = r.peek('explodesTo')
   if (link !== undefined) {
@@ -3406,11 +3409,21 @@ function parse(input: unknown): ParsedDocument {
   if (decisions !== undefined) doc.decisions = decisions
   if (cover !== undefined) doc.cover = cover
   settleInsides(report, doc, whole)
+  sayUngrouped(report, dropLooseWords(doc))
   const pointing: Pointing = { drawn: whole.drawn, diagram: foundDiagrams.resolve, kinds }
   if (factory && ownKinds) doc.factory = buildFactory(report, factory, ownKinds.kinds, pointing)
   cleanPhases(doc, phases, (note) => report.add(note), (where, entry) => buildChange(report, where, entry, pointing))
   const shown = withShownExplanations(report, doc, explanations.read)
   return { doc: shown, warnings: report.warnings, repairs: report.repairs, kept: [...report.kept].sort() }
+}
+
+/**
+ * The one sentence for the shapes whose word made no group and was taken off (`dropLooseWords`): how many, and
+ * never a word of the file.
+ */
+function sayUngrouped(report: Report, shapes: number): void {
+  if (shapes === 1) report.add('Ungrouped 1 shape: it was the only shape of its group on its layer.')
+  else if (shapes > 1) report.add(`Ungrouped ${count(shapes)} shapes: each was the only shape of its group on its layer.`)
 }
 
 /**
@@ -3953,7 +3966,7 @@ const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 
 const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly'])
 const VIEW_KEYS = keysOf<SavedView>()(['id', 'name', 'pose', 'start'])
 const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoom'])
-const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'kind', 'label', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until'])
+const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until'])
 const VEC2_KEYS = keysOf<Vec2>()(['x', 'z'])
 const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
 const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode'])

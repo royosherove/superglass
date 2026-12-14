@@ -7,6 +7,7 @@ import { endTextSelection } from '../../commands/textSelection'
 import { getRoutes } from '../../geometry/routing'
 import { leftDragOnEmpty } from '../../pointer/gestures'
 import { nodeBaseY, pointInFootprint } from '../../model/geometry'
+import { pressPicks } from '../../model/group'
 import { isNodeEditable, layerElevation } from '../../model/layers'
 import type { ID, Vec2, Vec3 } from '../../model/types'
 import { wordsAreAll } from '../../model/wordsAreAll'
@@ -628,10 +629,14 @@ export function nodePointerDown(e: ThreeEvent<PointerEvent>, nodeId: ID): void {
   }
   const press = pressOf(native)
   if (ui.tool === 'select') pressedOn = { press, click: { node: nodeId, shift: press.mods.shift } }
-  /** The press as a click, where its drag is the view's: it selects like any other. */
+  /** The press as a click, where its drag is the view's: it selects like any other, a shape of a group with its group. */
   const select = (): void => {
     const now = useUI.getState()
-    now.select({ nodeIds: [nodeId] }, { toggle: press.mods.shift })
+    const here = getDoc()
+    const picked = now.selection.nodeIds
+    // Shift takes a selected shape off, alone; one that is not selected it adds, with its group.
+    if (press.mods.shift && picked.includes(nodeId)) now.select({ nodeIds: [nodeId] }, { toggle: true })
+    else now.select({ nodeIds: pressPicks(here, picked, nodeId, (id) => nodeReacts(here, here.nodes[id])) }, { additive: press.mods.shift })
     now.setActiveLayer(node.layerId)
   }
   // The camera orbits with this press; if it turns out to be a click, it selects.

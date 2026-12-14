@@ -7,12 +7,12 @@ import { rayEntry } from './dropTarget'
 import { draggedHandle, handleFamily, useHandleState } from './handleStore'
 import { HeightHandle } from './HeightHandle'
 import { underOneHandle } from './heightStand'
-import { groupCentre } from './moveSet'
+import { centreOfSeveral } from './moveSet'
 import { MoveGizmo } from './MoveGizmo'
 
 const NO_OFFSET = { x: 0, y: 0, z: 0 }
 
-export interface GroupHandlesProps {
+export interface SeveralHandlesProps {
   /** The selected shapes that may be edited. */
   nodeIds: readonly ID[]
 }
@@ -26,7 +26,7 @@ export interface GroupHandlesProps {
  * controls grab only on what is drawn of them, as those of a single shape do (crowding.ts): a press on the
  * shape next to an arrow moves the selection freely, it does not lift it or hold it to one axis.
  */
-export function GroupHandles({ nodeIds }: GroupHandlesProps) {
+export function SeveralHandles({ nodeIds }: SeveralHandlesProps) {
   const doc = useDoc((s) => s.doc)
   const dragging = useHandleState((s) => handleFamily(draggedHandle(s)))
   const key = nodeIds.join(' ')
@@ -38,7 +38,7 @@ export function GroupHandles({ nodeIds }: GroupHandlesProps) {
         .filter((n): n is NodeItem => !!n),
     [doc, key],
   )
-  const origin = useMemo(() => groupCentre(doc, nodes), [doc, nodes])
+  const origin = useMemo(() => centreOfSeveral(doc, nodes), [doc, nodes])
   const tall = useMemo(() => underOneHandle(nodes), [nodes])
   const overBody = useCallback(
     (ray: Ray3) => nodes.some((node) => rayEntry(ray, node, nodeBaseY(doc, node)) !== null),

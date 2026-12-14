@@ -8,6 +8,7 @@ import { IS_MAC, registerCommands, unregisterCommands } from '../../commands/reg
 import { RENAME } from '../../commands/renameId'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
 import type { NewNodeInput } from '../../model/defaults'
+import { group } from '../../model/group'
 import { homeLoopsOf } from '../../model/homeLoop'
 import type { ArchDocument, ID, Vec3 } from '../../model/types'
 import { DEFAULT_GESTURES } from '../../pointer/gestures'
@@ -2906,6 +2907,30 @@ describe('a press on an empty place, by the person’s table of gestures', () =>
       select(['b'])
       click(0, 0, { shiftKey: true })
       expect(selected()).toEqual(['b', 'a'])
+    })
+
+    it('a tap on one shape of a group selects the whole group, a tap again that one shape; Shift adds the group and takes one shape off', () => {
+      useDoc.getState().apply((d) => void group(d, ['a', 'b'], 'u1'))
+      click(0, 0)
+      expect(selected()).toEqual(['b', 'a'])
+      click(0, 0)
+      expect(selected()).toEqual(['a'])
+      select(['c'])
+      click(0, 0, { shiftKey: true })
+      expect(selected()).toEqual(['c', 'b', 'a'])
+      click(0, 0, { shiftKey: true })
+      expect(selected()).toEqual(['c', 'b'])
+    })
+
+    it('in a drawing with no group a tap, and a tap with Shift, select what they selected before there were groups', () => {
+      select(['b', 'c'])
+      click(0, 0)
+      expect(selected()).toEqual(['a'])
+      select(['b', 'c'], ['ab'])
+      click(0, 0, { shiftKey: true })
+      expect(ui().selection).toEqual({ nodeIds: ['b', 'c', 'a'], edgeIds: ['ab'] })
+      click(0, 0, { shiftKey: true })
+      expect(ui().selection).toEqual({ nodeIds: ['b', 'c'], edgeIds: ['ab'] })
     })
 
     it('where the table gives the plain drag the box, the box is drawn from it as before, and the drag with the key pans', () => {

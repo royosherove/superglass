@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { registerAllCommands } from '../../commands/defs'
 import { doc, node, press, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
 import { commandMeta } from '../../commands/meta'
-import { chordConflicts, getCommand, installHotkeys, isEnabled, shortcutLabel } from '../../commands/registry'
+import { getCommand, installHotkeys, isEnabled, runCommand, shortcutLabel } from '../../commands/registry'
 import { cancelActiveGesture } from '../../scene/interaction'
 import { useDoc } from '../../store/docStore'
 import { recentConcepts } from '../rail/recent'
@@ -37,14 +37,16 @@ let open: string | undefined
 let undo: string | undefined
 
 describe('the command "Wrap the selection in a new shape"', () => {
-  it('is in View with Mod+G, a hint, and words the owner would look for', () => {
+  it('is in View with no key, a hint, and words the owner would look for', () => {
     expect(open).toBeTruthy()
     expect(undo).toBeTruthy()
     const command = getCommand('diagram.wrap')!
-    expect(command).toMatchObject({ title: 'Wrap the selection in a new shape', group: 'View', keys: ['Mod+G'] })
+    expect(command).toMatchObject({ title: 'Wrap the selection in a new shape', group: 'View' })
+    expect(command.keys).toBeUndefined()
     expect(commandMeta('diagram.wrap')?.hint).toBe('It becomes the diagram inside one new shape')
-    for (const word of ['group', 'nest', 'explode', 'exploding', 'inside', 'internal', 'sub-diagram', 'box']) expect(command.keywords).toContain(word)
-    expect(chordConflicts().filter((clash) => JSON.stringify(clash).includes('diagram.wrap'))).toEqual([])
+    for (const word of ['nest', 'explode', 'exploding', 'inside', 'internal', 'sub-diagram', 'box']) expect(command.keywords).toContain(word)
+    // Grouping is a command of its own (src/ui/groups): the word finds that one.
+    expect(command.keywords).not.toContain('group')
   })
 
   it('is available with two shapes or more selected, and says why when it is not', () => {
@@ -61,13 +63,12 @@ describe('the command "Wrap the selection in a new shape"', () => {
     expect(enabled()).toBe(true)
   })
 
-  it('opens the dialog from its key, and nothing with one shape selected', () => {
+  it('opens the dialog, and nothing with one shape selected', () => {
     select(['a'])
-    press('Mod+G')
+    runCommand('diagram.wrap')
     expect(ui().dialog).toBeNull()
     select(['a', 'b'])
-    const event = press('Mod+G')
-    expect(event.defaultPrevented).toBe(true)
+    runCommand('diagram.wrap')
     expect(ui().dialog).toBe('wrap')
     expect(toasts()).toEqual([])
   })
@@ -75,12 +76,12 @@ describe('the command "Wrap the selection in a new shape"', () => {
   it('opens no dialog over a locked shape or a locked layer, and says what to unlock', () => {
     useDoc.getState().updateNode('b', { locked: true })
     select(['a', 'b', 'c'])
-    press('Mod+G')
+    runCommand('diagram.wrap')
     expect(ui().dialog).toBeNull()
     expect(toasts()).toEqual(['Route is locked: unlock it to wrap it.'])
 
     useDoc.getState().updateNode('c', { locked: true })
-    press('Mod+G')
+    runCommand('diagram.wrap')
     expect(ui().dialog).toBeNull()
     expect(toasts()[1]).toBe('2 of these shapes are locked: unlock them to wrap them.')
 
@@ -88,7 +89,7 @@ describe('the command "Wrap the selection in a new shape"', () => {
     useDoc.getState().updateLayer('mid', { locked: true })
     // The store's pruning lets go of what is on a layer that was just locked: select it again, as a click does.
     select(['a', 'm'])
-    press('Mod+G')
+    runCommand('diagram.wrap')
     expect(ui().dialog).toBeNull()
     expect(toasts()).toEqual(['Mid is locked: unlock it to wrap what is on it.'])
     expect(lockedRefusal(doc(), ['a', 'b'])).toBeNull()

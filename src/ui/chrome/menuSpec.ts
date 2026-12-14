@@ -362,6 +362,10 @@ const ARRANGE: MenuSpec = {
   id: 'arrange',
   label: 'Arrange',
   entries: [
+    // The selected shapes become a group, or separate shapes again (src/ui/groups): by the registry's titles; a greyed one says why.
+    { ...titled('arrange.group'), optional: true, saysWhy: true },
+    { ...titled('arrange.ungroup'), optional: true, saysWhy: true },
+    sep,
     cmd('arrange.alignLeft', 'Align left'),
     cmd('arrange.alignCenterX', 'Align centre'),
     cmd('arrange.alignRight', 'Align right'),
@@ -385,11 +389,14 @@ const ARRANGE: MenuSpec = {
     cmd('arrange.rotateCcw', 'Rotate left'),
     extra('arrange.resetRotation', 'Straighten'),
     sep,
-    cmd('arrange.liftUp', 'Lift up'),
-    cmd('arrange.liftDown', 'Lower'),
-    extra('arrange.dropToLayer', 'Set down on its layer'),
-    cmd('arrange.taller', 'Make taller'),
-    cmd('arrange.shorter', 'Make shorter'),
+    // One row for the five that lift a shape off its layer and change its height: the menu fits a 720px-tall window.
+    sub('Lift and height', [
+      cmd('arrange.liftUp', 'Lift up'),
+      cmd('arrange.liftDown', 'Lower'),
+      extra('arrange.dropToLayer', 'Set down on its layer'),
+      cmd('arrange.taller', 'Make taller'),
+      cmd('arrange.shorter', 'Make shorter'),
+    ]),
     sep,
     cmd('layer.sendUp', 'Move selection to the layer above'),
     cmd('layer.sendDown', 'Move selection to the layer below'),

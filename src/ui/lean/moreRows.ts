@@ -321,7 +321,7 @@ function connectorRows(): CommandRow[] {
   return [{ command: 'view.panel.inspector', words: MORE_ROWS.properties, says: placeNow() === BASIC_PLACE ? MORE_OF_PRESSED_SAYS.connectorsInBasic : MORE_OF_PRESSED_SAYS.connectors }, { command: 'edit.options' }]
 }
 
-/** The rows of pressed shapes, in their order: the page Properties, which says under its word what it holds for them, and six commands under their own titles; the way into a diagram only for one shape that has one. */
+/** The rows of pressed shapes, in their order: the page Properties, which says under its word what it holds for them, and six commands under their own titles; the way into a diagram only for one shape that has one; Group and Ungroup each only while it can run. */
 function shapeRows(): CommandRow[] {
   return [
     { command: 'view.panel.inspector', words: MORE_ROWS.properties, says: propertiesHoldsForShapes() },
@@ -329,6 +329,8 @@ function shapeRows(): CommandRow[] {
     ...(pressedOpensADiagram() ? [{ command: 'diagram.open' }] : []),
     { command: 'edit.lock' },
     { command: 'shape.turnInto' },
+    { command: 'arrange.group', whileItCanRun: true },
+    { command: 'arrange.ungroup', whileItCanRun: true },
     { command: 'arrange.liftUp' },
     { command: 'arrange.liftDown' },
   ]

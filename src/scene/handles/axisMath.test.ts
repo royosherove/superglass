@@ -81,7 +81,7 @@ describe('lifting', () => {
     expect(liftTravel([7], 4.2, 0)).toBe(4.2)
   })
 
-  it('moves a group together and stops when the lowest shape lands', () => {
+  it('moves several shapes together and stops when the lowest shape lands', () => {
     expect(liftTravel([40, 10, 80], -25, 10)).toBe(-10)
     expect(liftTravel([40, 10, 80], 24, 10)).toBe(20) // anchor 40 → 60
     expect(liftTravel([], 25, 10)).toBe(0)

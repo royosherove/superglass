@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Shapes of one layer can be grouped. Select them and press Ctrl+G (Cmd+G on a Mac): from then on a click on
+  one of them selects them all, and they move together. Ctrl+Shift+G (Shift+Cmd+G on a Mac) makes them separate
+  shapes again. Wrap, which had these keys, is in the menu View, on a right click and in the list of commands; it
+  has no key now.
 - You can set the size of the text on lines: for one line in its options, under Look, and for every line of a
   drawing in Settings, under Look. Agents set it with `style.fontSize` on a connector and `connectorFontSize` in
   `setSettings`.

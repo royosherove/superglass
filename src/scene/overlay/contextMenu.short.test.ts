@@ -6,13 +6,15 @@ import { ADD_HOME_LOOP, homeLoopCommands } from '../../commands/defs/homeLoop'
 import { TITLE } from '../../commands/defs/homeLoopWords'
 import { doc, resetApp, select, ui } from '../../commands/defs/testkit'
 import { splitDefs } from '../../commands/meta'
-import { registerCommands, unregisterCommands } from '../../commands/registry'
+import { registerCommands, runCommand, unregisterCommands } from '../../commands/registry'
 import { createNode } from '../../model/defaults'
+import { groupsOf } from '../../model/group'
 import { homeLoopsOf } from '../../model/homeLoop'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { AppMode } from '../../store/uiStore'
 import { buildCommands } from '../../ui/factory/build/commands'
+import { GROUP, UNGROUP } from '../../ui/groups/commands'
 import { buildContextMenu } from './contextMenu'
 import { chordOf } from './menuRows'
 import { actions, idOutline, leafIds, rowsUnder } from './menuTestkit'
@@ -34,7 +36,7 @@ vi.mock('../interaction', async () => (await import('../../commands/defs/standIn
 
 const FIRST_LEVEL_MOST = 10
 
-/** The first level by its rows' ids, with the row that goes inside one shape or wraps several, and the row after it. */
+/** The first level by its rows' ids, with the row that goes inside one shape or groups several, and the row after it. */
 const firstLevel = (third: string, fourth = 'connected') => ['edit.text', 'edit.options', third, fourth, 'shape.turnInto', '-', 'edit.copy', 'edit.duplicate', '-', 'explainAndPlay', 'more', '-', 'edit.delete']
 
 /** A start point and an end point: the two rows that came after the menu was made short. They stand one level down, a group of their own. */
@@ -59,6 +61,14 @@ const withADiagramInside = () => {
   select(['a'])
 }
 const two = () => select(['a', 'b'])
+/** Makes a and b one group, then selects what is named. */
+const withAGroup = (selected: string[]) => () => {
+  two()
+  runCommand(GROUP)
+  select(selected)
+}
+/** Under “More”, the last block of several shapes: Wrap, and before it Ungroup where it can run and is not the row of the first level. */
+const WRAP_BLOCK = ['-', 'diagram.wrap']
 
 interface Selection {
   of: string
@@ -97,8 +107,12 @@ const SELECTIONS: Selection[] = [
     more: ['edit.cut', '-', ...PLACE_IN_BASIC, '-', 'edit.lock', ...ITS_DIAGRAM],
     had: [...ALWAYS, ...OF_ONE_SHAPE, ...OF_ITS_DIAGRAM],
   },
-  { of: 'two shapes in AI factory', appMode: 'factory', choose: two, first: firstLevel('diagram.wrap', ADD_HOME_LOOP), explainAndPlay: RUN, more: ['edit.cut', '-', ...PLACE, 'arrangeShapes', '-', 'edit.lock'], had: [...OF_TWO, ...IN_AI_FACTORY] },
-  { of: 'two shapes in Basic', appMode: 'basic', choose: two, first: firstLevel('diagram.wrap', ADD_HOME_LOOP), explainAndPlay: RUN_IN_BASIC, more: ['edit.cut', '-', ...PLACE_IN_BASIC, 'arrangeShapes', '-', 'edit.lock'], had: OF_TWO },
+  { of: 'two shapes in AI factory', appMode: 'factory', choose: two, first: firstLevel(GROUP, ADD_HOME_LOOP), explainAndPlay: RUN, more: ['edit.cut', '-', ...PLACE, 'arrangeShapes', '-', 'edit.lock', ...WRAP_BLOCK], had: [...OF_TWO, GROUP, ...IN_AI_FACTORY] },
+  { of: 'two shapes in Basic', appMode: 'basic', choose: two, first: firstLevel(GROUP, ADD_HOME_LOOP), explainAndPlay: RUN_IN_BASIC, more: ['edit.cut', '-', ...PLACE_IN_BASIC, 'arrangeShapes', '-', 'edit.lock', ...WRAP_BLOCK], had: [...OF_TWO, GROUP] },
+  { of: 'two shapes that are one group', appMode: 'factory', choose: withAGroup(['a', 'b']), first: firstLevel(UNGROUP, ADD_HOME_LOOP), explainAndPlay: RUN, more: ['edit.cut', '-', ...PLACE, 'arrangeShapes', '-', 'edit.lock', ...WRAP_BLOCK], had: [...OF_TWO, UNGROUP, ...IN_AI_FACTORY] },
+  { of: 'a group and a loose shape', appMode: 'factory', choose: withAGroup(['a', 'b', 'c']), first: firstLevel(GROUP), explainAndPlay: RUN, more: ['edit.cut', '-', ...PLACE, 'arrangeShapes', '-', 'edit.lock', '-', UNGROUP, 'diagram.wrap'], had: [...ALWAYS, ...OF_SEVERAL, GROUP, UNGROUP, ...IN_AI_FACTORY] },
+  { of: 'one shape of a group', appMode: 'factory', choose: withAGroup(['a']), first: firstLevel('diagram.open'), explainAndPlay: RUN, more: ['edit.cut', '-', ...PLACE, '-', 'edit.lock', '-', UNGROUP], had: [...ALWAYS, ...IN_AI_FACTORY, ...OF_ONE_SHAPE, UNGROUP] },
+  { of: 'two shapes of two layers', appMode: 'factory', choose: () => select(['a', 'm']), first: firstLevel(GROUP, ADD_HOME_LOOP), explainAndPlay: RUN, more: ['edit.cut', '-', ...PLACE, 'arrangeShapes', '-', 'edit.lock', ...WRAP_BLOCK], had: [...OF_TWO, GROUP, ...IN_AI_FACTORY] },
 ]
 
 beforeAll(() => {
@@ -126,6 +140,36 @@ describe.each(SELECTIONS)('the menu of $of', ({ appMode, choose, first, explainA
 
   it('has every row the one long list had, at its first level or one level down, and none but those that came since', () => {
     expect(leafIds(menu()).sort()).toEqual([...had, ...START_AND_END].sort())
+  })
+})
+
+describe('"Group" and "Ungroup" in the menu of several shapes', () => {
+  const menu = () => buildContextMenu({ type: 'node', id: 'a' }, { x: 400, y: 300 })
+  const row = (id: string) => actions(menu()).find((one) => one.id === id)
+  beforeEach(() => resetApp())
+
+  it('is one row by the command’s title and key: a press on Group groups the shapes, and the row is then Ungroup, which frees them', () => {
+    two()
+    expect(row(GROUP)).toMatchObject({ label: 'Group', shortcut: chordOf(GROUP), disabled: false })
+    expect(row(GROUP)?.shortcut).toBeDefined()
+    row(GROUP)?.onSelect?.()
+    expect(groupsOf(doc())).toEqual([['a', 'b']])
+    expect(row(GROUP)).toBeUndefined()
+    expect(row(UNGROUP)).toMatchObject({ label: 'Ungroup', shortcut: chordOf(UNGROUP), disabled: false })
+    row(UNGROUP)?.onSelect?.()
+    expect(groupsOf(doc())).toEqual([])
+  })
+
+  it('is greyed for shapes of two layers and says why under its word', () => {
+    select(['a', 'm'])
+    expect(row(GROUP)).toMatchObject({ disabled: true, description: 'These shapes are on 2 layers. Put them on one layer first' })
+  })
+
+  it('keeps "Wrap in a new shape" one level down, with no key', () => {
+    two()
+    const wrap = actions(rowsUnder(menu(), MORE)).find((one) => one.id === 'diagram.wrap')
+    expect(wrap).toMatchObject({ label: 'Wrap in a new shape', disabled: false })
+    expect(wrap?.shortcut).toBeUndefined()
   })
 })
 

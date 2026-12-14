@@ -41,6 +41,7 @@ import { laneCommands } from '../../ui/lanes/commands'
 import { teamCommands } from '../../ui/teams/commands'
 import { suggestCommands } from '../../ui/suggest/commands'
 import { turnIntoCommands } from '../../ui/turnInto/commands'
+import { groupCommands } from '../../ui/groups/commands'
 import { wrapCommands } from '../../ui/wrap/commands'
 import { blockCommands } from '../../ui/blocks/commands'
 import { outsideCommands } from '../../ui/inside/outsideCommand'
@@ -98,6 +99,7 @@ export function commandDefs(): CommandDef[] {
     // "Go back" and "Go forward" between the places a person visited, as a browser's two arrows.
     ...visitedCommands(),
     ...arrangeCommands(),
+    ...groupCommands(),
     ...connectorArrangeCommands(),
     ...styleCommands(),
     // "Text colour: White": the colour of what is written on the selected shapes, by keys.

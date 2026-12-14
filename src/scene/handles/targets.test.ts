@@ -96,15 +96,15 @@ describe('which handles to show', () => {
     expect(resolveHandleTargets(doc, ctx({ selection: two }))).toEqual({ kind: 'none' })
     expect(resolveHandleTargets(doc, ctx({ selection: two, viewMode: '3d', gizmo: false }))).toEqual({ kind: 'none' })
     expect(resolveHandleTargets(doc, ctx({ selection: two, viewMode: '3d' }))).toEqual({
-      kind: 'group',
+      kind: 'several',
       nodeIds: ['a', 'b'],
     })
   })
 
-  it('the group gizmo moves only the shapes that can be edited', () => {
+  it('the gizmo of several shapes moves only the shapes that can be edited', () => {
     const doc = sample()
     doc.nodes.b.locked = true
-    expect(resolveHandleTargets(doc, ctx({ selection: two, viewMode: '3d' }))).toEqual({ kind: 'group', nodeIds: ['a'] })
+    expect(resolveHandleTargets(doc, ctx({ selection: two, viewMode: '3d' }))).toEqual({ kind: 'several', nodeIds: ['a'] })
     doc.nodes.a.locked = true
     expect(resolveHandleTargets(doc, ctx({ selection: two, viewMode: '3d' }))).toEqual({ kind: 'none' })
   })
@@ -198,12 +198,12 @@ describe('inert layers: out of focus, or ghosted by the dive', () => {
     expect(resolveHandleTargets(doc, ctx({ selection: one, viewMode: '3d', layerInert })).kind).toBe('node')
   })
 
-  it('the group gizmo leaves out the shapes on inert layers, and goes when none is left', () => {
+  it('the gizmo of several shapes leaves out the shapes on inert layers, and goes when none is left', () => {
     const doc = sample()
     const view = { selection: acrossLayers, viewMode: '3d' as const }
-    expect(resolveHandleTargets(doc, ctx(view))).toEqual({ kind: 'group', nodeIds: ['a', 'c'] })
-    expect(resolveHandleTargets(doc, ctx({ ...view, layerInert: ghosted('upper') }))).toEqual({ kind: 'group', nodeIds: ['a'] })
-    expect(resolveHandleTargets(doc, ctx({ ...view, layerInert: focusOn('upper') }))).toEqual({ kind: 'group', nodeIds: ['c'] })
+    expect(resolveHandleTargets(doc, ctx(view))).toEqual({ kind: 'several', nodeIds: ['a', 'c'] })
+    expect(resolveHandleTargets(doc, ctx({ ...view, layerInert: ghosted('upper') }))).toEqual({ kind: 'several', nodeIds: ['a'] })
+    expect(resolveHandleTargets(doc, ctx({ ...view, layerInert: focusOn('upper') }))).toEqual({ kind: 'several', nodeIds: ['c'] })
     expect(resolveHandleTargets(doc, ctx({ ...view, layerInert: ghosted('base', 'upper') }))).toEqual({ kind: 'none' })
   })
 
@@ -215,7 +215,7 @@ describe('inert layers: out of focus, or ghosted by the dive', () => {
     expect(resolveHandleTargets(doc, ctx({ selection: one, shown: only('b') })).kind).toBe('none')
     // Several shapes: the gizmo moves the ones that are shown, and goes when none is.
     const view = { selection: acrossLayers, viewMode: '3d' as const }
-    expect(resolveHandleTargets(doc, ctx({ ...view, shown: only('c') }))).toEqual({ kind: 'group', nodeIds: ['c'] })
+    expect(resolveHandleTargets(doc, ctx({ ...view, shown: only('c') }))).toEqual({ kind: 'several', nodeIds: ['c'] })
     expect(resolveHandleTargets(doc, ctx({ ...view, shown: only('b') }))).toEqual({ kind: 'none' })
     // A connector is on the stage only when both of its ends are.
     expect(resolveHandleTargets(doc, ctx({ selection: edge, shown: only('a', 'b') })).kind).toBe('edge')
@@ -281,7 +281,7 @@ describe('reveal on zoom: a layer that has not come into view yet', () => {
     expect([one, upperOne, edge, riser].map((selection) => live(doc, selection))).toEqual(['none', 'node', 'none', 'none'])
     // The gizmo of a selection that spans both layers moves only what is in view.
     const across = ctx({ selection: acrossLayers, viewMode: '3d', layerInert: isLayerInert })
-    expect(resolveHandleTargets(doc, across)).toEqual({ kind: 'group', nodeIds: ['c'] })
+    expect(resolveHandleTargets(doc, across)).toEqual({ kind: 'several', nodeIds: ['c'] })
     expect(dropAt(doc, 300, 0)).toBeNull()
     expect(dropAt(doc, 0, 200)).toBe('c')
   })

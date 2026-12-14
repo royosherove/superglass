@@ -14,6 +14,7 @@ import type { Fragment } from '../model/copy'
 import { changeExplanation, explainItems, withoutUnshown } from '../model/explanation'
 import { adoptChanges, BUILT_IN_SCENARIOS, createScenario, DEFAULT_FACTORY_DOC, withoutRefs } from '../model/factory'
 import { markNotMeantToRun } from '../model/notMeantToRun'
+import { settleGroups } from '../model/group'
 import { createHomeLoop, dropHomeLoops, homeLoopsOf, patchedHomeLoop, putHomeLoop, withoutLostHomeLoops } from '../model/homeLoop'
 import { newId } from '../model/ids'
 import { withoutLostInsides } from '../model/insideEnds'
@@ -669,7 +670,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
 
   apply: (recipe, opts) => {
     const prev = get().doc
-    const next = followDecisions(prev, withoutUnshown(withoutLostHomeLoops(prev, withoutLostInsides(prev, withoutStrayChanges(withoutRemoved(prev, produce(prev, recipe)))))))
+    const next = followDecisions(prev, withoutUnshown(settleGroups(prev, withoutLostHomeLoops(prev, withoutLostInsides(prev, withoutStrayChanges(withoutRemoved(prev, produce(prev, recipe))))))))
     if (next === prev) return
     if (gestureBase || opts?.history === false) {
       set((s) => ({ doc: next, revision: s.revision + 1, dirty: true }))

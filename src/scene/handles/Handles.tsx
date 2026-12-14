@@ -8,7 +8,7 @@ import { useUI } from '../../store/uiStore'
 import { clearHandleCursors } from './cursor'
 import { cancelHandleDrag } from './drag'
 import { EdgeHandles } from './EdgeHandles'
-import { GroupHandles } from './GroupHandles'
+import { SeveralHandles } from './SeveralHandles'
 import { homeLoopReacts } from '../interaction/reach'
 import { IDLE, useHandleState } from './handleStore'
 import { refreshHoverSoon } from './hover'
@@ -125,8 +125,8 @@ export function Handles() {
   switch (targets.kind) {
     case 'node':
       return <NodeHandles key={targets.nodeId} nodeId={targets.nodeId} vertical={targets.vertical} gizmo={targets.gizmo} />
-    case 'group':
-      return <GroupHandles nodeIds={targets.nodeIds} />
+    case 'several':
+      return <SeveralHandles nodeIds={targets.nodeIds} />
     case 'edge':
       return <EdgeHandles key={targets.edgeId} edgeId={targets.edgeId} />
     case 'homeLoop':

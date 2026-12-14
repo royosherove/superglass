@@ -6,12 +6,14 @@ import { BASIC_KINDS, KINDS } from '../../model/defaults'
 import { similarNodes, subDiagramsOf } from '../../model/diagrams'
 import type { SimilarBy } from '../../model/diagrams'
 import { snap } from '../../model/geometry'
+import { isOneGroup } from '../../model/group'
 import { isNodeEditable, layerById, layerElevation } from '../../model/layers'
 import { addressLinkedBy, OPEN_LINKED, opensItsLink } from '../../model/linkedDiagram'
 import type { Doer, ID, NodeItem, ShapeKind } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { explainRows } from '../../ui/explain/menuRows'
+import { GROUP, UNGROUP } from '../../ui/groups/commands'
 import { insideRows } from '../../ui/inside/insideMenu'
 import { moveToLayer } from '../../ui/inspector/edits'
 import { isChecking } from '../../ui/linked/asking'
@@ -218,7 +220,13 @@ function shapeMenu(at: Point): MenuItem[] {
   // A diagram belongs inside one shape. With more than that one shape selected there is no saying whose is
   // meant, and the commands refuse; a block of greyed-out entries would only be in the way.
   const [openDiagram, ...ofDiagram] = nodes.length === 1 && edgeIds.length === 0 ? diagramItems(nodes[0], at) : []
-  // Several shapes can become the diagram inside one new shape: the entry stands where the one that opens stands for one.
+  // Several shapes can become a group, and the shapes of one whole group separate shapes again (ui/groups): one row,
+  // which stands where the row that opens a diagram stands for one shape.
+  const oneGroup = several && isOneGroup(doc, nodeIds)
+  const groupOrUngroup = several ? present([ofRegistry(oneGroup ? UNGROUP : GROUP, at)]) : []
+  // "Ungroup" one level down while it can run and is not that row: for one shape of a group, and for a group selected with more shapes.
+  const ungroupBelow = oneGroup ? [] : present([ofRegistry(UNGROUP, at)]).filter((row) => !row.disabled)
+  // Several shapes can become the diagram inside one new shape: one level down, in the last block.
   const wrap = several ? present([ofRegistry('diagram.wrap', at, { label: 'Wrap in a new shape' })]) : []
   // Two shapes or more can be arranged among themselves, along the connectors between them.
   // Exactly two shapes can have a loop between them: the command's row, in the command's words. It stands where
@@ -247,12 +255,13 @@ function shapeMenu(at: Point): MenuItem[] {
     ],
     [command('edit.lock', allLocked ? 'Unlock' : 'Lock', at)],
     ofDiagram,
+    [...ungroupBelow, ...wrap],
   ])
   return grouped([
     [
       titled('edit.text', at),
       titled(EDIT_OPTIONS, at),
-      ...(openDiagram ? [openDiagram] : wrap),
+      ...(openDiagram ? [openDiagram] : groupOrUngroup),
       ...(loop.length > 0
         ? loop
         : [

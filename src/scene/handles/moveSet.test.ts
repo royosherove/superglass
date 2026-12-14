@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
-import { groupCentre, topCentre, zonePassengers } from './moveSet'
+import { centreOfSeveral, topCentre, zonePassengers } from './moveSet'
 
 function sample(): ArchDocument {
   const doc = createDocument('t')
@@ -57,11 +57,11 @@ describe('where the gizmo sits', () => {
 
   it('in the centre of the box around several shapes', () => {
     const doc = sample()
-    const c = groupCentre(doc, [doc.nodes.in, doc.nodes.out])
+    const c = centreOfSeveral(doc, [doc.nodes.in, doc.nodes.out])
     // in: x 70…230, out: x 520…680; both z ±40 around 50 and 0; both 28 tall on the ground layer
     expect(c).toEqual({ x: 375, y: 14, z: 25 })
-    const across = groupCentre(doc, [doc.nodes.in, doc.nodes.upstairs])
+    const across = centreOfSeveral(doc, [doc.nodes.in, doc.nodes.upstairs])
     expect(across?.y).toBe((0 + 268) / 2)
-    expect(groupCentre(doc, [])).toBeNull()
+    expect(centreOfSeveral(doc, [])).toBeNull()
   })
 })

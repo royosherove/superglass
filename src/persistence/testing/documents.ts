@@ -63,10 +63,12 @@ type CompleteStep = CompleteFields<Omit<ScenarioStep, 'startsAgain'>> & { starts
  * shape has both when its kind is 'art' and neither otherwise: that is all a file can hold. A shape holds parts or
  * artwork, never both (`partsLook` of the validator), so these shapes, which hold artwork, hold no parts. And none
  * names a file of the document's table (`file`): the fixture has no table, as every drawing made before there was one.
+ * The word of a group (`groupId`) is left to each shape: a file holds it only where two shapes of one layer wear the
+ * same word, and a shape that stands alone on its layer has no shape to share one with.
  */
 type CompleteShape =
-  | (CompleteFields<Omit<NodeItem, 'kind' | 'art' | 'artSvg' | 'parts' | 'file'>> & { kind: Exclude<ShapeKind, 'art'>; art?: never; artSvg?: never; parts?: never; file?: never })
-  | (CompleteFields<Omit<NodeItem, 'kind' | 'parts' | 'file'>> & { kind: 'art'; parts?: never; file?: never })
+  | (CompleteFields<Omit<NodeItem, 'kind' | 'art' | 'artSvg' | 'parts' | 'file' | 'groupId'>> & { kind: Exclude<ShapeKind, 'art'>; art?: never; artSvg?: never; parts?: never; file?: never; groupId?: ID })
+  | (CompleteFields<Omit<NodeItem, 'kind' | 'parts' | 'file' | 'groupId'>> & { kind: 'art'; parts?: never; file?: never; groupId?: ID })
 
 /**
  * A connector that leaves nothing out but what a loop says of itself (`logic`): only a connector from a shape to
@@ -304,6 +306,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
     n_a: {
       id: 'n_a',
       layerId: 'l_base',
+      groupId: 'u_pair',
       kind: 'image',
       label: 'First line\nSecond line',
       position: { x: -120.5, z: 40 },
@@ -376,6 +379,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
     n_art: {
       id: 'n_art',
       layerId: 'l_base',
+      groupId: 'u_pair',
       kind: 'art',
       label: 'Drawn',
       position: { x: 40, z: 260 },
@@ -486,6 +490,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         n_a: {
           id: 'n_a',
           layerId: 'l_base',
+          groupId: 'u_trio',
           kind: 'hexagon',
           label: 'Inner first',
           position: { x: 10, z: -20 },
@@ -522,6 +527,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         n_c: {
           id: 'n_c',
           layerId: 'l_base',
+          groupId: 'u_trio',
           kind: 'cloud',
           label: 'Goes round',
           position: { x: 260, z: 45 },
@@ -558,6 +564,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         n_art: {
           id: 'n_art',
           layerId: 'l_base',
+          groupId: 'u_trio',
           kind: 'art',
           label: 'Drawn inside',
           position: { x: -140, z: 150 },
@@ -1233,6 +1240,13 @@ export function problems(doc: ArchDocument): string[] {
 
     if (plain(d.nodes, `${of}nodes`, [], Object.keys(d.nodes ?? {}))) {
       totals.shapes += Object.keys(d.nodes).length
+      // The word of a group stands only where two shapes of one layer wear it: the reader takes a lone word off.
+      const worn = (node: unknown) => (typeof node === 'object' && node !== null && 'groupId' in node ? `${String((node as Raw).layerId)} ${String(node.groupId)}` : null)
+      const wearers = new Map<string, number>()
+      for (const node of Object.values(d.nodes)) {
+        const word = worn(node)
+        if (word !== null) wearers.set(word, (wearers.get(word) ?? 0) + 1)
+      }
       for (const [key, node] of Object.entries(d.nodes)) {
         const w = `${of}shape ${key}`
         if (
@@ -1240,7 +1254,7 @@ export function problems(doc: ArchDocument): string[] {
             node,
             w,
             ['id', 'layerId', 'kind', 'label', 'position', 'lift', 'size', 'rotation', 'style'],
-            ['concept', 'sim', 'factory', 'imageSrc', 'file', 'locked', 'explodesTo', 'linkedDiagram', 'art', 'artSvg', 'parts', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until'],
+            ['groupId', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'locked', 'explodesTo', 'linkedDiagram', 'art', 'artSvg', 'parts', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until'],
           )
         ) {
           continue
@@ -1280,6 +1294,7 @@ export function problems(doc: ArchDocument): string[] {
         // A file is named by a picture shape or an artwork shape alone, and only one the document's table holds.
         if ('file' in node) check((node.kind === 'image' || node.kind === 'art') && id(node.file) && Object.hasOwn(doc.files ?? {}, node.file as string), `${w} file`)
         if ('locked' in node) check(bool(node.locked), `${w} locked`)
+        if ('groupId' in node) check(id(node.groupId) && wearers.get(worn(node) ?? '') !== 1, `${w} group`)
         if ('startPoint' in node) check(bool(node.startPoint), `${w} start point`)
         if ('endPoint' in node) check(bool(node.endPoint), `${w} end point`)
         phased(node, w)

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { resetApp } from '../../commands/defs/testkit'
 import { commandUnavailable } from '../../commands/meta'
-import { getCommand } from '../../commands/registry'
+import { getCommand, runCommand } from '../../commands/registry'
 import { CLASSIC_BARS_HERE, CLASSIC_BARS_SAYS, howItIsTold, keepHere, MORE_OF_PRESSED_SAYS, MORE_ROWS, MORE_SAYS, moreOf, SAID_EARLIER, thePanel } from '../../factory/words/leanLines'
 import { PANEL_UNDER_DRAWING } from '../../factory/words/shellNames'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
@@ -335,13 +335,14 @@ describe('the list “More” of what is pressed', () => {
   })
   it('More of several shapes, and of shapes with connectors: the rows of one shape without Open the diagram inside, though a pressed shape has a diagram; Properties says what its page holds for several shapes, and has no second line for shapes with connectors; no dead row, in Build, in Observe and on a plain diagram', () => {
     const select = (nodeIds: string[], edgeIds: string[] = []) => useUI.getState().select({ nodeIds, edgeIds })
-    /** The list as it is ordered; `says`: Properties' quiet line, where it has one. */
-    const ofSeveral = (name: string, says?: string): string[] => [
+    /** The list as it is ordered; `says`: Properties' quiet line, where it has one; `group`: whether Group can run, which is its row. */
+    const ofSeveral = (name: string, says?: string, group = true): string[] => [
       `[${moreOf(name)}]`,
       says === undefined ? MORE_ROWS.properties : `${MORE_ROWS.properties} | ${says}`,
       title('edit.options'),
       title('edit.lock'),
       title('shape.turnInto'),
+      ...(group ? [title('arrange.group')] : []),
       title('arrange.liftUp'),
       `${title(LOWER)} (grey) | ${commandUnavailable(LOWER)}`,
       '-',
@@ -364,12 +365,32 @@ describe('the list “More” of what is pressed', () => {
       expect(read(ofMix), JSON.stringify(state)).toEqual(ofSeveral('2 shapes and 1 connector'))
       // One shape with a connector is no shape alone: it has no row of the diagram inside either.
       select(['b'], ['ab'])
-      expect(read(pressedMoreList('1 shape and 1 connector')), JSON.stringify(state)).toEqual(ofSeveral('1 shape and 1 connector'))
+      expect(read(pressedMoreList('1 shape and 1 connector')), JSON.stringify(state)).toEqual(ofSeveral('1 shape and 1 connector', undefined, false))
       // No dead row: each is a registered command, and runs or says why.
       for (const item of [...pressable(ofShapes), ...pressable(ofMix)]) {
         expect(getCommand(item.command ?? ''), item.label).toBeDefined()
         expect(!item.disabled || /\w/.test(item.description ?? (item as { title?: string }).title ?? ''), `${item.label} in ${JSON.stringify(state)}`).toBe(true)
       }
     }
+  })
+  it('More of several shapes has Group only while it can run, and Ungroup only while a pressed shape is in a group', () => {
+    const select = (nodeIds: string[]) => useUI.getState().select({ nodeIds, edgeIds: [] })
+    const rowOf = (name: string, command: string) => pressable(pressedMoreList(name)).find((item) => item.command === command)
+    /** Whether the list has the row of Group, and that of Ungroup. */
+    const has = (name: string): boolean[] => ['arrange.group', 'arrange.ungroup'].map((command) => rowOf(name, command) !== undefined)
+    select(['a', 'b'])
+    expect(has('2 shapes')).toEqual([true, false])
+    expect(rowOf('2 shapes', 'arrange.group')).toMatchObject({ label: title('arrange.group'), disabled: false })
+    runCommand('arrange.group')
+    // One whole group: Ungroup alone. With a loose shape beside it: both. One shape of the group alone: Ungroup.
+    expect(has('2 shapes')).toEqual([false, true])
+    select(['a', 'b', 'd'])
+    expect(has('3 shapes')).toEqual([true, true])
+    select(['a'])
+    expect(has('Alpha')).toEqual([false, true])
+    // The row runs its command: the shapes are separate again, and the list of the two is as it was.
+    rowOf('Alpha', 'arrange.ungroup')?.onSelect?.()
+    select(['a', 'b'])
+    expect(has('2 shapes')).toEqual([true, false])
   })
 })

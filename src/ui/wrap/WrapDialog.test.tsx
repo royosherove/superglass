@@ -4,8 +4,8 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
-import { doc, press, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
-import { installHotkeys } from '../../commands/registry'
+import { doc, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
+import { installHotkeys, runCommand } from '../../commands/registry'
 import { cancelActiveGesture } from '../../scene/interaction'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -57,7 +57,7 @@ const title = () => $('[role="dialog"] h2, [role="dialog"] [id$="-title"]')?.tex
 
 function open(nodeIds: string[], edgeIds: string[] = []): void {
   select(nodeIds, edgeIds)
-  act(() => void press('Mod+G'))
+  act(() => void runCommand('diagram.wrap'))
 }
 
 function type(field: HTMLInputElement, text: string): void {

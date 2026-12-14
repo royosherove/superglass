@@ -47,7 +47,7 @@ export type HandleTargets =
   /** One shape: resize + rotate, plus height / lift (`vertical`) and the axis gizmo (`gizmo`) in the 3D view. */
   | { kind: 'node'; nodeId: ID; vertical: boolean; gizmo: boolean }
   /** Several shapes in the 3D view with the gizmo on: one gizmo that moves the editable ones together. */
-  | { kind: 'group'; nodeIds: ID[] }
+  | { kind: 'several'; nodeIds: ID[] }
   /** One connector: end and bend handles. */
   | { kind: 'edge'; edgeId: ID }
   /** The picked loop: a handle on each of its two ends. A picked loop is no selection: nothing else is selected with it. */
@@ -111,7 +111,7 @@ export function resolveHandleTargets(doc: ArchDocument, ctx: HandleContext): Han
   if (nodes.length > 1) {
     if (!in3d || !ctx.gizmo) return NONE
     const nodeIds = nodes.filter((n) => nodeTakesHandles(doc, ctx, n)).map((n) => n.id)
-    return nodeIds.length > 0 ? { kind: 'group', nodeIds } : NONE
+    return nodeIds.length > 0 ? { kind: 'several', nodeIds } : NONE
   }
 
   if (ctx.selection.edgeIds.length === 1) {

@@ -497,8 +497,7 @@ export function wrapCommands(): CommandDef[] {
       id: 'diagram.wrap',
       title: 'Wrap the selection in a new shape',
       group: 'View',
-      keys: ['Mod+G'],
-      keywords: 'group nest explode exploding inside internal sub-diagram box',
+      keywords: 'nest explode exploding inside internal sub-diagram box',
       run: askWrap,
       enabled: () => useUI.getState().selection.nodeIds.length >= 2,
       meta: { hint: 'It becomes the diagram inside one new shape', unavailable: REASON },
@@ -507,8 +506,7 @@ export function wrapCommands(): CommandDef[] {
       id: 'diagram.unwrap',
       title: 'Unwrap this shape',
       group: 'View',
-      keys: ['Shift+Mod+G'],
-      keywords: 'ungroup expand flatten dissolve inside',
+      keywords: 'expand flatten dissolve inside',
       run: () => {
         unwrapSelected()
       },

@@ -53,6 +53,7 @@ import { applyWrap, planWrap, wrapShape } from '../model/wrap'
 import { layCopies, shiftOnto, storeysLacking } from '../model/copy'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
 import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
+import { groupWordsOf, settleGroups } from '../model/group'
 import { countHomeLoops, createHomeLoop, dropHomeLoops, homeLoopsOf, patchedHomeLoop, putHomeLoop, whyNoHomeLoop, whyNoMember, withMember, withoutLostHomeLoops, withoutMember } from '../model/homeLoop'
 import type { HomeLoopCounts, HomeLoopTrip, LeftMember } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
@@ -1244,6 +1245,8 @@ class Ids {
       for (const id of Object.keys(content.nodes)) this.taken.add(id)
       for (const id of Object.keys(content.edges)) this.taken.add(id)
       for (const loop of homeLoopsOf(content)) this.taken.add(loop.id)
+      // The word of a group too: a new group must not wear the word of one that stands.
+      for (const word of groupWordsOf(content)) this.taken.add(word)
       for (const view of content.views) this.taken.add(view.id)
     }
     note(doc)
@@ -1277,7 +1280,7 @@ class Ids {
     this.taken.add(id)
   }
 
-  make(prefix: 'n' | 'e' | 'l' | 'h' | 'g' | 'v' | 's' | 'w' | 'm' | 'x' | 'p'): ID {
+  make(prefix: 'n' | 'e' | 'l' | 'h' | 'g' | 'v' | 's' | 'w' | 'm' | 'x' | 'p' | 'u'): ID {
     let n = this.next[prefix] ?? 1
     while (this.taken.has(`${prefix}${n}`)) n++
     this.next[prefix] = n + 1
@@ -5508,7 +5511,8 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   // shape leaves a loop without a word, and the answer stays short.
   // An explanation lives as long as an item shows it: what this batch left shown by nothing goes with it.
   const leftLoops: LeftMember[] = []
-  const left = withoutUnshown(withoutLostHomeLoops(start, work, (lost) => leftLoops.push(lost)))
+  // And a shape that the batch left alone with the word of its group wears it no more, as on the page.
+  const left = withoutUnshown(settleGroups(start, withoutLostHomeLoops(start, work, (lost) => leftLoops.push(lost))))
   warnings.push(...leftLoops.slice(0, MOST_LEFT_SAID).map(passesNoMore))
   if (leftLoops.length > MOST_LEFT_SAID) warnings.push(moreLeftHomeLoops(leftLoops.length - MOST_LEFT_SAID))
   // A file keeps so many explanations and leaves the rest out when it is read: a batch may not add past that.

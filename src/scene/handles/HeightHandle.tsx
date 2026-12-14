@@ -76,7 +76,7 @@ function upTheScreen(camera: THREE.Camera, pixels: number, scale: number): THREE
  * that on screen. Over any shape it grabs only on what is drawn of it, so a press beside it is that shape's.
  * Where the camera looks along the upright (from the top, at the middle of the view) it is not offered.
  *
- * Several selected shapes follow one handle, at the shape selected last (GroupHandles.tsx): its plate says that
+ * Several selected shapes follow one handle, at the shape selected last (SeveralHandles.tsx): its plate says that
  * shape's height, and while it is dragged by how much each of them has changed. A double click on it is its
  * own too, never the shape's or the connector's that lies under it: it brings the Design tab's field "Height"
  * into sight with the keyboard in it, for a number that is typed.

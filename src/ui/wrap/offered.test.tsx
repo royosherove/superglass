@@ -82,14 +82,14 @@ const rows = (): HTMLElement[] => {
 const panelButton = () => [...host.querySelectorAll<HTMLButtonElement>('[data-panel] button')].find((b) => b.textContent?.trim().startsWith('Unwrap'))
 
 describe('where Unwrap is offered beside the selected shape, with the commands registered', () => {
-  it('lists it in the bar’s "More actions" above "Remove the diagram inside", with its chord, and unwraps on a press', () => {
+  it('lists it in the bar’s "More actions" above "Remove the diagram inside", with no key, and unwraps on a press', () => {
     const id = wrapped()
     // "Put in…" (src/ui/putIn) leads the menu in AI factory; the Wrap's two rows follow it.
     const [putIn, ...items] = rows()
     expect(putIn.textContent).toContain('Put in…')
     expect(items.map((item) => item.querySelector('.k-menu__label')?.textContent ?? item.textContent?.trim())).toHaveLength(2)
     expect(items[0].textContent).toContain('Unwrap this shape')
-    expect(items[0].getAttribute('aria-keyshortcuts') ?? '').toMatch(/Shift\+G|G/)
+    expect(items[0].getAttribute('aria-keyshortcuts')).toBeNull()
     expect(items[0].getAttribute('aria-disabled')).toBeNull()
     expect(items[1].textContent).toContain('Remove the diagram inside')
     const before = useDoc.getState().past.length
@@ -101,12 +101,12 @@ describe('where Unwrap is offered beside the selected shape, with the commands r
     expect(toasts().at(-1)).toMatch(/^Unwrapped “Checks”: 2 shapes are back on this diagram\./)
   })
 
-  it('has a button "Unwrap" in the panel’s section, with its chord, and unwraps on a press', () => {
+  it('has a button "Unwrap" in the panel’s section, with no key, and unwraps on a press', () => {
     const id = wrapped()
     const button = panelButton()
     expect(button).toBeDefined()
     expect(button!.disabled).toBe(false)
-    expect(button!.textContent).toMatch(/G/)
+    expect(button!.textContent?.trim()).toBe('Unwrap')
     act(() => button!.click())
     expect(doc().nodes[id]).toBeUndefined()
     expect(ui().selection.nodeIds).toEqual(['a', 'b'])

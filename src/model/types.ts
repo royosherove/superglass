@@ -122,6 +122,8 @@ export interface NodeSim {
 export interface NodeItem {
   id: ID
   layerId: ID
+  /** The word of its group: the shapes of one layer that wear the same word are a group (`model/group.ts`, which alone reads it). Absent: in no group. */
+  groupId?: ID
   kind: ShapeKind
   label: string
   /** Centre of the footprint on the layer plane. */

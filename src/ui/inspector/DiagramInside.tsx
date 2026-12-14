@@ -1,4 +1,5 @@
 import { useId, useMemo } from 'react'
+import { getCommand } from '../../commands/registry'
 import { canEnter, countLinks } from '../../model/diagrams'
 import type { ArchDocument, ID, NodeItem, SubDiagram } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -95,7 +96,7 @@ function Inside({ doc, node, diagram }: { doc: ArchDocument; node: NodeItem; dia
           <Similar key={row.by} row={row} />
         ))}
       </div>
-      {chordOf('diagram.unwrap') && <Button shortcut={chordOf('diagram.unwrap')} disabled={!commandAllows('diagram.unwrap')} onClick={() => runOr('diagram.unwrap', () => {})}>Unwrap</Button>}
+      {getCommand('diagram.unwrap') && <Button shortcut={chordOf('diagram.unwrap')} disabled={!commandAllows('diagram.unwrap')} onClick={() => runOr('diagram.unwrap', () => {})}>Unwrap</Button>}
       <Tooltip content={removeHint(links)} shortcut={chordOf('diagram.remove')}>
         <Button variant="danger" disabled={!commandAllows('diagram.remove')} onClick={quick.removeDiagram}>
           Remove the diagram inside

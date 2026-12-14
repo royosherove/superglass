@@ -6,6 +6,7 @@ import { getRoutes } from '../../../geometry/routing'
 import { createDocument, createEdge, createLayer, createNode } from '../../../model/defaults'
 import type { NewNodeInput } from '../../../model/defaults'
 import { zoneOfNode } from '../../../model/factory'
+import { group } from '../../../model/group'
 import type { ArchDocument, ID } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
@@ -1809,5 +1810,164 @@ describe('a layer that is waiting to be revealed', () => {
     useUI.getState().startPlacing({ kind: 'box' })
     createPlaceGesture(press(400, 300)).release(at(400, 300))
     expect(doc().nodes[selected()[0]]).toMatchObject({ kind: 'box', layerId: 'base' })
+  })
+})
+
+/* ---------------------------------------------------------------- groups */
+
+describe('shapes of one group', () => {
+  /** a, b and c in a row are made one group; d stands apart and is in none. */
+  const FIELD: NodeSpec[] = [
+    { id: 'a', x: 0, z: 0 },
+    { id: 'b', x: 300, z: 0 },
+    { id: 'c', x: 600, z: 0 },
+    { id: 'd', x: 1200, z: 600 },
+  ]
+  const C_LOCKED: NodeSpec[] = [FIELD[0], FIELD[1], { ...FIELD[2], locked: true }, FIELD[3]]
+
+  function loadGroup(nodes: NodeSpec[] = FIELD): void {
+    load(nodes, [['ab', 'a', 'b']])
+    const grouped = structuredClone(doc())
+    group(grouped, ['a', 'b', 'c'], 'u1')
+    useDoc.getState().setDocument(grouped)
+  }
+
+  /** The shapes of every selection that was written while `act` ran, each sorted. */
+  function written(act: () => void): ID[][] {
+    const seen: ID[][] = []
+    const stop = useUI.subscribe((now, was) => {
+      if (now.selection !== was.selection) seen.push([...now.selection.nodeIds].sort())
+    })
+    act()
+    stop()
+    return seen
+  }
+
+  const places = () => ['a', 'b', 'c', 'd'].map((id) => pos(id))
+  const AT_REST = [{ x: 0, z: 0 }, { x: 300, z: 0 }, { x: 600, z: 0 }, { x: 1200, z: 600 }]
+
+  beforeEach(() => loadGroup())
+
+  it('a press on one selects them all at once, the pressed one last, and a drag moves them all as one undo step', () => {
+    const g = createMoveGesture(press(300, 0), 'b', null)
+    expect(selected()).toEqual(['a', 'c', 'b'])
+    g.move(at(340, 60))
+    g.release(at(340, 60))
+    expect(places()).toEqual([{ x: 40, z: 60 }, { x: 340, z: 60 }, { x: 640, z: 60 }, { x: 1200, z: 600 }])
+    expect(history()).toBe(1)
+    useDoc.getState().undo()
+    expect(places()).toEqual(AT_REST)
+  })
+
+  it('a click again on one of them selects that one alone, and a drag then moves it alone', () => {
+    createMoveGesture(press(300, 0), 'b', null).release(at(300, 0))
+    const again = createMoveGesture(press(300, 0), 'b', null)
+    expect(selected()).toEqual(['a', 'c', 'b'])
+    again.release(at(300, 0))
+    expect(selected()).toEqual(['b'])
+    const g = createMoveGesture(press(300, 0), 'b', null)
+    g.move(at(340, 60))
+    g.release(at(340, 60))
+    expect(places()).toEqual([{ x: 0, z: 0 }, { x: 340, z: 60 }, { x: 600, z: 0 }, { x: 1200, z: 600 }])
+  })
+
+  it('a click on another of them then selects that other one', () => {
+    select(['b'])
+    createMoveGesture(press(600, 0), 'c', null).release(at(600, 0))
+    expect(selected()).toEqual(['c'])
+  })
+
+  it('with the group and a shape outside it selected, a click on one of the group selects the group', () => {
+    select(['a', 'b', 'c', 'd'])
+    const g = createMoveGesture(press(0, 0), 'a', null)
+    expect(selected()).toEqual(['a', 'b', 'c', 'd'])
+    g.release(at(0, 0))
+    expect(selected()).toEqual(['b', 'c', 'a'])
+  })
+
+  it('selected connectors do not count: a click on one of the group selected whole selects that one', () => {
+    select(['a', 'b', 'c'], ['ab'])
+    createMoveGesture(press(0, 0), 'a', null).release(at(0, 0))
+    expect(useUI.getState().selection).toEqual({ nodeIds: ['a'], edgeIds: [] })
+  })
+
+  it('Shift and a press on one adds the whole group to what is selected, to a part of it too', () => {
+    select(['d'])
+    createMoveGesture(press(300, 0, { shift: true }), 'b', null).release(at(300, 0, { shift: true }))
+    expect(selected()).toEqual(['d', 'a', 'c', 'b'])
+    select(['d', 'a'])
+    createMoveGesture(press(300, 0, { shift: true }), 'b', null).release(at(300, 0, { shift: true }))
+    expect(selected()).toEqual(['d', 'a', 'c', 'b'])
+  })
+
+  it('Shift and a click on a selected one takes that one shape off, whatever else is selected', () => {
+    select(['a', 'b', 'c', 'd'])
+    createMoveGesture(press(0, 0, { shift: true }), 'a', null).release(at(0, 0, { shift: true }))
+    expect(selected()).toEqual(['b', 'c', 'd'])
+  })
+
+  it('one that "show only" keeps off the stage is not selected with its group, and stays behind in a drag when it is selected all the same', () => {
+    useUI.getState().showOnly(['a', 'b', 'd'])
+    createMoveGesture(press(0, 0), 'a', null).release(at(0, 0))
+    expect(selected()).toEqual(['b', 'a'])
+    select(['a', 'b', 'c'])
+    const g = createMoveGesture(press(0, 0), 'a', null)
+    g.move(at(40, 60))
+    g.release(at(40, 60))
+    expect(places()).toEqual([{ x: 40, z: 60 }, { x: 340, z: 60 }, { x: 600, z: 0 }, { x: 1200, z: 600 }])
+  })
+
+  it('a locked one is selected with its group and stays where it is in a drag', () => {
+    loadGroup(C_LOCKED)
+    const g = createMoveGesture(press(0, 0), 'a', null)
+    expect(selected()).toEqual(['b', 'c', 'a'])
+    g.move(at(40, 60))
+    g.release(at(40, 60))
+    expect(places()).toEqual([{ x: 40, z: 60 }, { x: 340, z: 60 }, { x: 600, z: 0 }, { x: 1200, z: 600 }])
+  })
+
+  it('the box over a part of the group selects all of it in the frame that catches one, and none of it once it is drawn back', () => {
+    const g = createMarqueeGesture(press(-100, -60))
+    const frames = written(() => {
+      g.move(at(-90, -50))
+      g.move(at(20, 60))
+      g.move(at(400, 60))
+      g.move(at(-90, -50))
+      g.release(at(-90, -50))
+    })
+    // Over a alone; over a, b and the connector between them; back off them all. Never a part of the group.
+    expect(frames).toEqual([['a', 'b', 'c'], ['a', 'b', 'c'], []])
+  })
+
+  it('a locked shape of the group stays out of the box', () => {
+    loadGroup(C_LOCKED)
+    const g = createMarqueeGesture(press(-100, -60))
+    g.move(at(20, 60))
+    expect(selected()).toEqual(['a', 'b'])
+    g.release(at(20, 60))
+  })
+
+  it('Shift and the box add the whole group to what was selected before', () => {
+    select(['d'])
+    const g = createMarqueeGesture(press(-100, -60, { shift: true }))
+    g.move(at(20, 60))
+    expect(selected()).toEqual(['d', 'a', 'b', 'c'])
+    g.release(at(20, 60))
+  })
+})
+
+describe('in a drawing with no group', () => {
+  it('a press, a click, Shift and the box select what they selected before there were groups', () => {
+    createMoveGesture(press(300, 0), 'b', null).release(at(300, 0))
+    expect(selected()).toEqual(['b'])
+    createMoveGesture(press(0, 0, { shift: true }), 'a', null).release(at(0, 0, { shift: true }))
+    expect(selected()).toEqual(['b', 'a'])
+    select(['a', 'b'], ['ab'])
+    createMoveGesture(press(0, 0), 'a', null).release(at(0, 0))
+    expect(useUI.getState().selection).toEqual({ nodeIds: ['a'], edgeIds: [] })
+    const box = createMarqueeGesture(press(-100, -60))
+    box.move(at(400, 60))
+    box.release(at(400, 60))
+    expect(useUI.getState().selection).toEqual({ nodeIds: ['a', 'b'], edgeIds: ['ab'] })
   })
 })
