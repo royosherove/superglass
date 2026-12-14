@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { saidName } from '../drop/words'
 import { MAX_TABS } from './tabs'
-import { closedSeveral, closedWithChanges, closeLabel, EVERY_TAB_TAKEN, goToTitle, KEPT, LANDING_IN_PRACTICE, landingRule, notOpenAgain, shownAsKept, PINNED, STRIP_KEYS, STRIP_NAME, TAB_MENU, TITLE, WHY_NOT } from './words'
+import { closedSeveral, closedWithChanges, closeLabel, EVERY_TAB_TAKEN, goToTitle, KEPT, LANDING_IN_PRACTICE, landingRule, notOpenAgain, shownAsKept, PINNED, RENAME_BY_DOUBLE_CLICK, STRIP_KEYS, STRIP_NAME, TAB_MENU, TITLE, WHY_NOT } from './words'
 
-const said = [STRIP_NAME, ...Object.values(TITLE), goToTitle(2), landingRule('Ctrl'), landingRule('Cmd'), LANDING_IN_PRACTICE, WHY_NOT.oneTab, WHY_NOT.full, WHY_NOT.practice, WHY_NOT.noSuchTab(3), WHY_NOT.noneToRight, WHY_NOT.othersPinned, WHY_NOT.pinned, WHY_NOT.notPinned, PINNED, ...Object.values(TAB_MENU), EVERY_TAB_TAKEN, closedWithChanges('Plan'), closedSeveral(5, 2), shownAsKept('Plan'), notOpenAgain(['browser']), notOpenAgain(['workspace', 'unanswered', 'unanswered']), ...Object.values(KEPT), STRIP_KEYS]
+const said = [STRIP_NAME, ...Object.values(TITLE), goToTitle(2), landingRule('Ctrl'), landingRule('Cmd'), LANDING_IN_PRACTICE, WHY_NOT.oneTab, WHY_NOT.full, WHY_NOT.practice, WHY_NOT.noSuchTab(3), WHY_NOT.noneToRight, WHY_NOT.othersPinned, WHY_NOT.pinned, WHY_NOT.notPinned, PINNED, ...Object.values(TAB_MENU), EVERY_TAB_TAKEN, closedWithChanges('Plan'), closedSeveral(5, 2), shownAsKept('Plan'), notOpenAgain(['browser']), notOpenAgain(['workspace', 'unanswered', 'unanswered']), ...Object.values(KEPT), STRIP_KEYS, RENAME_BY_DOUBLE_CLICK]
 
 describe('the words of the diagrams’ tabs', () => {
   it('say where an opening lands, with the key as each platform names it', () => {

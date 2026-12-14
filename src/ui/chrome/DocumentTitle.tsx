@@ -23,16 +23,30 @@ export function useDiagramName(): string {
   return name
 }
 
-/** The field of "Rename", in the name's place: it keeps the new name and lowers the flag. `onEnded` is told how the edit ended (see `useFocusBack`) before the field goes. */
-export function DiagramNameField({ name, className, onEnded }: { name: string; className: string; onEnded: (byKey: boolean) => void }) {
+/**
+ * The field of "Rename", in the name's place: it keeps the new name and lowers the flag. It is laid for the diagram
+ * that is on the stage: where another comes there while the field stands, the field goes, and what was typed is
+ * kept on no other diagram. `onEnded` is told how the edit ended (see `useFocusBack`) before the field goes.
+ */
+export function DiagramNameField({ name, className, onEnded }: { name: string; className: string; onEnded?: (byKey: boolean) => void }) {
+  const [id] = useState(() => useDoc.getState().doc.id)
+
+  useEffect(
+    () =>
+      useDoc.subscribe((now) => {
+        if (now.doc.id !== id) useUI.getState().setRenamingDocument(false)
+      }),
+    [id],
+  )
+
   return (
     <NameField
       name={name}
       label="Diagram name"
       className={className}
       onFinish={(next, byKey) => {
-        if (next) useDoc.getState().renameDocument(next)
-        onEnded(byKey)
+        if (next && useDoc.getState().doc.id === id) useDoc.getState().renameDocument(next)
+        onEnded?.(byKey)
         useUI.getState().setRenamingDocument(false)
       }}
     />
@@ -49,7 +63,7 @@ export function DiagramNameField({ name, className, onEnded }: { name: string; c
  */
 export function DocumentTitle() {
   const name = useDiagramName()
-  const renaming = useUI((s) => s.renamingDocument)
+  const renaming = useUI((s) => s.renamingDocument === true)
   const rename = useCommand('file.rename')
   const { button, began, ended } = useFocusBack(renaming)
   const title = useRef<HTMLDivElement>(null)

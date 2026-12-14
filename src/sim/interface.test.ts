@@ -926,6 +926,28 @@ describe('a script shows sources of the data flow alone', () => {
     expect(toasts()).toEqual([])
   })
 
+  it('names every starting point, whatever the list of colours has folded: a seventh by its name, an eighth by its id, and the rows of the whole list where a name is no row', () => {
+    const rows = [1, 2, 3, 4, 5, 6, 7, 8]
+    useDoc.getState().setDocument(
+      docOf(
+        [...rows.map((row) => ({ id: `s${row}`, x: 0, z: row * 240, label: `Start ${row}`, sim: { rate: 2 } })), { id: 'store', x: 240, label: 'Store' }],
+        rows.map((row) => ({ id: `e${row}`, source: `s${row}`, target: 'store' })),
+      ),
+    )
+    flowApi.play()
+    expect(linesWhileFlowing().map((line) => line.name)).toEqual(rows.map((row) => `Start ${row}`))
+    flowApi.only(['start 7'])
+    expect(picked()).toEqual([colourOf('s7')])
+    // The seventh wears the colour of the first: whoever says what is shown alone reads both lines of that colour.
+    expect(linesWhileFlowing().filter((line) => picked().includes(line.color)).map((line) => line.name)).toEqual(['Start 1', 'Start 7'])
+    flowApi.only(['s8'])
+    expect(picked()).toEqual([colourOf('s8')])
+    expect(toasts()).toEqual([])
+    flowApi.only(['Start 9'])
+    expect(toasts()).toHaveLength(1)
+    expect(toasts()[0]).toMatch(/Start 1\b.*Start 7\b.*Start 8\b/)
+  })
+
   it('changes nothing for a name that matches no row of the legend, and while nothing flows, and says why', () => {
     flowApi.only(['Alpha'])
     expect(toasts()).toEqual([PLAY_FIRST])

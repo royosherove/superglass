@@ -8,7 +8,7 @@ import { A_FILE_IS_MISSING, chromiumLine, commandLine, installedAs, PICTURES_IN_
 import type { Left } from '../mcpFile'
 import { pathSaid } from '../pathSaid'
 import { cliScript } from '../paths'
-import { quoted } from './shellWord'
+import { PLACE, quoted } from './shellWord'
 
 /**
  * Every sentence `superglass start` and `superglass doctor` say, in one place: a test or a page quotes a sentence from
@@ -40,9 +40,22 @@ const WARNING = 'Nothing asks who a person is: do not open this port to a networ
 /** How the line of the workspace begins under the line that says where the app runs: `serve` begins its own the same way. */
 const WORKSPACE = '  Workspace  '
 
-/** `start` as a person would type it again, with the folder they named. */
+/** `start` as a person would type it again, with the folder they named: `PLACE.folder` where that folder cannot stand in a line. */
 export function startAgain(dir: string | undefined, windows = process.platform === 'win32'): string {
-  return dir === undefined ? START_LINE : `${START_LINE} --dir ${quoted(dir, windows, '<the folder>')}`
+  return dir === undefined ? START_LINE : `${START_LINE} --dir ${quoted(dir, windows, PLACE.folder)}`
+}
+
+/** A line of `startAgain`, with the port of `portAgain` or without it, in which the place stands for the folder. */
+const NAMES_THE_PLACE = new RegExp(` --dir ${PLACE.folder}( --port \\d+)?$`)
+
+/**
+ * The words of a sentence that lead to its line to copy (`head`), where the line starts the app again (`again`:
+ * `startAgain`, with the port of `portAgain` or without it). Where the place stands in the line for a folder
+ * that it cannot name, the words say that the person's own folder belongs there. The place is known by its
+ * word: no folder stands bare in a line under that spelling (`quoted`).
+ */
+export function leadsTo(head: string, again: string): string {
+  return NAMES_THE_PLACE.test(again) ? `${head}, with your folder in the place of ${PLACE.folder}` : head
 }
 
 /**
@@ -55,10 +68,12 @@ export function stopLine(address: string, env: NodeJS.ProcessEnv): string {
 
 /**
  * What `start` is given so that it takes the port of the app at `address` again, in a line "stop, then start":
- * nothing where that is the port `start` takes by itself in a terminal with the environment `env`.
+ * nothing where that is the port `start` takes by itself in a terminal with the environment `env`. An address
+ * of the web leaves its usual port out (80, and 443 for https): the line names it by its number.
  */
 export function portAgain(address: string, env: NodeJS.ProcessEnv): string {
-  return address === defaultServerUrl(env) ? '' : ` --port ${new URL(address).port}`
+  const { port, protocol } = new URL(address)
+  return address === defaultServerUrl(env) ? '' : ` --port ${port || (protocol === 'https:' ? 443 : 80)}`
 }
 
 /**
@@ -193,22 +208,20 @@ const LEFT: Record<Left, string> = {
 
 const entryAdded = (file: string): string => `Added the entry to ${pathSaid(file)}`
 
-/** A thing of the list that was not set up, for the line that says how it is set up later: the number that the list gave it, the id of its agent, and for a skill whether one is there that is not of this version. */
+/** A thing of the list that was not set up, as the line after a no names it: by the number that the list gave it. */
 export interface NotSetUp {
   number: string
-  id: string
-  part: 'skill' | 'tools'
-  update: boolean
 }
 
-/** What follows the head of a line on things that were not set up: that `start` does not offer them again, where that is so (`kept`), and the command of each for later. One thing alone is `it`; several go by their numbers. */
-function later(things: readonly NotSetUp[], kept: boolean, all: string): string {
-  const one = things.length === 1
-  const each = things.map(({ number, id, part, update }) => {
-    const which = one ? 'it' : number
-    return part === 'skill' ? `To ${update ? 'update' : 'install'} ${which} later: ${commandOf.skill(id, update)}` : `To see how to add ${which} later: ${commandOf.tools(id)}`
-  })
-  return [...(kept ? [`Start does not offer ${one ? 'it' : all} again`] : []), ...each].join('. ')
+/**
+ * What follows the head of a line on things that were not set up, where their noes were kept (`kept`): that
+ * `start` does not offer them again, and the one command that shows the whole list again. `again`: `start` as
+ * the person typed it, with their folder and the port of the app (`startAgain`, `portAgain`). One thing alone
+ * is `it`. Where the noes were not kept the list comes at the next start by itself, so the line ends at its head.
+ * Where the line cannot name the folder, the words before it say that the person's folder belongs there (`leadsTo`).
+ */
+function later(things: readonly NotSetUp[], kept: boolean, all: string, again: string): string {
+  return kept ? ` Start does not offer ${things.length === 1 ? 'it' : all} again. ${leadsTo('To see the whole list again', again)}: ${again} --ask` : ''
 }
 
 /**
@@ -226,10 +239,10 @@ export const offerWords = {
   tooSoon: 'That line came too soon after the list and was not read.',
   /** After a typed line that set something up, once: when an agent reads it. `agents`: the names of the agents that something was written for; `things`: how many things were written. */
   newSession: (agents: readonly string[], things: number): string => (agents.length === 1 ? `A new session of ${agents[0]} picks ${things === 1 ? 'it' : 'these'} up.` : 'A new session of each agent picks these up.'),
-  /** After numbers that left some out: which, and for each the command for later. `kept`: the noes were written to the file of the home, so no later start offers them. */
-  leftOut: (things: readonly NotSetUp[], kept: boolean): string => `Left out: ${things.map(({ number }) => number).join(', ')}. ${later(things, kept, 'them')}`,
-  /** After Enter alone, n or no: a no to every numbered thing; `kept` as in `leftOut`. */
-  nothingSetUp: (things: readonly NotSetUp[], kept: boolean): string => `Nothing was set up. ${later(things, kept, 'these')}`,
+  /** After numbers that left some out: which. `kept`: their noes stand in the file of the home, so no later start offers them; `again`: see `later`. */
+  leftOut: (things: readonly NotSetUp[], kept: boolean, again: string): string => `Left out: ${things.map(({ number }) => number).join(', ')}.${later(things, kept, 'them', again)}`,
+  /** After Enter alone, n or no: a no to every numbered thing; `kept` and `again` as in `leftOut`. */
+  nothingSetUp: (things: readonly NotSetUp[], kept: boolean, again: string): string => `Nothing was set up.${later(things, kept, 'these', again)}`,
   /** Where nobody answered the list: the input ended, or what came was typed before the list stood. */
   nobody: 'No answer came, so nothing was written.',
   /** How an agent gets the tools where `start` asks no question for it: for Claude Code its own command, which adds them for every folder; for another agent the command of the app that says how. */
@@ -287,7 +300,7 @@ export const startWords = {
    * Beside an agent session's server, which `stop` leaves alone, the line starts on a port of its own.
    */
   otherHome: (count: number, folder: string, besideASession = false, stop = STOP_LINE, port = ''): string =>
-    `Your home has another workspace, ${folder}, with ${plural(count, 'diagram')} that ${count === 1 ? 'is' : 'are'} not shown here. To run the app on ${count === 1 ? 'it' : 'those'}: ${
+    `Your home has another workspace, ${folder}, with ${plural(count, 'diagram')} that ${count === 1 ? 'is' : 'are'} not shown here. ${leadsTo(`To run the app on ${count === 1 ? 'it' : 'those'}`, startAgain(folder))}: ${
       besideASession ? `${startAgain(folder)} --port 0` : `${stop}, then ${startAgain(folder)}${port}`
     }`,
 
@@ -301,14 +314,14 @@ export const startWords = {
   startedMeanwhile: (address: string, workspace: string): string => `${NAME.display} is already running at ${address}: another "start" started it a moment ago.\n${WORKSPACE}${workspace}`,
   /** `start` on another port or host (`asked`: those options as they were typed) while the app of the very workspace asked for already runs, on the usual address or where an earlier `start` put it: never a second server on one folder. */
   sameWorkspace: (address: string, workspace: string, asked: string, again: string, stop = STOP_LINE): string =>
-    `${NAME.display} is already running at ${address} with this workspace, ${workspace}: that is the app that opens now, and no second one was started (${asked}).\nTo run it that way instead: ${stop}, then ${again} ${asked}`,
+    `${NAME.display} is already running at ${address} with this workspace, ${workspace}: that is the app that opens now, and no second one was started (${asked}).\n${leadsTo('To run it that way instead', again)}: ${stop}, then ${again} ${asked}`,
 
   /** The second case: a server a person started shows another folder. Two lines: the line to copy stands by itself. */
   otherFolder: (address: string, theirs: string, mine: string, again: string, stop = STOP_LINE): string =>
-    `${NAME.display} is already running at ${address} with the diagrams of ${theirs}: that is the app that opens now.\nTo run ${mine} instead: ${stop}, then ${again}`,
+    `${NAME.display} is already running at ${address} with the diagrams of ${theirs}: that is the app that opens now.\n${leadsTo(`To run ${mine} instead`, again)}: ${stop}, then ${again}`,
   /** The same where an agent session started that server for itself: `stop` leaves it alone, so the line is another. */
   otherFolderOfASession: (address: string, theirs: string, mine: string, again: string): string =>
-    `${NAME.display} is already running at ${address} for an agent session, with the diagrams of ${theirs}: that is the app that opens now, and it stops with that session.\nTo run ${mine} beside it: ${again} --port 0`,
+    `${NAME.display} is already running at ${address} for an agent session, with the diagrams of ${theirs}: that is the app that opens now, and it stops with that session.\n${leadsTo(`To run ${mine} beside it`, again)}: ${again} --port 0`,
 
   opening: (url: string): string => `Opening ${url} in your browser. If no window comes, open that address yourself.`,
   notOpening: (url: string): string => `No browser was opened from here. Open ${url} yourself.`,

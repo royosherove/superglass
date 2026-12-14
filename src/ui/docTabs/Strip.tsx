@@ -1,17 +1,18 @@
 import { Pin, Plus, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent } from 'react'
 import { commandUnavailable } from '../../commands/meta'
 import { formatChord, getCommand, isEnabled, runCommand } from '../../commands/registry'
 import { hasOtherTabs, namesOnStrip, TABS_WITH_A_KEY } from '../../docTabs/tabs'
 import type { Tab } from '../../docTabs/tabs'
-import { closeLabel, goesToIt, KEPT, landingRule, PINNED, STRIP_KEYS, STRIP_NAME, TAB_MENU, TITLE } from '../../docTabs/words'
+import { closeLabel, goesToIt, KEPT, landingRule, PINNED, RENAME_BY_DOUBLE_CLICK, STRIP_KEYS, STRIP_NAME, TAB_MENU, TITLE } from '../../docTabs/words'
 import { tabSaid } from '../../flags/words'
 import { useKeeping } from '../../persistence/status'
 import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
 import { flagCount, useFlags } from '../../store/flags'
 import { useUI } from '../../store/uiStore'
+import { DiagramNameField, useDiagramName } from '../chrome/DocumentTitle'
 import { ContextMenu, Tooltip } from '../kit'
 import type { Box } from '../kit/placement'
 import { boxOf } from '../kit/useFloating'
@@ -47,6 +48,10 @@ import { hasChangesToLose } from './taken'
  *
  * A right click on a tab opens that tab's menu (./tabMenu.ts) under it, and the tab stays where it is. With the
  * keyboard on a tab the keys that open the stage's right-click menu open it: they ask what has the keyboard first.
+ *
+ * A double click on a tab's name renames its diagram where the name stands: the first click brings the tab to
+ * the front as every click does, and once it is there the name turns into the field of "Rename diagram"
+ * (`useUI.renamingDocument` is `'tab'`), which keeps the name as it does at the top of the window.
  */
 
 /** What the strip shows of one tab. */
@@ -80,8 +85,30 @@ function pressNew(): void {
   if (!runCommand(TABS.new) && why) useUI.getState().toast(`${why}.`)
 }
 
-/** Keeps the keyboard where it is at a pointer's press: the stage's keys stay the stage's. */
-const keepFocus = (event: MouseEvent): void => event.preventDefault()
+/**
+ * Keeps the keyboard where it is at a pointer's press: the stage's keys stay the stage's. A name that is being
+ * typed for the diagram is let go first: its field keeps the word on its own diagram, as a click elsewhere does,
+ * before the press does its work.
+ */
+const keepFocus = (event: MouseEvent): void => {
+  event.preventDefault()
+  if (useUI.getState().renamingDocument && document.activeElement instanceof HTMLElement) document.activeElement.blur()
+}
+
+/**
+ * The name of the tab in front while it is typed: the field of "Rename diagram", where the name stood. It holds
+ * the diagram's own name, without the number that the strip gives to tabs of one name. The strip's word `held`
+ * stays under it, unseen, and keeps the tab as wide as it was.
+ */
+function NameTyped({ held }: { held: string }) {
+  const name = useDiagramName()
+  return (
+    <span className="doc-tabs__label doc-tabs__typed">
+      <span aria-hidden="true">{held}</span>
+      <DiagramNameField name={name} className="doc-tabs__field" />
+    </span>
+  )
+}
 
 export function DocTabs() {
   const { strip, kept } = useDocTabs()
@@ -91,7 +118,10 @@ export function DocTabs() {
   // Read so that a tab's mark follows the list of recent diagrams as it changes.
   useKeeping((s) => s.recent)
   const runs = useFlags((s) => s.runs)
+  const typed = useUI((s) => s.renamingDocument === 'tab')
   const stops = useRef<Array<HTMLButtonElement | null>>([])
+  /** The first click of a pair on a tab's name, and whether its tab came to the front: a double click's field waits for that answer. */
+  const firstClick = useRef<{ key: string; came: Promise<boolean> } | null>(null)
   const [menu, setMenu] = useState<{ key: string; x: number; y: number; tab: Box | null } | null>(null)
 
   const names = namesOnStrip(strip.tabs.map((tab) => (tab.key === strip.front ? frontName : (kept[tab.key]?.doc.name ?? ''))))
@@ -103,6 +133,31 @@ export function DocTabs() {
   const closes = hasOtherTabs(strip)
   const newTab = getCommand(TABS.new)
   const canMakeOne = newTab !== undefined && isEnabled(newTab)
+
+  // A first press anywhere begins a new pair: two fast clicks that began elsewhere, on a cross whose tab closed,
+  // rename no tab that came under the pointer meanwhile.
+  useEffect(() => {
+    const forget = (event: globalThis.MouseEvent): void => {
+      if (event.detail < 2) firstClick.current = null
+    }
+    document.addEventListener('mousedown', forget, true)
+    return () => document.removeEventListener('mousedown', forget, true)
+  }, [])
+
+  /** A click on a tab's name goes to the tab at once. The second click of a pair may be refused while the first still brings the tab: the first one's answer counts. */
+  const goTo = (key: string, event: MouseEvent): void => {
+    const came = bringToFront(key)
+    if (event.detail < 2) firstClick.current = { key, came }
+  }
+
+  /** A double click on a tab's name: once that tab is in front its name is typed there, where "Rename diagram" can run. */
+  const renameIn = async (key: string, event: MouseEvent): Promise<void> => {
+    const first = firstClick.current
+    if (event.button !== 0 || first?.key !== key || !(await first.came)) return
+    const rename = getCommand('file.rename')
+    if (useDocTabs.getState().strip.front !== key || (rename && !isEnabled(rename))) return
+    useUI.getState().setRenamingDocument('tab')
+  }
 
   /** Left and Right walk the tabs and "+", which is the last stop; a tab that is walked to is shown. */
   const onKeyDown = (event: KeyboardEvent, at: number): void => {
@@ -133,6 +188,12 @@ export function DocTabs() {
         const where = pinned ? `${keptWhere} ${PINNED}` : keptWhere
         const flagged = flags > 0 ? tabSaid(flags) : ''
         const key = i < TABS_WITH_A_KEY ? getCommand(goToId(i + 1))?.keys?.[0] : undefined
+        const signs = (
+          <>
+            {pinned && <Pin className="doc-tabs__pin" size={12} aria-hidden="true" />}
+            {mark !== 'none' && <span className="doc-tabs__dot" data-mark={mark} aria-hidden="true" />}
+          </>
+        )
         return (
           <div
             key={tab.key}
@@ -144,40 +205,48 @@ export function DocTabs() {
               setMenu({ key: tab.key, x: event.clientX, y: event.clientY, tab: boxOf(event.currentTarget) })
             }}
           >
-            <Tooltip
-              side="bottom"
-              content={
-                <span className="doc-tabs__tip">
-                  <strong>{name}</strong>
-                  <span>{where}</span>
-                  {flagged && <span>{flagged}</span>}
-                  <span>{[key && !inFront ? goesToIt(formatChord(key)) : '', STRIP_KEYS].filter(Boolean).join(' ')}</span>
-                </span>
-              }
-            >
-              <button
-                ref={(el) => {
-                  stops.current[i] = el
-                }}
-                type="button"
-                role="tab"
-                className="doc-tabs__name"
-                aria-selected={inFront}
-                aria-description={flagged ? `${where} ${flagged}` : where}
-                tabIndex={inFront ? 0 : -1}
-                onMouseDown={keepFocus}
-                onClick={() => void bringToFront(tab.key)}
-                onAuxClick={(event) => {
-                  if (event.button === 1) void closeTab(tab.key)
-                }}
-                onKeyDown={(event) => onKeyDown(event, i)}
+            {typed && inFront ? (
+              <span className="doc-tabs__name" data-typed>
+                {signs}
+                <NameTyped held={name} />
+              </span>
+            ) : (
+              <Tooltip
+                side="bottom"
+                content={
+                  <span className="doc-tabs__tip">
+                    <strong>{name}</strong>
+                    <span>{where}</span>
+                    {flagged && <span>{flagged}</span>}
+                    <span>{RENAME_BY_DOUBLE_CLICK}</span>
+                    <span>{[key && !inFront ? goesToIt(formatChord(key)) : '', STRIP_KEYS].filter(Boolean).join(' ')}</span>
+                  </span>
+                }
               >
-                {pinned && <Pin className="doc-tabs__pin" size={12} aria-hidden="true" />}
-                {mark !== 'none' && <span className="doc-tabs__dot" data-mark={mark} aria-hidden="true" />}
-                <span className="doc-tabs__label">{name}</span>
-                {flags > 0 && <FlagPlate count={flags} />}
-              </button>
-            </Tooltip>
+                <button
+                  ref={(el) => {
+                    stops.current[i] = el
+                  }}
+                  type="button"
+                  role="tab"
+                  className="doc-tabs__name"
+                  aria-selected={inFront}
+                  aria-description={flagged ? `${where} ${flagged}` : where}
+                  tabIndex={inFront ? 0 : -1}
+                  onMouseDown={keepFocus}
+                  onClick={(event) => goTo(tab.key, event)}
+                  onDoubleClick={(event) => void renameIn(tab.key, event)}
+                  onAuxClick={(event) => {
+                    if (event.button === 1) void closeTab(tab.key)
+                  }}
+                  onKeyDown={(event) => onKeyDown(event, i)}
+                >
+                  {signs}
+                  <span className="doc-tabs__label">{name}</span>
+                  {flags > 0 && <FlagPlate count={flags} />}
+                </button>
+              </Tooltip>
+            )}
             {closes && !pinned && (
               <button
                 type="button"

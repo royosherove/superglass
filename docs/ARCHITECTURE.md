@@ -913,7 +913,10 @@ Exports in the AI factory interface (§4.20):
   (`tabMenu.ts`). "Close other tabs" and "Close tabs to the right" close tab by tab on the one road that
   closes a tab (`closeOne` of `openTabs.ts`) and say one message for the press. A pinned tab (`Tab.pinned`)
   stands before every tab that is not, narrow and with no cross, and is passed by where several close; the pins
-  are remembered with the open tabs of this browser, and no drawing, file or address holds one.
+  are remembered with the open tabs of this browser, and no drawing, file or address holds one. A double click
+  on a tab turns its name into the field of "Rename diagram", in that tab: `useUI.renamingDocument` says where
+  the field stands, at the top of the window or in the tab in front, and the name is kept by `renameDocument`,
+  as from every other door.
 
 ### 4.8 Clipboard and images (commands module)
 

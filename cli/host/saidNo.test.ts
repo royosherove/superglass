@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { MCP_FILES, SKILL_AGENTS } from '../../src/api/connect'
 import type { McpFileAgent } from '../../src/api/connect'
 import { NOTE_MOST } from './found'
-import { keepNo, saidNo, settingsFile } from './saidNo'
+import { changeNoes, keepNo, saidNo, settingsFile } from './saidNo'
 import type { Question } from './saidNo'
 
 /** The reader and the writer of the file in the home that keeps a no. Every row has a home of its own. */
@@ -136,10 +136,94 @@ describe('the no to the skill that was kept before each agent had a key of its o
     expect(await standing(own)).toEqual(before)
   })
 
-  it('is never taken away: a new no stands beside it', async () => {
+  it('stays where a no is kept: a new no stands beside it', async () => {
     const own = await homeWith(BEFORE)
     expect(keepNo(own, { tools: 'kiro' }, { skill: 'codex' })).toBe(true)
     expect(await held(own)).toEqual({ declined: { skill: true, 'tools-kiro': true, 'skill-codex': true } })
+  })
+
+  it('goes where the no to the skill for one agent is taken away: each other agent keeps its no under a key of its own, and the tools of none', async () => {
+    const own = await homeWith(JSON.stringify({ theme: 'dark', declined: { skill: true, other: 'kept' } }))
+    expect(changeNoes(own, [], [{ skill: 'codex' }])).toBe(true)
+    expect([readFileSync, writeFileSync, renameSync].map((call) => vi.mocked(call).mock.calls.length)).toEqual([1, 1, 1])
+    expect(await held(own)).toEqual({ theme: 'dark', declined: { other: 'kept', 'skill-claude': true, 'skill-kiro': true } })
+    expect(EVERY.filter((thing) => saidNo(own, thing))).toEqual([{ skill: 'claude' }, { skill: 'kiro' }])
+  })
+
+  it('goes once where the noes to several skills are taken away, and a no that the same line keeps stands under its own key', async () => {
+    const own = await homeWith(BEFORE)
+    expect(changeNoes(own, [{ skill: 'kiro' }, { tools: 'codex' }], [{ skill: 'claude' }, { skill: 'codex' }, { tools: 'kiro' }])).toBe(true)
+    expect(await held(own)).toEqual({ declined: { 'skill-kiro': true, 'tools-codex': true } })
+  })
+
+  it('stays where only the no to the tools of an agent is taken away, and where its value is not true', async () => {
+    const own = await homeWith(JSON.stringify({ declined: { skill: true, 'tools-kiro': true } }))
+    expect(changeNoes(own, [], [{ tools: 'kiro' }])).toBe(true)
+    expect(await held(own)).toEqual({ declined: { skill: true } })
+    const other = await homeWith(JSON.stringify({ declined: { skill: 'yes', 'skill-codex': true } }))
+    expect(changeNoes(other, [], [{ skill: 'codex' }])).toBe(true)
+    expect(await held(other)).toEqual({ declined: { skill: 'yes' } })
+  })
+})
+
+describe('a yes takes the no to a thing away', () => {
+  it('in the write that keeps the noes of what was left out: one read, one new file and one rename, and every other key of the file and of declined stays', async () => {
+    const own = await homeWith(JSON.stringify({ theme: 'dark', declined: { other: 'kept', 'tools-kiro': true, 'skill-claude': true, 'skill-codex': true } }))
+    expect(changeNoes(own, [{ skill: 'kiro' }, { skill: 'codex' }], [{ skill: 'claude' }, { tools: 'kiro' }, { tools: 'codex' }])).toBe(true)
+    expect([readFileSync, writeFileSync, renameSync].map((call) => vi.mocked(call).mock.calls.length)).toEqual([1, 1, 1])
+    expect(vi.mocked(renameSync).mock.calls[0]).toEqual([vi.mocked(writeFileSync).mock.calls[0][0], settingsFile(own)])
+    expect(await held(own)).toEqual({ theme: 'dark', declined: { other: 'kept', 'skill-codex': true, 'skill-kiro': true } })
+    expect(EVERY.filter((thing) => saidNo(own, thing))).toEqual([{ skill: 'codex' }, { skill: 'kiro' }])
+    expect((await stat(settingsFile(own))).mode & 0o777).toBe(0o600)
+    expect(await readdir(path.dirname(settingsFile(own)))).toEqual([path.basename(settingsFile(own))])
+  })
+
+  it('where no key would change nothing is written: a home that keeps no no gets no file and no folder, and a file that stands keeps every byte and its time', async () => {
+    const empty = await home()
+    expect(changeNoes(empty, [], EVERY)).toBe(true)
+    expect(await readdir(empty)).toEqual([])
+
+    for (const text of [JSON.stringify({ theme: 'dark' }), JSON.stringify({ declined: ['skill-claude'] }), JSON.stringify({ declined: { 'skill-kiro': true } })]) {
+      const own = await homeWith(text)
+      const before = await standing(own)
+      expect(changeNoes(own, text.includes('kiro') ? [{ skill: 'kiro' }] : [], [{ skill: 'claude' }, { tools: 'codex' }])).toBe(true)
+      expect(await standing(own)).toEqual(before)
+    }
+    expect([writeFileSync, renameSync].map((call) => vi.mocked(call).mock.calls.length)).toEqual([0, 0])
+  })
+
+  it('a no that is taken away is asked again, and one that was never kept stays away', async () => {
+    const own = await home()
+    expect(keepNo(own, ...(EVERY as [Question, ...Question[]]))).toBe(true)
+    expect(changeNoes(own, [], [{ skill: 'kiro' }, { tools: 'kiro' }])).toBe(true)
+    expect(EVERY.filter((thing) => !saidNo(own, thing))).toEqual([{ skill: 'kiro' }, { tools: 'kiro' }])
+  })
+
+  it('a file that the person made read-only keeps every no: nothing is taken away, no byte changes, and the answer says whether the noes of what was left out stand there', async () => {
+    const own = await homeWith(JSON.stringify({ declined: { 'skill-claude': true, 'skill-codex': true } }))
+    await chmod(settingsFile(own), 0o444)
+    const before = await standing(own)
+    expect(changeNoes(own, [{ skill: 'codex' }], [{ skill: 'claude' }])).toBe(true)
+    expect(changeNoes(own, [{ skill: 'kiro' }], [{ skill: 'claude' }])).toBe(false)
+    expect(await standing(own)).toEqual(before)
+    expect(EVERY.filter((thing) => saidNo(own, thing))).toEqual([{ skill: 'claude' }, { skill: 'codex' }])
+  })
+
+  it('a link at the file and a file over the bound are left as they are: nothing is read from them and nothing is written', async () => {
+    const elsewhere = await homeWith(CLAUDE_NO)
+    const linked = await home()
+    await mkdir(path.dirname(settingsFile(linked)))
+    await symlink(settingsFile(elsewhere), settingsFile(linked))
+    const large = await homeWith(CLAUDE_NO.padEnd(NOTE_MOST + 1))
+    const before = await standing(root)
+    for (const own of [linked, large]) expect(changeNoes(own, [{ skill: 'kiro' }], [{ skill: 'claude' }])).toBe(false)
+    expect(await standing(root)).toEqual(before)
+    expect([writeFileSync, renameSync].map((call) => vi.mocked(call).mock.calls.length)).toEqual([0, 0])
+  })
+
+  it('where no home folder is known nothing is read and nothing is written', async () => {
+    expect(changeNoes('', [{ skill: 'kiro' }], [{ skill: 'claude' }])).toBe(false)
+    expect([readFileSync, writeFileSync, renameSync].map((call) => vi.mocked(call).mock.calls.length)).toEqual([0, 0, 0])
   })
 })
 

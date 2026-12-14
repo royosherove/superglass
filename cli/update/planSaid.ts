@@ -1,7 +1,7 @@
 import { onThisComputer } from '../host/found'
 import type { Installed } from '../host/installed'
 import { quoted } from '../host/shellWord'
-import { portAgain, startAgain, stopLine } from '../host/words'
+import { leadsTo, portAgain, startAgain, stopLine } from '../host/words'
 import { isPath, pathSaid } from '../pathSaid'
 import type { Plan } from './plan'
 
@@ -54,7 +54,8 @@ function appLines({ app }: Plan, { windows, env, dir, server }: SaidWhere): stri
   const runs = `An app of this copy runs at ${app.url}${app.pid === null ? '' : ` (process ${app.pid})`}.`
   if (app.startedBy !== null) return [`${runs} A program started it for its own use: it stops with that program.`]
   if (!STOPPED_FROM_HERE.test(app.url) || app.pid === null || app.pid <= 1) return [`${runs} After an update, stop it where it was started and start it again.`]
-  return [`${runs} After an update, start it again: ${stopLine(app.url, env)}, then ${startAgain(dir, windows)}${portAgain(app.url, env)}`]
+  const again = `${startAgain(dir, windows)}${portAgain(app.url, env)}`
+  return [`${runs} ${leadsTo('After an update, start it again', again)}: ${stopLine(app.url, env)}, then ${again}`]
 }
 
 const SKILL_LINE: Partial<Record<Plan['skills'][number]['there'], (dir: string) => string>> = {

@@ -150,6 +150,9 @@ export const KEPT = {
 /** Said of a pinned tab after where its diagram is kept: in its tooltip, and to a screen reader. */
 export const PINNED = 'Pinned.'
 
+/** How the pointer renames a tab's diagram: said in every tab's tooltip. */
+export const RENAME_BY_DOUBLE_CLICK = 'Double-click to rename.'
+
 /** What the keyboard does on the strip: said in every tab's tooltip. */
 export const STRIP_KEYS = 'On the strip: Left and Right go to the next tab, Delete closes it.'
 

@@ -9,8 +9,8 @@ import { NAME, NPM_PACKAGE, TECH } from '../../src/name.mjs'
 import { ArchClient } from '../client'
 import type { Health } from '../client'
 import { runsThisInstallation } from '../host/look'
-import { quoted } from '../host/shellWord'
-import { testServer } from '../host/testing'
+import { PLACE, quoted } from '../host/shellWord'
+import { seeded, testServer } from '../host/testing'
 import { isPath } from '../pathSaid'
 import { skillDir } from '../paths'
 import { installSkill } from '../skill'
@@ -259,16 +259,8 @@ function readBack(shell: string, words: string, standing: string): string[] {
   return said.toString('utf8').split('\0').slice(0, -1)
 }
 
-/** Numbers from a seed, each from 0 up to 1: the same row reads the same words every time. */
-function seeded(seed: number): () => number {
-  let state = seed >>> 0
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0
-    let mixed = Math.imul(state ^ (state >>> 15), state | 1)
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61)
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296
-  }
-}
+/** What a line to copy holds where it cannot say a word: any of the places. */
+const A_PLACE = Object.values(PLACE).join('|')
 
 const [BLANK, QUOTE, DOUBLE, DOLLAR, BACKQUOTE, BACKSLASH, OPEN, CLOSE, SEMICOLON] = [0x20, 0x27, 0x22, 0x24, 0x60, 0x5c, 0x28, 0x29, 0x3b].map((point) => mark(point))
 /** A command that a shell would obey where it took a name for more than a name. */
@@ -348,7 +340,7 @@ describe.skipIf(process.platform === 'win32' || SHELLS.length === 0)('the npm co
       } else {
         expect(plan, title).toMatchObject({ does: 'nothing', because: 'unsayable' })
         expect(lines[1], title).toMatch(/^No npm command is written here: the path ".*" holds a mark that cannot be typed safely\.$/)
-        expect(lines.join('\n'), title).not.toMatch(/The npm command that updates it|npm-cli\.js install|<the /)
+        expect(lines.join('\n'), title).not.toMatch(new RegExp(`The npm command that updates it|npm-cli\\.js install|${A_PLACE}`))
         refused.push(title)
       }
     }
@@ -374,7 +366,7 @@ describe.skipIf(process.platform === 'win32' || SHELLS.length === 0)('the npm co
     const lines = planLines(tab, SAID_HERE)
     expect(tab).toMatchObject({ does: 'nothing', because: 'unsayable' })
     expect(lines).toHaveLength(4)
-    expect(lines.join('\n')).not.toMatch(/The npm command that updates it|npm-cli\.js install|--registry|<the /)
+    expect(lines.join('\n')).not.toMatch(new RegExp(`The npm command that updates it|npm-cli\\.js install|--registry|${A_PLACE}`))
     expect(readdirSync(standing)).toEqual(['the'])
     expect(statSync(path.join(standing, 'the')).size).toBe(0)
   })
@@ -391,8 +383,8 @@ describe.skipIf(process.platform === 'win32' || SHELLS.length === 0)('the npm co
       // Shapes that a shell reads in a way of their own: a whole path, a tilde at the head, a backslash at the end, an option.
       return `${at % 5 === 0 ? '/' : at % 7 === 0 ? mark(0x7e) : at % 13 === 0 ? '--' : ''}${body}${at % 11 === 0 ? BACKSLASH : ''}`
     })
-    const said = words.map((word) => quoted(word, false, '<the place>'))
-    expect(said.filter((word) => word === '<the place>')).toEqual([])
+    const said = words.map((word) => quoted(word, false, PLACE.folder))
+    expect(said.filter((word) => word === PLACE.folder)).toEqual([])
     expect(words.filter((word) => /['"$`\\~]/.test(word)).length).toBeGreaterThan(1000)
     const line = said.join(' ')
     expect(Buffer.byteLength(line)).toBeLessThan(100_000)

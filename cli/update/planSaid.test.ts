@@ -155,6 +155,12 @@ describe('the lines of a plan about the app that runs', () => {
     expect(said[0]).toMatch(/ start --dir '\/work\/my diagrams' --port 5000$/)
   })
 
+  it('say that your folder belongs where YOUR-FOLDER stands, for a folder that cannot stand in a line to copy', () => {
+    const other = 'http://127.0.0.1:5000'
+    const said = last({ url: other, pid: 78, startedBy: null }, { ...HERE, dir: '/work/my\tdiagrams', server: other })
+    expect(said).toEqual([`An app of this copy runs at ${other} (process 78). After an update, start it again, with your folder in the place of YOUR-FOLDER: ${stopLine(other, {})}, then ${startAgain(undefined, false)} --dir YOUR-FOLDER --port 5000`])
+  })
+
   it('give no command where stop would not stop the app from here: an address that stop refuses, and an app that says no process', () => {
     expect(last({ url: 'http://127.0.0.2:4317', pid: 77, startedBy: null })).toEqual(['An app of this copy runs at http://127.0.0.2:4317 (process 77). After an update, stop it where it was started and start it again.'])
     expect(last({ url: 'http://127.0.0.1:4317', pid: null, startedBy: null })).toEqual(['An app of this copy runs at http://127.0.0.1:4317. After an update, stop it where it was started and start it again.'])

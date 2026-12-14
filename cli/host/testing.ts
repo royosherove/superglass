@@ -38,6 +38,17 @@ export async function arch3d(root: string, args: string[], options: { cwd?: stri
   return { code, out: out.join('\n'), err: err.join('\n'), all: all.join('\n'), json: () => JSON.parse(out.join('\n')) }
 }
 
+/** Numbers from a seed, each from 0 up to 1: the same row reads the same words every time. */
+export function seeded(seed: number): () => number {
+  let state = seed >>> 0
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let mixed = Math.imul(state ^ (state >>> 15), state | 1)
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61)
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296
+  }
+}
+
 export function homeOf(root: string): string {
   return path.join(root, 'home')
 }

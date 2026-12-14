@@ -138,6 +138,17 @@ export const FLOW_MARKS = 'Where marked data comes from'
 /** The last line of Basic's block while some colours are shown alone: its press shows every colour again. */
 export const SHOW_ALL = 'Show all'
 
+/** The tip of the line that counts what flows past the lines of Basic's block: its press lists them all. */
+export const SHOW_THEM_ALL = 'Show them all'
+
+/** That line as a person who cannot see it hears it: how many more there are, and what its press does. */
+export function moreToShow(count: number): string {
+  return `${moreMarks(count)}: ${SHOW_THEM_ALL.toLowerCase()}`
+}
+
+/** What that line says once the list is whole: its press folds the list again. */
+export const SHOW_FEWER = 'Show fewer'
+
 /**
  * The tip of a line of Basic's block while data flows. `shift` and `mod`: the words of those two keys on this
  * computer, as the list of commands writes them.

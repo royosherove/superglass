@@ -1,15 +1,17 @@
-import type { MouseEvent } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import type { MouseEvent, RefObject } from 'react'
 import { keyWord } from '../../commands/registry'
 import { flowLines, THE_LOOPS } from '../../sim/flowLines'
 import type { FlowLine } from '../../sim/flowLines'
 import { colourShown, showAll, someShownAlone, useShownAlone } from '../../sim/shownAlone'
 import { useDoc } from '../../store/docStore'
-import { FLOW_MARKS, FROM_OUTSIDE, fromShape, moreMarks, SHOW_ALL, showOnlyLoopsTip, showOnlyTip } from '../../workMark/words'
+import { FLOW_MARKS, FROM_OUTSIDE, fromShape, moreMarks, moreToShow, SHOW_ALL, SHOW_FEWER, SHOW_THEM_ALL, showOnlyLoopsTip, showOnlyTip } from '../../workMark/words'
 import { cx, Tooltip } from '../kit'
 import { control } from '../kit/focus'
 import { useFlowGraph, useLoopsTravel } from './autoShown'
 import { followLinePress, lineClicked } from './linePress'
 import { MarkTile, RingTile } from './MarkTile'
+import { keepListWhole, useListWhole } from './wholeList'
 import './flowMarks.css'
 
 /**
@@ -23,11 +25,20 @@ import './flowMarks.css'
  * line shows every colour again. Where a loop of the diagram carries arrowheads, one line more, after the
  * colours, is pressed as they are and shows the loops: a ring before its word, and no "from". They are controls of the kit: one that the pointer pressed lets the keyboard
  * go, as a button of the bar does, so that Space plays; one that Tab reached keeps Space and Enter.
+ *
+ * Where more flows than the list has lines for, the line that counts the rest is a button too: its press lists
+ * them all, and the same button then folds the list again (./wholeList.ts keeps which). The whole list is no
+ * higher than its bound (flowMarks.css); past it the lines scroll inside the block.
  */
 export function FlowMarks({ flowing }: { flowing: boolean }) {
   const nodes = useDoc((s) => s.doc.nodes)
-  const { lines, more } = flowLines(nodes, useFlowGraph(), flowing, useLoopsTravel())
+  const whole = useListWhole()
+  const { lines, more } = flowLines(nodes, useFlowGraph(), flowing, useLoopsTravel(), whole)
   const alone = useShownAlone()
+  const block = useRef<HTMLDivElement>(null)
+  // Open only where a fold would hide lines: a list that names them all anyway keeps the box of the folded one.
+  const open = whole && more > 0
+  const scrolls = useScrolls(block, open, lines.length)
   if (lines.length === 0) return null
   const some = flowing && someShownAlone(alone)
   const mark = (line: FlowLine) => (
@@ -52,11 +63,16 @@ export function FlowMarks({ flowing }: { flowing: boolean }) {
   )
   return (
     // `data-stage-bar`: the selection toolbar keeps off whatever floats on the stage, as it does off the readout.
-    <div className="flow-marks" role="list" aria-label={FLOW_MARKS} data-testid="flow-marks" data-stage-bar="">
+    <div ref={block} className={cx('flow-marks', open && 'is-whole', scrolls && 'is-scrolling')} role="list" aria-label={FLOW_MARKS} data-testid="flow-marks" data-stage-bar="">
       {lines.filter((line) => line.color !== THE_LOOPS).map(mark)}
+      {/* Lines are counted only while data flows: the count is a button wherever it stands, the same one folded and whole. */}
       {more > 0 && (
-        <span className="flow-marks__mark" role="listitem">
-          {moreMarks(more)}
+        <span className={cx('flow-marks__mark', open && 'flow-marks__mark--fewer')} role="listitem">
+          <Tooltip content={whole ? null : SHOW_THEM_ALL}>
+            <button {...control} type="button" className="flow-marks__all" aria-expanded={whole} aria-label={whole ? undefined : moreToShow(more)} onClick={() => keepListWhole(!whole)}>
+              {whole ? SHOW_FEWER : moreMarks(more)}
+            </button>
+          </Tooltip>
         </span>
       )}
       {lines.filter((line) => line.color === THE_LOOPS).map(mark)}
@@ -96,6 +112,22 @@ function LineWords({ line }: { line: FlowLine }) {
       )}
     </>
   )
+}
+
+/** Whether the lines of the block scroll inside it, while it is `watched`: measured before the paint, when the count of its lines changes and when its box does. */
+function useScrolls(block: RefObject<HTMLElement | null>, watched: boolean, lines: number): boolean {
+  const [scrolls, setScrolls] = useState(false)
+  useLayoutEffect(() => {
+    const el = block.current
+    if (!watched || !el) return
+    const measure = () => setScrolls(el.scrollHeight > el.clientHeight)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [block, watched, lines])
+  return watched && scrolls
 }
 
 /** "Show all" leaves the block with its press: where the keyboard pressed it, the keyboard goes on from the first line. */

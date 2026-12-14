@@ -329,6 +329,12 @@ describe('the top line of the simple UI', () => {
     expect([KEPT.onList.replace('File, Recent diagrams', `${THE_NAME}, ${NAME_LIST.recent}`), KEPT.pageOnly].some((sentence) => said.includes(sentence))).toBe(true)
   })
 
+  it('shows the name and no field while the name is typed in the drawing’s tab on the strip of open diagrams', () => {
+    draw()
+    act(() => useUI.getState().setRenamingDocument('tab'))
+    expect([nameButton()?.textContent, field()]).toEqual(['Payments', null])
+  })
+
   it('“Menu” says at a rest that it holds every menu of the app, and after it the key of “Open the menu bar” that is on no function key', () => {
     draw()
     const said = atRest(top().querySelector('.lean-top__menu')!)

@@ -2,7 +2,7 @@
  * Basic's block of marks (FlowMarks.tsx): a small panel above the data flow's bar, like the readout under it,
  * one mark after another. At rest it takes no press: the pointer goes through it to the stage, as through the
  * box of the bar itself (`.flowbar`). While data flows its lines are buttons and take the press; its gaps and
- * its box still let the pointer through.
+ * its box still let the pointer through, but for a whole list whose lines scroll.
  */
 .flow-marks {
   display: flex;
@@ -29,8 +29,8 @@
 }
 
 /*
- * A line while data flows, and "Show all" after the lines: a button with no box of its own, so that the block
- * is as wide and as high as its list at rest.
+ * A line while data flows, "Show all" after the lines and the button of the count: a button with no box of its
+ * own, so that the block is as wide and as high as its list at rest.
  */
 .flow-marks__line,
 .flow-marks__all {
@@ -68,6 +68,7 @@
   opacity: 0.65;
 }
 
+/* "Show all" and the button of the count ("and 2 more", then "Show fewer"): words that are pressed, and no line of a colour. */
 .flow-marks__all {
   color: var(--text-muted);
   text-decoration: underline;
@@ -81,6 +82,33 @@
   order: -1;
   flex-basis: 100%;
   justify-content: center;
+}
+
+/*
+ * The whole list, where a person had every line of what flows listed: no higher than about a third of the stage
+ * (the window less the bars above it); past that its lines scroll inside the block. The folded block and the
+ * block at rest have no bound.
+ */
+.flow-marks.is-whole {
+  max-height: 30vh;
+  overflow-y: auto;
+  /* A line that Tab reaches comes into sight above "Show fewer", not under it. */
+  scroll-padding-bottom: 2em;
+}
+
+/* Only while its lines scroll does the block take the pointer and its wheel. */
+.flow-marks.is-scrolling {
+  pointer-events: auto;
+  overscroll-behavior: contain;
+}
+
+/* "Show fewer" has a row of its own under the lines of the colours, and stays in sight while they scroll. */
+.flow-marks__mark--fewer {
+  flex-basis: 100%;
+  justify-content: center;
+  position: sticky;
+  bottom: 0;
+  background: var(--bg-panel);
 }
 
 /* A line of data that comes in from outside: the words after the name stand whole, and the name alone may end short. */

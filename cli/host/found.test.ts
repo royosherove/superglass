@@ -380,6 +380,13 @@ describe('the line that starts an app again where it stood', () => {
     expect(doctorWords.notWritable(stop, port)).toContain(`To use a folder of yours: ${stop}, then npx superglass start --dir <folder> --port 5000`)
     expect(doctorWords.reachedNetwork(stop, port).endsWith(`run it for this computer only: ${stop}, then npx superglass start --port 5000`)).toBe(true)
   })
+
+  it('names port 80 by its number: an address of the web leaves its usual port out, the line does not', () => {
+    expect(portAgain('http://127.0.0.1:80', {})).toBe(' --port 80')
+    expect(portAgain('http://127.0.0.1', {})).toBe(' --port 80')
+    expect(portAgain('https://127.0.0.1', {})).toBe(' --port 443')
+    expect(portAgain('http://127.0.0.1:443', {})).toBe(' --port 443')
+  })
 })
 
 describe('the note is said where a person looks', () => {

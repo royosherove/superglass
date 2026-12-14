@@ -222,8 +222,8 @@ export interface UIState {
   editing: EditingTarget | null
   /** The layer whose name is being edited inline in the layers panel, if any. */
   renamingLayerId: ID | null
-  /** True while the diagram's name is being edited in the top bar. */
-  renamingDocument: boolean
+  /** Where the diagram's name is being typed: `true` at the top of the window, `'tab'` in its tab on the strip of open diagrams; `false` while it is not. */
+  renamingDocument: boolean | 'tab'
   /**
    * True while the name of the diagram inside a shape, the one that is open, is being edited in the breadcrumb.
    * Ends when another diagram comes onto the stage (store/sync.ts).
@@ -309,7 +309,7 @@ export interface UIState {
   setGizmo: (on: boolean) => void
   setEditing: (target: EditingTarget | null) => void
   setRenamingLayer: (id: ID | null) => void
-  setRenamingDocument: (on: boolean) => void
+  setRenamingDocument: (where: UIState['renamingDocument']) => void
   setRenamingDiagram: (on: boolean) => void
   setGesture: (gesture: GestureKind | null) => void
   setZoomPercent: (percent: number) => void

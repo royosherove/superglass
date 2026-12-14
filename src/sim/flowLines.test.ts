@@ -91,6 +91,39 @@ describe('the lines of the list of colours of the data flow', () => {
     expect(more).toBe(without.more)
   })
 
+  it('names everything that flows where the list is whole, in the order of the folded list, and says how many lines a fold would hide', () => {
+    const doc = starts(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'])
+    doc.nodes.a.mark = { color: '#cc79a7' }
+    const graph = graphOf(doc)
+    const coloured = graph.sources.filter((id) => graph.nodes.get(id)?.auto).length
+    const folded = flowLines(doc.nodes, graph, true, true)
+    const whole = flowLines(doc.nodes, graph, true, true, true)
+    expect(whole.lines).toHaveLength(1 + coloured + 1)
+    expect(whole.lines.slice(0, 1 + MOST_FLOWING)).toEqual(folded.lines.slice(0, -1))
+    expect(whole.lines.at(-1)).toEqual(folded.lines.at(-1))
+    expect(whole.lines.slice(1 + MOST_FLOWING, -1).map((line) => line.shapeId)).toEqual(graph.sources.filter((id) => graph.nodes.get(id)?.auto).slice(MOST_FLOWING))
+    expect([folded.more, whole.more]).toEqual([coloured - MOST_FLOWING, coloured - MOST_FLOWING])
+  })
+
+  it('shows seven lines of what flows and counts none, and six with the count of the rest from eight on: a fold never hides one line alone', () => {
+    const seven = starts(['a', 'b', 'c', 'd', 'e', 'f', 'g'])
+    const eight = starts(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'])
+    const shown = (doc: ArchDocument, whole?: boolean) => flowLines(doc.nodes, graphOf(doc), true, false, whole)
+    expect([shown(seven).lines.length, shown(seven).more]).toEqual([MOST_FLOWING + 1, 0])
+    expect(shown(seven, true)).toEqual(shown(seven))
+    expect([shown(eight).lines.length, shown(eight).more]).toEqual([MOST_FLOWING, 2])
+    expect([shown(eight, true).lines.length, shown(eight, true).more]).toEqual([MOST_FLOWING + 2, 2])
+  })
+
+  it('is one list, whole or folded, at rest and where a fold would hide no line', () => {
+    const doc = starts(['a', 'b', 'c'])
+    doc.nodes.s.mark = { color: '#009e73' }
+    const graph = graphOf(doc)
+    expect(flowLines(doc.nodes, graph, false, false, true)).toEqual(flowLines(doc.nodes, graph, false))
+    expect(flowLines(doc.nodes, graph, true, false, true)).toEqual(flowLines(doc.nodes, graph, true))
+    expect(flowLines(doc.nodes, graph, true, false, true).more).toBe(0)
+  })
+
   it('has the marked shapes alone where the data flow stands down', () => {
     const doc = starts(['a', 'b'])
     doc.nodes.b.mark = { color: '#009e73' }

@@ -93,6 +93,44 @@
   white-space: nowrap;
 }
 
+/*
+ * The name of the tab in front while it is typed (the field of "Rename diagram"). A holder stands in the
+ * button's place. The strip's word stays in it, unseen, and holds the width: the tab is as wide as it was and
+ * no tab moves. The field lies over the word and takes the room up to the cross: its text begins where the name's
+ * text stood, the name as it was fits whole, and a longer name rolls inside it. It is never taller than the tab,
+ * at the largest text size too.
+ */
+.doc-tabs__name[data-typed] {
+  cursor: default;
+}
+
+.doc-tabs__typed {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  align-self: stretch;
+  min-width: 0;
+  overflow: visible;
+}
+
+.doc-tabs__typed > [aria-hidden] {
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.doc-tabs__typed .doc-tabs__field {
+  position: absolute;
+  inset: 1px -4px 1px -3px;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-width: 0;
+}
+
+.doc-tabs__field .chrome-namefield__input {
+  height: 100%;
+  padding: 0 2px;
+}
+
 .doc-tabs__dot {
   flex: none;
   width: 8px;

@@ -103,7 +103,7 @@ async function shown(url: string, lines: readonly string[], json: object, ctx: C
   const connect = refused || (ctx.json && asked !== true) ? false : asked
   // The entry as an agent's own configuration takes it: it starts this installation's MCP server, at no one address.
   const entry = mcpConfig(packageRoot())
-  const offered = await offer({ io, agents, connect, entry, local: localNotes(packageRoot(), entry), sayFirst: () => io.out(first), ...(opened ? {} : { address: url }) })
+  const offered = await offer({ io, agents, connect, ask: args.values.ask === true, again: `${startAgain(ctx.globals.dir)}${portAgain(url, io.env)}`, entry, local: localNotes(packageRoot(), entry), sayFirst: () => io.out(first), ...(opened ? {} : { address: url }) })
   const looked = ctx.json && !refused && asked === undefined ? await offerLooked({ io, agents, entry }) : undefined
   const under = offered.asked ? offered.lines : offered.lines.length === 0 ? [today] : [today, '', ...offered.lines]
   return { json: { ...json, opened, report, ...(looked ? { offer: looked } : {}), ...(offered.connected ? { connect: offered.connected } : {}) }, text: under.join('\n'), exit: refused ?? report.exit }
@@ -113,7 +113,7 @@ const startCommand: Command = {
   name: 'start',
   group: 'Running',
   summary: 'start the app and open it: one workspace in your home, then say what is missing',
-  usage: `${NAME.command} start [--dir <folder>] [--port <n>] [--no-open] [--connect | --no-connect] [options]`,
+  usage: `${NAME.command} start [--dir <folder>] [--port <n>] [--no-open] [--ask] [--connect | --no-connect] [options]`,
   help: `Starts ${NAME.display} on this computer, opens it in your browser and says what is missing. It is "${NAME.command} serve" with the
 sure choices: the server runs in the background, and your diagrams are kept in ONE folder, whichever folder
 you run this from: --dir, else ${variableWritten('DIR')}, else ${TECH.homeFolder.written} in your home, or the folder
@@ -163,6 +163,7 @@ Options
                          or the folder of an earlier name where you have one)
   -p, --port <n>         port to listen on (default: ${variableWritten('PORT')}, else 4317; 0 picks a free one)
   --no-open              do not open the browser (--open, the default, opens it)
+  --ask                  at a terminal, list everything that can be set up again, also what you said no to
   --connect              install or update the skill for the first agent found that lacks it, without a
                          question, at a terminal and without one; add the tools for Kiro CLI and Codex CLI
   --no-connect           do not offer the skill or the tools at this run; it wins over --connect
@@ -189,7 +190,7 @@ Examples
   ${NAME.command} start --dir ./diagrams
   ${NAME.command} start --port 5000 --no-open`,
   // Both forms may stand on one line: each is kept, so that `--no-connect` wins wherever it stands.
-  options: { ...serve.options, connect: { type: 'boolean', multiple: true } },
+  options: { ...serve.options, ask: { type: 'boolean' }, connect: { type: 'boolean', multiple: true } },
   positionals: [0, 0],
   run: async (ctx, args) => {
     const { io } = ctx

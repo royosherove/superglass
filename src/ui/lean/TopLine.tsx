@@ -119,7 +119,7 @@ function useKeyboardBack(renaming: boolean, wrap: RefObject<HTMLElement | null>)
  */
 function DrawingName() {
   const name = useDiagramName()
-  const renaming = useUI((s) => s.renamingDocument)
+  const renaming = useUI((s) => s.renamingDocument === true)
   const open = useOpenDrawings()
   const wrap = useRef<HTMLSpanElement>(null)
   const ended = useKeyboardBack(renaming, wrap)

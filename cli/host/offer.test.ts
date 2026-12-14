@@ -23,7 +23,7 @@ import type { ListedAgent } from './list'
 import { offer } from './offer'
 import { keepNo, saidNo, settingsFile } from './saidNo'
 import { arch3d, homeOf, testServer } from './testing'
-import { offerWords as say, startWords } from './words'
+import { offerWords as say, startAgain, startWords } from './words'
 import type { NotSetUp } from './words'
 
 /**
@@ -104,7 +104,9 @@ function shown(agents: ListedAgent[], app?: App): string {
 }
 
 /** A thing as the line of what was not set up names it. */
-const notSetUp = (number: string, id: string, part: NotSetUp['part'] = 'skill', update = false): NotSetUp => ({ number, id, part, update })
+const notSetUp = (number: string): NotSetUp => ({ number })
+/** What the line after a no ends in where the no was kept: the start of the row again, on the app's folder, with the option that shows the whole list. */
+const listAgain = (app: App): string => `To see the whole list again: ${startAgain(app.dir)} --ask`
 
 /** A person in whose home Codex CLI and Kiro CLI each have a folder that holds nothing. */
 async function withFolders(): Promise<string> {
@@ -243,7 +245,7 @@ describe('start shows one list of the agents it finds, at a terminal', () => {
     expect(before).toContain('is already running at')
     expect(ran.all).not.toContain(startWords.agentNative)
     // Enter alone: what the typed line did is said on standard output, and nothing of the list is.
-    expect(after).toBe(`\n${say.nothingSetUp([notSetUp('1', 'claude'), notSetUp('2', 'codex', 'tools'), notSetUp('3', 'kiro', 'skill', true), notSetUp('4', 'kiro', 'tools')], true)}`)
+    expect(after).toBe(`\n${say.nothingSetUp(['1', '2', '3', '4'].map(notSetUp), true, startAgain(three.dir))}`)
     expect(ran.out).not.toContain('Found here:')
     expect(answerTyped).toHaveBeenCalledTimes(1)
     expect(ran.code).toBe(usual)
@@ -263,7 +265,7 @@ describe('start shows one list of the agents it finds, at a terminal', () => {
     const ran = await start(own, claude)
     expect(asks(ran)).toBe(shown([listed(own, 'claude')], claude))
     expect(asks(ran).split('\n').slice(-3)).toEqual(['Set it up? Type y and Enter.', 'Enter alone or n: no, and start does not ask again.', 'Any other line: nothing is set up, nothing is remembered.'])
-    expect(ran.out.split('\n').at(-1)).toBe(`Nothing was set up. Start does not offer it again. To install it later: ${cmd} skill install --target claude`)
+    expect(ran.out.split('\n').at(-1)).toBe(`Nothing was set up. Start does not offer it again. To see the whole list again: ${cmd} start --dir ${claude.dir} --ask`)
     expect(await declined(own)).toEqual({ declined: { 'skill-claude': true } })
     const two = await appWith(['claude', 'kiro'])
     expect(asks(await start(await person(), two)).split('\n').slice(-5)).toEqual(['Set up both? Type y and Enter.', 'Only some: type their numbers and Enter.', 'Enter alone or n: none, and start does not ask again.', 'It also does not ask again about numbers you leave out.', 'Any other line: nothing is set up, nothing is remembered.'])
@@ -296,11 +298,11 @@ describe('start shows one list of the agents it finds, at a terminal', () => {
     expect(answerTyped).toHaveBeenCalledTimes(1)
   })
 
-  it('numbers set up those things alone and keep a no for each of the others: "1, 3" writes the first and the third, one line "Left out:" names the rest with the command of each, and the next start shows no list', async () => {
+  it('numbers set up those things alone and keep a no for each of the others: "1, 3" writes the first and the third, one line "Left out:" names the rest and the command that shows the whole list again, and the next start shows no list', async () => {
     const own = await withFolders()
     answers('1, 3')
     const ran = await start(own, three)
-    const left = `Left out: 2, 4, 5. Start does not offer them again. To install 2 later: ${cmd} skill install --target codex. To install 4 later: ${cmd} skill install --target kiro. To see how to add 5 later: ${cmd} connect-agent --kind kiro`
+    const left = `Left out: 2, 4, 5. Start does not offer them again. ${listAgain(three)}`
     expect(ran.out.split('\n').slice(-4)).toEqual([installed(own, 'claude'), say.entryAdded(fileOf(own, 'codex')), 'A new session of each agent picks these up.', left])
     expect(await declined(own)).toEqual({ declined: { 'skill-codex': true, 'skill-kiro': true, 'tools-kiro': true } })
     expect((await readdir(homeOf(own))).sort()).toEqual(['.claude', '.codex', '.kiro', SETTINGS])
@@ -312,7 +314,7 @@ describe('start shows one list of the agents it finds, at a terminal', () => {
     // One number left out is "it".
     const most = await withFolders()
     answers('1 2 3 5')
-    expect((await start(most, three)).out.split('\n').slice(-2)).toEqual(['A new session of each agent picks these up.', `Left out: 4. Start does not offer it again. To install it later: ${cmd} skill install --target kiro`])
+    expect((await start(most, three)).out.split('\n').slice(-2)).toEqual(['A new session of each agent picks these up.', `Left out: 4. Start does not offer it again. ${listAgain(three)}`])
     expect(await declined(most)).toEqual({ declined: { 'skill-kiro': true } })
     expect(answerTyped).toHaveBeenCalledTimes(2)
   })
@@ -321,14 +323,13 @@ describe('start shows one list of the agents it finds, at a terminal', () => {
     ['Enter alone', ''],
     ['the letter n', 'n'],
     ['the word no, in capitals and between blanks', ' NO '],
-  ])('%s is a no to every thing with a number: nothing is written for an agent, each no is kept, one line says so with the command of each, and no start shows the list again', async (_, line) => {
+  ])('%s is a no to every thing with a number: nothing is written for an agent, each no is kept, one line says so with the command that shows the whole list again, and no plain start shows the list again', async (_, line) => {
     const own = await withFolders()
     answers(line)
     const ran = await start(own, three)
     expect(ran.code).toBe(usual)
-    expect(ran.out.split('\n').at(-1)).toBe(
-      `Nothing was set up. Start does not offer these again. To install 1 later: ${cmd} skill install --target claude. To install 2 later: ${cmd} skill install --target codex. To see how to add 3 later: ${cmd} connect-agent --kind codex. To install 4 later: ${cmd} skill install --target kiro. To see how to add 5 later: ${cmd} connect-agent --kind kiro`,
-    )
+    expect(ran.out.split('\n').at(-1)).toBe(`Nothing was set up. Start does not offer these again. ${listAgain(three)}`)
+    expect(listAgain(three)).toBe(`To see the whole list again: ${cmd} start --dir ${three.dir} --ask`)
     expect(await declined(own)).toEqual({ declined: { 'skill-claude': true, 'skill-codex': true, 'tools-codex': true, 'skill-kiro': true, 'tools-kiro': true } })
     expect((await readdir(homeOf(own))).sort()).toEqual(['.codex', '.kiro', SETTINGS])
     expect([await readdir(path.join(homeOf(own), '.codex')), await readdir(path.join(homeOf(own), '.kiro'))]).toEqual([[], []])
@@ -566,7 +567,7 @@ describe('the agent is named by the app’s own list of agents', () => {
     const err: string[] = []
     const nothing = (): void => undefined
     const io: Io = { out: nothing, err: (text) => void err.push(text), outBytes: nothing, readStdin: async () => '', env: {}, cwd: root, home: homeOf(own), inIsTerminal: true, errIsTerminal: true }
-    const back = await offer({ io, agents: { first: agents[0].id, agents: agents.map((agent) => ({ ...agent, installed: true })) }, connect, local: 'the notes of this machine', entry: ENTRY, sayFirst: nothing })
+    const back = await offer({ io, agents: { first: agents[0].id, agents: agents.map((agent) => ({ ...agent, installed: true })) }, connect, ask: false, again: startAgain(undefined), local: 'the notes of this machine', entry: ENTRY, sayFirst: nothing })
     return { own, err, back }
   }
 
@@ -574,7 +575,7 @@ describe('the agent is named by the app’s own list of agents', () => {
     const { own, err, back } = await offered([{ id: 'claude', name: hostile }, { id: 'kiro', name: hostile }])
     // No browser is spoken of where the offer is asked by itself: no line of the address stands above the question.
     expect(err).toEqual([shown([listed(own, 'claude'), listed(own, 'kiro')])])
-    expect(back.lines).toEqual([say.nothingSetUp([notSetUp('1', 'claude'), notSetUp('2', 'kiro')], true)])
+    expect(back.lines).toEqual([say.nothingSetUp(['1', '2'].map(notSetUp), true, startAgain(undefined))])
 
     const yes = await offered([{ id: 'codex', name: hostile }], true)
     expect(yes.back.lines.join('\n')).not.toMatch(/x{20}|\t/)
@@ -708,7 +709,7 @@ describe('with nobody to ask, start asks nothing and writes nothing', () => {
   it('where the server does not say its agents, or does not run on this computer, nothing is offered', async () => {
     const said = vi.fn()
     const io: Io = { out: said, err: said, outBytes: said, readStdin: async () => '', env: {}, cwd: root, home: homeOf(await person()), inIsTerminal: true, errIsTerminal: true }
-    expect(await offer({ io, agents: null, connect: undefined, local: '', entry: ENTRY, sayFirst: said })).toEqual({ asked: false, lines: [] })
+    expect(await offer({ io, agents: null, connect: undefined, ask: false, again: startAgain(undefined), local: '', entry: ENTRY, sayFirst: said })).toEqual({ asked: false, lines: [] })
     expect(said).not.toHaveBeenCalled()
     expect(answerTyped).not.toHaveBeenCalled()
   })
@@ -770,7 +771,7 @@ describe('where the skill is there', () => {
     const no = await start(own, claude)
     expect(asks(no)).toBe(shown([listed(own, 'claude', { skill: { is: 'changed', folder: skillOf(own), files } })], claude))
     expect(asks(no)).toContain(`\n    1   skill: other version. A yes updates ${files} files in\n        ${skillOf(own)}\n`)
-    expect(no.out.split('\n').at(-1)).toBe(`Nothing was set up. Start does not offer it again. To update it later: ${commandName()} skill install --target claude --force`)
+    expect(no.out.split('\n').at(-1)).toBe(`Nothing was set up. Start does not offer it again. ${listAgain(claude)}`)
     expect(await bytesOf(skillOf(own))).toEqual(changed)
 
     // The no is kept: the yes of this row is the option's.
@@ -964,7 +965,7 @@ describe('the file that keeps a no', () => {
   const kept = (own: string): string => settingsFile(homeOf(own))
   /** The sentence of the line after a no that is said only where the no was kept. */
   const NOT_AGAIN = 'Start does not offer it again.'
-  const said = (isKept: boolean): string => say.nothingSetUp([notSetUp('1', 'claude')], isKept)
+  const said = (isKept: boolean): string => say.nothingSetUp([notSetUp('1')], isKept, startAgain(claude.dir))
 
   /** A no at the list, with the file as `lay` left it: the line says that start does not offer the thing again only where the no `isKept`. Then whether the next start shows the list. */
   async function noOver(lay: (file: string) => Promise<void>, isKept: boolean): Promise<{ own: string; asksAgain: boolean }> {
@@ -1036,7 +1037,7 @@ describe('the file that keeps a no', () => {
     expect(asks(await start(own, claude))).not.toBe('')
   })
 
-  it('a home that cannot be written keeps nothing: the line ends with the command for later and does not say that start does not offer the thing again, and start ends as it would', async () => {
+  it('a home that cannot be written keeps nothing: the line ends after its first sentence, and start ends as it would', async () => {
     const own = await person()
     await chmod(homeOf(own), 0o555)
     try {
@@ -1044,7 +1045,7 @@ describe('the file that keeps a no', () => {
       const ran = await start(own, claude)
       expect(ran.code).toBe(usual)
       expect(ran.out.split('\n').at(-1)).toBe(said(false))
-      expect(said(false)).toBe(`Nothing was set up. To install it later: ${commandName()} skill install --target claude`)
+      expect(said(false)).toBe('Nothing was set up.')
       expect(await readdir(homeOf(own))).toEqual([])
       expect(asks(await start(own, claude))).not.toBe('')
     } finally {
@@ -1066,14 +1067,11 @@ describe('the commands that the lines give', () => {
     }
     const env = { SUPERGLASS_PORT: String(claude.server.port) }
     for (const agent of ['claude', 'codex', 'kiro']) {
-      const later = say.nothingSetUp([notSetUp('1', agent)], false)
+      const later = say.notWritten(skillOf(own, agent), agent, false)
       expect(typed(later)).toEqual(['skill', 'install', '--target', agent])
       expect((await arch3d(own, typed(later))).code).toBe(EXIT.ok)
-      expect((await arch3d(own, typed(say.leftOut([notSetUp('1', agent, 'skill', true)], false)))).code).toBe(EXIT.ok)
-      if (agent !== 'claude') {
-        expect((await arch3d(own, typed(say.tools(agent)), { env })).code).toBe(EXIT.ok)
-        expect(typed(say.nothingSetUp([notSetUp('1', agent, 'tools')], false))).toEqual(typed(say.tools(agent)))
-      }
+      expect((await arch3d(own, typed(say.notWritten(skillOf(own, agent), agent, true)))).code).toBe(EXIT.ok)
+      if (agent !== 'claude') expect((await arch3d(own, typed(say.tools(agent)), { env })).code).toBe(EXIT.ok)
     }
     expect(say.tools('claude')).toBe(`For its tools (MCP), run: claude mcp add --scope user superglass -- node ${JSON.stringify(cliScript())} mcp`)
     expect(say.tools('claude')).toBe(`For its tools (MCP), run: ${entryForms(ENTRY, 'user').claude}`)
@@ -1166,12 +1164,12 @@ describe('the tools for Kiro CLI and Codex CLI, at a terminal', () => {
   it.each([
     ['Enter alone', ''],
     ['n', 'n'],
-  ])('a no (%s) writes no byte of the agent, says the command for later, and is kept for that agent: no later start shows the list, and --connect adds all the same', async (_, answer) => {
+  ])('a no (%s) writes no byte of the agent, names the command that shows the list again, and is kept for that agent: no later start shows the list, and --connect adds all the same', async (_, answer) => {
     const own = await has('kiro', '{}')
     answers(answer)
     const ran = await start(own, kiro)
     expect(asks(ran)).toBe(toolsAsked(own, 'kiro'))
-    expect(ran.out.split('\n').at(-1)).toBe(`Nothing was set up. Start does not offer it again. To see how to add it later: ${later('kiro')}`)
+    expect(ran.out.split('\n').at(-1)).toBe(`Nothing was set up. Start does not offer it again. ${listAgain(kiro)}`)
     expect(await readFile(fileOf(own, 'kiro'), 'utf8')).toBe('{}')
     expect(await declined(own)).toEqual({ declined: { 'tools-kiro': true } })
     saysAsToday(await start(own, kiro))
@@ -1189,7 +1187,7 @@ describe('the tools for Kiro CLI and Codex CLI, at a terminal', () => {
     for (let time = 1; time <= 2; time++) {
       const ran = await start(own, kiro)
       expect(asks(ran)).toBe(toolsAsked(own, 'kiro'))
-      expect(ran.out.split('\n').at(-1)).toBe(`Nothing was set up. To see how to add it later: ${later('kiro')}`)
+      expect(ran.out.split('\n').at(-1)).toBe('Nothing was set up.')
     }
   })
 
@@ -1482,25 +1480,28 @@ describe('the pages on the tools for Kiro CLI and Codex CLI', () => {
     expect(await page('docs/cli.md')).toContain('`superglass start` asks the server the same three questions, and to answer which agents are installed the server runs each agent program it finds with `--version` ([Programs it starts](../SECURITY.md#programs-it-starts)).')
   })
 
-  it('the pages and the help of start say the list, that what you leave out of it is kept and not offered again, and that a list that nobody answered keeps nothing; none names an option that is not there', async () => {
+  it('the pages and the help of start say the list, that what you leave out of it is kept and not offered again, and that --ask shows the whole list again, and that a list that nobody answered keeps nothing', async () => {
     const cli = await page('docs/cli.md')
     for (const sentence of [
       'At a terminal, after all of these lines, `start` lists the coding agents that it finds on this computer: Claude Code, Codex CLI and Kiro CLI, in that order. Under each agent it shows the Superglass skill and the Superglass tools (MCP), each with `ok` if it is there, a number if `start` can set it up, or `--` and the reason if it cannot. Every line with a number says what a yes writes and gives the whole path.',
       'Type `y` and Enter to set up everything with a number, or type the numbers you want and Enter. Enter alone or `n` sets up nothing. Any other line sets up nothing and keeps nothing. One line for each thing you picked says what was written, or why nothing was.',
-      'What you leave out is kept in `~/.superglass/settings.json` and is not offered again: the numbers you did not type, or every number after Enter alone or `n`. One line gives the command for each of them. Where it cannot write that file, the list comes again at the next start. A list that nobody answered is not a no: after Ctrl+D or a closed terminal nothing is kept, and the list comes again at the next start. The list comes only while something has a number. Where no browser was opened, one line above the question gives the address of the app.',
+      'What you leave out is kept in `~/.superglass/settings.json` and is not offered again: the numbers you did not type, or every number after Enter alone or `n`. One line names the command that shows the whole list again: `superglass start --ask`. It gives a number to everything that can be set up, also to what you said no to. What you pick there is no longer kept as a no. Where it cannot write that file, the list comes again at the next start. A list that nobody answered is not a no: after Ctrl+D or a closed terminal nothing is kept, and the list comes again at the next start. The list comes only while something has a number. Where no browser was opened, one line above the question gives the address of the app.',
       'Where `start` shows the list below, the first lines of the list say this instead.',
+      '`--no-connect` skips the offer for that run, and wins where both are given. `--ask` changes nothing through a pipe, with `--connect`, with `--no-connect` or with `--json`.',
+      '`superglass start [--dir <folder>] [--port <n>] [--no-open] [--ask] [--connect \\| --no-connect]',
       'What you typed before the list was shown is not read, and one line above the question says so. A line typed sooner than a person can read the list is not read either: one line under the question says so, and the question waits for your answer.',
     ]) {
       expect(cli).toContain(sentence)
     }
-    expect(await page('SECURITY.md')).toContain('It holds one line for each thing you said no to when `start` offered it (the skill of an agent, the tools of an agent), so that you are not asked for that thing again, and nothing else. A question that nobody answered (Ctrl+D, a closed terminal) is not kept as a no.')
+    expect(await page('SECURITY.md')).toContain('It holds one line for each thing you said no to when `start` offered it (the skill of an agent, the tools of an agent), so that you are not asked for that thing again, and nothing else. A question that nobody answered (Ctrl+D, a closed terminal) is not kept as a no. `superglass start --ask` lists the things you said no to again, and what you pick there is taken out of the file.')
     expect(await page('README.md')).toContain('At a terminal, `superglass start` lists the agents it finds on your computer with what it can set up for each, the skill and the tools (MCP): type `y`, or the numbers you want.')
     const help = (await arch3d(root, ['start', '--help'])).out.replace(/\s+/g, ' ')
     expect(help).toContain('Where Claude Code, Codex CLI or Kiro CLI is on this computer, "start" then lists them at a terminal. Under each agent stand the Superglass skill and the Superglass tools (MCP), each with "ok" if it is there, a number if "start" can set it up, or "--" and the reason if it cannot.')
     expect(help).toContain('Type y and Enter to set up everything with a number, or type the numbers you want and Enter. Enter alone or n sets up nothing; any other line sets up nothing and keeps nothing.')
     expect(help).toContain('What you leave out is kept in your home (the file ~/.superglass/settings.json) and is not offered again; where nobody answers, nothing is kept. The list comes only while something has a number.')
     expect(help).toContain('where the list of agents is shown, its first lines say it instead.')
-    for (const said of [cli, help, await page('SECURITY.md'), await page('README.md')]) expect(said).not.toMatch(/start[`"]? --ask/)
+    expect(help).toContain('--ask at a terminal, list everything that can be set up again, also what you said no to')
+    expect(await page('README.md')).not.toContain('--ask')
   })
 
   it('start asks the server the three questions of doctor, which agents are installed among them, and nothing else', async () => {

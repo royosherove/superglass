@@ -599,9 +599,9 @@ export function flowAtRest(): boolean {
   return !playing && flowReadout(playing, stats) === null
 }
 
-/** The lines that the list of colours has while data flows, for the diagram on the stage. */
+/** Every line that the list of colours has while data flows, for the diagram on the stage: the whole list, whatever a person has folded. */
 export function linesWhileFlowing(): FlowLine[] {
-  return flowLines(useDoc.getState().doc.nodes, syncFlowTopology(), true, whyNoLoopTravels() === null).lines
+  return flowLines(useDoc.getState().doc.nodes, syncFlowTopology(), true, whyNoLoopTravels() === null, true).lines
 }
 
 /**

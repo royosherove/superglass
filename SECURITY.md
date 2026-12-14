@@ -190,6 +190,8 @@ one line for each thing you said no to when `start` offered it (the skill of an 
 agent), so that you are not asked for that thing again, and nothing else. A question that nobody answered
 (Ctrl+D, a closed terminal) is not kept as a
 no.
+`superglass start --ask` lists the things you said no to again, and what you pick there is taken out of the
+file.
 To say whether the skill is installed, the server looks into the folders where Claude Code, Codex and Kiro
 keep skills (`~/.claude/skills`, `~/.agents/skills`, `~/.kiro/skills`): it reads the names there and the files
 of the Superglass skill, and writes nothing. `superglass start` writes the skill there only where you pick it

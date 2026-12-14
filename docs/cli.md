@@ -708,7 +708,7 @@ is. If the app is open, go back to its window: it no longer lists the pack.
 
 | Command | |
 | --- | --- |
-| `superglass start [--dir <folder>] [--port <n>] [--no-open] [--connect \| --no-connect] [--no-update-check]` | start the app the sure way and open it: `serve` in the background on ONE workspace (`--dir`, else `SUPERGLASS_DIR`, else `~/superglass-diagrams`), then say what is missing (`doctor` prints the whole report). `--no-update-check`: the server it starts does not ask npm's registry whether a newer release is out. See [Start it and check it](#start-it-and-check-it-superglass-start-superglass-doctor). |
+| `superglass start [--dir <folder>] [--port <n>] [--no-open] [--ask] [--connect \| --no-connect] [--no-update-check]` | start the app the sure way and open it: `serve` in the background on ONE workspace (`--dir`, else `SUPERGLASS_DIR`, else `~/superglass-diagrams`), then say what is missing (`doctor` prints the whole report). `--no-update-check`: the server it starts does not ask npm's registry whether a newer release is out. See [Start it and check it](#start-it-and-check-it-superglass-start-superglass-doctor). |
 | `superglass doctor [--server <url>]` | say what is here and what is missing, one line each (`ok`, `no` or `?`), and who can reach the app. Exit 0 when the server, the page and the agent's tools are there and the workspace can be written, 5 when no server answers, 1 when a needed part is missing. |
 | `superglass serve [--dir <folder>] [--port <n>] [--host <address>] [--open] [--background] [--app <folder>] [--max-body <MB>] [--agent-config <file>] [--no-update-check]` | start the [server](api.md#start-the-server). `--open` opens the app. `--no-update-check`: do not ask npm's registry whether a newer release is out. `--background` starts it as a process of its own, returns when it answers, and prints how to stop it. When one is already running on the port and serves the same folder, says so and exits with 0; when it is another session's and serves another folder, exits with 4 and says how to run both. |
 | `superglass status` | is a server answering, where, on which folder, its process, when the server and the web app were built, and whether commands in this folder use it. Exit 0 when one is, 5 when none is. |
@@ -762,7 +762,9 @@ the list below, the first lines of the list say this instead.
   One line for each thing you picked says what was written, or why nothing was.
   Where it cannot write to the agent's folder, it says so in one line with the command to run later.
   What you leave out is kept in `~/.superglass/settings.json` and is not offered again: the numbers you did
-  not type, or every number after Enter alone or `n`. One line gives the command for each of them. Where it
+  not type, or every number after Enter alone or `n`. One line names the command that shows the whole list
+  again: `superglass start --ask`. It gives a number to everything that can be set up, also to what you said
+  no to. What you pick there is no longer kept as a no. Where it
   cannot write that file, the list comes again at the next start. A list that nobody answered is not a no: after Ctrl+D or a
   closed terminal nothing is kept, and the list comes again at the next start. The list comes only while
   something has a number. Where no browser was opened, one line above the question gives the address of the
@@ -771,7 +773,8 @@ the list below, the first lines of the list say this instead.
   the question waits for your answer. With no terminal (a pipe, a script) and no `--connect`, it asks
   nothing and writes nothing: one line names the command that installs the skill. `--connect` installs the
   skill without a question, at a terminal and without one (a pipe, a script). `--no-connect` skips the offer
-  for that run, and wins where both are given.
+  for that run, and wins where both are given. `--ask` changes nothing through a pipe, with `--connect`, with
+  `--no-connect` or with `--json`.
 - The tools (MCP) of Kiro CLI and of Codex CLI are one entry in the file where the agent keeps its MCP
   servers. Kiro CLI keeps its MCP servers in `~/.kiro/settings/mcp.json`, Codex CLI in
   `~/.codex/config.toml`. The list shows the file and what the entry runs. A yes adds that one entry

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Double-click a tab of an open diagram to rename the diagram where it stands: type the new name and press
+  Enter, or press Esc to keep the old one.
+- In Basic, when data flows from eight or more starting points, the small list above the play bar ends with a
+  line such as and 2 more. Click it to see them all. The list stays whole in every drawing until you click
+  Show fewer.
+- `superglass start --ask` shows the whole list of agents again, with a number at everything that can be set up,
+  also at what you said no to. After a no, `start` names that one command.
 - Exported SVG, PDF and PowerPoint files now keep the name of a rotated shape level, where the 2D view shows it:
   on the shape, in the corner of a zone or under the shape.
 - A story can start the work again at another shape, so a walk through a drawing part by part needs no extra

@@ -15,17 +15,17 @@ import type { AgentList } from './checks'
 import { choiceOf } from './choice'
 import { listOf, NOT_CHOSEN, numberSaid } from './list'
 import type { Listed, ListedAgent, SkillListed, Thing, ToolsListed } from './list'
-import { keepNo, saidNo } from './saidNo'
+import { changeNoes, saidNo } from './saidNo'
 import type { Question } from './saidNo'
-import type { NotSetUp } from './words'
 import { commandOf, offerWords as say } from './words'
 
 /**
  * What `start` offers after its own lines, for the agents that the server found on this computer and that keep
  * skills. At a terminal: one list of them, each with its skill and its tools (MCP), what stands of each and
  * what a yes writes and where; then ONE typed line sets up every numbered thing, or those whose numbers it
- * names. What a line leaves out is kept as a no; where nobody answered, nothing is written and nothing kept.
- * The list comes only while a thing has a number. With `--connect`, without a question: the skill for one
+ * names. What a line leaves out is kept as a no, and a no that was kept for a thing that the line picks is
+ * taken away; where nobody answered, nothing is written and nothing kept. A thing with a kept no has no number,
+ * unless `--ask` is given. The list comes only while a thing has a number. With `--connect`, without a question: the skill for one
  * agent and the entry of the tools for each agent that keeps its MCP servers in a file of the home
  * (`MCP_FILES`: Kiro CLI, Codex CLI). Through a pipe: one line. It looks at the folders where those agents
  * keep the skill and at that one file, looks for no program and starts none, and of Claude Code's
@@ -38,6 +38,10 @@ export interface OfferAsked {
   agents: AgentList | null
   /** `--connect` (true: a yes without the question), `--no-connect` (false: nothing at this run), or neither. */
   connect: boolean | undefined
+  /** `--ask`: at a terminal this start reads no kept no, so the list numbers every thing that can be set up. */
+  ask: boolean
+  /** `start` as the person typed it, with their folder and the port of the app: the line after a no names it with `--ask`. */
+  again: string
   /** The notes of this machine that an installation writes beside the skill (LOCAL.md). */
   local: string
   /** The entry of this installation's MCP server, as an agent's own configuration takes it. */
@@ -153,6 +157,9 @@ async function offerSkill({ io, connect, local }: OfferAsked, all: readonly Foun
   return { asked: false, lines: [...lines, ...(did === 'refused' ? [] : [NEW_SESSION]), ...toolsLine, ...others], connected: connected(did, did === 'refused' ? { said: lines[0] } : { files }) }
 }
 
+/** Whether a no that was kept for a thing holds at this start: with `--ask` none does. Every line that reads a kept no for a terminal asks here. */
+const noHolds = (home: string, ask: boolean, question: Question): boolean => !ask && saidNo(home, question)
+
 /** A found agent of whose tools something is said at this start, with what the look found: the entry is missing from its file, the file is left as it is, or an entry under the app's key runs another command. */
 interface Tools {
   id: McpFileAgent
@@ -162,14 +169,14 @@ interface Tools {
 
 /**
  * The found agents of whose tools something is said: those that keep their MCP servers in a file of the home,
- * where the look says missing, left or other, and only with `--connect` or at a terminal with no kept no for
- * that agent. At a terminal they are said where the list does not come.
+ * where the look says missing, left or other, and only with `--connect` or at a terminal with no kept no that
+ * holds for that agent. At a terminal they are said where the list does not come.
  */
-async function toolsToSay(all: readonly Found[], { io, connect }: OfferAsked): Promise<Tools[]> {
+async function toolsToSay(all: readonly Found[], { io, connect, ask }: OfferAsked): Promise<Tools[]> {
   const read = atTerminal(io)
   const said: Tools[] = []
   for (const { id, name } of all) {
-    if (!hasMcpFile(id) || !(connect || (read && !saidNo(io.home, { tools: id })))) continue
+    if (!hasMcpFile(id) || !(connect || (read && !noHolds(io.home, ask, { tools: id })))) continue
     const there = await mcpEntryThere(id, io.home, io.env)
     if (there.is === 'missing' || there.is === 'left' || there.is === 'other') said.push({ id, name, there })
   }
@@ -228,7 +235,7 @@ interface Seen extends Found {
 }
 
 /** What stands of an agent's tools, as the list takes it. Of Claude Code's settings nothing is read: its tools are its own command, to copy. */
-function toolsListed({ id, tools }: Seen, { home, env }: Io): ToolsListed {
+function toolsListed({ id, tools }: Seen, { home, env }: Io, ask: boolean): ToolsListed {
   if (tools === undefined || !hasMcpFile(id)) return { is: 'unknown' }
   switch (tools.is) {
     case 'there':
@@ -237,7 +244,7 @@ function toolsListed({ id, tools }: Seen, { home, env }: Io): ToolsListed {
     case 'left':
       return { is: tools.why === 'readOnly' ? 'readOnly' : 'untold' }
     case 'missing':
-      return { is: 'missing', file: tools.file, ...(tools.seen === null ? { made: tools.folder === undefined ? {} : { folder: tools.folder } } : {}), saidNo: saidNo(home, { tools: id }) }
+      return { is: 'missing', file: tools.file, ...(tools.seen === null ? { made: tools.folder === undefined ? {} : { folder: tools.folder } } : {}), saidNo: noHolds(home, ask, { tools: id }) }
     case 'none': {
       // The list is made only where a home is known: the agent's folder is moved, or is not there.
       const { moved } = MCP_FILES[id]
@@ -247,11 +254,11 @@ function toolsListed({ id, tools }: Seen, { home, env }: Io): ToolsListed {
 }
 
 /** A found agent as the list takes it, from the looks of today. `files`: how many files an installation writes. */
-function listed(agent: Seen, io: Io, files: number): ListedAgent {
+function listed(agent: Seen, io: Io, files: number, ask: boolean): ListedAgent {
   const { id, name, dir: folder, there } = agent
-  const no = { files, saidNo: saidNo(io.home, { skill: id }) }
+  const no = { files, saidNo: noHolds(io.home, ask, { skill: id }) }
   const skill: SkillListed = there.is === 'earlier' ? { is: there.is, copy: there.copy, folder, ...no } : there.is === 'missing' || there.is === 'changed' ? { is: there.is, folder, ...no } : { is: there.is }
-  return { id, name, skill, tools: toolsListed(agent, io) }
+  return { id, name, skill, tools: toolsListed(agent, io, ask) }
 }
 
 /** A thing of the list that has a number: the skill of a found agent, or the tools of one whose file lacks the entry, each with the very look that its line was made from. */
@@ -274,13 +281,9 @@ function numberedOf(list: Listed, seen: readonly Seen[]): Map<Thing, Numbered> {
 /** A numbered thing as a no to it is kept: the one place that makes it. */
 const questionOf = (thing: Numbered): Question => (thing.part === 'skill' ? { skill: thing.agent.id } : { tools: thing.agent.id })
 
-/** A numbered thing as the line of what was not set up names it. */
-const notSetUp = ({ number, part, agent }: Numbered): NotSetUp => ({ number, part, id: agent.id, update: part === 'skill' && agent.there.is !== 'missing' })
-
-/** Keeps a no to each of these things by one write of the file, and says whether they are kept. */
-function keepNoes(home: string, things: readonly Numbered[]): boolean {
-  const [first, ...rest] = things.map(questionOf)
-  return first !== undefined && keepNo(home, first, ...rest)
+/** Keeps a no to each of these things and takes the no to each thing that was picked away, by one write of the file, and says whether the noes are kept. */
+function keepNoes(home: string, things: readonly Numbered[], picked: readonly Numbered[] = []): boolean {
+  return changeNoes(home, things.map(questionOf), picked.map(questionOf))
 }
 
 /** Sets one numbered thing up by the writer of today, which looks again right before its write: the lines to say, and whether it was written. */
@@ -300,14 +303,15 @@ async function setUp(thing: Numbered, asked: OfferAsked): Promise<{ lines: strin
  * to standard error, as a question does; what the line did is said on standard output. What was typed before
  * the list stood, and a line that came sooner than a person answers, are not read: one line says so. A line
  * that is no answer, and no line at all, write nothing and keep nothing. Each chosen thing is written by
- * itself, in the order of the numbers: one that is refused stops no other and keeps no no.
+ * itself, in the order of the numbers: one that is refused stops no other and keeps no no. After them one
+ * write keeps the noes of what the line left out and takes away the no that was kept for a thing that it picked.
  */
 async function fromList(asked: OfferAsked, all: readonly Found[]): Promise<Offered | undefined> {
-  const { io, sayFirst, address } = asked
+  const { io, sayFirst, address, again } = asked
   const seen: Seen[] = []
   for (const agent of SKILL_AGENTS.flatMap((id) => all.filter((one) => one.id === id))) seen.push(hasMcpFile(agent.id) ? { ...agent, tools: await mcpEntryThere(agent.id, io.home, io.env) } : agent)
   const files = (await listFiles(skillDir())).length + [LOCAL_FILE].length
-  const list = listOf(seen.map((agent) => listed(agent, io, files)), cliScript())
+  const list = listOf(seen.map((agent) => listed(agent, io, files, asked.ask)), cliScript())
   const numbered = numberedOf(list, seen)
   if (numbered.size === 0) return undefined
   const things = (of: readonly Thing[]): Numbered[] => of.flatMap((thing) => numbered.get(thing) ?? [])
@@ -321,7 +325,7 @@ async function fromList(asked: OfferAsked, all: readonly Found[]): Promise<Offer
   if (answer === null) return { asked: true, lines: [say.nobody] }
   const choice = choiceOf(answer, list.numbered)
   if (choice.is === 'nothing') return { asked: true, lines: [NOT_CHOSEN] }
-  if (choice.is === 'no') return { asked: true, lines: [say.nothingSetUp(things(list.numbered).map(notSetUp), keepNoes(io.home, things(list.numbered)))] }
+  if (choice.is === 'no') return { asked: true, lines: [say.nothingSetUp(things(list.numbered), keepNoes(io.home, things(list.numbered)), again)] }
   const lines: string[] = []
   const written: Numbered[] = []
   for (const thing of things(choice.chosen)) {
@@ -331,7 +335,8 @@ async function fromList(asked: OfferAsked, all: readonly Found[]): Promise<Offer
   }
   if (written.length > 0) lines.push(say.newSession([...new Set(written.map(({ agent }) => agent.name))], written.length))
   const left = things(choice.leftOut)
-  if (left.length > 0) lines.push(say.leftOut(left.map(notSetUp), keepNoes(io.home, left)))
+  const kept = keepNoes(io.home, left, things(choice.chosen))
+  if (left.length > 0) lines.push(say.leftOut(left, kept, again))
   return { asked: true, lines }
 }
 

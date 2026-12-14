@@ -15,11 +15,12 @@ import { docOf } from '../../sim/testkit'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { AUTO_ON_DARK } from '../../workMark/auto'
-import { FLOW_MARKS, LOOPS_LINE, OUTSIDE_THIS_DIAGRAM, SHOW_ALL, showOnlyLoopsTip, showOnlyTip } from '../../workMark/words'
+import { FLOW_MARKS, LOOPS_LINE, OUTSIDE_THIS_DIAGRAM, SHOW_ALL, SHOW_FEWER, showOnlyLoopsTip, showOnlyTip } from '../../workMark/words'
 import { FlowBar } from '../FlowBar'
 import { setMark } from './edits'
 import { FlowMarks } from './FlowMarks'
 import { pressMeans } from './linePress'
+import { keepListWhole } from './wholeList'
 
 /** Basic's block of marks, in the data flow's bar as the stage mounts it, wired to the real stores. */
 
@@ -116,6 +117,11 @@ describe('Basic’s block of marks, where data starts at two or more shapes', ()
     expect(dots()).toEqual(AUTO)
   })
 
+  it('names seven starting points on seven lines: the count would take the room of the one line it hides', () => {
+    showBlock(starts(['a', 'b', 'c', 'd', 'e', 'f', 'g']), true)
+    expect(lines()).toEqual(['from Shape a', 'from Shape b', 'from Shape c', 'from Shape d', 'from Shape e', 'from Shape f', 'from Shape g'])
+  })
+
   it('is not there while data flows from one starting point alone', () => {
     showBlock(starts(['a']), true)
     expect(block()).toBeNull()
@@ -209,12 +215,130 @@ describe('Basic’s block of marks, where data starts at two or more shapes', ()
       expect(grey().length).toBeGreaterThan(0)
     })
 
-    it('has no button on the line that only counts the starting points past the sixth', () => {
-      showBlock(starts(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']), true)
-      expect(buttons()).toHaveLength(6)
-      expect(lines().at(-1)).toBe('and 2 more')
-      click(line('Shape a'))
-      expect(lines().slice(-2)).toEqual(['and 2 more', SHOW_ALL])
+    describe('the line that counts the starting points past the sixth', () => {
+      const EIGHT = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+      const names = (ids: string[]) => ids.map((id) => `from Shape ${id}`)
+      const fold = () => buttons().find((button) => button.hasAttribute('aria-expanded'))
+      /** What the tip of the button says once the keyboard is on it: a tip comes a moment after the focus. */
+      const tipOf = async (button: HTMLElement) => {
+        act(() => button.blur())
+        act(() => button.focus())
+        await act(() => new Promise((done) => setTimeout(done, 0)))
+        return document.querySelector('[role="tooltip"]')?.textContent ?? null
+      }
+      const fill = (button: HTMLElement) => button.querySelector('svg > g:first-child')?.getAttribute('fill')
+      const isWhole = () => block()!.classList.contains('is-whole')
+
+      afterEach(() => {
+        act(() => keepListWhole(false))
+        vi.restoreAllMocks()
+      })
+
+      it('is a button inside its item while data flows: it reads as the count does, is not expanded, and its name and its tip say what a press does', async () => {
+        showBlock(starts(EIGHT), true)
+        expect(buttons()).toHaveLength(7)
+        const button = fold()!
+        expect([button.textContent, button.getAttribute('aria-expanded'), button.getAttribute('aria-label'), button.parentElement?.getAttribute('role')]).toEqual(['and 2 more', 'false', 'and 2 more: show them all', 'listitem'])
+        expect([button.tagName, button.type, isWidget(button), handsSpaceOn(button)]).toEqual(['BUTTON', 'button', true, false])
+        expect(isWhole()).toBe(false)
+        expect(await tipOf(button)).toBe('Show them all')
+        click(line('Shape a'))
+        expect(lines().slice(-2)).toEqual(['and 2 more', SHOW_ALL])
+      })
+
+      it('lists every starting point at a press, each a line like the six, and says "Show fewer" where the count stood: expanded, named by its words, with no tip', async () => {
+        showBlock(starts(EIGHT), true)
+        click(fold()!)
+        expect(lines()).toEqual([...names(EIGHT), SHOW_FEWER])
+        expect(SHOW_FEWER).toBe('Show fewer')
+        expect(buttons().slice(0, -1).map((button) => [button.parentElement?.getAttribute('role'), button.getAttribute('aria-pressed')])).toEqual(EIGHT.map(() => ['listitem', 'false']))
+        expect([fold()!.textContent, fold()!.getAttribute('aria-expanded'), fold()!.getAttribute('aria-label')]).toEqual([SHOW_FEWER, 'true', null])
+        expect(isWhole()).toBe(true)
+        expect(await tipOf(fold()!)).toBeNull()
+      })
+
+      it('keeps the focus on the button through a press both ways, and "Show fewer" folds the list to six lines and the count', () => {
+        showBlock(starts(EIGHT), true)
+        const button = fold()!
+        act(() => button.focus())
+        click(button)
+        expect(document.activeElement).toBe(button)
+        expect(button.textContent).toBe(SHOW_FEWER)
+        click(button)
+        expect(document.activeElement).toBe(button)
+        expect(lines()).toEqual([...names(EIGHT.slice(0, 6)), 'and 2 more'])
+        expect(isWhole()).toBe(false)
+      })
+
+      it('takes a press with Shift or with the adding key held as a press', () => {
+        showBlock(starts(EIGHT), true)
+        click(fold()!, { shiftKey: true })
+        expect(lines().at(-1)).toBe(SHOW_FEWER)
+        click(fold()!, { metaKey: true })
+        expect(lines().at(-1)).toBe('and 2 more')
+        click(fold()!, { ctrlKey: true })
+        expect(lines().at(-1)).toBe(SHOW_FEWER)
+      })
+
+      it('presses and greys a line past the sixth together with the line whose colour it wears, and changes nothing of what is shown alone when it folds', () => {
+        showBlock(starts(EIGHT), true)
+        click(fold()!)
+        const twins = buttons().filter((button) => fill(button) === fill(line('Shape g')))
+        expect(twins.map((button) => button.textContent)).toEqual(['from Shape a', 'from Shape g'])
+        click(line('Shape g'))
+        expect(pressed()).toEqual(['from Shape a', 'from Shape g'])
+        expect(grey()).toEqual(names(['b', 'c', 'd', 'e', 'f', 'h']))
+        expect(lines().slice(-2)).toEqual([SHOW_FEWER, SHOW_ALL])
+        click(fold()!)
+        expect(pressed()).toEqual(['from Shape a'])
+        expect(lines().slice(-2)).toEqual(['and 2 more', SHOW_ALL])
+      })
+
+      it('stays whole through "Show all", through Stop and the next Play, and in another drawing', () => {
+        act(() => useDoc.getState().setDocument(starts(EIGHT)))
+        act(() => root.render(<FlowBar />))
+        act(() => useSim.getState().play())
+        click(fold()!)
+        click(line('Shape a'))
+        click(buttons().find((button) => button.textContent === SHOW_ALL)!)
+        expect(lines()).toEqual([...names(EIGHT), SHOW_FEWER])
+        act(() => useSim.getState().stop())
+        expect(block()).toBeNull()
+        act(() => useSim.getState().play())
+        expect(lines()).toEqual([...names(EIGHT), SHOW_FEWER])
+        act(() => useSim.getState().stop())
+        act(() => useDoc.getState().setDocument(starts([...EIGHT, 'i'])))
+        act(() => useSim.getState().play())
+        expect(lines()).toEqual([...names([...EIGHT, 'i']), SHOW_FEWER])
+        act(() => useSim.getState().stop())
+      })
+
+      it('has neither the count nor "Show fewer" where a fold would hide no line, and lists a drawing that has more whole again', () => {
+        showBlock(starts(EIGHT), true)
+        click(fold()!)
+        for (const ids of [EIGHT.slice(0, 6), EIGHT.slice(0, 7)]) {
+          showBlock(starts(ids), true)
+          expect(lines()).toEqual(names(ids))
+          expect(fold()).toBeUndefined()
+          expect(isWhole()).toBe(false)
+        }
+        showBlock(starts(EIGHT), true)
+        expect(lines()).toEqual([...names(EIGHT), SHOW_FEWER])
+      })
+
+      it('takes the pointer over its box and its gaps only where the whole list is higher than its room and its lines scroll', () => {
+        const high = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(120)
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(120)
+        const scrolls = () => block()!.classList.contains('is-scrolling')
+        showBlock(starts(EIGHT), true)
+        click(fold()!)
+        expect([isWhole(), scrolls()]).toEqual([true, false])
+        high.mockReturnValue(400)
+        showBlock(starts([...EIGHT, 'i']), true)
+        expect([isWhole(), scrolls()]).toEqual([true, true])
+        click(fold()!)
+        expect([isWhole(), scrolls()]).toEqual([false, false])
+      })
     })
 
     it('is a button like those of the bar to the keyboard: Space is its press where the keyboard reached it, and no line hands Space on', () => {
@@ -277,6 +401,15 @@ describe('Basic’s block of marks, where data starts at two or more shapes', ()
         expect(dots()).toEqual([AUTO[0], AUTO[1]])
         showBlock(withLoop(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']), true)
         expect(lines().slice(-2)).toEqual(['and 2 more', 'Loops'])
+      })
+
+      it('keeps the button that lists every starting point before the line Loops, folded and whole', () => {
+        showBlock(withLoop(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']), true)
+        const fold = () => buttons().find((button) => button.hasAttribute('aria-expanded'))!
+        click(fold())
+        expect(lines().slice(-3)).toEqual(['from Shape h', SHOW_FEWER, 'Loops'])
+        click(fold())
+        expect(lines().slice(-3)).toEqual(['from Shape f', 'and 2 more', 'Loops'])
       })
 
       it('is grey while a colour is shown alone and the loops stand still; Shift+click adds the loops and takes them away, and "Show all" stays the last line', () => {

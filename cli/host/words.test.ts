@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 import { NAME } from '../../src/name.mjs'
-import { doctorWords, startAgain, startWords } from './words'
+import { PLACE } from './shellWord'
+import { doctorWords, offerWords, startAgain, startWords } from './words'
 
 const page = (file: string): Promise<string> => readFile(new URL(`../../${file}`, import.meta.url), 'utf8')
 
@@ -35,6 +36,51 @@ describe('the sentences of start and doctor', () => {
     expect(startAgain("ada's diagrams", false)).toBe("npx superglass start --dir 'ada'\\''s diagrams'")
     expect(startAgain('C:\\Users\\a b', true)).toBe('npx superglass start --dir "C:\\Users\\a b"')
     expect(startAgain('C:\\Users\\ada', true)).toBe('npx superglass start --dir C:\\Users\\ada')
+  })
+
+  it('say, before a line that starts the app again with YOUR-FOLDER in the place of a folder, that your folder belongs there', () => {
+    // A folder with a tab cannot stand in a line to copy.
+    const unsayable = '/home/ada/My\tdiagrams'
+    const again = startAgain(unsayable, false)
+    expect(again).toBe('npx superglass start --dir YOUR-FOLDER')
+    const yours = `, with your folder in the place of ${PLACE.folder}: `
+    const [address, theirs, mine] = ['http://127.0.0.1:5000', '/work/diagrams', '/home/ada/superglass-diagrams']
+    const one = [{ number: '1' }]
+    expect(offerWords.nothingSetUp(one, true, `${again} --port 5000`)).toBe(`Nothing was set up. Start does not offer it again. To see the whole list again${yours}${again} --port 5000 --ask`)
+    expect(offerWords.leftOut(one, true, again)).toBe(`Left out: 1. Start does not offer it again. To see the whole list again${yours}${again} --ask`)
+    expect(startWords.sameWorkspace(address, mine, '--port 0', again).split('\n')[1]).toBe(`To run it that way instead${yours}npx superglass stop, then ${again} --port 0`)
+    expect(startWords.otherFolder(address, theirs, mine, `${again} --port 5000`).split('\n')[1]).toBe(`To run ${mine} instead${yours}npx superglass stop, then ${again} --port 5000`)
+    expect(startWords.otherFolderOfASession(address, theirs, mine, again).split('\n')[1]).toBe(`To run ${mine} beside it${yours}${again} --port 0`)
+    expect(startWords.otherHome(2, unsayable, false, 'npx superglass stop', ' --port 5000').endsWith(` To run the app on those${yours}npx superglass stop, then ${again} --port 5000`)).toBe(true)
+    expect(startWords.otherHome(1, unsayable, true).endsWith(` To run the app on it${yours}${again} --port 0`)).toBe(true)
+  })
+
+  it('say the same on Windows for a folder that a line there does not hold: a letter of another script, a mark, a tilde', () => {
+    for (const folder of ['C:\\Users\\ada\\sch\u00e9mas', 'C:\\ws\\R&D', 'C:\\my ws\\notes (1)', 'C:\\PROGRA~1\\ws']) {
+      const again = startAgain(folder, true)
+      expect(again, folder).toBe('npx superglass start --dir YOUR-FOLDER')
+      expect(offerWords.nothingSetUp([{ number: '1' }], true, `${again} --port 5000`), folder).toBe(
+        'Nothing was set up. Start does not offer it again. To see the whole list again, with your folder in the place of YOUR-FOLDER: npx superglass start --dir YOUR-FOLDER --port 5000 --ask',
+      )
+    }
+    expect(offerWords.nothingSetUp([{ number: '1' }], true, `${startAgain('C:\\my ws\\notes', true)} --port 5000`)).toBe('Nothing was set up. Start does not offer it again. To see the whole list again: npx superglass start --dir "C:\\my ws\\notes" --port 5000 --ask')
+  })
+
+  it('say no such words where the line names the folder, also a folder that is spelled YOUR-FOLDER', () => {
+    const [address, theirs, mine] = ['http://127.0.0.1:5000', '/work/diagrams', '/home/ada/superglass-diagrams']
+    for (const dir of [undefined, './diagrams', 'My diagrams', PLACE.folder, `a --dir ${PLACE.folder}`]) {
+      const again = startAgain(dir, false)
+      const said = [
+        offerWords.nothingSetUp([{ number: '1' }], true, `${again} --port 5000`),
+        offerWords.leftOut([{ number: '1' }], true, again),
+        startWords.sameWorkspace(address, mine, '--port 0', again),
+        startWords.otherFolder(address, theirs, mine, `${again} --port 5000`),
+        startWords.otherFolderOfASession(address, theirs, mine, again),
+        ...(dir === undefined ? [] : [startWords.otherHome(2, dir, false, 'npx superglass stop', ' --port 5000'), startWords.otherHome(1, dir, true)]),
+      ]
+      expect(said.filter((sentence) => sentence.includes('in the place of')), String(dir)).toEqual([])
+    }
+    expect(startAgain(PLACE.folder, false)).toBe(`npx superglass start --dir '${PLACE.folder}'`)
   })
 
   it('say a signed-out agent once, whichever way the server words it', () => {

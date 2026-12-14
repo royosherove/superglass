@@ -4,7 +4,7 @@ import path from 'node:path'
 import { NAME, NPM_PACKAGE } from '../../src/name.mjs'
 import { RELEASE_FACTS } from '../release/plan'
 import { cliScript, manifestOf, packageRoot } from '../paths'
-import { quoted } from './shellWord'
+import { PLACE, quoted } from './shellWord'
 
 /**
  * How this installation of Superglass came to this machine: unpacked from a release (it then holds the release's
@@ -138,14 +138,14 @@ export function commandLine(
   if (as === 'release') {
     // The launcher is the file that is named as the command is: Windows finds its `.cmd` file by that name.
     if (onDisk(cwd) === onDisk(root)) return windows ? `.\\${NAME.command}` : NAME.launcher
-    return quoted((windows ? path.win32 : path.posix).join(root, NAME.command), windows, '<the launcher of this installation>')
+    return quoted((windows ? path.win32 : path.posix).join(root, NAME.command), windows, PLACE.launcher)
   }
   if (as === 'npx') return `npx ${NPM_PACKAGE}`
   const modules = as === 'local' ? modulesOf(root) : undefined
   const project = as === 'source' ? root : modules && path.dirname(modules)
   if (project !== undefined && within(cwd, project)) return NAME.npx
   const onThePath = (as === 'source' || as === 'global') && linked(root, searched, windows)
-  return onThePath ? NAME.command : `node ${quoted(cliScript(root), windows, '<the cli/bin.js of this installation>')}`
+  return onThePath ? NAME.command : `node ${quoted(cliScript(root), windows, PLACE.script)}`
 }
 
 /**
@@ -178,7 +178,7 @@ export function chromiumLine(kind: Installed, root: string = packageRoot(), wind
   if (kind === 'release' || kind === 'source') return addChromiumLine(kind === 'release')
   try {
     const starter = path.dirname(createRequire(path.join(root, 'package.json')).resolve('playwright-core/package.json'))
-    return `node ${quoted(path.join(starter, 'cli.js'), windows, '<the cli.js of playwright-core>')} install chromium`
+    return `node ${quoted(path.join(starter, 'cli.js'), windows, PLACE.chromium)} install chromium`
   } catch {
     return addChromiumLine(false)
   }

@@ -29,11 +29,14 @@ export interface FlowLine {
 
 export interface FlowLines {
   lines: FlowLine[]
-  /** How many more colours flow than the list has lines for. */
+  /** How many more colours flow than the folded list has lines for: the same number where the list is whole. */
   more: number
 }
 
-/** The most lines of what flows, what comes in from outside and Auto's together: past them the list says how many more there are. */
+/**
+ * The most lines of what flows, what comes in from outside and Auto's together: past them the folded list says
+ * how many more there are. One line more than the most is shown: the count would take the room of the line it hides.
+ */
 export const MOST_FLOWING = 6
 
 /**
@@ -42,9 +45,10 @@ export const MOST_FLOWING = 6
  * data starts, and a line for each starting point that Auto colours (workMark/auto.ts), in the order of the
  * document. `graph`: what the data flow plays, or null where it stands down. Last, where a line stands and
  * arrowheads would travel round a loop of the diagram (`loopsTravel`), one line for all the loops: a loop has no
- * name to tell it from the next, and it is not counted among the most lines.
+ * name to tell it from the next, and it is not counted among the most lines. `whole`: every line of what flows,
+ * where the folded list has the most lines and counts the rest.
  */
-export function flowLines(nodes: ArchDocument['nodes'], graph: FlowTopology | null, flowing: boolean, loopsTravel = false): FlowLines {
+export function flowLines(nodes: ArchDocument['nodes'], graph: FlowTopology | null, flowing: boolean, loopsTravel = false, whole = false): FlowLines {
   const marked: FlowLine[] = Object.values(nodes).flatMap((node) => (node.mark ? [{ key: node.id, name: node.label, color: node.mark.color, shapeId: node.id }] : []))
   if (!flowing || graph === null) return { lines: marked, more: 0 }
   const comesIn: FlowLine[] = allComingIn(graph).map(({ place, from, color }) => ({ key: `outside ${place}`, name: from, color, outside: true }))
@@ -53,7 +57,8 @@ export function flowLines(nodes: ArchDocument['nodes'], graph: FlowTopology | nu
     return color ? [{ key: id, name: nodes[id]?.label ?? '', color, shapeId: id }] : []
   })
   const flows = [...comesIn, ...starts]
-  const lines = [...marked, ...flows.slice(0, MOST_FLOWING)]
+  const more = flows.length > MOST_FLOWING + 1 ? flows.length - MOST_FLOWING : 0
+  const lines = [...marked, ...(whole || more === 0 ? flows : flows.slice(0, MOST_FLOWING))]
   if (loopsTravel && lines.length > 0) lines.push({ key: 'the-loops', name: LOOPS_LINE, color: THE_LOOPS })
-  return { lines, more: Math.max(0, flows.length - MOST_FLOWING) }
+  return { lines, more }
 }
