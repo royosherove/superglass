@@ -145,6 +145,8 @@ export interface CreatedDiagram {
   /** Present when ops were given: one entry per op. */
   results?: OpResult[]
   summary: DocumentSummary
+  /** How many tabs of the app were told of the new diagram; a server of an earlier version does not say. */
+  tabsTold?: number
   /** Address of the app showing the diagram. */
   url: string
 }

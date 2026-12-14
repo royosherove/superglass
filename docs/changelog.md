@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- When an agent makes a diagram while Superglass is open, the answer now says that the open app adds the
+  diagram as a tab and that a click on that tab shows it, in place of "Not opened yet".
+- While a layer is hidden in your window and a layer is raised, the list Layers hidden here ends with Put all
+  layers back: one press brings the hidden layers back and puts the raised ones back. With a layer raised, the
+  3D view is where you left it when you come back from the flat view.
 - A zone's title no longer has a dark band behind it when it is drawn small: the edge round its letters is now the
   colour of the zone's floor, on the stage and in pictures.
 - On a plain diagram (Basic), rest the pointer on a shape and its card appears in the nearest corner, as in AI
@@ -32,10 +37,10 @@
 - An agent can arrange just some shapes with the command and the tool it already uses:
   `superglass layout <diagram> --shapes "Orders,Payments"` and `shapes` in the tool `layout_diagram`. Those shapes
   are arranged among themselves and nothing else moves. `layout_diagram` also takes `spacing`, the two gaps.
-- While a layer is raised in the 3D view and none is hidden, a button at the top right of the drawing says so,
-  for example 2 layers raised. Put them back. Press it to put every layer back where the drawing has it. Put all
-  layers back is in the list of commands too: press Ctrl+K (Cmd+K on a Mac) and type its name. From there it
-  also brings back the layers that are hidden in your window.
+- While a layer is raised in the 3D view and none is hidden, the top right of the drawing says so, for example
+  2 layers raised, with the button Put them back. Press it to put every layer back where the drawing has it.
+  Put all layers back is in the list of commands too: press Ctrl+K (Cmd+K on a Mac) and type its name. From
+  there it also brings back the layers that are hidden in your window.
 - In a folder you set for the chat, the agent is now told not to read a large file whole, such as an HTML page
   with fonts or pictures written into it: it is told to search the file for what you ask and to read it in
   parts.

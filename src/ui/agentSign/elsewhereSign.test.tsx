@@ -3,6 +3,7 @@ import { act } from 'react'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRemote } from '../../remote/status'
+import { clientId } from '../../remote/sync'
 import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { useWorkspaceNames } from '../linkedDiagram/workspaceNames'
@@ -201,11 +202,11 @@ describe('a tab that is linked to no workspace diagram', () => {
   it('listens to the workspace’s stream on a server that answers, and hangs up when it is linked', () => {
     expect(streams).toEqual([])
     changes(() => useRemote.setState({ documentId: null }))
-    expect(streams).toEqual([{ address: '/api/events', closed: false }])
+    expect(streams).toEqual([{ address: `/api/events?client=${clientId}`, closed: false }])
     serverSays(told('describe-1', 'shop'))
     expect(words()).toBe(SHOP)
     changes(() => useRemote.setState({ documentId: 'shop' }))
-    expect(streams).toEqual([{ address: '/api/events', closed: true }])
+    expect(streams).toEqual([{ address: `/api/events?client=${clientId}`, closed: true }])
   })
 
   it('opens no stream where no server answers, and none while the page is hidden; seen again, it listens again', () => {

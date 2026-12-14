@@ -232,7 +232,7 @@ const ofATab = (label: string | null): boolean => label !== null && label.starts
  * that of a file which appeared in its folder nor that of a tab of the app. The label is what the caller wrote:
  * a rule, not a fence.
  */
-function madeByAgent(change: ChangeEvent): boolean {
+function madeByAgent(change: Pick<ChangeEvent, 'kind' | 'by'>): boolean {
   return change.kind === 'created' && change.by !== 'file' && !ofATab(change.by)
 }
 
@@ -362,6 +362,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   const streams = new Set<ServerResponse>()
   /** The streams that are told who is at work: those that the app's own page or a program opened, as the routes under /api/agent answer. */
   const agentStreams = new Set<ServerResponse>()
+  /** The streams that a tab of the app follows: those of a diagram and that of the workspace alike. */
+  const tabStreams = new Set<ServerResponse>()
+  /** How many tabs of the app are told of a diagram that is made under the label `by`: every tab that follows a stream, and none where no agent made it. */
+  const tabsTold = (by: string): number => (madeByAgent({ kind: 'created', by }) ? tabStreams.size : 0)
   /**
    * The view side of a diagram (docs/api.md, "The view"): who is following its event stream, and what the tab
    * that reported last says its person is looking at. Nothing here is saved: it describes open tabs.
@@ -465,11 +469,13 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     beat.unref()
     streams.add(res)
     if (hearsAgents) agentStreams.add(res)
+    if (follower.tab) tabStreams.add(res)
     req.on('close', () => {
       stop()
       clearInterval(beat)
       streams.delete(res)
       agentStreams.delete(res)
+      tabStreams.delete(res)
       if (id === null) return
       followers.get(id)?.delete(follower)
       if (followers.get(id)?.size === 0) followers.delete(id)
@@ -518,7 +524,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     }
     if (first === 'events' && parts.length === 1) {
       allow('GET')
-      return events(req, res, null, null)
+      return events(req, res, null, null, query.get('client'))
     }
     if (first !== 'diagrams' || parts.length > 3) throw new HttpError(404, `There is no ${method} /api/${parts.join('/')}. See docs/api.md for the endpoints.`)
 
@@ -530,15 +536,16 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       // A bare document is accepted in place of { document }.
       const input = isMark('drawing', body.format) ? { document: body } : body
       if (input.ops !== undefined && !Array.isArray(input.ops)) throw new HttpError(400, '"ops" must be a list of operations.')
+      const by = clientOf(req)
       const created = await workspace.create(
         { id: input.id as string | undefined, name: input.name as string | undefined, document: input.document, ops: input.ops as unknown[] | undefined },
-        clientOf(req),
+        by,
       )
       const { document, ...rest } = created
       return send(
         res,
         201,
-        { ...rest, name: document.name, summary: summarize(document), url: `${url}/?doc=${encodeURIComponent(created.id)}` },
+        { ...rest, name: document.name, summary: summarize(document), url: `${url}/?doc=${encodeURIComponent(created.id)}`, tabsTold: tabsTold(by) },
         { Location: `/api/diagrams/${encodeURIComponent(created.id)}`, ETag: `"${created.revision}"` },
       )
     }

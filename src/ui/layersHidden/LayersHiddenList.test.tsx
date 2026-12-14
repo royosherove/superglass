@@ -3,8 +3,9 @@ import { act } from 'react'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
-import { PUT_ALL_LAYERS_BACK } from '../../commands/defs/layerRaise'
+import { PUT_ALL_LAYERS_BACK, PUT_ALL_LAYERS_BACK_HINT, PUT_ALL_LAYERS_BACK_TITLE } from '../../commands/defs/layerRaise'
 import { resetApp } from '../../commands/defs/testkit'
+import { commandHint } from '../../commands/meta'
 import { getCommand } from '../../commands/registry'
 import { CUBE_CORNER } from '../../scene/stage/constants'
 import { useDoc } from '../../store/docStore'
@@ -17,8 +18,9 @@ import { bringBackSays, HEADING, PUT_IT_BACK, PUT_THEM_BACK } from './words'
 /*
  * The list "Layers hidden here" wired to the real stores, in a page without layout: when it is there, what a
  * row says, and what a press on a row does. Where it stands and how it looks is held against the running app.
- * And the one button that stands in its place while layers are raised and none is hidden here: it runs a
- * command of the app's own registry.
+ * And the block that stands in its place while layers are raised and none is hidden here: the state as words
+ * and one button, which runs a command of the app's own registry. The same button ends the list while a layer
+ * is hidden here and a layer is raised.
  */
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
@@ -143,21 +145,32 @@ describe('the list “Layers hidden here”', () => {
   })
 })
 
-describe('the one button while layers are raised and none is hidden here', () => {
+const buttons = () => [...page.host.querySelectorAll<HTMLButtonElement>('.layers-hidden button')]
+const raise = (id: string, room: number) => act(() => useDoc.getState().setLayerGap(id, room))
+const room = () => ({ ...useDoc.getState().layerGaps() })
+/** Which button of the kit a button is: the outlined one shows its edge and its ground at rest, the ghost one does not. */
+const kind = (button: Element | undefined) => [...(button?.classList ?? [])].filter((name) => /^k-btn--(default|ghost|primary|danger)$/.test(name))
+
+describe('the block while layers are raised and none is hidden here', () => {
   const button = () => page.host.querySelector<HTMLButtonElement>('.layers-hidden button')
-  const raise = (id: string, room: number) => act(() => useDoc.getState().setLayerGap(id, room))
-  const room = () => ({ ...useDoc.getState().layerGaps() })
 
   beforeEach(() => act(() => useUI.setState({ viewMode: '3d' })))
 
-  it('stands in the block of the list with no heading and no row: one button whose words are the state as the status bar says it and what a press does, for one layer and for more', () => {
+  it('stands in the block of the list with no heading and no row: the state as the status bar says it, as words, and one outlined button that says what a press does, for one layer and for more', () => {
     raise('mid', 240)
     expect([PUT_IT_BACK, PUT_THEM_BACK]).toEqual(['Put it back', 'Put them back'])
-    expect(page.host.textContent).toBe(`Mid raised 240. ${PUT_IT_BACK}`)
+    expect([page.host.textContent, button()?.textContent, kind(button()!)]).toEqual([`Mid raised 240${PUT_IT_BACK}`, PUT_IT_BACK, ['k-btn--default']])
     expect([list()?.getAttribute('data-testid'), list()?.querySelectorAll('button').length, page.host.querySelectorAll('.layers-hidden__heading, .layers-hidden__row, svg, kbd, [role="tooltip"]').length]).toEqual(['layers-hidden', 1, 0])
     expect([button()?.getAttribute('aria-label'), button()?.getAttribute('title'), button()?.getAttribute('data-command')]).toEqual([null, null, PUT_ALL_LAYERS_BACK])
     raise('top', 120)
-    expect(page.host.textContent).toBe(`2 layers raised. ${PUT_THEM_BACK}`)
+    expect([page.host.textContent, button()?.textContent]).toEqual([`2 layers raised${PUT_THEM_BACK}`, PUT_THEM_BACK])
+  })
+
+  it('is a group that a screen reader hears by the state, said once', () => {
+    raise('mid', 240)
+    expect([list()?.getAttribute('role'), document.getElementById(list()!.getAttribute('aria-labelledby')!)?.textContent]).toEqual(['group', 'Mid raised 240'])
+    raise('top', 120)
+    expect(document.getElementById(list()!.getAttribute('aria-labelledby')!)?.textContent).toBe('2 layers raised')
   })
 
   it('runs the command “Put all layers back” at a press: every raised layer is down and the button is gone', () => {
@@ -177,14 +190,14 @@ describe('the one button while layers are raised and none is hidden here', () =>
     expect({ dirty: useDoc.getState().dirty, toasts: ui().toasts.length, keys: window.localStorage.length + window.sessionStorage.length }).toEqual({ dirty: before.dirty, toasts: before.toasts, keys: before.keys })
   })
 
-  it('gives its place to the list while a layer is hidden here, which gains no row and no button for the raised layers, and stands where the list stood once the last hidden layer is back', () => {
+  it('gives its place to the list while a layer is hidden here, which ends with one row more for the raised layers, and stands where the list stood once the last hidden layer is back', () => {
     raise('mid', 240)
     hide('top')
-    expect(page.host.textContent).toBe(`${HEADING}Top`)
-    expect(list()?.querySelectorAll('button')).toHaveLength(1)
+    expect(page.host.textContent).toBe(`${HEADING}Top${PUT_ALL_LAYERS_BACK_TITLE}`)
+    expect(list()?.querySelectorAll('button')).toHaveLength(2)
     const stood = list()?.style.top
     press(rows()[0])
-    expect([page.host.textContent, list()?.style.top]).toEqual([`Mid raised 240. ${PUT_IT_BACK}`, stood])
+    expect([page.host.textContent, list()?.style.top]).toEqual([`Mid raised 240${PUT_IT_BACK}`, stood])
   })
 
   it('goes when the last raise is down by whatever way: a layer let down, another drawing, a diagram inside a shape opened', () => {
@@ -227,5 +240,62 @@ describe('the one button while layers are raised and none is hidden here', () =>
   it('stands under the corner of the view cube, by the height that the cube keeps', () => {
     raise('mid', 240)
     expect(list()?.style.top).toBe(`${CUBE_CORNER.height}px`)
+  })
+})
+
+describe('the last row of the list while a layer is hidden here and a layer is raised', () => {
+  const last = () => buttons().at(-1)!
+
+  it('is the outlined button of the block under the title of the command, after the rows of layers and none of them: no colour chip, and its tip is the second line of the command', () => {
+    raise('mid', 240)
+    hide('base', 'top')
+    expect([PUT_ALL_LAYERS_BACK_TITLE, PUT_ALL_LAYERS_BACK_HINT]).toEqual([getCommand(PUT_ALL_LAYERS_BACK)?.title, commandHint(PUT_ALL_LAYERS_BACK)])
+    expect(buttons().map((button) => button.textContent)).toEqual(['Top', 'Base', 'Put all layers back'])
+    expect([names(), kind(last()), last().closest('li'), last().querySelectorAll('.chrome-status__chip, svg, kbd').length, last().getAttribute('data-command')]).toEqual([['Top', 'Base'], ['k-btn--default'], null, 0, PUT_ALL_LAYERS_BACK])
+    vi.useFakeTimers()
+    try {
+      const over = new MouseEvent('pointerover', { bubbles: true })
+      Object.defineProperty(over, 'pointerType', { value: 'mouse' })
+      act(() => void last().dispatchEvent(over))
+      act(() => void vi.advanceTimersByTime(2000))
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toBe('Raised layers go back to their places and layers hidden here show again')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stands in the 3D view and in the flat view alike, where the list stands', () => {
+    raise('mid', 240)
+    hide('top')
+    expect([ui().viewMode, last().textContent]).toEqual(['2d', PUT_ALL_LAYERS_BACK_TITLE])
+    act(() => useUI.setState({ viewMode: '3d' }))
+    expect(last().textContent).toBe(PUT_ALL_LAYERS_BACK_TITLE)
+  })
+
+  it('is not there while no layer is raised, and goes when the last raise is down while the list stays', () => {
+    hide('top')
+    expect(buttons()).toEqual(rows())
+    raise('mid', 240)
+    expect(buttons()).toHaveLength(2)
+    raise('mid', 0)
+    expect([page.host.textContent, buttons()]).toEqual([`${HEADING}Top`, rows()])
+  })
+
+  it('runs the command at a press: no layer is hidden here, no layer has room and the block is gone; the drawing is the same to the letter, Undo has no step more, nothing is unsaved, no message is said and the browser keeps no key more', () => {
+    const before = { drawing: JSON.stringify(useDoc.getState().doc), past: useDoc.getState().past, dirty: useDoc.getState().dirty, toasts: ui().toasts.length, keys: window.localStorage.length + window.sessionStorage.length }
+    raise('mid', 240)
+    hide('base', 'top')
+    press(last())
+    expect([ui().asideLayerIds, room(), page.host.innerHTML]).toEqual([[], {}, ''])
+    expect(JSON.stringify(useDoc.getState().doc)).toBe(before.drawing)
+    expect(useDoc.getState().past).toBe(before.past)
+    expect({ dirty: useDoc.getState().dirty, toasts: ui().toasts.length, keys: window.localStorage.length + window.sessionStorage.length }).toEqual({ dirty: before.dirty, toasts: before.toasts, keys: before.keys })
+  })
+
+  it('never takes the keyboard when it comes, and is a button that Tab reaches after the rows of layers', () => {
+    hide('base', 'top')
+    raise('mid', 240)
+    expect(document.activeElement).toBe(document.body)
+    expect([buttons().indexOf(last()), last().tagName, last().tabIndex, last().disabled]).toEqual([2, 'BUTTON', 0, false])
   })
 })

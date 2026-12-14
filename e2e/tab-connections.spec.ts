@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, BrowserContext, Page } from '@playwright/test'
 import { WAITING_FOR_SERVER, waitingHint } from '../src/api/connect.ts'
-import { isHealthName } from '../src/api/wire.mjs'
+import { headersSaying, isHealthName } from '../src/api/wire.mjs'
 import { NAME } from '../src/name.mjs'
 import { nodeCount, openApp, stageCentre } from './helpers.ts'
 
@@ -38,7 +38,8 @@ const NO_SERVER_BEHIND = 'The app’s own server is not behind this page: only r
 
 /** A diagram of the workspace, made through the server: the id the workspace knows it by. */
 async function make(request: APIRequestContext, name: string, ops: unknown[] = []): Promise<string> {
-  const made = await request.post('/api/diagrams', { data: { name, ops } })
+  // Made as a tab of the app makes one: an open app adds a tab for a diagram that anyone else made, also on the pages of the cases beside this one.
+  const made = await request.post('/api/diagrams', { headers: headersSaying({ client: 'browser' }), data: { name, ops } })
   expect(made.status(), `the workspace makes "${name}"`).toBe(201)
   return ((await made.json()) as { id: string }).id
 }

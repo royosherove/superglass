@@ -701,6 +701,17 @@ describe('reading, exporting and opening', () => {
     expect(launched).toHaveLength(1)
   })
 
+  it('create_diagram says that the open app adds the diagram as a tab where a tab of the app was told of it, and names no tool that opens a browser', async () => {
+    const [address] = (await call('open_in_browser', { id: 'agent-flow', launch: false })).text.split('\n')
+    const tab = await follow(new URL(address).origin, null, 'browser-one')
+    const created = await call('create_diagram', { name: 'Seen in a tab' })
+    tab.close()
+    expect(created.text).toMatch(
+      /^Created "seen-in-a-tab" \("Seen in a tab"\): 1 layer, 0 shapes, 0 connectors\.\nThe open app adds it as a tab behind the one in front, up to 4 new tabs at a time: tell the user to click its tab, or give them this address: http:\/\/127\.0\.0\.1:\d+\/\?doc=seen-in-a-tab$/,
+    )
+    await call('delete_diagram', { id: 'seen-in-a-tab' })
+  })
+
   it('open_in_browser opens no second tab for a diagram that a tab of the app has open, and says so', async () => {
     const [address] = (await call('open_in_browser', { id: 'agent-flow', launch: false })).text.split('\n')
     const app = new ArchClient(new URL(address).origin)

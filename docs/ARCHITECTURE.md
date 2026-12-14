@@ -1227,7 +1227,9 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   a layer has room of its own the status bar and the chip of the simple UI say so (`raisedLabel` of
   `src/ui/chrome/statusText.ts`). `layer.putAllBack` ends every such look at once: it lets every raised layer
   down (`lowerAllLayers`) and then empties the set of layers hidden in this window, so a layer that comes back
-  glides to where the drawing has it. Tests: `src/commands/defs/layerRaise.test.ts`, `e2e/layer-raise.spec.ts`.
+  glides to where the drawing has it. A change to the flat view and back leaves the 3D view where it stood,
+  whatever was raised or let down before it, for as long as nothing changed that the framing follows (`setMode`
+  of `src/scene/stage/Rig.ts`). Tests: `src/commands/defs/layerRaise.test.ts`, `e2e/layer-raise.spec.ts`.
 
 ### 4.10 Exploding a shape into its own diagram
 
@@ -2171,9 +2173,10 @@ A person, by a command or through the agent, shows only the shapes they want to 
   back glides down from over the top edge of the 3D view, its sheet and its shapes on one course of
   `src/scene/layerMotion/motion.ts`. `follow.ts` in that folder hears the return and begins the course, and
   when a person brought the layer back it asks the camera for its least move that shows the layer. While no
-  layer is hidden here and a layer is raised in the 3D view, one button stands in the list's place
+  layer is hidden here and a layer is raised in the 3D view, a block stands in the list's place
   (`raisedToPutBack` answers whether, and for which layers): it says what is raised in the words of the status
-  bar, and a press runs `layer.putAllBack`.
+  bar, and its button runs `layer.putAllBack`. While a layer is hidden here and a layer is raised, the list
+  ends with that button under the title of the command (`listEndsWithPutBack` answers whether).
 
 ### 4.18 The tool rail: factory families first
 

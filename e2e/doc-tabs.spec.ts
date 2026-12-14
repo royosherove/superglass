@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
-import { isHealthName } from '../src/api/wire.mjs'
+import { headersSaying, isHealthName } from '../src/api/wire.mjs'
 import { NAME_LIST } from '../src/factory/words/leanLines.ts'
 import { exampleCard } from './exampleCard.ts'
 import { openApp, stageCentre, viewAtRest } from './helpers.ts'
@@ -782,7 +782,8 @@ async function serverIsBehind(request: APIRequestContext): Promise<boolean> {
 
 /** A diagram of the workspace with one shape, made through the server: the id the workspace knows it by, and its name. */
 async function inWorkspace(request: APIRequestContext, name: string): Promise<{ id: string; name: string }> {
-  const made = await request.post('/api/diagrams', { data: { name, ops: [{ op: 'addShape', concept: 'service', label: `${name}, its shape` }] } })
+  // Made as a tab of the app makes one: an open app adds a tab for a diagram that anyone else made, also on the pages of the cases beside this one.
+  const made = await request.post('/api/diagrams', { headers: headersSaying({ client: 'browser' }), data: { name, ops: [{ op: 'addShape', concept: 'service', label: `${name}, its shape` }] } })
   expect(made.status(), `the workspace makes "${name}"`).toBe(201)
   return { id: ((await made.json()) as { id: string }).id, name }
 }

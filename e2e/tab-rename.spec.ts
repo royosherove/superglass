@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
-import { isHealthName } from '../src/api/wire.mjs'
+import { headersSaying, isHealthName } from '../src/api/wire.mjs'
 import { NAME } from '../src/name.mjs'
 import { openApp, stageCentre, viewAtRest } from './helpers.ts'
 import { pressChord } from './keys.ts'
@@ -206,7 +206,8 @@ for (const [ui, query] of UIS) {
     test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: a workspace diagram comes from its workspace.')
     const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
     const name = `Plan ${tag}`
-    const made = await request.post('/api/diagrams', { data: { name, ops: [{ op: 'addShape', concept: 'service', label: `${name}, its shape` }] } })
+    // Made as a tab of the app makes one: an open app adds a tab for a diagram that anyone else made, also on the pages of the cases beside this one.
+    const made = await request.post('/api/diagrams', { headers: headersSaying({ client: 'browser' }), data: { name, ops: [{ op: 'addShape', concept: 'service', label: `${name}, its shape` }] } })
     expect(made.status(), `the workspace makes "${name}"`).toBe(201)
     const { id } = (await made.json()) as { id: string }
     try {

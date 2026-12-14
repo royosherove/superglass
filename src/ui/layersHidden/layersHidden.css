@@ -1,5 +1,5 @@
-/* The list "Layers hidden here", and in its place the one button that puts raised layers back. Top right of
-   the stage: the component moves it down where something has that corner. A floating surface of the interface,
+/* The list "Layers hidden here", and in its place the block that says which layers are raised, with the button
+   that puts them back. Top right of the stage: the component moves it down where something has that corner. A floating surface of the interface,
    as the bar "Show only" (../../scene/overlay/overlay.css): it takes the app's theme, not the diagram's. */
 .layers-hidden {
   position: absolute;
@@ -56,22 +56,25 @@
   white-space: nowrap;
 }
 
-/* The one button says its words whole: where they are wider than the block they go on to a second line, after
-   the first sentence where that fits a line, and what a press does stays on one line. */
-.layers-hidden__put-back {
-  height: auto;
-  min-height: var(--control-h-sm);
-  padding-block: var(--sp-1);
-  white-space: normal;
-  text-align: start;
+/* The block for raised layers: what is raised, then the button, on one line where both fit. Where they do not,
+   the button goes under the words, and words wider than the block go on to a second line. */
+.layers-hidden--raised {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
 }
 
-.layers-hidden__put-back .k-btn__label {
-  overflow: visible;
-  white-space: normal;
+.layers-hidden__state {
+  flex: 1 1 auto;
+  padding-inline-start: var(--sp-1);
 }
 
+/* The button that puts layers back says its words whole, on one line. At the end of the list it is as wide as
+   the list, with a little room over it: it is no row of a layer. */
 .layers-hidden__act {
-  display: inline-block;
-  white-space: nowrap;
+  flex: none;
+}
+
+.layers-hidden__rows + .layers-hidden__act {
+  margin-top: var(--sp-1);
 }

@@ -1,4 +1,6 @@
+import { MAX_MADE_TABS } from '../src/docTabs/tabs'
 import type { ArchDocument } from '../src/model/types'
+import type { CreatedDiagram } from './client'
 import type { Context } from './command'
 import { openItWith } from './commands/view'
 import { commandName } from './host/installed'
@@ -11,7 +13,17 @@ export interface Kept {
 }
 
 /** What a diagram made on a running app is followed by: nothing opened it, the command that opens it, and its address. */
-export const notOpenedYet = (id: string, url: string): string => `Not opened yet. ${openItWith(id)}, or give this address: ${url}`
+const notOpenedYet = (id: string, url: string): string => `Not opened yet. ${openItWith(id)}, or give this address: ${url}`
+
+/** What the open app does with a diagram that an agent made, as every answer of a making begins to say it where a tab of the app was told. */
+export const ADDED_AS_TAB = `The open app adds it as a tab behind the one in front, up to ${MAX_MADE_TABS} new tabs at a time`
+
+/** Whether a tab of the app was told of a new diagram. A server of an earlier version does not say: then nobody counts as told. */
+export const toldATab = ({ tabsTold }: Pick<CreatedDiagram, 'tabsTold'>): boolean => tabsTold !== undefined && Number.isInteger(tabsTold) && tabsTold > 0
+
+/** What a diagram made on a running app is followed by: what the open app does with it where a tab was told of it, else that nothing opened it. */
+export const afterMaking = (created: Pick<CreatedDiagram, 'id' | 'url' | 'tabsTold'>): string =>
+  toldATab(created) ? `${ADDED_AS_TAB}: click its tab to see it. Address: ${created.url}` : notOpenedYet(created.id, created.url)
 
 /**
  * Puts a document into the workspace as a new diagram: on the running server, or in the workspace folder. With
@@ -21,7 +33,7 @@ export async function keepNew(doc: ArchDocument, id: string | undefined, ctx: Co
   const where = await resolveWhere(ctx.globals, ctx.io)
   if (where.kind === 'server') {
     const created = await where.client.create({ name: doc.name, id, document: doc })
-    return { json: { id: created.id, server: where.client.url, url: created.url }, lines: [`Created "${created.id}" on ${where.client.url}`, notOpenedYet(created.id, created.url)] }
+    return { json: { id: created.id, server: where.client.url, url: created.url }, lines: [`Created "${created.id}" on ${where.client.url}`, afterMaking(created)] }
   }
   const created = await where.workspace.create({ name: doc.name, id, document: doc }, 'cli')
   return { json: { id: created.id, dir: where.workspace.dir }, lines: [`Created "${created.id}" in ${where.workspace.dir}`, `No server is running: start one with "${commandName()} serve --background" to open it in the app.`] }

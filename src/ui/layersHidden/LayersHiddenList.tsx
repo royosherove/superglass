@@ -1,7 +1,7 @@
 import './layersHidden.css'
 import { useId } from 'react'
 import type { CSSProperties } from 'react'
-import { PUT_ALL_LAYERS_BACK } from '../../commands/defs/layerRaise'
+import { PUT_ALL_LAYERS_BACK, PUT_ALL_LAYERS_BACK_HINT, PUT_ALL_LAYERS_BACK_TITLE } from '../../commands/defs/layerRaise'
 import { runCommand } from '../../commands/registry'
 import type { Layer } from '../../model/types'
 import { bringLayerBack } from '../../remote/viewReach'
@@ -13,7 +13,7 @@ import { raisedLabel } from '../chrome/statusText'
 import type { Raised } from '../chrome/statusText'
 import { Button, Tooltip } from '../kit'
 import { sideDoorShown, useSidePanelOpen } from '../sidePanel/away'
-import { useLayersListed, useRaisedToPutBack } from './stands'
+import { useLayersListed, useListEndsWithPutBack, useRaisedToPutBack } from './stands'
 import { bringBackSays, HEADING, putBackSays } from './words'
 
 /**
@@ -22,8 +22,9 @@ import { bringBackSays, HEADING, putBackSays } from './words'
  * them back at once: this list is the way to bring back one. It stands at the top right of the stage only
  * while a layer is hidden here (./stands.ts), and never takes the keyboard by itself: Tab reaches its rows.
  *
- * While no layer is hidden here and a layer is raised in the 3D view, one button stands in the same place: it
- * says what is raised and puts every layer back at a press.
+ * While no layer is hidden here and a layer is raised in the 3D view, a block stands in the same place: it
+ * says what is raised, and its button puts every layer back at a press. While a layer is hidden here and a
+ * layer is raised, the list ends with that button, which then brings the hidden layers back too.
  *
  * `hidden`: the two moments in which nothing over the stage is drawn, as for the bar "Show only": a diagram
  * being swapped for another, and files held over the page.
@@ -33,7 +34,7 @@ export function LayersHiddenList({ hidden = false }: { hidden?: boolean }) {
   const raised = useRaisedToPutBack()
   if (hidden) return null
   if (layers.length > 0) return <Listed layers={layers} />
-  return raised.length > 0 ? <PutBack raised={raised} /> : null
+  return raised.length > 0 ? <RaisedBlock raised={raised} /> : null
 }
 
 /**
@@ -49,18 +50,32 @@ function usePlace(): CSSProperties | undefined {
 }
 
 /**
- * The one button for the raised layers. Its words are its whole name: what is raised, as the status bar says
- * it, then what a press does. It runs the command through the registry, so there is one way to put every layer
- * back.
+ * The button that puts every layer back: the outlined one of the kit, so that it is seen as a button before a
+ * pointer or the keyboard is near. It runs the command through the registry, so there is one way to put every
+ * layer back. `tip`: what more a press does than the words say.
  */
-function PutBack({ raised }: { raised: readonly Raised[] }) {
+function PutBackButton({ says, tip }: { says: string; tip?: string }) {
   return (
-    <div className="layers-hidden" data-testid="layers-hidden" style={usePlace()}>
-      <Button variant="ghost" size="sm" className="layers-hidden__put-back" data-command={PUT_ALL_LAYERS_BACK} onClick={() => runCommand(PUT_ALL_LAYERS_BACK)}>
-        {raisedLabel(raised)}
-        {'. '}
-        <span className="layers-hidden__act">{putBackSays(raised.length)}</span>
+    <Tooltip content={tip} side="left">
+      <Button size="sm" className="layers-hidden__act" data-command={PUT_ALL_LAYERS_BACK} onClick={() => runCommand(PUT_ALL_LAYERS_BACK)}>
+        {says}
       </Button>
+    </Tooltip>
+  )
+}
+
+/**
+ * The block for the raised layers: what is raised, in the words of the status bar, then the button that puts
+ * them back. A screen reader hears the block as a group named by those words.
+ */
+function RaisedBlock({ raised }: { raised: readonly Raised[] }) {
+  const state = useId()
+  return (
+    <div className="layers-hidden layers-hidden--raised" role="group" aria-labelledby={state} data-testid="layers-hidden" style={usePlace()}>
+      <span id={state} className="layers-hidden__state">
+        {raisedLabel(raised)}
+      </span>
+      <PutBackButton says={putBackSays(raised.length)} />
     </div>
   )
 }
@@ -68,6 +83,7 @@ function PutBack({ raised }: { raised: readonly Raised[] }) {
 function Listed({ layers }: { layers: readonly Layer[] }) {
   const place = usePlace()
   const heading = useId()
+  const endsWithPutBack = useListEndsWithPutBack()
 
   return (
     <div className="layers-hidden" role="group" aria-labelledby={heading} data-testid="layers-hidden" style={place}>
@@ -90,6 +106,7 @@ function Listed({ layers }: { layers: readonly Layer[] }) {
           )
         })}
       </ul>
+      {endsWithPutBack && <PutBackButton says={PUT_ALL_LAYERS_BACK_TITLE} tip={PUT_ALL_LAYERS_BACK_HINT} />}
     </div>
   )
 }

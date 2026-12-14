@@ -211,6 +211,11 @@ for (const { name, query, platform, says } of INTERFACES) {
     const block = page.locator('.layers-hidden')
     const button = block.getByRole('button')
     const said = page.locator(says)
+    /** The block says what is raised as words, and its one button says what a press does. */
+    const blockSays = async (raised: string, press: string) => {
+      await expect(page.getByRole('group', { name: raised, exact: true })).toHaveText(`${raised}${press}`)
+      await expect(button).toHaveText([press])
+    }
     await expect(block).toHaveCount(0)
     await takeInHand(page, 'Services')
     const before = await state(page)
@@ -218,7 +223,7 @@ for (const { name, query, platform, says } of INTERFACES) {
     // One layer raised: one button and no heading, whole inside the stage, at its right, under the corner of the view cube.
     await pressChord(page, RAISE, platform)
     await raisedAtRest(page, 1)
-    await expect(button).toHaveText([`Services raised ${before.spread}. ${PUT_IT_BACK}`])
+    await blockSays(`Services raised ${before.spread}`, PUT_IT_BACK)
     await expect(block.locator('.layers-hidden__heading')).toHaveCount(0)
     const [stage, box] = [await boxOf(page.locator('.scene-overlay')), await boxOf(block)]
     expect(box.left, 'whole inside the stage').toBeGreaterThanOrEqual(stage.left)
@@ -227,11 +232,11 @@ for (const { name, query, platform, says } of INTERFACES) {
     expect(stage.right - box.right, 'at the right of the stage').toBeLessThanOrEqual(MARGIN)
     expect(box.top - stage.top, 'under the corner of the view cube').toBeGreaterThanOrEqual(CUBE_CORNER.height)
 
-    // A second layer raised: the button says how many.
+    // A second layer raised: the block says how many.
     await takeInHand(page, 'Experience')
     await pressChord(page, RAISE, platform)
     await raisedAtRest(page, 2)
-    await expect(button).toHaveText([`2 layers raised. ${PUT_THEM_BACK}`])
+    await blockSays('2 layers raised', PUT_THEM_BACK)
     const keys = await browserKeys(page)
 
     if (platform === 'windows') {
@@ -267,12 +272,12 @@ for (const { name, query, platform, says } of INTERFACES) {
     await pressChord(page, RAISE, platform)
     await raisedAtRest(page, 1)
     const words = `Experience raised ${before.spread}`
-    await expect(button).toHaveText([`${words}. ${PUT_IT_BACK}`])
+    await blockSays(words, PUT_IT_BACK)
     await toView(page, '2d')
     await expect(block).toHaveCount(0)
     await expect(said).toHaveText(words)
     await toView(page, '3d')
-    await expect(button).toHaveText([`${words}. ${PUT_IT_BACK}`])
+    await blockSays(words, PUT_IT_BACK)
     expect(errors).toEqual([])
   })
 }
@@ -296,7 +301,7 @@ test(`${PUT_ALL_BACK} in the list of commands lets every raised layer down and b
   await page.keyboard.press('Escape')
   await expect(row).toHaveCount(0)
 
-  // Services raised by one press, and Experience hidden as an agent hides it: the list of today, with no button for the raise.
+  // Services raised by one press, and Experience hidden as an agent hides it: the list, with the button that puts every layer back last.
   await takeInHand(page, 'Services')
   await pressChord(page, RAISE, 'windows')
   await raisedAtRest(page, 1)
@@ -305,7 +310,7 @@ test(`${PUT_ALL_BACK} in the list of commands lets every raised layer down and b
   await expect.poll(() => hiddenHere(page)).toEqual([experience])
   await viewAtRest(page)
   await expect(page.getByRole('group', { name: HEADING })).toBeVisible()
-  await expect(block.getByRole('button')).toHaveText(['Experience'])
+  await expect(block.getByRole('button')).toHaveText(['Experience', PUT_ALL_BACK])
 
   await typed(false)
   await page.keyboard.press('Enter')
@@ -316,5 +321,118 @@ test(`${PUT_ALL_BACK} in the list of commands lets every raised layer down and b
   const back = await onceRisen(page, start, 0)
   for (const layer of LAYERS) expect(Math.abs(back[layer].stage), `${layer} stands on the stage where it stood`).toBeLessThan(0.01)
   await expect(block).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+/** Hides a layer in this window as an agent hides it, and answers its id. */
+async function hideAsAnAgent(page: Page, name: LayerName): Promise<string> {
+  const id = await page.evaluate((text) => (window.__app.useDoc.getState().doc.layers as Array<{ id: string; name: string }>).find((l) => l.name === text)!.id, name)
+  await page.evaluate((list) => window.__app.remote.applyUiActions(list), [{ type: 'focusLayers', hide: [id] }])
+  await expect.poll(() => hiddenHere(page)).toEqual([id])
+  await viewAtRest(page)
+  return id
+}
+
+for (const { name, query, platform, says } of INTERFACES) {
+  test(`with a layer hidden here and a layer raised the list ends with ${PUT_ALL_BACK}; one press brings the hidden layer back and lets the raised one down, and nothing is undone or saved (${name})`, async ({ page }) => {
+    await tellPlatform(page, platform)
+    const errors = await openApp(page, query)
+    const start = await sheetsAtRest(page)
+    const block = page.locator('.layers-hidden')
+    const buttons = block.getByRole('button')
+    await takeInHand(page, 'Services')
+    const before = await state(page)
+
+    // Services raised and Experience hidden: the list keeps its heading and its row, and ends with one button more.
+    await pressChord(page, RAISE, platform)
+    await raisedAtRest(page, 1)
+    await hideAsAnAgent(page, 'Experience')
+    await expect(page.getByRole('group', { name: HEADING })).toBeVisible()
+    await expect(buttons).toHaveText(['Experience', PUT_ALL_BACK])
+
+    // The last raise let down by its key: the button goes and the list stays. Raised again: it is back.
+    await pressChord(page, LET_DOWN, platform)
+    await expect.poll(() => raisedIds(page)).toEqual([])
+    await expect(buttons).toHaveText(['Experience'])
+    await pressChord(page, RAISE, platform)
+    await raisedAtRest(page, 1)
+    await expect(buttons).toHaveText(['Experience', PUT_ALL_BACK])
+    const keys = await browserKeys(page)
+
+    if (platform === 'windows') {
+      // By keys: the chord that moves the keyboard to the next part of the window reaches the bars on the stage;
+      // Tab then walks the list, the row of the layer first; Enter presses the last button.
+      const next = await keyOf(page, 'focus.next')
+      const onList = () => page.evaluate(() => (document.activeElement?.closest('.layers-hidden') ? document.activeElement.textContent : null))
+      let presses = 0
+      for (; presses < 12 && !(await page.evaluate(() => document.activeElement?.closest('.app__overlay') != null)); presses++) {
+        await pressChord(page, next, platform)
+        await settled(page)
+      }
+      const walked: string[] = []
+      for (; presses < 60 && walked.at(-1) !== PUT_ALL_BACK; presses++) {
+        const at = await onList()
+        if (at !== null && walked.at(-1) !== at) walked.push(at)
+        if (at !== PUT_ALL_BACK) await page.keyboard.press('Tab')
+      }
+      expect(walked, `the keyboard walks the list after ${presses} presses`).toEqual(['Experience', PUT_ALL_BACK])
+      await page.keyboard.press('Enter')
+    } else {
+      await buttons.last().click()
+    }
+
+    // No layer is hidden here and none has room; once the layer that comes back has landed, every layer stands where it stood.
+    await expect.poll(() => hiddenHere(page)).toEqual([])
+    expect(await raisedIds(page)).toEqual([])
+    await page.waitForFunction(() => window.__app.layerMotion.active() === false)
+    const back = await onceRisen(page, start, 0)
+    for (const layer of LAYERS) expect(Math.abs(back[layer].stage), `${layer} stands on the stage where it stood`).toBeLessThan(0.01)
+    await expect(block).toHaveCount(0)
+    await expect(page.locator(says)).toHaveCount(0)
+    // After the press by keys the next key is the stage's own.
+    if (platform === 'windows') expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true)
+    const after = await state(page)
+    expect([after.undo, after.unsaved, after.drawing]).toEqual([before.undo, before.unsaved, before.drawing])
+    expect(await browserKeys(page)).toEqual(keys)
+    expect(errors).toEqual([])
+  })
+}
+
+/** Where the camera stands and what it looks at: six numbers. */
+const pose = (page: Page): Promise<number[]> =>
+  page.evaluate(() => {
+    const { position, target } = window.__app.bridge.camera.getPose()
+    return [...position, ...target]
+  })
+
+/** To the flat view and back by the keys of the two views, each read once the view rests. */
+async function flatViewAndBack(page: Page): Promise<void> {
+  await toView(page, '2d')
+  await viewAtRest(page)
+  await toView(page, '3d')
+  await viewAtRest(page)
+}
+
+test('with a layer raised the flat view and back leaves the 3D view where it stood, and the button puts every layer back where it stood on the page', async ({ page }) => {
+  const errors = await openApp(page, EXAMPLE)
+  const start = await sheetsAtRest(page)
+  const opened = await pose(page)
+  /** The camera stands where it stood at the opening, to a hundredth of a unit of the drawing. */
+  const standsAsOpened = async (when: string) => (await pose(page)).forEach((value, i) => expect(Math.abs(value - opened[i]), `number ${i} of the pose ${when}`).toBeLessThanOrEqual(0.01))
+
+  await flatViewAndBack(page)
+  await standsAsOpened('after the flat view and back with no layer raised')
+
+  await takeInHand(page, 'Services')
+  await pressChord(page, RAISE, 'windows')
+  await raisedAtRest(page, 1)
+  await standsAsOpened('after a raise')
+
+  await flatViewAndBack(page)
+  await standsAsOpened('after the flat view and back with a layer raised')
+
+  await page.locator('.layers-hidden').getByRole('button', { name: PUT_IT_BACK }).click()
+  const back = await onceRisen(page, start, 0)
+  for (const layer of LAYERS) expect(Math.abs(back[layer].page), `${layer} is back on the page`).toBeLessThanOrEqual(2)
   expect(errors).toEqual([])
 })

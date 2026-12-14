@@ -8,7 +8,7 @@ description: Draw, update, read and export software-architecture, workflow and A
 Superglass draws box-and-arrow diagrams whose **layers stack in 3D**: clients above services above data, or people
 above agents above tools. You build a diagram from **shapes** (best taken from the **concept catalogue**: `service`,
 `database`, `claude-code`, `orchestrator`…), **connectors**, and **layers**. The user can keep the diagram open in
-the app and watch you draw: every change appears there as you make it. A diagram that you make is not opened by itself: step 3 says how the user gets to see it. A diagram is also a **factory that runs** (work travels it; you can run a scenario, try a what-if and read what it costs and where it waits; every such result is simulated): read `factories.md` for that; a drawing that is not meant to run (an architecture drawing) says so with `{ "op": "setFactory", "picture": true }`, and the findings about running it rest.
+the app and watch you draw: every change appears there as you make it. A diagram that you make is not opened by itself (where the app is open it becomes a tab there, and the answer says so): step 3 says how the user gets to see it. A diagram is also a **factory that runs** (work travels it; you can run a scenario, try a what-if and read what it costs and where it waits; every such result is simulated): read `factories.md` for that; a drawing that is not meant to run (an architecture drawing) says so with `{ "op": "setFactory", "picture": true }`, and the findings about running it rest.
 
 ## Two ways to work
 
@@ -46,7 +46,7 @@ does. A **diagram argument** is an id (`checkout`), a name (`"Checkout flow"`), 
 1. **Read the catalogue** and pick a concept for each part: `superglass catalogue --search "nightly schedule"` (any
    words; lists each concept's size and colour), `--group Architecture`, `--packs` (the packs the shapes come in), `--pack c4` (what each shape of a pack means) / tool `get_catalogue`.
 2. **Decide the layers**: one per tier or concern, top first (see the modelling rules below).
-3. **Create** it with its layers. Nothing opens a new diagram by itself: tell the user its address at once (the answer has it), or open it for them with one call: `open_in_browser {id}` / `superglass open <id>`. **Add the shapes** by concept, each with a short, unique label and its layer. A thing that is in no catalogue and should stand in 3D (a lego person, a bicycle) is a shape of your own: `addShape` with `"parts"` (boxes, cylinders, cones, spheres, rods, outlines: `reference.md` says how) and no concept; a flat drawing of your own is `"artSvg"`.
+3. **Create** it with its layers. Nothing opens a new diagram by itself: tell the user its address at once (the answer has it), or open it for them with one call: `open_in_browser {id}` / `superglass open <id>`; where the answer says that the open app adds it as a tab, tell them to click that tab and open nothing. **Add the shapes** by concept, each with a short, unique label and its layer. A thing that is in no catalogue and should stand in 3D (a lego person, a bicycle) is a shape of your own: `addShape` with `"parts"` (boxes, cylinders, cones, spheres, rods, outlines: `reference.md` says how) and no concept; a flat drawing of your own is `"artSvg"`.
    A group is a **zone**: add the zone, then its shapes with `"in": "<zone>"` (`--zone`).
 4. **Connect** by label. Add a word or two on a connector only where it adds meaning.
 5. **Lay out**: `layout` arranges a first draft and then **says in words what is still wrong** (a connector through
@@ -57,7 +57,7 @@ does. A **diagram argument** is an id (`checkout`), a name (`"Checkout flow"`), 
    the list and says which diagrams it checked (`--in g2` / `"diagram": "g2"`: one alone); work until it is empty. `superglass undo <diagram>` / `undo_change` takes back any change.
 7. **Look**: screenshot in 2D and 3D. A large diagram is unreadable in one picture: look per layer
    (`--layer Agents` / `layer`) or close in (`--shapes "A,B"` / `shapes`). Then give the user the address
-   (`superglass open <id> --print` / `open_in_browser`) and export what they asked for. Several diagrams: open ONE and give the addresses of the others in your answer. Where the user has another diagram open, say there what you made: `say {id, message}` with that diagram's id / `superglass view <id> say "<message>"` (`superglass connect-agent` lists what is open).
+   (`superglass open <id> --print` / `open_in_browser`) and export what they asked for. Several diagrams: open ONE and give the addresses of the others in your answer, or open none where the answers say that the open app adds them as tabs. Where the user has another diagram open, say there what you made: `say {id, message}` with that diagram's id / `superglass view <id> say "<message>"` (`superglass connect-agent` lists what is open).
 
 One batch of operations is the fastest route (`examples/software-factory.md`, 13 shapes; and
 `examples/ai-software-factory.md`, 25 shapes with zones and a diagram inside a shape):

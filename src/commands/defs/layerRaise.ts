@@ -24,6 +24,9 @@ export const RAISE_LAYER = 'layer.raise'
 export const LET_LAYER_DOWN = 'layer.letDown'
 export const LET_LAYER_DOWN_TITLE = 'Let layer down'
 export const PUT_ALL_LAYERS_BACK = 'layer.putAllBack'
+/** The title of that command and its second line: the button on the stage that runs it says them too. */
+export const PUT_ALL_LAYERS_BACK_TITLE = 'Put all layers back'
+export const PUT_ALL_LAYERS_BACK_HINT = 'Raised layers go back to their places and layers hidden here show again'
 
 /** The two fold into one row of the sheet of keys. */
 const FAMILY = { id: 'layer.raised', title: 'Raise the active layer, or let it down' }
@@ -137,12 +140,12 @@ export function layerRaiseCommands(): CommandDef[] {
     },
     {
       id: PUT_ALL_LAYERS_BACK,
-      title: 'Put all layers back',
+      title: PUT_ALL_LAYERS_BACK_TITLE,
       group: 'Layers',
       keywords: 'raised hidden restore',
       run: putAllBack,
       enabled: layersToPutBack,
-      meta: { hint: 'Raised layers go back to their places and layers hidden here show again', unavailable: () => (layersToPutBack() ? undefined : NOTHING_TO_PUT_BACK) },
+      meta: { hint: PUT_ALL_LAYERS_BACK_HINT, unavailable: () => (layersToPutBack() ? undefined : NOTHING_TO_PUT_BACK) },
     },
   ]
 }

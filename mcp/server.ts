@@ -12,6 +12,7 @@ import { findPack, listPacks, selectCatalogue } from '../cli/commands/catalogue'
 import { INTERFACES, interfaceRefused, isNone, scenarioActions } from '../cli/commands/view'
 import { writeOutput } from '../cli/files'
 import { bytes as sizeOf, counts, keptSaid, noSuchStep } from '../cli/format'
+import { ADDED_AS_TAB, toldATab } from '../cli/newDiagram'
 import { openOnce } from '../cli/openOnce'
 import type { Opening } from '../cli/openOnce'
 import { pathSaid } from '../cli/pathSaid'
@@ -510,7 +511,9 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         const batch = [...layering, ...(ops ?? [])]
         const created = await client.create({ name, id, ops: batch.length > 0 ? batch : undefined })
         // Nothing opens a new diagram. The chat inside the app has no tool that opens one: it is told the address alone.
-        const reach = options.chat ? `The user can watch it at ${created.url}` : `Not opened yet: open_in_browser opens it for the user, or give them this address: ${created.url}`
+        // An app that is open adds the diagram as a tab: then no tool that opens a browser is named.
+        const outside = toldATab(created) ? `${ADDED_AS_TAB}: tell the user to click its tab, or give them this address: ${created.url}` : `Not opened yet: open_in_browser opens it for the user, or give them this address: ${created.url}`
+        const reach = options.chat ? `The user can watch it at ${created.url}` : outside
         const lines = [`Created "${created.id}" (${show(created.name)}): ${counts(created.summary)}.`, reach]
         // The layer operations are this tool's own; what the caller sent starts after them.
         const own = (created.results ?? []).slice(layering.length)

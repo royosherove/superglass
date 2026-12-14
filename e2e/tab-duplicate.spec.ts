@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
-import { isHealthName } from '../src/api/wire.mjs'
+import { headersSaying, isHealthName } from '../src/api/wire.mjs'
 import { layerCount, nodeCount, openApp, viewAtRest } from './helpers.ts'
 import { pressChord } from './keys.ts'
 
@@ -189,7 +189,8 @@ for (const [ui, query] of UIS) {
     // The diagrams of this case, by the tag in their ids: another case may write in the same workspace meanwhile.
     const mine = async (): Promise<string[]> => (await listed(request)).filter((each) => each.includes(tag))
     const make = async (name: string): Promise<string> => {
-      const made = await request.post('/api/diagrams', { data: { name, ops: [{ op: 'addShape', concept: 'service', label: `${name}, its shape` }] } })
+      // Made as a tab of the app makes one: an open app adds a tab for a diagram that anyone else made, also on the pages of the cases beside this one.
+      const made = await request.post('/api/diagrams', { headers: headersSaying({ client: 'browser' }), data: { name, ops: [{ op: 'addShape', concept: 'service', label: `${name}, its shape` }] } })
       expect(made.status(), `the workspace makes "${name}"`).toBe(201)
       return ((await made.json()) as { id: string }).id
     }

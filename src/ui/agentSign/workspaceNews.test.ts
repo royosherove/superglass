@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clientId } from '../../remote/sync'
 import { LOST_AFTER_MS, useTold } from './news'
 import { hearWorkspace, TRIES, WITHIN_MS } from './workspaceNews'
 import type { Stream as Heard } from './workspaceNews'
@@ -49,7 +50,7 @@ afterEach(() => {
 describe('a tab on a drawing of its own', () => {
   it('hears who is at work from the workspace’s stream, and hangs up when it is linked', () => {
     const hangUp = hearWorkspace(open)
-    expect(asked).toEqual(['/api/events'])
+    expect(asked).toEqual([`/api/events?client=${clientId}`])
     stream.says('hello', '{"api":1}')
     stream.says('agents', news(AT_WORK))
     expect(useTold.getState().runs).toEqual([{ chat: 'describe-1', diagram: 'shop', from: 'command', began: NOW - 20_000 }])

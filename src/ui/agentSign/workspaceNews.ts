@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useRemote } from '../../remote/status'
+import { clientId } from '../../remote/sync'
 import { hearMade } from '../docTabs/made'
 import { agentsNews, agentsNewsLost } from './news'
 import { usePageSeen } from './tail'
@@ -23,7 +24,8 @@ export interface Stream {
  * stand for a few seconds and then empties it (`agentsNewsLost`).
  */
 export function hearWorkspace(open: (address: string) => Stream = (address) => new EventSource(address)): () => void {
-  const events = open('/api/events')
+  // The tab names itself, as on the stream of a diagram: the server counts it among the tabs that hear of a new diagram.
+  const events = open(`/api/events?client=${encodeURIComponent(clientId)}`)
   let drops: number[] = []
   events.addEventListener('agents', (event) => agentsNews((event as MessageEvent<string>).data))
   events.addEventListener('made', (event) => hearMade((event as MessageEvent<string>).data))

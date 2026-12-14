@@ -12,8 +12,9 @@ import type { Raised } from '../chrome/statusText'
  * is the one place that answers it. The list draws these layers; the corner of the status bar and the chip of
  * the simple UI ask `useListStands` and leave the layers hidden here to the list for as long as it stands.
  *
- * And the one button that stands in the list's place while layers are raised and none is hidden here: whether
- * it stands, and for which raised layers (`raisedToPutBack`).
+ * And the block that stands in the list's place while layers are raised and none is hidden here: whether it
+ * stands, and for which raised layers (`raisedToPutBack`); and whether the list ends with the row that puts
+ * every layer back (`listEndsWithPutBack`).
  */
 
 type Shown = Pick<UIState, 'showUI' | 'presenting' | 'exporting'>
@@ -49,8 +50,8 @@ export function useListStands(): boolean {
 }
 
 /**
- * The raised layers that the one button puts back, bottom to top: those with room of their own under them
- * (`room`: the room under layers on the stage, by the layer's id). None where the button does not stand: no
+ * The raised layers that the block names and its button puts back, bottom to top: those with room of their own under them
+ * (`room`: the room under layers on the stage, by the layer's id). None where the block does not stand: no
  * layer is raised, a layer is hidden here (the list has that place), the view is flat (a raise does not show
  * there), or nothing of the corner is drawn.
  */
@@ -69,4 +70,23 @@ export function useRaisedToPutBack(): readonly Raised[] {
   const presenting = useUI((s) => s.presenting)
   const exporting = useUI((s) => s.exporting)
   return useMemo(() => raisedToPutBack(layers, room, { asideLayerIds, viewMode, showUI, presenting, exporting }), [layers, room, asideLayerIds, viewMode, showUI, presenting, exporting])
+}
+
+/**
+ * Whether the list ends with the row that puts every layer back: the list stands, and a layer of the drawing
+ * on the stage is raised. In the flat view too, where a raise does not show: the status bar says it there.
+ */
+export function listEndsWithPutBack(layers: readonly Layer[], room: StageGaps, ui: Shown & Pick<UIState, 'asideLayerIds'>): boolean {
+  return layersListed(layers, ui).length > 0 && raisedOf(layers, room).length > 0
+}
+
+/** `listEndsWithPutBack` for a component: asked again when the layers, their room, the set or one of the three states changes. */
+export function useListEndsWithPutBack(): boolean {
+  const layers = useDoc((s) => s.doc.layers)
+  const room = useDoc((s) => s.layerGaps())
+  const asideLayerIds = useUI((s) => s.asideLayerIds)
+  const showUI = useUI((s) => s.showUI)
+  const presenting = useUI((s) => s.presenting)
+  const exporting = useUI((s) => s.exporting)
+  return listEndsWithPutBack(layers, room, { asideLayerIds, showUI, presenting, exporting })
 }

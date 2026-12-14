@@ -4,6 +4,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from '../../server'
 import type { RunningServer } from '../../server'
+import { follow } from '../../server/testing/follow'
 import { slugify, Workspace } from '../../server/workspace'
 import { variableWritten } from '../../src/api/variables.mjs'
 import { parseDocument } from '../../src/model/validate'
@@ -259,6 +260,15 @@ describe('superglass example copy', () => {
       const second = (await line(['example', 'copy', LAYERED, '--server', running.url, '--json'])).json()
       expect(second).toEqual({ id: `${LAYERED}-2`, server: running.url, url: expect.stringContaining(`${LAYERED}-2`), example: LAYERED })
       expect((await readdir(workspace)).filter((name) => name.endsWith(TECH.drawing.written)).sort()).toEqual([SECOND, FILE].sort())
+    })
+
+    it('says that the open app adds the copy as a tab, with its address and no command, where a tab of the app was told of it', async () => {
+      const tab = await follow(running.url, null, 'browser-abc123')
+      const [first, second] = (await line(['example', 'copy', LAYERED, '--server', running.url])).out.split('\n')
+      tab.close()
+      const id = /^Created "(.+)" on /.exec(first)?.[1]
+      expect(second).toBe(`The open app adds it as a tab behind the one in front, up to 4 new tabs at a time: click its tab to see it. Address: ${running.url}/?doc=${id}`)
+      await running.workspace.remove(id as string)
     })
 
     it('asks no server for a name that is no example: exit 3, and the workspace is as it lay', async () => {

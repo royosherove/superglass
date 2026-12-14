@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from '../server'
 import type { RunningServer } from '../server'
+import { follow } from '../server/testing/follow'
 import { asText, packPage, setPage } from '../src/api/packPage'
 import { variableNames } from '../src/api/variables.mjs'
 import { LOOP_LOGIC_KINDS, LOOP_LOGICS } from '../src/model/loopLogic'
@@ -522,6 +523,24 @@ describe('against a running server', () => {
     ])
     // The rows after this one find the workspace as they left it.
     await arch3d(['delete', 'seen-first', ...server])
+  })
+
+  it('says of a new diagram that the open app adds it as a tab, with its address and no command, where a tab of the app was told of it', async () => {
+    const tab = await follow(running.url, null, 'browser-abc123')
+    try {
+      const made = await arch3d(['new', 'Seen in a tab', ...server])
+      expect([made.code, made.out.split('\n')]).toEqual([
+        EXIT.ok,
+        [
+          `Created "seen-in-a-tab" on ${running.url} (1 layer, 0 shapes, 0 connectors)`,
+          `The open app adds it as a tab behind the one in front, up to 4 new tabs at a time: click its tab to see it. Address: ${running.url}/?doc=seen-in-a-tab`,
+        ],
+      ])
+      expect((await arch3d(['new', 'Seen in a tab', ...server, '--json'])).json()).toMatchObject({ id: 'seen-in-a-tab-2', tabsTold: 1 })
+    } finally {
+      tab.close()
+    }
+    for (const id of ['seen-in-a-tab', 'seen-in-a-tab-2']) await arch3d(['delete', id, ...server])
   })
 
   it('honours --if-revision, and passes the server\'s refusals on', async () => {

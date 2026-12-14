@@ -404,12 +404,13 @@ curl -X POST http://127.0.0.1:4317/api/diagrams -H 'Content-Type: application/js
               { "op": "layout", "ids": ["n1", "n2"], "layers": ["l1"] }],
   "summary": { "name": "Agent flow", "layers": 1, "shapes": 2, "connectors": 1, "views": 0, "subDiagrams": 0,
                "totalShapes": 2, "totalConnectors": 1 },
-  "url": "http://127.0.0.1:4317/?doc=agent-flow"
+  "url": "http://127.0.0.1:4317/?doc=agent-flow", "tabsTold": 0
 }
 ```
 
 `results` is there when ops were given (`position` is where a shape was first put; a later `layout` in the
-same batch moves it). `url` opens the diagram in the app. Errors: `400` (bad id, not a
+same batch moves it). `url` opens the diagram in the app. `tabsTold` is how many tabs of the app were told of
+the new diagram: an open app adds it as a tab, and it is 0 when no app is open. Errors: `400` (bad id, not a
 document, an op refused: nothing is created), `409` (the `id` is taken).
 
 ### GET /api/diagrams/:id

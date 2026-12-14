@@ -28,7 +28,7 @@ import { counts, jsonPrinted, plural, table } from '../format'
 import { serverLookedAt, startedApp } from '../host/found'
 import { commandName, webAppWords } from '../host/installed'
 import { stopLine } from '../host/words'
-import { notOpenedYet } from '../newDiagram'
+import { afterMaking } from '../newDiagram'
 import { openOnce } from '../openOnce'
 import { LONGEST_PATH, pathSaid } from '../pathSaid'
 import { toCopy } from '../toCopy'
@@ -246,12 +246,12 @@ Examples
       if (where.kind === 'server') {
         const created = await where.client.create({ name, id, ops })
         made = {
-          json: { id: created.id, server: where.client.url, name: created.name, revision: created.revision, url: created.url },
+          json: { id: created.id, server: where.client.url, name: created.name, revision: created.revision, url: created.url, ...(created.tabsTold === undefined ? {} : { tabsTold: created.tabsTold }) },
           where: `"${created.id}" on ${where.client.url}`,
           summary: created.summary,
           results: created.results,
           warnings: created.warnings,
-          hint: notOpenedYet(created.id, created.url),
+          hint: afterMaking(created),
         }
       } else {
         const created = await where.workspace.create({ name, id, ops }, 'cli')

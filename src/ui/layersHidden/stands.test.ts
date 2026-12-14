@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { sampleDocument } from '../../commands/defs/testkit'
-import { layersListed, raisedToPutBack } from './stands'
+import { layersListed, listEndsWithPutBack, raisedToPutBack } from './stands'
 
 /*
  * Whether the list "Layers hidden here" stands, and with which layers: the one answer that the list, the status bar
- * and the chip of the simple UI read. And whether the one button stands in its place, and for which raised layers.
+ * and the chip of the simple UI read. And whether the one button stands in its place, and for which raised layers,
+ * and whether the list ends with the row that puts every layer back.
  */
 
 const { layers } = sampleDocument()
@@ -62,5 +63,28 @@ describe('the raised layers that the one button puts back', () => {
     expect(raised({ mid: 120 }, [], { showUI: false })).toEqual([])
     expect(raised({ mid: 120 }, [], { presenting: true })).toEqual([])
     expect(raised({ mid: 120 }, [], { exporting: true })).toEqual([])
+  })
+})
+
+describe('whether the list ends with the row that puts every layer back', () => {
+  const ends = (room: Record<string, number>, asideLayerIds: string[], ui: Partial<typeof SHOWN> = {}) => listEndsWithPutBack(layers, room, { ...SHOWN, ...ui, asideLayerIds })
+
+  it('does while a layer of the drawing is hidden here and a layer has room of its own, whichever layers they are', () => {
+    expect(ends({ mid: 120 }, ['top'])).toBe(true)
+    expect(ends({ mid: 120 }, ['mid'])).toBe(true)
+    expect(ends({ top: 60, mid: 120 }, ['base'])).toBe(true)
+  })
+
+  it('does not while no layer is raised: the list is the rows of its layers', () => {
+    expect(ends({}, ['top'])).toBe(false)
+    expect(ends({ mid: 0 }, ['top'])).toBe(false)
+  })
+
+  it('does not while the list does not stand: no layer of the drawing is hidden here, the interface is off, someone presents, or a picture or a film of the stage is made', () => {
+    expect(ends({ mid: 120 }, [])).toBe(false)
+    expect(ends({ mid: 120 }, ['gone'])).toBe(false)
+    expect(ends({ mid: 120 }, ['top'], { showUI: false })).toBe(false)
+    expect(ends({ mid: 120 }, ['top'], { presenting: true })).toBe(false)
+    expect(ends({ mid: 120 }, ['top'], { exporting: true })).toBe(false)
   })
 })

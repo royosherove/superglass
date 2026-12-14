@@ -79,6 +79,10 @@ const SIZE_WAITS = 8
 /** Two views have the same look (how much lens, how flat) when they are no further apart than this. */
 const SAME_LOOK = 1e-6
 
+/** Whether a view is where a framing puts it, to the eye: within two pixels of its middle and a hundredth of its size. */
+const framedAs = (framing: Framing | null, view: Pick<View, 'target' | 'scale'>): boolean =>
+  !!framing && framing.target.distanceTo(view.target) * view.scale < 2 && Math.abs(framing.scale / view.scale - 1) < 0.01
+
 const PRESETS: Record<ViewPreset, { azimuth: number; polar: number }> = {
   top: { azimuth: 0, polar: 0 },
   front: { azimuth: 0, polar: Math.PI / 2 },
@@ -199,6 +203,11 @@ export class Rig implements InputHost {
   private projection: Projection = 'perspective'
   /** Orientation to return to when the 3D view is entered again. */
   private remembered = { azimuth: ISO_AZIMUTH, polar: ISO_POLAR }
+  /**
+   * Where the 3D view stood when it gave way to the flat one while it followed the drawing, and what a framing
+   * of everything gave from its angle at that moment. A raised layer frames nothing, so the two may differ.
+   */
+  private left3d: { stood: Pick<View, 'target' | 'scale'>; framed: Framing } | null = null
   /**
    * True while the framing is the automatic one (the user has not moved the camera since the last fit of
    * everything): it then follows mode and size changes, shapes that arrive and a stack that grows.
@@ -1248,10 +1257,29 @@ export class Rig implements InputHost {
 
   /* ------------------------------------------------ modes and projections */
 
+  /** Leaving the 3D view: where the camera stands is kept for a view that follows the drawing and will come back at this angle. */
+  private leave3d(from: View): void {
+    const framed = this.autoFit && !this.owed && from.polar > FLAT_POLAR ? this.framing('all', from.azimuth, from.polar, this.heldBy(this.unasked(), from)) : null
+    this.left3d = framed && { stood: { target: from.target.clone(), scale: from.scale }, framed }
+  }
+
+  /**
+   * Back in the 3D view, framed anew (`reframe`). Where that framing is the one the view left on, nothing has
+   * changed that the framing follows, and the camera goes back where it stood.
+   */
+  private return3d(to: View): void {
+    const left = this.left3d
+    this.left3d = null
+    if (!left || !this.autoFit || this.owed || !framedAs(left.framed, to)) return
+    to.target = left.stood.target
+    to.scale = left.stood.scale
+  }
+
   private setMode(mode: ViewMode, animate: boolean): void {
     if (mode === this.mode) return
     this.viewTaken()
     const to = this.motion.goal()
+    if (this.mode === '3d') this.leave3d(to)
     // Not straight down: coming back to that, the 3D view would open looking exactly like the flat one.
     if (this.mode === '3d' && to.polar > FLAT_POLAR) this.remembered = { azimuth: wrapAngle(to.azimuth), polar: to.polar }
     else if (this.mode === '3d') this.remembered = { azimuth: ISO_AZIMUTH, polar: ISO_POLAR }
@@ -1259,6 +1287,7 @@ export class Rig implements InputHost {
     this.configure()
     Object.assign(to, mode === '2d' ? PRESETS.top : this.remembered, this.look())
     this.reframe(to)
+    if (mode === '3d') this.return3d(to)
     this.sent()
     void this.motion.go(to, animate ? DURATION.mode : 0)
   }
@@ -1473,7 +1502,7 @@ export class Rig implements InputHost {
     Object.assign(to, placed, this.look())
     if (this.mode === '2d') Object.assign(to, PRESETS.top)
     // A pose that is the automatic framing (the way back out of an exploded shape, say) keeps it automatic.
-    const automatic = (framing: Framing | null) => !!framing && framing.target.distanceTo(to.target) * to.scale < 2 && Math.abs(framing.scale / to.scale - 1) < 0.01
+    const automatic = (framing: Framing | null) => framedAs(framing, to)
     const before = this.framedInto
     const kept = this.autoFit
     this.autoFit = automatic(this.framing('all', to.azimuth, to.polar))

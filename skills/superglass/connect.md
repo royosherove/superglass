@@ -87,8 +87,8 @@ own last change. So:
   with `show_all`.
 
 When nobody has it open (`get_view` and `superglass view <id>` answer "Nobody has … open in the app"; a diagram
-that you just made is such a diagram until somebody opens it), nobody saw what you did: give the person the
-address (`superglass open <id> --print`).
+that you just made is such a diagram until somebody opens it, also while it is a tab that nobody has clicked),
+nobody saw what you did: give the person the address (`superglass open <id> --print`).
 
 ## You and the chat inside the app
 
