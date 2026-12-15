@@ -238,6 +238,24 @@ export function shapeAsOf(doc: ArchDocument, shape: NodeItem, phaseId: ID | null
   return at === undefined ? shape : laterAsOf(shapeThemeOf(doc), shape, at, ranks)
 }
 
+/**
+ * The document with every shape of the open diagram AS OF a phase (`shapeAsOf`): the document itself, the same
+ * object, where no shape differs (a null, a word that is no phase, the first phase); else a copy in which those
+ * shapes alone differ. Unlike `docAsOf` it leaves nothing out, cleans no story and lays no number of a phase.
+ */
+export function withShapesAsOf(doc: ArchDocument, phaseId: ID | null): ArchDocument {
+  const ranks = ranksOf(phasesOf(doc))
+  const at = phaseId === null ? undefined : ranks.get(phaseId)
+  if (at === undefined) return doc
+  const theme = shapeThemeOf(doc)
+  let nodes: Record<ID, NodeItem> | undefined
+  for (const id of Object.keys(doc.nodes)) {
+    const asOf = laterAsOf(theme, doc.nodes[id], at, ranks)
+    if (asOf !== doc.nodes[id]) (nodes ??= { ...doc.nodes })[id] = asOf
+  }
+  return nodes ? { ...doc, nodes } : doc
+}
+
 /** The phases up to and including this one, in their order. None for a null and for a word that is no phase. */
 function phasesUpTo(doc: ArchDocument, phaseId: ID | null): readonly Phase[] {
   const phases = phasesOf(doc)
@@ -678,7 +696,7 @@ interface LaterSorted {
  * gone from. Two entries of one phase are one, key by key (`asOne`): what both say is as the first written says
  * it, and only what a later one loses so has fallen.
  */
-function sortLater(later: readonly LaterShape[], shape: Phased, ranks: ReadonlyMap<ID, number>): LaterSorted {
+export function sortLater(later: readonly LaterShape[], shape: Phased, ranks: ReadonlyMap<ID, number>): LaterSorted {
   const [came, goes] = [comesAt(shape, ranks), goesAt(shape, ranks)]
   const fell: LaterSorted['fell'] = { none: [], gone: [], twice: [] }
   const early: Array<[rank: number, change: LaterShape]> = []
@@ -717,7 +735,7 @@ interface LaterWent {
  * left saying nothing goes whole, and one of which everything stays is the same object. With how many changes
  * of shape went, and how many values of what else differs.
  */
-function thatChange(shape: NodeItem, entries: readonly LaterShape[]): { kept: LaterShape[]; same: number; there: number } {
+export function thatChange(shape: NodeItem, entries: readonly LaterShape[]): { kept: LaterShape[]; same: number; there: number } {
   const kept: LaterShape[] = []
   let [sort, drawn]: [Pick<NodeItem, 'concept' | 'kind'>, NodeItem] = [shape, shape]
   let [same, there] = [0, 0]

@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { anotherSortFrom, placeSaidFrom, shapeAsOf } from '../model/phases'
+import { anotherSortFrom, placeSaidFrom, shapeAsOf, withShapesAsOf } from '../model/phases'
 import type { ArchDocument, ID, NodeItem, Phase } from '../model/types'
 import { useDoc } from './docStore'
 import { useUI } from './uiStore'
@@ -44,8 +44,8 @@ export function otherPlaceFrom(doc: ArchDocument, shape: NodeItem): Phase | unde
 const answered = new WeakMap<ArchDocument, { phase: ID; another: readonly NodeItem[]; drawn: ArchDocument }>()
 
 /**
- * The document of the store with every shape as the stage draws it, for whoever takes the drawing whole (the
- * connectors, the pointer). The document itself where every shape is drawn as the file has it; else a copy in
+ * The document of the store with every shape as the stage draws it (the model's `withShapesAsOf` for the phase
+ * that holds the stage), for whoever takes the drawing whole (the connectors, the pointer). The document itself where every shape is drawn as the file has it; else a copy in
  * which the other shapes alone differ. Unlike `docOnStage` it leaves nothing out and lays no number of a phase: the stage hides what
  * is not there by itself.
  *
@@ -58,11 +58,10 @@ export function withShapesOnStage(doc: ArchDocument): ArchDocument {
   if (phase === null) return doc
   const last = answered.get(doc)
   if (last?.phase === phase) return last.drawn
-  const another = Object.values(doc.nodes)
-    .map((shape) => shapeAsOf(doc, shape, phase))
-    .filter((shape) => shape !== doc.nodes[shape.id])
+  const asOf = withShapesAsOf(doc, phase)
+  const another = asOf === doc ? [] : Object.values(asOf.nodes).filter((shape) => shape !== doc.nodes[shape.id])
   const asLast = last !== undefined && last.another.length === another.length && another.every((shape, at) => shape === last.another[at])
-  const drawn = asLast ? last.drawn : another.length === 0 ? doc : { ...doc, nodes: { ...doc.nodes, ...Object.fromEntries(another.map((shape) => [shape.id, shape])) } }
+  const drawn = asLast ? last.drawn : asOf
   answered.set(doc, { phase, another, drawn })
   answered.set(drawn, { phase, another, drawn })
   return drawn

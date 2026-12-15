@@ -20,6 +20,7 @@ import { withoutLostInsides } from '../model/insideEnds'
 import { applyLayerMerge, layerIndex, planLayerMerge } from '../model/layers'
 import { dropEmptyLayers, layersLeftEmpty, thingsOnLayers } from '../model/layersLeft'
 import type { Movie } from '../model/movie'
+import { editFromPhase } from '../model/phaseEdit'
 import { earliestOf, layPhases, layRemoval, phaseOfNew, planRemovePhase, planSetPhaseOf, planSetPhases, withoutStrayChanges } from '../model/phases'
 import type { MarksPlanned, MergeInto, PhaseInput, PhasesPlanned, RemovalPlanned } from '../model/phases'
 import { asDrawn, stageGapsOf, withStageGaps } from '../model/stageGaps'
@@ -62,6 +63,9 @@ import type {
  * The document store: the single source of truth for the diagram, with undo/redo.
  *
  * Every change goes through `apply(recipe)` (an immer recipe), which records one undo step.
+ * With `fromPhaseOn` and a later phase in hand (`phaseForNew`) the recipe runs on the drawing as that phase draws
+ * it, and what it changes is written from that phase on (model/phaseEdit.ts); without it, and with no later
+ * phase in hand, the recipe runs on the document itself.
  * For continuous gestures (dragging, sliders) wrap the changes in `begin()` … `commit()` so the
  * whole gesture becomes a single undo step; `cancel()` restores the state from before `begin()`, the
  * "unsaved changes" mark included. Undo and redo wait while a gesture is open.
@@ -92,7 +96,7 @@ export interface DocState {
   dirty: boolean
 
   /* history */
-  apply: (recipe: (draft: ArchDocument) => void, opts?: { history?: boolean }) => void
+  apply: (recipe: (draft: ArchDocument) => void, opts?: { history?: boolean; fromPhaseOn?: boolean }) => void
   begin: () => void
   commit: () => void
   cancel: () => void
@@ -714,7 +718,8 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
 
   apply: (recipe, opts) => {
     const prev = get().doc
-    const next = followDecisions(prev, withoutUnshown(settleGroups(prev, withoutLostHomeLoops(prev, withoutLostInsides(prev, withoutStrayChanges(withoutRemoved(prev, produce(prev, recipe))))))))
+    const made = opts?.fromPhaseOn ? freeze(editFromPhase(prev, get().phaseForNew, (drawn) => produce(drawn, recipe)).doc, true) : produce(prev, recipe)
+    const next = followDecisions(prev, withoutUnshown(settleGroups(prev, withoutLostHomeLoops(prev, withoutLostInsides(prev, withoutStrayChanges(withoutRemoved(prev, made)))))))
     if (next === prev) return
     if (gestureBase || opts?.history === false) {
       set((s) => ({ doc: next, revision: s.revision + 1, dirty: true }))

@@ -2,8 +2,8 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { docAsOf, thereIn } from '../model/phases'
-import { FIXTURE_MOVED, FIXTURE_PHASES, FIXTURE_TURNED, phasesFixtureMoved, phasesFixtureTurned } from '../model/phasesFixture'
+import { docAsOf, shapeAsOf, thereIn, withShapesAsOf } from '../model/phases'
+import { FIXTURE_INSIDE, FIXTURE_MOVED, FIXTURE_PHASES, FIXTURE_TURNED, phasesFixtureMoved, phasesFixtureTurned } from '../model/phasesFixture'
 import type { ID, NodeItem } from '../model/types'
 import { useDoc } from './docStore'
 import { anotherShapeFrom, otherPlaceFrom, shapeOnStage, useDocWithShapesOnStage, useShapeOnStage, withShapesOnStage } from './shapeOnStage'
@@ -199,6 +199,60 @@ describe('a shape that stands in another place from a later phase on, as the sta
       expect(otherPlaceFrom(doc(), review())?.name).toBe('Pilot')
       expect(anotherShapeFrom(doc(), review())).toBeUndefined()
       expect(otherPlaceFrom(doc(), doc().nodes.n_build)).toBeUndefined()
+    }
+  })
+})
+
+describe('the drawing with every shape as of a phase, as the model answers it', () => {
+  it('is the document itself for no phase, for the first phase and for a word that is no phase', () => {
+    for (const phase of [null, FIXTURE_PHASES.today, 'no such phase']) expect(withShapesAsOf(doc(), phase)).toBe(doc())
+  })
+
+  it('is the document itself as of a phase in which no shape differs', () => {
+    const plain = { ...doc(), nodes: { ...doc().nodes, [REVIEW]: { ...review(), later: undefined } } }
+    expect(withShapesAsOf(plain, FIXTURE_PHASES.pilot)).toBe(plain)
+  })
+
+  it.each([
+    ['is another shape', phasesFixtureTurned],
+    ['stands in another place', phasesFixtureMoved],
+  ])('holds every shape as it is as of the phase where one %s, the others as the same objects, and leaves nothing out', (_, drawing) => {
+    const file = drawing()
+    for (const phase of [FIXTURE_PHASES.pilot, FIXTURE_PHASES.scale]) {
+      const drawn = withShapesAsOf(file, phase)
+      expect(Object.keys(drawn.nodes)).toEqual(Object.keys(file.nodes))
+      for (const shape of Object.values(file.nodes)) expect(drawn.nodes[shape.id]).toBe(shapeAsOf(file, shape, phase))
+      expect(Object.keys(drawn.nodes).filter((id) => drawn.nodes[id] !== file.nodes[id])).toEqual([REVIEW])
+      expect({ ...drawn, nodes: file.nodes }).toEqual(file)
+      for (const key of ['edges', 'phases', 'factory', 'diagrams'] as const) expect(drawn[key]).toBe(file[key])
+    }
+  })
+
+  it('never writes the document that it is handed', () => {
+    const file = phasesFixtureMoved()
+    const text = JSON.stringify(file)
+    withShapesAsOf(file, FIXTURE_PHASES.pilot)
+    expect(JSON.stringify(file)).toBe(text)
+  })
+
+  it('answers the shapes of the diagram that is open: those of a diagram inside a shape while that is open', () => {
+    useDoc.getState().enterDiagram('n_reviewer_agent')
+    expect(doc().openDiagramId).toBe(FIXTURE_INSIDE)
+    const [first] = Object.keys(doc().nodes)
+    const south = { x: 0, z: 480 }
+    const inside = { ...doc(), nodes: { ...doc().nodes, [first]: { ...doc().nodes[first], later: [{ from: FIXTURE_PHASES.scale, position: south }] } } }
+    expect(withShapesAsOf(inside, FIXTURE_PHASES.pilot)).toBe(inside)
+    const drawn = withShapesAsOf(inside, FIXTURE_PHASES.scale)
+    expect(Object.keys(drawn.nodes).filter((id) => drawn.nodes[id] !== inside.nodes[id])).toEqual([first])
+    expect(drawn.nodes[first].position).toEqual(south)
+    expect(drawn.diagrams).toBe(inside.diagrams)
+  })
+
+  it('is what the stage draws: shape for shape the drawing of the phase that holds the stage', () => {
+    for (const phase of [FIXTURE_PHASES.pilot, FIXTURE_PHASES.scale]) {
+      hold(phase)
+      const [onStage, asOf] = [withShapesOnStage(doc()), withShapesAsOf(doc(), phase)]
+      for (const id of Object.keys(doc().nodes)) expect(onStage.nodes[id]).toBe(asOf.nodes[id])
     }
   })
 })
