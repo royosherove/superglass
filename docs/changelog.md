@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The lock file takes image-size 2.3.0 in place of 1.2.1, the package that pptxgenjs asks for and never loads.
+  That closes the advisories GHSA-5p2g-fcmc-qvqq and GHSA-w3rx-r6r6-pgpr for a copy built from this repository
+  and for a release file. A copy installed with npm still gets the older package beside pptxgenjs, where
+  nothing loads it, until pptxgenjs asks for a newer one.
 - With a later phase shown, drag a shape or move it with the arrow keys and it moves from that phase on: earlier
   phases keep it where it was. Undo takes the move back.
 - A layout of a large, crowded drawing (from about a hundred shapes with two hundred connectors) answers sooner:

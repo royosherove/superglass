@@ -97,6 +97,7 @@
   },
   "overrides": {
     "cross-spawn": "7.1.2",
-    "dompurify": "3.5.1"
+    "dompurify": "3.5.1",
+    "image-size": "2.3.0"
   }
 }
