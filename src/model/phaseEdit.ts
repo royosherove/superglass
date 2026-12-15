@@ -13,7 +13,9 @@ import { WORLD } from './validate'
  *   every earlier phase is drawn as it was, and an entry of a later phase is left as it is. So does a change of
  *   its sort into what a shape can be from a later phase on (`canBeLater`): the entry says the change alone, and
  *   nothing that the change works out (a size, a colour, a name) is written anywhere.
- * - The hand-made bends of a connector that an earlier phase draws are not written: they stay as the file has them.
+ * - The hand-made bends of a connector that an earlier phase draws are not written: they stay as the file has
+ *   them. So do those of a connector that the phase draws without them because an end stands elsewhere
+ *   (`withShapesAsOf`), whatever the edit changed of it.
  * - Everything else is written as the edit left it and so is of every phase: whatever else the edit changed of
  *   such a shape (its name, its size, its colours, its turn), a shape that the edit makes a zone or a picture,
  *   a zone, a shape and a connector that no earlier phase draws, what the edit made or deleted, and all that is
@@ -195,8 +197,10 @@ export function editFromPhase(doc: ArchDocument, phaseId: ID | null, edit: (draw
     return withEntry(shapeWritten(own, that, withDiffers(now, saidFrom(phase, now, that) ?? {})), said, ranks)
   })
   const edges = written(edited.edges, drawn.edges, doc.edges, (id, now, was, own) => {
-    if (same(now.waypoints, was.waypoints) || !earlier().connectors.has(id)) return now
-    caught.bends.push(id)
+    const bent = !same(now.waypoints, was.waypoints)
+    // A connector that the phase draws without its bends was handed over as a copy: the file keeps its bends whatever the edit did.
+    if (was === own && !(bent && earlier().connectors.has(id))) return now
+    if (bent) caught.bends.push(id)
     return withBendsOf(own, now)
   })
 

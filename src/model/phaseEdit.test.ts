@@ -25,8 +25,11 @@ type Recipe = (draft: ArchDocument) => void
 
 /** How often a step of a drag asks each shape of the file: its walks of them all. */
 const WALKS = 12
-/** What a step asks beside those walks: the two shapes that "Today" does not draw are asked once less. */
-const BESIDE_THE_WALKS = -2
+/**
+ * What a step asks beside those walks: the two shapes that "Today" does not draw are asked once less, and the
+ * shapes at the ends of the three bent connectors are asked five times for where they stand.
+ */
+const BESIDE_THE_WALKS = 3
 
 /** The edit as the store hands it, and the drawing that it was handed. */
 function under(file: ArchDocument, phase: ID | null, recipe: Recipe) {
@@ -216,6 +219,41 @@ describe('the bends of a connector under a later phase', () => {
     const withScale = under(file, SCALE, bent)
     expect(withScale.doc).toBe(file)
     expect(withScale.caught.bends).toEqual(['e_build_reviewer_agent'])
+  })
+
+  /** In `phasesFixtureMoved` "Review" stands elsewhere from "Pilot" on: the phase draws its bent connectors without their bends. */
+  const ASIDE = [
+    ['that an earlier phase draws', PILOT, 'e_build_review'],
+    ['that comes in with the phase in hand', SCALE, 'e_review_deploy_pipeline'],
+  ] as const
+
+  it.each(ASIDE)('stay, under the keys of the file in their order, where the edit names a connector %s and of which an end stands elsewhere', (_which, phase, id) => {
+    const file = phasesFixtureMoved()
+    const { doc, caught, handed } = under(file, phase, (draft) => {
+      draft.edges[id].label = 'by hand'
+    })
+    expect(handed.edges[id].waypoints).toBeUndefined()
+    expect(doc.edges[id]).toEqual({ ...file.edges[id], label: 'by hand' })
+    expect(Object.keys(doc.edges[id])).toEqual(Object.keys(file.edges[id]))
+    expect(caught).toEqual(NOTHING_CAUGHT)
+  })
+
+  it.each(ASIDE)('stay where the edit lays new ones on a connector %s and of which an end stands elsewhere: the file is the same object and the connector is named', (_which, phase, id) => {
+    const file = phasesFixtureMoved()
+    const { doc, caught } = under(file, phase, (draft) => {
+      draft.edges[id].waypoints = [{ x: 1, z: 2 }]
+    })
+    expect(doc).toBe(file)
+    expect(caught).toEqual({ shapes: [], bends: [id] })
+  })
+
+  it('stay where the edit changes something else of the drawing: such a connector is the same object of the file', () => {
+    const file = phasesFixtureMoved()
+    const { doc } = under(file, SCALE, (draft) => {
+      draft.edges.e_ticket_build.label = 'by hand'
+    })
+    expect(doc.edges.e_ticket_build.label).toBe('by hand')
+    for (const id of ['e_build_review', 'e_review_deploy_pipeline']) expect(doc.edges[id]).toBe(file.edges[id])
   })
 })
 
@@ -461,7 +499,7 @@ describe.each(PHASE_EDITS)('the law of an edit under a later phase: $name', ({ d
     expect(Object.keys(inHand.nodes)).toEqual(Object.keys(edited.nodes))
     for (const shape of Object.values(edited.nodes)) expect(held(inHand.nodes[shape.id])).toEqual(held(shape))
     for (const connector of Object.values(edited.edges)) {
-      expect(doc.edges[connector.id].waypoints).toEqual(caught.bends.includes(connector.id) ? file.edges[connector.id].waypoints : connector.waypoints)
+      expect(doc.edges[connector.id].waypoints).toEqual(caught.bends.includes(connector.id) || handed.edges[connector.id] !== file.edges[connector.id] ? file.edges[connector.id].waypoints : connector.waypoints)
     }
 
     phases.slice(at + 1).forEach((later, steps) => {

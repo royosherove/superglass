@@ -23,12 +23,16 @@ const SOUTH = 132
 /** The reviewer as a classic shape: half its width and half its depth. */
 const HALF = { width: 32, depth: 36 }
 const refused = (act: string): string => `From “Pilot” on this shape stands in another place. Show an earlier phase to ${act} it.`
+/** How far north of the row the bend points lie that a file lays on the connector from "Review" to "Manual deploy": the reach of the line tells them. */
+const NORTH = 120
+const ROUTED_AFRESH = 'From “Pilot” on an end of this connector stands elsewhere. Show an earlier phase to bend it.'
 
 type Place = { x: number; z: number }
 const phase = (page: Page, name: string) => page.getByTestId('phase-bar').getByRole('radio', { name, exact: true })
 const text = (page: Page) => page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))
 const stepsOfUndo = (page: Page) => page.evaluate(() => (window.__app.useDoc.getState() as unknown as { past: unknown[] }).past.length)
 const selected = (page: Page) => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)
+const selectedLines = (page: Page) => page.evaluate(() => window.__app.useUI.getState().selection.edgeIds)
 /** What the app said since it was last asked: each sentence, and the list is emptied. */
 const saidSince = (page: Page) =>
   page.evaluate(() => {
@@ -73,6 +77,20 @@ const lineReach = (page: Page, id: string): Promise<Reach | null> =>
       }
     })
     return east.length === 0 ? null : { west: Math.min(...east), east: Math.max(...east), north: Math.min(...south), south: Math.max(...south) }
+  }, id)
+/** The middle of the longest straight piece of a connector's line as the stage draws it. */
+const middleOf = (page: Page, id: string): Promise<Place | null> =>
+  page.evaluate((edgeId) => {
+    const group = (window.__app.bridge.root!.scene as unknown as Scene).getObjectByName(`edge:${edgeId}`)
+    let longest: { length: number; middle: Place } | null = null
+    group?.traverse((child) => {
+      const held = child.geometry?.attributes?.instanceStart?.data.array
+      for (let at = 0; held && at + 5 < held.length; at += 6) {
+        const length = Math.hypot(held[at + 3] - held[at], held[at + 5] - held[at + 2])
+        if (!longest || length > longest.length) longest = { length, middle: { x: (held[at] + held[at + 3]) / 2, z: (held[at + 2] + held[at + 5]) / 2 } }
+      }
+    })
+    return (longest as { middle: Place } | null)?.middle ?? null
   }, id)
 /** Where an SVG draws a shape: the place that its group is moved to. */
 function placeInSvg(svg: string, id: string): Place {
@@ -175,25 +193,28 @@ async function show(page: Page, name: string): Promise<void> {
 /**
  * The example with classic shapes, in which the file says that "Review" stands south of its row from "Pilot"
  * on, opened by File, Open diagram. Answers the id of "Review", where the file has it, where it stands
- * from "Pilot" on and the ids of its connectors.
+ * from "Pilot" on and the ids of its connectors. With `bends` the file also lays two bend points north of the
+ * row on the connector from "Review" to "Manual deploy", which "Today" and "Pilot" both draw: its id is `bent`.
  */
-async function openTheFile(page: Page, query: string): Promise<{ errors: string[]; review: string; home: Place; south: Place; lines: string[] }> {
+async function openTheFile(page: Page, query: string, bends = false): Promise<{ errors: string[]; review: string; home: Place; south: Place; lines: string[]; bent: string }> {
   const errors = await openApp(page, query)
-  const file = await page.evaluate((south) => {
+  const file = await page.evaluate(([south, north]) => {
     const store = window.__app.useDoc.getState() as unknown as { setShapeTheme(id: string): void }
     store.setShapeTheme('classic')
     const doc = JSON.parse(JSON.stringify(window.__app.useDoc.getState().doc)) as {
       phases: Array<{ id: string; name: string }>
       nodes: Record<string, { id: string; label: string; position: { x: number; z: number }; later?: unknown }>
-      edges: Record<string, { id: string; source: { nodeId: string }; target: { nodeId: string } }>
+      edges: Record<string, { id: string; source: { nodeId: string }; target: { nodeId: string }; waypoints?: Array<{ x: number; z: number }> }>
     }
     const review = Object.values(doc.nodes).find((shape) => shape.label === 'Review')!
     const home = { ...review.position }
     const place = { x: home.x, z: home.z + south }
     review.later = [{ from: doc.phases.find((one) => one.name === 'Pilot')!.id, position: place }]
     const lines = Object.values(doc.edges).filter((line) => line.source.nodeId === review.id || line.target.nodeId === review.id)
-    return { text: JSON.stringify({ ...doc, id: 'd_review_moves', name: 'Review stands elsewhere later' }), review: review.id, home, south: place, lines: lines.map((line) => line.id) }
-  }, SOUTH)
+    const bent = lines.find((line) => doc.nodes[line.target.nodeId].label === 'Manual deploy')!
+    if (north > 0) bent.waypoints = [home.x + 60, doc.nodes[bent.target.nodeId].position.x - 60].map((x) => ({ x, z: home.z - north }))
+    return { text: JSON.stringify({ ...doc, id: 'd_review_moves', name: 'Review stands elsewhere later' }), review: review.id, home, south: place, lines: lines.map((line) => line.id), bent: bent.id }
+  }, [SOUTH, bends ? NORTH : 0] as const)
   const chooser = page.waitForEvent('filechooser')
   await viewAtRest(page)
   await page.keyboard.press('ControlOrMeta+o')
@@ -201,7 +222,7 @@ async function openTheFile(page: Page, query: string): Promise<{ errors: string[
   await expect.poll(() => page.evaluate(() => window.__app.useDoc.getState().doc.name), { timeout: 60_000 }).toBe('Review stands elsewhere later')
   await expect(page.getByTestId('phase-bar')).toBeVisible()
   await viewAtRest(page)
-  return { errors, review: file.review, home: file.home, south: file.south, lines: file.lines }
+  return { errors, review: file.review, home: file.home, south: file.south, lines: file.lines, bent: file.bent }
 }
 
 for (const [ui, shell] of INTERFACES) {
@@ -341,6 +362,54 @@ for (const [ui, shell] of INTERFACES) {
     await expect.poll(() => selected(page)).toEqual([review])
     expect(await text(page)).toBe(before)
     expect(await stepsOfUndo(page)).toBe(0)
+    expect(errors).toEqual([])
+  })
+
+  test(`in ${ui} a connector that was bent by hand takes the route of the app while the phase shown draws its shape elsewhere, in the SVG of that phase too; a pull on it there bends nothing and says why; the file keeps its bend points`, async ({ page }) => {
+    const { errors, home, south, bent } = await openTheFile(page, `${EXAMPLE}${shell}`, true)
+    const before = await text(page)
+    const svgNow = () => page.evaluate(async () => (await window.__app.exportApi.exportDiagram('svg', {})).blob.text())
+    const north = async (): Promise<number | undefined> => (await lineReach(page, bent))?.north
+    /** A press on the middle of the line as it is drawn, dragged a little way and let go. */
+    const pull = async (): Promise<void> => drag(page, (await middleOf(page, bent))!)
+
+    // "Today": the line goes through its bend points, on the stage and in the SVG.
+    await show(page, 'Today')
+    await expect.poll(north).toBeLessThan(home.z - NORTH + 3)
+    expect(reachInSvg(await svgNow(), bent).north).toBeLessThan(home.z - NORTH + 3)
+
+    // "Pilot": it reaches them no more and comes to the shape where it is drawn, as the SVG of "Pilot" has it. Nothing is written.
+    await show(page, 'Pilot')
+    await expect.poll(north).toBeGreaterThan(home.z - NORTH / 2)
+    const exported = reachInSvg(await svgNow(), bent)
+    const apart = async (): Promise<number> => {
+      const onStage = await lineReach(page, bent)
+      return onStage === null ? Number.POSITIVE_INFINITY : Math.max(...(['west', 'east', 'north', 'south'] as const).map((side) => Math.abs(onStage[side] - exported[side])))
+    }
+    await expect.poll(apart).toBeLessThan(3)
+    expect(exported.south).toBeGreaterThan(south.z - HALF.depth - 3)
+    expect(await text(page)).toBe(before)
+    expect(await stepsOfUndo(page)).toBe(0)
+
+    // A click on the line selects it. A pull on it bends nothing and says why, once.
+    const middle = await onPage(page, (await middleOf(page, bent))!)
+    await page.mouse.click(middle.x, middle.y)
+    await expect.poll(() => selectedLines(page)).toEqual([bent])
+    await viewAtRest(page)
+    await saidSince(page)
+    await pull()
+    expect(await saidSince(page)).toEqual([ROUTED_AFRESH])
+    expect(await text(page)).toBe(before)
+    expect(await stepsOfUndo(page)).toBe(0)
+
+    // "Today": the bend points are drawn again, in the SVG too, and the same pull bends the line in one step of Undo.
+    await show(page, 'Today')
+    await expect.poll(north).toBeLessThan(home.z - NORTH + 3)
+    expect(reachInSvg(await svgNow(), bent).north).toBeLessThan(home.z - NORTH + 3)
+    await pull()
+    await expect.poll(() => text(page)).not.toBe(before)
+    expect(await stepsOfUndo(page)).toBe(1)
+    expect(await saidSince(page)).not.toContain(ROUTED_AFRESH)
     expect(errors).toEqual([])
   })
 }

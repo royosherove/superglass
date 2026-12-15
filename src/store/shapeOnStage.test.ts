@@ -6,7 +6,7 @@ import { docAsOf, shapeAsOf, thereIn, withShapesAsOf } from '../model/phases'
 import { FIXTURE_INSIDE, FIXTURE_MOVED, FIXTURE_PHASES, FIXTURE_TURNED, phasesFixtureMoved, phasesFixtureTurned } from '../model/phasesFixture'
 import type { ID, NodeItem } from '../model/types'
 import { useDoc } from './docStore'
-import { anotherShapeFrom, otherPlaceFrom, shapeOnStage, useDocWithShapesOnStage, useShapeOnStage, withShapesOnStage } from './shapeOnStage'
+import { anotherShapeFrom, bendsAsideFrom, otherPlaceFrom, shapeOnStage, useDocWithShapesOnStage, useShapeOnStage, withShapesOnStage } from './shapeOnStage'
 import { useUI } from './uiStore'
 
 /*
@@ -173,13 +173,15 @@ describe('a shape that stands in another place from a later phase on, as the sta
     expect(shapeOnStage(doc(), review())).toEqual({ ...review(), position: SOUTH })
   })
 
-  it('is handed to the connectors and the pointer in a document in which it alone differs', () => {
+  it('is handed to the connectors and the pointer in a document in which it alone differs, and its bent connectors in their bend points', () => {
     hold(FIXTURE_PHASES.pilot)
     const drawn = withShapesOnStage(doc())
     expect(drawn.nodes[REVIEW]).toBe(shapeOnStage(doc(), review()))
     expect(drawn.nodes[REVIEW].position).toEqual(SOUTH)
     for (const shape of Object.values(doc().nodes)) if (shape.id !== REVIEW) expect(drawn.nodes[shape.id]).toBe(shape)
-    expect(drawn.edges).toBe(doc().edges)
+    const others = Object.keys(doc().edges).filter((id) => drawn.edges[id] !== doc().edges[id])
+    expect(others).toEqual(['e_build_review', 'e_review_deploy_pipeline'])
+    for (const id of others) expect({ ...drawn.edges[id], waypoints: doc().edges[id].waypoints }).toEqual(doc().edges[id])
   })
 
   it('is the same shape in the same document after a press on a later phase that says no place of its own', () => {
@@ -223,8 +225,10 @@ describe('the drawing with every shape as of a phase, as the model answers it', 
       expect(Object.keys(drawn.nodes)).toEqual(Object.keys(file.nodes))
       for (const shape of Object.values(file.nodes)) expect(drawn.nodes[shape.id]).toBe(shapeAsOf(file, shape, phase))
       expect(Object.keys(drawn.nodes).filter((id) => drawn.nodes[id] !== file.nodes[id])).toEqual([REVIEW])
-      expect({ ...drawn, nodes: file.nodes }).toEqual(file)
-      for (const key of ['edges', 'phases', 'factory', 'diagrams'] as const) expect(drawn[key]).toBe(file[key])
+      expect({ ...drawn, nodes: file.nodes, edges: file.edges }).toEqual(file)
+      for (const key of ['phases', 'factory', 'diagrams'] as const) expect(drawn[key]).toBe(file[key])
+      // The very record of the connectors, but where an end stands elsewhere and bend points are set aside.
+      expect(drawn.edges === file.edges).toBe(drawing === phasesFixtureTurned)
     }
   })
 
@@ -254,5 +258,44 @@ describe('the drawing with every shape as of a phase, as the model answers it', 
       const [onStage, asOf] = [withShapesOnStage(doc()), withShapesAsOf(doc(), phase)]
       for (const id of Object.keys(doc().nodes)) expect(onStage.nodes[id]).toBe(asOf.nodes[id])
     }
+  })
+})
+
+describe('a connector of which an end stands elsewhere while a later phase holds the stage', () => {
+  const [BENT, LATE, AWAY] = ['e_build_review', 'e_review_deploy_pipeline', 'e_ticket_build']
+  beforeEach(() => useDoc.getState().setDocument(phasesFixtureMoved()))
+
+  it('is drawn without its bend points, the file keeps them, and a press on another phase that moves no end hands on the same connectors', () => {
+    const file = doc()
+    hold(FIXTURE_PHASES.pilot)
+    const drawn = withShapesOnStage(doc())
+    expect(drawn.edges[BENT].waypoints).toBeUndefined()
+    expect(drawn.edges[AWAY]).toBe(doc().edges[AWAY])
+    hold(FIXTURE_PHASES.scale)
+    expect(withShapesOnStage(doc()).edges).toBe(drawn.edges)
+    hold(FIXTURE_PHASES.today)
+    expect(withShapesOnStage(doc())).toBe(file)
+    expect(doc()).toBe(file)
+    expect(doc().edges[BENT].waypoints).toHaveLength(2)
+  })
+
+  it('says from which phase on its bend points are set aside: none with no phase, with the first phase and for a connector between shapes that stay', () => {
+    const from = (id: ID): string | undefined => bendsAsideFrom(doc(), doc().edges[id])?.name
+    expect(from(BENT)).toBeUndefined()
+    hold(FIXTURE_PHASES.today)
+    expect(from(BENT)).toBeUndefined()
+    for (const phase of [FIXTURE_PHASES.pilot, FIXTURE_PHASES.scale]) {
+      hold(phase)
+      expect([BENT, LATE, AWAY].map(from)).toEqual(['Pilot', 'Pilot', undefined])
+    }
+  })
+
+  it('says none exactly where a later phase brings the shape back to the place of the file, though the shape says a place there', () => {
+    const home = { ...review().position }
+    useDoc.getState().setDocument({ ...doc(), nodes: { ...doc().nodes, [REVIEW]: { ...review(), later: [...FIXTURE_MOVED.later, { from: FIXTURE_PHASES.scale, position: home }] } } })
+    hold(FIXTURE_PHASES.scale)
+    expect(otherPlaceFrom(doc(), review())?.name).toBe('Pilot')
+    expect(bendsAsideFrom(doc(), doc().edges[LATE])).toBeUndefined()
+    expect(withShapesOnStage(doc()).edges).toBe(doc().edges)
   })
 })

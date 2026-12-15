@@ -1,6 +1,6 @@
 import { useRef } from 'react'
-import { anotherSortFrom, placeSaidFrom, shapeAsOf, withShapesAsOf } from '../model/phases'
-import type { ArchDocument, ID, NodeItem, Phase } from '../model/types'
+import { anotherSortFrom, endElsewhereFrom, placeSaidFrom, shapeAsOf, withShapesAsOf } from '../model/phases'
+import type { ArchDocument, EdgeItem, ID, NodeItem, Phase } from '../model/types'
 import { useDoc } from './docStore'
 import { useUI } from './uiStore'
 
@@ -40,13 +40,23 @@ export function otherPlaceFrom(doc: ArchDocument, shape: NodeItem): Phase | unde
   return placeSaidFrom(doc, shape, phaseHeld())
 }
 
+/**
+ * The phase from which on the stage sets the bend points of that connector aside, because the shape at one of
+ * its ends stands elsewhere than the file has it: the first of the phases, one after the other up to the one
+ * that holds the stage, in each of which an end does. Undefined where both ends stand where the file has them,
+ * also where a later phase has brought a shape back to that very place.
+ */
+export function bendsAsideFrom(doc: ArchDocument, connector: EdgeItem): Phase | undefined {
+  return endElsewhereFrom(doc, connector, phaseHeld())
+}
+
 /** What was last answered for a document, and the shapes that were another in it: whoever keeps what it read by the document's own object reads once. */
 const answered = new WeakMap<ArchDocument, { phase: ID; another: readonly NodeItem[]; drawn: ArchDocument }>()
 
 /**
  * The document of the store with every shape as the stage draws it (the model's `withShapesAsOf` for the phase
  * that holds the stage), for whoever takes the drawing whole (the connectors, the pointer). The document itself where every shape is drawn as the file has it; else a copy in
- * which the other shapes alone differ. Unlike `docOnStage` it leaves nothing out and lays no number of a phase: the stage hides what
+ * which the other shapes differ, and the connectors that are without their bend points because an end stands elsewhere. Unlike `docOnStage` it leaves nothing out and lays no number of a phase: the stage hides what
  * is not there by itself.
  *
  * The same document and phase give the same object, and so does another phase in which the same shapes are the

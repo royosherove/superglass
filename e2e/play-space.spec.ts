@@ -83,6 +83,9 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       // A press of the pointer on the button, then Space: the key pauses, and the button is not pressed a second time.
       await play.click()
       await expect.poll(() => plays(page, 'basic')).toBe(true)
+      // The button lets the keyboard go a timer's turn after the click, and the browser takes that turn after the frame the
+      // click drew. A key sent sooner than a hand can press one (some 15 ms after the click) found the button still holding it.
+      await expect(play, 'the click is over: the button has let the keyboard go').not.toBeFocused()
       await page.keyboard.press(PLAY_KEY)
       await expect.poll(() => plays(page, 'basic'), 'Space after a press of the pointer pauses').toBe(false)
       expect(await presses()).toBe(1)

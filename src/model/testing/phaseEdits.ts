@@ -69,6 +69,14 @@ export const PHASE_EDITS: readonly PhaseEditRow[] = [
       for (const id of ['n_build', 'n_review']) place(draft, id, { x: draft.nodes[id].position.x, z: 480 })
     },
   },
+  {
+    name: 'two connectors of a shape that stands elsewhere from a later phase on are given a name, and one of them a bend',
+    drawing: phasesFixtureMoved,
+    recipe: (draft) => {
+      for (const id of ['e_build_review', 'e_review_deploy_pipeline']) draft.edges[id].label = 'by hand'
+      draft.edges.e_review_deploy_pipeline.waypoints = [{ x: 1, z: 2 }]
+    },
+  },
   { name: 'three shapes are dragged with the bends between them', drawing: phasesFixture, recipe: dragged(['n_ticket', 'n_build', 'n_review'], ['e_build_review'], { x: 24, z: 240 }) },
   { name: 'a shape of the first phase becomes another ready-made shape', drawing: phasesFixture, recipe: becoming(['n_review'], { concept: 'database' }) },
   { name: 'a shape that is another shape from a later phase on becomes a third', drawing: phasesFixtureTurned, recipe: becoming(['n_review'], { concept: 'queue' }) },

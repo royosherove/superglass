@@ -238,22 +238,83 @@ export function shapeAsOf(doc: ArchDocument, shape: NodeItem, phaseId: ID | null
   return at === undefined ? shape : laterAsOf(shapeThemeOf(doc), shape, at, ranks)
 }
 
+/* ------------------------------------------------------- a connector as of a phase */
+
+/**
+ * THE ONE QUESTION of a connector's bend points as of a phase: true where the shape at one of its two ends
+ * stands, as `drawn` answers it, at another place than the same shape of the diagram handed. The place alone
+ * counts: a shape that is another sort at the place of the file, and one that a later entry brings back to
+ * that very place, stand where the file has them.
+ */
+function endElsewhere(connector: EdgeItem, shapes: Record<ID, NodeItem>, drawn: (shape: NodeItem) => NodeItem): boolean {
+  return [connector.source, connector.target].some((end) => {
+    const shape = shapes[end.nodeId]
+    const there = shape === undefined ? undefined : drawn(shape)
+    return there !== undefined && there !== shape && (there.position.x !== shape.position.x || there.position.z !== shape.position.z)
+  })
+}
+
+/** The copies without bend points, by the connector that each is of: one copy for as long as the connector is the same object. */
+const withoutBends = new WeakMap<EdgeItem, EdgeItem>()
+
+/**
+ * A connector AS OF a phase, THE ONE PLACE that sets bend points aside. Bend points are made for the places of
+ * the file: where an end stands elsewhere (`endElsewhere`) a connector that has some is answered as a copy
+ * without its `waypoints`, which differs in that one key, so the route is worked out between the two shapes as
+ * they are drawn. The copy is the same object for as long as the connector is. Every other connector is
+ * answered itself, and none is ever written, whatever memory holds under `waypoints`.
+ */
+function connectorAsOf(connector: EdgeItem, shapes: Record<ID, NodeItem>, drawn: (shape: NodeItem) => NodeItem): EdgeItem {
+  const bends: unknown = connector.waypoints
+  if (!Array.isArray(bends) || bends.length === 0 || !endElsewhere(connector, shapes, drawn)) return connector
+  let copy = withoutBends.get(connector)
+  if (copy === undefined) {
+    copy = { ...connector }
+    delete copy.waypoints
+    withoutBends.set(connector, copy)
+  }
+  return copy
+}
+
+/**
+ * The phase from which on, up to the one named, an end of a connector stands elsewhere than the file has it
+ * (`endElsewhere`): the first of the phases, one after the other up to and including the one named, in each of
+ * which it does. Undefined where both ends stand, as of the phase named, where the file has them: for a null,
+ * for the first phase and where a later entry has brought the shape back to the very place of the file.
+ */
+export function endElsewhereFrom(doc: ArchDocument, connector: EdgeItem, phaseId: ID | null): Phase | undefined {
+  let from: Phase | undefined
+  for (const phase of phasesUpTo(doc, phaseId)) {
+    from = endElsewhere(connector, doc.nodes, (shape) => shapeAsOf(doc, shape, phase.id)) ? (from ?? phase) : undefined
+  }
+  return from
+}
+
 /**
  * The document with every shape of the open diagram AS OF a phase (`shapeAsOf`): the document itself, the same
  * object, where no shape differs (a null, a word that is no phase, the first phase); else a copy in which those
- * shapes alone differ. Unlike `docAsOf` it leaves nothing out, cleans no story and lays no number of a phase.
+ * shapes differ, and with them the connectors whose bend points are set aside because an end stands elsewhere
+ * (`connectorAsOf`): the record of the connectors is the one handed where there is no such connector. Unlike
+ * `docAsOf` it leaves nothing out, cleans no story and lays no number of a phase.
  */
 export function withShapesAsOf(doc: ArchDocument, phaseId: ID | null): ArchDocument {
   const ranks = ranksOf(phasesOf(doc))
   const at = phaseId === null ? undefined : ranks.get(phaseId)
   if (at === undefined) return doc
   const theme = shapeThemeOf(doc)
+  const drawn = (shape: NodeItem): NodeItem => laterAsOf(theme, shape, at, ranks)
   let nodes: Record<ID, NodeItem> | undefined
   for (const id of Object.keys(doc.nodes)) {
-    const asOf = laterAsOf(theme, doc.nodes[id], at, ranks)
+    const asOf = drawn(doc.nodes[id])
     if (asOf !== doc.nodes[id]) (nodes ??= { ...doc.nodes })[id] = asOf
   }
-  return nodes ? { ...doc, nodes } : doc
+  if (!nodes) return doc
+  let edges: Record<ID, EdgeItem> | undefined
+  for (const id of Object.keys(doc.edges)) {
+    const asOf = connectorAsOf(doc.edges[id], doc.nodes, drawn)
+    if (asOf !== doc.edges[id]) (edges ??= { ...doc.edges })[id] = asOf
+  }
+  return edges ? { ...doc, nodes, edges } : { ...doc, nodes }
 }
 
 /** The phases up to and including this one, in their order. None for a null and for a word that is no phase. */
@@ -296,7 +357,8 @@ export function saysLaterPlace(shape: NodeItem): boolean {
  * cleaned as a deletion cleans it; then the changes of every phase up to and including this one are laid in
  * order (a later phase's change of the same property wins; a change of something that is not there is passed
  * over). Every shape is what it is and stands where it stands as of the phase (`shapeAsOf`), before the changes
- * are laid: a change that names a concept meets the shape as it is then. It keeps `phases` and every item's fields, so it can be asked again.
+ * are laid: a change that names a concept meets the shape as it is then. A connector of which an end stands
+ * elsewhere than its diagram has it is there without its bend points (`connectorAsOf`). It keeps `phases` and every item's other fields, so it can be asked again.
  *
  * A document with no phases, a null and an id that is no phase's: the document itself, the same object.
  */
@@ -319,7 +381,8 @@ export function docAsOf(doc: ArchDocument, phaseId: ID | null): ArchDocument {
     }
     if (factory && gone.nodes.size + gone.edges.size > 0) factory = withoutRefs(factory, { ...gone, diagram })
     const copied = changes.length > 0
-    return { ...content, nodes: kept(content.nodes, there.shapes, copied, (shape) => laterAsOf(theme, shape, at, ranks)), edges: kept(content.edges, there.connectors, copied) }
+    const drawn = (shape: NodeItem): NodeItem => laterAsOf(theme, shape, at, ranks)
+    return { ...content, nodes: kept(content.nodes, there.shapes, copied, drawn), edges: kept(content.edges, there.connectors, copied, (connector) => connectorAsOf(connector, content.nodes, drawn)) }
   }
   const out: ArchDocument = asOf(doc, doc.openDiagramId ?? null)
   if (Array.isArray(doc.trail)) out.trail = doc.trail.map((frame) => asOf(frame, frame.diagramId))

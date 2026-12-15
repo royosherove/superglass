@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
 import type { ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IS_MAC } from '../../commands/registry'
 import { nodeFootprint } from '../../geometry/outline'
 import { getRoutes } from '../../geometry/routing'
 import { createNode } from '../../model/defaults'
-import type { ArchDocument, Vec2 } from '../../model/types'
+import { thereIn } from '../../model/phases'
+import { FIXTURE_PHASES, phasesFixtureMoved } from '../../model/phasesFixture'
+import type { ArchDocument, ID, Vec2 } from '../../model/types'
 import { tiny } from '../../samples/testing'
 import { useDoc } from '../../store/docStore'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { bridge } from '../bridge'
 import { DOT_OFFSET_PX } from '../interaction/dots'
@@ -755,5 +758,103 @@ describe('an end of a connector', () => {
     expect(doc().edges.e_ab.target).toEqual({ nodeId: 'n_b', side: 'w', offset: 0, inside: 'door-1' })
     expect(doc()).toBe(before)
     expect(past()).toBe(steps)
+  })
+})
+
+/*
+ * "Review" stands one step south of its row from "Pilot" on (`phasesFixtureMoved`), and its connector to the
+ * manual deploy, which "Today" and "Pilot" both draw, is bent by hand north of the row.
+ */
+describe('a pull on a connector of which an end stands elsewhere while a later phase is shown', () => {
+  const LINE = 'e_review_manual_deploy'
+  const ROUTED_AFRESH = 'From “Pilot” on an end of this connector stands elsewhere. Show an earlier phase to bend it.'
+  const hold = (phase: ID): void => {
+    const { shapes, gone } = thereIn(doc(), phase, null)
+    useUI.getState().holdPhase({ phase, shapes, gone })
+  }
+  /** A place on the line of a connector as the stage draws it: the middle of its first piece. */
+  const onLine = (id: ID = LINE): Vec2 => {
+    const [a, b] = drawnRoutes(doc()).get(id)!.points
+    return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }
+  }
+  const rayOver = ({ x, z }: Vec2) => ({ origin: { x, y: 5000, z }, direction: { x: 0, y: -1, z: 0 } })
+  /** A press there that travels and is let go. */
+  const pull = (id: ID, { x, z }: Vec2): boolean => {
+    const taken = startLinePull(press(x, z), id)
+    fire('pointermove', x + 20, z + 30)
+    fire('pointermove', x + 30, z + 40)
+    fire('pointerup', x + 30, z + 40)
+    return taken
+  }
+
+  beforeEach(() => {
+    const file = phasesFixtureMoved()
+    file.edges[LINE].waypoints = [{ x: 180, z: 0 }, { x: 300, z: 0 }]
+    useDoc.getState().setDocument(file)
+    useUI.setState({ selection: { nodeIds: [], edgeIds: [LINE] } })
+  })
+  afterEach(() => useUI.getState().holdPhase(null))
+
+  it('bends nothing: the press is taken, nothing is written, no step of Undo is made, and it says why once', () => {
+    hold(FIXTURE_PHASES.pilot)
+    const before = doc()
+    expect(pull(LINE, onLine())).toBe(true)
+    expect(doc()).toBe(before)
+    expect(past()).toBe(0)
+    expect(toasts()).toEqual([ROUTED_AFRESH])
+    expect(useHandleState.getState()).toMatchObject({ pressed: null, dragging: false, inHand: null })
+  })
+
+  it('a press that does not travel is a click: it says nothing', () => {
+    hold(FIXTURE_PHASES.pilot)
+    const at = onLine()
+    expect(startLinePull(press(at.x, at.z), LINE)).toBe(true)
+    fire('pointerup', at.x, at.z)
+    expect(toasts()).toEqual([])
+    expect(past()).toBe(0)
+  })
+
+  it('promises no pull to the cursor, which holds the drawing as drawn, and answers the press, which holds the file, alike', () => {
+    hold(FIXTURE_PHASES.pilot)
+    const ray = rayOver(onLine())
+    const [asDrawn, ofTheFile] = [pullAt(withShapesOnStage(doc()), LINE, ray), pullAt(doc(), LINE, ray)]
+    expect(withShapesOnStage(doc())).not.toBe(doc())
+    expect(asDrawn).toMatchObject({ kind: 'none', why: 'aside' })
+    expect(ofTheFile).toMatchObject({ kind: 'none', why: 'aside' })
+    expect(pullCursor(asDrawn, true)).toBeNull()
+  })
+
+  it.each([
+    ['that comes in after the shape moved', 'e_review_deploy_pipeline', FIXTURE_PHASES.scale],
+    ['that has no bend point and comes in with the phase', 'e_reviewer_agent_review', FIXTURE_PHASES.pilot],
+  ])('says of a connector %s that its route is automatic there, and writes nothing', (_which, id, phase) => {
+    hold(phase)
+    const before = doc()
+    expect(pull(id, onLine(id))).toBe(true)
+    expect(doc()).toBe(before)
+    expect(toasts()).toEqual(['From “Pilot” on an end of this connector stands elsewhere. Its route is automatic there.'])
+  })
+
+  it('takes no bend point of the file in hand and moves none', () => {
+    hold(FIXTURE_PHASES.pilot)
+    const before = doc()
+    startBendMove(press(180, 0), LINE, 0, { x: 180, y: 0, z: 0 })
+    fire('pointermove', 200, 40)
+    fire('pointerup', 200, 40)
+    expect(doc()).toBe(before)
+    expect(useHandleState.getState()).toMatchObject({ pressed: null, inHand: null })
+  })
+
+  it.each([
+    ['with no phase shown', null],
+    ['with the first phase shown', FIXTURE_PHASES.today],
+  ])('is bent as ever %s: the pull is written in one step of Undo and no such sentence is said', (_when, phase) => {
+    if (phase) hold(phase)
+    const before = bends(LINE)
+    expect(pullAt(doc(), LINE, rayOver({ x: 240, z: 0 }))?.kind).not.toBe('none')
+    expect(pull(LINE, { x: 240, z: 0 })).toBe(true)
+    expect(bends(LINE)).not.toEqual(before)
+    expect(past()).toBe(1)
+    expect(toasts()).toEqual([])
   })
 })

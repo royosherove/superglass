@@ -3897,12 +3897,16 @@ it (a story's step that loses its last hop keeps its caption); then the `changes
 including this one are laid in order, a later phase winning over an earlier one. A change of a thing that is not
 there is passed over. Before the changes are laid, each shape is what `shapeAsOf(doc, shape, phaseId)` answers: the
 shape itself, or a copy on which every entry of its `later` up to this phase is laid whole in order: its change
-of shape by `become`, the rule of "Change shape…", then its place. A document with
+of shape by `become`, the rule of "Change shape…", then its place. A connector of which the shape at an end
+then stands at another place than its diagram has it is there without its `waypoints` (`connectorAsOf`), so
+the router draws it between its shapes as they are drawn. A document with
 no phases, and a word that is no phase's id, answer the document itself.
 
 On the stage a shape is what `shapeOnStage` answers (src/store/shapeOnStage.ts: `shapeAsOf` for the phase that
 holds the stage, the shape of the file itself where none does), and the connectors are routed from the document
-with those shapes (`withShapesOnStage`); the readable names (src/scene/names) are laid out from the same
+with those shapes (`withShapesOnStage`), in which a connector of which an end stands elsewhere has no bend
+points, so that it has no dot of one and a pull on its line writes nothing and says why (`bendsAsideOf`,
+src/scene/handles/laterShape.ts); the readable names (src/scene/names) are laid out from the same
 document, and one test lists the folders of the stage that read it (src/store/shapeOnStage.sources.test.ts).
 The document of the store stays the file: showing a phase writes
 nothing, and every edit goes to the shape of the file. While a shape is drawn at a place that an entry of its

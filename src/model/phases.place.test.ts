@@ -103,6 +103,8 @@ describe('a shape that stands in another place from a later phase on, as of a ph
     const standsThere = phasesFixture()
     standsThere.nodes[REVIEW].position = { ...SOUTH }
     expect(svg(moved, PILOT)).toBe(svg(standsThere, PILOT))
+    // Its bent connector that comes in with Scale is drawn on the route that is worked out from where it stands.
+    delete standsThere.edges.e_review_deploy_pipeline.waypoints
     expect(svg(moved, SCALE)).toBe(svg(standsThere, SCALE))
   })
 })

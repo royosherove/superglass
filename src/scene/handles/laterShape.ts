@@ -1,8 +1,9 @@
 import type { ThreeEvent } from '@react-three/fiber'
 import { nameInMarks } from '../../api/labelSaid'
+import { drawnBefore } from '../../model/phases'
 import type { ID, Phase } from '../../model/types'
 import { useDoc } from '../../store/docStore'
-import { anotherShapeFrom, otherPlaceFrom } from '../../store/shapeOnStage'
+import { anotherShapeFrom, bendsAsideFrom, otherPlaceFrom } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import type { GestureKind } from '../../store/uiStore'
 import { shortName } from '../../ui/phases/words'
@@ -17,6 +18,9 @@ import { zonePassengers } from './moveSet'
  * A shape that the stage draws at a place that it says of a later phase is not resized, turned or moved there:
  * a handle, a drag and the arrow keys start from the place of the file and would write a place that the stage
  * does not show. They write nothing and say where the shape is changed.
+ *
+ * A connector of which an end stands elsewhere is drawn there on the route that is worked out, without the
+ * bend points of the file: a pull on its line bends nothing and says where it is bent.
  */
 
 /** The room of the phase's name in the sentence, so that the whole is 120 letters at the most. */
@@ -67,6 +71,26 @@ export function placeRefused(nodeIds: readonly ID[], act: ShapeAct): boolean {
   const from = otherPlaceAmong(nodeIds, act)
   if (from) useUI.getState().toast(otherPlaceSays(from, act))
   return from !== undefined
+}
+
+/** Why a pull bent nothing, and where the connector is bent: in an earlier phase, where one draws it. */
+export function bendsAsideSays(from: Pick<Phase, 'name'>, drawnEarlier: boolean): string {
+  return `From ${nameInRoom(from.name)} on an end of this connector stands elsewhere. ${drawnEarlier ? 'Show an earlier phase to bend it.' : 'Its route is automatic there.'}`
+}
+
+/**
+ * THE ONE QUESTION of every act that would bend a connector: the phase from which on the stage sets its bend
+ * points aside. It is asked of the document of the store, whichever drawing the asker holds.
+ */
+export function bendsAsideOf(edgeId: ID): Phase | undefined {
+  const { doc } = useDoc.getState()
+  return doc.edges[edgeId] && bendsAsideFrom(doc, doc.edges[edgeId])
+}
+
+/** Why a pull on that connector bends nothing. Undefined where it is bent as the file has it. */
+export function pullRefusedSays(edgeId: ID): string | undefined {
+  const from = bendsAsideOf(edgeId)
+  return from && bendsAsideSays(from, drawnBefore(useDoc.getState().doc, from.id).some(({ connectors }) => connectors.includes(edgeId)))
 }
 
 /** The press is the handle's all the same, so that it starts nothing behind the handle: it changes nothing and says why. */

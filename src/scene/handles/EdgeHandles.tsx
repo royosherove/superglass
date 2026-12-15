@@ -3,6 +3,7 @@ import { standingOutline } from '../../geometry/outline'
 import { edgeAttachY, nodeTopY } from '../../model/geometry'
 import type { ArchDocument, ID, NodeItem, Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { pointUnderFloor } from '../stage/sheets/floorView'
 import { drawnRoutes, lineUnderShape } from './carried'
@@ -12,6 +13,7 @@ import { Grip } from './Grip'
 import { HandleLine } from './HandleLine'
 import { draggedHandle, handleFamily, useHandleState } from './handleStore'
 import { overLabel, underLabel } from './labelDrag'
+import { bendsAsideOf } from './laterShape'
 import {
   END_REACH,
   END_SIZE,
@@ -55,6 +57,10 @@ function outlinePath(doc: ArchDocument, node: NodeItem): number[] {
  * points back (they would lie on the line anyway), a hollow handle stands under the pointer and says so.
  * What a solid sheet hides from the camera has no handle and takes no press.
  *
+ * The dots are those of the connector as the stage draws it. While a phase is shown in which an end stands
+ * elsewhere than the file has it, the line is drawn without the bend points of the file (shapeOnStage.ts): it
+ * has no dot of a bend point and no faint dot then, and a bend point in hand is let go.
+ *
  * The connector's text is drawn under these handles, and what is seen on top takes the press. A bend point and
  * a faint dot that would lie under the text's plate are not offered (labelDrag.ts `underLabel`), and over the
  * plate every handle is grabbed only on what is drawn of it (`overLabel`). On a line too short on the screen to
@@ -71,8 +77,14 @@ function outlinePath(doc: ArchDocument, node: NodeItem): number[] {
  *   on the name under one    the handle runs along below the name, where a connector on the south side starts
  *   over a shape's middle    the whole shape lights up: the end attaches wherever suits the route
  */
+/** The bend point in hand is in hand no more. */
+function letGoOfBend(): void {
+  if (useHandleState.getState().inHand) useHandleState.setState({ inHand: null })
+}
+
 export function EdgeHandles({ edgeId }: EdgeHandlesProps) {
   const doc = useDoc((s) => s.doc)
+  const drawn = useDocWithShapesOnStage()
   const palette = useHandlePalette()
   const dragging = useHandleState((s) => handleFamily(draggedHandle(s)))
   const preview = useHandleState((s) => s.endPreview)
@@ -83,9 +95,6 @@ export function EdgeHandles({ edgeId }: EdgeHandlesProps) {
   // The bend point in hand is let go when these handles go (the selection changed, a text is typed), when
   // another hand changes the connector's bend points (an agent, another drag) and at every step back or forward.
   useEffect(() => {
-    const letGo = (): void => {
-      if (useHandleState.getState().inHand) useHandleState.setState({ inHand: null })
-    }
     let watched = useDoc.getState().doc.edges[edgeId]?.waypoints
     const offHandles = useHandleState.subscribe((s, prev) => {
       if (s.inHand !== prev.inHand) watched = useDoc.getState().doc.edges[edgeId]?.waypoints
@@ -93,16 +102,21 @@ export function EdgeHandles({ edgeId }: EdgeHandlesProps) {
     const offDoc = useDoc.subscribe((s, prev) => {
       if (!useHandleState.getState().inHand) return
       const stepped = s.future.length > prev.future.length || (s.future.length < prev.future.length && s.past.length > prev.past.length)
-      if (stepped || s.doc.edges[edgeId]?.waypoints !== watched) letGo()
+      if (stepped || s.doc.edges[edgeId]?.waypoints !== watched) letGoOfBend()
     })
     return () => {
       offHandles()
       offDoc()
-      letGo()
+      letGoOfBend()
     }
   }, [edgeId])
 
-  const edge = doc.edges[edgeId]
+  const edge = drawn.edges[edgeId]
+  const aside = edge !== undefined && bendsAsideOf(edgeId) !== undefined
+  // Delete takes no bend point that is not drawn.
+  useEffect(() => {
+    if (aside) letGoOfBend()
+  }, [aside])
   // As the connector is drawn: while no shape has its carried end it ends at the pointer (this component follows `preview`).
   const route = edge ? drawnRoutes(doc).get(edgeId) : undefined
   const over = preview?.nodeId ? doc.nodes[preview.nodeId] : undefined
@@ -217,6 +231,7 @@ export function EdgeHandles({ edgeId }: EdgeHandlesProps) {
       )}
 
       {idle &&
+        !aside &&
         bendableLegs(points).map((leg) => {
           // On a curved connector the drawn line bows away from the straight leg: keep the handle on the line.
           const at = nearestOnPath(path, leg.mid)

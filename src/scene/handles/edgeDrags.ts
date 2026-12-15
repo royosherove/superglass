@@ -22,6 +22,7 @@ import { findSlide, pickAimedHit } from './dropTarget'
 import type { Landing } from './dropTarget'
 import { useHandleState } from './handleStore'
 import type { BendInHand } from './handleStore'
+import { bendsAsideOf, pullRefusedSays } from './laterShape'
 import { PLANE_BLIND_SINE } from './metrics'
 import { heldAt, HOME_PX, pixelScale, planePoint, rayAt, snapStep } from './pointer'
 import { sightLine } from './screenSpace'
@@ -450,10 +451,11 @@ function sayOnDrag(e: ThreeEvent<PointerEvent>, sentence: string): boolean {
 export interface PullAt {
   /**
    * 'slide': the leg under the pointer slides square to itself (a right-angled connector). 'bend': one bend
-   * point where it is grabbed. 'none': nothing can be pulled there, and `why` says what stands in the way.
+   * point where it is grabbed. 'none': nothing can be pulled there, and `why` says what stands in the way
+   * ('aside': the stage draws the connector without its bend points, laterShape.ts).
    */
   kind: 'slide' | 'bend' | 'none'
-  why?: 'rise' | 'edgeOn' | 'short' | 'full'
+  why?: 'rise' | 'edgeOn' | 'short' | 'full' | 'aside'
   /** For a slide: the axis the leg runs along on the plan ('x': a level leg, 'z': an upright one). */
   axis?: 'x' | 'z'
   /** The place on the line under the pointer, in space: its height is the sheet the drag runs on. */
@@ -478,6 +480,8 @@ export function pullAt(doc: ArchDocument, edgeId: ID, ray: Ray3): PullAt | null 
   const approach = rayToPolyline(ray, line)
   if (!approach) return null
   const at = approach.point
+  // Wherever on the line: the route handed may be the file's, which is then not the one that is drawn.
+  if (bendsAsideOf(edgeId)) return { kind: 'none', why: 'aside', at, leg: 0, station: 0 }
   // What a solid sheet hides takes no press.
   if (hiddenOnStage(at, doc)) return null
   const count = edge.waypoints?.length ?? 0
@@ -521,7 +525,7 @@ export function pullCursor(pull: PullAt | null, flat: boolean): string | null {
  * two corners (rule A). A press that does not travel changes nothing: it is a click.
  *
  * Where nothing can be pulled and a sentence says why (the part that rises between two layers, a sheet seen
- * edge-on, a connector that holds 200 bend points), the press is taken all the same and says so once it
+ * edge-on, a connector that holds 200 bend points, one whose bend points the stage sets aside), the press is taken all the same and says so once it
  * travels. Returns true when it took the press; false where the press is the caller's to hold (a first or last
  * leg too short to slide, a connector with no route).
  */
@@ -533,7 +537,8 @@ export function startLinePull(e: ThreeEvent<PointerEvent>, edgeId: ID): boolean 
   const pull = ray ? pullAt(doc, edgeId, ray) : null
   if (!pull) return false
   if (pull.kind === 'none') {
-    return pull.why && pull.why !== 'short' ? sayOnDrag(e, HANDLING_SAYS[pull.why]) : false
+    const says = pull.why === 'aside' ? pullRefusedSays(edgeId) : pull.why && pull.why !== 'short' ? HANDLING_SAYS[pull.why] : undefined
+    return says !== undefined && sayOnDrag(e, says)
   }
   const edge = doc.edges[edgeId]
   const route = getRoutes(doc).get(edgeId)
@@ -563,10 +568,10 @@ export function startLinePull(e: ThreeEvent<PointerEvent>, edgeId: ID): boolean 
   })
 }
 
-/** Dragging an existing bend point moves it; a click on it takes it in hand. */
+/** Dragging an existing bend point moves it; a click on it takes it in hand. None is moved or taken in hand while the stage sets them aside. */
 export function startBendMove(e: ThreeEvent<PointerEvent>, edgeId: ID, index: number, handleAt: Vec3): void {
   const edge = useDoc.getState().doc.edges[edgeId]
-  if (!edge?.waypoints || index >= edge.waypoints.length) return
+  if (!edge?.waypoints || index >= edge.waypoints.length || bendsAsideOf(edgeId)) return
   const before = edge.waypoints
   dragBend(e, edgeId, handleAt, {
     handleId: `waypoint:${index}`,

@@ -9,7 +9,7 @@ import { useUI } from '../../store/uiStore'
 import { expectNameSaidSafely } from '../../testing/namesSaid'
 import { shortName } from '../../ui/phases/words'
 import { IDLE, useHandleState } from './handleStore'
-import { anotherShapeSays, otherPlaceAmong, otherPlaceSays, placeRefused } from './laterShape'
+import { anotherShapeSays, bendsAsideOf, bendsAsideSays, otherPlaceAmong, otherPlaceSays, placeRefused, pullRefusedSays } from './laterShape'
 import { startAxisMove, startGroupResize, startHeight, startPlaneMove, startResize, startRotate } from './nodeDrags'
 import { RESIZE_HANDLES } from './resizeMath'
 
@@ -172,5 +172,42 @@ describe('a shape that the stage draws at a place that it says of a later phase'
     expect(saidBy(() => startResize(press(), MOVED, RESIZE_HANDLES[0], 'nwse-resize'))).toEqual([anotherShapeSays({ name: 'Pilot' })])
     expect(saidBy(() => startHeight(press(), [MOVED], NO_PLACE, 'ns-resize'))).toEqual([anotherShapeSays({ name: 'Pilot' })])
     expect(saidBy(() => startRotate(press(), MOVED, 'grab'))).toEqual([REFUSED('turn')])
+  })
+})
+
+describe('the sentence of a pull that bends nothing where an end of the connector stands elsewhere', () => {
+  it('names the phase from which on the end stands there, and sends a person to an earlier phase only where one draws the connector', () => {
+    expect(bendsAsideSays({ name: 'Pilot' }, true)).toBe('From “Pilot” on an end of this connector stands elsewhere. Show an earlier phase to bend it.')
+    expect(bendsAsideSays({ name: 'Pilot' }, false)).toBe('From “Pilot” on an end of this connector stands elsewhere. Its route is automatic there.')
+  })
+
+  it('is 120 letters at the most whatever the phase is named, and a name cannot close its marks', () => {
+    for (const earlier of [true, false]) expect(bendsAsideSays({ name: 'A very long name of a phase '.repeat(20) }, earlier).length).toBeLessThanOrEqual(120)
+    expect(bendsAsideSays({ name: 'A name of a phase of 32 letters..' }, true).length).toBe(119)
+    expect(bendsAsideSays({ name: 'A name of a phase of 32 letters..' }, false).length).toBe(115)
+    expect(bendsAsideSays({ name: 'So ” on' }, true)).toContain('“So ’ on”')
+  })
+})
+
+describe('a connector of which the stage sets the bend points aside', () => {
+  beforeEach(() => useDoc.getState().setDocument(phasesFixtureMoved()))
+
+  it('is asked of the document of the store: none with no phase and with the first phase, the phase from which on an end stands elsewhere after it', () => {
+    const asked = (): Array<string | undefined> => ['e_review_manual_deploy', 'e_review_deploy_pipeline', 'e_ticket_build', 'no such connector'].map((id) => bendsAsideOf(id)?.name)
+    expect(asked()).toEqual([undefined, undefined, undefined, undefined])
+    hold(FIXTURE_PHASES.today)
+    expect(asked()).toEqual([undefined, undefined, undefined, undefined])
+    hold(FIXTURE_PHASES.scale)
+    expect(asked()).toEqual(['Pilot', 'Pilot', undefined, undefined])
+  })
+
+  it('says why a pull bends nothing: with an earlier phase to show where one draws the connector, and without where it came in after the shape moved', () => {
+    expect(pullRefusedSays('e_review_manual_deploy')).toBeUndefined()
+    hold(FIXTURE_PHASES.pilot)
+    expect(pullRefusedSays('e_review_manual_deploy')).toBe('From “Pilot” on an end of this connector stands elsewhere. Show an earlier phase to bend it.')
+    expect(pullRefusedSays('e_reviewer_agent_review')).toBe('From “Pilot” on an end of this connector stands elsewhere. Its route is automatic there.')
+    expect(pullRefusedSays('e_ticket_build')).toBeUndefined()
+    hold(FIXTURE_PHASES.scale)
+    expect(pullRefusedSays('e_review_deploy_pipeline')).toBe('From “Pilot” on an end of this connector stands elsewhere. Its route is automatic there.')
   })
 })

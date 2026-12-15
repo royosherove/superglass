@@ -84,9 +84,11 @@ changes a number, or a shape is another shape or stands in another place from a 
   "x" and a "z" to an entry of the shape's "later", beside "from", the id of the phase:
   `"later": [{ "from": "p_pilot", "position": { "x": 120, "z": 360 } }]`. With that phase shown, and with every
   phase after it until one gives another place, the shape, its name, its frame and its lines are drawn there, on
-  the stage and in the pictures of that phase. "All phases at once" draws it where it starts. To move such a
-  shape, to turn or resize it with its handles, to align it, space it evenly or arrange it with others, show an
-  earlier phase.
+  the stage and in the pictures of that phase. A connector that ends on such a shape takes the route that the
+  app works out while the shape is drawn at that other place; the bend points you made are kept and are drawn
+  again in every phase in which the shape stands where it starts. "All phases at once" draws it where it
+  starts. To move such a shape, to turn or resize it with its handles, to align it, space it evenly or arrange
+  it with others, show an earlier phase.
 
 ## Rename, reorder and remove a phase
 

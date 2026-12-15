@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A connector that you bent by hand takes the route that the app works out while a phase is shown in which the
+  shape at one of its ends stands at another place, on the stage and in the pictures of that phase. Your bend
+  points are kept and are drawn again in every phase in which the shape stands where it starts; a pull on such
+  a line there bends nothing and the app says which phase to show.
 - Raise layer, Alt+Shift+] (Option+Shift+] on a Mac), spreads the layers apart first where they lie together
   (Spread 0), and Undo brings them together again and lets the layer down. While the layers lie together the
   status line and the stage do not list a layer as raised; it stands raised again when you spread the layers
