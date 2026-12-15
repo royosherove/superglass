@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { ThreeEvent } from '@react-three/fiber'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getRoutes } from '../../geometry/routing'
+import { dragOfShapes, getRoutes, ROUTES_IN_PARTS } from '../../geometry/routing'
 import { built } from '../../geometry/testing/builtRoutes'
 import { makeDoc } from '../../geometry/testing/drawing'
 import { thereIn } from '../../model/phases'
@@ -125,13 +125,13 @@ describe('a shape moved by the 3D gizmo asks rule D at its release', () => {
 
 describe('many shapes moved by the 3D gizmo take the routes between them along', () => {
   const ids = Array.from({ length: 60 }, (_, i) => `g${i}`)
-  /** Sixty shapes in a grid, each joined to the next by a connector of two bend points. */
-  const grid = (): ArchDocument =>
+  /** These shapes in a grid, sixty unless said, each joined to the next by a connector of two bend points. */
+  const grid = (shapes: readonly ID[] = ids): ArchDocument =>
     makeDoc(
-      ids.map((id, i) => ({ id, x: (i % 10) * 260, z: Math.floor(i / 10) * 200 })),
-      ids.map((id, i) => {
+      shapes.map((id, i) => ({ id, x: (i % 10) * 260, z: Math.floor(i / 10) * 200 })),
+      shapes.map((id, i) => {
         const at = { x: (i % 10) * 260 + 130, z: Math.floor(i / 10) * 200 }
-        return { id: `c${i}`, source: id, target: ids[(i + 1) % ids.length], waypoints: [{ x: at.x, z: at.z - 60 }, { x: at.x, z: at.z + 60 }] }
+        return { id: `c${i}`, source: id, target: shapes[(i + 1) % shapes.length], waypoints: [{ x: at.x, z: at.z - 60 }, { x: at.x, z: at.z + 60 }] }
       }),
     )
   /** How many routes the router builds while this runs. */
@@ -142,9 +142,9 @@ describe('many shapes moved by the 3D gizmo take the routes between them along',
   }
   /** The routes of a drawing as text: two that are the same to the last digit are the same text. */
   const routesOf = (drawing: ArchDocument) => JSON.stringify([...getRoutes(drawing)])
-  const starts: Array<[string, () => void]> = [
-    ['an arrow', () => startAxisMove(press(0, 0), ids, { x: 0, y: 0, z: 0 }, 'x', 'ew-resize')],
-    ['the square', () => startPlaneMove(press(0, 0), ids, { x: 0, y: 0, z: 0 })],
+  const starts: Array<[string, (shapes?: readonly ID[]) => void]> = [
+    ['an arrow', (shapes = ids) => startAxisMove(press(0, 0), shapes, { x: 0, y: 0, z: 0 }, 'x', 'ew-resize')],
+    ['the square', (shapes = ids) => startPlaneMove(press(0, 0), shapes, { x: 0, y: 0, z: 0 })],
   ]
   /** How the drag ends, and how many routes are built by then: each that moved once, and none where the shapes went back. */
   const ends: Array<[string, () => void, number]> = [
@@ -164,7 +164,56 @@ describe('many shapes moved by the 3D gizmo take the routes between them along',
         expect(routesOf(doc())).toBe(routesOf(JSON.parse(JSON.stringify(doc())) as ArchDocument))
       })
     }
+
+    it(`${by}: a step that moves nothing, as the one of the release, leaves the document the very one it was`, () => {
+      open(grid())
+      start()
+      fire('pointermove', 50, 20)
+      const stood = doc()
+      fire('pointermove', 50, 20)
+      expect(doc()).toBe(stood)
+      fire('pointerup', 50, 20)
+      expect(doc()).toBe(stood)
+    })
+
+    it(`${by}: with more connectors than are worked out at once, the release builds no route, each part after it builds its share, and the routes are then those of the drawing read afresh`, () => {
+      const { over, each } = ROUTES_IN_PARTS
+      const many = Array.from({ length: over + each + 10 }, (_, i) => `g${i}`)
+      open(grid(many))
+      getRoutes(doc())
+      start(many)
+      for (const [x, y] of [[20, 10], [50, 20], [70, 30]]) {
+        fire('pointermove', x, y)
+        getRoutes(doc())
+      }
+      const lastStep = JSON.stringify(doc())
+      expect(builtIn(() => fire('pointerup', 70, 30))).toBe(0)
+      expect(JSON.stringify(doc())).toBe(lastStep)
+      const parts: number[] = []
+      for (let left = many.length; left > 0; ) parts.push(builtIn(() => (left = dragOfShapes.part())))
+      expect(parts).toEqual([...Array<number>(Math.floor(many.length / each)).fill(each), many.length % each])
+      expect(builtIn(() => getRoutes(doc()))).toBe(0)
+      expect(routesOf(doc())).toBe(routesOf(JSON.parse(JSON.stringify(doc())) as ArchDocument))
+    })
   }
+
+  it('Option pressed while the pointer stands still lays a step: the copies stand where the shapes were moved to, the bend points between them too, and the shapes are back', () => {
+    open(slidTiny(40))
+    const before = doc()
+    startPlaneMove(press(-200, 0), ['n_a', 'n_b'], { x: -200, y: 0, z: 0 })
+    fire('pointermove', -160, 0)
+    const by = doc().nodes.n_a.position.x - before.nodes.n_a.position.x
+    expect(by).toBeGreaterThan(0)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', altKey: true }))
+    const copies = useUI.getState().selection.nodeIds
+    expect(copies).toHaveLength(2)
+    expect(copies.map((id) => doc().nodes[id].position)).toEqual([before.nodes.n_a, before.nodes.n_b].map(({ position }) => ({ x: position.x + by, z: position.z })))
+    const between = Object.values(doc().edges).find((edge) => copies.includes(edge.source.nodeId) && copies.includes(edge.target.nodeId))
+    expect(between?.waypoints).toEqual(before.edges.e_ab.waypoints?.map((bend) => ({ x: bend.x + by, z: bend.z })))
+    expect(doc().nodes.n_a.position).toEqual(before.nodes.n_a.position)
+    expect(bends()).toEqual(before.edges.e_ab.waypoints)
+    cancelHandleDrag()
+  })
 })
 
 describe("an end's drag asks rule D where the end is held, and says so at its release", () => {

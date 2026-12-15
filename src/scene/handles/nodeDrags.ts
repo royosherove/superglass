@@ -11,7 +11,7 @@ import { useUI } from '../../store/uiStore'
 import { screenToVertical, worldToScreen } from '../bridge'
 import { shapesMoved } from '../shapesMoved'
 import { closestOnAxis, heightsFromDrag, liftTravel, snappedTravel } from './axisMath'
-import { releaseBesideMoved } from './bendRemoval'
+import { releaseBesideMoved, sameWaypoints } from './bendRemoval'
 import { beginHandleDrag } from './drag'
 import type { DragInput, DragOutcome } from './drag'
 import { FRAME, useHandleState } from './handleStore'
@@ -313,9 +313,12 @@ function optionOnGizmo(nodeIds: readonly ID[]) {
 
 /**
  * Puts every mover at its start plus `delta`: one step of a drag of shapes, whose routes move along where both
- * their shapes do. With `carry` off, zone contents go back to where they started.
+ * their shapes do. With `carry` off, zone contents go back to where they started. Bend points that stand where
+ * the step puts them are left as they are, so that a step that moves nothing leaves the document the one it was.
  */
 function applyPlanMove(movers: PlanMovers, delta: Vec2, carry: boolean): void {
+  // A move from the phase in hand on writes into the drawing of that phase, which is read there.
+  const standing = movers.fromPhaseOn ? null : useDoc.getState().doc.edges
   shapesMoved.step((d) => {
     const place = (starts: Map<ID, Vec2>, by: Vec2) => {
       for (const [id, start] of starts) {
@@ -333,7 +336,8 @@ function applyPlanMove(movers: PlanMovers, delta: Vec2, carry: boolean): void {
       // With a zone's contents left behind, only connectors between two of the shapes that do move take their bends.
       const together = carry || (movers.base.has(edge.source.nodeId) && movers.base.has(edge.target.nodeId))
       const by = together ? delta : { x: 0, z: 0 }
-      edge.waypoints = start.map((w) => ({ x: tidy(w.x + by.x), z: tidy(w.z + by.z) }))
+      const bends = start.map((w) => ({ x: tidy(w.x + by.x), z: tidy(w.z + by.z) }))
+      if (!sameWaypoints(standing?.[id]?.waypoints ?? edge.waypoints, bends)) edge.waypoints = bends
     }
   }, movers.fromPhaseOn)
 }

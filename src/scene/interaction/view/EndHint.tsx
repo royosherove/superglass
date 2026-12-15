@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
 import * as THREE from 'three'
 import { selectionColor } from '../../../model/colors'
-import { getRoutes } from '../../../geometry/routing'
+import { dragOfShapes } from '../../../geometry/routing'
 import { getDoc, useDoc } from '../../../store/docStore'
 import { useVisuals } from '../visuals'
 import { noRaycast, RENDER_ORDER, unitsPerPixel } from './screen'
@@ -26,7 +26,7 @@ export function EndHint() {
   useFrame(({ camera, size }) => {
     const g = group.current
     if (!g || !hot) return
-    const points = getRoutes(getDoc()).get(hot.edgeId)?.points
+    const points = dragOfShapes.drawn(getDoc()).get(hot.edgeId)?.points
     const at = points && points.length >= 2 ? points[hot.end === 'source' ? 0 : points.length - 1] : null
     g.visible = at !== null
     if (!at) return

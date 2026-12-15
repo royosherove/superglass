@@ -413,7 +413,8 @@ function publishHover(): void {
     const doc = withShapesOnStage(getDoc())
     for (const id of enteredNodes) if (!doc.nodes[id]) enteredNodes.delete(id)
     for (const id of enteredEdges) if (!doc.edges[id]) enteredEdges.delete(id)
-    // Asked for at the first connector whose line is read: none where no connector is under the pointer.
+    // Asked for at the first connector whose line is read: none where no connector is under the pointer. The
+    // lines as they are drawn: those are what the pointer is over.
     let routes: ReturnType<typeof getRoutes> | undefined
     next = frontmostHover({
       doc,
@@ -424,7 +425,7 @@ function publishHover(): void {
       // Connectors are not something the Connect tool can start from or land on. Nor is one hovered where a
       // press would go to the shape under the pointer instead (see `shapeCovers`).
       edgeIds: ui.tool === 'select' ? [...enteredEdges].filter((id) => edgeReacts(doc, doc.edges[id]) && !covered(id)) : [],
-      routeOf: (id) => (routes ??= getRoutes(doc)).get(id)?.samples,
+      routeOf: (id) => (routes ??= dragOfShapes.drawn(doc)).get(id)?.samples,
     })
   }
   if (ui.hoveredNodeId !== next.nodeId || ui.hoveredEdgeId !== next.edgeId) ui.setHovered(next)
@@ -434,9 +435,13 @@ function publishHover(): void {
 
 /* ------------------------------------------------------ connector ends */
 
-/** The end of a connector under a pointer position: its last few pixels on screen (ARCHITECTURE.md 4.14). */
-function endUnder(edgeId: ID, clientX: number, clientY: number): EdgeEndName | null {
-  const route = getRoutes(getDoc()).get(edgeId)
+/**
+ * The end of a connector under a pointer position: its last few pixels on screen (ARCHITECTURE.md 4.14). A
+ * press is answered by the router's own line; a pointer at rest (`asDrawn`) by the line as it is drawn.
+ */
+function endUnder(edgeId: ID, clientX: number, clientY: number, asDrawn = false): EdgeEndName | null {
+  const doc = getDoc()
+  const route = (asDrawn ? dragOfShapes.drawn(doc) : getRoutes(doc)).get(edgeId)
   if (!route || route.points.length < 2) return null
   const source = worldToScreen(route.points[0])
   const target = worldToScreen(route.points[route.points.length - 1])
@@ -509,7 +514,7 @@ function connectorUnder(edgeId: ID, clientX: number, clientY: number) {
   const label = worldToScreen(route.labelAt)
   const scale = pixelScale(route.labelAt)
   const fromLabel = label && !label.behind ? { across: (clientX - label.x) * scale, up: (clientY - label.y) * scale } : null
-  return { doc, ray, line, drawn, fromLabel }
+  return { doc, ray, route, line, drawn, fromLabel }
 }
 
 /**
@@ -546,7 +551,7 @@ function refreshHotEnd(): void {
   let hot: { edgeId: ID; end: EdgeEndName } | null = null
   const edgeId = ui.hoveredEdgeId
   if (edgeId && pointer.known && connectorMarksAllowed(ui) && endsAreLive(ui, edgeId) && !covered(edgeId)) {
-    const end = endUnder(edgeId, pointer.x, pointer.y)
+    const end = endUnder(edgeId, pointer.x, pointer.y, true)
     if (end) hot = { edgeId, end }
   }
   const shown = useVisuals.getState().hotEnd
@@ -566,8 +571,8 @@ function refreshPull(ui: UIState, onEnd: boolean): void {
   if (edgeId && !onEnd && pointer.known && connectorMarksAllowed(ui) && ui.tool === 'select' && !stageBusy(ui) && !covered(edgeId)) {
     const at = connectorUnder(edgeId, pointer.x, pointer.y)
     const edge = at?.doc.edges[edgeId]
-    if (at && edge && !onLabel(edge, at.fromLabel) && !endUnder(edgeId, pointer.x, pointer.y) && !orbitsNow(ui)) {
-      cursor = pullCursor(pullAt(at.doc, edgeId, at.ray), ui.viewMode === '2d')
+    if (at && edge && !onLabel(edge, at.fromLabel) && !endUnder(edgeId, pointer.x, pointer.y, true) && !orbitsNow(ui)) {
+      cursor = pullCursor(pullAt(at.doc, edgeId, at.ray, at.route), ui.viewMode === '2d')
     }
   }
   if (useVisuals.getState().pullCursor !== cursor) useVisuals.setState({ pullCursor: cursor })

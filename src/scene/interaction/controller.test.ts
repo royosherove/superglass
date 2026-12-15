@@ -3622,4 +3622,66 @@ describe('the hover when a drag of many shapes ends', () => {
     expect(built.routes).toBe(ids.length - 1)
   })
 
+  /** The release of `dragAll`, then the pointer leaves the shape for the line of the first connector: `along` of the way from its first point to its last. */
+  const ontoFirstLine = (along: number): { x: number; y: number } => {
+    fire('pointerup', 40, 40)
+    const { points } = dragOfShapes.drawn(doc()).get('c0')!
+    const [from, to] = [points[0], points[points.length - 1]]
+    const at = { x: from.x + (to.x - from.x) * along, y: from.z + (to.z - from.z) * along }
+    nodePointerLeave('g0')
+    edgePointerEnter('c0')
+    scene = onConnector('c0')
+    fire('pointermove', at.x, at.y, { buttons: 0 })
+    return at
+  }
+  /** What the pointer shows of the connector under it. */
+  const shown = () => ({ hovered: ui().hoveredEdgeId, end: useVisuals.getState().hotEnd, cursor: useVisuals.getState().pullCursor })
+  /** The parts as the stage has them worked out, the pointer judged again after each: what it showed after each. */
+  const throughTheParts = (at: { x: number; y: number }): Array<ReturnType<typeof shown>> => {
+    const seen = []
+    for (let left = 1; left > 0; ) {
+      left = dragOfShapes.part()
+      fire('pointermove', at.x, at.y, { buttons: 0 })
+      seen.push(shown())
+    }
+    return seen
+  }
+  const parts = Math.ceil((ids.length - 1) / ROUTES_IN_PARTS.each)
+
+  it('a pointer that comes onto the line of a connector before the last part builds no route: the connector is hovered and the pointer says what a pull would do, the same after every part', () => {
+    vi.mocked(pullAt).mockReturnValue({ kind: 'slide', axis: 'x', at: { x: 0, y: 0, z: 0 }, leg: 0, station: 0 })
+    dragAll()
+    const at = ontoFirstLine(0.5)
+    const first = shown()
+    expect(first).toEqual({ hovered: 'c0', end: null, cursor: 'ns-resize' })
+    expect(built.routes).toBe(0)
+    expect(throughTheParts(at)).toEqual(Array(parts).fill(first))
+    expect(built.routes).toBe(ids.length - 1)
+  })
+
+  it('on the last pixels of that line its end is lit where the line is drawn, with no route built, and stays lit after every part', () => {
+    dragAll()
+    const at = ontoFirstLine(0.03)
+    const first = shown()
+    expect(first).toEqual({ hovered: 'c0', end: { edgeId: 'c0', end: 'source' }, cursor: null })
+    expect(built.routes).toBe(0)
+    expect(throughTheParts(at)).toEqual(Array(parts).fill(first))
+  })
+
+  it('a press on that line between two parts has every route worked out at once, and the parts are over', () => {
+    dragAll()
+    const at = ontoFirstLine(0.5)
+    dragOfShapes.part()
+    expect(built.routes).toBe(ROUTES_IN_PARTS.each)
+    fire('pointerdown', at.x, at.y)
+    expect(built.routes).toBe(ids.length - 1)
+    expect(dragOfShapes.part()).toBe(0)
+    fire('pointerup', at.x, at.y)
+  })
+
+  it('what a pull would do is asked of the line as it is drawn', () => {
+    dragAll()
+    ontoFirstLine(0.5)
+    expect(vi.mocked(pullAt).mock.lastCall?.[3]).toBe(dragOfShapes.drawn(doc()).get('c0'))
+  })
 })

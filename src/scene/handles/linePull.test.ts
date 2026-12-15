@@ -196,6 +196,15 @@ describe('a pull on a right-angled connector slides the leg under the pointer', 
     expect(pullCursor(null, true)).toBeNull()
   })
 
+  it('answers for the line it is handed where one is handed, and for the router\'s own line where none is', () => {
+    const own = getRoutes(doc()).get('e_ab')!
+    const lower = (p: { x: number; y: number; z: number }) => ({ ...p, z: p.z + 50 })
+    const drawn = { ...own, points: own.points.map(lower), samples: own.samples.map(lower) }
+    const ray = { origin: { x: -80, y: 5000, z: 52 }, direction: { x: 0, y: -1, z: 0 } }
+    expect(pullAt(doc(), 'e_ab', ray, drawn)?.at.z).toBeCloseTo(50)
+    expect(pullAt(doc(), 'e_ab', ray)?.at.z).toBeCloseTo(0)
+  })
+
   it('does not slide a first or last leg under 42 units: the press is not taken', () => {
     useDoc.getState().apply((d) => {
       d.nodes.n_b.position.x = -10

@@ -469,11 +469,11 @@ export interface PullAt {
 /**
  * What a pull would do to a connector where a pointer ray meets its line (item 2 of the handling brief). The
  * leg under the pointer is found with the ray, on the route in space; the height of the line there is then the
- * sheet the drag runs on. Null when the connector has no route, or lies under a solid sheet there.
+ * sheet the drag runs on. Null when the connector has no route, or lies under a solid sheet there. The line is
+ * the router's own unless `route` is handed: a pointer at rest is over the line as it is drawn.
  */
-export function pullAt(doc: ArchDocument, edgeId: ID, ray: Ray3): PullAt | null {
+export function pullAt(doc: ArchDocument, edgeId: ID, ray: Ray3, route = getRoutes(doc).get(edgeId)): PullAt | null {
   const edge = doc.edges[edgeId]
-  const route = getRoutes(doc).get(edgeId)
   if (!edge || !route || route.points.length < 2) return null
   const squared = edge.routing === 'orthogonal'
   const line = !squared && route.samples.length >= 2 ? route.samples : route.points
