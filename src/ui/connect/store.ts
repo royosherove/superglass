@@ -31,8 +31,8 @@ export interface ConnectState {
 export interface ConnectDeps {
   /** May this page ask for a server without being asked to (a page of plain files may not). */
   mayAskServer: () => boolean
-  /** The quiet question, `/api/health`. */
-  serverIsThere: () => Promise<boolean>
+  /** The quiet question whether a Superglass server is there. `again`: asked anew, where the first look of a page reads what the page knows. */
+  serverIsThere: (again: boolean) => Promise<boolean>
   /** `GET /api/connect`; null where the server has no such route or did not answer. `fresh`: it reads its disk again. */
   readFacts: (fresh: boolean) => Promise<ConnectFacts | null>
   /** Tells `heard` each time the page's own line to its server is back (the tab's stream); answers how to stop being told. */
@@ -81,13 +81,14 @@ export function createConnect(deps: ConnectDeps) {
 
   /**
    * One look for a server; a second call while one is under way gets that one. `asked`: the person's own
-   * press, which asks where the page would not. `fresh`: the server reads its disk again.
+   * press, which asks where the page would not. `fresh`: the server reads its disk again. `again`: the server
+   * is asked anew whether it is there, as every look but the first of the bar asks.
    */
-  const look = (asked: boolean, fresh = false): Promise<void> => {
+  const look = (asked: boolean, fresh = false, again = true): Promise<void> => {
     looking ??= (async () => {
       if (!asked && !deps.mayAskServer()) return take(null)
       if (asked) store.setState({ checking: true })
-      const facts = (await deps.serverIsThere()) ? await deps.readFacts(fresh) : null
+      const facts = (await deps.serverIsThere(again)) ? await deps.readFacts(fresh) : null
       store.setState({ checking: false })
       take(facts)
     })().finally(() => {
@@ -106,7 +107,7 @@ export function createConnect(deps: ConnectDeps) {
    * window is seen again or the page's own line to its server is back.
    */
   const watch = (): (() => void) => {
-    void look(false)
+    void look(false, false, false)
     const seenAgain = (): void => {
       if (seen()) lookIfNoneAnswers()
     }
@@ -145,7 +146,7 @@ const onServerBack = (heard: () => void): (() => void) =>
   })
 
 /** The page's own: what the status and the dialog read, and what the live events' panel reads the address from. */
-export const connect = createConnect({ mayAskServer, serverIsThere: () => agentApi.serverIsThere(), readFacts, onServerBack })
+export const connect = createConnect({ mayAskServer, serverIsThere: (again) => agentApi.serverIsThere(again), readFacts, onServerBack })
 
 export const useConnect = connect.store
 

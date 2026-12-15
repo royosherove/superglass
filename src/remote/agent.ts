@@ -15,12 +15,12 @@ import { UNSEEN } from '../api/factoryText'
 import { OBEYED } from '../api/fields'
 import type { ViewState } from '../api/view'
 import type { WebStand } from '../api/webStands'
-import { isHealthName } from '../api/wire.mjs'
 import { bytesOfPayload } from '../files/base64'
 import { NAME } from '../name.mjs'
 import { MOST_FOLDER } from '../ui/agent/folderMemory'
 import { terminalLinesOf } from './agentSetup'
 import type { TerminalLines } from './agentSetup'
+import { askHealth, pageHealth } from './health'
 
 /** One thing a person may choose for an agent: a model, or an effort. The id is what a turn's request names. */
 export interface AgentOption {
@@ -314,13 +314,16 @@ export interface AgentClientOptions {
 }
 
 export interface AgentClient {
-  /** True when a Superglass server answers behind this page. Never throws, and stays out of the console. */
-  serverIsThere: () => Promise<boolean>
+  /**
+   * True when a Superglass server answers behind this page. Never throws, and stays out of the console.
+   * `again`: a later ask than those of the page's start; the page's own client then asks its server anew.
+   */
+  serverIsThere: (again?: boolean) => Promise<boolean>
   /**
    * The same question, answered with who ended it where no server answered (`ServerAnswer`). Never throws either.
    * A client that leaves it out cannot tell: every no of its `serverIsThere` reads as "not there".
    */
-  serverAnswers?: () => Promise<ServerAnswer>
+  serverAnswers?: (again?: boolean) => Promise<ServerAnswer>
   /** The harnesses the server can run. `refresh`: look again now instead of answering from memory. */
   harnesses: (refresh?: boolean) => Promise<AgentHarnessList>
   /** Starts a turn. Resolves with the server's name for it. */
@@ -417,11 +420,6 @@ const REQUEST_TIMEOUT_MS = 20_000
 const DIALOG_TIMEOUT_MS = 5 * 60_000 + 30_000
 /** How much longer a turn is waited for, for each picture it carries: megabytes take their time on a slow line. */
 const PICTURE_TIMEOUT_MS = 20_000
-/**
- * How long the question "is a server there?" is waited for. Who ended the wait decides the answer, not how long it
- * took: so the time only has to be longer than a computer takes to refuse a connection (two seconds on some).
- */
-const PROBE_TIMEOUT_MS = 4000
 const EVENT_SOURCE_CLOSED = 2
 
 const WORDS: Record<Exclude<AgentFailure, 'refused' | 'not-installed'>, string> = {
@@ -786,28 +784,14 @@ export function createAgentClient(options: AgentClientOptions = {}): AgentClient
     return answer
   }
 
-  async function serverAnswers(): Promise<ServerAnswer> {
-    const giveUp = new AbortController()
-    const timer = setTimeout(() => giveUp.abort(), PROBE_TIMEOUT_MS)
-    try {
-      const response = await doFetch('/api/health', { signal: giveUp.signal, cache: 'no-store' })
-      const body = response.ok ? await readJson(response) : undefined
-      if (isRecord(body) && isHealthName(body.name)) return 'there'
-      // What answered is not the server, unless its answer was cut off by the bound: then nobody knows.
-      return giveUp.signal.aborted ? 'no-answer' : 'not-there'
-    } catch {
-      // The page stopped waiting, or the question ended by itself: a server that is not running refuses.
-      return giveUp.signal.aborted ? 'no-answer' : 'not-there'
-    } finally {
-      clearTimeout(timer)
-    }
-  }
+  // A client that was handed a fetch asks by it each time; the page's own reads the one answer of the page.
+  const serverAnswers = async (again = false): Promise<ServerAnswer> => (await (options.fetch ? askHealth(doFetch) : pageHealth(again))).answer
 
   return {
     serverAnswers,
 
-    async serverIsThere() {
-      return (await serverAnswers()) === 'there'
+    async serverIsThere(again = false) {
+      return (await serverAnswers(again)) === 'there'
     },
 
     async harnesses(refresh = false) {

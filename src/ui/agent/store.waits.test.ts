@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAgentClient } from '../../remote/agent'
+import { forgetServer, pageHealth } from '../../remote/health'
 import { createAgent, harnessInUse, LOOK_AGAIN_MS, LOOK_LOST_MS } from './store'
 import type { Agent, AgentDeps, AgentService } from './store'
 import { HARNESSES, memory, UI } from './testing/fakeAgent'
@@ -113,6 +114,8 @@ beforeEach(() => {
 afterEach(() => {
   for (const agent of agents.splice(0)) agent.dispose()
   vi.useRealTimers()
+  vi.unstubAllGlobals()
+  forgetServer()
 })
 
 describe('a server that is expected and gives no answer', () => {
@@ -144,6 +147,23 @@ describe('a server that is expected and gives no answer', () => {
     await land()
     expect(state().service).toBe('ready')
     expect(went).toEqual(['checking', 'unanswered', 'ready'])
+  })
+
+  it('the chat of a page whose server answered as the page started waits as well: its first look asks anew, twice, four seconds each', async () => {
+    // The page's own client: it asks by the browser's fetch, and reads what the page knows of its server.
+    const { agent, net, went, state, asked } = chat({ api: createAgentClient() })
+    vi.stubGlobal('fetch', net.fetch)
+    net.health = THERE
+    expect([(await pageHealth()).answer, asked()]).toEqual(['there', 1])
+    // Since then every connection of the browser is taken: no request of the page gets through.
+    net.health = 'silent'
+    const looked = agent.check()
+    await pass(8000)
+    expect([state().service, asked(), net.givenUp]).toEqual(['unanswered', 3, 2])
+    await looked
+    expect(went).toEqual(['checking', 'unanswered'])
+    // Only the question whether the server is there was sent: the list of agents is asked of a server that answers.
+    expect(net.asked.filter((path) => path !== '/api/health')).toEqual([])
   })
 
   it('a server that is not running is still said to be not running, at once: a refused connection, also one that takes two seconds to be refused', async () => {

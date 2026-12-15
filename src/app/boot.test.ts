@@ -111,11 +111,36 @@ describe('a browser that has never run the app (2.11)', () => {
     // The example stands there while the workspace diagram is fetched.
     expect(page.where()).toMatchObject({ name: 'Agent platform 2027', mode: '2d' })
     await vi.waitFor(() => expect(page.where().name).toBe('A workspace diagram'), { timeout: 20_000, interval: 20 })
-    // The page asks its server who it is before anything else (more than one part of the app asks; each is the quiet question), then for the diagram.
-    expect(asked[0]).toBe('GET /api/health')
-    expect(asked.find((request) => request !== 'GET /api/health')).toBe('GET /api/diagrams/checker')
+    expect(asked.slice(0, 2)).toEqual(['GET /api/health', 'GET /api/diagrams/checker'])
     expect(page.where()).toMatchObject({ mode: '2d', app: 'factory', view: 'build' })
     expect(page.modes).toEqual(['2d'])
+  })
+
+  it('a page asks its server who it is once as it starts, however many parts of the app want to know, and once more at the first look of the chat', async () => {
+    const asked = fakeServer('A workspace diagram')
+    const health = (): string[] => asked.filter((request) => request === 'GET /api/health')
+    // The link to the workspace asks as the page starts.
+    const page = await load('/?doc=checker')
+    // And so do a tab that comes back, the status of the bar, the news, and the folder of the workspace as its module loads.
+    const [{ readWorkspaceDiagrams }, { connect }, { updateNews }, { agent }] = await Promise.all([
+      import('../remote/sync'),
+      import('../ui/connect/store'),
+      import('../ui/update/own'),
+      import('../ui/agent/agent'),
+      import('../ui/linked/checkDue'),
+    ])
+    const unwatch = [connect.watch(), updateNews.watch(), stop]
+    stop = () => unwatch.forEach((end) => end?.())
+    const tab = await readWorkspaceDiagrams(['checker'])[0]
+    // Each part went on to what it asks a server that is there.
+    await vi.waitFor(() => expect(asked).toEqual(expect.arrayContaining(['GET /api/connect', 'GET /api/update'])), { timeout: 20_000, interval: 20 })
+    await vi.waitFor(() => expect(page.where().name).toBe('A workspace diagram'), { timeout: 20_000, interval: 20 })
+    expect(tab).toMatchObject({ name: 'A workspace diagram' })
+    expect(health()).toHaveLength(1)
+    // The chat asks for itself at every look, its first too, and goes on to the list of agents.
+    await agent.check()
+    expect(asked).toContain('GET /api/agent/harnesses')
+    expect(health()).toHaveLength(2)
   })
 })
 

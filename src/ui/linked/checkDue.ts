@@ -12,7 +12,7 @@ import { learnFolder, yesSince } from './standingYes'
 export const DAY_MS = 24 * 60 * 60 * 1000
 
 // A row of a menu says whether the yes stands before anything could wait for the server. So the workspace's
-// folder is asked for once as the page starts, where the app's own server serves it.
+// folder is read as the page starts, from the one answer that the page's server gives to every part that asks then.
 if (mayAskServer()) void learnFolder()
 
 /**

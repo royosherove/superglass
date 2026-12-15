@@ -1,7 +1,7 @@
 import { freeze } from 'immer'
 import { didSomething, HELD_PRESENTING } from '../api/view'
 import type { ViewAnswer } from '../api/view'
-import { headersSaying, isHealthName, pageIsMarked } from '../api/wire.mjs'
+import { headersSaying, pageIsMarked } from '../api/wire.mjs'
 import { untoast } from '../commands/context'
 import { onSlideInHandChanged } from '../commands/slides'
 import { workspaceNews } from '../extend/workspace'
@@ -28,6 +28,7 @@ import { listed } from '../ui/wrap/words'
 import { GLIDE_MAX_SHAPES, GLIDE_MS, glideFrame, movedShapes, openAlong, settled } from './glide'
 import { FREE_HAND, shapeInHand, stageInHand, waitsForHand, whenHandFree } from './hand'
 import type { HandAnswer } from './hand'
+import { forgetServer, pageHealth } from './health'
 import { liveFromServer } from './live'
 import { decisionsLeft, decisionsRenumbered, rebaseUnsaved } from './rebase'
 import type { Renumbered } from './rebase'
@@ -53,7 +54,7 @@ import { onViewRest, viewMayMove, viewSettled } from './viewReach'
  * The same link carries the VIEW both ways (§4.16): actions an agent sends (select, show only, frame…) are
  * applied here as they arrive, and what the person is looking at is reported to the server when it changes.
  *
- * When there is no such server, nothing here does anything: one request to /api/health goes unanswered and
+ * When there is no such server, nothing here does anything: the question whether one is there goes unanswered and
  * the app carries on exactly as it does on plain static hosting.
  */
 
@@ -65,7 +66,6 @@ const RETRY_DELAY_MS = 3000
 const ANSWER_MS = 8000
 /** At most one "Updated by…" toast in this long: an agent at work sends many changes. */
 const TOAST_GAP_MS = 4000
-const PROBE_TIMEOUT_MS = 2500
 /** How long the workspace has to hand out a diagram that is asked for beside the one the tab is linked to. */
 const READ_TIMEOUT_MS = 8000
 /** How long the view must hold still before it is reported: a rubber-band selection changes with every move. */
@@ -1305,20 +1305,9 @@ export function agentTurnEnded(): void {
   session?.endRun()
 }
 
-/** True when a Superglass server answers at this page's own address. Never throws, never logs. */
-async function serverIsThere(): Promise<boolean> {
-  const giveUp = new AbortController()
-  const timer = setTimeout(() => giveUp.abort(), PROBE_TIMEOUT_MS)
-  try {
-    const response = await fetch('/api/health', { signal: giveUp.signal, cache: 'no-store' })
-    if (!response.ok) return false
-    const body: unknown = await response.json()
-    return typeof body === 'object' && body !== null && isHealthName((body as { name?: unknown }).name)
-  } catch {
-    return false
-  } finally {
-    clearTimeout(timer)
-  }
+/** True when a Superglass server answers at this page's own address. `again`: a later ask, which asks anew. Never throws, never logs. */
+async function serverIsThere(again = false): Promise<boolean> {
+  return (await pageHealth(again)).answer === 'there'
 }
 
 /** Says where the tab stands after an open that did not link it: at the diagram it is linked to, or at none. */
@@ -1430,7 +1419,7 @@ async function open(id: string, asked: Asked, keep = false, leaving?: () => void
  */
 export async function openWorkspaceDiagram(id: string, leaving?: () => void, saved?: Asked): Promise<boolean | null> {
   const asked = saved ?? askedNow()
-  if (typeof window === 'undefined' || typeof fetch !== 'function' || !(await serverIsThere())) return failed(asked)
+  if (typeof window === 'undefined' || typeof fetch !== 'function' || !(await serverIsThere(true))) return failed(asked)
   useRemote.setState({ connected: true })
   const linked = await open(id, asked, true, leaving, saved?.drawing)
   if (!linked) return linked
@@ -1486,11 +1475,11 @@ async function readDiagram(id: string): Promise<WorkspaceAnswer> {
  * Asks the workspace for each of its diagrams `ids` as it has them now, without linking the tab to any: for the
  * diagrams that are open beside the one on the stage as a page begins. The server is looked for once for them
  * all, and not at all where none can be behind the page. Every answer comes within a bound of time, and none
- * throws.
+ * throws. `again`: asked later than the start of the page, so the server is looked for anew.
  */
-export function readWorkspaceDiagrams(ids: readonly string[]): Promise<WorkspaceAnswer>[] {
+export function readWorkspaceDiagrams(ids: readonly string[], again = false): Promise<WorkspaceAnswer>[] {
   const linkedTo = new URLSearchParams(window.location.search).get('doc')
-  const there = ids.length > 0 && mayHaveServer(linkedTo) ? serverIsThere() : Promise.resolve(false)
+  const there = ids.length > 0 && mayHaveServer(linkedTo) ? serverIsThere(again) : Promise.resolve(false)
   return ids.map(async (id) => ((await there) ? readDiagram(id) : null))
 }
 
@@ -1502,9 +1491,10 @@ export function tellOfMade(hear: (news: string) => void): void {
   heardMade = hear
 }
 
-/** Ends the link to the workspace diagram, if there is one (for tests). */
+/** Ends the link to the workspace diagram, if there is one, and forgets what the page knows of its server (for tests). */
 export function disconnectFromWorkspace(): void {
   session?.stop()
   session = null
+  forgetServer()
   useRemote.setState({ connected: false, documentId: null, state: 'idle', refused: null, revision: null, syncedAt: null })
 }

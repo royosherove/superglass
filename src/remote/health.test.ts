@@ -1,0 +1,120 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { askHealth, forgetServer, pageFolder, pageHealth } from './health'
+
+const answered = (status: number, body: unknown): Response => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+describe('the question a page asks the server behind it', () => {
+  it('is one request, never read from a cache, and says who answered and the folder of the workspace', async () => {
+    const sent = vi.fn(async (_url: string, _init: RequestInit) => answered(200, { ok: true, name: 'arch3d', workspace: '/home/me/diagrams' }))
+    expect(await askHealth(sent as unknown as typeof fetch)).toEqual({ answer: 'there', folder: '/home/me/diagrams' })
+    expect(sent.mock.calls.map(([url, init]) => [url, init.cache])).toEqual([['/api/health', 'no-store']])
+  })
+
+  it.each<[string, () => Promise<Response>, unknown]>([
+    ['a Superglass server that names no folder', async () => answered(200, { name: 'arch3d' }), { answer: 'there', folder: null }],
+    ['another program that names a folder', async () => answered(200, { workspace: '/home/me/diagrams' }), { answer: 'not-there', folder: '/home/me/diagrams' }],
+    ['a folder that is no text', async () => answered(200, { name: 'arch3d', workspace: { dir: '/home/me' } }), { answer: 'there', folder: null }],
+    ['a route that is not known', async () => answered(404, 'Not found'), { answer: 'not-there', folder: null }],
+    ['an answer that is no JSON', async () => ({ ok: true, status: 200, json: () => Promise.reject(new SyntaxError('Unexpected token <')) }) as unknown as Response, { answer: 'not-there', folder: null }],
+    ['a connection that is refused', () => Promise.reject(new TypeError('Failed to fetch')), { answer: 'not-there', folder: null }],
+  ])('%s', async (_what, answer, said) => {
+    expect(await askHealth(answer as unknown as typeof fetch)).toEqual(said)
+  })
+
+  it('says no answer where the page stopped waiting, after four seconds', async () => {
+    vi.useFakeTimers()
+    let givenUp = 0
+    const silent = ((_url: string, init: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init.signal!.addEventListener('abort', () => {
+          givenUp++
+          reject(new DOMException('Aborted', 'AbortError'))
+        })
+      })) as unknown as typeof fetch
+    let said: unknown = null
+    const waiting = askHealth(silent).then((heard) => (said = heard))
+    await vi.advanceTimersByTimeAsync(3999)
+    expect([said, givenUp]).toEqual([null, 0])
+    await vi.advanceTimersByTimeAsync(1)
+    await waiting
+    expect([said, givenUp]).toEqual([{ answer: 'no-answer', folder: null }, 1])
+  })
+})
+
+describe('the one answer of a page', () => {
+  const YES = { ok: true, name: 'arch3d' }
+  /** What the server says to each question in turn; the last is said to every question after it. */
+  let says: unknown[]
+  let sent: number
+
+  beforeEach(() => {
+    forgetServer()
+    sent = 0
+    vi.stubGlobal('fetch', async () => {
+      sent++
+      const said = says.length > 1 ? says.shift() : says[0]
+      return said === null ? answered(404, 'Not found') : answered(200, said)
+    })
+  })
+
+  it('is awaited by every part that asks while the question is on its way, and a yes is read by every part that asks after it', async () => {
+    says = [YES]
+    const heard = await Promise.all([pageHealth(), pageHealth(), pageHealth(true), pageFolder()])
+    expect(heard).toEqual([{ answer: 'there', folder: null }, { answer: 'there', folder: null }, { answer: 'there', folder: null }, null])
+    expect((await pageHealth()).answer).toBe('there')
+    expect(sent).toBe(1)
+  })
+
+  it('is asked for anew by a later ask, also after a yes, and the newest answer is the one of the page', async () => {
+    says = [YES, null, YES]
+    await pageHealth()
+    expect([(await pageHealth(true)).answer, sent]).toEqual(['not-there', 2])
+    // The yes went with the no that came after it: the next part that wants to know asks.
+    expect([(await pageHealth()).answer, sent]).toEqual(['there', 3])
+    expect([(await pageHealth()).answer, sent]).toEqual(['there', 3])
+  })
+
+  it('is kept for nobody where no server answered: the next part that wants to know asks again', async () => {
+    says = [null, null, YES]
+    expect([(await pageHealth()).answer, (await pageHealth()).answer, (await pageHealth()).answer, sent]).toEqual(['not-there', 'not-there', 'there', 3])
+  })
+
+  it('gives the folder to its first ask of a page without a second question, asks anew while none is named, and never again once one is', async () => {
+    says = [YES, YES, { ...YES, workspace: '/home/me/diagrams' }]
+    await pageHealth()
+    expect([await pageFolder(), sent]).toEqual([null, 1])
+    expect([await pageFolder(), sent]).toEqual([null, 2])
+    expect([await pageFolder(), await pageFolder(), sent]).toEqual(['/home/me/diagrams', '/home/me/diagrams', 3])
+  })
+
+  it('is forgotten with the page: the next ask is the first of a page, and an answer to the page before is kept by nobody', async () => {
+    says = [{ ...YES, workspace: '/home/me/diagrams' }, YES]
+    const before = pageHealth()
+    forgetServer()
+    expect((await before).folder).toBe('/home/me/diagrams')
+    expect([(await pageHealth()).answer, await pageFolder(), sent]).toEqual(['there', null, 2])
+  })
+})
+
+describe('the sources of the app', () => {
+  /** Every source file under a folder that is no row of a test and no stand-in for rows. */
+  function sources(folder: string): string[] {
+    return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+      const path = join(folder, entry.name)
+      if (entry.isDirectory()) return sources(path)
+      return /\.(ts|tsx|mjs)$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) && path !== join('src', 'remote', 'testkit.ts') ? [path] : []
+    })
+  }
+
+  it('send the question from one file', () => {
+    const quoted = /['"`]\/api\/health['"`]/
+    expect(sources('src').filter((path) => quoted.test(readFileSync(path, 'utf8')))).toEqual([join('src', 'remote', 'health.ts')])
+  })
+})

@@ -4,6 +4,7 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { connectFacts } from '../../api/testing/connectFacts'
 import { TECH } from '../../name.mjs'
+import { forgetServer } from '../../remote/health'
 import { useRemote } from '../../remote/status'
 import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
@@ -37,6 +38,7 @@ async function draw(): Promise<void> {
 }
 
 beforeEach(() => {
+  forgetServer()
   page = placeInPage()
   useConnect.setState({ facts: null, known: false, checking: false, part: 'agent' })
 })

@@ -23,8 +23,8 @@ export interface UpdateNewsState {
 export interface UpdateNewsDeps {
   /** May this page ask for a server without being asked to (a page of plain files may not). */
   mayAskServer: () => boolean
-  /** The quiet question, `/api/health`. */
-  serverIsThere: () => Promise<boolean>
+  /** The quiet question whether a Superglass server is there. `again`: asked anew, where the first question of a page reads what the page knows. */
+  serverIsThere: (again: boolean) => Promise<boolean>
   /** `GET /api/update` as it came; null where nothing came that can be read. */
   readAnswer: () => Promise<unknown>
   /** Tells `heard` each time the page's own line to its server comes up or goes down; answers how to stop being told. */
@@ -69,10 +69,10 @@ export function createUpdateNews(deps: UpdateNewsDeps) {
     if (news !== null && updateCardDue({ latest: news.latest, skipped: closed ?? deps.skipped(), ...load })) store.setState({ card: news })
   }
 
-  /** One question; a second call while one is under way gets that one. */
-  const ask = (): Promise<void> => {
+  /** One question; a second call while one is under way gets that one. `again`: the server is asked anew whether it is there, as every question but the first asks. */
+  const ask = (again = true): Promise<void> => {
     asking ??= (async () => {
-      found = deps.mayAskServer() && (await deps.serverIsThere())
+      found = deps.mayAskServer() && (await deps.serverIsThere(again))
       take(found ? await deps.readAnswer() : null)
     })().finally(() => {
       asking = null
@@ -85,7 +85,7 @@ export function createUpdateNews(deps: UpdateNewsDeps) {
    * line's first hello of a page load is no return: it asks only where the question of the load found no server.
    */
   const watch = (): (() => void) => {
-    void ask()
+    void ask(false)
     const unheard = deps.onLine((up) => {
       if (!up) {
         wasDown = true

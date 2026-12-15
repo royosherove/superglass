@@ -98,7 +98,7 @@ function countWithout(): void {
 
 /** Asks the workspace for the diagram `id` and lays its tab at the end of the strip, behind. An answer that is no diagram lays nothing and says nothing. */
 async function lay(id: string): Promise<void> {
-  const answer = await readWorkspaceDiagrams([id])[0]
+  const answer = await readWorkspaceDiagrams([id], true)[0]
   asking.delete(id)
   if (answer === null || answer === 'gone' || !laysTabs()) return
   const { strip, kept } = useDocTabs.getState()

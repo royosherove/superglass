@@ -32,6 +32,6 @@ const load = (): LoadFacts => ({
   practice: inPractice(),
 })
 
-export const updateNews = createUpdateNews({ mayAskServer, serverIsThere: () => agentApi.serverIsThere(), readAnswer, onLine, load, skipped: skippedVersion, skip: skipVersion, later })
+export const updateNews = createUpdateNews({ mayAskServer, serverIsThere: (again) => agentApi.serverIsThere(again), readAnswer, onLine, load, skipped: skippedVersion, skip: skipVersion, later })
 
 export const useUpdateNews = updateNews.store

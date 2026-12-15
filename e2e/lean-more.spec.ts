@@ -112,8 +112,8 @@ const FACTS = {
 interface Server {
   /** Whether a server is there: what its two answers to the plug say. */
   is: boolean
-  /** How long the answer to whether a server is there takes, in milliseconds: under the page's own bound for it (2.5 s). */
-  delay: number
+  /** What the status's first answer waits for: the server says what it knows of itself once this is settled. Null: it says so at once. */
+  held: Promise<void> | null
   /** What the page asked for under /api: every request it made there, and those among them that a route of this file answered. */
   asked: string[]
   answered: string[]
@@ -127,7 +127,7 @@ interface Server {
  * is. And the server's mark in the page, so that the page asks at all on a build of plain files too.
  */
 async function standIn(page: Page, is: boolean): Promise<Server> {
-  const server: Server = { is, delay: 0, asked: [], answered: [], wrote: [] }
+  const server: Server = { is, held: null, asked: [], answered: [], wrote: [] }
   await page.addInitScript(() => {
     const lay = (): boolean => {
       if (!document.head) return false
@@ -148,10 +148,12 @@ async function standIn(page: Page, is: boolean): Promise<Server> {
       server.answered.push(request.url())
       if (request.method() !== 'GET') server.wrote.push(`${request.method()} ${pathname}`)
       if (pathname === '/api/health') {
-        if (server.delay > 0) await new Promise((done) => setTimeout(done, server.delay))
         return route.fulfill(server.is ? { json: { ok: true, name: 'arch3d', api: 1 } } : { status: 204, body: '' })
       }
-      if (pathname === '/api/connect') return route.fulfill(server.is ? { json: FACTS } : { status: 204, body: '' })
+      if (pathname === '/api/connect') {
+        await server.held
+        return route.fulfill(server.is ? { json: FACTS } : { status: 204, body: '' })
+      }
       return route.fulfill({ status: 204, body: '' })
     },
   )
@@ -227,8 +229,9 @@ async function watchTheHead(page: Page): Promise<void> {
 
 test('the chat’s head says in words on a button whether an agent of one’s own can connect, and one press on it opens the prompt and the steps, two presses from the top line; until the first answer is in nothing is drawn in the button’s place, and nothing beside it moves when the answer comes; with no server it says so and opens the one command to copy; the picture on “Agent” still follows a server that comes and goes after the chat was left; and the classic UI’s chat has no such button', async ({ page }) => {
   const server = await standIn(page, true)
-  // The server's first answer takes its time, so that the head stands before it comes.
-  server.delay = 1500
+  // The status's first answer waits until the head has stood for a frame, so that the head is seen before it comes.
+  let headStood = (): void => {}
+  server.held = new Promise((stood) => (headStood = stood))
   await watchTheHead(page)
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -240,9 +243,11 @@ test('the chat’s head says in words on a button whether an agent of one’s ow
   await expect(page.locator(`${SHEET} ${HEAD}`)).toBeVisible()
   await expect(page.locator(SHEET_NAME)).toHaveText(SHEET_NAMES.agent)
   await expect(page.locator(`#side-panel-agent ${HEAD}`)).toHaveCount(0)
+  await page.waitForFunction(() => (window as unknown as { __head: HeadSeen }).__head.unknown > 0)
+  headStood()
   await expect.poll(async () => [await wordsOnHead(page), await head(page).getAttribute('aria-label')]).toEqual([await inItsForm(page, 'can'), `${REACH_WORDS.can.label}. ${DIALOG_TITLE}`])
   test.info().annotations.push({ type: 'the form the head’s button is laid in at 1280 px', description: String(await page.locator(HEAD).getAttribute('data-form')) })
-  server.delay = 0
+  server.held = null
   await page.waitForFunction(() => !!window.__app?.bridge?.root)
   await viewAtRest(page)
   expect(await headSays(page)).toMatchObject({ drawn: true, picture: expect.stringMatching(/lucide-plug(\s|$)/) })

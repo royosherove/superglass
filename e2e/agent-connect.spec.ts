@@ -172,3 +172,35 @@ test('a server that stops and is started again: the status follows by itself, wi
   await expect.poll(state, { timeout: 15_000 }).toBe('can')
   expect(errors).toEqual([])
 })
+
+for (const shell of ['classic', 'simple'] as const) {
+  test(`a page asks its server who it is once as it starts; a press that looks again asks once more (the ${shell} interface)`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const asked = await standIn(page, { is: true })
+    // What each part goes on to once it knows of the server: the news to its own question, the dialog to a fresh reading.
+    const went = { news: 0, fresh: 0 }
+    page.on('request', (request) => {
+      const { pathname, search } = new URL(request.url())
+      if (pathname === '/api/update') went.news++
+      if (pathname === '/api/connect' && search === '?fresh=1') went.fresh++
+    })
+    const errors = await openApp(page, `sample=ticket-to-pull-request&theme=dark${shell === 'simple' ? '&shell=lean' : ''}`)
+    // The status and the news have their answer: every part that asks as the page starts has asked.
+    await expect.poll(() => [asked.connect > 0, went.news > 0]).toEqual([true, true])
+    expect(asked.health).toBe(1)
+
+    // The dialog of the status looks again. The simple interface has no press on its plug: there the list of commands opens it.
+    if (shell === 'classic') {
+      const box = (await page.locator(STATUS).boundingBox())!
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    } else {
+      await page.keyboard.press('ControlOrMeta+k')
+      await page.keyboard.type('Connect your own agent')
+      await page.keyboard.press('Enter')
+    }
+    await expect(page.locator('.k-dialog')).toContainText('Agents can connect.')
+    await expect.poll(() => went.fresh).toBe(1)
+    expect(asked.health).toBe(2)
+    expect(errors).toEqual([])
+  })
+}

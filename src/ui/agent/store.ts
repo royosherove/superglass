@@ -972,8 +972,13 @@ export function createAgent(deps: AgentDeps): Agent {
     await start
   }
 
-  /** Whether a server is there, by who ended the question. A client that cannot tell says "not there" for every no. */
-  const serverAnswers = async (): Promise<ServerAnswer> => (api.serverAnswers ? api.serverAnswers() : (await api.serverIsThere()) ? 'there' : 'not-there')
+  /**
+   * Whether a server is there, by who ended the question. Every look asks anew, the first one too: the question is
+   * given up after four seconds, so a chat whose browser has no connection free comes to say that it waits. The
+   * answer that the page kept from its start would send the look on to the list of agents, which is waited for far longer.
+   * A client that cannot tell says "not there" for every no.
+   */
+  const serverAnswers = async (): Promise<ServerAnswer> => (api.serverAnswers ? api.serverAnswers(true) : (await api.serverIsThere(true)) ? 'there' : 'not-there')
 
   /** Whether the person can see the page now. */
   const pageSeen = (): boolean => (deps.pageSeen ? deps.pageSeen() : typeof document === 'undefined' || document.visibilityState !== 'hidden')

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument } from '../model/defaults'
 import { serializeDocument } from '../model/validate'
 import { TECH } from '../name.mjs'
+import { forgetServer } from './health'
 import { readWorkspaceDiagrams } from './sync'
 
 /**
@@ -37,6 +38,7 @@ function markPage(): void {
 }
 
 beforeEach(() => {
+  forgetServer()
   asked = []
   window.history.replaceState(null, '', '/')
 })
