@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { MouseEvent, RefObject } from 'react'
 import { keyWord } from '../../commands/registry'
+import { sameBut } from '../../geometry/routing'
+import type { ArchDocument } from '../../model/types'
 import { flowLines, THE_LOOPS } from '../../sim/flowLines'
 import type { FlowLine } from '../../sim/flowLines'
 import { colourShown, showAll, someShownAlone, useShownAlone } from '../../sim/shownAlone'
@@ -31,9 +33,12 @@ import './flowMarks.css'
  * higher than its bound (flowMarks.css); past it the lines scroll inside the block.
  */
 export function FlowMarks({ flowing }: { flowing: boolean }) {
-  const nodes = useDoc((s) => s.doc.nodes)
+  // Of a shape the list says its mark and its name: shapes that only moved are the shapes it has.
+  const [shapes] = useState(shapesButPlaces)
+  const nodes = useDoc(shapes)
   const whole = useListWhole()
-  const { lines, more } = flowLines(nodes, useFlowGraph(), flowing, useLoopsTravel(), whole)
+  // At rest the list says the marked shapes alone: it reads neither the graph of the flow nor the loops.
+  const { lines, more } = flowLines(nodes, useFlowGraph(flowing), flowing, useLoopsTravel(flowing), whole)
   const alone = useShownAlone()
   const block = useRef<HTMLDivElement>(null)
   // Open only where a fold would hide lines: a list that names them all anyway keeps the box of the folded one.
@@ -86,6 +91,19 @@ export function FlowMarks({ flowing }: { flowing: boolean }) {
       )}
     </div>
   )
+}
+
+/** True where the same shapes stand in both, each the same but for its place. */
+function sameButPlaces(before: ArchDocument['nodes'], now: ArchDocument['nodes']): boolean {
+  if (before === now) return true
+  const ids = Object.keys(now)
+  return ids.length === Object.keys(before).length && ids.every((id) => before[id] !== undefined && sameBut(before[id], now[id], 'position'))
+}
+
+/** Reads the shapes of the document: the object it read last for as long as no shape differs in more than its place. */
+function shapesButPlaces(): (state: { doc: ArchDocument }) => ArchDocument['nodes'] {
+  let read: ArchDocument['nodes'] | null = null
+  return ({ doc }) => (read && sameButPlaces(read, doc.nodes) ? read : (read = doc.nodes))
 }
 
 /** A dot of the line's colour and where data in that colour is from; on the line of the loops a ring and its word. */

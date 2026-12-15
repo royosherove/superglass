@@ -3,14 +3,18 @@ import type { ArchDocument, NodeItem } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { shapeOnStage } from '../store/shapeOnStage'
 import { invalidate } from './bridge'
+import { endInParts } from './routesInParts'
 
 /** True from the first step of a drag of shapes until its end. */
 let held = false
 
 // A shape that a drag only moved is put in its place by a frame and by no render, also where the drag is called
-// off or undone: every change of the document asks the stage for a frame.
+// off or undone: every change of the document asks the stage for a frame. And the routes of a drag that are
+// still worked out in parts are those of the document it ended with: another document is routed whole.
 useDoc.subscribe((now, before) => {
-  if (now.doc !== before.doc) invalidate()
+  if (now.doc === before.doc) return
+  invalidate()
+  dragOfShapes.forget()
 })
 
 /**
@@ -39,7 +43,7 @@ export const shapesMoved = {
   /** The drag is over, however it ended. Said before anything of its end asks for a route. */
   end(): void {
     held = false
-    dragOfShapes.end()
+    endInParts()
   },
   /**
    * True while the drag is held, where `now` is the shape `before` at another place and nothing else of it

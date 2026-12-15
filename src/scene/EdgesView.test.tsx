@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import type { Object3D, WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRun } from '../factory'
-import { getRoutes, MOVED_ROUTE_NEARNESS } from '../geometry/routing'
+import { dragOfShapes, getRoutes, MOVED_ROUTE_NEARNESS, ROUTES_IN_PARTS } from '../geometry/routing'
 import { makeDoc } from '../geometry/testing/drawing'
 import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import { newSubDiagram } from '../model/diagrams'
@@ -17,6 +17,7 @@ import { leavingId } from './edges/leavesInside'
 import { DIMMED_OPACITY, GHOST_IN_3D, MIN_LINE_PX } from './edges/look'
 import { CUT_MS } from './layerDive'
 import { worldPerPixel } from './edges/screen'
+import { bridge } from './bridge'
 import { EdgesView } from './EdgesView'
 import { useRim } from './inside/rimState'
 import { shapesMoved } from './shapesMoved'
@@ -499,7 +500,7 @@ describe('a connector to a layer that is not shown', () => {
 describe('connectors that a held drag moves with their two shapes', () => {
   const ids = Array.from({ length: 40 }, (_, i) => `g${i}`)
   /** Forty shapes in a grid, each joined to the next by a connector of two bend points. */
-  const grid = (): ArchDocument =>
+  const grid = (ids = Array.from({ length: 40 }, (_, i) => `g${i}`)): ArchDocument =>
     makeDoc(
       ids.map((id, i) => ({ id, x: (i % 10) * 400, z: Math.floor(i / 10) * 300 })),
       ids.slice(1).map((id, i) => {
@@ -573,6 +574,41 @@ describe('connectors that a held drag moves with their two shapes', () => {
     end()
     expect(rendered.size).toBe(39)
     expect(group('c3').position.x).toBe(0)
+  })
+
+  it('after a drag of many shapes the end renders no connector; each part renders its own connectors alone and makes their lines anew; after the last each line stands where the router has its route', () => {
+    const many = Array.from({ length: ROUTES_IN_PARTS.over + 22 }, (_, i) => `g${i}`)
+    const connectors = many.slice(1).map((_, i) => `c${i}`)
+    act(() => useDoc.getState().setDocument(grid(many)))
+    frame()
+    const frames: Array<() => void> = []
+    vi.stubGlobal('requestAnimationFrame', (then: () => void) => frames.push(then))
+    bridge.store = store
+    expect(drag(many)).toEqual({ rendered: [], linesKept: true, away: [] })
+    const held = lines()
+    end()
+    expect(rendered.size).toBe(0)
+    expect(lines()).toEqual(held)
+    expect(group('c3').position.x).toBe(-47.5)
+
+    const { each } = ROUTES_IN_PARTS
+    for (let from = 0; from < connectors.length; from += each) {
+      rendered.clear()
+      act(() => frames.shift()!())
+      frame()
+      const part = connectors.slice(from, from + each)
+      expect([...rendered.keys()]).toEqual(part)
+      // A connector of the part stands where its new line was made; one of a later part where the last step left it.
+      for (const id of part) expect(group(id).position.x).toBe(0)
+      const later = connectors[from + each]
+      if (later) expect(group(later).position.x).toBe(-47.5)
+    }
+    expect(frames).toHaveLength(0)
+    const { doc } = useDoc.getState()
+    expect(dragOfShapes.moved(doc).size).toBe(0)
+    expect(dragOfShapes.drawn(doc)).toBe(getRoutes(doc))
+    vi.unstubAllGlobals()
+    bridge.store = null
   })
 
   it('renders only the connectors with one end at rest in a drag of a half of the shapes', () => {

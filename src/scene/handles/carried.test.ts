@@ -3,7 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { RoutedEdge } from '../../geometry/routeTypes'
-import { dragOfShapes, getRoutes } from '../../geometry/routing'
+import { dragOfShapes, getRoutes, ROUTES_IN_PARTS } from '../../geometry/routing'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
 import { docAsOf, thereIn } from '../../model/phases'
 import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixtureTurned } from '../../model/phasesFixture'
@@ -191,6 +191,43 @@ describe('the routes as they are drawn now', () => {
     expect(seen[1]).not.toBe(seen[0])
     expect(seen[1]).toBe(getRoutes(doc))
     expect(JSON.stringify([...seen[1]])).toBe(JSON.stringify([...getRoutes(JSON.parse(JSON.stringify(doc)) as ArchDocument)]))
+    act(() => root.unmount())
+  })
+
+  it('a component that asks through the hook is drawn again once for each part of the routes after a drag of many shapes, and holds the routes worked out anew after the last', () => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    const start = createDocument('Many')
+    const layerId = start.layers[0].id
+    const ids = Array.from({ length: ROUTES_IN_PARTS.over + 2 }, (_, i) => `g${i}`)
+    ids.forEach((id, i) => (start.nodes[id] = createNode({ id, layerId, x: (i % 20) * 400, z: Math.floor(i / 20) * 300 })))
+    ids.slice(1).forEach((id, i) => (start.edges[`c${i}`] = createEdge({ id: `c${i}`, source: ids[i], target: id })))
+    getRoutes(start)
+    const nodes = Object.fromEntries(Object.values(start.nodes).map((node) => [node.id, { ...node, position: { x: node.position.x + 40, z: node.position.z + 20 } }]))
+    const doc: ArchDocument = { ...start, nodes }
+    dragOfShapes.step(doc, start)
+    const seen: Array<ReadonlyMap<ID, RoutedEdge>> = []
+    function Reader() {
+      seen.push(useDrawnRoutes(doc))
+      return null
+    }
+    const root = createRoot(document.createElement('div'))
+    act(() => root.render(createElement(Reader)))
+
+    // The end of the drag works nothing out: the routes are those of the last step.
+    act(() => void dragOfShapes.end())
+    expect(seen).toHaveLength(2)
+    expect(seen[1]).toBe(seen[0])
+
+    const parts = Math.ceil((ids.length - 1) / ROUTES_IN_PARTS.each)
+    for (let part = 1; part <= parts; part++) {
+      act(() => void dragOfShapes.part())
+      expect(seen).toHaveLength(2 + part)
+      expect(seen[1 + part]).not.toBe(seen[part])
+      // A connector of a later part keeps the very route of the last step.
+      if (part < parts) expect(seen[1 + part].get(`c${ids.length - 2}`)).toBe(seen[0].get(`c${ids.length - 2}`))
+    }
+    expect(seen[1 + parts]).toBe(getRoutes(doc))
+    expect(JSON.stringify([...seen[1 + parts]])).toBe(JSON.stringify([...getRoutes(JSON.parse(JSON.stringify(doc)) as ArchDocument)]))
     act(() => root.unmount())
   })
 

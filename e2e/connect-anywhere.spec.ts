@@ -801,11 +801,31 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
 
     /** The pointer comes to rest on the middle of a shape, the last of its road as a hand moves it. */
     async function restOn(page: Page, id: string): Promise<void> {
-      const { middle } = await seenOnPage(page, id, 'n')
+      await comeToRestAt(page, (await seenOnPage(page, id, 'n')).middle)
+      expect(await ui<string | null>(page, 'hoveredNodeId')).toBe(id)
+    }
+
+    /** The pointer comes to that place of the page by a few moves and rests there. */
+    async function comeToRestAt(page: Page, middle: Spot): Promise<void> {
       const from = { x: middle.x - 3, y: middle.y - 3 }
       await page.mouse.move(from.x, from.y, { steps: 6 })
       await glide(page, from, middle, 100)
       await page.waitForTimeout(300)
+    }
+
+    /**
+     * The pointer rests on the shape after a reload. The opening view may come a moment after the stage does, and
+     * the shape then moves away from under a pointer that went to where it stood: the pointer goes again until the
+     * shape stands where the pointer rests.
+     */
+    async function restOnAfterReload(page: Page, id: string): Promise<void> {
+      for (;;) {
+        await viewAtRest(page)
+        const { middle } = await seenOnPage(page, id, 'n')
+        await comeToRestAt(page, middle)
+        const now = (await seenOnPage(page, id, 'n')).middle
+        if (now.x === middle.x && now.y === middle.y) break
+      }
       expect(await ui<string | null>(page, 'hoveredNodeId')).toBe(id)
     }
 
@@ -1107,8 +1127,7 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
 
           await page.reload()
           await page.waitForFunction(() => !!window.__app?.bridge?.root)
-          await viewAtRest(page)
-          await restOn(page, await shapeNamed(page, 'Client'))
+          await restOnAfterReload(page, await shapeNamed(page, 'Client'))
           await expect(page.locator('.whatis')).toBeVisible()
           await expect(cardLine(page)).toHaveCount(0)
           await expect(hint(page)).toHaveText(BUILD_RESTS)

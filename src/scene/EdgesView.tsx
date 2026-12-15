@@ -91,8 +91,9 @@ const NOT_MOVED: Vec2 = { x: 0, z: 0 }
 /**
  * What a connector is handed now. In a held drag of shapes a connector whose route the router moved with its
  * two shapes (`moved`) keeps the connector and the route its line was made from: nothing of it is rendered or
- * made anew, and its group stands moved by as far as the router says. Any other is handed its connector and
- * its route as they are, where its line was made.
+ * made anew, and its group stands moved by as far as the router says. So it stays after a drag of many shapes
+ * until the part that works its route out. Any other is handed its connector and its route as they are, where
+ * its line was made.
  */
 function handedNow(known: Map<ID, Handed>, edge: EdgeItem, route: RoutedEdge, moved: MovedRoute | undefined): Handed {
   const was = known.get(edge.id)

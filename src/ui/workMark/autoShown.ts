@@ -12,21 +12,29 @@ import { useUI } from '../../store/uiStore'
  * down and work has the colour of what it is.
  */
 
-/** The graph of the data flow as the stage plays it, read anew whenever what it is built from changes; null where the flow stands down. */
-export function useFlowGraph(): FlowTopology | null {
+/**
+ * The graph of the data flow as the stage plays it, read anew whenever what it is built from changes; null where
+ * the flow stands down. `wanted` false: for a caller that reads no graph now: null, and nothing is listened to
+ * or built.
+ */
+export function useFlowGraph(wanted = true): FlowTopology | null {
   // A connector that is drawn or removed, a layer that is hidden, a role that turns and "show only" each make
   // or unmake a starting point: the whole document and the shapes on the stage are listened to, not the shapes alone.
-  useDoc((s) => s.doc)
-  useUI((s) => s.shownNodeIds)
+  useDoc((s) => wanted && s.doc)
+  useUI((s) => wanted && s.shownNodeIds)
   useUI((s) => s.appMode)
-  return flowStandsDown() ? null : syncFlowTopology()
+  return !wanted || flowStandsDown() ? null : syncFlowTopology()
 }
 
-/** Whether arrowheads would travel round a loop of the diagram on the stage, asked anew whenever the drawing or what is shown of it changes. */
-export function useLoopsTravel(): boolean {
-  useDoc((s) => s.doc)
-  useUI((s) => s.shownNodeIds)
-  return whyNoLoopTravels() === null
+/**
+ * Whether arrowheads would travel round a loop of the diagram on the stage, asked anew whenever the drawing or
+ * what is shown of it changes. `wanted` false: for a caller that says no loop now: false, and nothing is
+ * listened to or reckoned.
+ */
+export function useLoopsTravel(wanted = true): boolean {
+  useDoc((s) => wanted && s.doc)
+  useUI((s) => wanted && s.shownNodeIds)
+  return wanted && whyNoLoopTravels() === null
 }
 
 /** Asks for Auto's colour of what leaves a shape: null where Auto gives it none. */

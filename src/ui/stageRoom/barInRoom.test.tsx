@@ -5,8 +5,11 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import * as THREE from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { dragOfShapes, getRoutes } from '../../geometry/routing'
+import { built } from '../../geometry/testing/builtRoutes'
 import { HOP_PX } from '../../hereMarker/place'
-import { createDocument, createNode } from '../../model/defaults'
+import { createDocument, createEdge, createNode } from '../../model/defaults'
+import type { ArchDocument } from '../../model/types'
 import { bridge } from '../../scene/bridge'
 import { setTextBoxes } from '../../scene/factory/stageText'
 import { readPage } from '../../scene/stageRoom/fixedOnPage'
@@ -26,6 +29,8 @@ import { barSide, barThing, selectionSays, sightSays } from './barInRoom'
 /** How far each shape has risen on its way to another layer: 0 at rest, as in the app. */
 const rises = vi.hoisted(() => ({ of: (() => 0) as (id: string) => number }))
 vi.mock('../../scene/layerMotion/motion', async (original) => ({ ...(await original<typeof import('../../scene/layerMotion/motion')>()), nodeRise: (id: string) => rises.of(id) }))
+
+vi.mock('../../geometry/path', async (importOriginal) => (await import('../../geometry/testing/builtRoutes')).pathThatCounts(importOriginal))
 
 /**
  * What the drawing says of the selection to the stage's room, and the bar's own words. A stage of 932 by 614
@@ -165,6 +170,39 @@ describe('what the drawing says of the selection (selectionSays)', () => {
     const { selection, drawing } = selectionSays()()
     expect(selection).toBeNull()
     expect(drawing.shapes).toHaveLength(2)
+  })
+})
+
+describe('what the drawing says of the selection when a drag of many shapes ends', () => {
+  const ids = Array.from({ length: 300 }, (_, i) => `g${i}`)
+  /** Three hundred shapes in a grid, each joined to the next and routed, dragged as one and let go. */
+  const dragAll = (): void => {
+    const start = createDocument('Many')
+    const layerId = start.layers[0].id
+    ids.forEach((id, i) => (start.nodes[id] = createNode({ id, layerId, kind: 'box', x: (i % 20) * 260, z: Math.floor(i / 20) * 200 })))
+    ids.slice(1).forEach((id, i) => (start.edges[`c${i}`] = createEdge({ id: `c${i}`, source: ids[i], target: id })))
+    getRoutes(start)
+    const nodes = Object.fromEntries(Object.values(start.nodes).map((node) => [node.id, { ...node, position: { x: node.position.x + 40, z: node.position.z + 20 } }]))
+    const moved: ArchDocument = { ...start, nodes }
+    dragOfShapes.step(moved, start)
+    getRoutes(moved)
+    useDoc.setState({ doc: moved })
+    dragOfShapes.end()
+    built.routes = 0
+  }
+
+  it('builds no route for a selection of shapes alone, and says every one of them', () => {
+    dragAll()
+    useUI.setState({ selection: { nodeIds: ids, edgeIds: [] } })
+    expect(selectionSays()().selection?.ids).toEqual(ids)
+    expect(built.routes).toBe(0)
+  })
+
+  it('reads the route of a selected connector as the router works it out', () => {
+    dragAll()
+    useUI.setState({ selection: { nodeIds: [], edgeIds: ['c0'] } })
+    expect(selectionSays()().selection?.ids).toEqual(['c0'])
+    expect(built.routes).toBe(ids.length - 1)
   })
 })
 

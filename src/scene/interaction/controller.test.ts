@@ -3,6 +3,8 @@ import type { ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { splitDefs } from '../../commands/meta'
+import { built } from '../../geometry/testing/builtRoutes'
+import { dragOfShapes, getRoutes, ROUTES_IN_PARTS } from '../../geometry/routing'
 import { shapeToJoin } from '../../commands/place'
 import { IS_MAC, registerCommands, unregisterCommands } from '../../commands/registry'
 import { RENAME } from '../../commands/renameId'
@@ -65,6 +67,7 @@ vi.mock('../bridge', () => ({
   invalidate: () => {},
 }))
 vi.mock('../diagramTransition', () => ({ openDiagramOf: vi.fn(() => Promise.resolve(true)) }))
+vi.mock('../../geometry/path', async (importOriginal) => (await import('../../geometry/testing/builtRoutes')).pathThatCounts(importOriginal))
 /** The file of a file shape comes down here only as a note that it was asked for. */
 const fileAsked = vi.hoisted(() => vi.fn())
 vi.mock('../../ui/fileShape/download', () => ({ downloadFileOf: fileAsked }))
@@ -3574,4 +3577,49 @@ describe('the text of a loop under a press', () => {
     expect(ui().editing).toBeNull()
     expect(selected()).toEqual(['b'])
   })
+})
+
+describe('the hover when a drag of many shapes ends', () => {
+  const ids = Array.from({ length: 300 }, (_, i) => `g${i}`)
+  /** Three hundred selected shapes in a grid, each joined to the next, the pointer on the first, dragged and routed as the stage draws each step. */
+  const dragAll = (): void => {
+    load(
+      ids.map((id, i) => ({ id, x: (i % 20) * 260, z: Math.floor(i / 20) * 200 })),
+      ids.slice(1).map((id, i) => [`c${i}`, ids[i], id]),
+    )
+    getRoutes(doc())
+    select(ids)
+    nodePointerEnter('g0')
+    scene = onShape('g0')
+    pressAndDrag(0, 0, 40, 40)
+    getRoutes(doc())
+    built.routes = 0
+  }
+
+  it('builds no route while the pointer rests on a shape with no connector under it, and the shape is hovered', () => {
+    dragAll()
+    fire('pointerup', 40, 40)
+    expect(pos('g0')).not.toEqual({ x: 0, z: 0 })
+    expect(ui().hoveredNodeId).toBe('g0')
+    expect(built.routes).toBe(0)
+  })
+
+  it('with a connector within reach of the pointer that rests on the shape, builds no route: the connector is read where it is drawn, and what is hovered is the same before and after the last part', () => {
+    dragAll()
+    edgePointerEnter('c0')
+    fire('pointerup', 40, 40)
+    expect(built.routes).toBe(0)
+    const hovered = () => [ui().hoveredNodeId, ui().hoveredEdgeId]
+    expect(hovered()).toEqual(['g0', null])
+    // The parts as the stage has them worked out, and the pointer judged again after each.
+    let parts = 0
+    for (let left = 1; left > 0; parts++) {
+      left = dragOfShapes.part()
+      fire('pointermove', 40, 40, { buttons: 0 })
+      expect(hovered()).toEqual(['g0', null])
+    }
+    expect(parts).toBe(Math.ceil((ids.length - 1) / ROUTES_IN_PARTS.each))
+    expect(built.routes).toBe(ids.length - 1)
+  })
+
 })

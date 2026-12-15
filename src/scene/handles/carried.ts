@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { dragOfShapes, getRoutes, lineToPoint, routesRisen, routeToPoint } from '../../geometry/routing'
+import { dragOfShapes, lineToPoint, routesRisen, routeToPoint } from '../../geometry/routing'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import type { ArchDocument, EdgeItem, ID, Vec3 } from '../../model/types'
 import { withShapesOnStage } from '../../store/shapeOnStage'
@@ -61,7 +61,7 @@ type Rises = ReadonlyMap<ID, number> | null
  */
 function drawnWith(doc: ArchDocument, carried: InTheAir | null, rises: Rises): Drawn {
   try {
-    const routes = rises ? routesRisen(doc, rises) : getRoutes(doc)
+    const routes = rises ? routesRisen(doc, rises) : dragOfShapes.drawn(doc)
     const edge = carried ? doc.edges[carried.edgeId] : undefined
     const drawn = carried && edge ? toPointer(doc, edge, carried) : null
     if (!carried || !drawn) return { routes, underShape: null }
@@ -75,7 +75,8 @@ function drawnWith(doc: ArchDocument, carried: InTheAir | null, rises: Rises): D
 
 /**
  * What was last answered, and for what: the same document, the same end in the air and the same shapes in hand are
- * the same routes, until a drag of shapes ends: its last document then has its routes worked out anew.
+ * the same routes, until a drag of shapes ends: its last document then has its routes worked out anew, after a
+ * drag of many shapes a part at a time (`dragOfShapes.drawn`), and each part is another answer.
  */
 let last: ({ doc: ArchDocument; carried: InTheAir | null; rises: Rises; dragsEnded: number } & Drawn) | null = null
 
@@ -112,8 +113,8 @@ export function lineUnderShape(doc: ArchDocument, edgeId: ID): boolean {
 
 /**
  * `drawnRoutes` for a component: it is drawn again whenever an end in the air moves, lands or is put down,
- * whenever a frame has drawn a shape in hand elsewhere, whenever a press on a phase makes a shape another, and
- * when a drag of shapes ends.
+ * whenever a frame has drawn a shape in hand elsewhere, whenever a press on a phase makes a shape another,
+ * when a drag of shapes ends, and after a drag of many shapes once for each part of its routes.
  */
 export function useDrawnRoutes(doc: ArchDocument): ReadonlyMap<ID, RoutedEdge> {
   useHandleState(endInTheAir)

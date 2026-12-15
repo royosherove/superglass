@@ -22,6 +22,21 @@ import { FlowMarks } from './FlowMarks'
 import { pressMeans } from './linePress'
 import { keepListWhole } from './wholeList'
 
+/** How often the list made its lines, the loops were reckoned and a graph of the flow was built. */
+const counted = vi.hoisted(() => ({ lines: 0, loops: 0, graphs: 0 }))
+vi.mock('../../sim/flowLines', async (original) => {
+  const real = await original<typeof import('../../sim/flowLines')>()
+  return { ...real, flowLines: (...of: Parameters<typeof real.flowLines>) => (counted.lines++, real.flowLines(...of)) }
+})
+vi.mock('../../sim/loopsPlay', async (original) => {
+  const real = await original<typeof import('../../sim/loopsPlay')>()
+  return { ...real, whyNoLoopTravels: () => (counted.loops++, real.whyNoLoopTravels()) }
+})
+vi.mock('../../sim/topology', async (original) => {
+  const real = await original<typeof import('../../sim/topology')>()
+  return { ...real, buildTopology: (...of: Parameters<typeof real.buildTopology>) => (counted.graphs++, real.buildTopology(...of)) }
+})
+
 /** Basic's block of marks, in the data flow's bar as the stage mounts it, wired to the real stores. */
 
 let host: HTMLDivElement
@@ -64,6 +79,31 @@ describe('Basic’s block of marks', () => {
     expect(bar().firstElementChild).toBe(block())
     act(() => setMark(['a', 'b'], null))
     expect(block()).toBeNull()
+  })
+})
+
+describe('Basic’s block of marks at rest, when shapes only move', () => {
+  const said = () => [...block()!.querySelectorAll('[role="listitem"]')].map((line) => line.textContent)
+  const move = (by: number) =>
+    act(() =>
+      useDoc.getState().apply((draft) => {
+        for (const node of Object.values(draft.nodes)) node.position = { x: node.position.x + by, z: node.position.z }
+      }),
+    )
+
+  it('is not made again, reckons no loop and builds no graph of the flow; a name that is typed is said at once', () => {
+    act(() => setMark(['a'], { color: '#cc79a7' }))
+    Object.assign(counted, { lines: 0, loops: 0, graphs: 0 })
+    move(40)
+    move(-15)
+    expect(counted).toEqual({ lines: 0, loops: 0, graphs: 0 })
+    expect(said()).toEqual(['from Orders in'])
+
+    act(() => useDoc.getState().apply((draft) => void (draft.nodes.a.label = 'Returns')))
+    expect(counted.lines).toBe(1)
+    expect(said()).toEqual(['from Returns'])
+    act(() => setMark(['b'], { color: '#009e73' }))
+    expect(said()).toEqual(['from Returns', 'from a shape with no name'])
   })
 })
 

@@ -123,6 +123,8 @@ export function barSide(place: Placed, selection: RoomBox | null): Side {
 const NO_BOXES: readonly RoomBox[] = []
 const NO_IDS: readonly string[] = []
 /** Before the stage has a camera nothing is drawn, so nothing is said. */
+/** What a selection of shapes alone reads of the connectors' routes. */
+const NO_ROUTES: ReturnType<typeof getRoutes> = new Map()
 const NOTHING_DRAWN: RoomScene = { selection: null, drawing: { names: NO_BOXES, shapes: NO_BOXES, middles: [] } }
 const drawnAt = new Vector3()
 
@@ -230,7 +232,8 @@ export function selectionSays(): () => RoomScene {
     const { selection, viewMode, gizmo } = useUI.getState()
     const onItsWay = selection.nodeIds.some((id) => nodeRise(id) !== 0)
     if (!onItsWay && (doc !== seenDoc || selection !== seenSelection)) {
-      points = selectionWorldPoints(doc, selection.nodeIds, selection.edgeIds, getRoutes(doc))
+      // The routes are read for a selected connector: a selection of shapes alone asks the router for none.
+      points = selectionWorldPoints(doc, selection.nodeIds, selection.edgeIds, selection.edgeIds.length > 0 ? getRoutes(doc) : NO_ROUTES)
       endShapes = endShapeBoxes(doc, selection.nodeIds, selection.edgeIds)
       seenDoc = doc
       seenSelection = selection

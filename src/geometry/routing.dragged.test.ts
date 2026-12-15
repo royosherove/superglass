@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import type { AnchorSide, ArchDocument, EdgeItem, EdgeRouting, ID, NodeItem, ShapeKind } from '../model/types'
 import type { RoutedEdge } from './routeTypes'
-import { dragOfShapes, getRoutes, MOVED_ROUTE_NEARNESS } from './routing'
+import { dragOfShapes, exactRoutes, getRoutes, MOVED_ROUTE_NEARNESS, ROUTES_IN_PARTS } from './routing'
 import { built } from './testing/builtRoutes'
 
 vi.mock('./path', async (importOriginal) => (await import('./testing/builtRoutes')).pathThatCounts(importOriginal))
@@ -145,8 +145,7 @@ function farOff(doc: ArchDocument): ID[] {
  * stands left on a side, whether a curve is drawn through one sample more), so the same drawing a step
  * further on may get the other answer; a route that moves keeps the answer it had.
  */
-function answeredElsewhere(doc: ArchDocument, id: ID, places: ReadonlyArray<{ x: number; z: number }>): boolean {
-  const route = getRoutes(doc).get(id)
+function answeredElsewhere(doc: ArchDocument, id: ID, places: ReadonlyArray<{ x: number; z: number }>, route = getRoutes(doc).get(id)): boolean {
   return places.some((by) => near(route, getRoutes(afresh(stepped(doc, doc, new Set(Object.keys(doc.nodes)), by))).get(id), by))
 }
 
@@ -303,5 +302,137 @@ describe('routes while shapes are dragged', () => {
     const within = edges.filter((edge) => half.has(edge.source.nodeId) && half.has(edge.target.nodeId)).length
     expect(between).toBeGreaterThan(20)
     expect(drag(half)).toEqual({ steps: [between, between, between], end: within })
+  })
+})
+
+describe('routes after a drag of many shapes ends', () => {
+  const builtIn = (routing: () => void): number => {
+    built.routes = 0
+    routing()
+    return built.routes
+  }
+  const all = (doc: ArchDocument): ReadonlySet<ID> => new Set(Object.keys(doc.nodes))
+  /** Every shape of the drawing dragged by three steps, each routed, and let go: the last document, and how many routes are left to the parts. */
+  const dragged = (start: ArchDocument, by = { x: -37.5, z: -23.125 }): { now: ArchDocument; left: number } => {
+    getRoutes(start)
+    let now = start
+    for (let step = 1; step <= 3; step++) {
+      const next = stepped(now, start, all(start), { x: step * by.x, z: step * by.z })
+      dragOfShapes.step(next, now)
+      now = next
+      getRoutes(now)
+    }
+    return { now, left: dragOfShapes.end() }
+  }
+  const eachPart = (): number[] => {
+    const parts: number[] = []
+    let left = 1
+    while (left > 0) parts.push(builtIn(() => (left = dragOfShapes.part())))
+    return parts
+  }
+
+  it('the question of the stage builds no route by itself, each part builds its count and no more, and after the last part the routes are those of the drawing read afresh', () => {
+    const { now, left } = dragged(grid(300, 20))
+    const moved = Object.keys(now.edges).length
+    expect(left).toBe(moved)
+    let held = dragOfShapes.drawn(now)
+    expect(builtIn(() => dragOfShapes.drawn(now))).toBe(0)
+    expect(dragOfShapes.moved(now).size).toBe(moved)
+
+    const each = ROUTES_IN_PARTS.each
+    expect(builtIn(() => dragOfShapes.part())).toBe(each)
+    const first = dragOfShapes.drawn(now)
+    // A connector of the part has its route worked out; one that is not keeps the very route it had, still moved.
+    expect(first.get('c0')).not.toBe(held.get('c0'))
+    expect(first.get(`c${each}`)).toBe(held.get(`c${each}`))
+    expect([...dragOfShapes.moved(now).keys()]).toEqual(Object.keys(now.edges).slice(each))
+    held = first
+
+    expect([each, ...eachPart()]).toEqual([...Array.from({ length: Math.floor(moved / each) }, () => each), moved % each])
+    expect(dragOfShapes.moved(now).size).toBe(0)
+    expect(builtIn(() => expect(dragOfShapes.drawn(now)).toBe(getRoutes(now)))).toBe(0)
+    expect(differing(now)).toEqual([])
+  })
+
+  it('whoever asks the router in the middle gets every route to the last digit with the rest built in that one go, and the parts are over', () => {
+    for (const ask of [getRoutes, exactRoutes]) {
+      const { now, left } = dragged(grid(300, 20))
+      dragOfShapes.part()
+      expect(builtIn(() => ask(now))).toBe(left - ROUTES_IN_PARTS.each)
+      expect(differing(now)).toEqual([])
+      expect(dragOfShapes.moved(now).size).toBe(0)
+      expect(builtIn(() => expect(dragOfShapes.part()).toBe(0))).toBe(0)
+      expect(dragOfShapes.drawn(now)).toBe(getRoutes(now))
+    }
+  })
+
+  it('a drag that moved no more routes than the number leaves none to the parts: the first question works them all out', () => {
+    const { now, left } = dragged(grid(ROUTES_IN_PARTS.over + 1, 20))
+    expect(left).toBe(0)
+    expect(dragOfShapes.moved(now).size).toBe(0)
+    expect(builtIn(() => dragOfShapes.drawn(now))).toBe(ROUTES_IN_PARTS.over)
+    expect(builtIn(() => expect(dragOfShapes.part()).toBe(0))).toBe(0)
+  })
+
+  it('a second drag that begins between two parts takes the routes that still stand moved on as they are, and each is built once after it', () => {
+    const start = grid(300, 20)
+    const { now, left } = dragged(start)
+    dragOfShapes.part()
+    const next = stepped(now, start, all(start), { x: 200, z: 100 })
+    dragOfShapes.step(next, now)
+    expect(builtIn(() => getRoutes(next))).toBe(0)
+    expect(farOff(next)).toEqual([])
+    expect(dragOfShapes.moved(next).size).toBe(left)
+    expect(dragOfShapes.end()).toBe(left)
+    expect(eachPart().reduce((sum, part) => sum + part, 0)).toBe(left)
+    expect(differing(next)).toEqual([])
+  })
+
+  it('the parts are forgotten with nothing more worked out, and the next question of the router works the rest out', () => {
+    const { now, left } = dragged(grid(300, 20))
+    dragOfShapes.part()
+    dragOfShapes.forget()
+    expect(builtIn(() => expect(dragOfShapes.part()).toBe(0))).toBe(0)
+    expect(builtIn(() => dragOfShapes.drawn(now))).toBe(left - ROUTES_IN_PARTS.each)
+    expect(differing(now)).toEqual([])
+  })
+
+  it('worked out two at a time, the routes of every made drawing are those of the drawing read afresh after the last part; before it a route still to be worked out is the very route of the last step and the others are within a millionth but for one in a thousand', () => {
+    const numbers = { ...ROUTES_IN_PARTS }
+    Object.assign(ROUTES_IN_PARTS, { over: 0, each: 2 })
+    try {
+      const random = seeded(SEED)
+      const wrong: string[] = []
+      let parts = 0
+      let checked = 0
+      let elsewhere = 0
+      for (let made = 0; made < DRAWINGS; made++) {
+        const drawn = drawing(random)
+        const start = made % 5 === 4 ? withFiveDecimals(drawn, random) : drawn
+        const by = { x: third(37.5 + random() * 40 - 20), z: third(-23.125 + random() * 40 - 20) }
+        const { now, left } = dragged(start, by)
+        const held = new Map(dragOfShapes.drawn(now))
+        const fresh = getRoutes(afresh(now))
+        // Back where the drag began, and a few places more: a route that still stands moved keeps the answer it had there.
+        const places = [{ x: -3 * by.x, z: -3 * by.z }, { x: 1, z: 0 }, { x: 0, z: 1 }, { x: -64.125, z: 32.5 }, { x: 0.001, z: -0.001 }, { x: 1000, z: 1000 }]
+        for (let rest = left; rest > 0; parts++) {
+          rest = dragOfShapes.part()
+          const drawn = dragOfShapes.drawn(now)
+          checked += Object.keys(now.edges).length
+          if (rest > 0) elsewhere += Object.keys(now.edges).filter((id) => !near(drawn.get(id), fresh.get(id)) && !answeredElsewhere(now, id, places, drawn.get(id))).length
+          // A route that is not yet worked out is the very route of the last step.
+          const stirred = [...dragOfShapes.moved(now).keys()].filter((id) => drawn.get(id) !== held.get(id))
+          if (dragOfShapes.moved(now).size !== rest || stirred.length > 0) wrong.push(`seed ${SEED}, drawing ${made}, ${rest} left: stirred ${stirred.join(' ')}`)
+        }
+        const ids = differing(now)
+        if (ids.length > 0) wrong.push(`seed ${SEED}, drawing ${made}, after the last part: ${ids.join(' ')}`)
+      }
+      expect(parts).toBeGreaterThan(500)
+      expect(wrong).toEqual([])
+      // A route worked out before its neighbours may stand, until their part, at the router's answer beside them as they were moved: under one in a thousand.
+      expect(elsewhere, `${elsewhere} of ${checked}`).toBeLessThan(checked / 1000)
+    } finally {
+      Object.assign(ROUTES_IN_PARTS, numbers)
+    }
   })
 })

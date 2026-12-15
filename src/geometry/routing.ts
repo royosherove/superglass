@@ -2589,9 +2589,17 @@ const routesByDocument = new WeakMap<ArchDocument, Map<ID, RoutedEdge>>()
 /** The step of a drag of shapes that was said last: the document, and the document the step was made from. */
 let stepOfDrag: { doc: ArchDocument; from: ArchDocument } | null = null
 
-/** How many drags of shapes ended, and who is told when one does: whoever keeps routes by their document. */
+/**
+ * How many times a drag of shapes ended or a part of its routes was worked out, and who is told when one does:
+ * whoever keeps routes by their document.
+ */
 let dragsEnded = 0
 const hearersOfEnd = new Set<() => void>()
+
+function sayEnded(): void {
+  dragsEnded++
+  for (const hear of hearersOfEnd) hear()
+}
 
 /** A route that a drag of shapes moved with its two shapes: the route, the one it was last worked out as, and how far it stands from that one. */
 export interface MovedRoute {
@@ -2606,28 +2614,76 @@ const NONE_MOVED: ReadonlyMap<ID, MovedRoute> = new Map()
 const withMovedRoutes = new WeakSet<Map<ID, RoutedEdge>>()
 
 /**
+ * The two numbers of the parts: after a drag that moved more routes than `over` with their shapes, the stage has
+ * them worked out afresh `each` at a time (`dragOfShapes.part`).
+ */
+export const ROUTES_IN_PARTS = { over: 200, each: 50 }
+
+/**
+ * The last document of a drag that ended with its routes left to the parts, and its connectors whose routes
+ * still stand moved, in the document's order: each keeps off the lines of those before it, so each is built once.
+ */
+let partsOfEnd: { doc: ArchDocument; left: EdgeItem[] } | null = null
+
+/**
  * The one door by which a drag of shapes speaks to the router. `step` says that `doc` is `from` with the
  * dragged shapes moved: until the next word, a connector of `doc` whose two shapes moved together keeps its
  * route, moved with them, no further than `MOVED_ROUTE_NEARNESS` from the route worked out afresh (see
  * `movedWith`). `end` says that the drag is over: every document, that one too, is then routed as if no drag
  * had been, and whoever keeps routes by their document hears it (`onEnd`, with `ended` as what to compare).
+ *
+ * Where the drag moved more routes than `ROUTES_IN_PARTS.over`, what the stage draws is worked out in parts:
+ * `drawn` and `moved` go on answering for the last document as while the drag was held, and each `part` works
+ * the next routes out afresh. `getRoutes` and `exactRoutes` are not part of it: asked for that document before
+ * the last part, they work every route out at once and the parts are over. A drag that begins before the last
+ * part takes the routes that still stand moved on as they are.
  */
 export const dragOfShapes = {
   step(doc: ArchDocument, from: ArchDocument): void {
+    partsOfEnd = null
     stepOfDrag = { doc, from }
   },
-  end(): void {
-    if (!stepOfDrag) return
+  /** Returns how many routes are left to the parts: none where the drag moved few. */
+  end(): number {
+    if (!stepOfDrag) return 0
+    const { doc } = stepOfDrag
     stepOfDrag = null
-    dragsEnded++
-    for (const hear of hearersOfEnd) hear()
+    const routes = routesByDocument.get(doc)
+    const left = routes && withMovedRoutes.has(routes) ? Object.values(doc.edges).filter((edge) => entries.get(edge)?.moved) : []
+    partsOfEnd = left.length > ROUTES_IN_PARTS.over ? { doc, left } : null
+    sayEnded()
+    return partsOfEnd ? left.length : 0
   },
   /**
-   * For the document that the drag holds as its step, once it is routed: each connector whose route moved with
-   * its two shapes (`MovedRoute`). None for any other document, and none for a route worked out in this step.
+   * Works the next part of the routes out afresh and tells whoever hears the end of a drag. Returns how many
+   * are left: none after the last part, and none where the parts were over already.
+   */
+  part(): number {
+    const parts = partsOfEnd
+    if (parts) {
+      for (const edge of parts.left.splice(0, ROUTES_IN_PARTS.each)) entries.delete(edge)
+      // As a step that moves no shape: a route that still stands moved stays as it is.
+      routesOf(parts.doc, parts.doc)
+      if (parts.left.length === 0) partsOfEnd = null
+    }
+    sayEnded()
+    return partsOfEnd?.left.length ?? 0
+  },
+  /** The parts are over with nothing more worked out: their document left the stage. */
+  forget(): void {
+    partsOfEnd = null
+  },
+  /** For what the stage draws: `getRoutes(doc)`, and while the parts of `doc` last, its routes as the last part left them. */
+  drawn(doc: ArchDocument): Map<ID, RoutedEdge> {
+    return (partsOfEnd?.doc === doc && routesByDocument.get(doc)) || getRoutes(doc)
+  },
+  /**
+   * For the document that the drag holds as its step, once it is routed, and for the one whose parts last:
+   * each connector whose route moved with its two shapes (`MovedRoute`). None for any other document, and none
+   * for a route worked out in this step or in a part.
    */
   moved(doc: ArchDocument): ReadonlyMap<ID, MovedRoute> {
-    const routes = stepOfDrag?.doc === doc ? routesByDocument.get(doc) : undefined
+    const routes = stepOfDrag?.doc === doc || partsOfEnd?.doc === doc ? routesByDocument.get(doc) : undefined
     if (!routes) return NONE_MOVED
     const moved = new Map<ID, MovedRoute>()
     for (const edge of Object.values(doc.edges)) {
@@ -2664,7 +2720,16 @@ export function getRoutes(doc: ArchDocument, whileWorking?: () => void): Map<ID,
   const from = stepOfDrag?.doc === doc ? stepOfDrag.from : null
   const known = routesByDocument.get(doc)
   if (known && (from || !withMovedRoutes.has(known))) return known
+  // Asked for before the last part: every route is worked out now, and the parts are over.
+  if (partsOfEnd?.doc === doc) {
+    partsOfEnd = null
+    dragsEnded++
+  }
+  return routesOf(doc, from, whileWorking)
+}
 
+/** The routes of `doc`, worked out and kept by it. `from`: the document before, where `doc` is a step of a drag from it. */
+function routesOf(doc: ArchDocument, from: ArchDocument | null, whileWorking?: () => void): Map<ID, RoutedEdge> {
   const elevations = layerElevations(doc)
   const around = surroundingsOf(doc)
   /** `step`: how far the connector moved with its shapes in this step of a drag, from its route in the document before. */
@@ -2742,6 +2807,9 @@ export function getRoutes(doc: ArchDocument, whileWorking?: () => void): Map<ID,
     // A route that moved with its shapes is held to its moved numbers as closely as two moves are one.
     const within = entry.moved ? ONE_MOVE : 0
     const settled = entry.plan !== null && entry.route !== null && !!together.get(Math.round(entry.source.base))
+    // In a part (a step from the document to itself) a route that still stands moved is not built again:
+    // it lays its lines for those after it and stays the very route it is until its own part.
+    const stands = from === doc && entry.moved !== null && entry.route !== null
     if (entry.plan && !settled) {
       const { shape: a, base } = entry.source
       const b = entry.target.shape
@@ -2762,7 +2830,7 @@ export function getRoutes(doc: ArchDocument, whileWorking?: () => void): Map<ID,
       plan = { corners, leave: entry.plan.leave }
       if (corners !== entry.plan.corners) spread = corners
     }
-    if (!entry.route || (!settled && (entry.lane !== laneKey || !sameCorners(entry.spread, spread, within)))) {
+    if (!entry.route || (!settled && !stands && (entry.lane !== laneKey || !sameCorners(entry.spread, spread, within)))) {
       entry.route = toRoute(edge, build(edge, entry.source, entry.target, entry.resolved, lane, field(), plan))
       entry.lane = laneKey
       entry.spread = spread

@@ -4,7 +4,7 @@ import { letGoToDropAlone } from '../../commands/place'
 import { isTextInput, runCommand } from '../../commands/registry'
 import { RENAME } from '../../commands/renameId'
 import { endTextSelection } from '../../commands/textSelection'
-import { getRoutes } from '../../geometry/routing'
+import { dragOfShapes, getRoutes } from '../../geometry/routing'
 import { leftDragOnEmpty } from '../../pointer/gestures'
 import { nodeBaseY, pointInFootprint } from '../../model/geometry'
 import { pressPicks } from '../../model/group'
@@ -413,7 +413,8 @@ function publishHover(): void {
     const doc = withShapesOnStage(getDoc())
     for (const id of enteredNodes) if (!doc.nodes[id]) enteredNodes.delete(id)
     for (const id of enteredEdges) if (!doc.edges[id]) enteredEdges.delete(id)
-    const routes = getRoutes(doc)
+    // Asked for at the first connector whose line is read: none where no connector is under the pointer.
+    let routes: ReturnType<typeof getRoutes> | undefined
     next = frontmostHover({
       doc,
       inert: isLayerInert,
@@ -423,7 +424,7 @@ function publishHover(): void {
       // Connectors are not something the Connect tool can start from or land on. Nor is one hovered where a
       // press would go to the shape under the pointer instead (see `shapeCovers`).
       edgeIds: ui.tool === 'select' ? [...enteredEdges].filter((id) => edgeReacts(doc, doc.edges[id]) && !covered(id)) : [],
-      routeOf: (id) => routes.get(id)?.samples,
+      routeOf: (id) => (routes ??= getRoutes(doc)).get(id)?.samples,
     })
   }
   if (ui.hoveredNodeId !== next.nodeId || ui.hoveredEdgeId !== next.edgeId) ui.setHovered(next)
@@ -498,7 +499,9 @@ function connectorUnder(edgeId: ID, clientX: number, clientY: number) {
   const doc = withShapesOnStage(getDoc())
   const edge = doc.edges[edgeId]
   const ray = rayAt(clientX, clientY)
-  const route = getRoutes(doc).get(edgeId)
+  // Where the connector is drawn: the scene found it by its drawn line, also while the routes of a drag of many
+  // shapes are still worked out in parts.
+  const route = dragOfShapes.drawn(doc).get(edgeId)
   if (!edge || !ray || !route || route.points.length < 2) return null
   const line = route.samples.length >= 2 ? route.samples : route.points
   const drawn = { edge, source: route.points[0], target: route.points[route.points.length - 1] }
