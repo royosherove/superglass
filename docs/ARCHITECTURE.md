@@ -3898,7 +3898,9 @@ no phases, and a word that is no phase's id, answer the document itself.
 
 On the stage a shape is what `shapeOnStage` answers (src/store/shapeOnStage.ts: `shapeAsOf` for the phase that
 holds the stage, the shape of the file itself where none does), and the connectors are routed from the document
-with those shapes (`withShapesOnStage`). The document of the store stays the file: showing a phase writes
+with those shapes (`withShapesOnStage`); the readable names (src/scene/names) are laid out from the same
+document, and one test lists the folders of the stage that read it (src/store/shapeOnStage.sources.test.ts).
+The document of the store stays the file: showing a phase writes
 nothing, and every edit goes to the shape of the file. While a shape is drawn at a place that an entry of its
 `later` says, a handle, a drag and the arrow keys write nothing and say that an earlier phase is the place to
 resize, turn or move it (`otherPlaceAmong`, src/scene/handles/laterShape.ts).

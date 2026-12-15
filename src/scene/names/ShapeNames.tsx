@@ -13,6 +13,7 @@ import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { wordsAreAll } from '../../model/wordsAreAll'
 import { useDoc } from '../../store/docStore'
 import { isNodeShown } from '../../store/selectors'
+import { useDocWithShapesOnStage, withShapesOnStage } from '../../store/shapeOnStage'
 import { freshSession, useUI } from '../../store/uiStore'
 import { useWorkspaceNames } from '../../ui/linkedDiagram/workspaceNames'
 import { markRooms } from '../breakpoints/markRooms'
@@ -334,8 +335,14 @@ function paintSmall(name: SmallName, left: number): void {
 }
 
 /**
- * The shapes of the open diagram that have a name, as the document has them: made again when the document
- * changes, and when the workspace says its diagrams' names (`links`: what a Diagram shape's link is named with).
+ * The open diagram with every shape as the stage draws it: under a phase from which on a shape stands elsewhere
+ * or is another shape, the names are made from, laid out among and pinned to the shapes that are drawn.
+ */
+const diagramAsDrawn = (): ArchDocument => withShapesOnStage(useDoc.getState().doc)
+
+/**
+ * The shapes of the open diagram that have a name, as the stage draws them (`doc` is `diagramAsDrawn`): made again
+ * when that diagram changes, and when the workspace says its diagrams' names (`links`: what a Diagram shape's link is named with).
  */
 function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID, Named>): Map<ID, Named> {
   const degree = new Map<ID, number>()
@@ -714,7 +721,7 @@ function Names() {
   }, [graphics])
 
   // What the names are made from is read as the frame is drawn; whatever it is made from asks for a frame.
-  const drawnDoc = useDoc((s) => s.doc)
+  const drawnDoc = useDocWithShapesOnStage()
   const selected = useUI((s) => s.selection.nodeIds)
   const pointed = useUI((s) => s.hoveredNodeId)
   const lens = useUI((s) => s.lens)
@@ -743,7 +750,7 @@ function Names() {
     state.lines = NO_LINES_PLACED
     state.asks = []
     const { width, height } = stageFrame
-    const { doc } = useDoc.getState()
+    const doc = diagramAsDrawn()
     const ui = useUI.getState()
     const capture = ui.exporting
     const in3d = ui.viewMode === '3d'
@@ -1349,7 +1356,7 @@ function Names() {
     // stands at one height in all of them, and its name goes with its body.
     wallAt.current = wallClock()
     const ui = useUI.getState()
-    const { doc } = useDoc.getState()
+    const doc = diagramAsDrawn()
     const made = madeFor.current
     const links = useWorkspaceNames.getState().names
     if (made.doc !== doc || made.links !== links || made.handed !== smallNamesEpoch() || made.fonts !== fonts.current) {

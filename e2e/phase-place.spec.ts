@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, viewAtRest } from './helpers.ts'
+import { chordOf, openApp, viewAtRest } from './helpers.ts'
+import { pressChord } from './keys.ts'
 
 /**
  * A shape that stands in another place from a later phase on: while that phase is shown the stage draws it
@@ -105,6 +106,64 @@ async function drag(page: Page, from: Place): Promise<void> {
   await page.mouse.move(held.x + 30, held.y + 40, { steps: 4 })
   await page.mouse.up()
 }
+
+type Box = { x: number; y: number; width: number; height: number }
+type Spot = { x: number; y: number }
+/**
+ * What the page records of the readable names, in pixels of the page: the box of a shape among the shapes that
+ * the names are laid out against, and the box of its name where it shows whole (null where there is none, or
+ * while it still comes).
+ */
+const namedAt = (page: Page, id: string): Promise<{ shape: Box | null; name: Box | null }> =>
+  page.evaluate((nodeId) => {
+    const root = window.__app.bridge.root!
+    const stage = root.gl.domElement.getBoundingClientRect()
+    const onPage = (box: Box | undefined): Box | null => (box ? { ...box, x: stage.left + box.x, y: stage.top + box.y } : null)
+    const names = root.scene.getObjectByName('shape-names')
+    const plate = names?.getObjectByName(`name:${nodeId}`)
+    const shapes = (names?.userData.shapes as Array<{ id: string; box: Box }> | undefined) ?? []
+    return {
+      shape: onPage(shapes.find((one) => one.id === nodeId)?.box),
+      name: plate?.visible && plate.userData.shown >= 1 ? onPage(plate.userData.box as Box | undefined) : null,
+    }
+  }, id)
+/** Both boxes, once the name shows whole. */
+async function namedWhole(page: Page, id: string): Promise<{ shape: Box; name: Box }> {
+  await expect.poll(async () => (await namedAt(page, id)).name, { message: 'the readable name shows whole' }).not.toBeNull()
+  const { shape, name } = await namedAt(page, id)
+  return { shape: shape!, name: name! }
+}
+const holds = (box: Box, at: Spot): boolean => at.x >= box.x && at.x <= box.x + box.width && at.y >= box.y && at.y <= box.y + box.height
+/** How far apart two boxes are, in pixels: 0 where they meet. */
+const apart = (a: Box, b: Box): number => Math.max(0, a.x - (b.x + b.width), b.x - (a.x + a.width), a.y - (b.y + b.height), b.y - (a.y + a.height))
+/** A name that stands by its shape is nearer to it than this, in pixels: under it, over it or beside it. */
+const BY_ITS_SHAPE = 12
+/** How a name lies by its shape: from the middle of the shape's lower edge to the middle of the name's upper edge. */
+const liesBy = ({ shape, name }: { shape: Box; name: Box }): Spot => ({ x: name.x + name.width / 2 - (shape.x + shape.width / 2), y: name.y - (shape.y + shape.height) })
+/** What the scene holds, as far as a dot is read from it. */
+interface Drawn {
+  children: Drawn[]
+  parent: Drawn | null
+  visible: boolean
+  geometry?: { type?: string }
+  getWorldPosition(into: unknown): { project(camera: unknown): Spot }
+}
+/** The middles of the connection dots that the stage draws, on the page: each is a pair of discs, a rim and the dot on it. */
+const dotsOnPage = (page: Page): Promise<Spot[]> =>
+  page.evaluate(() => {
+    const root = window.__app.bridge.root!
+    const camera = root.camera
+    const stage = root.gl.domElement.getBoundingClientRect()
+    const isDisc = (child: Drawn): boolean => child.geometry?.type === 'CircleGeometry'
+    const found: Spot[] = []
+    root.scene.traverse((pair: Drawn) => {
+      if (pair.children.length !== 2 || !pair.children.every(isDisc)) return
+      for (let up: Drawn | null = pair; up; up = up.parent) if (!up.visible) return
+      const seen = pair.getWorldPosition(camera.position.clone()).project(camera)
+      found.push({ x: stage.left + ((seen.x + 1) / 2) * stage.width, y: stage.top + ((1 - seen.y) / 2) * stage.height })
+    })
+    return found
+  })
 
 /** A press on a phase, and the stage at rest after it. */
 async function show(page: Page, name: string): Promise<void> {
@@ -215,6 +274,73 @@ for (const [ui, shell] of INTERFACES) {
     await expect.poll(async () => (await inFile(page, review)).z).toBeGreaterThan(home.z)
     expect(await stepsOfUndo(page)).toBe(steps + 1)
     expect(await saidSince(page)).not.toContain(refused('move'))
+    expect(errors).toEqual([])
+  })
+
+  test(`in ${ui} at a small zoom the readable name of a shape stands by the shape where the phase shown draws it, and the dot under the name stands with it`, async ({ page }) => {
+    const { errors, review, home, south } = await openTheFile(page, `${EXAMPLE}${shell}`)
+    const before = await text(page)
+    const edge = (await page.evaluate(() => window.__app.bridge.root!.gl.domElement.getBoundingClientRect().left)) + 8
+
+    // Zoomed out by the key until the name on "Review" is too small to read and is drawn once more at a readable size.
+    const further = await chordOf(page, 'view.zoomOut')
+    for (let press = 0; press < 12 && (await namedAt(page, review)).name === null; press++) {
+      await pressChord(page, further, 'windows')
+      await viewAtRest(page)
+    }
+
+    /** The shape stands among the shapes at one place and not at the other, and its name by it. Answers both boxes. */
+    const standsAt = async (at: Place, left: Place): Promise<{ shape: Box; name: Box }> => {
+      const places = async () => {
+        const { shape } = await namedWhole(page, review)
+        return [holds(shape, await onPage(page, at)), holds(shape, await onPage(page, left))]
+      }
+      await expect.poll(places).toEqual([true, false])
+      const now = await namedWhole(page, review)
+      expect(apart(now.shape, now.name), 'the name stands by its shape').toBeLessThan(BY_ITS_SHAPE)
+      return now
+    }
+
+    // "Today": the shape among the shapes where the file has it, and its name by it.
+    await show(page, 'Today')
+    const today = await standsAt(home, south)
+
+    // "Pilot": the shape where the entry says, and the name by it as it lay by it before: none is left at the place of "Today".
+    await show(page, 'Pilot')
+    const pilot = await standsAt(south, home)
+    expect(Math.abs(liesBy(pilot).x - liesBy(today).x)).toBeLessThan(2.5)
+    expect(Math.abs(liesBy(pilot).y - liesBy(today).y)).toBeLessThan(2.5)
+    expect(await text(page)).toBe(before)
+    expect(await stepsOfUndo(page)).toBe(0)
+
+    // "Scale" says no other place: the name stays by the shape there. "Today": it lies by the shape as it began.
+    await show(page, 'Scale')
+    await standsAt(south, home)
+    await show(page, 'Today')
+    const again = await standsAt(home, south)
+    expect(Math.abs(liesBy(again).x - liesBy(today).x)).toBeLessThan(2.5)
+    expect(Math.abs(liesBy(again).y - liesBy(today).y)).toBeLessThan(2.5)
+
+    // The pointer at rest on the body as "Pilot" draws it: the south dot stands under the name, clear of the body.
+    await show(page, 'Pilot')
+    await standsAt(south, home)
+    const body = await onPage(page, south)
+    await page.mouse.move(edge, body.y)
+    await page.mouse.move(body.x, body.y, { steps: 6 })
+    await expect.poll(async () => (await dotsOnPage(page)).length, { message: 'the four dots of the shape under the pointer' }).toBe(4)
+    await viewAtRest(page)
+    const named = await namedWhole(page, review)
+    const dot = (await dotsOnPage(page)).reduce((lowest, one) => (one.y > lowest.y ? one : lowest))
+    expect(Math.abs(dot.x - (named.name.x + named.name.width / 2))).toBeLessThan(2.5)
+    expect(dot.y).toBeGreaterThan(named.name.y + named.name.height)
+    expect(dot.y).toBeLessThan(named.name.y + named.name.height + 30)
+    expect(dot.y).toBeGreaterThan(named.shape.y + named.shape.height)
+
+    // A press on the middle of the body picks the shape and begins no connector.
+    await page.mouse.click(body.x, body.y)
+    await expect.poll(() => selected(page)).toEqual([review])
+    expect(await text(page)).toBe(before)
+    expect(await stepsOfUndo(page)).toBe(0)
     expect(errors).toEqual([])
   })
 }
