@@ -3533,12 +3533,14 @@ does not say it:
 | `seen` | whether the person is at the tab: it is shown and its window has the keyboard. `false` also while they type to their own agent in a terminal beside the browser, so the text says only "This page does not have the keyboard: the person may be at another window." |
 
 In `text`: `Zoom 85 %, from iso.`, `In the window: 12 of 51 shapes.`, `Hidden here, not saved: "People and
-surfaces" (l8). …`, `The person is typing: a view command waits for their hand.`. The camera is as of the tab's
-last report: a tab reports when something of its state changes, after every request that asked for a report,
-and when its camera has come to rest after a move of the person's (a key, a drag, the wheel) or of a request
-that asked for no report: about half a second after the move ends. With several tabs on one diagram
-the server keeps one report, the last that came; one of a tab nobody looks at (`seen: false`) does not take the
-place of one that is looked at for ten seconds.
+surfaces" (l8). …`, `The person is typing: a view command waits for their hand.`. In `text`, and in the one
+sentence `The person now sees: …`, a name of the drawing is said on one line, in quotation marks, cut after 48
+letters. The id beside a name in `text` is whole, and a list names twelve and says how many more. The camera is
+as of the tab's last report: a tab reports when something of its state changes, after every request that asked
+for a report, and when its camera has come to rest after a move of the person's (a key, a drag, the wheel) or
+of a request that asked for no report: about half a second after the move ends. With several tabs on one
+diagram the server keeps one report, the last that came; one of a tab nobody looks at (`seen: false`) does not
+take the place of one that is looked at for ten seconds.
 
 ### POST /api/diagrams/:id/ui
 
@@ -3656,7 +3658,8 @@ Each tab says "People and surfaces is hidden here by an agent. Show everything b
 hidden layer hidden: the view stays where it is, and a layer that is hidden for good stays hidden, which the
 answer says.
 A person hides a layer in their own window themselves too, with "Hide layer here" or with "Hide here" in the
-menu of a layer: an agent's `hide` leaves that layer hidden, and the answer names it. `show` and `showAll`
+menu of a layer: an agent's `hide` leaves that layer hidden, and the answer names it, in one sentence: twelve
+by name, then how many more. `show` and `showAll`
 bring it back, and the answer says that the person had hidden it: `"Data" is back: the person had hidden it`.
 A `playback` action with `pick` of a shape on that layer brings the layer back too, and its answer says the same.
 For good, saved in the diagram, seen in every export and taken back with one undo, it is the operation

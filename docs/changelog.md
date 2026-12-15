@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- What your agent reads about your view says a long name by its first 48 letters, in quotation marks. An agent
+  that hides layers is told in one sentence which layers you hid yourself: twelve by name, then how many more.
 - Arrange the shapes and Arrange this layer leave the drawing as it is, and say what to do, where the
   arrangement would put a shape outside the drawing or make a zone too large.
 - A batch of operations that would make a drawing too long for its file is refused and changes nothing. The

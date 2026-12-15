@@ -144,10 +144,11 @@ export function setLayersAside(ids: readonly ID[]): void {
 
 /** The names of the layers that the person hid on this page themselves, in the layers' own order: of every layer, or of these alone. */
 export function hiddenByPersonNamed(among?: readonly ID[]): string[] {
-  const theirs = hiddenByPerson(useUI.getState())
+  const theirs = new Set(hiddenByPerson(useUI.getState()))
+  const asked = among === undefined ? undefined : new Set(among)
   return useDoc
     .getState()
-    .doc.layers.filter((layer) => theirs.includes(layer.id) && (among === undefined || among.includes(layer.id)))
+    .doc.layers.filter((layer) => theirs.has(layer.id) && (asked === undefined || asked.has(layer.id)))
     .map((layer) => layer.name)
 }
 
@@ -167,14 +168,16 @@ export function hideLayersAsPerson(ids: readonly ID[]): void {
   if (newly.length > 0) leaveLayers(doc, newly)
 }
 
+/** These layers leave what is hidden here, whoever hid them, in one change of the store: each hearer hears it once, however many come back. */
+function leaveAside(back: ReadonlySet<ID>): void {
+  const ui = useUI.getState()
+  const stay = ui.asideLayerIds.filter((id) => !back.has(id))
+  if (stay.length < ui.asideLayerIds.length) ui.setLayersAside(stay, hiddenByPerson(ui))
+}
+
 /** A layer comes back from the set, whoever hid it (its row of the list was pressed, or a shape on it was picked). */
 export function bringLayerBack(id: ID): void {
-  const ui = useUI.getState()
-  if (ui.asideLayerIds.includes(id))
-    ui.setLayersAside(
-      ui.asideLayerIds.filter((one) => one !== id),
-      hiddenByPerson(ui),
-    )
+  leaveAside(new Set([id]))
 }
 
 /**
@@ -183,8 +186,9 @@ export function bringLayerBack(id: ID): void {
  * drawing, so they are not seen for all that.
  */
 export function bringLayersBack(ids: readonly ID[]): string[] {
-  const named = useDoc.getState().doc.layers.filter((layer) => ids.includes(layer.id))
-  for (const layer of named) bringLayerBack(layer.id)
+  const asked = new Set(ids)
+  const named = useDoc.getState().doc.layers.filter((layer) => asked.has(layer.id))
+  leaveAside(new Set(named.map((layer) => layer.id)))
   return named.filter((layer) => !layer.visible).map((layer) => layer.name)
 }
 
@@ -192,14 +196,18 @@ export function bringLayersBack(ids: readonly ID[]): string[] {
 const saidHidden: Array<{ message: string; ids: readonly ID[] }> = []
 
 // A message that says a layer is hidden here does not outlive the hiding: when one of its layers is back, by
-// whatever way, it is taken down whole. The list on the stage says which layers are still hidden.
+// whatever way, it is taken down whole. The list on the stage says which layers are still hidden. Two layers of
+// one name are said in the same words, which the page shows once: those words stay up while a message that is
+// not over says them, so a message goes by the layers that it was said for.
 useUI.subscribe((state, prev) => {
   if (state.asideLayerIds === prev.asideLayerIds) return
-  const over = saidHidden.filter((said) => said.ids.some((id) => !state.asideLayerIds.includes(id)))
-  for (const said of over) {
-    saidHidden.splice(saidHidden.indexOf(said), 1)
-    untoast(said.message)
-  }
+  const aside = new Set(state.asideLayerIds)
+  const over = new Set(saidHidden.filter((said) => said.ids.some((id) => !aside.has(id))))
+  if (over.size === 0) return
+  const stands = saidHidden.filter((said) => !over.has(said))
+  saidHidden.splice(0, saidHidden.length, ...stands)
+  const stillSaid = new Set(stands.map((said) => said.message))
+  for (const message of new Set([...over].map((said) => said.message))) if (!stillSaid.has(message)) untoast(message)
 })
 
 // Layers set aside are those of the diagram on the stage: another document, or a diagram inside a shape, has its

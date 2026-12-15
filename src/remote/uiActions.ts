@@ -673,10 +673,17 @@ function didAnd(was: string, more: readonly string[]): true | string {
   return more.length > 0 ? [stateNow() === was ? DID.nothing : DID.done, ...more].join('; ') : true
 }
 
+/**
+ * What an agent is told of layers in one sentence: their names as an answer says a name, twelve at the most and
+ * how many more, then what holds of the one or of the several. None where there is no layer.
+ */
+function layersSaid(names: readonly string[], ofOne: string, ofSeveral: string): string[] {
+  return names.length === 0 ? [] : [`${named(names.map((name) => quoted(name)))} ${names.length === 1 ? ofOne : ofSeveral}`]
+}
+
 /** What an agent is told of layers that it brought back and that the person had hidden themselves: one sentence, or none where no layer was theirs. */
 function backSaid(names: readonly string[]): string[] {
-  const one = names.length === 1
-  return names.length === 0 ? [] : [`${named(names.map((name) => quoted(name)))} ${one ? 'is' : 'are'} back: the person had hidden ${one ? 'it' : 'them'}`]
+  return layersSaid(names, 'is back: the person had hidden it', 'are back: the person had hidden them')
 }
 
 /** Takes the camera of this tab where a `view` action says: the 2D or the 3D view, a saved view, a viewpoint, a framing, a zoom and a pan, in that order. */
@@ -914,9 +921,9 @@ async function applyOne(action: unknown): Promise<boolean | string> {
       // Read after the layers of `show` are back: a layer that this action brought back does not stay hidden.
       const stay = a.hide === undefined ? [] : hiddenByPersonNamed()
       return didAnd(was, [
-        ...stay.map((name) => `${quoted(name)} stays hidden here: the person hid it`),
+        ...layersSaid(stay, 'stays hidden here: the person hid it', 'stay hidden here: the person hid them'),
         ...backSaid(theirs),
-        ...closed.map((name) => `${quoted(name)} is hidden in the diagram itself: the operation updateLayer with "visible": true shows it`),
+        ...layersSaid(closed, 'is hidden in the diagram itself: the operation updateLayer with "visible": true shows it', 'are hidden in the diagram itself: the operation updateLayer with "visible": true shows each'),
       ])
     }
     case 'view':

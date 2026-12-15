@@ -591,6 +591,25 @@ describe('a layer set aside', () => {
       expect(told.did).toContain('\\u202e')
     })
 
+    it('names several layers that the person hid in one sentence: twelve at the most, then how many more', async () => {
+      hideLayersAsPerson([layer('Data'), layer('Archive')])
+      const both = useDoc.getState().doc.layers.filter((one) => one.name === 'Data' || one.name === 'Archive').map((one) => quoted(one.name))
+      expect((await applyAndTell([{ type: 'focusLayers', hide: [] }]))[0].did).toBe(`nothing to do; ${both.join(', ')} stay hidden here: the person hid them`)
+      const many = Array.from({ length: 2000 }, (_, at) => ({ ...useDoc.getState().doc.layers[0], id: `hand${at}`, name: `Hand ${at} ${'x'.repeat(60)}` }))
+      useDoc.setState((s) => ({ doc: { ...s.doc, layers: [...many, ...s.doc.layers] } }))
+      hideLayersAsPerson(many.map((one) => one.id))
+      const [told] = await applyAndTell([{ type: 'focusLayers', hide: [] }])
+      expect(told.did).toBe(`nothing to do; ${many.slice(0, 12).map((one) => quoted(one.name)).join(', ')} and 1990 more stay hidden here: the person hid them`)
+      expect(String(told.did).length).toBeLessThan(1000)
+    })
+
+    it('names several layers whose eye is closed in the drawing in one sentence', async () => {
+      useDoc.setState((s) => ({ doc: { ...s.doc, layers: s.doc.layers.map((one) => ({ ...one, visible: false })) } }))
+      const all = useDoc.getState().doc.layers
+      const [told] = await applyAndTell([{ type: 'focusLayers', show: all.map((one) => one.id) }])
+      expect(told.did).toBe(`nothing to do; ${all.map((one) => quoted(one.name)).join(', ')} are hidden in the diagram itself: the operation updateLayer with "visible": true shows each`)
+    })
+
     it('answers as it did where the person hid no layer', async () => {
       expect((await applyAndTell([{ type: 'focusLayers', hide: [layer('Data')] }, { type: 'focusLayers', hide: [layer('Data')] }, { type: 'focusLayers', hide: [] }])).map((one) => one.did)).toEqual(['done', 'nothing to do', 'done'])
     })
@@ -669,6 +688,23 @@ describe('a layer set aside', () => {
       expect((await applyAndTell([{ type: 'playback', pick: shape('Jobs') }]))[0]).toEqual({ understood: false, did: 'not understood' })
     })
 
+    it('brings back four hundred layers that the person hid in one change of what is hidden here, which a hearer hears once', async () => {
+      const many = Array.from({ length: 400 }, (_, at) => ({ ...useDoc.getState().doc.layers[0], id: `hand${at}`, name: `Hand ${at}` }))
+      useDoc.setState((s) => ({ doc: { ...s.doc, layers: [...many, ...s.doc.layers] } }))
+      hideLayersAsPerson([...many.map((one) => one.id), layer('Data')])
+      let heard = 0
+      const stop = useUI.subscribe((state, prev) => {
+        if (state.asideLayerIds !== prev.asideLayerIds) heard += 1
+      })
+      const laid = vi.spyOn(useUI.getState(), 'setLayersAside')
+      const [told] = await applyAndTell([{ type: 'focusLayers', show: many.map((one) => one.id) }])
+      stop()
+      expect([heard, laid.mock.calls.length]).toEqual([1, 1])
+      expect(useUI.getState().asideLayerIds).toEqual([layer('Data')])
+      expect(hiddenByPerson(useUI.getState())).toEqual([layer('Data')])
+      expect(told.did).toBe(`done; ${many.slice(0, 12).map((one) => quoted(one.name)).join(', ')} and 388 more are back: the person had hidden them`)
+    })
+
     it('takes down the message that said layers were hidden here when one of them is back, and tells whoever still shows it', async () => {
       const heard: string[] = []
       const hear = (message: string) => void heard.push(message)
@@ -695,6 +731,40 @@ describe('a layer set aside', () => {
       await applyUiActions([{ type: 'focusLayers', hide: [layer('Data')] }, { type: 'focusLayers', hide: [layer('Data'), layer('Archive')] }])
       bringLayerBack(layer('Data'))
       expect(useUI.getState().toasts.map((toast) => toast.message)).toEqual([asideSaid(['Archive'])])
+    })
+
+    describe('two layers of one name that an agent hid one after the other', () => {
+      const heard: string[] = []
+      const hear = (message: string) => void heard.push(message)
+      const shown = (): string[] => useUI.getState().toasts.map((toast) => toast.message)
+
+      /** Data and Archive, both named Data, hidden by two hides: the page says the same words once. */
+      async function bothHidden(): Promise<ID[]> {
+        const ids = [layer('Data'), layer('Archive')]
+        useDoc.setState((s) => ({ doc: { ...s.doc, layers: s.doc.layers.map((one) => (ids.includes(one.id) ? { ...one, name: 'Data' } : one)) } }))
+        await applyUiActions([{ type: 'focusLayers', hide: [ids[0]] }, { type: 'focusLayers', hide: ids }])
+        expect(shown()).toEqual([asideSaid(['Data'])])
+        heard.length = 0
+        takenBackHearers.add(hear)
+        return ids
+      }
+
+      afterEach(() => void takenBackHearers.delete(hear))
+
+      it('keep their one message while one of them is still hidden', async () => {
+        const [first] = await bothHidden()
+        bringLayerBack(first)
+        expect(shown()).toEqual([asideSaid(['Data'])])
+        expect(heard).toEqual([])
+      })
+
+      it('lose it when the last of them is back, and whoever still shows it is told', async () => {
+        const [first, second] = await bothHidden()
+        bringLayerBack(first)
+        bringLayerBack(second)
+        expect(shown()).toEqual([])
+        expect(heard).toEqual([asideSaid(['Data'])])
+      })
     })
 
     it('hides first and brings back afterwards in one action, and sets the focus where layers are given', async () => {

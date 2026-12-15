@@ -685,7 +685,8 @@ export const useUI = create<UIState>()((set, get) => ({
     set((s) => {
       if (ids.length === 0 && s.asideLayerIds.length === 0) return s
       const aside = uniq(ids)
-      return { asideLayerIds: aside, asidePerson: { of: aside, ids: aside.filter((id) => byPerson.includes(id)) } }
+      const theirs = new Set(byPerson)
+      return { asideLayerIds: aside, asidePerson: { of: aside, ids: aside.filter((id) => theirs.has(id)) } }
     }),
   toggleFocusLayer: (id) =>
     set((s) => {

@@ -208,7 +208,7 @@ describe('what a page says of its camera, its window, the layers set aside and t
   })
 
   it('is the one sentence a view command ends with, by every door', () => {
-    expect(personNowSees(readViewState(said), reference())).toBe('The person now sees: the 3D view, from iso, at 85 %, 2 of 4 shapes in the window. Hidden here, not saved: People and surfaces.')
+    expect(personNowSees(readViewState(said), reference())).toBe('The person now sees: the 3D view, from iso, at 85 %, 2 of 4 shapes in the window. Hidden here, not saved: "People and surfaces".')
     expect(personNowSees(readViewState({ viewMode: '2d', zoom: 100, inWindow: { shapes: 1, of: 1 } }))).toBe('The person now sees: the 2D view (flat, from above), at 100 %, 1 of 1 shape in the window.')
     expect(personNowSees(readViewState({ viewMode: '3d', zoom: 40, viewpoint: 'free', seen: false }))).toBe('The person now sees: the 3D view, turned by hand, at 40 %. That page does not have the keyboard: the person may be at another window.')
     expect(personNowSees(readViewState({ viewMode: '3d' }))).toBe('The person now sees: the 3D view.')

@@ -9,9 +9,10 @@ import type { ArchDocument, DiagramContent, ID, NodeItem, Scenario, Seconds } fr
 import { partWhileMarked } from '../factory/picture'
 import { NAME } from '../name.mjs'
 import { shapeTest } from '../model/shapeFilter'
+import { isUsableId } from '../model/validate'
 import { closest, Fields, isRecord, show } from './fields'
 import { readShapeFilter } from './filterRead'
-import { textSaid } from './labelSaid'
+import { quoted, textSaid } from './labelSaid'
 
 /**
  * The VIEW of a diagram in an open tab, as an agent sees and steers it (docs/ARCHITECTURE.md §4.16): the
@@ -1057,14 +1058,30 @@ function inWindowSaid(inWindow: NonNullable<ViewState['inWindow']>): string {
  */
 export function personNowSees(view: ViewState, document?: ArchDocument): string {
   const doc = document ? flattenToRoot(document) : undefined
-  const layers = (view.openDiagram ? doc?.diagrams?.[view.openDiagram] : doc)?.layers ?? []
-  const layerName = (id: ID): string => layers.find((layer) => layer.id === id)?.name ?? id
+  const layers = (view.openDiagram ? innerDiagram(doc, view.openDiagram) : doc)?.layers ?? []
+  const layerName = (id: ID): string => {
+    const layer = layers.find((one) => one.id === id)
+    return layer ? quoted(layer.name) : idSaid(id)
+  }
   const parts = [lookSaid(view)]
   if (view.zoom !== undefined) parts.push(`at ${view.zoom} %`)
   if (view.inWindow) parts.push(`${inWindowSaid(view.inWindow)} in the window`)
   const hidden = view.hiddenHere && view.hiddenHere.length > 0 ? ` Hidden here, not saved: ${named(view.hiddenHere.map(layerName))}.` : ''
-  return `The person now sees: ${parts.join(', ')}.${hidden}${view.seen === false ? ` That page ${NOT_AT_PAGE}.` : ''}`
+  return textSaid(`The person now sees: ${parts.join(', ')}.${hidden}${view.seen === false ? ` That page ${NOT_AT_PAGE}.` : ''}`)
 }
+
+/**
+ * The diagram inside a shape that the drawing holds under this id as a key of its own: a word that every object
+ * answers ("constructor") finds none.
+ */
+const innerDiagram = (doc: ArchDocument | undefined, id: ID) => (doc?.diagrams && Object.hasOwn(doc.diagrams, id) ? doc.diagrams[id] : undefined)
+
+/**
+ * An id that a tab sent, as a sentence of the view says it: as it is where it is of the plain alphabet of a
+ * drawing's ids, so that whoever reads it can hand it back; any other word in its place is said as a name is
+ * (`quoted`), on one line, cut and in quotation marks, so that it never reads on as words of the view.
+ */
+const idSaid = (id: string): string => (isUsableId(id) ? id : quoted(id))
 
 /** What `POST …/ui` adds to its answer for a request that asked for a report (`"report": true`) and that a page answered. */
 export interface ViewReport {
@@ -1204,7 +1221,9 @@ const presentingSaid = (view: ViewState): string => (view.presenting ? `${PRESEN
 
 /**
  * What a person is looking at, in a few plain lines for a language model: the view, the diagram on the stage,
- * what is selected, what is shown and which layers are in focus, with labels next to the ids; and in the AI
+ * what is selected, what is shown and which layers are in focus, with labels next to the ids, each name of the
+ * drawing as an answer says one (`quoted`) and each word that the tab sent with its unseen marks written out
+ * (`textSaid`, one pass as the text leaves); and in the AI
  * factory interface the view that is open, the scenario in hand and the part of it on the stage, the what-if,
  * the lens, the run and where the playhead is, the piece of work that is followed, what is picked, the
  * bottleneck of the load and what work waits for at the playhead (ai-factory-toc.md, T8.2), and how much there
@@ -1213,21 +1232,24 @@ const presentingSaid = (view: ViewState): string => (view.presenting ? `${PRESEN
 export function describeView(view: ViewState | null, document?: ArchDocument): string {
   if (!view) return 'No tab has this diagram open, so there is no view to report.'
   const doc = document ? flattenToRoot(document) : undefined
-  const sub = view.openDiagram ? doc?.diagrams?.[view.openDiagram] : undefined
+  const sub = view.openDiagram ? innerDiagram(doc, view.openDiagram) : undefined
   const content: DiagramContent | undefined = view.openDiagram ? sub : doc
-  const shapeName = (id: ID): string => (content?.nodes[id] ? `${id} ${JSON.stringify(content.nodes[id].label)}` : id)
+  const shapeName = (id: ID): string => (content && Object.hasOwn(content.nodes, id) ? `${id} ${quoted(content.nodes[id].label)}` : idSaid(id))
   const layerName = (id: ID): string => {
     const layer = content?.layers.find((l) => l.id === id)
-    return layer ? `${JSON.stringify(layer.name)} (${id})` : id
+    return layer ? `${quoted(layer.name)} (${id})` : idSaid(id)
   }
   const lines = [`View: ${view.viewMode === '3d' ? '3D' : '2D (flat, from above)'}`]
-  lines.push(view.openDiagram ? `On the stage: sub-diagram ${view.openDiagram}${sub ? ` ${JSON.stringify(sub.name)}` : ''} (ids below are of that diagram; operations on it take "diagram": "${view.openDiagram}")` : 'On the stage: the main diagram')
+  if (view.openDiagram) {
+    const id = idSaid(view.openDiagram)
+    lines.push(`On the stage: sub-diagram ${id}${sub ? ` ${quoted(sub.name)}` : ''} (ids below are of that diagram; operations on it take "diagram": ${id.startsWith('"') ? id : `"${id}"`})`)
+  } else lines.push('On the stage: the main diagram')
   const { shapes, connectors } = view.selection
   if (shapes.length + connectors.length === 0) lines.push('Selected: nothing')
   else {
     const parts: string[] = []
     if (shapes.length > 0) parts.push(`${shapes.length === 1 ? 'shape' : `${shapes.length} shapes:`} ${named(shapes.map(shapeName))}`)
-    if (connectors.length > 0) parts.push(`${connectors.length === 1 ? 'connector' : `${connectors.length} connectors:`} ${named(connectors)}`)
+    if (connectors.length > 0) parts.push(`${connectors.length === 1 ? 'connector' : `${connectors.length} connectors:`} ${named(connectors.map(idSaid))}`)
     lines.push(`Selected: ${parts.join('; ')}`)
   }
   lines.push(view.shown === null ? 'Shown: everything' : `Shown: only ${view.shown.length} ${view.shown.length === 1 ? 'shape' : 'shapes'}: ${named(view.shown.map(shapeName))}`)
@@ -1240,13 +1262,13 @@ export function describeView(view: ViewState | null, document?: ArchDocument): s
     const all = doc ? scenariosOf(doc) : []
     // Before a person chooses one, the scenario in hand is the document's first: the picker shows its name, and so does this.
     const scenario = view.scenario ? all.find((s) => s.id === view.scenario) : all[0]
-    if (scenario) lines.push(`Scenario in hand: ${JSON.stringify(scenario.name)} (${scenario.id})`)
-    else if (view.scenario) lines.push(`Scenario in hand: ${view.scenario}`)
+    if (scenario) lines.push(`Scenario in hand: ${quoted(scenario.name)} (${scenario.id})`)
+    else if (view.scenario) lines.push(`Scenario in hand: ${idSaid(view.scenario)}`)
     // A tour tells the drawing: it has no lead, and nothing travels unless it is given a stream (2.3).
     const part =
       scenario && view.part === 'lead' && isTour(scenario)
-        ? `a tour of the drawing (${JSON.stringify(scenario.name)} has no lead: nothing travels)`
-        : `the ${view.part}${scenario ? ` of ${JSON.stringify(scenario.name)}` : ''}`
+        ? `a tour of the drawing (${quoted(scenario.name)} has no lead: nothing travels)`
+        : `the ${view.part}${scenario ? ` of ${quoted(scenario.name)}` : ''}`
     lines.push(`Part on the stage: ${part}, ${view.whatIf ? `with the what-if ${JSON.stringify(view.whatIf)}` : 'with no what-if'}`)
     // As the legend and the palette say it after "Lens:" ("memory and context"), with the id an action takes.
     const lens = LENSES.find((one) => one.id === view.lens)?.name ?? view.lens
@@ -1271,5 +1293,5 @@ export function describeView(view: ViewState | null, document?: ArchDocument): s
     // The names are a tab's words: said as a message says any text.
     if (view.flow) lines.push(`Data flow: ${view.flow.state}${view.flow.only.length > 0 ? `, showing only the data from ${named(view.flow.only.map((name) => show(name)))}` : ''}`)
   }
-  return lines.join('\n')
+  return textSaid(lines.join('\n'))
 }

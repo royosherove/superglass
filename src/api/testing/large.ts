@@ -20,9 +20,9 @@ export function shapesNamed(count: number, name = LONGEST_NAME): ArchDocument {
   return doc
 }
 
-/** As many shapes of the longest name as leave the file of their drawing room for one more of them, and not for two. */
-export function shapesUnderTheBound(): number {
-  const [two, three] = [serializeDocument(shapesNamed(2)).length, serializeDocument(shapesNamed(3)).length]
+/** As many shapes of that name as leave the file of their drawing room for one more of them, and not for two. */
+export function shapesUnderTheBound(name = LONGEST_NAME): number {
+  const [two, three] = [serializeDocument(shapesNamed(2, name)).length, serializeDocument(shapesNamed(3, name)).length]
   const each = three - two
   return Math.floor((LIMITS.text - (two - 2 * each)) / each) - 1
 }

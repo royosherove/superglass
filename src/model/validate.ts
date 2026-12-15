@@ -75,7 +75,7 @@ import { keepFirstStartView, startViewOf } from './startView'
 import { STEP_SHAPE_LISTS, type StepShapeList } from './stepFields'
 import { asTextSizeField, TEXT_SIZE_BOUNDS, TEXT_SIZE_FIELD } from './textSize'
 import type { AnchorSide, ArchDocument, AutoColor, CameraPose, Color, DiagramContent, DocSettings, EdgeEnd, EdgeFactory, EdgeFlow, EdgeItem, EdgeRef, EdgeStyle, Explanation, FactoryDoc, FactoryRun, HomeLoop, ID, InsidePlace, KindChoice, LaterShape, Layer, NodeFactory, NodeItem, NodeRef, NodeSim, NodeStyle, Phase, RecordedFacts, RunItem, RunMark, RunSpan, RunSummary, RunTotals, SavedView, Scenario, ScenarioChange, ScenarioCheck, ScenarioClock, ScenarioStart, ScenarioStep, ShapeKind, SimSettings, Size3, StationTotals, StepHop, StepLook, SubDiagram, TimeSplit, Vec2, WhatIf, WorkKind, WorkMark } from './types'
-import { laidOutCounts, type WrittenCounts } from './writtenLength'
+import { laidOutByLetters, laidOutCounts, type WrittenCounts } from './writtenLength'
 
 /**
  * Reading and writing documents safely.
@@ -4624,9 +4624,16 @@ export function serializeDocument(doc: ArchDocument, options: SerializeOptions =
 
 /** Two counts of the file that `serializeDocument` writes of this drawing, made by one walk and with no text made (`laidOutCounts`). */
 export function writtenCounts(doc: ArchDocument): WrittenCounts {
-  const { least, most } = laidOutCounts(orderedDocument(mainDiagramOnTop(doc)), INLINE_ENTRIES)
-  // A file ends with a line feed.
-  return { least: least + 1, most: most + 1 }
+  return countsOfFile(orderedDocument(mainDiagramOnTop(doc)))
+}
+
+/** A file ends with a line feed. */
+const LAST_LINE_FEED = 1
+
+/** `writtenCounts`, of the ordered copy that the file of a drawing is laid out from. */
+function countsOfFile(canonical: unknown): WrittenCounts {
+  const { least, most } = laidOutCounts(canonical, INLINE_ENTRIES)
+  return { least: least + LAST_LINE_FEED, most: most + LAST_LINE_FEED }
 }
 
 /** A drawing whose file would be longer than the reader of a drawing file takes (`LIMITS.text`). */
@@ -4639,13 +4646,17 @@ export interface WrittenTooLong {
 
 /**
  * How long the file of this drawing would be, where that is longer than `fromText` reads; nothing where it fits.
- * The two counts answer for a drawing that is far from the bound, which is nearly every drawing. Only a drawing
- * between the two is written out, once, to be measured.
+ * The two counts answer for a drawing that is far from the bound, which is nearly every drawing. A drawing between
+ * the two is counted by its letters, on the same ordered copy and with no text made (`laidOutByLetters`): where
+ * that count is within the bound it fits. Only a drawing that it leaves past the bound is written out, once, to be
+ * measured.
  */
 export function writtenTooLong(doc: ArchDocument): WrittenTooLong | undefined {
-  const { least, most } = writtenCounts(doc)
+  const canonical = orderedDocument(mainDiagramOnTop(doc))
+  const { least, most } = countsOfFile(canonical)
   if (most <= LIMITS.text) return undefined
   if (least > LIMITS.text) return { characters: least - 1, moreThan: true }
+  if (laidOutByLetters(canonical, INLINE_ENTRIES) + LAST_LINE_FEED <= LIMITS.text) return undefined
   const characters = serializeDocument(doc).length
   return characters > LIMITS.text ? { characters, moreThan: false } : undefined
 }
