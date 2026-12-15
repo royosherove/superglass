@@ -222,6 +222,8 @@ describe.skipIf(NO_OPENER_STAND_IN)('"open" as a person types it, with a stand-i
     // The stand-in keeps what the opener was handed: the one run with no tab, and neither run with a tab.
     await vi.waitFor(async () => expect(await handed()).toEqual([address('checkout')]), SLOW_RUNNER)
     expect((await open(['--json'])).json()).toEqual({ id: 'checkout', server: server.url, url: address('checkout'), opened: true, tabs: 0 })
+    // That run handed the opener the address too; its stand-in writes a moment after the command has ended, and the next test reads what stands.
+    await vi.waitFor(async () => expect(await handed()).toEqual([address('checkout'), address('checkout')]), SLOW_RUNNER)
   })
 
   it('prints the address and that the open app holds the diagram in a tab behind the one in front, and hands the opener nothing', async () => {
