@@ -355,17 +355,35 @@ export function keptSaid(files: number, notKept = 0): string {
   return notKept === 0 ? kept : `${kept} Not kept: ${counted(notKept, 'file')} whose name holds a backslash, a colon or a mark that is not seen.`
 }
 
-/** The most files that changed, and the most things that are not written, that the answer names: the rest are counted. */
+/** The most files that changed, the most folders and files that move, and the most things that are not written, that the answer names: the rest are counted. */
 const MOST_SAID = 8
 
 /** "10 as they were read": how many of several files stand as they were read where some changed. */
 const asReadSaid = (same: number): string => (same === 0 ? 'none as they were read' : same === 1 ? '1 as it was read' : `${formatCount(same)} as they were read`)
+
+/**
+ * A file that is not written with some of its changed values, or with the new name of a thing. `fault`: what
+ * the file then is. `name`: what to do about a name. The new name may be what looks like a secret, so the
+ * thing is said by the name that the folder has it under.
+ */
+function faultSaid(one: Extract<NotWritten, { why: 'looksSecret' | 'tooLarge' }>, fault: string, name: string): string {
+  if ('was' in one) return `Not written: the new name of ${nameSaid(one.was)}. With it ${nameSaid(one.file)} ${fault}: ${name}.`
+  return `Not written: ${counted(one.values, 'value')} of ${nameSaid(one.file)}. With ${one.values === 1 ? 'it' : 'them'} the file ${fault}: change it in the file.`
+}
 
 /** One thing that the drawing says and the folder does not take, with what to do about it. Of a fact its name is said, never its value. */
 function notWrittenSaid(one: NotWritten): string {
   switch (one.why) {
     case 'renamed':
       return `Not written: the name ${nameSaid(one.shape)}. The folder calls it ${nameSaid(one.was)}: rename it there.`
+    case 'nameUnfit':
+      return `Not written: the name ${nameSaid(one.shape)}. No ${one.holds} can have that name: give the shape another name.`
+    case 'nameTaken':
+      return `Not written: the name ${nameSaid(one.shape)}. Another ${one.kind === 'foreman' ? 'worker' : one.kind} has that name: give the shape another name.`
+    case 'cannotFollow':
+      return `Not written: the name ${nameSaid(one.shape)}. ${nameSaid(one.file)} names ${nameSaid(one.was)} in a way that is not changed here: rename it in the folder.`
+    case 'unread':
+      return `Not written: the name ${nameSaid(one.shape)}. ${nameSaid(one.file)} was not read and may name ${nameSaid(one.was)}: rename it in the folder.`
     case 'shownInPart':
       return `Not written: ${nameSaid(one.fact)} of ${nameSaid(one.shape)}. The drawing shows only a part of that value: change it in ${nameSaid(one.file)}.`
     case 'noKey':
@@ -377,7 +395,11 @@ function notWrittenSaid(one: NotWritten): string {
     case 'notOneLine':
       return `Not written: ${nameSaid(one.fact)} of ${nameSaid(one.shape)}. It does not stand on one line in ${nameSaid(one.file)}: change it in the file.`
     case 'looksSecret':
-      return `Not written: ${counted(one.values, 'value')} of ${nameSaid(one.file)}. With ${one.values === 1 ? 'it' : 'them'} the file looks like it holds a secret: change it in the file.`
+      return faultSaid(one, 'looks like it holds a secret', 'give the shape another name')
+    case 'tooLarge':
+      return faultSaid(one, 'is larger than a file of a factory folder may be', 'give the shape a shorter name')
+    case 'folderTooLarge':
+      return 'Not written: any change. With them the folder is larger than a factory folder may be: make the changes in the folder.'
   }
 }
 
@@ -400,12 +422,15 @@ export const KEPT_FOLDER = {
   },
   /**
    * The folder as the drawing says it now, a sentence a line: how many files stand as they were read, the files
-   * that changed, then what is not written. A drawing in which nothing was changed says the first line alone.
+   * that changed, each folder and file that moves with the new name of its shape, then what is not written. A
+   * file that only moves counts as read: its bytes are. A drawing in which nothing was changed says the first
+   * line alone.
    */
-  now: ({ name, files, changed, notWritten, differs }: FolderNow): string =>
+  now: ({ name, files, changed, moved, notWritten, differs }: FolderNow): string =>
     [
       KEPT_FOLDER.said(name, files.length, changed.length),
       ...(changed.length === 0 ? [] : [`Changed: ${andMore(changed.slice(0, MOST_SAID).map(({ path, values }) => `${nameSaid(path)} (${counted(values, 'value')})`), changed.length)}.`]),
+      ...(moved.length === 0 ? [] : [`Moved: ${andMore(moved.slice(0, MOST_SAID).map(({ from, to }) => `${nameSaid(from)} -> ${nameSaid(to)}`), moved.length)}.`]),
       ...notWritten.slice(0, MOST_SAID).map(notWrittenSaid),
       ...(notWritten.length > MOST_SAID ? [`Not written: ${formatCount(notWritten.length - MOST_SAID)} more. --json lists each.`] : []),
       ...differsSaid(differs),

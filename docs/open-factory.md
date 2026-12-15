@@ -140,15 +140,17 @@ The factory folder of "ticket-line": 11 files, all as they were read.
 ```
 
 After you change a fact of a shape under "About it", the same command says which files would change. Each
-changed fact is one changed value in its file, and the rest of the file stays as it was read. What the folder
-does not take is listed under "Not written", with what to do. Here the model of the worker "reviewer" was
-changed, and the worker was renamed "checker":
+changed fact is one changed value in its file, and the rest of the file stays as it was read. A renamed worker,
+automation, runner, webhook, scorer or benchmark moves its folder or its file. A renamed stage or gate is its
+key in `factory.yaml`, and the name on the factory's card is the `name` there. A new name follows in the files
+that name the shape. What the folder does not take is listed under "Not written", with what to do. Here the
+model of the worker "reviewer" was changed, and the worker was renamed "checker":
 
 ```bash
 $ superglass export ticket-line --what open-factory --dry-run
-The factory folder of "ticket-line": 11 files, 10 as they were read.
-Changed: workers/reviewer/worker.md (1 value).
-Not written: the name checker. The folder calls it reviewer: rename it there.
+The factory folder of "ticket-line": 11 files, 9 as they were read.
+Changed: factory.yaml (1 value), workers/checker/worker.md (1 value).
+Moved: workers/reviewer -> workers/checker.
 ```
 
 `--json` lists each file as `{ path, bytes }`. Nothing is written. A drawing that keeps no folder answers

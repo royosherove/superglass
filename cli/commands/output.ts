@@ -243,9 +243,9 @@ of a piece of work, the factory as text, the bottleneck of its load, or the desi
                                    and what was tried, as text for a person: md
   --what movie                     the film of a movie (--movie), as the Movie view plays it: mp4, webm, gif;
                                    ONE picture of the film at --second: png
-  --what open-factory --dry-run    the factory folder that the drawing was made from: which of its files a
-                                   changed fact changes (--json: each path with its size); nothing is
-                                   written, and no --format or --out goes with it
+  --what open-factory --dry-run    the factory folder that the drawing was made from: which files a changed
+                                   fact or a renamed shape changes and which folder or file moves (--json:
+                                   each path with its size); nothing is written, no --format or --out
   --what document                  the design document of the whole drawing, its text alone: every scenario
                                    (eight at the most), each run as the document runs it; no other
                                    option goes with it: md
@@ -331,8 +331,9 @@ Examples
 
 /**
  * `export <diagram> --what open-factory --dry-run`: the factory folder that the drawing was made from as the
- * drawing says it now: its files by path and size, which of them a changed fact changes, and what is not
- * written. It writes nothing, so no format and no file goes with it.
+ * drawing says it now: its files by path and size, which of them a changed fact or a new name changes, which
+ * folder or file moves with a renamed shape, and what is not written. It writes nothing, so no format and no
+ * file goes with it.
  */
 async function keptFolderListed(ctx: Context, args: Parsed): Promise<Outcome> {
   if (!flag(args, 'dry-run')) throw new UsageError(KEPT_FOLDER.dryRunOnly, 'export')
@@ -341,8 +342,8 @@ async function keptFolderListed(ctx: Context, args: Parsed): Promise<Outcome> {
   const folder = folderOfDrawing(document)
   const files = folder.files.map(({ path: at, bytes, program }) => ({ path: at, bytes: bytes.length, ...(program === true ? { program } : {}) }))
   if (files.length === 0) throw new CliError(KEPT_FOLDER.none(commandName()), EXIT.refused)
-  const { changed, notWritten, differs } = folder
-  return { json: { factory: folder.name ?? null, files, bytes: files.reduce((sum, file) => sum + file.bytes, 0), written: false, changed, notWritten, differs }, text: KEPT_FOLDER.now(folder) }
+  const { changed, moved, notWritten, differs } = folder
+  return { json: { factory: folder.name ?? null, files, bytes: files.reduce((sum, file) => sum + file.bytes, 0), written: false, changed, moved, notWritten, differs }, text: KEPT_FOLDER.now(folder) }
 }
 
 /** A picture meant for looking at rather than for print: the size of the stage, not twice it. */

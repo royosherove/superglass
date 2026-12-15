@@ -1,0 +1,162 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { createDocument } from '../model/defaults'
+import { CONNECTOR_STYLE_WORDS, SHAPE_STYLE_WORDS } from './diff'
+import { applyOps } from './ops'
+import { describeDocument, SETTING_WORDS } from './outline'
+
+/**
+ * The pages that tell an agent which field to send for a look that the outline says, held against the two
+ * lists of ./diff.ts that give the outline its words and against the outline of a drawing with every look set.
+ */
+
+/** A field of an operation and the word that a line of the outline says for it. */
+type Pair = [field: string, word: string]
+
+const read = (file: string): string => readFileSync(fileURLToPath(new URL(`../../${file}`, import.meta.url)), 'utf8')
+
+/** Each page with the heading of the part that holds its table. */
+const PAGES: Array<[file: string, heading: string]> = [
+  ['docs/api.md', '## The outline'],
+  ['skills/superglass/reference.md', '## Reading a diagram: the outline'],
+]
+
+/** A value for every look of a shape and of a connector that is not the one of a new shape or connector. */
+const SHAPE_LOOK: Record<string, unknown> = {
+  fill: '#112233',
+  stroke: '#445566',
+  strokeWidth: 5,
+  textColor: '#778899',
+  markColor: '#aabbcc',
+  fontSize: 31,
+  bold: true,
+  italic: true,
+  font: 'mono',
+  iconMode: 'mono',
+  opacity: 0.5,
+}
+const CONNECTOR_LOOK: Record<string, unknown> = { color: '#123456', width: 7, dash: 'dashed', arrowStart: 'dot', arrowEnd: 'bar', opacity: 0.4, fontSize: 21 }
+
+/** The looks whose line says something other than the word of the list, each with what the line says. */
+const WORDED_OTHERWISE: Record<string, string> = {
+  iconMode: 'the word "icon" and the value: icon mono',
+  dash: 'the value alone: dashed',
+  arrowStart: 'the end by its name: dot at its start',
+  arrowEnd: 'the end by its name: bar at its end',
+}
+
+/** Where a page sends the fields of each line, as the last cell of a row of its table says it. */
+const SENT = {
+  shape: '`style` of `addShape` and `updateShape`',
+  connector: '`style` of `connect` and `updateConnector`',
+  connectorItself: '`connect` and `updateConnector`',
+  layer: '`addLayer` and `updateLayer`',
+  loop: '`addLoop` and `updateLoop`',
+  settings: '`setSettings`',
+}
+
+/**
+ * The lines of the outline of a drawing made by the operations that the pages name, with every look set: on an
+ * icon tile, and on a text, which alone keeps a font, with the other of bold and italic.
+ */
+function drawn(): Record<'shapes' | 'connector' | 'layer' | 'loop', string> {
+  const { doc } = applyOps(createDocument('Looks'), [
+    { op: 'addLayer', name: 'Painted', color: '#0a0b0c' },
+    { op: 'addShape', concept: 'database', label: 'Painted tile', layer: 'Painted', style: SHAPE_LOOK },
+    { op: 'addShape', kind: 'text', label: 'Painted words', layer: 'Painted', position: { x: 0, z: 300 }, style: { ...SHAPE_LOOK, bold: !SHAPE_LOOK.bold, italic: !SHAPE_LOOK.italic } },
+    { op: 'addShape', label: 'Far end', layer: 'Painted', position: { x: 600, z: 0 } },
+    { op: 'connect', from: 'Painted tile', to: 'Far end', label: 'carries', style: CONNECTOR_LOOK, waypoints: [{ x: 200, z: 120 }, { x: 400, z: 120 }], labelAlong: 0.3 },
+    { op: 'addLoop', home: 'Painted tile', end: 'Far end', color: '#0d0e0f' },
+  ])
+  const lines = describeDocument(doc).split('\n').map((line) => line.trim())
+  const line = (starts: string): string => lines.find((candidate) => candidate.startsWith(starts)) ?? ''
+  return { shapes: lines.filter((candidate) => /"Painted (?:tile|words)" \[/.test(candidate)).join(', '), connector: line('->'), layer: line('Layer "Painted"'), loop: line('loop ') }
+}
+
+/** The pairs of a list whose word a line says: alone, after "not", or before its value. */
+function saidBy(line: string, words: ReadonlyArray<readonly [string, string]>): Pair[] {
+  const parts = line.split(/, |\(|\)/)
+  return words.filter(([, word]) => parts.some((part) => part === word || part === `not ${word}` || part.startsWith(`${word} `))).map(([field, word]) => [field, word])
+}
+
+/** The rows of the table in a part of a page: each word with the field in brackets after it, or with its own name, by where they are sent. */
+function table(file: string, heading: string): Array<{ sent: string; pairs: Pair[] }> {
+  const part = read(file).split(/^(?=## )/m).find((candidate) => candidate.startsWith(`${heading}\n`)) ?? ''
+  return part
+    .split('\n')
+    .filter((line) => line.startsWith('| ') && line.includes('`'))
+    .map((line) => {
+      const cells = line.split('|').map((cell) => cell.trim())
+      return { sent: cells[3], pairs: [...cells[2].matchAll(/`([^`]+)`(?: \(`([^`]+)`\))?/g)].map((found): Pair => [found[2] ?? found[1], found[1]]) }
+    })
+}
+
+const rowSent = (file: string, heading: string, sent: string) => table(file, heading).find((row) => row.sent.startsWith(sent))
+
+const named = (file: string, heading: string, sent: string): Pair[] => rowSent(file, heading, sent)?.pairs ?? []
+
+/** The pairs that a row of a page does not name. */
+const missing = (pairs: Pair[], row: Pair[]): Pair[] => pairs.filter(([field, word]) => !row.some(([f, w]) => f === field && w === word))
+
+describe('the field of each look that the outline says', () => {
+  const lines = drawn()
+  const ofShape = saidBy(lines.shapes, SHAPE_STYLE_WORDS)
+  const ofConnector = saidBy(lines.connector, CONNECTOR_STYLE_WORDS)
+
+  it('an outline says ten looks of a shape and four of a connector in the words of the lists of what changed', () => {
+    const every = [...SHAPE_STYLE_WORDS, ...CONNECTOR_STYLE_WORDS].map(([field]) => field as string)
+    expect(every.filter((field) => !(field in SHAPE_LOOK) && !(field in CONNECTOR_LOOK))).toEqual([])
+    expect([ofShape.length, ofConnector.length]).toEqual([10, 4])
+    const said = new Set([...ofShape, ...ofConnector].map(([field]) => field))
+    expect(every.filter((field) => !said.has(field))).toEqual(Object.keys(WORDED_OTHERWISE))
+  })
+
+  it.each(PAGES)('%s names the field of each of them, in the order of the lists', (file, heading) => {
+    expect(named(file, heading, SENT.shape)).toEqual(ofShape)
+    expect(named(file, heading, SENT.connector)).toEqual(ofConnector)
+  })
+
+  it.each(PAGES)('%s misses a look that joins a list', (file, heading) => {
+    const joined: Pair = ['glow', 'glow width']
+    expect(missing([...ofShape, joined], named(file, heading, SENT.shape))).toEqual([joined])
+    expect(missing([...ofConnector, joined], named(file, heading, SENT.connector))).toEqual([joined])
+  })
+
+  it.each(PAGES)('%s names the bend points and the place of the label of a connector, and the colour of a layer and of a loop, by words that their lines say', (file, heading) => {
+    const rows: Array<[sent: string, line: string, fields: string[]]> = [
+      [SENT.connectorItself, lines.connector, ['waypoints', 'labelAlong']],
+      [SENT.layer, lines.layer, ['color']],
+      [SENT.loop, lines.loop, ['color']],
+    ]
+    for (const [sent, line, fields] of rows) {
+      const pairs = named(file, heading, sent)
+      expect(pairs.map(([field]) => field)).toEqual(fields)
+      expect(pairs.filter(([, word]) => !line.includes(word))).toEqual([])
+    }
+  })
+
+  it.each(PAGES)('%s names the field of setSettings for each setting that the line "Settings:" says, and where a person sets the one that no operation takes', (file, heading) => {
+    const inTheApp = 'shapeFontSize'
+    const taken = SETTING_WORDS.filter(([field]) => field !== inTheApp)
+    const { doc } = applyOps(createDocument('Set'), [
+      { op: 'setSettings', showLayerPlanes: false, showGrid: false, showShadows: true, snapToGrid: false, labelMode: 'billboard', dimLevel: 0.25, connectorFontSize: 16, sim: { speed: 1.5, maxPackets: 800, seed: 7, showCounters: true } },
+    ])
+    const line = describeDocument(doc).split('\n')[2]
+    expect(taken.filter(([, word]) => !line.includes(`, ${word}`))).toEqual([])
+    const row = rowSent(file, heading, SENT.settings)
+    const pairs = row?.pairs ?? []
+    expect(pairs.filter(([field]) => taken.some(([its]) => its === field))).toEqual(taken)
+    expect(pairs.filter(([, word]) => !line.includes(word))).toEqual([])
+    expect(row?.sent).toContain(`\`${SETTING_WORDS.find(([field]) => field === inTheApp)?.[1]}\``)
+  })
+
+  it('the description of the tool that reads a diagram names the field of each word that is not its own field', () => {
+    const description = read('mcp/server.ts').split("'get_diagram',")[1].split('inputSchema')[0]
+    const other = [...ofShape, ...ofConnector].filter(([field, word]) => field !== word)
+    expect(other).toHaveLength(7)
+    expect(other.filter(([field, word]) => !description.includes(`${word} is ${field}`))).toEqual([])
+    const own = [...new Set([...ofShape, ...ofConnector].filter(([field, word]) => field === word).map(([, word]) => word))]
+    expect(description).toContain(`(${own.join(', ')})`)
+  })
+})

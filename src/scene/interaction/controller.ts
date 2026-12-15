@@ -29,6 +29,7 @@ import { useHandleState } from '../handles/handleStore'
 import { startLabelDrag } from '../handles/labelDrag'
 import { pixelScale } from '../handles/pointer'
 import { alongTheStack } from '../layerCarry/carry'
+import { pointerOnModel } from '../miniature/state'
 import { nameOnRay } from '../stage/sheets/tabHit'
 import { keepArmed, pressKeepsArmed } from './armed'
 import { addBoxAt, layerPointAt, sayNoSpot } from './create'
@@ -105,6 +106,8 @@ const takenPresses = new WeakSet<Event>()
 /** Tells whether a piece of work of a run is under a pointer position. Set by whoever draws the work. */
 let workProbe: ((clientX: number, clientY: number) => boolean) | null = null
 let homeLoopProbe: HomeLoopProbe | null = null
+/** The probe of loops has failed and that was said: a probe that fails at every ask is said once. */
+let homeLoopProbeFailed = false
 /** The wait for the pointer to rest before it is asked which loop is under it: the call ends the wait. */
 let lightWait: (() => void) | null = null
 /** Where the pointer rested when the loop that is lit was found under it. */
@@ -953,17 +956,26 @@ export type HomeLoopProbe = (clientX: number, clientY: number) => { id: ID; piec
  */
 export function setHomeLoopProbe(probe: HomeLoopProbe | null): void {
   homeLoopProbe = probe
+  homeLoopProbeFailed = false
 }
 
 /**
  * The loop that this press picks if it ends as a click, with the trip of its line under the press, or null. Shift keeps what is selected and Option is the
  * camera's: neither picks. In front of a room nothing is picked. A shape that takes no press (its layer is locked
  * or faint) lets the press through to the stage: where it lies in front of the loop's line, the line is not seen
- * there and is not picked through the shape.
+ * there and is not picked through the shape. A probe that fails finds no loop, for every asker alike, and is
+ * kept: the next ask asks it again, and the failure is said once for each probe that is set.
  */
 function homeLoopUnder(ui: UIState, press: PointerSample): PressedLoop | null {
   if (ui.presenting || press.mods.shift || press.mods.alt) return null
-  const found = homeLoopProbe?.(press.clientX, press.clientY)
+  let found: ReturnType<HomeLoopProbe> | undefined
+  try {
+    found = homeLoopProbe?.(press.clientX, press.clientY)
+  } catch (error) {
+    if (!homeLoopProbeFailed) console.error('Could not find what is under the pointer', error)
+    homeLoopProbeFailed = true
+    return null
+  }
   const ray = found && rayAt(press.clientX, press.clientY)
   if (!found || !ray) return null
   return shapeInFrontOf(getDoc(), ray, found.piece, (node) => isNodeShown(node.id)) ? null : { id: found.id, trip: found.trip }
@@ -978,11 +990,12 @@ export function homeLoopUnderPointer(): ID | null {
  * The light on the loop that a click would pick (`useVisuals.litHomeLoopId`). Which loop that is walks every drawn
  * loop and every text of one, so it is asked where the pointer rests and never at a move: once a rest at the most.
  * The light stands while the pointer stays within the allowance of a click of where it rested, and goes as it
- * moves on. A finger lights nothing, nor does a pointer with a button held or off the stage.
+ * moves on. A finger lights nothing, nor does a pointer with a button held or off the stage: the least move over
+ * something that is not the stage takes the light away.
  */
 function lightAfterRest(e: PointerEvent): void {
   const at = sampleOf(e)
-  const stays = litAt !== null && travelled(litAt, at) < dragThreshold(e.pointerType)
+  const stays = litAt !== null && isOnStage(e.target) && travelled(litAt, at) < dragThreshold(e.pointerType)
   if (!stays) goDark()
   if (!stays && e.pointerType !== 'touch' && e.buttons === 0 && isOnStage(e.target)) lightWait = afterRest(() => lightAtRest(at))
 }
@@ -990,30 +1003,20 @@ function lightAfterRest(e: PointerEvent): void {
 /**
  * The pointer has rested: the loop under it lights where a press would reach the stage as a click on a loop.
  * That is with the Select tool, nothing in hand and the stage not busy, and with nothing in front that takes the
- * press: a shape, a connector (its end is a part of it), a connection dot, a handle of what is selected, a piece
- * of work of a run, an arrow from outside, the name of a layer.
+ * press: a shape, a connector (its end is a part of it), a connection dot, a handle of what is selected, the small
+ * 3D model of a shape, a piece of work of a run, an arrow from outside, the name of a layer.
  * `homeLoopUnder` says the rest: not in front of a room, and not with Shift or Option held.
  */
 function lightAtRest(at: PointerSample): void {
   lightWait = null
   const ui = useUI.getState()
   const visuals = useVisuals.getState()
-  const inFront = ui.hoveredNodeId !== null || ui.hoveredEdgeId !== null || visuals.hotDot !== null || useHandleState.getState().hovered !== null || dotsStepAside(visuals)
+  const inFront = ui.hoveredNodeId !== null || ui.hoveredEdgeId !== null || visuals.hotDot !== null || useHandleState.getState().hovered !== null || pointerOnModel() || dotsStepAside(visuals)
   if (active || ui.tool !== 'select' || stageBusy(ui) || inFront || nameCovers(at.clientX, at.clientY)) return
-  const lit = loopAtRest()
+  const lit = homeLoopUnderPointer()
   if (lit === null) return
   litAt = at
   useVisuals.setState({ litHomeLoopId: lit })
-}
-
-function loopAtRest(): ID | null {
-  try {
-    return homeLoopUnderPointer()
-  } catch (error) {
-    // A probe that throws would throw again at every rest: it is let go of, and the error goes on to be reported.
-    homeLoopProbe = null
-    throw error
-  }
 }
 
 /** The light goes and nothing waits to ask for it: the next move of the hand judges anew. */
@@ -1430,6 +1433,7 @@ function tellClickSoon(click: StageClick): void {
 /** Focus left the window: we can no longer know where the pointer is or which keys are held. */
 function onBlur(): void {
   interrupt()
+  goDark()
   setStagePressed(false)
   endKeepingPress()
 }

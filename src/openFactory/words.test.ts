@@ -376,13 +376,13 @@ describe('the folder of a drawing as the drawing says it now', () => {
   const eleven = Array.from({ length: 11 }, (_, at) => file(`runners/r${at}.yaml`))
 
   it('says of a drawing in which nothing was changed what it said before, on one line', () => {
-    expect(KEPT_FOLDER.now({ name: 'ticket-line', files: eleven, changed: [], notWritten: [], differs: none })).toBe('The factory folder of "ticket-line": 11 files, all as they were read.')
-    expect(KEPT_FOLDER.now({ files: [file('factory.yaml')], changed: [], notWritten: [], differs: none })).toBe('The factory folder of a factory with no name: 1 file, as it was read.')
+    expect(KEPT_FOLDER.now({ name: 'ticket-line', files: eleven, changed: [], moved: [], notWritten: [], differs: none })).toBe('The factory folder of "ticket-line": 11 files, all as they were read.')
+    expect(KEPT_FOLDER.now({ files: [file('factory.yaml')], changed: [], moved: [], notWritten: [], differs: none })).toBe('The factory folder of a factory with no name: 1 file, as it was read.')
   })
 
   it('says how many files stand as they were read, then each file that changed with its count of values', () => {
     const changed = [{ path: 'factory.yaml', values: 1 }, { path: 'workers/Head Miller/worker.md', values: 2 }]
-    expect(KEPT_FOLDER.now({ name: 'ticket-line', files: eleven, changed, notWritten: [], differs: none }).split('\n')).toEqual([
+    expect(KEPT_FOLDER.now({ name: 'ticket-line', files: eleven, changed, moved: [], notWritten: [], differs: none }).split('\n')).toEqual([
       'The factory folder of "ticket-line": 11 files, 9 as they were read.',
       'Changed: factory.yaml (1 value), "workers/Head Miller/worker.md" (2 values).',
     ])
@@ -393,7 +393,7 @@ describe('the folder of a drawing as the drawing says it now', () => {
 
   it('names the first eight files that changed and counts the rest', () => {
     const changed = eleven.map(({ path }) => ({ path, values: 1 }))
-    expect(KEPT_FOLDER.now({ name: 'mill', files: eleven, changed, notWritten: [], differs: none }).split('\n')[1]).toBe(`Changed: ${changed.slice(0, 8).map(({ path }) => `${path} (1 value)`).join(', ')} and 3 more.`)
+    expect(KEPT_FOLDER.now({ name: 'mill', files: eleven, changed, moved: [], notWritten: [], differs: none }).split('\n')[1]).toBe(`Changed: ${changed.slice(0, 8).map(({ path }) => `${path} (1 value)`).join(', ')} and 3 more.`)
   })
 
   it('says each thing that is not written on a line of its own, with what to do, and never a value', () => {
@@ -408,7 +408,7 @@ describe('the folder of a drawing as the drawing says it now', () => {
       { why: 'looksSecret', file: 'runners/box.yaml', values: 1 },
       { why: 'looksSecret', file: 'runners/box.yaml', values: 2 },
     ]
-    expect(KEPT_FOLDER.now({ name: 'mill', files: eleven, changed: [], notWritten, differs: { newShapes: 1, goneShapes: 2, changedLines: 3 } }).split('\n')).toEqual([
+    expect(KEPT_FOLDER.now({ name: 'mill', files: eleven, changed: [], moved: [], notWritten, differs: { newShapes: 1, goneShapes: 2, changedLines: 3 } }).split('\n')).toEqual([
       'The factory folder of "mill": 11 files, all as they were read.',
       'Not written: the name checker. The folder calls it reviewer: rename it there.',
       'Not written: model of reviewer. The drawing shows only a part of that value: change it in workers/reviewer/worker.md.',
@@ -422,17 +422,63 @@ describe('the folder of a drawing as the drawing says it now', () => {
     ])
   })
 
+  it('says each folder and file that moves once, after the files that changed, the first eight named and the rest counted', () => {
+    const moved = [{ from: 'workers/reviewer', to: 'workers/checker' }, { from: 'automations/New ticket', to: 'automations/Each ticket' }]
+    expect(KEPT_FOLDER.now({ name: 'ticket-line', files: eleven, changed: [{ path: 'workers/checker/worker.md', values: 1 }], moved, notWritten: [{ why: 'renamed', shape: 'a', was: 'b' }], differs: none }).split('\n')).toEqual([
+      'The factory folder of "ticket-line": 11 files, 10 as they were read.',
+      'Changed: workers/checker/worker.md (1 value).',
+      'Moved: workers/reviewer -> workers/checker, "automations/New ticket" -> "automations/Each ticket".',
+      'Not written: the name a. The folder calls it b: rename it there.',
+    ])
+    const many = eleven.map(({ path }) => ({ from: path, to: `${path}.yaml` }))
+    expect(KEPT_FOLDER.now({ name: 'mill', files: eleven, changed: [], moved: many, notWritten: [], differs: none }).split('\n')).toEqual([
+      'The factory folder of "mill": 11 files, all as they were read.',
+      `Moved: ${many.slice(0, 8).map(({ from, to }) => `${from} -> ${to}`).join(', ')} and 3 more.`,
+    ])
+  })
+
+  it('says of a name that is not written why, in plain words, and what to do; of a name that may look like a secret only the name that the folder has', () => {
+    const notWritten: NotWritten[] = [
+      { why: 'nameUnfit', shape: 'a/b', was: 'reviewer', holds: 'folder' },
+      { why: 'nameUnfit', shape: '..', was: 'box', holds: 'file' },
+      { why: 'nameTaken', shape: 'coder', was: 'reviewer', kind: 'worker' },
+      { why: 'nameTaken', shape: 'coder', was: 'head', kind: 'foreman' },
+      { why: 'cannotFollow', shape: 'checker', was: 'reviewer', file: 'factory.yaml' },
+      { why: 'unread', shape: 'checker', was: 'reviewer', file: 'scorers/quality/scorer.md' },
+      { why: 'looksSecret', was: 'reviewer', file: 'workers/k/worker.md' },
+      { why: 'tooLarge', was: 'reviewer', file: 'factory.yaml' },
+    ]
+    expect(KEPT_FOLDER.now({ name: 'mill', files: eleven, changed: [], moved: [], notWritten, differs: none }).split('\n').slice(1)).toEqual([
+      'Not written: the name a/b. No folder can have that name: give the shape another name.',
+      'Not written: the name ... No file can have that name: give the shape another name.',
+      'Not written: the name coder. Another worker has that name: give the shape another name.',
+      'Not written: the name coder. Another worker has that name: give the shape another name.',
+      'Not written: the name checker. factory.yaml names reviewer in a way that is not changed here: rename it in the folder.',
+      'Not written: the name checker. scorers/quality/scorer.md was not read and may name reviewer: rename it in the folder.',
+      'Not written: the new name of reviewer. With it workers/k/worker.md looks like it holds a secret: give the shape another name.',
+      'Not written: the new name of reviewer. With it factory.yaml is larger than a file of a factory folder may be: give the shape a shorter name.',
+    ])
+    expect(KEPT_FOLDER.now({ name: 'mill', files: eleven, changed: [], moved: [], notWritten: [{ why: 'nameUnfit', shape: 'end', was: 'review', holds: 'stage' }, { why: 'nameTaken', shape: 'fix', was: 'review', kind: 'stage' }, { why: 'tooLarge', file: 'runners/box.yaml', values: 2 }, { why: 'folderTooLarge' }], differs: none }).split('\n').slice(1)).toEqual([
+      'Not written: the name end. No stage can have that name: give the shape another name.',
+      'Not written: the name fix. Another stage has that name: give the shape another name.',
+      'Not written: 2 values of runners/box.yaml. With them the file is larger than a file of a factory folder may be: change it in the file.',
+      'Not written: any change. With them the folder is larger than a factory folder may be: make the changes in the folder.',
+    ])
+  })
+
   it('says the first eight that are not written and counts the rest, and counts shapes and lines only where there are some', () => {
     const notWritten: NotWritten[] = Array.from({ length: 20 }, (_, at) => ({ why: 'renamed', shape: `new${at}`, was: `old${at}` }))
-    const lines = KEPT_FOLDER.now({ name: 'mill', files: eleven, changed: [], notWritten, differs: { newShapes: 0, goneShapes: 0, changedLines: 1 } }).split('\n')
+    const lines = KEPT_FOLDER.now({ name: 'mill', files: eleven, changed: [], moved: [], notWritten, differs: { newShapes: 0, goneShapes: 0, changedLines: 1 } }).split('\n')
     expect(lines).toHaveLength(11)
     expect(lines.slice(9)).toEqual(['Not written: 12 more. --json lists each.', 'Not written: 1 changed line. Make those changes in the folder.'])
   })
 
   it('says a name, a fact and a path of a stranger as every text is said back: on one line, between quotation marks', () => {
     const hostile = 'x\u001b[2J\ny'
-    const said = KEPT_FOLDER.now({ name: hostile, files: eleven, changed: [{ path: hostile, values: 1 }], notWritten: [{ why: 'noKey', shape: hostile, fact: hostile, file: hostile }, { why: 'renamed', shape: hostile, was: hostile }], differs: none })
-    expect(said.split('\n')).toHaveLength(4)
+    const names: NotWritten[] = [{ why: 'nameUnfit', shape: hostile, was: hostile, holds: 'folder' }, { why: 'nameTaken', shape: hostile, was: hostile, kind: 'worker' }, { why: 'cannotFollow', shape: hostile, was: hostile, file: hostile }, { why: 'unread', shape: hostile, was: hostile, file: hostile }, { why: 'tooLarge', was: hostile, file: hostile }]
+    const said = KEPT_FOLDER.now({ name: hostile, files: eleven, changed: [{ path: hostile, values: 1 }], moved: [{ from: hostile, to: '$(x) "y"' }], notWritten: [{ why: 'noKey', shape: hostile, fact: hostile, file: hostile }, { why: 'renamed', shape: hostile, was: hostile }, ...names], differs: none })
+    expect(said.split('\n')).toHaveLength(10)
+    expect(said.split('\n')[2]).toBe('Moved: "x\\u001b[2J\\ny" -> "$(x) \\"y\\"".')
     expect(said).not.toContain('\u001b')
   })
 })

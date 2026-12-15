@@ -611,7 +611,7 @@ for no frame itself.
 | Click a piece of work (AI factory, Select tool) | Follows that piece of work; the press starts no marquee, no move and no pan, and selects nothing. The tile that stands for the work inside a shape selects that shape. With another tool the press is the tool's (§4.20). |
 | Double-click a shape or a connector | Opens its options (a text and a note: their words in place). In the simple UI, in Build and on a plain diagram, a shape opens its options all the same, and the one pressed connector opens its label in place, as Enter does there (`edit.name`, §6). |
 | Double-click a loop | Picks it and opens the text of the trip under the pointer, to type in place: its arch or its dashed line in the 3D view, either half of its line in the 2D view. |
-| Rest the pointer on a loop | With the Select tool, where a click would pick the loop, it is drawn in the hover colour, the cursor is the one over a connector, and the shape that the loop starts from wears a dashed ring in the loop's own colour (`scene/interaction/view/HomeRing.tsx`). The home of a picked loop wears the ring for as long as the loop is picked. Neither is drawn in a picture or while presenting. |
+| Rest the pointer on a loop | With the Select tool, where a click would pick the loop, it is drawn in the hover colour, the cursor is the one over a connector, and the shape that the loop starts from wears a dashed ring in the loop's own colour (`scene/interaction/view/HomeRing.tsx`). The home of a picked loop wears the ring for as long as the loop is picked. Neither is drawn in a picture or while presenting. No loop lights under the small 3D model of a shape, and the light goes when the window loses focus or something comes over the stage at the pointer. |
 | Double-click empty space | Drop a rounded box there and start typing. |
 | Press while typing a label | Finishes the text and acts as the press it is (select, drag, marquee, double-click to add the next box). |
 | Hover a shape (Select tool) | Four connection dots appear on its sides; the south dot of a shape with its name underneath stands below the name, on the sheet, where a connector leaving southward starts. A shape that stands taller than 32 units (`standsTall` in `scene/interaction/dots.ts`: at its catalogue size a database, a queue and a standing figure; a 3D model or any shape made that tall) has the dots of the sides whose walls face the eye on the sheet at the foot of the wall, where a connector leaves it, and the dots of its far sides at its top (`placeDot` in `scene/interaction/view/dotPlacement.ts`); seen from straight above the foot and the top are one place, so the flat view shows no difference. Drag from a dot to another shape to connect them, or onto the frame, the title or the empty ground of a zone to connect to the zone (a shape that stands in the zone comes first; the zone that the dot's own shape stands in counts as empty space); drop on empty space to choose the shape that goes there: the list of shapes opens beside the place with the keyboard in its search, its first row the same shape again, and the shape that is picked lands there, joined by the connector (Esc makes nothing). With Shift held in the 3D view a press on a dot is the shape's own (`dotPointerDown` in `scene/interaction/controller.ts`): seen from the front the dots stand over a shape's whole face, and Shift is how a shape is carried to another layer. The new shape is brought into view; through a lens (3D, perspective) the view slides over the ground for that and keeps its height and angle. |
@@ -1265,6 +1265,10 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   While a name is dragged a small card stands beside the pointer (`src/scene/layerRaise/DragCard.tsx`);
   `dragCardSays` of `src/commands/defs/layerRaise.ts` words it: the layer and how far it is raised, or the
   raised layer it rests on.
+  While the pointer is within 40 px of the top edge of the stage and has gone up 80 px or more from the press
+  (`atTheTop` of `src/scene/layerRaise/atTheTop.ts`), the card says what a letting go will hide, and a letting
+  go there lays no room: it hides the dragged layer and the layers above it that are on the stage in this
+  window, through `hideLayersAsPerson`.
   `layer.putAllBack` ends every such look at once: it lets every raised layer
   down (`lowerAllLayers`) and then empties the set of layers hidden in this window, so a layer that comes back
   glides to where the drawing has it. A change to the flat view and back leaves the 3D view where it stood,
@@ -2224,7 +2228,8 @@ A person, by a command or through the agent, shows only the shapes they want to 
   `LayersHiddenList` (`src/ui/layersHidden`) lists those layers at the top right of the stage, under the view
   cube in the 3D view. Each row is a button that brings its layer back by `bringLayerBack`. A person hides
   the active layer with `layer.hideHere` (`src/commands/defs/layerHide.ts`) and any layer with the row "Hide
-  here" of its menu (`layerMenuItems`), which reads "Bring back" while that layer is hidden here; both go
+  here" of its menu (`layerMenuItems`), which reads "Bring back" while that layer is hidden here, and a
+  dragged layer with the layers above it by letting its name go at the top of the stage; all three go
   through `hideLayersAsPerson`. Escape leaves a layer that the person hid and brings back what an agent hid;
   "Show everything" brings back every layer. Whether the list
   stands is answered in one place, `layersListed`: a layer of the drawing is hidden here, the interface is

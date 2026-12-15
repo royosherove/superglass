@@ -884,3 +884,75 @@ for (const { name, query, platform, says } of INTERFACES) {
     expect(errors).toEqual([])
   })
 }
+
+/* ------------------------------------------------------------------- a name that is let go at the top of the stage */
+
+/** What the card says while the name of Services is held at the top of the stage: that layer and the one layer above it. */
+const LET_GO_HIDES = 'Let go to hide “Services” and the layer above it'
+/** How far under the top edge of the stage the pointer is taken, in px: well inside the band where a letting go hides. */
+const UNDER_THE_EDGE = 20
+
+const messages = (page: Page): Promise<string[]> => page.evaluate(() => (window.__app.useUI.getState() as unknown as { toasts: Array<{ message: string }> }).toasts.map((toast) => toast.message))
+
+for (const { name, query, platform } of INTERFACES) {
+  test(`a layer dragged by its name to the top of the stage and let go there is hidden here with the layer above it: the card says so before the letting go, each of the two has its row in the list Layers hidden here and comes back alone, and the drawing, the steps of Undo and what the browser keeps are as they were; taken down again before the letting go, or put back by Escape, nothing is hidden (${name})`, async ({ page }) => {
+    await tellPlatform(page, platform)
+    const errors = await openApp(page, query)
+    const stood = await sheetsAtRest(page)
+    const [before, kept] = [await state(page), await browserKeys(page)]
+    const ids: Record<string, string> = await page.evaluate(() => Object.fromEntries(window.__app.useDoc.getState().doc.layers.map((l: { id: string; name: string }) => [l.name, l.id])))
+    const edge = await page.evaluate(() => window.__app.bridge.root.gl.domElement.getBoundingClientRect().top as number)
+    const hides = page.getByText(LET_GO_HIDES, { exact: true })
+    const raised = page.getByText(/^“Services” raised \d+$/)
+    const list = page.locator('.layers-hidden')
+    const rows = list.locator('.layers-hidden__row')
+    const at = await nameAtRest(page, 'Services')
+    const toTheTop = () => page.mouse.move(at.x, edge + UNDER_THE_EDGE, { steps: 8 })
+
+    // At the top the card says what a letting go will hide.
+    await page.mouse.move(at.x, at.y)
+    await page.mouse.down()
+    await toTheTop()
+    await expect(hides).toBeVisible()
+
+    // Taken down again out of the band it says the height again.
+    await page.mouse.move(at.x, edge + UNDER_THE_EDGE + 100, { steps: 4 })
+    await expect(raised).toBeVisible()
+    await expect(hides).toHaveCount(0)
+
+    // Up again and Escape: nothing is hidden and the name is where it was pressed.
+    await toTheTop()
+    await expect(hides).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect.poll(() => fromThePointer(page, 'Services', at, 0), { message: 'after Escape the name is where it was pressed' }).toBeLessThanOrEqual(2)
+    await page.mouse.up()
+    await expect(hides).toHaveCount(0)
+    expect(await hiddenHere(page)).toEqual([])
+
+    // Let go at the top: the layer and the layer above it are hidden here, and nothing else has changed.
+    await page.mouse.move(at.x, at.y)
+    await page.mouse.down()
+    await toTheTop()
+    await expect(hides).toBeVisible()
+    await page.mouse.up()
+    await expect.poll(() => hiddenHere(page), { message: 'Services and Experience are hidden here' }).toEqual([ids.Services, ids.Experience])
+    await expect(page.getByRole('group', { name: HEADING })).toBeVisible()
+    await expect(rows).toHaveText(['Experience', 'Services'])
+    await expect(hides).toHaveCount(0)
+    expect(await raisedIds(page)).toEqual([])
+    expect(await messages(page)).toEqual([])
+    expect(await state(page)).toEqual({ ...before, active: 'Data' })
+    expect(await browserKeys(page)).toEqual(kept)
+
+    // Each row brings its layer back alone, to where the drawing has it.
+    await rows.filter({ hasText: 'Services' }).click()
+    await expect.poll(() => hiddenHere(page), { message: 'Experience alone is hidden here' }).toEqual([ids.Experience])
+    await expect.poll(async () => Math.round((await standing(page)).Services?.stage ?? Number.NaN), { message: 'Services stands where the drawing has it' }).toBe(Math.round(stood.Services.stage))
+    await viewAtRest(page)
+    expect(Math.round((await standing(page)).Services.stage)).toBe(Math.round(stood.Services.stage))
+    await rows.filter({ hasText: 'Experience' }).click()
+    await expect(list).toHaveCount(0)
+    expect(await hiddenHere(page)).toEqual([])
+    expect(errors).toEqual([])
+  })
+}

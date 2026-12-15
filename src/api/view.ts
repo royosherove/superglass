@@ -1074,7 +1074,7 @@ export function personNowSees(view: ViewState, document?: ArchDocument): string 
  * The diagram inside a shape that the drawing holds under this id as a key of its own: a word that every object
  * answers ("constructor") finds none.
  */
-const innerDiagram = (doc: ArchDocument | undefined, id: ID) => (doc?.diagrams && Object.hasOwn(doc.diagrams, id) ? doc.diagrams[id] : undefined)
+export const innerDiagram = (doc: ArchDocument | undefined, id: ID) => (doc?.diagrams && Object.hasOwn(doc.diagrams, id) ? doc.diagrams[id] : undefined)
 
 /**
  * An id that a tab sent, as a sentence of the view says it: as it is where it is of the plain alphabet of a

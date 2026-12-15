@@ -219,6 +219,7 @@ vi.mock('../interaction/view/PlacementGhost', () => ({ PlacementGhost: () => nul
 vi.mock('../interaction/view/useCameraWatch', () => ({ useCameraWatch: () => {} }))
 vi.mock('../interaction/view/useStageCursor', () => ({ useStageCursor: () => {} }))
 vi.mock('../layerCarry/CarryPlate', () => ({ CarryPlate: () => null }))
+vi.mock('../layerRaise/DragCard', () => ({ DragCard: () => null }))
 
 describe('the offer on the stage of the editor', () => {
   it('is in no picture and no clip: gone while the stage is captured, and back after', () => {

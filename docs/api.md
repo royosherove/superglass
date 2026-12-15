@@ -2746,7 +2746,8 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
     n10 "Reserve stock" [function, roundedBox] at 240,0
 ```
 
-- Three header lines: name and document id; counts; settings.
+- Three header lines: name and document id; counts; settings (four always, then those that differ from a new
+  drawing, such as `grid hidden`, `shadows on` or `data flow speed 1.5`).
 - `Phases:` on the line after them: the drawing's [phases](phases.md), each by its id and its name, in
   their order (`Phases: p1 "Today", p2 "Pilot"`), and no more of a phase: what it is about and what it changes
   are in the document. A drawing with no phases says there how to add one, as above. A shape or a connector that is not there in every phase says which it comes in with and
@@ -2807,6 +2808,18 @@ Scenarios:
 
 Every id in the outline can be used in an operation, except the concept of a shape from a [pack](#packs), such
 as `x-hello.router`.
+
+To change a look that a line says, send its field. The field has the name of the word, unless another stands in
+brackets after it.
+
+| Line of | Word (field) | Sent in |
+| --- | --- | --- |
+| a shape | `fill`, `outline colour` (`stroke`), `outline width` (`strokeWidth`), `text colour` (`textColor`), `mark colour` (`markColor`), `text size` (`fontSize`), `bold`, `italic`, `font`, `opacity` | `style` of `addShape` and `updateShape` |
+| a connector | `colour` (`color`), `width`, `opacity`, `text size` (`fontSize`) | `style` of `connect` and `updateConnector` |
+| a connector | `2 bends` (`waypoints`), `label at 0.3 along` (`labelAlong`) | `connect` and `updateConnector` |
+| a layer | `colour` (`color`) | `addLayer` and `updateLayer` |
+| a loop | `colour` (`color`) | `addLoop` and `updateLoop` |
+| `Settings:` | `shape theme` (`shapeTheme`), `background`, `grid` (`gridSize`), `layer spacing` (`layerSpacing`), `layer sheets hidden` (`showLayerPlanes`), `grid hidden` (`showGrid`), `shadows on` (`showShadows`), `snapping off` (`snapToGrid`), `names float above the shapes` (`labelMode`), `while a step is lit the rest stays at` (`dimLevel`), `text size on connectors` (`connectorFontSize`), `data flow speed` (`sim.speed`), `packets at most` (`sim.maxPackets`), `seed` (`sim.seed`), `packet counters shown` (`sim.showCounters`) | `setSettings`; `text size on shapes` is set in the app alone: Settings, "Text size on shapes in this drawing" |
 
 A name in the outline (its block of scenarios too) and in the list of what changed stands whole and on one line,
 as JSON writes a text: a quotation mark or a backslash of the name has a backslash before it, and a mark that is
@@ -3670,8 +3683,9 @@ Each tab says "People and surfaces is hidden here by an agent. Show everything b
 `{ "type": "focusLayers", "show": ["People and surfaces"] }` brings that one layer back and leaves every other
 hidden layer hidden: the view stays where it is, and a layer that is hidden for good stays hidden, which the
 answer says.
-A person hides a layer in their own window themselves too, with "Hide layer here" or with "Hide here" in the
-menu of a layer: an agent's `hide` leaves that layer hidden, and the answer names it, in one sentence: twelve
+A person hides a layer in their own window themselves too, with "Hide layer here", with "Hide here" in the
+menu of a layer or by dragging its name to the top of the 3D view: an agent's `hide` leaves that layer hidden,
+and the answer names it, in one sentence: twelve
 by name, then how many more. `show` and `showAll`
 bring it back, and the answer says that the person had hidden it: `"Data" is back: the person had hidden it`.
 A `playback` action with `pick` of a shape on that layer brings the layer back too, and its answer says the same.

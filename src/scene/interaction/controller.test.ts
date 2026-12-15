@@ -27,6 +27,7 @@ import type { CameraApi } from '../bridge'
 import { openDiagramOf } from '../diagramTransition'
 import { pullAt, startEndDrag, startLinePull } from '../handles/edgeDrags'
 import { useHandleState } from '../handles/handleStore'
+import { sayOfModel } from '../miniature/state'
 import { noteNamesUnder } from '../names'
 import { registerName } from '../stage/sheets/tabHit'
 import {
@@ -3841,6 +3842,7 @@ describe('the loop that a click would pick lights where the pointer rests', () =
     setHomeLoopProbe(null)
     setWorkProbe(null)
     setOnRimArrow(false)
+    sayOfModel({ pointerOn: false })
     useVisuals.setState({ hotDot: null })
     useHandleState.setState({ hovered: null })
     useUI.setState({ pickedHomeLoopId: null, presenting: false, exporting: false })
@@ -3887,6 +3889,7 @@ describe('the loop that a click would pick lights where the pointer rests', () =
     ['on a piece of work of a run', () => setWorkProbe(() => true)],
     ['on a handle of what is selected', () => useHandleState.setState({ hovered: 'resize:ne' })],
     ['on an arrow from outside', () => setOnRimArrow(true)],
+    ['on the small 3D model of a shape', () => sayOfModel({ pointerOn: true })],
   ])('%s the probe is not asked at all and nothing lights', (_state, enter, init) => {
     enter()
     move(300, 503, init)
@@ -3907,6 +3910,7 @@ describe('the loop that a click would pick lights where the pointer rests', () =
     ['a move of the view under the pointer', () => cameraMoved()],
     ['a shape that the scene finds under the pointer', () => nodePointerEnter('a')],
     ['Shift', () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', shiftKey: true }))],
+    ['the window losing focus', () => window.dispatchEvent(new Event('blur'))],
   ])('%s takes the light away, and asks nothing', (_what, happens) => {
     lightIt()
     happens()
@@ -3945,19 +3949,101 @@ describe('the loop that a click would pick lights where the pointer rests', () =
     expect(probe).toHaveBeenCalledTimes(1)
   })
 
-  it('a probe that throws is let go of: it throws once, and the pointer goes on working', () => {
-    const broken = vi.fn((): null => {
-      throw new Error('the probe broke')
-    })
-    setHomeLoopProbe(broken)
-    move(300, 503)
-    expect(rest).toThrow('the probe broke')
-    move(340, 503)
-    rest()
-    expect(broken).toHaveBeenCalledTimes(1)
+  it('the window loses focus: the light goes with the wait for a rest, so that nothing is asked and nothing lights after', () => {
+    lightIt()
+    window.dispatchEvent(new Event('blur'))
     expect(lit()).toBeNull()
-    scene = onShape('a')
-    click(0, 0)
-    expect(selected()).toEqual(['a'])
+    expect(vi.getTimerCount()).toBe(0)
+    // In the wait: the pointer has come onto the line and has not rested yet.
+    move(340, 503)
+    expect(vi.getTimerCount()).toBe(1)
+    window.dispatchEvent(new Event('blur'))
+    expect(vi.getTimerCount()).toBe(0)
+    rest()
+    expect(probe).not.toHaveBeenCalled()
+    expect(lit()).toBeNull()
+  })
+
+  it('the least move of the pointer over something that is not the stage takes the light away; the same move on the stage keeps it', () => {
+    const cover = document.createElement('div')
+    document.body.append(cover)
+    const moveOnCover = (x: number, y: number): boolean =>
+      cover.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse', clientX: x, clientY: y }))
+    try {
+      lightIt()
+      move(301, 503)
+      expect(lit()).toBe('h1')
+      moveOnCover(302, 503)
+      expect(lit()).toBeNull()
+      // Nothing waits either: a pointer at rest on the cover lights nothing.
+      expect(vi.getTimerCount()).toBe(0)
+      rest()
+      expect(probe).not.toHaveBeenCalled()
+    } finally {
+      cover.remove()
+    }
+  })
+
+  describe('a probe that fails', () => {
+    const SAID = 'Could not find what is under the pointer'
+    const failure = new Error('the probe broke')
+    let said: ReturnType<typeof vi.spyOn>
+
+    beforeEach(() => {
+      said = vi.spyOn(console, 'error').mockImplementation(() => {})
+    })
+    afterEach(() => {
+      said.mockRestore()
+    })
+
+    it('once, finds no loop that once: the next rest lights the loop, a click on its line picks it, and the failure is said once', () => {
+      const failsOnce = vi.fn((x: number, y: number) => probe(x, y)).mockImplementationOnce(() => {
+        throw failure
+      })
+      setHomeLoopProbe(failsOnce)
+      move(300, 503)
+      rest()
+      expect(lit()).toBeNull()
+      move(340, 503)
+      rest()
+      expect(failsOnce).toHaveBeenCalledTimes(2)
+      expect(lit()).toBe('h1')
+      click(340, 503)
+      rest()
+      expect(ui().pickedHomeLoopId).toBe('h1')
+      expect(said.mock.calls).toEqual([[SAID, failure]])
+    })
+
+    it('at every ask costs one ask a rest and one a press, throws nothing, and is said once for each probe that is set; a press on empty space lets the selection go and a press on a shape selects it', () => {
+      const failsAlways = vi.fn((): null => {
+        throw failure
+      })
+      setHomeLoopProbe(failsAlways)
+      for (let rests = 0; rests < 50; rests++) {
+        move(200 + 4 * rests, 503)
+        rest()
+      }
+      expect(failsAlways).toHaveBeenCalledTimes(50)
+      expect(lit()).toBeNull()
+      select(['a'])
+      click(...EMPTY)
+      expect(failsAlways).toHaveBeenCalledTimes(51)
+      expect(selected()).toEqual([])
+      scene = onShape('a')
+      click(0, 0)
+      expect(selected()).toEqual(['a'])
+      expect(said.mock.calls).toEqual([[SAID, failure]])
+      // The same probe set anew is said anew, once.
+      scene = null
+      setHomeLoopProbe(failsAlways)
+      move(300, 503)
+      rest()
+      move(340, 503)
+      rest()
+      expect(said.mock.calls).toEqual([
+        [SAID, failure],
+        [SAID, failure],
+      ])
+    })
   })
 })

@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test'
 import { clientAndItsNorthDot, glide } from './dotPull.ts'
 import type { Spot } from './dotPull.ts'
 import { edgeCount, homeLoopCount, homeLoopHeights, homeLoopPoint, nodeCount, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { pressChord } from './keys.ts'
 
 /**
  * A loop is made by a drag from a connection dot with Ctrl held (Cmd on a Mac) at the press, to another shape or
@@ -525,7 +526,7 @@ test('with the Connector tool a drag from the middle of a shape with the key hel
     expect(await picked(page)).not.toBeNull()
   })
 
-  await test.step('the pointer at rest on the line of the loop: the stage shows the cursor of a connector and the home wears its ring; off the line both are gone', async () => {
+  const made = await test.step('the pointer at rest on the line of the loop: the stage shows the cursor of a connector and the home wears its ring; off the line both are gone', async () => {
     const made = (await picked(page))!
     const empty = await aboveClient(page)
     // A click on empty space lets the picked loop go: its home wears the ring no more.
@@ -537,5 +538,30 @@ test('with the Connector tool a drag from the middle of a shape with the key hel
     await expect.poll(() => lightOfALoop(page)).toEqual({ cursor: 'pointer', ring: true })
     await page.mouse.move(empty.x, empty.y, { steps: 6 })
     await expect.poll(() => lightOfALoop(page)).toEqual({ cursor: '', ring: false })
+    return made
+  })
+
+  await test.step('the light of a loop goes when the list of commands opens over the pointer and when the window loses focus, and comes back where the pointer rests on the line again', async () => {
+    const empty = await aboveClient(page)
+    const onTheLine = (await homeLoopPoint(page, made))!
+    const lit = { cursor: 'pointer', ring: true }
+    const dark = { cursor: '', ring: false }
+    const restOnTheLine = async (): Promise<void> => {
+      await page.mouse.move(empty.x, empty.y, { steps: 6 })
+      await page.mouse.move(onTheLine.x, onTheLine.y, { steps: 6 })
+      await expect.poll(() => lightOfALoop(page)).toEqual(lit)
+    }
+    await restOnTheLine()
+    await pressChord(page, 'Mod+K', 'windows')
+    await expect(page.locator('.palette__field input')).toBeFocused()
+    await page.mouse.move(onTheLine.x + 1, onTheLine.y)
+    await expect.poll(() => lightOfALoop(page)).toEqual(dark)
+    await page.keyboard.press('Escape')
+    await restOnTheLine()
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await expect.poll(() => lightOfALoop(page)).toEqual(dark)
+    await restOnTheLine()
+    await page.mouse.move(empty.x, empty.y, { steps: 6 })
+    await expect.poll(() => lightOfALoop(page)).toEqual(dark)
   })
 })

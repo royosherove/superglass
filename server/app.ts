@@ -31,7 +31,7 @@ import {
   workToFollow,
 } from '../src/api'
 import type { UiAction, UiFactoryView, UiFollow, ViewState } from '../src/api'
-import { UI_ACTION_TYPES, addedViewPlays, addedViewRefused, isAddedViewId, personNowSees, readDid } from '../src/api/view'
+import { UI_ACTION_TYPES, addedViewPlays, addedViewRefused, innerDiagram, isAddedViewId, personNowSees, readDid } from '../src/api/view'
 import type { UiView } from '../src/api/view'
 import { variableValue } from '../src/api/variables.mjs'
 import { headerNames, headersSaying, healthNameWritten, sentHeader } from '../src/api/wire.mjs'
@@ -775,7 +775,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       if (written === undefined) throw new HttpError(400, `Send { "actions": [ { "type": "showOnly", "shapes": ["n1", "n2"] }, … ] }. Actions: ${UI_ACTION_TYPES.join(', ')}.`)
       // Ids are those of the diagram on the tab's stage: the one named, else the one the tab last said it has open.
       const reported = views.get(id)?.view.openDiagram ?? null
-      const open = reported !== null && stored.document.diagrams?.[reported] ? reported : null
+      const open = reported !== null && innerDiagram(stored.document, reported) ? reported : null
       const named = isRecord(body) && typeof body.diagram === 'string' ? body.diagram : undefined
       let actions: UiAction[]
       let diagram = open

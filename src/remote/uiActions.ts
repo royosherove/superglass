@@ -15,6 +15,7 @@ import { chainOfCard, stageWaits, waitCard } from '../factory/stage'
 import { chipWords, nameNow, workName } from '../factory/words'
 import { flattenToRoot } from '../model/diagrams'
 import { hasLoad, scenarioIdFromOutside, scenariosOf } from '../model/factory'
+import { connectorIn, shapeIn } from '../model/neighbours'
 import { bridge } from '../scene/bridge'
 import { closeDiagram, openDiagramOf } from '../scene/diagramTransition'
 import { stageShowsFrom } from '../scene/poseShows'
@@ -896,11 +897,11 @@ async function applyOne(action: unknown): Promise<boolean | string> {
   switch (a.type) {
     case 'select': {
       const named = shapesNotAside(doc, ids(a.shapes))
-      ui.select({ nodeIds: named.shapes, edgeIds: ids(a.connectors).filter((id) => doc.edges[id]) })
+      ui.select({ nodeIds: named.shapes, edgeIds: ids(a.connectors).filter((id) => connectorIn(doc.edges, id)) })
       return doneBut(named.leftOut)
     }
     case 'showOnly': {
-      ui.showOnly(ids(a.shapes).filter((id) => doc.nodes[id]))
+      ui.showOnly(ids(a.shapes).filter((id) => shapeIn(doc.nodes, id)))
       return true
     }
     case 'showAll': {
@@ -929,7 +930,7 @@ async function applyOne(action: unknown): Promise<boolean | string> {
     case 'view':
       return applyView(a, doc, ui)
     case 'openDiagram': {
-      if (typeof a.shape === 'string' && doc.nodes[a.shape]?.explodesTo) await openDiagramOf(a.shape)
+      if (typeof a.shape === 'string' && shapeIn(doc.nodes, a.shape)?.explodesTo) await openDiagramOf(a.shape)
       return true
     }
     case 'closeDiagram':

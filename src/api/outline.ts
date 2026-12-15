@@ -1,6 +1,6 @@
 import { CLASSIC_THEME } from '../art/registry'
 import { isHexColor } from '../model/colors'
-import { conceptById, createLayer, createNode, DEFAULT_EDGE_STYLE } from '../model/defaults'
+import { conceptById, createLayer, createNode, DEFAULT_EDGE_STYLE, DEFAULT_SETTINGS } from '../model/defaults'
 import { flattenToRoot } from '../model/diagrams'
 import { explanationOf, wordsOf } from '../model/explanation'
 import { LINK_ROLE_STYLE, resolveEdgeFactory } from '../model/factory'
@@ -14,7 +14,7 @@ import type { Phased } from '../model/phases'
 import { startViewOf } from '../model/startView'
 import { newShapeTextSize } from '../model/textSize'
 import { shapeThemeOf } from '../model/themes'
-import type { ArchDocument, DiagramContent, EdgeItem, EdgeStyle, HomeLoop, ID, Layer, NodeItem, NodeStyle } from '../model/types'
+import type { ArchDocument, DiagramContent, DocSettings, EdgeItem, EdgeStyle, HomeLoop, ID, Layer, NodeItem, NodeStyle, SimSettings } from '../model/types'
 import { namesModel } from '../solid/body'
 import { markSaid } from '../workMark/words'
 import { MARKED_LINE } from '../factory/picture'
@@ -85,6 +85,10 @@ import { ADD_A_PHASE } from './phases'
  *
  *       led to from outside by e12 from n3 "Source control" (through n7 "CI pipeline")
  *       leads outside by e15 to n9 "Unit tests" (through n7 "CI pipeline")
+ *
+ * The line "Settings:" says four settings always, then those that are not the ones of a new drawing, in the
+ * words of `SETTING_WORDS`: `…, layer spacing 240, grid hidden, shadows on, data flow speed 1.5`. The look that a
+ * whole drawing was turned to is not on it.
  *
  * Layers are listed top to bottom, the way the stack looks. Every id shown can be used in an operation; a
  * phase's is also what a run takes as its `phase`.
@@ -204,6 +208,54 @@ function connectorLooks(content: DiagramContent, edge: EdgeItem): string[] {
   if (Array.isArray(waypoints) && waypoints.length > 0) looks.push(plural(waypoints.length, 'bend'))
   if (edge.labelAlong !== undefined) looks.push(`label at ${amount(edge.labelAlong)} along`)
   return looks
+}
+
+/** The settings that the line "Settings:" says after its first four: those of the drawing, and those of its data flow by `sim.` and their name. */
+type OtherSettings = Pick<DocSettings, 'showLayerPlanes' | 'showGrid' | 'showShadows' | 'snapToGrid' | 'labelMode' | 'dimLevel' | 'connectorFontSize' | 'shapeFontSize'> & {
+  [Key in keyof SimSettings as `sim.${Key}`]: SimSettings[Key]
+}
+
+/** The word of each of them, in the order of the settings: a switch and the way names stand say the word alone, a number follows its word. */
+export const SETTING_WORDS: Array<[keyof OtherSettings, string]> = [
+  ['showLayerPlanes', 'layer sheets hidden'],
+  ['showGrid', 'grid hidden'],
+  ['showShadows', 'shadows on'],
+  ['snapToGrid', 'snapping off'],
+  ['labelMode', 'names float above the shapes'],
+  ['dimLevel', 'while a step is lit the rest stays at'],
+  ['connectorFontSize', 'text size on connectors'],
+  ['shapeFontSize', 'text size on shapes'],
+  ['sim.speed', 'data flow speed'],
+  ['sim.maxPackets', 'packets at most'],
+  ['sim.seed', 'seed'],
+  ['sim.showCounters', 'packet counters shown'],
+]
+
+/** A switch that stands the other way than in a new drawing says its word; one that is no switch says nothing. */
+const switched = (value: unknown, usual: boolean): true | null => (value === !usual ? true : null)
+
+/** A number of a setting as a line says it: null where it is not there, or is the one of a new drawing. */
+const numberSet = (value: unknown, usual?: number): string | null => (value === undefined ? null : usual === undefined ? amount(value) : amountSet(value, usual))
+
+/** The settings after the first four that are not those of a new drawing, each in its word. */
+function otherSettings(settings: DocSettings): string[] {
+  const usual = DEFAULT_SETTINGS
+  // A drawing that no reader of a file held may carry anything where the settings of its data flow stand.
+  const sim: Partial<Record<keyof SimSettings, unknown>> = typeof settings.sim === 'object' && settings.sim !== null ? settings.sim : {}
+  return looksInWords<OtherSettings>(SETTING_WORDS, {
+    showLayerPlanes: switched(settings.showLayerPlanes, usual.showLayerPlanes),
+    showGrid: switched(settings.showGrid, usual.showGrid),
+    showShadows: switched(settings.showShadows, usual.showShadows),
+    snapToGrid: switched(settings.snapToGrid, usual.snapToGrid),
+    labelMode: settings.labelMode === 'billboard' ? true : null,
+    dimLevel: numberSet(settings.dimLevel, usual.dimLevel),
+    connectorFontSize: numberSet(settings.connectorFontSize, usual.connectorFontSize),
+    shapeFontSize: numberSet(settings.shapeFontSize, usual.shapeFontSize),
+    'sim.speed': numberSet(sim.speed, usual.sim.speed),
+    'sim.maxPackets': numberSet(sim.maxPackets, usual.sim.maxPackets),
+    'sim.seed': numberSet(sim.seed, usual.sim.seed),
+    'sim.showCounters': switched(sim.showCounters, usual.sim.showCounters),
+  })
 }
 
 /** The colour of a layer where it is not the one that a new layer gets at its place in the stack, counted from the ground up. */
@@ -379,7 +431,7 @@ export function describeDocument(doc: ArchDocument): string {
   const lines = [
     `Diagram ${quotedWhole(flat.name)} (document ${flat.id})`,
     counts.join(', '),
-    `Settings: shape theme ${shapeThemeOf(flat)}, background ${flat.settings.background}, grid ${number(flat.settings.gridSize)}, layer spacing ${number(flat.settings.layerSpacing)}`,
+    `Settings: ${[`shape theme ${shapeThemeOf(flat)}`, `background ${flat.settings.background}`, `grid ${number(flat.settings.gridSize)}`, `layer spacing ${number(flat.settings.layerSpacing)}`, ...otherSettings(flat.settings)].join(', ')}`,
     // At the head: whoever reads the outline cut at a bound loses what stands last.
     phases.length > 0 ? `Phases: ${phases.map((phase) => `${phase.id} ${quotedWhole(phase.name)}`).join(', ')}` : `Phases: none. ${ADD_A_PHASE}`,
     // The files that the drawing keeps from a factory folder are somebody else's words: counted, never shown.

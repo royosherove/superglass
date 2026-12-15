@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { layerById } from '../model/layers'
+import { connectorIn, shapeIn } from '../model/neighbours'
 import type { ArchDocument, EdgeItem, ID, Layer, NodeItem } from '../model/types'
 import { useDoc } from './docStore'
 import { useUI } from './uiStore'
@@ -14,13 +15,13 @@ export function useDocument(): ArchDocument {
 export function useSelectedNodes(): NodeItem[] {
   const nodes = useDoc((s) => s.doc.nodes)
   const ids = useUI((s) => s.selection.nodeIds)
-  return useMemo(() => ids.map((id) => nodes[id]).filter(Boolean), [nodes, ids])
+  return useMemo(() => ids.flatMap((id) => shapeIn(nodes, id) ?? []), [nodes, ids])
 }
 
 export function useSelectedEdges(): EdgeItem[] {
   const edges = useDoc((s) => s.doc.edges)
   const ids = useUI((s) => s.selection.edgeIds)
-  return useMemo(() => ids.map((id) => edges[id]).filter(Boolean), [edges, ids])
+  return useMemo(() => ids.flatMap((id) => connectorIn(edges, id) ?? []), [edges, ids])
 }
 
 export function useActiveLayer(): Layer | undefined {

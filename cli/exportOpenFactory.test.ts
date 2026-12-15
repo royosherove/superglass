@@ -69,7 +69,7 @@ describe('superglass export <diagram> --what open-factory --dry-run', () => {
     await said(['new', '--from-open-factory', 'ticket-line', '--dir', workspace])
     const answer = JSON.parse((await said(['export', 'ticket-line', '--json', '--what', 'open-factory', '--dry-run', '--dir', workspace])).out)
     const read = JSON.parse((await said(['new', '--json', '--from-open-factory', 'ticket-line', '--dry-run'])).out)
-    expect(answer).toEqual({ factory: 'ticket-line', files: read.files, bytes: read.bytes, written: false, changed: [], notWritten: [], differs: { newShapes: 0, goneShapes: 0, changedLines: 0 } })
+    expect(answer).toEqual({ factory: 'ticket-line', files: read.files, bytes: read.bytes, written: false, changed: [], moved: [], notWritten: [], differs: { newShapes: 0, goneShapes: 0, changedLines: 0 } })
     expect(answer.files).toContainEqual({ path: 'skills/ticket-reply/scripts/draft-reply', bytes: 172, program: true })
   })
 
@@ -110,9 +110,9 @@ describe('superglass export <diagram> --what open-factory --dry-run', () => {
 
 describe('superglass export <diagram> --what open-factory --dry-run, after the drawing was changed', () => {
   const CHANGED = [
-    'The factory folder of "ticket-line": 11 files, 10 as they were read.',
-    'Changed: workers/reviewer/worker.md (1 value).',
-    'Not written: the name checker. The folder calls it reviewer: rename it there.',
+    'The factory folder of "ticket-line": 11 files, 9 as they were read.',
+    'Changed: factory.yaml (1 value), workers/checker/worker.md (1 value).',
+    'Moved: workers/reviewer -> workers/checker.',
   ]
 
   /** A workspace with the drawing of "ticket-line" in which the model of the worker "reviewer" was changed and the worker was renamed. */
@@ -125,25 +125,26 @@ describe('superglass export <diagram> --what open-factory --dry-run, after the d
     return workspace
   }
 
-  it('says which file a changed fact changes and names the renamed shape as not written, and writes nothing', async () => {
+  it('says which files a changed fact and a renamed shape change and which folder moves, and writes nothing', async () => {
     const workspace = await changedDrawing()
     const before = await everyFile(workspace)
     expect(await said(['export', 'ticket-line', '--what', 'open-factory', '--dry-run', '--dir', workspace])).toEqual({ exit: EXIT.ok, out: CHANGED.join('\n'), err: '' })
     expect(await everyFile(workspace)).toEqual(before)
   })
 
-  it('answers as JSON the size that each file would have, what changed and what is not written', async () => {
+  it('answers as JSON the path and the size that each file would have, what changed, what moved and what is not written', async () => {
     const workspace = await changedDrawing()
     const answer = JSON.parse((await said(['export', 'ticket-line', '--json', '--what', 'open-factory', '--dry-run', '--dir', workspace])).out)
     const read = JSON.parse((await said(['new', '--json', '--from-open-factory', 'ticket-line', '--dry-run'])).out)
-    const longer = 'large'.length - 'auto'.length
+    const longer: Record<string, number> = { 'factory.yaml': 'checker'.length - 'reviewer'.length, 'workers/reviewer/worker.md': 'large'.length - 'auto'.length }
     expect(answer).toEqual({
       factory: 'ticket-line',
-      files: read.files.map((file: { path: string; bytes: number }) => (file.path === 'workers/reviewer/worker.md' ? { ...file, bytes: file.bytes + longer } : file)),
-      bytes: read.bytes + longer,
+      files: read.files.map((file: { path: string; bytes: number }) => ({ ...file, path: file.path.replace('workers/reviewer/', 'workers/checker/'), bytes: file.bytes + (longer[file.path] ?? 0) })),
+      bytes: read.bytes,
       written: false,
-      changed: [{ path: 'workers/reviewer/worker.md', values: 1 }],
-      notWritten: [{ why: 'renamed', shape: 'checker', was: 'reviewer' }],
+      changed: [{ path: 'factory.yaml', values: 1 }, { path: 'workers/checker/worker.md', values: 1 }],
+      moved: [{ from: 'workers/reviewer', to: 'workers/checker' }],
+      notWritten: [],
       differs: { newShapes: 0, goneShapes: 0, changedLines: 0 },
     })
   })

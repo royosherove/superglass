@@ -297,6 +297,23 @@ describe('the view of a diagram: /api/diagrams/:id/ui', () => {
     tab.close()
     await expect.poll(async () => (await call('GET', '/api/diagrams/factory/ui')).body.view).toBeNull()
   })
+
+  it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf'])('takes actions for the main diagram after a tab said that it has %s open, which is no diagram of the drawing', async (word) => {
+    const tab = await listen('/api/diagrams/factory/events?client=browser-abc123')
+    await tab.next()
+    const view = { selection: { shapes: [], connectors: [] }, shown: null, focusLayers: [], activeLayer: null, openDiagram: word, viewMode: '2d' }
+    expect((await call('PUT', '/api/diagrams/factory/ui', { view }, { 'X-Superglass-Client': 'browser-abc123' })).status).toBe(200)
+    const sent = await call('POST', '/api/diagrams/factory/ui', { actions: [{ type: 'select', shapes: ['Coder'] }] })
+    expect(sent.status).toBe(200)
+    expect(sent.body.actions).toEqual([{ type: 'select', shapes: ['n2'], connectors: [] }])
+    expect((await tab.next()).data.actions).toEqual(sent.body.actions)
+    // The word is no shape of the main diagram either.
+    const refused = await call('POST', '/api/diagrams/factory/ui', { actions: [{ type: 'select', shapes: [word] }] })
+    expect(refused.status).toBe(400)
+    expect(refused.body.error).toContain('is not the id or the label of a shape in')
+    tab.close()
+    await expect.poll(async () => (await call('GET', '/api/diagrams/factory/ui')).body.view).toBeNull()
+  })
 })
 
 describe('several agents on one document at once', () => {

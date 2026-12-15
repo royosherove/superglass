@@ -98,6 +98,7 @@ vi.mock('./useCameraWatch', () => ({ useCameraWatch: () => {} }))
 vi.mock('./useStageCursor', () => ({ useStageCursor: () => {} }))
 vi.mock('../../layerCarry/CarryPlate', () => ({ CarryPlate: () => null }))
 vi.mock('../../dropInto/DropIntoPlate', () => ({ DropIntoPlate: () => null }))
+vi.mock('../../layerRaise/DragCard', () => ({ DragCard: () => null }))
 
 describe('the square on the stage of the editor', () => {
   it('is in no picture and no export: gone while the stage is captured, and back after', () => {

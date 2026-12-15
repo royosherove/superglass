@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Rename a shape in a drawing made from a factory folder:
+  `superglass export <diagram> --what open-factory --dry-run` then says which folder or file moves and which
+  files change to follow the new name.
+- Drag a layer by its name to the top of the 3D view and let go to hide it in your own window, together with the
+  layers above it. The card at the pointer says what letting go will hide. Nothing is saved, and the list Layers
+  hidden here brings each layer back.
+- At the very start of a run, Alt+J (Option+J on a Mac) now stops at a breakpoint where work is already
+  waiting, as Play does there, and the next press goes on to the next breakpoint. To see it, set a breakpoint
+  on a shape that has work at 0 s, such as CI pipeline in the example AI software factory, open Observe and
+  press the key.
+- The outline of a drawing says the settings that differ from a new drawing, such as a hidden grid, shadows or
+  the speed of the data flow, so your agent reads them without the whole drawing as JSON.
+- The API page, the skill for agents and the description of the tool `get_diagram` say which field to send
+  for each look that the outline names: outline colour is `stroke`, text size is `fontSize`.
+- The light on a loop under the pointer goes out when you switch to another window or when a menu or a dialog
+  opens over it.
 - Save tells you when a drawing is too long to be saved as one file, and what to do. The drawing stays open and
   no file is written. Export to JSON says the same.
 - At a paused breakpoint with the watch window open, the card of a shape that you rest the pointer on stands clear

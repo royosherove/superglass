@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useRef, useState } from 'react'
 import { Vector3 } from 'three'
 import type { Group, Object3D } from 'three'
-import { dragCardSays } from '../../commands/defs/layerRaise'
+import { dragCardSays, letGoHidesSays } from '../../commands/defs/layerRaise'
 import type { ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -10,14 +10,16 @@ import { pointerRay, stageOnPage, worldToScreen } from '../bridge'
 import { Readout } from '../handles/Readout'
 import type { ReadoutPlace } from '../handles/Readout'
 import { nameDragged } from '../stage/sheets/nameInHand'
+import { goesToTheTop } from './atTheTop'
 import { cardStands } from './cardStands'
 import type { Band } from './cardStands'
-import { layerDragPointer } from './drag'
+import { layerDragAtTheTop, layerDragPointer } from './drag'
 
 /**
  * The card at the hand while a layer is dragged by its name (drag.ts): a small plate beside the pointer that
- * says the layer and how far it is raised, or which raised layer it rests on. It is there for the length of the
- * drag and takes no press. What it says is `dragCardSays` (commands/defs/layerRaise.ts): no word is written here.
+ * says the layer and how far it is raised, or which raised layer it rests on; while the name is held at the top
+ * of the stage it says what a letting go will hide. It is there for the length of the drag and takes no press.
+ * What it says is `dragCardSays` and `letGoHidesSays` (commands/defs/layerRaise.ts): no word is written here.
  */
 
 const corner = new Vector3()
@@ -44,9 +46,13 @@ function hungNow({ camera, scene }: { camera: { near: number; far: number }; sce
   return ray && { point: ray.at((camera.near + camera.far) / 2, new Vector3()), place: stands.place }
 }
 
-/** Moves the card with the pointer in every frame: the drag asks for a frame at every move. Mounted before the plate, so that the plate is drawn where this frame put it. */
-function FollowsTheHand({ hand, layerId, letters, onSide }: { hand: { current: Group | null }; layerId: ID; letters: number; onSide: (place: ReadoutPlace) => void }) {
+/**
+ * Moves the card with the pointer in every frame, and says whether the name is held at the top of the stage: the
+ * drag asks for a frame at every move. Mounted before the plate, so that the plate is drawn where this frame put it.
+ */
+function FollowsTheHand({ hand, layerId, letters, onSide, onTop }: { hand: { current: Group | null }; layerId: ID; letters: number; onSide: (place: ReadoutPlace) => void; onTop: (atTheTop: boolean) => void }) {
   useFrame((stage) => {
+    onTop(layerDragAtTheTop())
     const hung = hungNow(stage, layerId, letters)
     if (!hung || !hand.current) return
     hand.current.position.copy(hung.point)
@@ -58,7 +64,8 @@ function FollowsTheHand({ hand, layerId, letters, onSide }: { hand: { current: G
 const AT_ITS_GROUP = { x: 0, y: 0, z: 0 }
 
 function CardAtTheHand({ layerId }: { layerId: ID }) {
-  const text = useDoc((s) => dragCardSays(s.doc, layerId))
+  const [atTheTop, setAtTheTop] = useState(layerDragAtTheTop)
+  const text = useDoc((s) => (atTheTop ? letGoHidesSays(s.doc, layerId, goesToTheTop(s.doc, layerId).length - 1) : dragCardSays(s.doc, layerId)))
   const stage = useThree((s) => s.get)
   const hand = useRef<Group>(null)
   // Where the pointer is as the card comes: its first frame draws it there.
@@ -66,7 +73,7 @@ function CardAtTheHand({ layerId }: { layerId: ID }) {
   const [place, setPlace] = useState<ReadoutPlace>(first?.place ?? 'above')
   return (
     <group ref={hand} name="layer-drag-card" position={first?.point}>
-      <FollowsTheHand hand={hand} layerId={layerId} letters={text.length} onSide={setPlace} />
+      <FollowsTheHand hand={hand} layerId={layerId} letters={text.length} onSide={setPlace} onTop={setAtTheTop} />
       <Readout at={AT_ITS_GROUP} text={text} place={place} />
     </group>
   )

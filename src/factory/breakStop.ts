@@ -7,7 +7,7 @@ import { breakpointsNow, notePlayedOn, standsAtStop, useRunDebug } from '../stor
 import type { RunStop } from '../store/runDebug'
 import { useUI } from '../store/uiStore'
 import type { Beat } from './engine'
-import { runInternals, useRun } from './runStore'
+import { runInternals, stageScope, useRun } from './runStore'
 
 /**
  * What the clock of a run asks of the breakpoints (src/store/runDebug.ts): ONE place for each of the two ways a
@@ -30,6 +30,10 @@ import { runInternals, useRun } from './runStore'
  *
  * WHICH STOP THE RUN STANDS AT, and how many there are, is `breakNumber`'s: it asks the same breakpoints and
  * the same piece of work as the clock does, and stops nothing.
+ *
+ * THE STOP THAT A BREAKPOINT LAST MADE is remembered, in memory alone (`lastBreak`): a run that was stepped or
+ * sought since, or whose stage shows another diagram, can be put back at it (`canGoBackToBreak`,
+ * `goBackToBreak`), and the stop is then written again by the same one writer.
  */
 
 /** The arrival the clock stopped for in the frame being worked out: it becomes the stop when the playhead stands at it (`tookBreak`). */
@@ -40,6 +44,17 @@ let asked: number | null = null
 const RUN_BEGINS: Seconds = 0
 /** The run the clock stopped at the first moment of, until the clock next plays it: that play goes on from the stop (`arrivalInFrame`). */
 let stoodAtStart: FactoryRun | null = null
+
+/** A stop that a breakpoint made, as far as it takes to make it again: its run, how that run went, the arrival, and the step the playhead stood on. */
+interface BreakMade {
+  run: FactoryRun
+  motion: 'beats' | 'time'
+  arrival: Arrival
+  beat: number
+}
+
+/** The stop that a breakpoint last made, whatever was stepped, sought or dragged since (`stopFor`). In memory alone: a reload forgets it. Null: none yet. */
+let lastBreak: BreakMade | null = null
 
 /** The breakpoints that stop a run now; null for none. */
 function breakpoints(): ReadonlySet<ID> | null {
@@ -108,12 +123,14 @@ function stopFor(arrival: Arrival): void {
   if (!run) return
   const { head } = runInternals
   const { station, shape, scope, item, does } = arrival
+  lastBreak = { run, motion, arrival, beat: head.beat }
   useRunDebug.setState({ stopped: { run, time: head.time, beat: motion === 'beats' ? head.beat : null, station, shape, scope, case: arrival.case, item, does, why: 'breakpoint' } })
 }
 
 /**
- * The arrival at a breakpoint that a frame of a run in time stops for, playing from one moment to another: the
- * first after `from` (never AT it: the play that goes on from a stop does not stop there again).
+ * The arrival at a breakpoint that a frame of a run in time stops for, playing from one moment to another, and
+ * that the jump lands on (`goToNextBreak`): the first after `from` (never AT it: the play that goes on from a
+ * stop does not stop there again).
  *
  * BUT THE RUN'S FIRST MOMENT IS AFTER NOTHING: work that is at a breakpoint as the run
  * begins stops the clock there, ONCE, for the first such piece, as a later moment's stop names its first. The
@@ -181,13 +198,15 @@ export function notePlayBegins(): void {
 /**
  * Puts the playhead at the next arrival at a breakpoint and stops there, playing nothing: in steps on the next
  * step that shows one, at rest. False, with nothing moved, when no work arrives at one after this moment.
+ * In time it asks what a frame of the clock asks, from the playhead to the run's end (`arrivalInFrame`): at
+ * the run's first moment it makes the stop of work that is there, once, as Play does.
  */
 export function goToNextBreak(): boolean {
   const run = useRun.getState()
   run.ensure()
   const { head } = runInternals
   if (useRun.getState().motion === 'time') {
-    const arrival = arrivalAfter(head.time, runInternals.limit())
+    const arrival = arrivalInFrame(head.time, runInternals.limit())
     if (!arrival) return false
     run.pause()
     run.seek(arrival.time)
@@ -206,10 +225,61 @@ export function goToNextBreak(): boolean {
   return false
 }
 
+/**
+ * Puts the run back at the stop that a breakpoint last made in it, playing nothing: the playhead at that
+ * stop's moment, in steps on its step, at rest, and the stop written again as the clock wrote it, so that
+ * what happens at a stop happens again. False, with nothing moved and nothing written, where there is none to
+ * go back to (`canGoBackToBreak`).
+ *
+ * A stop of the run's first moment is left as the clock left it: the play that goes on from it moves the
+ * clock and does not stop there again (`arrivalInFrame`).
+ */
+export function goBackToBreak(): boolean {
+  const last = breakToGoBackTo()
+  if (!last) return false
+  const run = useRun.getState()
+  run.pause()
+  if (last.motion === 'beats') run.seekBeat(last.beat)
+  else {
+    run.seek(last.arrival.time)
+    if (last.arrival.time === RUN_BEGINS) stoodAtStart = last.run
+  }
+  stopFor(last.arrival)
+  return true
+}
+
 /** True while the run on the stage stands at the last stop (`standsAtStop`, with the playhead's own values handed in). */
 export function runStandsAtStop(): boolean {
   const { head } = runInternals
   return standsAtStop(useRun.getState().run, head.time, head.beat)
+}
+
+/**
+ * The stop to go back to: the last that a breakpoint made, where it is of the run on the stage, that run goes
+ * as it went then (in time, or in steps), the breakpoint of its shape still stops a run, and the person is off
+ * it. In steps the step is asked again, as the clock asks it: the list of steps may have been made anew since,
+ * and the step must still show that work arriving at that shape. Null where any of this fails.
+ *
+ * OFF THE STOP: a debugger's step wrote its own stop over it (a breakpoint's stop is written by `stopFor`
+ * alone, which remembers it in the same breath), or the playhead has moved, or the stage shows another diagram
+ * than the one of its shape. It asks one step and walks no list.
+ */
+function breakToGoBackTo(): BreakMade | null {
+  const { run, motion } = useRun.getState()
+  const last = lastBreak
+  if (!last || last.run !== run || last.motion !== motion || !breakpoints()?.has(last.arrival.shape)) return null
+  const { arrival } = last
+  if (motion === 'beats') {
+    const shown = arrivalOfBeat(last.beat)
+    if (!shown || shown.station !== arrival.station || shown.case !== arrival.case || shown.item !== arrival.item) return null
+  }
+  const atIt = useRunDebug.getState().stopped?.why === 'breakpoint' && runStandsAtStop() && runInternals.pictureScope(stageScope()) === arrival.scope
+  return atIt ? null : last
+}
+
+/** True while the run on the stage has left the stop that a breakpoint last made in it and can be put back there (`breakToGoBackTo`). */
+export function canGoBackToBreak(): boolean {
+  return breakToGoBackTo() !== null
 }
 
 /** Which of the stops at a breakpoint a run stands at, counted from 1, and how many it makes: null while its record is still being worked out. */

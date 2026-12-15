@@ -653,6 +653,18 @@ connector that says a shape inside names it after the end it belongs to: `-> n5 
 `(comes out of "Failed build") -> n2 "Coding agent" (e9 "failed")`.
 Every id shown can be used in an operation.
 
+To change a look that a line says, send its field. The field has the name of the word, unless another stands in
+brackets after it.
+
+| Line of | Word (field) | Sent in |
+| --- | --- | --- |
+| a shape | `fill`, `outline colour` (`stroke`), `outline width` (`strokeWidth`), `text colour` (`textColor`), `mark colour` (`markColor`), `text size` (`fontSize`), `bold`, `italic`, `font`, `opacity` | `style` of `addShape` and `updateShape` |
+| a connector | `colour` (`color`), `width`, `opacity`, `text size` (`fontSize`) | `style` of `connect` and `updateConnector` |
+| a connector | `2 bends` (`waypoints`), `label at 0.3 along` (`labelAlong`) | `connect` and `updateConnector` |
+| a layer | `colour` (`color`) | `addLayer` and `updateLayer` |
+| a loop | `colour` (`color`) | `addLoop` and `updateLoop` |
+| `Settings:` | `shape theme` (`shapeTheme`), `background`, `grid` (`gridSize`), `layer spacing` (`layerSpacing`), `layer sheets hidden` (`showLayerPlanes`), `grid hidden` (`showGrid`), `shadows on` (`showShadows`), `snapping off` (`snapToGrid`), `names float above the shapes` (`labelMode`), `while a step is lit the rest stays at` (`dimLevel`), `text size on connectors` (`connectorFontSize`), `data flow speed` (`sim.speed`), `packets at most` (`sim.maxPackets`), `seed` (`sim.seed`), `packet counters shown` (`sim.showCounters`) | `setSettings`; `text size on shapes` is set in the app alone: Settings, "Text size on shapes in this drawing" |
+
 A name in the outline (its block of scenarios too) and in the list of what changed stands whole and on one line,
 as JSON writes a text: a quotation mark or a backslash of the name has a backslash before it, and a mark that is
 not seen (a mark of direction, a blank of no width) is written as a backslash, `u` and four digits. Read what

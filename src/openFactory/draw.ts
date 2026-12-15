@@ -117,7 +117,7 @@ const inOrder = <One extends { name: string }>(all: readonly One[]): One[] => [.
 const endAt = (ids: ReadonlyMap<string, string>) => (name: string): LineEnd => ids.get(name) ?? MISSING
 
 /** The names of the stages that stand inside the stages of a scope, at any depth. */
-function namesInside(scope: Scope, names = new Set<string>()): Set<string> {
+export function namesInside(scope: Scope, names = new Set<string>()): Set<string> {
   for (const stage of scope.stages) {
     for (const within of stage.inside?.stages ?? []) names.add(within.name)
     if (stage.inside !== undefined) namesInside(stage.inside, names)

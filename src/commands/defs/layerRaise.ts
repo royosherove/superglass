@@ -136,6 +136,17 @@ export function dragCardSays(doc: ArchDocument, layerId: ID): string {
   return beneath ? restsOnClause(layer, beneath) : named(layer)
 }
 
+/**
+ * What that card says in place of it while the name is held at the top of the stage (scene/layerRaise/atTheTop.ts):
+ * what a letting go hides in this window, the layer by its name and how many layers above it go with it.
+ */
+export function letGoHidesSays(doc: ArchDocument, layerId: ID, above: number): string {
+  const layer = layerById(doc, layerId)
+  if (!layer) return ''
+  const withIt = above === 0 ? '' : above === 1 ? ' and the layer above it' : ` and the ${above} above it`
+  return `Let go to hide ${named(layer)}${withIt}`
+}
+
 /** Why that layer of the drawing on the stage never rises, by a key or by a drag of its name; null where it can. */
 export function staysDown(layerId: ID): string | null {
   const doc = currentDoc()

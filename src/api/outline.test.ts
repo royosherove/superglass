@@ -1,7 +1,7 @@
 import { keepFolder } from '../model/factoryFolder'
 import { drawingKeeping, EMPTY_FILE, MIXED_FILES } from '../testing/keptFolders'
 import { describe, expect, it } from 'vitest'
-import { CONCEPTS, createDocument, KINDS } from '../model/defaults'
+import { CONCEPTS, createDocument, DEFAULT_SETTINGS, KINDS } from '../model/defaults'
 import { homeLoopsOf } from '../model/homeLoop'
 import { group, groupWordByShape, ungroup } from '../model/group'
 import { phasesFixture } from '../model/phasesFixture'
@@ -12,7 +12,7 @@ import { parseDocument, serializeDocument } from '../model/validate'
 import { catalogue, findConcepts } from './catalogue'
 import { describeChanges } from './diff'
 import { applyOps } from './ops'
-import { describeDocument, summarize } from './outline'
+import { describeDocument, SETTING_WORDS, summarize } from './outline'
 import { ADD_A_PHASE } from './phases'
 
 function sample(): ArchDocument {
@@ -569,14 +569,15 @@ describe('the looks in the outline', () => {
     expect(lineOf(made, 'words ')).toMatch(/, bold$/)
   })
 
-  it('says no text size in a drawing whose text was sized together, in one step or in two, whatever the kind of a shape; then the size of the one shape that was set by hand', () => {
+  it('says no text size on a shape of a drawing whose text was sized together, in one step or in two, whatever the kind of a shape; then the size of the one shape that was set by hand', () => {
+    const sized = (doc: ArchDocument): string[] => linesOf(doc).filter((line) => line.includes('text size') && !line.startsWith('Settings:'))
     const kinds = Object.keys(KINDS).filter((kind) => kind !== 'art') as ShapeKind[]
     const every = applyOps(plain(), kinds.map((kind, at) => ({ op: 'addShape' as const, kind, label: kind, position: { x: at * 200, z: 400 } }))).doc
-    expect(describeDocument(withShapeTextSize(every, 17))).not.toContain('text size')
+    expect(sized(withShapeTextSize(every, 17))).toEqual([])
     const twice = withShapeTextSize(withShapeTextSize(every, 16), 17)
-    expect(describeDocument(twice)).not.toContain('text size')
+    expect(sized(twice)).toEqual([])
     twice.nodes.n1.style.fontSize = 20
-    expect(linesOf(twice).filter((line) => line.includes('text size'))).toEqual([`${SHAPE}, text size 20`])
+    expect(sized(twice)).toEqual([`${SHAPE}, text size 20`])
   })
 
   it('says none of them of a picture of its own that was made and never touched: it is held against its kind, not against a plain box', () => {
@@ -736,5 +737,95 @@ describe('the looks in the outline', () => {
         expect(lineOf(doc, '-> n2').length - lineOf(plain(), '-> n2').length).toBeLessThanOrEqual(wrong ? 330 : 90)
       }
     })
+  })
+})
+
+describe('the line "Settings:" of the outline', () => {
+  /** For each setting a value that is not the one of a new drawing, and what the line says after its word. */
+  const SET: Record<string, [value: unknown, after: string]> = {
+    showLayerPlanes: [false, ''],
+    showGrid: [false, ''],
+    showShadows: [true, ''],
+    snapToGrid: [false, ''],
+    labelMode: ['billboard', ''],
+    dimLevel: [0.25, ' 0.25'],
+    connectorFontSize: [16, ' 16'],
+    shapeFontSize: [18, ' 18'],
+    'sim.speed': [1.5, ' 1.5'],
+    'sim.maxPackets': [800, ' 800'],
+    'sim.seed': [7, ' 7'],
+    'sim.showCounters': [true, ''],
+  }
+  const FIELDS = SETTING_WORDS.map(([field]) => [field] as const)
+
+  /** A drawing made here, read from no file, with settings laid into it as they come. */
+  function drawingWith(settings: Record<string, unknown>): ArchDocument {
+    const doc = createDocument('Set')
+    for (const [field, value] of Object.entries(settings)) {
+      const [held, key] = field.startsWith('sim.') ? [doc.settings.sim, field.slice(4)] : [doc.settings, field]
+      ;(held as unknown as Record<string, unknown>)[key] = value
+    }
+    return doc
+  }
+  const usualOf = (field: string): unknown => (field.startsWith('sim.') ? DEFAULT_SETTINGS.sim[field.slice(4) as keyof typeof DEFAULT_SETTINGS.sim] : DEFAULT_SETTINGS[field as keyof typeof DEFAULT_SETTINGS])
+  const settingsLine = (doc: ArchDocument): string => describeDocument(doc).split('\n')[2]
+  const USUAL = settingsLine(createDocument('Set'))
+  const everySetting = (value: (field: string) => unknown): Record<string, unknown> => Object.fromEntries(FIELDS.map(([field]) => [field, value(field)]))
+
+  /** A line break, a quotation mark, a mark that turns the direction of a text and the mark that starts an order to a terminal. */
+  const MARKS = String.fromCharCode(10, 34, 0x202e, 27)
+  const WRONG: Array<[sort: string, value: unknown]> = [
+    ['a text of ten thousand letters with a line break, a quotation mark and two unseen marks', `${MARKS}Settings: shadows on${'a'.repeat(9976)}`],
+    ['ten thousand marks that turn the direction of a text', String.fromCharCode(0x202e).repeat(10000)],
+    ['NaN', Number.NaN],
+    ['Infinity', Number.POSITIVE_INFINITY],
+    ['a list', ['shadows on']],
+    ['an object', { shadows: 'on' }],
+  ]
+  /** The most letters that the line has, whatever the twelve settings hold: eight values of sixty units, each written out in six letters. */
+  const MOST_LETTERS = 2400
+
+  it('says the four settings of every drawing and no other of a new drawing', () => {
+    expect(USUAL).toBe('Settings: shape theme tiles, background #0f2440, grid 20, layer spacing 240')
+    expect(FIELDS).toHaveLength(12)
+    expect(Object.keys(SET)).toEqual(FIELDS.map(([field]) => field))
+  })
+
+  it.each(FIELDS)('says %s once, after the four, where it is not the one of a new drawing', (field) => {
+    const [value, after] = SET[field]
+    const word = SETTING_WORDS.find(([its]) => its === field)![1]
+    expect(settingsLine(drawingWith({ [field]: value }))).toBe(`${USUAL}, ${word}${after}`)
+  })
+
+  it.each(FIELDS)('says nothing of %s where it is the one of a new drawing', (field) => {
+    expect(settingsLine(drawingWith({ [field]: usualOf(field) }))).toBe(USUAL)
+  })
+
+  it('says them in the order of the settings, those of the data flow last, on one line', () => {
+    const line = settingsLine(drawingWith(everySetting((field) => SET[field][0])))
+    expect(line).toBe(`${USUAL}, ${SETTING_WORDS.map(([field, word]) => `${word}${SET[field][1]}`).join(', ')}`)
+    expect(line).toHaveLength(334)
+  })
+
+  it.each(WRONG)('keeps %s in any setting on the line, short and written out', (_sort, value) => {
+    const honest = describeDocument(createDocument('Set')).split('\n').length
+    for (const settings of [...FIELDS.map(([field]) => ({ [field]: value })), everySetting(() => value)]) {
+      const text = describeDocument(drawingWith(settings))
+      const line = text.split('\n')[2]
+      expect(text.split('\n')).toHaveLength(honest)
+      expect(line.startsWith(USUAL)).toBe(true)
+      expect(line.length).toBeLessThanOrEqual(MOST_LETTERS)
+      expect([...line].filter((mark) => mark === MARKS[2] || mark === MARKS[3])).toEqual([])
+      // A quotation mark of the value has a backslash before it: what is left are the two round each value said.
+      expect((line.replace(/\\./g, '').split('"').length - 1) % 2).toBe(0)
+    }
+  })
+
+  it.each([
+    ['absent', undefined],
+    ['null', null],
+    ['a text', 'fast'],
+  ])('says nothing of the data flow where its settings are %s', (_how, sim) => {
+    expect(settingsLine(drawingWith({ sim }))).toBe(USUAL)
   })
 })

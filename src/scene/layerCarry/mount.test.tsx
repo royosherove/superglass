@@ -23,6 +23,7 @@ vi.mock('../interaction/view/EndHint', () => ({ EndHint: () => null }))
 vi.mock('../interaction/view/PlacementGhost', () => ({ PlacementGhost: () => null }))
 vi.mock('../interaction/view/useCameraWatch', () => ({ useCameraWatch: () => {} }))
 vi.mock('../interaction/view/useStageCursor', () => ({ useStageCursor: () => {} }))
+vi.mock('../layerRaise/DragCard', () => ({ DragCard: () => null }))
 
 let stage: TestStage
 

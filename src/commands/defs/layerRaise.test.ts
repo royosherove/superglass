@@ -11,9 +11,9 @@ import { commandUnavailable } from '../meta'
 import { getCommand, installHotkeys, isEnabled, runCommand } from '../registry'
 import { registerAllCommands } from './index'
 import { raisedLabel, raisedOf } from '../../ui/chrome/statusText'
-import { dragCardSays, LET_LAYER_DOWN, PUT_ALL_LAYERS_BACK, RAISE_LAYER, raiseStep, staysDown } from './layerRaise'
+import { dragCardSays, LET_LAYER_DOWN, letGoHidesSays, PUT_ALL_LAYERS_BACK, RAISE_LAYER, raiseStep, staysDown } from './layerRaise'
 import { ONE_LAYER, SWITCH_TO_3D } from './reasons'
-import { doc, press, resetApp, sampleDocument, toasts, ui } from './testkit'
+import { doc, LONG_NAME, LONG_NAME_CUT, press, resetApp, sampleDocument, toasts, ui } from './testkit'
 
 /*
  * "Raise layer" and "Let layer down" on the real stores and the real registry: three layers, bottom to top
@@ -599,5 +599,20 @@ describe('what the card says while a layer is dragged by its name', () => {
     store().updateLayer('top', { name: '  ' })
     store().setLayerGap('mid', 80)
     expect(says('top')).toBe(`“Unnamed layer” rests on “${'M'.repeat(39)}…”`)
+  })
+})
+
+describe('what the card says while the name of a layer is held at the top of the stage', () => {
+  it('the layer alone: what a letting go hides, by its name', () => {
+    expect(letGoHidesSays(doc(), 'top', 0)).toBe('Let go to hide “Top”')
+  })
+
+  it('with one layer above it, and with more by their number', () => {
+    expect([1, 2, 5].map((above) => letGoHidesSays(doc(), 'mid', above))).toEqual(['Let go to hide “Mid” and the layer above it', 'Let go to hide “Mid” and the 2 above it', 'Let go to hide “Mid” and the 5 above it'])
+  })
+
+  it('cuts a long name as every sentence of a layer does', () => {
+    store().updateLayer('mid', { name: LONG_NAME })
+    expect(letGoHidesSays(doc(), 'mid', 1)).toBe(`Let go to hide “${LONG_NAME_CUT}” and the layer above it`)
   })
 })

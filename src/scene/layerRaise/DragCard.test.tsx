@@ -2,7 +2,7 @@
 import { act } from 'react'
 import * as THREE from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { dragCardSays } from '../../commands/defs/layerRaise'
+import { dragCardSays, letGoHidesSays } from '../../commands/defs/layerRaise'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { InteractionLayer } from '../InteractionLayer'
@@ -16,14 +16,16 @@ import { TAB } from '../stage/sheets/tabSlide'
  * dragged. The stage is 800 by 600 at the corner of the page, seen straight on: a point of the page is the same
  * point of the stage.
  */
-const drag = vi.hoisted(() => ({ pointer: null as { x: number; y: number } | null }))
-vi.mock('./drag', () => ({ layerDragPointer: () => drag.pointer }))
+const drag = vi.hoisted(() => ({ pointer: null as { x: number; y: number } | null, atTheTop: false }))
+vi.mock('./drag', () => ({ layerDragPointer: () => drag.pointer, layerDragAtTheTop: () => drag.atTheTop }))
 vi.mock('../bridge', async (original) => ({
   ...(await original<typeof import('../bridge')>()),
   stageOnPage: () => ({ width: 800, height: 600, toPage: (x: number, y: number) => ({ x, y }) }),
   pointerRay: (x: number, y: number) => new THREE.Ray(new THREE.Vector3(x - 400, 300 - y, 5), new THREE.Vector3(0, 0, -1)),
 }))
 vi.mock('../handles/Handles', () => ({ Handles: () => null }))
+// What says which layers go at the top reads the commands, and those the stage's own hands.
+vi.mock('../interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
 vi.mock('../interaction/controller', () => ({ attachInteraction: () => () => {} }))
 vi.mock('../interaction/view/AlignmentGuides', () => ({ AlignmentGuides: () => null }))
 vi.mock('../interaction/view/ConnectionDots', () => ({ ConnectionDots: () => null }))
@@ -50,7 +52,14 @@ const beginDrag = (layerId: string, pointer: { x: number; y: number }) =>
 const endDrag = () =>
   act(() => {
     drag.pointer = null
+    drag.atTheTop = false
     useUI.getState().setGesture(null)
+  })
+/** The drag says whether its name is held at the top of the stage, and a frame is drawn: the card hears it there and says it once it is drawn again. */
+const atTheTopIs = (atTheTop: boolean) =>
+  act(async () => {
+    drag.atTheTop = atTheTop
+    stage.frame()
   })
 /** Where the box of the plate was moved to, in px of the stage. */
 const movedTo = (words: string) => plate(words)?.parentElement?.style.transform.match(/-?[\d.]+(?=px)/g)?.slice(0, 2).map(Number)
@@ -59,7 +68,7 @@ beforeEach(() => {
   useDoc.getState().newDocument('card')
   mid = useDoc.getState().addLayer({ name: 'Mid' })
   top = useDoc.getState().addLayer({ relativeTo: mid, where: 'above', name: 'Top' })
-  useUI.setState({ exporting: false, gesture: null })
+  useUI.setState({ exporting: false, gesture: null, asideLayerIds: [] })
   drag.pointer = null
   stage = mountOnStage(<InteractionLayer />)
 })
@@ -99,6 +108,24 @@ describe('the card at the hand while a layer is dragged by its name', () => {
     endDrag()
     beginDrag(top, { x: 300, y: 200 })
     expect(plate('“Top” rests on “Mid”')).toBeDefined()
+  })
+
+  it('says what a letting go hides while the name is held at the top of the stage, with how many layers above go with it, and the height again under it', async () => {
+    beginDrag(mid, { x: 300, y: 30 })
+    act(() => useDoc.getState().setLayerGap(mid, 119.6))
+    const [hides, raised] = [letGoHidesSays(useDoc.getState().doc, mid, 1), '“Mid” raised 120']
+    expect(hides).toBe('Let go to hide “Mid” and the layer above it')
+    await atTheTopIs(true)
+    await vi.waitFor(() => expect([plate(hides) !== undefined, plate(raised)]).toEqual([true, undefined]))
+    await atTheTopIs(false)
+    await vi.waitFor(() => expect([plate(hides), plate(raised) !== undefined]).toEqual([undefined, true]))
+  })
+
+  it('at the top counts only the layers above that are on the stage', async () => {
+    beginDrag(mid, { x: 300, y: 30 })
+    act(() => useUI.getState().setLayersAside([top]))
+    await atTheTopIs(true)
+    await vi.waitFor(() => expect(plate('Let go to hide “Mid”')).toBeDefined())
   })
 
   it('takes no press', () => {

@@ -23,7 +23,7 @@ import { useDoc } from '../store/docStore'
 import { hiddenByPerson, useUI } from '../store/uiStore'
 import { moveToLayer } from '../ui/inspector/edits'
 import { applyAndTell, applyUiActions, stageHeldForTalk } from './uiActions'
-import { bringLayerBack, hideLayersAsPerson, MOVE_BEGINS_MS, onViewRest, setLayersAside, viewMayMove, viewpointOf, viewSeen } from './viewReach'
+import { bringLayerBack, hideLayersAsPerson, layersOnStage, MOVE_BEGINS_MS, onViewRest, setLayersAside, viewMayMove, viewpointOf, viewSeen } from './viewReach'
 
 /**
  * What a page does with the fields an agent zooms, steps sideways, goes to a layer and sets a layer aside with:
@@ -167,6 +167,57 @@ describe('a shape of a layer set aside that a command names', () => {
   it('is selected and framed as before while no layer is set aside', async () => {
     expect((await applyAndTell([{ type: 'select', shapes: [shape('Jobs')] }]))[0].did).toBe(DID.done)
     expect(useUI.getState().selection.nodeIds).toEqual([shape('Jobs')])
+  })
+})
+
+/** Words that every object answers: an id may be any of them, and this drawing holds none. */
+const EVERY_OBJECT_ANSWERS = ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']
+
+/** What the page answers to each action of a list, what is selected and shown alone after each, and what the camera was asked to frame. */
+async function met(actions: readonly Record<string, unknown>[]) {
+  useUI.setState({ selection: { nodeIds: [], edgeIds: [] }, shownNodeIds: null })
+  camera.fit.mockClear()
+  const steps = []
+  for (const action of actions) {
+    const [{ did }] = await applyAndTell([action])
+    const { selection, shownNodeIds } = useUI.getState()
+    steps.push({ did, selection, shownNodeIds })
+  }
+  return { steps, framed: camera.fit.mock.calls.map(([shapes]) => shapes) }
+}
+
+describe('an id that the drawing does not hold as a key of its own', () => {
+  /** A list that names `id` wherever an action takes the id of a shape or of a connector. */
+  const naming = (id: string) => [
+    { type: 'select', shapes: [id] },
+    { type: 'select', shapes: [shape('Coder'), id] },
+    { type: 'select', shapes: [id, shape('Coder')], connectors: [id] },
+    { type: 'showOnly', shapes: [id, shape('Coder')] },
+    { type: 'view', fit: [id] },
+    { type: 'view', fit: [id, shape('Coder')] },
+  ]
+
+  it.each(EVERY_OBJECT_ANSWERS)('%s is neither selected, shown alone nor framed, as a shape or as a connector, alone or beside a shape that is there', async (word) => {
+    const coder = shape('Coder')
+    const { steps, framed } = await met(naming(word))
+    expect(steps.map((step) => step.selection.nodeIds)).toEqual([[], [coder], [coder], [coder], [coder], [coder]])
+    expect(steps.flatMap((step) => step.selection.edgeIds)).toEqual([])
+    expect(steps[3].shownNodeIds).toEqual([coder])
+    expect(framed).toEqual([[coder]])
+    expect({ steps, framed }).toEqual(await met(naming('nope')))
+  })
+
+  it.each(EVERY_OBJECT_ANSWERS)('%s is neither selected nor said as left out while a layer is hidden here', async (word) => {
+    useUI.getState().setLayersAside([layer('Data')])
+    const { steps } = await met([{ type: 'select', shapes: [word, shape('Coder'), shape('Jobs')] }])
+    expect(steps[0].did).toBe('done; left out: "Jobs" is on a layer hidden here')
+    expect(steps[0].selection.nodeIds).toEqual([shape('Coder')])
+  })
+
+  it('is the id of a shape where the drawing holds one under such a word as a key of its own', async () => {
+    useDoc.setState((s) => ({ doc: { ...s.doc, nodes: { ...s.doc.nodes, constructor: { ...s.doc.nodes[shape('Coder')], id: 'constructor', label: 'Own' } } } }))
+    const { steps } = await met([{ type: 'select', shapes: ['constructor'] }])
+    expect(steps[0]).toMatchObject({ did: DID.done, selection: { nodeIds: ['constructor'] } })
   })
 })
 
@@ -900,5 +951,32 @@ describe('where a page looks from', () => {
     expect(viewpointOf({ position: [50, 0, 0], target: [0, 0, 0] })).toBe('side')
     expect(viewpointOf({ position: [10, 40, 25], target: [0, 0, 0] })).toBe('free')
     expect(viewpointOf({ position: [0, 0, 0], target: [0, 0, 0] })).toBe('free')
+  })
+})
+
+describe('the layers that are on the stage of this window', () => {
+  const onStage = () => layersOnStage(useDoc.getState().doc).map((one) => one.name)
+  const all = () => useDoc.getState().doc.layers.map((one) => one.name)
+
+  it('are every layer of the drawing, bottom to top, while nothing keeps one off', () => {
+    expect(onStage()).toEqual(all())
+    expect(all()).toHaveLength(3)
+  })
+
+  it('leave out a layer with a closed eye and a layer hidden here', () => {
+    const [ground] = all()
+    useDoc.getState().updateLayer(layer('Data'), { visible: false })
+    expect(onStage()).toEqual([ground, 'Archive'])
+    useUI.getState().setLayersAside([layer('Archive')])
+    expect(onStage()).toEqual([ground])
+  })
+
+  it('leave out the layers above the layer that alone is shown with those beneath, and those out of the focus', () => {
+    const [ground] = all()
+    useUI.getState().setLayerCut(layer('Data'))
+    expect(onStage()).toEqual([ground, 'Data'])
+    useUI.getState().setLayerCut(null)
+    useUI.getState().setFocusLayers([layer('Archive')])
+    expect(onStage()).toEqual(['Archive'])
   })
 })

@@ -63,6 +63,9 @@ export const STAGES_INSIDE = 'stages inside'
 /** The name that a transition gives to the end of a blueprint. */
 export const END = 'end'
 
+/** The words that the spec keeps for itself: no stage has one as its name. */
+export const NO_STAGE_NAME: readonly string[] = ['start', END, 'foreman']
+
 /** The keys by which a file names what its lines lead to: workers, stages and a runner. */
 export const LEADS_TO = {
   /** The runner of the factory's workers, of a worker and of an automation. */
@@ -72,6 +75,33 @@ export const LEADS_TO = {
   /** What a scorer and a benchmark judge: one name, or a list of names. */
   judges: { workers: ['worker', 'workers'], stages: ['stage', 'stages'] },
 } as const
+
+/** The things of a folder that a file names by their names. */
+export type Named = 'runner' | 'worker' | 'stage'
+
+/** The key of factory.yaml under which its blueprint stands, the key under which a blueprint, and a stage that holds stages, has its stages by their names, and the key under which a stage has its gates by theirs. */
+export const BLUEPRINT = 'blueprint'
+export const STAGES = 'stages'
+export const GATES = 'gates'
+
+/** The ways on from the start or from the stages at `from`: one name or a list of names, or the name under `stage`, alone or in a list. */
+const waysOn = (from: string): string[] => [`${from}.to`, `${from}.to.stage`, `${from}.to.*.stage`]
+
+/**
+ * Every place of a file that names another thing of the folder, by the kind of the file: the keys from the
+ * file's top with dots between them, where `*` is each entry of a mapping and each item of a list. A place
+ * holds one name or a list of names. `scope`: the places of a blueprint and of each stage that holds stages,
+ * from its own top. A new name of a thing follows in each of these. The stages inside a stage are a scope of
+ * their own: a stage that is drawn is named by the ways on of the blueprint's own stages alone.
+ */
+export const NAMED_IN: Record<'factory' | 'scope' | 'worker' | 'automation' | 'scorer' | 'benchmark', Record<Named, readonly string[]>> = {
+  factory: { runner: [`workerDefaults.${LEADS_TO.runner}`, 'scorerDefaults.runner'], worker: [`${BLUEPRINT}.worker`], stage: [...waysOn(`${BLUEPRINT}.start`), ...waysOn(`${BLUEPRINT}.${STAGES}.*`)] },
+  scope: { runner: [], worker: [`${STAGES}.*.worker`], stage: [] },
+  worker: { runner: [LEADS_TO.runner], worker: ['spawnableBy'], stage: [] },
+  automation: { runner: [LEADS_TO.runner], worker: [LEADS_TO.starts.worker], stage: [LEADS_TO.starts.stage] },
+  scorer: { runner: [LEADS_TO.runner], worker: LEADS_TO.judges.workers, stage: LEADS_TO.judges.stages },
+  benchmark: { runner: ['correctnessScorer.runner'], worker: [...LEADS_TO.judges.workers, 'configurations.*.workers.*.worker'], stage: LEADS_TO.judges.stages },
+}
 
 /** What stays in the folder and is not drawn, counted by its kind. */
 export type Stays = Record<'prompts' | 'rubrics' | 'conditions' | 'inputsAndOutputs' | 'descriptions' | 'setupCommands' | 'skills', number>

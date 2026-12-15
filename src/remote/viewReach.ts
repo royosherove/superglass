@@ -5,6 +5,7 @@ import { untoast } from '../commands/context'
 import { PAN_STEP, ZOOM_STEP } from '../commands/defs/view'
 import { nodeCenter } from '../model/geometry'
 import { homeLoopsOf, ringOf } from '../model/homeLoop'
+import { shapeIn } from '../model/neighbours'
 import type { ArchDocument, ID, Layer } from '../model/types'
 import { bridge, worldToScreen } from '../scene/bridge'
 import { layersAboveCut } from '../scene/layerDive'
@@ -52,7 +53,7 @@ function offStage(layer: Layer, aside: readonly ID[]): string | null {
  */
 export function shapesNotAside(doc: ArchDocument, ids: readonly ID[]): { shapes: ID[]; leftOut: string[] } {
   const aside = useUI.getState().asideLayerIds
-  const there = ids.filter((id) => doc.nodes[id])
+  const there = ids.filter((id) => shapeIn(doc.nodes, id))
   const away = there.filter((id) => aside.includes(doc.nodes[id].layerId))
   return { shapes: there.filter((id) => !away.includes(id)), leftOut: away.map((id) => `${quoted(doc.nodes[id].label || id)} is on a layer hidden here`) }
 }
@@ -78,19 +79,22 @@ export function shapesOfArea(doc: ArchDocument, fit: readonly ID[], layers: read
 }
 
 /**
- * The layer nearest to this one in the stack that is on the stage: its eye open, not set aside, not above "Show
- * this layer and those beneath" and in the focus where one stands. At the same distance the one beneath; null
- * where none is left.
+ * The layers that are on the stage of this window, bottom to top: the eye open, not set aside, not above "Show
+ * this layer and those beneath" and in the focus where one stands.
  */
-function nearestOnStage(doc: ArchDocument, from: ID): ID | null {
+export function layersOnStage(doc: ArchDocument): Layer[] {
   const ui = useUI.getState()
   const aboveCut = layersAboveCut(doc, cutLayerOf(ui, doc))
   const inFocus = (id: ID) => ui.focusLayerIds.length === 0 || ui.focusLayerIds.includes(id)
+  return doc.layers.filter((layer) => offStage(layer, ui.asideLayerIds) === null && !aboveCut.includes(layer.id) && inFocus(layer.id))
+}
+
+/** The layer nearest to this one in the stack that is on the stage (`layersOnStage`). At the same distance the one beneath; null where none is left. */
+function nearestOnStage(doc: ArchDocument, from: ID): ID | null {
   const at = doc.layers.findIndex((layer) => layer.id === from)
   // Bottom to top, and the sort keeps that order among layers that are as near.
-  const there = doc.layers
-    .map((layer, index) => ({ layer, far: Math.abs(index - at) }))
-    .filter(({ layer }) => offStage(layer, ui.asideLayerIds) === null && !aboveCut.includes(layer.id) && inFocus(layer.id))
+  const there = layersOnStage(doc)
+    .map((layer) => ({ layer, far: Math.abs(doc.layers.indexOf(layer) - at) }))
     .sort((a, b) => a.far - b.far)
   return there[0]?.layer.id ?? null
 }
@@ -205,7 +209,8 @@ useUI.subscribe((state, prev) => {
   const over = new Set(saidHidden.filter((said) => said.ids.some((id) => !aside.has(id))))
   if (over.size === 0) return
   const stands = saidHidden.filter((said) => !over.has(said))
-  saidHidden.splice(0, saidHidden.length, ...stands)
+  saidHidden.length = 0
+  for (const said of stands) saidHidden.push(said)
   const stillSaid = new Set(stands.map((said) => said.message))
   for (const message of new Set([...over].map((said) => said.message))) if (!stillSaid.has(message)) untoast(message)
 })
