@@ -21,8 +21,9 @@
 //        with the first try, and Y is "Show or hide the panel under the drawing".
 //   (f)  the line of the five stands behind "More" where the card is short by itself: the step
 //        unfolds the card from the palette ("Fold or unfold the card") before it reads that line.
-//   (g)  the four keys as written, Shift+3, Shift+Y, Shift+1, P, and no Esc among them: the shape Shift+Y
-//        selected in Simulate is still selected when P plays the lead in Build.
+//   (g)  the four keys as written, Shift+3, Shift+Y, Shift+1 and the key of Play, and no Esc among them: the
+//        shape Shift+Y selected in Simulate is still selected when the lead plays in Build. (The chapter wrote
+//        P for the key of Play; every step presses the app's own word for it, PLAY_KEY.)
 //   (i)  what a sign says is settled, word for word: the step holds which
 //        shapes carry which sign and their words: "waits" and how long on Lead agent, "in line" on Inbox,
 //        "closed · holds up 1" on Reviewer; at the end "waited" and the same length, and "closed · " and how long.
@@ -51,6 +52,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { variableValue } from '../src/api/variables.mjs'
+import { PLAY_KEY } from '../src/factory/words/playKey.ts'
 import { allowedFor, withinSaid } from './lib/drawn.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -587,7 +589,7 @@ function stepsOfCheckOne(kept = newMemory()) {
         log(`The scenario in hand: "${now.scenario?.name}", with ${now.scenario?.whatIfs.length} what-ifs (${some(now.scenario?.whatIfs ?? [])}) and ${now.scenario?.own} changes of its own.`)
 
         await page.evaluate(`(${startWatching.toString()})()`)
-        await press(page, 'KeyP', 300)
+        await press(page, PLAY_KEY, 300)
         await until(
           page,
           () => see(page),
@@ -599,7 +601,7 @@ function stepsOfCheckOne(kept = newMemory()) {
         const watched = await page.evaluate(`(${stopWatching.toString()})()`)
         if (watched?.error) log(`The watch of the stage met an error on a frame: ${watched.error}.`)
         expect(
-          { expectation: '(a) P: the lead walks to its end in Build', expected: 'a run of the lead, the playhead on its last step, paused, the view still Build' },
+          { expectation: `(a) ${PLAY_KEY}: the lead walks to its end in Build`, expected: 'a run of the lead, the playhead on its last step, paused, the view still Build' },
           ended ? `a run of the ${ended.run.of ?? 'nothing'}, step ${ended.run.beat + 1} of ${ended.run.beats}, ${ended.run.playing ? 'playing' : 'paused'}, the view ${ended.view}` : 'the page could not be read',
           leadAtEnd(ended) && ended.run.of === 'lead' && ended.view === 'build',
         )
@@ -712,15 +714,15 @@ function stepsOfCheckOne(kept = newMemory()) {
         )
         log(`What the signs said while the stream played: ${some(names.map((name) => `${name}: ${shapes[name].texts.map((text) => `"${text}"`).join(', ') || 'no words'}`), 6)}.`)
 
-        // P pauses; then the worst moment, from the palette.
-        await press(page, 'KeyP', 400)
+        // The key of Play pauses; then the worst moment, from the palette.
+        await press(page, PLAY_KEY, 400)
         const paused = await until(
           page,
           () => see(page),
           (state) => state?.run.playing === false,
           { limit: 5000 },
         )
-        expect({ expectation: '(b) after ten seconds P pauses the stream', expected: 'paused, the playhead where it was' }, paused ? `${paused.run.playing ? 'playing' : 'paused'} at ${Math.round(paused.run.time).toLocaleString('en-US')} s (the keyboard is on ${paused.focus})` : 'the page could not be read', paused?.run.playing === false)
+        expect({ expectation: `(b) after ten seconds ${PLAY_KEY} pauses the stream`, expected: 'paused, the playhead where it was' }, paused ? `${paused.run.playing ? 'playing' : 'paused'} at ${Math.round(paused.run.time).toLocaleString('en-US')} s (the keyboard is on ${paused.focus})` : 'the page could not be read', paused?.run.playing === false)
         const first2 = await palette(page, 'Go to the worst moment')
         const worst = await until(
           page,
@@ -1035,7 +1037,7 @@ function stepsOfCheckOne(kept = newMemory()) {
         )
         await shot('simulate')
 
-        // Back in Build; P plays the lead once more, and the strip now knows what the whole stream does. The
+        // Back in Build; the lead is played once more, and the strip now knows what the whole stream does. The
         // check's four keys and no other: the shape Shift+Y selected in Simulate stays selected.
         await press(page, 'Shift+Digit1', 500)
         const build = await until(
@@ -1044,7 +1046,7 @@ function stepsOfCheckOne(kept = newMemory()) {
           (state) => state?.view === 'build',
           { limit: 10_000 },
         )
-        await press(page, 'KeyP', 300)
+        await press(page, PLAY_KEY, 300)
         await until(
           page,
           () => see(page),
@@ -1059,7 +1061,7 @@ function stepsOfCheckOne(kept = newMemory()) {
           { limit: 10_000 },
         )
         expect(
-          { expectation: '(g) Shift+1, P: back in Build the lead walks to its end', expected: 'Build, a run of the lead, the playhead on its last step, paused' },
+          { expectation: `(g) Shift+1, ${PLAY_KEY}: back in Build the lead walks to its end`, expected: 'Build, a run of the lead, the playhead on its last step, paused' },
           ended ? `the view ${ended.view}, a run of the ${ended.run.of}, step ${ended.run.beat + 1} of ${ended.run.beats}, ${ended.run.playing ? 'playing' : 'paused'}` : `the page could not be read (Build was ${build?.view === 'build' ? 'open' : 'not open'})`,
           leadAtEnd(ended) && ended.run.of === 'lead' && ended.view === 'build',
         )
@@ -1113,7 +1115,7 @@ function stepsOfCheckOne(kept = newMemory()) {
           now.app === 'factory' && now.view === 'build' && now.scenario?.name === APPROVAL,
         )
         await page.evaluate(`(${startWatching.toString()})()`)
-        await press(page, 'KeyP', 300)
+        await press(page, PLAY_KEY, 300)
         await until(
           page,
           () => see(page),
@@ -1141,7 +1143,7 @@ function stepsOfCheckOne(kept = newMemory()) {
         if (watched?.error) log(`The watch of the stage met an error on a frame: ${watched.error}.`)
         const end = await see(page)
         expect(
-          { expectation: '(i) P plays the lead to its end', expected: 'a run of the lead, the playhead on its last step, paused' },
+          { expectation: `(i) ${PLAY_KEY} plays the lead to its end`, expected: 'a run of the lead, the playhead on its last step, paused' },
           ended ? `step ${ended.run.beat + 1} of ${ended.run.beats}, ${ended.run.playing ? 'playing' : 'paused'}, a run of the ${ended.run.of}` : 'the page could not be read',
           leadAtEnd(ended) && ended.run.of === 'lead',
         )

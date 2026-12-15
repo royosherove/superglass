@@ -13,7 +13,8 @@
 // Exits 1 unless every expectation passed. `e2e/factory-walk.spec.ts` runs the same `walk` under `npm run e2e`.
 //
 // The steps of check 1 are (a) to (g), with the keys the specification gives them (step (f) as it was
-// settled later). One step follows them, (h): Esc, 9 until the path of the piece of work in hand is lit
+// settled later; the key of Play is the app's own word for it, PLAY_KEY, where the specification wrote P).
+// One step follows them, (h): Esc, 9 until the path of the piece of work in hand is lit
 // again, and Shift+1, back to Build. Check 1 has no such switch and check 25 names it ("no lit path of Observe
 // in Build"), so the walk makes it, by the keyboard as well.
 //
@@ -65,6 +66,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { variableDefault, variableValue } from '../src/api/variables.mjs'
+import { PLAY_KEY } from '../src/factory/words/playKey.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -1281,7 +1283,7 @@ function checkOneSteps(kept = newMemory()) {
         if (!(await appIsUp(page, expect, '(c)'))) return
         await read(page, 'watchBeats')
         const watching = await read(page, 'watchStage')
-        await press(page, 'KeyP', 300)
+        await press(page, PLAY_KEY, 300)
         const started = await until(
           page,
           () => read(page, 'state'),
@@ -1300,7 +1302,7 @@ function checkOneSteps(kept = newMemory()) {
         await settle(page, 400)
         const atEnd = !!ended?.run && ended.run.playing === false && ended.run.beats > 0 && ended.run.beat >= ended.run.beats - 1
         expect(
-          { expectation: '(c) P plays the lead to its end', expected: 'the playhead on the last hop, paused' },
+          { expectation: `(c) ${PLAY_KEY} plays the lead to its end`, expected: 'the playhead on the last hop, paused' },
           ended?.run ? `step ${ended.run.beat + 1} of ${ended.run.beats}, ${ended.run.playing ? 'playing' : 'paused'}, the run ${ended.run.status}${started?.run?.playing ? '' : ' (it was never seen playing)'}` : 'no run in the store',
           atEnd,
         )

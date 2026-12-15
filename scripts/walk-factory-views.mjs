@@ -87,6 +87,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { variableValue } from '../src/api/variables.mjs'
+import { PLAY_KEY } from '../src/factory/words/playKey.ts'
 import { allowedFor, drawnInSoftware, withinSaid } from './lib/drawn.mjs'
 
 /** The reference and what of it the checks name (7.4, A). These are the only names used. */
@@ -1168,7 +1169,7 @@ async function check26(page, ctx) {
     )
 
     const quietFlow = await flow(page)
-    await page.keyboard.press('KeyP')
+    await page.keyboard.press(PLAY_KEY)
     const travelled = new Set()
     let last = quietFlow
     let rises = 0
@@ -1181,7 +1182,7 @@ async function check26(page, ctx) {
       last = now
     }
     ctx.expect(
-      `26: from ${name}, P plays packets in Basic (the counts rise)`,
+      `26: from ${name}, ${PLAY_KEY} plays packets in Basic (the counts rise)`,
       { playing: last.playing, emitted: `${quietFlow.emitted} to ${last.emitted}`, wasPlaying: quietFlow.playing, connectorsWithPackets: travelled.size },
       last.playing && last.emitted > quietFlow.emitted && rises >= 2 && travelled.size > 0,
       'playing, and more packets sent at each look',
@@ -1470,11 +1471,11 @@ async function check28(page, ctx) {
     const opened = await open(page, id)
     ctx.expect(`28: ${name} is open`, opened.view, opened.view === id, id)
     if (id === 'build') {
-      // In Build the first run is made by P (5.3): play it, faster, and wait for its end.
-      await page.keyboard.press('KeyP')
+      // In Build the first run is made by the key of Play (5.3): play it, faster, and wait for its end.
+      await page.keyboard.press(PLAY_KEY)
       for (let i = 0; i < 4; i++) await page.keyboard.press('Period')
       const ended = await until(page, () => snapshot(page), (s) => s.status === 'ready' && s.hasRun && !s.playing, 60_000, 250)
-      if (ended.playing) await page.keyboard.press('KeyP')
+      if (ended.playing) await page.keyboard.press(PLAY_KEY)
     }
     const staged = await runReady(page)
     ctx.expect(`28: in ${name} a run is on the stage`, { status: staged.status, part: staged.part }, staged.status === 'ready' && staged.hasRun, 'ready')
