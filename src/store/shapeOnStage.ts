@@ -1,6 +1,8 @@
 import { freeze } from 'immer'
-import { useRef } from 'react'
+import { useRef, useSyncExternalStore } from 'react'
+import { type LooksWorn, NOTHING_WORN } from '../factory/story/looksAt'
 import { anotherSortFrom, endElsewhereFrom, placeSaidFrom, shapeAsOf, withShapesAsOf } from '../model/phases'
+import { type ShapeDiffers, withDiffers } from '../model/shapeDiffers'
 import type { ArchDocument, EdgeItem, ID, NodeItem, Phase } from '../model/types'
 import { useDoc } from './docStore'
 import { useUI } from './uiStore'
@@ -10,19 +12,75 @@ import { useUI } from './uiStore'
  * a later phase on; while that phase holds the stage, the stage draws it so, as an export of that phase does. The document of the store stays
  * the file: nothing here writes it, and every edit goes to the shape of the file.
  *
+ * While a story is told, a shape also wears the name and the fill colour that the steps told so far give it
+ * (`looksAt`, src/factory/story/looksAt.ts), laid over the shape as the phase draws it: the file, then the
+ * phase, then the step. A look says no place and no size, so every measure of a shape is as the phase draws it.
+ *
  * Whoever draws, frames or picks a shape on the stage asks here, and nobody outside the model reads what a
  * shape says of later phases.
  */
 
 const phaseHeld = (): ID | null => useUI.getState().phaseHolds?.phase ?? null
 
+/** What the shapes of the open diagram wear by the story that is told; nothing while the stage does not tell. Held here alone, and never kept in the browser. */
+let worn: LooksWorn = NOTHING_WORN
+
+/** Whoever draws a shape hears when what is worn changes, as it hears the document and the interface. */
+const hearers = new Set<() => void>()
+const hearWorn = (hear: () => void): (() => void) => {
+  hearers.add(hear)
+  return () => void hearers.delete(hear)
+}
+
+/**
+ * The story hands over what the shapes of the open diagram wear now (`looksAt`). A look that says what the look
+ * before said of its shape stays the object that it was, and where no look changed nobody is told: a step
+ * that changes the look of no shape draws no shape anew.
+ */
+export function wearOnStage(now: LooksWorn): void {
+  const next = new Map<ID, ShapeDiffers>()
+  for (const [id, look] of now) {
+    const before = worn.get(id)
+    next.set(id, before && before.label === look.label && before.style?.fill === look.style?.fill ? before : look)
+  }
+  if (next.size === worn.size && [...next].every(([id, look]) => worn.get(id) === look)) return
+  worn = next.size > 0 ? next : NOTHING_WORN
+  for (const hear of [...hearers]) hear()
+}
+
+/** The copy of a shape that wears a look, by the shape as the phase draws it: asked again with the same look, the same object. */
+const wearers = new WeakMap<NodeItem, { look: ShapeDiffers; drawn: NodeItem }>()
+
+/** That shape with the look that the story gives it laid over it; the shape itself where it wears none, and where its look says what it has. */
+function wearing(shape: NodeItem): NodeItem {
+  const look = worn.get(shape.id)
+  if (!look) return shape
+  const last = wearers.get(shape)
+  if (last?.look === look) return last.drawn
+  const drawn = withDiffers(shape, look)
+  wearers.set(shape, { look, drawn })
+  return drawn
+}
+
+/** That drawing with every shape that wears a look as it is worn; the drawing itself where no shape of it differs for one. */
+function withLooks(doc: ArchDocument): ArchDocument {
+  let nodes: Record<ID, NodeItem> | undefined
+  for (const id of worn.keys()) {
+    const shape = doc.nodes[id]
+    const now = shape && wearing(shape)
+    if (now && now !== shape) (nodes ??= { ...doc.nodes })[id] = now
+  }
+  return nodes ? { ...doc, nodes } : doc
+}
+
 /**
  * That shape as the stage draws it: the shape of the file itself, the same object, where no phase holds the
  * stage, where the shape says nothing of later phases and as of a phase before its first entry; else the shape
- * as of the phase that holds the stage (the model's `shapeAsOf`).
+ * as of the phase that holds the stage (the model's `shapeAsOf`). Over either, the look that the story gives the
+ * shape while it is told: asked again while the look says the same, the same object.
  */
 export function shapeOnStage(doc: ArchDocument, shape: NodeItem): NodeItem {
-  return shapeAsOf(doc, shape, phaseHeld())
+  return wearing(shapeAsOf(doc, shape, phaseHeld()))
 }
 
 /**
@@ -51,16 +109,16 @@ export function bendsAsideFrom(doc: ArchDocument, connector: EdgeItem): Phase | 
   return endElsewhereFrom(doc, connector, phaseHeld())
 }
 
-/** What was last answered for a document, and the shapes that were another in it: whoever keeps what it read by the document's own object reads once. */
-const answered = new WeakMap<ArchDocument, { phase: ID; another: readonly NodeItem[]; drawn: ArchDocument }>()
+/** What was last answered for a document, for which phase and which looks, and the shapes that were another in it: whoever keeps what it read by the document's own object reads once. */
+const answered = new WeakMap<ArchDocument, { phase: ID | null; worn: LooksWorn; another: readonly NodeItem[]; drawn: ArchDocument }>()
 
 /**
  * The document of the store with every shape as the stage draws it (the model's `withShapesAsOf` for the phase
- * that holds the stage), for whoever takes the drawing whole (the connectors, the pointer). The document itself where every shape is drawn as the file has it; else a copy in
+ * that holds the stage, and over it what the story has the shapes wear), for whoever takes the drawing whole (the connectors, the pointer, the readable names). The document itself where every shape is drawn as the file has it; else a copy in
  * which the other shapes differ, and the connectors that are without their bend points because an end stands elsewhere. Unlike `docOnStage` it leaves nothing out and lays no number of a phase: the stage hides what
  * is not there by itself.
  *
- * The same document and phase give the same object, and so does another phase in which the same shapes are the
+ * The same document, phase and looks give the same object, and so does another phase in which the same shapes are the
  * same other shapes at the same places: a press that changes no shape changes nothing here. Asked of its own answer it answers
  * that: no change is laid a second time.
  *
@@ -69,25 +127,26 @@ const answered = new WeakMap<ArchDocument, { phase: ID; another: readonly NodeIt
  */
 export function withShapesOnStage(doc: ArchDocument): ArchDocument {
   const phase = phaseHeld()
-  if (phase === null) return doc
+  if (phase === null && worn === NOTHING_WORN) return doc
   const last = answered.get(doc)
-  if (last?.phase === phase) return last.drawn
-  const asOf = withShapesAsOf(doc, phase)
+  if (last?.phase === phase && last.worn === worn) return last.drawn
+  const asOf = withLooks(phase === null ? doc : withShapesAsOf(doc, phase))
   const another = asOf === doc ? [] : Object.values(asOf.nodes).filter((shape) => shape !== doc.nodes[shape.id])
   const asLast = last !== undefined && last.another.length === another.length && another.every((shape, at) => shape === last.another[at])
   const drawn = asLast ? last.drawn : asOf !== doc && Object.isFrozen(doc.nodes) ? freeze(asOf, true) : asOf
-  answered.set(doc, { phase, another, drawn })
-  answered.set(drawn, { phase, another, drawn })
+  answered.set(doc, { phase, worn, another, drawn })
+  answered.set(drawn, { phase, worn, another, drawn })
   return drawn
 }
 
 /**
- * What a component draws, asked again whenever the document changes and whenever a phase is pressed: the
- * component is drawn anew only where the answer is another object, so a press on a phase reaches the shapes
- * that change with it and no other.
+ * What a component draws, asked again whenever the document changes, whenever a phase is pressed and whenever
+ * a step of a story changes what is worn: the component is drawn anew only where the answer is another object,
+ * so a press on a phase or a step reaches the shapes that change with it and no other.
  */
 function useAsked<Answer>(ask: () => Answer): Answer {
   useUI(ask)
+  useSyncExternalStore(hearWorn, ask)
   return useDoc(ask)
 }
 

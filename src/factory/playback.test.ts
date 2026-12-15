@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_FACTORY_DOC } from '../model/factory'
-import type { ArchDocument, Scenario } from '../model/types'
+import type { ArchDocument, NodeItem, Scenario } from '../model/types'
 import { useDoc } from '../store/docStore'
+import { shapeOnStage } from '../store/shapeOnStage'
 import { useUI } from '../store/uiStore'
 import type { Beat } from './engine'
 import { factoryDoc, scenario } from './engine/testkit'
@@ -366,6 +367,129 @@ describe('parts arrive with their step, while the stage is telling (6.6, 5.3)', 
     useDoc.getState().removeNodes([added])
     expect(shown()).not.toContain(added)
     expect(ui().shownBy).toBe('story')
+  })
+})
+
+describe('a shape wears the look of its step, while the stage is telling', () => {
+  const GREY = '#8a8f98'
+  const RED = '#d64545'
+  /** The same line: the second step closes CI in grey, the third turns it red and leaves its name, the fourth puts it back. */
+  function looked(): Scenario {
+    const steps = plain().steps.map((step) => ({ ...step }))
+    steps[1].looks = [{ node: 'ci', label: 'CI: closed', style: { fill: GREY } }]
+    steps[2].looks = [{ node: 'ci', style: { fill: RED } }]
+    steps[3].looks = [{ node: 'ci', asDrawn: true }]
+    return scenario({ id: 's_looks', name: 'CI closes', steps })
+  }
+  const ci = (): NodeItem => useDoc.getState().doc.nodes.ci
+  /** The name and the fill colour that the stage draws CI with. */
+  const drawn = (): [string, string] => {
+    const { label, style } = shapeOnStage(useDoc.getState().doc, ci())
+    return [label, style.fill]
+  }
+  const asDrawn = (): [string, string] => [ci().label, ci().style.fill]
+  const AT_EACH_BEAT = (): Array<[string, string]> => [asDrawn(), ['CI: closed', GREY], ['CI: closed', RED], asDrawn()]
+
+  beforeEach(() => useDoc.getState().setDocument(line([looked()])))
+
+  it('in Story a shape wears the name and the fill colour of a step from that step on, a later step winning key by key, and is as drawn at the title and after a step that puts it back', () => {
+    open('story')
+    expect(run().beat).toBe(-1)
+    expect(shapeOnStage(useDoc.getState().doc, ci())).toBe(ci())
+    const forwards = AT_EACH_BEAT().map(() => {
+      run().stepForward()
+      return drawn()
+    })
+    expect(forwards).toEqual(AT_EACH_BEAT())
+    expect(shapeOnStage(useDoc.getState().doc, ci())).toBe(ci())
+  })
+
+  it('wears the same at a step however the story came there: stepped back and by a jump', () => {
+    open('story')
+    run().seekBeat(3)
+    const back = [drawn()]
+    for (let beat = 2; beat >= 0; beat--) {
+      run().stepBack()
+      back.unshift(drawn())
+    }
+    expect(back).toEqual(AT_EACH_BEAT())
+    for (const beat of [2, 0, 3, 1]) {
+      run().seekBeat(beat)
+      expect(drawn()).toEqual(AT_EACH_BEAT()[beat])
+    }
+    run().restart()
+    expect(shapeOnStage(useDoc.getState().doc, ci())).toBe(ci())
+  })
+
+  it('in Build, Simulate and Observe every shape is as drawn while the step stays in hand, and again where AI factory is left', () => {
+    run().stepForward()
+    run().stepForward()
+    expect(run().beat).toBe(1)
+    expect(shapeOnStage(useDoc.getState().doc, ci())).toBe(ci())
+    open('story')
+    expect(drawn()).toEqual(['CI: closed', GREY])
+    for (const view of ['build', 'simulate', 'observe'] as const) {
+      open(view)
+      expect(shapeOnStage(useDoc.getState().doc, ci())).toBe(ci())
+      open('story')
+      expect(drawn()).toEqual(['CI: closed', GREY])
+    }
+    ui().setAppMode('basic')
+    expect(shapeOnStage(useDoc.getState().doc, ci())).toBe(ci())
+    ui().setAppMode('factory')
+    expect(drawn()).toEqual(['CI: closed', GREY])
+  })
+
+  it('is worn while presenting from any view and in a capture that plays in steps, and not in a single picture', () => {
+    run().stepForward()
+    run().stepForward()
+    ui().setPresenting(true)
+    expect(drawn()).toEqual(['CI: closed', GREY])
+    ui().setPresenting(false)
+    expect(shapeOnStage(useDoc.getState().doc, ci())).toBe(ci())
+    ui().setExporting(true)
+    expect(shapeOnStage(useDoc.getState().doc, ci())).toBe(ci())
+    run().play()
+    expect(drawn()).toEqual(['CI: closed', GREY])
+    run().pause()
+    ui().setExporting(false)
+    expect(shapeOnStage(useDoc.getState().doc, ci())).toBe(ci())
+  })
+
+  it('follows the story in hand: a look that a step gains is worn at once, and one that it loses is taken off', () => {
+    open('story')
+    run().seekBeat(0)
+    expect(shapeOnStage(useDoc.getState().doc, ci())).toBe(ci())
+    useDoc.getState().apply((draft) => {
+      draft.factory!.scenarios[0].steps[0].looks = [{ node: 'ci', label: 'CI: waiting' }]
+    })
+    expect(drawn()).toEqual(['CI: waiting', ci().style.fill])
+    useDoc.getState().apply((draft) => {
+      delete draft.factory!.scenarios[0].steps[0].looks
+    })
+    expect(shapeOnStage(useDoc.getState().doc, ci())).toBe(ci())
+  })
+
+  it('lays the name and the fill colour alone: a look that holds a place and a size in memory moves and resizes nothing', () => {
+    useDoc.getState().apply((draft) => {
+      Object.assign(draft.factory!.scenarios[0].steps[1].looks![0], { position: { x: 9000, z: 9000 }, size: { width: 7, depth: 7, height: 7 } })
+    })
+    open('story')
+    run().seekBeat(1)
+    const { position, size, label } = shapeOnStage(useDoc.getState().doc, ci())
+    expect({ position, size, label }).toEqual({ position: ci().position, size: ci().size, label: 'CI: closed' })
+  })
+
+  it('writes nothing: the document of the store is the text that it was, and Undo gained no step', () => {
+    const before = useDoc.getState().doc
+    const text = JSON.stringify(before)
+    const steps = useDoc.getState().past.length
+    open('story')
+    for (const beat of [1, 2, 3, 0]) run().seekBeat(beat)
+    open('build')
+    expect(useDoc.getState().doc).toBe(before)
+    expect(JSON.stringify(useDoc.getState().doc)).toBe(text)
+    expect(useDoc.getState().past).toHaveLength(steps)
   })
 })
 

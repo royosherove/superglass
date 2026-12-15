@@ -2338,22 +2338,30 @@ function buildStart(report: Report, where: string, raw: Raw, to: Pointing): Scen
 const LOOK_NOUN = 'a look of a step'
 const LOOK_STYLE_NOUN = 'the style of a look of a step'
 
+/** Several looks of one step, by their count and their numbers in the list, six at the most and then how many more: `3 looks (2, 5 and 9)`. */
+function severalLooks(fell: readonly number[]): string {
+  const named = fell.slice(0, 6).map(String)
+  const more = fell.length - named.length
+  const last = more > 0 ? `${count(more)} more` : named.pop()
+  return `${count(fell.length)} looks (${named.join(', ')} and ${last})`
+}
+
 /** What a look holds, for whoever wrote one that says nothing. */
 const LOOK_HOLDS = 'a look says a name ("label"), a fill colour ("style" with "fill") or both, or "asDrawn": true alone'
 
-/** Why something that a look of a step says cannot stand as it is written: said once for a step, of one look by its number in the list and of several by their count. */
+/** Why something that a look of a step says cannot stand as it is written: said once for a step, of one look by its number in the list and of several by their count and their numbers. */
 const LOOK_FAULTS = {
-  object: [(at: number) => `look ${at} of "looks" was not written as an object; removed it`, (n: number) => `${n} looks were not written as objects; removed them`],
-  asDrawn: [(at: number) => `look ${at} of "looks" wrote "asDrawn" as something other than true; ignored that`, (n: number) => `${n} looks wrote "asDrawn" as something other than true; ignored that`],
-  both: [(at: number) => `look ${at} of "looks" said "asDrawn" and a name or a colour beside it, where "asDrawn" stands alone; removed it`, (n: number) => `${n} looks said "asDrawn" and a name or a colour beside it, where "asDrawn" stands alone; removed them`],
+  object: [(at: number) => `look ${at} of "looks" was not written as an object; removed it`, (fell: readonly number[]) => `${severalLooks(fell)} were not written as objects; removed them`],
+  asDrawn: [(at: number) => `look ${at} of "looks" wrote "asDrawn" as something other than true; ignored that`, (fell: readonly number[]) => `${severalLooks(fell)} wrote "asDrawn" as something other than true; ignored that`],
+  both: [(at: number) => `look ${at} of "looks" said "asDrawn" and a name or a colour beside it, where "asDrawn" stands alone; removed it`, (fell: readonly number[]) => `${severalLooks(fell)} said "asDrawn" and a name or a colour beside it, where "asDrawn" stands alone; removed them`],
   label: [
     (at: number) => `look ${at} of "looks" had a name ("label") that was not a text of ${count(LIMITS.label)} characters at the most, free of control characters; removed the name`,
-    (n: number) => `${n} looks had a name ("label") that was not a text of ${count(LIMITS.label)} characters at the most, free of control characters; removed the names`,
+    (fell: readonly number[]) => `${severalLooks(fell)} had a name ("label") that was not a text of ${count(LIMITS.label)} characters at the most, free of control characters; removed the names`,
   ],
-  fill: [(at: number) => `look ${at} of "looks" had a fill colour that was not written like "style": { "fill": "#3d6dff" }; removed the colour`, (n: number) => `${n} looks had a fill colour that was not written like "style": { "fill": "#3d6dff" }; removed the colours`],
+  fill: [(at: number) => `look ${at} of "looks" had a fill colour that was not written like "style": { "fill": "#3d6dff" }; removed the colour`, (fell: readonly number[]) => `${severalLooks(fell)} had a fill colour that was not written like "style": { "fill": "#3d6dff" }; removed the colours`],
   nothing: [
     (at: number) => `look ${at} of "looks" was left saying nothing and was removed: ${LOOK_HOLDS}`,
-    (n: number) => `${n} looks were left saying nothing and were removed: ${LOOK_HOLDS}`,
+    (fell: readonly number[]) => `${severalLooks(fell)} were left saying nothing and were removed: ${LOOK_HOLDS}`,
   ],
 } as const
 
@@ -2453,7 +2461,7 @@ function buildStep(report: Report, scenario: string, raw: Raw, id: ID, to: Point
       return shows
     },
     // How shapes look from the step on. What cannot stand of a look is left out and said, of one look by its
-    // number and of several that fall alike by their count, never with a value that the file wrote in one; a
+    // number and of several that fall alike by their count and their numbers, never with a value that the file wrote in one; a
     // look that points at no shape goes with why; a look that then says nothing goes, and so does a list that
     // keeps none.
     looks: (written) => {
@@ -2470,7 +2478,7 @@ function buildStep(report: Report, scenario: string, raw: Raw, id: ID, to: Point
       })
       for (const [fault, [one, several]] of Object.entries(LOOK_FAULTS)) {
         const fell = read.flatMap((look, index) => (look.faults.some((why) => why === fault) ? [index + 1] : []))
-        if (fell.length > 0) r.warn(`${fell.length === 1 ? one(fell[0]) : several(fell.length)}.`)
+        if (fell.length > 0) r.warn(`${fell.length === 1 ? one(fell[0]) : several(fell)}.`)
       }
       const looks = read.flatMap((one) => one.look ?? [])
       return looks.length > 0 ? looks : undefined

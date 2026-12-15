@@ -329,6 +329,14 @@ setScenario addStep.hops[].from: refused
 setScenario addStep.hops[].label: kept
 setScenario addStep.hops[].to: refused
 setScenario addStep.id: refused
+setScenario addStep.looks[] (a name): refused
+setScenario addStep.looks[].asDrawn: refused
+setScenario addStep.looks[].diagram: refused
+setScenario addStep.looks[].label: refused
+setScenario addStep.looks[].node: refused
+setScenario addStep.looks[].style (a name): refused
+setScenario addStep.looks[].style.fill: refused
+setScenario addStep.looks[].style: refused
 setScenario addStep.notes: kept
 setScenario addStep.say: kept
 setScenario addStep.shot (a name): refused
@@ -455,6 +463,14 @@ setScenario setStep.hops[].from: refused
 setScenario setStep.hops[].label: kept
 setScenario setStep.hops[].to: refused
 setScenario setStep.id: refused
+setScenario setStep.looks[] (a name): refused
+setScenario setStep.looks[].asDrawn: refused
+setScenario setStep.looks[].diagram: refused
+setScenario setStep.looks[].label: refused
+setScenario setStep.looks[].node: refused
+setScenario setStep.looks[].style (a name): refused
+setScenario setStep.looks[].style.fill: refused
+setScenario setStep.looks[].style: refused
 setScenario setStep.notes: kept
 setScenario setStep.say: kept
 setScenario setStep.shot (a name): refused
@@ -492,6 +508,15 @@ setScenario steps[].hops[].from: refused
 setScenario steps[].hops[].label: kept
 setScenario steps[].hops[].to: refused
 setScenario steps[].id: refused
+setScenario steps[].looks: refused
+setScenario steps[].looks[] (a name): refused
+setScenario steps[].looks[].asDrawn: refused
+setScenario steps[].looks[].diagram: refused
+setScenario steps[].looks[].label: refused
+setScenario steps[].looks[].node: refused
+setScenario steps[].looks[].style (a name): refused
+setScenario steps[].looks[].style.fill: refused
+setScenario steps[].looks[].style: refused
 setScenario steps[].notes: kept
 setScenario steps[].say: kept
 setScenario steps[].shot (a name): refused

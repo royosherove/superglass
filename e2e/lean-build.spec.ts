@@ -1,9 +1,9 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { saidName } from '../src/drop/words.ts'
 import { BASIC, CLASSIC_BARS_HERE, CONNECT, EXAMPLE_IN_FRONT, landsConnected, landsInTheMiddle, MORE_ROWS, NOTHING_TO_PLAY, nothingToPlayFrom, PLACE_SAYS, PLAY, scenarioIs, SHAPE, TEXT, TOOLS } from '../src/factory/words/leanLines.ts'
 import { TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
+import { shippedPacks } from '../src/testing/packFolders.ts'
 import { ALONE_KEY, byCategory, drag, edgeCount, ENTER_WORD, lastNodeIds, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 import { STEP_CARD } from '../src/ui/runDebug/ids.ts'
 import { PLAY_KEY, pressChord } from './keys.ts'
@@ -450,25 +450,6 @@ test('with nothing typed the list of shapes shows the families’ names at its l
 
 /** The two packs that lead a plain diagram's names after the basic shapes. */
 const GENERAL_PACKS = ['Flow', 'Architecture']
-
-/**
- * The packs that ship shapes, as the folders of builtin/ say them: each pack's name with how many shapes its folder
- * holds, from A to Z by the names' letters and digits. `ofMakers`: in their place the packs of cloud makers' services,
- * which the others leave out: those whose small file says that they stay off the left bar.
- */
-function shippedPacks(ofMakers = false): Array<[string, number]> {
-  const builtin = new URL('../builtin/', import.meta.url)
-  const letters = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]/g, '')
-  return readdirSync(builtin)
-    .flatMap((folder): Array<[string, number]> => {
-      const shapes = new URL(`${folder}/shapes/`, builtin)
-      if (!existsSync(shapes)) return []
-      const about = readdirSync(new URL(`${folder}/`, builtin)).find((file) => file.endsWith('-pack.json'))!
-      const { name, bar } = JSON.parse(readFileSync(new URL(`${folder}/${about}`, builtin), 'utf8')) as { name: string; bar?: boolean }
-      return (bar === false) === ofMakers ? [[name, readdirSync(shapes).filter((file) => file.endsWith('.json')).length]] : []
-    })
-    .sort(([a], [b]) => (letters(a) < letters(b) ? -1 : 1))
-}
 
 test('by pack, as in a browser that never chose, the list of shapes names the library’s packs from A to Z with their counts, then the basic shapes, and under the roll the cloud makers’ packs; the light begins on the pack of an agent, in sight without a roll, the agent lit among its shapes; the names under the fold come into sight by the wheel and by the arrows, a name that came into sight shows its kinds at a press, and AWS’s door and the cloud makers’ names stay where they stood, whole in the list; the column’s edge is soft where the names go on, takes no room and lets a press through; opened again, Return at once adds that agent', async ({ page }) => {
   const errors = await opened(page, LEAN)

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A story can change how a shape looks as it is told. Ask your agent to give a step a new name or fill colour
+  for a shape: in Story the shape wears it from that step to the end, or until a later step changes it or puts
+  it back. Everywhere else the drawing is as you drew it. For a script: `looks` on a step of `setScenario`.
 - In the 2D view, select a loop and drag a small square beside it: towards the middle makes the loop thinner,
   away from it rounder, up to a full circle. Double-click a square to give the loop its plain width again. A
   side that passes a shape has no square.

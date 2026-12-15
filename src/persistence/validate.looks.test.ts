@@ -55,7 +55,15 @@ describe('the looks of a story step in a file', () => {
   it('leaves out a look that is no object: one by its number, several by their count', () => {
     const kept = { ...SHAPE, label: 'A: closed' }
     expect(read([7, kept])).toEqual({ looks: [kept], warnings: [`${HEAD}: look 1 of "looks" was not written as an object; removed it.`] })
-    expect(read([7, 'n_a', null, [], kept])).toEqual({ looks: [kept], warnings: [`${HEAD}: 4 looks were not written as objects; removed them.`] })
+    expect(read([7, 'n_a', null, [], kept])).toEqual({ looks: [kept], warnings: [`${HEAD}: 4 looks (1, 2, 3 and 4) were not written as objects; removed them.`] })
+  })
+
+  it('names several looks that fall alike by their numbers in their order, six at the most and then how many more', () => {
+    const fallen = (...at: number[]): unknown[] => Array.from({ length: 9 }, (_, index) => (at.includes(index + 1) ? 7 : { ...SHAPE, label: 'A: closed' }))
+    expect(read(fallen(2, 9)).warnings).toEqual([`${HEAD}: 2 looks (2 and 9) were not written as objects; removed them.`])
+    expect(read(fallen(1, 2, 4, 5, 7, 8)).warnings).toEqual([`${HEAD}: 6 looks (1, 2, 4, 5, 7 and 8) were not written as objects; removed them.`])
+    expect(read(fallen(1, 2, 3, 4, 5, 6, 9)).warnings).toEqual([`${HEAD}: 7 looks (1, 2, 3, 4, 5, 6 and 1 more) were not written as objects; removed them.`])
+    expect(read(fallen(1, 2, 3, 4, 5, 6, 7, 8)).warnings).toEqual([`${HEAD}: 8 looks (1, 2, 3, 4, 5, 6 and 2 more) were not written as objects; removed them.`])
   })
 
   it('leaves out a look whose shape is not there, with why', () => {
@@ -73,7 +81,7 @@ describe('the looks of a story step in a file', () => {
   it('takes only true as "asDrawn": any other value is ignored, and that is said', () => {
     expect(read([{ ...SHAPE, asDrawn: 'yes', label: 'A: closed' }, { ...SHAPE, asDrawn: 1, style: GREY }, { ...SHAPE, asDrawn: false, label: 'A: open' }])).toEqual({
       looks: [{ ...SHAPE, label: 'A: closed' }, { ...SHAPE, style: GREY }, { ...SHAPE, label: 'A: open' }],
-      warnings: [`${HEAD}: 3 looks wrote "asDrawn" as something other than true; ignored that.`],
+      warnings: [`${HEAD}: 3 looks (1, 2 and 3) wrote "asDrawn" as something other than true; ignored that.`],
     })
     expect(read([{ ...SHAPE, asDrawn: null }])).toEqual({
       looks: undefined,
@@ -84,7 +92,7 @@ describe('the looks of a story step in a file', () => {
   it('leaves out whole a look that says "asDrawn" and a name or a colour: neither is guessed', () => {
     expect(read([{ ...SHAPE, asDrawn: true, label: 'A: closed' }, { ...SHAPE, asDrawn: true, style: GREY }, { ...SHAPE, asDrawn: true }])).toEqual({
       looks: [{ ...SHAPE, asDrawn: true }],
-      warnings: [`${HEAD}: 2 looks said "asDrawn" and a name or a colour beside it, where "asDrawn" stands alone; removed them.`],
+      warnings: [`${HEAD}: 2 looks (1 and 2) said "asDrawn" and a name or a colour beside it, where "asDrawn" stands alone; removed them.`],
     })
     expect(read([{ ...SHAPE, asDrawn: true, label: 7 }]).warnings).toEqual([`${HEAD}: look 1 of "looks" said "asDrawn" and a name or a colour beside it, where "asDrawn" stands alone; removed it.`])
   })
@@ -95,7 +103,7 @@ describe('the looks of a story step in a file', () => {
       looks: [{ ...SHAPE, style: GREY }, { ...SHAPE, label: 'A: closed' }, { ...SHAPE, label: 'A: open' }, { ...SHAPE, label: 'A: late' }],
       warnings: [
         `${HEAD}: look 1 of "looks" had a name ("label") that was not a text of 10,000 characters at the most, free of control characters; removed the name.`,
-        `${HEAD}: 3 looks had a fill colour that was not written like "style": { "fill": "#3d6dff" }; removed the colours.`,
+        `${HEAD}: 3 looks (2, 3 and 4) had a fill colour that was not written like "style": { "fill": "#3d6dff" }; removed the colours.`,
       ],
     })
     expect(got.warnings.join(' ')).not.toMatch(/crimson|A: /)
@@ -107,7 +115,7 @@ describe('the looks of a story step in a file', () => {
       looks: [{ ...SHAPE, asDrawn: true }],
       warnings: [
         `${HEAD}: look 3 of "looks" had a name ("label") that was not a text of 10,000 characters at the most, free of control characters; removed the name.`,
-        `${HEAD}: 3 looks were left saying nothing and were removed: ${SAYS}.`,
+        `${HEAD}: 3 looks (1, 2 and 3) were left saying nothing and were removed: ${SAYS}.`,
       ],
     })
   })

@@ -759,7 +759,10 @@ for (const [where, query, simple] of [
     await expect.poll(lastSaid).toBe('Review is the same in every phase again. Ctrl+Z turns it back.')
     expect(await drawing(page)).toBe(start)
 
-    // A shape that came in with Pilot changes in the file, and no message names a phase.
+    // A shape that came in with Pilot changes in the file, and no message names a phase. The message of the
+    // change before this one names “Pilot” and stands for some seconds: it is waited out first, so that the
+    // last line reads the messages of this act alone.
+    await expect.poll(async () => (await toasts(page)).filter((said) => said.includes('from “Pilot” on')).length, { timeout: 20_000 }).toBe(0)
     await viewAtRest(page)
     const agent = await drawnAt(page, AGENT)
     await page.mouse.click(agent.onPage.x, agent.onPage.y)

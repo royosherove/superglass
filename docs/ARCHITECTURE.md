@@ -3926,6 +3926,12 @@ nothing, and every edit goes to the shape of the file. While a shape is drawn at
 Arrange write nothing and say that an earlier phase is the place for it (`otherPlaceAmong`,
 src/scene/handles/laterShape.ts).
 
+While a story is told (the view Story, somebody presenting, a clip that plays in steps) a shape also wears what
+the steps told so far say of its name and its fill colour (`looksAt`, src/factory/story/looksAt.ts): the
+playback hands it to src/store/shapeOnStage.ts with the story's set of shapes, and it is laid there over the
+shape as the phase draws it. The order is the file, then the phase, then the step. Nothing of it is written:
+the document of the store, an export as of a phase and a run read the file.
+
 An edit made while a later phase holds the stage can count from that phase on. A door that wants this passes
 `fromPhaseOn` to `apply` (src/store/docStore.ts); the store then hands the recipe to `editFromPhase`
 (src/model/phaseEdit.ts), which runs it on the drawing as that phase draws it (`withShapesAsOf`, the same

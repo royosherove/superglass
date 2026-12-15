@@ -4,9 +4,11 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { docAsOf, shapeAsOf, thereIn, withShapesAsOf } from '../model/phases'
 import { FIXTURE_INSIDE, FIXTURE_MOVED, FIXTURE_PHASES, FIXTURE_TURNED, phasesFixtureMoved, phasesFixtureTurned } from '../model/phasesFixture'
+import { NOTHING_WORN } from '../factory/story/looksAt'
+import type { ShapeDiffers } from '../model/shapeDiffers'
 import type { ID, NodeItem } from '../model/types'
 import { useDoc } from './docStore'
-import { anotherShapeFrom, bendsAsideFrom, otherPlaceFrom, shapeOnStage, useDocWithShapesOnStage, useShapeOnStage, withShapesOnStage } from './shapeOnStage'
+import { anotherShapeFrom, bendsAsideFrom, otherPlaceFrom, shapeOnStage, useDocWithShapesOnStage, useShapeOnStage, wearOnStage, withShapesOnStage } from './shapeOnStage'
 import { useUI } from './uiStore'
 
 /*
@@ -157,6 +159,112 @@ describe('a press on a phase', () => {
     expect(seen).toHaveLength(2)
     expect(seen[1]).toBe(withShapesOnStage(doc()))
     act(() => root.unmount())
+  })
+})
+
+describe('a shape that wears a look of a story step, as the stage draws it', () => {
+  const GREY = '#8a8f98'
+  const closed = (): ReadonlyMap<ID, ShapeDiffers> => new Map([[REVIEW, { label: 'Review: closed', style: { fill: GREY } }]])
+  const look = ({ label, style }: NodeItem) => ({ label, fill: style.fill })
+
+  afterEach(() => wearOnStage(NOTHING_WORN))
+
+  it('wears the name and the fill colour that the story hands over, and is the same object when asked again', () => {
+    wearOnStage(closed())
+    const drawn = shapeOnStage(doc(), review())
+    expect(look(drawn)).toEqual({ label: 'Review: closed', fill: GREY })
+    expect(shapeOnStage(doc(), review())).toBe(drawn)
+    expect(shapeOnStage(doc(), drawn)).toBe(drawn)
+  })
+
+  it('differs from the shape of the file in its name and its fill colour alone: every measure is as drawn', () => {
+    wearOnStage(closed())
+    const { label: _label, style: { fill: _fill, ...style }, ...rest } = shapeOnStage(doc(), review())
+    const { label: _name, style: { fill: _colour, ...styleOfFile }, ...restOfFile } = review()
+    expect({ ...rest, style }).toEqual({ ...restOfFile, style: styleOfFile })
+  })
+
+  it('is the shape of the file itself where nothing is worn, where the look says what the shape has, and after the story takes the look off', () => {
+    expect(shapeOnStage(doc(), review())).toBe(review())
+    wearOnStage(new Map([[REVIEW, { label: review().label, style: { fill: review().style.fill } }]]))
+    expect(shapeOnStage(doc(), review())).toBe(review())
+    expect(withShapesOnStage(doc())).toBe(doc())
+    wearOnStage(closed())
+    expect(shapeOnStage(doc(), review())).not.toBe(review())
+    wearOnStage(NOTHING_WORN)
+    expect(shapeOnStage(doc(), review())).toBe(review())
+    expect(withShapesOnStage(doc())).toBe(doc())
+  })
+
+  it('lies over the shape as the phase that holds the stage draws it: the file, then the phase, then the step', () => {
+    wearOnStage(closed())
+    hold(FIXTURE_PHASES.pilot)
+    const drawn = shapeOnStage(doc(), review())
+    expect({ ...body(drawn), ...look(drawn) }).toEqual({ kind: 'cylinder', concept: 'database', width: 120, depth: 120, height: 90, label: 'Review: closed', fill: GREY })
+    expect(withShapesOnStage(doc()).nodes[REVIEW]).toBe(drawn)
+    hold(FIXTURE_PHASES.today)
+    expect({ ...body(shapeOnStage(doc(), review())), ...look(shapeOnStage(doc(), review())) }).toEqual({ ...body(review()), label: 'Review: closed', fill: GREY })
+  })
+
+  it('hands whoever takes the drawing whole a document in which the shapes that wear a look alone differ, and its own answer back', () => {
+    wearOnStage(closed())
+    const drawn = withShapesOnStage(doc())
+    expect(drawn).not.toBe(doc())
+    expect(Object.keys(drawn.nodes)).toEqual(Object.keys(doc().nodes))
+    expect(Object.values(drawn.nodes).filter((shape) => shape !== doc().nodes[shape.id])).toEqual([shapeOnStage(doc(), review())])
+    expect(drawn.edges).toBe(doc().edges)
+    expect(withShapesOnStage(drawn)).toBe(drawn)
+    expect(Object.isFrozen(drawn.nodes)).toBe(Object.isFrozen(doc().nodes))
+  })
+
+  it('a beat that changes the look of no shape draws no shape and no drawing anew, and one that changes one look draws that shape alone', () => {
+    const drawn = new Map<ID, number>()
+    const Shape = ({ id }: { id: ID }) => {
+      useShapeOnStage(id)
+      drawn.set(id, (drawn.get(id) ?? 0) + 1)
+      return null
+    }
+    const whole: unknown[] = []
+    const Whole = () => {
+      whole.push(useDocWithShapesOnStage())
+      return null
+    }
+    const ids = Object.keys(doc().nodes)
+    const root = createRoot(document.body.appendChild(document.createElement('div')))
+    act(() => root.render([createElement(Whole, { key: 'whole' }), ...ids.map((id) => createElement(Shape, { id, key: id }))]))
+    const counts = (): number[] => [drawn.get(REVIEW) ?? 0, ids.filter((id) => id !== REVIEW && drawn.get(id) !== 1).length, whole.length]
+    expect(counts()).toEqual([1, 0, 1])
+    act(() => wearOnStage(closed()))
+    expect(counts()).toEqual([2, 0, 2])
+    const worn = shapeOnStage(doc(), review())
+    // The next beats say the same of every shape, each in objects of its own.
+    act(() => wearOnStage(closed()))
+    act(() => wearOnStage(closed()))
+    expect(counts()).toEqual([2, 0, 2])
+    expect(shapeOnStage(doc(), review())).toBe(worn)
+    act(() => wearOnStage(new Map([[REVIEW, { label: 'Review: closed', style: { fill: '#d64545' } }]])))
+    expect(counts()).toEqual([3, 0, 3])
+    act(() => wearOnStage(NOTHING_WORN))
+    expect(counts()).toEqual([4, 0, 4])
+    act(() => wearOnStage(NOTHING_WORN))
+    expect(counts()).toEqual([4, 0, 4])
+    act(() => root.unmount())
+  })
+
+  it('passes over a look of a shape that the drawing does not hold', () => {
+    wearOnStage(new Map([['no_such_shape', { label: 'Nobody' }]]))
+    expect(withShapesOnStage(doc())).toBe(doc())
+  })
+
+  it('writes nothing: the document is the same object with the same text while a look is worn, with no step of Undo', () => {
+    const before = doc()
+    const text = JSON.stringify(before)
+    wearOnStage(closed())
+    withShapesOnStage(doc())
+    shapeOnStage(doc(), review())
+    expect(doc()).toBe(before)
+    expect(JSON.stringify(doc())).toBe(text)
+    expect(useDoc.getState().past).toHaveLength(0)
   })
 })
 

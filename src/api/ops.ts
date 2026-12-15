@@ -59,6 +59,7 @@ import type { HomeLoopCounts, HomeLoopTrip, LeftMember } from '../model/homeLoop
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { reversedInPlace } from '../model/reverse'
 import { markStartView, startViewOf } from '../model/startView'
+import { lookWritten } from '../model/shapeDiffers'
 import type { StepShapeList } from '../model/stepFields'
 import { readingOrder } from '../commands/navigate'
 import { changeMark } from '../workMark/marked'
@@ -113,6 +114,7 @@ import type {
   Size3,
   StationRole,
   StepHop,
+  StepLook,
   SubDiagram,
   Vec2,
   WhatIf,
@@ -141,7 +143,7 @@ import { farEndSaid, isLoop } from './loopSaid'
 import { layPhaseMarks, PHASES_BY_SET_PHASE, readPhaseMarks, removePhase as removePhaseBy, setPhase as setPhaseBy } from './phases'
 import type { PhaseDoor } from './phases'
 import { SIDES_WORK_AT_MOST, sidesNotChosen } from './reroute'
-import { layOneAtATime, readOneAtATime, startsAgainOf, startsAgainRefused, startsAgainSaid, withNamesToSay } from './steps'
+import { layOneAtATime, looksOf, looksWentSaid, readOneAtATime, startsAgainOf, startsAgainRefused, startsAgainSaid, withNamesToSay } from './steps'
 import { STARTS_AGAIN_FOR_AGENT, STARTS_AGAIN_MEANS } from './stepWords'
 import type { StepRef } from './steps'
 import { marksOnGoneSteps, moviesOfGoneScenario, removeMovie as removeMovieBy, setMovie as setMovieBy } from './movies'
@@ -770,6 +772,8 @@ export type StepInput =
       startsAgain?: boolean
       /** Shapes that come onto the stage with this step (ids, or what is written on them). */
       shows?: ScenarioShapeRef[]
+      /** How shapes look from this step on while the story is told: each names its shape and says a name, a fill colour or both, or `asDrawn` alone, which puts the shape back as the drawing has it. */
+      looks?: Array<{ node: string; diagram?: string; label?: string; style?: { fill?: string }; asDrawn?: true }>
       /** The camera of the step, as a file keeps it: "whole", or a pose. Taken back as it was written. */
       shot?: ScenarioStep['shot']
       /** The sub-diagram this step is in (its id or name; "root" for the main one): where its hops, `at` and `shows` are looked for first. */
@@ -869,7 +873,7 @@ export interface SetScenarioOp extends Targeted {
   addStep?: StepInput | (Exclude<StepInput, string> & { after?: StepRef })
   /**
    * ONE step changed: ONLY the fields given are replaced (a field given as null is taken off); its id, notes,
-   * camera, shown shapes and whatever else is not named stay, and so does every other step. `after` moves it
+   * camera, shown shapes, looks and whatever else is not named stay, and so does every other step. `after` moves it
    * (as in "addStep"). Not with "steps" in one operation.
    */
   setStep?: Exclude<StepInput, string> & { step: StepRef; after?: StepRef }
@@ -1286,6 +1290,7 @@ const WHAT_IF_NAME_MAX = FACTORY_LIMITS.whatIfName
 /** What a piece of work is called (a start's `label`), the shapes one step brings onto the stage: the specification's 3.3. */
 const START_LABEL_MAX = FACTORY_LIMITS.startLabel
 const MAX_SHOWS = FACTORY_LIMITS.shows
+const MAX_LOOKS = FACTORY_LIMITS.looks
 /**
  * Hops and starts in the whole document, over all its scenarios: a file that holds more is refused as too large
  * when it is read (`checkFactoryTotals` in model/validate.ts), so an operation that would take a document past
@@ -1293,6 +1298,14 @@ const MAX_SHOWS = FACTORY_LIMITS.shows
  */
 const MAX_HOPS_IN_ALL = FACTORY_LIMITS.hopsInAll
 const MAX_STARTS_IN_ALL = FACTORY_LIMITS.startsInAll
+const MAX_LOOKS_IN_ALL = FACTORY_LIMITS.looksInAll
+/**
+ * Letters in the names of all looks of the whole document, over all its scenarios: an operation that would take a
+ * document past it is refused, with the count. A file writes one letter of a name with six characters at the most,
+ * so these names take a tenth of what a file may be (`LIMITS.text`) at the most, whatever they hold. A file that
+ * brings more is read as it is, and an operation that brings no letter more is taken on it.
+ */
+const MAX_LOOK_NAMES_IN_ALL = Math.floor(LIMITS.text / 10 / 6)
 /** The most a hand-off's `share` may be: a weight among the hand-offs for one outcome. Only a call's is a share of visits, 0 to 1. */
 const MAX_WEIGHT = FACTORY_LIMITS.weight
 /** A fact whose name begins so marks a finding as intended: `intended.<code>`, and its value is "yes" (3.1, 3.4). */
@@ -4631,6 +4644,32 @@ function readNodeRef(c: Context, value: unknown, field: string, where: Places, i
   return nodeRef(scope, node)
 }
 
+/** What a look of a step holds, in the words of a refusal. */
+const LOOK_SAYS = 'a name ("label"), a fill colour ("style": { "fill": "#8a8f98" }) or both, or "asDrawn": true alone'
+
+/**
+ * One look of a step, as a file holds it: the shape that it is of, then its name, its fill colour or both, or
+ * "asDrawn" alone. The name and the fill are read as a shape's own are, and nothing is mended: a name that the
+ * cleaning of a label would change is refused, so that the drawing holds at once what its file keeps.
+ */
+function readLook(c: Context, written: unknown, field: string, where: Places, inside: Inside): StepLook {
+  if (!isRecord(written)) return c.fail(`"${field}" must be a look: an object that names its shape under "node" and says ${LOOK_SAYS}, not ${show(written)}.`)
+  const f = new Fields(written, c.fail, `${field}.`)
+  const [node, diagram] = [f.peek('node'), f.peek('diagram')]
+  const ref = readNodeRef(c, diagram === undefined ? { node } : { node, diagram }, field, where, inside)
+  const label = f.text('label', { max: LABEL_MAX })
+  if (label !== undefined && cleanText(label, 'label') !== label) c.fail(`"${field}.label" holds a character that a name does not keep (a control character, or a line end that is not a line feed). Send the name without it.`)
+  const style = f.object('style')
+  const fill = style?.color('fill', { names: PALETTE })
+  style?.finish()
+  const drawn = f.wrote('asDrawn')
+  f.finish()
+  if (drawn && written.asDrawn !== true) c.fail(`"${field}.asDrawn" must be true (the shape is drawn as the drawing has it again from this step on), not ${show(written.asDrawn)}. Leave it out of a look that says a name or a colour.`)
+  if (drawn && (f.wrote('label') || f.wrote('style'))) c.fail(`"${field}" says "asDrawn" and a name or a colour: "asDrawn": true stands alone. Send one or the other.`)
+  const look = lookWritten({ ...ref, ...(label === undefined ? {} : { label }), ...(fill === undefined ? {} : { style: { fill } }), ...(drawn ? { asDrawn: true } : {}) })
+  return look ?? c.fail(`"${field}" says nothing: give ${LOOK_SAYS}.`)
+}
+
 const ARROW = /^(.+?)\s*(?:->|=>|→)\s*(.+)$/
 
 const HOP_FORM = 'A hop is written "From -> To" (the two shapes by label or id), a connector\'s id or label, or { "from": …, "to": …, "diagram": … } for one inside a shape\'s own diagram.'
@@ -4741,7 +4780,7 @@ function readSteps(c: Context, value: unknown, scope: Scope, inside: Inside, alo
     const again = f.peek('startsAgain')
     if (again !== undefined && typeof again !== 'boolean') c.fail(`"${field}.startsAgain" must be true (${STARTS_AGAIN_MEANS}), or false or null to take it off, not ${show(again)}.`)
     // Of a step's lists of shapes an operation gives these. Any other is not asked for, so it is refused as a field that is not known.
-    const asked = ['shows'] as const satisfies readonly StepShapeList[]
+    const asked = ['shows', 'looks'] as const satisfies readonly StepShapeList[]
     const lists = new Map<StepShapeList, unknown>(asked.map((key) => [key, f.peek(key)]))
     const shot = readShot(c, f, field)
     const id = f.text('id')
@@ -4771,6 +4810,12 @@ function readSteps(c: Context, value: unknown, scope: Scope, inside: Inside, alo
           if (!shows.some((one) => one.node === ref.node && one.diagram === ref.diagram)) shows.push(ref)
         })
         return shows.length > 0 ? shows : undefined
+      },
+      looks: (given) => {
+        if (!Array.isArray(given)) return c.fail(`"${field}.looks" must be a list of looks, like [{ "node": "Account A", "label": "A: closed", "style": { "fill": "#8a8f98" } }], not ${show(given)}.`)
+        if (given.length > MAX_LOOKS) c.fail(`"${field}.looks" holds ${given.length} looks; a step takes ${MAX_LOOKS} at most.`)
+        const looks = given.map((look, i) => readLook(c, look, `${field}.looks[${i}]`, where, inside))
+        return looks.length > 0 ? looks : undefined
       },
     }
     const readList = <K extends (typeof asked)[number]>(key: K): void => {
@@ -4917,15 +4962,26 @@ function counted(amount: number): string {
   return amount.toLocaleString('en-US')
 }
 
-/** The hops of every step and the starts of every scenario, as the validator counts them before it reads a file (`checkFactoryTotals`). */
-function scenarioTotals(scenarios: readonly Scenario[]): { hops: number; starts: number } {
+/**
+ * The hops and the looks of every step and the starts of every scenario, as the validator counts them before it
+ * reads a file (`checkFactoryTotals`), and the letters of the names that the looks say (`lookNames`).
+ */
+function scenarioTotals(scenarios: readonly Scenario[]): { hops: number; starts: number; looks: number; lookNames: number } {
   let hops = 0
   let starts = 0
+  let looks = 0
+  let lookNames = 0
   for (const scenario of scenarios) {
     if (Array.isArray(scenario?.starts)) starts += scenario.starts.length
-    if (Array.isArray(scenario?.steps)) for (const step of scenario.steps) if (Array.isArray(step?.hops)) hops += step.hops.length
+    if (!Array.isArray(scenario?.steps)) continue
+    for (const step of scenario.steps) {
+      if (Array.isArray(step?.hops)) hops += step.hops.length
+      if (!Array.isArray(step?.looks)) continue
+      looks += step.looks.length
+      for (const look of step.looks) if (typeof look?.label === 'string') lookNames += look.label.length
+    }
   }
-  return { hops, starts }
+  return { hops, starts, looks, lookNames }
 }
 
 /* ---- what-ifs */
@@ -5284,6 +5340,8 @@ const setScenario: Handler = (c, f, scope) => {
   const wordsOf = (step: ScenarioStep): string => `${step.title ?? ''}\n${step.say}`
   const wordsWere = new Map(scenario.steps.map((step) => [step.id, wordsOf(step)]))
   const startedAgain = startsAgainOf(c.doc, scenario.steps)
+  const looksWere = looksOf(scenario.steps)
+  const lookNamesWere = scenarioTotals([scenario]).lookNames
   if (name !== undefined) scenario.name = name
   const clash = own.find((other) => other !== scenario && normal(other.name) === normal(scenario.name))
   if (clash) c.fail(`a scenario named ${show(clash.name)} already exists (${clash.id}). Scenario names are unique, so that a scenario can be named by its name.`)
@@ -5308,7 +5366,7 @@ const setScenario: Handler = (c, f, scope) => {
     own.splice(own.indexOf(scenario), 1)
     own.splice(Math.min(index, own.length), 0, scenario)
   }
-  // A document past these two totals is refused when its file is read: an operation must not write one.
+  // A document past these totals is refused when its file is read: an operation must not write one.
   if (steps || starts || told) {
     const all = scenarioTotals(own)
     const mine = scenarioTotals([scenario])
@@ -5316,6 +5374,19 @@ const setScenario: Handler = (c, f, scope) => {
       c.fail(
         `"${steps ? 'steps' : oneAtATime?.addStep !== undefined ? 'addStep' : 'setStep'}" would bring the scenarios of this document to ${counted(all.hops)} hops in all (${counted(mine.hops)} of them in ${nameScenario(scenario)}); a document holds ${counted(MAX_HOPS_IN_ALL)} at most, ` +
           'or its file could not be opened again. Tell the story in fewer hops, or remove a scenario first ({ "op": "removeScenario", "scenario": … }).',
+      )
+    }
+    if ((steps || told) && all.looks > MAX_LOOKS_IN_ALL) {
+      c.fail(
+        `"${steps ? 'steps' : oneAtATime?.addStep !== undefined ? 'addStep' : 'setStep'}" would bring the scenarios of this document to ${counted(all.looks)} looks of shapes in all (${counted(mine.looks)} of them in ${nameScenario(scenario)}); a document holds ${counted(MAX_LOOKS_IN_ALL)} at most, ` +
+          'or its file could not be opened again. Give fewer looks, or remove a scenario first ({ "op": "removeScenario", "scenario": … }).',
+      )
+    }
+    // Only this scenario is written here: the letters are held against an operation that brings more of them.
+    if ((steps || told) && all.lookNames > MAX_LOOK_NAMES_IN_ALL && mine.lookNames > lookNamesWere) {
+      c.fail(
+        `"${steps ? 'steps' : oneAtATime?.addStep !== undefined ? 'addStep' : 'setStep'}" would bring the names of the looks of shapes in this document to ${counted(all.lookNames)} characters in all (${counted(mine.lookNames)} of them in ${nameScenario(scenario)}); ` +
+          `a document holds ${counted(MAX_LOOK_NAMES_IN_ALL)} at most. Give shorter names or fewer looks, or remove a scenario first ({ "op": "removeScenario", "scenario": … }).`,
       )
     }
     if (starts && all.starts > MAX_STARTS_IN_ALL) {
@@ -5335,7 +5406,7 @@ const setScenario: Handler = (c, f, scope) => {
   // What was found in a diagram nobody named was written down with its diagram: the answer says which.
   for (const line of inside.say()) c.warn(line)
   // Camera marks of a movie whose step this operation took away are kept and not played: the answer ends with that (./movies.ts).
-  const say = [told, startsAgainSaid(c.doc, scenario.steps, startedAgain), steps || told ? marksOnGoneSteps(c.doc, scenario.id) : ''].filter((sentence) => sentence).join(' ')
+  const say = [told, startsAgainSaid(c.doc, scenario.steps, startedAgain), steps || told ? marksOnGoneSteps(c.doc, scenario.id) : '', steps ? looksWentSaid(scenario.steps, looksWere) : ''].filter((sentence) => sentence).join(' ')
   return { op: 'setScenario', id: scenario.id, created, ...(say ? { say } : {}) }
 }
 

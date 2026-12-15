@@ -1,11 +1,13 @@
 import type { Color, ID, Scenario } from '../model/types'
 import { useDoc } from '../store/docStore'
+import { wearOnStage } from '../store/shapeOnStage'
 import { useUI } from '../store/uiStore'
 import { clampToBreak, stopsAtBeat, tookBreak } from './breakStop'
 import { DIM_FLOOR, DIM_MOST, dimLevel } from './dim'
 import type { Beat } from './engine'
 import type { LensReading } from './lenses/types'
 import { BEAT_SECONDS, beatRest, lensReading, openScenario, runInternals, runReader, stageScope, useRun } from './runStore'
+import { looksAt, NOTHING_WORN } from './story/looksAt'
 
 /**
  * The one clock of the playback (docs/design/ai-factory-core.md, 4.3 and 5.1). `advancePlayback` is the only
@@ -697,12 +699,16 @@ function sameIds(a: readonly ID[] | null, b: readonly ID[]): boolean {
  * story (`shownBy: 'story'`); when it gives null, or no shape at all, everything is shown again. When the
  * stage stops telling, the story gives the set back the same way. A person's own set is left alone, and "Show
  * everything" under a story's set lasts until the next beat.
+ *
+ * The looks of the steps go with it (`ScenarioStep.looks`): while the stage is telling, the shapes wear what
+ * `looksAt` gives for the beat, and nothing once it stops.
  */
 function syncShown(): void {
   const ui = useUI.getState()
   if (!isTelling()) {
     if (toldFor === null) return
     toldFor = null
+    wearOnStage(NOTHING_WORN)
     if (ui.shownBy === 'story') ui.showOnly(null)
     return
   }
@@ -712,6 +718,8 @@ function syncShown(): void {
   const { beat } = useRun.getState()
   const diagram = doc.openDiagramId ?? null
   const moved = !toldFor || toldFor.scenario !== scenario || toldFor.beats !== beats || toldFor.beat !== beat || toldFor.diagram !== diagram
+  // What the shapes wear goes by the same beat, and is asked here so that the stage tells both or neither.
+  if (moved) wearOnStage(looksAt(scenario, beats, beat, diagram))
   // Between two beats only the story's own set is kept up: a shape that was added or deleted joins or leaves it.
   if (!moved && (ui.shownBy !== 'story' || toldFor?.nodes === doc.nodes)) return
   toldFor = { scenario, beats, beat, diagram, nodes: doc.nodes }

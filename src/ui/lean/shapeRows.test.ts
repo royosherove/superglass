@@ -22,6 +22,7 @@ import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { PACKS_OFF_THE_BAR } from '../../testing/makerPacks'
+import { shippedPacks } from '../../testing/packFolders'
 import { AWS_SECTION, awsForLibrary, awsListed, searchAws } from '../rail/aws'
 import type { PressStart } from '../rail/carry'
 import { BASIC_SHAPES, basicEntries, GENERAL_GROUPS } from '../rail/families'
@@ -428,6 +429,15 @@ describe('the packs of the list of shapes', () => {
     expect([...plain].sort(byName)).toEqual([...factory].sort(byName))
     expect(held(factory)).toEqual(held(familiesOf(false, CLASSIC_THEME)))
     expect(held(factory)).toEqual(held(namesOf('category', false, CLASSIC_THEME)))
+  })
+
+  it('name every pack that a folder of builtin/ holds, with as many shapes as the folder has files: a pack that stays off the left bar and says no notice among those that roll, and last the packs of cloud makers', () => {
+    const counted = (names: readonly Family[]): Array<[string, number]> => names.map((one) => [one.name, one.kinds.length])
+    const [roll, makers] = [shippedPacks(), shippedPacks(true)]
+    const factory = counted(namesOf('pack', false, CLASSIC_THEME))
+    expect(factory.slice(0, roll.length + 1), 'the packs that roll, then the basic shapes').toEqual([...roll, [BASIC_SHAPES, basicEntries().length]])
+    expect(factory.slice(roll.length + 1).sort(), 'the packs of cloud makers').toEqual([...makers].sort())
+    expect(counted(namesOf('pack', true, CLASSIC_THEME)).sort(), 'on a plain diagram').toEqual([...factory].sort())
   })
 
   it('are by category the families less the shapes of the cloud makers’ packs and then those packs, each with all its shapes in the pack’s order, on an AI factory and on a plain diagram: no shape of such a pack stands under a family, and every kind stands once', () => {

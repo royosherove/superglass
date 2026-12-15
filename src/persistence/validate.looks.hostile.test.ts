@@ -170,7 +170,7 @@ describe('hostile looks of a story step', () => {
 
   it('a list that claims 100,000 entries is read to its bound and no further', () => {
     const got = read(`[${Array.from({ length: 100_000 }, () => '7').join(',')}]`)
-    expect(got).toEqual({ looks: undefined, warnings: [`${HEAD}: had 100,000 looks of shapes; read the first 200.`, `${HEAD}: 200 looks were not written as objects; removed them.`] })
+    expect(got).toEqual({ looks: undefined, warnings: [`${HEAD}: had 100,000 looks of shapes; read the first 200.`, `${HEAD}: 200 looks (1, 2, 3, 4, 5, 6 and 194 more) were not written as objects; removed them.`] })
   })
 
   it('400 steps that each hold 200 broken looks: a sound drawing that keeps none, and no more sentences than a reading says', { timeout: 60_000 }, () => {

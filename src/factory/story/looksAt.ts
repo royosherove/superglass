@@ -1,0 +1,43 @@
+import { lookWritten, type ShapeDiffers } from '../../model/shapeDiffers'
+import type { ID, Scenario } from '../../model/types'
+import type { Beat } from '../engine/types'
+
+/** What the shapes of one diagram wear at a beat of a story: for each shape that wears something, its name, its fill colour or both. */
+export type LooksWorn = ReadonlyMap<ID, ShapeDiffers>
+
+/** No shape wears anything. Always this one object, so whoever keeps the last answer sees by it that nothing is worn. */
+export const NOTHING_WORN: LooksWorn = new Map()
+
+/** The steps told up to and with a beat: a step counts from the beat that first tells it, as a shape that a step shows does. */
+function toldBy(beats: readonly Beat[], beat: number): Set<ID> {
+  const told = new Set<ID>()
+  for (const { steps, step } of beats.slice(0, beat + 1)) for (const id of steps.length > 0 ? steps : step === undefined ? [] : [step]) told.add(id)
+  return told
+}
+
+/**
+ * How the shapes of the diagram `open` look at a beat of a told story (`ScenarioStep.looks`). A shape wears what
+ * the steps told up to and with that beat say of it, laid in the order of the steps and, within a step, in the
+ * order of its list: a name stays until a later look says another name, a fill colour until a later look says
+ * another colour, and `asDrawn` takes off whatever earlier looks laid, so that the shape is not in the answer.
+ * Before the first step nothing is worn, and a step that no beat has told yet lays nothing.
+ *
+ * The answer depends on the beat alone, never on the way there. Of a look only its name and its fill colour are
+ * read, each as a file can hold it (`lookWritten`), whatever else memory holds beside them.
+ */
+export function looksAt(scenario: Scenario, beats: readonly Beat[], beat: number, open: ID | null): LooksWorn {
+  const steps = Array.isArray(scenario.steps) ? scenario.steps : []
+  if (!Number.isFinite(beat) || beat < 0 || !steps.some((step) => Array.isArray(step.looks) && step.looks.length > 0)) return NOTHING_WORN
+  const told = toldBy(beats, beat)
+  const worn = new Map<ID, ShapeDiffers>()
+  for (const step of steps) {
+    if (!told.has(step.id) || !Array.isArray(step.looks)) continue
+    for (const held of step.looks) {
+      const look = lookWritten(held)
+      if (!look || (look.diagram ?? null) !== open) continue
+      if (look.asDrawn) worn.delete(look.node)
+      else worn.set(look.node, { ...worn.get(look.node), ...(look.label === undefined ? {} : { label: look.label }), ...(look.style === undefined ? {} : { style: look.style }) })
+    }
+  }
+  return worn.size > 0 ? worn : NOTHING_WORN
+}

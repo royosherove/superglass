@@ -4,6 +4,7 @@ import { stationAt } from '../factory/engine/toldSteps'
 import { hopsInWords, shapeName } from '../factory/story/captions'
 import { insertSteps, removeSteps } from '../factory/story/path'
 import { nameNow } from '../factory/words/callWaits'
+import { lookWritten } from '../model/shapeDiffers'
 import { STEP_SHAPE_LISTS, type StepShapeList } from '../model/stepFields'
 import type { ArchDocument, ID, Scenario, ScenarioStep, WhatIf } from '../model/types'
 import { FACTORY_LIMITS } from '../model/validate'
@@ -266,6 +267,64 @@ export function startsAgainSaid(doc: ArchDocument, steps: readonly ScenarioStep[
   return `The work starts again ${listed(laid.slice(0, MOST_NAMED))}${more > 0 ? `, and at ${more} more ${more === 1 ? 'step' : 'steps'}` : ''}.`
 }
 
+/** The looks of shapes that each step of a story holds, by the step's id: the steps that hold some. The lists are the story's own, not copies. */
+export function looksOf(steps: readonly ScenarioStep[]): Map<ID, readonly unknown[]> {
+  return new Map(steps.flatMap((step) => (Array.isArray(step.looks) && step.looks.length > 0 ? [[step.id, step.looks as readonly unknown[]] as const] : [])))
+}
+
+/**
+ * A look as an operation reads one, as a text that two looks share only where they are the same look: the shape,
+ * its diagram and the name to the letter, and the fill without regard to capitals or the spaces around it. A file
+ * keeps "#8A8F98" and an operation writes "#8a8f98": the same look.
+ */
+function lookRead(look: unknown): string {
+  const written = lookWritten(look)
+  if (!written) return JSON.stringify(look) ?? ''
+  const fill = written.style?.fill
+  return JSON.stringify(typeof fill === 'string' ? { ...written, style: { fill: fill.trim().toLowerCase() } } : written)
+}
+
+/** How many of the looks that a step held it holds no longer: each look that stood is looked for among the looks now, one for one, in any order. */
+function looksGone(held: readonly unknown[], now: readonly unknown[] | undefined): number {
+  const there = new Map<string, number>()
+  for (const look of now ?? []) {
+    const read = lookRead(look)
+    there.set(read, (there.get(read) ?? 0) + 1)
+  }
+  let gone = 0
+  for (const look of held) {
+    const read = lookRead(look)
+    const left = there.get(read) ?? 0
+    if (left > 0) there.set(read, left - 1)
+    else gone += 1
+  }
+  return gone
+}
+
+/** "1 look of a shape", "3 looks of shapes": a count and never a name, a colour or a shape. */
+const looksCounted = (count: number): string => (count === 1 ? '1 look of a shape' : `${count.toLocaleString('en-US')} looks of shapes`)
+
+/**
+ * For the answer of an operation that was given "steps" whole: how many looks of shapes went with the steps that
+ * it replaced, and how to keep them (`were`: `looksOf` before the operation). A look counts where the step of the
+ * same id does not hold it now (`looksGone`): a step that comes without looks loses all it held, one that comes
+ * with other looks loses those it does not bring. Nothing to say where every step holds the looks it held.
+ */
+export function looksWentSaid(steps: readonly ScenarioStep[], were: ReadonlyMap<ID, readonly unknown[]>): string {
+  const now = looksOf(steps)
+  let went = 0
+  for (const [id, held] of were) went += looksGone(held, now.get(id))
+  if (went === 0) return ''
+  return `${looksCounted(went)} went with the steps that were replaced: to keep the looks that a step holds, give them again in its "looks", or change one step with "setStep".`
+}
+
+/** For the answer of "setStep" that was given "looks": how many of the looks that the step held it holds no longer, after the sentence that says they are as given. */
+function looksOfStepWentSaid(was: ScenarioStep, now: ScenarioStep): string {
+  const went = Array.isArray(was.looks) ? looksGone(was.looks, Array.isArray(now.looks) ? now.looks : undefined) : 0
+  if (went === 0) return ''
+  return ` ${looksCounted(went)} that the step held went: "looks" gives the looks of a step whole, so to keep one that the step holds, send it again with the others.`
+}
+
 const wrote = (fields: Record<string, unknown>, key: string): boolean => Object.hasOwn(fields, key) && fields[key] !== undefined
 
 /**
@@ -308,7 +367,7 @@ function changedWords(was: ScenarioStep, now: ScenarioStep, fields: Record<strin
   if (given.has('id') && was.id !== now.id) parts.push(`was ${was.id} before`)
   const kept = keptWords(was, now).filter(([key]) => !given.has(key)).map(([, words]) => words)
   const said = sentence(parts.length > 0 ? `${called(place)} ${listed(parts)}.` : `${called(place)} is as it was: the fields given change nothing of it.`)
-  return kept.length > 0 ? `${said} Its ${listed(kept)} are unchanged.` : said
+  return `${kept.length > 0 ? `${said} Its ${listed(kept)} are unchanged.` : said}${given.has('looks') ? looksOfStepWentSaid(was, now) : ''}`
 }
 
 /** The next free id of the form st<number>: one past the highest the story has. */
