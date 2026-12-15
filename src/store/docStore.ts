@@ -2,8 +2,7 @@ import { clampOffset, isCompassSide } from '../geometry/outline'
 import { freeze, produce } from 'immer'
 import { create } from 'zustand'
 import type { StateCreator } from 'zustand'
-import { become } from '../model/become'
-import { conceptById, createDocument, createEdge, createLayer, createNode } from '../model/defaults'
+import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import type { NewEdgeInput, NewNodeInput } from '../model/defaults'
 import { loopLogicOf } from '../model/loopLogic'
 import { canEnter, contentOf, countLinks, newSubDiagram, subDiagramNameFor, subDiagramsOf, trailOf } from '../model/diagrams'
@@ -23,6 +22,8 @@ import type { Movie } from '../model/movie'
 import { editFromPhase } from '../model/phaseEdit'
 import { earliestOf, layPhases, layRemoval, phaseOfNew, planRemovePhase, planSetPhaseOf, planSetPhases, withoutStrayChanges } from '../model/phases'
 import type { MarksPlanned, MergeInto, PhaseInput, PhasesPlanned, RemovalPlanned } from '../model/phases'
+import { shapesBecome } from '../model/shapesBecome'
+import { shapesSettled } from '../model/shapesSettled'
 import { asDrawn, stageGapsOf, withStageGaps } from '../model/stageGaps'
 import type { StageGaps } from '../model/stageGaps'
 import { markStartView } from '../model/startView'
@@ -46,6 +47,7 @@ import type {
   HomeLoop,
   HomeLoopPatch,
   ID,
+  KindChoice,
   LayerPatch,
   NodeItem,
   NodePatch,
@@ -164,12 +166,14 @@ export interface DocState {
   updateNode: (id: ID, patch: NodePatch) => void
   updateNodes: (ids: readonly ID[], patch: NodePatch | ((node: NodeItem) => NodePatch)) => void
   /**
-   * Turns shapes into the ready-made shape `conceptId` (a concept of the catalogue, AWS's services among them)
-   * by the rule a script's `updateShape` follows (model/become.ts): what was still as the old sort made it
-   * becomes as the new sort makes it, what a person changed since is kept, and a turned shape that becomes one
-   * of AWS's icons stands upright. One undo step; nothing for an id the catalogue does not have.
+   * Turns shapes into another shape, a ready-made one (a concept of the catalogue, AWS's services among them) or
+   * a plain outline, by the rule a script's `updateShape` follows (model/become.ts): what was still as the old
+   * sort made it becomes as the new sort makes it, what a person changed since is kept, and a turned shape that
+   * becomes one of AWS's icons stands upright. With a later phase in hand the shapes are that from that phase
+   * on and every earlier phase keeps them as they were (`fromPhaseOn`). The act ends as a file is read
+   * (model/shapesSettled.ts). One undo step; nothing for a choice that is none.
    */
-  becomeConcept: (ids: readonly ID[], conceptId: string) => void
+  becomeShape: (ids: readonly ID[], choice: KindChoice) => void
   /** Removes nodes and every edge attached to them. */
   removeNodes: (ids: readonly ID[]) => void
   moveNodesToLayer: (ids: readonly ID[], layerId: ID) => void
@@ -987,15 +991,11 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
       }
     }),
 
-  becomeConcept: (ids, conceptId) => {
-    if (!conceptById(conceptId)) return
-    get().apply((d) => {
-      const theme = shapeThemeOf(d)
-      for (const id of ids) {
-        const node = d.nodes[id]
-        if (node) become(theme, node, { concept: conceptId })
-      }
-    })
+  becomeShape: (ids, choice) => {
+    const { doc: before, phaseForNew } = get()
+    get().apply(shapesBecome(before, phaseForNew, ids, choice), { fromPhaseOn: true })
+    // Written inside the step of the change, so that one Undo takes both.
+    if (get().doc !== before) get().apply(shapesSettled(ids), { history: false })
   },
 
   removeNodes: (ids) => get().removeItems(ids, []),

@@ -53,8 +53,3 @@ export function sharedChoice(nodes: readonly NodeItem[], entries: readonly Libra
   const [first, ...rest] = nodes.map((node) => ownChoice(node, entries, themeId))
   return first && rest.every((other) => same(first, other)) ? first : null
 }
-
-/** True where a shape is that already: made as that ready-made shape, or of that outline and made as none. */
-export function isAlready(node: NodeItem, choice: KindChoice): boolean {
-  return 'concept' in choice ? node.concept === choice.concept : node.concept === undefined && node.kind === choice.kind
-}

@@ -190,8 +190,9 @@ export function arrived(before: { of: string; ids: ReadonlySet<ID> } | null, of:
  * WHAT COMES INTO THE DRAWING IS BROUGHT INTO VIEW, where the bar stands (where a phase holds, on a drawing with
  * phases): a block that came in, a paste, what an undo gave back, an agent's shapes. By the least move, into the
  * room that no bar or card covers (./arrive.ts: nothing moves where they are in view already), so that none
- * of them lies under the bar. NOT when another phase is pressed: the drawing stays where it is while the
- * factory grows, so that what arrives is seen to arrive. A shape that is dragged changes no set: nothing is asked.
+ * of them lies under the bar. NOT when another phase is pressed: that is asked by the window's seat, which knows
+ * whether the stage is framed for each phase (src/ui/factory/phases/BarInRoom.tsx). A shape that is dragged
+ * changes no set: nothing is asked.
  */
 function revealArrived(doc: ArchDocument, ui: UIState): void {
   if (!phaseHoldsIn(ui) || phasesOf(doc).length === 0) {

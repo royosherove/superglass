@@ -256,6 +256,34 @@ export function movedFromPhaseOnSays(name: string | undefined, shapes: number, p
 }
 
 /**
+ * The half of a message that says a change counts from the phase in hand on, after what changed: the phase in
+ * its marks, and what earlier phases keep of the one thing or of the several.
+ */
+export function fromPhaseOnSays(phase: string, one: boolean): string {
+  return `from ${nameInRoom(phase)} on. Earlier phases keep ${one ? 'it as it was' : 'them as they were'}.`
+}
+
+/** The half of a message that says a change was taken away, after the one thing or the several: nothing of a later phase is left. */
+export function sameAgainSays(one: boolean): string {
+  return `${one ? 'is' : 'are'} the same in every phase again.`
+}
+
+/** A sentence of a message about a thing that was changed for every phase: the later phase that still draws it as something else, and as what. */
+export function stillFromSays(phase: string, what: string): string {
+  return `From ${nameInRoom(phase)} on it is still ${what}.`
+}
+
+/**
+ * Said in the status line after shapes that the phase in hand drew as a ready-made shape are made a plain outline
+ * there: the outline has the colours of the shape itself, not those of the ready-made shape, because a shape has
+ * its colours in every phase. The one shape's name (none: it is counted), or how many.
+ */
+export function ownColoursSays(name: string | undefined, shapes: number): string {
+  const one = shapes === 1
+  return `${one && name ? nameInRoom(name) : thingsSaid(shapes, 0)} ${one ? 'keeps its' : 'keep their'} own colours: a shape has one look in every phase.`
+}
+
+/**
  * Said in the status line after things that were there in an earlier phase get another name, size, look or pair
  * of ends while a later phase is in hand: the one thing's name (none: it is counted), or how many. It names what
  * a shape has one of, and what a connector has where connectors alone changed. Such a change is not the phase's.

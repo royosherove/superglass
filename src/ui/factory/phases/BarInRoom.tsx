@@ -10,6 +10,7 @@ import { useStagePlace } from '../../stageRoom/useStagePlace'
 import type { Form, StageThing } from '../../stageRoom/useStagePlace'
 import { roomIsKept } from './roomFloor'
 import { useFitOfPhase } from './useFitOfPhase'
+import { usePhaseClearOfWindow } from './usePhaseClearOfWindow'
 
 /** The stage's element on the page: the window's place in it and the stage's size are read from it. */
 const STAGE = '.app__stage'
@@ -155,7 +156,8 @@ function Said({ bar, roomKept, heard }: { bar: BarSaid; roomKept: boolean; heard
  * then is, and where the tools of a selection stand, is the room's one function (src/stageRoom: its sum keeps the
  * band of the tools at the stage's foot too); no line of this view makes one thing keep off another. The same word
  * is said wherever a phase holds the stage (src/ui/phases/hold.ts): in this view by its card, in another through
- * the window's seat (./index.ts), where `fitsEachPhase` is false: a press on a phase there moves no camera.
+ * the window's seat (./index.ts), where `fitsEachPhase` is false: another phase there is asked no fit, only the
+ * least move that keeps its shapes clear of the window (./usePhaseClearOfWindow.ts), while the room is kept.
  *
  * THE ONE DECLARATION STANDS IN EVERY STATE OF THE WINDOW: at its first place it is the window at its tallest;
  * put away or moved it is the same thing with no height (`OFF_ITS_PLACE`), so the fit stays the room's sum, and
@@ -203,5 +205,6 @@ export function BarInRoom({ fitsEachPhase }: { fitsEachPhase: boolean }) {
   const [inRoom, setInRoom] = useState(false)
   const heard = useCallback(() => setInRoom(true), [])
   useFitOfPhase(inRoom && fitsEachPhase)
+  usePhaseClearOfWindow(inRoom && !fitsEachPhase && roomKept)
   return said && <Said bar={said} roomKept={roomKept} heard={heard} />
 }

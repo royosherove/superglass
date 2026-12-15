@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- When you show another phase in the Basic interface, or in Build, Story, Simulate or Observe, the drawing moves
+  just far enough to keep every shape of that phase clear of the window Phases. A view that you placed yourself
+  stays where it is.
+- With a later phase shown, Change shape changes a shape from that phase on: earlier phases keep it as it was.
+  Undo turns it back.
+- When Tidy the connectors is refused because a connector's end stands elsewhere under a later phase, the
+  message names the earliest phase to show.
 - The app can read the agent's answers aloud. Open the list of commands with Ctrl+K (Cmd+K on a Mac) and run
   "Read the agent's answers aloud": each answer is read by a voice of your own computer, and nothing is sent
   anywhere. A long answer is read as its first two sentences and "The rest is in the chat." To silence it,

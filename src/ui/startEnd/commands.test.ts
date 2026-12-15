@@ -261,7 +261,7 @@ describe('the word travels with the shape', () => {
   })
 
   it('“Change shape…”: a shape that becomes another concept keeps them', () => {
-    useDoc.getState().becomeConcept(['agent'], 'database')
+    useDoc.getState().becomeShape(['agent'], { concept: 'database' })
     expect(doc().nodes.agent).toMatchObject({ concept: 'database', startPoint: true, endPoint: false })
   })
 

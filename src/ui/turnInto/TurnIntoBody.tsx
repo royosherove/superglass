@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { shapesDrawn } from '../../commands/changeShape'
 import { isNodeEditable } from '../../model/layers'
 import { shapeThemeOf } from '../../model/themes'
 import { useDoc } from '../../store/docStore'
@@ -50,8 +51,8 @@ export default function TurnIntoBody({ typedAhead }: { typedAhead: TypedAhead })
   const doc = useDoc((s) => s.doc)
   const basic = useUI((s) => s.appMode === 'basic')
   const selection = useUI((s) => s.selection.nodeIds)
-  // The selected shapes that may be changed: the ones choosing a row changes (./change.ts).
-  const nodes = useMemo(() => selection.flatMap((id) => doc.nodes[id] ?? []).filter((node) => isNodeEditable(doc, node)), [doc, selection])
+  // The selected shapes that may be changed, as the stage draws them: the ones choosing a row changes (./change.ts).
+  const nodes = useMemo(() => shapesDrawn(doc, selection.flatMap((id) => doc.nodes[id] ?? []).filter((node) => isNodeEditable(doc, node))), [doc, selection])
   const theme = shapeThemeOf(doc)
   // What the shapes were when the dialog opened: the list does not turn round under the pointer for a live change.
   const [opened] = useState(nodes)

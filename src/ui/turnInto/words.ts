@@ -4,6 +4,8 @@
  * said in the words of "Change shape to …" (commands/defs/style.ts).
  */
 
+import { fromPhaseOnSays, sameAgainSays, shortName, stillFromSays } from '../phases/words'
+
 export const TITLE = 'Change shape…'
 export const HINT = 'Another shape in its place: it keeps its connectors and the name you typed'
 export const KEYWORDS = 'turn into become convert make it a kind concept type swap agent queue library all shapes'
@@ -23,8 +25,49 @@ export function nowLine(kind: string | null): string {
 /** Under the title where the list is the basic shapes alone: one of the selected shapes is a zone, a text, a note or a picture. */
 export const OUTLINES_ONLY = 'A zone, a text, a note and a picture change to a basic shape only.'
 
-/** Said when shapes were changed, by their names; `undo` is the key that turns them back, where there is one. */
-export function changedToast(names: readonly string[], to: string, undo: string | undefined): string {
+/**
+ * How a change of shape counts, as the message says it: for every phase, where a later phase may `still` draw
+ * the one shape as something else; from the phase shown on; or so that the shape is the same in every phase again.
+ */
+export type ChangeCounts = { how: 'everyPhase'; still?: { phase: string; sort: string } } | { how: 'fromPhaseOn'; phase: string } | { how: 'sameAgain' }
+
+const OF_EVERY_PHASE: ChangeCounts = { how: 'everyPhase' }
+/** The most letters of a message that names a phase, with its key written out. */
+const MOST = 120
+
+/** Each name in its share of `room` letters: a short name leaves what it does not need to the longer ones. */
+function inShares(names: readonly string[], room: number): string[] {
+  const rooms: number[] = []
+  let left = room
+  const shortestFirst = names.map((name, at) => ({ at, length: name.length })).sort((a, b) => a.length - b.length)
+  shortestFirst.forEach(({ at, length }, done) => {
+    rooms[at] = Math.max(1, Math.min(length, Math.floor(left / (names.length - done))))
+    left -= rooms[at]
+  })
+  return names.map((name, at) => shortName(name, rooms[at]))
+}
+
+/** A sentence in `MOST` letters at the most: `say` is handed each name in its share of the room that the other words leave. */
+function inRoom(names: readonly string[], say: (...short: string[]) => string): string {
+  for (let room = MOST - say(...names.map(() => '')).length; ; room -= 1) {
+    const said = say(...inShares(names, room))
+    if (said.length <= MOST || room <= names.length) return said
+  }
+}
+
+/**
+ * Said when shapes were changed, by their names; `undo` is the key that turns them back, where there is one.
+ * Where the change counts from the phase shown on, where it was taken away and where a later phase still draws
+ * the one shape as something else, the message says so (the words of phases: ../phases/words.ts) in 120 letters
+ * at the most, whatever the names.
+ */
+export function changedToast(names: readonly string[], to: string, undo: string | undefined, counts: ChangeCounts = OF_EVERY_PHASE): string {
   const one = names.length === 1
-  return `${one ? names[0] : `${names.length} shapes`} changed to ${to}. ${undo ?? 'Undo'} turns ${one ? 'it' : 'them'} back.`
+  const who = (name: string): string => (one ? name : `${names.length} shapes`)
+  const back = `${undo ?? 'Undo'} turns ${one ? 'it' : 'them'} back.`
+  if (counts.how === 'sameAgain') return inRoom([names[0]], (name) => `${who(name)} ${sameAgainSays(one)} ${back}`)
+  if (counts.how === 'fromPhaseOn') return inRoom([names[0], to, counts.phase], (name, sort, phase) => `${who(name)} changed to ${sort} ${fromPhaseOnSays(phase, one)} ${back}`)
+  const { still } = counts
+  if (still === undefined) return `${who(names[0])} changed to ${to}. ${back}`
+  return inRoom([names[0], to, still.phase, still.sort], (name, sort, phase, there) => `${who(name)} changed to ${sort}. ${stillFromSays(phase, there)} ${back}`)
 }

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { editFromPhase } from '../model/phaseEdit'
 import { shapeAsOf, thereIn, withShapesAsOf } from '../model/phases'
 import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixture, phasesFixtureMoved, phasesFixtureTurned } from '../model/phasesFixture'
-import { PHASE_EDITS, phasesFixtureScaleSays, SCALE_SAYS } from '../model/testing/phaseEdits'
+import { becoming, PHASE_EDITS, phasesFixtureScaleSays, SCALE_SAYS } from '../model/testing/phaseEdits'
 import type { ArchDocument, ID } from '../model/types'
 import { serializeDocument } from '../model/validate'
 import { readAgain, READ_AS_WRITTEN } from '../testing/readAgain'
@@ -159,5 +159,80 @@ describe('an edit with the word while a later phase is in hand', () => {
     expect(s().doc.nodes[REVIEW].position).toEqual(before.nodes[REVIEW].position)
     expect(readAgain(s().doc)).toMatchObject(READ_AS_WRITTEN)
     expect(s().past).toHaveLength(1)
+  })
+})
+
+describe('a change of shape by the store’s one action', () => {
+  const later = (): unknown => s().doc.nodes[REVIEW].later
+  /** The drawing in which "Review" is a database from that phase on. */
+  function saying(from: ID): ArchDocument {
+    const doc = phasesFixture()
+    doc.nodes[REVIEW].later = [{ from, concept: 'database' }]
+    return doc
+  }
+
+  it.each([
+    ['a ready-made shape', { concept: 'database' } as const],
+    ['a plain outline', { kind: 'cylinder' } as const],
+  ])('with "Pilot" in hand makes the shape %s from "Pilot" on: the file says so and nothing else of the shape differs', (_name, choice) => {
+    const before = opened(phasesFixture(), PILOT)
+    s().becomeShape([REVIEW], choice)
+    expect(s().doc.nodes[REVIEW]).toEqual({ ...before.nodes[REVIEW], later: [{ from: PILOT, ...choice }] })
+    expect(withShapesAsOf(s().doc, TODAY)).toBe(s().doc)
+    expect(readAgain(s().doc)).toMatchObject(READ_AS_WRITTEN)
+  })
+
+  it('is one step: Undo gives back the drawing of before and Redo lays the same bytes again', () => {
+    const before = opened(saying(SCALE), PILOT)
+    s().becomeShape([REVIEW], { concept: 'queue' })
+    const made = s().doc
+    expect(s().past).toHaveLength(1)
+    s().undo()
+    expect(s().doc).toBe(before)
+    s().redo()
+    expect(serializeDocument(s().doc)).toBe(serializeDocument(made))
+    expect(s().past).toHaveLength(1)
+  })
+
+  it('leaves no entry of "Scale" that says what the shape is already from "Pilot" on, in the same step', () => {
+    opened(saying(SCALE), PILOT)
+    s().becomeShape([REVIEW], { concept: 'database' })
+    expect(later()).toEqual([{ from: PILOT, concept: 'database' }])
+    expect(readAgain(s().doc)).toMatchObject(READ_AS_WRITTEN)
+    expect(s().past).toHaveLength(1)
+  })
+
+  it.each([null, TODAY])('with %s in hand changes the shape of the file, and an entry of "Pilot" that says what the shape now is goes in the same step', (inHand) => {
+    const before = opened(saying(PILOT), inHand)
+    s().becomeShape([REVIEW], { concept: 'database' })
+    expect(s().doc.nodes[REVIEW].concept).toBe('database')
+    expect(later()).toBeUndefined()
+    expect(readAgain(s().doc)).toMatchObject(READ_AS_WRITTEN)
+    expect(s().past).toEqual([before])
+  })
+
+  it('makes no step for a change that changes nothing, and none for a choice that is no shape', () => {
+    const before = opened(saying(PILOT), PILOT)
+    s().becomeShape([REVIEW], { concept: 'database' })
+    s().becomeShape([REVIEW], { concept: 'no such shape' })
+    s().becomeShape(['no such shape'], { concept: 'queue' })
+    expect(s().doc).toBe(before)
+    expect(s().past).toHaveLength(0)
+  })
+
+  it('takes the change away where the shape becomes under "Pilot" what the file has: the file is the text of before', () => {
+    const plain = serializeDocument(opened(phasesFixture(), PILOT))
+    s().becomeShape([REVIEW], { concept: 'database' })
+    s().becomeShape([REVIEW], { concept: 'reviewer' })
+    expect(serializeDocument(s().doc)).toBe(plain)
+    expect(s().past).toHaveLength(2)
+  })
+
+  it('writes a change into a zone into the file, as with no phase in hand', () => {
+    const before = opened(phasesFixture(), PILOT)
+    s().becomeShape([REVIEW], { kind: 'zone' })
+    expect(s().doc).toEqual(produce(before, becoming([REVIEW], { kind: 'zone' })))
+    expect(s().doc.nodes[REVIEW].kind).toBe('zone')
+    expect(later()).toBeUndefined()
   })
 })

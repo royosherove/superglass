@@ -83,6 +83,12 @@ changes a number, or a shape is another shape or stands in another place from a 
   it until one gives it another place, and earlier phases keep it where it was. The status bar says so the first
   time: '"Review" moved from "Pilot" on. Earlier phases keep it where it was.' Undo takes the move back. A move
   that takes a zone along moves the zone and what stands in it in every phase.
+- **Change shape with a later phase shown counts from that phase on.** Choose "Change shape..." or "Change shape
+  to": the shape is the new one in that phase and in every phase after it until one makes it another shape, and
+  earlier phases keep it as it was. A message says so: 'Review changed to Database from "Pilot" on. Earlier
+  phases keep it as it was.' Undo turns it back. Pick the old shape again in that phase and the shape is the
+  same in every phase again. A change to or from a zone, or into a picture, shows in every phase. To resize such
+  a shape with its handles, show an earlier phase.
 - **A shape has one name, size and look.** A change of one shows in every phase. With a later phase in hand the
   status bar says so the first time: '"Review" changed in every phase: a shape has one name, size and look.'
 - **A drawing file can give a shape another place from a later phase on.** In the file, add "position" with an

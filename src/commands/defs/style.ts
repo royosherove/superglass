@@ -1,7 +1,5 @@
-import { become } from '../../model/become'
 import { KINDS, LINE_COLORS, PALETTE } from '../../model/defaults'
 import { backgroundPatch, drawnFill } from '../../model/shapeColours'
-import { shapeThemeOf } from '../../model/themes'
 import type { AutoColor, EdgeItem, ID, NodeItem, ShapeKind } from '../../model/types'
 import { knownEdgeStyle, knownNodeStyle } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
@@ -11,6 +9,7 @@ import { CONNECTOR_DASHES, CONNECTOR_PATH, DASH_STYLES, EDGE_ROUTINGS } from '..
 import type { Choice } from '../../ui/inspector/options'
 import { patchByRule } from '../../ui/shapeColours/write'
 import { applyBurst } from '../burst'
+import { changeShapes, shapesDrawn } from '../changeShape'
 import { currentDoc, editableSelection, keyHint, selectedEdges, selectedNodes, toast } from '../context'
 import type { CommandDef } from '../meta'
 import { connectorsToTurn, REVERSE_TITLE, reverseConnectors } from '../reverseConnectors'
@@ -158,16 +157,7 @@ function whyNotBecome(kind: ShapeKind): string | undefined {
 
 function changeShape(kind: ShapeKind): void {
   // A ready-made shape that is drawn as this outline (a Queue as a pipe, in the classic shape theme) changes too: it becomes the plain outline.
-  const changing = ids(editableSelection().filter((node) => node.kind !== kind || node.concept !== undefined))
-  if (changing.length === 0) return
-  // The rule every door has (model/become.ts): what was still as the old kind made it becomes as the new kind
-  // makes it, what a person changed is kept, and the shape is no ready-made one and has no picture any more.
-  useDoc.getState().apply((draft) => {
-    for (const id of changing) {
-      const node = draft.nodes[id]
-      if (node) become(shapeThemeOf(draft), node, { kind })
-    }
-  })
+  changeShapes({ kind }, KINDS[kind].name, 'command')
 }
 
 /**
@@ -186,7 +176,7 @@ function shapeCommand(kind: ShapeKind): CommandDef {
     run: () => changeShape(kind),
     enabled: () => canBecome(kind),
     checked: () => {
-      const nodes = selectedNodes()
+      const nodes = shapesDrawn(currentDoc(), selectedNodes())
       return nodes.length > 0 && nodes.every((node) => node.kind === kind)
     },
     meta: { unavailable: () => whyNotBecome(kind) },

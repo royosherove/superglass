@@ -2311,8 +2311,8 @@ of its tool line shows the same families (4.28), and "Advanced bars here" brings
   stands behind every door to it: the bar over a selected shape, the shape's right click, the Edit menu and the list
   of commands. **The rule a maintainer keeps: how a shape becomes another sort of shape is written once,
   `src/model/become.ts`** (pure): `become` lays a ready-made shape (`becomeConcept`) or a basic outline
-  (`becomeOutline`): the store's action `becomeConcept` and "Change shape to …" (`src/commands/defs/style.ts`) both
-  call it, and the operation `updateShape` of `src/api/ops.ts` calls `becomeConcept` itself. Whatever of the shape is still as its old sort made it
+  (`becomeOutline`): the store's action `becomeShape` calls it for "Change shape…" and for "Change shape to …"
+  (through `shapesBecome`, `src/model/shapesBecome.ts`), and the operation `updateShape` of `src/api/ops.ts` calls `becomeConcept` itself. Whatever of the shape is still as its old sort made it
   (a dimension, a style value, the label) becomes as the new sort makes it, and what a person changed since is kept.
   `secondPress.ts` keeps the second press of a hand that double-clicks by habit from reaching the row, the backdrop
   or the stage that came under it. Tests: `src/model/become.test.ts`, beside the code in `src/ui/turnInto`, and
@@ -3938,6 +3938,13 @@ src/commands/defs/edit.ts, through `applyBurst`). Such a move takes its starts f
 draws it (`moveStartsIn`) and tells the router those drawings, and at its end each moved shape is held to what
 a file is held to (`movedSettled`), so the file reads back with no repair. The status line says once which
 shapes moved from the phase on (`movedFromPhaseOn`, src/ui/phases/statusVoice.ts).
+A change of shape made by hand says the word too: "Change shape…" and "Change shape to" ask one place
+(`changeShapes`, src/commands/changeShape.ts) and the store's one action `becomeShape`, whose recipe
+(`shapesBecome`, src/model/shapesBecome.ts) lays the new shape on what the phase before draws where the phase in
+hand itself made the shape another. They read the selected shapes as the stage draws them (`shapesDrawn`), so
+the list opens on the shape that is seen and a pick of the old shape takes the change away. The act ends as a
+move does (`shapesSettled`, src/model/shapesSettled.ts, in the same undo step), and the message says how the
+change counts (`changeCounts`).
 
 `newsOf(doc, phaseId)` is what a phase brings: what comes (there as of this phase and not as of the one before),
 what leaves (the other way round; the first phase takes nothing away) and the phase's own changes, each by the
@@ -3987,8 +3994,8 @@ stand, `commands.ts` the sixteen commands `phase.*` (the window has four: `phase
 `phase.windowHide` to hide it, each of which can run where the other cannot, `phase.windowMove` and
 `phase.windowHome`), `words.ts` every sentence, and `barParts.ts` the slot other parts mount through
 (`registerBarPart`, `registerPhaseFact`, `registerClosingSlide`). `there.ts` counts what is there, `arrive.ts`
-brings what came into the drawing clear of the window, and `statusVoice.ts` is what the status line says of
-phases.
+brings what came into the drawing clear of the window (the window's seat asks the same for another phase that is
+shown outside the view "Phases"), and `statusVoice.ts` is what the status line says of phases.
 
 **The view's files**, `src/ui/factory/phases` (`index.ts` registers the view with no `needsRun`, no side tab
 and no maker of slides; `Card.tsx` is the card on a drawing with no phases, the chip (`Chip.tsx`) while the

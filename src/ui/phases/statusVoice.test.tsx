@@ -11,7 +11,7 @@ import { useRun } from '../../factory/runStore'
 import type { RunState } from '../../factory/runStore'
 import type { Block } from '../../model/block'
 import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
-import type { ArchDocument } from '../../model/types'
+import type { ArchDocument, KindChoice } from '../../model/types'
 import { blockDocument } from '../../patterns/block'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -21,7 +21,7 @@ import type { HintContext } from '../chrome/hints'
 import { keyNames } from '../chrome/keyNames'
 import { LIVE_NOTICE_MS } from '../chrome/liveNotice'
 import { PhaseRows } from './marks'
-import { cameFromTheFirst, changedInEveryPhase, movedFromPhaseOn, movedInEveryPhase, useFromTheFirstNotice, useMovedInEveryPhaseNotice, useRunOfAllVoice } from './statusVoice'
+import { cameFromTheFirst, changedInEveryPhase, movedFromPhaseOn, movedInEveryPhase, tookOwnColours, useFromTheFirstNotice, useMovedInEveryPhaseNotice, useRunOfAllVoice } from './statusVoice'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -242,6 +242,34 @@ describe('a move made with a later phase in hand, and how the app says it', () =
     const was = doc()
     act(() => void move())
     expect(movedInEveryPhase(was, doc(), PILOT)).not.toEqual([])
+  })
+})
+
+describe('a change of shape made with a later phase in hand, and what the status line says of it', () => {
+  const become = (choice: KindChoice) => act(() => useDoc.getState().becomeShape(['n_review'], choice))
+
+  it('says nothing where the shape is another from that phase on, also as a plain outline: the file has the name, the size and the look that it had', () => {
+    takeInHand(PILOT)
+    become({ concept: 'database' })
+    become({ concept: 'reviewer' })
+    become({ kind: 'cylinder' })
+    expect(doc().nodes.n_review.later).toEqual([{ from: PILOT, kind: 'cylinder' }])
+    expect(said.moved).toBeNull()
+  })
+
+  it('says once in a visit that an outline given where the phase in hand made the shape a ready-made one keeps the colours of the shape itself', () => {
+    vi.useFakeTimers()
+    takeInHand(PILOT)
+    become({ concept: 'database' })
+    const was = doc()
+    become({ kind: 'cylinder' })
+    expect(tookOwnColours(was, doc(), PILOT)).toEqual(['n_review'])
+    for (const inHand of [TODAY, undefined]) expect(tookOwnColours(was, doc(), inHand)).toEqual([])
+    expect(said.moved).toBe('“Review” keeps its own colours: a shape has one look in every phase.')
+    act(() => void vi.advanceTimersByTime(LIVE_NOTICE_MS))
+    become({ concept: 'database' })
+    become({ kind: 'box' })
+    expect(said.moved).toBeNull()
   })
 })
 

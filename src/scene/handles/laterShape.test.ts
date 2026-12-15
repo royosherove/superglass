@@ -266,6 +266,17 @@ describe('the one question for several connectors, and the sentence of a tidy th
     }
   })
 
+  it('answers the earliest of their phases, whichever connector comes first: the phase before it tidies', () => {
+    const drawing = bentFixture()
+    const ticket = drawing.nodes.n_ticket
+    ticket.later = [{ from: FIXTURE_PHASES.scale, position: { x: ticket.position.x, z: ticket.position.z - 300 } }]
+    useDoc.getState().setDocument(drawing)
+    showPhase(FIXTURE_PHASES.scale)
+    expect(bendsAsideOf('e_ticket_build')?.name).toBe('Scale')
+    expect(bendsAsideAmong(['e_ticket_build', BENT])?.name).toBe('Pilot')
+    expect(bendsAsideAmong([BENT, 'e_ticket_build'])?.name).toBe('Pilot')
+  })
+
   it('names the phase from which on the end stands there, and sends a person to an earlier phase', () => {
     expect(tidyRefusedSays({ name: 'Pilot' })).toBe('From “Pilot” on an end of a connector stands elsewhere. Show an earlier phase to tidy them.')
   })

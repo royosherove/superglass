@@ -3,7 +3,7 @@ import { newsOf, noSuchPhase, planRemovePhase } from '../../model/phases'
 import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixture, phasesFixtureTurned } from '../../model/phasesFixture'
 import type { PhaseNewsList } from '../../model/phases'
 import { expectNameSaidSafely, UNSEEN_NAME, UNSEEN_NAME_SAID } from '../../testing/namesSaid'
-import { allOfPhaseShows, atTheEnd, changedInEveryPhaseSays, comesInWith, everythingOf, firstCard, firstCardFromTheFirst, fromTheFirstSays, goneFrom, nameOfPhase, showingWhereComes, showingWhereStill, leftAsItWas, mergeInto, movedFromPhaseOnSays, movedInEveryPhaseSays, placesGo, NAME_ROOM_ALONE, newsLine, nextName, nowAlways, nowComeInWith, nowGoneFrom, placeLine, plannedOffer, refusalSays, removalSays, removeTitle, shapeChangesGo, removedSays, shortName, staysBeforeSays, storyDoesNotFit, TITLES, undoBringsBack, undoPutsBack, willBeDeleted, WINDOW } from './words'
+import { allOfPhaseShows, atTheEnd, changedInEveryPhaseSays, comesInWith, everythingOf, firstCard, firstCardFromTheFirst, fromPhaseOnSays, fromTheFirstSays, goneFrom, nameOfPhase, showingWhereComes, showingWhereStill, leftAsItWas, mergeInto, movedFromPhaseOnSays, ownColoursSays, sameAgainSays, stillFromSays, movedInEveryPhaseSays, placesGo, NAME_ROOM_ALONE, newsLine, nextName, nowAlways, nowComeInWith, nowGoneFrom, placeLine, plannedOffer, refusalSays, removalSays, removeTitle, shapeChangesGo, removedSays, shortName, staysBeforeSays, storyDoesNotFit, TITLES, undoBringsBack, undoPutsBack, willBeDeleted, WINDOW } from './words'
 
 const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
 const NO_NEWS = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [] }
@@ -316,6 +316,24 @@ describe('what the status line says of a new shape and of a move', () => {
     expect(movedInEveryPhaseSays('Review', 1)).toBe('“Review” moved in every phase.')
     expect(movedInEveryPhaseSays('', 1)).toBe('1 shape moved in every phase.')
     expect(movedInEveryPhaseSays('Review', 3)).toBe('3 shapes moved in every phase.')
+  })
+
+  it('says the halves of a message about a change that counts from a phase on, was taken away, or is still another thing from a later phase on', () => {
+    expect(fromPhaseOnSays('Pilot', true)).toBe('from “Pilot” on. Earlier phases keep it as it was.')
+    expect(fromPhaseOnSays('Pilot', false)).toBe('from “Pilot” on. Earlier phases keep them as they were.')
+    expect([sameAgainSays(true), sameAgainSays(false)]).toEqual(['is the same in every phase again.', 'are the same in every phase again.'])
+    expect(stillFromSays('Pilot', 'Database')).toBe('From “Pilot” on it is still Database.')
+    const marks = String.fromCodePoint(0x201d).repeat(40)
+    expect(fromPhaseOnSays(marks, true)).not.toContain(String.fromCodePoint(0x201d).repeat(2))
+    expect(stillFromSays('A very long name of a phase '.repeat(20), 'Database').length).toBeLessThanOrEqual(70)
+  })
+
+  it('says that an outline keeps the colours of the shape itself: the one shape by its name, a shape with no name and several by their count, in 120 letters at the most', () => {
+    expect(ownColoursSays('Review', 1)).toBe('“Review” keeps its own colours: a shape has one look in every phase.')
+    expect(ownColoursSays('', 1)).toBe('1 shape keeps its own colours: a shape has one look in every phase.')
+    expect(ownColoursSays('Review', 3)).toBe('3 shapes keep their own colours: a shape has one look in every phase.')
+    expect(ownColoursSays('A very long name of a shape '.repeat(20), 1).length).toBeLessThanOrEqual(120)
+    expect(ownColoursSays(String.fromCodePoint(0x201d).repeat(40), 1).length).toBeLessThanOrEqual(120)
   })
 
   it('says that a move counts from the phase in hand on and what earlier phases keep: the one shape by its name, a shape with no name and several by their count', () => {

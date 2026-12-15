@@ -39,7 +39,7 @@ describe.each([
 
   it('is as of that phase the shape that "Change shape…" makes of it', () => {
     resetApp(drawing())
-    useDoc.getState().becomeConcept([REVIEW], 'database')
+    useDoc.getState().becomeShape([REVIEW], { concept: 'database' })
     expect(node(REVIEW).concept).toBe('database')
     expect(asOfPilot(drawing(), { from: FIXTURE_PHASES.pilot, concept: 'database' })).toEqual(node(REVIEW))
   })

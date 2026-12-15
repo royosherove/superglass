@@ -8,7 +8,7 @@ import { useUI } from '../../store/uiStore'
 import type { PhaseHolds, UIState } from '../../store/uiStore'
 import { LIVE_NOTICE_MS } from '../chrome/liveNotice'
 import { arrived, inViewOfPhases } from './hold'
-import { changedInEveryPhaseSays, fromTheFirstSays, movedFromPhaseOnSays, movedInEveryPhaseSays, RUN_OF_ALL } from './words'
+import { changedInEveryPhaseSays, fromTheFirstSays, movedFromPhaseOnSays, movedInEveryPhaseSays, ownColoursSays, RUN_OF_ALL } from './words'
 
 /**
  * WHAT THE STATUS LINE SAYS OF PHASES. Where no phase holds the stage nothing of phases stands over the drawing,
@@ -113,6 +113,24 @@ export function movedFromPhaseOn(was: ArchDocument, now: ArchDocument, inHand: I
   return Object.keys(now.nodes).filter((id) => was.nodes[id] !== undefined && was.nodes[id] !== now.nodes[id] && elsewhere(id, inHand) && !earlier.some((phase) => elsewhere(id, phase)))
 }
 
+const sameColours = (was: NodeItem['style'], now: NodeItem['style']): boolean => was.fill === now.fill && was.stroke === now.stroke && was.textColor === now.textColor
+
+/**
+ * The shapes of the open diagram that the phase in hand drew as a ready-made shape and now draws as a plain
+ * outline in other colours, while the file has the look that it had: the outline took the colours of the shape
+ * itself, because what a shape says of a later phase holds no colour. None with no later phase in hand and for
+ * another drawing or diagram.
+ */
+export function tookOwnColours(was: ArchDocument, now: ArchDocument, inHand: ID | undefined): ID[] {
+  if (!mayBeOfEveryPhase(was, now, inHand) || now.nodes === was.nodes) return []
+  return Object.keys(now.nodes).filter((id) => {
+    const [from, to] = [was.nodes[id], now.nodes[id]]
+    if (from === undefined || from === to || !sameStyle(from.style, to.style)) return false
+    const [drew, draws] = [shapeAsOf(was, from, inHand), shapeAsOf(now, to, inHand)]
+    return drew.concept !== undefined && draws.concept === undefined && !sameColours(drew.style, draws.style)
+  })
+}
+
 /** The shapes and the connectors that a step changed. */
 interface Changed {
   shapes: ID[]
@@ -203,6 +221,15 @@ const CHANGED_IN_EVERY_PHASE: SaidOnce = {
   },
 }
 
+const OWN_COLOURS: SaidOnce = {
+  told: false,
+  says: (now, before) => {
+    const was = beforeTheStep(now, before)
+    const took = was ? tookOwnColours(was, now.doc, phaseForNew()) : []
+    return took.length === 0 ? null : ownColoursSays(now.doc.nodes[took[0]].label, took.length)
+  },
+}
+
 /**
  * A notice of the status line that is said once in a visit of the page, for as long as its notices stand. Its
  * time counts from the end of the typing of a shape's name: while that is typed the line says the keys of typing.
@@ -236,13 +263,15 @@ export function useFromTheFirstNotice(): string | null {
 /**
  * Said after a step, made with a later phase in hand, on things that were there in a phase before it: that their
  * move counts from that phase on (`movedFromPhaseOn`) or is of every phase (`movedInEveryPhase`), and that their
- * other name, size, look or pair of ends is of every phase (`changedInEveryPhase`). Three sentences, each said
- * once in a visit, on one road to the status line: the hook keeps the name it had when a move of every phase
- * was all it said.
+ * other name, size, look or pair of ends is of every phase (`changedInEveryPhase`); and that a plain outline
+ * given where that phase made the shape a ready-made one keeps the shape's own colours (`tookOwnColours`). Four
+ * sentences, each said once in a visit, on one road to the status line: the hook keeps the name it had when a
+ * move of every phase was all it said.
  */
 export function useMovedInEveryPhaseNotice(): string | null {
   const moved = useSaidOnce(MOVED_IN_EVERY_PHASE)
   const fromPhaseOn = useSaidOnce(MOVED_FROM_PHASE_ON)
   const changed = useSaidOnce(CHANGED_IN_EVERY_PHASE)
-  return moved ?? fromPhaseOn ?? changed
+  const ownColours = useSaidOnce(OWN_COLOURS)
+  return moved ?? fromPhaseOn ?? changed ?? ownColours
 }

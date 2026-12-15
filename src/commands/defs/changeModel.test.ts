@@ -40,7 +40,7 @@ describe('a 3D model that becomes another sort of shape', () => {
 
   it('is the ready-made shape with no file, and the model again after one Undo', () => {
     resetApp(drawing())
-    useDoc.getState().becomeConcept(['tower'], 'queue')
+    useDoc.getState().becomeShape(['tower'], { concept: 'queue' })
     expect({ concept: node('tower').concept, file: node('tower').file }).toEqual({ concept: 'queue', file: undefined })
     expect(bodyModel(node('tower'), doc().files)).toBeNull()
     useDoc.getState().undo()

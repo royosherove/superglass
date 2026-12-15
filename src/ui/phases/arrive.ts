@@ -8,7 +8,8 @@ import { AT_FIRST_PLACE } from './windowFrame'
 const UNDER_BAR = 12
 
 /**
- * Brings shapes that came into the drawing into view WHERE THE BAR DOES NOT COVER THEM: by the least move (the
+ * Brings shapes into view WHERE THE BAR DOES NOT COVER THEM, for shapes that came into the drawing and for the
+ * shapes of another phase that is shown outside the view "Phases": by the least move (the
  * camera's `fit` with `least`: nothing moves where they are in view already), into the part of the stage that
  * the interface leaves free, less the strip the phases' bar takes at its top. The bar is NOT one of the stage's
  * bars for the automatic framing (`data-stage-bar`): its height changes from phase to phase (the story's line,

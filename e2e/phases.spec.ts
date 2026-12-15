@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { drag, edgeCount, lastNodeIds, nodeCount, nodePosition, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { pressChord } from './keys.ts'
 
 /**
  * The phases' bar on the stage (a factory as it is and as it is to be, in phases: a slider of the phases
@@ -638,6 +639,135 @@ for (const [where, simple] of [['the classic UI', false], ['the simple UI', true
     expect(await at(REVIEW)).toMatchObject({ x: inToday.x, z: inToday.z })
     await show('Pilot')
     expect(await at(REVIEW)).toMatchObject({ x: nudged.x, z: nudged.z })
+  })
+}
+
+/** The scene that the stage draws, as far as the body of a shape is read from it. */
+type DrawnScene = {
+  getObjectByName(name: string):
+    | {
+        children: Array<{ isMesh?: boolean; visible: boolean; scale: Record<'x' | 'y' | 'z', number>; geometry: { boundingBox: { min: Record<'x' | 'y' | 'z', number>; max: Record<'x' | 'y' | 'z', number> } | null; computeBoundingBox(): void } }>
+        traverse(visit: (child: { text?: unknown }) => void): void
+      }
+    | undefined
+}
+
+/**
+ * The body of a shape as the stage draws it, in the diagram's units: the solid that the pointer meets, which is
+ * made from the outline and the size of the shape that is drawn. With the name that is drawn on it.
+ */
+const bodyOf = (page: Page, id: string) =>
+  page.evaluate((nodeId) => {
+    const group = (window.__app.bridge.root!.scene as unknown as DrawnScene).getObjectByName(`node:${nodeId}`)
+    const solid = group?.children.find((child) => child.isMesh && !child.visible)
+    if (!group || !solid) return null
+    solid.geometry.computeBoundingBox()
+    const { min, max } = solid.geometry.boundingBox!
+    const names: string[] = []
+    group.traverse((child) => {
+      if (typeof child.text === 'string' && child.text !== '') names.push(child.text)
+    })
+    return { width: Math.round((max.x - min.x) * solid.scale.x), depth: Math.round((max.z - min.z) * solid.scale.z), height: Math.round((max.y - min.y) * solid.scale.y), name: names[0] ?? null }
+  }, id)
+
+/** What the file says a shape is: its sort and its size, without what it says of later phases. */
+const sortInFile = (page: Page, id: string) =>
+  page.evaluate((nodeId) => {
+    const { kind, concept, size } = window.__app.useDoc.getState().doc.nodes[nodeId] as { kind: string; concept?: string; size: unknown }
+    return JSON.stringify({ kind, concept, size })
+  }, id)
+
+for (const [where, query, simple] of [
+  ['the classic UI', EXAMPLE, false],
+  ['the simple UI', EXAMPLE, true],
+  ['Basic', 'app=basic&sample=ticket-in-three-phases&mode=2d', false],
+] as const) {
+  test(`in ${where} Change shape while Pilot is shown changes a shape of Today from Pilot on: the message says so, whole; Today keeps the shape as it was; one Undo turns it back; the old shape picked again takes the change away; a shape that came in with Pilot changes as before`, async ({ page }) => {
+    await openApp(page, query)
+    if (simple) await toSimpleUI(page)
+    const REVIEW = 'n_review'
+    const AGENT = 'n_reviewer_agent'
+    const show = async (name: string) => {
+      await phase(page, name).click()
+      await expect(phase(page, name)).toBeChecked()
+      await viewAtRest(page)
+    }
+    const body = async (id: string) => {
+      await viewAtRest(page)
+      return bodyOf(page, id)
+    }
+    const steps = () => page.evaluate(() => (window.__app.useDoc.getState() as unknown as { past: unknown[] }).past.length)
+    const lastSaid = async () => (await toasts(page)).at(-1)
+    const now = page.locator('[data-turn-into-now]')
+    const lit = page.locator('[data-turn-into] [role="option"][aria-selected="true"] .pick__name')
+    /** Selects a shape by a click on its body and opens the list of "Change shape…" by its key. */
+    const openListOn = async (id: string) => {
+      await viewAtRest(page)
+      const { onPage } = await drawnAt(page, id)
+      await page.mouse.click(onPage.x, onPage.y)
+      await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)).toEqual([id])
+      await pressChord(page, 'Alt+T', 'windows')
+      await expect(now).toBeVisible()
+    }
+    /** Types into the list's search and takes the row it then stands on. */
+    const pick = async (name: string) => {
+      await page.keyboard.type(name)
+      await expect(lit).toHaveText(name)
+      await page.keyboard.press('Enter')
+      await expect(now).toHaveCount(0)
+    }
+
+    await show('Today')
+    const inToday = await body(REVIEW)
+    await show('Pilot')
+    const start = await drawing(page)
+    const inFile = await sortInFile(page, REVIEW)
+    const before = await steps()
+
+    // The list opens on what is drawn; Database is picked: the message says, whole, from which phase on.
+    await openListOn(REVIEW)
+    const old = ((await now.textContent()) ?? '').replace('Now: ', '')
+    await pick('Database')
+    await expect.poll(lastSaid).toBe('Review changed to Database from “Pilot” on. Earlier phases keep it as it was. Ctrl+Z turns it back.')
+    expect(await steps()).toBe(before + 1)
+    expect(await sortInFile(page, REVIEW)).toBe(inFile)
+    const inPilot = await body(REVIEW)
+    expect(inPilot).not.toEqual(inToday)
+    expect(inPilot!.name).toBe(inToday!.name)
+
+    // Today keeps the body it had, to the unit; Pilot and Scale draw the new shape.
+    await show('Today')
+    expect(await body(REVIEW)).toEqual(inToday)
+    await show('Scale')
+    expect(await body(REVIEW)).toEqual(inPilot)
+    await show('Pilot')
+    expect(await body(REVIEW)).toEqual(inPilot)
+
+    // One Undo turns it back: the drawing is the text it was.
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => drawing(page)).toBe(start)
+    expect(await steps()).toBe(before)
+
+    // The change again: the list then opens on the new shape, and the old shape picked there takes the change away.
+    await openListOn(REVIEW)
+    await pick('Database')
+    await expect.poll(async () => (await body(REVIEW))?.width).toBe(inPilot!.width)
+    await openListOn(REVIEW)
+    await expect(now).toHaveText('Now: Database')
+    await expect(lit).toHaveText('Database')
+    await pick(old)
+    await expect.poll(lastSaid).toBe('Review is the same in every phase again. Ctrl+Z turns it back.')
+    expect(await drawing(page)).toBe(start)
+
+    // A shape that came in with Pilot changes in the file, and no message names a phase.
+    await viewAtRest(page)
+    const agent = await drawnAt(page, AGENT)
+    await page.mouse.click(agent.onPage.x, agent.onPage.y)
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)).toEqual([AGENT])
+    await typed(page, 'Change shape to cylinder')
+    await expect.poll(() => sortInFile(page, AGENT)).toContain('"kind":"cylinder"')
+    expect((await toasts(page)).join(' ')).not.toContain('from “Pilot” on')
+    expect(await page.evaluate(() => (window.__app.useUI.getState() as unknown as { appMode: string }).appMode)).toBe(where === 'Basic' ? 'basic' : 'factory')
   })
 }
 

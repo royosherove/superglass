@@ -42,7 +42,8 @@ function hint(): string | null {
 registerBarPart({ id: 'phases.present', order: 30, render: () => createElement(Present) })
 
 // Where a phase holds the stage in another view the window has the same seat: its word to the stage's room, with
-// no fit of each phase (a press on a phase there moves no camera), and the chip while a person has put it away.
+// no fit of each phase (another phase there moves the drawing only as far as keeps its shapes clear of the window),
+// and the chip while a person has put it away.
 registerWindowSeat({ room: () => createElement(BarInRoom, { fitsEachPhase: false }), away: (phases) => createElement(Chip, { phases }) })
 
 registerFactoryView('phases', {

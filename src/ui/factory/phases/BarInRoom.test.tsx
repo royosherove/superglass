@@ -3,17 +3,22 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { thereIn } from '../../../model/phases'
+import { FIXTURE_PHASES, phasesFixture } from '../../../model/phasesFixture'
 import { bridge } from '../../../scene/bridge'
 import { freeOf } from '../../../scene/stage/freeNow'
 import { fitPercentOfDrawing } from '../../../scene/stage/Rig'
 import { room } from '../../../scene/stageRoom/room'
 import { roomFit, TOOLS_BAND } from '../../../stageRoom/fit'
 import type { Declared } from '../../../stageRoom'
+import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { placeWindow, putWindowAway, showWindow } from '../../phases/windowKept'
 import { BarInRoom } from './BarInRoom'
 
-vi.mock('../../../scene/stage/Rig', () => ({ fitPercentOfDrawing: vi.fn(() => null), framingIsAutomatic: () => true }))
+/** Whether nobody has placed the camera since everything was last framed, as the rig answers it. */
+const rig = vi.hoisted(() => ({ automatic: true }))
+vi.mock('../../../scene/stage/Rig', () => ({ fitPercentOfDrawing: vi.fn(() => null), framingIsAutomatic: () => rig.automatic }))
 vi.mock('../../../scene/stage/freeNow', () => ({ freeNow: () => null, freeOf: vi.fn(() => null) }))
 
 /* The phases' bar as the view says it to the stage's room. */
@@ -183,7 +188,7 @@ describe('the phases’ bar, said to the stage’s room', () => {
     }
   })
 
-  it('asks no fit where another view holds the window: the room has the same word, and another phase on the stage moves no camera', async () => {
+  it('asks no fit where another view holds the window: the room has the same word, and another phase on the stage is asked the least move, never a fit', async () => {
     const fit = vi.fn()
     const camera = bridge.camera
     bridge.camera = { fit } as unknown as typeof bridge.camera
@@ -192,11 +197,11 @@ describe('the phases’ bar, said to the stage’s room', () => {
       await act(async () => root.render(<BarInRoom fitsEachPhase={false} />))
       await act(async () => roomTells(null, { x: 0, y: 0 }))
       expect(host.querySelector('[data-testid="phases-bar-said"]')).not.toBeNull()
-      act(() => useUI.setState({ phaseHolds: { phase: 'p_pilot', shapes: [], gone: [] } }))
-      expect(fit).not.toHaveBeenCalled()
+      act(() => useUI.setState({ phaseAt: 'p_pilot', phaseHolds: { phase: 'p_pilot', shapes: [], gone: [] } }))
+      expect(fit.mock.calls.filter(([, how]) => how?.least !== true)).toEqual([])
     } finally {
       bridge.camera = camera
-      act(() => useUI.setState({ phaseHolds: null }))
+      act(() => useUI.setState({ phaseAt: null, phaseHolds: null }))
     }
   })
 
@@ -211,6 +216,104 @@ describe('the phases’ bar, said to the stage’s room', () => {
     await act(async () => root.render(<BarInRoom fitsEachPhase />))
     await act(async () => root.render(null))
     expect(takenBack).toBe(1)
+  })
+})
+
+describe('another phase on the stage where the window stands outside the view “Phases”, on a stage of 932 x 414 at 52,80 with the window’s foot at 184', () => {
+  const { today, pilot, scale } = FIXTURE_PHASES
+  const fit = vi.fn()
+  const camera = bridge.camera
+  /** The part of the stage under the window: 12 px under its foot, down to the stage’s foot. */
+  const UNDER_WINDOW = { least: true, into: { x: 0, y: 116, width: 932, height: 298 } }
+  const shapesOf = (phase: string) => thereIn(useDoc.getState().doc, phase, null).shapes
+
+  /** The phase in hand moves as the store’s listener leaves it (src/ui/phases/hold.ts): the phase holds the stage with its shapes, or none does. */
+  const show = (phase: string | null, presenting = false) =>
+    act(async () => {
+      const shapes = phase === null || presenting ? null : shapesOf(phase)
+      useUI.setState({ phaseAt: phase, presenting, phaseHolds: shapes && { phase: phase!, shapes, gone: [] }, shownNodeIds: shapes, shownBy: shapes && 'phase' })
+    })
+
+  /** The seat as another view mounts it, on a stage that is drawn; `heard`: the room has the window’s word in its sum. */
+  async function seat({ fitsEachPhase = false, heard = true } = {}): Promise<void> {
+    drawBar(92)
+    vi.spyOn(bridge, 'root', 'get').mockReturnValue({ gl: { domElement: host.querySelector('.app__stage') } } as unknown as typeof bridge.root)
+    await act(async () => root.render(<BarInRoom fitsEachPhase={fitsEachPhase} />))
+    if (heard) await act(async () => roomTells(null, { x: 0, y: 0 }))
+    fit.mockClear()
+  }
+
+  beforeEach(async () => {
+    rig.automatic = true
+    bridge.camera = { fit } as unknown as typeof bridge.camera
+    useDoc.setState({ doc: phasesFixture() })
+    useUI.setState({ appMode: 'basic' })
+    await show(today)
+  })
+
+  afterEach(async () => {
+    await show(null)
+    bridge.camera = camera
+    vi.mocked(fitPercentOfDrawing).mockReturnValue(null)
+  })
+
+  it('asks the least move once, into the part under the window, for the shapes that the phase holds; a press that changes nothing asks nothing', async () => {
+    await seat()
+    await show(pilot)
+    await show(pilot)
+    expect(fit.mock.calls).toEqual([[shapesOf(pilot), UNDER_WINDOW]])
+    await show(scale)
+    expect(fit.mock.calls).toEqual([[shapesOf(pilot), UNDER_WINDOW], [shapesOf(scale), UNDER_WINDOW]])
+    expect(shapesOf(scale)).not.toEqual(shapesOf(pilot))
+  })
+
+  it('all phases at once asks it for every shape that the stage then shows', async () => {
+    await seat()
+    await show(null)
+    expect(fit.mock.calls).toEqual([[Object.keys(useDoc.getState().doc.nodes), UNDER_WINDOW]])
+  })
+
+  it('asks nothing of a view that a person placed, and follows again once the drawing is framed anew', async () => {
+    await seat()
+    rig.automatic = false
+    await show(pilot)
+    await show(scale)
+    expect(fit).not.toHaveBeenCalled()
+    rig.automatic = true
+    await show(today)
+    expect(fit.mock.calls).toEqual([[shapesOf(today), UNDER_WINDOW]])
+  })
+
+  it('asks nothing where the window has given its room up', async () => {
+    vi.mocked(fitPercentOfDrawing).mockReturnValue(12)
+    await seat()
+    expect(host.querySelector('[data-testid="phases-bar-said"]')!.getAttribute('data-view-room')).toBe('none')
+    await show(scale)
+    expect(fit).not.toHaveBeenCalled()
+  })
+
+  it('asks nothing before the room has the window’s word, nor as it gets the word with a phase already in hand; then at the next phase', async () => {
+    await seat({ heard: false })
+    await show(pilot)
+    expect(fit).not.toHaveBeenCalled()
+    await act(async () => roomTells(null, { x: 0, y: 0 }))
+    expect(fit).not.toHaveBeenCalled()
+    await show(scale)
+    expect(fit.mock.calls).toEqual([[shapesOf(scale), UNDER_WINDOW]])
+  })
+
+  it('asks nothing as presenting takes the phase off the stage and gives it back', async () => {
+    await show(scale)
+    await seat()
+    await show(scale, true)
+    await show(scale)
+    expect(fit).not.toHaveBeenCalled()
+  })
+
+  it('in the view “Phases” each phase is asked its own fit and no least move', async () => {
+    await seat({ fitsEachPhase: true })
+    await show(pilot)
+    expect(fit.mock.calls).toEqual([['all']])
   })
 })
 

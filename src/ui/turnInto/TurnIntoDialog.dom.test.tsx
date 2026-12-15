@@ -496,7 +496,7 @@ describe('the dialog of "Change shape…": a hand that double-clicks the door', 
 describe('the dialog of "Change shape…": the shapes the bar\'s old list of outlines stood for', () => {
 
   it('opens on a service of AWS as the one row of its own section at the head of the list, lit and marked', async () => {
-    act(() => useDoc.getState().becomeConcept(['cc'], 'aws-lambda'))
+    act(() => useDoc.getState().becomeShape(['cc'], { concept: 'aws-lambda' }))
     await open(['cc'])
     expect(now()).toBe('Now: AWS Lambda')
     expect(sections()[0]).toBe('AWS')

@@ -1,6 +1,6 @@
 import type { ThreeEvent } from '@react-three/fiber'
-import { drawnBefore, phasesOf, ranksOf, settleShape } from '../../model/phases'
-import { shapeThemeOf } from '../../model/themes'
+import { drawnBefore, phasesOf, ranksOf } from '../../model/phases'
+import { shapesSettled } from '../../model/shapesSettled'
 import type { ArchDocument, ID, Phase } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { anotherShapeFrom, bendsAsideFrom, otherPlaceFrom, withShapesOnStage } from '../../store/shapeOnStage'
@@ -83,15 +83,10 @@ export function moveStartsIn(fromPhaseOn: boolean): ArchDocument {
 
 /**
  * The recipe that ends a move which counted from the phase in hand on: each moved shape is held to what a file
- * is held to (the model's `settleShape`), so an entry of a later phase that says the place where the shape now
+ * is held to (the model's `shapesSettled`), so an entry of a later phase that says the place where the shape now
  * stands already goes, as it would when the file is read. A shape that says nothing of later phases is left.
  */
-export function movedSettled(nodeIds: readonly ID[]): (draft: ArchDocument) => void {
-  return (draft) => {
-    const [theme, ranks] = [shapeThemeOf(draft), ranksOf(phasesOf(draft))]
-    for (const id of nodeIds) if (draft.nodes[id]) settleShape(theme, draft.nodes[id], ranks)
-  }
-}
+export const movedSettled = shapesSettled
 
 /** `movedSettled` at the end of a drag of the shapes of `starts`, inside its step of Undo. Nothing for a move of every phase. */
 export function settleDragged(fromPhaseOn: boolean, starts: ReadonlyMap<ID, unknown>): void {
@@ -119,13 +114,19 @@ export function bendsAsideOf(edgeId: ID): Phase | undefined {
   return doc.edges[edgeId] && bendsAsideFrom(doc, doc.edges[edgeId])
 }
 
-/** `bendsAsideOf` for several connectors: the phase of the first of them that the stage draws without the bend points of the file. */
+/**
+ * `bendsAsideOf` for several connectors: the earliest of the phases from which on the stage draws one of them
+ * without the bend points of the file, so that the phase before it draws every one of them on its own route.
+ */
 export function bendsAsideAmong(edgeIds: readonly ID[]): Phase | undefined {
+  const ranks = ranksOf(phasesOf(useDoc.getState().doc))
+  const rank = (phase: Phase): number => ranks.get(phase.id) ?? 0
+  let earliest: Phase | undefined
   for (const id of edgeIds) {
     const from = bendsAsideOf(id)
-    if (from) return from
+    if (from && (!earliest || rank(from) < rank(earliest))) earliest = from
   }
-  return undefined
+  return earliest
 }
 
 /** Why Tidy the connectors changed nothing, and where it tidies: it writes a route for every phase, and one of its connectors is not drawn on the route of the file. */

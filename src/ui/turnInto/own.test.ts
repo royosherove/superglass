@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createNode } from '../../model/defaults'
 import { offered } from '../wrap/chooser'
 import { isBasic } from '../wrap/chooser'
-import { isAlready, offerFor, ownChoice, sharedChoice } from './own'
+import { offerFor, ownChoice, sharedChoice } from './own'
 
 /** What a shape already is, as a choice of the list of every shape (./own.ts). */
 
@@ -59,14 +59,5 @@ describe('what a shape is, as the row the list opens on', () => {
     expect(sharedChoice([made('queue'), made('claude-code')], entries, THEME)).toBeNull()
     expect(sharedChoice([made('queue'), outline('box')], entries, THEME)).toBeNull()
     expect(sharedChoice([], entries, THEME)).toBeNull()
-  })
-
-  it('knows the choice that changes nothing', () => {
-    expect(isAlready(made('queue'), { concept: 'queue' })).toBe(true)
-    expect(isAlready(made('queue'), { concept: 'claude-code' })).toBe(false)
-    expect(isAlready(outline('box'), { kind: 'box' })).toBe(true)
-    expect(isAlready(outline('box'), { kind: 'diamond' })).toBe(false)
-    // A ready-made shape that is drawn as a box is not the plain box.
-    expect(isAlready({ ...outline('box'), concept: 'queue' }, { kind: 'box' })).toBe(false)
   })
 })
