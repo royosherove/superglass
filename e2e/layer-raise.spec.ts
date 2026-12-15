@@ -645,3 +645,88 @@ test("a click on a layer's name, a press that is held and the other button do wh
   expect(await raisedIds(page), 'no room after a drag from above').toEqual([])
   expect(errors).toEqual([])
 })
+
+test('with Spread at 0 the key of Raise layer spreads the layers apart and raises the layer in hand by one step with the layers above it; more presses open nothing more; Undo brings the layers together again and lets the layer down', async ({ page }) => {
+  const errors = await openApp(page, EXAMPLE)
+  await sheetsAtRest(page)
+  // How the layers came to lie together is not this case's: the store lays them so.
+  await page.evaluate(() => window.__app.useDoc.getState().updateSettings({ layerSpacing: 0 }))
+  const together = await sheetsAtRest(page)
+  await takeInHand(page, 'Services')
+  const before = await state(page)
+  expect(before.spread).toBe(0)
+  const opened = page.locator('.chrome-toast', { hasText: SPREAD_OPENED })
+
+  // One press: the three sheets stand apart, Services one step over where it lay and Experience over it. The sentence stands once.
+  await pressChord(page, RAISE, 'windows')
+  await expect(opened).toHaveCount(1)
+  const once = await onceRisen(page, together, ROOM_FULL_FROM)
+  const now = await standing(page)
+  expect(now.Data.page - now.Services.page, 'Data stands under Services on the page').toBeGreaterThan(10)
+  expect(now.Services.page - now.Experience.page, 'Experience stands over Services on the page').toBeGreaterThan(10)
+  expect(once.Data.stage, 'the opening takes the layer under the ground layer down').toBeCloseTo(-ROOM_FULL_FROM, 2)
+  expect(once.Experience.stage - once.Services.stage, 'the layer above rides over it').toBeGreaterThanOrEqual(ROOM_FULL_FROM - 0.01)
+  const first = await state(page)
+  expect([first.spread, first.undo, first.unsaved]).toEqual([ROOM_FULL_FROM, before.undo + 1, true])
+
+  // Two presses more raise the layer by two steps more and open nothing: still that one step of Undo.
+  await pressChord(page, RAISE, 'windows')
+  await pressChord(page, RAISE, 'windows')
+  const thrice = await onceRisen(page, together, 3 * ROOM_FULL_FROM)
+  expect(thrice.Experience.stage - once.Experience.stage, 'the layer above rides by the same distance').toBeCloseTo(2 * ROOM_FULL_FROM, 2)
+  expect(thrice.Data.stage, 'the layer beneath stays').toBeCloseTo(once.Data.stage, 2)
+  const third = await state(page)
+  expect([third.spread, third.undo]).toEqual([ROOM_FULL_FROM, before.undo + 1])
+
+  // Undo is that one step and puts all of it back: the layers lie together, no layer is raised and nothing says that one is.
+  await page.keyboard.press('ControlOrMeta+z')
+  const back = await onceRisen(page, together, 0)
+  for (const layer of LAYERS) expect(Math.abs(back[layer].stage), `${layer} stands where it stood`).toBeLessThan(0.01)
+  const undone = await state(page)
+  expect([undone.spread, undone.undo, await raisedIds(page)]).toEqual([0, before.undo, []])
+  await expect(page.locator('.layers-hidden')).toHaveCount(0)
+  await expect(page.locator('.chrome-status__raised')).toHaveCount(0)
+  await expect(page.locator('.chrome-toast')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+for (const { name, query, platform, says } of INTERFACES) {
+  test(`while the layers lie together nothing says that a layer is raised, and it is said again when they are spread apart (${name})`, async ({ page }) => {
+    await tellPlatform(page, platform)
+    const errors = await openApp(page, query)
+    await sheetsAtRest(page)
+    await takeInHand(page, 'Services')
+    const before = await state(page)
+    const said = page.locator(says)
+    const block = page.locator('.layers-hidden')
+    const letDown = page.locator('.palette__row[data-command="layer.letDown"]')
+    const raised = `Services raised ${before.spread}`
+    const blockSaysRaised = () => expect(page.getByRole('group', { name: raised, exact: true })).toBeVisible()
+    await pressChord(page, RAISE, platform)
+    await raisedAtRest(page, 1)
+    await expect(said).toHaveText(raised)
+    await blockSaysRaised()
+
+    // "Bring layers closer" until the layers lie together: the room is kept and nothing says it.
+    const closer = await keyOf(page, 'layer.spreadLess')
+    for (let presses = 0; presses < 20 && (await state(page)).spread > 0; presses++) await pressChord(page, closer, platform)
+    expect((await state(page)).spread).toBe(0)
+    await viewAtRest(page)
+    expect(await raisedIds(page)).toHaveLength(1)
+    await expect(said).toHaveCount(0)
+    await expect(block).toHaveCount(0)
+    await pressChord(page, 'Mod+K', platform)
+    await page.keyboard.type('Let layer down')
+    await expect(letDown).toHaveAttribute('aria-disabled', 'true')
+    await expect(letDown).toContainText('This layer is not raised')
+    await page.keyboard.press('Escape')
+
+    // One step of "Spread layers apart": the layer stands raised as it was, and everything says so again.
+    await pressChord(page, await keyOf(page, 'layer.spreadMore'), platform)
+    await expect.poll(async () => (await state(page)).spread).toBeGreaterThan(0)
+    await viewAtRest(page)
+    await expect(said).toHaveText(raised)
+    await blockSaysRaised()
+    expect(errors).toEqual([])
+  })
+}

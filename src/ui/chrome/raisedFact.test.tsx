@@ -19,6 +19,7 @@ import { StatusBar } from '../StatusBar'
 let page: { host: HTMLDivElement; root: Root }
 const fact = () => page.host.querySelector('.chrome-status__raised')?.textContent ?? null
 const raise = (layer: string, room: number) => act(() => useDoc.getState().setLayerGap(layer, room))
+const spread = (to: number) => act(() => useDoc.getState().updateSettings({ layerSpacing: to }))
 
 beforeEach(() => {
   resetApp()
@@ -48,6 +49,14 @@ describe('the fact of the status bar while a layer is raised', () => {
   it('stays in the flat view, where the raise is laid and not seen', () => {
     raise('mid', 240)
     act(() => useUI.getState().setViewMode('2d'))
+    expect(fact()).toBe('Mid raised 240')
+  })
+
+  it('is not there while the layers lie together, where no raise shows, and is back with the same room once they are spread apart', () => {
+    raise('mid', 240)
+    spread(0)
+    expect(fact()).toBeNull()
+    spread(40)
     expect(fact()).toBe('Mid raised 240')
   })
 

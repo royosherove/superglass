@@ -35,6 +35,7 @@ const list = () => page.host.querySelector<HTMLElement>('.layers-hidden')
 const rows = () => [...page.host.querySelectorAll<HTMLButtonElement>('.layers-hidden__row')]
 const names = () => rows().map((row) => row.textContent)
 const hide = (...ids: string[]) => act(() => ui().setLayersAside(ids))
+const spread = (to: number) => act(() => useDoc.getState().updateSettings({ layerSpacing: to }))
 /** A colour as the page keeps it in a style. */
 const asDrawn = (colour: string): string => Object.assign(document.createElement('span').style, { background: colour }).background
 const press = (row: Element) => act(() => void row.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
@@ -200,6 +201,14 @@ describe('the block while layers are raised and none is hidden here', () => {
     expect([page.host.textContent, list()?.style.top]).toEqual([`Mid raised 240${PUT_IT_BACK}`, stood])
   })
 
+  it('is not in the page while the layers lie together, where no raise shows, and stands again with the same room once they are spread apart', () => {
+    raise('mid', 240)
+    spread(0)
+    expect(list()).toBeNull()
+    spread(40)
+    expect(page.host.textContent).toBe(`Mid raised 240${PUT_IT_BACK}`)
+  })
+
   it('goes when the last raise is down by whatever way: a layer let down, another drawing, a diagram inside a shape opened', () => {
     raise('mid', 240)
     raise('mid', 0)
@@ -270,6 +279,15 @@ describe('the last row of the list while a layer is hidden here and a layer is r
     expect([ui().viewMode, last().textContent]).toEqual(['2d', PUT_ALL_LAYERS_BACK_TITLE])
     act(() => useUI.setState({ viewMode: '3d' }))
     expect(last().textContent).toBe(PUT_ALL_LAYERS_BACK_TITLE)
+  })
+
+  it('is not there while the layers lie together, where no raise shows, and is back once they are spread apart', () => {
+    hide('top')
+    raise('mid', 240)
+    spread(0)
+    expect(buttons()).toEqual(rows())
+    spread(40)
+    expect(buttons()).toHaveLength(2)
   })
 
   it('is not there while no layer is raised, and goes when the last raise is down while the list stays', () => {

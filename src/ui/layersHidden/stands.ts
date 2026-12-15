@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { roomThatShows } from '../../model/layerRoom'
 import type { StageGaps } from '../../model/stageGaps'
 import type { Layer } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -51,7 +52,7 @@ export function useListStands(): boolean {
 
 /**
  * The raised layers that the block names and its button puts back, bottom to top: those with room of their own under them
- * (`room`: the room under layers on the stage, by the layer's id). None where the block does not stand: no
+ * (`room`: the room under layers on the stage that shows, by the layer's id). None where the block does not stand: no
  * layer is raised, a layer is hidden here (the list has that place), the view is flat (a raise does not show
  * there), or nothing of the corner is drawn.
  */
@@ -60,10 +61,10 @@ export function raisedToPutBack(layers: readonly Layer[], room: StageGaps, ui: S
   return raisedOf(layers, room)
 }
 
-/** `raisedToPutBack` for a component: asked again when the layers, their room, the set, the view or one of the three states changes. */
+/** `raisedToPutBack` for a component: asked again when the layers, their room that shows, the set, the view or one of the three states changes. */
 export function useRaisedToPutBack(): readonly Raised[] {
   const layers = useDoc((s) => s.doc.layers)
-  const room = useDoc((s) => s.layerGaps())
+  const room = useDoc((s) => roomThatShows(s.doc))
   const asideLayerIds = useUI((s) => s.asideLayerIds)
   const viewMode = useUI((s) => s.viewMode)
   const showUI = useUI((s) => s.showUI)
@@ -80,10 +81,10 @@ export function listEndsWithPutBack(layers: readonly Layer[], room: StageGaps, u
   return layersListed(layers, ui).length > 0 && raisedOf(layers, room).length > 0
 }
 
-/** `listEndsWithPutBack` for a component: asked again when the layers, their room, the set or one of the three states changes. */
+/** `listEndsWithPutBack` for a component: asked again when the layers, their room that shows, the set or one of the three states changes. */
 export function useListEndsWithPutBack(): boolean {
   const layers = useDoc((s) => s.doc.layers)
-  const room = useDoc((s) => s.layerGaps())
+  const room = useDoc((s) => roomThatShows(s.doc))
   const asideLayerIds = useUI((s) => s.asideLayerIds)
   const showUI = useUI((s) => s.showUI)
   const presenting = useUI((s) => s.presenting)

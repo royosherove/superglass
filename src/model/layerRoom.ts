@@ -138,6 +138,18 @@ export function roomShownAs(rise: number, spread: number): number {
   return spread > 0 && spread < ROOM_FULL_FROM ? (rise * ROOM_FULL_FROM) / spread : rise
 }
 
+/** The room that shows where the layers lie together: none. One record, so that whoever is handed it twice sees no change. */
+const NONE_SHOWS: StageGaps = Object.freeze({})
+
+/**
+ * The room under the layers of a stack that shows, by the layer's id: none where the layers lie together (a
+ * Spread of 0), and at every other Spread the room as the stack carries it. Whatever says or asks whether a
+ * layer is raised reads this; the stack carries its room on, for when the Spread opens again.
+ */
+export function roomThatShows(stack: LayerStack & { settings: { layerSpacing: number } }): StageGaps {
+  return stack.settings.layerSpacing > 0 ? stageGapsOf(stack) : NONE_SHOWS
+}
+
 /** The gap above a layer with that need, at that Spread. One expression for every Spread: at 0 it is 0. */
 function gapFor(need: number, spread: number): number {
   return Math.max(spread, need * share(spread))

@@ -7,6 +7,7 @@ import { connectorLook, stationLook, useRun, waitCard } from '../../factory'
 import type { RunState } from '../../factory'
 import { canEnter, isInsideSubDiagram, openDiagramName } from '../../model/diagrams'
 import { homeLoopsOf } from '../../model/homeLoop'
+import { roomThatShows } from '../../model/layerRoom'
 import type { ArchDocument, ID } from '../../model/types'
 import { frameCorner, handleFamily, useHandleState } from '../../scene/handles/handleStore'
 import { dropBarSentence, useDropInto } from '../../scene/dropInto/offer'
@@ -112,10 +113,10 @@ export function useAsideNames(): string[] {
   return useMemo(() => layers.filter((layer) => asideLayerIds.includes(layer.id)).map((layer) => layer.name), [asideLayerIds, layers])
 }
 
-/** The layers that stand higher in the 3D view by room of their own, bottom to top; empty while none does. */
+/** The layers that stand higher in the 3D view by room of their own that shows, bottom to top; empty while none does. */
 export function useRaised(): Raised[] {
   const layers = useDoc((s) => s.doc.layers)
-  const room = useDoc((s) => s.layerGaps())
+  const room = useDoc((s) => roomThatShows(s.doc))
   return useMemo(() => raisedOf(layers, room), [layers, room])
 }
 

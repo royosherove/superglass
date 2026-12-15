@@ -15,6 +15,7 @@ import { offersFor } from '../../model/goesWith'
 import { blocksOf, group, isOneGroup, matesOf } from '../../model/group'
 import { phasesOf } from '../../model/phases'
 import { isNodeEditable, layerById } from '../../model/layers'
+import { roomThatShows } from '../../model/layerRoom'
 import { addressLinkedBy } from '../../model/linkedDiagram'
 import { asDrawn } from '../../model/shapeColours'
 import { GAP_MAX } from '../../model/stageGaps'
@@ -125,8 +126,8 @@ const activeAt = () => layersNow().findIndex((layer) => layer.id === ui().active
 /** The shapes of the active layer, and whether a shape can be moved: it is on the stage, not locked, and its layer can be worked on. */
 const onActiveLayer = (): NodeItem[] => Object.values(doc().nodes).filter((n) => n.layerId === ui().activeLayerId)
 const canMove = (n: NodeItem) => !n.locked && !!layerOf(n)?.visible && !layerOf(n)?.locked && !isLayerInert(n.layerId) && isNodeShown(n.id)
-/** The room under a layer on the stage; 0 where it has none of its own. */
-const roomUnder = (layerId: string) => useDoc.getState().layerGaps()[layerId] ?? 0
+/** The room under a layer that shows on the stage; 0 where it has none of its own, and where the layers lie together. */
+const roomUnder = (layerId: string) => roomThatShows(doc())[layerId] ?? 0
 
 /**
  * Every sentence a greyed row can show, with what must be true of the app for the sentence to be true. A reason
@@ -333,9 +334,8 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^Every layer is showing$/, () => doc().layers.every((l) => l.visible)],
   [/^The layers are as far apart as they go$/, () => doc().settings.layerSpacing >= 600],
   [/^The layers are as close together as they go$/, () => doc().settings.layerSpacing <= 0],
-  // layer.raise and layer.letDown: the layer in hand in the 3D view, and the room under layers that the stage keeps.
+  // layer.raise and layer.letDown: the layer in hand in the 3D view, and the room under layers that shows.
   [/^The bottom layer stays where it is\. Raise a layer above it$/, () => activeAt() === 0 && doc().layers.length > 1],
-  [/^Spread the layers apart first$/, () => doc().settings.layerSpacing <= 0],
   [/^This layer is as high as it goes$/, () => roomUnder(ui().activeLayerId) >= GAP_MAX],
   [/^This layer is not raised$/, () => layersNow().slice(0, activeAt() + 1).every((layer) => roomUnder(layer.id) === 0)],
   [/^“.+” rests on “.+”\. Let that layer down$/, () => roomUnder(ui().activeLayerId) === 0 && layersNow().slice(0, Math.max(0, activeAt())).some((layer) => roomUnder(layer.id) > 0)],

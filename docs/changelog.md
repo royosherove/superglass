@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Raise layer, Alt+Shift+] (Option+Shift+] on a Mac), spreads the layers apart first where they lie together
+  (Spread 0), and Undo brings them together again and lets the layer down. While the layers lie together the
+  status line and the stage do not list a layer as raised; it stands raised again when you spread the layers
+  apart.
 - Drag a layer by its name in the 3D view to raise it: the layer follows the pointer together with the layers
   above it and comes down no lower than its place in the drawing. Press Esc while you drag to put it back. Where
   the layers lie together (Spread 0) the drag spreads them apart first, and Undo brings them together again

@@ -250,12 +250,18 @@ describe('where a press can do nothing the command is grey, says why, and its ke
     expect(staysDown('base')).toBe(ONE_LAYER)
   })
 
-  it('both with the Spread at 0, where a raise would not show', () => {
+  it('Let layer down with the Spread at 0, on every layer: no raise shows there, so nothing can come down in sight, and the room is kept', () => {
     runCommand(RAISE_LAYER)
+    const laid = room()
     setSpread(0)
-    expect([reason(RAISE_LAYER), reason(LET_LAYER_DOWN)]).toEqual(['Spread the layers apart first', 'Spread the layers apart first'])
-    unmoved(RAISE_KEY)
-    unmoved(LET_DOWN_KEY)
+    for (const layer of ['base', 'mid', 'top']) {
+      ui().setActiveLayer(layer)
+      expect(reason(LET_LAYER_DOWN)).toBe('This layer is not raised')
+      unmoved(LET_DOWN_KEY)
+    }
+    setSpread(40)
+    ui().setActiveLayer('mid')
+    expect([room(), reason(LET_LAYER_DOWN)]).toEqual([laid, null])
   })
 
   it('Raise layer on a layer that is as high as it goes', () => {
@@ -364,6 +370,19 @@ describe('Put all layers back', () => {
     expect(roomWhenBack).toEqual([{}])
   })
 
+  it('counts no raised layer while the layers lie together, where no raise shows: grey with why unless a layer is hidden here, and a press for a hidden layer lets the kept room down too', () => {
+    runCommand(RAISE_LAYER)
+    setSpread(0)
+    expect(reason(PUT_ALL_LAYERS_BACK)).toBe('No layer is raised or hidden here')
+    setSpread(40)
+    expect(reason(PUT_ALL_LAYERS_BACK)).toBeNull()
+    setSpread(0)
+    setLayersAside(['top'])
+    expect(reason(PUT_ALL_LAYERS_BACK)).toBeNull()
+    runCommand(PUT_ALL_LAYERS_BACK)
+    expect([room(), ui().asideLayerIds]).toEqual([{}, []])
+  })
+
   it('is grey and says why while no layer of the drawing is raised or hidden here, in both views; a hidden layer that the drawing does not hold is none', () => {
     expect(reason(PUT_ALL_LAYERS_BACK)).toBe(NOTHING_AWAY)
     expect(runCommand(PUT_ALL_LAYERS_BACK)).toBe(false)
@@ -399,5 +418,131 @@ describe('Put all layers back', () => {
     expect(toasts()).toEqual([`Mid raised ${step()}`])
     runCommand(PUT_ALL_LAYERS_BACK)
     expect(toasts()).toEqual([])
+  })
+})
+
+describe('Raise layer where the layers lie together', () => {
+  const OPENED = `Spread is now ${ROOM_FULL_FROM} so that the layer has room to rise. Undo puts it back.`
+  const spread = () => doc().settings.layerSpacing
+  const kept = (): [number, boolean] => [store().past.length, store().dirty]
+  const rename = () => store().updateNode('a', { label: 'Renamed' })
+
+  beforeEach(() => {
+    setSpread(0)
+    store().markSaved()
+  })
+
+  it('spreads the layers apart as the Spread slider would and raises the layer by one step: one step of Undo that sets the unsaved mark, and one sentence says so', () => {
+    const before = kept()
+    expect(reason(RAISE_LAYER)).toBeNull()
+    press(RAISE_KEY)
+    expect([spread(), room(), kept(), toasts()]).toEqual([ROOM_FULL_FROM, { mid: ROOM_FULL_FROM }, [before[0] + 1, true], [OPENED]])
+    const raised = heights()
+    store().lowerAllLayers()
+    expect(raised).toEqual(heights().map((height, layer) => (layer === 0 ? height : height + ROOM_FULL_FROM)))
+  })
+
+  it('says that sentence alone at the press that opens, with the Layers panel closed too, and runs so from the list of commands', () => {
+    ui().togglePanel('layers')
+    runCommand(RAISE_LAYER)
+    expect([spread(), room(), toasts()]).toEqual([ROOM_FULL_FROM, { mid: ROOM_FULL_FROM }, [OPENED]])
+  })
+
+  it('opens once for a key that is held: the presses after the first raise and open nothing, one step of Undo in all', () => {
+    const before = kept()
+    press(RAISE_KEY)
+    press(RAISE_KEY, document.body, { repeat: true })
+    press(RAISE_KEY, document.body, { repeat: true })
+    expect([spread(), room(), kept()]).toEqual([ROOM_FULL_FROM, { mid: 3 * ROOM_FULL_FROM }, [before[0] + 1, true]])
+  })
+
+  it('raises from the room that the layer has kept', () => {
+    store().setLayerGap('mid', 40)
+    press(RAISE_KEY)
+    expect([spread(), room()]).toEqual([ROOM_FULL_FROM, { mid: 40 + ROOM_FULL_FROM }])
+  })
+
+  it('opens the Spread for a layer whose kept room is at its most, and lays no room more', () => {
+    store().setLayerGap('mid', GAP_MAX)
+    expect(reason(RAISE_LAYER)).toBeNull()
+    press(RAISE_KEY)
+    expect([spread(), room(), toasts()]).toEqual([ROOM_FULL_FROM, { mid: GAP_MAX }, [OPENED]])
+  })
+
+  it('opens nothing on the lowest layer, in a drawing of one layer and in the flat view', () => {
+    const before = kept()
+    ui().setActiveLayer('base')
+    press(RAISE_KEY)
+    ui().setActiveLayer('mid')
+    ui().setViewMode('2d')
+    press(RAISE_KEY)
+    expect([spread(), room(), kept(), toasts()]).toEqual([0, {}, before, []])
+    resetApp({ ...sampleDocument(), layers: sampleDocument().layers.slice(0, 1) })
+    ui().setViewMode('3d')
+    setSpread(0)
+    press(RAISE_KEY)
+    expect([spread(), room(), store().past.length, toasts()]).toEqual([0, {}, 0, []])
+  })
+
+  it('leaves a Spread over 0 as it is: 40 stays 40, with no step of Undo', () => {
+    setSpread(40)
+    const before = kept()
+    press(RAISE_KEY)
+    expect([spread(), room(), kept(), toasts()]).toEqual([40, { mid: step() }, before, []])
+  })
+
+  describe('and Undo of the step by which the press spread them apart', () => {
+    it('puts the whole press back: the layers lie together, no layer has room, and the sentence is taken down', () => {
+      press(RAISE_KEY)
+      expect([spread(), room(), toasts()]).toEqual([ROOM_FULL_FROM, { mid: ROOM_FULL_FROM }, [OPENED]])
+      store().undo()
+      expect([spread(), room(), toasts()]).toEqual([0, {}, []])
+      expect(heights()).toEqual([0, 0, 0])
+    })
+
+    it('leaves under every layer the room that it had before that press, whatever the presses after it laid', () => {
+      store().setLayerGap('mid', 40)
+      store().setLayerGap('top', 30)
+      for (const _press of [1, 2, 3]) press(RAISE_KEY)
+      expect(room()).toEqual({ mid: 40 + 3 * ROOM_FULL_FROM, top: 30 })
+      store().undo()
+      expect([spread(), room()]).toEqual([0, { mid: 40, top: 30 }])
+    })
+
+    it('takes down what a later press said as well', () => {
+      ui().togglePanel('layers')
+      press(RAISE_KEY)
+      press(RAISE_KEY)
+      expect(toasts()).toEqual([OPENED, `Mid raised ${2 * ROOM_FULL_FROM}`])
+      store().undo()
+      expect(toasts()).toEqual([])
+    })
+
+    it('leaves a layer as a press at a Spread over 0 raised it, where Undo takes back an earlier step of the drawing', () => {
+      setSpread(ROOM_FULL_FROM)
+      rename()
+      press(RAISE_KEY)
+      store().undo()
+      expect(doc().nodes.a.label).toBe('Client')
+      expect([spread(), room()]).toEqual([ROOM_FULL_FROM, { mid: ROOM_FULL_FROM }])
+    })
+
+    it('waits behind a later step: Undo of that one leaves the raise and the sentence, the Undo after it puts the press back', () => {
+      press(RAISE_KEY)
+      rename()
+      store().undo()
+      expect([spread(), room(), toasts()]).toEqual([ROOM_FULL_FROM, { mid: ROOM_FULL_FROM }, [OPENED]])
+      store().undo()
+      expect([spread(), room(), toasts()]).toEqual([0, {}, []])
+    })
+
+    it('is taken back by Redo as far as the Spread: the layers stand apart again, no layer is raised and the sentence is not said again', () => {
+      press(RAISE_KEY)
+      store().undo()
+      store().redo()
+      expect([spread(), room(), toasts()]).toEqual([ROOM_FULL_FROM, {}, []])
+      store().undo()
+      expect([spread(), room()]).toEqual([0, {}])
+    })
   })
 })

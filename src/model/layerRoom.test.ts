@@ -3,7 +3,7 @@ import { artworkFor } from '../art/registry'
 import { Rng } from '../sim/rng'
 import { createDocument, createLayer, createNode } from './defaults'
 import { nodeBaseY, shapeBoxes } from './geometry'
-import { gapAbove, layerHeights, ROOM_AIR, ROOM_FULL_FROM, roomShownAs, USUAL_REACH } from './layerRoom'
+import { gapAbove, layerHeights, ROOM_AIR, ROOM_FULL_FROM, roomShownAs, roomThatShows, USUAL_REACH } from './layerRoom'
 import { layerElevation, layerStorey } from './layers'
 import { nodeStandingHeight } from './nodeStanding'
 import { asDrawn, withStageGaps } from './stageGaps'
@@ -332,6 +332,30 @@ describe('the storey of a layer', () => {
 
 /** The drawing at another Spread. */
 const spreadTo = (doc: ArchDocument, spread: number): ArchDocument => ({ ...doc, settings: { ...doc.settings, layerSpacing: spread } })
+
+describe('the room under the layers of a stack that shows', () => {
+  const at = (spread: number): ArchDocument => {
+    const doc = layered()
+    doc.settings.layerSpacing = spread
+    return withStageGaps(doc, { services: 120, experience: 50 })
+  }
+
+  it('is the room as the stack carries it at every Spread over 0, also where it counts for less', () => {
+    for (const spread of [20, ROOM_FULL_FROM, 240]) expect(roomThatShows(at(spread))).toEqual({ services: 120, experience: 50 })
+  })
+
+  it('is none where the layers lie together: no room shows at a Spread of 0, and the stack carries its room on', () => {
+    const together = at(0)
+    expect(roomThatShows(together)).toEqual({})
+    expect(stands(together).map(Math.abs)).toEqual([0, 0, 0])
+    expect(roomThatShows({ ...together, settings: { ...together.settings, layerSpacing: 40 } })).toEqual({ services: 120, experience: 50 })
+  })
+
+  it('is one record at every asking where the layers lie together, so that a reader who is handed it again sees no change', () => {
+    expect(roomThatShows(at(0))).toBe(roomThatShows(at(0)))
+    expect(Object.isFrozen(roomThatShows(at(0)))).toBe(true)
+  })
+})
 
 describe('the room under a layer that a stack carries', () => {
   it('raises that layer and every layer above it by the same, and leaves every layer beneath where it stood', () => {

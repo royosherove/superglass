@@ -1240,11 +1240,15 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   the drawing: no undo step, nothing saved, gone at a reload. The fade of the dive (`distanceTo` of
   `src/scene/layerDive.ts`) and the exports that are drawn from the document (`src/export/index.ts`) read the
   drawing as it is (`asDrawn`): a raised layer is no ghost by its raise, and the 3D model shows no raise. While
-  a layer has room of its own the status bar and the chip of the simple UI say so (`raisedLabel` of
-  `src/ui/chrome/statusText.ts`). A drag of a layer's name in the 3D view (`followLayerDrag` of
+  a layer has room of its own that shows, the status bar and the chip of the simple UI say so (`raisedLabel` of
+  `src/ui/chrome/statusText.ts`): they, the button on the stage and the commands ask `roomThatShows` of
+  `src/model/layerRoom.ts`, which is none at a Spread of 0, where the store keeps the room and nothing says it.
+  A drag of a layer's name in the 3D view (`followLayerDrag` of
   `src/scene/layerRaise/drag.ts`) lays the same room as the pointer travels, the room that shows as that rise
-  at the Spread (`roomShownAs` of `src/model/layerRoom.ts`); where the Spread is 0 it first sets the Spread to
-  80 through the slider's own door, which is one step of Undo, and Escape takes the room and the Spread back.
+  at the Spread (`roomShownAs` of `src/model/layerRoom.ts`); where the Spread is 0 the drag and `layer.raise`
+  first set the Spread to 80 by one function (`openSpreadForRaise` of `src/commands/defs/layerRaise.ts`)
+  through the slider's own door, which is one step of Undo that puts the raise back, and Escape in a drag
+  takes the room and the Spread back.
   `layer.putAllBack` ends every such look at once: it lets every raised layer
   down (`lowerAllLayers`) and then empties the set of layers hidden in this window, so a layer that comes back
   glides to where the drawing has it. A change to the flat view and back leaves the 3D view where it stood,

@@ -186,6 +186,17 @@ describe('the chips of the place line', () => {
     expect(useDoc.getState().past).toEqual([])
   })
 
+  it('says no raised layer while the layers lie together, where no raise shows, and says it again with the same room once they are spread apart', () => {
+    const spread = (to: number) => act(() => useDoc.getState().updateSettings({ layerSpacing: to }))
+    act(() => useUI.getState().setViewMode('3d'))
+    act(() => useDoc.getState().setLayerGap('mid', 240))
+    expect(words('raised')).toBe('Mid raised 240')
+    spread(0)
+    expect(chip('raised')).toBeNull()
+    spread(40)
+    expect(words('raised')).toBe('Mid raised 240')
+  })
+
   it('draws each standing condition as one chip, in the order the stop, shapes not shown; an agent at work is no chip; and a saying takes no chip away', () => {
     stopSays('Paused at Route: task 2.')
     act(() => useUI.getState().showOnly(['a']))
