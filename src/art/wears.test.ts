@@ -24,7 +24,7 @@ const SETS = shapeThemes().filter((theme) => theme.id !== CLASSIC_THEME)
 registerShapeTheme({ id: 'wears-few', name: 'Few', description: '' }, { 'kiro-web': picture('#112233') })
 
 describe('a concept that not every set has drawn yet', () => {
-  it('is one of one hundred and two, each a concept a set can draw that wears the picture of one a set has drawn', () => {
+  it('is one of the list by name, each a concept a set can draw that wears the picture of one a set has drawn', () => {
     expect(WEARERS.map((concept) => `${concept.id} wears ${wearsPictureOf(concept.id)}`)).toEqual([
       'openclaw wears always-on-agent',
       'nemoclaw wears always-on-agent',

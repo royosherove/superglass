@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NO_TUTORIAL, useTutorial } from '../../tutorials/store'
 import type { Place, Tutorial } from '../../tutorials/types'
 import { bridge } from '../../scene/bridge'
+import { standInStage } from '../../scene/overlay/testing/fakeStage'
 import { besideCard, buttonOf, floatsOn, heightsOf, ringOn, ringStands, stageBetweenSizes } from './cardPage'
 import { shapesInWindow } from './places'
 
@@ -141,7 +142,7 @@ describe('a stage between two sizes', () => {
   const scene = (): HTMLCanvasElement => {
     const canvas = document.createElement('canvas')
     laid(document.body, '<div></div>', STAGE).append(canvas)
-    bridge.store = { getState: () => ({ gl: { domElement: canvas } }) } as unknown as typeof bridge.store
+    standInStage({ gl: { domElement: canvas } })
     return canvas
   }
   afterEach(() => {

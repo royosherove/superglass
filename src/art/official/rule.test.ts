@@ -10,6 +10,7 @@ import { artworkFor, CLASSIC_THEME, isOfficialArt, packArtIds, packArtwork, regi
 import { buildRelief } from '../relief'
 import { artSvg } from '../svg'
 import { filesOfSet } from '../testing/setFiles'
+import { picturesShownByAll } from '../testing/setSizes'
 
 /**
  * The one rule (the head of ../registry.ts): in a shape theme that is there and is not Classic, a concept that
@@ -194,8 +195,8 @@ describe('what the rule leaves alone', () => {
     }
   })
 
-  it('the pictures a theme draws are 1,383: the 28 files the seven themes hold for the four AWS concepts of before stay in the tree and are never shown', () => {
-    expect(BUILT_IN).toHaveLength(1383)
+  it('the pictures a theme draws are what the seven themes show together: the 28 files the seven themes hold for the four AWS concepts of before stay in the tree and are never shown', () => {
+    expect(BUILT_IN).toHaveLength(picturesShownByAll(PICTURE_THEMES))
     expect(BUILT_IN.filter((id) => isOfficialArt(id))).toEqual([])
     for (const theme of PICTURE_THEMES) {
       for (const concept of ['bedrock', 'codepipeline', 'sagemaker-endpoint', 'aws-context']) {

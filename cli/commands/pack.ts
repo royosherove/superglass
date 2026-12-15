@@ -32,6 +32,7 @@ import type { ExitCode } from '../errors'
 import { choiceOf } from '../host/choice'
 import { onThisComputer } from '../host/found'
 import { numberSaid } from '../host/list'
+import { atTerminal } from '../io'
 import { pathInMarks } from '../pathSaid'
 import { expandHome, resolveWhere } from '../where'
 
@@ -406,7 +407,7 @@ async function install(ctx: Context, args: Parsed, words: readonly string[]): Pr
   if (!yes) {
     // Standard input that is no terminal is not read: a line that a pipe hands is nobody's yes. And the question is
     // asked only where a person reads it: on standard error that is a terminal.
-    if (ctx.io.inIsTerminal !== true || ctx.io.errIsTerminal !== true) return answer('no-terminal', [INSTALL_SAYS.noTerminal], EXIT.refused)
+    if (!atTerminal(ctx.io)) return answer('no-terminal', [INSTALL_SAYS.noTerminal], EXIT.refused)
     ctx.io.err((numbered ? INSTALL_SAYS.choose : INSTALL_SAYS.question)(offered.length, into))
     const line = (await typedLine()).trim()
     // Under a list with numbers the line is read as the list at start reads its own; under any other list a y alone is a yes.
@@ -485,11 +486,11 @@ async function remove(ctx: Context, args: Parsed, typed: string | undefined): Pr
   const workspace = await workspaceHere(ctx)
   const folder = path.join(workspace, PACKS_FOLDER)
   const answer: { asked: 'yes' | 'no' | 'no-terminal' } = { asked: 'yes' }
-  // Asked as an install asks: only where a person reads the question and types the answer, and a typed y alone is a yes.
+  // Asked where `atTerminal` says yes: only where a person reads the question and types the answer, and a typed y alone is a yes.
   const sure = async (id: string): Promise<boolean> => {
     if (yes) return true
     answer.asked = 'no-terminal'
-    if (ctx.io.inIsTerminal !== true || ctx.io.errIsTerminal !== true) return false
+    if (!atTerminal(ctx.io)) return false
     answer.asked = 'no'
     ctx.io.err(REMOVE_SAYS.question(id, folder))
     return (await typedLine()).trim().toLowerCase() === 'y'
@@ -501,16 +502,7 @@ async function remove(ctx: Context, args: Parsed, typed: string | undefined): Pr
   throw removed.why === 'refused' ? new CliError(removed.said, EXIT.refused) : new CliError(REMOVE_SAYS.failed(typed, removed.said), EXIT.failed)
 }
 
-async function run(ctx: Context, args: Parsed): Promise<Outcome> {
-  const [verb, ...words] = args.positionals
-  const [typed] = words
-  if (!VERBS.some((known) => known === verb)) usage(`"pack" needs ${VERBS.join(', ')}, not ${show(verb)}.`)
-  const other = Object.keys(GOES_WITH).find((option) => args.values[option] !== undefined && !GOES_WITH[option].some((goes) => goes === verb))
-  if (other !== undefined) usage(`"--${other}" goes with ${GOES_WITH[other].map((goes) => `"pack ${goes}"`).join(' and ')}.`)
-  if (verb === 'install') return install(ctx, args, words)
-  if (verb === 'list') return list(ctx, typed)
-  if (words.length > 1) usage(`"pack ${verb}" takes one ${verb === 'remove' ? 'id' : 'folder'}: ${shown(words[1])} is one too many.`)
-  if (verb === 'remove') return remove(ctx, args, typed)
+function check(ctx: Context, args: Parsed, typed: string | undefined): Outcome {
   if (typed === undefined) usage(`"pack check" needs the folder of a pack, or a folder of packs: ${PRODUCT_NAME.command} pack check ./my-pack`)
   const folder = folderTyped(typed, ctx.io.cwd)
   const own = readPack(folder, path.basename(folder))
@@ -536,6 +528,19 @@ async function run(ctx: Context, args: Parsed): Promise<Outcome> {
     text: [...cards.flatMap(cardLines), ...said, verdict(cards, several, more)].join('\n'),
     exit: taken ? EXIT.ok : EXIT.failed,
   }
+}
+
+async function run(ctx: Context, args: Parsed): Promise<Outcome> {
+  const [verb, ...words] = args.positionals
+  const [typed] = words
+  if (!VERBS.some((known) => known === verb)) usage(`"pack" needs ${VERBS.join(', ')}, not ${show(verb)}.`)
+  const other = Object.keys(GOES_WITH).find((option) => args.values[option] !== undefined && !GOES_WITH[option].some((goes) => goes === verb))
+  if (other !== undefined) usage(`"--${other}" goes with ${GOES_WITH[other].map((goes) => `"pack ${goes}"`).join(' and ')}.`)
+  if (verb === 'install') return install(ctx, args, words)
+  if (verb === 'list') return list(ctx, typed)
+  if (words.length > 1) usage(`"pack ${verb}" takes one ${verb === 'remove' ? 'id' : 'folder'}: ${shown(words[1])} is one too many.`)
+  if (verb === 'remove') return remove(ctx, args, typed)
+  return check(ctx, args, typed)
 }
 
 const HELP = `Checks or installs a pack of shapes or pictures from a folder of this computer, installs one from a

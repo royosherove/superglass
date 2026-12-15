@@ -1,3 +1,4 @@
+import { freeze } from 'immer'
 import { useRef } from 'react'
 import { anotherSortFrom, endElsewhereFrom, placeSaidFrom, shapeAsOf, withShapesAsOf } from '../model/phases'
 import type { ArchDocument, EdgeItem, ID, NodeItem, Phase } from '../model/types'
@@ -62,6 +63,9 @@ const answered = new WeakMap<ArchDocument, { phase: ID; another: readonly NodeIt
  * The same document and phase give the same object, and so does another phase in which the same shapes are the
  * same other shapes at the same places: a press that changes no shape changes nothing here. Asked of its own answer it answers
  * that: no change is laid a second time.
+ *
+ * The copy is frozen where the list of shapes it was made from is, as the drawing of the store is, so that a height
+ * is asked without walking the list of shapes again (`walkOf`, src/model/layerRoom.ts).
  */
 export function withShapesOnStage(doc: ArchDocument): ArchDocument {
   const phase = phaseHeld()
@@ -71,7 +75,7 @@ export function withShapesOnStage(doc: ArchDocument): ArchDocument {
   const asOf = withShapesAsOf(doc, phase)
   const another = asOf === doc ? [] : Object.values(asOf.nodes).filter((shape) => shape !== doc.nodes[shape.id])
   const asLast = last !== undefined && last.another.length === another.length && another.every((shape, at) => shape === last.another[at])
-  const drawn = asLast ? last.drawn : asOf
+  const drawn = asLast ? last.drawn : asOf !== doc && Object.isFrozen(doc.nodes) ? freeze(asOf, true) : asOf
   answered.set(doc, { phase, another, drawn })
   answered.set(drawn, { phase, another, drawn })
   return drawn

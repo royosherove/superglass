@@ -8,6 +8,7 @@ import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { quickestOf } from '../testing/time'
 import { bridge } from './bridge'
+import { standInStage } from './overlay/testing/fakeStage'
 import { LEAST_DRAWN, poseShowsDiagram, stageShowsFrom } from './poseShows'
 
 // The layers' heights as they are, counted: how often one asking of the shapes' boxes asks them.
@@ -99,7 +100,7 @@ describe('asked of the stage itself', () => {
     useDoc.getState().setDocument(twoShapes())
     const far = flatOver(9e6, 9e6, 1)
     expect(stageShowsFrom(far)).toBe(true)
-    bridge.store = { getState: () => ({ size: STAGE }) } as unknown as typeof bridge.store
+    standInStage({ size: STAGE })
     expect([stageShowsFrom(far), stageShowsFrom(flatOver(210, 90, 1))]).toEqual([false, true])
   })
 })

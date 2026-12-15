@@ -537,9 +537,9 @@ for no frame itself.
   the right on the screen, it moves back until it ends at the corner, left of every sheet and on no shape.
   Half way to the next side it glides along the rim to the next corner. Where it hangs is a matter of the
   camera's angle alone, with nothing kept from the frame before, so nothing jumps. One thing is kept, for a
-  drag of a layer by its name: the tab of the dragged layer stays where it hung on its sheet when the drag
-  began, so the name stays under the pointer, and it takes the place of this rule again when the drag ends
-  (`scene/stage/sheets/nameInHand.ts`). One pure function says where the plate hangs for a camera, `namePlate` of `scene/stage/sheets/namePlate.ts`: the stage, the fit
+  drag of a layer by its name: the tab of the dragged layer keeps the place on its sheet that it had when the
+  drag began and moves along its own line to stay under the pointer, and it takes the place of this rule again
+  when the drag ends (`scene/stage/sheets/nameInHand.ts`). One pure function says where the plate hangs for a camera, `namePlate` of `scene/stage/sheets/namePlate.ts`: the stage, the fit
   and the frame of a clip (`export/capture.ts`) read it. The fit frames the stack of sheets, a box that stands
   still while the view turns within either half of a turn, and then backs off for the names of the layers by
   one tenth at the most (`namesWholeScale` of `scene/stage/rig/framing.ts`, `NAMES_BACK_OFF`): as far as

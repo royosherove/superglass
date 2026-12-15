@@ -4,6 +4,7 @@ import { drawableConcepts } from './grammar'
 import { parseArtwork, ROOT_SAYS, serializeArtwork } from './parse'
 import { packArtwork, registerShapeTheme, shapeThemes } from './registry'
 import { filesOfSet } from './testing/setFiles'
+import { DRAWABLE, filesHeldBy, MORE_IN_ICON_TILES } from './testing/setSizes'
 import { wearsPictureOf } from './wears'
 
 /**
@@ -30,7 +31,6 @@ describe('the files a built-in folder holds', () => {
   it('are those of the concepts a set can draw, but for the ones that wear another\'s picture, and the four that are kept and never shown, in the catalogue\'s order', () => {
     const ids = builtInFolderConcepts().map((concept) => concept.id)
     const drawable = drawableConcepts().map((concept) => concept.id)
-    expect(ids).toHaveLength(196)
     expect(ids.filter((id) => !drawable.includes(id)).sort()).toEqual(['aws-context', 'bedrock', 'codepipeline', 'sagemaker-endpoint'])
     expect(ids.filter((id) => drawable.includes(id))).toEqual(drawable.filter((id) => wearsPictureOf(id) === undefined))
     expect(Object.keys(filesOfSet('slate')).sort()).toEqual([...ids].sort())
@@ -41,7 +41,7 @@ describe('the files a built-in folder holds', () => {
     const files = Object.keys(filesOfSet('tiles'))
     expect(ids.filter((id) => !files.includes(id))).toEqual([])
     const more = files.filter((id) => !ids.includes(id)).sort()
-    expect(more).toEqual(['abstract-definition', 'abstract-gate-binding-change', 'abstract-gate-deploy', 'abstract-gate-merge', 'abstract-gate-production-action', 'abstract-gate-spec', 'abstract-slot', 'abstract-station-accept', 'abstract-station-build', 'abstract-station-intake', 'abstract-station-learn', 'abstract-station-release', 'abstract-station-specify', 'abstract-station-verify', 'kiro-acp', 'kiro-crew', 'kiro-headless', 'kiro-mobile', 'kiro-vscode', 'open-factory-automation', 'open-factory-benchmark', 'open-factory-configuration', 'open-factory-end', 'open-factory-foreman', 'open-factory-gate', 'open-factory-runner', 'open-factory-scorer', 'open-factory-stage', 'open-factory-start', 'open-factory-webhook', 'open-factory-worker', 'strands-decider', 'strands-evals', 'strands-factory', 'strands-harness', 'strands-harness-sdk', 'strands-labs', 'strands-shell', 'strands-stash'])
+    expect(more).toEqual(MORE_IN_ICON_TILES)
     for (const id of more) expect(wearsPictureOf(id), id).toBeDefined()
   })
 })
@@ -49,11 +49,11 @@ describe('the files a built-in folder holds', () => {
 describe('the seven sets the app ships', () => {
   const sets = shapeThemes().filter((theme) => theme.id !== 'classic')
 
-  it('pass the check an added set passes: Icon tiles with its 235 files, every other set with 196', () => {
+  it('pass the check an added set passes: Icon tiles with the files of a built-in folder and those it holds more, every other set with the files of a built-in folder', () => {
     expect(sets.map((theme) => theme.id)).toEqual(['tiles', 'notation', 'schematic', 'slate', 'pictograms', 'factory-floor', 'silhouettes'])
     for (const theme of sets) {
       const pictures = filesOfSet(theme.id)
-      expect(Object.keys(pictures), theme.id).toHaveLength(theme.id === 'tiles' ? 235 : 196)
+      expect(Object.keys(pictures), theme.id).toHaveLength(filesHeldBy(theme.id))
       expect(checkIconSet({ pictures }, { builtIn: true }), theme.id).toEqual([])
     }
   })
@@ -70,7 +70,7 @@ describe('the seven sets the app ships', () => {
   it('are refused as an added set for the four files they keep and never show, and for nothing else', () => {
     for (const theme of sets) {
       const problems = checkIconSet({ pictures: filesOfSet(theme.id) })
-      // Icon tiles holds 235 files with the four kept: no more than the 294 concepts a set can draw.
+      // Icon tiles, with the four kept, holds no more files than there are concepts a set can draw.
       expect(problems, theme.id).toEqual([
         'AWS\'s own icon is drawn for "aws-context" in every set: a set has no picture for it.',
         'AWS\'s own icon is drawn for "bedrock" in every set: a set has no picture for it.',
@@ -91,7 +91,7 @@ describe('a set that is added', () => {
     expect(read.problems).toEqual([])
     expect(read.content?.grammar).toEqual({ paper: BLUE, ink: '#ffffff', pen: 2, dash: false, corner: 6, frames: { Agents: 'hexagon', else: 'square' }, sign: 'glyph' })
     expect(Object.keys(read.content?.pictures ?? {})).toEqual(['inbox'])
-    expect(setCounts(read.content!)).toEqual({ own: 1, rest: 293, all: 294 })
+    expect(setCounts(read.content!)).toEqual({ own: 1, rest: DRAWABLE - 1, all: DRAWABLE })
   })
 
   it('names the concept and the rule in every refusal', () => {

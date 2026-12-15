@@ -5,8 +5,8 @@ import type { NameColumn } from './namePlate'
 /**
  * A layer that is dragged by its name follows the pointer (../../layerRaise/drag.ts), and its name stays with it:
  * for the length of the drag the name hangs on its sheet where it hung in the last frame before the drag began,
- * from the same box, at the same place in its column and as far along its edge. It rides with its sheet and with
- * nothing else. Every other name, and every name while none is dragged, hangs as the view has it (namePlate.ts,
+ * from the same box, at the same place in its column and as far along its edge. It rides with its sheet, and along
+ * its own line it keeps the point that was pressed under the pointer. Every other name, and every name while none is dragged, hangs as the view has it (namePlate.ts,
  * tabSlide.ts).
  */
 
@@ -14,6 +14,8 @@ import type { NameColumn } from './namePlate'
 export interface Hang {
   column: NameColumn
   slide: number
+  /** How far along the line of the name its last press was, in the plate's own units; absent until it is pressed. */
+  pressed?: number
 }
 
 let dragged: ID | null = null

@@ -13,6 +13,7 @@ import { createDocument } from '../model/defaults'
 import { homeLoopsOf } from '../model/homeLoop'
 import { bridge } from '../scene/bridge'
 import type { CameraApi } from '../scene/bridge'
+import { standInStage } from '../scene/overlay/testing/fakeStage'
 import { isLayerGhosted, layerCut, setLayerCut, setLayersAside as tellDive, withoutCut } from '../scene/layerDive'
 import { addBoxAt } from '../scene/interaction/create'
 import { followCut } from '../scene/stage/sheets/layerCut'
@@ -185,7 +186,7 @@ describe('a saved view on the person’s screen', () => {
 
   /** What `told` hands back on a stage of 1280 by 720 that is in the flat view. */
   async function onAFlatStage<Told>(told: () => Promise<Told>): Promise<Told> {
-    bridge.store = { getState: () => ({ size: { width: 1280, height: 720 } }) } as unknown as typeof bridge.store
+    standInStage({ size: { width: 1280, height: 720 } })
     useUI.setState({ viewMode: '2d' })
     try {
       return await told()

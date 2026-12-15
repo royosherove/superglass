@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import type { RootStore } from '@react-three/fiber'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bridge } from '../../scene/bridge'
+import { standInStage } from '../../scene/overlay/testing/fakeStage'
 import { hearPresses } from './press'
 
 let canvas: HTMLCanvasElement
@@ -20,7 +20,7 @@ beforeEach(() => {
   document.body.innerHTML = '<canvas></canvas><div role="toolbar"></div>'
   canvas = document.querySelector('canvas') as HTMLCanvasElement
   bar = document.querySelector('[role="toolbar"]') as HTMLElement
-  bridge.store = { getState: () => ({ gl: { domElement: canvas } }) } as unknown as RootStore
+  standInStage({ gl: { domElement: canvas } })
   heard.pressedAt.mockClear()
   heard.heldOffCanvas.mockClear()
   heard.pointerMoved.mockClear()

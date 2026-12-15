@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { act } from 'react'
 import * as THREE from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { layerElevation } from '../../../model/layers'
@@ -9,10 +8,10 @@ import { useUI } from '../../../store/uiStore'
 import { labelFont } from '../../fonts'
 import { fontComes } from '../../nodes/fontGate.testkit'
 import { useLowView } from '../../nodes/labelView'
-import { closeStage, frame, openStage, show, state } from '../../nodes/ringStage.testkit'
-import { viewBasis } from '../math'
+import { closeStage, openStage, show } from '../../nodes/ringStage.testkit'
 import { stageView } from '../viewState'
 import { NameTab } from './NameTab'
+import { DEG, lookFrom, ofPlate, SHEET as RECT, STAGE, tabs } from './NameTab.testkit'
 import { TAB } from './tabSlide'
 
 /**
@@ -24,9 +23,6 @@ import { TAB } from './tabSlide'
 
 vi.mock('@react-three/drei', async () => (await import('../../nodes/fontGate.testkit')).gatedDrei)
 
-const RECT = { minX: 0, minZ: 0, maxX: 400, maxZ: 300 }
-const STAGE = { width: 800, height: 600 }
-const DEG = Math.PI / 180
 /** Round the drawing, every 45 degrees from the south. */
 const SIDES = [0, 45, 90, 135, 180, 225, 270, 315]
 
@@ -57,38 +53,6 @@ async function tabsOn(elevation: number, names: Shown[] = [{ name: 'Agents' }], 
     </>,
   )
   await fontComes(labelFont(true, false))
-}
-
-/** The camera `azimuth` degrees round from the south, looking down on the middle of the sheet by `down` degrees (up at it when negative), and a frame drawn. */
-function lookFrom(azimuth: number, down: number, zoom = 1, height = 0): THREE.OrthographicCamera {
-  const camera = new THREE.OrthographicCamera(-STAGE.width / 2, STAGE.width / 2, STAGE.height / 2, -STAGE.height / 2, 0.1, 20_000)
-  const middle = new THREE.Vector3((RECT.minX + RECT.maxX) / 2, height, (RECT.minZ + RECT.maxZ) / 2)
-  // Turned by the rig's own axes: straight above, the camera is still as far round the drawing as it was.
-  const { right, up, forward } = viewBasis(azimuth * DEG, (90 - down) * DEG)
-  camera.position.copy(forward).multiplyScalar(-3000).add(middle)
-  camera.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, forward.negate()))
-  camera.zoom = zoom
-  camera.updateProjectionMatrix()
-  camera.updateMatrixWorld(true)
-  act(() => state().set({ camera }))
-  frame()
-  return camera
-}
-
-function tabs(): THREE.Object3D[] {
-  const found: THREE.Object3D[] = []
-  state().scene.traverse((object) => {
-    if (object.name === 'sheet-tab') found.push(object)
-  })
-  return found
-}
-
-/** A point of the plate (x along the name, y across it) in the world, and on the screen in pixels from its middle, up the screen positive. */
-function ofPlate(tab: THREE.Object3D, camera: THREE.Camera, x: number, y: number): { world: THREE.Vector3; screen: THREE.Vector2 } {
-  tab.updateWorldMatrix(true, false)
-  const world = new THREE.Vector3(x, y, 0).applyMatrix4(tab.matrixWorld)
-  const seen = world.clone().project(camera)
-  return { world, screen: new THREE.Vector2((seen.x * STAGE.width) / 2, (seen.y * STAGE.height) / 2) }
 }
 
 /**

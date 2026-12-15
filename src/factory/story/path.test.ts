@@ -10,7 +10,7 @@ import { reviewBottleneck } from '../../samples/factory/reviewBottleneck'
 import { ticketToPullRequest } from '../../samples/factory/ticketToPullRequest'
 import { aiSoftwareFactory } from '../../samples/softwareFactory'
 import { checkScenario, readFactory, readRun, simulate, waysOn } from '../engine'
-import type { Beat, FactoryGraph, Link, RunReader } from '../engine'
+import type { Beat, FactoryGraph, Link, RunReader, SimulateOptions } from '../engine'
 import { doorway as doorwayCase, ticketToPr, toldSplit, toldSplitSteps, toldTicketSteps } from '../engine/testcases'
 import { factoryDoc, scenario } from '../engine/testkit'
 import type { ConnectorSpec, ShapeSpec } from '../engine/testkit'
@@ -70,13 +70,13 @@ function travelled(graph: FactoryGraph, run: FactoryRun, step: ScenarioStep): bo
 }
 
 /** A way taken: put in after step `after` with the steps after it cut. What the engine says about it. */
-function take(graph: FactoryGraph, base: Scenario, after: number, way: RecordingWay): { refused: string[]; travelled: boolean; scenario: Scenario } {
+function take(graph: FactoryGraph, base: Scenario, after: number, way: RecordingWay, opts: SimulateOptions = {}): { refused: string[]; travelled: boolean; scenario: Scenario } {
   const added = stepsFor(way)
   const next = insertSteps(cutAfter(base, after), after, added)
   const refused = checkScenario(graph, next)
     .filter((problem) => problem.code === 'stepCannotHappen' || problem.code === 'stepWithoutConnector')
     .map((problem) => problem.say)
-  const run = simulate(graph, next)
+  const run = simulate(graph, next, opts)
   return { refused, travelled: added.every((step) => travelled(graph, run, step)), scenario: next }
 }
 
@@ -86,9 +86,9 @@ function beatOf(beats: readonly Beat[], step: ScenarioStep | undefined): Beat | 
 }
 
 /** The story up to step `after`, run: where the work is then, once the stop that tells that step has played. */
-function placeAfter(graph: FactoryGraph, base: Scenario, after: number): { at: StationId[]; run: FactoryRun; reader: RunReader; beats: readonly Beat[] } {
+function placeAfter(graph: FactoryGraph, base: Scenario, after: number, opts: SimulateOptions = {}): { at: StationId[]; run: FactoryRun; reader: RunReader; beats: readonly Beat[] } {
   const cut = cutAfter(base, after)
-  const run = simulate(graph, cut)
+  const run = simulate(graph, cut, opts)
   const reader = readRun(run, graph)
   const beats = reader.beats()
   const beat = beatOf(beats, cut.steps[after]) ?? beats[beats.length - 1]
@@ -963,11 +963,12 @@ describe('the condition: nothing is offered that the engine refuses', () => {
     expect(offered).toBeGreaterThan(story.steps.length * 3)
   })
 
-  // One test a story, each with its own time: every try of a way runs the engine, and on a machine many share (a
-  // load average of 250 to 420 on 23 November) the three together did not fit one test's 120 s. Alone they take
-  // about 50 s, nearly all of it the shipped example's.
+  // One test a story, each with its own time. The walks ask the engine for the lead alone, as the recording of a
+  // story does: what they read of a run (where the work is, whether a step was travelled) is about the lead, and
+  // the test above runs the whole scenario. Alone the three take about 13 s.
   it.each(Object.keys(STORIES))('%s: holds on four walks of forty random steps, taking whatever is offered', { timeout: 240_000 }, (name) => {
     const { graph, scenario: base } = STORIES[name]()
+    const lead: SimulateOptions = { part: 'lead' }
     let seed = 7
     const random = (): number => {
       seed = (seed * 1103515245 + 12345) & 0x7fffffff
@@ -978,13 +979,13 @@ describe('the condition: nothing is offered that the engine refuses', () => {
       let story: Scenario = { ...base, steps: [] }
       for (let n = 0; n < 40; n++) {
         const k = story.steps.length - 1
-        const { at } = placeAfter(graph, story, k)
+        const { at } = placeAfter(graph, story, k, lead)
         const ways = recordingWays(graph, story, k, at)
         if (ways.length === 0) break
         // The story with each way taken: the walk goes on from the one it draws.
         const stories: Scenario[] = []
         for (const way of ways) {
-          const taken = take(graph, story, k, way)
+          const taken = take(graph, story, k, way, lead)
           expect(taken.refused, `${name}, walk ${walk}, step ${n + 1}: ${way.kind} ${way.label} after ${story.steps.map((s) => s.hops[0]?.edge).join(',')}`).toEqual([])
           expect(taken.travelled, `${name}, walk ${walk}, step ${n + 1}: ${way.kind} ${way.label} is travelled`).toBe(true)
           tried++

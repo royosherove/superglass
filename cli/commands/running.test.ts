@@ -8,6 +8,7 @@ import { startServer } from '../../server'
 import { answerOr, SLOW_RUNNER } from '../../server/testing/slowRunner'
 import { variableNames, variableWritten } from '../../src/api/variables.mjs'
 import { NPM_PACKAGE, TECH } from '../../src/name.mjs'
+import { defaultServerUrl } from '../client'
 import { EXIT } from '../errors'
 import { arch3d as commandLine, homeOf } from '../host/testing'
 import type { Io } from '../io'
@@ -15,7 +16,7 @@ import { packageVersion } from '../paths'
 import { run } from '../run'
 import { checkForNewer } from '../update/check'
 import { startRegistry } from '../update/registryStandIn'
-import { backgroundWords, serverCheck } from './running'
+import { addressAsked, backgroundWords, serverCheck } from './running'
 import { versionLine } from './version'
 
 /** `superglass serve` in the foreground, run in this process: how it ends. */
@@ -214,6 +215,21 @@ describe('the look for a newer release of a server that serve starts', () => {
     expect(out.slice(out.indexOf('\nOptions\n'))).toContain(FLAG)
     expect(out.split('update-check')).toHaveLength(2)
   })
+})
+
+// Not `onThisComputer` of ../host/found, which says of an address that was noted whether it is of this computer (127.0.0.2 is): this says where a server that serve would start may already answer.
+it('serve and start look for a server that already runs at one address: the usual one with no --port, 127.0.0.1 with the port that --port names, and nowhere with --port 0 or a --host that is neither 127.0.0.1 nor localhost', () => {
+  const asked = (values: Record<string, string>, env: NodeJS.ProcessEnv = {}): string | null => addressAsked({ env }, { values, positionals: [] })
+  const portSet = { [variableWritten('PORT')]: '5055' }
+  expect(asked({})).toBe(defaultServerUrl({}))
+  expect(asked({}, portSet)).toBe(defaultServerUrl(portSet))
+  expect(asked({}, portSet)).not.toBe(asked({}))
+  expect(asked({ host: '127.0.0.1' }, portSet)).toBe(defaultServerUrl(portSet))
+  expect(asked({ port: '5000' }, portSet)).toBe('http://127.0.0.1:5000')
+  expect(asked({ port: '5000', host: 'localhost' })).toBe('http://127.0.0.1:5000')
+  expect(asked({ port: '0' })).toBeNull()
+  for (const host of ['127.0.0.2', '0.0.0.0', '::1']) expect([asked({ host }), asked({ host, port: '5000' })]).toEqual([null, null])
+  expect(() => asked({ port: '70000' })).toThrow('--port must be at most 65535, not 70000.')
 })
 
 describe('a server in the foreground', () => {

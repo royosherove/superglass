@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from '../../../server/app'
 import type { RunningServer } from '../../../server/app'
 import { isShapeTheme } from '../../art/registry'
+import { DRAWABLE } from '../../art/testing/setSizes'
 import blueprint from './examples/blueprint.superglass-ext.json'
 
 /**
@@ -72,7 +73,7 @@ describe('icon sets in the server\'s process', () => {
     const tried = await call('PUT', '/api/extensions/x-try?try=1&diagram=flow', { ...blueprint, id: 'x-try' }, 'mcp')
     expect(tried.status).toBe(200)
     expect(tried.body.says).toBe('It adds an icon set: 12 pictures of its own, its grammar for the rest. It changes no drawing until you choose it.')
-    expect(tried.body.shows[0]).toMatch(/^12 of 294 concepts drawn by hand: .*; the grammar draws 282\.$/)
+    expect(tried.body.shows[0]).toMatch(new RegExp(`^12 of ${DRAWABLE} concepts drawn by hand: .*; the grammar draws ${DRAWABLE - 12}\\.$`))
     // The inbox and the queue of this drawing are none of the twelve concepts the example drew by hand.
     expect(tried.body.shows[1]).toContain('Of the 2 concept shapes of this diagram, 0 would show a picture drawn by hand, 2 a picture from the grammar.')
     expect((await call('GET', '/api/extensions/x-try')).status).toBe(404)

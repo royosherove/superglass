@@ -2,11 +2,10 @@ import { existsSync } from 'node:fs'
 import { MCP_FILES } from '../../src/api/connect'
 import { variableWritten } from '../../src/api/variables.mjs'
 import { NAME, TECH } from '../../src/name.mjs'
-import { flag, number, text } from '../args'
+import { flag, text } from '../args'
 import type { Parsed } from '../args'
 import { openInBrowser } from '../browser'
 import { ArchClient, defaultServerUrl } from '../client'
-import type { Health } from '../client'
 import type { Command, Context, Outcome } from '../command'
 import { EXIT, UsageError } from '../errors'
 import { sameFolder } from '../files'
@@ -20,7 +19,7 @@ import { reportText } from '../host/report'
 import { doctorWords, portAgain, startAgain, startWords, stopLine, withDiagrams } from '../host/words'
 import { packageRoot } from '../paths'
 import { localNotes } from '../skillFiles'
-import { mcpConfig, runningCommands } from './running'
+import { addressAsked, answering, mcpConfig, runningCommands } from './running'
 import { sayVersion } from './version'
 
 /** The two commands of running the app on one's own machine: `start` (the sure road) and `doctor` (does it work). */
@@ -33,27 +32,6 @@ function commandNamed(name: string): Command {
 
 /** `start` is `serve` with the sure choices, never a second server: this is the command it runs. */
 const serve = commandNamed('serve')
-
-interface Running {
-  client: ArchClient
-  health: Health
-}
-
-/** The address `serve` would take, where it is one a server may already answer at: asked the way `serve` asks before it starts one. */
-function addressAsked(io: Io, args: Parsed): string | null {
-  const port = number(text(args, 'port'), '--port', { min: 0, max: 65535, integer: true })
-  const host = text(args, 'host')
-  if (port === 0 || !(host === undefined || host === '127.0.0.1' || host === 'localhost')) return null
-  return port === undefined ? defaultServerUrl(io.env) : `http://127.0.0.1:${port}`
-}
-
-/** The Superglass server that answers at an address of this computer, where one does. */
-async function answering(address: string | null): Promise<Running | null> {
-  if (address === null) return null
-  const client = new ArchClient(address)
-  const health = await client.health(1000)
-  return health ? { client, health } : null
-}
 
 /** The port and the host a person gave `start`, as they typed them: "--port 5000", "--port 0 --host 127.0.0.2". */
 function placeAsked(args: Parsed): string {

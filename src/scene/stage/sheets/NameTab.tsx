@@ -6,9 +6,10 @@ import type { RefObject } from 'react'
 import * as THREE from 'three'
 import type { Color, ID } from '../../../model/types'
 import { useUI } from '../../../store/uiStore'
+import { worldToScreen } from '../../bridge'
 import { labelFont } from '../../fonts'
 import { interaction } from '../../interaction'
-import { followLayerDrag } from '../../layerRaise/drag'
+import { followLayerDrag, layerDragPointer } from '../../layerRaise/drag'
 import { displayText, needsSystemFont } from '../../nodes/labelText'
 import { followLabelView } from '../../nodes/labelView'
 import { SystemText } from '../../nodes/systemText'
@@ -136,8 +137,8 @@ function pixelsAlong(at: THREE.Vector3, dx: number, dy: number, dz: number, came
  * plainly the name of its own sheet and lies on no shape. Seen square to a side it runs along the edge from that
  * corner; seen from further round it ends at the corner; half way to the next side it glides to the next corner.
  * Nothing of it is kept from the frame before, so the same camera gives the same plate, but for a drag of its
- * layer by it: the plate then stays where it hung on its sheet when the drag began (nameInHand.ts). The group is
- * the frame of the plate: x along the name, y across it.
+ * layer by it: the plate then stays where it hung on its sheet when the drag began and goes along its own line
+ * with the pointer (nameInHand.ts). The group is the frame of the plate: x along the name, y across it.
  *
  * When its place is out of the picture (zoomed in, panned away), the tab slides along its edge to where it
  * shows (tabSlide.ts): the name of a layer is there to read and to click for as long as that edge is in view.
@@ -232,7 +233,7 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
       const depth = sight.copy(corner).sub(camera.position).dot(camera.getWorldDirection(ahead))
       return size.height / (2 * Math.max(depth, 1e-3) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))
     }
-    // While its layer is dragged by it the name hangs where it hung before the drag, and so stays with the pointer (nameInHand.ts).
+    // While its layer is dragged by it the name hangs where it hung before the drag, and so goes up and down the page with the pointer (nameInHand.ts).
     const held = nameDragged() === layerId ? hung.current : null
     const hangs = held?.column ?? column
     const { head, along, left, right, up, growth, back, beyond, drop } = namePlate(axes, hangs.rect, width, pixelsWhere, hangs.widest)
@@ -254,6 +255,15 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
     // The names of one plane stand as a column down the line of their letters: side by side they are longer than any picture is wide.
     const under = -drop - (hangs.down + HEIGHT) * growth
     tab.current.position.set(head.x + along.x * slide - right.x * back + up.x * under, -right.y * back + up.y * under, head.z + along.z * slide - right.z * back + up.z * under)
+    // Across the page its sheet does not follow the pointer, so the dragged name goes along its own line: by the
+    // pixels between the pointer and the point of the plate that was pressed, as this frame would draw it.
+    const pointer = held ? layerDragPointer() : null
+    const pressedAt = held?.pressed
+    if (!pointer || pressedAt === undefined) return
+    tab.current.updateWorldMatrix(false, false)
+    const plateUnit = tab.current.matrixWorld.elements
+    const pressed = worldToScreen(onPlane.set(pressedAt, 0, 0).applyMatrix4(tab.current.matrixWorld))
+    if (pressed) tab.current.translateX(((pointer.x - pressed.x) * growth) / pixelsAlong(onPlane, plateUnit[0], plateUnit[1], plateUnit[2], camera))
   })
 
   // Tabs that lie close together (the stack seen from above) reach over each other with their forgiving edges:
@@ -318,7 +328,9 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
     if (useUI.getState().editing) return
     // Held, the press shows only this layer and the ones beneath it; until then it is the click it always was.
     const wasHeld = followLayerPress(down, layerId)
-    // Dragged before that, the press raises this layer with the layers above it, and is no click either.
+    // Dragged before that, the press raises this layer with the layers above it, and is no click either. The
+    // name then keeps this point of its plate under the pointer.
+    if (hung.current && tab.current) hung.current.pressed = tab.current.worldToLocal(inTab.copy(e.point)).x
     const wasDragged = followLayerDrag(down, layerId, e.point, wasHeld)
     // The release is watched on the window rather than taken from the scene's click: the scene hands a click to
     // every object that was under the pointer when it went down, including a tab behind the shape that took it.

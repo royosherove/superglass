@@ -129,6 +129,12 @@ describe('superglass pack check', () => {
     expect((await check()).code).toBe(EXIT.usage)
   })
 
+  it('needs a folder: check with nothing after it is refused as a wrong command line, with what to type', async () => {
+    const said = await check()
+    expect([said.code, said.out]).toEqual([EXIT.usage, ''])
+    expect(said.err.replaceAll('\\"', '"')).toContain('"pack check" needs the folder of a pack, or a folder of packs: superglass pack check ./my-pack')
+  })
+
   it('lets no control character, escape sequence or mark of direction of a pack reach the terminal', async () => {
     const [escape, bell, turn, noWidth] = [0x1b, 0x07, 0x202e, 0x200b].map((code) => String.fromCharCode(code))
     const hostile = `${escape}[31mred${bell}${turn}${noWidth}\nnext`

@@ -1,32 +1,35 @@
 // @vitest-environment jsdom
 import { act } from 'react'
-import * as THREE from 'three'
+import type * as THREE from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ID } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import type { GestureKind } from '../../../store/uiStore'
+import { bridge } from '../../bridge'
 import { labelFont } from '../../fonts'
 import { fontComes } from '../../nodes/fontGate.testkit'
 import { closeStage, frame, openStage, show, state } from '../../nodes/ringStage.testkit'
-import { viewBasis } from '../math'
 import { stageView } from '../viewState'
 import type { NameColumn } from './namePlate'
 import { NameTab } from './NameTab'
+import { lookFrom, lookNearFrom, ofPlate, SHEET, STAGE, tabs } from './NameTab.testkit'
 import { TAB } from './tabSlide'
 
 /**
- * The name of a layer while that layer is dragged by it: it stays where it hung on its sheet when the drag began,
- * and every other name hangs as the view has it. The real tabs in a scene with no graphics card, read as they are
+ * The name of a layer while that layer is dragged by it: it stays where it hung on its sheet when the drag began
+ * and follows the pointer along its own line, and every other name hangs as the view has it. The real tabs in a scene with no graphics card, read as they are
  * drawn: the group `sheet-tab` is the frame of the plate, x along the name and y across it.
  */
 
 // The eye of the layer in hand is of the page, not of the stage: it has no part in where a plate hangs.
 vi.mock('@react-three/drei', async () => ({ ...(await import('../../nodes/fontGate.testkit')).gatedDrei, Html: () => null }))
+// The drag is stood in for: a test says where its pointer is on the page.
+const drag = vi.hoisted(() => ({ pointer: null as { x: number; y: number } | null }))
+vi.mock('../../layerRaise/drag', () => ({ followLayerDrag: () => () => false, layerDragPointer: () => drag.pointer }))
+// A press on a name takes the pointer from the stage: there is no stage to take it from here.
+vi.mock('../../interaction', () => ({ interaction: { claimPointer: () => {} } }))
 
-const SHEET = { minX: 0, minZ: 0, maxX: 400, maxZ: 300 }
-const STAGE = { width: 800, height: 600 }
-const DEG = Math.PI / 180
 /** A sheet this high has its near corner over the top of the picture and the far end of that edge still in it. */
 const OUT_OF_THE_TOP = 450
 /** How far the layer above stands over the dragged one. */
@@ -55,31 +58,19 @@ function hang(names: Hung[]): void {
   frame()
 }
 
-/** The camera 30 degrees round from the south toward the east, looking 35 degrees down on the middle of the sheet where it lies on the ground. */
-function lookDown(): void {
-  const camera = new THREE.OrthographicCamera(-STAGE.width / 2, STAGE.width / 2, STAGE.height / 2, -STAGE.height / 2, 0.1, 20_000)
-  const { right, up, forward } = viewBasis(30 * DEG, 55 * DEG)
-  camera.position.copy(forward).multiplyScalar(-3000).add(new THREE.Vector3((SHEET.minX + SHEET.maxX) / 2, 0, (SHEET.minZ + SHEET.maxZ) / 2))
-  camera.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, forward.negate()))
-  camera.updateProjectionMatrix()
-  camera.updateMatrixWorld(true)
-  act(() => state().set({ camera }))
-  frame()
-}
+const tabOf = (layerId: ID): THREE.Object3D => tabs().find((tab) => tab.userData.layerId === layerId)!
 
 /** A point of the plate of a layer's name (x along the name, y across it) in the world, to a millionth. */
-function ofPlate(layerId: ID, x: (width: number) => number, y: number): number[] {
-  let tab: THREE.Object3D | undefined
-  state().scene.traverse((object) => {
-    if (object.name === 'sheet-tab' && object.userData.layerId === layerId) tab = object
-  })
-  tab!.updateWorldMatrix(true, false)
-  return new THREE.Vector3(x(tab!.userData.width as number), y, 0).applyMatrix4(tab!.matrixWorld).toArray().map((value) => Math.round(value * 1e6) / 1e6 + 0)
+function onPlate(layerId: ID, x: (width: number) => number, y: number): number[] {
+  const tab = tabOf(layerId)
+  return ofPlate(tab, state().camera, x(tab.userData.width as number), y)
+    .world.toArray()
+    .map((value) => Math.round(value * 1e6) / 1e6 + 0)
 }
 /** Where the name ends at its head: at its place on the rim, seen from this side. */
-const endOf = (layerId: ID) => ofPlate(layerId, (width) => width, TAB.height)
+const endOf = (layerId: ID) => onPlate(layerId, (width) => width, TAB.height)
 /** Where the name begins at its foot. */
-const footOf = (layerId: ID) => ofPlate(layerId, () => 0, 0)
+const footOf = (layerId: ID) => onPlate(layerId, () => 0, 0)
 
 const gestureIs = (gesture: GestureKind | null, activeLayerId?: ID) => act(() => useUI.setState(activeLayerId === undefined ? { gesture } : { activeLayerId, gesture }))
 
@@ -99,7 +90,8 @@ beforeEach(async () => {
   above = useDoc.getState().addLayer()
   hang(raisedBy(0))
   await fontComes(labelFont(true, false))
-  lookDown()
+  // From 30 degrees round from the south toward the east, 35 degrees down on the sheet where it lies on the ground.
+  lookFrom(30, 35)
 })
 afterEach(() => {
   closeStage()
@@ -181,5 +173,100 @@ describe('the name of a dragged layer whose sheet lay on one plane with another'
     gestureIs(null)
     hang(together())
     expect(footOf(dragged)).toEqual(pressed)
+  })
+})
+
+describe('the name of a dragged layer, across the page', () => {
+  /** Where the stage lies on the page: its corner is not the corner of the page. */
+  const CORNER = { left: 40, top: 20 }
+  /** How high the sheet of the dragged layer is raised: far enough that its upright line leans on the screen of a camera in perspective. */
+  const RAISED = 150
+  const PRESS = { pointerId: 1, pointerType: 'mouse', button: 0 }
+
+  /** Where the middle of the plate of a layer's name is on the page, in pixels. */
+  function middleOf(layerId: ID): { x: number; y: number } {
+    const tab = tabOf(layerId)
+    const { screen } = ofPlate(tab, state().camera, (tab.userData.width as number) / 2, TAB.height / 2)
+    return { x: CORNER.left + STAGE.width / 2 + screen.x, y: CORNER.top + STAGE.height / 2 - screen.y }
+  }
+
+  /** A press of the main button on the middle of the name of the dragged layer, as the scene hands it to the tab: answers where on the page it was. */
+  function pressMiddle(): { x: number; y: number } {
+    const tab = tabOf(dragged)
+    const at = middleOf(dragged)
+    // The tab's sensor is its last part (NameTab.tsx).
+    const sensor = tab.children.at(-1) as unknown as { __r3f: { handlers: { onPointerDown: (e: unknown) => void } } }
+    const point = ofPlate(tab, state().camera, (tab.userData.width as number) / 2, TAB.height / 2).world
+    act(() => sensor.__r3f.handlers.onPointerDown({ nativeEvent: { ...PRESS, clientX: at.x, clientY: at.y }, point, stopPropagation: () => {} }))
+    return at
+  }
+
+  /** The drag says that its pointer is here on the page, and a frame is drawn. */
+  function pointerAt(x: number, y: number): void {
+    drag.pointer = { x, y }
+    frame()
+  }
+
+  beforeEach(() => {
+    bridge.store = { getState: state } as unknown as typeof bridge.store
+    vi.spyOn(state().gl.domElement, 'getBoundingClientRect').mockReturnValue({ ...CORNER, ...STAGE } as DOMRect)
+  })
+  afterEach(() => {
+    // The press is over: nothing of it waits on the window for the next test.
+    window.dispatchEvent(Object.assign(new window.Event('pointercancel'), PRESS))
+    drag.pointer = null
+    bridge.store = null
+  })
+
+  it('keeps the point that was pressed under the pointer where its sheet has risen on a line that leans on the screen, and follows a pointer that goes to a side by as much', () => {
+    lookNearFrom(30, 35)
+    const pressed = pressMiddle()
+    gestureIs('layerRaise', dragged)
+    hang(raisedBy(RAISED))
+    // With no pointer said the name has gone with its sheet alone: aside, as far as the upright line leans.
+    expect(Math.abs(middleOf(dragged).x - pressed.x)).toBeGreaterThan(5)
+    const withSheet = middleOf(dragged).y
+    for (const aside of [0, 90, -140]) {
+      pointerAt(pressed.x + aside, pressed.y - 200)
+      expect(middleOf(dragged).x, `${aside} px aside`).toBeCloseTo(pressed.x + aside, 6)
+      expect(middleOf(dragged).y, `${aside} px aside`).toBeCloseTo(withSheet, 6)
+    }
+  })
+
+  it('leaves the name of the layer above where the view has it', () => {
+    lookNearFrom(30, 35)
+    const pressed = pressMiddle()
+    gestureIs('layerRaise', dragged)
+    hang(raisedBy(RAISED))
+    const stood = endOf(above)
+    pointerAt(pressed.x + 90, pressed.y - 200)
+    expect(endOf(above)).toEqual(stood)
+  })
+
+  it('is where the view has it in the frame after the drag has ended', () => {
+    lookNearFrom(30, 35)
+    hang(raisedBy(RAISED))
+    const usual = endOf(dragged)
+    hang(raisedBy(0))
+    const pressed = pressMiddle()
+    gestureIs('layerRaise', dragged)
+    hang(raisedBy(RAISED))
+    pointerAt(pressed.x + 90, pressed.y - 200)
+    expect(endOf(dragged)).not.toEqual(usual)
+    gestureIs(null)
+    drag.pointer = null
+    frame()
+    expect(endOf(dragged)).toEqual(usual)
+  })
+
+  it('hangs where it hangs with its sheet alone in a view with no perspective, with the pointer straight up the page from the press', () => {
+    const pressed = pressMiddle()
+    gestureIs('layerRaise', dragged)
+    hang(raisedBy(RAISED))
+    const withSheet = endOf(dragged)
+    pointerAt(pressed.x, pressed.y - 200)
+    expect(endOf(dragged)).toEqual(withSheet)
+    pointerAt(pressed.x + 90, pressed.y - 200)
+    expect(middleOf(dragged).x).toBeCloseTo(pressed.x + 90, 6)
   })
 })

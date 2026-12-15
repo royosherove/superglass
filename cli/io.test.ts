@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { isHome, onOneRow, processIo } from './io'
+import { atTerminal, isHome, onOneRow, processIo } from './io'
+import type { Io } from './io'
 
 const mark = (point: number): string => String.fromCodePoint(point)
 
@@ -96,5 +97,17 @@ describe('the home folder', () => {
     expect(isHome('')).toBe(false)
     expect(isHome('ada')).toBe(false)
     expect(isHome('./ada')).toBe(false)
+  })
+})
+
+describe('whether a person can be asked', () => {
+  const io = (streams: Pick<Io, 'terminal' | 'inIsTerminal' | 'errIsTerminal'>): Io => ({ out: () => undefined, err: () => undefined, outBytes: () => undefined, readStdin: async () => '', env: {}, cwd: '/', home: '/', ...streams })
+
+  it('a person can be asked only where standard input and standard error are both a terminal', () => {
+    expect(atTerminal(io({ inIsTerminal: true, errIsTerminal: true }))).toBe(true)
+    expect(atTerminal(io({ inIsTerminal: true }))).toBe(false)
+    expect(atTerminal(io({ errIsTerminal: true }))).toBe(false)
+    expect(atTerminal(io({}))).toBe(false)
+    expect(atTerminal(io({ terminal: true }))).toBe(false)
   })
 })

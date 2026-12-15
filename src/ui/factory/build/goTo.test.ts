@@ -9,6 +9,7 @@ import { selectedByGoing } from '../../../commands/selectedByGoing'
 import type { ArchDocument, ID } from '../../../model/types'
 import { bridge } from '../../../scene/bridge'
 import type { CameraApi } from '../../../scene/bridge'
+import { standInStage } from '../../../scene/overlay/testing/fakeStage'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { goToFinding, goToFindingAt, inView, leaveFinding, showDiagram, stepFinding, steppedFindings } from './goTo'
@@ -82,7 +83,7 @@ function stageShows(across: number): void {
   eye.updateMatrixWorld()
   eye.updateProjectionMatrix()
   const stage = { left: 0, top: 0, right: 1000, bottom: 1000, width: 1000, height: 1000 }
-  bridge.store = { getState: () => ({ camera: eye, gl: { domElement: { getBoundingClientRect: () => stage } } }) } as unknown as typeof bridge.store
+  standInStage({ camera: eye, gl: { domElement: { getBoundingClientRect: () => stage } } })
 }
 
 beforeEach(() => {

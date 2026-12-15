@@ -7,8 +7,9 @@ import { doc, press, resetApp, sampleDocument, select, toasts, ui } from '../../
 import { installHotkeys, shortcutLabel } from '../../commands/registry'
 import { layerElevation } from '../../model/layers'
 import { useDoc } from '../../store/docStore'
+import { invalidate } from '../bridge'
 import { CLICK_SLOP } from '../stage/sheets/tabHit'
-import { followLayerDrag } from './drag'
+import { followLayerDrag, layerDragPointer } from './drag'
 import type { NamePress } from './drag'
 import { looksDownTheStack } from './fromAbove'
 
@@ -20,7 +21,7 @@ import { looksDownTheStack } from './fromAbove'
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
 vi.mock('../interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
-vi.mock('../bridge', async (original) => ({ ...(await original<typeof import('../bridge')>()), screenToVertical: (_x: number, clientY: number) => 1000 - clientY }))
+vi.mock('../bridge', async (original) => ({ ...(await original<typeof import('../bridge')>()), screenToVertical: (_x: number, clientY: number) => 1000 - clientY, invalidate: vi.fn() }))
 vi.mock('./fromAbove', () => ({ looksDownTheStack: vi.fn(() => false) }))
 
 let uninstall = () => {}
@@ -48,8 +49,8 @@ const spread = () => doc().settings.layerSpacing
 /** What Undo and the unsaved mark know. */
 const kept = () => [store().past.length, store().dirty]
 const down = (with_: Partial<NamePress> = {}): NamePress => ({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: 50, clientY: 500, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, ...with_ })
-const send = (type: string, y: number, pointerId = 1) => {
-  const event = new window.MouseEvent(type, { clientX: 50, clientY: y, button: 0, bubbles: true })
+const send = (type: string, y: number, pointerId = 1, x = 50) => {
+  const event = new window.MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true })
   Object.defineProperty(event, 'pointerId', { value: pointerId })
   window.dispatchEvent(event)
 }
@@ -145,6 +146,38 @@ describe('a drag of the name of a layer', () => {
     expect(writes).toBe(11)
     stop()
     send('pointerup', 600)
+  })
+
+  it('says where its pointer is on the page at each move and asks the stage for a frame, to the side too; it says nothing before the drag begins, after the letting go, after Escape and after a window that lost the focus', () => {
+    expect(layerDragPointer()).toBeNull()
+    pressName()
+    send('pointermove', 500 - CLICK_SLOP)
+    expect(layerDragPointer()).toBeNull()
+    send('pointermove', 440)
+    expect(layerDragPointer()).toEqual({ x: 50, y: 440 })
+    const frames = vi.mocked(invalidate).mock.calls.length
+    const laid = room()
+    send('pointermove', 440, 1, 90)
+    expect([layerDragPointer(), room()]).toEqual([{ x: 90, y: 440 }, laid])
+    expect(vi.mocked(invalidate).mock.calls.length).toBe(frames + 1)
+    send('pointerup', 440, 1, 90)
+    expect(layerDragPointer()).toBeNull()
+
+    pressName()
+    send('pointermove', 440)
+    press('Escape')
+    expect(layerDragPointer()).toBeNull()
+    send('pointerup', 440)
+
+    pressName()
+    send('pointermove', 440)
+    window.dispatchEvent(new window.Event('blur'))
+    expect(layerDragPointer()).toBeNull()
+
+    // The lowest layer raises nothing: its press is no drag.
+    pressName('base')
+    send('pointermove', 440)
+    expect(layerDragPointer()).toBeNull()
   })
 
   it('puts the room back at Escape, which nothing else hears, and the drag is over', () => {

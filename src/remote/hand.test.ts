@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HAND_WAIT_MS } from '../api/view'
 import { createDocument } from '../model/defaults'
 import { bridge } from '../scene/bridge'
+import { standInStage } from '../scene/overlay/testing/fakeStage'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { handBusySaid, handNow, waitsForHand, WHEEL_REST_MS, whenHandFree } from './hand'
@@ -16,7 +17,7 @@ beforeEach(() => {
   useUI.setState({ editing: null, gesture: null, dialog: null })
   stage = document.createElement('canvas')
   document.body.append(stage)
-  bridge.store = { getState: () => ({ gl: { domElement: stage } }) } as unknown as typeof bridge.store
+  standInStage({ gl: { domElement: stage } })
 })
 
 afterEach(() => {

@@ -203,6 +203,21 @@ describe('a shape that stands in another place from a later phase on, as the sta
       expect(otherPlaceFrom(doc(), doc().nodes.n_build)).toBeUndefined()
     }
   })
+
+  it('is frozen as the drawing of the store is, and a drawing that is not frozen is handed back with nothing of it frozen', () => {
+    const frozen = (parts: Record<string, object>) => Object.entries(parts).filter(([, part]) => Object.isFrozen(part)).map(([name]) => name)
+    const file = doc()
+    hold(FIXTURE_PHASES.pilot)
+    const drawn = withShapesOnStage(doc())
+    const copied = { drawing: drawn, shapes: drawn.nodes, review: drawn.nodes[REVIEW], connectors: drawn.edges, 'a connector without its bend points': drawn.edges.e_build_review }
+    expect(frozen(copied)).toEqual(Object.keys(copied))
+    expect(withShapesOnStage(doc())).toBe(drawn)
+    expect(doc()).toBe(file)
+
+    const own = phasesFixtureMoved()
+    expect(Object.isFrozen(withShapesOnStage(own).nodes)).toBe(false)
+    expect(frozen({ drawing: own, shapes: own.nodes, review: own.nodes[REVIEW], 'a shape that stays': own.nodes.n_build, connectors: own.edges, 'a connector that stays': own.edges.e_ticket_build, layers: own.layers })).toEqual([])
+  })
 })
 
 describe('the drawing with every shape as of a phase, as the model answers it', () => {

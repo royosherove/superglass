@@ -10,6 +10,7 @@ import { connectDefaults, createScenario, edgeLookForRole, relookDefaults, resol
 import type { ArchDocument, ID } from '../../../model/types'
 import { bridge } from '../../../scene/bridge'
 import type { CameraApi } from '../../../scene/bridge'
+import { standInStage } from '../../../scene/overlay/testing/fakeStage'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import {
@@ -256,7 +257,7 @@ describe('applying a fix', () => {
     eye.updateMatrixWorld()
     eye.updateProjectionMatrix()
     const stage = { left: 0, top: 0, right: 1000, bottom: 1000, width: 1000, height: 1000 }
-    bridge.store = { getState: () => ({ camera: eye, gl: { domElement: { getBoundingClientRect: () => stage } } }) } as unknown as typeof bridge.store
+    standInStage({ camera: eye, gl: { domElement: { getBoundingClientRect: () => stage } } })
     const fit = vi.fn<CameraApi['fit']>()
     bridge.camera = { fit, zoomBy: vi.fn(), setPose: vi.fn(() => Promise.resolve()), getZoomPercent: () => 100, getPose: () => ({ position: [0, 0, 0], target: [0, 0, 0], zoom: 1 }) } as unknown as CameraApi
     const adds = (id: string, z: number): Fix => ({

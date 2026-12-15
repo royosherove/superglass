@@ -160,13 +160,12 @@ function type(text: string): void {
 }
 
 describe('the Library by pack and by category', () => {
-  it('lists by pack in a browser that never chose: a section for each of the 28 packs under its name, those of cloud makers last, and an index that ends with “AWS” and their names', () => {
+  it('lists by pack in a browser that never chose: a section for each pack under its name, those of cloud makers last, and an index that ends with “AWS” and their names', () => {
     open()
     expect(chosen()).toBe('By pack')
     expect(sections()).toEqual(BY_PACK)
-    expect(sections()).toHaveLength(28)
     expect(index()).toEqual(indexOf(BY_PACK))
-    expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(325)
+    expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(CONCEPTS.length)
     expect(localStorage.getItem(KEY)).toBeNull()
   })
 
@@ -176,14 +175,14 @@ describe('the Library by pack and by category', () => {
     expect([chosen(), localStorage.getItem(KEY)]).toEqual(['By category', 'category'])
     expect(sections()).toEqual([...CONCEPT_GROUPS, ...MAKERS])
     expect(index()).toEqual(indexOf([...CONCEPT_GROUPS, ...MAKERS]))
-    expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(325)
+    expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(CONCEPTS.length)
     // Closed and opened again, it is as it was left.
     act(() => root.unmount())
     root = createRoot(host)
     open()
     expect([chosen(), sections().length, index().length]).toEqual(['By category', 19 + MAKERS.length, 20 + MAKERS.length])
     choose('By pack')
-    expect([chosen(), localStorage.getItem(KEY), sections().length, index().length]).toEqual(['By pack', 'pack', 28, 29])
+    expect([chosen(), localStorage.getItem(KEY), sections().length, index().length]).toEqual(['By pack', 'pack', PACKS.length, PACKS.length + 1])
   })
 
   it('shows the two words only while the Library is open, as one pair that a screen reader hears as “Group shapes”', () => {
@@ -204,7 +203,7 @@ describe('the Library by pack and by category', () => {
     expect(index()).toEqual(indexOf([...CONCEPT_GROUPS, ...MAKERS]))
   })
 
-  it('says by pack what each of the 28 packs is to a pointer at rest on its name in the index and on its title: its sentence and its count', () => {
+  it('says by pack what each pack is to a pointer at rest on its name in the index and on its title: its sentence and its count', () => {
     open()
     for (const pack of packGroups()) {
       const says = `${pack.about} ${pack.concepts.length} shapes.`

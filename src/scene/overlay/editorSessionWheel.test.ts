@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { bridge } from '../bridge'
+import { standInStage } from './testing/fakeStage'
 import { runEditorSession } from './editorSession'
 
 /**
@@ -51,7 +52,7 @@ describe('a wheel turned over a name being typed', () => {
       }
     })
     // The stage's canvas is asked of the bridge at the turn: this page's stage is that one element, from now.
-    bridge.store = { getState: () => ({ gl: { domElement: canvas } }) } as unknown as typeof bridge.store
+    standInStage({ gl: { domElement: canvas } })
     input.dispatchEvent(turn)
     bridge.store = store
     expect(turn.defaultPrevented).toBe(true)

@@ -6,6 +6,7 @@ import { LINK_ROLE_STYLE } from '../model/factory'
 import { footprintBounds, rectsIntersect } from '../model/geometry'
 import type { NodeItem } from '../model/types'
 import { bridge, stagePoint } from '../scene/bridge'
+import { standInStage } from '../scene/overlay/testing/fakeStage'
 import { nameRoom } from '../scene/nodes/labelLayout'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
@@ -72,7 +73,7 @@ function arm(spec: PlacingSpec): void {
 
 /** The pointer rests over the stage, at this spot of the layer. */
 function pointerRestsAt(x: number, z: number): void {
-  bridge.store = { getState: () => ({}) } as never
+  standInStage()
   bridge.camera = null
   bridge.pointer.overStage = true
   vi.mocked(stagePoint).mockReturnValue({ x, y: 0, z })

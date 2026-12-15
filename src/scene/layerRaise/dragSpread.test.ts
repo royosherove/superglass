@@ -30,6 +30,8 @@ const send = (type: string, y: number) => {
 }
 const pressName = (held = false) =>
   followLayerDrag({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: 50, clientY: 500, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false }, 'mid', { x: 0, z: 0 }, () => held)
+/** How far the opening of the Spread lifts Mid where no room is laid: its height once the layers stand apart. Asked while they lie together. */
+const lifted = () => layerElevation({ ...doc(), settings: { ...doc().settings, layerSpacing: ROOM_FULL_FROM } }, 'mid')
 const OPENED = `Spread is now ${ROOM_FULL_FROM} so that the layer has room to rise. Undo puts it back.`
 
 beforeEach(() => {
@@ -47,20 +49,49 @@ describe('a drag of the name of a layer where the layers lie together', () => {
     pressName()
     send('pointermove', 490)
     expect(spread()).toBe(ROOM_FULL_FROM)
-    expect(heights()).toEqual([apart[0], apart[1] + 10, apart[2] + 10])
-    send('pointermove', 400)
-    expect(room()).toEqual({ mid: 100 })
-    expect(heights()).toEqual([apart[0], apart[1] + 100, apart[2] + 100])
-    send('pointerup', 400)
+    expect(heights()).toEqual(apart)
+    send('pointermove', 300)
+    expect(room()).toEqual({ mid: 200 - apart[1] })
+    expect(heights()).toEqual([apart[0], 200, apart[2] + 200 - apart[1]])
+    send('pointerup', 300)
+  })
+
+  it('waits where the opening put it while the pointer has gone less far than the opening lifted it, and from there on stands as far over where it lay as the pointer has gone', () => {
+    const storey = lifted()
+    pressName()
+    for (const up of [10, 60, storey - 1]) {
+      send('pointermove', 500 - up)
+      expect([room(), heights()[1]], `${up} up`).toEqual([{}, storey])
+    }
+    for (const up of [storey + 1, 200, 300]) {
+      send('pointermove', 500 - up)
+      expect([room(), heights()[1]], `${up} up`).toEqual([{ mid: up - storey }, up])
+    }
+    send('pointermove', 440)
+    expect([room(), heights()[1]]).toEqual([{}, storey])
+    send('pointerup', 440)
+    expect([spread(), room(), toasts()]).toEqual([ROOM_FULL_FROM, {}, [OPENED]])
+  })
+
+  it('never lets a layer down under the room that was laid under it before, while the pointer has not come as far as the opening lifted it', () => {
+    const storey = lifted()
+    store().setLayerGap('mid', 40)
+    pressName()
+    for (const y of [488, 400, 560]) {
+      send('pointermove', y)
+      expect([room(), heights()[1]], `at ${y}`).toEqual([{ mid: 40 }, storey + 40])
+    }
+    send('pointerup', 560)
   })
 
   it('is one step of Undo for the whole drag, sets the unsaved mark, and Undo brings the layers together again', () => {
     const before = kept()
+    const storey = lifted()
     pressName()
     for (const y of [490, 460, 430, 400, 380]) send('pointermove', y)
     send('pointerup', 380)
     expect(kept()).toEqual([before[0] + 1, true])
-    expect([spread(), room()]).toEqual([ROOM_FULL_FROM, { mid: 120 }])
+    expect([spread(), room()]).toEqual([ROOM_FULL_FROM, { mid: 120 - storey }])
     store().undo()
     expect(spread()).toBe(0)
     expect(heights()).toEqual([0, 0, 0])
@@ -131,27 +162,29 @@ describe('a drag of the name of a layer where the layers lie together', () => {
 describe('Undo of the step by which a drag spread the layers apart', () => {
   /** The layers that the status line and the button on the stage say are raised. */
   const saidRaised = () => raisedOf(doc().layers, store().layerGaps()).map((layer) => layer.name)
-  /** Mid is dragged 120 up where the layers lie together, and let go. */
-  const dragApart = () => {
+  /** Mid is dragged up where the layers lie together, 120 unless a test says further, and let go. */
+  const dragApart = (up = 120) => {
     pressName()
-    for (const y of [490, 380]) send('pointermove', y)
-    send('pointerup', 380)
+    for (const y of [490, 500 - up]) send('pointermove', y)
+    send('pointerup', 500 - up)
   }
   const rename = () => store().updateNode('a', { label: 'Renamed' })
 
   it('puts the whole drag back: the layers lie together, no layer has room or is said to be raised, and the sentence is taken down', () => {
+    const storey = lifted()
     dragApart()
-    expect([spread(), room(), saidRaised(), toasts()]).toEqual([ROOM_FULL_FROM, { mid: 120 }, ['Mid'], [OPENED]])
+    expect([spread(), room(), saidRaised(), toasts()]).toEqual([ROOM_FULL_FROM, { mid: 120 - storey }, ['Mid'], [OPENED]])
     store().undo()
     expect([spread(), room(), saidRaised(), toasts()]).toEqual([0, {}, [], []])
     expect(heights()).toEqual([0, 0, 0])
   })
 
   it('leaves under every layer the room that it had before the drag began', () => {
+    const storey = lifted()
     store().setLayerGap('mid', 40)
     store().setLayerGap('top', 30)
-    dragApart()
-    expect(room()).toEqual({ mid: 160, top: 30 })
+    dragApart(200)
+    expect(room()).toEqual({ mid: 200 - storey, top: 30 })
     store().undo()
     expect([spread(), room()]).toEqual([0, { mid: 40, top: 30 }])
   })
@@ -168,10 +201,11 @@ describe('Undo of the step by which a drag spread the layers apart', () => {
   })
 
   it('waits behind a later step: Undo of that one leaves the raise and the sentence, the Undo after it puts the drag back', () => {
+    const storey = lifted()
     dragApart()
     rename()
     store().undo()
-    expect([spread(), room(), toasts()]).toEqual([ROOM_FULL_FROM, { mid: 120 }, [OPENED]])
+    expect([spread(), room(), toasts()]).toEqual([ROOM_FULL_FROM, { mid: 120 - storey }, [OPENED]])
     store().undo()
     expect([spread(), room(), saidRaised(), toasts()]).toEqual([0, {}, [], []])
   })

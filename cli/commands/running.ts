@@ -21,6 +21,7 @@ import { CliError, EXIT, UsageError } from '../errors'
 import { sameFolder } from '../files'
 import { jsonSaid } from '../format'
 import { serverLookedAt } from '../host/found'
+import type { Found } from '../host/found'
 import { commandName, installedAs, webAppWords } from '../host/installed'
 import type { Installed } from '../host/installed'
 import { stopLine } from '../host/words'
@@ -147,6 +148,22 @@ async function serveInBackground(ctx: Context, args: Parsed): Promise<Outcome> {
   throw new CliError(`The server did not start${said ? `: ${said.split('\n').slice(-3).join(' ').replace(new RegExp(`^${NAME.pattern.command}: `), '')}` : `. Its output is in ${log}.`}`, exited === null ? EXIT.failed : EXIT.unavailable)
 }
 
+/** The address `serve` would take, where it is one a server may already answer at: `serve` and `start` both look for a running server there, and nowhere else. */
+export function addressAsked(io: Pick<Io, 'env'>, args: Parsed): string | null {
+  const port = number(text(args, 'port'), '--port', { min: 0, max: 65535, integer: true })
+  const host = text(args, 'host')
+  if (port === 0 || !(host === undefined || host === '127.0.0.1' || host === 'localhost')) return null
+  return port === undefined ? defaultServerUrl(io.env) : `http://127.0.0.1:${port}`
+}
+
+/** The Superglass server that answers at an address of this computer, where one does. */
+export async function answering(address: string | null): Promise<Found | null> {
+  if (address === null) return null
+  const client = new ArchClient(address)
+  const health = await client.health(1000)
+  return health ? { client, health } : null
+}
+
 const serveCommand: Command = {
   name: 'serve',
   group: 'Running',
@@ -198,29 +215,27 @@ Examples
     const storeMegabytes = number(text(args, 'max-files'), '--max-files', { min: 1, max: 1048576 })
     const host = text(args, 'host')
     const dir = workspaceOption(ctx)
+    // The folder this command would serve: the one it was given, else the one commands here work on.
+    const wanted = dir ?? path.resolve(ctx.io.cwd, expandHome(variableValue(ctx.io.env, 'DIR') || 'diagrams', ctx.io.home))
 
     // Already there? Starting it twice should not be an error for whoever just wants it running.
-    if (port !== 0 && (host === undefined || host === '127.0.0.1' || host === 'localhost')) {
-      const client = new ArchClient(port === undefined ? defaultServerUrl(ctx.io.env) : `http://127.0.0.1:${port}`)
-      const health = await client.health(1000)
-      if (health) {
-        // The folder this command would serve: the one it was given, else the one commands here work on.
-        const wanted = dir ?? path.resolve(ctx.io.cwd, expandHome(variableValue(ctx.io.env, 'DIR') || 'diagrams', ctx.io.home))
-        // A server someone runs on purpose is the one commands here use, whatever folder it serves; one that an
-        // agent session started for itself is used only for its own folder (see resolveWhere).
-        if (!(await sameFolder(health.workspace, wanted)) && (dir !== undefined || health.startedBy !== undefined)) {
-          const whose = health.startedBy === 'mcp' ? ' (it belongs to an agent session, the MCP server, and stops with it)' : ''
-          throw new CliError(
-            `${NAME.withCapitalArticle} server is already running at ${client.url}, serving another folder: ${health.workspace}${whose}. ` +
-              `This command would serve ${wanted}. ${serveBesideWith(wanted)}`,
-            EXIT.refused,
-          )
-        }
-        if (flag(args, 'open')) openInBrowser(client.url, ctx.io.env)
-        return {
-          json: { url: client.url, workspace: health.workspace, app: health.app, started: false },
-          text: `${runningAt(client.url, { already: true })}\n  Workspace  ${health.workspace}`,
-        }
+    const there = await answering(addressAsked(ctx.io, args))
+    if (there) {
+      const { client, health } = there
+      // A server someone runs on purpose is the one commands here use, whatever folder it serves; one that an
+      // agent session started for itself is used only for its own folder (see resolveWhere).
+      if (!(await sameFolder(health.workspace, wanted)) && (dir !== undefined || health.startedBy !== undefined)) {
+        const whose = health.startedBy === 'mcp' ? ' (it belongs to an agent session, the MCP server, and stops with it)' : ''
+        throw new CliError(
+          `${NAME.withCapitalArticle} server is already running at ${client.url}, serving another folder: ${health.workspace}${whose}. ` +
+            `This command would serve ${wanted}. ${serveBesideWith(wanted)}`,
+          EXIT.refused,
+        )
+      }
+      if (flag(args, 'open')) openInBrowser(client.url, ctx.io.env)
+      return {
+        json: { url: client.url, workspace: health.workspace, app: health.app, started: false },
+        text: `${runningAt(client.url, { already: true })}\n  Workspace  ${health.workspace}`,
       }
     }
     // Where a server is about to start, a variable that is set under two names to different values is said once, by its names alone.
@@ -235,11 +250,10 @@ Examples
     }
 
     const appFolder = text(args, 'app')
-    const folderSet = variableValue(ctx.io.env, 'DIR')
     const served: ServerOptions = {
       port,
       host,
-      dir: dir ?? (folderSet ? path.resolve(ctx.io.cwd, expandHome(folderSet, ctx.io.home)) : path.resolve(ctx.io.cwd, 'diagrams')),
+      dir: wanted,
       appDir: appFolder === undefined ? appDir() : path.resolve(ctx.io.cwd, expandHome(appFolder, ctx.io.home)),
       maxBody: megabytes === undefined ? undefined : megabytes * 1024 * 1024,
       maxFiles: storeMegabytes === undefined ? undefined : storeMegabytes * 1024 * 1024,

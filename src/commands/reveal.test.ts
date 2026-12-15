@@ -4,6 +4,7 @@ import { createDocument, createNode } from '../model/defaults'
 import type { ArchDocument, CameraPose } from '../model/types'
 import { bridge } from '../scene/bridge'
 import type { CameraApi } from '../scene/bridge'
+import { standInStage } from '../scene/overlay/testing/fakeStage'
 import { addConnectedCopy } from '../scene/interaction/create'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
@@ -47,7 +48,7 @@ function asked() {
 }
 
 function stageWith(view: THREE.Camera, appMode: 'factory' | 'basic'): void {
-  bridge.store = { getState: () => ({ camera: view, gl: { domElement: { getBoundingClientRect: () => STAGE } } }) } as never
+  standInStage({ camera: view, gl: { domElement: { getBoundingClientRect: () => STAGE } } })
   bridge.camera = camera as unknown as CameraApi
   useUI.setState({ appMode })
 }

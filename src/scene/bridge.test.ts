@@ -1,7 +1,7 @@
-import type { RootStore } from '@react-three/fiber'
 import * as THREE from 'three'
 import { afterEach, describe, expect, it } from 'vitest'
-import { bridge, stageOnPage, worldToScreen } from './bridge'
+import { bridge, invalidate, stageOnPage, worldToScreen } from './bridge'
+import { standInStage } from './overlay/testing/fakeStage'
 import { drawnAtRest, registerRig } from './stage/Rig'
 import type { Rig } from './stage/Rig'
 
@@ -15,9 +15,7 @@ function mount(): void {
   camera.up.set(0, 0, -1)
   camera.lookAt(0, 0, 0)
   camera.updateMatrixWorld(true)
-  bridge.store = {
-    getState: () => ({ gl: { domElement: { getBoundingClientRect: () => ({ ...STAGE, right: STAGE.left + STAGE.width, bottom: STAGE.top + STAGE.height }) } }, camera }),
-  } as unknown as RootStore
+  standInStage({ gl: { domElement: { getBoundingClientRect: () => ({ ...STAGE, right: STAGE.left + STAGE.width, bottom: STAGE.top + STAGE.height }) } }, camera })
 }
 
 afterEach(() => {
@@ -69,5 +67,20 @@ describe('the stage on the page: the one place that adds the stage’s corner to
     } finally {
       forget()
     }
+  })
+})
+
+describe('a stand-in stage of a test', () => {
+  it('answers a request for a frame and what the test gave it, and nothing more: no size and no `subscribe`; an `invalidate` that the test gave is the one that is called', () => {
+    standInStage()
+    expect(() => invalidate()).not.toThrow()
+    expect(bridge.root?.size).toBeUndefined()
+    expect(bridge.store).not.toHaveProperty('subscribe')
+
+    let frames = 0
+    standInStage({ size: STAGE, invalidate: () => (frames += 1) })
+    invalidate()
+    expect(bridge.root?.size).toBe(STAGE)
+    expect(frames).toBe(1)
   })
 })

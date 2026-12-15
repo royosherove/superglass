@@ -5,9 +5,10 @@ import { glyphNodes } from '../glyphs'
 import { drawableConcepts, signNodes } from './grammar'
 import { SIGN_GLYPHS } from './signGlyphs'
 import signs from './signs.json'
+import { KEPT } from './testing/setSizes'
 
 /**
- * The table of signs every generated set shares (./signs.json: it was scripts/themes/glyphs.json), and the 45
+ * The table of signs every generated set shares (./signs.json: it was scripts/themes/glyphs.json), and the
  * signs the app's own glyph set has
  * no drawing for (./signGlyphs.ts).
  */
@@ -17,10 +18,10 @@ const TABLE = signs as Record<string, { glyph: string; why: string }>
 const NAMES = [...new Set(Object.values(TABLE).map((row) => row.glyph))]
 
 describe('the table of signs', () => {
-  it('has a sign for every concept a set can draw: 298 rows, 220 signs', () => {
-    expect(Object.keys(TABLE)).toHaveLength(298)
-    expect(NAMES).toHaveLength(220)
+  it('has a sign for every concept a set can draw, and no row but those and the four that a built-in folder keeps and never shows', () => {
     for (const concept of drawableConcepts()) expect(TABLE[concept.id]?.glyph, concept.id).toBeTypeOf('string')
+    const drawable = new Set(drawableConcepts().map((concept) => concept.id))
+    expect(Object.keys(TABLE).filter((id) => !drawable.has(id)).sort()).toEqual([...KEPT].sort())
   })
 
   it('gives Table a grid: a frame with a line across it and a line down it', () => {
@@ -44,8 +45,7 @@ describe('the table of signs', () => {
 describe('the signs the app\'s glyph set does not have', () => {
   const missing = NAMES.filter((name) => glyphNodes(name) === null).sort()
 
-  it('are 45, each with a drawing here, and nothing else is here', () => {
-    expect(missing).toHaveLength(45)
+  it('each have a drawing here, and nothing else is here', () => {
     expect(Object.keys(SIGN_GLYPHS).sort()).toEqual(missing)
   })
 

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { readIconSet } from '../../art/check'
+import { DRAWABLE } from '../../art/testing/setSizes'
 import { CONCEPTS, createDocument, createNode } from '../../model/defaults'
 import { loadSample } from '../../samples'
 import { showsOfSet } from './shows'
@@ -16,10 +17,10 @@ const ticket = loadSample('ticket-to-pull-request')!
 describe('what a set would show, for an agent\'s try', () => {
   it('says how much of the catalogue was drawn by hand, by name, and what draws the rest', () => {
     const [drawn] = showsOfSet(content('blueprint'), ticket)
-    expect(drawn).toMatch(/^12 of 294 concepts drawn by hand: .*; the grammar draws 282\.$/)
+    expect(drawn).toMatch(new RegExp(`^12 of ${DRAWABLE} concepts drawn by hand: .*; the grammar draws ${DRAWABLE - 12}\\.$`))
     for (const concept of Object.keys(content('blueprint').pictures)) expect(drawn, concept).toContain(concept)
-    expect(showsOfSet(content('blueprint-grammar'), ticket)[0]).toBe('0 of 294 concepts drawn by hand; the grammar draws 294.')
-    expect(showsOfSet(content('blueprint-pictures'), ticket)[0]).toMatch(/^12 of 294 concepts drawn by hand: .*; Icon tiles stand in for 282\.$/)
+    expect(showsOfSet(content('blueprint-grammar'), ticket)[0]).toBe(`0 of ${DRAWABLE} concepts drawn by hand; the grammar draws ${DRAWABLE}.`)
+    expect(showsOfSet(content('blueprint-pictures'), ticket)[0]).toMatch(new RegExp(`^12 of ${DRAWABLE} concepts drawn by hand: .*; Icon tiles stand in for ${DRAWABLE - 12}\\.$`))
   })
 
   it('says what the shapes of the diagram would be drawn with: by hand, by the grammar or Icon tiles, and by AWS\'s own icon', () => {

@@ -71,6 +71,13 @@ export function isHome(home: string): boolean {
 /** How a sentence begins that says there is no home, with the variable that names the home on this system. */
 export const NO_HOME = `No home folder is known (${process.platform === 'win32' ? 'USERPROFILE' : 'HOME'} is empty or is not a full path)`
 
+/**
+ * Whether a person can be asked: standard input and standard error are both a terminal, so a person reads the
+ * question and types the answer. Only there is anything asked: a line that a pipe hands is nobody's yes. Not
+ * `terminal`, which is about the two output streams.
+ */
+export const atTerminal = (io: Io): boolean => io.inIsTerminal === true && io.errIsTerminal === true
+
 /** Tells a terminal to draw a line on one row and drop what is wider than itself (ESC [ ? 7 l), and to wrap its lines again (ESC [ ? 7 h). */
 const [WRAP_OFF, WRAP_ON] = ['\u001b[?7l', '\u001b[?7h']
 

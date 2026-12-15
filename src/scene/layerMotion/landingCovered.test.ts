@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { bridge } from '../bridge'
+import { standInStage } from '../overlay/testing/fakeStage'
 import { CUBE_CORNER } from '../stage/constants'
 import type { StagePart } from '../stage/math'
 import { followActiveLayer } from '../stage/sheets/pulse'
@@ -74,7 +75,7 @@ describe('a landing place behind something that stands on the stage', () => {
     // A layer that loses its last shape goes by itself, as a step of its own (model/layersLeft.ts): that is not what this holds, so a shape stays on the layer the others leave.
     useDoc.getState().addNode({ id: 'stays', layerId: base })
     useUI.setState({ appMode: 'factory', viewMode: '3d', showUI: true, exporting: false, presenting: false, diagramTransition: null })
-    bridge.store = { getState: () => ({ size: STAGE }) } as never
+    standInStage({ size: STAGE })
     Object.assign(page, { asked: [], boxes: BARS })
     stopActs = followActiveLayer(() => {})
     stop = followLayerMotion(() => {})

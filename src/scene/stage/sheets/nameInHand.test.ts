@@ -46,4 +46,11 @@ describe('where a name hung in its last frame', () => {
     expect(second.column).toBe(moved)
     expect(second.slide).toBe(120)
   })
+
+  it('keeps the point of the plate that was pressed through the frames that follow', () => {
+    const hang = keepHang(null, column(0), 0)
+    expect(hang.pressed).toBeUndefined()
+    hang.pressed = 31
+    expect(keepHang(hang, column(29), 120).pressed).toBe(31)
+  })
 })

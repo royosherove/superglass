@@ -2,7 +2,7 @@ import { builtinHarnesses } from '../../server/agent/harnesses'
 import { AGENT_KINDS, hasMcpFile, MCP_FILES, SKILL_AGENTS, skillAgentsFound } from '../../src/api/connect'
 import type { McpEntry, McpFileAgent, SkillAgent } from '../../src/api/connect'
 import { CliError } from '../errors'
-import { isHome } from '../io'
+import { atTerminal, isHome } from '../io'
 import type { Io } from '../io'
 import { addMcpEntry, entryLines, mcpEntryThere } from '../mcpFile'
 import type { Added, EntryLeft, EntryMissing, EntryOther, EntryThere, Left } from '../mcpFile'
@@ -77,9 +77,6 @@ export interface Offered {
 }
 
 const NOTHING: Offered = { asked: false, lines: [] }
-
-/** Whether a person reads both streams and types at the keyboard: only there is anything asked, since a line that a pipe hands is nobody's yes. */
-const atTerminal = (io: Io): boolean => io.inIsTerminal === true && io.errIsTerminal === true
 
 /** Whether an installation would write there: the skill is missing or is not the one of this version. */
 const lacks = (there: SkillThere): boolean => there.is === 'missing' || there.is === 'changed' || there.is === 'earlier'

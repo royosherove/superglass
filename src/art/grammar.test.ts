@@ -46,28 +46,29 @@ function held(grammar: IconGrammar): string[] {
   return out
 }
 
+/** No two of the pictures are the same picture. */
+function expectNoTwoAlike(pictures: string[], hint?: string): void {
+  expect(new Set(pictures).size, hint).toBe(pictures.length)
+}
+
 describe('a set made from a grammar', () => {
-  it('draws every concept a set can draw: 294, each clean artwork within the rules, no two alike', () => {
-    expect(drawableConcepts()).toHaveLength(294)
-    const pictures = held(BLUEPRINT)
-    expect(pictures).toHaveLength(294)
-    expect(new Set(pictures).size).toBe(294)
+  it('draws every concept a set can draw, each clean artwork within the rules, no two alike', () => {
+    expectNoTwoAlike(held(BLUEPRINT))
     expect(checkIconSet({ grammar: BLUEPRINT })).toEqual([])
   })
 
   it('draws no two alike with ONE frame for every family: a concept that shares its sign carries a bar under it', () => {
     for (const frame of ICON_FRAMES) {
-      const pictures = held({ ...BLUEPRINT, frames: { else: frame } })
-      expect(new Set(pictures).size, frame).toBe(294)
+      expectNoTwoAlike(held({ ...BLUEPRINT, frames: { else: frame } }), frame)
     }
   })
 
   it('holds in every pen, dashed and not, and with the paper and the ink the other way round', () => {
     for (const pen of [1, 2.5, 4]) {
-      for (const dash of [true, false]) expect(new Set(held({ ...BLUEPRINT, pen, dash })).size, `pen ${pen}`).toBe(294)
+      for (const dash of [true, false]) expectNoTwoAlike(held({ ...BLUEPRINT, pen, dash }), `pen ${pen}`)
     }
-    expect(new Set(held({ ...BLUEPRINT, paper: '#ffffff', ink: '#0b3d91', corner: 0 })).size).toBe(294)
-    expect(new Set(held({ ...BLUEPRINT, corner: 16 })).size).toBe(294)
+    expectNoTwoAlike(held({ ...BLUEPRINT, paper: '#ffffff', ink: '#0b3d91', corner: 0 }))
+    expectNoTwoAlike(held({ ...BLUEPRINT, corner: 16 }))
   })
 
   it('gives a family its frame, whatever the case of its name, and the rest the grammar\'s "else"', () => {

@@ -733,18 +733,13 @@ for (const { name, query, platform, says } of INTERFACES) {
 
 /* ------------------------------------------------------------- the name of a dragged layer stays at the pointer */
 
-/** How near the middle of a dragged name stays to the pointer up and down the page, in px. */
+/** How near the middle of a dragged name stays to the pointer, across the page and up and down it, in px. */
 const AT_THE_POINTER = 6
-/**
- * Across the page the name goes with its sheet, which rises on an upright line of the stage: in a view with
- * perspective that line leans on the page, by no more than this share of the pointer's travel.
- */
-const LEAN = 0.2
 
-/** How far the middle of a layer's name is from the pointer, `up` px up the page from the press at `at`, beyond the lean of its sheet. */
+/** How far the middle of a layer's name is from the pointer, `up` px up the page from the press at `at`: across the page or up and down it, whichever is more. */
 async function fromThePointer(page: Page, layer: LayerName, at: { x: number; y: number }, up: number): Promise<number> {
   const now = (await names(page))[layer]
-  return Math.round(Math.max(Math.abs(now.x - at.x) - LEAN * up, Math.abs(now.y - (at.y - up))))
+  return Math.round(Math.max(Math.abs(now.x - at.x), Math.abs(now.y - (at.y - up))))
 }
 
 for (const { name, query, platform } of INTERFACES) {
@@ -787,6 +782,45 @@ test('with Spread at 0 the name of the dragged layer stays under the pointer as 
   await page.keyboard.press('Escape')
   await spreadIs(0)
   await expect.poll(() => fromThePointer(page, 'Services', at, 0), { message: 'after Escape the name stands in its column where it was pressed' }).toBeLessThanOrEqual(2)
+  await page.mouse.up()
+  expect(errors).toEqual([])
+})
+
+test('with Spread at 0 a layer over the ground layer waits where the spreading put it until the pointer has gone as far, and follows the pointer from there', async ({ page }) => {
+  const errors = await openApp(page, EXAMPLE)
+  await sheetsAtRest(page)
+  // How the layers came to lie together is not this case's: the store lays them so.
+  await page.evaluate(() => window.__app.useDoc.getState().updateSettings({ layerSpacing: 0 }))
+  const together = await sheetsAtRest(page)
+  const spreadIs = (spread: number) => expect.poll(async () => (await state(page)).spread, { message: `Spread is ${spread}` }).toBe(spread)
+  /** How far the sheet of Experience stands up the page from where it lay at the press, in px. */
+  const up = async () => together.Experience.page - (await standing(page)).Experience.page
+  const isUp = (px: number, within: number, message: string) => expect.poll(async () => Math.abs((await up()) - px), { message }).toBeLessThanOrEqual(within)
+
+  // Experience stands over the ground layer: the spreading itself lifts its sheet, further than the pointer has gone.
+  const at = await pressAndDrag(page, 'Experience', 12)
+  await spreadIs(ROOM_FULL_FROM)
+  await expect.poll(up, { message: 'the spreading has lifted the sheet further than the pointer has gone' }).toBeGreaterThan(12 + FOLLOWS)
+  await viewAtRest(page)
+  const lifted = await up()
+
+  // The sheet waits there while the pointer comes after it: most of the way, and still short of it.
+  const short = Math.round(lifted * 0.7)
+  await page.mouse.move(at.x, at.y - short, { steps: 5 })
+  await isUp(lifted, 2, `with the pointer ${short} px up the sheet stands where the spreading put it`)
+
+  // From there on the sheet follows the pointer: it stands over where the spreading put it, and its name, which rides at
+  // its height, is at the pointer. The middle of the sheet is no measure of that: it lies further from the camera.
+  for (const px of [100, 160]) {
+    await page.mouse.move(at.x, at.y - px, { steps: 5 })
+    await expect.poll(() => fromThePointer(page, 'Experience', at, px), { message: `the name is at the pointer ${px} px up the page` }).toBeLessThanOrEqual(FOLLOWS)
+    await expect.poll(async () => Math.round(Math.abs((await names(page)).Experience.x - at.x)), { message: `the name is under the pointer across the page, ${px} px up` }).toBeLessThanOrEqual(AT_THE_POINTER)
+    expect(await up(), `the sheet has gone on up, ${px} px up the page`).toBeGreaterThan(lifted + (px - lifted) / 2)
+  }
+
+  await page.keyboard.press('Escape')
+  await spreadIs(0)
+  await isUp(0, 2, 'after Escape the sheet lies where it lay')
   await page.mouse.up()
   expect(errors).toEqual([])
 })

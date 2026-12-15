@@ -6,6 +6,7 @@ import robot from '../../art/testing/robot.svg?raw'
 import { KINDS } from '../../model/defaults'
 import { footprintBounds } from '../../model/geometry'
 import { bridge } from '../../scene/bridge'
+import { standInStage } from '../../scene/overlay/testing/fakeStage'
 import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
@@ -338,7 +339,7 @@ describe('arrange', () => {
     camera.position.set(...eye)
     camera.lookAt(0, 14, 0)
     camera.updateMatrixWorld()
-    bridge.store = { getState: () => ({ camera }) } as never
+    standInStage({ camera })
   }
 
   it('says in the 3D view what a press did where the view looks straight down, as the Top view does', () => {

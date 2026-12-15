@@ -2,10 +2,11 @@ import { currentDoc, toast } from '../../commands/context'
 import { fromAboveStaysSays, openSpreadForRaise, staysDown } from '../../commands/defs/layerRaise'
 import type { SpreadOpening } from '../../commands/defs/layerRaise'
 import { roomShownAs } from '../../model/layerRoom'
+import { layerElevation } from '../../model/layers'
 import type { ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { screenToVertical } from '../bridge'
+import { invalidate, screenToVertical } from '../bridge'
 import { CLICK_SLOP } from '../stage/sheets/tabHit'
 import { looksDownTheStack } from './fromAbove'
 
@@ -17,7 +18,8 @@ import { looksDownTheStack } from './fromAbove'
  *
  * Where the layers lie together (a Spread of 0) no room would show, so the drag first spreads them apart
  * (`openSpreadForRaise`). That is a change of the drawing: one step of Undo for the whole drag, and Undo of
- * that step puts the whole drag back.
+ * that step puts the whole drag back. The opening itself lifts every layer that stands over the ground layer:
+ * such a layer waits where the opening put it until the pointer has gone as far, and follows it from there.
  *
  * Escape, a pointer that is cancelled and a window that loses the focus put back what the drag changed.
  */
@@ -27,12 +29,23 @@ export type NamePress = Pick<PointerEvent, 'pointerId' | 'pointerType' | 'button
 
 /** A raise under way: what to reckon from, and what to put back. */
 interface Raise {
-  /** The height on the stage that was under the pointer at the press. */
+  /**
+   * The height on the stage from which the travel of the pointer counts: the one that was under the pointer at
+   * the press and, where the drag opened the Spread, as much higher as the opening lifted the layer.
+   */
   from: number
   /** The room under the layer at the press. */
   room: number
   /** The Spread that the drag opened as it began; null where the layers stood apart. */
   opened: SpreadOpening | null
+}
+
+/** Where the pointer of the drag under way is on the page, in client pixels. */
+let pointer: { x: number; y: number } | null = null
+
+/** Where the pointer of a drag of a layer's name is on the page now, or null while no layer is dragged: the name follows it across the page (stage/sheets/NameTab.tsx). */
+export function layerDragPointer(): { x: number; y: number } | null {
+  return pointer
 }
 
 /** The sentence of a view from above is said once for a page: a second drag there needs no second telling. */
@@ -55,7 +68,10 @@ function begin(down: NamePress, layerId: ID, at: { x: number; z: number }): Rais
   const ui = useUI.getState()
   ui.setActiveLayer(layerId)
   ui.setGesture('layerRaise')
-  return { from, room: useDoc.getState().layerGaps()[layerId] ?? 0, opened: openSpreadForRaise(layerId) }
+  const room = useDoc.getState().layerGaps()[layerId] ?? 0
+  const lay = layerElevation(currentDoc(), layerId)
+  const opened = openSpreadForRaise(layerId)
+  return { from: from + layerElevation(currentDoc(), layerId) - lay, room, opened }
 }
 
 /**
@@ -81,12 +97,19 @@ export function followLayerDrag(down: NamePress, layerId: ID, at: { x: number; z
       raise = begin(down, layerId, at)
     }
     if (!raise) return stop()
+    pointer = { x: e.clientX, y: e.clientY }
+    // The stage draws when it is asked to: a move to the side lays no room, and the name follows it all the same.
+    invalidate()
     const now = screenToVertical(e.clientX, e.clientY, at.x, at.z)
+    if (now === null) return
+    // Where the drag opened the Spread the layer goes no lower than the opening put it.
+    const travel = raise.opened ? Math.max(0, now - raise.from) : now - raise.from
     // The store holds the room between none and its most, and writes nothing where it stands so already.
-    if (now !== null) useDoc.getState().setLayerGap(layerId, raise.room + roomShownAs(now - raise.from, currentDoc().settings.layerSpacing))
+    useDoc.getState().setLayerGap(layerId, raise.room + roomShownAs(travel, currentDoc().settings.layerSpacing))
   }
   const end = () => {
     stop()
+    pointer = null
     if (raise) useUI.getState().setGesture(null)
   }
   const up = (e: PointerEvent) => {

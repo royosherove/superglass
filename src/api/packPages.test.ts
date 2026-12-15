@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { anchorsOf } from '../../scripts/name-guard.mjs'
 import { defaultShapeTheme, isOfficialArt, packArtIds, packArtwork, themeArtId } from '../art/registry'
+import { KEPT, picturesShownBy } from '../art/testing/setSizes'
 import { wearsPictureOf } from '../art/wears'
 import { CONCEPTS } from '../model/defaults'
 import type { ConceptSpec } from '../model/defaults'
@@ -275,7 +276,7 @@ describe('what a page says of an icon set, from the files that ship', () => {
 
   it('counts the files of a set’s folder that no diagram shows: with the shapes that the set has a picture of its own for, they are every file of the folder', () => {
     for (const one of SETS) expect(one.pictures + one.notShown, one.id).toBe(readdirSync(resolve(BUILTIN, one.id, 'iconSet')).length)
-    expect(setPage(set('notation')).replace(/\n */g, ' ')).toMatch(/for 192 shapes, one file a shape: `iconSet\/<shape id>\.svg`\. .* of that service: the 4 files that `iconSet\/` holds for such shapes are never shown\./)
+    expect(setPage(set('notation')).replace(/\n */g, ' ')).toMatch(new RegExp(`for ${picturesShownBy('notation')} shapes, one file a shape: \`iconSet/<shape id>\\.svg\`\\. .* of that service: the ${KEPT.length} files that \`iconSet/\` holds for such shapes are never shown\\.`))
   })
 
   it('shows the same eight pictures on every set’s page: of each of the Library’s first categories its first shape that every set draws with a picture of its own', () => {

@@ -24,6 +24,7 @@ import {
   subscribeShapeThemes,
   themeArtId,
 } from './registry'
+import { picturesShownBy, picturesShownByAll } from './testing/setSizes'
 
 /**
  * A set from outside the build (an extension's: its id begins "x-") comes and goes while the app runs, and no
@@ -311,10 +312,10 @@ describe('the seven sets come in through the same call', () => {
     expect(shapeThemes().map((theme) => theme.name)).toEqual([
       'Icon tiles', 'Notation', 'Schematic', 'Slate', 'Pictograms', 'Factory floor', 'Silhouettes', 'Classic shapes',
     ])
-    // 235 files in Icon tiles, 196 in every other set; four of a set's are never shown (AWS's own picture is drawn in their place).
+    // Icon tiles holds more files than every other set; four of a set's are never shown (AWS's own picture is drawn in their place).
     const ids = packArtIds()
-    for (const theme of shapeThemes().slice(0, -1)) expect(ids.filter((id) => id.startsWith(`${theme.id}/`)), theme.id).toHaveLength(theme.id === 'tiles' ? 231 : 192)
-    expect(ids).toHaveLength(1383)
+    for (const theme of shapeThemes().slice(0, -1)) expect(ids.filter((id) => id.startsWith(`${theme.id}/`)), theme.id).toHaveLength(picturesShownBy(theme.id))
+    expect(ids).toHaveLength(picturesShownByAll(shapeThemes().slice(0, -1).map((theme) => theme.id)))
   })
 })
 
