@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A layout of a large, crowded drawing (from about a hundred shapes with two hundred connectors) answers sooner:
+  it arranges the shapes, chooses sides for as many connectors as a fixed amount of work allows, and a warning
+  says how many it did not look at. Set a side yourself with `updateConnector` `fromSide` / `toSide` where one
+  needs it. A layout whose choosing of sides stays under that amount looks at every connector.
 - A connector that you bent by hand takes the route that the app works out while a phase is shown in which the
   shape at one of its ends stands at another place, on the stage and in the pictures of that phase. Your bend
   points are kept and are drawn again in every phase in which the shape stands where it starts; a pull on such

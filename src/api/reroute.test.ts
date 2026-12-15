@@ -4,7 +4,8 @@ import { createDocument } from '../model/defaults'
 import type { ArchDocument, ID } from '../model/types'
 import { checkDiagram, legsOf, SHARED_MIN, sharedLength } from './check'
 import { applyOps, createFromOps } from './ops'
-import { chooseSides } from './reroute'
+import { chooseSides, SIDES_WORK_AT_MOST, sidesNotChosen } from './reroute'
+import { crowded } from './testing/yard'
 
 function diagram(ops: readonly unknown[]): ArchDocument {
   const doc = createDocument('Sides')
@@ -81,5 +82,69 @@ describe('chooseSides', () => {
       { op: 'connect', from: 'Below', to: 'Hub' },
     ])
     expect(chooseSides(doc, doc)).toEqual([])
+  })
+})
+
+describe('a choosing of sides that is handed a bound of work', () => {
+  /** A bound of these rows: under half of what the tries of the whole choosing of either drawing tell. */
+  const BOUND = 100_000
+  /** The most routes that are tried for one connector: the sides it has, then each of five sides at either end. */
+  const TRIES_OF_ONE = 1 + 5 * 5
+
+  /** A crowded drawing of 12 shapes in which every fifth connector leaves its shape by the north side. */
+  function drawing(connectors: number): ArchDocument {
+    const doc = crowded(12, connectors)
+    Object.values(doc.edges).forEach((edge, at) => {
+      if (at % 5 === 4) edge.source.side = 'n'
+    })
+    return doc
+  }
+
+  /** The sides of every connector, in the order of the file. */
+  const sidesOf = (doc: ArchDocument): string[] => Object.values(doc.edges).map((edge) => `${edge.source.side} > ${edge.target.side}`)
+
+  /** What a choosing leaves in `doc`: its answer, the sides, how many connectors it did not look at, and what its tries told. */
+  function chosen(doc: ArchDocument, workAtMost?: number) {
+    const told: number[] = []
+    let notLookedAt = -1
+    const rerouted = chooseSides(doc, doc, undefined, (units) => told.push(units), workAtMost, (connectors) => (notLookedAt = connectors))
+    // The first telling is of the first routes of all connectors; each one after it is of a route tried.
+    const tries = told.slice(1)
+    return { rerouted, sides: sidesOf(doc), notLookedAt, tried: tries.reduce((sum, units) => sum + units, 0), dearest: Math.max(...tries) }
+  }
+
+  it('ends at the bound: the connectors after it are not looked at and keep the sides they have, and those before it have the sides that the whole choosing gives them', () => {
+    const before = sidesOf(drawing(60))
+    const whole = chosen(drawing(60))
+    const ended = chosen(drawing(60), BOUND)
+    expect(whole.notLookedAt).toBe(0)
+    expect(whole.tried).toBeGreaterThan(2 * BOUND)
+    expect(ended.notLookedAt).toBeGreaterThan(0)
+    const looked = 60 - ended.notLookedAt
+    expect(looked).toBeGreaterThan(0)
+    expect(ended.sides.slice(looked)).toEqual(before.slice(looked))
+    expect(ended.sides.slice(0, looked)).toEqual(whole.sides.slice(0, looked))
+    expect(ended.rerouted).toEqual(whole.rerouted.slice(0, ended.rerouted.length))
+    expect(whole.sides.slice(looked), 'the whole choosing gives other sides to some of them').not.toEqual(before.slice(looked))
+  })
+
+  it('tells for its tries no more than the bound and the tries of one connector beyond it, with twice the connectors too', () => {
+    for (const connectors of [60, 120]) {
+      const ended = chosen(drawing(connectors), BOUND)
+      expect(ended.notLookedAt).toBeGreaterThan(connectors / 2)
+      expect(ended.tried).toBeGreaterThanOrEqual(BOUND)
+      expect(ended.tried).toBeLessThan(BOUND + TRIES_OF_ONE * ended.dearest)
+    }
+  })
+
+  it('looks at every connector where it is handed the bound of a layout, and answers what the choosing with no bound answers', () => {
+    const whole = chosen(drawing(60))
+    expect(whole.tried * 4).toBeLessThan(SIDES_WORK_AT_MOST)
+    expect(chosen(drawing(60), SIDES_WORK_AT_MOST)).toEqual(whole)
+  })
+
+  it('says how many connectors were not looked at and what to do, for one and for many', () => {
+    expect(sidesNotChosen(212)).toBe('Choosing sides for every connector would take too long in this drawing: 212 of them were not looked at. Where one needs a side, set it with updateConnector fromSide / toSide.')
+    expect(sidesNotChosen(1)).toBe('Choosing sides for every connector would take too long in this drawing: 1 of them was not looked at. Where one needs a side, set it with updateConnector fromSide / toSide.')
   })
 })

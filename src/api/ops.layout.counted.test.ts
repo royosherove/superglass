@@ -24,7 +24,7 @@ vi.mock('./check', async (importOriginal) => {
 // So are the choosings of sides, and what each tells.
 vi.mock('./reroute', async (importOriginal) => {
   const real = await importOriginal<typeof import('./reroute')>()
-  const chooseSides: typeof real.chooseSides = (doc, content, only, count) => real.chooseSides(doc, content, only, count && ((units) => (told.sides += units, count(units))))
+  const chooseSides: typeof real.chooseSides = (doc, content, only, count, ...bound) => real.chooseSides(doc, content, only, count && ((units) => (told.sides += units, count(units))), ...bound)
   return { ...real, chooseSides: vi.fn(chooseSides) }
 })
 

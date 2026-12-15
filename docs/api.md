@@ -1457,6 +1457,8 @@ on the grid, left to right
   a shape along the very line on which another connector leaves it (the two would read as one arrow with a head
   at each end) are tried on the other sides and given the cleanest ones (`rerouted`). A straight connector is
   never moved for that; the one that comes round the corner is. This is a preference, not a promise.
+  In a very large drawing the layout chooses sides for as many connectors as a fixed amount of work allows, in
+  the order of the file, and a warning says how many it did not look at: those keep the sides they have.
   Connectors are settled one after another, so in a dense diagram one that is settled later can still come to
   meet one that was settled before it, and a connector that changes sides to get out of another's way can
   cross a connector it did not cross before: fewer two-headed arrows at the price of a few more crossings.

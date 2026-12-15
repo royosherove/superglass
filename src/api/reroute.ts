@@ -24,6 +24,9 @@ import type { Count } from './layoutShapes'
  * diagrams when the rule was added: no check findings more, the meetings gone from all but the two densest
  * examples, a few more crossings in about a third of them. Going over the connectors a second time was tried
  * and not kept: it left meetings in the same two examples and added crossings in the densest.
+ *
+ * A layout hands a choosing a bound of work (`SIDES_WORK_AT_MOST`): once its tries have told that much, the
+ * connectors that follow are not looked at and keep the sides they have.
  */
 
 const SIDES: readonly AnchorSide[] = ['auto', 'n', 's', 'e', 'w']
@@ -37,6 +40,21 @@ interface Rated {
 
 /** What a head-to-tail meeting costs: more than any detour of one more bend, less than a line shared with a stranger. */
 const OPPOSED_COST = 40
+
+/**
+ * The most work that the tries of one choosing do where a layout hands it this bound. One unit is what a try
+ * tells: half a unit for each step that the router's search took for its route (`SIDE_STEP_WORK`), and one for
+ * each shape and connector that the route is held against. By measure the tries of a crowded drawing tell three
+ * to five million a second. Those of the dearest layout measured that is to run whole, 100 crowded shapes and 200
+ * connectors arranged to the right and then down, tell 53 million: the bound stands one and a half times over
+ * them. The dearest choosing of an example that comes with the app tells 0.22 million, 360 times under it.
+ */
+export const SIDES_WORK_AT_MOST = 80_000_000
+
+/** Said by a layout whose choosing ended at its bound of work: what happened, and what a person or an agent can do. */
+export function sidesNotChosen(connectors: number): string {
+  return `Choosing sides for every connector would take too long in this drawing: ${connectors} of them ${connectors === 1 ? 'was' : 'were'} not looked at. Where one needs a side, set it with updateConnector fromSide / toSide.`
+}
 
 /** A view of a diagram that is being worked on, on objects of its own (routes are remembered per object). */
 function viewOf(doc: ArchDocument, content: DiagramContent): ArchDocument {
@@ -57,10 +75,19 @@ function viewOf(doc: ArchDocument, content: DiagramContent): ArchDocument {
  * Gives the connectors of `content` the sides that keep them clear of shapes and of each other, in place.
  * `only` limits it to connectors that touch one of these shapes (the ones a layout moved). `told` hears the
  * work as it is done: for the routes worked out, the steps that the router's searches took for them
- * (`SIDE_STEP_WORK` each), and for each route tried what it is held against.
+ * (`SIDE_STEP_WORK` each), and for each route tried what it is held against. `workAtMost` ends the choosing:
+ * once the routes tried have told that much, the connectors that follow are not looked at and keep the sides
+ * they have, and `left` hears how many they are. Without it every connector is looked at.
  * Returns the ids of the connectors whose sides were set.
  */
-export function chooseSides(doc: ArchDocument, content: DiagramContent, only?: ReadonlySet<ID>, told?: Count): ID[] {
+export function chooseSides(
+  doc: ArchDocument,
+  content: DiagramContent,
+  only?: ReadonlySet<ID>,
+  told?: Count,
+  workAtMost = Infinity,
+  left?: (connectors: number) => void,
+): ID[] {
   const view = viewOf(doc, content)
   const hidden = new Set(view.layers.filter((layer) => !layer.visible).map((layer) => layer.id))
   const bodies = new Map<ID, Rect2>()
@@ -70,11 +97,13 @@ export function chooseSides(doc: ArchDocument, content: DiagramContent, only?: R
   const connectors = Object.keys(view.edges).length
   // What a route costs is what the router's searches took for it: their count is read before and after.
   let counted = searchSteps()
-  /** Tells the steps that the searches took since the last telling, and what the route just tried is held against. */
-  const tellRoute = (held = 0): void => {
+  /** Tells the steps that the searches took since the last telling, and what the route just tried is held against. Answers what it told. */
+  const tellRoute = (held = 0): number => {
     const steps = searchSteps()
-    told?.((steps - counted) * SIDE_STEP_WORK + held)
+    const work = (steps - counted) * SIDE_STEP_WORK + held
+    told?.(work)
     counted = steps
+    return work
   }
   const routes = exactRoutes(view)
   tellRoute()
@@ -84,10 +113,12 @@ export function chooseSides(doc: ArchDocument, content: DiagramContent, only?: R
     if (route) legs.set(edge.id, legsOf(route.points))
   }
 
+  /** What the routes tried have told so far: `workAtMost` is held against it. */
+  let tried = 0
   const rate = (edge: EdgeItem, source: AnchorSide, target: AnchorSide): Rated | null => {
     // An edge object that is not the document's own is routed afresh, on its own.
     const route = routeEdge(view, { ...edge, source: { ...edge.source, side: source }, target: { ...edge.target, side: target } })
-    tellRoute(bodies.size + connectors)
+    tried += tellRoute(bodies.size + connectors)
     if (!route) return null
     let crossed = 0
     for (const [id, body] of bodies) {
@@ -131,6 +162,7 @@ export function chooseSides(doc: ArchDocument, content: DiagramContent, only?: R
   }
 
   const changed: ID[] = []
+  let notLookedAt = 0
   for (const edge of Object.values(view.edges)) {
     const real = content.edges[edge.id]
     if (edge.routing !== 'orthogonal' || edge.waypoints?.length || !legs.has(edge.id)) continue
@@ -138,6 +170,11 @@ export function chooseSides(doc: ArchDocument, content: DiagramContent, only?: R
     const from = view.nodes[edge.source.nodeId]
     const to = view.nodes[edge.target.nodeId]
     if (!from || !to || hidden.has(from.layerId) || hidden.has(to.layerId)) continue
+    // A connector is looked at whole or not at all: the bound is asked before its first route is tried.
+    if (tried >= workAtMost) {
+      notLookedAt++
+      continue
+    }
     const current = rate(edge, edge.source.side, edge.target.side)
     // A straight connector is never the one to move for a head-to-tail meeting: the one that comes round a corner is.
     if (!current || (current.cost < 100 && (current.opposed === 0 || current.legs.length < 2))) continue
@@ -161,5 +198,6 @@ export function chooseSides(doc: ArchDocument, content: DiagramContent, only?: R
     real.target.side = sides[1]
     changed.push(edge.id)
   }
+  left?.(notLookedAt)
   return changed
 }

@@ -139,6 +139,7 @@ import type { Count } from './layoutShapes'
 import { farEndSaid, isLoop } from './loopSaid'
 import { layPhaseMarks, PHASES_BY_SET_PHASE, readPhaseMarks, removePhase as removePhaseBy, setPhase as setPhaseBy } from './phases'
 import type { PhaseDoor } from './phases'
+import { SIDES_WORK_AT_MOST, sidesNotChosen } from './reroute'
 import { layOneAtATime, readOneAtATime, startsAgainOf, startsAgainRefused, startsAgainSaid, withNamesToSay } from './steps'
 import { STARTS_AGAIN_FOR_AGENT, STARTS_AGAIN_MEANS } from './stepWords'
 import type { StepRef } from './steps'
@@ -1240,7 +1241,8 @@ export const MAX_OPS = 10_000
  * check of a drawing that it asks what that check holds against what and the routes that it works out
  * (`checkWork`), and where it chooses the sides of connectors the steps that the router's searches took for the
  * routes worked out there, as they are worked out (`SIDE_STEP_WORK`). The first layout of a batch always runs,
- * and a layout that began runs whole. One layout of a tidy drawing of 4,000 shapes, the dearest found that
+ * and a layout that began is carried out: each choosing of sides alone ends at a bound of its own
+ * (`SIDES_WORK_AT_MOST`). One layout of a tidy drawing of 4,000 shapes, the dearest found that
  * somebody would send, tells 24 million (three checks of 8 million each): the budget stands four times over it.
  * One layout of every diagram of the dearest example tells 1.2 million, half of it for its choosings, and forty
  * layouts of its main diagram 45 million.
@@ -4262,7 +4264,7 @@ const layout: Handler = (c, f, scope) => {
   }
   const spaced = { grid: c.doc.settings.gridSize, direction, rankGap, nodeGap }
   // The layout cannot count what it leaves: that takes the document, and the sides the connectors get afterwards.
-  const counted = leftToFixIn(c.doc, scope.diagramId, budgetOf(c))
+  const counted = leftToFixIn(c.doc, scope.diagramId, budgetOf(c), SIDES_WORK_AT_MOST)
   const leftToFix: LeftToFix = (arranged, moved) => {
     tellCheck(c, arranged)
     return counted(arranged, moved)
@@ -4300,13 +4302,15 @@ const layout: Handler = (c, f, scope) => {
   // A search for room that ended at its bound moved nothing: no check follows it, and the answer counts no findings.
   if (named?.tooLong) return { op: 'layout', ids: outcome.moved, layers: layers.map((l) => l.id), rerouted: [], say: named.say }
   tellCheck(c, scope.content)
-  const { rerouted, findings, reset } = arrangedLeaves(c.doc, scope.content, scope.diagramId, outcome.moved, budgetOf(c))
+  const { rerouted, findings, reset, notLookedAt } = arrangedLeaves(c.doc, scope.content, scope.diagramId, outcome.moved, budgetOf(c), SIDES_WORK_AT_MOST)
   if (reset.length > 0) {
     c.warn(
       `${reset.length} ${reset.length === 1 ? 'connector of moved shapes starts' : 'connectors of moved shapes start'} again from automatic sides (${listed(reset, FINDINGS_SHOWN)}). ` +
         `Where you want a side, set it again after the layout with updateConnector fromSide / toSide.`,
     )
   }
+  // The choosing ended at its bound: the layout stands, and whoever asked hears what was left and what to do.
+  if (notLookedAt > 0) c.warn(sidesNotChosen(notLookedAt))
   warnOfLoops(c, scope.diagramId)
   if (findings.length > 0) {
     c.warn(`the arrangement leaves ${findings.length} ${findings.length === 1 ? 'thing' : 'things'} to fix by hand (${summarizeFindings(findings)}):`)

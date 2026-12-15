@@ -42,11 +42,11 @@ vi.mock('./pictureNames', async (importOriginal) => {
 vi.mock('./reroute', async (importOriginal) => {
   const real = await importOriginal<typeof import('./reroute')>()
   const { searchSteps } = await import('../geometry/path')
-  const chooseSides: typeof real.chooseSides = (doc, content, only, told) => {
+  const chooseSides: typeof real.chooseSides = (doc, content, only, told, ...bound) => {
     seen.choosing = true
     const before = searchSteps()
     try {
-      return real.chooseSides(doc, content, only, told && ((units) => (seen.told += units, told(units))))
+      return real.chooseSides(doc, content, only, told && ((units) => (seen.told += units, told(units))), ...bound)
     } finally {
       seen.steps += searchSteps() - before
       seen.choosing = false
