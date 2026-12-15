@@ -1391,7 +1391,6 @@ describe('the chats that are kept', () => {
       expect(await gone(child)).toBe(true)
       expect(existsSync(kept.fileFor('d1'))).toBe(false)
       expect((await call('GET', '/api/agent/chats/d1', undefined, server.url)).status).toBe(404)
-      await new Promise((resolve) => setTimeout(resolve, 300))
       expect(await kept.names()).toEqual(['.gitignore', 'chat-d2.jsonl'])
       expect((await call('GET', '/api/agent/chats', undefined, server.url)).body.chats.map((chat: { chatId: string }) => chat.chatId)).toEqual(['d2'])
       // The id is free again: a message under it starts a new chat.
@@ -1441,7 +1440,6 @@ describe('the chats that are kept', () => {
       // Looked at again when the agent's processes are gone: nothing came back.
       expect(await gone(pid)).toBe(true)
       expect(await gone(child)).toBe(true)
-      await new Promise((resolve) => setTimeout(resolve, 300))
       expect(await kept.names()).toEqual(['.gitignore', 'notes.jsonl'])
       expect((await call('GET', '/api/agent/chats', undefined, server.url)).body.chats).toEqual([])
       expect((await call('DELETE', '/api/agent/chats', undefined, server.url)).body).toEqual({ deleted: 0 })

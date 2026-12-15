@@ -544,35 +544,100 @@ for (const [where, simple, byPointer] of [
   })
 }
 
+/** Where the stage draws a shape: its place in the units of the diagram, and the point of the page over its middle. */
+const drawnAt = (page: Page, id: string) =>
+  page.evaluate((nodeId) => {
+    const { bridge } = window.__app
+    const group = (bridge.root!.scene as unknown as { getObjectByName(name: string): { position: { x: number; z: number } } | undefined }).getObjectByName(`node:${nodeId}`)
+    if (!group) throw new Error(`the stage draws no ${nodeId}`)
+    const camera = bridge.root!.camera
+    camera.updateMatrixWorld()
+    const rect = bridge.root!.gl.domElement.getBoundingClientRect()
+    const v = camera.position.clone().set(group.position.x, 0, group.position.z).project(camera)
+    return { x: Math.round(group.position.x), z: Math.round(group.position.z), onPage: { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height } }
+  }, id)
+
 for (const [where, simple] of [['the classic UI', false], ['the simple UI', true]] as const) {
-  test(`in ${where} a shape of Today dragged while Pilot is in hand: the line says once, whole, that it moved in every phase; a shape that came in with Pilot says nothing`, async ({ page }) => {
+  test(`in ${where} a shape of Today dragged while Pilot is shown moves from Pilot on: the line says so once, whole; Today keeps it where it was; one Undo takes the drag back; an arrow key moves it there too; the drawing opened again shows the same; a shape that came in with Pilot says nothing`, async ({ page }) => {
     await openApp(page, EXAMPLE)
     if (simple) await toSimpleUI(page)
-    await phase(page, 'Pilot').click()
-    const ofEveryPhase = 'moved in every phase'
-    /** Drags a shape a little way down the stage and answers whether it stands at another place. */
-    const dragged = async (id: string): Promise<boolean> => {
-      await viewAtRest(page)
-      const was = await nodePosition(page, id)
-      const at = await shapeOnPage(page, id)
-      await drag(page, at, { x: at.x, y: at.y + 70 })
-      const now = await nodePosition(page, id)
-      return now.x !== was.x || now.z !== was.z
+    const fromPilotOn = 'moved from “Pilot” on'
+    const REVIEW = 'n_review'
+    const show = async (name: string) => {
+      await phase(page, name).click()
+      await expect(phase(page, name)).toBeChecked()
     }
+    /** Where the stage draws a shape, read once the view rests. */
+    const at = async (id: string) => {
+      await viewAtRest(page)
+      return drawnAt(page, id)
+    }
+    /** Drags a shape a little way down the stage, from where it is drawn. */
+    const dragDown = async (id: string) => {
+      const { onPage } = await at(id)
+      await drag(page, onPage, { x: onPage.x, y: onPage.y + 70 })
+    }
+    const apart = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y)
+    const steps = () => page.evaluate(() => (window.__app.useDoc.getState() as unknown as { past: unknown[] }).past.length)
 
-    // The reviewer agent came in with Pilot: its move changes no earlier phase, and the line says nothing of it.
-    expect(await dragged('n_reviewer_agent')).toBe(true)
-    await expect(statusLine(page)).not.toContainText(ofEveryPhase)
+    await show('Today')
+    const inToday = await at(REVIEW)
+    const inFile = await nodePosition(page, REVIEW)
+    await show('Pilot')
+    const inPilot = await at(REVIEW)
 
-    // Review is there in Today: its move is Today's too, and the line says so, whole.
-    expect(await dragged('n_review')).toBe(true)
-    await expect(statusLine(page)).toHaveText('“Review” moved in every phase: a shape has one place.')
+    // The reviewer agent came in with Pilot: it moves in the file, and the line says nothing of it.
+    const agent = await nodePosition(page, 'n_reviewer_agent')
+    await dragDown('n_reviewer_agent')
+    expect(await nodePosition(page, 'n_reviewer_agent')).not.toEqual(agent)
+    await expect(statusLine(page)).not.toContainText(fromPilotOn)
+
+    // Review is there in Today: dragged with Pilot shown it moves from Pilot on, and the line says so, whole.
+    const before = await steps()
+    await dragDown(REVIEW)
+    await expect(statusLine(page)).toHaveText('“Review” moved from “Pilot” on. Earlier phases keep it where it was.')
     expect(await statusLine(page).evaluate((line) => line.scrollWidth - line.clientWidth)).toBeLessThanOrEqual(0)
+    expect(await steps()).toBe(before + 1)
+    expect(await nodePosition(page, REVIEW)).toEqual(inFile)
+    const dropped = await at(REVIEW)
+    expect(dropped.z).toBeGreaterThan(inPilot.z)
 
-    // Once in a visit: the sentence leaves with its time, and a second move of a shape of Today brings none.
-    await expect(statusLine(page)).not.toContainText(ofEveryPhase, { timeout: 10_000 })
-    expect(await dragged('n_ticket')).toBe(true)
-    await expect(statusLine(page)).not.toContainText(ofEveryPhase)
+    // Today shows it where it stood before the drag, to 2 px; Pilot where it was dropped.
+    await show('Today')
+    expect(apart((await at(REVIEW)).onPage, inToday.onPage)).toBeLessThanOrEqual(2)
+    await show('Pilot')
+    expect(await at(REVIEW)).toMatchObject({ x: dropped.x, z: dropped.z })
+
+    // One Undo takes the whole drag back.
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(async () => (await at(REVIEW)).z).toBe(inPilot.z)
+    expect(await steps()).toBe(before)
+
+    // Once in a visit: the sentence leaves with its time, and the same drag again brings none.
+    await expect(statusLine(page)).not.toContainText(fromPilotOn, { timeout: 10_000 })
+    await dragDown(REVIEW)
+    await expect.poll(async () => (await at(REVIEW)).z).toBeGreaterThan(inPilot.z)
+    await expect(statusLine(page)).not.toContainText(fromPilotOn)
+    const again = await at(REVIEW)
+
+    // An arrow key moves it one step there, and Today still has it where it was.
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(async () => (await at(REVIEW)).x).toBeGreaterThan(again.x)
+    expect(await nodePosition(page, REVIEW)).toEqual(inFile)
+    const nudged = await at(REVIEW)
+    await show('Today')
+    expect(apart((await at(REVIEW)).onPage, inToday.onPage)).toBeLessThanOrEqual(2)
+
+    // The drawing written as a file and opened again shows the same in both phases.
+    const file = await page.evaluate(() => JSON.stringify({ ...window.__app.useDoc.getState().doc, id: 'd_review_moved', name: 'Review moved from Pilot on' }))
+    const chooser = page.waitForEvent('filechooser')
+    await page.keyboard.press('ControlOrMeta+o')
+    await (await chooser).setFiles({ name: 'review-moved.superglass.json', mimeType: 'application/json', buffer: Buffer.from(file) })
+    await expect.poll(() => page.evaluate(() => window.__app.useDoc.getState().doc.name), { timeout: 60_000 }).toBe('Review moved from Pilot on')
+    await show('Today')
+    expect(await at(REVIEW)).toMatchObject({ x: inToday.x, z: inToday.z })
+    await show('Pilot')
+    expect(await at(REVIEW)).toMatchObject({ x: nudged.x, z: nudged.z })
   })
 }
 

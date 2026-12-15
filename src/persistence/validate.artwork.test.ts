@@ -795,6 +795,7 @@ describe('parseDocument reads artwork text as the artwork parser does, in one wa
       expect(text.length, name).toBeLessThanOrEqual(LIMITS.artwork)
       const started = performance.now()
       const { node } = readShape(art({ artSvg: text }))
+      // By the clock: each text is made to keep a pattern busy inside the engine of the language, where a test cannot count.
       expect(performance.now() - started, name).toBeLessThan(1500)
       if (node.kind === 'art') expect(isPlainArtwork(node.artSvg), name).toBe(true)
     }

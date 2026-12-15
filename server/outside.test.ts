@@ -382,6 +382,7 @@ describe('getOutside', () => {
       standIn.answerWith(() => undefined)
       const began = Date.now()
       expect(await ask({ atMostMs: 150 })).toEqual({ came: 'not-reached' })
+      // By the clock: the host is a real socket that stays silent, and the wait for it ends on a real timer.
       expect(Date.now() - began).toBeLessThan(5000)
       expect(standIn.got).toHaveLength(1)
     })

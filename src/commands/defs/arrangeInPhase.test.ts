@@ -20,7 +20,7 @@ const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
 const REVIEW = FIXTURE_MOVED.shape
 const WITH_REVIEW = [REVIEW, 'n_build', 'n_ticket']
 const WITHOUT_REVIEW = ['n_production', 'n_build', 'n_ticket']
-const SAYS = 'From \u201cPilot\u201d on this shape stands in another place. Show an earlier phase to move it.'
+const SAYS = 'From \u201cPilot\u201d on this shape stands in another place. Show an earlier phase to arrange it.'
 /** Align, six ways, and Space evenly, two ways. */
 const LINING_UP = ['alignLeft', 'alignRight', 'alignTop', 'alignBottom', 'alignCenterX', 'alignCenterZ', 'distributeX', 'distributeZ'].map((name) => `arrange.${name}`)
 
@@ -55,6 +55,15 @@ function open(made: ArchDocument, phase: string | null, ids: string[]): ArchDocu
 afterEach(() => hold(null))
 
 describe('Align and Space evenly while a shape stands in another place from a later phase on', () => {
+  it('Align of a zone in which such a shape rides changes nothing and says the sentence', () => {
+    const made = drawing(true)
+    made.nodes.n_zone = { ...made.nodes.n_build, id: 'n_zone', kind: 'zone', concept: undefined, position: { ...made.nodes[REVIEW].position }, size: { width: 400, depth: 400, height: 0 } }
+    const before = open(made, PILOT, ['n_zone', 'n_ticket'])
+    runCommand('arrange.alignLeft')
+    expect(doc()).toBe(before)
+    expect(toasts()).toEqual([SAYS])
+  })
+
   it.each(LINING_UP)('%s writes nothing while a selected shape is drawn in that place, and says where it is moved', (id) => {
     for (const phase of [PILOT, SCALE]) {
       const before = open(drawing(true), phase, WITH_REVIEW)

@@ -43,6 +43,7 @@ describe('the place of words whose font is still on its way', () => {
     showHeldWords()
     const [place, ...others] = places()
     expect(others).toEqual([])
+    // By the clock: the moment is the thing that is read.
     expect(wordsComingSince(place)).toBeGreaterThanOrEqual(before)
     expect(wordsComingSince(place)).toBeLessThanOrEqual(performance.now())
   })

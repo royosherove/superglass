@@ -190,6 +190,7 @@ describe('POST /api/diagrams/:id/ui with "report": true', () => {
     const page = await follow(running.url, 'reach', 'browser-older1')
     const started = Date.now()
     const asked = await post({ actions: [{ type: 'view', zoom: 'in' }], report: true })
+    // By the clock: a real request, held against the time that a hand of the page is waited for.
     expect(Date.now() - started).toBeLessThan(HAND_WAIT_MS)
     expect(Object.keys(asked.body).sort()).toEqual(['actions', 'id', 'revision', 'tabs'])
     page.close()

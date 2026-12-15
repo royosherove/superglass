@@ -142,7 +142,7 @@ function heldBy(ids: readonly ID[]): HeldBy {
  * arranged then, and the message says where the shape is moved (scene/handles/laterShape.ts).
  */
 function standsElsewhere(arranged: readonly ID[]): boolean {
-  return placeRefused(arranged, 'move')
+  return placeRefused(arranged, 'arrange')
 }
 
 /** Every shape a person can reach, a locked one too: what a press arranges where it arranges all there is. */

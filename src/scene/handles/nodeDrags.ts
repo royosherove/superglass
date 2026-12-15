@@ -15,7 +15,7 @@ import { releaseBesideMoved } from './bendRemoval'
 import { beginHandleDrag } from './drag'
 import type { DragInput, DragOutcome } from './drag'
 import { FRAME, useHandleState } from './handleStore'
-import { placeRefusedAtHandle, resizeRefused } from './laterShape'
+import { moveStartsIn, movesFromPhaseOn, placeRefusedAtHandle, resizeRefused, settleDragged } from './laterShape'
 import { layResizedTogether } from './layResized'
 import { zonePassengers } from './moveSet'
 import { planePoint, rayAt, snapStep } from './pointer'
@@ -242,11 +242,14 @@ interface PlanMovers {
    * or moved with the arrow keys, and stay where they were put when only one end moves.
    */
   bends: Map<ID, Vec2[]>
+  /** Whether the move counts from the phase in hand on (`movesFromPhaseOn`): asked once, as the movers are read. */
+  fromPhaseOn: boolean
 }
 
 /** The shapes to move and where they start. With `carry` off, exactly these: nothing rides along. */
 function planMovers(nodeIds: readonly ID[], carry = true): PlanMovers | null {
-  const doc = useDoc.getState().doc
+  const fromPhaseOn = movesFromPhaseOn(nodeIds)
+  const doc = moveStartsIn(fromPhaseOn)
   const ids = nodeIds.filter((id) => doc.nodes[id])
   if (ids.length === 0) return null
   const positions = (list: readonly ID[]) => new Map(list.map((id) => [id, { ...doc.nodes[id].position }]))
@@ -258,7 +261,7 @@ function planMovers(nodeIds: readonly ID[], carry = true): PlanMovers | null {
       bends.set(edge.id, edge.waypoints.map((w) => ({ ...w })))
     }
   }
-  return { base: positions(ids), passengers: positions(riders), anchor: { ...doc.nodes[ids[0]].position }, bends }
+  return { base: positions(ids), passengers: positions(riders), anchor: { ...doc.nodes[ids[0]].position }, bends, fromPhaseOn }
 }
 
 /**
@@ -276,6 +279,8 @@ function optionOnGizmo(nodeIds: readonly ID[]) {
 
   return {
     ready: movers !== null,
+    /** Whether the move counts from the phase in hand on: such a move is refused nowhere. */
+    fromPhaseOn: movers?.fromPhaseOn ?? false,
     /** The shapes that move right now. Call at the start of every update, with whether Option is down. */
     movers(alt: boolean): PlanMovers | null {
       if (alt && !loneZone && !copy) {
@@ -330,16 +335,20 @@ function applyPlanMove(movers: PlanMovers, delta: Vec2, carry: boolean): void {
       const by = together ? delta : { x: 0, z: 0 }
       edge.waypoints = start.map((w) => ({ x: tidy(w.x + by.x), z: tidy(w.z + by.z) }))
     }
-  })
+  }, movers.fromPhaseOn)
 }
 
 /**
  * The release of a move by an arrow or by the square. A bend point beside a shape that moved alone is given back
- * where the line would loop, as after a drag of the shape: asked of the routes once the drag has ended.
+ * where the line would loop, as after a drag of the shape: asked of the routes once the drag has ended. A move
+ * from the phase in hand on then leaves the file as a file is read (`settleDragged`).
  */
 function releasePlanMove(option: ReturnType<typeof optionOnGizmo>, input: DragInput): DragOutcome {
   shapesMoved.end()
-  return releaseBesideMoved(option.movers(false), option.carry(input.alt))
+  const movers = option.movers(false)
+  const outcome = releaseBesideMoved(movers, option.carry(input.alt))
+  if (movers) settleDragged(movers.fromPhaseOn, movers.base)
+  return outcome
 }
 
 /** Moves the shapes along one axis of the layer plane only. `origin` is where the gizmo stands. */
@@ -354,7 +363,7 @@ export function startAxisMove(
   const direction: Vec3 = axis === 'x' ? { x: 1, y: 0, z: 0 } : { x: 0, y: 0, z: 1 }
   const downRay = rayAt(e.clientX, e.clientY)
   const grab = downRay ? closestOnAxis(downRay, origin, direction) : null
-  if (!option.ready || placeRefusedAtHandle(e, nodeIds, 'move', `axis:${axis}`, 'move', cursor) || grab === null) return
+  if (!option.ready || (!option.fromPhaseOn && placeRefusedAtHandle(e, nodeIds, 'move', `axis:${axis}`, 'move', cursor)) || grab === null) return
 
   beginHandleDrag(e, {
     handleId: `axis:${axis}`,
@@ -379,7 +388,7 @@ export function startAxisMove(
 export function startPlaneMove(e: ThreeEvent<PointerEvent>, nodeIds: readonly ID[], origin: Vec3): void {
   const option = optionOnGizmo(nodeIds)
   const down = planePoint(e.clientX, e.clientY, origin.y)
-  if (!option.ready || placeRefusedAtHandle(e, nodeIds, 'move', 'axis:plane', 'move', 'move') || !down) return
+  if (!option.ready || (!option.fromPhaseOn && placeRefusedAtHandle(e, nodeIds, 'move', 'axis:plane', 'move', 'move')) || !down) return
 
   beginHandleDrag(e, {
     handleId: 'axis:plane',

@@ -176,6 +176,7 @@ describe('GET /api/connect', () => {
     try {
       const began = Date.now()
       const answer = (await (await asked('/api/connect?fresh')).json()) as { skill: { found?: unknown } }
+      // By the clock: a read of the named pipe would wait for ever, and only the time shows that it was not opened.
       expect(Date.now() - began).toBeLessThan(2000)
       expect(answer.skill.found).toEqual({ codex: false })
       expect((await asked('/api/skill?fresh')).status).toBe(200)

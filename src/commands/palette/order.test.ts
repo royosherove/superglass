@@ -1438,6 +1438,7 @@ describe('the opening words of a question', () => {
     const rest = withoutQuestion(long)
     const took = performance.now() - began
     expect(rest).toBe(long.slice('how do i '.length))
+    // By the clock: the marks are read by patterns inside the engine of the language, where a test cannot count.
     expect(took).toBeLessThan(100)
   })
 

@@ -1,14 +1,19 @@
 // @vitest-environment jsdom
 import type { ThreeEvent } from '@react-three/fiber'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getRoutes } from '../../geometry/routing'
 import { built } from '../../geometry/testing/builtRoutes'
 import { makeDoc } from '../../geometry/testing/drawing'
+import { thereIn } from '../../model/phases'
+import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixture, phasesFixtureMoved } from '../../model/phasesFixture'
+import { phasesFixtureScaleSays, SCALE_SAYS } from '../../model/testing/phaseEdits'
+import { movedFromPhaseOnBreaks } from '../../model/testing/placesByPhase'
 import type { ArchDocument, ID, Vec2 } from '../../model/types'
 import { agentPlatform } from '../../samples/factory/agentPlatform'
 import { kitchen, tiny } from '../../samples/testing'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { READ_AS_WRITTEN, readAgain } from '../../testing/readAgain'
 import { loopsOf } from '../../ui/connectors/handling/loops'
 import { bendsBesideMoved, movedEndSays, movedShapeSays } from './bendRemoval'
 import { cancelHandleDrag } from './drag'
@@ -301,5 +306,72 @@ describe('of a moved shape the bend point beside it goes, not one far down the l
     const corners = planOf(getRoutes(after).get(id)!.points).corners
     expect(corners.some((c) => Math.abs(c.x - 840) < 1 && Math.abs(c.z + 290) < 1)).toBe(true)
     expect(corners.every((c) => c.z > -1041)).toBe(true)
+  })
+})
+
+describe('a shape moved by the 3D gizmo while a later phase is shown moves from that phase on', () => {
+  const REVIEW = FIXTURE_MOVED.shape
+  const { today: TODAY, pilot: PILOT } = FIXTURE_PHASES
+  /** Opens a drawing with no snapping to a grid and shows a phase as the app does: it holds the stage and is the phase in hand. */
+  const show = (drawing: ArchDocument, phase: ID): void => {
+    drawing.settings.snapToGrid = false
+    open(drawing)
+    useUI.getState().holdPhase({ phase, ...thereIn(doc(), phase, null) })
+    useDoc.getState().setPhaseForNew(phase)
+  }
+  /** The gizmo of "Review" pressed where the stage draws the shape and pulled that far, by its arrow along x or by its square. */
+  const pull = (stood: Vec2, by: Vec2, handle: 'arrow' | 'square'): void => {
+    const origin = { x: stood.x, y: 0, z: stood.z }
+    if (handle === 'arrow') startAxisMove(press(stood.x, stood.z), [REVIEW], origin, 'x', 'ew-resize')
+    else startPlaneMove(press(stood.x, stood.z), [REVIEW], origin)
+    fire('pointermove', stood.x + by.x / 2, stood.z + by.z / 2)
+    fire('pointermove', stood.x + by.x, stood.z + by.z)
+    fire('pointerup', stood.x + by.x, stood.z + by.z)
+  }
+  afterEach(() => {
+    useUI.getState().holdPhase(null)
+    useDoc.getState().setPhaseForNew(null)
+  })
+
+  it.each([
+    ['the arrow along x', 'arrow', { x: 38, z: 0 }],
+    ['the square between the arrows', 'square', { x: 38, z: 54 }],
+  ] as const)('%s: earlier phases draw every shape where they did, the phase shown where the handle left it, in one step of Undo that gives back the document of before; nothing is refused', (_name, handle, by) => {
+    show(phasesFixtureMoved(), PILOT)
+    const was = doc()
+    const stood = FIXTURE_MOVED.later[0].position
+    pull(stood, by, handle)
+    expect(movedFromPhaseOnBreaks(was, doc(), PILOT, REVIEW, { x: stood.x + by.x, z: stood.z + by.z })).toEqual([])
+    expect(toasts()).toEqual([])
+    expect(past()).toBe(1)
+    useDoc.getState().undo()
+    expect(doc()).toBe(was)
+  })
+
+  it('let go on the very place that a later phase says: the file reads back with no repair as the same text', () => {
+    show(phasesFixtureScaleSays(), PILOT)
+    const was = doc()
+    const stood = was.nodes[REVIEW].position
+    pull(stood, { x: SCALE_SAYS.x - stood.x, z: SCALE_SAYS.z - stood.z }, 'square')
+    expect(movedFromPhaseOnBreaks(was, doc(), PILOT, REVIEW, SCALE_SAYS)).toEqual([])
+    expect(readAgain(doc())).toMatchObject(READ_AS_WRITTEN)
+  })
+
+  it('leaves the bend points of the file as they are and says of none that it was given back; with the first phase shown the same pull gives one back and says so', () => {
+    const bent = (): ArchDocument => {
+      const drawing = phasesFixture()
+      const { x, z } = drawing.nodes[REVIEW].position
+      Object.assign(drawing.edges.e_build_review, { routing: 'orthogonal', waypoints: [{ x: x - 120, z: z + 180 }] })
+      return drawing
+    }
+    show(bent(), PILOT)
+    const bends = doc().edges.e_build_review.waypoints
+    pull(doc().nodes[REVIEW].position, { x: -120, z: 180 }, 'square')
+    expect(doc().edges.e_build_review.waypoints).toBe(bends)
+    expect(toasts()).toEqual([])
+
+    show(bent(), TODAY)
+    pull(doc().nodes[REVIEW].position, { x: -120, z: 180 }, 'square')
+    expect(toasts()).toEqual([movedShapeSays(1)])
   })
 })

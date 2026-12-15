@@ -202,7 +202,7 @@ for (const [ui, shell] of INTERFACES) {
     expect(errors).toEqual([])
   })
 
-  test(`in ${ui} the frame stands on the shape that is drawn: its body moves the shape in every phase, and a handle at its corner resizes nothing and says why`, async ({ page }) => {
+  test(`in ${ui} the frame stands on the shape that is drawn: its body moves the shape from that phase on, and a handle at its corner resizes nothing and says why`, async ({ page }) => {
     const { errors, review } = await openTheFile(page, `${EXAMPLE}&mode=2d${shell}`)
     await show(page, 'Pilot')
     await expect.poll(() => footprint(page, review)).toEqual(DATABASE)
@@ -223,24 +223,27 @@ for (const [ui, shell] of INTERFACES) {
     expect(await inFile(page, review)).toEqual(start)
     expect(await stepsOfUndo(page)).toBe(0)
 
-    // Dragged by its body it moves, the shape of the file with it: it stays moved under "Today".
+    // Dragged by its body it moves from "Pilot" on: the stage draws it further south, still as a database, and the file keeps its place.
+    const drawnZ = () => page.evaluate((id) => (window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): { position: { z: number } } }).getObjectByName(`node:${id}`).position.z, review)
     const held = await onPage(page, start.x, start.z)
     await page.mouse.move(held.x, held.y)
     await page.mouse.down()
     await page.mouse.move(held.x + 40, held.y + 80, { steps: 4 })
     await page.mouse.up()
-    await expect.poll(async () => (await inFile(page, review)).z).toBeGreaterThan(start.z)
-    const moved = await inFile(page, review)
-    expect({ width: moved.width, depth: moved.depth }).toEqual(REVIEWER)
+    await expect.poll(drawnZ).toBeGreaterThan(start.z)
+    expect(await inFile(page, review)).toEqual(start)
     await expect.poll(() => footprint(page, review)).toEqual(DATABASE)
+    // "Today" draws the reviewer where it was.
     await show(page, 'Today')
-    expect(await inFile(page, review)).toEqual(moved)
+    await expect.poll(drawnZ).toBe(start.z)
     await expect.poll(() => footprint(page, review)).toEqual(REVIEWER)
 
     // One step of Undo takes the move back.
+    await show(page, 'Pilot')
     expect(await stepsOfUndo(page)).toBe(1)
     await page.keyboard.press('ControlOrMeta+z')
-    await expect.poll(() => inFile(page, review)).toEqual(start)
+    await expect.poll(drawnZ).toBe(start.z)
+    expect(await stepsOfUndo(page)).toBe(0)
     expect(errors).toEqual([])
   })
 }

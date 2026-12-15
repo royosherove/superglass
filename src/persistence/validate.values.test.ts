@@ -394,6 +394,7 @@ describe('parseDocument only lets embedded pictures through', () => {
     const started = performance.now()
     expect(image(big).src).toBe(big)
     expect(image(`${big}"`).src).toBeUndefined()
+    // By the clock: the letters are read by a pattern inside the engine of the language, where a test cannot count.
     // Generous: the point is that it is nowhere near quadratic, on any machine.
     expect(performance.now() - started).toBeLessThan(5000)
   })

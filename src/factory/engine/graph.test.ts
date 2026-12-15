@@ -1,13 +1,11 @@
 import { readFileSync } from 'node:fs'
-import { availableParallelism, loadavg } from 'node:os'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
 import { contentOf } from '../../model/diagrams'
 import type { ArchDocument, EdgeFactory, NodeFactory, SubDiagram } from '../../model/types'
 import { parseDocument } from '../../model/validate'
 import { loadSample } from '../../samples'
 import { countingShapes } from '../../model/testing/countingShapes'
-import { quickestOf } from '../../testing/time'
 import { readingOrder } from '../advice/read'
 import { checkScenario, fingerprintOf, readFactory } from './graph'
 import { PROBLEM_TITLES } from './problems'
@@ -22,12 +20,17 @@ const src: ShapeSpec = { id: 'src', role: 'source', by: 'system' }
 const codes = (problems: ReadonlyArray<{ code: string }>): string[] => problems.map((problem) => problem.code)
 
 /**
- * What reading a drawing costs, in ms: the best of thirty goes, each on a copy of the document that nobody has
- * read before. A slow moment on a shared machine is not the cost.
+ * What reading a drawing costs, as a count: how many shapes its walks take in. Each walk keeps the shapes it has
+ * seen in a set, so a walk made again for every pair of shapes shows here, with the same figure on every machine.
  */
-function quickestRead(doc: ArchDocument): number {
-  const fresh = Array.from({ length: 30 }, () => structuredClone(doc))
-  return quickestOf(fresh.length, (go) => readFactory(fresh[go]))
+function shapesWalkedByRead(doc: ArchDocument): number {
+  const kept = vi.spyOn(Set.prototype, 'add')
+  try {
+    readFactory(doc)
+    return kept.mock.calls.length
+  } finally {
+    kept.mockRestore()
+  }
 }
 
 describe('readFactory', () => {
@@ -1238,7 +1241,7 @@ describe('who takes the work first when no trigger is drawn (its nine cases; the
     expect(factory([judges, { ...end, z: 0 }, { ...agent, x: 200 }, { ...fixerAbove, x: 0, z: 300 }], lines).entries).toEqual(['fixer'])
   })
 
-  it('costs no more than 5.5 allows where sixty shapes could stand in: a line of forty with sixty fixers above it, read in under 5 ms where each loops at its own shape of the line and where all sixty lead to each other', () => {
+  it('costs no more than 5.5 allows where sixty shapes could stand in: a line of forty with sixty fixers above it, read with a few walks for each of the sixty and never one for each pair of them, where each loops at its own shape of the line and where all sixty lead to each other', () => {
     /** A line of forty and sixty fixers above it: each takes what one shape of the line fails and hands it back there or, with `home`, to the head of the line. */
     const sixty = (home: boolean): ArchDocument => {
       const shapes: ShapeSpec[] = []
@@ -1259,16 +1262,14 @@ describe('who takes the work first when no trigger is drawn (its nine cases; the
     // Each handing what it took to the head of the line: a hand-off arrives at the head, so the sixty are all that
     // could stand in, each leads to every other, and their loops are compared one with another (about twice the
     // work). The one that takes what the last shape of the line fails is left, after the thirty-eight read before it.
-    for (const [doc, first, compared] of [[sixty(false), 'l0', false], [sixty(true), 'f38', true]] as Array<[ArchDocument, string, boolean]>) {
+    // A walk takes in a hundred shapes at the most. Where each loops at its own shape, one walk forward for each
+    // of the sixty and one from the head; where all lead to each other, at the most four for each of the sixty:
+    // forward, both ways round, and back from where its work returns. A walk for each pair would be 3,540 walks.
+    const SHAPES = 100
+    for (const [doc, first, walks] of [[sixty(false), 'l0', 61], [sixty(true), 'f38', 4 * 60]] as Array<[ArchDocument, string, number]>) {
       expect(readFactory(doc).entries).toEqual([first])
-      const best = quickestRead(doc)
-      const said = `${first} takes the work: read in ${best.toFixed(2)} ms at a load of ${loadavg()[0].toFixed(0)}`
-      // The first is held at any load, as it was and as the test of 5.5 above is. The second takes two to three
-      // milliseconds, and on a busy machine a go of that length may not get a core to itself:
-      // its bound is held where under a quarter of the cores have work and said elsewhere, as the reader's test
-      // holds its row of 5.5.
-      if (!compared || loadavg()[0] < availableParallelism() / 4) expect(best, said).toBeLessThan(5)
-      else console.info(`[graph speed] ${said}; the 5 ms of 5.5 are not held on a busy machine`)
+      const walked = shapesWalkedByRead(structuredClone(doc))
+      expect(walked, `${first} takes the work`).toBeLessThan(walks * SHAPES)
     }
   })
 })

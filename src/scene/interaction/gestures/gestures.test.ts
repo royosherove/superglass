@@ -3,6 +3,11 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerShapeTheme } from '../../../art'
 import { getRoutes, MOVED_ROUTE_NEARNESS } from '../../../geometry/routing'
+import { placesByPhase, movedFromPhaseOnBreaks } from '../../../model/testing/placesByPhase'
+import { phasesFixtureScaleSays, SCALE_SAYS } from '../../../model/testing/phaseEdits'
+import { movedShapeSays } from '../../handles/bendRemoval'
+import { withShapesOnStage } from '../../../store/shapeOnStage'
+import { READ_AS_WRITTEN, readAgain } from '../../../testing/readAgain'
 import { built } from '../../../geometry/testing/builtRoutes'
 import { createDocument, createEdge, createLayer, createNode } from '../../../model/defaults'
 import type { NewNodeInput } from '../../../model/defaults'
@@ -28,7 +33,7 @@ import { createConnectGesture } from './connect'
 import { createMarqueeGesture } from './marquee'
 import { createMoveGesture } from './move'
 import { thereIn } from '../../../model/phases'
-import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixtureMoved } from '../../../model/phasesFixture'
+import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixture, phasesFixtureMoved } from '../../../model/phasesFixture'
 import { createPlaceGesture } from './place'
 
 /**
@@ -2160,14 +2165,27 @@ describe('dragging a shape that the stage draws at a place that it says of a lat
     useDoc.getState().setPhaseForNew(null)
   })
 
-  it('moves nothing while that phase is shown: it selects the shape, writes nothing, makes no step of Undo and says why once', () => {
+  it('moves it while that phase is shown: it selects the shape, makes one step of Undo and refuses nothing', () => {
     hold(FIXTURE_PHASES.pilot)
     const before = doc()
     drag()
     expect(selected()).toEqual([REVIEW])
-    expect(doc()).toBe(before)
-    expect(history()).toBe(0)
-    expect(said()).toEqual([REFUSED])
+    expect(doc()).not.toBe(before)
+    expect(history()).toBe(1)
+    expect(said()).toEqual([])
+  })
+
+  it('lines a dragged shape up with that shape where the phase shown draws it, not where the file has it', () => {
+    const fixture = phasesFixtureMoved()
+    fixture.settings.snapToGrid = false
+    useDoc.getState().setDocument(fixture)
+    hold(FIXTURE_PHASES.pilot)
+    const { x, z } = pos('n_build')
+    const drawnAt = FIXTURE_MOVED.later[0].position.z
+    const g = createMoveGesture(press(x, z), 'n_build', null)
+    g.move(at(x + 30, drawnAt - 3))
+    g.release(at(x + 30, drawnAt - 3))
+    expect(pos('n_build').z).toBe(drawnAt)
   })
 
   it('moves it with an earlier phase shown, in one step of Undo', () => {
@@ -2190,5 +2208,167 @@ describe('dragging a shape that the stage draws at a place that it says of a lat
     expect(copy.later).toBeUndefined()
     expect(doc().nodes[REVIEW]).toBe(original)
     expect(said()).not.toContain(REFUSED)
+  })
+})
+
+
+describe('a drag made with a later phase shown moves the shapes from that phase on', () => {
+  const REVIEW = 'n_review'
+  const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
+  const BY = { x: 37, z: 53 }
+  const said = (): string[] => useUI.getState().toasts.map((toast) => toast.message)
+  /** Opens a drawing with no snapping to a grid, so that a drag ends where the pointer does. */
+  const open = (drawing: ArchDocument, change: (drawing: ArchDocument) => void = () => {}): void => {
+    drawing.settings.snapToGrid = false
+    change(drawing)
+    useDoc.getState().setDocument(drawing)
+    useUI.setState({ activeLayerId: doc().groundLayerId, toasts: [] })
+  }
+  /** Shows a phase as the app does: it holds the stage and is the phase in hand. */
+  const show = (phase: ID | null, inHand: ID | null = phase): void => {
+    useUI.getState().holdPhase(phase === null ? null : { phase, ...thereIn(doc(), phase, null) })
+    useDoc.getState().setPhaseForNew(inHand)
+  }
+  const drawnAt = (id: ID) => withShapesOnStage(doc()).nodes[id].position
+  /** Presses the shape where the stage draws it and drags it over these points, each from where it stood. */
+  const dragOver = (id: ID, stops: ReadonlyArray<{ x: number; z: number }>, end: 'release' | 'cancel' | 'hold' = 'release') => {
+    const { x, z } = drawnAt(id)
+    const g = createMoveGesture(press(x, z), id, null)
+    for (const stop of stops) g.move(at(x + stop.x, z + stop.z))
+    const last = stops[stops.length - 1]
+    if (end === 'release') g.release(at(x + last.x, z + last.z))
+    if (end === 'cancel') g.cancel()
+    return g
+  }
+  afterEach(() => show(null))
+
+  it.each([
+    ['a drawing in which no shape says a later place, under Pilot', phasesFixture, PILOT, []],
+    ['a drawing in which no shape says a later place, under Scale', phasesFixture, SCALE, []],
+    ['a shape that stands elsewhere from Pilot on, under Pilot', phasesFixtureMoved, PILOT, []],
+    ['a shape that stands elsewhere from Pilot on, under Scale', phasesFixtureMoved, SCALE, []],
+    ['a shape of which Scale says its own place, under Pilot', phasesFixtureScaleSays, PILOT, [SCALE]],
+  ] as const)('%s: earlier phases draw every shape where they did, the phase shown where the drag left it, a later phase that says its own place keeps it; the file keeps its place and every other shape is the same object', (_name, drawing, phase, keeps) => {
+    open(drawing())
+    show(phase)
+    const was = doc()
+    const start = { ...drawnAt(REVIEW) }
+    dragOver(REVIEW, [{ x: 20, z: 20 }, BY])
+    expect(movedFromPhaseOnBreaks(was, doc(), phase, REVIEW, { x: start.x + BY.x, z: start.z + BY.z }, keeps)).toEqual([])
+    expect(history()).toBe(1)
+    expect(said()).toEqual([])
+  })
+
+  it.each([
+    ['the first phase', TODAY, TODAY],
+    ['no phase', null, null],
+    ['a word that is no phase', null, 'p_none'],
+  ] as const)('with %s in hand the drag is the move of the file: the shape stands there in every phase', (_name, shown, inHand) => {
+    open(phasesFixture())
+    show(shown, inHand)
+    const start = { ...pos(REVIEW) }
+    dragOver(REVIEW, [BY])
+    expect(pos(REVIEW)).toEqual({ x: start.x + BY.x, z: start.z + BY.z })
+    expect(Object.values(placesByPhase(doc())).map((places) => places[REVIEW])).toEqual([pos(REVIEW), pos(REVIEW), pos(REVIEW)])
+  })
+
+  it('is one step of Undo however many steps it had: Undo gives back the document of before, Redo lays the same text again, and Escape gives back the document of before as the same object', () => {
+    open(phasesFixtureMoved())
+    show(PILOT)
+    const before = doc()
+    dragOver(REVIEW, [{ x: 10, z: 0 }, { x: 20, z: 10 }, { x: 30, z: 20 }, BY])
+    const moved = doc()
+    expect(history()).toBe(1)
+    useDoc.getState().undo()
+    expect(doc()).toBe(before)
+    useDoc.getState().redo()
+    expect(JSON.stringify(doc())).toBe(JSON.stringify(moved))
+    const redone = doc()
+    dragOver(REVIEW, [{ x: 10, z: 0 }, BY], 'cancel')
+    expect(doc()).toBe(redone)
+    expect(history()).toBe(1)
+  })
+
+  it('makes no step of Undo where the pointer comes back to where it pressed before it has moved the shape', () => {
+    open(phasesFixtureMoved())
+    show(PILOT)
+    const before = doc()
+    dragOver(REVIEW, [{ x: 0, z: 0 }])
+    expect(doc()).toBe(before)
+    expect(history()).toBe(0)
+  })
+
+  it('let go on the very place that a later phase says: the file reads back with no repair as the same text and every phase draws the shape there; a drag that passes over that place and ends elsewhere leaves the word of the later phase as it was', () => {
+    const onto = { x: SCALE_SAYS.x - phasesFixture().nodes[REVIEW].position.x, z: SCALE_SAYS.z - phasesFixture().nodes[REVIEW].position.z }
+    open(phasesFixtureScaleSays())
+    show(PILOT)
+    const was = doc()
+    dragOver(REVIEW, [{ x: 5, z: 5 }, onto])
+    expect(readAgain(doc())).toMatchObject(READ_AS_WRITTEN)
+    expect(movedFromPhaseOnBreaks(was, doc(), PILOT, REVIEW, SCALE_SAYS)).toEqual([])
+    expect(doc().nodes[REVIEW].later).toEqual([{ from: PILOT, position: SCALE_SAYS }])
+
+    open(phasesFixtureScaleSays())
+    show(PILOT)
+    const word = doc().nodes[REVIEW].later?.[0]
+    dragOver(REVIEW, [onto, BY])
+    expect(doc().nodes[REVIEW].later?.[1]).toBe(word)
+    expect(readAgain(doc())).toMatchObject(READ_AS_WRITTEN)
+  })
+
+  /** "Build" to "Review" with one bend point by hand, on which a drag of this far sets "Review". */
+  const bent = (drawing: ArchDocument): void => {
+    const { x, z } = drawing.nodes[REVIEW].position
+    Object.assign(drawing.edges.e_build_review, { routing: 'orthogonal', waypoints: [{ x: x - 120, z: z + 180 }] })
+  }
+  const ONTO_THE_BEND = { x: -120, z: 180 }
+
+  it('leaves the bend points of the file as they are and says of none that it was given back; with the first phase shown the same drag gives one back and says so', () => {
+    open(phasesFixture(), bent)
+    show(PILOT)
+    const bends = doc().edges.e_build_review.waypoints
+    dragOver(REVIEW, [ONTO_THE_BEND])
+    expect(doc().edges.e_build_review.waypoints).toBe(bends)
+    expect(said()).toEqual([])
+
+    open(phasesFixture(), bent)
+    show(TODAY)
+    dragOver(REVIEW, [ONTO_THE_BEND])
+    expect(said()).toEqual([movedShapeSays(1)])
+  })
+
+  it('while the drag is held the lines follow: the route to the moved shape ends on it where the phase shown draws it now', () => {
+    open(phasesFixture(), bent)
+    show(PILOT)
+    dragOver(REVIEW, [{ x: 10, z: 10 }, { x: 60, z: 240 }], 'hold')
+    const drawn = withShapesOnStage(doc())
+    const end = getRoutes(drawn).get('e_build_review')!.points.at(-1)!
+    const { position, size } = drawn.nodes[REVIEW]
+    expect(Math.abs(end.x - position.x)).toBeLessThanOrEqual(size.width)
+    expect(Math.abs(end.z - position.z)).toBeLessThanOrEqual(size.depth)
+    expect(position).toEqual({ x: pos(REVIEW).x + 60, z: pos(REVIEW).z + 240 })
+    useDoc.getState().cancel()
+  })
+
+  it('a drag that takes a zone along is of every phase: the shapes move in the file, and it is refused where a shape that rides in the zone stands elsewhere', () => {
+    const zoned = (around: ID) => (drawing: ArchDocument): void => {
+      const { position } = drawing.nodes[around]
+      drawing.nodes.n_zone = { ...drawing.nodes.n_build, id: 'n_zone', kind: 'zone', concept: undefined, position: { ...position }, size: { width: 400, depth: 400, height: 0 } }
+    }
+    open(phasesFixture(), zoned('n_build'))
+    show(PILOT)
+    useUI.getState().select({ nodeIds: ['n_zone'] })
+    const start = { ...pos('n_build') }
+    dragOver('n_zone', [BY])
+    expect(pos('n_build')).toEqual({ x: start.x + BY.x, z: start.z + BY.z })
+    expect(placesByPhase(doc())[TODAY].n_build).toEqual(pos('n_build'))
+
+    open(phasesFixtureMoved(), zoned(REVIEW))
+    show(PILOT)
+    useUI.getState().select({ nodeIds: ['n_zone'] })
+    const before = doc()
+    dragOver('n_zone', [BY])
+    expect(doc()).toBe(before)
+    expect(said()).toEqual(['From “Pilot” on this shape stands in another place. Show an earlier phase to move it.'])
   })
 })

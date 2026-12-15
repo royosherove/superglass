@@ -265,6 +265,7 @@ describe('the artwork parser, asked directly with text from anywhere', () => {
       expect(text.length, name).toBeLessThanOrEqual(ART_LIMITS.text)
       const started = performance.now()
       const parsed = parseArtwork(text)
+      // By the clock: each text is made to keep a pattern busy inside the engine of the language, where a test cannot count.
       expect(performance.now() - started, name).toBeLessThan(1500)
       // And through the door the scene and `createNode` use.
       const again = performance.now()

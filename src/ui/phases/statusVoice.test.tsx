@@ -21,7 +21,7 @@ import type { HintContext } from '../chrome/hints'
 import { keyNames } from '../chrome/keyNames'
 import { LIVE_NOTICE_MS } from '../chrome/liveNotice'
 import { PhaseRows } from './marks'
-import { cameFromTheFirst, changedInEveryPhase, movedInEveryPhase, useFromTheFirstNotice, useMovedInEveryPhaseNotice, useRunOfAllVoice } from './statusVoice'
+import { cameFromTheFirst, changedInEveryPhase, movedFromPhaseOn, movedInEveryPhase, useFromTheFirstNotice, useMovedInEveryPhaseNotice, useRunOfAllVoice } from './statusVoice'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -32,7 +32,8 @@ vi.mock('../../scene/interaction', async () => (await import('../../commands/def
 const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
 const IN_SHORT = 'This run is of all phases at once.'
 const ONE_SHAPE = 'This shape is there from the first phase. Its options say “Comes in with”. To draw into a later phase, open the tab “Phases”.'
-const REVIEW_MOVED = '“Review” moved in every phase: a shape has one place.'
+const REVIEW_MOVED = '“Review” moved in every phase.'
+const REVIEW_MOVED_FROM_PILOT = '“Review” moved from “Pilot” on. Earlier phases keep it where it was.'
 const REVIEW_CHANGED = '“Second look” changed in every phase: a shape has one name, size and look.'
 const NOTHING = { shapes: [], connectors: [] }
 const OUTSIDE: readonly AnyView[] = ['build', 'story', 'simulate', 'observe', 'bottleneck', 'movie', 'x-added']
@@ -234,7 +235,6 @@ describe('a move made with a later phase in hand, and how the app says it', () =
 
   it.each([
     ['a drag', () => [useDoc.getState().begin(), shift('n_review'), shift('n_review'), useDoc.getState().commit()]],
-    ['an arrow key', () => [select(['n_review']), runCommand('edit.nudge.right')]],
     ['“Align left”', () => [select(['n_review', 'n_manual_deploy']), runCommand('arrange.alignLeft')]],
     ['“Arrange the shapes left to right”', () => runCommand('arrange.shapes.right')],
   ] as const)('%s sets a shape of an earlier phase at another place', (_road, move) => {
@@ -242,6 +242,58 @@ describe('a move made with a later phase in hand, and how the app says it', () =
     const was = doc()
     act(() => void move())
     expect(movedInEveryPhase(was, doc(), PILOT)).not.toEqual([])
+  })
+})
+
+describe('a move that counts from the phase in hand on, and how the app says it', () => {
+  /** Sets a shape a little to the right of where the phase in hand draws it, written from that phase on: one write of the store. */
+  const shiftFromPhaseOn = (id: string) => useDoc.getState().apply((draft) => void (draft.nodes[id].position.x += 10), { fromPhaseOn: true })
+
+  // The first case of this file whose move counts from the phase in hand on: the sentence is said once in a visit of the page, which a file's run is.
+  it('is said once in a visit, whole, after the step and so once after a drag; a shape that came in with the phase in hand says nothing', () => {
+    vi.useFakeTimers()
+    takeInHand(PILOT)
+    act(() => shiftFromPhaseOn('n_reviewer_agent'))
+    expect(said.moved).toBeNull()
+    act(() => useDoc.getState().begin())
+    act(() => shiftFromPhaseOn('n_review'))
+    act(() => shiftFromPhaseOn('n_review'))
+    expect(said.moved).toBeNull()
+    act(() => useDoc.getState().commit())
+    expect(said.moved).toBe(REVIEW_MOVED_FROM_PILOT)
+    act(() => void vi.advanceTimersByTime(LIVE_NOTICE_MS))
+    expect(said.moved).toBeNull()
+    act(() => shiftFromPhaseOn('n_review'))
+    expect(said.moved).toBeNull()
+  })
+
+  it('sees the shapes that the phase in hand draws at another place while every earlier phase draws them where it did, and no other', () => {
+    takeInHand(PILOT)
+    const was = doc()
+    act(() => ['n_review', 'n_reviewer_agent'].forEach(shiftFromPhaseOn))
+    // Review is there in Today and keeps its place there; the reviewer agent came in with Pilot and moved in the file.
+    expect(movedFromPhaseOn(was, doc(), PILOT)).toEqual(['n_review'])
+    expect(movedInEveryPhase(was, doc(), PILOT)).toEqual([])
+    // As of Scale the move was made in an earlier phase; with no later phase in hand, the first in hand, another drawing and no move there is none.
+    for (const inHand of [SCALE, TODAY, undefined]) expect(movedFromPhaseOn(was, doc(), inHand)).toEqual([])
+    expect(movedFromPhaseOn(was, { ...doc(), id: 'other' }, PILOT)).toEqual([])
+    expect(movedFromPhaseOn(doc(), doc(), PILOT)).toEqual([])
+  })
+
+  it('an arrow key moves a shape of an earlier phase from the phase in hand on, and in no phase before it', () => {
+    takeInHand(PILOT)
+    const was = doc()
+    act(() => void [select(['n_review']), runCommand('edit.nudge.right')])
+    expect(movedFromPhaseOn(was, doc(), PILOT)).toEqual(['n_review'])
+    expect(movedInEveryPhase(was, doc(), PILOT)).toEqual([])
+  })
+
+  it('sees no shape that moved in the file itself: that move is of every phase', () => {
+    takeInHand(PILOT)
+    const was = doc()
+    act(() => shift('n_review'))
+    expect(movedFromPhaseOn(was, doc(), PILOT)).toEqual([])
+    expect(movedInEveryPhase(was, doc(), PILOT)).toEqual(['n_review'])
   })
 })
 

@@ -19,7 +19,7 @@ beforeAll(() => registerAllCommands())
 const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
 /** The shape that stands in another place from Pilot on. */
 const REVIEW = FIXTURE_MOVED.shape
-const SAYS = 'From \u201cPilot\u201d on this shape stands in another place. Show an earlier phase to move it.'
+const SAYS = 'From \u201cPilot\u201d on this shape stands in another place. Show an earlier phase to arrange it.'
 /** "Arrange the shapes" and "Arrange this layer", each left to right and top to bottom. */
 const SHAPES = ['arrange.shapes.right', 'arrange.shapes.down']
 const LAYER = ['arrange.layer.right', 'arrange.layer.down']

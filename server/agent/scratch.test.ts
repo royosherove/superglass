@@ -89,7 +89,7 @@ describe('a server that has closed', () => {
     await fetch(`${running.url}/api/agent/harnesses`)
     await running.close()
     await deleted
-    // The waiting message's pictures would be written once the slow agent is gone, well after the close.
+    // By the clock: nothing tells the test that the closed server has no work left; the waiting message's pictures would be written once the slow agent is forced, well after the close.
     await pause(KILL_AFTER_MS + 1500)
     expect(await readdir(temporary)).toEqual([])
   })

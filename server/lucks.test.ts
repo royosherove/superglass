@@ -203,6 +203,7 @@ describe('POST /api/diagrams/:id/runs with "lucks"', () => {
     // Every one of the ten was answered before the count was, none of them later than half a second, and all ten
     // together in less time than the count took: the count gave way.
     expect(during).toEqual(Array.from({ length: 10 }, () => true))
+    // By the clock: real requests to a real server, and who waited for whom is what is held.
     expect(Math.max(...waits)).toBeLessThan(500)
     expect(waits.reduce((sum, wait) => sum + wait, 0)).toBeLessThan(took)
   })

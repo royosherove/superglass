@@ -114,7 +114,7 @@ function asOne(moves: ReadonlyMap<ID, Vec2>, blocks: readonly NodeItem[][]): voi
  * worked out from where the file has every shape, and that one is not seen there.
  */
 function move(positions: Positions, blocks: readonly NodeItem[][]): void {
-  if (placeRefused(blocks.flat().map((node) => node.id), 'move')) return
+  if (placeRefused(blocks.flat().map((node) => node.id), 'arrange')) return
   const doc = currentDoc()
   const places = { ...positions }
   // A block that may not be changed stays, whole: each of its shapes is sent to the place it has.

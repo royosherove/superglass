@@ -61,6 +61,7 @@ describe('a picture that goes into a PDF as pixels', () => {
     for (const text of [openings, marks]) {
       const before = performance.now()
       goesIntoAPdfAsPixels(bytes(text))
+      // By the clock: the text is read by patterns inside the engine of the language, where a test cannot count.
       expect(performance.now() - before).toBeLessThan(5000)
     }
   })

@@ -4,14 +4,13 @@ import type { ArchDocument, ID, Vec2 } from '../../../model/types'
 import { bendsBesideMoved, isBesideMoved, keepBends, movedShapeSays } from '../../../scene/handles/bendRemoval'
 
 /**
- * Rule D of the connectors' handling for shapes moved by a COMMAND (a nudge with the arrow keys, Align,
- * Distribute): a corner beside a shape stays behind when that shape moves alone, and the line may then loop back
+ * Rule D of the connectors' handling for shapes moved by a COMMAND (Align, Space evenly): a corner beside a shape stays behind when that shape moves alone, and the line may then loop back
  * on itself, exactly as after a drag with the pointer. The bend points that would make it loop are given back
  * in the command's own undo step, and one toast says how many went.
  *
  * The question is asked before anything is written, of the document the moves WILL leave, so that the command
- * writes the shapes and the bend points in its one `apply` (a nudge folds quick presses into one step, and a
- * second write would break that). Nothing here knows the stage.
+ * writes the shapes and the bend points in its one `apply`. The arrow keys ask after their move is written,
+ * as a drag does (`giveBackBesideMoved`). Nothing here knows the stage.
  */
 export interface BendsGivenBack {
   /** Writes what goes, in the draft the command's own `apply` hands it, after the shapes have moved there. */

@@ -9,7 +9,7 @@ import { useUI } from '../../store/uiStore'
 import { expectNameSaidSafely } from '../../testing/namesSaid'
 import { shortName } from '../../ui/phases/words'
 import { IDLE, useHandleState } from './handleStore'
-import { anotherShapeSays, bendsAsideOf, bendsAsideSays, otherPlaceAmong, otherPlaceSays, placeRefused, pullRefusedSays } from './laterShape'
+import { anotherShapeSays, bendsAsideOf, bendsAsideSays, moveStartsIn, movesFromPhaseOn, otherPlaceAmong, otherPlaceSays, placeRefused, pullRefusedSays } from './laterShape'
 import { startAxisMove, startGroupResize, startHeight, startPlaneMove, startResize, startRotate } from './nodeDrags'
 import { RESIZE_HANDLES } from './resizeMath'
 
@@ -100,10 +100,11 @@ describe('the sentence of an act that changes nothing where a shape stands in an
     expect(otherPlaceSays({ name: 'Pilot' }, 'resize')).toBe('From “Pilot” on this shape stands in another place. Show an earlier phase to resize it.')
     expect(otherPlaceSays({ name: 'Pilot' }, 'turn')).toBe('From “Pilot” on this shape stands in another place. Show an earlier phase to turn it.')
     expect(otherPlaceSays({ name: 'Pilot' }, 'move')).toBe('From “Pilot” on this shape stands in another place. Show an earlier phase to move it.')
+    expect(otherPlaceSays({ name: 'Pilot' }, 'arrange')).toBe('From “Pilot” on this shape stands in another place. Show an earlier phase to arrange it.')
   })
 
   it('is 120 letters at the most whatever the phase is named, and a name cannot close its marks', () => {
-    for (const act of ['resize', 'turn', 'move'] as const) expect(otherPlaceSays({ name: 'A very long name of a phase '.repeat(20) }, act).length).toBeLessThanOrEqual(120)
+    for (const act of ['resize', 'turn', 'move', 'arrange'] as const) expect(otherPlaceSays({ name: 'A very long name of a phase '.repeat(20) }, act).length).toBeLessThanOrEqual(120)
     expect(otherPlaceSays({ name: 'A name of a phase that is forty letters.' }, 'resize').length).toBe(114)
     expect(otherPlaceSays({ name: 'So ” on' }, 'move')).toContain('“So ’ on”')
   })
@@ -123,7 +124,14 @@ describe('a shape that the stage draws at a place that it says of a later phase'
   ] as const
   beforeEach(() => useDoc.getState().setDocument(phasesFixtureMoved()))
 
-  it.each(STARTS)('is not changed by %s while that phase is shown: nothing is written, no step of Undo is made, and it says why', (_name, act, start) => {
+  it.each(STARTS.filter(([, act]) => act === 'move'))('is not refused a move by %s while that phase is shown', (_name, _act, start) => {
+    hold(FIXTURE_PHASES.scale)
+    start()
+    dragAndLetGo()
+    expect(said()).toEqual([])
+  })
+
+  it.each(STARTS.filter(([, act]) => act !== 'move'))('is not changed by %s while that phase is shown: nothing is written, no step of Undo is made, and it says why', (_name, act, start) => {
     hold(FIXTURE_PHASES.scale)
     const before = doc()
     start()
@@ -152,6 +160,7 @@ describe('a shape that the stage draws at a place that it says of a later phase'
     })
     hold(FIXTURE_PHASES.pilot)
     expect(otherPlaceAmong(['n_zone'], 'move')?.name).toBe('Pilot')
+    expect(otherPlaceAmong(['n_zone'], 'arrange')?.name).toBe('Pilot')
     expect(otherPlaceAmong(['n_zone'], 'resize')).toBeUndefined()
     expect(placeRefused(['n_zone'], 'move')).toBe(true)
     expect(placeRefused(['n_build'], 'move')).toBe(false)
@@ -209,5 +218,32 @@ describe('a connector of which the stage sets the bend points aside', () => {
     expect(pullRefusedSays('e_ticket_build')).toBeUndefined()
     hold(FIXTURE_PHASES.scale)
     expect(pullRefusedSays('e_review_deploy_pipeline')).toBe('From “Pilot” on an end of this connector stands elsewhere. Its route is automatic there.')
+  })
+})
+
+describe('the one question of a move made by hand: does it count from the phase in hand on', () => {
+  const MOVED = FIXTURE_MOVED.shape
+  beforeEach(() => useDoc.getState().setDocument(phasesFixtureMoved()))
+  afterEach(() => useUI.getState().holdPhase(null))
+
+  it('a move of shapes does, and it starts from the drawing as the stage draws it: a shape that the phase draws elsewhere stands there, every other shape is the one of the file', () => {
+    hold(FIXTURE_PHASES.pilot)
+    expect(movesFromPhaseOn([MOVED, 'n_build'])).toBe(true)
+    const starts = moveStartsIn(true)
+    expect(starts.nodes[MOVED].position).toEqual(FIXTURE_MOVED.later[0].position)
+    expect(starts.nodes.n_build).toBe(doc().nodes.n_build)
+  })
+
+  it('a move that takes a zone along does not: it is of every phase and starts from the file', () => {
+    useDoc.getState().apply((draft) => {
+      draft.nodes.n_zone = { ...draft.nodes.n_build, id: 'n_zone', kind: 'zone', concept: undefined, size: { width: 400, depth: 400, height: 0 } }
+    })
+    hold(FIXTURE_PHASES.pilot)
+    expect(movesFromPhaseOn(['n_build', 'n_zone'])).toBe(false)
+    expect(moveStartsIn(false)).toBe(doc())
+  })
+
+  it('with no phase shown the drawing as the stage draws it is the file itself', () => {
+    expect(moveStartsIn(true)).toBe(doc())
   })
 })

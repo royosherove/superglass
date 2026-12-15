@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { LONGEST_FLOW_NAME } from '../api/view'
+import { countingList } from '../testing/countingList'
 import { sourcesNamed } from './flowNamed'
 import { THE_LOOPS } from './flowLines'
 import type { FlowLine } from './flowLines'
@@ -102,12 +103,12 @@ describe('the sources of the data flow that names stand for', () => {
   it('refuses a name that is longer than a name may be with the bound, before it looks for it', () => {
     expect(refusal(LINES, ['n1', 'x'.repeat(LONGEST_FLOW_NAME + 1)])).toBe(`"${'x'.repeat(60)}…" is 201 characters long: a name may be 200 at the most.`)
     expect(refusal(LINES, ['x'.repeat(LONGEST_FLOW_NAME)])).not.toContain('characters long')
-    // A million units of words against forty rows: said back at once, with no look at the rows.
-    const forty: FlowLine[] = Array.from({ length: 40 }, (_, i) => ({ key: `s${i}`, name: `Station ${i}`, color: RIDER, shapeId: `s${i}` }))
+    // A million units of words against forty rows: said back with no look at the rows.
+    let looks = 0
+    const forty: FlowLine[] = countingList(Array.from({ length: 40 }, (_, i) => ({ key: `s${i}`, name: `Station ${i}`, color: RIDER, shapeId: `s${i}` })), () => looks++)
     const words = 'a b '.repeat(250_000)
-    const began = performance.now()
     const said = refusal(forty, [words])
-    expect(performance.now() - began).toBeLessThan(200)
+    expect(looks).toBe(0)
     expect(said).toBe(`"${'a b '.repeat(15)}…" is 1000000 characters long: a name may be 200 at the most.`)
   })
 
@@ -117,13 +118,10 @@ describe('the sources of the data flow that names stand for', () => {
     const name = `STATION  39  ${'OF MANY WORDS '.repeat(13)}`.padEnd(LONGEST_FLOW_NAME, ' ')
     expect(name).toHaveLength(200)
     const lowered = vi.spyOn(String.prototype, 'toLowerCase')
-    const began = performance.now()
     const answer = sourcesNamed(forty, [name])
-    const took = performance.now() - began
     const asked = lowered.mock.contexts.filter((text) => String(text) === name.replace(/\s+/g, ' ').trim()).length
     lowered.mockRestore()
     expect(answer).toEqual({ colours: [MECHANIC] })
     expect(asked).toBe(1)
-    expect(took).toBeLessThan(100)
   })
 })

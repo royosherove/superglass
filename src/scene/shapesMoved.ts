@@ -1,7 +1,7 @@
 import { dragOfShapes, sameBut } from '../geometry/routing'
 import type { ArchDocument, NodeItem } from '../model/types'
 import { useDoc } from '../store/docStore'
-import { shapeOnStage } from '../store/shapeOnStage'
+import { shapeOnStage, withShapesOnStage } from '../store/shapeOnStage'
 import { invalidate } from './bridge'
 import { endInParts } from './routesInParts'
 
@@ -28,17 +28,18 @@ useDoc.subscribe((now, before) => {
 export const shapesMoved = {
   /**
    * One step of the drag: `write` puts the shapes and the bend points between them at their places, and the
-   * router hears that the new document is the one before with those shapes moved, so the routes between them
-   * move along (`dragOfShapes`).
+   * router hears that the new drawing is the one before with those shapes moved, so the routes between them
+   * move along (`dragOfShapes`). With `fromPhaseOn` the step counts from the phase in hand on (the store's
+   * word). The router is told the two drawings as the stage draws them: those are the ones it is asked for.
    */
-  step(write: (draft: ArchDocument) => void): void {
+  step(write: (draft: ArchDocument) => void, fromPhaseOn = false): void {
     const before = useDoc.getState()
     // Before the document changes: whoever hears the change asks `onlyMoved`.
     held = true
-    before.apply(write)
+    before.apply(write, { fromPhaseOn })
     const { doc } = useDoc.getState()
     if (doc === before.doc) return
-    dragOfShapes.step(doc, before.doc)
+    dragOfShapes.step(withShapesOnStage(doc), withShapesOnStage(before.doc))
   },
   /** The drag is over, however it ended. Said before anything of its end asks for a route. */
   end(): void {

@@ -78,8 +78,13 @@ changes a number, or a shape is another shape or stands in another place from a 
   thing out of every phase; where it was drawn in more than one, the message says "from every phase".
 - **Cut with a later phase in hand** takes a thing out as Delete does. **Paste** always makes a new thing, which
   comes in with the phase in hand.
-- **A shape has one place, name, size and look.** A change of one shows in every phase. With a later phase in hand
-  the status bar says so the first time: '"Review" moved in every phase: a shape has one place.'
+- **A move made with a later phase shown counts from that phase on.** Drag a shape, or move it with the arrow
+  keys or with the move handle of the 3D view: it stands at the new place in that phase and in every phase after
+  it until one gives it another place, and earlier phases keep it where it was. The status bar says so the first
+  time: '"Review" moved from "Pilot" on. Earlier phases keep it where it was.' Undo takes the move back. A move
+  that takes a zone along moves the zone and what stands in it in every phase.
+- **A shape has one name, size and look.** A change of one shows in every phase. With a later phase in hand the
+  status bar says so the first time: '"Review" changed in every phase: a shape has one name, size and look.'
 - **A drawing file can give a shape another place from a later phase on.** In the file, add "position" with an
   "x" and a "z" to an entry of the shape's "later", beside "from", the id of the phase:
   `"later": [{ "from": "p_pilot", "position": { "x": 120, "z": 360 } }]`. With that phase shown, and with every
@@ -87,8 +92,8 @@ changes a number, or a shape is another shape or stands in another place from a 
   the stage and in the pictures of that phase. A connector that ends on such a shape takes the route that the
   app works out while the shape is drawn at that other place; the bend points you made are kept and are drawn
   again in every phase in which the shape stands where it starts. "All phases at once" draws it where it
-  starts. To move such a shape, to turn or resize it with its handles, to align it, space it evenly or arrange
-  it with others, show an earlier phase.
+  starts. To turn or resize such a shape with its handles, to align it, space it evenly or arrange it with
+  others, show an earlier phase.
 
 ## Rename, reorder and remove a phase
 

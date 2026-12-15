@@ -5,6 +5,7 @@ import { BUILT_IN_SCENARIOS, workKind } from '../model/factory'
 import type { ArchDocument, FactoryDoc, RunSummary, Scenario } from '../model/types'
 import { marksPattern, marksRead, markWritten } from '../model/formatMarks'
 import { cleanText, DocumentError, FACTORY_LIMITS, isFactName, isOutcomeName, parseDocument, serializeDocument } from '../model/validate'
+import { countingList } from '../testing/countingList'
 import { at, clone, expectSound, full, FULL, problems } from './testing/documents'
 import type { Raw } from './testing/documents'
 import OLD_DELIVERY from './testing/old/dev-workflow.arch3d.json?raw'
@@ -392,13 +393,15 @@ describe('parseDocument reads scenarios', () => {
   })
 
   it('does not walk a list that only claims to be huge', () => {
-    const sparse: unknown[] = []
-    sparse.length = 4_000_000_000
+    const holes: unknown[] = []
+    holes.length = 4_000_000_000
+    let read = 0
+    const sparse = countingList(holes, () => read++)
     const input = full()
     Object.assign(scenario(input), { steps: sparse, starts: sparse, changes: sparse, expects: sparse })
-    const started = performance.now()
     const { doc } = expectSound(input)
-    expect(performance.now() - started).toBeLessThan(5000)
+    // What is kept of each of the four is read, and no entry more.
+    expect(read).toBe(FACTORY_LIMITS.steps + FACTORY_LIMITS.starts + FACTORY_LIMITS.changes + FACTORY_LIMITS.expects)
     expect(doc.factory?.scenarios[0]).toMatchObject({ starts: [], changes: [], expects: [] })
     expect(doc.factory?.scenarios[0].steps).toHaveLength(0)
   })
@@ -870,9 +873,9 @@ describe('the limits of the first revision (docs/design/ai-factory-spec.md, 3.3)
     const huge: unknown[] = []
     huge.length = 100_000_000
     huge[0] = one
-    const started = Date.now()
-    const claimed = withValue([...main, 'steps', 0, 'shows'], huge)
-    expect(Date.now() - started).toBeLessThan(5000)
+    let read = 0
+    const claimed = withValue([...main, 'steps', 0, 'shows'], countingList(huge, () => read++))
+    expect(read).toBe(FACTORY_LIMITS.shows)
     expect(claimed.value).toEqual([one])
     expect(claimed.warnings).toHaveLength(200)
     expect(claimed.warnings[0]).toBe(`${first}: had 100,000,000 shapes to bring onto the stage; kept the first 200.`)

@@ -9,7 +9,7 @@ import { isNodeShown } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
 import { closestOnAxis } from '../../handles/axisMath'
 import { giveBackBesideMoved, movedShapeSays } from '../../handles/bendRemoval'
-import { placeRefused } from '../../handles/laterShape'
+import { moveStartsIn, movesFromPhaseOn, placeRefused, settleDragged } from '../../handles/laterShape'
 import { activeGrid, sayEdgeOnMove } from '../create'
 import { standingHeight } from '../footprint'
 import type { Gesture } from '../gesture'
@@ -81,6 +81,8 @@ function followFrom(press: PointerSample, centre: Vec2, planeY: number): Follow 
 
 /** Everything fixed at the moment the pointer passes the click threshold and the shapes start to follow it. */
 interface Drag {
+  /** Whether the drag counts from the phase in hand on (`movesFromPhaseOn`): asked once, as it begins. */
+  fromPhaseOn: boolean
   /** Start position of every shape that moves. */
   starts: Map<ID, Vec2>
   /** Start of the hand-placed bends of every connector that runs between two of the moving shapes. */
@@ -174,17 +176,22 @@ export function createMoveGesture(
     let ids = moveSet(before, selection.nodeIds, carry).filter(isNodeShown)
     let grabId = nodeId
 
-    const base = nodeBaseY(before, grabbed)
-    const top = base + Math.max(standingHeight(grabbed), 0)
+    // Asked once for the whole drag, a copy included: its copies are of the same sorts.
+    const fromPhaseOn = movesFromPhaseOn(ids)
+    const stood = moveStartsIn(fromPhaseOn)
+    const seen = stood.nodes[nodeId]
+    const base = nodeBaseY(stood, seen)
+    const top = base + Math.max(standingHeight(seen), 0)
     // Tracking the pointer at the height it grabbed the shape keeps the grabbed spot under the cursor in 3D.
     const planeY = grabY === null ? base : Math.max(base, Math.min(top, grabY))
-    const follow = ids.includes(nodeId) ? followFrom(press, grabbed.position, planeY) : null
+    const follow = ids.includes(nodeId) ? followFrom(press, seen.position, planeY) : null
     if (!follow) {
       dead = true
       return
     }
-    // A copy has the place of the phase in hand as its own, so a drag that makes copies is never refused.
-    if (!duplicate && placeRefused(ids, 'move')) {
+    // A drag that takes a zone along is of every phase and is refused where it would write a shape that stands
+    // elsewhere. A copy has the place of the phase in hand as its own, so a drag that makes copies is never refused.
+    if (!duplicate && !fromPhaseOn && placeRefused(ids, 'move')) {
       dead = true
       return
     }
@@ -211,7 +218,7 @@ export function createMoveGesture(
       grabId = nodeCopy.get(nodeId) ?? nodeId
     }
 
-    const doc = getDoc()
+    const doc = moveStartsIn(fromPhaseOn)
     const moving = new Set(ids)
     const grab = doc.nodes[grabId]
     const starts = new Map(ids.map((id) => [id, { ...doc.nodes[id].position }]))
@@ -224,6 +231,7 @@ export function createMoveGesture(
     const scale = unitsPerPixelAt({ x: grab.position.x, y: layerElevation(doc, grab.layerId), z: grab.position.z })
 
     drag = {
+      fromPhaseOn,
       starts,
       bends,
       grabStart: { ...grab.position },
@@ -312,7 +320,7 @@ export function createMoveGesture(
           w.z = tidy(start[i].z + delta.z)
         })
       }
-    })
+    }, drag.fromPhaseOn)
   }
 
   /** The drag as a rest over another shape needs it (scene/dropInto): none before it begins, under a marquee or once dead. */
@@ -353,6 +361,7 @@ export function createMoveGesture(
         // in this drag's own undo step, and one toast says how many went.
         const gone = giveBackBesideMoved(drag.starts)
         if (gone > 0) useUI.getState().toast(movedShapeSays(gone))
+        settleDragged(drag.fromPhaseOn, drag.starts)
         useDoc.getState().commit()
         clearGuides()
         return 'done'
@@ -390,6 +399,7 @@ export function createMoveGesture(
       } else if (drag) {
         // The shapes stay where they were last seen, as one undo step.
         shapesMoved.end()
+        settleDragged(drag.fromPhaseOn, drag.starts)
         useDoc.getState().commit()
         clearGuides()
       }

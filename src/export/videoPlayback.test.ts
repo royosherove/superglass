@@ -502,6 +502,7 @@ describe('a clip of a story that goes inside a shape', () => {
     expect(storyTravels()).toBe(true)
     const began = performance.now()
     expect(await whenStoryArrives(null)).toBe(false)
+    // By the clock: the wait for the stage gives up on a real timer of its own.
     expect(performance.now() - began).toBeLessThan(4000)
     // And a wait that is cancelled ends at once.
     const cancelled = new AbortController()

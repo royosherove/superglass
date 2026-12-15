@@ -1,6 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { dragOfShapes } from '../geometry/routing'
 import { makeDoc } from '../geometry/testing/drawing'
+import { thereIn } from '../model/phases'
+import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixtureMoved } from '../model/phasesFixture'
 import { useDoc } from '../store/docStore'
+import { withShapesOnStage } from '../store/shapeOnStage'
+import { useUI } from '../store/uiStore'
 import { bridge } from './bridge'
 import { shapesMoved } from './shapesMoved'
 
@@ -48,5 +53,45 @@ describe('the stage is asked for a frame', () => {
     useDoc.getState().undo()
     expect(useDoc.getState().doc.nodes.a.position.x).toBe(0)
     expect(asked).toBe(1)
+  })
+})
+
+describe('a step of a drag while a later phase is shown', () => {
+  const { pilot: PILOT, today: TODAY } = FIXTURE_PHASES
+  const doc = () => useDoc.getState().doc
+
+  beforeEach(() => {
+    useDoc.getState().setDocument(phasesFixtureMoved())
+    useUI.getState().holdPhase({ phase: PILOT, ...thereIn(doc(), PILOT, null) })
+    useDoc.getState().setPhaseForNew(PILOT)
+    useDoc.getState().begin()
+  })
+
+  afterEach(() => {
+    shapesMoved.end()
+    useDoc.getState().cancel()
+    useUI.getState().holdPhase(null)
+    useDoc.getState().setPhaseForNew(null)
+    vi.restoreAllMocks()
+  })
+
+  it('with the word, writes the move from that phase on and tells the router the two drawings as the stage draws them', () => {
+    const told = vi.spyOn(dragOfShapes, 'step')
+    const before = doc()
+    const stood = withShapesOnStage(before).nodes.n_build.position
+    shapesMoved.step((draft) => void (draft.nodes.n_build.position.x += 40), true)
+    expect(before.nodes.n_build.position).toEqual(doc().nodes.n_build.position)
+    expect(withShapesOnStage(doc()).nodes.n_build.position).toEqual({ x: stood.x + 40, z: stood.z })
+    expect(told).toHaveBeenCalledTimes(1)
+    expect(told.mock.calls[0][0]).toBe(withShapesOnStage(doc()))
+    expect(told.mock.calls[0][1]).toBe(withShapesOnStage(before))
+    // The drawings told are those of the stage, in which "Review" stands where "Pilot" draws it.
+    expect(told.mock.calls[0][1].nodes[FIXTURE_MOVED.shape].position).toEqual(FIXTURE_MOVED.later[0].position)
+  })
+
+  it('without the word, writes the move into the file: the shape stands there in the first phase too', () => {
+    shapesMoved.step((draft) => void (draft.nodes.n_build.position.x += 40))
+    useUI.getState().holdPhase({ phase: TODAY, ...thereIn(doc(), TODAY, null) })
+    expect(withShapesOnStage(doc()).nodes.n_build.position).toEqual(doc().nodes.n_build.position)
   })
 })

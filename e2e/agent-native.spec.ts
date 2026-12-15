@@ -84,11 +84,15 @@ async function standIn(page: Page, facts: () => ConnectFacts = () => FACTS, agen
   await servedByTheServer(page)
 }
 
-/** The app on the example of a first run, in the interface asked for (the simple UI by a press on the switch in the status bar). */
-async function open(page: Page, shell: Shell, query = 'mode=2d&theme=dark'): Promise<string[]> {
+/**
+ * The app on the example of a first run, in the interface asked for (the simple UI by a press on the switch in the
+ * status bar). `first`: what the page is waited for as it opens, before the switch is pressed.
+ */
+async function open(page: Page, shell: Shell, query = 'mode=2d&theme=dark', first: () => Promise<void> = async () => {}): Promise<string[]> {
   await page.setViewportSize({ width: 1280, height: 720 })
   const errors = await openApp(page, query)
   await viewAtRest(page)
+  await first()
   if (shell === 'simple') {
     await expect(page.locator(SWITCH)).toHaveText(TO_SIMPLE)
     await page.locator(SWITCH).click()
@@ -384,6 +388,18 @@ const drawingBesideCard = (page: Page): Promise<{ under: number; outside: number
     }
   }, CARD)
 
+/**
+ * Whether the camera stands on a view that the drawing keeps. The first-run example opens on one in 3D, and the
+ * card has the drawing framed for itself a moment after the camera has come to rest there: a stage that changes
+ * size in that moment (the switch to the simple UI) keeps the view as it is, and nothing is framed for the card.
+ */
+const onKeptView = (page: Page): Promise<boolean> =>
+  page.evaluate(() => {
+    const { useDoc, bridge } = window.__app
+    const at: number[] = bridge.camera.getPose().position
+    return (useDoc.getState().doc.views as { pose: { position: number[] } }[]).some(({ pose }) => pose.position.every((n, axis) => Math.abs(n - at[axis]) < 1))
+  })
+
 /** The ways the card of a first load comes to stand over Basic's stage: the address names Basic, flat and in 3D; or the simple UI is switched on under the card. */
 const ROADS_TO_BASIC = [
   { road: 'flat', query: 'app=basic&mode=2d&theme=dark&agent=native', shells: SHELLS },
@@ -397,7 +413,8 @@ for (const { road, query, shells } of ROADS_TO_BASIC) {
       // Two loads of the page.
       test.slow()
       await standIn(page)
-      const errors = await open(page, shell, query)
+      // The card at a first load has had the drawing framed for itself before the interface is switched under it.
+      const errors = await open(page, shell, query, () => expect.poll(() => onKeptView(page)).toBe(false))
       const card = page.locator(CARD)
       await expect(card).toBeVisible()
       // The stage frames the drawing anew once the card stands: no shape is under the card, and every shape is on the stage.

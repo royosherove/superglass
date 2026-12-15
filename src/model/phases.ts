@@ -855,7 +855,7 @@ function takeOn(shape: NodeItem, as: NodeItem): void {
  * that the shape is gone by goes. Answers what went and is not in the shape either: a place that is laid into
  * the shape is not gone, and one where the shape then stands already is.
  */
-function settleShape(theme: string, shape: NodeItem, ranks: ReadonlyMap<ID, number>): LaterWent {
+export function settleShape(theme: string, shape: NodeItem, ranks: ReadonlyMap<ID, number>): LaterWent {
   if (shape.later === undefined) return { changes: 0, places: 0 }
   const { early, standing, fell } = sortLater(shape.later, shape, ranks)
   const made = laidWhole(theme, shape, early)

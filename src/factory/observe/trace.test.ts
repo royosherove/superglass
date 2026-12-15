@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { FactoryRun, RunSpan } from '../../model/types'
 import { countingList } from '../../testing/countingList'
 import { readFactory } from '../engine/graph'
@@ -1396,60 +1396,61 @@ describe('on real runs of the engine’s cases', () => {
 /* ------------------------------------------------------------------------------------------------- the loop */
 
 describe('a piece of work that goes round a loop 200,000 times: 800,005 spans', () => {
-  it('its trace, 400,004 rows, comes out in well under a second; listing it, finding a row at a moment and its place do not wait for the index of ids', () => {
+  it('its trace, 400,004 rows, comes out with under one and a half reads of each span; listing it, finding a row at a moment and its place do not wait for the index of ids', () => {
     const graph = factory(
       [source, { id: 'a', takes: 1, laps: LOOP_LAPS }, { id: 'b', takes: 1, laps: LOOP_LAPS }],
       [flow('e1', 'src', 'a'), flow('e2', 'a', 'b'), flow('e3', 'b', 'a')],
     )
     // Two seconds a round, one piece of work and nothing beside it. (The size the brief names; made once, so that the test does not hold more than one such trace.)
-    let started = performance.now()
     const run = simulate(graph, scenario({ starts: [{ at: { node: 'src' }, when: 0 }], clock: { lasts: 400_001 } }))
-    const making = performance.now() - started
     expect(run.stopped).toBe('timeUp')
     expect(casesOf(run)).toHaveLength(1)
     expect(run.spans.length).toBe(800_005)
     const reader = readRun(run, graph)
     reader.caseOf(0)
-    started = performance.now()
-    const trace = traceOf(run, graph, reader, 0)
-    const took = performance.now() - started
+    // Linear in the spans: a pass that looked at every row for every row would read the record many million times as often.
+    let reads = 0
+    const counted = <T>(list: readonly T[]): T[] => countingList(list, () => reads++)
+    const record = reader.caseOf(0)
+    const handed = { spans: counted(record.spans), items: counted(record.items) }
+    const itsOwn = new Proxy(reader, {
+      get(target, key) {
+        const held: unknown = Reflect.get(target, key, target)
+        if (key === 'caseOf') return () => handed
+        return typeof held === 'function' ? held.bind(target) : held
+      },
+    })
+    const trace = traceOf({ ...run, spans: counted(run.spans), items: counted(run.items) }, graph, itsOwn, 0)
     expect(trace.rows.size).toBe(400_004)
-    started = performance.now()
+    expect(reads).toBeLessThan(1.5 * run.spans.length)
+    // The index of ids is the map's own `set`, one for each row: counted from here on, on this trace's map alone.
+    const indexed = vi.spyOn(Map.prototype, 'set')
+    const rowsIndexed = (): number => indexed.mock.contexts.filter((map) => map === trace.rows).length
     const listed = listRows(trace, opensAtFirst(trace))
-    const listing = performance.now() - started
-    expect(listed.length).toBe(400_004)
-    started = performance.now()
     const at = rowAt(trace, 1000.5) as TraceRow
-    const finding = performance.now() - started
-    expect(at.id).toBe('v0:a:501')
     // A row by its id: from what the id says, with no index of 400,004 ids.
-    started = performance.now()
-    expect(trace.rows.get(at.id)).toBe(at)
-    expect(trace.rows.get('v0:b:200000')).toMatchObject({ station: 'b', lap: 200_000, start: 399_999 })
-    expect(trace.rows.get('c0')).toBe(listed[0])
-    expect(trace.rows.has('v0:a:200001')).toBe(true)
-    expect(trace.rows.has('v0:a:200002')).toBe(false)
-    expect(trace.rows.get('v1:a:1')).toBeUndefined()
-    expect(trace.rows.get('d0:a:1')).toBeUndefined()
-    expect(findRow(trace, rowIdOf(run.spans[run.spans.length - 3], graph) as string)?.spans).toContain(run.spans[run.spans.length - 3].id)
-    const indexing = performance.now() - started
-    started = performance.now()
+    const byId = [trace.rows.get(at.id), trace.rows.get('v0:b:200000'), trace.rows.get('c0'), trace.rows.has('v0:a:200001'), trace.rows.has('v0:a:200002'), trace.rows.get('v1:a:1'), trace.rows.get('d0:a:1')]
+    const found = findRow(trace, rowIdOf(run.spans[run.spans.length - 3], graph) as string)
     const place = placeOf(trace, at.id) as string
-    expect(rowAtPlace(trace, place)).toBe(at)
-    const placing = performance.now() - started
+    const atPlace = rowAtPlace(trace, place)
+    const indexedByThen = rowsIndexed()
+    // Read through, the map makes its index, once.
+    let readThrough = 0
+    trace.rows.forEach(() => readThrough++)
+    trace.rows.forEach(() => readThrough++)
+    const indexedAtLast = rowsIndexed()
+    indexed.mockRestore()
+    expect(listed.length).toBe(400_004)
+    expect(at.id).toBe('v0:a:501')
+    expect(byId[0]).toBe(at)
+    expect(byId[1]).toMatchObject({ station: 'b', lap: 200_000, start: 399_999 })
+    expect(byId.slice(2)).toEqual([listed[0], true, false, undefined, undefined])
+    expect(found?.spans).toContain(run.spans[run.spans.length - 3].id)
+    expect(atPlace).toBe(at)
     expect(place).toBe('["501.0@a"]')
     expect((trace.rows.get('c0') as TraceRow).children.length).toBe(400_003)
-    console.log(
-      `the looping piece of work: 800,005 spans, 400,004 rows, made by the engine in ${making.toFixed(0)} ms; traceOf ${took.toFixed(0)} ms; listRows ${listing.toFixed(0)} ms, rowAt ${finding.toFixed(0)} ms, the first rows found by their ids ${indexing.toFixed(0)} ms, placeOf and rowAtPlace ${placing.toFixed(0)} ms`,
-    )
-    // Linear in the spans: a pass that looked at every row for every row would take hours. Each time is held
-    // against what the engine took to make the run, in this same run: a machine that several people run tests on
-    // slows both alike. The trace comes out in under half of that time, its list in under a hundredth of it and
-    // the first rows by their ids in under a twentieth: held are the whole of it, a quarter and an eighth.
-    expect(took).toBeLessThan(making)
-    expect(listing).toBeLessThan(making / 4)
-    expect(indexing).toBeLessThan(making / 8)
-  }, 120_000)
+    expect([indexedByThen, readThrough, indexedAtLast]).toEqual([0, 2 * 400_004, 400_004])
+  })
 
   it('a long trace with units, calls and folds finds every row by its id as its index would, and a folded call as its fold', () => {
     const graph = factory(

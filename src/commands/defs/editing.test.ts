@@ -5,8 +5,12 @@ import { CONCEPTS } from '../../model/defaults'
 import { leftEmptySentence, leftEmptyTold } from '../../model/layersLeft'
 import { cancelActiveGesture } from '../../scene/interaction'
 import { footprintBounds } from '../../model/geometry'
-import { thereIn } from '../../model/phases'
-import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixtureMoved } from '../../model/phasesFixture'
+import { thereIn, withShapesAsOf } from '../../model/phases'
+import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixture, phasesFixtureMoved } from '../../model/phasesFixture'
+import { movedFromPhaseOnBreaks } from '../../model/testing/placesByPhase'
+import type { ArchDocument } from '../../model/types'
+import { movedShapeSays } from '../../scene/handles/bendRemoval'
+import { READ_AS_WRITTEN, readAgain } from '../../testing/readAgain'
 import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
 import { FACTORY_VIEWS, useUI } from '../../store/uiStore'
@@ -372,25 +376,100 @@ describe('Enter in the simple UI', () => {
 })
 
 describe('nudge', () => {
-  it.each(['ArrowRight', 'Shift+ArrowDown'])('moves nothing with %s while a shape is drawn at a place that it says of a later phase, and says why; with an earlier phase shown it moves', (key) => {
-    resetApp(phasesFixtureMoved())
-    useUI.setState({ appMode: 'factory', factoryView: 'phases' })
-    const hold = (phase: string): void => {
+  describe('with a later phase shown', () => {
+    const REVIEW = FIXTURE_MOVED.shape
+    const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
+    /** Shows a phase as the app does: it holds the stage and is the phase in hand. Null shows none. */
+    const show = (phase: string | null): void => {
       useUI.getState().showPhase(phase)
-      useUI.getState().holdPhase({ phase, ...thereIn(doc(), phase, null) })
+      useUI.getState().holdPhase(phase === null ? null : { phase, ...thereIn(doc(), phase, null) })
+      useDoc.getState().setPhaseForNew(phase)
     }
-    select([FIXTURE_MOVED.shape, 'n_build'])
-    hold(FIXTURE_PHASES.scale)
-    const before = doc()
-    press(key)
-    expect(doc()).toBe(before)
-    expect(useDoc.getState().past).toHaveLength(0)
-    expect(toasts()).toEqual(['From “Pilot” on this shape stands in another place. Show an earlier phase to move it.'])
-    hold(FIXTURE_PHASES.today)
-    press(key)
-    expect(position(FIXTURE_MOVED.shape)).not.toEqual(before.nodes[FIXTURE_MOVED.shape].position)
-    useUI.getState().showPhase(null)
-    useUI.getState().holdPhase(null)
+    /** Opens a drawing in the view "Phases" with "Review" selected and that phase shown. */
+    const open = (drawing: ArchDocument, phase: string): ArchDocument => {
+      resetApp(drawing)
+      useUI.setState({ appMode: 'factory', factoryView: 'phases' })
+      select([REVIEW])
+      show(phase)
+      return doc()
+    }
+    const drawnAt = (phase: string) => ({ ...withShapesAsOf(doc(), phase).nodes[REVIEW].position })
+    afterEach(() => show(null))
+
+    it.each([
+      ['ArrowRight', phasesFixtureMoved, PILOT],
+      ['Shift+ArrowDown', phasesFixtureMoved, SCALE],
+      ['ArrowRight', phasesFixture, PILOT],
+      ['Shift+ArrowDown', phasesFixture, SCALE],
+    ] as const)('%s moves the shape from that phase on: earlier phases draw every shape where they did, the phase shown where the key left it, in one step of Undo that gives back the document of before; nothing is refused', (key, drawing, phase) => {
+      const was = open(drawing(), phase)
+      const stood = drawnAt(phase)
+      press(key)
+      expect(drawnAt(phase)).not.toEqual(stood)
+      expect(movedFromPhaseOnBreaks(was, doc(), phase, REVIEW, drawnAt(phase))).toEqual([])
+      expect(toasts()).toEqual([])
+      expect(steps()).toBe(1)
+      undo()
+      expect(doc()).toBe(was)
+    })
+
+    it('presses in quick succession are one step of Undo and a press after the pause is a second', () => {
+      vi.useFakeTimers({ toFake: ['performance'] })
+      const was = open(phasesFixtureMoved(), PILOT)
+      press('ArrowRight')
+      vi.advanceTimersByTime(BURST_PAUSE_MS - 100)
+      press('ArrowRight')
+      expect(steps()).toBe(1)
+      vi.advanceTimersByTime(BURST_PAUSE_MS + 100)
+      press('ArrowRight')
+      expect(steps()).toBe(2)
+      undo()
+      undo()
+      expect(doc()).toBe(was)
+      vi.useRealTimers()
+    })
+
+    it('with the first phase shown the key moves the shape in the file, as with no phase shown', () => {
+      open(phasesFixture(), TODAY)
+      const stood = { ...position(REVIEW) }
+      press('ArrowRight')
+      expect(position(REVIEW)).not.toEqual(stood)
+      expect(drawnAt(SCALE)).toEqual(position(REVIEW))
+    })
+
+    it('nudged onto the very place that a later phase says, the file reads back with no repair as the same text and keeps the burst one step of Undo', () => {
+      const drawing = phasesFixture()
+      const step = drawing.settings.snapToGrid ? drawing.settings.gridSize : 1
+      const { x, z } = drawing.nodes[REVIEW].position
+      drawing.nodes[REVIEW].later = [{ from: SCALE, position: { x: x + 2 * step, z } }]
+      const was = open(drawing, PILOT)
+      press('ArrowRight')
+      press('ArrowRight')
+      expect(drawnAt(PILOT)).toEqual({ x: x + 2 * step, z })
+      expect(movedFromPhaseOnBreaks(was, doc(), PILOT, REVIEW, { x: x + 2 * step, z })).toEqual([])
+      expect(readAgain(doc())).toMatchObject(READ_AS_WRITTEN)
+      press('ArrowRight')
+      expect(steps()).toBe(1)
+    })
+
+    it('leaves the bend points of the file as they are and says of none that it was given back; with the first phase shown the same key gives one back and says so', () => {
+      /** "Build" to "Review" with one bend point by hand just west of "Review", on which a step to the left sets it. */
+      const bent = (): ArchDocument => {
+        const drawing = phasesFixture()
+        const { position: at, size } = drawing.nodes[REVIEW]
+        Object.assign(drawing.edges.e_build_review, { routing: 'orthogonal', waypoints: [{ x: at.x - size.width / 2 - 5, z: at.z }] })
+        return drawing
+      }
+      open(bent(), PILOT)
+      const bends = doc().edges.e_build_review.waypoints
+      press('ArrowLeft')
+      expect(doc().edges.e_build_review.waypoints).toBe(bends)
+      expect(toasts()).toEqual([])
+
+      open(bent(), TODAY)
+      press('ArrowLeft')
+      expect(toasts()).toEqual([movedShapeSays(1)])
+    })
   })
 
   it('moves the selection one grid step, or five with Shift', () => {

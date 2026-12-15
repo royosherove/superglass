@@ -537,6 +537,7 @@ describe('a file that only its type or its name call a diagram, asked of its who
     const { asked, isNoDiagram } = asker(many)
     const began = performance.now()
     expect(await noDiagramsOf([many], { told: told([many, 'unknown']) }, isNoDiagram)).toEqual([many])
+    // By the clock: the pattern runs inside the engine of the language, where a test cannot count.
     expect(performance.now() - began).toBeLessThan(1_000)
     expect(asked).toEqual([many])
   })

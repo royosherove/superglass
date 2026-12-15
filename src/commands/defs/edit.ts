@@ -4,12 +4,12 @@ import { leftEmptyTold } from '../../model/layersLeft'
 import { inSeveralPhases, phasesOf } from '../../model/phases'
 import type { ID } from '../../model/types'
 import { canReopenPrevious } from '../../persistence'
-import { placeRefused } from '../../scene/handles/laterShape'
+import { giveBackBesideMoved, movedShapeSays } from '../../scene/handles/bendRemoval'
+import { movedSettled, moveStartsIn, movesFromPhaseOn, placeRefused } from '../../scene/handles/laterShape'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { nameLeads } from '../../ui/chrome/leanPlace'
 import { lineSpeaks } from '../../ui/chrome/leanStands'
-import { bendsGivenBack } from '../../ui/connectors/handling/moved'
 import { leftEmptyBy } from '../../ui/layers/leftEmpty'
 import { shownAlone } from '../../ui/layers/tickedOps'
 import { FROM_EVERY_PHASE, staysBeforeSays, undoPutsBack } from '../../ui/phases/words'
@@ -51,27 +51,30 @@ function hasSomethingToDelete(): boolean {
 /**
  * Moves the selection one step across its layer: a grid step while snapping is on, otherwise one unit.
  * Left / right / up / down are read off the screen, so the shape goes the way the arrow points whichever
- * side the 3D view looks from. Presses in quick succession are one undo step.
+ * side the 3D view looks from. Presses in quick succession are one undo step. With a later phase shown the
+ * move counts from that phase on, unless it takes a zone along (`movesFromPhaseOn`).
  */
 function nudge(direction: ScreenDirection, factor: number): void {
-  const doc = currentDoc()
-  const movable = editableSelection()
+  const selected = editableSelection().map((shape) => shape.id)
+  const fromPhaseOn = movesFromPhaseOn(selected)
+  const doc = moveStartsIn(fromPhaseOn)
+  const movable = selected.map((id) => doc.nodes[id])
   if (movable.length === 0) {
     toast(`Locked shapes stay where they are. Unlock them${keyHint('edit.lock')} to move them.`)
     return
   }
-  if (placeRefused(movable.map((shape) => shape.id), 'move')) return
+  if (!fromPhaseOn && placeRefused(selected, 'move')) return
   const step = (doc.settings.snapToGrid ? Math.max(1, doc.settings.gridSize) : 1) * factor
   const axis = directionVector(direction)
   const moves = planMoves(doc, shiftedPositions(movable, { x: axis.x * step, z: axis.z * step }))
   const key = `nudge:${movable.map((n) => n.id).join(',')}`
-  // A bend point beside a shape that moves alone goes where the line would loop back on itself, in this step.
-  const given = bendsGivenBack(doc, moves)
-  applyBurst(key, (draft) => {
-    applyMoves(draft, moves)
-    given.write(draft)
-  })
-  if (given.says) toast(given.says)
+  const starts = new Map([...moves.keys()].map((id) => [id, doc.nodes[id].position]))
+  if (!applyBurst(key, (draft) => applyMoves(draft, moves), fromPhaseOn)) return
+  // As at the release of a drag, in this step of Undo: a bend point beside a shape that moved alone goes where
+  // the line would loop back on itself, and a move from the phase in hand on leaves the file as a file is read.
+  const gone = giveBackBesideMoved(starts, (recipe) => applyBurst(key, recipe))
+  if (fromPhaseOn) applyBurst(key, movedSettled([...moves.keys()]))
+  if (gone > 0) toast(movedShapeSays(gone))
 }
 
 function nudgeCommand(direction: ScreenDirection, key: string, big: boolean): CommandDef {

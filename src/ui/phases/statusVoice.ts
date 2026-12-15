@@ -1,22 +1,23 @@
 import { useEffect, useState } from 'react'
 import { useRun } from '../../factory/runStore'
 import { phaseForNew } from '../../commands/context'
-import { drawnBefore, isNoMoment, phasesOf, saysLaterPlace } from '../../model/phases'
+import { drawnBefore, isNoMoment, phasesOf, saysLaterPlace, shapeAsOf } from '../../model/phases'
 import type { ArchDocument, EdgeItem, ID, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { PhaseHolds, UIState } from '../../store/uiStore'
 import { LIVE_NOTICE_MS } from '../chrome/liveNotice'
 import { arrived, inViewOfPhases } from './hold'
-import { changedInEveryPhaseSays, fromTheFirstSays, movedInEveryPhaseSays, RUN_OF_ALL } from './words'
+import { changedInEveryPhaseSays, fromTheFirstSays, movedFromPhaseOnSays, movedInEveryPhaseSays, RUN_OF_ALL } from './words'
 
 /**
  * WHAT THE STATUS LINE SAYS OF PHASES. Where no phase holds the stage nothing of phases stands over the drawing,
  * and where one does the phases' window keeps one height with a run on the stage as without. So the things a
  * person must still be told are one quiet sentence each in
  * the line at the window's foot: what a run is of, in every view of AI factory; which phase a shape is of that
- * is drawn where the stage shows every phase; and that a move, or another name, size, look or pair of ends, made
- * with a later phase in hand is of every phase.
+ * is drawn where the stage shows every phase; that a move made with a later phase in hand counts from that phase
+ * on, or is of every phase where it was written into the file itself; and that another name, size, look or pair
+ * of ends made there is of every phase.
  */
 
 type Where = Pick<UIState, 'appMode' | 'factoryView' | 'phaseHolds'>
@@ -75,8 +76,8 @@ function sameStyle(was: NodeItem['style'] | EdgeItem['style'], now: NodeItem['st
 }
 
 /**
- * The shapes of the open diagram that stand at another place than they did and were there as of a phase before
- * the one in hand: a shape has one place, so such a move is of every phase and not of that phase alone. None
+ * The shapes of the open diagram that stand at another place in the file than they did and were there as of a
+ * phase before the one in hand: such a move is of every phase and not of that phase alone. None
  * with no later phase in hand, for another drawing or diagram, for a shape that came in with the phase in
  * hand (its move changes no phase before) and for a shape that says where it stands from a later phase on (it
  * has more than one place). A shape that the step also made larger or smaller did not move: a
@@ -92,6 +93,24 @@ export function movedInEveryPhase(was: ArchDocument, now: ArchDocument, inHand: 
   if (moved.length === 0) return []
   const before = drawnBefore(now, inHand)
   return moved.filter((id) => !saysLaterPlace(now.nodes[id]) && before.some((there) => there.shapes.includes(id)))
+}
+
+/**
+ * The shapes of the open diagram that the phase in hand draws at another place than it did, while every phase
+ * before it draws them where it did: their move counts from the phase in hand on. Asked of the model for the
+ * drawing before the step and after it. None with no later phase in hand, for another drawing or diagram, and
+ * for a shape that came in with the phase in hand (it moved in the file, as every new shape does).
+ */
+export function movedFromPhaseOn(was: ArchDocument, now: ArchDocument, inHand: ID | undefined): ID[] {
+  if (!mayBeOfEveryPhase(was, now, inHand) || now.nodes === was.nodes) return []
+  const phases = phasesOf(now).map((phase) => phase.id)
+  const earlier = phases.slice(0, Math.max(phases.indexOf(inHand), 0))
+  if (earlier.length === 0) return []
+  const elsewhere = (id: ID, phase: ID): boolean => {
+    const [from, to] = [shapeAsOf(was, was.nodes[id], phase).position, shapeAsOf(now, now.nodes[id], phase).position]
+    return from.x !== to.x || from.z !== to.z
+  }
+  return Object.keys(now.nodes).filter((id) => was.nodes[id] !== undefined && was.nodes[id] !== now.nodes[id] && elsewhere(id, inHand) && !earlier.some((phase) => elsewhere(id, phase)))
 }
 
 /** The shapes and the connectors that a step changed. */
@@ -160,6 +179,17 @@ const MOVED_IN_EVERY_PHASE: SaidOnce = {
   },
 }
 
+const MOVED_FROM_PHASE_ON: SaidOnce = {
+  told: false,
+  says: (now, before) => {
+    const was = beforeTheStep(now, before)
+    const inHand = phaseForNew()
+    const moved = was ? movedFromPhaseOn(was, now.doc, inHand) : []
+    if (moved.length === 0) return null
+    return movedFromPhaseOnSays(now.doc.nodes[moved[0]].label, moved.length, phasesOf(now.doc).find((phase) => phase.id === inHand)?.name ?? '')
+  },
+}
+
 const CHANGED_IN_EVERY_PHASE: SaidOnce = {
   told: false,
   says: (now, before) => {
@@ -205,12 +235,14 @@ export function useFromTheFirstNotice(): string | null {
 
 /**
  * Said after a step, made with a later phase in hand, on things that were there in a phase before it: that their
- * move is of every phase (`movedInEveryPhase`), and that their other name, size, look or pair of ends is
- * (`changedInEveryPhase`). Two sentences, each said once in a visit, on one road to the status line: the hook
- * keeps the name it had when a move was all it said.
+ * move counts from that phase on (`movedFromPhaseOn`) or is of every phase (`movedInEveryPhase`), and that their
+ * other name, size, look or pair of ends is of every phase (`changedInEveryPhase`). Three sentences, each said
+ * once in a visit, on one road to the status line: the hook keeps the name it had when a move of every phase
+ * was all it said.
  */
 export function useMovedInEveryPhaseNotice(): string | null {
   const moved = useSaidOnce(MOVED_IN_EVERY_PHASE)
+  const fromPhaseOn = useSaidOnce(MOVED_FROM_PHASE_ON)
   const changed = useSaidOnce(CHANGED_IN_EVERY_PHASE)
-  return moved ?? changed
+  return moved ?? fromPhaseOn ?? changed
 }

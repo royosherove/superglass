@@ -3910,8 +3910,27 @@ src/scene/handles/laterShape.ts); the readable names (src/scene/names) are laid 
 document, and one test lists the folders of the stage that read it (src/store/shapeOnStage.sources.test.ts).
 The document of the store stays the file: showing a phase writes
 nothing, and every edit goes to the shape of the file. While a shape is drawn at a place that an entry of its
-`later` says, a handle, a drag and the arrow keys write nothing and say that an earlier phase is the place to
-resize, turn or move it (`otherPlaceAmong`, src/scene/handles/laterShape.ts).
+`later` says, a handle that resizes or turns it, a move that takes a zone along, and Align, Space evenly and
+Arrange write nothing and say that an earlier phase is the place for it (`otherPlaceAmong`,
+src/scene/handles/laterShape.ts).
+
+An edit made while a later phase holds the stage can count from that phase on. A door that wants this passes
+`fromPhaseOn` to `apply` (src/store/docStore.ts); the store then hands the recipe to `editFromPhase`
+(src/model/phaseEdit.ts), which runs it on the drawing as that phase draws it (`withShapesAsOf`, the same
+drawing the stage shows) and writes the result to the file in three ways. A new place of a shape that an
+earlier phase draws, and a change of its sort into something a shape can be from a later phase on, go into the
+shape's `later` entry of that phase, so every earlier phase is drawn as it was. The hand-made bends of a
+connector that an earlier phase draws are not written. Everything else goes to the file as the edit left it and
+holds in every phase. The function answers what it caught, so a door can tell the person which changes count
+from the phase on and which hold in every phase.
+
+The doors that say the word are those of a move made by hand that takes no zone along (`movesFromPhaseOn`,
+src/scene/handles/laterShape.ts): each step of a drag of shapes by their body and by the arrows and the square
+of the 3D handle (`shapesMoved.step`, src/scene/shapesMoved.ts) and the arrow keys (`nudge`,
+src/commands/defs/edit.ts, through `applyBurst`). Such a move takes its starts from the drawing as the stage
+draws it (`moveStartsIn`) and tells the router those drawings, and at its end each moved shape is held to what
+a file is held to (`movedSettled`), so the file reads back with no repair. The status line says once which
+shapes moved from the phase on (`movedFromPhaseOn`, src/ui/phases/statusVoice.ts).
 
 `newsOf(doc, phaseId)` is what a phase brings: what comes (there as of this phase and not as of the one before),
 what leaves (the other way round; the first phase takes nothing away) and the phase's own changes, each by the

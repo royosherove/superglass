@@ -127,6 +127,7 @@ describe('a line of a factory folder that is longer than the screen reads at a t
     const line = words.repeat(Math.ceil(FACTORY_FOLDER_LIMITS.fileBytes / words.length)).slice(0, FACTORY_FOLDER_LIMITS.fileBytes)
     const began = performance.now()
     expect(looksSecret([file(ONE_LINE, line)])).toBeNull()
+    // By the clock: the patterns run inside the engine of the language, where a test cannot count.
     expect(performance.now() - began).toBeLessThan(1000)
   })
 })

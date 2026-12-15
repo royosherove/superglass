@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { LIMITS } from '../model/validate'
-import { quickestAndLast, quickestOf, steadyMs } from '../testing/time'
 import { measureText, wrapText } from './text'
 import type { TextMeasurer } from './text'
 
@@ -37,15 +36,13 @@ describe('the cost of wrapping a word that has no place to break', () => {
     }
   })
 
-  // Held as a multiple of two times that are read here, one after the other, on the processor's clock.
-  it('one word of 10,000 letters takes under 10 times as long to wrap as the same letters in words of ten', () => {
+  // Held as a multiple of two counts: the letters that the measure is handed for each of the two texts.
+  it('one word of 10,000 letters hands the measure under 10 times as many letters as the same letters in words of ten', () => {
     const word = 'a'.repeat(10_000)
     const words = Array.from({ length: 1_000 }, () => 'a'.repeat(10)).join(' ')
     const size = 13
-    const width = measureText('a'.repeat(20), size)
-    const ofWord = quickestAndLast(7, () => wrapText(word, width, size), steadyMs)
-    const ofWords = quickestOf(7, () => wrapText(words, width, size), steadyMs)
-    expect(ofWord.last.join('')).toBe(word)
-    expect(ofWord.ms / ofWords, `${ofWord.ms.toFixed(2)} ms against ${ofWords.toFixed(2)} ms`).toBeLessThan(10)
+    expect(wrapText(word, measureText('a'.repeat(20), size), size).join('')).toBe(word)
+    const [ofWord, ofWords] = [lettersMeasured(word, 20), lettersMeasured(words, 20)]
+    expect(ofWord / ofWords, `${ofWord} letters measured against ${ofWords}`).toBeLessThan(10)
   })
 })

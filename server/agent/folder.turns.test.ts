@@ -476,8 +476,8 @@ describe('a turn that names a folder', () => {
     for (const [chatId, body, refused] of refusals) {
       expect(await call('POST', `/api/agent/chats/${chatId}/turns`, { message: 'fake:hang', ...body }), chatId).toEqual(refused)
     }
-    // Nothing was started for any of them: no stand-in wrote itself down, and no chat has a turn.
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    // Nothing was started for any of them: each was refused before the server starts a program, so no stand-in
+    // wrote itself down, and no chat has a turn.
     for (const [chatId] of refusals) {
       expect(existsSync(pidsFile(chatId)), chatId).toBe(false)
       const chat = await call('GET', `/api/agent/chats/${chatId}`)

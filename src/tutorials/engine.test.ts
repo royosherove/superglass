@@ -1136,6 +1136,7 @@ describe('opening at a task, and the card\'s controls', () => {
     await vi.waitFor(() => expect([state().phase, session.put]).toEqual(['task', 1 + LIMITS.again]), { timeout: 4_000 })
     // Put back a few times more, each after that moment: the hands were waited for each time, and never for the minute.
     const took = Date.now() - from
+    // By the clock: the tutorial waits on real timers for the hands to rest, and how long it waited is what is held.
     expect(took).toBeGreaterThanOrEqual(LIMITS.again * LIMITS.still - 5)
     expect(took).toBeLessThan(3_000)
     expect(task()).toBe('select')

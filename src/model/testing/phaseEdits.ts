@@ -43,6 +43,14 @@ export function dragged(shapes: readonly ID[], bends: readonly ID[], by: Vec2): 
   }
 }
 
+/** The recipe of a step of the move handle: each shape goes the same distance and the bends between two of them are laid anew. */
+export function pulled(shapes: readonly ID[], bends: readonly ID[], by: Vec2): (draft: ArchDocument) => void {
+  return (draft) => {
+    for (const id of shapes) place(draft, id, { x: draft.nodes[id].position.x + by.x, z: draft.nodes[id].position.z + by.z })
+    for (const id of bends) draft.edges[id].waypoints = (draft.edges[id].waypoints ?? []).map((bend) => ({ x: bend.x + by.x, z: bend.z + by.z }))
+  }
+}
+
 /** The store's recipe of "Change shape": these shapes become that sort, by the rule that every door has. */
 export function becoming(ids: readonly ID[], choice: KindChoice): (draft: ArchDocument) => void {
   return (draft) => {
@@ -78,6 +86,8 @@ export const PHASE_EDITS: readonly PhaseEditRow[] = [
     },
   },
   { name: 'three shapes are dragged with the bends between them', drawing: phasesFixture, recipe: dragged(['n_ticket', 'n_build', 'n_review'], ['e_build_review'], { x: 24, z: 240 }) },
+  { name: 'three shapes are pulled by the move handle, which lays the bends between them anew', drawing: phasesFixture, recipe: pulled(['n_ticket', 'n_build', 'n_review'], ['e_build_review'], { x: 24, z: 240 }) },
+  { name: 'a shape that stands elsewhere from a later phase on is moved one step by an arrow key', drawing: phasesFixtureMoved, recipe: dragged(['n_review'], [], { x: 20, z: 0 }) },
   { name: 'a shape of the first phase becomes another ready-made shape', drawing: phasesFixture, recipe: becoming(['n_review'], { concept: 'database' }) },
   { name: 'a shape that is another shape from a later phase on becomes a third', drawing: phasesFixtureTurned, recipe: becoming(['n_review'], { concept: 'queue' }) },
   { name: 'a shape that the last phase says a place of becomes a plain outline', drawing: phasesFixtureScaleSays, recipe: becoming(['n_review'], { kind: 'cylinder' }) },

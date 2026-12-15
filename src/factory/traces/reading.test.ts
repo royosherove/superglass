@@ -347,6 +347,7 @@ describe('time', () => {
     const long = '9'.repeat(2_000_000)
     const { ms, last } = quickestAndLast(5, () => nanosOf(long))
     expect(last).toBe(null)
+    // By the clock: the digits are read inside the engine of the language, where a test cannot count.
     expect(ms).toBeLessThan(1000)
   })
 

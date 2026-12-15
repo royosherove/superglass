@@ -5,7 +5,8 @@ import { pressChord } from './keys.ts'
 
 /**
  * A shape that stands in another place from a later phase on: while that phase is shown the stage draws it
- * there, as an export of the phase does, and nothing there writes another place. On the example "Ticket to pull
+ * there, as an export of the phase does; a drag and the arrow keys move it from that phase on, and a handle that
+ * resizes writes nothing there. On the example "Ticket to pull
  * request in three phases" with classic shapes, in which a file says that "Review" stands south of its row from
  * "Pilot" on; opened by File, Open diagram, in the view "Phases", in both interfaces, with a real pointer and
  * real keys. What the stage draws is read from the scene.
@@ -226,7 +227,7 @@ async function openTheFile(page: Page, query: string, bends = false): Promise<{ 
 }
 
 for (const [ui, shell] of INTERFACES) {
-  test(`in ${ui} a shape whose file says where it stands from a later phase on is drawn there while that phase is shown, with its frame and its lines, and in the SVG of that phase; a drag, an arrow key and a handle change nothing there and say why`, async ({ page }) => {
+  test(`in ${ui} a shape whose file says where it stands from a later phase on is drawn there while that phase is shown, with its frame and its lines, and in the SVG of that phase; a drag and an arrow key move it from that phase on, and a handle that resizes changes nothing there and says why`, async ({ page }) => {
     const { errors, review, home, south, lines } = await openTheFile(page, `${EXAMPLE}${shell}`)
     const before = await text(page)
 
@@ -261,15 +262,33 @@ for (const [ui, shell] of INTERFACES) {
       expect(exported.south).toBeGreaterThan(south.z - HALF.depth - 3)
     }
 
-    // A drag of the body where it is drawn: it is picked, the frame stands there, and nothing moves.
+    // A drag of the body where it is drawn: it is picked and moves from "Pilot" on, in one step of Undo. The file keeps its place.
     await saidSince(page)
     await drag(page, south)
     await expect.poll(() => selected(page)).toEqual([review])
-    expect(await saidSince(page)).toEqual([refused('move')])
-    // An arrow key.
+    await expect.poll(async () => (await drawnAt(page, review))!.z).toBeGreaterThan(south.z)
+    expect(await saidSince(page)).toEqual([])
+    expect(await inFile(page, review)).toEqual(home)
+    expect(await stepsOfUndo(page)).toBe(1)
+    // An arrow key moves it a step further there, and "Today" still draws it where the file has it.
+    const dropped = (await drawnAt(page, review))!
     await page.keyboard.press('ArrowRight')
-    expect(await saidSince(page)).toEqual([refused('move')])
-    // The handle at a corner of the frame, which stands on the body that is drawn.
+    await expect.poll(async () => (await drawnAt(page, review))!.x).toBeGreaterThan(dropped.x)
+    expect(await saidSince(page)).toEqual([])
+    expect(await inFile(page, review)).toEqual(home)
+    await show(page, 'Today')
+    await expect.poll(() => drawnAt(page, review)).toEqual(home)
+    await show(page, 'Pilot')
+    // Undo takes the key's step back, then the drag: the file is the text of before.
+    await page.keyboard.press('ControlOrMeta+z')
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => text(page)).toBe(before)
+    await expect.poll(() => drawnAt(page, review)).toEqual(south)
+    // The handle at a corner of the frame, which stands on the body that is drawn: it resizes nothing and says why.
+    const body = await onPage(page, south)
+    await page.mouse.click(body.x, body.y)
+    await expect.poll(() => selected(page)).toEqual([review])
+    await saidSince(page)
     await drag(page, { x: south.x + HALF.width, z: south.z + HALF.depth })
     expect(await saidSince(page)).toEqual([refused('resize')])
     await expect.poll(() => drawnAt(page, review)).toEqual(south)

@@ -2,6 +2,7 @@ import { pointInFootprint } from '../../model/geometry'
 import type { BentLine } from '../../geometry/loops'
 import type { ArchDocument, EdgeItem, ID, Vec2 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { loopsOf, withoutLoops, withoutLoopsBeside, withoutLoopsBesideEnd } from '../../ui/connectors/handling/loops'
 import { NONE_LEFT, useHandleState } from './handleStore'
@@ -128,13 +129,18 @@ export function movedShapeSays(count: number): string {
  *  - the bend points that make the route turn back on itself more often than it did before the shapes moved
  *    (`withoutLoops`).
  *
- * `starts` is where each moved shape stood. Written in the document as it stands, so inside the drag's own undo
- * step. Answers how many bend points went.
+ * `starts` is where each moved shape stood. Asked of the drawing as the stage draws it: a connector whose bend
+ * points the phase shown sets aside is routed afresh there and keeps them in the file. Written in the document
+ * as it stands, so inside the drag's own undo step; the arrow keys hand over the `write` of their burst.
+ * Answers how many bend points went.
  */
-export function giveBackBesideMoved(starts: ReadonlyMap<ID, Vec2>): number {
-  const { left, gone } = bendsBesideMoved(useDoc.getState().doc, starts)
+export function giveBackBesideMoved(
+  starts: ReadonlyMap<ID, Vec2>,
+  write: (recipe: (draft: ArchDocument) => void) => void = (recipe) => useDoc.getState().apply(recipe),
+): number {
+  const { left, gone } = bendsBesideMoved(withShapesOnStage(useDoc.getState().doc), starts)
   if (gone === 0) return 0
-  useDoc.getState().apply((d) => keepBends(d, left))
+  write((d) => keepBends(d, left))
   return gone
 }
 

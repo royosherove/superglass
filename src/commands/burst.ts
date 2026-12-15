@@ -21,15 +21,16 @@ let last: { key: string; doc: ArchDocument; at: number } | null = null
 /**
  * Applies an edit that belongs to a burst.
  * @param key identifies what is being stepped and on what (same key = same burst)
+ * @param fromPhaseOn the store's word for an edit that counts from the phase in hand on, handed on as it is
  * @returns true when the document changed
  */
-export function applyBurst(key: string, recipe: (draft: ArchDocument) => void): boolean {
+export function applyBurst(key: string, recipe: (draft: ArchDocument) => void, fromPhaseOn = false): boolean {
   const store = useDoc.getState()
   const before = store.doc
   const now = performance.now()
   const continues =
     last !== null && last.key === key && last.doc === before && now - last.at <= BURST_PAUSE_MS && store.past.length > 0
-  store.apply(recipe, continues ? { history: false } : undefined)
+  store.apply(recipe, { fromPhaseOn, ...(continues ? { history: false } : {}) })
   const after = useDoc.getState().doc
   if (after === before) return false
   last = { key, doc: after, at: now }

@@ -143,6 +143,24 @@ export function shortName(name: string, room = NAME_ROOM): string {
   return name
 }
 
+/** The room of a phase's name in a sentence of the app that says another thing beside it and is 120 letters at the most. */
+const NAME_ROOM_IN_SENTENCE = 32
+/** The room of the shape's name in the sentence of a move from a phase on, beside the phase's: the two in 120 letters. */
+const MOVED_NAME_ROOM = 31
+
+/**
+ * A name between its marks, in a room of `most` letters as it is said: a mark that is written out by its number takes six
+ * letters, so a name that those make longer than the room is said by fewer of its letters. The cut is of the
+ * name as typed: no written-out mark is cut in half, and a name with no such mark is cut as it always was.
+ */
+export function nameInRoom(name: string, most = NAME_ROOM_IN_SENTENCE): string {
+  for (let room = most; ; room -= 1) {
+    const cut = shortName(name, room)
+    const said = nameInMarks(cut)
+    if (room === 1 || said.length - '“”'.length <= Math.max(most, cut.length)) return said
+  }
+}
+
 /** A phase's place among the phases, counted from 1: "2 of 6". */
 export function placeOf(at: number, count: number): string {
   return `${at + 1} of ${count}`
@@ -219,11 +237,22 @@ export function fromTheFirstSays(count: number): string {
 }
 
 /**
- * Said in the status line after shapes that were there in an earlier phase are moved while a later phase is in
- * hand: the one shape's name (none: it is counted), or how many. A move is not the phase's.
+ * Said in the status line after shapes that were there in an earlier phase are moved in the file itself while a
+ * later phase is in hand (a move that takes a zone along, Align, Space evenly, Arrange, the fields of a place):
+ * the one shape's name (none: it is counted), or how many. Such a move is not the phase's.
  */
 export function movedInEveryPhaseSays(name: string | undefined, shapes: number): string {
-  return `${shapes === 1 && name ? `“${name}”` : thingsSaid(shapes, 0)} moved in every phase: a shape has one place.`
+  return `${shapes === 1 && name ? `“${name}”` : thingsSaid(shapes, 0)} moved in every phase.`
+}
+
+/**
+ * Said in the status line after shapes that were there in an earlier phase are moved from the phase in hand on:
+ * the one shape's name (none: it is counted), or how many, and the phase. 120 letters at the most whatever the
+ * two names.
+ */
+export function movedFromPhaseOnSays(name: string | undefined, shapes: number, phase: string): string {
+  const one = shapes === 1
+  return `${one && name ? nameInRoom(name, MOVED_NAME_ROOM) : thingsSaid(shapes, 0)} moved from ${nameInRoom(phase)} on. Earlier phases keep ${one ? 'it where it was' : 'them where they were'}.`
 }
 
 /**

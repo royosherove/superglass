@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- With a later phase shown, drag a shape or move it with the arrow keys and it moves from that phase on: earlier
+  phases keep it where it was. Undo takes the move back.
 - A layout of a large, crowded drawing (from about a hundred shapes with two hundred connectors) answers sooner:
   it arranges the shapes, chooses sides for as many connectors as a fixed amount of work allows, and a warning
   says how many it did not look at. Set a side yourself with `updateConnector` `fromSide` / `toSide` where one
