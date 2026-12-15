@@ -1,0 +1,425 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import type { Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { commandUnavailable, splitDefs } from '../../commands/meta'
+import { getCommand, registerCommands, runCommand } from '../../commands/registry'
+import { memoryStorage } from '../../store/testkit'
+import { useUI } from '../../store/uiStore'
+import { OF_THIS_MACHINE, REMOTE_DEFAULT, standInVoice } from '../../voice/aloud/testing/standInVoice'
+import type { ListedVoice } from '../../voice/aloud/testing/standInVoice'
+import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { setAloud } from '../voice/aloudWay'
+import { voiceCommands } from '../voice/commands'
+import { voice } from '../voice/voice'
+import { chooseVoice } from '../voice/voiceChoice'
+import { ALOUD_HINT, ALOUD_TITLE, NO_VOICE_HERE } from '../voice/words'
+import { AGENT_STYLE_PART_ID } from './agentStyleWords'
+import { AGENT_VOICE_PART_ID, AGENT_VOICE_TITLE, BROWSER_DEFAULT, HEAR_IT, HEARD_SENTENCE, NO_VOICE_MATCHES, NOT_HEARD, SEARCH_VOICES, VOICES_LIST } from './agentVoiceWords'
+import { CONNECTIONS_PART_ID } from './connectionsWords'
+import { SETTINGS_PARTS } from './parts'
+import { SettingsDialog } from './SettingsDialog'
+import { DONE } from './words'
+
+/**
+ * The part "The agent's voice" as Settings draws it on the tab "Agent": one line as the dialog opens (the
+ * heading, the name of the voice that reads, the switch), and behind the heading the voices of this computer
+ * with a search and "Hear it". The browser's voice is a stand-in that makes no sound: a row counts the lines it
+ * was asked to say and how often it was silenced.
+ */
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const ALBA: ListedVoice = { name: 'Alba', lang: 'en-GB', localService: true, default: true, voiceURI: 'alba' }
+const BRUNO: ListedVoice = { name: 'Bruno', lang: 'pt-BR', localService: true, default: false, voiceURI: 'bruno' }
+const CHIARA: ListedVoice = { name: 'Chiara', lang: 'it-IT', localService: true, default: false, voiceURI: 'chiara' }
+const REMOTE: ListedVoice = { ...REMOTE_DEFAULT, default: false }
+/** A voice that is not made on this computer and bears the name and the language of `voice`. */
+const remoteLike = (voice: ListedVoice): ListedVoice => ({ ...voice, localService: false, default: false, voiceURI: `far ${voice.voiceURI}` })
+
+const CHOSEN = 'superglass.voice.chosen'
+let page: { host: HTMLDivElement; root: Root }
+let kept: ReturnType<typeof memoryStorage>
+let aloud: ReturnType<typeof standInVoice>['voice']
+/** What watches whether the part's rows are in sight: the row tells it, as a browser does after it has drawn. */
+let sights: Set<{ tell(): void }>
+
+const part = () => document.querySelector<HTMLElement>(`[data-settings-part="${AGENT_VOICE_PART_ID}"]`)!
+const line = () => part().querySelector<HTMLButtonElement>('.settings__part-head button')!
+const rows = () => document.getElementById(line().getAttribute('aria-controls')!)!
+const toggle = () => part().querySelector<HTMLInputElement>('[role="switch"]')!
+const reads = () => part().querySelector('.settings__voice-reads')?.textContent
+const field = () => rows().querySelector<HTMLInputElement>('input')
+const list = () => rows().querySelector<HTMLElement>('[role="listbox"]')
+const options = () => [...rows().querySelectorAll<HTMLElement>('[role="option"]')]
+const said = () => options().map((row) => [...row.children].map((one) => one.textContent))
+const marked = () => options().filter((row) => row.getAttribute('aria-selected') === 'true').map((row) => row.firstElementChild!.textContent)
+const sayings = () => [...rows().querySelectorAll('[role="status"]')].map((one) => one.textContent).filter(Boolean)
+const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find((one) => one.textContent === name)!
+const tab = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((one) => one.textContent === name)!
+const press = (el: HTMLElement): void => act(() => el.click())
+const look = (): void => act(() => sights.forEach((sight) => sight.tell()))
+const key = (name: string): void => act(() => void list()!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true })))
+
+function type(text: string): void {
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field(), text)
+    field()!.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+/** Settings on the tab "Agent", as a person who opened it there. */
+function openOnAgent(): void {
+  act(() => useUI.getState().openDialog('settings'))
+  act(() => page.root.render(<SettingsDialog />))
+  press(tab('Agent'))
+  look()
+}
+
+/** The heading's line pressed: the rows open, and the browser tells that they are in sight. */
+function openRows(): void {
+  press(line())
+  look()
+}
+
+function lay(voices: ListedVoice[]): void {
+  const standIn = standInVoice(voices)
+  aloud = standIn.voice
+  Object.assign(globalThis, standIn.page)
+}
+
+beforeEach(() => {
+  kept = memoryStorage()
+  vi.stubGlobal('localStorage', kept)
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  Element.prototype.scrollIntoView ??= () => {}
+  // A browser of today answers a scroll with a promise.
+  vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => Promise.resolve() as unknown as void)
+  sights = new Set()
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      private watched: Element | null = null
+      private readonly hears: (seen: Array<{ isIntersecting: boolean }>) => void
+      constructor(hears: (seen: Array<{ isIntersecting: boolean }>) => void) {
+        this.hears = hears
+      }
+      observe(watched: Element): void {
+        this.watched = watched
+        sights.add(this)
+      }
+      disconnect(): void {
+        sights.delete(this)
+      }
+      tell(): void {
+        this.hears([{ isIntersecting: !this.watched?.closest('[hidden]') }])
+      }
+    },
+  )
+  countWhatIsInThePageAsOnScreen()
+  lay([REMOTE, ALBA, BRUNO, CHIARA])
+  page = placeInPage()
+})
+
+afterEach(() => {
+  takeOutOfPage(page)
+  act(() => useUI.getState().openDialog(null))
+  act(() => setAloud(false))
+  chooseVoice(null)
+  Reflect.deleteProperty(globalThis, 'speechSynthesis')
+  Reflect.deleteProperty(globalThis, 'SpeechSynthesisUtterance')
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('the part "The agent’s voice" of Settings', () => {
+  it('stands on the tab "Agent" between "Connections" and the style guide: one line as Settings opens, its heading the button that opens its rows, beside it the name of the voice that reads and the switch, off', () => {
+    openOnAgent()
+    expect(SETTINGS_PARTS.map((one) => one.id).slice(-3)).toEqual([CONNECTIONS_PART_ID, AGENT_VOICE_PART_ID, AGENT_STYLE_PART_ID])
+    expect(part().querySelector('.settings__part-head')?.textContent).toBe(AGENT_VOICE_TITLE)
+    expect(AGENT_VOICE_TITLE).toBe('The agent’s voice')
+    expect([line().type, line().getAttribute('aria-expanded'), rows().hidden]).toEqual(['button', 'false', true])
+    expect(reads()).toBe('Alba')
+    expect([toggle().getAttribute('aria-label'), toggle().checked, toggle().disabled]).toEqual([ALOUD_TITLE, false, false])
+    expect(part().querySelector('.settings__part-line')?.contains(toggle())).toBe(true)
+  })
+
+  it('its switch is the row "Read the agent’s answers aloud" of the list of commands: turned in Settings the row is ticked and this browser keeps it; turned by the row, the switch of the open Settings follows', () => {
+    registerCommands(splitDefs(voiceCommands()))
+    const row = getCommand('voice.aloud')
+    openOnAgent()
+    press(toggle())
+    expect([toggle().checked, row?.checked?.(), kept.getItem('superglass.voice.aloud')]).toEqual([true, true, 'on'])
+    act(() => void runCommand('voice.aloud'))
+    expect([toggle().checked, row?.checked?.(), kept.getItem('superglass.voice.aloud')]).toEqual([false, false, 'off'])
+  })
+
+  it('behind its heading: what the switch does, the field "Search voices", the list "Voices of this computer" with the browser’s default first and each voice by its name and its language, and "Hear it"; a remote voice is in no row', () => {
+    openOnAgent()
+    openRows()
+    expect([line().getAttribute('aria-expanded'), rows().hidden]).toEqual(['true', false])
+    expect(rows().querySelector('.settings__flag-whose')?.textContent).toBe(`${ALOUD_HINT}.`)
+    expect([field()?.getAttribute('aria-label'), field()?.placeholder]).toEqual([SEARCH_VOICES, SEARCH_VOICES])
+    expect([list()?.getAttribute('aria-label'), list()?.tabIndex]).toEqual([VOICES_LIST, 0])
+    expect(said()).toEqual([
+      [BROWSER_DEFAULT, 'Alba'],
+      ['Alba', 'en-GB'],
+      ['Bruno', 'pt-BR'],
+      ['Chiara', 'it-IT'],
+    ])
+    expect(marked()).toEqual([BROWSER_DEFAULT])
+    expect(rows().contains(button(HEAR_IT))).toBe(true)
+    expect(sayings()).toEqual([])
+    expect(aloud.asked).toEqual([])
+  })
+
+  it('letters typed into the field narrow the list to the rows that hold them in a name or a language, small and capital letters alike; the first row shows only where it matches; where none does it says "No voice matches."; an empty field shows all again', () => {
+    openOnAgent()
+    openRows()
+    type('BR')
+    expect(said()).toEqual([
+      [BROWSER_DEFAULT, 'Alba'],
+      ['Bruno', 'pt-BR'],
+    ])
+    type('it-')
+    expect(said()).toEqual([['Chiara', 'it-IT']])
+    type('alba')
+    expect(said().map(([name]) => name)).toEqual([BROWSER_DEFAULT, 'Alba'])
+    type('remote')
+    expect([said(), list(), sayings()]).toEqual([[], null, [NO_VOICE_MATCHES]])
+    type('')
+    expect(said()).toHaveLength(4)
+    expect(sayings()).toEqual([])
+  })
+
+  it('a press on a row chooses that voice: its name stands beside the heading at once, the row is marked and this browser keeps one key; the first row gives the choice back and nothing is kept; a pick says nothing', () => {
+    openOnAgent()
+    openRows()
+    press(options()[2])
+    expect([reads(), marked(), [...kept.items]]).toEqual(['Bruno', ['Bruno'], [[CHOSEN, 'bruno']]])
+    expect(list()?.getAttribute('aria-activedescendant')).toBe(options()[2].id)
+    press(options()[0])
+    expect([reads(), marked(), [...kept.items]]).toEqual(['Alba', [BROWSER_DEFAULT], []])
+    expect(aloud.asked).toEqual([])
+  })
+
+  it('the list is one stop of the Tab key, and Down, Up, End and Home move the choice in it, also among the rows that a search left', () => {
+    openOnAgent()
+    openRows()
+    expect(options().map((row) => row.tabIndex)).toEqual([-1, -1, -1, -1])
+    key('ArrowDown')
+    expect(marked()).toEqual(['Alba'])
+    key('End')
+    expect([marked(), kept.getItem(CHOSEN)]).toEqual([['Chiara'], 'chiara'])
+    key('ArrowDown')
+    expect(marked()).toEqual(['Chiara'])
+    key('ArrowUp')
+    expect(marked()).toEqual(['Bruno'])
+    key('Home')
+    expect([marked(), kept.getItem(CHOSEN)]).toEqual([[BROWSER_DEFAULT], null])
+    type('i')
+    expect(said().map(([name]) => name)).toEqual(['Chiara'])
+    key('ArrowDown')
+    expect([marked(), reads()]).toEqual([['Chiara'], 'Chiara'])
+  })
+
+  it('"Hear it" says one sentence of the app in the voice that is chosen, with the switch off, and anew from its beginning at a second press; the button keeps its word, and the microphone’s sign is told nothing', () => {
+    openOnAgent()
+    openRows()
+    press(options()[3])
+    press(button(HEAR_IT))
+    expect(aloud.asked).toEqual([{ text: HEARD_SENTENCE, voice: CHIARA }])
+    expect(HEARD_SENTENCE).toBe('This voice reads the agent’s answers.')
+    act(() => aloud.begin())
+    expect([button(HEAR_IT).textContent, button(HEAR_IT).getAttribute('aria-disabled'), toggle().checked]).toEqual([HEAR_IT, null, false])
+    expect(voice.store.getState().reading).toBeNull()
+    press(button(HEAR_IT))
+    expect([aloud.asked.map((one) => one.voice?.name), aloud.cancelled]).toEqual([['Chiara', 'Chiara'], 1])
+    act(() => aloud.end())
+    expect(sayings()).toEqual([])
+  })
+
+  it('says "This voice could not be heard." beside the button where the browser refuses the sentence and where the voice fails, until the next press or pick; nothing else changes', () => {
+    openOnAgent()
+    openRows()
+    press(button(HEAR_IT))
+    act(() => aloud.refuse())
+    expect(sayings()).toEqual([NOT_HEARD])
+    expect([button(HEAR_IT).textContent, reads(), marked()]).toEqual([HEAR_IT, 'Alba', [BROWSER_DEFAULT]])
+    press(button(HEAR_IT))
+    expect(sayings()).toEqual([])
+    act(() => aloud.fail())
+    expect(sayings()).toEqual([NOT_HEARD])
+    press(options()[1])
+    expect(sayings()).toEqual([])
+  })
+
+  it('says the line too where the browser refuses the sentence within the asking itself, and then has nothing to silence', () => {
+    openOnAgent()
+    openRows()
+    const page = globalThis as unknown as { speechSynthesis: { speak(line: { onerror(event: { error: string }): void }): void } }
+    page.speechSynthesis.speak = (line) => line.onerror({ error: 'not-allowed' })
+    press(button(HEAR_IT))
+    expect(sayings()).toEqual([NOT_HEARD])
+    openRows()
+    press(button(DONE))
+    expect(aloud.cancelled).toBe(0)
+  })
+
+  describe('is silent at once, and says no line of a fault,', () => {
+    /** The sentence is with the voice and has begun. */
+    function hearing(): void {
+      openOnAgent()
+      openRows()
+      press(button(HEAR_IT))
+      act(() => aloud.begin())
+      expect([aloud.asked.length, aloud.cancelled]).toEqual([1, 0])
+    }
+
+    it('when another voice is chosen', () => {
+      hearing()
+      press(options()[2])
+      expect([aloud.cancelled, sayings()]).toEqual([1, []])
+    })
+
+    it('when the rows of the part are closed', () => {
+      hearing()
+      openRows()
+      expect([rows().hidden, aloud.cancelled, sayings()]).toEqual([true, 1, []])
+    })
+
+    it('when another tab of Settings is shown', () => {
+      hearing()
+      press(tab('Look'))
+      look()
+      expect([aloud.cancelled, sayings()]).toEqual([1, []])
+    })
+
+    it('when Settings is closed, by "Done" and by any other way out of the dialog', () => {
+      hearing()
+      press(button(DONE))
+      expect([document.querySelector('.settings'), aloud.cancelled]).toEqual([null, 1])
+      openOnAgent()
+      openRows()
+      press(button(HEAR_IT))
+      act(() => useUI.getState().openDialog(null))
+      expect(aloud.cancelled).toBe(2)
+    })
+
+    it('when the page is hidden', () => {
+      hearing()
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+      act(() => void document.dispatchEvent(new Event('visibilitychange')))
+      expect([aloud.cancelled, sayings()]).toEqual([1, []])
+    })
+
+    it('and silences nothing while its sentence is not said: rows closed, a tab changed and Settings closed leave the voice alone', () => {
+      openOnAgent()
+      openRows()
+      press(options()[1])
+      openRows()
+      press(tab('Look'))
+      look()
+      press(button(DONE))
+      expect(aloud.cancelled).toBe(0)
+    })
+  })
+
+  describe('asks the browser anew', () => {
+    it.each([
+      ['has no voice at all', []],
+      ['lists remote voices alone', [REMOTE_DEFAULT, REMOTE]],
+      ['lists, beside remote voices, only voices that share their name and their language with one of them', [remoteLike(ALBA), ALBA, BRUNO, remoteLike(BRUNO)]],
+    ])('where it %s: the switch is greyed and keeps what was kept, no name stands beside the heading, the rows say so once, with no field, no list and no button, and the row of the list of commands is greyed for the same reason', (_which, voices) => {
+      lay(voices)
+      act(() => setAloud(true))
+      registerCommands(splitDefs(voiceCommands()))
+      expect([getCommand('voice.aloud')?.enabled?.(), commandUnavailable('voice.aloud')]).toEqual([false, NO_VOICE_HERE])
+      openOnAgent()
+      expect([toggle().disabled, toggle().checked, reads()]).toEqual([true, true, ''])
+      openRows()
+      expect(rows().textContent).toBe(NO_VOICE_HERE)
+      expect(sayings()).toEqual([NO_VOICE_HERE])
+      expect([field(), list(), button(HEAR_IT)]).toEqual([null, null, undefined])
+    })
+
+    it.each([
+      [
+        'throws as it is asked for its voices',
+        () => {
+          throw new Error('no voices')
+        },
+      ],
+      ['lists only things that are no voice', () => [null, undefined, 7, 'Alba']],
+    ])('where it %s: the tab "Agent" stands all the same, the switch is greyed, and the rows say once that there is no voice', (_which, getVoices) => {
+      Object.assign((globalThis as unknown as { speechSynthesis: object }).speechSynthesis, { getVoices })
+      openOnAgent()
+      expect([tab('Agent').getAttribute('aria-selected'), toggle().disabled, reads()]).toEqual(['true', true, ''])
+      openRows()
+      expect(sayings()).toEqual([NO_VOICE_HERE])
+      expect([field(), list(), button(HEAR_IT)]).toEqual([null, null, undefined])
+    })
+
+    it('a thing of the browser’s list that is no voice is passed over: the voices beside it have their rows, and the chosen one is heard', () => {
+      lay([null, ALBA, 7, BRUNO, undefined] as unknown as ListedVoice[])
+      openOnAgent()
+      openRows()
+      expect(said().map(([name]) => name)).toEqual([BROWSER_DEFAULT, 'Alba', 'Bruno'])
+      press(options()[2])
+      press(button(HEAR_IT))
+      expect(aloud.asked).toEqual([{ text: HEARD_SENTENCE, voice: BRUNO }])
+    })
+
+    it('where there is no voice the greyed switch says why as its title, with the heading closed: the reason of the row of the list of commands; with a voice it has no title', () => {
+      registerCommands(splitDefs(voiceCommands()))
+      lay([])
+      openOnAgent()
+      expect([rows().hidden, toggle().disabled, toggle().getAttribute('title')]).toEqual([true, true, commandUnavailable('voice.aloud')])
+      expect(toggle().title).toBe(NO_VOICE_HERE)
+      aloud.voices = [ALBA]
+      openRows()
+      expect([toggle().disabled, toggle().getAttribute('title')]).toEqual([false, null])
+    })
+
+    it('as the rows open: a list that was empty as Settings opened is full then, with the name and the switch on the heading’s line', () => {
+      lay([])
+      openOnAgent()
+      expect([toggle().disabled, reads()]).toEqual([true, ''])
+      aloud.voices = [OF_THIS_MACHINE, BRUNO]
+      openRows()
+      expect([toggle().disabled, reads()]).toEqual([false, 'Machine'])
+      expect(said().map(([name]) => name)).toEqual([BROWSER_DEFAULT, 'Machine', 'Bruno'])
+    })
+
+    it('as the rows open: a chosen voice that is gone from the list is passed over for the browser’s default, which is marked', () => {
+      chooseVoice('bruno')
+      openOnAgent()
+      expect(reads()).toBe('Bruno')
+      aloud.voices = [ALBA, { ...BRUNO, localService: false }, CHIARA]
+      openRows()
+      expect([reads(), marked(), said().map(([name]) => name)]).toEqual(['Alba', [BROWSER_DEFAULT], [BROWSER_DEFAULT, 'Alba', 'Chiara']])
+    })
+
+    it('as the rows open: a chosen voice that shares its name and its language with a remote voice by now is in no row and does not read; the browser’s default is marked and reads, and what was kept stays', () => {
+      chooseVoice('bruno')
+      openOnAgent()
+      expect(reads()).toBe('Bruno')
+      aloud.voices = [remoteLike(BRUNO), ALBA, BRUNO, CHIARA]
+      openRows()
+      expect([reads(), marked(), said().map(([name]) => name), kept.getItem(CHOSEN)]).toEqual(['Alba', [BROWSER_DEFAULT], [BROWSER_DEFAULT, 'Alba', 'Chiara'], 'bruno'])
+      press(button(HEAR_IT))
+      expect(aloud.asked).toEqual([{ text: HEARD_SENTENCE, voice: ALBA }])
+    })
+
+    it('at each press of "Hear it": a voice that left since the rows opened does not speak, and the default does', () => {
+      chooseVoice('bruno')
+      openOnAgent()
+      openRows()
+      aloud.voices = [ALBA]
+      press(button(HEAR_IT))
+      expect(aloud.asked).toEqual([{ text: HEARD_SENTENCE, voice: ALBA }])
+      expect([reads(), marked()]).toEqual(['Alba', [BROWSER_DEFAULT]])
+    })
+  })
+})

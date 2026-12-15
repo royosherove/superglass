@@ -147,7 +147,7 @@ describe('the door “AWS” in the rail', () => {
     const rows = index()
     expect(rows).toHaveLength(24)
     expect(rows[0]).toEqual({ name: 'Artificial Intelligence', count: 79, current: true })
-    expect(rows.reduce((sum, row) => sum + row.count, 0)).toBe(345)
+    expect(rows.reduce((sum, row) => sum + row.count, 0)).toBe(346)
     expect(rows.filter((row) => row.current)).toHaveLength(1)
     // The search field is the one the flyout hands the keyboard to, and the first tile is the one Enter would pick.
     expect(field().hasAttribute('data-autofocus')).toBe(true)
@@ -346,7 +346,7 @@ describe('the Library beside the door', () => {
     expect([...(library()?.querySelectorAll('[data-pick]') ?? [])].filter((tile) => /^aws-(?!context$)/.test(tile.getAttribute('data-pick') ?? ''))).toHaveLength(0)
     const aws = rows()[rows().length - 1 - PACKS_OFF_THE_BAR.length]
     expect(aws.getAttribute('data-section-jump')).toBe(AWS_SECTION)
-    expect(aws.textContent).toBe('AWS345')
+    expect(aws.textContent).toBe('AWS346')
     expect(rows().slice(-PACKS_OFF_THE_BAR.length).map((row) => row.getAttribute('data-section-jump'))).toEqual(PACKS_OFF_THE_BAR.map((pack) => pack.name))
     expect(rows()).toHaveLength(20 + PACKS_OFF_THE_BAR.length)
     // The Library made its own looks and not one of AWS's.

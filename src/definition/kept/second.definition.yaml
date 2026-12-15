@@ -3,6 +3,13 @@ factory: city-bikes
 name: "City bikes"
 map: bindings-2026-12
 revision: 1
+scopes:
+  environment: { dev: { binds: { product.rentals-db: { needs: { branching: false } } } } }
+  lane:
+    docs:
+      binds: { gates.merge: { needs: { mode: automated } } }
+      change: documentation
+      level: L4
 line:
   - station: intake
     is: station-intake
@@ -13,11 +20,15 @@ line:
   - { gate: merge }
   - { station: build, is: station-build, needs: { max-attempts: 3 } }
 gates:
-  merge: { is: gate-merge, needs: { mode: human-on-exception, audit-trail: true } }
+  merge: { is: gate-merge, needs: { mode: human-on-exception, audit-trail: true }, per: [lane] }
   binding: { is: gate-binding-change, needs: { mode: human-approves } }
 platform:
   runtime: { is: platform-isolated-runtime, needs: { platforms: [linux-x64, linux-arm64] } }
-product: { rentals-db: { is: relational-db, needs: { api-compat: postgres, branching: true } } }
+product:
+  rentals-db:
+    is: relational-db
+    needs: { api-compat: postgres, branching: true }
+    per: [environment]
 invariants:
   - id: a-person-decides
     check: person-decides

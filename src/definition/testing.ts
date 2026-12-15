@@ -8,6 +8,14 @@ export const UNSEEN_TAGS_SAID = Array.from(UNSEEN_TAGS, (letter) => `\\u${letter
 /** Any letter that nobody sees: a control, a mark that steers a text, a line or a paragraph mark. */
 export const UNSEEN_LETTER = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
 
+/**
+ * Three sentences of the writer that tell a person what to do, each spelled here once for the rows that hold it.
+ * A label is put in quotes; a value, a place and a name with its place come as the sentence says them.
+ */
+export const noSuchValueSaid = (label: string, value: string, one = 'environment', many = 'environments'): string => `"${label}": ${value} is no ${one} of this definition: the card names its ${many}.`
+export const notAlongSaid = (label: string, place: string, word: string): string => `"${label}" says what differs in the ${place}: add "${word}" to its fact "per".`
+export const standsElsewhereSaid = (name: string, is: string): string => `${name} says it is "${is}", which belongs in another part of the file: draw it as a slot of its own.`
+
 /** A small made-up map for the tests of this folder: a station with a form, two gates, a part of the platform, and one of the product that is made of a capability; the station and the gates with a shape; and a standing check for each kind of value. */
 export const MADE_UP_MAP: DefinitionMap = {
   map: 'made-up',

@@ -570,6 +570,7 @@ aws-managed-grafana {"workers":4,"takes":120,"varies":0.4}
 aws-managed-service-for-prometheus {"workers":4,"takes":120,"varies":0.4}
 aws-management-console {"takes":0.2,"varies":0.3}
 aws-organizations {"takes":0.2,"varies":0.3}
+aws-account {"role":"none","takes":0.2,"varies":0.3}
 aws-partner-central {"takes":0.2,"varies":0.3}
 aws-proton {"workers":4,"takes":300,"varies":0.4}
 aws-resilience-hub {"takes":0.2,"varies":0.3}

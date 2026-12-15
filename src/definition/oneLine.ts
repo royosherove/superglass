@@ -42,8 +42,8 @@ const COUNT = /^(?:0|[1-9][0-9]*)$/
 /** A number, a blank and a unit, then `per` and what it is counted over; or a number, `per` and that alone. */
 const AMOUNT = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?: [A-Za-z]+(?: per [A-Za-z][A-Za-z0-9-]*(?: [A-Za-z0-9][A-Za-z0-9-]*)*)?| per [A-Za-z][A-Za-z0-9-]*(?: [A-Za-z0-9][A-Za-z0-9-]*)*)$/
 
-/** Letters that nobody sees: controls, marks that steer a text, and every blank but the plain one. */
-const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Zs}]/gu
+/** Letters that nobody sees: controls, marks that steer a text, and every blank but the plain one; and U+FFFE and U+FFFF, which are no letters: a reader of YAML takes them by their numbers alone. */
+const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Zs}\ufffe\uffff]/gu
 
 const LINE_BREAK = /\r\n|\r|\n/
 
@@ -128,9 +128,14 @@ function standsBare(text: string): boolean {
 /** One half of a letter by its number, as JSON writes a control. */
 const byNumber = (half: number): string => `\\u${half.toString(16).padStart(4, '0')}`
 
-/** A text in double quotes as JSON writes it; a letter that nobody sees goes by its number, where four digits say it. */
+/** A whole pair of code units, or one half of a pair that stands alone: such a half is no letter, and a reader of YAML refuses it by its number. */
+const PAIR_OR_HALF = /[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g
+/** The mark that stands where a letter cannot be read. */
+const NO_LETTER = '\ufffd'
+
+/** A text in double quotes as JSON writes it; a letter that nobody sees goes by its number, where four digits say it, and one half of a pair that stands alone is the mark U+FFFD. */
 function inQuotes(text: string): string {
-  return JSON.stringify(text).replace(UNSEEN, (letter) => (letter === ' ' || letter.length > 1 ? letter : byNumber(letter.charCodeAt(0))))
+  return JSON.stringify(text.replace(PAIR_OR_HALF, (found) => (found.length > 1 ? found : NO_LETTER))).replace(UNSEEN, (letter) => (letter === ' ' || letter.length > 1 ? letter : byNumber(letter.charCodeAt(0))))
 }
 
 /** A key as a sentence says it back where no other way is handed: cut, in quotes that it cannot close, and a letter that nobody sees by its number, each half of one that has two. */

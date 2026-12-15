@@ -234,9 +234,10 @@ factories (agents, harnesses such as `claude-code` and `kiro-cli`, triggers, mod
 architecture (`service`, `database`, `queue`, `gateway`…). Prefer concepts: they make a diagram read well with no
 styling.
 
-**AWS's services** and their parts are concepts too, in a list of their own: `aws.concepts`, 345 of them in AWS's
+**AWS's services** and their parts are concepts too, in a list of their own: `aws.concepts`, 346 of them in AWS's
 24 categories (`aws.categories`, Artificial Intelligence first: AWS Bedrock, its parts and the model families
-it serves, AgentCore and its parts, Nova, Q, SageMaker AI; then every service of AWS's icon package). Each is a
+it serves, AgentCore and its parts, Nova, Q, SageMaker AI; then every service of AWS's icon package, and the zone
+AWS account, which is a region and has no icon). Each is a
 concept like the others, with two fields more: `category`, where AWS shelves it, and `short`, what people call it
 ("S3"). Its `name` is the service's whole name ("AWS Simple Storage Service"), its `label` what a new shape is labelled
 ("AWS S3"): the app says "AWS" where AWS itself writes "Amazon" before a name. Its `group` is the section of the catalogue it runs like in a factory. Their ids begin `aws-`; AWS

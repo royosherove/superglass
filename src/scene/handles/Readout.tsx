@@ -2,7 +2,7 @@ import { Html } from '@react-three/drei'
 import { useMemo } from 'react'
 import type { CSSProperties } from 'react'
 import type { Vec3 } from '../../model/types'
-import { KNOB_SIZE, PLATE_ASIDE, PLATE_WRAP } from './metrics'
+import { PLATE_ASIDE, PLATE_BESIDE, PLATE_LIFT, PLATE_WRAP } from './metrics'
 
 /**
  * The small label next to a handle that says what it is doing: the angle while rotating, the size while
@@ -23,9 +23,9 @@ import { KNOB_SIZE, PLATE_ASIDE, PLATE_WRAP } from './metrics'
 export type ReadoutPlace = 'above' | 'aboveLeft' | 'beside'
 
 const SHIFT: Record<ReadoutPlace, string> = {
-  above: `translate3d(${PLATE_ASIDE}px, calc(-100% - 12px), 0)`,
-  aboveLeft: `translate3d(calc(-100% - ${PLATE_ASIDE}px), calc(-100% - 12px), 0)`,
-  beside: `translate3d(${KNOB_SIZE / 2 + 8}px, -50%, 0)`,
+  above: `translate3d(${PLATE_ASIDE}px, calc(-100% - ${PLATE_LIFT}px), 0)`,
+  aboveLeft: `translate3d(calc(-100% - ${PLATE_ASIDE}px), calc(-100% - ${PLATE_LIFT}px), 0)`,
+  beside: `translate3d(${PLATE_BESIDE}px, -50%, 0)`,
 }
 
 const BADGE: CSSProperties = {

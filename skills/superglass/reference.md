@@ -513,8 +513,9 @@ as a zone, a region that holds other shapes; `"kind": "roundedBox"` beside the c
 
 The list grows; when an id is refused, the message suggests the nearest one, and the catalogue command is the truth.
 
-**AWS's services** and their parts are concepts too: 340 in AWS's 24 categories, each drawn with AWS's own icon in
-every shape theme that has pictures (100 by 100 there; its basic shape in `classic`). Their ids begin `aws-`;
+**AWS's services** and their parts are concepts too: 346 in AWS's 24 categories, each drawn with AWS's own icon in
+every shape theme that has pictures (100 by 100 there; its basic shape in `classic`), but the zone AWS account,
+which is a region and has no icon. Their ids begin `aws-`;
 Amazon Bedrock is `bedrock`. Such a shape is not turned (an operation that asks for a `rotation` other than 0 is
 refused: "AWS's icons are not turned.") and a `fill` is kept and paints nothing (a warning says so). The ones an AI
 factory on AWS is drawn with:

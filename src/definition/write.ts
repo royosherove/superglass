@@ -3,20 +3,21 @@ import { standingChecks } from './checks'
 import { alongTheLine } from './lineOrder'
 import { PART, entryOf, formsOf, sharedNeeds } from './map'
 import type { DefinitionMap } from './map'
-import { readLine } from './oneLine'
+import { readLine, writeLine } from './oneLine'
 import type { Line, Pair } from './oneLine'
-import { MOST, REFUSED, sentences } from './said'
+import { MOST, REFUSED, sentences, sentencesThere } from './said'
 import type { Say } from './said'
 import { byKey, itemsOf, listOf, needsWritten, sentence, slotPairs, told, whyNotWritten, word } from './slotKeys'
 import type { Around, Facts } from './slotKeys'
-import { AXIS, BLOCK, CARD_FACT, FACT, FORM, GATE_NEED, HEAD, ITEM, KEPT_WORDS, MODE, SCOPE, SLOT, asKey, blockOf, constraintOf, isCard, isCheck, isSlot, keyOf, scopeOf, slotIs } from './words'
+import { AXIS, BLOCK, CARD_FACT, FACT, FORM, GATE_NEED, HEAD, ITEM, KEPT_WORDS, MODE, OPEN, SCOPE, SLOT, asKey, blockOf, constraintOf, isCard, isCheck, isSlot, keyOf, needFact, partFact, scopeOf, slotIs } from './words'
 import type { Axis, Block } from './words'
 import { writeYaml } from './yaml'
 
 /**
  * A drawing as a definition file. The card is the head; the stations stand along the line in the order of their
  * connectors, with the gates that are joined into it; every other slot stands under the gates, the platform or
- * the product; the standing checks come last. A slot and a check say what their shapes say. What a file cannot
+ * the product; the standing checks come last. A slot and a check say what their shapes say, and what a slot
+ * states differently for an environment or a kind of change stands under that value of the head. What a file cannot
  * take is left out, never written another way, and a sentence says so: first the slots that are left out, then
  * the keys and needs of the slots that are written and the checks that are left out, then what names a thing
  * that is not in the file, and last what is about no slot.
@@ -76,6 +77,11 @@ const onTheLine = (slot: Slot): boolean => slot.block === BLOCK.line || (slot.bl
 const mapping = (pairs: readonly Pair[]): Line => ({ kind: 'mapping', pairs })
 /** A whole number, which stands bare. */
 const whole = (digits: string): Line => ({ kind: 'text', text: digits, quoted: false })
+/** Two keys of a slot in the order that the file writes them. */
+const SLOT_KEYS: readonly string[] = Object.values(SLOT)
+const inSlotOrder = ([one]: Pair, [other]: Pair): number => SLOT_KEYS.indexOf(one) - SLOT_KEYS.indexOf(other)
+/** Whether the card can name a value of an axis so: an id of a name's length that no reader takes for another word. */
+const isValueName = (value: string): boolean => asKey(value) === value && value !== 'default' && !KEPT_WORDS.has(value) && value.length <= MOST.key
 
 /** The drawing as a definition file; or, in one sentence, why none is written. */
 export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Handed): Written | { readonly refused: string } {
@@ -165,11 +171,11 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
     }
     const admit = told(factsOf(form), FACT.admit)
     if (told(factsOf(form), FACT.about) !== undefined) left.keys.push(said.noSuchKey(form.label, FACT.about))
+    for (const fact of Object.keys(factsOf(form))) if (scopeOf(fact) !== undefined && told(factsOf(form), fact) !== undefined) left.keys.push(said.noSuchKey(form.label, fact))
     formsOfStation.set(station.shape.id, [...has, [is, mapping(admit === undefined ? [] : [[FORM.admit, sentence(admit)]])]])
   }
 
   /* The keys of each slot; then what it uses, once every path that can be used is known. */
-  const order: readonly string[] = Object.values(SLOT)
   const paths = new Set<string>()
   for (const slot of written.values()) {
     const stated = formsOfStation.get(slot.shape.id)
@@ -179,12 +185,9 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
     if (parts?.kind === 'mapping') for (const [part] of parts.pairs) paths.add(`${pathOf(slot)}.${part}`)
   }
   for (const slot of written.values()) {
-    for (const path of (itemsOf(told(slot.facts, SLOT.uses) ?? '') ?? [])) {
-      if (!paths.has(path)) left.gone.push(said.usesGone(slot.shape.label, path))
-      else slot.uses.add(path)
-    }
+    for (const path of usesWritten(slot.shape.label, told(slot.facts, SLOT.uses), paths, around)) slot.uses.add(path)
     if (slot.uses.size > 0) slot.pairs.push([SLOT.uses, listOf([...slot.uses])])
-    slot.pairs.sort(([one], [other]) => order.indexOf(one) - order.indexOf(other))
+    slot.pairs.sort(inSlotOrder)
   }
 
   /* The line, and the blocks. */
@@ -197,7 +200,32 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
   const under = (block: Block): Slot[] => [...written.values()].filter((slot) => slot.block === block)
   const gates = [...gatesOnLine, ...under(BLOCK.gates).filter((slot) => !gatesOnLine.includes(slot))]
   const block = (key: Block, slots: readonly Slot[]): Pair[] => (slots.length > 0 ? [[key, mapping(slots.map((slot): Pair => [slot.key, mapping(slot.pairs)]))]] : [])
-  const modes = gatesOnLine.flatMap((slot) => modeOf(slot.facts, slot.is, around) ?? [])
+  const deciders = gatesOnLine.flatMap((slot): [string, string][] => {
+    const mode = modeOf(slot.facts, slot.is, around)
+    return mode === undefined ? [] : [[pathOf(slot), mode]]
+  })
+
+  /* What each slot states differently for a value that the card names, in the order that the file writes its slots. */
+  const valuesNamed = new Set(
+    Object.keys(cardFacts).filter((fact) => {
+      const scope = scopeOf(fact)
+      return scope !== undefined && isValueName(scope.value)
+    }),
+  )
+  const differs = new Map<string, Pair[]>()
+  for (const slot of [...line.filter((each) => each.block === BLOCK.line), ...gates, ...under(BLOCK.platform), ...under(BLOCK.product)]) {
+    for (const fact of Object.keys(slot.facts)) {
+      const scope = scopeOf(fact)
+      const text = told(slot.facts, fact)
+      if (scope === undefined || text === undefined) continue
+      if (!valuesNamed.has(fact)) left.gone.push(said.noSuchValue(slot.shape.label, scope.value, scope.axis))
+      else if (!textsOf(valueAt(slot.pairs, SLOT.per)).includes(scope.axis)) left.keys.push(said.notAlong(slot.shape.label, scope.value, FACT.per, scope.axis))
+      else {
+        const stated = differsThere(slot, scope.value, fact, text, layerNames.get(slot.shape.layerId) ?? '', paths, around)
+        if (stated.length > 0) listAt(differs, fact).push([pathOf(slot), mapping(stated)])
+      }
+    }
+  }
 
   /* What is about no slot. */
   const from = told(cardFacts, CARD_FACT.factory) ?? (card && cardLabel !== CARD_LABEL ? cardLabel : drawing.name)
@@ -214,12 +242,10 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
     if (!shared) left.rest.push(said.noSuchNeed(cardLabel, item, 'which is no need that every slot can have', []))
     return shared
   })
-  const scopes = scopesWritten(cardFacts, cardLabel, modes, map, said, left.rest)
+  const scopes = scopesWritten(cardFacts, cardLabel, deciders, differs, map, said, left.rest)
   if (cards.length > 1) left.rest.push(said.twoCards(cards.length, cardLabel))
   const plain = shapes.filter((shape) => !isSlot(shape) && !isCheck(shape) && !isCard(shape)).length
   if (plain > 0) left.rest.push(said.noSlots(plain))
-  const differs = new Set(slotShapes.flatMap((shape) => Object.keys(factsOf(shape)).filter((fact) => scopeOf(fact) !== undefined))).size
-  if (differs > 0) left.rest.push(said.notYet(differs))
 
   /* The standing checks, once it is known what the file writes. */
   const all = [...written.values()]
@@ -255,7 +281,7 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
 }
 
 /** The list that stands under a key, made where none stands there yet. */
-function listAt(lists: Map<string, string[]>, key: string): string[] {
+function listAt<Item>(lists: Map<string, Item[]>, key: string): Item[] {
   const list = lists.get(key) ?? []
   if (!lists.has(key)) lists.set(key, list)
   return list
@@ -269,6 +295,74 @@ const textsOf = (line: Line | undefined): string[] => (line?.kind === 'list' ? l
 
 /** A text of the file as it stands there; an empty text for what is no text. */
 const lineText = (line: Line): string => (line.kind === 'text' ? line.text : '')
+
+/** The whole paths that a fact `uses` names and that the file writes: a sentence says each that it does not. `itself` is the slot's own path where the fact says what differs in a place: a slot cannot use itself there, and a sentence of its own says so. */
+function usesWritten(label: string, stated: string | undefined, paths: ReadonlySet<string>, { said, gone }: Around, itself?: string): string[] {
+  return (itemsOf(stated ?? '') ?? []).filter((path) => {
+    const why = path === itself ? said.usesItself(label, path) : paths.has(path) ? undefined : said.usesGone(label, path)
+    if (why !== undefined) gone.push(why)
+    return why === undefined
+  })
+}
+
+/** A value in braces as the fact of a shape says it: a text as it reads, and with its quotes where they say that it is no flag and no number; anything else as one line. */
+const asTyped = (line: Line, keepsQuotes = false): string => (line.kind === 'text' && !(keepsQuotes && line.quoted) ? line.text : writeLine(line))
+
+/** The keys of a slot in braces as the facts of a shape say them: a need and a fact of a part each under its dotted name. A part that is no mapping says nothing of what it is. */
+function asFacts(pairs: readonly Pair[]): [string, string][] {
+  return pairs.flatMap(([key, line]): [string, string][] => {
+    if (key === SLOT.needs && line.kind === 'mapping') return line.pairs.map(([need, value]) => [needFact(need), asTyped(value, true)])
+    if (key === SLOT.parts && line.kind === 'mapping') return line.pairs.flatMap(([part, stated]) => (stated.kind === 'mapping' ? asFacts(stated.pairs) : [[FACT.is, ''] satisfies [string, string]]).map(([fact, text]): [string, string] => [partFact(part, fact), text]))
+    return [[key, asTyped(line)]]
+  })
+}
+
+/**
+ * What a slot states differently for one value of an axis, as the file writes it under `binds`: of the keys that
+ * its fact names, those that the rules of a slot write for what the slot is there. A fact that makes the slot a
+ * thing that is not written, a thing that stands in another block, a thing that cannot have the kind or the
+ * sentence which the slot itself says, or a gate at which nobody decides is left out whole. `paths` are the
+ * whole paths that the file writes.
+ */
+function differsThere(slot: Slot, value: string, fact: string, text: string, layerName: string, paths: ReadonlySet<string>, around: Around): Pair[] {
+  const read = readLine(text, around.said.say)
+  if ('refused' in read || read.line.kind !== 'mapping') {
+    around.keys.push(around.said.notTaken(slot.shape.label, fact, text, 'refused' in read ? read.refused : around.said.keysInBraces))
+    return []
+  }
+  const { name, said } = sentencesThere(around.said.say, slot.shape.label, value)
+  const there: Around = { ...around, said, there: true }
+  const stated = read.line.pairs.filter(([key, line]) => {
+    const noKey = !SLOT_KEYS.includes(key) || key === SLOT.forms
+    const noMapping = (key === SLOT.needs || key === SLOT.parts) && line.kind !== 'mapping'
+    if (noKey) there.keys.push(said.noSuchKey(name, key))
+    else if (noMapping) there.keys.push(said.notTaken(name, key, writeLine(line), said.keysInBraces))
+    return !noKey && !noMapping
+  })
+  const own: Facts = Object.fromEntries(asFacts(stated.filter(([key]) => key !== SLOT.uses)))
+  const is = told(own, FACT.is) ?? slot.is
+  const laid = { ...slot.facts, ...own }
+  const elsewhere = is !== slot.is && (entryOf(around.map, is)?.part === PART.form || blockOf({ ...slot.shape, factory: { facts: { [FACT.is]: is } } }, layerName, around.map) !== slot.block)
+  /* A file lays what differs over the slot, and a slot that is another thing there keeps its own kind and its own sentence: those that the thing there cannot have. */
+  const cannotHave = [...(is === OPEN.externalService ? [] : [SLOT.kind]), ...(entryOf(around.map, is) === undefined ? [] : [SLOT.about])]
+  const kept = is === slot.is ? [] : cannotHave.filter((key) => valueAt(slot.pairs, key) !== undefined)
+  const why =
+    whyNotWritten(name, is, laid, there) ??
+    (elsewhere ? said.standsElsewhere(name, is) : undefined) ??
+    (kept.length > 0 ? said.keepsThere(name, is, kept) : undefined) ??
+    (slot.block === BLOCK.gates && modeOf(is === slot.is ? laid : own, is, there) === undefined ? said.noMode(name) : undefined)
+  if (why !== undefined) {
+    there.keys.push(why)
+    return []
+  }
+  const pairs = slotPairs(name, is, own, there, true).filter(([key]) => stated.some(([each]) => each === key))
+  const uses = valueAt(stated, SLOT.uses)
+  if (uses !== undefined) {
+    const used = usesWritten(name, asTyped(uses), paths, there, pathOf(slot))
+    if (used.length > 0 || (uses.kind === 'list' && uses.items.length === 0)) pairs.push([SLOT.uses, listOf([...new Set(used)])])
+  }
+  return pairs.sort(inSlotOrder)
+}
 
 /** The facts of the card that say a need for every slot, each under the name of a slot's need. */
 function constraintFacts(card: Facts): Facts {
@@ -288,23 +382,35 @@ function freeKey(key: string, isTaken: (key: string) => boolean): string {
   for (let number = 2; ; number++) if (!isTaken(`${key}-${number}`)) return `${key}-${number}`
 }
 
+/** Who decides at a gate in a value of an axis, where the file writes it under `binds` of that value. */
+function modeUnder(stated: Line | undefined): string | undefined {
+  const mode = valueAt(pairsOf(valueAt(pairsOf(stated), SLOT.needs)), GATE_NEED.mode)
+  return mode?.kind === 'text' ? mode.text : undefined
+}
+const pairsOf = (line: Line | undefined): readonly Pair[] => (line?.kind === 'mapping' ? line.pairs : [])
+
 /**
- * The values that the card names along each axis, in the order of the axes. A kind of change says what it
- * carries and its level: the level is the least that the gates on the line give, the last where none stands
- * there; a level under what a person's approval gives stays where every such gate asks a person.
+ * The values that the card names along each axis, in the order of the axes, each with what the slots state
+ * differently for it: `differs`, by the fact that names the value. A kind of change says what it carries and its
+ * level: the level is the least that the gates on the line give in that kind of change, the last where none
+ * stands there; a level under what a person's approval gives stays where every such gate asks a person there.
+ * `deciders` are those gates by their whole paths, each with who decides at it where nothing differs.
  */
-function scopesWritten(card: Facts, label: string, modes: readonly string[], map: DefinitionMap, said: Around['said'], into: string[]): Pair[] {
+function scopesWritten(card: Facts, label: string, deciders: ReadonlyArray<readonly [path: string, mode: string]>, differs: ReadonlyMap<string, readonly Pair[]>, map: DefinitionMap, said: Around['said'], into: string[]): Pair[] {
   const { levels, levelOfMode } = map.form
   const levelAt = (mode: string): number => levels.indexOf(Object.entries(levelOfMode).find(([each]) => each === mode)?.[1] ?? '')
-  const given = modes.length === 0 ? levels.length - 1 : Math.min(...modes.map(levelAt))
   const values = new Map<Axis, Pair[]>()
   for (const [fact, text] of Object.entries(card)) {
     const scope = scopeOf(fact)
     if (scope === undefined) continue
-    if (asKey(scope.value) !== scope.value || scope.value === 'default' || KEPT_WORDS.has(scope.value) || scope.value.length > MOST.key) {
+    if (!isValueName(scope.value)) {
       into.push(said.keptWord(label, scope.value))
       continue
     }
+    const binds = differs.get(fact) ?? []
+    const there = new Map(binds)
+    const modes = deciders.map(([path, mode]) => modeUnder(there.get(path)) ?? mode)
+    const given = modes.length === 0 ? levels.length - 1 : Math.min(...modes.map(levelAt))
     const read = readLine(text)
     const stated = 'line' in read && read.line.kind === 'mapping' ? read.line.pairs : []
     const of = (key: string): string | undefined => stated.flatMap(([each, line]) => (each === key && line.kind === 'text' ? line.text : [])).at(0)
@@ -312,7 +418,7 @@ function scopesWritten(card: Facts, label: string, modes: readonly string[], map
     const stays = wished >= 0 && wished < levelAt(MODE.humanApproves) && modes.every((mode) => mode === MODE.humanApproves)
     if (scope.axis === AXIS.lane && wished >= 0 && !stays && wished !== given) into.push(said.levelGiven(scope.value, levels[given]))
     const lane: Pair[] = [[SCOPE.change, word(asKey(of(SCOPE.change) ?? '') || scope.value)], [SCOPE.level, word(levels[stays ? wished : given])]]
-    values.set(scope.axis, [...(values.get(scope.axis) ?? []), [scope.value, mapping(scope.axis === AXIS.lane ? lane : [])]])
+    values.set(scope.axis, [...(values.get(scope.axis) ?? []), [scope.value, mapping([...(binds.length > 0 ? [[SCOPE.binds, mapping(binds)] satisfies Pair] : []), ...(scope.axis === AXIS.lane ? lane : [])])]])
   }
   return Object.values(AXIS).flatMap((axis) => (values.has(axis) ? [[axis, mapping(values.get(axis) ?? [])] satisfies Pair] : []))
 }

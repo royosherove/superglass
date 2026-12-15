@@ -569,6 +569,7 @@ aws-managed-grafana
 aws-managed-service-for-prometheus
 aws-management-console
 aws-organizations
+aws-account
 aws-partner-central
 aws-proton
 aws-resilience-hub

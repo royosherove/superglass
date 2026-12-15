@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- In the 2D view, the plate that says the width of a selected loop stands clear of the other loops and of the bars
+  around the drawing where there is room.
+- Choose the voice that reads the agent's answers aloud. Open Settings with Ctrl+Comma (Cmd+Comma on a Mac), go
+  to Agent and open "The agent's voice": switch the reading on, search the voices of your computer, pick one
+  and press Hear it. Only voices of your own computer are listed, and nothing is sent anywhere.
+- AWS account is a zone among the AWS shapes. Type / and aws account, or search the Library, to put a frame round
+  everything that runs in one account; your agent adds it as the concept `aws-account`.
+- The definition file now also holds what a slot says differs in an environment or a kind of change (a fact of
+  the slot such as scopes.environment.dev, which lists the keys that differ there), and gives each kind of change
+  the level that its gates give there. To save it, open the list of commands and run "Save the definition as a
+  file".
 - The example pack in `examples/packs/hello` has a README.md that says what the pack is and lists its shapes. It is
   the page that `superglass pack check examples/packs/hello --page` prints.
 - When another drawing opens while you are dragging on the diagram, the drag ends there. Letting go adds nothing

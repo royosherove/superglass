@@ -69,14 +69,14 @@ describe('the dialog', () => {
     expect(dialog()?.querySelector('.k-dialog__desc')).toBeNull()
   })
 
-  it('draws every part of the list under its heading: "Mouse and track pad", "Marker on what is selected", "Zone walls", "Start and end flags", "Layer names when sheets are hidden", "In 3D, a layer sheet fits", "In 3D, the arch of a loop is", "Card of a shape", "Interface text size", "Text size on lines in this drawing", "Text size on shapes in this drawing", "Drawing look", "Connections", then "Agent’s style guide"; and the two headings that hold parts, "Text sizes in this drawing" and "In the 3D view"', () => {
+  it('draws every part of the list under its heading: "Mouse and track pad", "Marker on what is selected", "Zone walls", "Start and end flags", "Layer names when sheets are hidden", "In 3D, a layer sheet fits", "In 3D, the arch of a loop is", "Card of a shape", "Interface text size", "Text size on lines in this drawing", "Text size on shapes in this drawing", "Drawing look", "Connections", "The agent’s voice", then "Agent’s style guide"; and the two headings that hold parts, "Text sizes in this drawing" and "In the 3D view"', () => {
     expect([...document.querySelectorAll('.settings__part-head')].map((head) => head.textContent).sort()).toEqual([...SETTINGS_PARTS.map((part) => part.title), 'Text sizes in this drawing', 'In the 3D view'].sort())
-    expect(SETTINGS_PARTS.map((part) => part.title)).toEqual(['Mouse and track pad', 'Marker on what is selected', 'Zone walls', 'Start and end flags', 'Layer names when sheets are hidden', 'In 3D, a layer sheet fits', 'In 3D, the arch of a loop is', 'Card of a shape', 'Interface text size', 'Text size on lines in this drawing', 'Text size on shapes in this drawing', 'Drawing look', 'Connections', 'Agent’s style guide'])
+    expect(SETTINGS_PARTS.map((part) => part.title)).toEqual(['Mouse and track pad', 'Marker on what is selected', 'Zone walls', 'Start and end flags', 'Layer names when sheets are hidden', 'In 3D, a layer sheet fits', 'In 3D, the arch of a loop is', 'Card of a shape', 'Interface text size', 'Text size on lines in this drawing', 'Text size on shapes in this drawing', 'Drawing look', 'Connections', 'The agent’s voice', 'Agent’s style guide'])
   })
 
   it('draws a heading alone at the head of its part, as "<h3>" with its class and nothing more, unless the part says what stands beside it or that its rows stand behind it: the four sizes stand on the line of "Interface text size"; the heading of "Zone walls" is the button that opens its rows, closed, with the switch on its line', () => {
     const headOf = (id: string) => document.querySelector(`[data-settings-part="${id}"]`)!.firstElementChild!
-    expect(SETTINGS_PARTS.filter((part) => part.Beside || part.folds).map((part) => part.title)).toEqual(['Marker on what is selected', 'Zone walls', 'Start and end flags', 'Layer names when sheets are hidden', 'In 3D, a layer sheet fits', 'In 3D, the arch of a loop is', 'Card of a shape', 'Interface text size', 'Text size on lines in this drawing', 'Text size on shapes in this drawing', 'Drawing look'])
+    expect(SETTINGS_PARTS.filter((part) => part.Beside || part.folds).map((part) => part.title)).toEqual(['Marker on what is selected', 'Zone walls', 'Start and end flags', 'Layer names when sheets are hidden', 'In 3D, a layer sheet fits', 'In 3D, the arch of a loop is', 'Card of a shape', 'Interface text size', 'Text size on lines in this drawing', 'Text size on shapes in this drawing', 'Drawing look', 'The agent’s voice'])
     for (const { id, title } of SETTINGS_PARTS.filter((part) => !part.Beside && !part.folds)) expect(headOf(id).outerHTML, id).toBe(`<h3 class="settings__part-head">${title}</h3>`)
     const line = headOf('textSize')
     expect([line.className, line.firstElementChild?.tagName, line.firstElementChild?.textContent, line.querySelectorAll('[role="radio"]').length]).toEqual(['settings__part-line', 'H3', 'Interface text size', 4])
@@ -114,8 +114,8 @@ describe('the tabs', () => {
     expect(showing()).toEqual({ tab: 'Mouse', parts: ['Mouse and track pad', 'Card of a shape'] })
   })
 
-  it('keep the twelve parts of the two tabs that do not show, and the one section of "Icon packs", in the page, each in its hidden panel', () => {
-    expect([...document.querySelectorAll<HTMLElement>('[role="tabpanel"]')].map((panel) => [panel.hidden, panel.querySelectorAll('[data-settings-part]').length])).toEqual([[false, 2], [true, 10], [true, 2], [true, 1]])
+  it('keep the thirteen parts of the two tabs that do not show, and the one section of "Icon packs", in the page, each in its hidden panel', () => {
+    expect([...document.querySelectorAll<HTMLElement>('[role="tabpanel"]')].map((panel) => [panel.hidden, panel.querySelectorAll('[data-settings-part]').length])).toEqual([[false, 2], [true, 10], [true, 3], [true, 1]])
   })
 
   it('the Right key on the strip shows "Look" with its ten parts and the two headings that hold five of them, and keeps the keyboard on the strip; Left and Right go round at the ends', () => {
@@ -124,7 +124,7 @@ describe('the tabs', () => {
     expect(showing()).toEqual({ tab: 'Look', parts: ['Interface text size', 'Text sizes in this drawing', 'Text size on lines in this drawing', 'Text size on shapes in this drawing', 'Drawing look', 'Marker on what is selected', 'Zone walls', 'Start and end flags', 'In the 3D view', 'Layer names when sheets are hidden', 'In 3D, a layer sheet fits', 'In 3D, the arch of a loop is'] })
     expect(document.activeElement).toBe(tabs()[1])
     key('ArrowRight')
-    expect(showing()).toEqual({ tab: 'Agent', parts: ['Connections', 'Agent’s style guide'] })
+    expect(showing()).toEqual({ tab: 'Agent', parts: ['Connections', 'The agent’s voice', 'Agent’s style guide'] })
     key('ArrowRight')
     expect(showing()).toEqual({ tab: 'Icon packs', parts: [] })
     key('ArrowRight')

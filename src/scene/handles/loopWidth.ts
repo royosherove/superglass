@@ -99,6 +99,25 @@ export function loopWidthSquares(doc: ArchDocument, laid: LaidHomeLoop, texts: r
   })
 }
 
+/** How far apart, in the angle of `ringPoint`, the points lie that say the line of a loop. */
+const LINE_STEP = Math.PI / 24
+
+/** The lines that the flat view draws of the laid loops of this drawing, on the plane of the plan: the points of each stretch in its order. */
+export function loopLinesDrawn(doc: ArchDocument, laid: ReadonlyMap<ID, LaidHomeLoop>): Vec2[][] {
+  return homeLoopsOf(doc).flatMap((loop) => {
+    const lies = laid.get(loop.id)
+    const home = lies && doc.nodes[lies.home]
+    if (!lies || !home || lies.unseen) return []
+    const spans = shownSpans(lies, home, doc.nodes[lies.end] ?? null)
+    return HOME_LOOP_TRIPS.filter((trip) => homeLoopTripShown(loop, trip)).flatMap((trip) =>
+      (trip === 'out' ? spans.wayOut : spans.wayBack).map(({ from, to }) => {
+        const pieces = Math.max(1, Math.ceil((to - from) / LINE_STEP))
+        return Array.from({ length: pieces + 1 }, (_, at) => ringPoint(lies, from + ((to - from) * at) / pieces))
+      }),
+    )
+  })
+}
+
 /** What the plate beside the square in hand says: the width of the loop as it lies and what the drag met. */
 export interface LoopWidthInHand {
   loopId: ID
@@ -122,11 +141,11 @@ const SAME_WAIT = 0.5
  * the hand. What a hand may have is asked once a move (`homeLoopWidthByHand`), and the width that the answer says
  * is written; the plate says what the answer laid. Travel along the loop does nothing.
  *
- * Let go, it is one undo step with the loop still picked. Where the loop then lies as wide as at the press it lays
- * no step: the document is the one of before or, where something else of it was written meanwhile, the document as
- * it stands with the loop saying the width that it said before. On Escape the document is the one of before. A
- * press that does not travel changes nothing. A loop that is gone meanwhile, or that takes no width as the drawing
- * then stands, is written no more.
+ * Let go, it is one undo step with the loop still picked; a window that loses focus ends the drag as letting go
+ * there does. Where the loop then lies as wide as at the press it lays no step: the document is the one of before
+ * or, where something else of it was written meanwhile, the document as it stands with the loop saying the width
+ * that it said before. On Escape the document is the one of before. A press that does not travel changes nothing.
+ * A loop that is gone meanwhile, or that takes no width as the drawing then stands, is written no more.
  *
  * `pickedUpAt` is where the square stands: the pointer keeps its place on it. Returns true when it took the press.
  */
@@ -175,6 +194,7 @@ export function startLoopWidthDrag(e: ThreeEvent<PointerEvent>, loopId: ID, { tr
       if (said && store.updateHomeLoop(loopId, { wide: homeLoopWide(said) ?? null })) store.rebaseGesture(getDoc())
       return 'commit'
     },
+    releasesAtLostWindow: true,
     done: () => useLoopWidthInHand.setState({ said: null }),
   })
 }

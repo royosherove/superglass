@@ -9,7 +9,7 @@ import { SECOND_DRAWING } from './kept/secondDrawing'
 import { loadMap } from './map'
 import type { DefinitionMap } from './map'
 import { MOST } from './said'
-import { MADE_UP_MAP, UNSEEN_LETTER, UNSEEN_TAGS, UNSEEN_TAGS_SAID } from './testing'
+import { MADE_UP_MAP, UNSEEN_LETTER, UNSEEN_TAGS, UNSEEN_TAGS_SAID, noSuchValueSaid } from './testing'
 import { DEFINITION_FILE_END, writeDefinition } from './write'
 import type { Written } from './write'
 
@@ -108,7 +108,7 @@ describe('a standing check', () => {
     ['is of person-decides and does not say when', check('Drift', { check: 'person-decides', 'on-break': 'refuse' }), '"Drift": "with.when" has no value.'],
     ['is of tried-as and does not say its kinds', check('Drift', { check: 'tried-as', 'on-break': 'refuse', 'with.slots': 'line' }), '"Drift": "with.kinds" has no value.'],
     ['is of bound-inside and does not say its boundary', check('Drift', { check: 'bound-inside', 'on-break': 'stop' }), '"Drift": "with.boundary" has no value.'],
-    ['names an environment that the card does not', check('Drift', { check: 'evidence-fresh', 'on-break': 'stop', 'with.environment': 'staging' }), '"Drift": "staging" is no environment of this definition.'],
+    ['names an environment that the card does not', check('Drift', { check: 'evidence-fresh', 'on-break': 'stop', 'with.environment': 'staging' }), noSuchValueSaid('Drift', '"staging"')],
     ['names a kind of data that no slot holds', check('Drift', { check: 'evidence-held', 'on-break': 'stop', 'with.holds': 'pii' }), '"Drift": "pii" is no kind of data of this definition.'],
     ['names a slot that the file does not write', check('Drift', { check: 'tried-as', 'on-break': 'refuse', 'with.slots': '[line.intake, product.uploads]', 'with.kinds': 'canary' }), '"Drift": "product.uploads" is no slot of this definition.'],
     ['holds data inside a boundary that nothing draws', check('Drift', { check: 'bound-inside', 'on-break': 'stop', 'with.boundary': 'sovereignty-level' }), '"Drift": no slot of this definition needs "sovereignty-level".'],
@@ -136,7 +136,7 @@ describe('a standing check', () => {
       '"Uploads" needs "colour", which is no need of "Durable store". Its needs: "retention", "egress-cost" and "data-residency".',
       '"Tight": "on-break" is "shrug". It takes one of: refuse, propose, propose-and-page, stop.',
       '"Uploads" uses "product.nowhere", which is not in the file.',
-      '"Drift": "staging" is no environment of this definition.',
+      noSuchValueSaid('Drift', '"staging"'),
       '1 shape is no slot and is not in the file.',
     ])
   })

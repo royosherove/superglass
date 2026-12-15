@@ -25,6 +25,7 @@ import { ALOUD_HINT, ALOUD_KEYWORDS, ALOUD_TITLE, HEARING_HINT, HEARING_KEYWORDS
  */
 
 export const LISTEN = 'voice.listen'
+export const ALOUD = 'voice.aloud'
 
 const listen: CommandDef = {
   id: LISTEN,
@@ -47,7 +48,7 @@ const hearing: CommandDef = {
 }
 
 const aloud: CommandDef = {
-  id: 'voice.aloud',
+  id: ALOUD,
   title: ALOUD_TITLE,
   group: 'Agent',
   keywords: ALOUD_KEYWORDS,

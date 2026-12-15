@@ -384,6 +384,55 @@ describe('how a drag of a square ends', () => {
     expect(ended()).toEqual([past, future, false, null, null])
   })
 
+  /** Another window comes to the front in the middle of the drag. */
+  const loseWindow = (): boolean => window.dispatchEvent(new Event('blur'))
+
+  it('the window loses focus where the loop lies as wide as at the press: the very document of before, no step, and nothing is pressed', () => {
+    const before = held()
+    const hand = hold('out')
+    hand.to(-30)
+    hand.to(0)
+    loseWindow()
+    expect(sameAs(held(), before)).toBe(true)
+    expect([useHandleState.getState().pressed, useDoc.getState().inGesture(), useUI.getState().gesture, plate()]).toEqual([null, false, null, null])
+  })
+
+  it('the window loses focus where the loop lies as wide as at the press after another shape was written meanwhile: what was written stays and the drag lays no step', () => {
+    open(apart())
+    const [past, future, lay] = [useDoc.getState().past, useDoc.getState().future, laidNow().ry]
+    const hand = hold('out')
+    hand.to(-30)
+    useDoc.getState().updateNode('k', { label: 'Written meanwhile' })
+    const written = doc().nodes
+    hand.to(0)
+    loseWindow()
+    expect(doc().nodes).toBe(written)
+    expect([homeLoopWide(loopNow() as HomeLoop), laidNow().ry]).toEqual([undefined, lay])
+    expect(ended()).toEqual([past, future, false, null, null])
+    expect(useHandleState.getState().pressed).toBeNull()
+  })
+
+  it('the window loses focus where the loop lies otherwise: the width stays as one step of Undo, which gives the document of before', () => {
+    const [before, steps, lay] = [doc(), useDoc.getState().past.length, laidNow().ry]
+    const hand = hold('out')
+    hand.to(-30)
+    loseWindow()
+    expect(laidNow().ry).toBeCloseTo(lay - 30, 9)
+    expect([useDoc.getState().past.length, useHandleState.getState().pressed, useUI.getState().gesture, plate()]).toEqual([steps + 1, null, null, null])
+    useDoc.getState().undo()
+    expect(doc()).toBe(before)
+  })
+
+  it('the window loses focus after another drawing came onto the stage: that drawing is not written, no step is laid and nothing is pressed', () => {
+    const hand = hold('out')
+    hand.to(-30)
+    useDoc.getState().setDocument(patched(drawingOf([HOME, EAST], [['h', 'e']]), { wide: 0.3 }))
+    const arrived = held()
+    loseWindow()
+    expect(sameAs(held(), arrived)).toBe(true)
+    expect([useHandleState.getState().pressed, useUI.getState().gesture, plate()]).toEqual([null, null, null])
+  })
+
   it('a loop that goes while its square is in hand takes the plate with it; nothing is thrown, nothing more is written, and what took it stays', () => {
     const hand = hold('out')
     hand.to(-30)

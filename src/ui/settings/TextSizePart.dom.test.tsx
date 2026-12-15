@@ -64,8 +64,8 @@ afterEach(() => {
 describe('the part "Interface text size" of Settings', () => {
   beforeEach(draw)
 
-  it('stands last of the choices about the window itself, before the text sizes on a drawing’s lines and shapes, the drawing look and the agent\'s two parts, and first on the tab "Look", under its heading; at the usual size it says no sentence', () => {
-    expect(SETTINGS_PARTS.at(-6)?.title).toBe(TEXT_SIZE_TITLE)
+  it('stands last of the choices about the window itself, before the text sizes on a drawing’s lines and shapes, the drawing look and the agent\'s three parts, and first on the tab "Look", under its heading; at the usual size it says no sentence', () => {
+    expect(SETTINGS_PARTS.at(-7)?.title).toBe(TEXT_SIZE_TITLE)
     expect(document.querySelector('[role="tabpanel"]:not([hidden])')?.firstElementChild).toBe(part())
     expect(part().querySelector('.settings__part-head')?.textContent).toBe('Interface text size')
     expect(said()).toEqual([])

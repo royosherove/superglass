@@ -68,6 +68,15 @@ export const PLATE_LINE = 16
  */
 export const PLATE_ASIDE = 14
 export const PLATE_WRAP = 168
+/** How far over its point a plate is hung, and how far to the right of it where it is hung straight beside it (Readout.tsx). */
+export const PLATE_LIFT = 12
+export const PLATE_BESIDE = KNOB_SIZE / 2 + 8
+/** What the padding and the border of a plate add to its lines and to its words, and the fewest letters that a line of it holds. */
+export const PLATE_EDGES = 8
+export const PLATE_LETTERS = 20
+/** How tall and how wide a plate of so many letters is reckoned on the page: rather a line too many and too wide than too few. */
+export const plateTall = (letters: number): number => Math.ceil(letters / PLATE_LETTERS) * PLATE_LINE + PLATE_EDGES
+export const plateWide = (letters: number): number => Math.min(1, letters / PLATE_LETTERS) * PLATE_WRAP + 2 * PLATE_EDGES
 /**
  * The move controls of a shape (the gizmo's arrows and square, the lift arrow) stand this far
  * outside a corner of the room the shape takes up (the south-west one as the 3D view opens: west and south of

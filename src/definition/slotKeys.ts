@@ -25,6 +25,8 @@ export interface Around {
   readonly forAll: ReadonlyMap<string, string>
   /** The axes for which the card names a value. */
   readonly axes: ReadonlySet<Axis>
+  /** Whether the slot is read as it differs for one value of an axis: there a need that is set to ~ is written, and takes the need away. */
+  readonly there?: boolean
   /** The sentences about a key or a need, and those about what names a thing that is not in the file. */
   readonly keys: string[]
   readonly gone: string[]
@@ -101,7 +103,7 @@ export function needsWritten(label: string, facts: Facts, allowed: ReadonlyMap<s
     }
     const taken = asData(text, need, map.form.units, said.say)
     if ('refused' in taken) into.push(said.notTaken(label, key, text, taken.refused))
-    else if (taken.value.kind === 'nothing') into.push(said.noValue(label, key))
+    else if (taken.value.kind === 'nothing' && !around.there) into.push(said.noValue(label, key))
     else {
       const written = asText(taken.value)
       const forAll = around.forAll.get(key)
@@ -157,7 +159,7 @@ export function slotPairs(label: string, is: string, facts: Facts, around: Aroun
   if (arity !== undefined && arities.includes(arity)) pairs.push([SLOT.arity, word(arity)])
   else if (arity !== undefined) around.keys.push(said.notTaken(label, FACT.arity, arity, said.oneOf(arities)))
 
-  if (isPart) never(FACT.per)
+  if (isPart) sayNoKeysOfAPart(label, facts, around)
   else pairs.push(...listed(facts, FACT.per, label, around, (item) => axisRefused(item, label, around)))
 
   const parts = partsWritten(label, facts, around)
@@ -168,6 +170,18 @@ export function slotPairs(label: string, is: string, facts: Facts, around: Aroun
 
   const holds = listed(facts, FACT.holds, label, around, () => undefined).map(([key, line]): Pair => [key, line.kind === 'list' ? listOf(line.items.flatMap((item) => (item.kind === 'text' ? asKey(item.text) || [] : []))) : line])
   return [...pairs, ...holds]
+}
+
+/** The facts of a part that a rule of a slot reads, beside its needs and its own parts. */
+const OF_A_PART: ReadonlySet<string> = new Set([FACT.is, FACT.kind, FACT.about, FACT.prefer, FACT.arity, FACT.without, FACT.holds])
+
+/** Says each fact of a part that no rule reads, as a key that a part does not have: every fact of a part is meant for the file, and none of these is written. Needs and parts that are no mapping where the slot differs say what they take. A fact that is no text says nothing here. */
+function sayNoKeysOfAPart(label: string, facts: Facts, { said, there, keys }: Around): void {
+  for (const fact of Object.keys(facts)) {
+    const text = typeof facts[fact] === 'string' ? told(facts, fact) : undefined
+    if (text === undefined || OF_A_PART.has(fact) || needOf(fact) !== undefined || partOf(fact) !== undefined) continue
+    keys.push(there && (fact === SLOT.needs || fact === SLOT.parts) ? said.notTaken(label, fact, text, said.keysInBraces) : said.noSuchKey(label, fact))
+  }
 }
 
 /** Why an axis of `per` is not written: it is none, or the card names no value for it. The second is said among what names a thing that is not in the file. */

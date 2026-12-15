@@ -46,7 +46,7 @@ const today = (query: string) => lead(searchLibrary(catalogue, query))
 describe('the AWS part of the library', () => {
   it('lists every AWS concept and the three of today once, in AWS’s categories', () => {
     expect(awsListed()).toHaveLength(AWS_CONCEPTS.length + 3)
-    expect(all).toHaveLength(345)
+    expect(all).toHaveLength(346)
     expect(new Set(all.map((entry) => entry.id)).size).toBe(all.length)
     expect(groupsOf(all)).toEqual(AWS_CATEGORIES.map((category) => category.name))
     for (const id of ['bedrock', 'codepipeline', 'sagemaker-endpoint']) expect(all.some((entry) => entry.id === id), id).toBe(true)
@@ -56,7 +56,7 @@ describe('the AWS part of the library', () => {
     const index = awsIndex(all)
     expect(index).toHaveLength(24)
     expect(index[0]).toEqual({ group: 'Artificial Intelligence', count: 79 })
-    expect(index.reduce((sum, entry) => sum + entry.count, 0)).toBe(345)
+    expect(index.reduce((sum, entry) => sum + entry.count, 0)).toBe(346)
     expect(index.find((entry) => entry.group === 'Storage')?.count).toBe(16)
     for (const entry of index) expect(entry.count, entry.group).toBeGreaterThan(0)
     // While searching it counts the matches, and a category with none stays.
@@ -401,5 +401,24 @@ describe('a service that AWS renamed', () => {
       expect(entry?.full).toBe(conceptById(id)?.name)
       expect(entry?.name).not.toBe(name.replace(/^AWS /, ''))
     }
+  })
+})
+
+describe('the zone AWS account in the library', () => {
+  const ZONE = 'aws-account'
+
+  it('is led to by “aws account” in the Library and by “account” in AWS services, and is a region with no picture in Management Tools', () => {
+    expect(inLibrary('aws account')).toBe(ZONE)
+    expect(inDoor('account')).toBe(ZONE)
+    for (const theme of [TILES, CLASSIC_THEME]) {
+      const zone = awsEntries(theme).find((entry) => entry.id === ZONE)
+      const like = libraryEntries(CONCEPTS, CONCEPT_GROUPS, theme).find((entry) => entry.id === 'cloud-account')
+      expect(zone, theme).toMatchObject({ name: 'Account', full: conceptById(ZONE)?.name, group: 'Management Tools', kind: 'zone', fill: like?.fill })
+      expect(zone?.art, theme).toBeUndefined()
+    }
+  })
+
+  it('leaves “account” and “cloud account” in the Library with the zone Cloud account', () => {
+    expect([inLibrary('account'), inLibrary('cloud account')]).toEqual(['cloud-account', 'cloud-account'])
   })
 })

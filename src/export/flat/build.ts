@@ -15,11 +15,12 @@ import { halfShownEdges } from '../../model/halfShown'
 import { CONNECTOR_TEXT_SIZE, connectorTextSize } from '../../model/textSize'
 import { unrotateLocal } from '../../model/geometry'
 import type { ArchDocument, Color, EdgeItem, ID, Layer, NodeItem, ShapeKind, SubDiagram } from '../../model/types'
+import { EDGE_LABEL } from '../../scene/edges/look'
 import { homeLoopTextSize } from '../../scene/homeLoops/labelPlace'
 import { artFaceSpot, nameOnStage, standingFaceSpot, standingSize } from '../../scene/nodes/labelLayout'
 import { lineHeightOf } from '../../scene/nodes/textFit'
 import { measureMono, monoWords } from '../monoWords'
-import { blockWidth, fitText, keepsWordsWhole, LINE_HEIGHT, measureText, tidyLabel, wrapText } from '../text'
+import { blockWidth, fitText, keepsWordsWhole, measureText, tidyLabel, wrapText } from '../text'
 import {
   barFacings,
   distanceToPolyline,
@@ -83,11 +84,11 @@ export interface FlatOptions {
 export const DEFAULT_PADDING = 40
 
 /**
- * Style of connector labels: the stage's own (`EDGE_LABEL` in scene/edges/look.ts), at the size of text that
- * the stage draws them at, so a label is as large in an export as it is in the app. `maxWidth` is where a
- * label breaks its lines at the usual size; it grows and shrinks with the size.
+ * Where the label of a line breaks its lines at the usual size of its text; it grows and shrinks with the size.
+ * The stage breaks no label by itself. The plate under the text is the stage's own (`EDGE_LABEL` in
+ * scene/edges/look.ts), at the size of text that the stage draws, so a label is as large in an export as in the app.
  */
-const EDGE_LABEL = { maxWidth: 180, padX: 4, padY: 1.5, radius: 3, plateOpacity: 0.9 }
+const LINE_LABEL_MAX_WIDTH = 180
 
 /**
  * A path shorter than this, seen from above, is no line: a connector between two layers is then a short line at
@@ -423,8 +424,8 @@ function betweenOutlines(points: Pt[], source: NodeItem, target: NodeItem): Pt[]
 
 /** The label of a line: small text on a plate in the colour of the page, centred on a place. Of a connector, and of a trip of a loop. */
 function lineLabel(text: string, anchor: Pt, color: Color, inkBackground: Color, fontSize: number): FlatLabel {
-  const lineHeight = fontSize * LINE_HEIGHT
-  const maxWidth = EDGE_LABEL.maxWidth * (fontSize / CONNECTOR_TEXT_SIZE)
+  const lineHeight = fontSize * EDGE_LABEL.lineHeight
+  const maxWidth = LINE_LABEL_MAX_WIDTH * (fontSize / CONNECTOR_TEXT_SIZE)
   const wholeWords = keepsWordsWhole('line')
   const lines = wrapText(text, maxWidth, fontSize, false, { wholeWords })
   return {
@@ -443,7 +444,7 @@ function lineLabel(text: string, anchor: Pt, color: Color, inkBackground: Color,
     color,
     width: blockWidth(lines, fontSize, false, false),
     height: lines.length * lineHeight,
-    plate: { color: inkBackground, opacity: EDGE_LABEL.plateOpacity, padX: EDGE_LABEL.padX, padY: EDGE_LABEL.padY, radius: EDGE_LABEL.radius },
+    plate: { color: inkBackground, opacity: EDGE_LABEL.flatOpacity, padX: EDGE_LABEL.padX, padY: EDGE_LABEL.padY, radius: EDGE_LABEL.cornerRadius },
   }
 }
 

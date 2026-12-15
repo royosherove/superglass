@@ -6,6 +6,8 @@ export interface ListedVoice {
   localService: boolean
   default: boolean
   lang: string
+  /** What the browser tells one voice from another by. */
+  voiceURI: string
 }
 
 /** A line that the stand-in was asked to say, and the voice it was handed with. */
@@ -29,8 +31,8 @@ interface Script {
   fail(): void
 }
 
-export const OF_THIS_MACHINE: ListedVoice = { name: 'Machine', localService: true, default: false, lang: 'en-GB' }
-export const REMOTE_DEFAULT: ListedVoice = { name: 'Remote', localService: false, default: true, lang: 'en-US' }
+export const OF_THIS_MACHINE: ListedVoice = { name: 'Machine', localService: true, default: false, lang: 'en-GB', voiceURI: 'machine' }
+export const REMOTE_DEFAULT: ListedVoice = { name: 'Remote', localService: false, default: true, lang: 'en-US', voiceURI: 'remote' }
 
 type Handler = ((event: { error?: string }) => void) | null
 

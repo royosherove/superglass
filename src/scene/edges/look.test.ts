@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { createEdge } from '../../model/defaults'
 import { hoverColor, inkFor, mix, selectionColor } from '../../model/colors'
 import { edgeLookForRole } from '../../model/factory'
 import { connectorTextSize } from '../../model/textSize'
+import { sourcesOf } from '../../testing/imports'
 import {
   arrowSize,
   dashPattern,
@@ -236,5 +240,57 @@ describe('labels', () => {
     const usual = estimateLabel('approve\nor not at all', USUAL)
     const twice = estimateLabel('approve\nor not at all', USUAL * 2)
     expect([twice.width, twice.height]).toEqual([usual.width * 2, usual.height * 2])
+  })
+})
+
+describe('the sources and the plate under the text of a line', () => {
+  const ROOT = fileURLToPath(new URL('../../..', import.meta.url))
+  /** Every source file under `src` that is no test, with its text. */
+  const SOURCES: ReadonlyArray<readonly [file: string, text: string]> = sourcesOf('src').map((file) => [file, readFileSync(resolve(ROOT, file), 'utf8')])
+  const THE_TABLE = 'src/scene/edges/look.ts'
+  /** The rough box of a label in a finding of the check: nothing that is drawn, and `src/api` reads no file of the scene (src/layering.test.ts). */
+  const THE_CHECK = 'src/api/check.ts'
+  /** Plates of other texts, each with room of its own: the caption of a story slide, a name typed in a narrow place, the name of a shape, a text of a run. */
+  const OTHER_PLATES = ['src/export/story/slides.ts', 'src/scene/overlay/labelPlacement.ts', 'src/scene/nodes/NodeLabel.tsx', 'src/scene/factory/stageText.ts']
+
+  /** Each plate that a source makes for the label of a line, as written: the `plate` of a flat label, the `plateShape` of the 3D model. */
+  const platesMadeIn = (text: string) => [...text.matchAll(/\bplate(?:Shape)?\s*[:=]\s*\{([^{}]*\bpadX\s*:[^{}]*)\}/g)]
+  /** Whether every field of a plate but its colour is read from the table: no number and no other name. */
+  const filledFromTheTable = (fields: string) =>
+    fields
+      .split(',')
+      .map((field) => field.trim().split(/\s*:\s*/))
+      .filter(([key]) => key && key !== 'color')
+      .every(([, value]) => /^EDGE_LABEL\.\w+$/.test(value ?? ''))
+  const readsTheTable = (text: string) => /import \{[^}]*\bEDGE_LABEL\b[^}]*\} from '(?:\.\.\/)+scene\/edges\/look'/.test(text)
+  /** The function that a plate is made in, from its head down to the plate. */
+  const makerOf = (text: string, at: number) => text.slice(text.lastIndexOf('\nfunction ', at), at)
+
+  it('every maker of the plate of a flat label and of the 3D model fills it from the one table of scene/edges/look.ts', () => {
+    const makers = SOURCES.filter(([, text]) => platesMadeIn(text).length > 0)
+    expect(makers.map(([file]) => file)).toEqual(expect.arrayContaining(['src/export/flat/build.ts', 'src/export/glb.ts']))
+    expect(makers.filter(([, text]) => !readsTheTable(text) || !platesMadeIn(text).every(([, fields]) => filledFromTheTable(fields))).map(([file]) => file)).toEqual([])
+  })
+
+  it('a maker of the plate of a flat label takes the line height of its text from the table too', () => {
+    const flat = SOURCES.flatMap(([file, text]) => platesMadeIn(text).filter(([plate]) => plate.startsWith('plate:')).map((plate) => [file, makerOf(text, plate.index)] as const))
+    expect(flat.length).toBeGreaterThan(0)
+    expect(flat.filter(([, maker]) => !/\blineHeight = [^\n]*\bEDGE_LABEL\.lineHeight\b/.test(maker) || /\bLINE_HEIGHT\b/.test(maker)).map(([file]) => file)).toEqual([])
+  })
+
+  it('every file of the stage that measures the text of a line takes the room of its plate from the table', () => {
+    const measure = SOURCES.filter(([file, text]) => file.startsWith('src/scene/') && file !== THE_TABLE && text.includes('estimateLabel('))
+    expect(measure.length).toBeGreaterThan(3)
+    expect(measure.filter(([, text]) => !text.includes('EDGE_LABEL.padX') || !text.includes('EDGE_LABEL.padY')).map(([file]) => file)).toEqual([])
+  })
+
+  it('the table is declared once, and once more for the rough box of a label in the check', () => {
+    expect(SOURCES.filter(([, text]) => /\bEDGE_LABEL\s*=/.test(text)).map(([file]) => file)).toEqual([THE_CHECK, THE_TABLE])
+  })
+
+  it('the plates of other texts keep room of their own: they make no plate of a line and read nothing of the table', () => {
+    const others = SOURCES.filter(([file]) => OTHER_PLATES.includes(file))
+    expect(others.map(([file]) => file).sort()).toEqual([...OTHER_PLATES].sort())
+    expect(others.filter(([, text]) => platesMadeIn(text).length > 0 || text.includes('EDGE_LABEL') || text.includes('estimateLabel(')).map(([file]) => file)).toEqual([])
   })
 })

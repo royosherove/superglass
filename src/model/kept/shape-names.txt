@@ -679,3 +679,4 @@ Rack	net-rack
 VLAN	net-vlan
 Ollama	ollama
 Docker Sandboxes	docker-sandboxes
+AWS account	aws-account

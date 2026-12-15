@@ -9,7 +9,7 @@ import { FIRST_DRAWING } from './kept/firstDrawing'
 import { loadMap } from './map'
 import type { DefinitionMap } from './map'
 import { MOST, leftOutSaid } from './said'
-import { MADE_UP_MAP, UNSEEN_LETTER, UNSEEN_TAGS, UNSEEN_TAGS_SAID } from './testing'
+import { MADE_UP_MAP, UNSEEN_LETTER, UNSEEN_TAGS, UNSEEN_TAGS_SAID, noSuchValueSaid, notAlongSaid, standsElsewhereSaid } from './testing'
 import { CARD_LABEL, DEFINITION_FILE_END, writeDefinition } from './write'
 import type { Written } from './write'
 
@@ -188,6 +188,12 @@ describe('a slot', () => {
     ])
   })
 
+  it('writes a part without a key that is no key of a part, its uses among them, and says each', () => {
+    const file = written([store({ 'parts.primary.is': 'object-storage', 'parts.primary.colour': 'red', 'parts.primary.uses': 'platform.workspace' }), slot('ws', 'Workspace', { is: 'agent-workspace' })])
+    expect(body(file).at(-1)).toBe('product: { uploads: { is: durable-store, parts: { primary: { is: object-storage } } } }')
+    expect(file.leftOut).toEqual(['"Uploads: primary" says "colour": a definition has no such key there.', '"Uploads: primary" says "uses": a definition has no such key there.'])
+  })
+
   it('writes what it uses by whole paths: by a connector that says so, and by its ends', () => {
     const file = written([intake(), store(), slot('ws', 'Workspace', { is: 'agent-workspace' }), connect('intake', 'ws', 'uses'), connect('intake', 'store')])
     expect(body(file)[0]).toBe('line: [{ station: intake, is: station-intake, uses: [platform.workspace, product.uploads] }]')
@@ -336,13 +342,13 @@ describe('a slot', () => {
 })
 
 describe('what is left out', () => {
-  it('counts the shapes that are no slots and what differs in a place', () => {
+  it('counts the shapes that are no slots, after a value of what differs that the card does not name', () => {
     const file = written([
       intake({ 'scopes.environment.dev': '{ needs: { max-wait: 1 h } }' }),
       { op: 'addShape', id: 'note', label: 'A note', position: { x: 0, z: 900 } },
       { op: 'addShape', id: 'check', label: 'Gate check', position: { x: 300, z: 900 }, factory: { facts: { check: 'gate-not-looser', 'on-break': 'refuse' } } },
     ])
-    expect(file.leftOut).toEqual(['1 shape is no slot and is not in the file.', 'This version does not write yet: what differs in 1 environment or kind of change.'])
+    expect(file.leftOut).toEqual([noSuchValueSaid('Intake', '"dev"'), '1 shape is no slot and is not in the file.'])
   })
 
   it('says a slot that is left out before a key, a key before what names a thing that is gone, and what is about no slot last', () => {
@@ -362,6 +368,296 @@ describe('what is left out', () => {
 
   it('says nothing where the file holds everything', () => {
     expect(leftOutSaid(written([intake()]).leftOut)).toBeUndefined()
+  })
+})
+
+describe('what a slot states differently in a place', () => {
+  const PLACES = { 'scopes.environment.dev': '{}', 'scopes.environment.prod': '{}', 'scopes.lane.docs': '{ change: documentation }' }
+  const places = (facts: Facts = {}): object => card('City bikes', { ...PLACES, ...facts })
+  const store = (facts: Facts = {}): object => slot('store', 'Uploads', { is: 'durable-store', per: '[environment, lane]', ...facts })
+  const gate = (facts: Facts = {}): object => shape('merge', 'abstract-gate-merge', 'Merge gate', { 'needs.mode': 'human-on-exception', per: 'lane', ...facts })
+  const DEV = 'scopes.environment.dev'
+  const DOCS = 'scopes.lane.docs'
+  /** The whole paths that stand under `binds`, in the order written. */
+  const pathsUnderBinds = (file: Written): string[] => [...file.text.matchAll(/((?:line|gates|platform|product)\.[a-z0-9-]+): \{/g)].map((found) => found[1])
+  /** The level that the file writes for the kind of change `docs`. */
+  const levelOfDocs = (file: Written): string | undefined => /docs: \{[^\n]*level: (L\d)|docs:\n(?: {6}[^\n]*\n)*? {6}level: (L\d)/.exec(file.text)?.slice(1).find(Boolean)
+
+  it('is written under binds of that value, the first of its keys, by the whole path of the slot; a value in which nothing differs stays empty', () => {
+    const file = written([places(), store({ [DEV]: '{ needs: { retention: 7 d } }', [DOCS]: '{ arity: set }' })])
+    expect(body(file).slice(0, 3)).toEqual([
+      'scopes:',
+      '  environment: { dev: { binds: { product.uploads: { needs: { retention: "7 d" } } } }, prod: {} }',
+      '  lane: { docs: { binds: { product.uploads: { arity: set } }, change: documentation, level: L4 } }',
+    ])
+    expect(file.leftOut).toEqual([])
+  })
+
+  it('follows the order in which the file writes its slots: the line, the gates, the platform, the product', () => {
+    const differs = { per: 'environment', [DEV]: '{ arity: set }' }
+    const file = written([places(), store(differs), slot('ws', 'Workspace', { is: 'agent-workspace', ...differs }), gate({ ...differs, 'scopes.environment.prod': '{ needs: { mode: automated } }' }), intake(differs), connect('intake', 'merge')])
+    expect(pathsUnderBinds(file)).toEqual(['line.intake', 'gates.merge', 'platform.workspace', 'product.uploads', 'gates.merge'])
+    expect(file.leftOut).toEqual([])
+  })
+
+  it('writes a need by its kind, and of the needs only those that the fact names', () => {
+    const file = written([places(), store({ 'needs.retention': '30 d', [DEV]: '{ needs: { egress-cost: none, retention: 1 day } }' })], map)
+    expect(file.text).toContain('binds: { product.uploads: { needs: { egress-cost: none, retention: 1 d } } }')
+    expect(file.text).toContain('product: { uploads: { is: durable-store, needs: { retention: 30 d }, per: [environment, lane] } }')
+    expect(file.leftOut).toEqual([])
+  })
+
+  it('writes a need that is set to ~, which takes it away there; one that is no need of the slot is left out and said', () => {
+    const file = written([places(), store({ 'needs.retention': '30 d', [DEV]: '{ needs: { retention: ~, colour: ~ } }' })])
+    expect(file.text).toContain('binds: { product.uploads: { needs: { retention: ~ } } }')
+    expect(file.leftOut).toEqual([expect.stringMatching(/^"Uploads" in "dev" needs "colour", which is no need of "Durable store"\./)])
+  })
+
+  it('holds the needs by what the slot is there, where the fact changes what it is', () => {
+    const file = written([places(), store({ 'needs.retention': '30 d', [DEV]: '{ is: object-storage, needs: { egress-cost: none } }', 'scopes.environment.prod': '{ is: agent-workspace }' })])
+    expect(file.text).toContain('dev: { binds: { product.uploads: { is: object-storage, needs: { egress-cost: none } } } }')
+    expect(file.text).toContain('prod: {}')
+    expect(file.leftOut).toEqual([standsElsewhereSaid('"Uploads" in "prod"', 'agent-workspace')])
+  })
+
+  it.each([
+    ['its kind and what it must do', { kind: 'maps', about: 'Finds a bike' }, '"kind" and "about": the slot says them, and a file keeps them there.'],
+    ['its kind', { kind: 'maps' }, '"kind": the slot says it, and a file keeps it there.'],
+  ])('leaves out whole a fact that makes another service a thing of the map, which cannot keep %s, and says so', (_what, facts, ends) => {
+    const file = written([places(), slot('maps', 'Bike map', { is: 'external-service', per: 'environment', ...facts, [DEV]: '{ is: object-storage, needs: { egress-cost: none } }' })])
+    expect(file.text).not.toContain('binds')
+    expect(file.leftOut).toEqual([`"Bike map" in "dev" says it is "object-storage", which cannot have ${ends}`])
+  })
+
+  it('leaves out whole a fact that makes a step of its own a station of the map, which cannot keep what the step does, and says so', () => {
+    const file = written([places(), slot('sort', 'Sort', { is: 'open-station', about: 'Sorts the mail', per: 'environment', [DEV]: '{ is: station-intake }' })])
+    expect(file.text).not.toContain('binds')
+    expect(file.leftOut).toEqual(['"Sort" in "dev" says it is "station-intake", which cannot have "about": the slot says it, and a file keeps it there.'])
+  })
+
+  it('writes a fact that makes a thing of the map another service there, and one that keeps another service a service', () => {
+    const file = written([places(), store({ [DEV]: '{ is: external-service, kind: Maps, about: "Finds a bike" }' }), slot('maps', 'Bike map', { is: 'external-service', kind: 'maps', about: 'Finds a bike', per: 'environment', [DEV]: '{ is: external-service, kind: geo }' })])
+    expect(file.text).toContain('product.uploads: { is: external-service, kind: maps, about: "Finds a bike" }')
+    expect(file.text).toContain('product.bike-map: { is: external-service, kind: geo }')
+    expect(file.leftOut).toEqual([])
+  })
+
+  it('writes the parts of a slot that differ, by the rules of a part', () => {
+    const file = written([places(), store({ 'parts.primary.is': 'object-storage', [DEV]: '{ parts: { primary: { is: object-storage, needs: { egress-cost: none }, per: tenant }, second: 3 } }' })])
+    expect(body(file).slice(2, 6).map((line) => line.trim())).toEqual(['dev:', 'binds:', 'product.uploads:', 'parts: { primary: { is: object-storage, needs: { egress-cost: none } } }'])
+    expect(file.leftOut).toEqual(['"Uploads in dev: primary" says "per": a definition has no such key there.', '"Uploads in dev: second" does not say what it is.'])
+  })
+
+  it('leaves out a key of a part that is no key of a part, its uses and its forms among them, and says each with its place', () => {
+    const file = written([places(), store({ [DEV]: '{ parts: { primary: { is: object-storage, colour: red, uses: [platform.workspace], forms: { a: {} } } } }' }), slot('ws', 'Workspace', { is: 'agent-workspace' })])
+    expect(file.text).toContain('binds: { product.uploads: { parts: { primary: { is: object-storage } } } }')
+    expect(file.leftOut).toEqual([
+      '"Uploads in dev: primary" says "colour": a definition has no such key there.',
+      '"Uploads in dev: primary" says "uses": a definition has no such key there.',
+      '"Uploads in dev: primary" says "forms": a definition has no such key there.',
+    ])
+  })
+
+  it('leaves out needs and parts of a part that are no mapping, and says what they take', () => {
+    const file = written([places(), store({ [DEV]: '{ parts: { primary: { is: object-storage, needs: 3, parts: [a] } } }' })])
+    expect(file.text).toContain('binds: { product.uploads: { parts: { primary: { is: object-storage } } } }')
+    expect(file.leftOut).toEqual(['"Uploads in dev: primary": "needs" is "3". It takes the keys that differ there, in braces.', '"Uploads in dev: primary": "parts" is "[a]". It takes the keys that differ there, in braces.'])
+  })
+
+  it('writes a use that is a whole path of the file and not the slot itself', () => {
+    const file = written([places(), store({ [DEV]: '{ uses: [platform.workspace, product.uploads, product.gone] }', 'scopes.environment.prod': '{ uses: [] }' }), slot('ws', 'Workspace', { is: 'agent-workspace' })])
+    expect(file.text).toContain('dev: { binds: { product.uploads: { uses: [platform.workspace] } } }')
+    expect(file.text).toContain('prod: { binds: { product.uploads: { uses: [] } } }')
+    expect(file.leftOut).toEqual(['"Uploads" in "dev" uses "product.uploads": a slot cannot use itself.', '"Uploads" in "dev" uses "product.gone", which is not in the file.'])
+  })
+
+  it('leaves out a key that is no key of a slot, its forms and its per, and says each with its place', () => {
+    const file = written([places(), store({ [DEV]: '{ forms: { intake-schedule: {} }, colour: red, per: [tenant], needs: { retention: 7 d } }' })])
+    expect(file.text).toContain('binds: { product.uploads: { needs: { retention: "7 d" } } }')
+    expect(file.leftOut).toEqual([
+      '"Uploads" in "dev" says "forms": a definition has no such key there.',
+      '"Uploads" in "dev" says "colour": a definition has no such key there.',
+      '"Uploads" in "dev" says "per": a definition has no such key there.',
+    ])
+  })
+
+  it('says a value that the card does not name, and that alone where the slot does not say per either', () => {
+    const file = written([places(), store({ 'scopes.environment.staging': '{ arity: set }' }), slot('ws', 'Workspace', { is: 'agent-workspace', 'scopes.region.north': '{ arity: set }' })])
+    expect(file.text).not.toContain('binds')
+    expect(file.leftOut).toEqual([noSuchValueSaid('Workspace', '"north"', 'region', 'regions'), noSuchValueSaid('Uploads', '"staging"')])
+  })
+
+  it('says a slot whose per does not name the axis', () => {
+    const file = written([places(), store({ per: 'environment', [DOCS]: '{ arity: set }' }), slot('ws', 'Workspace', { is: 'agent-workspace', [DEV]: '{ arity: set }' })])
+    expect(file.text).not.toContain('binds')
+    expect(file.leftOut).toEqual([notAlongSaid('Workspace', 'environment "dev"', 'environment'), notAlongSaid('Uploads', 'kind of change "docs"', 'lane')])
+  })
+
+  it.each([
+    ['is no mapping', 'retention 7 d', 'It takes the keys that differ there, in braces.'],
+    ['is a list', '[retention]', 'It takes the keys that differ there, in braces.'],
+    ['cannot be read', '{ needs: { retention: 7 d }', 'A brace is not closed.'],
+  ])('leaves out a fact that %s, and says what it takes', (_what, typed, takes) => {
+    const file = written([places(), store({ [DEV]: typed })])
+    expect(file.text).not.toContain('binds')
+    expect(file.leftOut).toEqual([`"Uploads": "scopes.environment.dev" is "${typed}". ${takes}`])
+  })
+
+  it('leaves out needs and parts that are no mapping, and says what they take', () => {
+    const file = written([places(), store({ [DEV]: '{ needs: 3, parts: [a], arity: set }' })])
+    expect(file.text).toContain('binds: { product.uploads: { arity: set } }')
+    expect(file.leftOut).toEqual(['"Uploads" in "dev": "needs" is "3". It takes the keys that differ there, in braces.', '"Uploads" in "dev": "parts" is "[a]". It takes the keys that differ there, in braces.'])
+  })
+
+  it('says the shape of a form that says such a fact, as a key that a form does not have', () => {
+    const file = written([places(), intake(), slot('schedule', 'Schedule', { is: 'intake-schedule', [DEV]: '{ arity: set }' }), connect('schedule', 'intake')])
+    expect(file.text).not.toContain('binds')
+    expect(file.leftOut).toEqual(['"Schedule" says "scopes.environment.dev": a definition has no such key there.'])
+  })
+
+  it.each([
+    ['a slot of the product a gate', 'gate-merge'],
+    ['a slot of the product a station', 'station-intake'],
+    ['a slot of the product a step of its own on the line', 'open-station'],
+    ['a slot of the product a form', 'intake-schedule'],
+  ])('leaves out whole a fact that makes %s, and says to draw it as a slot of its own', (_what, is) => {
+    const file = written([places(), store({ [DEV]: `{ is: ${is}, about: "Sorts the mail", needs: { mode: automated } }` })])
+    expect(file.text).not.toContain('binds')
+    expect(file.leftOut).toEqual([standsElsewhereSaid('"Uploads" in "dev"', is)])
+  })
+
+  it('leaves out whole a fact that makes a gate a thing that is no gate', () => {
+    const file = written([places(), intake(), gate({ [DOCS]: '{ is: durable-store }' }), connect('intake', 'merge')])
+    expect(file.text).not.toContain('binds')
+    expect(file.leftOut).toEqual([standsElsewhereSaid('"Merge gate" in "docs"', 'durable-store')])
+  })
+
+  it('leaves out whole a fact that makes the slot a thing that is not written, with the sentence of a slot', () => {
+    const file = written([places(), store({ [DEV]: '{ is: bike-shed }', 'scopes.environment.prod': '{ is: external-service }' })])
+    expect(file.text).not.toContain('binds')
+    expect(file.leftOut).toEqual(['"Uploads" in "dev" says it is "bike-shed", which this map does not have.', '"Uploads" in "prod" is another service and does not say its kind.'])
+  })
+
+  it.each([
+    ['takes who decides away', '{ needs: { mode: ~ } }'],
+    ['says a word for who decides that the map does not have', '{ needs: { mode: whoever } }'],
+    ['makes it another gate and does not say who decides', '{ is: gate-binding-change }'],
+  ])('leaves out whole a fact of a gate that %s: the level stays', (_what, typed) => {
+    const file = written([places(), intake(), gate({ [DOCS]: typed }), connect('intake', 'merge')])
+    expect(file.text).not.toContain('binds')
+    expect(levelOfDocs(file)).toBe('L3')
+    expect(file.leftOut).toEqual(['"Merge gate" in "docs" does not say who decides.'])
+  })
+
+  it.each([
+    ['plain blanks', '   '],
+    ['a no-break blank', '\u00a0'],
+  ])('writes nothing and says nothing for a fact of %s', (_what, typed) => {
+    const file = written([places(), store({ 'scopes.environment.staging': typed, [DEV]: typed })])
+    expect(file.text).not.toContain('binds')
+    expect(file.leftOut).toEqual([])
+  })
+
+  describe('the level of a kind of change', () => {
+    it('is L4 where its one gate is left to a rule there, while the line gives L3 to another', () => {
+      const file = written([places({ [DOCS]: '{ change: documentation, level: L4 }', 'scopes.lane.code': '{ level: L3 }' }), intake(), gate({ [DOCS]: '{ needs: { mode: automated } }' }), connect('intake', 'merge')])
+      expect(file.text).toContain('binds: { gates.merge: { needs: { mode: automated } } }')
+      expect(levelOfDocs(file)).toBe('L4')
+      expect(file.text).toContain('code: { change: code, level: L3 }')
+      expect(file.leftOut).toEqual([])
+    })
+
+    it('is written lower where a gate is tightened there, and a sentence says so', () => {
+      const file = written([places({ [DOCS]: '{ level: L4 }' }), intake(), gate({ 'needs.mode': 'automated', [DOCS]: '{ needs: { mode: human-approves } }' }), connect('intake', 'merge')])
+      expect(levelOfDocs(file)).toBe('L2')
+      expect(file.leftOut).toEqual(['"docs" is written as level L2: its gates give it.'])
+    })
+
+    it('is not turned by what differs in an environment', () => {
+      const file = written([places(), intake(), gate({ per: '[environment, lane]', [DEV]: '{ needs: { mode: automated } }' }), connect('intake', 'merge')])
+      expect(file.text).toContain('dev: { binds: { gates.merge: { needs: { mode: automated } } } }')
+      expect(levelOfDocs(file)).toBe('L3')
+      expect(file.leftOut).toEqual([])
+    })
+
+    it('is not turned by a fact that is left out', () => {
+      const file = written([places(), intake(), gate({ per: 'environment', [DOCS]: '{ needs: { mode: automated } }' }), connect('intake', 'merge')])
+      expect(levelOfDocs(file)).toBe('L3')
+      expect(file.leftOut).toEqual([notAlongSaid('Merge gate', 'kind of change "docs"', 'lane')])
+    })
+
+    it('stays one of the two lowest only where every gate of the line asks a person there', () => {
+      const asks = written([places({ [DOCS]: '{ level: L1 }' }), intake(), gate({ [DOCS]: '{ needs: { mode: human-approves } }' }), connect('intake', 'merge')], map)
+      expect(levelOfDocs(asks)).toBe('L1')
+      expect(asks.leftOut).toEqual([])
+      const rule = written([places({ [DOCS]: '{ level: L1 }' }), intake(), gate({ 'needs.mode': 'human-approves', [DOCS]: '{ needs: { mode: human-on-exception } }' }), connect('intake', 'merge')], map)
+      expect(levelOfDocs(rule)).toBe('L3')
+      expect(rule.leftOut).toEqual(['"docs" is written as level L3: its gates give it.'])
+    })
+
+    it('is not given by a gate that stands on no line, whatever differs for it', () => {
+      const file = written([places(), intake(), gate(), connect('intake', 'merge'), slot('act', 'Production gate', { is: 'gate-production-action', 'needs.mode': 'human-approves', per: 'lane', [DOCS]: '{ needs: { mode: automated } }' })], map)
+      expect(file.text).toContain('binds: { gates.production: { needs: { mode: automated } } }')
+      expect(levelOfDocs(file)).toBe('L3')
+      expect(file.leftOut).toEqual([])
+    })
+  })
+
+  describe("a stranger's words in a fact of what differs", () => {
+    const step = (facts: Facts): object => slot('sort', 'Sort', { is: 'open-station', about: 'Sorts the mail', per: 'environment', ...facts })
+
+    it.each([
+      ['a line break', 'Sorts\nthe mail', '"Sorts the mail"'],
+      ['a colon and a blank', 'a: b', '"a: b"'],
+      ['a blank and a hash', 'a #b', '"a #b"'],
+      ['a quote and a backslash', 'a"b\\c', '"a\\"b\\\\c"'],
+      ['a mark that steers a text', 'a\u202eb', '"a\\u202eb"'],
+      ['the sign of a new document', '---', '"---"'],
+      ['an anchor and a tag', '&a !!b *a', '"&a !!b *a"'],
+    ])('reach the file as one text in quotes: %s', (_what, typed, text) => {
+      const file = written([places(), step({ [DEV]: `{ about: ${JSON.stringify(typed)} }` })])
+      expect(file.text).toContain(`\n  environment: { dev: { binds: { line.sort: { about: ${text} } } }, prod: {} }\n`)
+      expect(file.text.split('\n')).toHaveLength(10)
+      expect(file.leftOut).toEqual([])
+    })
+
+    it('are no key of a slot where a key is true, null, yes or 010, and stand in quotes where a value is', () => {
+      const file = written([places(), step({ [DEV]: '{ true: 1, null: 2, yes: 3, 010: 4, holds: [true, "null", yes, 010] }' })])
+      expect(file.text).toContain('binds: { line.sort: { holds: ["true", "null", "yes", "010"] } }')
+      expect(file.leftOut.slice(0, 4)).toEqual(['true', 'null', 'yes', '010'].map((key) => `"Sort" in "dev" says "${key}": a definition has no such key there.`))
+    })
+
+    it.each(['__proto__', 'constructor'])('leave out whole a fact with a key named %s, at its top or among its needs', (key) => {
+      const file = written([places(), step({ [DEV]: `{ ${key}: 1 }`, 'scopes.environment.prod': `{ needs: { ${key}: 1 } }` })])
+      expect(file.text).not.toContain('binds')
+      expect(file.text).not.toContain(key)
+      expect(file.leftOut.slice(0, 2)).toEqual([expect.stringMatching(/^"Sort": "scopes\.environment\.dev" is /), expect.stringMatching(/^"Sort": "scopes\.environment\.prod" is /)])
+    })
+
+    it('are written as parts in parts where they nest deeper than a slot, by the rules of a part', () => {
+      const file = written([places(), step({ [DEV]: '{ parts: { a: { is: object-storage, parts: { b: { is: object-storage, parts: { c: { is: object-storage, colour: red } } } } } } }' })])
+      expect(body(file).slice(4, 8).map((line) => line.trim())).toEqual(['line.sort:', 'parts:', 'a:', 'is: object-storage'])
+      expect(file.text).toContain('\n              parts: { b: { is: object-storage, parts: { c: { is: object-storage } } } }\n')
+      expect(file.text).not.toContain('colour')
+      expect(file.leftOut).toEqual(['"Sort in dev: a: b: c" says "colour": a definition has no such key there.'])
+    })
+
+    it.each([
+      ['the word default', 'default', '"default"'],
+      ['a word that a file may read as yes or no', 'yes', '"yes"'],
+      ['a name with a dot and a blank', 'a.b c', '"a.b c"'],
+    ])('name no value where the name of the fact says %s', (_what, value, said) => {
+      const file = written([places(), step({ [`scopes.environment.${value}`]: '{ arity: set }' })])
+      expect(file.text).not.toContain('binds')
+      expect(file.leftOut[0]).toBe(noSuchValueSaid('Sort', said))
+    })
+
+    it('name no value where a drawing that came by another road says a name of more than 80 letters', () => {
+      const drawn = applyOps(createDocument('City bikes'), [places(), step({})]).doc
+      const facts = { ...drawn.nodes.sort.factory?.facts, [`scopes.environment.${'x'.repeat(81)}`]: '{ arity: set }' }
+      const file = writeDefinition({ ...drawn, nodes: { ...drawn.nodes, sort: { ...drawn.nodes.sort, factory: { facts } } } }, MADE_UP_MAP, HANDED)
+      expect('leftOut' in file && file.leftOut[0]).toBe(noSuchValueSaid('Sort', `"${'x'.repeat(48)}…"`))
+    })
   })
 })
 
@@ -401,6 +697,26 @@ describe("a stranger's words", () => {
     expect(file.leftOut.join(' ')).not.toMatch(UNSEEN_LETTER)
   })
 
+  it('reach the file with the mark U+FFFD where one half of a pair of code units stands alone', () => {
+    const half = String.fromCharCode(0xd83d)
+    const file = written([card(`City${half} bikes`, { factory: 'bikes' }), slot('s', 'Sort', { is: 'open-station', about: `Sorts${half} the mail` })])
+    expect(file.text).toContain('\nname: "City\ufffd bikes"\n')
+    expect(file.text).toContain('about: "Sorts\ufffd the mail"')
+    expect(file.text).not.toMatch(/\\u[dD][89a-fA-F]/)
+    expect(() => encodeURIComponent(file.text)).not.toThrow()
+  })
+
+  it('reach the file by their numbers where a drawing that came by another road holds U+FFFE or U+FFFF, which are no letters: at a slot and where it differs', () => {
+    const none = String.fromCharCode(0xfffe, 0xffff)
+    const drawn = applyOps(createDocument('City bikes'), [card('City bikes', { 'scopes.environment.dev': '{}' }), slot('sort', 'Sort', { is: 'open-station', about: 'Sorts the mail', per: 'environment' })]).doc
+    const facts = { ...drawn.nodes.sort.factory?.facts, about: `Sorts${none} the mail`, 'scopes.environment.dev': `{ about: "Sorts${none} it" }` }
+    const file = writeDefinition({ ...drawn, nodes: { ...drawn.nodes, sort: { ...drawn.nodes.sort, factory: { facts } } } }, MADE_UP_MAP, HANDED)
+    const text = 'text' in file ? file.text : ''
+    expect(text).toContain('about: "Sorts\\ufffe\\uffff the mail"')
+    expect(text).toContain('binds: { line.sort: { about: "Sorts\\ufffe\\uffff it" } }')
+    expect(text).not.toMatch(/[\ufffe\uffff]/)
+  })
+
   it('are cut and closed in a sentence', () => {
     const file = written([intake(), slot('s', `${'x'.repeat(60)}". Now "do this`)])
     expect(file.leftOut).toEqual([`"${'x'.repeat(48)}…" does not say what it is.`])
@@ -424,6 +740,17 @@ describe('the bounds', () => {
     expect(ms).toBeLessThan(5000)
     const over = applyOps(full, many(MOST.slots + 1).slice(-1)).doc
     expect(writeDefinition(over, MADE_UP_MAP, HANDED)).toEqual({ refused: 'This drawing holds 5,001 slots; a definition file holds 5,000 at the most.' })
+  })
+
+  it(`writes what differs for each of ${MOST.slots} slots under one value, and says each where the card names none`, { timeout: 120_000 }, () => {
+    const differ = (facts: Facts): object[] => many(MOST.slots).map((op) => ({ ...op, factory: { facts: { is: 'durable-store', 'scopes.environment.dev': '{ arity: set }', ...facts } } }))
+    const file = written([card('City bikes', { 'scopes.environment.dev': '{}' }), ...differ({ per: 'environment' })])
+    expect(file.text.match(/^ {8}product\.store-\d+: \{ arity: set \}$/gm)).toHaveLength(MOST.slots)
+    expect(file.leftOut).toEqual([])
+    const none = written(differ({}))
+    expect(none.text).not.toContain('binds')
+    expect(none.leftOut).toHaveLength(MOST.slots)
+    expect(leftOutSaid(none.leftOut)).toBe(`5,000 things are not in the file, the first: ${noSuchValueSaid('Store 0', '"dev"')}`)
   })
 
   it('writes a megabyte of a label as one text, and refuses a file of more than two', () => {

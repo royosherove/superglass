@@ -22,6 +22,7 @@ import { trial } from './hearing/here'
 import { sendWay, setSendWay } from './sendWay'
 import { VoiceOnStage } from './VoiceOnStage'
 import { voice } from './voice'
+import { chooseVoice } from './voiceChoice'
 import { FAULT, GOES_ON_AFTER_LIST, HEARING_TITLE, LISTENING, LISTENING_HINT, listenHint, NO_BOX, NO_PAUSE, PAUSED, PAUSED_BY_DIALOG, SAY_SEND_IT, SEND_ONLY_ON_SAY, STOP_LISTENING } from './words'
 
 let host: HTMLDivElement
@@ -525,6 +526,7 @@ describe('an answer read aloud', () => {
 
   afterEach(() => {
     act(() => setAloud(false))
+    chooseVoice(null)
     Reflect.deleteProperty(globalThis, 'speechSynthesis')
     Reflect.deleteProperty(globalThis, 'SpeechSynthesisUtterance')
   })
@@ -562,6 +564,19 @@ describe('an answer read aloud', () => {
     expect(aloud.cancelled).toBe(1)
     expect(sign()).toBeNull()
     expect(aloud.asked).toHaveLength(1)
+  })
+
+  it('reads an answer with the voice that a person chose, from the next answer on', () => {
+    const second = { ...OF_THIS_MACHINE, name: 'Second', voiceURI: 'second' }
+    const { page, voice: aloud } = standInVoice([{ ...OF_THIS_MACHINE, default: true }, second])
+    Object.assign(globalThis, page)
+    draw(<VoiceOnStage />)
+    act(() => setAloud(true))
+    chooseVoice('second')
+    const chat = beginTurn(emptyChat('c1', 'checkout'), 'add a gate after the builder', 0)
+    act(() => agent.store.setState({ chats: { checkout: chat } }))
+    act(() => agent.store.setState({ chats: { checkout: { ...chat, turns: [{ ...chat.turns[0], status: 'done', items: [{ type: 'text', text: 'Added Gate.' }] }] } } }))
+    expect(aloud.asked).toEqual([{ text: 'Added Gate.', voice: second }])
   })
 
   it('is a switch in the list of commands: greyed with its reason where the browser has no voice made on this computer, ticked while it is on and kept in this browser', () => {

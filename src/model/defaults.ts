@@ -401,7 +401,7 @@ export const CONCEPTS: ConceptSpec[] = shapesInOrder(SHIPPED_PACKS)
 /** AWS's categories in the order the AWS part of the library lists them, each with AWS's colour of it. */
 export const AWS_CATEGORIES: ReadonlyArray<{ name: string; colour: Color }> = AWS_CATEGORY_TABLE.map(([name, colour]) => ({ name, colour }))
 
-/** One row of AWS's table as a concept, in the app's wording. */
+/** One row of AWS's table as a concept, in the app's wording. A row that runs like a zone is a zone, in a zone's own colour. */
 function awsConcept([id, awsName, awsLabel, awsShort, category, like, awsHint]: AwsRow): ConceptSpec {
   const name = awsWording(awsName)
   const as = CONCEPTS.find((concept) => concept.id === like)
@@ -410,12 +410,12 @@ function awsConcept([id, awsName, awsLabel, awsShort, category, like, awsHint]: 
     id,
     name,
     group: as?.group ?? 'Architecture',
-    kind: as && as.kind !== 'zone' ? as.kind : 'roundedBox',
+    kind: as?.kind ?? 'roundedBox',
     label: awsLabel === '' ? name : awsWording(awsLabel),
     hint: awsWording(awsHint),
     aws: { category, like, short: awsWording(awsShort) },
   }
-  if (colour) spec.style = { fill: colour }
+  if (colour && spec.kind !== 'zone') spec.style = { fill: colour }
   if (as?.size) spec.size = as.size
   if (as?.sim) spec.sim = as.sim
   return spec

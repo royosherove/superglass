@@ -2585,6 +2585,7 @@ const CLOUD_NAMES: Record<string, string> = {
 }
 const THE_CLOUD: FirstRows[] = [
   ...Object.entries(CLOUD_NAMES).flatMap(([name, zone]) => inStates(['B0', 'BASIC'], name, [cloud(zone)], A_SHAPES_WHOLE_NAME)),
+  ...inStates(['B0', 'BASIC'], 'aws account', [c('aws-account'), c('aws-context')], A_SHAPES_WHOLE_NAME),
   ...inStates(['B0', 'BASIC'], 'vnet', [cloud('virtual-network')], 'an everyday word that found nothing before leads with the zone it names'),
   ...inStates(['B0', 'BASIC'], 'account', [c('boundary'), cloud('account')], UNDER_WHAT_LED_BEFORE_THE_CLOUD),
   ...inStates(['B0', 'BASIC'], 'network', [c('boundary'), cloud('virtual-network')], UNDER_WHAT_LED_BEFORE_THE_CLOUD),

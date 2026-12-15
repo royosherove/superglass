@@ -34,7 +34,7 @@ const TABS = [
       { heading: IN_THE_3D_VIEW, parts: ['layerNames', 'sheetFit', 'loopArch'] },
     ],
   },
-  { id: 'agent', title: TAB_AGENT, lines: ['connections', 'agentStyle'] },
+  { id: 'agent', title: TAB_AGENT, lines: ['connections', 'agentVoice', 'agentStyle'] },
   { id: 'packs', title: TAB_PACKS, lines: [] },
 ] as const satisfies readonly { id: string; title: string; lines: readonly TabLine[] }[]
 

@@ -444,3 +444,63 @@
 .settings-fold__rows {
   padding-top: var(--sp-1);
 }
+
+/*
+ * The agent's voice. Beside the heading stands the name of the voice that reads, on one line: where it is long
+ * it is cut and gives way first, so the heading keeps its words and the switch its place.
+ */
+.settings__voice-reads {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings__voice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+/* The list of voices is six rows high at the most and scrolls inside itself: the dialog keeps its box. */
+.settings__voices {
+  flex: none;
+  max-height: calc(6 * var(--control-h));
+  margin: 0;
+  padding: var(--sp-1);
+  overflow-y: auto;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-md);
+  list-style: none;
+}
+
+.settings__voices:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.settings__voices > li {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: baseline;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.settings__voices > li > span + span {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.settings__voices > li[aria-selected='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}

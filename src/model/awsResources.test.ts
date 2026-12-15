@@ -15,7 +15,7 @@ describe("AWS's resource icons as concepts", () => {
       expect(conceptById(id)?.id, id).toBe(id)
     }
     // The services stay the list they were: what an agent is told of AWS does not name the resource icons yet.
-    expect(AWS_CONCEPTS).toHaveLength(342)
+    expect(AWS_CONCEPTS).toHaveLength(343)
   })
 
   it('are named by the service and the part, labelled by the part, and shelved where AWS shelves them', () => {

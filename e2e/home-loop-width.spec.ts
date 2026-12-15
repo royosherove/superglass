@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { handle, homeLoopPoint, homeLoopReach, openApp, settled, ui, viewAtRest } from './helpers.ts'
+import { handle, homeLoopPlaces, homeLoopPoint, homeLoopReach, openApp, settled, ui, viewAtRest } from './helpers.ts'
 import type { OnPage } from './helpers.ts'
 
 /**
@@ -163,3 +163,60 @@ test('a loop that passes a shape on one trip has one square, on its other side: 
   expect([await reachAtRest(page, 'h_merge'), await steps(page)]).toEqual([plain, 0])
   expect(errors).toEqual([])
 })
+
+/** Where the lines that the stage draws of its loops run on the page right now, by the id of each loop. */
+async function linesOnPage(page: Page): Promise<Record<string, OnPage[]>> {
+  const places = await homeLoopPlaces(page)
+  return page.evaluate((plan) => {
+    const { camera, gl } = window.__app.bridge.root!
+    camera.updateMatrixWorld()
+    const stage = gl.domElement.getBoundingClientRect()
+    const onPage = ({ x, z }: { x: number; z: number }): { x: number; y: number } => {
+      const seen = camera.position.clone().set(x, 0, z).project(camera)
+      return { x: stage.left + ((seen.x + 1) / 2) * stage.width, y: stage.top + ((1 - seen.y) / 2) * stage.height }
+    }
+    return Object.fromEntries(Object.entries(plan).map(([id, points]) => [id, points.map(onPage)]))
+  }, places)
+}
+
+/** What the plate of a square of a picked loop lies on: the loops whose line has a point in its box, and whether the box lies whole over the stage. */
+async function plateLiesOn(page: Page): Promise<{ loops: string[]; onStage: boolean } | null> {
+  const box = await plate(page).boundingBox()
+  if (!box) return null
+  const lines = await linesOnPage(page)
+  const inBox = ({ x, y }: OnPage): boolean => x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height
+  const stage = (await page.locator('canvas').first().boundingBox()) as { x: number; y: number; width: number; height: number }
+  return {
+    loops: Object.keys(lines).filter((id) => lines[id].some(inBox)),
+    onStage: box.x >= stage.x && box.y >= stage.y && box.x + box.width <= stage.x + stage.width && box.y + box.height <= stage.y + stage.height,
+  }
+}
+
+for (const [name, shell] of Object.entries({ advanced: '', simple: '&shell=lean' })) {
+  test(`${name} UI: the plate of a square stands clear of the loops and of the bars`, async ({ page }) => {
+    const errors = await openApp(page, `sample=loops&mode=2d${shell}`)
+    await viewAtRest(page)
+    for (const loop of Object.keys(await homeLoopPlaces(page))) {
+      await page.evaluate((id) => window.__app.useUI.getState().pickHomeLoop(id), loop)
+      await expect.poll(() => handle(page, 'loopEnd:home')).not.toBeNull()
+      for (const [id, other] of [['loopWidth:out', 'loopWidth:back'], ['loopWidth:back', 'loopWidth:out']]) {
+        const [square, across] = [await handle(page, id), await handle(page, other)]
+        if (!square || !across) continue
+        // At rest under the pointer, then in hand over ten moves towards the middle of the loop.
+        await page.mouse.move(square.x, square.y)
+        await expect(plate(page)).toHaveText(/^Width \d+\. /)
+        await expect.poll(() => plateLiesOn(page), { message: `${loop} ${id} at rest` }).toEqual({ loops: [], onStage: true })
+        await page.mouse.down()
+        for (let step = 1; step <= 10; step++) {
+          const to = towards(square, across, step * 5)
+          await page.mouse.move(to.x, to.y)
+          await expect(plate(page)).toHaveText(/^Width \d+/)
+          await expect.poll(() => plateLiesOn(page), { message: `${loop} ${id} in hand, move ${step}` }).toEqual({ loops: [], onStage: true })
+        }
+        await page.keyboard.press('Escape')
+        await page.mouse.up()
+      }
+    }
+    expect(errors).toEqual([])
+  })
+}

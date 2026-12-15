@@ -267,6 +267,28 @@ describe('a tree is written on one line, by what each text is', () => {
     const back = readLine(writeLine(tree))
     expect('line' in back && dataOf(back.line)).toEqual(dataOf(tree))
   })
+
+  const FIRST_HALF = String.fromCharCode(0xd83d)
+  const SECOND_HALF = String.fromCharCode(0xde00)
+  it.each([
+    ['a first half alone', `a${FIRST_HALF}b`, '"a\ufffdb"'],
+    ['a second half alone', `a${SECOND_HALF}b`, '"a\ufffdb"'],
+    ['a half at the end of a text', `ab${FIRST_HALF}`, '"ab\ufffd"'],
+    ['two halves the wrong way round', `a${SECOND_HALF}${FIRST_HALF}b`, '"a\ufffd\ufffdb"'],
+    ['a whole pair, as it is', `a${FIRST_HALF}${SECOND_HALF}b`, `"a${FIRST_HALF}${SECOND_HALF}b"`],
+  ])('one half of a pair of code units that stands alone is written as the mark U+FFFD: %s', (_what, written, line) => {
+    expect(writeLine(text(written))).toBe(line)
+  })
+
+  it.each([
+    ['U+FFFE', 0xfffe, '\\ufffe'],
+    ['U+FFFF', 0xffff, '\\uffff'],
+  ])('a number that is no letter is written by that number, in a text and in a key, and read back: %s', (_what, number, byNumber) => {
+    const none = String.fromCharCode(number)
+    expect(writeLine(text(`a${none}b`))).toBe(`"a${byNumber}b"`)
+    expect(writeLine(mapping([`k${none}`, text('v')]))).toBe(`{ "k${byNumber}": v }`)
+    expect(readLine(`"a${byNumber}b"`)).toEqual({ line: inQuotes(`a${none}b`) })
+  })
 })
 
 describe('a plain word may stand bare', () => {

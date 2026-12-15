@@ -2,6 +2,7 @@ import { areDefaults } from '../../pointer/gestures'
 import { DEFAULT_SCROLL } from '../../pointer/scroll'
 import { isDefaultChoice } from '../../startEnd/flag/choice'
 import { AGENT_STYLE_PART } from './AgentStylePart'
+import { AGENT_VOICE_PART } from './AgentVoicePart'
 import { CARD_STAY_PART } from './CardStayPart'
 import { CONNECTIONS_PART } from './ConnectionsPart'
 import { DRAWING_LOOK_PART } from './DrawingLookPart'
@@ -71,6 +72,7 @@ export const SETTINGS_PARTS: readonly SettingsPart[] = [
   SHAPE_TEXT_SIZE_PART,
   DRAWING_LOOK_PART,
   CONNECTIONS_PART,
+  AGENT_VOICE_PART,
   AGENT_STYLE_PART,
 ]
 

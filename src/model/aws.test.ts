@@ -51,9 +51,9 @@ function docWith(...concepts: string[]): { doc: ArchDocument; nodes: NodeItem[] 
 }
 
 describe('the AWS concepts: a list of its own', () => {
-  it('is 342 rows beside the catalogue, with the three of today marked', () => {
-    expect(AWS_CONCEPTS).toHaveLength(342)
-    expect(AWS_ROWS).toHaveLength(342)
+  it('is 343 rows beside the catalogue, with the three of today marked', () => {
+    expect(AWS_CONCEPTS).toHaveLength(343)
+    expect(AWS_ROWS).toHaveLength(343)
     expect(CONCEPTS.filter((concept) => concept.aws).map((concept) => concept.id).sort()).toEqual([...TODAY].sort())
     expect(AWS_TODAY.map((row) => row[0]).sort()).toEqual([...TODAY].sort())
     for (const id of KEPT_OUT) expect(conceptById(id), id).toBeUndefined()
@@ -88,11 +88,11 @@ describe('the AWS concepts: a list of its own', () => {
     expect(conceptById('aws-test-tomorrow')).toBeUndefined()
   })
 
-  it('gives every id once, each known to the pictures’ index', () => {
+  it('gives every id once, each but a zone known to the pictures’ index', () => {
     const ids = AWS_CONCEPTS.map((concept) => concept.id)
     expect(new Set(ids).size).toBe(ids.length)
     const drawn = new Set(officialConceptIds())
-    for (const id of [...ids, ...TODAY]) expect(drawn.has(id), id).toBe(true)
+    for (const id of [...ids, ...TODAY]) expect(drawn.has(id), id).toBe(conceptById(id)?.kind !== 'zone')
     for (const id of ids) expect(id.startsWith('aws-'), id).toBe(true)
     for (const id of ids) expect(CONCEPTS.some((concept) => concept.id === id), id).toBe(false)
   })
@@ -189,12 +189,11 @@ describe('three texts a concept', () => {
 })
 
 describe('what an AWS concept is in a factory', () => {
-  it('runs like a concept of the catalogue that is no region, and takes its family, shape and size', () => {
+  it('runs like a concept of the catalogue, and takes its family, shape and size', () => {
     for (const concept of AWS_CONCEPTS) {
       const like = CONCEPTS.find((other) => other.id === concept.aws?.like)
       expect(like, `${concept.id} runs like ${concept.aws?.like}`).toBeDefined()
       if (!like) continue
-      expect(like.kind, concept.id).not.toBe('zone')
       expect(like.aws, `${concept.id} runs like an AWS concept`).toBeUndefined()
       expect(concept.group, concept.id).toBe(like.group)
       expect(concept.kind, concept.id).toBe(like.kind)
@@ -248,9 +247,42 @@ describe('what an AWS concept is in a factory', () => {
   })
 })
 
+describe('the zone AWS account', () => {
+  const ZONE = 'aws-account'
+  const zone = (): ConceptSpec => conceptById(ZONE) as ConceptSpec
+  const like = (): ConceptSpec => conceptById('cloud-account') as ConceptSpec
+
+  it('is the one row that is a zone: it runs like the zone Cloud account and stands in Management Tools right after AWS Organizations', () => {
+    expect(AWS_CONCEPTS.filter((concept) => concept.kind === 'zone').map((concept) => concept.id)).toEqual([ZONE])
+    expect(zone()).toMatchObject({ name: 'AWS account', label: 'AWS account', kind: like().kind, group: like().group, aws: { category: 'Management Tools', like: like().id, short: 'Account' } })
+    expect({ size: zone().size, sim: zone().sim }).toEqual({ size: like().size, sim: like().sim })
+    expect(AWS_CONCEPTS[AWS_CONCEPTS.indexOf(zone()) - 1].id).toBe('aws-organizations')
+  })
+
+  it('is a region under its name in every shape theme, drawn as the zone Cloud account is drawn, with no picture and no colour of a category', () => {
+    expect(officialConceptIds()).not.toContain(ZONE)
+    for (const theme of shapeThemes()) {
+      const look = conceptLook(zone(), theme.id)
+      expect(look, theme.id).toEqual(conceptLook(like(), theme.id))
+      expect({ kind: look.kind, art: look.art }, theme.id).toEqual({ kind: 'zone', art: undefined })
+      const laid = createNode({ concept: ZONE, layerId: 'ground', theme: theme.id })
+      expect({ kind: laid.kind, label: laid.label, art: laid.art, fill: laid.style.fill }, theme.id).toEqual({ kind: 'zone', label: zone().name, art: undefined, fill: KINDS.zone.style.fill })
+    }
+  })
+
+  it('is saved and opened again as the same drawing, with nothing mended', () => {
+    const { doc } = docWith(ZONE, 'aws-lambda')
+    const opened = parseDocument(JSON.parse(serializeDocument(doc)))
+    expect(opened.repairs).toBe(0)
+    const shapes = (drawing: ArchDocument) => Object.values(drawing.nodes).map((node) => ({ concept: node.concept, kind: node.kind, label: node.label, fill: node.style.fill }))
+    expect(shapes(opened.doc)).toEqual(shapes(doc))
+    expect(shapes(opened.doc)[0]).toMatchObject({ concept: ZONE, kind: 'zone', label: zone().name })
+  })
+})
+
 describe('how an AWS concept is drawn', () => {
-  it('is an artwork shape of 100 by 100 in Icon tiles and in Slate, and its basic shape in Classic', () => {
-    for (const concept of AWS_CONCEPTS) {
+  it('is an artwork shape of 100 by 100 in Icon tiles and in Slate, and its basic shape in Classic, but for a zone', () => {
+    for (const concept of AWS_CONCEPTS.filter((one) => one.kind !== 'zone')) {
       for (const theme of ['tiles', 'slate']) {
         const look = conceptLook(concept, theme)
         expect(look.kind, `${concept.id} in ${theme}`).toBe('art')

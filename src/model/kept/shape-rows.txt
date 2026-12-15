@@ -569,6 +569,7 @@ aws-managed-grafana f3f462a8bca9d2ec
 aws-managed-service-for-prometheus d20d0b92694d6cc6
 aws-management-console 0e7371567f86d952
 aws-organizations 9ece85af38be1a3b
+aws-account aaac12e5bd247469
 aws-partner-central 3aed055059777274
 aws-proton 26b1a3ecba326310
 aws-resilience-hub 43872791a48f0145

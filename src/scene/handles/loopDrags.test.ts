@@ -170,6 +170,14 @@ describe('an end of a picked loop dragged by its handle', () => {
     expect(useDoc.getState().past).toEqual([before[0]])
   })
 
+  it('the window loses focus while an end is held over a shape that takes it: the loop runs where it ran, no step is laid and nothing is said', () => {
+    const before = held()
+    carry('h>e', 'end', 0, 300, true)
+    window.dispatchEvent(new Event('blur'))
+    expect(sameAs(held(), before)).toBe(true)
+    expect([useUI.getState().gesture, toasts(), draft()]).toEqual([null, [], null])
+  })
+
   it('over a shape that takes the end the ghost is the loop as the layout then lays it, in the colour of the picked loop, and the loop as it stood is left out of the stage', () => {
     carry('h>e', 'end', 0, 300, true)
     const answer = homeLoopEndByHand(doc(), 'h>e', 'end', 's', new Set(Object.keys(doc().nodes)))

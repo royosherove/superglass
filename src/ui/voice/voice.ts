@@ -7,6 +7,7 @@ import { useDoc } from '../../store/docStore'
 import { messageLife, useUI } from '../../store/uiStore'
 import { browsersOwnVoice } from '../../voice/aloud/browsersOwn'
 import { createPlayer } from '../../voice/aloud/player'
+import type { Player } from '../../voice/aloud/player'
 import { browserMicrophone } from '../../voice/microphone'
 import type { Recogniser } from '../../voice/recogniser'
 import { throughServer } from '../../voice/throughServer'
@@ -22,6 +23,7 @@ import { aboutHearing, hearingServer } from './server'
 import { sendWay } from './sendWay'
 import { createVoice } from './store'
 import type { ChatDoor, TurnSeen, VoiceState } from './store'
+import { voiceChoice } from './voiceChoice'
 import { noBoxHere } from './where'
 import { MADE_A_DIAGRAM } from './words'
 
@@ -84,15 +86,18 @@ export async function allowedBefore(): Promise<boolean> {
   }
 }
 
-/** The browser's own voice, made on this machine: it says an answer's line, one at a time. */
+/** The browser's own voice, made on this machine: it says an answer's line, one at a time, with the voice that a person chose. */
 const player = createPlayer({
-  speaker: browsersOwnVoice(),
+  speaker: browsersOwnVoice(globalThis, () => voiceChoice.getState().key),
   setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
   clearTimeout: (handle) => globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>),
 })
 
 /** Whether this browser has a voice made on this computer to read an answer aloud with. */
 export const canReadAloud = (): boolean => player.canSpeak()
+
+/** The same player for the sentence that lets a person hear a voice in Settings: an answer and that sentence are never said at once. */
+export const previewPlayer: Pick<Player, 'say' | 'stop'> = player
 
 /** Talking to the agent in this page: Whisper through the app's own server, and the answer read aloud by the browser's own voice. */
 export const voice = createVoice({

@@ -978,6 +978,14 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     }),
   ),
   {
+    aside: 'insert.concept.aws-context',
+    for: 'insert.concept.aws-account',
+    when: 'whether or not the other can run',
+    from: 'aws account',
+    inBasicToo: true,
+    why: '"aws account" is the whole name of the zone AWS account. The shape AWS context is found by the same two words, in what it is for, and led for them before the zone came, in Basic too: once the name is typed whole it steps aside for the zone and stands right under it. On the way to the name ("aws ac") and for "aws" or "account" alone it leads where it led.',
+  },
+  {
     aside: 'insert.concept.net-switch',
     for: 'view.toggleMode',
     when: 'whether or not the other can run',

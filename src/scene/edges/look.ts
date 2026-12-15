@@ -21,8 +21,10 @@ export const DIMMED_OPACITY = 0.22
 export const GHOST_IN_3D = 0.4
 
 /**
- * Connector labels: world units. The size of the text is the connector's own or its drawing's
- * (`connectorTextSize` of model/textSize.ts); the size here is the usual one, for the 3D model alone.
+ * Connector labels: world units. The one table of the plate under the text of a line (its padding, its corners,
+ * its line height), read by the stage, the 3D model and the flat exports (export/flat/build.ts). The size of the
+ * text is the connector's own or its drawing's (`connectorTextSize` of model/textSize.ts); the size here is the
+ * usual one, for the 3D model alone.
  */
 export const EDGE_LABEL = {
   fontSize: CONNECTOR_TEXT_SIZE,
@@ -31,6 +33,11 @@ export const EDGE_LABEL = {
   padX: 4,
   padY: 1.5,
   cornerRadius: 3,
+  /**
+   * How solid the plate is in a flat export (SVG, PDF, PowerPoint). There the line runs on under its label, and a
+   * tenth of it shows through. The stage draws the plate solid and leaves a gap in the line.
+   */
+  flatOpacity: 0.9,
 } as const
 
 /** Lines never get thinner on screen than this many pixels, so a zoomed-out diagram keeps its connectors. */

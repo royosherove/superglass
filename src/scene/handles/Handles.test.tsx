@@ -23,6 +23,14 @@ import { visibleHandles } from './registry'
  * with no graphics card behind it; the look itself (hover.ts) is stood in for and counted.
  */
 vi.mock('./hover', async (original) => ({ ...(await original<typeof import('./hover')>()), refreshHoverSoon: vi.fn() }))
+/** The plates that the handles draw, by what each is handed: a plate itself needs a page to stand on. */
+const plates = vi.hoisted(() => ({ drawn: [] as Array<{ text: string; place?: string }> }))
+vi.mock('./Readout', () => ({
+  Readout: (props: { text: string; place?: string }) => {
+    plates.drawn.push(props)
+    return null
+  },
+}))
 
 extend(THREE as unknown as Parameters<typeof extend>[0])
 
@@ -157,6 +165,23 @@ describe('the handles of the picked loop', () => {
     act(() => useUI.getState().pickHomeLoop(null))
     frame()
     expect(onStage()).toEqual([])
+  })
+
+  it('the plate of the square under the pointer stands over it on the right, and on the left where a line of another loop lies under it there', () => {
+    const rests = (): { text: string; place?: string } | undefined => {
+      act(() => useHandleState.setState({ hovered: 'loopWidth:out' }))
+      frame()
+      return plates.drawn.at(-1)
+    }
+    openLoop()
+    expect(rests()).toMatchObject({ text: expect.stringMatching(/^Width \d+\. /), place: 'above' })
+    act(() => useHandleState.setState({ ...IDLE }))
+    openLoop((doc) => {
+      doc.nodes.c = createNode({ id: 'c', layerId: doc.layers[0].id, kind: 'box', x: 100, z: -190 })
+      doc.nodes.d = createNode({ id: 'd', layerId: doc.layers[0].id, kind: 'box', x: 400, z: -190 })
+      putHomeLoop(doc, { id: 'h2', home: 'c', end: 'd', color: '#41e0ff' })
+    })
+    expect(rests()).toMatchObject({ text: expect.stringMatching(/^Width \d+\. /), place: 'aboveLeft' })
   })
 
   it('a loop that passes a shape on one trip has the square of its other side alone, and one that passes a shape on each trip has none', () => {

@@ -4,7 +4,10 @@ import { footprintOutline, nodeFootprint, outlineExit, pointInOutline } from '..
 import { INK_DARK, INK_LIGHT, mix } from '../../model/colors'
 import { createDocument, createEdge, createLayer, createNode, KINDS } from '../../model/defaults'
 import { contentOf } from '../../model/diagrams'
+import { patchedHomeLoop, putHomeLoop } from '../../model/homeLoop'
 import type { ArchDocument, EdgeItem, NodeItem, Vec3 } from '../../model/types'
+import { homeLoops } from '../../samples/testing'
+import { EDGE_LABEL } from '../../scene/edges/look'
 import { artFaceSpot, captionWidth, CORNER_INSET, cornerLabelWidth, faceLabelBox, nameBox, nameOnStage, standingFaceSpot, standingSize } from '../../scene/nodes/labelLayout'
 import { renderSvg } from '../svg'
 import { fitText, measureText } from '../text'
@@ -686,6 +689,19 @@ describe('connectors', () => {
     expect(c.points.map((p) => p.y)).toEqual([0, 0])
     expect(c.label).toMatchObject({ text: 'calls', lines: ['calls'], x: 200, y: 0, bold: false })
     expect(c.label?.plate).toBeDefined()
+  })
+
+  it('the plate of a connector label and of a text of a loop has the padding, the corners and the line height of the stage', () => {
+    const doc = homeLoops()
+    putHomeLoop(doc, patchedHomeLoop(doc, 'h_east', { outLabel: 'retry' })!)
+    doc.edges.e = createEdge({ id: 'e', source: 'n_home', target: 'n_north', label: 'calls' })
+    const [layer] = buildFlatDiagram(doc).layers
+    const labels = [layer.connectors[0].label, ...layer.homeLoops.flatMap((loop) => loop.labels ?? [])]
+    expect(labels.map((label) => label?.text)).toEqual(['calls', 'retry'])
+    for (const label of labels) {
+      expect(label?.plate).toMatchObject({ padX: EDGE_LABEL.padX, padY: EDGE_LABEL.padY, radius: EDGE_LABEL.cornerRadius, opacity: EDGE_LABEL.flatOpacity })
+      expect(label?.lineHeight).toBe(label!.fontSize * EDGE_LABEL.lineHeight)
+    }
   })
 
   it('moves a label that would sit inside a shape to the middle of the visible path', () => {

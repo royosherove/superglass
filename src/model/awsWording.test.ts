@@ -20,7 +20,7 @@ describe('the app’s wording for a name of AWS’s', () => {
     for (const concept of [...CONCEPTS, ...AWS_CONCEPTS, ...AWS_RESOURCE_CONCEPTS]) {
       for (const text of [concept.name, concept.label, concept.hint, concept.aws?.short ?? '']) expect(text, concept.id).toBe(awsWording(text))
     }
-    expect(AWS_CONCEPTS.filter((concept) => concept.name.startsWith('AWS '))).toHaveLength(322)
+    expect(AWS_CONCEPTS.filter((concept) => concept.name.startsWith('AWS '))).toHaveLength(323)
   })
 
   it('leaves the table AWS’s own names, as its icon package writes them', () => {

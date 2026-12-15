@@ -11,6 +11,7 @@ import { catalogue, conceptAbout, findConcepts, isAwsConcept, listAwsConcepts, l
 import type { ConceptInfo } from './catalogue'
 import { closest, distance, OpError } from './fields'
 import { applyOps } from './ops'
+import { DREW_A_ZONE } from './zoneConcepts'
 
 /**
  * AWS's services as the API knows them: the
@@ -84,7 +85,7 @@ describe('the catalogue with AWS\'s set', () => {
     expect(aws.categories[0]).toBe('Artificial Intelligence')
     expect(ids(aws.concepts)).toEqual(awsListed().map((concept) => concept.id))
     expect(aws.concepts).toHaveLength(AWS_CONCEPTS.length + OF_TODAY.length)
-    expect(aws.concepts).toHaveLength(345)
+    expect(aws.concepts).toHaveLength(346)
     expect(new Set(ids(aws.concepts)).size).toBe(aws.concepts.length)
     for (const concept of aws.concepts) {
       expect(aws.categories, concept.id).toContain(concept.category)
@@ -113,11 +114,11 @@ describe('the catalogue with AWS\'s set', () => {
     expect(JSON.parse(JSON.stringify(aws))).toEqual(aws)
   })
 
-  it('lists each AWS concept as a shape theme draws it: AWS\'s icon at 100 by 100 in every picture theme, the basic shape in Classic', () => {
+  it('lists each AWS concept but a zone as a shape theme draws it: AWS\'s icon at 100 by 100 in every picture theme, the basic shape in Classic', () => {
     const colour = new Map(AWS_CATEGORIES.map((category) => [category.name, category.colour]))
     expect(PICTURE_THEMES.length).toBeGreaterThan(3)
     for (const theme of PICTURE_THEMES) {
-      for (const concept of listAwsConcepts(theme)) {
+      for (const concept of listAwsConcepts(theme).filter((one) => one.kind !== 'zone')) {
         expect(concept.picture, `${theme} ${concept.id}`).toBe(true)
         expect([concept.size.width, concept.size.depth], `${theme} ${concept.id}`).toEqual([100, 100])
         expect(concept.fill, `${theme} ${concept.id}`).toBe(colour.get(concept.category))
@@ -131,6 +132,20 @@ describe('the catalogue with AWS\'s set', () => {
     // A theme nobody knows is the one new diagrams start with, as for the catalogue's own concepts.
     expect(listAwsConcepts('no-such-theme')).toEqual(listAwsConcepts())
     expect(catalogue('classic').aws.concepts).toEqual(classic)
+  })
+
+  it('finds the zone AWS account first by its name, lists it in Management Tools as a zone with no picture, and adds it by its id or its name, saying that a zone was drawn', () => {
+    const ZONE = 'aws-account'
+    const name = AWS_CONCEPTS.find((concept) => concept.id === ZONE)?.name ?? ''
+    expect(ids(findConcepts('aws account'))[0]).toBe(ZONE)
+    for (const theme of ['classic', ...PICTURE_THEMES]) {
+      expect(listAwsConcepts(theme).filter((concept) => concept.kind === 'zone'), theme).toMatchObject([{ id: ZONE, name, picture: false, category: 'Management Tools' }])
+    }
+    for (const concept of [ZONE, name]) {
+      const drawn = applyOps(createDocument('An account'), [{ op: 'addShape', concept }])
+      expect(Object.values(drawn.doc.nodes).map((node) => ({ concept: node.concept, kind: node.kind, label: node.label })), concept).toEqual([{ concept: ZONE, kind: 'zone', label: name }])
+      expect(drawn.results[0], concept).toMatchObject({ op: 'addShape', say: DREW_A_ZONE })
+    }
   })
 
   it('makes the shapes of the set once for a theme: a second search makes none of them', async () => {
@@ -161,7 +176,7 @@ describe('the catalogue with AWS\'s set', () => {
     answer[0].size.width = 1
     answer[0].hint = 'changed'
     answer.length = 3
-    expect(fresh.listAwsConcepts('slate')).toHaveLength(345)
+    expect(fresh.listAwsConcepts('slate')).toHaveLength(346)
     expect(fresh.listAwsConcepts('slate')[0]).toMatchObject({ id: 'bedrock', size: { width: 100 }, hint: 'LLM inference on AWS Bedrock' })
   })
 

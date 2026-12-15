@@ -26,8 +26,8 @@ describe('a concept that is drawn as a zone', () => {
     }
   })
 
-  it('is none of the services of AWS', () => {
-    expect(listAwsConcepts().filter(isDrawnAsZone)).toEqual([])
+  it('is one of the shapes of AWS: the zone AWS account', () => {
+    expect(listAwsConcepts().filter(isDrawnAsZone).map((concept) => concept.id)).toEqual(['aws-account'])
   })
 })
 

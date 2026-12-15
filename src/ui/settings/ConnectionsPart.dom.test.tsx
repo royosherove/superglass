@@ -12,6 +12,7 @@ import { COPIED } from '../kit/useCopy'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import type { AgentService } from '../agent/store'
 import { AGENT_STYLE_PART_ID } from './agentStyleWords'
+import { AGENT_VOICE_PART_ID } from './agentVoiceWords'
 import { CONNECTIONS_TITLE, copyLineName, LOOK, LOOK_AGAIN, LOOKING, LOOKING_FOR_AGENTS, NO_AGENT_LISTED, NO_LIST, NO_SERVER_HERE, RUN_THESE } from './connectionsWords'
 import { allAtDefaults, resetAll, SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
@@ -107,9 +108,9 @@ afterEach(() => {
 })
 
 describe('the part "Connections" of Settings', () => {
-  it('stands thirteenth, right before the agent\'s style guide, under its heading and the one line "What answers in the chat."', () => {
+  it('stands thirteenth, before the agent\'s voice and the agent\'s style guide, under its heading and the one line "What answers in the chat."', () => {
     expect(SETTINGS_PARTS.map((one) => one.title).indexOf(CONNECTIONS_TITLE)).toBe(12)
-    expect(SETTINGS_PARTS.map((one) => one.id).slice(12)).toEqual(['connections', AGENT_STYLE_PART_ID])
+    expect(SETTINGS_PARTS.map((one) => one.id).slice(12)).toEqual(['connections', AGENT_VOICE_PART_ID, AGENT_STYLE_PART_ID])
     expect(part().querySelector('.settings__part-head')?.textContent).toBe('Connections')
     expect(part().querySelector('.settings__flag-whose')?.textContent).toBe('What answers in the chat.')
   })

@@ -167,7 +167,10 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   the stage says “Reading aloud”: press Quiet on it, or say “quiet” or “stop” while the microphone is on, and
   it is silent at once. A dialog that opens, a hidden page and another drawing on the stage silence it too.
   What you say while an answer is read is not taken as a message, but for “quiet”, “stop” and “stop
-  listening”: say it again after. The row is greyed in a browser that has no voice of its own computer.
+  listening”: say it again after. The same switch is in Settings, on the tab Agent, under “The agent's voice”:
+  open the heading to search the voices of your computer and pick the one that reads. “Hear it” there says one
+  sentence in that voice. A voice that shares its name with an online voice is not offered. The
+  row is greyed in a browser that offers no voice of its own computer.
 - **A sign over the diagram while the agent works.** At the bottom right of the diagram a small sign says
   “Agent at work” and counts the time, even when the Agent tab is hidden or the side panel is closed. When
   the agent is done, the sign says “Agent is done” for four seconds, then goes away. If the agent fails,

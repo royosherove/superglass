@@ -10,6 +10,8 @@ export interface SwitchProps {
   /** Text after the switch; clicking it toggles too. Inside a `Field` leave it out: the field's label names the switch. */
   label?: ReactNode
   disabled?: boolean
+  /** Shown where the pointer rests on the switch and said after its name: why it is greyed, for one. */
+  title?: string
   className?: string
   id?: string
   'aria-label'?: string
@@ -24,7 +26,7 @@ function toggleOnEnter(e: KeyboardEvent<HTMLInputElement>, toggle: () => void): 
 }
 
 /** An on / off setting that takes effect immediately. */
-export function Switch({ checked, onChange, label, disabled, className, id, 'aria-label': ariaLabel }: SwitchProps) {
+export function Switch({ checked, onChange, label, disabled, title, className, id, 'aria-label': ariaLabel }: SwitchProps) {
   const field = useContext(FieldContext)
   return (
     <label className={cx('k-switch', disabled && 'is-disabled', className)}>
@@ -35,6 +37,7 @@ export function Switch({ checked, onChange, label, disabled, className, id, 'ari
         className="k-switch__input"
         checked={checked}
         disabled={disabled}
+        title={title}
         aria-label={ariaLabel}
         aria-labelledby={label || ariaLabel ? undefined : field?.labelId}
         aria-describedby={field?.hintId}

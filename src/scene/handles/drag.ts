@@ -51,8 +51,13 @@ export interface DragSpec {
   update: (input: DragInput) => void
   /** Runs first when a drag that has travelled ends, however it ends: before its undo step is closed or taken back. */
   ending?: () => void
-  /** Decides at release whether the change stays (default) or the document goes back to how it was. */
+  /**
+   * Decides whether the change stays (default) or the document goes back to how it was. Asked when the press is let
+   * go and, where `releasesAtLostWindow` is set, when the window loses focus.
+   */
   release?: (input: DragInput) => DragOutcome
+  /** A window that loses focus in the middle of the drag ends it as letting go there does. Without it the change stays, unasked. */
+  releasesAtLostWindow?: true
   /** Runs last, however the drag ended (released, cancelled, interrupted). */
   done?: () => void
   /** The press was let go without having travelled: a click on the handle. Runs after `done`. */
@@ -170,6 +175,13 @@ function apply(s: Session): void {
   }
 }
 
+/** Ends a drag that has travelled by the word of its handle. Where the undo step was closed under it, the handle is asked nothing. */
+function endAsReleased(s: Session): void {
+  apply(s)
+  if (session !== s) return
+  finish(s, s.spec.release ? s.spec.release(s.last) : 'commit')
+}
+
 function onPointerDown(e: PointerEvent): void {
   const s = session
   // A second finger before the first has started to drag the handle makes it a pinch, and that belongs to the
@@ -197,9 +209,7 @@ function onPointerUp(e: PointerEvent): void {
     return
   }
   s.last = inputFrom(e)
-  apply(s)
-  if (session !== s) return
-  finish(s, s.spec.release ? s.spec.release(s.last) : 'commit')
+  endAsReleased(s)
 }
 
 function onPointerCancel(e: PointerEvent): void {
@@ -233,9 +243,12 @@ function refreshModifiers(s: Session, e: KeyboardEvent): void {
 }
 
 function onBlur(): void {
-  // The release may never reach us once the window has lost focus; keep what the user was looking at.
+  // The release may never reach us once the window has lost focus: the drag ends where the pointer last was. What
+  // the user was looking at stays, unless the handle asks to be ended as if let go there.
   const s = session
-  if (s) finish(s, s.started ? 'commit' : 'cancel')
+  if (!s) return
+  if (s.started && s.spec.releasesAtLostWindow) endAsReleased(s)
+  else finish(s, s.started ? 'commit' : 'cancel')
 }
 
 /**

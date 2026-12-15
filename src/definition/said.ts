@@ -15,11 +15,12 @@ export const MOST = { slots: 5000, letters: 2_000_000, key: 80 } as const
 
 const grouped = (count: number): string => count.toLocaleString('en-US')
 
-/** An axis in everyday words. */
+/** An axis in everyday words, and its values as the card names them. */
 const AXIS_SAID: Readonly<Record<Axis, string>> = { environment: 'environment', lane: 'kind of change', tenant: 'tenant', region: 'region' }
+const AXIS_VALUES_SAID: Readonly<Record<Axis, string>> = { environment: 'environments', lane: 'kinds of change', tenant: 'tenants', region: 'regions' }
 
 /** A count with its thing: `1 slot`, `7 slots`. */
-const counted = (count: number, one: string, several = `${one}s`): string => `${grouped(count)} ${count === 1 ? one : several}`
+const counted = (count: number, one: string): string => `${grouped(count)} ${one}${count === 1 ? '' : 's'}`
 
 /** The parts of a list as a sentence joins them: `a`, `a and b`, `a, b and c`. */
 const joined = (parts: readonly string[]): string => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`)
@@ -76,6 +77,13 @@ export function sentences(say: Say) {
     noSuchKey: (label: string, key: string): string => `${say(label)} says ${say(key)}: a definition has no such key there.`,
     oneOf: (words: readonly string[]): string => `It takes one of: ${words.join(', ')}.`,
     aList: 'It takes a list, such as [a, b].',
+    keysInBraces: 'It takes the keys that differ there, in braces.',
+    notAlong: (label: string, value: string, per: string, axis: Axis): string => `${say(label)} says what differs in the ${AXIS_SAID[axis]} ${say(value)}: add ${say(axis)} to its fact ${say(per)}.`,
+    standsElsewhere: (label: string, is: string): string => `${say(label)} says it is ${say(is)}, which belongs in another part of the file: draw it as a slot of its own.`,
+    keepsThere: (label: string, is: string, keys: readonly string[]): string => {
+      const them = keys.length === 1 ? 'it' : 'them'
+      return `${say(label)} says it is ${say(is)}, which cannot have ${joined(keys.map((key) => say(key)))}: the slot says ${them}, and a file keeps ${them} there.`
+    },
     shortNames: `A name in it holds ${MOST.key} letters at the most.`,
     nothingToDoWithout: 'The map names nothing that it could do without.',
     nameNotWritten: (name: string): string => `The name ${say(name)} is not in the file: a file may read such a word as yes or no.`,
@@ -92,8 +100,9 @@ export function sentences(say: Say) {
     /* What names a thing that is not in the file. */
     noScope: (label: string, axis: Axis): string => `${say(label)} differs for each ${AXIS_SAID[axis]}, and the card names none.`,
     usesGone: (label: string, other: string): string => `${say(label)} uses ${say(other)}, which is not in the file.`,
+    usesItself: (label: string, path: string): string => `${say(label)} uses ${say(path)}: a slot cannot use itself.`,
     turnRound: (from: string, to: string): string => `${say(from)} points at ${say(to)}: turn the connector round if ${say(to)} uses it.`,
-    noSuchValue: (label: string, value: string, axis: Axis): string => notOf(label, value, AXIS_SAID[axis]),
+    noSuchValue: (label: string, value: string, axis: Axis): string => `${say(label)}: ${say(value)} is no ${AXIS_SAID[axis]} of this definition: the card names its ${AXIS_VALUES_SAID[axis]}.`,
     noSuchData: (label: string, value: string): string => notOf(label, value, 'kind of data'),
     noSuchSlot: (label: string, value: string): string => notOf(label, value, 'slot'),
     boundaryNotDrawn: (label: string, boundary: string): string => `${say(label)}: no slot of this definition needs ${say(boundary)}.`,
@@ -102,11 +111,20 @@ export function sentences(say: Say) {
     noId: (name: string): string => `${say(name)} gives no name for a file: the factory is written as "factory". Give the card a Name in the file.`,
     twoCards: (cards: number, label: string): string => `${grouped(cards)} cards stand on this drawing: the file follows ${say(label)}.`,
     noSlots: (shapes: number): string => (shapes === 1 ? '1 shape is no slot and is not in the file.' : `${grouped(shapes)} shapes are no slots and are not in the file.`),
-    notYet: (differs: number): string => `This version does not write yet: what differs in ${counted(differs, 'environment or kind of change', 'environments or kinds of change')}.`,
   }
 }
 
 export type Sentences = ReturnType<typeof sentences>
+
+/**
+ * The sentences about a slot as it reads for one value of an axis. `name` stands for the slot there wherever a
+ * rule of a slot names it, and is said as the label and then the value, each a word of its own: a label that is
+ * cut keeps its place.
+ */
+export function sentencesThere(say: Say, label: string, value: string): { readonly name: string; readonly said: Sentences } {
+  const name = `${label} in ${value}`
+  return { name, said: sentences((word) => (word === name ? `${say(label)} in ${say(value)}` : say(word))) }
+}
 
 /**
  * The one sentence of a message for what is not in the file: how many things, and the first of them; nothing

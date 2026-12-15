@@ -15,7 +15,8 @@ import { AWS_RESOURCE_ROWS, awsResourceName } from './awsResources'
  * - short: what people say and type ("S3", "Lambda"): what a tile of the library shows and a word every search
  *   finds the concept by. Never what a new shape is labelled.
  * - category: where AWS shelves it. like: the concept of the catalogue it runs as in a factory. hint: what it is
- *   for in one line; '' where nobody has written one yet.
+ *   for in one line; '' where nobody has written one yet. A row that runs like a zone is a zone: a region that holds other shapes,
+ *   with no icon.
  *
  * This file imports nothing of defaults.ts, which imports it.
  */
@@ -361,6 +362,7 @@ export const AWS_ROWS: readonly AwsRow[] = [
   ['aws-managed-service-for-prometheus', 'Amazon Managed Service for Prometheus', 'Managed Service for Prometheus', 'Managed Service for Prometheus', 'Management Tools', 'monitoring', 'Managed Prometheus-compatible monitoring for containers'],
   ['aws-management-console', 'AWS Management Console', '', 'Management Console', 'Management Tools', 'service', 'The web interface for managing AWS'],
   ['aws-organizations', 'AWS Organizations', '', 'Organizations', 'Management Tools', 'service', 'Groups accounts and applies policies and billing across them'],
+  ['aws-account', 'AWS account', '', 'Account', 'Management Tools', 'cloud-account', 'Everything that one team or one project runs in AWS and pays for on one bill'],
   ['aws-partner-central', 'AWS Partner Central', '', 'Partner Central', 'Management Tools', 'service', 'Where AWS partners manage their partnership'],
   ['aws-proton', 'AWS Proton', '', 'Proton', 'Management Tools', 'deploy', 'Templates by which platform teams provision infrastructure and deploy services'],
   ['aws-resilience-hub', 'AWS Resilience Hub', '', 'Resilience Hub', 'Management Tools', 'service', 'Assesses and tracks how resilient an application is'],
