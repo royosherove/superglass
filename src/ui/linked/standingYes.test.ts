@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { healthNameWritten } from '../../api/wire.mjs'
 import { notify } from '../../persistence/notify'
-import { workspaceFolder } from '../../remote/workspaceFolder'
+import { workspaceFolder, workspaceFolderNow } from '../../remote/workspaceFolder'
 import { mayAskServer } from '../agent/agent'
 import { checkBegins, checkEnds } from './asking'
 import { checkIsDue, DAY_MS } from './checkDue'
@@ -10,7 +11,7 @@ import { checkWasSent, setYes, switchYes, yesStands } from './standingYes'
 
 vi.mock('../../persistence/notify', () => ({ notify: vi.fn() }))
 
-vi.mock('../../remote/workspaceFolder', () => ({ workspaceFolder: vi.fn(async () => '/home/me/diagrams') }))
+vi.mock('../../remote/workspaceFolder', () => ({ workspaceFolder: vi.fn(async () => '/home/me/diagrams'), workspaceFolderNow: vi.fn(() => '/home/me/diagrams') }))
 vi.mock('../agent/agent', () => ({ mayAskServer: vi.fn(() => true) }))
 
 const ADDRESS = 'https://diagrams.example/team/payments.superglass.json'
@@ -21,10 +22,22 @@ const MINUTE = 60 * 1000
 
 const kept = (): unknown => JSON.parse(localStorage.getItem(KEY) ?? 'null')
 
+/** The page's server: asked who it is before a check is due, it names itself and the folder that it serves. */
+const fetched = vi.fn(async (_url: string) => ({ ok: true, status: 200, json: async () => ({ ok: true, name: healthNameWritten(), workspace: '/home/me/diagrams' }) }) as Response)
+
+/** The server names this folder, or none, and the page has heard it. */
+function served(folder: string | null): void {
+  vi.mocked(workspaceFolder).mockResolvedValue(folder)
+  vi.mocked(workspaceFolderNow).mockReturnValue(folder)
+}
+
 beforeEach(() => {
   localStorage.clear()
-  vi.mocked(workspaceFolder).mockResolvedValue('/home/me/diagrams')
+  served('/home/me/diagrams')
   vi.mocked(mayAskServer).mockReturnValue(true)
+  fetched.mockClear()
+  vi.stubGlobal('fetch', fetched)
+  return () => vi.unstubAllGlobals()
 })
 
 describe('the yes to checks that the app makes by itself', () => {
@@ -51,7 +64,7 @@ describe('the yes to checks that the app makes by itself', () => {
 
   it('stands in the workspace folder it was given in and in no other', async () => {
     await setYes(ADDRESS, true, NOON)
-    vi.mocked(workspaceFolder).mockResolvedValue('/home/me/other')
+    served('/home/me/other')
     expect(await checkIsDue(ADDRESS, NOON + 2 * DAY_MS)).toBe(false)
     expect(yesStands(ADDRESS)).toBe(false)
   })
@@ -79,7 +92,7 @@ describe('the yes to checks that the app makes by itself', () => {
   })
 
   it('keeps nothing and stands nowhere where no server names a workspace folder', async () => {
-    vi.mocked(workspaceFolder).mockResolvedValue(null)
+    served(null)
     expect(await setYes(ADDRESS, true, NOON)).toBe(false)
     expect(kept()).toBeNull()
     expect(yesStands(ADDRESS)).toBe(false)
@@ -93,7 +106,7 @@ describe('the yes to checks that the app makes by itself', () => {
 
   it('remembers the 20 folders that were written last', async () => {
     for (let n = 0; n <= 20; n++) {
-      vi.mocked(workspaceFolder).mockResolvedValue(`/home/me/${n}`)
+      served(`/home/me/${n}`)
       await setYes(ADDRESS, true, NOON)
     }
     const folders = Object.keys(kept() as Record<string, unknown>)
@@ -110,9 +123,11 @@ describe('whether a check of an address is due now', () => {
     expect(DAY_MS).toBe(24 * 60 * 60 * 1000)
   })
 
-  it('is not so a minute short of a day after the yes, and is so a day after it', async () => {
+  it('is not so a minute short of a day after the yes, and is so a day after it, once the page’s server has said who it is', async () => {
     expect(await checkIsDue(ADDRESS, NOON + DAY_MS - MINUTE)).toBe(false)
+    expect(fetched).not.toHaveBeenCalled()
     expect(await checkIsDue(ADDRESS, NOON + DAY_MS)).toBe(true)
+    expect(fetched.mock.calls.map(([url]) => url)).toEqual(['/api/health'])
   })
 
   it('is not so for a day after a check was sent, whoever chose it and whatever came of it', async () => {
@@ -152,18 +167,12 @@ describe('whether a check of an address is due now', () => {
 
 describe('the press that switches the checks that the app makes by itself', () => {
   const ASKED = { address: ADDRESS, host: 'diagrams.example' }
-  const fetched = vi.fn()
 
   beforeEach(() => {
     vi.mocked(notify).mockClear()
-    fetched.mockClear()
-    vi.stubGlobal('fetch', fetched)
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOON)
-    return () => {
-      vi.useRealTimers()
-      vi.unstubAllGlobals()
-    }
+    return () => vi.useRealTimers()
   })
 
   it('gives the yes where none stands, also for a copy that was kept before, and says what going inside does from now on', async () => {
@@ -207,7 +216,7 @@ describe('the press that switches the checks that the app makes by itself', () =
   })
 
   it('keeps nothing where no server names a workspace folder, and says that no server answers', async () => {
-    vi.mocked(workspaceFolder).mockResolvedValue(null)
+    served(null)
     await switchYes(ASKED)
     expect(kept()).toBeNull()
     expect(vi.mocked(notify).mock.calls).toEqual([['No Superglass server that downloads linked diagrams answers here.', 'error']])

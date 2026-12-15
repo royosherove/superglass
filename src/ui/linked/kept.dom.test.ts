@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { healthNameWritten } from '../../api/wire.mjs'
 import { serializeDocument } from '../../model/validate'
 import { shutdownPersistence } from '../../persistence'
 import { diagram, recordToasts } from '../../persistence/testing/app'
@@ -40,11 +41,13 @@ function kept(name: string, card: Record<string, unknown> = CARD, id = 'd_theirs
 }
 
 const fetched = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
+/** Every request of the page: its server says who it is and which folder it serves, and `fetched` answers the route of linked diagrams. */
+const page = vi.fn((url: string, init: RequestInit) => (url === '/api/health' ? Promise.resolve(answered(200, { ok: true, name: healthNameWritten(), workspace: '/home/me/diagrams' })) : fetched(url, init)))
 let toasts: ReturnType<typeof recordToasts>
 let cameFrom: string
 
 /** Every request that was sent: where to, and what it said. */
-const sent = (): unknown[] => fetched.mock.calls.map(([url, init]) => [url, JSON.parse(init.body as string)])
+const sent = (): unknown[] => page.mock.calls.map(([url, init]) => (typeof init.body === 'string' ? [url, JSON.parse(init.body)] : [url]))
 
 beforeEach(() => {
   freshPage()
@@ -52,7 +55,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)
   fetched.mockReset()
-  vi.stubGlobal('fetch', fetched)
+  page.mockClear()
+  vi.stubGlobal('fetch', page)
   vi.mocked(mayAskServer).mockReturnValue(true)
   useMetCopies.setState({ met: {} })
   localStorage.removeItem('superglass.linked.yes.v1')
@@ -120,7 +124,7 @@ describe('going inside a Diagram shape whose address has a kept copy', () => {
     expect(tabNames()).toEqual([cameFrom, 'Payments*'])
     expect(useDoc.getState().doc.id).toBe(id)
     expect(toasts.messages()).toEqual(['Kept in this workspace, this server’s download of 14:02, from diagrams.example: “Payments”.'])
-    expect(fetched).toHaveBeenCalledTimes(2)
+    expect(page).toHaveBeenCalledTimes(2)
   })
 
   it('says that the person is in it where the copy in front links to itself', async () => {
@@ -188,7 +192,7 @@ describe('what else may come of asking for the kept copy', () => {
   it('sends nothing from a page that no Superglass server serves, and says so', async () => {
     vi.mocked(mayAskServer).mockReturnValue(false)
     await goKept(ASKED)
-    expect(fetched).not.toHaveBeenCalled()
+    expect(page).not.toHaveBeenCalled()
     expect(toasts.messages()).toEqual(['No Superglass server that downloads linked diagrams answers here.'])
     expect(useLinkedQuestion.getState().asked).toBeNull()
   })
@@ -220,7 +224,7 @@ describe('what else may come of asking for the kept copy', () => {
   it('does nothing while a label is typed', async () => {
     useUI.setState({ editing: { type: 'node', id: 'any' } })
     await goKept(ASKED)
-    expect(fetched).not.toHaveBeenCalled()
+    expect(page).not.toHaveBeenCalled()
     expect(toasts.messages()).toEqual([])
   })
 
@@ -237,8 +241,8 @@ describe('what else may come of asking for the kept copy', () => {
 
 describe('going inside a Diagram shape whose kept copy the person said yes to checking', () => {
   const MINUTE = 60 * 1000
-  /** The words that were said to the route, in their order. */
-  const words = (): string[] => fetched.mock.calls.map(([, init]) => (JSON.parse(init.body as string) as { do: string }).do)
+  /** The words that were said to the route, in their order, and among them every other request of the page by its address. */
+  const words = (): string[] => page.mock.calls.map(([url, init]) => (url === '/api/linked' ? (JSON.parse(init.body as string) as { do: string }).do : url))
   /** Lets what the press put off behind the opened copy happen. */
   const behind = (): Promise<void> => new Promise((done) => setTimeout(done, 0))
 
@@ -258,11 +262,11 @@ describe('going inside a Diagram shape whose kept copy the person said yes to ch
     expect(words()).toEqual(['open'])
   })
 
-  it('sends one "check" behind the copy that opened, a day after the yes, and says nothing of it where nothing changed', async () => {
+  it('sends one "check" behind the copy that opened, a day after the yes and after its server said who it is, and says nothing of it where nothing changed', async () => {
     vi.setSystemTime(NOW.getTime() + DAY_MS)
     await goKept(ASKED)
     await behind()
-    expect(words()).toEqual(['open', 'check'])
+    expect(words()).toEqual(['open', '/api/health', 'check'])
     expect(tabNames()).toEqual([cameFrom, 'Payments*'])
     expect(toasts.messages()).toHaveLength(1)
     expect(toasts.messages()[0]).toMatch(/^Kept in this workspace, /)
@@ -274,7 +278,7 @@ describe('going inside a Diagram shape whose kept copy the person said yes to ch
       await goKept(ASKED)
       await behind()
     }
-    expect(words()).toEqual(['open', 'check', 'open', 'open'])
+    expect(words()).toEqual(['open', '/api/health', 'check', 'open', 'open'])
   })
 
   it('does not check a copy that did not open under a hand that began to type while the server answered', async () => {

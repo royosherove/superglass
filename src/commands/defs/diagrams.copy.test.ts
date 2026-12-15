@@ -21,7 +21,7 @@ vi.mock('../../export', async () => (await import('./standIns')).exportStandIn()
 vi.mock('../../persistence', async () => (await import('./standIns')).persistenceStandIn())
 vi.mock('../../scene/interaction', async () => (await import('./standIns')).interactionStandIn())
 vi.mock('../../ui/linked/check', () => ({ checkByPress: vi.fn(async () => undefined), takeUpdate: vi.fn(async () => undefined), takePrevious: vi.fn(async () => undefined) }))
-vi.mock('../../remote/workspaceFolder', () => ({ workspaceFolder: vi.fn(async () => '/home/me/diagrams') }))
+vi.mock('../../remote/workspaceFolder', () => ({ workspaceFolder: vi.fn(async () => '/home/me/diagrams'), workspaceFolderNow: vi.fn(() => '/home/me/diagrams') }))
 
 /**
  * The four commands about the copy that the workspace keeps of a linked diagram: checking its address for

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { healthNameWritten } from '../../api/wire.mjs'
 import { MAX_TABS } from '../../docTabs/tabs'
 import { WHY_NOT } from '../../docTabs/words'
 import { serializeDocument } from '../../model/validate'
@@ -50,11 +51,13 @@ function copy(name: string, card: Record<string, unknown> = CARD): Response {
 }
 
 const fetched = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
+/** Every request of the page: its server says who it is and which folder it serves, and `fetched` answers the route of linked diagrams. */
+const page = vi.fn((url: string, init: RequestInit) => (url === '/api/health' ? Promise.resolve(answered(200, { ok: true, name: healthNameWritten(), workspace: '/home/me/diagrams' })) : fetched(url, init)))
 let toasts: ReturnType<typeof recordToasts>
 let cameFrom: string
 
-/** The words that were said to the route, in their order. */
-const words = (): unknown[] => fetched.mock.calls.map(([url, init]) => (url === '/api/linked' ? (JSON.parse(init.body as string) as { do: string }).do : url))
+/** The words that were said to the route, in their order, and among them every other request of the page by its address. */
+const words = (): unknown[] => page.mock.calls.map(([url, init]) => (url === '/api/linked' ? (JSON.parse(init.body as string) as { do: string }).do : url))
 const met = () => useMetCopies.getState().met[ASKED.address]
 
 beforeEach(() => {
@@ -63,7 +66,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)
   fetched.mockReset()
-  vi.stubGlobal('fetch', fetched)
+  page.mockClear()
+  vi.stubGlobal('fetch', page)
   vi.mocked(mayAskServer).mockReturnValue(true)
   useMetCopies.setState({ met: {} })
   localStorage.removeItem('superglass.linked.yes.v1')
@@ -82,7 +86,7 @@ describe('checking a linked diagram for changes', () => {
   it('sends one request that says "check", says that it asks and how to stop, then "No change" where the host has the same', async () => {
     fetched.mockResolvedValue(checked('same'))
     await checkByPress(ASKED)
-    expect(fetched.mock.calls.map(([url, init]) => [url, JSON.parse(init.body as string)])).toEqual([['/api/linked', { address: ASKED.address, do: 'check' }]])
+    expect(page.mock.calls.map(([url, init]) => [url, JSON.parse(init.body as string)])).toEqual([['/api/linked', { address: ASKED.address, do: 'check' }]])
     expect(toasts.messages()).toEqual([ASKING, 'No change at diagrams.example.'])
     // What was said of the asking is taken back as its answer is said.
     expect(useUI.getState().toasts.map((toast) => toast.message)).toEqual(['No change at diagrams.example.'])
@@ -169,7 +173,7 @@ describe('checking a linked diagram for changes', () => {
     expect(isChecking(ASKED.address)).toBe(true)
     await checkByPress(ASKED)
     await first
-    expect(fetched).toHaveBeenCalledTimes(1)
+    expect(page).toHaveBeenCalledTimes(1)
     expect(toasts.messages()).toEqual([ASKING, 'Stopped. Nothing was changed.'])
     expect(isChecking(ASKED.address)).toBe(false)
   })
@@ -177,7 +181,7 @@ describe('checking a linked diagram for changes', () => {
   it('sends nothing from a page that no Superglass server serves, and says so', async () => {
     vi.mocked(mayAskServer).mockReturnValue(false)
     await checkByPress(ASKED)
-    expect(fetched).not.toHaveBeenCalled()
+    expect(page).not.toHaveBeenCalled()
     expect(toasts.messages()).toEqual(['No Superglass server that downloads linked diagrams answers here.'])
   })
 })
@@ -190,7 +194,7 @@ describe('taking the changed diagram', () => {
     const id = useDoc.getState().doc.id
     await bringToFront(keyOf(cameFrom))
     toasts.clear()
-    fetched.mockClear()
+    page.mockClear()
     return id
   }
 
@@ -233,7 +237,7 @@ describe('taking the changed diagram', () => {
   it('sends nothing where every tab is taken, and says what "New tab" says then', async () => {
     takeEveryTab()
     await takeUpdate(ASKED)
-    expect(fetched).not.toHaveBeenCalled()
+    expect(page).not.toHaveBeenCalled()
     expect(toasts.messages()).toEqual([`${WHY_NOT.full}.`])
   })
 
@@ -358,10 +362,10 @@ describe('taking the changed diagram', () => {
 
   it('sends no step back where every tab is taken and no tab shows the copy that would come, and says what "New tab" says then', async () => {
     await withTheUpdatedCopyMet()
-    fetched.mockClear()
+    page.mockClear()
     takeEveryTab()
     await takePrevious(ASKED)
-    expect(fetched).not.toHaveBeenCalled()
+    expect(page).not.toHaveBeenCalled()
     expect(toasts.messages()).toEqual([`${WHY_NOT.full}.`])
   })
 
@@ -440,10 +444,10 @@ describe('a check that the app makes by itself, where the person said yes to it 
     await setYes(ASKED.address, true, NOW.getTime() - DAY_MS)
   })
 
-  it('sends one request that says "check", says nothing where the host has the same, and notes what the card says', async () => {
+  it('has its server say who it is, sends one request that says "check", says nothing where the host has the same, and notes what the card says', async () => {
     fetched.mockResolvedValue(checked('same', { ...CARD, previous: true }))
     await checkBehind(ASKED)
-    expect(words()).toEqual(['check'])
+    expect(words()).toEqual(['/api/health', 'check'])
     expect(toasts.messages()).toEqual([])
     expect(met()?.previous).toBe(true)
     expect(isChecking(ASKED.address)).toBe(false)
@@ -455,7 +459,7 @@ describe('a check that the app makes by itself, where the person said yes to it 
     expect(toasts.messages()).toEqual([`Changed online. ${TAKE_IT}`])
     expect(met()?.changed).toBe(true)
     expect(tabNames()).toEqual([`${cameFrom}*`])
-    expect(words()).toEqual(['check'])
+    expect(words()).toEqual(['/api/health', 'check'])
   })
 
   it('says that the changed diagram is not kept any more where it found a change and none waits', async () => {
@@ -468,15 +472,15 @@ describe('a check that the app makes by itself, where the person said yes to it 
     fetched.mockResolvedValue(refused(502, code))
     await checkBehind(ASKED)
     await checkBehind(ASKED)
-    expect(words()).toEqual(['check'])
+    expect(words()).toEqual(['/api/health', 'check'])
     expect(toasts.messages()).toEqual([])
     expect(moment()).toBe(NOW.getTime())
   })
 
-  it('sends one where it is asked for three times at once: the two others find the first asking', async () => {
+  it('sends one where it is asked for three times at once, after one question to its server: the two others find the first asking', async () => {
     fetched.mockResolvedValue(checked('same'))
     await Promise.all([checkBehind(ASKED), checkBehind(ASKED), checkBehind(ASKED)])
-    expect(words()).toEqual(['check'])
+    expect(words()).toEqual(['/api/health', 'check'])
     expect(moment()).toBe(NOW.getTime())
   })
 
@@ -485,7 +489,7 @@ describe('a check that the app makes by itself, where the person said yes to it 
     fetched.mockResolvedValue(checked('same'))
     await checkBehind(ASKED)
     await checkBehind(ASKED)
-    expect(words()).toEqual(['check'])
+    expect(words()).toEqual(['/api/health', 'check'])
     expect(moment()).toBe(NOW.getTime())
   })
 
@@ -494,7 +498,7 @@ describe('a check that the app makes by itself, where the person said yes to it 
     await checkBehind(ASKED)
     await setYes(ASKED.address, false, NOW.getTime())
     await checkBehind(ASKED)
-    expect(fetched).not.toHaveBeenCalled()
+    expect(page).not.toHaveBeenCalled()
     expect(toasts.messages()).toEqual([])
   })
 
@@ -504,7 +508,7 @@ describe('a check that the app makes by itself, where the person said yes to it 
     await vi.waitFor(() => expect(isChecking(ASKED.address)).toBe(true))
     await checkByPress(ASKED)
     await asking
-    expect(fetched).toHaveBeenCalledTimes(1)
+    expect(words()).toEqual(['/api/health', 'check'])
     expect(toasts.messages()).toEqual(['Stopped. Nothing was changed.'])
     expect(isChecking(ASKED.address)).toBe(false)
   })

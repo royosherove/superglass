@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { healthNameWritten } from '../../api/wire.mjs'
 import { createDocument, createNode } from '../../model/defaults'
 import { LINKED_DIAGRAM_CONCEPT } from '../../model/linkedDiagram'
 import { shutdownPersistence } from '../../persistence'
@@ -29,7 +30,8 @@ vi.mock('../../remote/workspaceFolder', () => ({ workspaceFolder: vi.fn(async ()
 const ADDRESS = 'https://diagrams.example/team/payments.superglass.json'
 
 const asked = vi.fn()
-const fetched = vi.fn()
+/** The page's server: asked who it is, it names itself and the folder that it serves. */
+const fetched = vi.fn(async (_url: string) => ({ ok: true, status: 200, json: async () => ({ ok: true, name: healthNameWritten(), workspace: '/home/me/diagrams' }) }) as Response)
 let toasts: ReturnType<typeof recordToasts>
 
 beforeEach(async () => {
@@ -66,9 +68,9 @@ async function nothingHappened(tabsBefore: string[]): Promise<void> {
 }
 
 describe('a Diagram shape that links to an address of the web, on the roads a program drives', () => {
-  it('has a check of its address due at every row here: the yes stands and its day has gone by', async () => {
+  it('has a check of its address due at every row here: the yes stands, its day has gone by, and the page’s server says who it is when it is asked', async () => {
     expect(await checkIsDue(ADDRESS, Date.now())).toBe(true)
-    expect(fetched).not.toHaveBeenCalled()
+    expect(fetched.mock.calls.map(([url]) => url)).toEqual(['/api/health'])
   })
   it('going into it, as whoever makes a diagram inside a shape does: nothing', async () => {
     const before = tabNames()

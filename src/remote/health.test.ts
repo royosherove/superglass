@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { askHealth, forgetServer, pageFolder, pageHealth } from './health'
+import { askHealth, folderNow, forgetServer, pageFolder, pageHealth } from './health'
 
 const answered = (status: number, body: unknown): Response => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response
 
@@ -92,6 +92,34 @@ describe('the one answer of a page', () => {
     expect([await pageFolder(), sent]).toEqual([null, 1])
     expect([await pageFolder(), sent]).toEqual([null, 2])
     expect([await pageFolder(), await pageFolder(), sent]).toEqual(['/home/me/diagrams', '/home/me/diagrams', 3])
+  })
+
+  it('names the folder that the server named last: a later ask that a server of another workspace answers moves it, and the folder itself asks nothing more', async () => {
+    says = [{ ...YES, workspace: '/home/me/diagrams' }, { ...YES, workspace: '/home/me/second' }, null]
+    expect([await pageFolder(), sent]).toEqual(['/home/me/diagrams', 1])
+    await pageHealth(true)
+    expect([await pageFolder(), sent]).toEqual(['/home/me/second', 2])
+    // No server answers the next ask: the folder that was named stays.
+    await pageHealth(true)
+    expect([await pageFolder(), sent]).toEqual(['/home/me/second', 3])
+  })
+
+  it('says without a request which folder the page goes by now: none before a Superglass server named one, then the one that was named last', async () => {
+    says = [{ ...YES, workspace: '/home/me/diagrams' }, { ...YES, workspace: '/home/me/second' }, null]
+    expect([folderNow(), sent]).toEqual([null, 0])
+    await pageHealth()
+    expect([folderNow(), sent]).toEqual(['/home/me/diagrams', 1])
+    await pageHealth(true)
+    expect([folderNow(), sent]).toEqual(['/home/me/second', 2])
+    // No server answers the next ask: the folder that was named stays, however often it is read.
+    await pageHealth(true)
+    expect([folderNow(), folderNow(), sent]).toEqual(['/home/me/second', '/home/me/second', 3])
+  })
+
+  it('takes no folder from an answer that no Superglass server gave, and asks anew the next time', async () => {
+    says = [{ workspace: '/home/someone/diagrams' }, { ...YES, workspace: '/home/me/diagrams' }]
+    expect([await pageFolder(), sent]).toEqual([null, 1])
+    expect([await pageFolder(), await pageFolder(), sent]).toEqual(['/home/me/diagrams', '/home/me/diagrams', 2])
   })
 
   it('is forgotten with the page: the next ask is the first of a page, and an answer to the page before is kept by nobody', async () => {

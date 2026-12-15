@@ -1,6 +1,6 @@
 import type { LinkAddress } from '../../model/linkAddress'
 import { notify } from '../../persistence/notify'
-import { workspaceFolder } from '../../remote/workspaceFolder'
+import { workspaceFolder, workspaceFolderNow } from '../../remote/workspaceFolder'
 import { browserKey } from '../../store/browserMemory'
 import { remembered, rememberFor } from './downloaded'
 import { ITSELF_SAYS, refusalSays } from './words'
@@ -22,14 +22,8 @@ import { ITSELF_SAYS, refusalSays } from './words'
 
 const KEY = browserKey('linked.checks.v1')
 
-/** The workspace's folder as the server last named it here: with it a menu's row says at once whether the yes stands. */
-let folder: string | null = null
-
-/** Asks the server for the workspace's folder and keeps the answer for `yesStands`. Null where no server names one. Never rejects. */
-export async function learnFolder(): Promise<string | null> {
-  folder = await workspaceFolder()
-  return folder
-}
+/** The workspace's folder, asked of the server where the page has not heard it yet: from then on `yesStands` answers at once. Null where no server names one. Never rejects. */
+export const learnFolder = (): Promise<string | null> => workspaceFolder()
 
 /** The moment that is kept for an address of a workspace folder; undefined where no yes stands there. */
 function momentOf(ofFolder: string | null, address: string): number | undefined {
@@ -37,9 +31,12 @@ function momentOf(ofFolder: string | null, address: string): number | undefined 
   return typeof moment === 'number' ? moment : undefined
 }
 
-/** Whether the yes stands for this address, as far as the page knows without waiting: never before the server named the workspace's folder. */
+/**
+ * Whether the yes stands for this address in the folder that the server named last, as far as the page knows
+ * without waiting: never before the server named the workspace's folder.
+ */
 export function yesStands(address: string): boolean {
-  return momentOf(folder, address) !== undefined
+  return momentOf(workspaceFolderNow(), address) !== undefined
 }
 
 /** The moment that the browser keeps for this address, read anew: when the yes was given, or a check of the address was last sent. Undefined where no yes stands. */

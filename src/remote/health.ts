@@ -42,7 +42,7 @@ export async function askHealth(doFetch: typeof fetch): Promise<Health> {
 let yes: Health | null = null
 /** The question that is on its way, awaited by every part that asks meanwhile. */
 let underWay: Promise<Health> | null = null
-/** The workspace's folder, once an answer has named it. */
+/** The workspace's folder, as a Superglass server named it last. */
 let folder: string | null = null
 /** Whether the folder was asked for before on this page. */
 let folderAsked = false
@@ -61,7 +61,7 @@ export function pageHealth(again = false): Promise<Health> {
     if (underWay !== asking) return heard
     underWay = null
     yes = heard.answer === 'there' ? heard : null
-    folder ??= heard.folder
+    if (yes?.folder) folder = yes.folder
     return heard
   })
   underWay = asking
@@ -69,14 +69,22 @@ export function pageHealth(again = false): Promise<Health> {
 }
 
 /**
- * The workspace's folder, or null where no answer has named one. The first ask of a page is one of its start; a
- * folder that was named is not asked for again, and until one is, each later ask sends the question anew. Never rejects.
+ * The workspace's folder as a Superglass server named it last, or null where none has named one: what another
+ * program answers names none. A later answer of `pageHealth` that names another folder moves it. The first ask of a
+ * page is one of its start; a folder that was named is not asked for again from here, and until one is, each later
+ * ask sends the question anew. Never rejects.
  */
 export async function pageFolder(): Promise<string | null> {
   if (folder !== null) return folder
   const again = folderAsked
   folderAsked = true
-  return (await pageHealth(again)).folder
+  const heard = await pageHealth(again)
+  return heard.answer === 'there' ? heard.folder : null
+}
+
+/** The folder that the page goes by now: the one a Superglass server named last, or null where none has named one. It asks nobody. */
+export function folderNow(): string | null {
+  return folder
 }
 
 /** Forgets what the page knows of its server: the next ask is the first of a page (for tests). */
