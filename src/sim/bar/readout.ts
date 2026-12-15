@@ -47,6 +47,14 @@ function stoppedInLoops(looped: number | undefined): string {
 }
 
 /**
+ * Whether the flow holds packets that were paused on their way: nothing plays, no packet moves by itself (a live
+ * event's does), and some are in flight. What the bar says "Paused" of; whoever else says so of the flow asks here.
+ */
+export function flowHeld(playing: boolean, stats: Pick<SimStats, 'moving' | 'inFlight'>): boolean {
+  return !(playing || stats.moving > 0) && stats.inFlight > 0
+}
+
+/**
  * One line about the flow, or null when nothing has happened yet (the bar stays quiet until there is news).
  * "Moving" rather than "in flight" while things move, because a paused diagram also has packets in flight.
  */
@@ -60,7 +68,7 @@ export function flowReadout(playing: boolean, stats: ReadoutStats): string | nul
     const limit = stats.atLimit ? ', at the packet limit' : ''
     return `${moving} moving${unseen}, ${delivered} delivered, ${formatRate(stats.throughput)} per second${limit}${loops}`
   }
-  if (stats.inFlight > 0) {
+  if (flowHeld(playing, stats)) {
     const unseen = unseenOf(stats, stats.inFlight)
     return `Paused with ${whole.format(stats.inFlight)} on the way${unseen}, ${whole.format(stats.delivered)} delivered${loops}`
   }

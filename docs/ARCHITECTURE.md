@@ -3503,7 +3503,9 @@ window" says which file holds what.
   top line in the top bar's (`src/ui/lean/TopLine.tsx`: "Menu", the drawing's name with its list, the places,
   "Present", "Agent") and the place line in the strip's (`PlaceLine.tsx`: what the open place is for, in Build
   how a run in hand stands instead (playing, paused or at the end, with what the key of "Play" does next:
-  `runStands` of `src/ui/factory/readout.ts`, from the one fact of `src/ui/runDebug/shown.ts`), in Build
+  `runStands` of `src/ui/factory/readout.ts`, from the one fact of `src/ui/runDebug/shown.ts`), in Basic how
+  the data flow stands (playing or paused: `flowStands` of that file, which asks `flowHeld` of
+  `src/sim/bar/readout.ts`, as the flow bar does), in Build
   and in Basic with the counts of shapes and connectors, "Inside …" with "Out", then the classic scenario's
   picker, in every place but Build, and run's chip, and at its right what the app last said). While one shape is
   pressed the line says that shape's name and its kind where it says the counts, and the round of the window's

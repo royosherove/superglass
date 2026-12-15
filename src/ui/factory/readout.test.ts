@@ -4,8 +4,9 @@ import { simulate } from '../../factory/engine'
 import { factory, scenario } from '../../factory/engine/testkit'
 import type { ConnectorSpec, ShapeSpec } from '../../factory/engine/testkit'
 import type { FactoryRun, RunTotals } from '../../model/types'
-import { chipButton, MOST_NOTCHES, playheadWords, runOnStage, runStands, scrubberOf, scrubStep, speedLabel, whatIfName } from './readout'
-import type { RunFacts } from './readout'
+import { flowReadout } from '../../sim/bar/readout'
+import { chipButton, flowStands, MOST_NOTCHES, playheadWords, runOnStage, runStands, scrubberOf, scrubStep, speedLabel, whatIfName } from './readout'
+import type { FlowFacts, RunFacts } from './readout'
 
 const MIN = 60
 const HOUR = 3600
@@ -192,6 +193,60 @@ describe('runStands', () => {
 
   it('has nothing to say while the run is worked out, or out of date, and nothing plays', () => {
     expect([stands({ status: 'working' }), stands({ status: 'old' }), stands({ status: 'old', beat: 4 })]).toEqual([null, null, null])
+  })
+})
+
+/**
+ * How the data flow of a plain diagram stands, for whoever says it in a word: playing, paused, or nothing to say.
+ * The facts are handed in; the rows take a flow that was played and paused with three packets held on their way,
+ * and turn one fact at a time. Each row reads the flow bar's own line beside the answer: the two say one state.
+ */
+describe('flowStands', () => {
+  const held: Parameters<typeof flowReadout>[1] = { moving: 0, inFlight: 3, delivered: 2, emitted: 5, throughput: 0 }
+  const paused: FlowFacts = { playing: false, stopSpeaks: false, stats: held }
+  const stands = (change: Partial<FlowFacts>) => flowStands({ ...paused, ...change })
+  /** The counters of that flow with some of them turned. */
+  const counters = (change: Partial<typeof held>): typeof held => ({ ...held, ...change })
+  /** What the flow bar says of a flow that does not play, beside what the answer is. */
+  const barAndAnswer = (change: Partial<typeof held>) => [flowReadout(false, counters(change)), stands({ stats: counters(change) })]
+
+  it('says playing while the command of “Play data flow” says so, whatever else is so: with nothing sent yet, with packets on their way, with every packet delivered, and while a stop is said', () => {
+    const cases: Partial<FlowFacts>[] = [{}, { stats: counters({ inFlight: 0, delivered: 0, emitted: 0 }) }, { stats: counters({ moving: 3 }) }, { stats: counters({ inFlight: 0, delivered: 5 }) }, { stopSpeaks: true }]
+    expect(cases.map((change) => stands({ ...change, playing: true }))).toEqual(cases.map(() => 'playing'))
+  })
+
+  it('says paused of a flow that does not play while the flow bar says it paused: packets are held on their way, whether or not one was delivered', () => {
+    expect(barAndAnswer({})).toEqual(['Paused with 3 on the way, 2 delivered', 'paused'])
+    expect(barAndAnswer({ inFlight: 1, delivered: 0, emitted: 1 })).toEqual(['Paused with 1 on the way, 0 delivered', 'paused'])
+  })
+
+  it('has nothing to say of a flow at rest: before the first Play, after a pause that came before anything was sent, and after “Stop and reset data flow”', () => {
+    expect(barAndAnswer({ inFlight: 0, delivered: 0, emitted: 0 })).toEqual([null, null])
+  })
+
+  it('has nothing to say of packets that travel while nothing plays, sent by a burst or by a live event, nor once they were delivered: nobody paused them', () => {
+    expect(barAndAnswer({ moving: 2, inFlight: 2, delivered: 0, emitted: 2 })).toEqual(['2 moving, 0 delivered, 0.0 per second', null])
+    expect(barAndAnswer({ inFlight: 0, delivered: 2, emitted: 2 })).toEqual(['2 delivered', null])
+  })
+
+  it('has nothing to say after a pause once every packet was delivered: the flow bar says what was delivered, not paused', () => {
+    expect(barAndAnswer({ inFlight: 0, delivered: 5 })).toEqual(['5 delivered', null])
+  })
+
+  it('has nothing to say while a stop at a breakpoint is said beside it: the stop says where the flow stands', () => {
+    expect([flowReadout(false, held), stands({ stopSpeaks: true })]).toEqual(['Paused with 3 on the way, 2 delivered', null])
+  })
+
+  it('says paused exactly where the flow bar’s line begins with “Paused”, over every case of the bar: playing or not, packets moving or none, in flight or none, delivered or none', () => {
+    const counts = [0, 2]
+    const cases = [true, false].flatMap((playing) => counts.flatMap((moving) => counts.flatMap((inFlight) => counts.map((delivered) => ({ playing, stats: counters({ moving, inFlight, delivered, emitted: inFlight + delivered }) })))))
+    const differ = cases.filter(({ playing, stats }) => (stands({ playing, stats }) === 'paused') !== (flowReadout(playing, stats)?.startsWith('Paused') === true))
+    expect([cases.length, cases.filter((one) => stands(one) === 'paused').length, differ]).toEqual([16, 2, []])
+  })
+
+  it('never says the end: a data flow has none', () => {
+    const every = [true, false].flatMap((playing) => [true, false].flatMap((stopSpeaks) => [held, counters({ inFlight: 0 }), counters({ moving: 1 })].map((stats) => stands({ playing, stopSpeaks, stats }))))
+    expect(every.filter((answer) => answer !== 'playing' && answer !== 'paused' && answer !== null)).toEqual([])
   })
 })
 

@@ -2,9 +2,10 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { onCommandsChanged, shortcutLabel } from '../../commands/registry'
 import { nameOnOneLine, saidName } from '../../drop/words'
 import { useRun } from '../../factory'
-import { BASIC_SAYS, OUT, pressedShape, runSays } from '../../factory/words/leanLines'
+import { BASIC, BASIC_SAYS, OUT, pressedShape, runSays } from '../../factory/words/leanLines'
 import { kindName, namesItsKind } from '../../model/shapeWords'
 import type { NodeItem } from '../../model/types'
+import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { AnyView } from '../../store/uiStore'
@@ -16,7 +17,7 @@ import { countsLabel } from '../chrome/statusText'
 import { useCommand } from '../chrome/useCommand'
 import { useCounts } from '../chrome/useStatus'
 import { RestChip } from '../factory/picture/RestChip'
-import { runStands } from '../factory/readout'
+import { flowStands, runStands } from '../factory/readout'
 import { RunChip } from '../factory/RunChip'
 import { ScenarioPicker } from '../factory/ScenarioPicker'
 import { viewRow } from '../factory/viewList'
@@ -36,7 +37,8 @@ import { SaidEarlier } from './SaidEarlier'
  * for, one sentence, the same whatever the drawing holds: what a place needs is said as in the classic UI, by
  * the run's chip on this line and by the view's own card. In Build, while a run is in hand, the sentence says
  * how the run stands and what the key of "Play" does next (`runStands` of ../factory/readout.ts), else what
- * Build is for. Build's sentence, and Basic's, is followed by the
+ * Build is for. In Basic it says so of the data flow, while it plays and while it was paused with packets on
+ * their way (`flowStands` of that file), else what Basic is for. Build's sentence, and Basic's, is followed by the
  * counts of the drawing, and while one shape is pressed by that shape's name and its kind in their place.
  * Inside a shape's diagram a chip follows, with the
  * way out, and after it the chips of what stands for a while (./Chips.tsx). Then the classic UI's own parts
@@ -46,7 +48,7 @@ import { SaidEarlier } from './SaidEarlier'
  * what was last said (./LastSaid.tsx) and,
  * while something was not read, "Said earlier" (./SaidEarlier.tsx). THE LINE ENDS IN WHAT NEVER GIVES WAY
  * (./More.tsx): "More". It stands in the strip's cell, in the strip's place. In Basic, which has no places and no run, it says what Basic is
- * for and holds the chips, the app's voice and "More". (2D and 3D are one button of the foot line: ./FootLine.tsx.)
+ * for, or how the data flow stands, and holds the chips, the app's voice and "More". (2D and 3D are one button of the foot line: ./FootLine.tsx.)
  *
  * The line is laid by the house's measured fit (./lineFit.ts): it is the room, its one inner row the thing, and
  * the sheet draws each of its forms.
@@ -148,22 +150,27 @@ function Counts() {
 /** Whether the chip of a stop at a breakpoint speaks now: what ./Chips.tsx asks, and no second rule of a stop. */
 const stopSpeaks = (): boolean => stopSaysNow() !== null
 
-/** The key of "Play" as the registry prints it now; undefined where the command has no working key. */
-const playKey = (): string | undefined => shortcutLabel(PLAY.factory)
+/** The key of "Play", of a run and of the data flow, as the registry prints it now; undefined where the command has no working key. */
+const PLAY_KEY = { factory: (): string | undefined => shortcutLabel(PLAY.factory), basic: (): string | undefined => shortcutLabel(PLAY.basic) }
 
 /**
- * How the run stands, as the sentence of the open place: in Build, while a run in hand has a state to say
- * (../factory/readout.ts), under the name of Build's tab and with what the key of "Play" does next. Undefined
- * in every other place and where there is nothing to say: the place then says what it is for. The words are no
- * live region: a screen reader hears a run from the stage's own (../chrome/announce.ts), once.
+ * How what plays stands, as the sentence of the open place, with what the key of "Play" does next: in Build a
+ * run in hand, under the name of Build's tab; in Basic the data flow, under the name of Basic's. Each is asked
+ * of ../factory/readout.ts, in AI factory the run alone and in Basic the flow alone. Undefined in every other
+ * place and where there is nothing to say: the place then says what it is for. The line hears the stores by
+ * what the answer is, so the counters of a flow that turn redraw nothing while the answer stands. The words are
+ * no live region: a screen reader hears a run from the stage's own (../chrome/announce.ts), once.
  */
-function useRunSays(view: AnyView | null): string | undefined {
-  const playing = useCommand(PLAY.factory).checked === true
+function useRunSays(factory: boolean, view: AnyView): string | undefined {
+  const plays = factory ? 'factory' : 'basic'
+  const playing = useCommand(PLAY[plays]).checked === true
   const inHand = useRunInHand()
   const stopped = useSyncExternalStore(onStopChange, stopSpeaks, stopSpeaks)
-  const key = useSyncExternalStore(onCommandsChanged, playKey, playKey)
-  const stands = useRun(({ run, status, beat, beats }) => runStands({ run, status, beat, beats, playing, inHand, stopSpeaks: stopped }))
-  const place = view === 'build' ? viewRow(view)?.name : undefined
+  const key = useSyncExternalStore(onCommandsChanged, PLAY_KEY[plays], PLAY_KEY[plays])
+  const ofRun = useRun(({ run, status, beat, beats }) => (factory ? runStands({ run, status, beat, beats, playing, inHand, stopSpeaks: stopped }) : null))
+  const ofFlow = useSim(({ stats }) => (factory ? null : flowStands({ playing, stopSpeaks: stopped, stats })))
+  const place = !factory ? BASIC : view === 'build' ? viewRow(view)?.name : undefined
+  const stands = factory ? ofRun : ofFlow
   return place === undefined || stands === null ? undefined : runSays(place, stands, key)
 }
 
@@ -176,12 +183,12 @@ function WhatGivesWay() {
   const factory = useUI((s) => s.appMode === 'factory')
   const view = useUI((s) => s.factoryView)
   const anySaid = useSaid((s) => s.said.rows.length > 0)
-  const ofRun = useRunSays(factory ? view : null)
+  const ofRun = useRunSays(factory, view)
   // Said twice (the development server mounts twice), it is said once.
   useLayoutEffect(() => lineStandsAgain('place'), [])
   return (
     <>
-      <Says>{factory ? (ofRun ?? placeSays(view) ?? '') : BASIC_SAYS}</Says>
+      <Says>{ofRun ?? (factory ? (placeSays(view) ?? '') : BASIC_SAYS)}</Says>
       {(!factory || view === 'build') && <Counts />}
       <Inside />
       <Chips />

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react'
+import { act, Profiler } from 'react'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
@@ -8,9 +8,12 @@ import { getCommand, isEnabled, registerCommands, runCommand, shortcutLabel, unr
 import { saidName } from '../../drop/words'
 import { useRun } from '../../factory'
 import { factoryDoc } from '../../factory/engine/testkit'
-import { BASIC_SAYS, INSIDE, MORE, OUT, PLACE_SAYS, runSays } from '../../factory/words/leanLines'
+import { BASIC, BASIC_SAYS, INSIDE, MORE, OUT, PLACE_SAYS, runSays } from '../../factory/words/leanLines'
 import { createDocument } from '../../model/defaults'
 import { kindName } from '../../model/shapeWords'
+import { flowReadout } from '../../sim/bar/readout'
+import { advanceFlow, flowAtRest, useSim } from '../../sim/simStore'
+import { docOf } from '../../sim/testkit'
 import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
@@ -193,6 +196,146 @@ describe('the place line of the simple UI', () => {
         act(() => useUI.setState({ appMode: 'factory', factoryView: 'build' }))
       }
       expect(says()).toBe('Build: paused. Space continues.')
+    })
+  })
+
+  describe('in Basic, of the data flow', () => {
+    const PLAY = 'flow.toggle'
+    const STOP = 'flow.stop'
+    const run = (id: string) => act(() => void runCommand(id))
+    const part = (name: string) => line().querySelector(`.lean-place__says > .lean-place__${name}`)?.textContent
+    const counts = () => line().querySelector('.lean-place__counts')?.textContent ?? null
+    const stats = () => useSim.getState().stats
+    /** What the flow bar says now. */
+    const bar = () => flowReadout(useSim.getState().playing, stats())
+    /** Steps the flow, a frame at a time, until its store says the fact: a count of what moved, never a time. */
+    const until = (fact: () => boolean) =>
+      act(() => {
+        for (let frame = 0; !fact() && frame < 6000; frame++) advanceFlow(1 / 60)
+      })
+    /** A flow that was played and paused once a packet was on its way. */
+    const pausedWithAPacketOnItsWay = () => {
+      run(PLAY)
+      until(() => stats().inFlight > 0)
+      run(PLAY)
+    }
+    /** Tells whoever hears a stop to ask again, as a store does that changes. */
+    const stopMayHaveChanged = () => act(() => useSim.setState({ liveFeedOpen: useSim.getState().liveFeedOpen }))
+
+    beforeEach(() => {
+      // Client, Route, Database in a line: the client sends four packets a second.
+      const flowing = docOf(
+        [
+          { id: 'a', x: 0, label: 'Client', sim: { rate: 4 } },
+          { id: 'b', x: 240, label: 'Route' },
+          { id: 'c', x: 480, label: 'Database' },
+        ],
+        [
+          { id: 'ab', source: 'a', target: 'b' },
+          { id: 'bc', source: 'b', target: 'c' },
+        ],
+      )
+      act(() => {
+        useUI.setState({ appMode: 'basic' })
+        useDoc.getState().setDocument(flowing)
+        useSim.getState().stop()
+      })
+      draw()
+    })
+
+    afterEach(() => act(() => useSim.getState().stop()))
+
+    it('says how the data flow stands, in the sentence’s two parts, the name of Basic and what gives way: playing from Play on, paused after a pause with a packet on its way, each with what the key of “Play data flow” does next; and what Basic is for before the first Play and after “Stop and reset data flow”', () => {
+      const key = shortcutLabel(PLAY)
+      expect([key, says()]).toEqual(['Space', BASIC_SAYS])
+      run(PLAY)
+      expect([part('name'), part('what'), says()]).toEqual(['Basic', ': playing. Space pauses.', runSays(BASIC, 'playing', key)])
+      until(() => stats().inFlight > 0)
+      expect(says()).toBe(runSays(BASIC, 'playing', key))
+      run(PLAY)
+      expect(bar(), 'the flow bar').toMatch(/^Paused with \d+ on the way/)
+      expect([part('name'), part('what'), says()]).toEqual(['Basic', ': paused. Space continues.', runSays(BASIC, 'paused', key)])
+      run(PLAY)
+      expect(says()).toBe(runSays(BASIC, 'playing', key))
+      run(STOP)
+      expect([useSim.getState().playing, flowAtRest(), says()]).toEqual([false, true, BASIC_SAYS])
+    })
+
+    it('says what Basic is for wherever the flow bar does not say paused: after a pause that came before anything was sent; of a packet that a burst sent while nothing played, and once it was delivered; and after a pause with every packet delivered', () => {
+      run(PLAY)
+      run(PLAY)
+      expect([bar(), says()], 'paused before anything was sent').toEqual([null, BASIC_SAYS])
+      run('flow.burst')
+      expect([bar(), says()], 'a burst on a flow that nobody played').toEqual(['1 moving, 0 delivered, 0.0 per second', BASIC_SAYS])
+      until(() => stats().delivered > 0 && stats().inFlight === 0)
+      expect([bar(), says()], 'the burst was delivered').toEqual(['1 delivered', BASIC_SAYS])
+      run(STOP)
+      pausedWithAPacketOnItsWay()
+      expect(says()).toBe('Basic: paused. Space continues.')
+      // As the store publishes a flow whose every packet arrived before the pause.
+      act(() => useSim.setState({ stats: { ...stats(), inFlight: 0, delivered: stats().emitted } }))
+      expect([bar(), says()], 'paused with every packet delivered').toEqual([`${stats().emitted} delivered`, BASIC_SAYS])
+    })
+
+    it('says what Basic is for while a stop at a breakpoint is said beside it, and paused again once the stop is no longer said', () => {
+      pausedWithAPacketOnItsWay()
+      expect(says()).toBe('Basic: paused. Space continues.')
+      const stop = vi.spyOn(onStop, 'stopSaysNow').mockReturnValue('Paused at Route: a packet arrived.')
+      stopMayHaveChanged()
+      expect(says(), 'a stop is said').toBe(BASIC_SAYS)
+      stop.mockRestore()
+      stopMayHaveChanged()
+      expect(says()).toBe('Basic: paused. Space continues.')
+    })
+
+    it('leaves the second sentence out where the registry has no key for the command of “Play data flow”: the state alone', () => {
+      pausedWithAPacketOnItsWay()
+      const play = getCommand(PLAY)!
+      act(() => {
+        unregisterCommands([PLAY])
+        registerCommands([{ ...play, keys: [] }])
+      })
+      expect([shortcutLabel(PLAY), says()]).toEqual([undefined, 'Basic: paused.'])
+      run(PLAY)
+      expect(says()).toBe('Basic: playing.')
+    })
+
+    it('follows the sentence of the data flow with the counts of the drawing, and with the name and the kind of one pressed shape, as it follows what Basic is for', () => {
+      pausedWithAPacketOnItsWay()
+      expect([says(), counts()]).toEqual(['Basic: paused. Space continues.', '3 shapes, 2 connectors.'])
+      const pressed = useDoc.getState().doc.nodes.a
+      act(() => useUI.getState().select({ nodeIds: ['a'], edgeIds: [] }))
+      expect([says(), counts()]).toEqual(['Basic: paused. Space continues.', `${[saidName(pressed.label, ''), kindName(pressed)].join(', ')}.`])
+    })
+
+    it('says nothing of the data flow in Build: a flow that played as Basic was left is paused there, Build says what Build is for, and back in Basic the sentence says paused', () => {
+      run(PLAY)
+      until(() => stats().inFlight > 0)
+      act(() => useUI.setState({ appMode: 'factory', factoryView: 'build' }))
+      expect([useSim.getState().playing, stats().inFlight > 0, says()]).toEqual([false, true, PLACE_SAYS.build])
+      act(() => useUI.setState({ appMode: 'basic' }))
+      expect(says()).toBe('Basic: paused. Space continues.')
+    })
+
+    it('is drawn no second time while the counters of the flow turn and the answer stands', () => {
+      let drawn = 0
+      act(() =>
+        page.root.render(
+          <Profiler id="line" onRender={() => drawn++}>
+            <PlaceLine />
+          </Profiler>,
+        ),
+      )
+      run(PLAY)
+      until(() => stats().inFlight > 0)
+      let turned = 0
+      const heard = useSim.subscribe((now, before) => {
+        if (now.stats !== before.stats) turned++
+      })
+      const before = drawn
+      until(() => turned >= 8)
+      heard()
+      expect([turned >= 8, drawn - before, says()]).toEqual([true, 0, 'Basic: playing. Space pauses.'])
     })
   })
 

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { PLACE_SAYS, runSays } from '../src/factory/words/leanLines.ts'
+import { AI_FACTORY, BASIC, BASIC_SAYS, PLACE_SAYS, runSays } from '../src/factory/words/leanLines.ts'
 import { openApp, settled, viewAtRest } from './helpers.ts'
 import { PLAY_KEY, pressChord } from './keys.ts'
 
@@ -8,7 +8,8 @@ import { PLAY_KEY, pressChord } from './keys.ts'
  * WHAT A RUN SAYS IN THE SIMPLE UI: in Build the sentence at the left of the place line says how a run that a
  * person has in hand stands, playing, paused or at the end, each with what the key of "Play" does next; with no
  * run in hand it says what Build is for. The run bar and the stepping card come and go as they did, and the
- * classic UI shows what it showed. By a real pointer and real keys, at 1280 x 720; each state is read from the
+ * classic UI shows what it showed. On a plain diagram the sentence says so of the data flow: playing, or paused
+ * with packets on their way, else what Basic is for. By a real pointer and real keys, at 1280 x 720; each state is read from the
  * line once the run's store says the fact. The sentences are read from their file, never typed here.
  */
 
@@ -172,5 +173,109 @@ test('a person who looks at Observe or at Bottleneck and goes back to Build with
     await expect(page.locator(SAYS), `back in Build from ${view}`).toHaveText(PLACE_SAYS.build)
     await expect(page.locator(CARD), `back in Build from ${view}: no stepping card`).toHaveCount(0)
   }
+  expect(errors).toEqual([])
+})
+
+/* On a plain diagram: the data flow. */
+
+const PLAIN = 'shell=lean&sample=tiny&mode=2d&app=basic'
+const FLOW_BAR = '[data-testid="flow-bar"]'
+/** What the flow bar says of the flow so far. */
+const FLOW_SAYS = '[data-testid="flow-readout"]'
+const PLAY_FLOW = 'flow.toggle'
+const STOP_FLOW = 'flow.stop'
+
+/** Opens the small example on a plain diagram, where the places of AI factory are not loaded yet. */
+async function openedOnPlain(page: Page): Promise<string[]> {
+  const errors = await openApp(page, PLAIN)
+  await viewAtRest(page)
+  return errors
+}
+
+/** Waits until the store of the flow says where the flow stands: at rest, playing, playing with a packet on its way, or paused with packets held on their way. */
+const flows = (page: Page, how: 'atRest' | 'playing' | 'onItsWay' | 'held') =>
+  page.waitForFunction((wanted) => {
+    const { playing, stats } = window.__app.sim.useSim.getState()
+    if (wanted === 'atRest') return !playing && stats.inFlight === 0 && stats.emitted === 0 && stats.delivered === 0
+    if (wanted === 'held') return !playing && stats.moving === 0 && stats.inFlight > 0
+    return playing && (wanted === 'playing' || stats.inFlight > 0)
+  }, how)
+
+/** Plays the data flow by the key and pauses it by the key once a packet has left: a flow that is paused before anything left is at rest. */
+async function flowPlayedAndPaused(page: Page): Promise<void> {
+  await page.keyboard.press(PLAY_KEY)
+  await flows(page, 'onItsWay')
+  await page.keyboard.press(PLAY_KEY)
+  await flows(page, 'held')
+}
+
+/** One of the two interfaces, in the top line. */
+const leads = (page: Page, name: string) => page.locator(TOP).getByRole('tab', { name, exact: true })
+
+test('on a plain diagram of the simple UI the sentence at the top left says how the data flow stands: playing after Space, paused after Space again, playing after a press on Play of the flow bar, and what Basic is for after Shift+P; the counts follow it and the flow bar stands as it did', async ({ page }) => {
+  const errors = await openedOnPlain(page)
+  const key = await keyOf(page, PLAY_FLOW)
+  expect(key, 'the key of “Play data flow” in the registry').toBe(PLAY_KEY)
+  const counts = await page.locator(COUNTS).innerText()
+  const holds = async (sentence: string, where: string) => {
+    await expect(page.locator(SAYS), where).toHaveText(sentence)
+    await expect(page.locator(COUNTS), `${where}: the counts follow the sentence`).toHaveText(counts)
+    await expect(page.locator(FLOW_BAR), `${where}: the flow bar`).toBeVisible()
+  }
+  await flows(page, 'atRest')
+  await holds(BASIC_SAYS, 'before the first Play')
+  await expect(page.locator(FLOW_SAYS)).toHaveCount(0)
+
+  await page.keyboard.press(PLAY_KEY)
+  await flows(page, 'playing')
+  await holds(runSays(BASIC, 'playing', key), 'playing')
+
+  // The pause comes once a packet has left: the flow then holds it on its way.
+  await flows(page, 'onItsWay')
+  await page.keyboard.press(PLAY_KEY)
+  await flows(page, 'held')
+  await holds(runSays(BASIC, 'paused', key), 'paused')
+  await expect(page.locator(FLOW_SAYS)).toHaveText(/^Paused with \d+ on the way, \d+ delivered$/)
+
+  await press(page, page.locator(`${FLOW_BAR} button[aria-keyshortcuts="${PLAY_KEY}"]`))
+  await flows(page, 'playing')
+  await holds(runSays(BASIC, 'playing', key), 'playing again')
+
+  await pressChord(page, await keyOf(page, STOP_FLOW), 'windows')
+  await flows(page, 'atRest')
+  await holds(BASIC_SAYS, 'after “Stop and reset data flow”')
+  await expect(page.locator(FLOW_SAYS)).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('there and back: with the data flow paused the classic UI shows what it showed, AI factory says what its open place is for, and back on the plain diagram the sentence still says paused', async ({ page }) => {
+  const errors = await openedOnPlain(page)
+  const paused = runSays(BASIC, 'paused', await keyOf(page, PLAY_FLOW))
+  await flowPlayedAndPaused(page)
+  await expect(page.locator(SAYS)).toHaveText(paused)
+  // The packets are held, so the bar's line stands still: the classic UI says it to the letter.
+  const bar = await page.locator(FLOW_SAYS).innerText()
+  expect(bar).toMatch(/^Paused with \d+ on the way, \d+ delivered$/)
+
+  await press(page, page.locator(SWITCH))
+  await expect(page.locator(PLACE)).toHaveCount(0)
+  await expect(page.locator(FLOW_BAR)).toBeVisible()
+  await expect(page.locator(FLOW_SAYS)).toHaveText(bar)
+  expect(await page.getByText(paused).count(), 'the classic UI does not say the sentence').toBe(0)
+
+  await press(page, page.locator(SWITCH))
+  await expect(page.locator(SAYS)).toHaveText(paused)
+
+  // AI factory says what its open place is for, never a sentence of the flow or of a run.
+  await press(page, leads(page, AI_FACTORY))
+  await page.waitForFunction(() => window.__app.useUI.getState().appMode === 'factory')
+  const view = (await page.evaluate(() => window.__app.useUI.getState().factoryView)) as keyof typeof PLACE_SAYS
+  await expect(page.locator(SAYS)).toHaveText(PLACE_SAYS[view])
+  await expect(page.locator(FLOW_BAR)).toHaveCount(0)
+
+  await press(page, leads(page, BASIC))
+  await page.waitForFunction(() => window.__app.useUI.getState().appMode === 'basic')
+  await flows(page, 'held')
+  await expect(page.locator(SAYS)).toHaveText(paused)
   expect(errors).toEqual([])
 })

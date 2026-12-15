@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- In the simple UI, the line at the top left of Basic says how the data flow stands while you play it: playing or
+  paused, each with what Space does next. Shift+P stops and resets it.
 - In the icon set Icon tiles, four shapes of the pack Network show signs drawn for them: a box with lights on
   Modem, one line that parts into three on Load balancer, a globe on Internet and waves over a box on Access
   point.

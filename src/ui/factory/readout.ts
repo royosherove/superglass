@@ -4,11 +4,13 @@ import type { Finding } from '../../factory/advice/types'
 import type { FactoryGraph } from '../../factory/engine'
 import { stopOf, stopWords } from '../../factory/words/stops'
 import type { FactoryRun, ID, Seconds, WhatIf } from '../../model/types'
+import { flowHeld } from '../../sim/bar/readout'
 
 /**
  * What the shell says about the run on the stage: whether there is one for the playback bar, where the playhead
  * is and what the scrubber goes over (docs/design/ai-factory-core.md, 1.2; docs/design/ai-factory-spec.md, 2.2),
- * how the run stands for a person who has it in hand (`runStands`), and which of the run chip's words are its
+ * how the run stands for a person who has it in hand (`runStands`), how the data flow of a plain diagram stands
+ * (`flowStands`), and which of the run chip's words are its
  * button (docs/design/ai-factory-spec.md, 2.5). Pure: no React, no stores. Times and money are said by
  * src/factory/words, and so is every word of the chip (`chipWords`): nothing here writes a sentence about a run.
  */
@@ -85,6 +87,32 @@ export function runStands(facts: RunFacts): RunStands | null {
   if (!facts.run || !facts.inHand || facts.stopSpeaks || facts.status !== 'ready') return null
   if (facts.beats <= 0 || facts.beat < 0) return null
   return facts.beat >= facts.beats - 1 ? 'atEnd' : 'paused'
+}
+
+/** How the data flow of a plain diagram stands: it plays, or it was played and paused. A data flow has no end. */
+export type FlowStands = Exclude<RunStands, 'atEnd'>
+
+/** What `flowStands` is handed: the counters that the flow's store publishes, as the flow bar asks them, and two facts of the page. */
+export interface FlowFacts {
+  /** The command of "Play data flow" says checked. */
+  playing: boolean
+  /** A stop at a breakpoint is said beside the answer, with the way on: the stop says where the flow stands. */
+  stopSpeaks: boolean
+  stats: Parameters<typeof flowHeld>[1]
+}
+
+/**
+ * How the data flow stands, as one word for whoever says it; null where there is nothing to say of it. The ONE
+ * answer: a sentence about the state of the data flow asks here and adds no rule of its own.
+ *
+ * While it plays it is playing, whatever else is so. Otherwise it is paused exactly while the flow bar says so
+ * and no stop is said: both ask `flowHeld` of src/sim/bar/readout.ts, so that the two never say two states.
+ * Nothing is said of a flow at rest, of packets that a burst or a live event sent while nothing played, nor once
+ * every packet was delivered.
+ */
+export function flowStands({ playing, stopSpeaks, stats }: FlowFacts): FlowStands | null {
+  if (playing) return 'playing'
+  return !stopSpeaks && flowHeld(playing, stats) ? 'paused' : null
 }
 
 /** What the scrubber goes over, as a kit `Slider` takes it. */
