@@ -1269,6 +1269,12 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     why: 'The two commands that open the text on the way out or on the way back of the loop that runs from one shape out to another and back have titles of everyday words ("loop", "text", "out", "back") and rest unless such a one is picked. They stand behind until "way" is typed whole and, while they cannot run, behind whatever is typed: each word of their titles leads with what it led with before the two came, row for row.',
   },
   {
+    commands: ['edit.homeLoop.plainShape'],
+    words: ['plain'],
+    alsoWhileItCannotRun: true,
+    why: 'The command that puts the loop that runs from one shape out to another and back to its plain shape has a title of everyday words ("put", "the", "loop", "back", "to", "its", "shape") and rests unless such a one is picked and says a width. It stands behind until "plain" is typed whole and, while it cannot run, behind whatever is typed: each other word of its title leads with what it led with before it came, row for row.',
+  },
+  {
     commands: ['settings.connections'],
     words: ['connections', 'connection'],
     why: 'The command that opens Settings at its part "Connections" is titled by the part’s heading, a shorter title than the connector tool’s that begins with "conn": it led "conn", "conne" and "connec", where that tool led (and, with shapes selected, the rows that draw a connector by keys, which the tool steps aside for), and by its second line "what answers", where a shape of AWS led. A new command takes no leading row from a typing that led before it came: it stands behind until the part’s name, "connections" or "connection", is typed whole. There it leads: a person who types the part’s name means the part, and the shape of AWS that led those two words stands right under it.',

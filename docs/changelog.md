@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- In a PowerPoint export, a name that stands under or beside its shape keeps the lines it has in the drawing. In
+  SVG, PDF and PowerPoint exports, a long word of up to 60 letters in such a name or in the label of a connector
+  stays in one piece, and in SVG and PDF exports also in the title of a zone.
+- Put a loop back to its plain shape: select the loop, press Ctrl+K (Cmd+K on a Mac), type plain shape and
+  choose Put the loop back to its plain shape. The right-click menu of a loop has the same row. One Undo takes
+  it back.
+- In the examples "A release, rolled out in steps" and "From one server to two regions" (File, Browse
+  examples), each load balancer is now the Load balancer shape of the Network pack.
+- Change a fact of a shape in a drawing made from a factory folder:
+  `superglass export <diagram> --what open-factory --dry-run` then says which files of the folder would change,
+  and by how many values.
 - In the simple UI, the line at the top left of Observe, Simulate and Bottleneck says how a run stands once you
   play or step it: playing, paused or at the end, with what Space does next. In Story, the line at the foot says
   that Space pauses while the story plays.

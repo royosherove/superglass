@@ -6,6 +6,7 @@ import { FONT_NAME_AT_MOST } from '../model/deckFont'
 import { createDocument, createEdge, createLayer, createNode, KINDS } from '../model/defaults'
 import { newSubDiagram } from '../model/diagrams'
 import type { ArchDocument, EdgeItem, NodeItem, ShapeKind } from '../model/types'
+import { LIMITS } from '../model/validate'
 import { nameOnStage } from '../scene/nodes/labelLayout'
 import { loadSample } from '../samples'
 import { useDoc } from '../store/docStore'
@@ -1330,9 +1331,12 @@ describe('the name of a rotated shape', () => {
     const doc = turnedDocument(rotation)
     const slide = (await deckOf(doc)).slides[1]
     wellFormed(slide)
+    const shapes = buildFlatDiagram(doc).layers.flatMap((layer) => layer.shapes)
     for (const [id, name] of Object.entries(CARRIES)) {
       const carrier = named(slide, name)
-      expect(texts(carrier.xml), id).toEqual([doc.nodes[id].label])
+      // the letters of the shape's name, in the lines that the drawing gives them
+      expect(texts(carrier.xml), id).toEqual(shapes.find((shape) => shape.id === id)?.label?.lines)
+      expect(texts(carrier.xml).join('').replaceAll(' ', ''), id).toBe(doc.nodes[id].label.replaceAll(' ', ''))
       expect(frame(carrier.xml).attrs, id).not.toContain('rot=')
     }
     // the body turns as before: a box by its turn, a pipe a quarter further (it is a can laid on its side)
@@ -1359,5 +1363,116 @@ describe('the name of a rotated shape', () => {
     const caption = frame(named(slide, 'Picture with four words (caption)').xml)
     expect(caption.x + caption.cx / 2).toBeCloseTo(box.x + picture.position.x * scale, -3)
     expect(caption.y).toBeCloseTo(box.y + (picture.position.z + nameOnStage(picture)!.top) * scale, -3)
+  })
+})
+
+describe('a name of one word as long as a label may be', () => {
+  it('still gives an SVG and a deck, the word cut into the same lines no wider than the room under its picture shape', async () => {
+    const word = 'a'.repeat(LIMITS.label)
+    const doc = createDocument('Test')
+    doc.nodes.picture = createNode({ id: 'picture', layerId: doc.layers[0].id, kind: 'image', label: word })
+    const label = buildFlatDiagram(doc).layers[0].shapes[0].label
+    expect(label?.lines.join('')).toBe(word)
+    expect(label?.width).toBeLessThanOrEqual(label?.maxWidth ?? 0)
+    expect([...renderSvg(doc).svg.matchAll(/<tspan[^>]*>([^<]*)<\/tspan>/g)].map((line) => line[1])).toEqual(label?.lines)
+    const { slides } = await deckOf(doc)
+    wellFormed(slides[1])
+    expect(texts(objects(slides[1]).find((one) => one.name.endsWith(' (caption)'))?.xml ?? '')).toEqual(label?.lines)
+  })
+})
+
+describe('a name that stands apart from its shape', () => {
+  /** The words of each paragraph of an object. */
+  const paragraphs = (xml: string): string[] => [...xml.matchAll(/<a:p>(.*?)<\/a:p>/gs)].map((paragraph) => texts(paragraph[1]).join(''))
+  /** The spare width of a text box whose lines are fixed, over its widest line. */
+  const SPARE = 1.12
+
+  /** A picture, a person, a turned box and a person with words in the monospace font, each with a name of several lines, and two boxes joined by a line with a label. */
+  function drawing(): ArchDocument {
+    const doc = createDocument('Test')
+    const layerId = doc.layers[0].id
+    const shapes = [
+      createNode({ id: 'picture', layerId, kind: 'image', label: 'Customer orders archive', style: { fontSize: 24 } }),
+      createNode({ id: 'person', layerId, kind: 'person', label: 'Head of compliance', x: 300, style: { fontSize: 20 } }),
+      createNode({ id: 'turned', layerId, label: 'A name of six words here', x: 600, rotation: 30 }),
+      createNode({ id: 'mono', layerId, kind: 'person', label: 'if (ready)  go() and then stop it now', x: 900, style: { font: 'mono' } }),
+      createNode({ id: 'near', layerId, label: 'Near', z: 300 }),
+      createNode({ id: 'far', layerId, label: 'Far', x: 600, z: 300 }),
+    ]
+    return docWith(shapes, [createEdge({ id: 'line', source: 'near', target: 'far', label: 'paid in full' })], doc)
+  }
+
+  /** The slide of the whole drawing, its shapes as the export lays them, and where a place of the drawing lies on the slide: read from the box Far, which lies level. */
+  async function laid(doc: ArchDocument) {
+    const flat = buildFlatDiagram(doc).layers[0]
+    const slide = (await deckOf(doc)).slides[1]
+    const shape = (id: string) => flat.shapes.find((one) => one.id === id)!
+    const far = frame(named(slide, 'Far').xml)
+    const scale = far.cx / shape('far').width
+    const x = (units: number) => far.x + far.cx / 2 + (units - shape('far').cx) * scale
+    const y = (units: number) => far.y + far.cy / 2 + (units - shape('far').cy) * scale
+    return { flat, slide, shape, scale, x, y }
+  }
+
+  it.each([
+    ['picture', 'Customer orders archive (caption)'],
+    ['person', 'Head of compliance (caption)'],
+    ['turned', 'A name of six words here (label)'],
+  ])('keeps the lines of the drawing, one paragraph a line, in a box with spare width about its own middle: %s', async (id, name) => {
+    const { slide, shape, scale, x, y } = await laid(drawing())
+    const label = shape(id).label!
+    const box = named(slide, name).xml
+    expect(label.lines.length).toBe(2)
+    expect(paragraphs(box)).toEqual(label.lines)
+    expect(box).toContain('wrap="none"')
+    expect(box).toContain('txBox="1"')
+    const { x: left, y: top, cx, cy } = frame(box)
+    expect(cx / scale).toBeGreaterThan(label.maxWidth)
+    expect(cx / scale).toBeCloseTo(Math.max(label.maxWidth, label.width) * SPARE, 0)
+    expect((left + cx / 2) / scale).toBeCloseTo(x(shape(id).cx + label.x) / scale, 0)
+    if (label.valign === 'top') expect(top / scale).toBeCloseTo(y(shape(id).cy + label.y) / scale, 0)
+    else expect((top + cy / 2) / scale).toBeCloseTo(y(shape(id).cy + label.y) / scale, 0)
+  })
+
+  it('keeps the lines and the blanks of words in the monospace font, from their left edge', async () => {
+    const { slide, shape, scale, x, y } = await laid(drawing())
+    const label = shape('mono').label!
+    const box = named(slide, 'if (ready) go() and then stop it now (caption)').xml
+    expect(label.lines).toEqual(['if (ready)  go()', 'and then stop it', 'now'])
+    expect(paragraphs(box)).toEqual(label.lines)
+    expect(box).toContain('wrap="none"')
+    expect(box).toContain('algn="l"')
+    const { x: left, y: top, cx } = frame(box)
+    expect(cx / scale).toBeCloseTo(Math.max(label.maxWidth, label.width) * SPARE, 0)
+    expect(left / scale).toBeCloseTo(x(shape('mono').cx + label.x) / scale, 0)
+    expect(top / scale).toBeCloseTo(y(shape('mono').cy + label.y) / scale, 0)
+  })
+
+  it('keeps a word that is wider than its picture whole, in a box as wide as the word with the spare', async () => {
+    const doc = docWith([createNode({ id: 'narrow', layerId: 'unset', kind: 'image', label: 'Compliance', z: 300, size: { width: 140, depth: 100, height: 4 }, style: { fontSize: 36 } })], [], drawing())
+    doc.nodes.narrow.layerId = doc.layers[0].id
+    const { slide, shape, scale } = await laid(doc)
+    const label = shape('narrow').label!
+    const box = named(slide, 'Compliance (caption)').xml
+    expect(paragraphs(box)).toEqual(['Compliance'])
+    expect(label.width).toBeGreaterThan(label.maxWidth)
+    expect(frame(box).cx / scale).toBeCloseTo(label.width * SPARE, 0)
+  })
+
+  it('leaves the caption of a shape with a diagram inside the link to that diagram', async () => {
+    const deck = await deckOf(artworkDocument())
+    const caption = named(deck.slides[1], 'Robot (caption)').xml
+    expect(caption).toContain('wrap="none"')
+    const link = /<a:hlinkClick r:id="(rId\d+)"[^>]* action="ppaction:\/\/hlinksldjump"\/>/.exec(caption)
+    expect(link && deck.jumps[1].get(link[1])).toBe(5)
+  })
+
+  it('gives the label of a line the same spare width, with its plate', async () => {
+    const { flat, slide, scale } = await laid(drawing())
+    const label = flat.connectors[0].label!
+    const box = named(slide, 'Label: paid in full').xml
+    expect(paragraphs(box)).toEqual(['paid in full'])
+    expect(box).toContain('wrap="none"')
+    expect(frame(box).cx / scale).toBeCloseTo(label.width * SPARE + 2 * label.plate!.padX, 0)
   })
 })

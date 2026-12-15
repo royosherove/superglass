@@ -2281,6 +2281,7 @@ const THE_DEBUGGERS_WORDS: FirstRows[] = [
  * step. The way back is found by the thing's own name, “all breakpoints”, and stands in the lists of “restore” and “undo” under the greyed rows that lead them.
  * WITH NOTHING TO PUT BACK (STOP: the breakpoint stands) the command is “Clear all breakpoints” and each of these lists is what it was.
  */
+const THE_LOOP_STANDS_AMONG_THEM = 'as it was, with the command that puts the loop that runs from one shape out to another and back to its plain shape greyed among the rows that stand behind, by its score'
 const THE_WAY_BACK_LEADS = 'steps aside while the other can run, from “put” on'
 const THE_WAY_BACK = ['debug.breakpoints.clearAll', 'view.windowBack'] as const
 const THE_WAY_BACK_TO_CLEARED_BREAKPOINTS: FirstRows[] = [
@@ -2292,7 +2293,7 @@ const THE_WAY_BACK_TO_CLEARED_BREAKPOINTS: FirstRows[] = [
   { typed: 'restore', state: 'CLEARED', first: ['file.reopenPrevious'], greyed: ['file.reopenPrevious'], listed: ['debug.breakpoints.clearAll'], rule: AS_IT_WAS },
   { typed: 'undo', state: 'CLEARED', first: ['edit.undo'], greyed: ['edit.undo'], listed: ['debug.breakpoints.clearAll'], rule: AS_IT_WAS },
   // NOTHING TO PUT BACK: the three wordings list what they listed, row for row, and “put” leads as it led.
-  { typed: 'put back', state: 'STOP', first: ['view.windowBack', 'layer.sheetsSeeThrough', 'arrange.lanes.team', 'layer.putAllBack', 'arrange.lanes.back', 'build.usual'], greyed: ['layer.sheetsSeeThrough', 'layer.putAllBack', 'arrange.lanes.back', 'build.usual'], whole: true, rule: AS_IT_WAS },
+  { typed: 'put back', state: 'STOP', first: ['view.windowBack', 'layer.sheetsSeeThrough', 'arrange.lanes.team', 'layer.putAllBack', 'edit.homeLoop.plainShape', 'arrange.lanes.back', 'build.usual'], greyed: ['layer.sheetsSeeThrough', 'layer.putAllBack', 'edit.homeLoop.plainShape', 'arrange.lanes.back', 'build.usual'], whole: true, rule: THE_LOOP_STANDS_AMONG_THEM },
   { typed: 'all breakpoints', state: 'STOP', first: ['debug.breakpoints.clearAll'], whole: true, rule: AS_IT_WAS },
   { typed: 'clear all breakpoints', state: 'STOP', first: ['debug.breakpoints.clearAll'], whole: true, rule: AS_IT_WAS },
   { typed: 'put', state: 'STOP', first: ['view.windowBack', 'shape.putIn'], rule: AS_IT_WAS },
@@ -2410,6 +2411,15 @@ const A_LOOP_ADDED_FROM_THE_LIST: FirstRows[] = [
   { typed: 'loop', state: 'B2', first: ['insert.homeLoop', c('agent-loop'), c('human-in-the-loop'), c('self-learning-loop')], rule: THE_WORD_LEADS_WITH_ADD_A_LOOP },
   { typed: 'loop', state: 'C1', first: [c('agent-loop'), c('human-in-the-loop'), c('self-learning-loop')], listed: ['insert.homeLoop'], rule: AS_IT_WAS },
   ...inStates(['B1', 'B2'], 'loo', [c('agent-loop'), c('human-in-the-loop'), c('self-learning-loop')], AS_IT_WAS, { listed: ['insert.homeLoop'] }),
+]
+
+/*
+ * “PUT THE LOOP BACK TO ITS PLAIN SHAPE” can run where a loop is picked that says a width. “plain” is its word. With no loop picked it stands greyed
+ * behind what the word led with (`STANDS_BEHIND`).
+ */
+const THE_PLAIN_SHAPE_STANDS_BEHIND = 'the command that puts the loop that runs from one shape out to another and back to its plain shape stands behind what “plain” led with while none is picked'
+const A_LOOP_PUT_BACK_FROM_THE_LIST: FirstRows[] = [
+  { typed: 'plain', state: 'B0', first: ['factory.interface.basic', 'style.cycleArrows', 'theme.classic'], greyed: ['style.cycleArrows'], listed: ['edit.homeLoop.plainShape'], rule: THE_PLAIN_SHAPE_STANDS_BEHIND },
 ]
 
 /**
@@ -2684,6 +2694,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...A_FILE_FROM_A_COMPUTER,
   ...A_HELD_FILE,
   ...A_LOOP_ADDED_FROM_THE_LIST,
+  ...A_LOOP_PUT_BACK_FROM_THE_LIST,
   ...A_NEWCOMERS_WORDS,
   ...A_PERSONS_PACKS,
   ...A_PERSONS_SETTINGS,

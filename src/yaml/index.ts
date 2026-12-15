@@ -4,6 +4,8 @@
  */
 export { YAML_LIMITS } from './limits'
 export type { YamlLimits } from './limits'
+export { patchYaml } from './patch'
+export type { YamlChange, YamlPatched, YamlPatchRefused, YamlStep } from './patch'
 export { readYaml } from './read'
 export type { YamlEntry, YamlFault, YamlForm, YamlList, YamlMap, YamlRead, YamlRefused, YamlText, YamlValue } from './read'
 export { yamlRefusedSaid } from './words'

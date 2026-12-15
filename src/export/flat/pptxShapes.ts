@@ -9,6 +9,7 @@ import { artPictureKey } from './pictures'
 import {
   addLinkedShape,
   addLinkedText,
+  FIXED_LINES_SPARE,
   footprint,
   frameOf,
   FREEFORM,
@@ -199,7 +200,9 @@ function addFreeform(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink
 function addTextBox(slide: Slide, shape: FlatShape, label: FlatLabel, m: Mapping, name: string, link: SlideLink | null): void {
   // A name that is set larger than the slide's scale makes it gets the room for it, about the same anchor.
   const grow = nameGrowth(label, m)
-  const width = label.maxWidth * grow
+  // The lines are those of the drawing and PowerPoint breaks none of them again: the box is as wide as the
+  // room, or as a line that runs wider than the room, with the spare of fixed lines.
+  const width = Math.max(label.maxWidth, label.width) * FIXED_LINES_SPARE * grow
   const left = label.align === 'middle' ? label.x - width / 2 : label.x
   // A little spare height keeps the last line clear when PowerPoint's font runs taller than ours.
   const height = label.height * 1.15 * grow
@@ -209,11 +212,12 @@ function addTextBox(slide: Slide, shape: FlatShape, label: FlatLabel, m: Mapping
   const frame = frameOf({ ...shape, rotation: 0 }, box, m)
   addLinkedText(
     slide,
-    label.text,
+    label.lines.join('\n'),
     {
       ...frame,
       ...nameStyle(label, m),
       objectName: name,
+      wrap: false,
       margin: 0,
       isTextBox: true,
     },

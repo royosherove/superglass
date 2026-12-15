@@ -80,14 +80,18 @@ describe('from one server to two regions', () => {
     expect(asOf('Two regions').zones.filter((name) => name.startsWith('Region: '))).toEqual(['Region: West', 'Region: East'])
   })
 
-  it('takes every zone from the pack Cloud and every other shape from the packs Architecture and People: no shape comes from the pack of a vendor', () => {
+  it('takes every zone from the pack Cloud, the two load balancers from the pack Network and every other shape from the packs Architecture and People: no shape comes from the pack of a vendor', () => {
     const drawing = doc()
     expect(zones(drawing).map((zone) => [zone.concept, packOf(zone)])).toEqual([
       ['cloud-account', 'cloud'],
       ...['west', 'east'].flatMap(() => [['cloud-region', 'cloud'], ['cloud-virtual-network', 'cloud'], ['cloud-public-subnet', 'cloud'], ['cloud-private-subnet', 'cloud']]),
     ])
     const others = Object.values(drawing.nodes).filter((node) => node.kind !== 'zone')
-    expect([...new Set(others.map((node) => `${node.concept} of ${packOf(node)}`))].sort()).toEqual(['database of architecture', 'gateway of architecture', 'service of architecture', 'user of people'])
+    const madeFrom = (node: NodeItem): string => `${node.concept} of ${packOf(node)}`
+    expect([...new Set(others.map(madeFrom))].sort()).toEqual(['database of architecture', 'gateway of architecture', 'net-load-balancer of network', 'service of architecture', 'user of people'])
+    const balancers = others.filter((node) => node.label.endsWith('load balancer'))
+    expect(balancers.map((node) => [node.label, madeFrom(node)])).toEqual([['West load balancer', 'net-load-balancer of network'], ['East load balancer', 'net-load-balancer of network']])
+    expect(others.filter((node) => node.concept === 'gateway').map((node) => node.label)).toEqual(['Region router'])
   })
 
   it('nests the zones four deep and names each so that its kind is read first: the account holds a region, the region a virtual network, the network a public and a private subnet', () => {

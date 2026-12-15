@@ -338,11 +338,11 @@ test('the card of a shape is headed by the name of the shape, with its kind unde
     return errors
   }
 
-  // A shape of the Library with a name of its own: "Load balancer", made from API gateway.
-  const errors = await restIn('release-in-steps', 'n_balancer')
-  await expect(card.locator('.whatis__name')).toHaveText('Load balancer')
-  await expect(card.locator('.whatis__name + .whatis__kind')).toHaveText('API gateway')
-  await expect(card.locator('.whatis__sentence')).toHaveText('The front door for requests.')
+  // A shape of the Library with a name of its own: "Rentals database", made from Database.
+  const errors = await restIn('release-in-steps', 'n_database')
+  await expect(card.locator('.whatis__name')).toHaveText('Rentals database')
+  await expect(card.locator('.whatis__name + .whatis__kind')).toHaveText('Database')
+  await expect(card.locator('.whatis__sentence')).toHaveText('A database.')
   expect(await letters('.whatis__kind')).toBeLessThan(await letters('.whatis__name'))
 
   // A plain rounded box: its name, and nothing about its outline.

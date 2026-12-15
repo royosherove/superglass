@@ -7,7 +7,7 @@ import { contentOf } from '../../model/diagrams'
 import type { ArchDocument, EdgeItem, NodeItem, Vec3 } from '../../model/types'
 import { artFaceSpot, captionWidth, CORNER_INSET, cornerLabelWidth, faceLabelBox, nameBox, nameOnStage, standingFaceSpot, standingSize } from '../../scene/nodes/labelLayout'
 import { renderSvg } from '../svg'
-import { measureText } from '../text'
+import { fitText, measureText } from '../text'
 import { buildFlatDiagram, connectorBox, DEFAULT_PADDING, isolateLayer, shapeExtent, standsUpright } from './build'
 import { polylineLength } from './connectors'
 import { labelBox, symbolSilhouette } from './symbols'
@@ -338,6 +338,51 @@ describe('labels', () => {
     }
     const shape = same
     expect(shape.label?.valign).toBe('top')
+  })
+})
+
+describe('a word that is wider than its line', () => {
+  const LONG = 'Pneumonoultramicroscopicsilicovolcanoconiosis'
+
+  it('stands on one line under a picture shape 140 wide, in a block as wide as the word', () => {
+    const doc = createDocument()
+    docWith([createNode({ id: 'p', layerId: doc.layers[0].id, kind: 'image', label: 'Compliance', size: { width: 140, depth: 100, height: 4 }, style: { fontSize: 36 } })], [], doc)
+    const label = buildFlatDiagram(doc).layers[0].shapes[0].label
+    const word = measureText('Compliance', 36, label?.bold)
+    expect(label?.maxWidth).toBe(140)
+    expect(word).toBeGreaterThan(140)
+    expect(label?.lines).toEqual(['Compliance'])
+    expect(label?.width).toBeCloseTo(word, 9)
+    expect(label?.fontSize).toBe(36)
+  })
+
+  it('stands on one line in the title of a zone and in the label of a connector', () => {
+    const doc = createDocument()
+    const layerId = doc.layers[0].id
+    const shapes = [createNode({ id: 'z', layerId, kind: 'zone', label: LONG, style: { fontSize: 36 } }), createNode({ id: 'a', layerId, z: 600 }), createNode({ id: 'b', layerId, x: 600, z: 600 })]
+    docWith(shapes, [createEdge({ id: 'e', source: 'a', target: 'b', label: LONG })], doc)
+    const layer = buildFlatDiagram(doc).layers[0]
+    for (const label of [layer.shapes.find((shape) => shape.id === 'z')?.label, layer.connectors[0].label]) {
+      const word = measureText(LONG, label?.fontSize ?? 0, label?.bold, label?.italic)
+      expect(word).toBeGreaterThan(label?.maxWidth ?? Infinity)
+      expect(label?.lines).toEqual([LONG])
+      expect(label?.width).toBeCloseTo(word, 9)
+    }
+  })
+
+  it('is cut on the face of a box, and a shorter word shrinks there until it is whole: the size and the lines of a name that stays on its shape', () => {
+    const doc = createDocument()
+    const layerId = doc.layers[0].id
+    docWith([createNode({ id: 'a', layerId, label: LONG }), createNode({ id: 'b', layerId, x: 400, label: 'Compliance', style: { fontSize: 36 } })], [], doc)
+    const [cut, shrunk] = buildFlatDiagram(doc).layers[0].shapes.map((shape) => shape.label)
+    const room = labelBox('box', doc.nodes.a.size.width, doc.nodes.a.size.depth, 15)
+    expect({ fontSize: cut?.fontSize, lines: cut?.lines }).toEqual(fitText(LONG, 15, room.width, room.height, true))
+    expect(cut?.lines.length).toBeGreaterThan(1)
+    expect(cut?.lines.join('')).toBe(LONG)
+    for (const line of cut?.lines ?? []) expect(measureText(line, cut?.fontSize ?? 0, true)).toBeLessThanOrEqual(room.width)
+    expect(shrunk?.lines).toEqual(['Compliance'])
+    expect(shrunk?.fontSize).toBeLessThan(36)
+    expect(shrunk?.width).toBeLessThanOrEqual(shrunk?.maxWidth ?? 0)
   })
 })
 

@@ -7,6 +7,7 @@ import {
   LATIN1_REGULAR,
   OTHER_WIDTHS,
 } from './flat/metrics'
+import type { LabelPlacement } from '../model/defaults'
 
 /**
  * Text measuring and wrapping for the flat exporters (SVG / PPTX / PDF).
@@ -184,6 +185,24 @@ export interface WrapOptions {
   italic?: boolean
   /** Replaces the default measurer (for a target that draws the text in another font). */
   measure?: TextMeasurer
+  /** A word wider than the whole line stands in one piece on a line of its own (see `keepsWordsWhole`), unless it has more than `WHOLE_WORD_LETTERS` letters. */
+  wholeWords?: boolean
+}
+
+/**
+ * The most letters of a word that stays whole. What is longer is no word of a language (an address, a made
+ * text): it is cut between letters everywhere, so that one line of it does not make a drawing too wide to read.
+ */
+const WHOLE_WORD_LETTERS = 60
+
+/**
+ * Whether a word that is wider than its line stays in one piece, by where the text stands. A name on the face
+ * of a shape is cut, so that it stays on its shape as the app draws it. A name under a shape, the title in the
+ * corner of a zone and the label of a line have nothing to stay on: there the word is whole and its line runs
+ * wider than the room.
+ */
+export function keepsWordsWhole(place: LabelPlacement | 'line'): boolean {
+  return place !== 'face'
 }
 
 /** A line may also break after one of these, inside a word ("front-end" can wrap after the hyphen). */
@@ -280,9 +299,11 @@ function wrap(text: string, maxWidth: number, fontSize: number, bold: boolean, o
         continue
       }
       if (line) lines.push(line)
-      // The piece starts a new line; when it is too wide even alone, peel off as many characters as fit.
+      // The piece starts a new line; when it is too wide even alone, peel off as many characters as fit,
+      // unless words stay whole: then it is a line by itself, since nothing fits beside it.
       line = piece.text
       const letters = Array.from(piece.text)
+      if (options.wholeWords && letters.length <= WHOLE_WORD_LETTERS) continue
       if (letters.length > 1 && !fits(piece.text)) {
         brokenWords++
         let from = 0
@@ -301,8 +322,9 @@ function wrap(text: string, maxWidth: number, fontSize: number, bold: boolean, o
 /**
  * Breaks `text` into lines no wider than `maxWidth`.
  * Explicit line breaks are kept (an empty line stays an empty line); runs of spaces collapse; lines break
- * between words and after hyphens; a word wider than the whole line is split between characters. A `maxWidth`
- * that is not a positive finite number disables wrapping.
+ * between words and after hyphens. A word wider than the whole line is split between characters, or with
+ * `wholeWords`, and no more than 60 letters, stands in one piece on a line of its own. A `maxWidth` that is not
+ * a positive finite number disables wrapping.
  */
 export function wrapText(text: string, maxWidth: number, fontSize: number, bold = false, options: WrapOptions = {}): string[] {
   return wrap(text, maxWidth, fontSize, bold, options).lines

@@ -139,6 +139,18 @@ $ superglass export ticket-line --what open-factory --dry-run
 The factory folder of "ticket-line": 11 files, all as they were read.
 ```
 
+After you change a fact of a shape under "About it", the same command says which files would change. Each
+changed fact is one changed value in its file, and the rest of the file stays as it was read. What the folder
+does not take is listed under "Not written", with what to do. Here the model of the worker "reviewer" was
+changed, and the worker was renamed "checker":
+
+```bash
+$ superglass export ticket-line --what open-factory --dry-run
+The factory folder of "ticket-line": 11 files, 10 as they were read.
+Changed: workers/reviewer/worker.md (1 value).
+Not written: the name checker. The folder calls it reviewer: rename it there.
+```
+
 `--json` lists each file as `{ path, bytes }`. Nothing is written. A drawing that keeps no folder answers
 "This drawing holds no factory folder." and how to draw one, with exit code 4.
 

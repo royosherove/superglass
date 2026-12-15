@@ -114,7 +114,7 @@ function tripOf(part: LoopPart): HomeLoopTrip {
 }
 
 /** The loop that is picked, where the open diagram still has it. */
-function pickedLoop(): HomeLoop | undefined {
+export function pickedLoop(): HomeLoop | undefined {
   const id = useUI.getState().pickedHomeLoopId
   return id === null ? undefined : homeLoopsOf(currentDoc()).find((loop) => loop.id === id)
 }
@@ -154,7 +154,7 @@ const hideCommand = (part: LoopPart): CommandDef => ({
 export const LOOP_TEXT: Record<HomeLoopTrip, string> = { out: 'edit.homeLoop.textOut', back: 'edit.homeLoop.textBack' }
 
 /** Why the text of a trip of the picked loop cannot be typed now, as a person reads it; null while it can. */
-function whyNotText(): string | null {
+export function whyNotText(): string | null {
   if (useUI.getState().presenting) return stopPresentingFirst(keyHint('factory.present.end'))
   return pickedLoop() ? null : PICK_LOOP_FIRST
 }

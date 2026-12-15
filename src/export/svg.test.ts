@@ -792,3 +792,38 @@ describe('the name of a rotated shape', () => {
     }
   })
 })
+
+describe('a word that is wider than its line', () => {
+  const LONG = 'Pneumonoultramicroscopicsilicovolcanoconiosis'
+
+  function drawing(): ArchDocument {
+    const doc = createDocument('Long words')
+    const layerId = doc.layers[0].id
+    const shapes = [
+      createNode({ id: 'picture', layerId, kind: 'image', label: 'Compliance', size: { width: 140, depth: 100, height: 4 }, style: { fontSize: 36 } }),
+      createNode({ id: 'zone', layerId, kind: 'zone', label: LONG, x: 700, style: { fontSize: 36 } }),
+      createNode({ id: 'box', layerId, label: LONG, z: 500 }),
+      createNode({ id: 'far', layerId, label: 'Far', x: 700, z: 500 }),
+    ]
+    for (const shape of shapes) doc.nodes[shape.id] = shape
+    doc.edges.line = createEdge({ id: 'line', source: 'box', target: 'far', label: LONG })
+    return doc
+  }
+
+  /** The lines of text inside the elements that a selector finds, one string a line. */
+  const linesOf = (svg: Document, selector: string) =>
+    [...svg.querySelectorAll(`${selector} text`)].flatMap((text) => (text.querySelector('tspan') ? [...text.querySelectorAll('tspan')].map((line) => line.textContent) : [text.textContent]))
+
+  it.each([
+    ['as the export measures it', undefined],
+    ['with a measure handed in', { measure: (text: string, size: number) => text.length * size * 0.6, fontFamily: () => 'Helvetica', styled: true }],
+  ])('is one line of text under a picture, in the title of a zone and on a line, and is cut on the face of a box, %s', (_, measuredText) => {
+    const svg = parse(renderFlatSvg(buildFlatDiagram(drawing()), measuredText ? { measuredText } : {}).svg)
+    expect(linesOf(svg, 'g[data-id="picture"]')).toEqual(['Compliance'])
+    expect(linesOf(svg, 'g[data-id="zone"]')).toEqual([LONG])
+    expect(linesOf(svg, 'g[data-label-for="line"]')).toEqual([LONG])
+    const onBox = linesOf(svg, 'g[data-id="box"]')
+    expect(onBox.length).toBeGreaterThan(1)
+    expect(onBox.join('')).toBe(LONG)
+  })
+})

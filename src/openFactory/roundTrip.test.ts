@@ -5,12 +5,13 @@ import { drawnKeepingItsFolder, factoryDrawing, notKept } from '../api/openFacto
 import { parseDocument, serializeDocument } from '../model/validate'
 import { factoryOf, READABLE } from '../testing/factoryFolders'
 import { asOpened, openedFiles } from '../testing/keptFolders'
+import { drawFactory } from './draw'
 import { FACTORY_FOLDER_LIMITS } from './limits'
 import type { OpenedFile } from './model'
 import { readFactory } from './read'
 import { looksSecret } from './secrets'
 import { placeOf } from './tree'
-import { factoryOfDrawing } from './undraw'
+import { factoryOfDrawing, folderOfDrawing } from './undraw'
 import { writeFactory } from './write'
 
 /**
@@ -75,5 +76,54 @@ describe('a factory folder comes back from its drawing byte for byte', () => {
     }
     // A folder that the command does not draw is not held here; where none of the folders is drawn, the row says why each is not.
     expect(back, notDrawn.join('; ')).toBeGreaterThan(0)
+  })
+})
+
+describe('a fact that is changed in the drawing comes back as that one value of its file', () => {
+  const written = new Map<string, string[]>()
+
+  /** Changes each fact of each shape of a made-up folder, one at a time, and answers the kinds of shape whose fact was written. */
+  function kindsWritten(name: string, files: readonly OpenedFile[] = openedFiles(name)): string[] {
+    const known = written.get(name)
+    if (known !== undefined) return known
+    const factory = factoryOf(files)
+    const drawing = factoryDrawing(factory)
+    if ('tooLarge' in drawing) throw new Error(`${name} is too large to draw`)
+    const doc = parseDocument(serializeDocument(drawnKeepingItsFolder(name, drawing, factory).doc)).doc
+    const kinds = new Set<string>()
+    for (const op of drawing.ops) {
+      if (op.op !== 'addShape' || op.id === undefined) continue
+      const kind = op.id.split('-')[0]
+      for (const fact of Object.keys(op.factory?.facts ?? {})) {
+        // A foreman with another role is a worker: the folder would then draw another shape in its place.
+        if (kind === 'foreman' && fact === 'workerRole') continue
+        const facts = { ...op.factory?.facts, [fact]: 'changed' }
+        const now = folderOfDrawing({ ...doc, nodes: { ...doc.nodes, [op.id]: { ...doc.nodes[op.id], factory: { ...doc.nodes[op.id].factory, facts } } } })
+        if (now.changed.length === 0) {
+          expect(now.notWritten, `${op.id} ${fact}`).toHaveLength(1)
+          continue
+        }
+        expect(now.changed.map(({ values }) => values), `${op.id} ${fact}`).toEqual([1])
+        expect(drawFactory(factoryOf(now.files)).ops, `${op.id} ${fact}`).toEqual(drawing.ops.map((one) => (one === op ? { ...op, factory: { ...op.factory, facts } } : one)))
+        kinds.add(kind)
+      }
+    }
+    written.set(name, [...kinds])
+    return [...kinds]
+  }
+
+  it.each(READABLE)('the made-up folder "%s": the files as they would be written draw the drawing with that fact changed, and nothing else', (name) => {
+    expect(kindsWritten(name).length).toBeGreaterThan(0)
+  })
+
+  it('holds in the made-up folders for a shape of six kinds, and for a foreman and a benchmark, whose facts none of them has, in files of this row', () => {
+    expect([...new Set(READABLE.flatMap((name) => kindsWritten(name)))].sort()).toEqual(['automation', 'configuration', 'runner', 'scorer', 'webhook', 'worker'])
+    const encoder = new TextEncoder()
+    const files = Object.entries({
+      'factory.yaml': 'schemaVersion: "0.1"\nname: mill\n',
+      'workers/lead/worker.md': '---\nworkerRole: foreman\nmodel: auto\nharness:\n  type: example-harness\n  reasoningLevel: high\n---\nLead the mill.\n',
+      'benchmarks/sheets/suite.yaml': 'scopeMode: task  # one task at a time\n',
+    }).map(([path, text]) => ({ path, bytes: encoder.encode(text) }))
+    expect(kindsWritten('a mill of this row', files).sort()).toEqual(['benchmark', 'configuration', 'foreman'])
   })
 })

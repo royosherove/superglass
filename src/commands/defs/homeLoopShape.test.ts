@@ -1,0 +1,107 @@
+// @vitest-environment jsdom
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { differsByHomeLoopAlone, homeLoopsOf, homeLoopWide } from '../../model/homeLoop'
+import type { HomeLoop } from '../../model/types'
+import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
+import { commandUnavailable } from '../meta'
+import { paletteRows } from '../palette/model'
+import { allCommands, getCommand, isEnabled, runCommand } from '../registry'
+import { ADD_HOME_LOOP, addHomeLoopBetween } from './homeLoop'
+import { loopIsShaped, PLAIN_SHAPE, putLoopPlain } from './homeLoopShape'
+import { PICK_LOOP_FIRST, PLAIN_ALREADY, PLAIN_TITLE } from './homeLoopWords'
+import { registerAllCommands } from './index'
+import { doc, resetApp, select, ui } from './testkit'
+
+/** "Put the loop back to its plain shape" on the commands' small document: a loop from Client (a) to Route (b). */
+
+beforeAll(() => registerAllCommands())
+beforeEach(() => {
+  resetApp()
+})
+
+const THIN = 0.2
+const steps = () => useDoc.getState().past.length
+const grey = () => (isEnabled(getCommand(PLAIN_SHAPE)!) ? null : commandUnavailable(PLAIN_SHAPE))
+const theLoop = (): HomeLoop => homeLoopsOf(doc())[0]
+const width = () => homeLoopWide(theLoop())
+/** The commands that the list shows for what is typed, by their ids, the one that leads first. */
+const listed = (typed: string): string[] => paletteRows(allCommands(), typed).flatMap((row) => (row.type === 'command' ? [row.command.id] : []))
+/** A picked loop from Client to Route that says nothing of its width. */
+const withLoop = (): string => {
+  addHomeLoopBetween('a', 'b')
+  return ui().pickedHomeLoopId as string
+}
+/** The same loop after a file or an agent made it thin, with a colour, two texts and a hidden trip of its own. */
+const withShapedLoop = (): string => {
+  const id = withLoop()
+  useDoc.getState().updateHomeLoop(id, { wide: THIN, color: '#ff8fb1', outLabel: 'asks', backLabel: 'answers', hidden: 'back' })
+  return id
+}
+
+describe('"Put the loop back to its plain shape"', () => {
+  it('stands in the list of commands under this title, in Edit, with no key and no tick; "plain shape" leads with it on a shaped loop', () => {
+    const command = getCommand(PLAIN_SHAPE)!
+    expect([command.title, PLAIN_TITLE, command.group, command.keys ?? [], command.checked]).toEqual(['Put the loop back to its plain shape', 'Put the loop back to its plain shape', 'Edit', [], undefined])
+    withShapedLoop()
+    expect(listed('plain shape')[0]).toBe(PLAIN_SHAPE)
+    expect(listed('plain')[0]).toBe(PLAIN_SHAPE)
+  })
+
+  it('is grey with its reason: while presenting, then with no loop picked, then on a loop that says no width, where running it lays no step', () => {
+    expect(grey()).toBe(PICK_LOOP_FIRST)
+    withLoop()
+    expect(PLAIN_ALREADY).toBe('This loop has its plain shape already')
+    expect(grey()).toBe(PLAIN_ALREADY)
+    const before = steps()
+    runCommand(PLAIN_SHAPE)
+    expect([steps(), width()]).toEqual([before, undefined])
+    useUI.setState({ presenting: true })
+    select(['a'])
+    expect(grey()).toBe(commandUnavailable(ADD_HOME_LOOP))
+    expect(grey()).toMatch(/^Stop presenting/)
+  })
+
+  it('puts a shaped loop back in one step and leaves it picked; Undo gives the very width back and Redo takes it off again', () => {
+    const id = withShapedLoop()
+    expect([grey(), width()]).toEqual([null, THIN])
+    const before = steps()
+    runCommand(PLAIN_SHAPE)
+    expect([steps(), width(), ui().pickedHomeLoopId]).toEqual([before + 1, undefined, id])
+    expect(grey()).toBe(PLAIN_ALREADY)
+    useDoc.getState().undo()
+    expect([width(), ui().pickedHomeLoopId]).toEqual([THIN, id])
+    useDoc.getState().redo()
+    expect([width(), ui().pickedHomeLoopId]).toEqual([undefined, id])
+  })
+
+  it('changes that loop alone, and of it the width alone: its ends, the shapes it passes, its colour, its texts and its hidden trip stay', () => {
+    const id = withShapedLoop()
+    const was = doc()
+    const { wide, ...rest } = theLoop()
+    expect(wide).toBe(THIN)
+    runCommand(PLAIN_SHAPE)
+    expect(doc()).not.toBe(was)
+    expect(differsByHomeLoopAlone(doc(), was, id)).toBe(true)
+    expect(theLoop()).toEqual(rest)
+    expect(rest).toMatchObject({ home: 'a', end: 'b', color: '#ff8fb1', outLabel: 'asks', backLabel: 'answers', hidden: 'back' })
+  })
+
+  it('asks neither the view nor the tool: it runs in the 3D view with the Connect tool in hand', () => {
+    withShapedLoop()
+    useUI.setState({ viewMode: '3d', tool: 'connect' })
+    expect(grey()).toBeNull()
+    runCommand(PLAIN_SHAPE)
+    expect(width()).toBeUndefined()
+  })
+
+  it('one function asks whether a loop is shaped and one puts it back, in one step', () => {
+    withLoop()
+    expect(loopIsShaped(theLoop())).toBe(false)
+    useDoc.getState().updateHomeLoop(theLoop().id, { wide: 1 })
+    expect(loopIsShaped(theLoop())).toBe(true)
+    const before = steps()
+    putLoopPlain(theLoop())
+    expect([steps(), loopIsShaped(theLoop())]).toEqual([before + 1, false])
+  })
+})

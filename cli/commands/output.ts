@@ -7,7 +7,7 @@ import { show } from '../../src/api/fields'
 import { withoutUnseen } from '../../src/api/unseen'
 import { CAPTION_LIMIT } from '../../src/factory/story/captionFit'
 import { fileEndsRead } from '../../src/model/fileEnds'
-import { factoryOfDrawing, KEPT_FOLDER, keptOpened } from '../../src/openFactory'
+import { folderOfDrawing, KEPT_FOLDER } from '../../src/openFactory'
 import { NAME, TECH } from '../../src/name.mjs'
 import { compact, flag, keyValues, list, names, number, oneOf, text } from '../args'
 import type { Parsed } from '../args'
@@ -243,9 +243,9 @@ of a piece of work, the factory as text, the bottleneck of its load, or the desi
                                    and what was tried, as text for a person: md
   --what movie                     the film of a movie (--movie), as the Movie view plays it: mp4, webm, gif;
                                    ONE picture of the film at --second: png
-  --what open-factory --dry-run    the files that the drawing keeps of the factory folder it was made from,
-                                   counted (--json: each path with its size); nothing is written, and no
-                                   --format or --out goes with it
+  --what open-factory --dry-run    the factory folder that the drawing was made from: which of its files a
+                                   changed fact changes (--json: each path with its size); nothing is
+                                   written, and no --format or --out goes with it
   --what document                  the design document of the whole drawing, its text alone: every scenario
                                    (eight at the most), each run as the document runs it; no other
                                    option goes with it: md
@@ -330,18 +330,19 @@ Examples
 }
 
 /**
- * `export <diagram> --what open-factory --dry-run`: the files that the drawing keeps of the factory folder that
- * it was made from, by path and size. It writes nothing, so no format and no file goes with it.
+ * `export <diagram> --what open-factory --dry-run`: the factory folder that the drawing was made from as the
+ * drawing says it now: its files by path and size, which of them a changed fact changes, and what is not
+ * written. It writes nothing, so no format and no file goes with it.
  */
 async function keptFolderListed(ctx: Context, args: Parsed): Promise<Outcome> {
   if (!flag(args, 'dry-run')) throw new UsageError(KEPT_FOLDER.dryRunOnly, 'export')
   for (const option of ['format', 'out']) if (args.values[option] !== undefined) throw new UsageError(KEPT_FOLDER.nothingElse(`--${option}`), 'export')
   const { document } = await (await openDiagram(args.positionals[0], ctx.globals, ctx.io)).read()
-  const files = keptOpened(document).map(({ path: at, bytes, program }) => ({ path: at, bytes: bytes.length, ...(program === true ? { program } : {}) }))
+  const folder = folderOfDrawing(document)
+  const files = folder.files.map(({ path: at, bytes, program }) => ({ path: at, bytes: bytes.length, ...(program === true ? { program } : {}) }))
   if (files.length === 0) throw new CliError(KEPT_FOLDER.none(commandName()), EXIT.refused)
-  const factory = factoryOfDrawing(document)
-  const name = factory === null || 'refused' in factory ? undefined : factory.name
-  return { json: { factory: name ?? null, files, bytes: files.reduce((sum, file) => sum + file.bytes, 0), written: false }, text: KEPT_FOLDER.said(name, files.length) }
+  const { changed, notWritten, differs } = folder
+  return { json: { factory: folder.name ?? null, files, bytes: files.reduce((sum, file) => sum + file.bytes, 0), written: false, changed, notWritten, differs }, text: KEPT_FOLDER.now(folder) }
 }
 
 /** A picture meant for looking at rather than for print: the size of the stage, not twice it. */

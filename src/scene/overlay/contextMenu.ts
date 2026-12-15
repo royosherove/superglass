@@ -1,5 +1,6 @@
 import { ADD_HOME_LOOP, HIDE_LOOP_PART, twoShapesAlone } from '../../commands/defs/homeLoop'
-import { HIDE_ROW, LOOP_MENU } from '../../commands/defs/homeLoopWords'
+import { PLAIN_SHAPE } from '../../commands/defs/homeLoopShape'
+import { HIDE_ROW, LOOP_MENU, PLAIN_ROW } from '../../commands/defs/homeLoopWords'
 import type { LoopPart } from '../../commands/defs/homeLoopWords'
 import { inputHeld } from '../../commands/registry'
 import { EDIT_LABEL } from '../../commands/renameWords'
@@ -418,10 +419,14 @@ function stageMenu(at: Point): MenuItem[] {
   ]
 }
 
-/** The menu of a picked loop: its arch or its shadow hidden, each row ticked and greyed as its command is, and Delete. Nothing else. */
+/**
+ * The menu of a picked loop: its arch or its shadow hidden, each row ticked and greyed as its command is; under a
+ * line the row that puts it back to its plain shape, greyed with the reason of its command; under a line Delete.
+ * Nothing else.
+ */
 function loopMenu(at: Point): MenuItem[] {
   const hide = (part: LoopPart) => ofRegistry(HIDE_LOOP_PART[part], at, { label: HIDE_ROW[part] })
-  return grouped([present([hide('arch'), hide('shadow')]), present([ofRegistry('edit.delete', at)])])
+  return grouped([present([hide('arch'), hide('shadow')]), present([ofRegistry(PLAIN_SHAPE, at, { label: PLAIN_ROW })]), present([ofRegistry('edit.delete', at)])])
 }
 
 /** The menu for a target, built from the current document, selection and commands. Select the target first. */

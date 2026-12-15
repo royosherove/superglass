@@ -7,14 +7,14 @@ import type { TextMeasurer } from './text'
 const MARK = '\u0301'
 
 /** The letters that the wrap hands to its measure for one text: every letter is as wide as the font is high, a mark has no width. */
-function lettersMeasured(text: string, lettersOnALine: number): number {
+function lettersMeasured(text: string, lettersOnALine: number, wholeWords = false): number {
   let handed = 0
   const measure: TextMeasurer = (line, fontSize) => {
     const letters = Array.from(line)
     handed += letters.length
     return letters.filter((letter) => letter !== MARK).length * fontSize
   }
-  wrapText(text, lettersOnALine, 1, false, { measure })
+  wrapText(text, lettersOnALine, 1, false, { measure, wholeWords })
   return handed
 }
 
@@ -44,5 +44,16 @@ describe('the cost of wrapping a word that has no place to break', () => {
     expect(wrapText(word, measureText('a'.repeat(20), size), size).join('')).toBe(word)
     const [ofWord, ofWords] = [lettersMeasured(word, 20), lettersMeasured(words, 20)]
     expect(ofWord / ofWords, `${ofWord} letters measured against ${ofWords}`).toBeLessThan(10)
+  })
+
+  // Held as two counts: the letters that the measure is handed for the same word, with whole words asked for and without.
+  it('asking for whole words hands the measure no more letters, for a word of 60 letters that stays whole and for the longest label, which is cut', () => {
+    const room = measureText('a'.repeat(20), 13)
+    expect(wrapText('a'.repeat(60), room, 13, false, { wholeWords: true })).toHaveLength(1)
+    expect(wrapText('a'.repeat(LIMITS.label), room, 13, false, { wholeWords: true })).toEqual(wrapText('a'.repeat(LIMITS.label), room, 13))
+    for (const letters of [60, LIMITS.label]) {
+      const word = 'a'.repeat(letters)
+      expect(lettersMeasured(word, 20, true), `${letters} letters`).toBeLessThanOrEqual(lettersMeasured(word, 20))
+    }
   })
 })

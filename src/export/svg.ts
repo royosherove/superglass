@@ -458,7 +458,7 @@ function layoutLabel(label: FlatLabel, ctx: Context): LabelLayout {
   let width = label.width
   // A label that goes in as a picture keeps the layout it was drawn with.
   if (ctx.text && !label.raster) {
-    lines = wrapText(label.text, label.maxWidth, label.fontSize, label.bold, { italic: label.italic, measure: ctx.text.measure })
+    lines = wrapText(label.text, label.maxWidth, label.fontSize, label.bold, { italic: label.italic, measure: ctx.text.measure, wholeWords: label.wholeWords })
     width = blockWidth(lines, label.fontSize, label.bold, label.italic, ctx.text.measure)
   }
   const height = lines.length * label.lineHeight

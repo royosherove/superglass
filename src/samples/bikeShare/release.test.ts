@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { checkDocument } from '../../api/check'
 import { CLASSIC_THEME } from '../../art/registry'
-import { conceptById, conceptLook, LINE_COLORS, PALETTE, resolveEdgeFlow } from '../../model/defaults'
+import { conceptById, conceptLook, LINE_COLORS, PALETTE, resolveEdgeFlow, SHIPPED_PACKS } from '../../model/defaults'
 import { notMeantToRun } from '../../model/notMeantToRun'
 import { phasesOf, thereIn } from '../../model/phases'
 import type { ArchDocument, NodeItem } from '../../model/types'
@@ -108,6 +108,13 @@ describe.each(THEMES)('a release, rolled out in steps, in the %s theme, with all
     }
     // Every server takes part; the monitor only reads.
     expect(flow.reachable.size).toBe(Object.keys(drawing.nodes).length - 1)
+  })
+
+  it('draws the load balancer as the shape Load balancer of the pack Network, in the colour that the Library gives it', () => {
+    const balancer = named(doc(theme), 'Load balancer')
+    const network = SHIPPED_PACKS.find((pack) => pack.id === 'network')
+    expect(network?.shapes.find((shape) => shape.id === balancer.concept)?.name).toBe('Load balancer')
+    expect(balancer.style.fill).toBe(conceptLook(conceptById(balancer.concept)!, theme).style.fill)
   })
 
   it("draws the new version green: the four new servers in the palette's green, and the eight connectors that touch them in its line green; the old servers and the ten other connectors say no colour of their own", () => {

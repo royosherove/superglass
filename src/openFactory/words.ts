@@ -12,6 +12,7 @@ import type { BlueprintCounts, Factory, FileRefused } from './model'
 import type { LooksSecret } from './secrets'
 import { FACTORY_FILE, factoryHolds, notWhole, placeOf } from './tree'
 import type { Because, FactoryHolds, FactoryTree, LeftGroup, Missed, MissedWhy, NotListed, Place, TreeRefused } from './tree'
+import type { FolderNow, NotWritten } from './undraw'
 
 /**
  * Every sentence about a factory folder (Open Factory Spec). A folder may be a stranger's and so may every name
@@ -38,11 +39,11 @@ export const nameSaid = (name: string): string => (name.length <= LONGEST_SHOWN 
  */
 export const folderNamed = (folder: string, longest: number): string => (folder.length > longest ? show(folder) : PLAIN.test(folder) ? folder : showWhole(folder))
 
+/** What is said one by one, then how many more there are where `count` is more than what is said. */
+const andMore = (said: readonly string[], count: number): string => (count > said.length ? `${said.join(', ')} and ${formatCount(count - said.length)} more` : said.join(', '))
+
 /** Names one by one, then how many more there are where `count` is more than the names. */
-function several(names: readonly string[], count: number): string {
-  const said = names.map(nameSaid).join(', ')
-  return count > names.length ? `${said} and ${formatCount(count - names.length)} more` : said
-}
+const several = (names: readonly string[], count: number): string => andMore(names.map(nameSaid), count)
 
 /** The most workers that are named. */
 const MOST_WORKERS = 12
@@ -354,12 +355,61 @@ export function keptSaid(files: number, notKept = 0): string {
   return notKept === 0 ? kept : `${kept} Not kept: ${counted(notKept, 'file')} whose name holds a backslash, a colon or a mark that is not seen.`
 }
 
+/** The most files that changed, and the most things that are not written, that the answer names: the rest are counted. */
+const MOST_SAID = 8
+
+/** "10 as they were read": how many of several files stand as they were read where some changed. */
+const asReadSaid = (same: number): string => (same === 0 ? 'none as they were read' : same === 1 ? '1 as it was read' : `${formatCount(same)} as they were read`)
+
+/** One thing that the drawing says and the folder does not take, with what to do about it. Of a fact its name is said, never its value. */
+function notWrittenSaid(one: NotWritten): string {
+  switch (one.why) {
+    case 'renamed':
+      return `Not written: the name ${nameSaid(one.shape)}. The folder calls it ${nameSaid(one.was)}: rename it there.`
+    case 'shownInPart':
+      return `Not written: ${nameSaid(one.fact)} of ${nameSaid(one.shape)}. The drawing shows only a part of that value: change it in ${nameSaid(one.file)}.`
+    case 'noKey':
+      return `Not written: ${nameSaid(one.fact)} of ${nameSaid(one.shape)}. ${nameSaid(one.file)} has no such key: add it in the file.`
+    case 'takenAway':
+      return `Not written: ${nameSaid(one.fact)} of ${nameSaid(one.shape)}, which the drawing no longer has. Take it out of ${nameSaid(one.file)}.`
+    case 'noPlace':
+      return `Not written: ${nameSaid(one.fact)} of ${nameSaid(one.shape)}. A factory folder has no place for it: it stays in the drawing.`
+    case 'notOneLine':
+      return `Not written: ${nameSaid(one.fact)} of ${nameSaid(one.shape)}. It does not stand on one line in ${nameSaid(one.file)}: change it in the file.`
+    case 'looksSecret':
+      return `Not written: ${counted(one.values, 'value')} of ${nameSaid(one.file)}. With ${one.values === 1 ? 'it' : 'them'} the file looks like it holds a secret: change it in the file.`
+  }
+}
+
+/** The shapes and the lines that the drawing has more or less than the folder, counted in one line; nothing where there are none. */
+function differsSaid({ newShapes, goneShapes, changedLines }: FolderNow['differs']): string[] {
+  const parts = [newShapes > 0 ? counted(newShapes, 'new shape') : '', goneShapes > 0 ? counted(goneShapes, 'deleted shape') : '', changedLines > 0 ? counted(changedLines, 'changed line') : ''].filter((part) => part !== '')
+  if (parts.length === 0) return []
+  const last = parts.pop()
+  return [`Not written: ${parts.length === 0 ? last : `${parts.join(', ')} and ${last}`}. Make those changes in the folder.`]
+}
+
 /** What a drawing keeps of the factory folder that it was made from, for the dry run of writing the folder again. */
 export const KEPT_FOLDER = {
   /** The option that asks for it. */
   what: 'open-factory',
-  said: (name: string | undefined, files: number): string =>
-    `The factory folder of ${name === undefined ? 'a factory with no name' : show(name)}: ${files === 1 ? '1 file, as it was read.' : `${formatCount(files)} files, all as they were read.`}`,
+  /** `changed`: how many of the files differ from what was read. */
+  said: (name: string | undefined, files: number, changed = 0): string => {
+    const asRead = changed === 0 ? (files === 1 ? '1 file, as it was read.' : `${formatCount(files)} files, all as they were read.`) : files === 1 ? '1 file, not as it was read.' : `${formatCount(files)} files, ${asReadSaid(files - changed)}.`
+    return `The factory folder of ${name === undefined ? 'a factory with no name' : show(name)}: ${asRead}`
+  },
+  /**
+   * The folder as the drawing says it now, a sentence a line: how many files stand as they were read, the files
+   * that changed, then what is not written. A drawing in which nothing was changed says the first line alone.
+   */
+  now: ({ name, files, changed, notWritten, differs }: FolderNow): string =>
+    [
+      KEPT_FOLDER.said(name, files.length, changed.length),
+      ...(changed.length === 0 ? [] : [`Changed: ${andMore(changed.slice(0, MOST_SAID).map(({ path, values }) => `${nameSaid(path)} (${counted(values, 'value')})`), changed.length)}.`]),
+      ...notWritten.slice(0, MOST_SAID).map(notWrittenSaid),
+      ...(notWritten.length > MOST_SAID ? [`Not written: ${formatCount(notWritten.length - MOST_SAID)} more. --json lists each.`] : []),
+      ...differsSaid(differs),
+    ].join('\n'),
   none: (command: string): string => `This drawing holds no factory folder. Draw one with: ${command} new --from-open-factory <folder>`,
   dryRunOnly: '--what open-factory lists the files that a drawing keeps and writes nothing: add --dry-run.',
   dryRunAlone: '--dry-run goes with --what open-factory.',

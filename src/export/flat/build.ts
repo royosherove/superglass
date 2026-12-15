@@ -19,7 +19,7 @@ import { homeLoopTextSize } from '../../scene/homeLoops/labelPlace'
 import { artFaceSpot, nameOnStage, standingFaceSpot, standingSize } from '../../scene/nodes/labelLayout'
 import { lineHeightOf } from '../../scene/nodes/textFit'
 import { measureMono, monoWords } from '../monoWords'
-import { blockWidth, fitText, LINE_HEIGHT, measureText, tidyLabel, wrapText } from '../text'
+import { blockWidth, fitText, keepsWordsWhole, LINE_HEIGHT, measureText, tidyLabel, wrapText } from '../text'
 import {
   barFacings,
   distanceToPolyline,
@@ -196,7 +196,8 @@ function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null): 
   const placement = placementOf(node)
   const box = nameBox(node, placement, art)
   // A label on a shape shrinks to stay on it, as it does in the app; captions and titles keep their size.
-  const { fontSize, lines } = fitText(text, node.style.fontSize, box.width, box.height, bold, { italic, measure })
+  const wholeWords = keepsWordsWhole(placement)
+  const { fontSize, lines } = fitText(text, node.style.fontSize, box.width, box.height, bold, { italic, measure, wholeWords })
   const lineHeight = fontSize * lineHeightOf(text, mono === null ? undefined : 'mono')
   let y = box.y
   let width = blockWidth(lines, fontSize, bold, italic, measure)
@@ -222,6 +223,7 @@ function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null): 
     maxWidth: box.width,
     fontSize,
     ...(fontSize < node.style.fontSize - 1e-6 ? { shrunk: true as const } : {}),
+    ...(wholeWords ? { wholeWords } : {}),
     lineHeight,
     bold,
     italic,
@@ -423,7 +425,8 @@ function betweenOutlines(points: Pt[], source: NodeItem, target: NodeItem): Pt[]
 function lineLabel(text: string, anchor: Pt, color: Color, inkBackground: Color, fontSize: number): FlatLabel {
   const lineHeight = fontSize * LINE_HEIGHT
   const maxWidth = EDGE_LABEL.maxWidth * (fontSize / CONNECTOR_TEXT_SIZE)
-  const lines = wrapText(text, maxWidth, fontSize, false)
+  const wholeWords = keepsWordsWhole('line')
+  const lines = wrapText(text, maxWidth, fontSize, false, { wholeWords })
   return {
     text,
     lines,
@@ -433,6 +436,7 @@ function lineLabel(text: string, anchor: Pt, color: Color, inkBackground: Color,
     valign: 'middle',
     maxWidth,
     fontSize,
+    ...(wholeWords ? { wholeWords } : {}),
     lineHeight,
     bold: false,
     italic: false,

@@ -1,0 +1,52 @@
+import { homeLoopWide } from '../../model/homeLoop'
+import type { HomeLoop } from '../../model/types'
+import { useDoc } from '../../store/docStore'
+import type { CommandDef } from '../meta'
+import { pickedLoop, whyNotText } from './homeLoop'
+import { PLAIN_ALREADY, PLAIN_KEYWORDS, PLAIN_TITLE } from './homeLoopWords'
+
+/**
+ * "Put the loop back to its plain shape": the picked loop gets the shape again that it has by itself, in the 2D
+ * view and in the 3D view alike. The way back from a loop that was made thinner or rounder, for the keyboard and
+ * for a loop that shows no square to drag.
+ */
+
+export const PLAIN_SHAPE = 'edit.homeLoop.plainShape'
+
+/** Whether this loop was shaped: it says a width of its own. The one question of what the command takes back. */
+export function loopIsShaped(loop: HomeLoop): boolean {
+  return homeLoopWide(loop) !== undefined
+}
+
+/** Puts the loop back to its plain shape, as a double click on its square does: one undo step, and the loop stays picked. */
+export function putLoopPlain(loop: HomeLoop): void {
+  useDoc.getState().updateHomeLoop(loop.id, { wide: null })
+}
+
+/** Why the picked loop cannot be put back now, as a person reads it; null while it can. Neither the view nor the tool is asked. */
+function whyNotPlain(): string | null {
+  const why = whyNotText()
+  if (why !== null) return why
+  const loop = pickedLoop()
+  return loop && loopIsShaped(loop) ? null : PLAIN_ALREADY
+}
+
+function run(): void {
+  const loop = pickedLoop()
+  if (loop) putLoopPlain(loop)
+}
+
+/** The commands that shape a picked loop, for the app's list (`commandDefs`). */
+export function homeLoopShapeCommands(): CommandDef[] {
+  return [
+    {
+      id: PLAIN_SHAPE,
+      title: PLAIN_TITLE,
+      group: 'Edit',
+      keywords: PLAIN_KEYWORDS,
+      enabled: () => whyNotPlain() === null,
+      run,
+      meta: { unavailable: () => whyNotPlain() ?? undefined },
+    },
+  ]
+}

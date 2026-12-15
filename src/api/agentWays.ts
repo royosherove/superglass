@@ -120,6 +120,8 @@ const WAYS: AgentWayTable['ways'] = {
   // The text of a trip of a loop is a field of the loop for an agent: "outLabel" and "backLabel".
   'edit.homeLoop.textOut': { op: 'updateLoop' },
   'edit.homeLoop.textBack': { op: 'updateLoop' },
+  // The plain shape of a loop is a loop that says no width for an agent: "wide" as null.
+  'edit.homeLoop.plainShape': { op: 'updateLoop' },
   'insert.file': { op: 'addShape' },
   'insert.asPicture': { op: 'addShape' },
   // The shapes that a person keeps are kept by their browser alone.

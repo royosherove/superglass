@@ -106,6 +106,12 @@ export function textStyle(label: FlatLabel, m: Mapping): TextOptions {
   }
 }
 
+/**
+ * A text box whose lines are fixed is this much wider than its widest line: the spare takes up the difference
+ * between the label font, in which the lines were measured, and the font of the deck.
+ */
+export const FIXED_LINES_SPARE = 1.12
+
 /** A name grows in place by this much at the most: more than that, and it no longer goes where it was measured to go. */
 const MAX_NAME_GROWTH = 1.5
 

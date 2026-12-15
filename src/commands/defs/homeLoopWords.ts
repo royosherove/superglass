@@ -99,3 +99,12 @@ export function loopRoomRefusalSays(why: HomeLoopRoomRefused, shape: string): st
       return `${first} stays under the loop: beside it another loop is in the way.`
   }
 }
+
+/**
+ * Putting a picked loop back to its plain shape, the one it has by itself: the command in the list of commands,
+ * the same as a row of the menu of a loop, and why either is greyed on a loop that was never shaped.
+ */
+export const PLAIN_TITLE = 'Put the loop back to its plain shape'
+export const PLAIN_ROW = 'Put back to its plain shape'
+export const PLAIN_KEYWORDS = 'width wider rounder narrower circle reset'
+export const PLAIN_ALREADY = 'This loop has its plain shape already'

@@ -98,7 +98,7 @@ function zoneInPart(zone: FlatShape, content: Box, frame: Box): FlatShape | null
   if (label) {
     // The title stays in the corner of what is left of the zone, wrapped to its new width.
     const maxWidth = Math.max(label.fontSize, width - 2 * ZONE_TITLE_INSET)
-    const lines = wrapText(label.text, maxWidth, label.fontSize, label.bold, { italic: label.italic })
+    const lines = wrapText(label.text, maxWidth, label.fontSize, label.bold, { italic: label.italic, wholeWords: label.wholeWords })
     label = {
       ...label,
       x: -width / 2 + ZONE_TITLE_INSET,

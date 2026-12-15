@@ -104,7 +104,7 @@ export interface FlatPlate {
 }
 
 export interface FlatLabel {
-  /** The text as typed, with its explicit line breaks (PowerPoint wraps it natively). */
+  /** The text as typed, with its explicit line breaks. PowerPoint breaks it itself inside a shape; a text box is handed `lines`. */
   text: string
   /** The text wrapped to `maxWidth` in the label font. */
   lines: string[]
@@ -121,6 +121,8 @@ export interface FlatLabel {
   fontSize: number
   /** Set on a shape's name that is smaller than the document sets it: it was shrunk to stay on its shape. */
   shrunk?: true
+  /** Set where a word wider than `maxWidth` stays in one piece on a line of its own: whoever breaks the text again keeps it so. */
+  wholeWords?: true
   /** Distance between baselines, in units. */
   lineHeight: number
   bold: boolean

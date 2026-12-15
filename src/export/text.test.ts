@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { measureMono } from './monoWords'
-import { baselineOf, blockWidth, fitText, labelFontCovers, LINE_HEIGHT, measureText, measureTextFromTable, MIN_FIT, tidyLabel, wrapText } from './text'
+import { baselineOf, blockWidth, fitText, keepsWordsWhole, labelFontCovers, LINE_HEIGHT, measureText, measureTextFromTable, MIN_FIT, tidyLabel, wrapText } from './text'
 import type { FittedText, TextMeasurer, WrapOptions } from './text'
 
 describe('measureText', () => {
@@ -102,6 +102,64 @@ describe('wrapText', () => {
   it('wraps with a custom measurer', () => {
     const fixed = (s: string) => s.length * 10
     expect(wrapText('aaaa bbbb cccc', 90, 10, false, { measure: fixed })).toEqual(['aaaa bbbb', 'cccc'])
+  })
+})
+
+describe('wrapText that keeps a word whole', () => {
+  /** Every letter is as wide as the font is high: a line of 90 holds nine letters at size 10. */
+  const fixed = (s: string, size: number) => Array.from(s).length * size
+  const whole = (text: string, maxWidth: number) => wrapText(text, maxWidth, 10, false, { measure: fixed, wholeWords: true })
+  const WORD = 'Supercalifragilistic'
+
+  it('sets a word that is wider than the line alone on a line: the line before it ends and the next word begins a new one', () => {
+    expect(whole(`to the ${WORD} end of it`, 90)).toEqual(['to the', WORD, 'end of it'])
+    expect(whole(WORD, 90)).toEqual([WORD])
+  })
+
+  it('breaks a text with no such word where the wrap breaks it without whole words', () => {
+    for (const text of ['to the end of it and back', 'a  front-end   for   every team', 'one\n\ntwo three four']) {
+      expect(whole(text, 90), text).toEqual(wrapText(text, 90, 10, false, { measure: fixed }))
+    }
+  })
+
+  it('keeps a word of 60 letters whole and cuts one of 61 between letters, to the lines of the wrap without whole words', () => {
+    const [sixty, longer] = ['a'.repeat(60), 'a'.repeat(61)]
+    expect(whole(`to ${sixty} end`, 90)).toEqual(['to', sixty, 'end'])
+    expect(whole(`to ${longer} end`, 90)).toEqual(wrapText(`to ${longer} end`, 90, 10, false, { measure: fixed }))
+    expect(whole(longer, 90).map((line) => line.length)).toEqual([9, 9, 9, 9, 9, 9, 7])
+  })
+
+  it('still breaks after a hyphen, and keeps each part of the word whole', () => {
+    expect(whole('a front-end', 60)).toEqual(['a', 'front-', 'end'])
+    expect(whole(`${WORD}-end`, 90)).toEqual([`${WORD}-`, 'end'])
+  })
+
+  it('keeps a typed line break and an empty line', () => {
+    expect(whole(`one\n\n${WORD}\ntwo`, 90)).toEqual(['one', '', WORD, 'two'])
+  })
+
+  it('counts a wide letter of two code units as one letter of its word', () => {
+    expect(whole('😀😀😀 a', 20)).toEqual(['😀😀😀', 'a'])
+  })
+
+  it('keeps a bold word whole that is wider than the line only in bold', () => {
+    const room = measureText('Compliance', 10)
+    expect(measureText('Compliance', 10, true)).toBeGreaterThan(room)
+    expect(wrapText('Compliance', room, 10, true, { wholeWords: true })).toEqual(['Compliance'])
+  })
+
+  it('keeps the size and the word where there is no height to stay within', () => {
+    expect(fitText(WORD, 20, 60, Infinity, false, { measure: fixed, wholeWords: true })).toEqual({ fontSize: 20, lines: [WORD] })
+  })
+
+  it('cuts the word between letters where whole words are not asked for', () => {
+    const cut = ['to the', 'Supercali', 'fragilist', 'ic end']
+    expect(wrapText(`to the ${WORD} end`, 90, 10, false, { measure: fixed })).toEqual(cut)
+    expect(wrapText(`to the ${WORD} end`, 90, 10, false, { measure: fixed, wholeWords: false })).toEqual(cut)
+  })
+
+  it('is asked for everywhere but on the face of a shape', () => {
+    expect((['face', 'below', 'corner', 'line'] as const).map(keepsWordsWhole)).toEqual([false, true, true, true])
   })
 })
 

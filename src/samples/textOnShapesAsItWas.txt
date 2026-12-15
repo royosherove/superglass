@@ -19,7 +19,7 @@ whiteboard-workflow/file 88495 9aae4ec959fa13e3
 layered-system/file 19655 f4879e7199e1449c
 event-pipeline/file 11557 753f7dc94efe3475
 when-an-event-fails/file 16385 e5e2ed9ba03f1303
-release-in-steps/file 17181 b12f762a7d871317
+release-in-steps/file 17202 b44a4905b94e68c6
 threats-and-fixes/file 17239 9912772c7d823688
 threats-in-layers/file 17564 4a92f03da9a738e7
 c4-three-levels/file 103087 c48ce4b7c3d3968a

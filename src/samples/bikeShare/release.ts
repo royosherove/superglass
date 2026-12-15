@@ -70,7 +70,7 @@ export function releaseInSteps(theme?: string): ArchDocument {
   d.layer('rentals', { name: 'Rentals', color: layerTint('blue') })
 
   d.shape('rentals', 'riders', { concept: 'user', label: 'Riders', at: [col(0), Z.line] })
-  d.shape('rentals', 'balancer', { concept: 'gateway', label: 'Load balancer', at: [col(1), Z.line] })
+  d.shape('rentals', 'balancer', { concept: 'net-load-balancer', label: 'Load balancer', at: [col(1), Z.line] })
   d.shape('rentals', 'monitor', { concept: 'monitoring', label: 'Monitor', at: [col(0), Z.above] })
   d.shape('rentals', 'database', { concept: 'database', label: 'Rentals database', at: [col(6), Z.line] })
 

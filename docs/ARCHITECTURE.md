@@ -4250,10 +4250,13 @@ two shapes selected a loop from the first selected to the second, with one a loo
 a zone counts as a shape; the right-click menu of exactly two selected has it as a row)
 · `edit.homeLoop.hideArch` and `edit.homeLoop.hideShadow` ("Hide the arch of the loop", "Hide the shadow of the
 loop": the picked loop is drawn without that part until the command is chosen again; no key; the right-click
-menu of a loop has both as rows, and Delete)
+menu of a loop has both as rows, then the row that puts the loop back to its plain shape, and Delete)
 · `edit.homeLoop.textOut` and `edit.homeLoop.textBack` ("Loop: text on the way out", "Loop: text on the way
 back": the field in place opens on that trip of the picked loop; no key; "Rename" with a loop picked opens the
 way out)
+· `edit.homeLoop.plainShape` ("Put the loop back to its plain shape": the picked loop that says a width of its
+own is as wide again as it is by itself, in one undo step; greyed with its reason on a loop that says none; no
+key; the right-click menu of a loop has it as a row)
 · `shape.putIn` Alt+I ("Put in…": a zone of a kind
 that fits is drawn round the selected shapes, which stay on the drawing; AI factory alone, `src/ui/putIn`)
 Insert a block… (`insert.block`, no chord; Insert, Connected shape, the last row): a part of a factory lands at the

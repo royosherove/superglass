@@ -4,7 +4,7 @@ import type { BarWay } from './connectors'
 import { piecesOf } from './halfShown'
 import type { Pt } from './path'
 import { freeformPoints } from './pptxShapes'
-import { addText, fontPoints, FREEFORM, hex, linePoints, percent, POINTS_PER_INCH, round, singleLine, textStyle, tightBox } from './pptxSlide'
+import { addText, FIXED_LINES_SPARE, fontPoints, FREEFORM, hex, linePoints, percent, POINTS_PER_INCH, round, singleLine, textStyle, tightBox } from './pptxSlide'
 import type { LineProps, Mapping, Slide } from './pptxSlide'
 import type { FlatConnector, FlatHomeLoop, FlatLabel, FlatSign } from './types'
 
@@ -205,7 +205,7 @@ export function addConnectorLabel(slide: Slide, label: FlatLabel, m: Mapping): v
   const grow = natural > 0 && natural < MIN_LABEL_POINTS ? MIN_LABEL_POINTS / natural : 1
   // Lines are fixed here (no wrapping in PowerPoint) so the plate can hug the text; a little spare width
   // absorbs the difference between the label font and the deck's.
-  const width = (label.width * 1.12 + 2 * padX) * grow
+  const width = (label.width * FIXED_LINES_SPARE + 2 * padX) * grow
   const height = (label.height + 2 * padY) * grow
   addText(slide, label.lines.join('\n'), {
     x: round(m.x(label.x - width / 2)),

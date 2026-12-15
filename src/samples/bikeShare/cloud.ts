@@ -100,7 +100,7 @@ function region(d: ContentBuilder, key: RegionKey, name: string, when?: PhasedSp
   d.shape('site', `${key}_public`, { ...zone('cloud-public-subnet', 'Public subnet', name, open), ...when })
   d.shape('site', `${key}_private`, { ...zone('cloud-private-subnet', 'Private subnet', name, closed), ...when })
 
-  d.shape('site', `${key}_balancer`, { concept: 'gateway', label: `${name} load balancer`, at: [front, Z.middle], ...later })
+  d.shape('site', `${key}_balancer`, { concept: 'net-load-balancer', label: `${name} load balancer`, at: [front, Z.middle], ...later })
   d.shape('site', `${key}_database`, { concept: 'database', label: `${name} database`, at: [front + EAST.database, Z.middle], ...when })
   for (const [n, row] of [[1, Z.upper], [2, Z.lower]] as const) {
     const server = `${key}_server_${n}`

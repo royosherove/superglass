@@ -32,7 +32,7 @@ import { copyInFront } from '../../ui/linked/opened'
 import { flagsOf } from '../../store/flags'
 import { breakpointsNow } from '../../store/runDebug'
 import { useUI } from '../../store/uiStore'
-import { hiddenHomeLoopTrip, homeLoopsOf } from '../../model/homeLoop'
+import { hiddenHomeLoopTrip, homeLoopsOf, homeLoopWide } from '../../model/homeLoop'
 import { told } from '../../tutorials/running'
 import { NO_PHASES } from '../../ui/phases/words'
 import { runStandsAtStop } from '../../factory/breakStop'
@@ -54,7 +54,7 @@ import { allCommands, getCommand, isEnabled, runCommand } from '../registry'
 import { selectionIsTheStorys } from '../storySelection'
 import { heldConnectorLook, heldShapeStyle, holdStyle } from '../styleOps'
 import { registerViewCommands } from './factory'
-import { NO_END, PICK_LOOP_FIRST, SELECT_FIRST } from './homeLoopWords'
+import { NO_END, PICK_LOOP_FIRST, PLAIN_ALREADY, SELECT_FIRST } from './homeLoopWords'
 import { registerAllCommands } from './index'
 import { doc, edge, node, resetApp, select, stageSelects, ui } from './testkit'
 
@@ -312,6 +312,8 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   ],
   // "Hide the arch of the loop" and "Hide the shadow of the loop" (./homeLoop.ts): a loop is picked, and it does not hide the other of the two.
   [new RegExp(`^${PICK_LOOP_FIRST}$`), () => ui().pickedHomeLoopId === null],
+  // "Put the loop back to its plain shape" (./homeLoopShape.ts): the picked loop says no width of its own.
+  [new RegExp(`^${PLAIN_ALREADY}$`), () => homeLoopsOf(doc()).some((loop) => loop.id === ui().pickedHomeLoopId && homeLoopWide(loop) === undefined)],
   [/^The (?:arch|shadow) is hidden: a loop shows at least one of the two\.$/, () => homeLoopsOf(doc()).some((loop) => loop.id === ui().pickedHomeLoopId && hiddenHomeLoopTrip(loop) !== undefined)],
   // "Connect this shape to…" (ui/connectTo) names the command that finds the one shape by its name.
   [/^Select one shape first: “Go to anything on this drawing…” finds it$/, () => !(shapes().length === 1 && connectors().length === 0)],
