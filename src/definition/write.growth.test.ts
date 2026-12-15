@@ -18,7 +18,7 @@ import { writeDefinition } from './write'
 
 const HANDED = { say: quoted, inReadingOrder }
 
-type Slot = readonly [id: string, is: string]
+type Slot = readonly [id: string, is: string, facts?: Readonly<Record<string, string>>]
 type Connector = readonly [from: string, to: string, role?: 'uses']
 
 /** A drawing of these slots and connectors, each a copy of one that the app's operations made: tens of thousands of operations take minutes. */
@@ -29,14 +29,14 @@ function copied(slots: readonly Slot[], connectors: readonly Connector[]): ArchD
     { op: 'connect', from: 'a', to: 'b' },
   ]).doc
   const [connector] = Object.values(seed.edges)
-  const nodes = Object.fromEntries(slots.map(([id, is], n) => [id, { ...seed.nodes.a, id, label: `Slot ${id}`, position: { ...seed.nodes.a.position, x: 300 * (n % 100), z: 300 * Math.floor(n / 100) }, factory: { facts: { is } } }]))
+  const nodes = Object.fromEntries(slots.map(([id, is, facts], n) => [id, { ...seed.nodes.a, id, label: `Slot ${id}`, position: { ...seed.nodes.a.position, x: 300 * (n % 100), z: 300 * Math.floor(n / 100) }, factory: { facts: facts ?? { is } } }]))
   const edges = Object.fromEntries(connectors.map(([from, to, role], n) => [`c${n}`, { ...connector, id: `c${n}`, source: { ...connector.source, nodeId: from }, target: { ...connector.target, nodeId: to }, ...(role ? { factory: { role } } : {}) }]))
   return { ...seed, nodes, edges }
 }
 
 const each = <T>(count: number, of: (n: number) => T): T[] => Array.from({ length: count }, (_, n) => of(n))
 
-/** The drawings, each for a number of slots: ten connectors for each slot where they leave one slot, four for each station where a form enters it. */
+/** The drawings, each for a number of slots: ten connectors for each slot where they leave one slot, four for each station where a form enters it, a standing check for each slot where checks name slots. */
 const DRAWINGS: ReadonlyArray<readonly [what: string, drawing: (slots: number) => ArchDocument, holds: (slots: number) => object]> = [
   [
     'forms that each enter a station of their own',
@@ -58,6 +58,15 @@ const DRAWINGS: ReadonlyArray<readonly [what: string, drawing: (slots: number) =
     'connectors from one slot to every other, which it uses',
     (slots) => copied(each(slots, (n): Slot => [`s${n}`, 'durable-store']), each(10 * slots, (n): Connector => ['s0', `s${1 + (n % (slots - 1))}`, 'uses'])),
     (slots) => ({ slots, forms: 0, leftOut: [] }),
+  ],
+  [
+    'standing checks that each name a slot of their own',
+    (slots) => {
+      const half = slots / 2
+      const check = (n: number): Slot => [`c${n}`, '', { id: `c${n}`, check: 'tried-as', 'with.slots': `product.slot-s${n}`, 'with.kinds': 'canary', 'on-break': 'refuse' }]
+      return copied([...each(half, (n): Slot => [`s${n}`, 'durable-store']), ...each(half, check)], [])
+    },
+    (slots) => ({ slots: slots / 2, forms: 0, checks: slots / 2, leftOut: [] }),
   ],
 ]
 

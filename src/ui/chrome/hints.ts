@@ -487,7 +487,7 @@ function busyHint(ctx: HintContext, keys: KeyNames): string | null {
       // Enter drops it too, in the middle of the view: from the keyboard nothing else on screen says so.
       return 'Click, or press Enter, to drop the shape. Hold Shift to drop several. Esc cancels.'
     case 'connect':
-      return 'Drag from one shape to another, or click one and then the other. Esc goes back to selecting.'
+      return `Drag from one shape to another, or click one and then the other. ${keys.mod} + drag makes a loop. Esc goes back to selecting.`
     case 'hand': {
       const zoom = zoomInSentence(scrollOf(ctx), keys.mod)
       return ctx.viewMode === '3d'

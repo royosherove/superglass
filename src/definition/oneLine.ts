@@ -21,6 +21,9 @@ export type Pair = readonly [key: string, value: Line]
 /** What reading gives: the tree of the line, or one sentence that says why it is not read. */
 export type Read = { readonly line: Line } | { readonly refused: string }
 
+/** How that sentence says a key of the line. */
+export type SayKey = (key: string) => string
+
 /** The most that one line holds: its letters, the lists and mappings that stand inside one another, and the entries of one of them. */
 export const LINE_BOUNDS = { letters: 500_000, levels: 11, entries: 10_000 } as const
 
@@ -65,9 +68,10 @@ const ESCAPES: ReadonlyMap<string, string> = new Map([
   ['t', '\t'],
 ])
 
-/** Where a line is being read. */
+/** Where a line is being read, and how a sentence says a key of it. */
 interface Place {
   readonly text: string
+  readonly say: SayKey
   at: number
 }
 
@@ -87,13 +91,16 @@ export function isPlainWord(text: string): boolean {
   return PLAIN_WORD.test(text) && !TURNED_WORDS.has(text.toLowerCase())
 }
 
-/** The tree of a line; or, in one sentence, why it is not read. */
-export function readLine(text: string): Read {
+/**
+ * The tree of a line; or, in one sentence, why it is not read. Where the sentence names a key of the line, `say`
+ * says the key: whoever joins the sentence to words of a drawing hands the way that it says every such word.
+ */
+export function readLine(text: string, say: SayKey = said): Read {
   if (text.length > LINE_BOUNDS.letters) {
     return { refused: `This is ${grouped(text.length)} letters long; a value holds ${grouped(LINE_BOUNDS.letters)} at the most.` }
   }
   try {
-    return { line: wholeLine({ text, at: 0 }) }
+    return { line: wholeLine({ text, say, at: 0 }) }
   } catch (fault) {
     if (fault instanceof NotRead) return { refused: fault.message }
     throw fault
@@ -118,18 +125,21 @@ function standsBare(text: string): boolean {
   return isPlainWord(text) || FLAG.test(text) || COUNT.test(text) || AMOUNT.test(text)
 }
 
+/** One half of a letter by its number, as JSON writes a control. */
+const byNumber = (half: number): string => `\\u${half.toString(16).padStart(4, '0')}`
+
 /** A text in double quotes as JSON writes it; a letter that nobody sees goes by its number, where four digits say it. */
 function inQuotes(text: string): string {
-  return JSON.stringify(text).replace(UNSEEN, (letter) => (letter === ' ' || letter.length > 1 ? letter : `\\u${letter.charCodeAt(0).toString(16).padStart(4, '0')}`))
+  return JSON.stringify(text).replace(UNSEEN, (letter) => (letter === ' ' || letter.length > 1 ? letter : byNumber(letter.charCodeAt(0))))
 }
 
-/** A key as a sentence says it back: cut, and in quotes that it cannot close. */
+/** A key as a sentence says it back where no other way is handed: cut, in quotes that it cannot close, and a letter that nobody sees by its number, each half of one that has two. */
 function said(key: string): string {
-  return inQuotes(key.length > KEY_SAID ? `${key.slice(0, KEY_SAID)}…` : key)
+  return JSON.stringify(key.length > KEY_SAID ? `${key.slice(0, KEY_SAID)}…` : key).replace(UNSEEN, (letter) => (letter === ' ' ? letter : Array.from({ length: letter.length }, (_, at) => byNumber(letter.charCodeAt(at))).join('')))
 }
 
-function noValue(key: string): string {
-  return `The key ${said(key)} has no value.`
+function noValue(place: Place, key: string): string {
+  return `The key ${place.say(key)} has no value.`
 }
 
 function isBlank(letter: string | undefined): boolean {
@@ -196,11 +206,11 @@ function mappingAt(place: Place, level: number): Line {
   entriesAt(place, level, '}', () => {
     const key = keyAt(place)
     if (key === '') refuse(EMPTY_KEY)
-    if (KEPT_KEYS.has(key)) refuse(`A key cannot be ${said(key)}.`)
-    if (keys.has(key)) refuse(`The key ${said(key)} stands twice.`)
+    if (KEPT_KEYS.has(key)) refuse(`A key cannot be ${place.say(key)}.`)
+    if (keys.has(key)) refuse(`The key ${place.say(key)} stands twice.`)
     keys.add(key)
     skipBlanks(place)
-    if (isEnd(place.text[place.at]) || place.text[place.at] === ',') refuse(noValue(key))
+    if (isEnd(place.text[place.at]) || place.text[place.at] === ',') refuse(noValue(place, key))
     pairs.push([key, valueAt(place, level + 1)])
   })
   return { kind: 'mapping', pairs }
@@ -232,14 +242,14 @@ function keyAt(place: Place): string {
   if (opens === '"' || opens === "'") {
     const key = quotedAt(place)
     skipBlanks(place)
-    if (place.text[place.at] !== ':') refuse(noValue(key))
+    if (place.text[place.at] !== ':') refuse(noValue(place, key))
     place.at += 1
     return key
   }
   const from = place.at
   for (; ; place.at += 1) {
     const letter = place.text[place.at]
-    if (isEnd(letter) || letter === ',') refuse(noValue(onOneLine(place.text.slice(from, place.at)).trim()))
+    if (isEnd(letter) || letter === ',') refuse(noValue(place, onOneLine(place.text.slice(from, place.at)).trim()))
     if (letter === '[' || letter === '{') refuse(NEEDS_QUOTES)
     if (letter === ':' && !goesOn(place.text[place.at + 1])) break
   }

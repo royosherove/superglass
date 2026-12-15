@@ -1,0 +1,31 @@
+definition: 1
+factory: city-bikes
+name: "City bikes"
+map: bindings-2026-12
+revision: 1
+line:
+  - station: intake
+    is: station-intake
+    needs: { max-wait: 5 min }
+    forms: { intake-schedule: {} }
+    uses: [platform.runtime]
+  - { station: specify, is: station-specify, needs: { spec-location: in-repo, questions-max: 3 } }
+  - { gate: merge }
+  - { station: build, is: station-build, needs: { max-attempts: 3 } }
+gates:
+  merge: { is: gate-merge, needs: { mode: human-on-exception, audit-trail: true } }
+  binding: { is: gate-binding-change, needs: { mode: human-approves } }
+platform:
+  runtime: { is: platform-isolated-runtime, needs: { platforms: [linux-x64, linux-arm64] } }
+product: { rentals-db: { is: relational-db, needs: { api-compat: postgres, branching: true } } }
+invariants:
+  - id: a-person-decides
+    check: person-decides
+    with: { when: [no-way-back, data-leaves-region] }
+    on-break: refuse
+    about: "A person decides what cannot be taken back."
+  - id: fresh-evidence
+    check: evidence-fresh
+    with: { max-age: 90 d }
+    every: 1 d
+    on-break: propose

@@ -1,9 +1,10 @@
 import type { FactoryRun, ID, Seconds } from '../model/types'
-import { arrivalsAt, arrivalsOfBeat, nextArrival } from '../runDebug/arrivals'
+import { arrivalsAt, arrivalsOfBeat, arrivalsThatStop, nextArrival } from '../runDebug/arrivals'
 import type { Arrival } from '../runDebug/arrivals'
 import { pieceInHand } from '../runDebug/inHand'
 import { useDoc } from '../store/docStore'
 import { breakpointsNow, notePlayedOn, standsAtStop, useRunDebug } from '../store/runDebug'
+import type { RunStop } from '../store/runDebug'
 import { useUI } from '../store/uiStore'
 import type { Beat } from './engine'
 import { runInternals, useRun } from './runStore'
@@ -26,6 +27,9 @@ import { runInternals, useRun } from './runStore'
  *
  * BASIC'S DATA FLOW keeps no record to read ahead in: its clock asks after each step it played
  * (`pauseFlowAtBreak`).
+ *
+ * WHICH STOP THE RUN STANDS AT, and how many there are, is `breakNumber`'s: it asks the same breakpoints and
+ * the same piece of work as the clock does, and stops nothing.
  */
 
 /** The arrival the clock stopped for in the frame being worked out: it becomes the stop when the playhead stands at it (`tookBreak`). */
@@ -206,6 +210,75 @@ export function goToNextBreak(): boolean {
 export function runStandsAtStop(): boolean {
   const { head } = runInternals
   return standsAtStop(useRun.getState().run, head.time, head.beat)
+}
+
+/** Which of the stops at a breakpoint a run stands at, counted from 1, and how many it makes: null while its record is still being worked out. */
+export interface BreakNumber {
+  which: number
+  of: number | null
+}
+
+/** A stop that the clock makes for a breakpoint: the arrival that names it and, in a telling, the step that stops. */
+interface Halt {
+  arrival: Arrival
+  beat: number | null
+}
+
+/** The stops that the clock makes as things stand now, in their order: in time the arrivals that stop the run, in a telling the steps that do, each named for its first arrival. */
+function haltsNow(list: readonly Arrival[], beats: readonly Beat[] | null, only: number | undefined): Halt[] {
+  if (!beats) return arrivalsThatStop(list, { case: only }).map((arrival) => ({ arrival, beat: null }))
+  return beats.flatMap((_, beat) => {
+    const arrival = arrivalOfBeat(beat)
+    return arrival ? [{ arrival, beat }] : []
+  })
+}
+
+/** What `breakNumber` last read of a run, and what it answered then. */
+interface Counted {
+  list: readonly Arrival[]
+  arrivals: number
+  beats: readonly Beat[] | null
+  only: number | undefined
+  stop: RunStop
+  working: boolean
+  said: BreakNumber | null
+}
+
+/** By the run, and held by nothing else: a run that has left the stage takes what was counted with it. */
+const counted = new WeakMap<FactoryRun, Counted>()
+
+/**
+ * Which stop at a breakpoint the run on the stage stands at, and how many there are. The stops are those the
+ * clock makes as things stand now, of the breakpoints and the piece of work that it asks: in time one for each
+ * moment at which work arrives (`arrivalsThatStop`), in a telling the steps that stop (`arrivalOfBeat`). The
+ * stop in hand is one of them where the clock would make that very stop: the same moment, in a telling the
+ * same step, with the same shape and the same piece of work named.
+ *
+ * NULL, NEVER A GUESS, where it is not: with no run or no stop; once the run was played on, stepped or moved;
+ * for a stop that a debugger's step wrote; while a picture or a film is made; with no breakpoint set, or the
+ * stop's own cleared; where the person follows another piece of work than the stop names. Basic's data flow
+ * keeps no record and has no count.
+ *
+ * ASKED AGAIN, it hands back what it answered and walks no list, for as long as nothing that it reads has
+ * turned: the arrivals at the breakpoints, the steps of the telling, the piece, the stop, and whether the
+ * record is still being worked out.
+ */
+export function breakNumber(): BreakNumber | null {
+  const { run, motion } = useRun.getState()
+  const stop = useRunDebug.getState().stopped
+  const shapes = breakpoints()
+  if (!run || !stop || stop.why !== 'breakpoint' || !shapes || !runStandsAtStop()) return null
+  const list = arrivalsAt(run, runInternals.graph(), shapes)
+  const beats = motion === 'beats' ? runInternals.beats() : null
+  const only = onlyPiece()
+  const working = runInternals.isWorking()
+  const last = counted.get(run)
+  if (last && last.list === list && last.arrivals === list.length && last.beats === beats && last.only === only && last.stop === stop && last.working === working) return last.said
+  const halts = haltsNow(list, beats, only)
+  const among = halts.findIndex(({ arrival, beat }) => beat === stop.beat && arrival.station === stop.station && arrival.item === stop.item && (beat !== null || arrival.time === stop.time))
+  const said = among < 0 ? null : { which: among + 1, of: working ? null : halts.length }
+  counted.set(run, { list, arrivals: list.length, beats, only, stop, working, said })
+  return said
 }
 
 /** Basic's data flow, as far as a breakpoint asks: its engine's reader of arrivals, and its clock. */

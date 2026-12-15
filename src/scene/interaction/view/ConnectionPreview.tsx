@@ -15,8 +15,8 @@ import type { PulledConnector } from '../visuals'
 import { FatLine } from './FatLine'
 import { noRaycast, RENDER_ORDER, unitsPerPixel } from './screen'
 
-/** How far outside the shape's outline the drop-target ring is drawn, in world units. */
-const RING_GROW = 5
+/** How far outside a shape's outline a ring round it is drawn, in world units: the ring of a drop and the ring of a home. */
+export const RING_GROW = 5
 const END_RADIUS_PX = 4
 /** The end grows when it sits on the spot of a shape's edge where the connector would attach. */
 const END_ON_EDGE_SCALE = 1.5

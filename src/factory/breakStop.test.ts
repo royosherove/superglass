@@ -23,13 +23,13 @@ vi.mock('../scene/diagramTransition', async () => {
 
 import { DEFAULT_FACTORY_DOC } from '../model/factory'
 import type { ArchDocument, Scenario } from '../model/types'
-import { arrivalsAt } from '../runDebug/arrivals'
+import { arrivalsAt, arrivalsOfBeat, arrivalsThatStop } from '../runDebug/arrivals'
 import type { Arrival } from '../runDebug/arrivals'
 import { useDoc } from '../store/docStore'
 import { breakpointsNow, clearAllBreakpoints, setBreakpoints, useRunDebug } from '../store/runDebug'
 import { useUI } from '../store/uiStore'
 import { installBreakStops, sentenceOf } from '../ui/breakpoints/onStop'
-import { breaksOutOfFlow, breaksOutOfRun, breaksOutOfTelling, goToNextBreak, pauseFlowAtBreak, runStandsAtStop } from './breakStop'
+import { breakNumber, breaksOutOfFlow, breaksOutOfRun, breaksOutOfTelling, goToNextBreak, pauseFlowAtBreak, runStandsAtStop } from './breakStop'
 import { doorway } from './engine/testcases'
 import { factoryDoc, scenario } from './engine/testkit'
 import { advancePlayback } from './playback'
@@ -62,6 +62,18 @@ function three(): Scenario {
       { at: { node: 'tickets' }, when: 0, count: 1 },
       { at: { node: 'tickets' }, when: 40, count: 1 },
       { at: { node: 'tickets' }, when: 90, count: 1 },
+    ],
+  })
+}
+
+/** Two tickets in the run’s first moment, and one later. */
+function pair(): Scenario {
+  return scenario({
+    id: 's_pair',
+    name: 'Two tickets at once',
+    starts: [
+      { at: { node: 'tickets' }, when: 0, count: 2 },
+      { at: { node: 'tickets' }, when: 40, count: 1 },
     ],
   })
 }
@@ -304,18 +316,6 @@ describe('in time the playhead never passes an arrival at a breakpoint', () => {
 })
 
 describe('in time, work that is at a breakpoint as the run begins stops the run at its first moment, once', () => {
-  /** Two tickets in the run’s first moment, and one later. */
-  function pair(): Scenario {
-    return scenario({
-      id: 's_pair',
-      name: 'Two tickets at once',
-      starts: [
-        { at: { node: 'tickets' }, when: 0, count: 2 },
-        { at: { node: 'tickets' }, when: 40, count: 1 },
-      ],
-    })
-  }
-
   it('stops at 0, not playing, for the work that is there, and says where as every stop does', () => {
     open('simulate', 's_three')
     setBreakpoints(doc(), ['tickets'], true)
@@ -684,5 +684,218 @@ describe('showDiagram takes the stage to a diagram of the run', () => {
     await vi.advanceTimersByTimeAsync(10)
     expect(runInternals.isTravelling()).toBe(false)
     expect(stageScope()).toBe('notes')
+  })
+})
+
+describe('which stop at a breakpoint the run stands at, and how many there are, in a run that goes in time', () => {
+  /** Plays on from where the run stands, and says the number of every stop it comes to, up to the end of the run. */
+  function played(): Array<ReturnType<typeof breakNumber>> {
+    const said: Array<ReturnType<typeof breakNumber>> = []
+    for (run().play(), playOn(); runStandsAtStop(); run().play(), playOn()) said.push(breakNumber())
+    return said
+  }
+
+  /** Jumps on from where the run stands, and says the number of every stop it lands on, until no stop is ahead. */
+  function jumped(): Array<ReturnType<typeof breakNumber>> {
+    const said: Array<ReturnType<typeof breakNumber>> = []
+    while (goToNextBreak()) said.push(breakNumber())
+    return said
+  }
+
+  it('two pieces of work that arrive together are one stop: three arrivals, two stops', () => {
+    const drawing = line()
+    drawing.factory!.scenarios.push(pair())
+    useDoc.getState().setDocument(drawing)
+    open('simulate', 's_pair')
+    setBreakpoints(doc(), ['tickets'], true)
+    expect(arrivals()).toHaveLength(3)
+    expect(played()).toEqual([
+      { which: 1, of: 2 },
+      { which: 2, of: 2 },
+    ])
+  })
+
+  it('work that is at a breakpoint as the run begins: Play stops there, at stop 1, and the jump from the start lands on stop 2', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['tickets'], true)
+    expect(arrivals().map((arrival) => arrival.time)).toEqual([0, 40, 90])
+    expect(goToNextBreak()).toBe(true)
+    expect(playhead().time).toBe(40)
+    expect(breakNumber()).toEqual({ which: 2, of: 3 })
+    run().seek(0)
+    run().play()
+    playOn()
+    expect(playhead().time).toBe(0)
+    expect(breakNumber()).toEqual({ which: 1, of: 3 })
+  })
+
+  it('every stop of a run that is played from its start to its end says the next number and the same total, and so does every stop the jump lands on', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['ci', 'review'], true)
+    const total = arrivalsThatStop(arrivals()).length
+    expect(total).toBeGreaterThan(3)
+    const every = Array.from({ length: total }, (_, index) => ({ which: index + 1, of: total }))
+    expect(played()).toEqual(every)
+    run().seek(0)
+    expect(jumped()).toEqual(every)
+  })
+
+  it('with the piece of the stop followed by the person it counts the stops of that piece; let go, those of every piece; with another piece followed, nothing', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['ci', 'review'], true)
+    const all = arrivalsThatStop(arrivals())
+    const fifth = all[4]
+    const own = all.filter((arrival) => arrival.case === fifth.case)
+    expect(own.length).toBeLessThan(all.length)
+    while (playhead().time < fifth.time) expect(goToNextBreak()).toBe(true)
+    // The stop took its piece in hand, which narrows nothing.
+    expect(run().followCase).toBe(fifth.case)
+    expect(breakNumber()).toEqual({ which: 5, of: all.length })
+    // The person lets go and follows that piece themselves: the run stops for that piece alone.
+    run().follow(null)
+    expect(breakNumber()).toEqual({ which: 5, of: all.length })
+    run().follow(fifth.case)
+    expect(breakNumber()).toEqual({ which: own.indexOf(fifth) + 1, of: own.length })
+    run().follow(all[0].case)
+    expect(all[0].case).not.toBe(fifth.case)
+    expect(breakNumber()).toBeNull()
+    run().follow(null)
+    expect(breakNumber()).toEqual({ which: 5, of: all.length })
+  })
+
+  it('answers nothing for a stop that is not one of them: its breakpoint cleared, a stop that a debugger’s step wrote, a picture being made, the playhead moved off', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['ci', 'review'], true)
+    // No stop yet.
+    expect(breakNumber()).toBeNull()
+    expect(goToNextBreak()).toBe(true)
+    const stop = stopped()!
+    const number = { which: 1, of: arrivalsThatStop(arrivals()).length }
+    expect(breakNumber()).toEqual(number)
+    // The breakpoint of the shape of the stop is cleared, and set again.
+    expect(stop.shape).toBe('ci')
+    setBreakpoints(doc(), ['ci'], false)
+    expect(runStandsAtStop()).toBe(true)
+    expect(breakNumber()).toBeNull()
+    setBreakpoints(doc(), ['ci'], true)
+    expect(breakNumber()).toEqual(number)
+    // Every breakpoint cleared.
+    clearAllBreakpoints(doc())
+    expect(breakNumber()).toBeNull()
+    setBreakpoints(doc(), ['ci', 'review'], true)
+    expect(breakNumber()).toEqual(number)
+    // The same stop as a debugger’s step writes it.
+    useRunDebug.setState({ stopped: { ...stop, why: 'step' } })
+    expect(runStandsAtStop()).toBe(true)
+    expect(breakNumber()).toBeNull()
+    useRunDebug.setState({ stopped: stop })
+    expect(breakNumber()).toEqual(number)
+    useUI.setState({ exporting: true })
+    expect(breakNumber()).toBeNull()
+    useUI.setState({ exporting: false })
+    expect(breakNumber()).toEqual(number)
+    run().seek(stop.time + 1)
+    expect(breakNumber()).toBeNull()
+  })
+})
+
+describe('which stop at a breakpoint the run stands at, and how many there are, in a telling', () => {
+  /** A telling whose first step shows two hops: the ticket reaches the agent and goes on to CI in one step. */
+  function twoHops(): Scenario {
+    return scenario({
+      id: 's_two_hops',
+      name: 'One ticket, two hops in a step',
+      steps: [
+        { id: 's1', hops: [{ edge: 'e1' }, { edge: 'e2' }], say: 'A ticket reaches the agent, and CI runs.' },
+        { id: 's2', hops: [{ edge: 'e3' }], say: 'A person reads it.' },
+        { id: 's3', hops: [{ edge: 'e4' }], say: 'Done.' },
+      ],
+    })
+  }
+
+  it('the stops are the steps that stop: with a breakpoint on every shape of the line, four, and none for the shape where the work begins', () => {
+    open('story', 's_told')
+    setBreakpoints(doc(), ['tickets', 'agent', 'ci', 'review', 'done'], true)
+    expect(breaksOutOfTelling()).toEqual(['tickets'])
+    const every = [1, 2, 3, 4].map((which) => ({ which, of: 4 }))
+    const said: Array<ReturnType<typeof breakNumber>> = []
+    while (goToNextBreak()) said.push(breakNumber())
+    expect(said).toEqual(every)
+    // Played from before the first step, the telling stops on the same steps and says the same.
+    while (run().beat > -1) run().stepBack()
+    expect(breakNumber()).toBeNull()
+    for (const number of every) {
+      run().play()
+      playOn()
+      expect(stopped()?.beat).toBe(number.which - 1)
+      expect(breakNumber()).toEqual(number)
+    }
+  })
+
+  it('a step that brings two arrivals is one stop', () => {
+    const drawing = line()
+    drawing.factory!.scenarios.push(twoHops())
+    useDoc.getState().setDocument(drawing)
+    open('story', 's_two_hops')
+    setBreakpoints(doc(), ['agent', 'ci', 'review'], true)
+    const record = run().run!
+    expect(runBeats().map((beat) => arrivalsOfBeat(record, factoryGraph(), beat, breakpointsNow(doc())).length)).toEqual([2, 1, 0])
+    expect(goToNextBreak()).toBe(true)
+    expect(stopped()).toMatchObject({ beat: 0, shape: 'agent' })
+    expect(breakNumber()).toEqual({ which: 1, of: 2 })
+    expect(goToNextBreak()).toBe(true)
+    expect(breakNumber()).toEqual({ which: 2, of: 2 })
+  })
+
+  it('answers nothing once the telling was stepped on by hand, and for a breakpoint that was cleared at the stop', () => {
+    open('story', 's_told')
+    setBreakpoints(doc(), ['ci', 'review'], true)
+    expect(goToNextBreak()).toBe(true)
+    expect(breakNumber()).toEqual({ which: 1, of: 2 })
+    setBreakpoints(doc(), ['ci'], false)
+    expect(breakNumber()).toBeNull()
+    setBreakpoints(doc(), ['ci'], true)
+    expect(breakNumber()).toEqual({ which: 1, of: 2 })
+    run().stepForward()
+    expect(breakNumber()).toBeNull()
+  })
+})
+
+describe('asked again while nothing that it reads has turned, the number of the stop is handed back and no list is walked', () => {
+  it('in time: the very answer again; a breakpoint set elsewhere, or a piece followed, is worked out anew', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['ci'], true)
+    expect(goToNextBreak()).toBe(true)
+    const first = breakNumber()
+    expect(first).toEqual({ which: 1, of: 3 })
+    expect(breakNumber()).toBe(first)
+    setBreakpoints(doc(), ['review'], true)
+    const wider = breakNumber()
+    expect(wider).toEqual({ which: 1, of: 6 })
+    expect(breakNumber()).toBe(wider)
+    run().follow(null)
+    run().follow(stopped()!.case)
+    const own = breakNumber()
+    expect(own).toEqual({ which: 1, of: 2 })
+    expect(breakNumber()).toBe(own)
+  })
+
+  it('in steps: the very answer again; a list of steps that was made anew under the same record is walked anew', () => {
+    open('story', 's_told')
+    setBreakpoints(doc(), ['ci', 'review'], true)
+    expect(goToNextBreak()).toBe(true)
+    const first = breakNumber()
+    expect(first).toEqual({ which: 1, of: 2 })
+    expect(breakNumber()).toBe(first)
+    const record = run().run
+    const steps = runBeats()
+    run().follow(stopped()!.case)
+    expect(run().run).toBe(record)
+    expect(runBeats()).not.toBe(steps)
+    expect(runStandsAtStop()).toBe(true)
+    const again = breakNumber()
+    expect(again).toEqual(first)
+    expect(again).not.toBe(first)
+    expect(breakNumber()).toBe(again)
   })
 })

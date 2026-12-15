@@ -325,8 +325,15 @@ describe('contextHint', () => {
       'Release on a shape to connect. Release on empty space to choose a shape to connect to. Cmd + drag a dot makes a loop.',
     )
     expect(contextHint(ctx({ tool: 'connect' }))).toBe(
-      'Drag from one shape to another, or click one and then the other. Esc goes back to selecting.',
+      'Drag from one shape to another, or click one and then the other. Cmd + drag makes a loop. Esc goes back to selecting.',
     )
+  })
+
+  it('with the Connect tool at rest names the key that makes a loop as the keyboard has it, in 120 letters at the most', () => {
+    const atRest = (isMac: boolean) => contextHint(ctx({ tool: 'connect', keys: keyNames(isMac) }))
+    expect(atRest(false)).toBe('Drag from one shape to another, or click one and then the other. Ctrl + drag makes a loop. Esc goes back to selecting.')
+    expect(atRest(true)).toBe('Drag from one shape to another, or click one and then the other. Cmd + drag makes a loop. Esc goes back to selecting.')
+    for (const isMac of [false, true]) expect(atRest(isMac).length).toBeLessThanOrEqual(120)
   })
 
   it('promises a new shape on empty space only for a drag from a connection dot, never for the Connect tool', () => {

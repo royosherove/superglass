@@ -11,7 +11,7 @@ import { PicturesAbove } from './PicturesAbove'
 import { ViewSuggestions } from './States'
 import { TUTORIAL_CHAT } from './store'
 import { TutorialAsks } from './TutorialChat'
-import { ESC_STOPS_LOOKING, NO_PICTURES_HERE, readingPictures, sayWhatToDo, sayWhatToDoWithFiles, takeOffToSend } from './words'
+import { ESC_STOPS_LOOKING, folderFirstOrOff, NO_PICTURES_HERE, readingPictures, sayWhatToDo, sayWhatToDoWithFiles, takeOffToSend } from './words'
 import { heardOnAButton } from './wordsIntoBox'
 import { FaultLine, HeardLine, MicButton } from '../voice/MicButton'
 import { useTalking } from '../voice/useTalking'
@@ -52,12 +52,13 @@ export function Composer({ diagram, tutorial = false, working, blocked }: Compos
   const reading = useAgent((s) => s.readingPictures[diagram] ?? 0)
   const files = useAgent((s) => s.files[diagram]?.length ?? 0)
   const looking = useAgent((s) => s.lookingForFiles[diagram] !== undefined)
+  const noPlace = useAgent((s) => s.waitingFiles[diagram]?.length ?? 0)
   // Pictures that wait for a server that takes none any more (an older one was started behind this page): the
   // message would be refused, so it is not sent, and neither Send nor the voice says of it that it went.
   const notTaken = useAgent((s) => !s.takesPictures) && waiting > 0
   // A message needs words, and nothing is sent while the door still reads a picture that is to go with it, or the
-  // server still looks for a file that is.
-  const canSend = !working && blocked === null && draft.trim().length > 0 && reading === 0 && !looking && !notTaken
+  // server still looks for a file that is, or a file waits for its folder.
+  const canSend = !working && blocked === null && draft.trim().length > 0 && reading === 0 && !looking && !notTaken && noPlace === 0
   // The line under the box says why the waiting pictures cannot go: it wears a refusal's tone then, and a press
   // that sends nothing for it (Return, or a press where Send stands dead) says the line to a screen reader.
   const refusing = !working && blocked === null && reading === 0 && notTaken
@@ -66,10 +67,13 @@ export function Composer({ diagram, tutorial = false, working, blocked }: Compos
   // A paste that was refused for it says the same refusal above the box: the line under the box then leaves the
   // why to the strip, so that one sentence does not stand twice around the box, and says the way out alone.
   const saidAbove = useAgent((s) => s.pictureTrouble[diagram] === NO_PICTURES_HERE)
+  // Why a press that sends nothing sends nothing, where the way out is the person's own: said to a screen reader
+  // at the press. A file that waits for its folder holds the message as such pictures do.
+  const held = refusing ? refusal : !working && blocked === null && reading === 0 && !looking && noPlace > 0 ? folderFirstOrOff(noPlace) : null
 
   const send = () => {
     if (canSend) void agent.send(draft)
-    else if (refusing) agent.say(refusal)
+    else if (held !== null) agent.say(held)
   }
   const stop = () => runCommand('agent.stop')
 
@@ -82,14 +86,15 @@ export function Composer({ diagram, tutorial = false, working, blocked }: Compos
   // The waiting line above the box says that the server looks (./FilesAbove.tsx): this line says the key that stops it.
   else if (looking) hint = ESC_STOPS_LOOKING
   else if (refusing) hint = saidAbove ? takeOffToSend(waiting) : refusal
+  else if (held !== null) hint = held
   else if (files > 0 && draft.trim() === '') hint = sayWhatToDoWithFiles(files, waiting)
   else if (waiting > 0 && draft.trim() === '') hint = sayWhatToDo(waiting)
   // A spoken message goes where Enter goes, and is refused where Enter is, in the same words.
-  const talking = useTalking({ send, canSend, whyNot: refusing ? refusal : working || blocked || notTaken ? hint : null }, !tutorial)
+  const talking = useTalking({ send, canSend, whyNot: held ?? (working || blocked || notTaken ? hint : null) }, !tutorial)
   // Why a message cannot go is said before the listening hint: a typed Return that is refused is not refused without
   // a word. The hint gives way to those two sentences alone: while the agent works or a picture is still read, the
   // line says that the microphone listens, also where pictures wait for a server that takes none.
-  if (talking !== null && !blocked && !refusing) hint = talking
+  if (talking !== null && !blocked && held === null) hint = talking
 
   return (
     <div

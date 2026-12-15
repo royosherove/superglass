@@ -60,6 +60,12 @@ export interface StageFacts {
    * (a set is no message on the page). Absent: not said.
    */
   breakpoints?: number
+  /**
+   * The stop at a breakpoint that the region says, where no message on the page says it: what is said of it,
+   * and which stop it is of those that came, so that a stop that reads like the one before it is still news.
+   * Null or absent: not said.
+   */
+  stop?: { sentence: string; nth: number } | null
   /** Where the diagram is kept, when that is worth saying aloud (it became safe, or work is at risk); else null. */
   keeping: string | null
 }
@@ -169,6 +175,9 @@ export function announcement(previous: StageFacts, next: StageFacts): string | n
     return `The ${SIGNS_FOR_WAITING}: ${next.waits ? 'shown' : 'hidden'}`
   }
 
+  // A run or the data flow came to stand at a breakpoint: where, and what arrived there, explains the pause. One that ended says nothing by itself.
+  if (next.stop && next.stop.nth !== previous.stop?.nth) return next.stop.sentence
+
   if (next.playing !== previous.playing) return next.playing ? 'Data flow playing' : 'Data flow paused'
   if (next.running !== previous.running) return next.running ? 'Scenario playing' : 'Scenario paused'
 
@@ -182,7 +191,7 @@ export interface Settled {
   sentence: string | null
   /** The facts the next change is compared against. */
   facts: StageFacts
-  /** Where the diagram is kept changed too and has not been said yet: it waits for a quiet moment. */
+  /** A stop at a breakpoint came, or where the diagram is kept changed, and has not been said yet: it waits for a quiet moment. */
   owed: boolean
 }
 
@@ -191,16 +200,20 @@ export interface Settled {
  * change against. One sentence is said per change, and where the diagram is kept is the last thing asked
  * about, so the edit that first puts work at risk says what it selected instead. That news must not be lost
  * (no toast says it in an example opened from a link): the facts keep the old value, which leaves it owed,
- * and it is said the next time nothing else is.
+ * and it is said the next time nothing else is. A stop at a breakpoint that lost its turn (the stage opened
+ * the diagram it is in, in the same change) is owed the same way, for as long as it stands.
  *
- * `holdNews` asks for it to wait a little longer: the sentence it made way for is still being read out, and a
- * polite region that changes again at once is read once, with the later words.
+ * `holdNews` asks for owed news to wait a little longer: the sentence it made way for is still being read out,
+ * and a polite region that changes again at once is read once, with the later words.
  */
 export function settle(previous: StageFacts, next: StageFacts, holdNews = false): Settled {
   const said = announcement(previous, next)
-  const sentence = holdNews && said !== null && said === next.keeping ? null : said
-  const owed = next.keeping !== null && next.keeping !== previous.keeping && sentence !== next.keeping
-  return { sentence, facts: owed ? { ...next, keeping: previous.keeping } : next, owed }
+  const stop = next.stop?.sentence ?? null
+  const sentence = holdNews && said !== null && (said === stop || said === next.keeping) ? null : said
+  const stopOwed = stop !== null && next.stop?.nth !== previous.stop?.nth && sentence !== stop
+  const keepingOwed = next.keeping !== null && next.keeping !== previous.keeping && sentence !== next.keeping
+  const facts = { ...next, ...(stopOwed && { stop: previous.stop }), ...(keepingOwed && { keeping: previous.keeping }) }
+  return { sentence, facts, owed: stopOwed || keepingOwed }
 }
 
 /**

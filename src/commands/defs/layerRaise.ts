@@ -1,7 +1,7 @@
 import { layerById, layerIndex } from '../../model/layers'
 import { ROOM_FULL_FROM, roomShownAs, roomThatShows } from '../../model/layerRoom'
 import { GAP_MAX } from '../../model/stageGaps'
-import type { ID, Layer } from '../../model/types'
+import type { ArchDocument, ID, Layer } from '../../model/types'
 import { historyStep, useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { downAgainSays, raisedLabel, raisedOf } from '../../ui/chrome/statusText'
@@ -104,15 +104,36 @@ export function openSpreadForRaise(layerId: ID): SpreadOpening | null {
     putBack: () => useDoc.getState().cancel(),
   }
 }
-const restsOn = (layer: Layer, beneath: Layer): string => `${named(layer)} rests on ${named(beneath)}. Let that layer down`
+/** A layer that a raised layer beneath it holds up: the one clause of it, for the reason of "Let layer down" and for the card of a dragged name. */
+const restsOnClause = (layer: Layer, beneath: Layer): string => `${named(layer)} rests on ${named(beneath)}`
+const restsOn = (layer: Layer, beneath: Layer): string => `${restsOnClause(layer, beneath)}. Let that layer down`
 
 function activeLayer(): Layer | undefined {
   return layerById(currentDoc(), useUI.getState().activeLayerId)
 }
 
 /** The room under a layer on the stage that shows; 0 where it has none of its own, and where the layers lie together. */
-function roomUnder(layer: Layer | undefined): number {
-  return (layer && roomThatShows(currentDoc())[layer.id]) || 0
+function roomUnder(layer: Layer | undefined, doc = currentDoc()): number {
+  return (layer && roomThatShows(doc)[layer.id]) || 0
+}
+
+/** The raised layer that holds a layer up: the nearest one beneath it with room that shows. A layer with no room of its own stands higher only by it. */
+function heldUpBy(doc: ArchDocument, layer: Layer): Layer | undefined {
+  return doc.layers.slice(0, Math.max(0, layerIndex(doc, layer.id))).findLast((one) => roomUnder(one, doc) > 0)
+}
+
+/**
+ * What the card beside the pointer says while a layer is dragged by its name (scene/layerRaise/DragCard.tsx), of
+ * the drawing on the stage: the layer and how far it is raised, in the word and the whole number of the status
+ * bar; which raised layer it rests on where it has no room of its own; its name alone where it stands at its place.
+ */
+export function dragCardSays(doc: ArchDocument, layerId: ID): string {
+  const layer = layerById(doc, layerId)
+  if (!layer) return ''
+  const room = roomUnder(layer, doc)
+  if (room > 0) return `${named(layer)} raised ${Math.round(room)}`
+  const beneath = heldUpBy(doc, layer)
+  return beneath ? restsOnClause(layer, beneath) : named(layer)
 }
 
 /** Why that layer of the drawing on the stage never rises, by a key or by a drag of its name; null where it can. */
@@ -137,8 +158,7 @@ function letDownRefusal(): string | null {
   if (useUI.getState().viewMode !== '3d') return SWITCH_TO_3D
   const layer = activeLayer()
   if (roomUnder(layer) > 0) return null
-  // A layer with no room of its own stands higher only by a raised layer beneath it: the nearest one holds it up.
-  const beneath = doc.layers.slice(0, Math.max(0, layerIndex(doc, layer?.id ?? ''))).findLast((one) => roomUnder(one) > 0)
+  const beneath = layer && heldUpBy(doc, layer)
   return layer && beneath ? restsOn(layer, beneath) : NOT_RAISED
 }
 

@@ -6,7 +6,7 @@ import { factory, factoryDoc, scenario, spansOf } from '../factory/engine/testki
 import { factoryOf } from '../model/factory'
 import type { FactoryRun, RunItem, RunSpan } from '../model/types'
 import { loadSample } from '../samples'
-import { arrivalsAt, arrivalsOfBeat, nextArrival } from './arrivals'
+import { arrivalsAt, arrivalsOfBeat, arrivalsThatStop, nextArrival } from './arrivals'
 import type { Arrival } from './arrivals'
 
 /**
@@ -179,6 +179,81 @@ describe('the next arrival', () => {
     expect(nextArrival(list, 30, 1000, { case: 0 })?.time).toBe(170)
     expect(nextArrival(list, 10, 1000, { case: 2 })?.time).toBe(50)
     expect(nextArrival(list, 50, 1000, { case: 2 })).toBeUndefined()
+  })
+})
+
+describe('the arrivals that a run in time stops for', () => {
+  /** The record by hand with a third piece of work (item 3) that enters in the moment in which item 2 does. */
+  function withTwoTogether(): FactoryRun {
+    const run = record()
+    const after = run.spans.findIndex((s) => s.item === 2 && s.at === 'source')
+    run.spans.splice(after + 1, 0, span(3, 'work', 'source', 40, 50))
+    run.items.push(item(3))
+    return run
+  }
+
+  /** The record of twenty pieces of work that enter the engine's doorway in one moment. */
+  function twentyAtOnce(): { run: FactoryRun; graph: FactoryGraph; all: ReadonlySet<string> } {
+    const spec = doorway()
+    const graph = factory(spec.shapes, spec.connectors, spec.inner)
+    const run = simulate(graph, scenario({ starts: [{ at: { node: 'src' }, when: 0, count: 20 }] }))
+    return { run, graph, all: new Set([...graph.stations.values()].map((station) => station.nodeId)) }
+  }
+
+  /** The list walked by the next arrival alone: from before its first moment, then from each answer on. */
+  function walked(list: readonly Arrival[], only: { case?: number } = {}): Arrival[] {
+    const met: Arrival[] = []
+    for (let next = nextArrival(list, Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY, only); next; next = nextArrival(list, next.time, Number.POSITIVE_INFINITY, only)) met.push(next)
+    return met
+  }
+
+  it('two pieces of work that arrive in one moment are one stop, named for the first of them', () => {
+    const list = arrivalsAt(withTwoTogether(), line(), at('source'))
+    expect(said(list)).toEqual(['0 source item 0 enters', '40 source item 2 enters', '40 source item 3 enters'])
+    expect(said(arrivalsThatStop(list))).toEqual(['0 source item 0 enters', '40 source item 2 enters'])
+    // On a record of the engine: twenty pieces enter together, and the run stops there once.
+    const { run, graph } = twentyAtOnce()
+    const entered = arrivalsAt(run, graph, at('src'))
+    expect(entered).toHaveLength(20)
+    expect(arrivalsThatStop(entered)).toEqual([entered[0]])
+  })
+
+  it('work that a shape passes on in the same moment to another shape of the list is one stop, named for the shape it came to first', () => {
+    const list = arrivalsAt(record(), line(), at('pr', 'review'))
+    expect(said(list)).toEqual(['120 pr item 0 passes', '120 review item 0 stays', '270 pr item 0 passes', '270 review item 0 stays'])
+    expect(said(arrivalsThatStop(list))).toEqual(['120 pr item 0 passes', '270 pr item 0 passes'])
+  })
+
+  it('with one piece of work named, only its arrivals stop: its first of a moment, though another piece came before it there', () => {
+    const run = record()
+    const list = arrivalsAt(run, line(), at('agent', 'gateway'))
+    expect(arrivalsThatStop(list).map((a) => a.time)).toEqual([10, 30, 50, 170])
+    expect(arrivalsThatStop(list, { case: 0 }).map((a) => a.time)).toEqual([10, 30, 170])
+    expect(arrivalsThatStop(list, { case: 2 }).map((a) => a.time)).toEqual([50])
+    expect(said(arrivalsThatStop(arrivalsAt(withTwoTogether(), line(), at('source')), { case: 3 }))).toEqual(['40 source item 3 enters'])
+  })
+
+  it('are none where no work arrives, and none of a piece that arrives nowhere', () => {
+    expect(arrivalsThatStop([])).toEqual([])
+    expect(arrivalsThatStop(arrivalsAt(record(), line(), at('nowhere')))).toEqual([])
+    expect(arrivalsThatStop(arrivalsAt(record(), line(), at('agent')), { case: 7 })).toEqual([])
+  })
+
+  it('are what the next arrival answers from before the first moment and then from each answer on: one for each moment, its first', () => {
+    const everywhere = at('source', 'agent', 'gateway', 'pr', 'review', 'done')
+    const { run, graph, all } = twentyAtOnce()
+    const lists = [arrivalsAt(withTwoTogether(), line(), everywhere), arrivalsAt(run, graph, all)]
+    for (const list of lists) {
+      expect(list.length).toBeGreaterThan(new Set(list.map((a) => a.time)).size)
+      for (const piece of [undefined, list[list.length - 1].case]) {
+        const own = list.filter((a) => piece === undefined || a.case === piece)
+        const stops = arrivalsThatStop(list, { case: piece })
+        expect(stops).toEqual(walked(list, { case: piece }))
+        // One for each moment at which the piece arrives, and each the first of its moment.
+        expect(stops.map((a) => a.time)).toEqual([...new Set(own.map((a) => a.time))])
+        for (const stop of stops) expect(stop).toBe(own.find((a) => a.time === stop.time))
+      }
+    }
   })
 })
 

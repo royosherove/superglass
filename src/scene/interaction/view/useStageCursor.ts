@@ -16,9 +16,11 @@ export function useStageCursor(): void {
   const pressed = useVisuals((s) => s.stagePressed)
   const overDot = useVisuals((s) => s.hotDot !== null)
   const overEnd = useVisuals((s) => s.hotEnd !== null)
+  // The line of a loop that a click would pick is pointed at as a connector is.
+  const overLoop = useVisuals((s) => s.litHomeLoopId !== null)
   const onWork = useVisuals((s) => s.onWork)
   const pull = useVisuals((s) => s.pullCursor)
-  const cursor = cursorFor({ exporting, tool, gesture, hovering, pressed, overDot, overEnd, onWork, pull })
+  const cursor = cursorFor({ exporting, tool, gesture, hovering: hovering || overLoop, pressed, overDot, overEnd, onWork, pull })
 
   useEffect(() => {
     stageElement()?.style.setProperty('cursor', cursor)

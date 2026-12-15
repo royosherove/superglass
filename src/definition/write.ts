@@ -1,4 +1,5 @@
 import type { ArchDocument, DiagramContent, NodeItem } from '../model/types'
+import { standingChecks } from './checks'
 import { alongTheLine } from './lineOrder'
 import { PART, entryOf, formsOf, sharedNeeds } from './map'
 import type { DefinitionMap } from './map'
@@ -8,16 +9,17 @@ import { MOST, REFUSED, sentences } from './said'
 import type { Say } from './said'
 import { byKey, itemsOf, listOf, needsWritten, sentence, slotPairs, told, whyNotWritten, word } from './slotKeys'
 import type { Around, Facts } from './slotKeys'
-import { AXIS, BLOCK, CARD_FACT, FACT, FORM, GATE_NEED, HEAD, ITEM, MODE, SCOPE, SLOT, asKey, blockOf, constraintOf, isCard, isCheck, isSlot, keyOf, scopeOf, slotIs } from './words'
+import { AXIS, BLOCK, CARD_FACT, FACT, FORM, GATE_NEED, HEAD, ITEM, KEPT_WORDS, MODE, SCOPE, SLOT, asKey, blockOf, constraintOf, isCard, isCheck, isSlot, keyOf, scopeOf, slotIs } from './words'
 import type { Axis, Block } from './words'
 import { writeYaml } from './yaml'
 
 /**
  * A drawing as a definition file. The card is the head; the stations stand along the line in the order of their
  * connectors, with the gates that are joined into it; every other slot stands under the gates, the platform or
- * the product. A slot says what its shape says. What a file cannot take is left out, never written another way,
- * and a sentence says so: first the slots that are left out, then the keys and needs of the slots that are
- * written, then what names a thing that is not in the file, and last what is about no slot.
+ * the product; the standing checks come last. A slot and a check say what their shapes say. What a file cannot
+ * take is left out, never written another way, and a sentence says so: first the slots that are left out, then
+ * the keys and needs of the slots that are written and the checks that are left out, then what names a thing
+ * that is not in the file, and last what is about no slot.
  */
 
 /** How the name of a definition file ends. */
@@ -38,18 +40,17 @@ export interface Written {
   readonly factory: string
   readonly slots: number
   readonly forms: number
+  readonly checks: number
   readonly leftOut: readonly string[]
 }
 
 /** The label of the card as its shape brings it: such a card gives the factory no name. */
 export const CARD_LABEL = 'Definition'
 
-/** The gate that is written with its standing check, and so not here. */
+/** The gate that is written where a standing check keeps a decision for a person. */
 const GATE_OF_A_CHECK = 'gate-binding-change'
 /** The gates that stand under `gates` alone, never on the line. */
 const OFF_THE_LINE: ReadonlySet<string> = new Set([GATE_OF_A_CHECK, 'gate-production-action'])
-/** The words that a reader of a file may take for yes or no: nothing is named so. */
-const KEPT_WORDS: ReadonlySet<string> = new Set(['on', 'off', 'yes', 'no'])
 const NO_FACTORY = 'factory'
 /** The form that the file is written in. */
 const FORM_NUMBER = '1'
@@ -93,6 +94,7 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
   const constraints = needsWritten(cardLabel, constraintFacts(cardFacts), byKey(sharedNeeds(map)), 'which is no need that every slot can have', { map, said, forAll: new Map(), axes, keys: left.rest, gone: left.gone }, left.rest)
   const around: Around = { map, said, forAll: new Map(constraints.map(([key, line]): [string, string] => [key, lineText(line)])), axes, keys: left.keys, gone: left.gone }
 
+  const checks = standingChecks(shapes.filter(isCheck), map, said)
   const layerNames = new Map(drawing.layers.map((layer): [string, string] => [layer.id, layer.name]))
   const written = new Map<string, Slot>()
   const forms: NodeItem[] = []
@@ -110,7 +112,7 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
     const key = keyOf(shape, block)
     const why =
       whyNotWritten(shape.label, is, facts, around) ??
-      (is === GATE_OF_A_CHECK ? said.waitsForACheck(shape.label) : undefined) ??
+      (is === GATE_OF_A_CHECK && !checks.keepForAPerson ? said.waitsForACheck(shape.label) : undefined) ??
       (block === BLOCK.gates && modeOf(facts, is ?? '', around) === undefined ? said.noMode(shape.label) : undefined) ??
       (key.length > MOST.key ? said.longKey(shape.label, key.length) : undefined) ??
       (KEPT_WORDS.has(key) ? said.keptWord(shape.label, key) : undefined)
@@ -173,7 +175,7 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
     const stated = formsOfStation.get(slot.shape.id)
     slot.pairs = [...slotPairs(slot.shape.label, slot.is, slot.facts, around), ...(stated ? [[SLOT.forms, mapping(stated)] satisfies Pair] : [])]
     paths.add(pathOf(slot))
-    const parts = slot.pairs.find(([key]) => key === SLOT.parts)?.[1]
+    const parts = valueAt(slot.pairs, SLOT.parts)
     if (parts?.kind === 'mapping') for (const [part] of parts.pairs) paths.add(`${pathOf(slot)}.${part}`)
   }
   for (const slot of written.values()) {
@@ -216,9 +218,22 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
   if (cards.length > 1) left.rest.push(said.twoCards(cards.length, cardLabel))
   const plain = shapes.filter((shape) => !isSlot(shape) && !isCheck(shape) && !isCard(shape)).length
   if (plain > 0) left.rest.push(said.noSlots(plain))
-  const checks = shapes.filter(isCheck).length
   const differs = new Set(slotShapes.flatMap((shape) => Object.keys(factsOf(shape)).filter((fact) => scopeOf(fact) !== undefined))).size
-  if (checks > 0 || differs > 0) left.rest.push(said.notYet(checks, differs))
+  if (differs > 0) left.rest.push(said.notYet(differs))
+
+  /* The standing checks, once it is known what the file writes. */
+  const all = [...written.values()]
+  const valuesOf = new Map(scopes.map(([axis, values]): [string, ReadonlySet<string>] => [axis, new Set(keysOf(values))]))
+  const stood = checks.written(
+    {
+      values: (axis) => valuesOf.get(axis) ?? new Set(),
+      holds: new Set(all.flatMap((slot) => textsOf(valueAt(slot.pairs, SLOT.holds)))),
+      paths: new Set(all.map(pathOf)),
+      needs: new Set([...around.forAll.keys(), ...all.flatMap((slot) => keysOf(valueAt(slot.pairs, SLOT.needs)))]),
+    },
+    left.keys,
+    left.gone,
+  )
 
   const text = writeYaml([
     [HEAD.definition, whole(FORM_NUMBER)],
@@ -233,9 +248,10 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
     ...block(BLOCK.gates, gates),
     ...block(BLOCK.platform, under(BLOCK.platform)),
     ...block(BLOCK.product, under(BLOCK.product)),
+    ...(stood.length > 0 ? [[HEAD.invariants, { kind: 'list', items: stood }] satisfies Pair] : []),
   ])
   if (text.length > MOST.letters) return { refused: REFUSED.tooLong(text.length) }
-  return { text, factory, slots: written.size, forms: [...formsOfStation.values()].reduce((sum, stated) => sum + stated.length, 0), leftOut: [...left.slots, ...left.keys, ...left.gone, ...left.rest] }
+  return { text, factory, slots: written.size, forms: [...formsOfStation.values()].reduce((sum, stated) => sum + stated.length, 0), checks: stood.length, leftOut: [...left.slots, ...left.keys, ...left.gone, ...left.rest] }
 }
 
 /** The list that stands under a key, made where none stands there yet. */
@@ -244,6 +260,12 @@ function listAt(lists: Map<string, string[]>, key: string): string[] {
   if (!lists.has(key)) lists.set(key, list)
   return list
 }
+
+/** What stands under a key of these pairs; nothing where the key is not among them. */
+const valueAt = (pairs: readonly Pair[], key: string): Line | undefined => pairs.find(([each]) => each === key)?.[1]
+/** The keys of a mapping, and the texts of a list; none for any other line. */
+const keysOf = (line: Line | undefined): string[] => (line?.kind === 'mapping' ? line.pairs.map(([key]) => key) : [])
+const textsOf = (line: Line | undefined): string[] => (line?.kind === 'list' ? line.items.flatMap((item) => (item.kind === 'text' ? item.text : [])) : [])
 
 /** A text of the file as it stands there; an empty text for what is no text. */
 const lineText = (line: Line): string => (line.kind === 'text' ? line.text : '')

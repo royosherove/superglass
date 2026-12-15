@@ -486,7 +486,7 @@ export const POINTER_MAP: PointerRow[] = [
     result: `Makes a loop from the first shape out to the shape you drop on and back. Dropped on empty space, adds a shape like the first there with the loop to it. In the 2D view, rest on the shape and the shapes under the new loop move aside; hold ${ALT_KEY} as you let go to keep them where they are.`,
     search: `${MOD_WORDS} ${ALT_WORDS} loop out back round aside room`,
   },
-  { input: 'Connector tool', result: 'Drag from one shape to another, or click one and then the other.' },
+  { input: 'Connector tool', result: `Drag from one shape to another, or click one and then the other. With ${MOD_KEY} held, the drag makes a loop.`, search: MOD_WORDS },
   // A connector in hand, with no tool to pick first (the gestures are the scene's, src/scene/handles).
   { input: 'Drag a connector’s line', result: 'Bends it there. A right-angled connector’s leg slides.', search: "connector's bend point waypoint corner elbow route" },
   { input: 'Drag the end of a connector', result: 'Moves it to another shape, or along the side it is on.', search: 'reconnect reattach attach arrow' },

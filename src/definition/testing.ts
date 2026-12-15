@@ -2,7 +2,13 @@ import { PART } from './map'
 import type { DefinitionMap } from './map'
 import { BLOCK, OPEN } from './words'
 
-/** A small made-up map for the tests of this folder: a station with a form, a gate, a part of the platform, and one of the product that is made of a capability; the first two with a shape. */
+/** Seven letters that nobody sees, each of two halves (U+E0001 and six of its block), and how a sentence says them: each half by its number. */
+export const UNSEEN_TAGS = String.fromCodePoint(0xe0001, 0xe0049, 0xe0047, 0xe004e, 0xe004f, 0xe0052, 0xe0045)
+export const UNSEEN_TAGS_SAID = Array.from(UNSEEN_TAGS, (letter) => `\\u${letter.charCodeAt(0).toString(16)}\\u${letter.charCodeAt(1).toString(16)}`).join('')
+/** Any letter that nobody sees: a control, a mark that steers a text, a line or a paragraph mark. */
+export const UNSEEN_LETTER = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
+
+/** A small made-up map for the tests of this folder: a station with a form, two gates, a part of the platform, and one of the product that is made of a capability; the station and the gates with a shape; and a standing check for each kind of value. */
 export const MADE_UP_MAP: DefinitionMap = {
   map: 'made-up',
   made: '2026-01-01',
@@ -11,9 +17,21 @@ export const MADE_UP_MAP: DefinitionMap = {
     units: { time: ['h', 'd'], money: ['USD'], share: ['percent'], size: ['GB'] },
     levels: ['L2', 'L3', 'L4'],
     levelOfMode: { 'human-approves': 'L2', 'human-on-exception': 'L3', automated: 'L4' },
-    kinds: { level: 'low, medium or high' },
-    conditions: [{ when: 'change-risk', at: ['gate-merge'], values: [{ key: 'at-least', kind: 'level' }] }],
-    checks: [{ check: 'gate-not-looser', finds: 'files', with: [] }],
+    kinds: { level: 'low, medium or high', time: 'an amount of time: 90 d', count: 'a whole number' },
+    conditions: [
+      { when: 'change-risk', at: ['gate-merge'], values: [{ key: 'at-least', kind: 'level' }] },
+      { when: 'no-way-back', at: ['gate-binding-change'], values: [] },
+      { when: 'open-incident', at: [], values: [] },
+    ],
+    checks: [
+      { check: 'gate-not-looser', finds: 'files', with: [] },
+      { check: 'person-decides', finds: 'files', with: [{ key: 'when', kind: 'conditions' }] },
+      { check: 'tried-as', finds: 'files', with: [{ key: 'slots', kind: 'slots' }, { key: 'kinds', kind: 'trials' }] },
+      { check: 'evidence-fresh', finds: 'drift', with: [{ key: 'max-age', kind: 'time' }, { key: 'environment', kind: 'axis-value' }] },
+      { check: 'bound-inside', finds: 'drift', with: [{ key: 'boundary', kind: 'boundary' }, { key: 'holds', kind: 'class' }] },
+      { check: 'evidence-held', finds: 'drift', with: [{ key: 'holds', kind: 'class' }] },
+      { check: 'releases-hold', finds: 'performance', with: [{ key: 'failed-max', kind: 'count' }, { key: 'needs', kind: 'dimensions' }] },
+    ],
     moves: ['replace'],
     trials: ['canary'],
   },
@@ -24,6 +42,7 @@ export const MADE_UP_MAP: DefinitionMap = {
     'station-intake': { name: 'Intake station', part: PART.station, block: BLOCK.line, shape: 'abstract-station-intake', forms: ['intake-schedule'] },
     'intake-schedule': { name: 'Intake: schedule', part: PART.form, of: 'station-intake' },
     'gate-merge': { name: 'Merge gate', part: PART.gate, block: BLOCK.gates, shape: 'abstract-gate-merge', needs: [{ key: 'mode', name: 'Who decides', stated: 'a person, a person on exception, or a rule' }] },
+    'gate-binding-change': { name: 'Binding-change gate', part: PART.gate, block: BLOCK.gates, shape: 'abstract-gate-binding-change', needs: [{ key: 'mode', name: 'Who decides', stated: 'a person, a person on exception, or a rule' }] },
     'agent-workspace': { name: 'Agent workspace', part: PART.abstraction, block: BLOCK.platform },
     'durable-store': {
       name: 'Durable store',

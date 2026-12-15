@@ -3,9 +3,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { laidHomeLoops, lessMotionHolds } from '../../sim/loopsPlay'
 import { somethingPlays, speedInUse } from '../../sim/pulse'
 import { loopsShown, shownOnStage } from '../../sim/shownAlone'
-import { selectionColor } from '../../model/colors'
+import { hoverColor, selectionColor } from '../../model/colors'
 import { homeLoopsOf } from '../../model/homeLoop'
-import type { ID } from '../../model/types'
+import type { Color, ID } from '../../model/types'
 import { getDoc, useDoc } from '../../store/docStore'
 import { useShapesShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
@@ -40,8 +40,9 @@ import { createTravelClock } from './travelClock'
  *
  * A loop is no object of the scene and takes no pointer: in both views the stage asks which drawn loop lies
  * under a press (homeLoopAt.ts, and textAt.ts for its texts), and a click on its line picks it, on the floor or on its arch. The picked loop
- * is drawn in the colour of the selection, its arch, its arrowheads and what travels on it too; in a picture and
- * in front of a room it is drawn as every loop.
+ * is drawn in the colour of the selection, its arch, its arrowheads and what travels on it too, and the loop that
+ * a click would pick where the pointer rests in the hover colour; in a picture and in front of a room each is
+ * drawn as every loop.
  *
  * However many they are, the loops are drawn by a few meshes (sheaves.ts). They are laid out whenever the document
  * changes; a loop that lies as it lay is not worked out or written again.
@@ -119,6 +120,7 @@ export function HomeLoopsView() {
     return () => interaction.setHomeLoopProbe(null)
   }, [drawn, texts, get])
   const picked = useUI((s) => s.pickedHomeLoopId)
+  const lit = useVisuals((s) => s.litHomeLoopId)
   // While presenting the stage is for an audience, as a capture is: the marks of the editor are not drawn.
   const plain = useUI((s) => s.presenting || s.exporting)
   // The loop whose end is carried away by its handle is drawn by the ghost of that drag alone; the others stay as they lie.
@@ -126,7 +128,8 @@ export function HomeLoopsView() {
   // Kept while the document and what is shown stand: a pick lays out nothing anew.
   const toDraw = useMemo(() => loopsToDraw(doc, laidHomeLoops(doc, shown), DEPTH_SLOTS, arched).filter((one) => one.id !== carried), [doc, shown, arched, carried])
   // The one writer of the arrays: taking the same loops and the same mark a second time writes nothing.
-  drawn.take(toDraw, picked === null || plain ? null : { id: picked, color: selectionColor(doc.settings.background) })
+  const marked = (id: ID | null, colorOn: (background: string) => Color) => (id === null || plain ? null : { id, color: colorOn(doc.settings.background) })
+  drawn.take(toDraw, marked(picked, selectionColor), marked(lit, hoverColor))
   return (
     // Where each drawn loop stands hangs on the group, for whoever asks the scene what it draws.
     <group name="home-loops" userData={{ homeLoopsDrawn: drawn.standing }}>

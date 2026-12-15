@@ -6,7 +6,8 @@ import { goToAgentFolder } from './actions'
 import { FOLDER_DIALOG_IS_OPEN, FOLDER_FOR_ANOTHER_DIAGRAM, NO_FOLDER_DIALOG } from './words'
 
 /**
- * The folder button's asking (AgentHeader.tsx, `FolderRow`; docs/agent.md, "The folder the agent works in"): the
+ * The folder button's asking (AgentHeader.tsx, `FolderRow`; docs/agent.md, "The folder the agent works in"), and
+ * that of the button beside files that wait for their folder (./files.ts, `chooseItsFolder`): the
  * app's local server opens the folder dialog of the computer it runs on and hands the chosen folder's whole path
  * back, which no dialog of the browser's own does. Nothing here throws.
  */
@@ -27,7 +28,8 @@ const OWN: DialogAsking = {
   ask: () => agentApi.chooseFolder(),
   diagramId: () => useRemote.getState().documentId,
   say: (words) => useUI.getState().toast(words),
-  goToField: goToAgentFolder,
+  // Asked when it is called, not when this file is loaded: a row that stands in for the actions need not name it.
+  goToField: () => goToAgentFolder(),
 }
 
 /**

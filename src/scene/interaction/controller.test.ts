@@ -26,10 +26,12 @@ import { bridge } from '../bridge'
 import type { CameraApi } from '../bridge'
 import { openDiagramOf } from '../diagramTransition'
 import { pullAt, startEndDrag, startLinePull } from '../handles/edgeDrags'
+import { useHandleState } from '../handles/handleStore'
 import { noteNamesUnder } from '../names'
 import { registerName } from '../stage/sheets/tabHit'
 import {
   attachInteraction,
+  cameraMoved,
   claimPointer,
   dotHover,
   dotPointerDown,
@@ -52,6 +54,7 @@ import {
   takePress,
 } from './controller'
 import type { StageClick } from './controller'
+import { REST_MS } from './roomGlide'
 import { useVisuals } from './visuals'
 
 /**
@@ -912,6 +915,127 @@ describe('fingers', () => {
     expect(setInputEnabled).toHaveBeenLastCalledWith(false)
     fire('pointerup', 0, 0)
     expect(setInputEnabled).toHaveBeenLastCalledWith(true)
+  })
+})
+
+describe('with the Connect tool, the key held at the press of a shape', () => {
+  const escape = (): void => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+  }
+  const steps = () => useDoc.getState().past.length
+
+  beforeEach(() => ui().setTool('connect'))
+
+  it('starts a loop and draws no connection, and stays a loop when the key is let go; pressed later it starts none', () => {
+    scene = onShape('a')
+    fire('pointerdown', 0, 0, MOD)
+    expect(ui().gesture).toBe('homeLoop')
+    expect(useVisuals.getState().connection).toBeNull()
+    fire('pointermove', 150, -200)
+    expect(ui().gesture).toBe('homeLoop')
+    escape()
+    fire('pointerup', 150, -200)
+    expect(ui().gesture).toBeNull()
+
+    // A plain press is a connector's, and stays one when the key comes down in mid drag.
+    fire('pointerdown', 0, 0)
+    fire('pointermove', 150, -200, MOD)
+    expect(ui().gesture).toBe('connect')
+    expect(useVisuals.getState().homeLoopDraft).toBeNull()
+    escape()
+    fire('pointerup', 150, -200, MOD)
+    expect(homeLoopsOf(doc())).toEqual([])
+    expect(Object.keys(doc().edges)).toHaveLength(2)
+  })
+
+  it('a drag to another shape makes one loop in one step, picks it and hands back the Select tool', () => {
+    const before = steps()
+    scene = onShape('a')
+    fire('pointerdown', 0, 0, MOD)
+    fire('pointermove', 150, 0, MOD)
+    fire('pointermove', 300, 0, MOD)
+    expect(useVisuals.getState().homeLoopDraft?.over).toEqual({ endId: 'b', why: null })
+    fire('pointerup', 300, 0, MOD)
+    const made = homeLoopsOf(doc())
+    expect(made).toHaveLength(1)
+    expect(made[0]).toMatchObject({ home: 'a', end: 'b' })
+    expect(ui().pickedHomeLoopId).toBe(made[0].id)
+    expect(ui().tool).toBe('select')
+    expect(steps()).toBe(before + 1)
+    expect(Object.keys(doc().edges)).toHaveLength(2)
+    expect(shapeCount()).toBe(3)
+  })
+
+  it.each([
+    ['let go on empty space', [150, -200]],
+    ['let go back on its own shape', [10, 5]],
+  ] as const)('%s it makes nothing and lays no step, and the tool stays in hand', (_where, [x, y]) => {
+    const before = { doc: doc(), steps: steps() }
+    scene = onShape('a')
+    fire('pointerdown', 0, 0, MOD)
+    fire('pointermove', 150, -200, MOD)
+    fire('pointermove', x, y, MOD)
+    fire('pointerup', x, y, MOD)
+    expect({ doc: doc(), steps: steps() }).toEqual(before)
+    expect(doc()).toBe(before.doc)
+    expect(ui().toasts).toEqual([])
+    expect(ui().tool).toBe('connect')
+    expect(ui().gesture).toBeNull()
+  })
+
+  it('a press that does not travel makes nothing and waits for no second click', () => {
+    const before = doc()
+    scene = onShape('a')
+    click(0, 0, MOD)
+    expect(ui().gesture).toBeNull()
+    expect(useVisuals.getState().connection).toBeNull()
+    scene = onShape('b')
+    fire('pointermove', 300, 0)
+    expect(useVisuals.getState().connection).toBeNull()
+    expect(doc()).toBe(before)
+    expect(ui().tool).toBe('connect')
+  })
+
+  it('a click and then a click connect, with the key held at the second click too', () => {
+    scene = onShape('a')
+    click(0, 0)
+    expect(useVisuals.getState().connection?.sourceId).toBe('a')
+    scene = onShape('b')
+    click(300, 0, MOD)
+    expect(Object.values(doc().edges).filter((edge) => edge.source.nodeId === 'a' && edge.target.nodeId === 'b')).toHaveLength(2)
+    expect(homeLoopsOf(doc())).toEqual([])
+  })
+
+  it('in the 3D view Option orbits first: the press starts no loop and no connector', () => {
+    useUI.setState({ viewMode: '3d' })
+    const setInputEnabled = watchCamera()
+    scene = onShape('a')
+    fire('pointerdown', 0, 0, { ...MOD, altKey: true })
+    fire('pointermove', 300, 0, { ...MOD, altKey: true })
+    expect(ui().gesture).toBeNull()
+    expect(useVisuals.getState().homeLoopDraft).toBeNull()
+    fire('pointerup', 300, 0, { ...MOD, altKey: true })
+    expect(homeLoopsOf(doc())).toEqual([])
+    expect(Object.keys(doc().edges)).toHaveLength(2)
+    expect(setInputEnabled).not.toHaveBeenCalled()
+  })
+
+  it('a second finger makes it a pinch: the camera was never switched off and nothing is made', () => {
+    const finger = (id: number): PointerEventInit => ({ ...MOD, pointerType: 'touch', pointerId: id })
+    const setInputEnabled = watchCamera()
+    scene = onShape('a')
+    fire('pointerdown', 0, 0, finger(1))
+    expect(ui().gesture).toBe('homeLoop')
+    scene = onShape('b')
+    fire('pointerdown', 300, 0, { ...finger(2), isPrimary: false })
+    expect(ui().gesture).toBeNull()
+    expect(useVisuals.getState().homeLoopDraft).toBeNull()
+    fire('pointermove', -40, 0, finger(1))
+    fire('pointerup', -40, 0, finger(1))
+    fire('pointerup', 340, 0, { ...finger(2), isPrimary: false })
+    expect(setInputEnabled).not.toHaveBeenCalled()
+    expect(homeLoopsOf(doc())).toEqual([])
+    expect(ui().tool).toBe('connect')
   })
 })
 
@@ -3683,5 +3807,157 @@ describe('the hover when a drag of many shapes ends', () => {
     dragAll()
     ontoFirstLine(0.5)
     expect(vi.mocked(pullAt).mock.lastCall?.[3]).toBe(dragOfShapes.drawn(doc()).get('c0'))
+  })
+})
+
+describe('the loop that a click would pick lights where the pointer rests', () => {
+  /** The drawn line of a loop, a little over the base layer and clear of every shape: from (100, 500) east to (600, 500). */
+  const LINE: Vec3[] = [
+    { x: 100, y: 4, z: 500 },
+    { x: 600, y: 4, z: 500 },
+  ]
+  const probe = vi.fn((x: number, y: number) => (x >= 100 && x <= 600 && Math.abs(y - 500) <= 7 ? { id: 'h1', piece: LINE, trip: 'out' as const } : null))
+  const lit = () => useVisuals.getState().litHomeLoopId
+  const move = (x: number, y: number, init: PointerEventInit = {}): void => fire('pointermove', x, y, { buttons: 0, ...init })
+  /** The pointer has rested: the wait for it has run out. */
+  const rest = (): void => {
+    vi.advanceTimersByTime(REST_MS)
+  }
+  /** The pointer comes to rest on the line, and the loop is lit. */
+  const lightIt = (): void => {
+    move(300, 503)
+    rest()
+    expect(lit()).toBe('h1')
+    probe.mockClear()
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    useUI.setState({ pickedHomeLoopId: null, presenting: false })
+    probe.mockClear()
+    setHomeLoopProbe(probe)
+  })
+  afterEach(() => {
+    setHomeLoopProbe(null)
+    setWorkProbe(null)
+    setOnRimArrow(false)
+    useVisuals.setState({ hotDot: null })
+    useHandleState.setState({ hovered: null })
+    useUI.setState({ pickedHomeLoopId: null, presenting: false, exporting: false })
+    vi.useRealTimers()
+  })
+
+  it('the probe is asked once where the pointer rests, however many moves brought it there, and not again while it stays', () => {
+    for (const x of [200, 240, 280, 300]) move(x, 503)
+    expect(probe).not.toHaveBeenCalled()
+    expect(lit()).toBeNull()
+    rest()
+    expect(probe).toHaveBeenCalledTimes(1)
+    expect(lit()).toBe('h1')
+    rest()
+    expect(probe).toHaveBeenCalledTimes(1)
+  })
+
+  it('the light stands while the pointer stays within the allowance of a click and goes as it moves on; off the line nothing lights', () => {
+    lightIt()
+    move(301, 504)
+    expect(lit()).toBe('h1')
+    move(330, 503)
+    expect(lit()).toBeNull()
+    expect(probe).not.toHaveBeenCalled()
+    rest()
+    expect(lit()).toBe('h1')
+    move(330, 560)
+    rest()
+    expect(lit()).toBeNull()
+  })
+
+  it.each<[string, () => void, PointerEventInit?]>([
+    ['with another tool', () => ui().setTool('connect')],
+    ['with the Hand tool', () => ui().setTool('hand')],
+    ['in front of a room', () => useUI.setState({ presenting: true })],
+    ['while a picture is taken', () => useUI.setState({ exporting: true })],
+    ['with Shift held', () => {}, { shiftKey: true }],
+    ['with Option held', () => {}, { altKey: true }],
+    ['for a finger', () => {}, { pointerType: 'touch' }],
+    ['with a button held down', () => {}, { buttons: 1 }],
+    ['with a shape under the pointer', () => nodePointerEnter('a')],
+    ['with a connector under the pointer', () => useUI.setState({ hoveredEdgeId: 'ab' })],
+    ['on a connection dot', () => useVisuals.setState({ hotDot: { nodeId: 'a', side: 'n' } })],
+    ['on a piece of work of a run', () => setWorkProbe(() => true)],
+    ['on a handle of what is selected', () => useHandleState.setState({ hovered: 'resize:ne' })],
+    ['on an arrow from outside', () => setOnRimArrow(true)],
+  ])('%s the probe is not asked at all and nothing lights', (_state, enter, init) => {
+    enter()
+    move(300, 503, init)
+    rest()
+    move(302, 503, init)
+    rest()
+    expect(probe).not.toHaveBeenCalled()
+    expect(lit()).toBeNull()
+  })
+
+  it.each<[string, () => void]>([
+    ['the pointer leaving the stage', () => stage.dispatchEvent(new PointerEvent('pointerleave'))],
+    ['another tool', () => ui().setTool('hand')],
+    ['the other view', () => useUI.setState({ viewMode: '3d' })],
+    ['a room in front', () => useUI.setState({ presenting: true })],
+    ['a change of the drawing', () => useDoc.getState().addNode({ id: 'new', layerId: 'base', kind: 'box', x: 0, z: -400, label: 'New' })],
+    ['another drawing', () => useDoc.getState().setDocument(structuredClone(doc()))],
+    ['a move of the view under the pointer', () => cameraMoved()],
+    ['a shape that the scene finds under the pointer', () => nodePointerEnter('a')],
+    ['Shift', () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', shiftKey: true }))],
+  ])('%s takes the light away, and asks nothing', (_what, happens) => {
+    lightIt()
+    happens()
+    expect(lit()).toBeNull()
+    expect(probe).not.toHaveBeenCalled()
+    // Nothing waits either: the next move of the hand judges anew.
+    rest()
+    expect(probe).not.toHaveBeenCalled()
+  })
+
+  it('on the name of a layer the probe is not asked at all and nothing lights: a press there is the name\'s; beside the name the loop lights', () => {
+    useUI.setState({ viewMode: '3d' })
+    const forget = registerName('base', (raycaster) => (Math.abs(raycaster.ray.origin.x - 300) <= 30 && Math.abs(raycaster.ray.origin.z - 503) <= 8 ? 5001 : null))
+    try {
+      move(300, 503)
+      rest()
+      expect(probe).not.toHaveBeenCalled()
+      expect(lit()).toBeNull()
+      move(400, 503)
+      rest()
+      expect(lit()).toBe('h1')
+    } finally {
+      forget()
+    }
+  })
+
+  it('a press takes the light away and asks once for itself what its click picks', () => {
+    lightIt()
+    fire('pointerdown', 300, 503)
+    expect(lit()).toBeNull()
+    expect(probe).toHaveBeenCalledTimes(1)
+    fire('pointerup', 300, 503)
+    rest()
+    expect(ui().pickedHomeLoopId).toBe('h1')
+    expect(lit()).toBeNull()
+    expect(probe).toHaveBeenCalledTimes(1)
+  })
+
+  it('a probe that throws is let go of: it throws once, and the pointer goes on working', () => {
+    const broken = vi.fn((): null => {
+      throw new Error('the probe broke')
+    })
+    setHomeLoopProbe(broken)
+    move(300, 503)
+    expect(rest).toThrow('the probe broke')
+    move(340, 503)
+    rest()
+    expect(broken).toHaveBeenCalledTimes(1)
+    expect(lit()).toBeNull()
+    scene = onShape('a')
+    click(0, 0)
+    expect(selected()).toEqual(['a'])
   })
 })

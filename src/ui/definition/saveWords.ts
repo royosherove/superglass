@@ -14,7 +14,7 @@ export const MAP_DID_NOT_COME = 'The definition was not saved: the list of what 
 /** Where the drawing holds something that the writer cannot read (a fact that is no text), nothing is written. */
 export const NOT_READ = 'The definition was not saved: something in this drawing could not be read.'
 
-/** `file` is the file as a sentence names it; `holds` says its slots and forms. */
+/** `file` is the file as a sentence names it; `holds` says its slots and forms, and its standing checks where it has one. */
 export const savedAs = (file: string, holds: string): string => `Saved the definition as ${file}: ${holds}.`
 /** A download is said as saving a run says it: the browser chose where the file went. */
 export const downloadedAs = (file: string, holds: string): string => `Downloaded ${file}: ${holds}.`

@@ -136,6 +136,21 @@ describe('a line that cannot be read is refused in one sentence', () => {
     expect(readLine(`{ ${long}: 1, ${long}: 2 }`)).toEqual({ refused: `The key "${'k'.repeat(40)}…" stands twice.` })
     expect(readLine('{ "a\u202eb": 1, "a\u202eb": 2 }')).toEqual({ refused: 'The key "a\\u202eb" stands twice.' })
   })
+
+  it('says a letter of a key that nobody sees and that has two halves by the numbers of both', () => {
+    const tag = String.fromCodePoint(0xe0001)
+    expect(readLine(`{ a${tag}b }`)).toEqual({ refused: 'The key "a\\udb40\\udc01b" has no value.' })
+    expect(readLine(`{ a${tag}b: 1, a${tag}b: 2 }`)).toEqual({ refused: 'The key "a\\udb40\\udc01b" stands twice.' })
+  })
+
+  it('says a key as whoever reads the line hands it', () => {
+    const say = (key: string): string => `<${key.toUpperCase()}>`
+    expect(readLine('{ a }', say)).toEqual({ refused: 'The key <A> has no value.' })
+    expect(readLine('{ "a" }', say)).toEqual({ refused: 'The key <A> has no value.' })
+    expect(readLine('{ a: 1, a: 2 }', say)).toEqual({ refused: 'The key <A> stands twice.' })
+    expect(readLine('{ constructor: x }', say)).toEqual({ refused: 'A key cannot be <CONSTRUCTOR>.' })
+    expect(readLine('{ a: b }', say)).toEqual({ line: mapping(['a', text('b')]) })
+  })
 })
 
 describe('the bounds of a line', () => {

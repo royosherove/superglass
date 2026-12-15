@@ -296,3 +296,35 @@ describe('a search for the files of a chat that is given up', () => {
     expect(state().announcement).toBe(before)
   })
 })
+
+describe('files that wait for their folder', () => {
+  const waits = (name: string, whole: boolean | null = null) => ({ name, size: 10, modified: 1_700_000_000_000, whole })
+
+  it('wait once each by name, size and date, as the last search knew them, and with the files that have a place they are as many as a message takes', async () => {
+    const { agent, state } = await taking()
+    agent.layFiles('checkout', [PAGE], null)
+    agent.layWaiting('checkout', [waits('a.md'), waits('a.md', true), { ...waits('a.md'), size: 11 }, ...Array.from({ length: FILES_A_MESSAGE }, (_, n) => waits(`${n}.md`))])
+    expect(state().waitingFiles.checkout.slice(0, 3)).toEqual([waits('a.md', true), { ...waits('a.md'), size: 11 }, waits('0.md')])
+    expect(state().waitingFiles.checkout.length).toBe(FILES_A_MESSAGE - 1)
+    agent.layWaiting('checkout', [])
+    expect(state().waitingFiles.checkout).toBeUndefined()
+  })
+
+  it('hold a message back: nothing is sent while one waits, and once its x took it off the message goes with no file', async () => {
+    const { agent, fake, state } = await taking()
+    agent.layWaiting('checkout', [waits('a.md')])
+    await agent.send('Draw this')
+    expect(fake.turns).toEqual([])
+    agent.removeWaiting(waits('a.md', true))
+    expect([state().waitingFiles.checkout, state().announcement.text]).toEqual([undefined, fileRemoved('a.md')])
+    await agent.send('Draw this')
+    expect(posted(fake).map(([files, folder]) => [files, folder])).toEqual([[undefined, FOLDER]])
+  })
+
+  it('leave nothing in what the browser remembers', async () => {
+    const { agent, session, local } = await taking()
+    agent.layWaiting('checkout', [waits('quarter-plan.md')])
+    agent.chooseFolder('/Users/you/Downloads')
+    expect(JSON.stringify([[...session.data], [...local.data]])).not.toContain('quarter-plan')
+  })
+})

@@ -104,6 +104,12 @@ export interface InteractionVisuals {
   /** The end of an unselected connector that a press would take hold of: the pointer is on its last few pixels. */
   hotEnd: { edgeId: ID; end: 'source' | 'target' } | null
   /**
+   * The loop that a click where the pointer rests would pick: it is drawn lit, the stage shows the cursor of a
+   * connector, and its home wears the dashed ring. Null off the line of every loop, and wherever a press would
+   * not reach the stage as a click on a loop.
+   */
+  litHomeLoopId: ID | null
+  /**
    * The cursor that says what a pull on the hovered connector's line would do where the pointer is: the two-way
    * arrow square to a leg that would slide, `move` where a bend point would be made. Null off a connector and
    * where nothing can be pulled.
@@ -147,6 +153,7 @@ export const useVisuals = create<InteractionVisuals>()(() => ({
   hotDot: null,
   carriedTo: null,
   hotEnd: null,
+  litHomeLoopId: null,
   pullCursor: null,
   stagePressed: false,
   onWork: false,

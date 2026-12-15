@@ -9,11 +9,13 @@ import { ConnectionPreview } from './interaction/view/ConnectionPreview'
 import { DropSpot } from './interaction/view/DropSpot'
 import { EndHint } from './interaction/view/EndHint'
 import { HomeLoopDraft } from './interaction/view/HomeLoopDraft'
+import { HomeRings } from './interaction/view/HomeRing'
 import { PlacementGhost } from './interaction/view/PlacementGhost'
 import { useCameraWatch } from './interaction/view/useCameraWatch'
 import { useStageCursor } from './interaction/view/useStageCursor'
 import { DropIntoPlate } from './dropInto/DropIntoPlate'
 import { CarryPlate } from './layerCarry/CarryPlate'
+import { DragCard } from './layerRaise/DragCard'
 
 /**
  * In-scene editor visuals owned by the interaction module (alignment guides, placement ghost, connection dots,
@@ -47,9 +49,11 @@ export function InteractionLayer() {
           <DropSpot />
           <ConnectionPreview />
           <HomeLoopDraft />
+          <HomeRings />
           <ConnectionDots />
           <EndHint />
           <CarryPlate />
+          <DragCard />
           <DropIntoPlate />
         </>
       )}

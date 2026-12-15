@@ -8,9 +8,11 @@ import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { breakpointsNow, useRunDebug } from '../../store/runDebug'
 import { useUI } from '../../store/uiStore'
+import { stopWordsNow } from '../breakpoints/onStop'
 import { captionWords, settle, withWait } from './announce'
 import type { StageFacts } from './announce'
 import type { Keeping } from './keeping'
+import { placeLineStands } from './leanStands'
 import { ASK_AGAIN_MS, waitVoiceNow } from './useStatus'
 
 /** Store wiring for the status region a screen reader hears (see `announce.ts`). */
@@ -63,7 +65,8 @@ function keepingNews(keeping: Keeping, last: string | null): string | null {
   return keeping.tone === 'risk' || keeping.tone === 'safe' ? keeping.label : null
 }
 
-function stageFacts(keeping: Keeping, lastNews: string | null): StageFacts {
+/** `stopsCome`: how many stops the breakpoints' store has written since the region came. */
+function stageFacts(keeping: Keeping, lastNews: string | null, stopsCome: number): StageFacts {
   const { doc } = useDoc.getState()
   const ui = useUI.getState()
   const { nodeIds, edgeIds } = ui.selection
@@ -72,6 +75,8 @@ function stageFacts(keeping: Keeping, lastNews: string | null): StageFacts {
   const edge = edgeIds.length === 1 && nodeIds.length === 0 ? doc.edges[edgeIds[0]] : undefined
   // A set a story holds is the telling, not "show only" (the specification, 6.6): nothing is said of it.
   const shownIds = ui.shownBy === 'person' ? ui.shownNodeIds : null
+  // Where the place line of the simple UI stands no message says a stop at a breakpoint, so the region does; elsewhere nothing of a run is read for it.
+  const stop = placeLineStands() ? stopWordsNow() : null
 
   return {
     documentId: doc.id,
@@ -97,6 +102,7 @@ function stageFacts(keeping: Keeping, lastNews: string | null): StageFacts {
     running: useRun.getState().playing,
     waits: ui.waits,
     breakpoints: nodeIds.filter((id) => breakpointsNow(doc).has(id)).length,
+    stop: stop === null ? null : { sentence: stop, nth: stopsCome },
     keeping: keepingNews(keeping, lastNews),
   }
 }
@@ -112,6 +118,9 @@ function stageFacts(keeping: Keeping, lastNews: string | null): StageFacts {
  * bar has for the selected shape that carries a sign, or for the step that rests in Build. It is said when that
  * shape is selected (after the sentence of the selection, as one message) and when the cause changes, never for
  * a count alone: a count changes four times a second while a load plays (`WaitVoice.key`).
+ *
+ * And a stop at a breakpoint, where the place line of the simple UI stands and no message says it: the sentence
+ * of the stop in the place of the pause, once for each stop, also after a jump to the next one.
  */
 export function useAnnouncement(keeping: Keeping): string {
   const [message, setMessage] = useState('')
@@ -119,7 +128,9 @@ export function useAnnouncement(keeping: Keeping): string {
   const wake = useRef<() => void>(() => {})
 
   useEffect(() => {
-    let last = stageFacts(latest.current, null)
+    /** How many stops the breakpoints' store has written: tells one stop from the next that reads the same. */
+    let stopsCome = 0
+    let last = stageFacts(latest.current, null, stopsCome)
     let timer: number | null = null
     /** Set while news is owed: it is said when this runs out, unless something else happens first. */
     let later: number | null = null
@@ -134,7 +145,7 @@ export function useAnnouncement(keeping: Keeping): string {
       timer = null
       later = null
       const now = Date.now()
-      const { sentence, facts, owed } = settle(last, stageFacts(latest.current, last.keeping), now < quietUntil)
+      const { sentence, facts, owed } = settle(last, stageFacts(latest.current, last.keeping, stopsCome), now < quietUntil)
       last = facts
       // The wait where the person is, when it is another shape's or another cause than was said last.
       const wait = waitVoiceNow()
@@ -178,9 +189,11 @@ export function useAnnouncement(keeping: Keeping): string {
       useDoc.subscribe(schedule),
       useUI.subscribe(schedule),
       useSim.subscribe(schedule),
-      // A breakpoint is set or cleared in the breakpoints' own store; a stop of the run changes that store too and is no news here.
+      // A breakpoint is set or cleared in the breakpoints' own store, and a run or the data flow comes to another stop there; what else that store keeps is no news here.
       useRunDebug.subscribe((debug, before) => {
-        if (debug.kept !== before.kept) schedule()
+        const anotherStop = debug.stopped !== before.stopped || debug.flowStopped !== before.flowStopped
+        if (anotherStop) stopsCome += 1
+        if (anotherStop || debug.kept !== before.kept) schedule()
       }),
       // The run's store changes ten times a second while a scenario plays; only its starting and stopping is news.
       useRun.subscribe((run, before) => {

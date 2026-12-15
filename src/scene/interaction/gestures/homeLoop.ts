@@ -49,9 +49,9 @@ function readOf(doc: ArchDocument, home: NodeItem, kept: Read | null): Read {
 }
 
 /**
- * Drawing a loop out of a shape or a zone: a drag from one of its connection dots with Mod held at the press, to
- * another shape, to a zone or to empty space. The press decides: the drag stays a loop when the key is let go. The
- * controller starts it in both views.
+ * Drawing a loop out of a shape or a zone, with Mod held at the press: a drag from one of its connection dots to
+ * another shape, to a zone or to empty space, or with the Connect tool a drag from anywhere on it to another shape
+ * or zone. The press decides: the drag stays a loop when the key is let go. The controller starts it in both views.
  *
  * While it is dragged a ghost of the loop runs from the shape to the pointer (`useVisuals.homeLoopDraft`, drawn
  * by view/HomeLoopDraft.tsx). Over a shape that can be its end (`homeLoopByHand`) the ghost is the loop as the
@@ -83,6 +83,10 @@ function readOf(doc: ArchDocument, home: NodeItem, kept: Read | null): Read {
  * A press that does not travel is the click on a dot that it is without the key: it adds a shape like its own
  * beside the shape on that side.
  *
+ * The Connect tool presses the shape itself, which has no side (`source.side` is null), and joins shapes that are
+ * there: over empty space no shape to be is shown and the ghost runs to the pointer, and a release anywhere but on
+ * a shape that can be the end, like a press that does not travel, makes nothing and says nothing.
+ *
  * The rule of a shape is asked when the pointer comes onto it, not at every move over it, and the loops are
  * laid out at most once a move: on the move that comes onto a shape that has no room, the ghost stays as it was
  * drawn a move before. A move over a shape that can be the end asks nothing but which shape is under the pointer:
@@ -90,7 +94,7 @@ function readOf(doc: ArchDocument, home: NodeItem, kept: Read | null): Read {
  *
  * @param endDrag ends the drag for whoever feeds it, where a timer or a frame of the preview throws
  */
-export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; side: DotSide }, endDrag: () => void = () => {}): Gesture {
+export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; side: DotSide | null }, endDrag: () => void = () => {}): Gesture {
   let dragging = false
   let read: Read | null = null
   /** The loops that had no room when the dot was pressed: they bar no loop that takes no room from another. */
@@ -236,7 +240,7 @@ export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; si
     const over = under && asked ? { endId: under.id, why: asked.answer.why } : null
     if (laidOutNow) return show(over, useVisuals.getState().homeLoopDraft?.drawn ?? null)
     // Over empty space the shape that a release adds is worked out once a move, and the ghost runs to its middle.
-    const adds = !under && hit && place ? { shape: copyADropAdds(home, source.side, place), color: tintOn(color, background) } : undefined
+    const adds = source.side && !under && hit && place ? { shape: copyADropAdds(home, source.side, place), color: tintOn(color, background) } : undefined
     const to = adds?.shape.position ?? place
     const toPlace = to ? layoutHomeLoops(doc, { shown, draft: { home: home.id, end: { at: to } } }).get(HOME_LOOP_DRAFT) : undefined
     show(over, draw(read, doc, home, toPlace, null), adds)
@@ -303,10 +307,13 @@ export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; si
         const onEnd = dragging && draft?.over?.why === null
         // A release that makes no loop: every shape is back before anything else.
         if (!home || dead || !onEnd) standing?.back()
+        const { side } = source
         if (!home || dead) return 'done'
-        if (!dragging) addConnectedCopy(home.id, source.side, spotBeside(home, source.side, activeGrid(p.mods)))
-        else if (draft?.over?.why === null) releaseOn(home.id, draft.over.endId, standing, answer)
-        else if (draft?.overEmpty && place) addCopyWithLoop(home.id, source.side, place)
+        if (dragging && draft?.over?.why === null) releaseOn(home.id, draft.over.endId, standing, answer)
+        // Off a shape that can be the end only a drag from a dot makes or says anything.
+        else if (!side) return 'done'
+        else if (!dragging) addConnectedCopy(home.id, side, spotBeside(home, side, activeGrid(p.mods)))
+        else if (draft?.overEmpty && place) addCopyWithLoop(home.id, side, place)
         else if (!draft?.over && !onHome) sayNoSpot(p.clientX, p.clientY, home.layerId)
         return 'done'
       } finally {

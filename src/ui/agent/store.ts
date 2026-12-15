@@ -6,7 +6,7 @@ import { suggestedIn } from '../../api/suggestedWords'
 import { IN_THE_FOLDER } from '../../files/words'
 import { NAME } from '../../name.mjs'
 import { AgentApiError } from '../../remote/agent'
-import type { AgentChatRecord, AgentClient, AgentHarness, AgentOption, AgentUiContext, ServerAnswer } from '../../remote/agent'
+import type { AgentChatRecord, AgentClient, AgentHarness, AgentOption, AgentUiContext, FileToFind, ServerAnswer } from '../../remote/agent'
 import { browserKey, declaredKey } from '../../store/browserMemory'
 import type { Told } from '../../tutorials/running'
 import { PICTURE_TROUBLE } from '../explain/words'
@@ -101,6 +101,8 @@ export interface AgentState {
   readingPictures: Record<string, number>
   /** The files that wait above the message box to go with the chat's next message, each by its whole path, per chat as the drafts are. Never kept by the browser. */
   files: Record<string, readonly string[]>
+  /** The files of each chat that have no place yet and wait above its message box for their folder. Never kept by the browser. */
+  waitingFiles: Record<string, readonly WaitingFile[]>
   /** Why a chosen file was not added, per chat: one sentence, until it is put away, a file is taken off, the next ones come in or a message is sent. */
   fileTrouble: Record<string, string>
   /** How many searches for chosen files each chat waits for: nothing is sent meanwhile. A chat that waits for none has no entry. */
@@ -213,6 +215,10 @@ export interface Agent {
   giveUpFiles: () => void
   /** Takes a waiting file of the chat on the stage off, by its path. */
   removeFile: (path: string) => void
+  /** The files that wait for the folder of `chat` are these: the same file once, as it was said last, and no more than the message has room for. */
+  layWaiting: (chat: string, files: readonly WaitingFile[]) => void
+  /** Takes a file that waits for its folder off the chat on the stage. */
+  removeWaiting: (file: FileToFind) => void
   /** Puts the sentence about files away. */
   putFileTroubleAway: () => void
   /** Says a sentence that stands on the page once more, to a screen reader: at a press that it answers. */
@@ -301,7 +307,7 @@ export const TUTORIAL_CHAT = '(tutorial)'
  * object carries ("constructor"), so they are kept without a prototype: read by an id, they answer only what
  * was put there.
  */
-const BY_DRAWING = ['folders', 'refusedFolders', 'chats', 'restoring', 'drafts', 'suggested', 'pictures', 'pictureTrouble', 'readingPictures', 'files', 'fileTrouble', 'lookingForFiles'] as const satisfies ReadonlyArray<keyof AgentState>
+const BY_DRAWING = ['folders', 'refusedFolders', 'chats', 'restoring', 'drafts', 'suggested', 'pictures', 'pictureTrouble', 'readingPictures', 'files', 'waitingFiles', 'fileTrouble', 'lookingForFiles'] as const satisfies ReadonlyArray<keyof AgentState>
 
 /** The key of no chat among the drafts: under it stands what is kept for a message box that is not there yet. */
 const KEPT_FOR_THE_BOX = ''
@@ -447,6 +453,7 @@ export function createAgent(deps: AgentDeps): Agent {
     pictureTrouble: {},
     readingPictures: {},
     files: {},
+    waitingFiles: {},
     fileTrouble: {},
     lookingForFiles: {},
     stopping: null,
@@ -1179,8 +1186,8 @@ export function createAgent(deps: AgentDeps): Agent {
       const key = chatKey()
       const waiting = key === null ? [] : (get().pictures[key] ?? [])
       const files = key === null ? [] : (get().files[key] ?? [])
-      // Nothing goes while the server still looks for files that are to go with it.
-      if (notTaken(waiting) || (key !== null && get().lookingForFiles[key] !== undefined)) return
+      // Nothing goes while the server still looks for files that are to go with it, or while one of them waits for its folder.
+      if (notTaken(waiting) || (key !== null && (get().lookingForFiles[key] !== undefined || get().waitingFiles[key] !== undefined))) return
       // Files that wait for a folder the field no longer holds are not dropped without a word: the sentence says the two ways out.
       if (key !== null && files.length > 0 && (!get().takesFiles || folderInUse(get(), key) === null)) return set((s) => ({ fileTrouble: { ...s.fileTrouble, [key]: FILES_NEED_FOLDER } }))
       // A busy server puts them back above the box where the words go back, unless something waits there by then, or is being read for there.
@@ -1276,6 +1283,22 @@ export function createAgent(deps: AgentDeps): Agent {
       // The sentence goes with the file: what found no room has room now.
       set((s) => ({ files: { ...s.files, [key]: waiting.filter((one) => one !== path) }, fileTrouble: without(s.fileTrouble, key) }))
       announce(fileRemoved(fileNameOfPath(path)))
+    },
+
+    layWaiting(chat, files) {
+      const room = FILES_A_MESSAGE - (get().files[chat]?.length ?? 0)
+      const waiting = [...new Map(files.map((file) => [sameFile(file), file])).values()].slice(0, Math.max(0, room))
+      set((s) => ({ waitingFiles: waiting.length > 0 ? { ...s.waitingFiles, [chat]: waiting } : without(s.waitingFiles, chat) }))
+    },
+
+    removeWaiting(file) {
+      const key = chatKey()
+      const waiting = key === null ? [] : (get().waitingFiles[key] ?? [])
+      if (key === null || !waiting.some((one) => sameFile(one) === sameFile(file))) return
+      agent.layWaiting(key, waiting.filter((one) => sameFile(one) !== sameFile(file)))
+      // The sentence goes with the file, as with one that has its place.
+      set((s) => ({ fileTrouble: without(s.fileTrouble, key) }))
+      announce(fileRemoved(file.name))
     },
 
     putFileTroubleAway() {
@@ -1554,6 +1577,14 @@ export function effortInUse(state: AnsweringState): AgentOption | null {
   const harness = harnessInUse(state)
   return (harness && optionsOf(harness, 'effort').find((option) => option.id === chosenFor(state.effortChoices, harness.id))) || null
 }
+
+/** A file that has no place yet: what the search asks of it, and how the folder of the chat was last looked through for it (whole, in part, or not yet: null). */
+export interface WaitingFile extends FileToFind {
+  whole: boolean | null
+}
+
+/** One word for a file as the search knows it: two files of one name, size and time are the same file. */
+export const sameFile = (file: FileToFind): string => `${file.size}/${file.modified}/${file.name}`
 
 /**
  * The folder a message about a diagram would have the agent started in, as the person wrote it: the diagram's own,

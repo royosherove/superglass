@@ -542,6 +542,13 @@ describe('the pointer map', () => {
     for (const words of ['loop', 'out back', 'Cmd', 'Ctrl', 'Alt', 'Option', 'aside']) expect(found(words), words).toContain(made.input)
   })
 
+  it('says on the row of the Connector tool that with the key held the drag makes a loop, and finds the row by that word and by either name of the key', () => {
+    const tool = POINTER_MAP.find((row) => row.input === 'Connector tool')
+    expect(tool?.result).toMatch(/^Drag from one shape to another, or click one and then the other\. With (Cmd|Ctrl) held, the drag makes a loop\.$/)
+    const found = (query: string) => filterPointerMap(POINTER_MAP, query).map((row) => row.input)
+    for (const words of ['loop', 'Cmd', 'Ctrl', 'command', 'control']) expect(found(words), words).toContain('Connector tool')
+  })
+
   it('names the gestures that select with a box, pan and orbit by the person’s table: with the defaults, Mod + drag, a plain drag and a right drag', () => {
     const rows = Object.fromEntries(POINTER_MAP.map((row) => [row.result, row.input]))
     expect(rows['Selects everything the box touches. Shift adds to the selection.']).toMatch(/^(Cmd|Ctrl)-drag on empty space$/)
@@ -576,7 +583,7 @@ describe('the pointer map', () => {
     // The box's own row names the key in what the hand does (the person's table of gestures), as this platform says it.
     const theBox = 'Selects everything the box touches'
     for (const key of ['cmd', 'ctrl', 'command', 'control']) {
-      expect(found(key).filter((row) => row !== theBox), key).toEqual(['Opens the diagram inside it, starting an empty one the first time', 'Makes a loop from the first shape out to the shape you drop on and back', 'Ticks it, or unticks it'])
+      expect(found(key).filter((row) => row !== theBox), key).toEqual(['Opens the diagram inside it, starting an empty one the first time', 'Makes a loop from the first shape out to the shape you drop on and back', 'Drag from one shape to another, or click one and then the other', 'Ticks it, or unticks it'])
     }
     expect([...found('cmd'), ...found('ctrl')]).toContain(theBox)
     // The words of the menus ("Open the diagram inside"), and the owner's word for it.

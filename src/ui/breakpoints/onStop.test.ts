@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { doc, resetApp, toasts, ui } from '../../commands/defs/testkit'
 import { WATCH_HINT_AT_STOP } from '../../factory/words/watch'
@@ -10,17 +12,20 @@ import { DEFAULT_FACTORY_DOC } from '../../model/factory'
 import type { ArchDocument } from '../../model/types'
 import { flowStopSentence, shapeInSentence } from '../../runDebug/words'
 import { bridge } from '../../scene/bridge'
-import { flowEngine } from '../../sim/simStore'
+import { flowEngine, useSim } from '../../sim/simStore'
 import { clearAllBreakpoints, putBackBreakpoints, setBreakpoints, useRunDebug } from '../../store/runDebug'
 import type { RunStop } from '../../store/runDebug'
 import { startShell } from '../../store/shellChoice'
 import { messageLife } from '../../store/uiStore'
 import { asWhereNoFolderCame, folderHasCome, placeLineStands } from '../chrome/leanStands'
+import { StageStatus } from '../chrome/StageStatus'
 import * as onStop from './onStop'
 import { installBreakStops } from './onStop'
 
 /** The stop's sentence for the simple UI's chip, as the file answers it (undefined before the export is laid). */
 const stopSaysNow = (): string | null | undefined => (onStop as { stopSaysNow?: () => string | null }).stopSaysNow?.()
+/** What is said of the stop with no hint of the pointer, as the file answers it (undefined before the export is laid). */
+const stopWordsNow = (): string | null | undefined => (onStop as { stopWordsNow?: () => string | null }).stopWordsNow?.()
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -221,6 +226,19 @@ describe('at a breakpoint’s stop of Basic’s data flow', () => {
     putBackBreakpoints(doc())
     expect(toasts()).toContain(said)
   })
+
+  it('what is said of the stop is the sentence of the flow, which has no hint of the pointer: the chip’s words to the letter, and nothing once the breakpoint is cleared', () => {
+    ui().setAppMode('basic')
+    bridge.store = null
+    useRunDebug.setState({ flowStopped: null })
+    setBreakpoints(doc(), ['b'], true)
+    expect(stopWordsNow()).toBeNull()
+    useRunDebug.setState({ flowStopped: { shape: 'b', time: flowEngine.stats.time } })
+    expect(stopWordsNow()).toBe(flowStopSentence(shapeInSentence(doc().nodes.b.label)))
+    expect(stopSaysNow()).toBe(stopWordsNow())
+    clearAllBreakpoints(doc())
+    expect(stopWordsNow()).toBeNull()
+  })
 })
 
 describe('a breakpoint that the telling will not stop at', () => {
@@ -268,8 +286,8 @@ describe('a stop for another reason', () => {
 
 /*
  * The simple UI (UI-v2): where its place line stands, a chip of that line says where the run stands
- * (src/ui/lean/Chips.tsx) and no message is said, as where the stepping card says it: ONE PLACE SAYS IT. Each
- * case ends with the classic UI in use and no folder come.
+ * (src/ui/lean/Chips.tsx) and no message is said: ONE PLACE SAYS IT TO THE EYE. Each case ends with the classic
+ * UI in use and no folder come.
  */
 describe('the stop and the place line of the simple UI', () => {
   beforeEach(() => {
@@ -316,5 +334,155 @@ describe('the stop and the place line of the simple UI', () => {
     ui().setShowUI(false)
     ui().setShowUI(true)
     expect(ui().toasts.map((toast) => toast.id)).toEqual(held)
+  })
+
+  it('answers what is said of the stop with no hint of the pointer, where the chip’s words end with the hint; the same with no place line; nothing where the chip has nothing to say', () => {
+    startShell('lean')
+    folderHasCome()
+    expect(stopWordsNow()).toBeNull()
+    expect(goToNextBreak()).toBe(true)
+    const name = runReader()?.cases().find((work) => work.case === stopped().case)?.name ?? ''
+    const says = `Paused at ${doc().nodes.b.label}: ${name[0].toLowerCase()}${name.slice(1)}.`
+    expect(stopWordsNow()).toBe(says)
+    expect(stopSaysNow()).toBe(`${says} ${WATCH_HINT_AT_STOP}`)
+    asWhereNoFolderCame()
+    expect(placeLineStands()).toBe(false)
+    expect(stopWordsNow()).toBe(says)
+    startShell(null)
+    expect(stopWordsNow()).toBe(says)
+    // The breakpoint is cleared at the stop: the sentence goes with its sign.
+    clearAllBreakpoints(doc())
+    expect([stopWordsNow(), stopSaysNow()]).toEqual([null, null])
+    putBackBreakpoints(doc())
+    expect(stopWordsNow()).toBe(says)
+    // A step of the stepping card put the run there: no stop at a breakpoint.
+    useRunDebug.setState({ stopped: { ...stopped(), why: 'step' } })
+    expect([stopWordsNow(), stopSaysNow()]).toEqual([null, null])
+    // The run goes on: no stop stands.
+    useRunDebug.setState({ stopped: { ...stopped(), why: 'breakpoint' } })
+    expect(stopWordsNow()).toBe(says)
+    run().seek(stopped().time + 1)
+    expect([stopWordsNow(), stopSaysNow()]).toEqual([null, null])
+  })
+})
+
+/** Mounts the stage's status region over the real stores and hands the road every sentence that it is told, in order, and a wait past its settle. */
+function withRegion(road: (told: () => string[], settle: () => void) => void): void {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  const told: string[] = []
+  let shown = ''
+  const settle = (): void => {
+    // In small steps, so that each text the region shows on the way counts as one sentence told.
+    for (let step = 0; step < 8; step++) {
+      act(() => void vi.advanceTimersByTime(50))
+      const text = host.querySelector('[data-testid="stage-status"]')?.textContent ?? ''
+      if (text !== shown) told.push(text.trim())
+      shown = text
+    }
+  }
+  try {
+    act(() => root.render(createElement(StageStatus)))
+    road(() => told, settle)
+  } finally {
+    act(() => root.unmount())
+    host.remove()
+  }
+}
+
+describe('the stop and the stage’s status region, which a screen reader hears', () => {
+  afterEach(() => {
+    run().pause()
+    useSim.setState({ playing: false })
+    useRunDebug.setState({ cardAway: false })
+    startShell(null)
+    asWhereNoFolderCame()
+  })
+
+  /** A run in time with a breakpoint on “b”, before the region comes: the view it opens in is no news of these cases. */
+  function aRunWithABreakpoint(): void {
+    open('simulate')
+    setBreakpoints(doc(), ['b'], true)
+  }
+
+  /** The run plays and is stopped at the breakpoint, then taken on to its next stop from that pause. */
+  function toTwoStops(settle: () => void): void {
+    act(() => run().play())
+    settle()
+    act(() => void goToNextBreak())
+    settle()
+    act(() => void goToNextBreak())
+    settle()
+  }
+
+  it('where the place line of the simple UI stands it is told the sentence of each stop once, with no hint of the pointer, in the place of “Scenario paused”: as the run stops, and after the jump from that pause', () => {
+    aRunWithABreakpoint()
+    startShell('lean')
+    folderHasCome()
+    withRegion((told, settle) => {
+      toTwoStops(settle)
+      const [playing, first, second, ...more] = told()
+      expect(playing).toBe('Scenario playing')
+      expect(first).toMatch(/^Paused at .*\.$/)
+      expect(first).not.toContain(WATCH_HINT_AT_STOP)
+      expect(second).toBe(stopWordsNow())
+      expect(second).not.toBe(first)
+      expect(more).toEqual([])
+      act(() => run().play())
+      settle()
+      expect(told().at(-1)).toBe('Scenario playing')
+    })
+  })
+
+  it.each([
+    ['in the classic UI', null],
+    ['in the simple UI until its folder has come', 'lean'],
+  ] as const)('%s it is told “Scenario paused” as the run stops, nothing of the stop, and nothing after the jump from that pause', (_where, shell) => {
+    aRunWithABreakpoint()
+    startShell(shell)
+    withRegion((told, settle) => {
+      toTwoStops(settle)
+      expect(told()).toEqual(['Scenario playing', 'Scenario paused'])
+    })
+  })
+
+  it('a step of the stepping card tells it nothing, and what else the breakpoints’ store keeps does not wake it', () => {
+    aRunWithABreakpoint()
+    startShell('lean')
+    folderHasCome()
+    withRegion((told, settle) => {
+      toTwoStops(settle)
+      const heard = told().length
+      expect(heard).toBe(3)
+      const timers = vi.getTimerCount()
+      act(() => useRunDebug.setState({ byStop: null }))
+      act(() => useRunDebug.setState({ cardAway: true }))
+      expect(vi.getTimerCount()).toBe(timers)
+      act(() => useRunDebug.setState({ stopped: { ...stopped(), why: 'step' } }))
+      settle()
+      expect(told()).toHaveLength(heard)
+    })
+  })
+
+  it('on a plain diagram it is told where the data flow paused at a breakpoint, in the place of “Data flow paused”', () => {
+    ui().setAppMode('basic')
+    // No stage: Basic brings a shape into view by moving the stage's own camera, which this case does not hold.
+    bridge.store = null
+    startShell('lean')
+    folderHasCome()
+    setBreakpoints(doc(), ['b'], true)
+    withRegion((told, settle) => {
+      act(() => useSim.setState({ playing: true }))
+      settle()
+      // The flow paused at the shape by its own clock, and the stop is written as the clock writes it.
+      act(() => {
+        useSim.setState({ playing: false })
+        useRunDebug.setState({ flowStopped: { shape: 'b', time: flowEngine.stats.time } })
+      })
+      settle()
+      expect(told()).toEqual(['Data flow playing', flowStopSentence(shapeInSentence(doc().nodes.b.label))])
+    })
   })
 })

@@ -824,3 +824,63 @@ test('with Spread at 0 a layer over the ground layer waits where the spreading p
   await page.mouse.up()
   expect(errors).toEqual([])
 })
+
+/* ------------------------------------------------------------------- the card at the hand while a name is dragged */
+
+/** Half the height of a layer's name on the page, in px: a name keeps its size on the screen. */
+const NAME_HALF = 13
+/** How far from the pointer the nearest point of the card may be, in px. */
+const WITHIN_REACH = 48
+
+/** How the card lies on the page: whole on the stage, beside the pointer (within reach of it and never under it), and clear of the name of the dragged layer from top to bottom. */
+async function cardLies(page: Page, card: Locator, pointer: { x: number; y: number }, layer: LayerName): Promise<{ whole: boolean; besideThePointer: boolean; clearOfTheName: boolean }> {
+  await viewAtRest(page)
+  const [box, stage, name] = [(await card.boundingBox())!, (await page.getByTestId('stage').boundingBox())!, (await names(page))[layer]]
+  const [right, bottom] = [box.x + box.width, box.y + box.height]
+  const fromThePointer = Math.hypot(Math.max(box.x - pointer.x, 0, pointer.x - right), Math.max(box.y - pointer.y, 0, pointer.y - bottom))
+  return {
+    whole: box.x >= stage.x && box.y >= stage.y && right <= stage.x + stage.width && bottom <= stage.y + stage.height,
+    besideThePointer: fromThePointer > 0 && fromThePointer <= WITHIN_REACH,
+    clearOfTheName: bottom <= name.y - NAME_HALF || box.y >= name.y + NAME_HALF,
+  }
+}
+
+for (const { name, query, platform, says } of INTERFACES) {
+  test(`while a layer is dragged by its name a card beside the pointer says the layer and how far it is raised, to the number that the status bar or the chip says; a layer over a raised layer says which layer it rests on; the card is whole on the stage, not under the pointer and not on the name, and it is gone at the letting go and after Escape (${name})`, async ({ page }) => {
+    await tellPlatform(page, platform)
+    const errors = await openApp(page, query)
+    await sheetsAtRest(page)
+    const said = page.locator(says)
+    const raisedCard = page.getByText(/^“Services” raised \d+$/)
+    const beside = { whole: true, besideThePointer: true, clearOfTheName: true }
+
+    // 100 px up: the card names the layer and says the number of the bar or the chip.
+    const at = await pressAndDrag(page, 'Services', 100)
+    await expect(raisedCard).toBeVisible()
+    await viewAtRest(page)
+    const words = (await raisedCard.textContent())!
+    await expect(said).toHaveText(words.replace(/[“”]/g, ''))
+    expect(await cardLies(page, raisedCard, { x: at.x, y: at.y - 100 }, 'Services')).toEqual(beside)
+
+    // Across the page the card stays beside the pointer.
+    await page.mouse.move(at.x + 60, at.y - 100, { steps: 5 })
+    await expect(raisedCard).toBeVisible()
+    expect(await cardLies(page, raisedCard, { x: at.x + 60, y: at.y - 100 }, 'Services')).toEqual(beside)
+
+    // Let go: no card, and the layer stays raised.
+    await page.mouse.up()
+    await expect(raisedCard).toHaveCount(0)
+    await expect(said).toContainText('Services raised')
+
+    // The layer above has no room of its own: dragged down it stops at once, and the card says what holds it up.
+    const restsCard = page.getByText('“Experience” rests on “Services”', { exact: true })
+    const above = await pressAndDrag(page, 'Experience', -60)
+    await expect(restsCard).toBeVisible()
+    expect(await cardLies(page, restsCard, { x: above.x, y: above.y + 60 }, 'Experience')).toEqual(beside)
+
+    await page.keyboard.press('Escape')
+    await expect(restsCard).toHaveCount(0)
+    await page.mouse.up()
+    expect(errors).toEqual([])
+  })
+}

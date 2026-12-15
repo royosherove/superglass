@@ -26,6 +26,8 @@ function facts(patch: Partial<StageFacts> = {}): StageFacts {
 }
 
 const one = { selectedNodes: 1, selectionKey: 'n1', shape: { name: 'Decision model', kind: 'diamond', layer: 'Workflow' } }
+/** A stop at a breakpoint as the region is handed it: its sentence, and which stop it is. */
+const stop = { sentence: 'Paused at Review agent: pull request 10.', nth: 1 }
 
 describe('announcement: what a screen reader hears about the stage', () => {
   it('says nothing when nothing that matters changed', () => {
@@ -164,6 +166,33 @@ describe('announcement: what a screen reader hears about the stage', () => {
     expect(announcement(factory, { ...factory, ...one, running: true })).toBe('Decision model, diamond, layer Workflow, selected')
   })
 
+  it('says where a run stopped at a breakpoint in the place of “Scenario paused”, and where the data flow did in the place of “Data flow paused”', () => {
+    const factory = facts({ appMode: 'factory' })
+    expect(announcement({ ...factory, running: true }, { ...factory, stop })).toBe(stop.sentence)
+    const flow = { sentence: 'Paused at Analytics: a packet arrived.', nth: 1 }
+    expect(announcement(facts({ playing: true }), facts({ stop: flow }))).toBe(flow.sentence)
+  })
+
+  it('says the next stop with nothing else turned, also one that reads like the stop before it; a stop that stands is said once', () => {
+    const at = facts({ appMode: 'factory', stop })
+    expect(announcement(at, { ...at, stop: { sentence: 'Paused at Review agent: pull request 11.', nth: 2 } })).toBe('Paused at Review agent: pull request 11.')
+    expect(announcement(at, { ...at, stop: { ...stop, nth: 2 } })).toBe(stop.sentence)
+    expect(announcement(at, { ...at, stop: { ...stop } })).toBeNull()
+  })
+
+  it('says nothing for a stop that ended, and “Scenario playing” as the run goes on from one', () => {
+    const at = facts({ appMode: 'factory', stop })
+    expect(announcement(at, { ...at, stop: null })).toBeNull()
+    expect(announcement(at, { ...at, stop: null, running: true })).toBe('Scenario playing')
+    expect(announcement(facts({ stop }), facts({ playing: true }))).toBe('Data flow playing')
+  })
+
+  it('says a selection that turns in the same change as a stop, and a diagram that opens in it, ahead of the stop', () => {
+    const playing = facts({ appMode: 'factory', running: true })
+    expect(announcement(playing, { ...playing, ...one, running: false, stop })).toBe('Decision model, diamond, layer Workflow, selected')
+    expect(announcement(playing, { ...playing, depth: 1, inside: 'Review', running: false, stop })).toBe('Opened Review')
+  })
+
   it('says which interface is in use when it changes, and the view that is open in AI factory', () => {
     const basic = facts()
     expect(announcement(basic, facts({ appMode: 'factory', factoryView: 'simulate' }))).toBe('AI factory interface, Simulate view')
@@ -214,6 +243,25 @@ describe('announcement: what a screen reader hears about the stage', () => {
     const third = settle(second.facts, facts({ keeping: risk }))
     expect(third).toMatchObject({ sentence: risk, owed: false })
     expect(settle(third.facts, facts({ keeping: risk }))).toMatchObject({ sentence: null, owed: false })
+  })
+
+  it('still says a stop that lost its turn: it stays owed, waits while the sentence said in its place is read, and is said once at the next turn; one that ended meanwhile is owed no more', () => {
+    // The stop is in a diagram that is not open: the stage goes there in the same change, and "Opened" explains more.
+    const playing = facts({ appMode: 'factory', running: true })
+    const there = { ...playing, depth: 1, inside: 'Review', running: false, stop }
+    const first = settle(playing, there)
+    expect(first).toMatchObject({ sentence: 'Opened Review', owed: true })
+    expect(settle(first.facts, there, true)).toMatchObject({ sentence: null, owed: true })
+    const second = settle(first.facts, there)
+    expect(second).toMatchObject({ sentence: stop.sentence, owed: false })
+    expect(settle(second.facts, there)).toMatchObject({ sentence: null, owed: false })
+    expect(settle(first.facts, { ...there, stop: null, running: true })).toMatchObject({ sentence: 'Scenario playing', owed: false })
+    // Where the diagram is kept is owed beside it: the stop first, then that.
+    const risk = 'Not kept: save to a file'
+    const both = settle(playing, { ...there, keeping: risk })
+    const next = settle(both.facts, { ...there, keeping: risk })
+    expect(next).toMatchObject({ sentence: stop.sentence, owed: true })
+    expect(settle(next.facts, { ...there, keeping: risk })).toMatchObject({ sentence: risk, owed: false })
   })
 
   it('holds the warning back while the sentence it made way for is still being read', () => {

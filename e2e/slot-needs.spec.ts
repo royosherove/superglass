@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { createServer } from 'vite'
 import { FIRST_DRAWING } from '../src/definition/kept/firstDrawing.ts'
+import { SECOND_DRAWING } from '../src/definition/kept/secondDrawing.ts'
 import { SAVE_HINT, SAVE_TITLE } from '../src/ui/definition/saveWords.ts'
 import { ADD_A_NEED, ANOTHER_NEED, HOW_MANY, KEY, KEY_NAME, MORE_NEEDS, NO, TIME_WORDS, YES, removeNeed } from '../src/ui/definition/words.ts'
 import { PART, PART_TITLE } from '../src/ui/inspector/partNames.ts'
@@ -328,6 +329,8 @@ for (const { name, app } of INTERFACES) {
  * message. Then a plain Slot is added and the command is run again.
  */
 const KEPT_FILE = readFileSync(new URL('../src/definition/kept/first.definition.yaml', import.meta.url), 'utf8')
+/** The same drawing with two standing checks and the binding-change gate, and its file. */
+const SECOND_KEPT_FILE = readFileSync(new URL('../src/definition/kept/second.definition.yaml', import.meta.url), 'utf8')
 const FILE_NAME = 'city-bikes.definition.yaml'
 const DOWNLOADED = `Downloaded “${FILE_NAME}”: 6 slots and 1 form.`
 /** A slot that does not say what it is, beside the kept drawing. */
@@ -376,6 +379,22 @@ for (const { name, query, said } of [
     const changed = await drawingNow(page)
     expect(await saveDefinitionByKeys(page)).toEqual({ name: FILE_NAME, text: KEPT_FILE })
     await expect(page.locator(said).last()).toHaveText(`${DOWNLOADED} 1 thing is not in the file: "Rentals copy" does not say what it is.`)
+
+    expect(await drawingNow(page)).toBe(changed)
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => drawingNow(page)).toBe(before)
+    expect(errors).toEqual([])
+  })
+
+  test(`${name}: Ctrl+K, save definition, Enter saves a drawing with standing checks and a binding-change gate: the file is the second kept one to the letter and the message counts the standing checks; the drawing is as it was`, async ({ page }) => {
+    const errors = await openApp(page, `${query}&${EXAMPLE}`)
+    await page.evaluate((made) => window.__app.useDoc.getState().setDocument(made as never), await drawingOf(SECOND_DRAWING))
+    const before = await drawingNow(page)
+    // One change that the file does not show, so that Undo has one step: the card a little to the north.
+    await page.evaluate(() => window.__app.useDoc.getState().updateNode('card', { position: { x: 0, z: -400 } }))
+    const changed = await drawingNow(page)
+    expect(await saveDefinitionByKeys(page)).toEqual({ name: FILE_NAME, text: SECOND_KEPT_FILE })
+    await expect(page.locator(said).last()).toHaveText(`Downloaded “${FILE_NAME}”: 7 slots, 1 form and 2 standing checks.`)
 
     expect(await drawingNow(page)).toBe(changed)
     await page.keyboard.press('Control+z')

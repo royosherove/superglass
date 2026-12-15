@@ -71,7 +71,7 @@ const KEPT: Record<string, Kept> = Object.fromEntries([
   ...kept('the loop itself, the line from a shape out to another and back: what the plate of a square that sets its width says where another one holds it', ['src/scene/handles/readoutText.ts'], /held by another loop/),
   ...kept('the loop itself, the line from a shape out to another and back: the words of the command that adds one', ['src/commands/defs/homeLoopWords.ts']),
   ...kept('the loop itself, the line from a shape out to another and back: what Play says where it has nothing to play', ['src/factory/words/nothingPlays.ts']),
-  ...kept('the loop itself, the line from a shape out to another and back: the row of the sheet of shortcuts for the drag that makes one', ['src/commands/cheatsheet/model.ts'], /Makes a loop from |loop out back round/),
+  ...kept('the loop itself, the line from a shape out to another and back: the row of the sheet of shortcuts for the drag that makes one', ['src/commands/cheatsheet/model.ts'], /Makes a loop from |makes a loop|loop out back round/),
   ...kept('the loop itself, the line from a shape out to another and back: why the command that adds one stands where it does in the list', ['src/commands/palette/firstRows.ts', 'src/commands/palette/stepsAside.ts'], /adds a loop|the loop that runs from one shape/),
   ...kept('the loop itself, the line from a shape out to another and back: what Delete says of the picked one', ['src/factory/words/deleted.ts'], /'the loop'/),
   ...kept('the loop itself, the line from a shape out to another and back: what its three operations answer and why they lay none', ['src/api/homeLoopSaid.ts']),

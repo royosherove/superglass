@@ -6,7 +6,7 @@ import { beginTurn, emptyChat } from './chat'
 import type { Chat, TurnPicture } from './chat'
 import { Conversation } from './Conversation'
 import { box, composer, eachCaseOnAPageOfItsOwn, hint, host, JPEG, posted, press, pressReturn, root, showComposer, type } from './testing/picturesPage'
-import { ESC_STOPS_LOOKING, FILES_WAIT, LOOKING_FOR_FILES, notInFolder, removeFile, STOP_LOOKING } from './words'
+import { CHAT_WORKS_THERE, chooseFolderOf, chooseTheirFolder, ESC_STOPS_LOOKING, FILES_WAIT, folderFirstOrOff, LOOKING_FOR_FILES, notInFolder, removeFile, STOP_LOOKING, tooManyFiles, WAITS_FOR_FOLDER } from './words'
 
 /** The files that wait above the message box (./FilesAbove.tsx), in the page: the chips, their x, the one sentence, and Enter. */
 
@@ -39,7 +39,7 @@ function waiting(paths: string[], sentence: string | null = null): void {
   })
 }
 
-afterEach(() => agent.store.setState({ takesFolders: false, takesFiles: false, folders: {}, files: {}, fileTrouble: {}, lookingForFiles: {} }))
+afterEach(() => agent.store.setState({ takesFolders: false, takesFiles: false, folders: {}, files: {}, waitingFiles: {}, fileTrouble: {}, lookingForFiles: {} }))
 
 describe('the files that wait above the message box', () => {
   it('with no file and no sentence nothing is laid: the foot of the chat is what it was', () => {
@@ -187,5 +187,64 @@ describe('the files of a message in the conversation', () => {
   it('a message with no file holds the two children it held', () => {
     showConversation(sent([]))
     expect(children()).toEqual(['agent__sr', 'agent__said-text'])
+  })
+})
+
+describe('a file that waits for its folder, above the message box', () => {
+  const waitChips = () => [...host.querySelectorAll<HTMLElement>('[data-agent-file-waits]')]
+  const line = () => host.querySelector<HTMLElement>('.agent__files-ask')
+  const lineSays = () => line()?.querySelector('.k-status__text')?.textContent ?? null
+  const button = () => line()?.querySelector<HTMLButtonElement>('button') ?? null
+  const REPORT = { name: 'report.html', size: 1204, modified: 1_700_000_000_000, whole: true }
+
+  it('is a chip that says so in place of a place, after the chips that have theirs, with one line and one button; with no folder in the field the line asks for it', () => {
+    showComposer()
+    waiting([PAGE])
+    act(() => agent.layWaiting('checkout', [REPORT]))
+    expect(names()).toEqual(['index.html'])
+    expect(waitChips().map((chip) => [chip.textContent, chip.querySelector('button')?.getAttribute('aria-label')])).toEqual([[`report.html${WAITS_FOR_FOLDER}`, removeFile('report.html')]])
+    expect([lineSays(), button()?.textContent, host.querySelectorAll('.agent__files button').length]).toEqual([notInFolder(['report.html']), 'Choose its folder…', 3])
+    act(() => agent.layWaiting('checkout', [REPORT, { ...REPORT, name: 'notes.md' }]))
+    expect([lineSays(), button()?.textContent]).toEqual([notInFolder(['report.html', 'notes.md']), chooseTheirFolder(2)])
+    act(() => agent.store.setState({ folders: {} }))
+    expect(lineSays()).toBe(chooseFolderOf(['report.html', 'notes.md']))
+    expect(CHAT_WORKS_THERE).toBe('The chat then works in the folder you choose.')
+  })
+
+  it('a name is shown as text, whatever it holds', () => {
+    showComposer()
+    const marked = '<img src=x onerror=alert(1)>.html'
+    act(() => agent.layWaiting('checkout', [{ ...REPORT, name: marked }]))
+    expect(waitChips()[0].querySelector('.agent__file-name')?.textContent).toBe(marked)
+    expect(strip()?.querySelector('img')).toBeNull()
+  })
+
+  it('holds the message back: Enter sends nothing, the words stay, and the line under the box says the two ways out', async () => {
+    showComposer()
+    waiting([])
+    act(() => agent.layWaiting('checkout', [REPORT]))
+    type('Draw this page')
+    expect(hint()).toBe('Choose the folder first, or take the file off (its x).')
+    await pressReturn()
+    expect([posted.mock.calls.length, box().value, agent.store.getState().announcement.text]).toEqual([0, 'Draw this page', folderFirstOrOff(1)])
+  })
+
+  it('a refusal stands first, and the line and its button come back once it is put away; the x takes the file off, and with the last one the line is gone', async () => {
+    showComposer()
+    waiting([], tooManyFiles(1))
+    act(() => agent.layWaiting('checkout', [REPORT]))
+    expect([said(), line(), waitChips().length]).toEqual([tooManyFiles(1), null, 1])
+    await press([...strip()!.querySelectorAll('button')].find((one) => one.textContent === 'Put away'))
+    expect([said(), lineSays()]).toEqual([null, notInFolder(['report.html'])])
+    await press(waitChips()[0].querySelector<HTMLButtonElement>('button')!)
+    expect([strip(), document.activeElement]).toEqual([null, box()])
+  })
+
+  it('while the server looks for it the waiting line stands in place of its line', () => {
+    showComposer()
+    waiting([])
+    act(() => agent.layWaiting('checkout', [REPORT]))
+    act(() => void agent.lookForFiles('checkout'))
+    expect([lookingLine() !== null, line(), waitChips().length]).toEqual([true, null, 1])
   })
 })

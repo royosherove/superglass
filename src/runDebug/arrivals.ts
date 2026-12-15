@@ -148,6 +148,19 @@ export function nextArrival(list: readonly Arrival[], after: Seconds, upTo: Seco
 }
 
 /**
+ * The arrivals of a list that a run in time stops for, in the order of time: ONE for each moment at which work
+ * arrives, however many arrive in it. Two pieces of work that arrive together are one stop, and so is work that
+ * a shape passes on in the same moment to another shape of the list. Each is the arrival that `nextArrival`
+ * answers for its moment: the first of it in the list's order, of the piece `only.case` where one is named.
+ * `nextArrival` itself walks the list, from before its first moment and then from each answer on.
+ */
+export function arrivalsThatStop(list: readonly Arrival[], only: { case?: number } = {}): Arrival[] {
+  const stops: Arrival[] = []
+  for (let next = nextArrival(list, Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY, only); next; next = nextArrival(list, next.time, Number.POSITIVE_INFINITY, only)) stops.push(next)
+  return stops
+}
+
+/**
  * The arrivals at one of these shapes that a step of a telling shows: those its OWN hops bring (`Beat.moves`),
  * in the step's diagram. Never by a compare of times: a step that tells a shape which takes no time begins and
  * ends in one moment, and what arrives in that moment would fall into its neighbours. Where work enters is no

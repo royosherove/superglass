@@ -9,7 +9,7 @@ import { FIRST_DRAWING } from './kept/firstDrawing'
 import { loadMap } from './map'
 import type { DefinitionMap } from './map'
 import { MOST, leftOutSaid } from './said'
-import { MADE_UP_MAP } from './testing'
+import { MADE_UP_MAP, UNSEEN_LETTER, UNSEEN_TAGS, UNSEEN_TAGS_SAID } from './testing'
 import { CARD_LABEL, DEFINITION_FILE_END, writeDefinition } from './write'
 import type { Written } from './write'
 
@@ -60,9 +60,9 @@ describe('the kept drawing', () => {
     expect(written(FIRST_DRAWING, map).text).toContain(`\nmap: ${map.map}\n`)
   })
 
-  it('leaves out the gate that is written with its standing check', () => {
+  it('leaves out the gate that is written with its standing check, and says what to add', () => {
     const file = written([intake(), shape('g', 'abstract-gate-binding-change', 'Binding change gate', { 'needs.mode': 'human-approves' })], map)
-    expect(file.leftOut).toEqual(['"Binding change gate" is not in the file: such a gate is written with its standing check.'])
+    expect(file.leftOut).toEqual(['"Binding change gate" is written once a standing check says what a person always decides.'])
     expect(file.text).not.toContain('gates')
   })
 
@@ -336,13 +336,13 @@ describe('a slot', () => {
 })
 
 describe('what is left out', () => {
-  it('counts the shapes that are no slots, the standing checks and what differs in a place', () => {
+  it('counts the shapes that are no slots and what differs in a place', () => {
     const file = written([
       intake({ 'scopes.environment.dev': '{ needs: { max-wait: 1 h } }' }),
       { op: 'addShape', id: 'note', label: 'A note', position: { x: 0, z: 900 } },
-      { op: 'addShape', id: 'check', label: 'Gate check', position: { x: 300, z: 900 }, factory: { facts: { check: 'gate-not-looser' } } },
+      { op: 'addShape', id: 'check', label: 'Gate check', position: { x: 300, z: 900 }, factory: { facts: { check: 'gate-not-looser', 'on-break': 'refuse' } } },
     ])
-    expect(file.leftOut).toEqual(['1 shape is no slot and is not in the file.', 'This version does not write yet: 1 standing check; what differs in 1 environment or kind of change.'])
+    expect(file.leftOut).toEqual(['1 shape is no slot and is not in the file.', 'This version does not write yet: what differs in 1 environment or kind of change.'])
   })
 
   it('says a slot that is left out before a key, a key before what names a thing that is gone, and what is about no slot last', () => {
@@ -390,6 +390,15 @@ describe("a stranger's words", () => {
     const file = written([card('yes', { factory: 'bikes' }), slot('s', 'Yes', { is: 'station-intake' }), intake()])
     expect(file.text.split('\n').slice(0, 4)).toEqual(['definition: 1', 'factory: bikes', 'map: made-up', 'revision: 1'])
     expect(file.leftOut).toEqual(['"Yes" cannot be named "yes" in a file. Give it a Name in the file.', 'The name "yes" is not in the file: a file may read such a word as yes or no.'])
+  })
+
+  it.each([
+    ['has no value', `{ a${UNSEEN_TAGS}b }`],
+    ['stands twice', `{ a${UNSEEN_TAGS}b: 1, a${UNSEEN_TAGS}b: 2 }`],
+  ])('are said by the numbers of their letters that nobody sees where a key in braces %s, in a need of a slot', (why, typed) => {
+    const file = written([slot('store', 'Uploads', { is: 'durable-store', 'needs.retention': typed })])
+    expect(file.leftOut).toEqual([`"Uploads": "retention" is "${typed.replaceAll(UNSEEN_TAGS, UNSEEN_TAGS_SAID)}". The key "a${UNSEEN_TAGS_SAID}b" ${why}.`])
+    expect(file.leftOut.join(' ')).not.toMatch(UNSEEN_LETTER)
   })
 
   it('are cut and closed in a sentence', () => {

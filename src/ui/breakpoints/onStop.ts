@@ -31,9 +31,11 @@ import { flowAtStop } from './flowAtStop'
  *    the run still stands there, and put back or set again there it is said again (`sentenceFollowsItsSign`). It is
  *    the stop's of the interface in use: it goes when the person leaves for the other interface, and is said
  *    again on the way back while the run still stands there (`sentenceStays` is the one condition). Before a
- *    room it stays: the room is told why what is presented stands. ONE PLACE SAYS IT: where the card that steps
- *    a piece of work is on the stage (../runDebug), the card's first line is this sentence and no message is
- *    said, which would lie on the card; put away, the message says it.
+ *    room it stays: the room is told why what is presented stands. ONE PLACE SAYS IT TO THE EYE: the message,
+ *    or, where the place line of the simple UI stands, a chip of that line (`stopSaysNow`) and no message. The
+ *    card that steps a piece of work says its own steps and never the stop. TO THE EAR the list of messages
+ *    reads the message out; where the chip says the stop, the stage's status region does (`stopWordsNow`;
+ *    ../chrome/useAnnouncement.ts).
  *
  * BASIC'S DATA FLOW has paused by its own clock when its stop is acted on (`atFlowStop`): the shape comes into
  * view, and the sentence is said and stays the same way. The flow is heard only while such a sentence is up, and
@@ -67,9 +69,8 @@ function stopStands(): boolean {
 }
 
 /**
- * True while the sentence of a stop belongs on the page as a message: the stop stands, the card that steps a
- * piece of work does not say it, and neither does the place line of the simple UI, where a chip says it
- * (`stopSaysNow`; ../chrome/leanStands.ts).
+ * True while the sentence of a stop belongs on the page as a message: the stop stands and the place line of the
+ * simple UI does not; where that line stands a chip says it (`stopSaysNow`; ../chrome/leanStands.ts).
  */
 function sentenceStays(): boolean {
   return stopStands() && !placeLineStands()
@@ -91,8 +92,8 @@ function say(message: string): void {
 
 /**
  * What the app says of a stop: where, and which piece of work, as the list of all work calls it. The ONE place
- * that puts the sentence together: the message here and the first line of the card that steps a piece of work
- * (../runDebug) both say it.
+ * that puts the sentence together: the message here says it, and `stopWordsNow` hands it to whoever else
+ * says the stop (the chip of the simple UI's place line, through `stopSaysNow`).
  */
 export function sentenceOf(stop: RunStop): string {
   const graph = factoryGraph()
@@ -143,15 +144,26 @@ function atStop(stop: RunStop): void {
 const flowStopMessage = (stop: FlowStop): string => flowStopSentence(shapeInSentence(useDoc.getState().doc.nodes[stop.shape]?.label ?? ''))
 
 /**
- * The stop's message as it would be said now, with how the values are found until they were seen: for the chip
- * of the simple UI's place line (src/ui/lean/Chips.tsx), which says it where no message is said. Null where no
- * breakpoint's stop stands.
+ * What is said of the breakpoint's stop that the interface in use stands at, in either UI: for a run its
+ * sentence, for Basic's data flow the sentence of the flow. Null where no breakpoint's stop stands. Whoever
+ * reads it says its whole answer: the chip of the simple UI's place line through `stopSaysNow`, and the
+ * stage's status region where that line stands.
  */
-export function stopSaysNow(): string | null {
+export function stopWordsNow(): string | null {
   if (!stopStands()) return null
   const { stopped, flowStopped } = useRunDebug.getState()
-  if (inFactory()) return stopped?.why === 'breakpoint' ? stopMessage(stopped) : null
+  if (inFactory()) return stopped?.why === 'breakpoint' ? sentenceOf(stopped) : null
   return flowStopped ? flowStopMessage(flowStopped) : null
+}
+
+/**
+ * The stop's message as it would be said now: what is said of the stop and, for a run, how the values are
+ * found until they were seen. For the chip of the simple UI's place line (src/ui/lean/Chips.tsx), which says it
+ * where no message is said. Null where no breakpoint's stop stands.
+ */
+export function stopSaysNow(): string | null {
+  const words = stopWordsNow()
+  return words !== null && inFactory() ? withWatchHint(words) : words
 }
 
 /**
@@ -174,8 +186,9 @@ function atFlowStop(stop: FlowStop): void {
 }
 
 /**
- * The page changed under a stop (the other interface, a room that came or went, the stepping card put away or
- * brought back): the message goes, and is said again where the breakpoint's stop still stands and no card says it.
+ * The page changed under a stop (the other interface, a room that came or went, the values of a stop seen, the
+ * place line of the simple UI come or gone): the message goes, and is said again where the breakpoint's stop
+ * still stands and no chip of the place line says it.
  */
 function sentenceFollowsThePage(): void {
   takeDown()

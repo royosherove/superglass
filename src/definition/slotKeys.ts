@@ -99,7 +99,7 @@ export function needsWritten(label: string, facts: Facts, allowed: ReadonlyMap<s
       into.push(map.providerList.some((listed) => listed.key === key) ? said.statedElsewhere(label, key) : said.noSuchNeed(label, key, clause, [...allowed.keys()]))
       continue
     }
-    const taken = asData(text, need, map.form.units)
+    const taken = asData(text, need, map.form.units, said.say)
     if ('refused' in taken) into.push(said.notTaken(label, key, text, taken.refused))
     else if (taken.value.kind === 'nothing') into.push(said.noValue(label, key))
     else {

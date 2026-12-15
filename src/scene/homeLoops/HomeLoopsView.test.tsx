@@ -22,7 +22,7 @@ vi.mock('../../geometry/homeLoopLayout', async (original) => {
 import { driveByMovie } from '../../factory/movie/driving'
 import { useRun } from '../../factory/runStore'
 import { layoutHomeLoops, ringPoint } from '../../geometry/homeLoopLayout'
-import { selectionColor } from '../../model/colors'
+import { hoverColor, selectionColor } from '../../model/colors'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import { homeLoopsOf, putHomeLoop } from '../../model/homeLoop'
 import { nodeTopY } from '../../model/geometry'
@@ -42,6 +42,7 @@ import { worldPerPixel } from '../edges/screen'
 import { tintOn } from '../edges/tint'
 import { linearColor } from '../flow/packetBuffers'
 import { interaction } from '../interaction'
+import { useVisuals } from '../interaction/visuals'
 import { stageView } from '../stage/viewState'
 import { HOME_LOOP_LOOK, HOME_LOOP_TRAVEL, lapSecondsOf } from './drawn'
 import { HomeLoopsView } from './HomeLoopsView'
@@ -91,6 +92,10 @@ function lineColourOf(id: string): number[] {
 const asDrawn = (hex: string): number[] => linearColor(hex).map(Math.fround)
 /** The colour of the editor's mark on the open diagram, and the colour of a loop of it at rest. */
 const markColour = (): number[] => asDrawn(selectionColor(useDoc.getState().doc.settings.background))
+/** The colour of a loop under the pointer on the open diagram. */
+const lightColour = (): number[] => asDrawn(hoverColor(useDoc.getState().doc.settings.background))
+/** The stage says which loop is under the pointer, or that none is. */
+const light = (id: string | null): void => act(() => useVisuals.setState({ litHomeLoopId: id }))
 function ownColour(id: string): number[] {
   const { doc } = useDoc.getState()
   return asDrawn(tintOn(homeLoopsOf(doc).find((one) => one.id === id)?.color ?? '', doc.settings.background))
@@ -170,6 +175,7 @@ beforeEach(() => {
   void root.configure({ gl: renderer, frameloop: 'never', dpr: 1, size: { width: 800, height: 600, top: 0, left: 0 }, orthographic: true, camera: { position: [0, 500, 0], zoom: 1 } })
   useDoc.getState().setDocument(loadSample('loops')!)
   useUI.setState({ viewMode: '2d', shownNodeIds: null, focusLayerIds: [], pickedHomeLoopId: null, presenting: false, exporting: false })
+  useVisuals.setState({ litHomeLoopId: null })
 })
 
 afterEach(() => {
@@ -664,6 +670,56 @@ describe('a picked loop on the stage', () => {
     expect(after.meshes).toBe(before.meshes)
     expect([...after.materials].every((material) => before.materials.has(material))).toBe(true)
     expect([...after.geometries].every((geometry) => before.geometries.has(geometry))).toBe(true)
+  })
+
+  it('a loop under the pointer is written in the hover colour: that loop alone, and the one that went dark, and nothing is laid out anew', () => {
+    mount()
+    const laidOut = vi.mocked(layoutHomeLoops).mock.calls.length
+    const places = ['h_east', 'h_north', 'h_southwest'].map(piecesOf)
+    light('h_east')
+    expect(lineColourOf('h_east')).toEqual(lightColour())
+    expect(lightColour()).not.toEqual(markColour())
+    for (const id of ['h_north', 'h_southwest']) expect(lineColourOf(id)).toEqual(ownColour(id))
+    light('h_north')
+    expect(['h_east', 'h_north', 'h_southwest'].map(lineColourOf)).toEqual([ownColour('h_east'), lightColour(), ownColour('h_southwest')])
+    light(null)
+    for (const id of ['h_east', 'h_north', 'h_southwest']) expect(lineColourOf(id)).toEqual(ownColour(id))
+    expect(['h_east', 'h_north', 'h_southwest'].map(piecesOf)).toEqual(places)
+    expect(layoutHomeLoops).toHaveBeenCalledTimes(laidOut)
+  })
+
+  it('a loop that is picked and under the pointer keeps the selection colour, and another under the pointer lights beside it', () => {
+    mount()
+    pick('h_east')
+    light('h_east')
+    expect(lineColourOf('h_east')).toEqual(markColour())
+    light('h_north')
+    expect(['h_east', 'h_north'].map(lineColourOf)).toEqual([markColour(), lightColour()])
+    light(null)
+    expect(['h_east', 'h_north'].map(lineColourOf)).toEqual([markColour(), ownColour('h_north')])
+  })
+
+  it('lighting one of 2,000 loops makes no mesh and no material', () => {
+    act(() => useDoc.getState().setDocument(homeWithMany(LIMITS.loops)))
+    mount()
+    const before = held()
+    light('h_e1000')
+    const after = held()
+    expect(lineColourOf('h_e1000')).toEqual(lightColour())
+    expect(after.meshes).toBe(before.meshes)
+    expect([...after.materials].every((material) => before.materials.has(material))).toBe(true)
+    expect([...after.geometries].every((geometry) => before.geometries.has(geometry))).toBe(true)
+  })
+
+  it('a picture and a room show a loop under the pointer as every other loop', () => {
+    mount()
+    light('h_east')
+    for (const plain of [{ exporting: true }, { presenting: true }]) {
+      act(() => useUI.setState(plain))
+      expect(lineColourOf('h_east')).toEqual(ownColour('h_east'))
+      act(() => useUI.setState({ exporting: false, presenting: false }))
+      expect(lineColourOf('h_east')).toEqual(lightColour())
+    }
   })
 
   it('a picture shows a picked loop as every other loop', () => {

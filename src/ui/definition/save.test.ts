@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyOps } from '../../api/ops'
 import { FIRST_DRAWING } from '../../definition/kept/firstDrawing'
+import { SECOND_DRAWING } from '../../definition/kept/secondDrawing'
+import { UNSEEN_LETTER, UNSEEN_TAGS, UNSEEN_TAGS_SAID } from '../../definition/testing'
 import { DEFINITION_FILE_END } from '../../definition/write'
 import { createDocument } from '../../model/defaults'
 import { catchDownloads, diskFile, installPickers, recordToasts, removePickers } from '../../persistence/testing/app'
@@ -69,6 +71,42 @@ describe('saving the drawing as a definition file', () => {
     expect(file.writes).toEqual([KEPT])
     expect(downloads).toHaveLength(0)
     expect(toasts.messages()).toEqual([`Saved the definition as “ours.yaml”: ${HOLDS}.`])
+  })
+
+  it('counts the standing checks where the file holds them: the second kept drawing is saved to the bytes of its file', async () => {
+    open(SECOND_DRAWING)
+    const file = diskFile('ours.yaml')
+    installPickers({ save: file.handle })
+    await saveDefinition()
+    expect(file.writes).toEqual([readFileSync(`src/definition/kept/second${DEFINITION_FILE_END}`, 'utf8')])
+    expect(toasts.messages()).toEqual(['Saved the definition as “ours.yaml”: 7 slots, 1 form and 2 standing checks.'])
+  })
+
+  it('counts one standing check as one', async () => {
+    open([...FIRST_DRAWING, { op: 'addShape', id: 'tight', label: 'Gates stay tight', position: { x: 0, z: 600 }, factory: { facts: { check: 'gate-not-looser', 'on-break': 'refuse' } } }])
+    await saveDefinition()
+    expect(toasts.messages()).toEqual([`Downloaded “${FILE}”: 6 slots, 1 form and 1 standing check.`])
+  })
+
+  it('leaves out a standing check whose value says nothing and the gate that is written with it: the file is the kept one, and the message counts both and says the first', async () => {
+    open([
+      ...FIRST_DRAWING,
+      { op: 'addShape', id: 'binding', concept: 'abstract-gate-binding-change', label: 'Binding gate', position: { x: 900, z: 300 }, factory: { facts: { 'needs.mode': 'human-approves' } } },
+      { op: 'addShape', id: 'keeps', concept: 'abstract-slot', label: 'A person decides', position: { x: 0, z: 600 }, factory: { facts: { check: 'person-decides', 'with.when': '~', 'on-break': 'refuse' } } },
+    ])
+    await saveDefinition()
+    expect(await downloads[0].text()).toBe(KEPT)
+    expect(toasts.messages()).toEqual([`Downloaded “${FILE}”: ${HOLDS}. 2 things are not in the file, the first: "Binding gate" is written once a standing check says what a person always decides.`])
+  })
+
+  it.each([
+    ['how often a standing check runs', [...FIRST_DRAWING, { op: 'addShape', id: 'fresh', label: 'Fresh evidence', position: { x: 300, z: 600 }, factory: { facts: { check: 'evidence-fresh', 'with.max-age': '90 d', every: `{ a${UNSEEN_TAGS}b }`, 'on-break': 'propose' } } }], '"Fresh evidence": "every"'],
+    ['a need of a slot', FIRST_DRAWING.map((op) => ('id' in op && op.id === 'intake' ? { ...op, factory: { facts: { 'needs.max-wait': `{ a${UNSEEN_TAGS}b }` } } } : op)), '"Intake": "max-wait"'],
+  ])('says letters that nobody sees by their numbers where they stand in a key in braces, in %s', async (_, ops, place) => {
+    open(ops)
+    await saveDefinition()
+    expect(toasts.messages()).toEqual([`Downloaded “${FILE}”: ${HOLDS}. 1 thing is not in the file: ${place} is "{ a${UNSEEN_TAGS_SAID}b }". The key "a${UNSEEN_TAGS_SAID}b" has no value.`])
+    expect(toasts.messages().join(' ')).not.toMatch(UNSEEN_LETTER)
   })
 
   it('writes nothing and says nothing where the dialog is closed', async () => {

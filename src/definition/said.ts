@@ -4,6 +4,7 @@ import type { Axis } from './words'
  * Every sentence of the writer of a definition file: what it says of a thing of the drawing that is not in the
  * file, and why it writes no file at all. A word of the drawing (a label, a key, a value) reaches a sentence only
  * through `say`, which the writer's caller hands: it cuts the word and puts it in quotes that it cannot close.
+ * The reader of a value is handed `say` too, for the key that its own sentence names.
  */
 
 /** How a word of the drawing is said in a sentence. */
@@ -18,14 +19,21 @@ const grouped = (count: number): string => count.toLocaleString('en-US')
 const AXIS_SAID: Readonly<Record<Axis, string>> = { environment: 'environment', lane: 'kind of change', tenant: 'tenant', region: 'region' }
 
 /** A count with its thing: `1 slot`, `7 slots`. */
-export const counted = (count: number, one: string, several = `${one}s`): string => `${grouped(count)} ${count === 1 ? one : several}`
+const counted = (count: number, one: string, several = `${one}s`): string => `${grouped(count)} ${count === 1 ? one : several}`
+
+/** The parts of a list as a sentence joins them: `a`, `a and b`, `a, b and c`. */
+const joined = (parts: readonly string[]): string => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`)
 
 /** The names of a list as a sentence says them: the first three, then how many more. */
 function firstOf(names: readonly string[], say: Say): string {
   const first = names.slice(0, 3).map((name) => say(name))
   const more = names.length - first.length
-  const all = more > 0 ? [...first, `${grouped(more)} more`] : first
-  return all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`
+  return joined(more > 0 ? [...first, `${grouped(more)} more`] : first)
+}
+
+/** What a file holds, as a message counts it: its slots and its forms, and its standing checks where it holds one. */
+export function holdsSaid(file: { readonly slots: number; readonly forms: number; readonly checks: number }): string {
+  return joined([counted(file.slots, 'slot'), counted(file.forms, 'form'), ...(file.checks > 0 ? [counted(file.checks, 'standing check')] : [])])
 }
 
 /** Why no file is written. */
@@ -37,7 +45,11 @@ export const REFUSED = {
 
 /** The sentences for what is not in the file, each for the words that `say` says. */
 export function sentences(say: Say) {
+  const notOf = (label: string, value: string, thing: string): string => `${say(label)}: ${say(value)} is no ${thing} of this definition.`
   return {
+    /* How a word of the drawing is said: for the reader of a value, whose sentence stands beside these. */
+    say,
+
     /* A slot that is left out. */
     noIs: (label: string): string => `${say(label)} does not say what it is.`,
     unknownIs: (label: string, is: string): string => `${say(label)} says it is ${say(is)}, which this map does not have.`,
@@ -49,7 +61,7 @@ export function sentences(say: Say) {
     formTwice: (label: string, station: string): string => `${say(label)} is a form that ${say(station)} has already: the second is not in the file.`,
     longKey: (label: string, letters: number): string => `${say(label)} gives a name of ${grouped(letters)} letters; a name in a file holds ${MOST.key}. Give it a Name in the file.`,
     keptWord: (label: string, key: string): string => `${say(label)} cannot be named ${say(key)} in a file. Give it a Name in the file.`,
-    waitsForACheck: (label: string): string => `${say(label)} is not in the file: such a gate is written with its standing check.`,
+    waitsForACheck: (label: string): string => `${say(label)} is written once a standing check says what a person always decides.`,
 
     /* A slot that is written under another key, or not on the line. */
     twoAlike: (block: string, label: string, key: string): string => `Two slots under ${say(block)} are named ${say(label)}: the second is written ${say(key)}.`,
@@ -70,17 +82,27 @@ export function sentences(say: Say) {
     aWholeNumber: 'It takes a whole number from 1 to 999,999,999,999,999.',
     levelGiven: (lane: string, level: string): string => `${say(lane)} is written as level ${level}: its gates give it.`,
 
+    /* A standing check that is left out. */
+    unknownCheck: (label: string, check: string): string => `${say(label)} names the check ${say(check)}, which this version does not know.`,
+    noOnBreak: (label: string): string => `${say(label)} does not say what happens when it breaks.`,
+    cannotRefuse: (label: string, takes: string): string => `${say(label)} cannot turn a change down: its check looks at what runs. ${takes}`,
+    twoChecksAlike: (id: string): string => `Two standing checks are named ${say(id)}: the second is not in the file.`,
+    noCheckId: (label: string, fact: string): string => `${say(label)} gives no id that a file can hold: say one of ${MOST.key} letters at the most as its fact ${say(fact)}.`,
+
     /* What names a thing that is not in the file. */
     noScope: (label: string, axis: Axis): string => `${say(label)} differs for each ${AXIS_SAID[axis]}, and the card names none.`,
     usesGone: (label: string, other: string): string => `${say(label)} uses ${say(other)}, which is not in the file.`,
     turnRound: (from: string, to: string): string => `${say(from)} points at ${say(to)}: turn the connector round if ${say(to)} uses it.`,
+    noSuchValue: (label: string, value: string, axis: Axis): string => notOf(label, value, AXIS_SAID[axis]),
+    noSuchData: (label: string, value: string): string => notOf(label, value, 'kind of data'),
+    noSuchSlot: (label: string, value: string): string => notOf(label, value, 'slot'),
+    boundaryNotDrawn: (label: string, boundary: string): string => `${say(label)}: no slot of this definition needs ${say(boundary)}.`,
 
     /* What is about no slot. */
     noId: (name: string): string => `${say(name)} gives no name for a file: the factory is written as "factory". Give the card a Name in the file.`,
     twoCards: (cards: number, label: string): string => `${grouped(cards)} cards stand on this drawing: the file follows ${say(label)}.`,
     noSlots: (shapes: number): string => (shapes === 1 ? '1 shape is no slot and is not in the file.' : `${grouped(shapes)} shapes are no slots and are not in the file.`),
-    notYet: (checks: number, differs: number): string =>
-      `This version does not write yet: ${[checks > 0 ? counted(checks, 'standing check') : '', differs > 0 ? `what differs in ${counted(differs, 'environment or kind of change', 'environments or kinds of change')}` : ''].filter(Boolean).join('; ')}.`,
+    notYet: (differs: number): string => `This version does not write yet: what differs in ${counted(differs, 'environment or kind of change', 'environments or kinds of change')}.`,
   }
 }
 

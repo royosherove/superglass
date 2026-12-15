@@ -67,7 +67,7 @@ no more, and it starts no other program.
 | `superglass start`, when you pick the tools (MCP) of Claude Code from its list | Claude Code, once, to add the Superglass tools for every folder: `claude mcp add` with `--scope user`, in your home folder. Start finds it on the `PATH` of your terminal. It gets no input and has 30 seconds. It is handed the environment without the variables that end as a key does or that a built-in agent's recipe lists, and without the marks of another agent session. Start shows nothing of what it prints. With `--connect` or with no terminal it is not started. |
 | Each chat message, the questions of `superglass agent bench`, and the one message of `superglass describe` | The agent program you chose: Claude Code, unless you chose another. |
 | While the agent works | The agent program starts the Superglass MCP server (`node`), which talks to the local API. On Windows, `taskkill` ends the agent's processes when a message stops, and is handed the same environment as the opener. |
-| The folder button of the chat ("Choose a folder…") | The folder dialog of your own computer: `osascript` on macOS, `powershell` with one fixed script on Windows, `zenity` or `kdialog` elsewhere. It is handed the same environment as the opener. |
+| The folder button of the chat ("Choose a folder…") and the button beside a file that waits for its folder ("Choose its folder…") | The folder dialog of your own computer: `osascript` on macOS, `powershell` with one fixed script on Windows, `zenity` or `kdialog` elsewhere. It is handed the same environment as the opener. |
 | An export of a picture, a film or a 3D model | A headless Chromium through `playwright-core`, if you installed it. It opens the app's own page, and is handed the server's environment without the variables that end as a key does or that a built-in agent's recipe lists. |
 
 ### What the agent in the chat may do
@@ -139,7 +139,8 @@ log has counts, never a name or a path.
 
 When you add files to a message in the Agent tab, the page reads each file's name, size and date and nothing
 of what the file holds: it asks this search with those three, and the message then names the places that the
-server answered. A file whose name is a usual name of a key file or of a file of settings for a program
+server answered. A picture that is not in the folder of the chat is read in the page as a pasted picture is, and
+goes to the agent with the message. A file whose name is a usual name of a key file or of a file of settings for a program
 (`prod.env`, `id_rsa`, `.npmrc`) is not added, and a copy of a key file, named with one more ending such as
 `.bak`, `.old` or `.1` (`server.key.bak`), is not added either. That check reads the name alone, never the
 file.

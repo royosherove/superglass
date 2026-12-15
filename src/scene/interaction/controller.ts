@@ -49,6 +49,7 @@ import { frontmostHover, pickNode, rayHitsNode, rayToPolyline, shapeInFrontOf, s
 import { dragThreshold, isPrimaryPress, modsOf, planePoint, pressOf, rayAt, sampleOf, travelled } from './pointer'
 import type { Mods, PointerSample, PressInfo } from './pointer'
 import { edgeReacts, nodeReacts } from './reach'
+import { afterRest } from './roomGlide'
 import { isOnStage, isOverStage, setStageElement } from './stage'
 import { handPoints, viewMovedSinceHand } from './viewAtHand'
 import { clearGuides, dotsStepAside, useVisuals } from './visuals'
@@ -104,6 +105,10 @@ const takenPresses = new WeakSet<Event>()
 /** Tells whether a piece of work of a run is under a pointer position. Set by whoever draws the work. */
 let workProbe: ((clientX: number, clientY: number) => boolean) | null = null
 let homeLoopProbe: HomeLoopProbe | null = null
+/** The wait for the pointer to rest before it is asked which loop is under it: the call ends the wait. */
+let lightWait: (() => void) | null = null
+/** Where the pointer rested when the loop that is lit was found under it. */
+let litAt: PointerSample | null = null
 /** A loop under a press, with the trip of its line there. */
 interface PressedLoop {
   id: ID
@@ -624,6 +629,8 @@ function refreshGhost(): void {
  * in world space has to be worked out again for the same pixel.
  */
 export function cameraMoved(): void {
+  // The view moved the loop away from under a pointer at rest.
+  goDark()
   if (!pointer.known) return
   if (active) {
     if (active.pending) step((gesture) => gesture.move({ clientX: pointer.x, clientY: pointer.y, mods: pointer.mods }))
@@ -682,7 +689,8 @@ export function nodePointerDown(e: ThreeEvent<PointerEvent>, nodeId: ID): void {
   }
   // The camera orbits with this press; if it turns out to be a click, it selects.
   if (orbits(ui, native)) start(createTapGesture(press, ui.tool === 'select' ? select : () => {}), native)
-  else if (ui.tool === 'connect') start(createConnectGesture(press, { nodeId, side: null }), native)
+  // With Mod held at the press the Connect tool draws a loop out of the shape, as a connection dot does.
+  else if (ui.tool === 'connect') start(press.mods.mod ? createHomeLoopGesture(press, { nodeId, side: null }, abort) : createConnectGesture(press, { nodeId, side: null }), native)
   // A shape that is itself locked is ground to a drag and a shape to a tap (a left drag on empty space
   // pans, and what a person locks is meant to stand still under the hand). Where the
   // person's table gives this press's drag to the view, the view moves, and a tap selects the shape, so that it
@@ -967,6 +975,56 @@ export function homeLoopUnderPointer(): ID | null {
 }
 
 /**
+ * The light on the loop that a click would pick (`useVisuals.litHomeLoopId`). Which loop that is walks every drawn
+ * loop and every text of one, so it is asked where the pointer rests and never at a move: once a rest at the most.
+ * The light stands while the pointer stays within the allowance of a click of where it rested, and goes as it
+ * moves on. A finger lights nothing, nor does a pointer with a button held or off the stage.
+ */
+function lightAfterRest(e: PointerEvent): void {
+  const at = sampleOf(e)
+  const stays = litAt !== null && travelled(litAt, at) < dragThreshold(e.pointerType)
+  if (!stays) goDark()
+  if (!stays && e.pointerType !== 'touch' && e.buttons === 0 && isOnStage(e.target)) lightWait = afterRest(() => lightAtRest(at))
+}
+
+/**
+ * The pointer has rested: the loop under it lights where a press would reach the stage as a click on a loop.
+ * That is with the Select tool, nothing in hand and the stage not busy, and with nothing in front that takes the
+ * press: a shape, a connector (its end is a part of it), a connection dot, a handle of what is selected, a piece
+ * of work of a run, an arrow from outside, the name of a layer.
+ * `homeLoopUnder` says the rest: not in front of a room, and not with Shift or Option held.
+ */
+function lightAtRest(at: PointerSample): void {
+  lightWait = null
+  const ui = useUI.getState()
+  const visuals = useVisuals.getState()
+  const inFront = ui.hoveredNodeId !== null || ui.hoveredEdgeId !== null || visuals.hotDot !== null || useHandleState.getState().hovered !== null || dotsStepAside(visuals)
+  if (active || ui.tool !== 'select' || stageBusy(ui) || inFront || nameCovers(at.clientX, at.clientY)) return
+  const lit = loopAtRest()
+  if (lit === null) return
+  litAt = at
+  useVisuals.setState({ litHomeLoopId: lit })
+}
+
+function loopAtRest(): ID | null {
+  try {
+    return homeLoopUnderPointer()
+  } catch (error) {
+    // A probe that throws would throw again at every rest: it is let go of, and the error goes on to be reported.
+    homeLoopProbe = null
+    throw error
+  }
+}
+
+/** The light goes and nothing waits to ask for it: the next move of the hand judges anew. */
+function goDark(): void {
+  lightWait?.()
+  lightWait = null
+  litAt = null
+  if (useVisuals.getState().litHomeLoopId !== null) useVisuals.setState({ litHomeLoopId: null })
+}
+
+/**
  * Whether a click where the pointer is now would pick a loop. A connection dot asks (view/dotTake.ts): beside
  * what is drawn of it, on the line of a loop, it takes nothing, so that the press reaches the stage and picks the
  * loop instead of adding a shape.
@@ -1147,6 +1205,7 @@ function onStageDoubleClick(e: MouseEvent): void {
 
 function onStagePointerLeave(): void {
   if (useVisuals.getState().ghost) useVisuals.setState({ ghost: null })
+  goDark()
 }
 
 /* ---------------------------------------------------- window listeners */
@@ -1182,6 +1241,7 @@ function endKeepingPressSoon(): void {
 
 function onPointerDown(e: PointerEvent): void {
   notePointer(e)
+  goDark()
   // A new press: the one before it is over, told or not (a second finger makes a pinch of the first).
   pressedOn = null
   forgetClick()
@@ -1248,6 +1308,7 @@ function onPointerMove(e: PointerEvent): void {
   }
   dropStaleHover()
   refreshOnWork()
+  lightAfterRest(e)
   if (useUI.getState().tool === 'place') refreshGhost()
   // Within reach of a connector, whether the pointer is on the connector or on the shape it runs over changes
   // from one pixel to the next, without the scene reporting anything entered or left.
@@ -1392,6 +1453,8 @@ function cancelByEscape(): boolean {
 function onKeyCapture(e: KeyboardEvent): void {
   if (isModifierKey(e)) {
     pointer.mods = modsOf(e)
+    // With Shift or Option held a click picks no loop.
+    if (pointer.mods.shift || pointer.mods.alt) goDark()
     if (!pointer.known) return
     // Shift, Alt and Mod change what a drag means: apply that now, without waiting for the pointer to move.
     if (active) step((gesture) => gesture.modifiers?.({ clientX: pointer.x, clientY: pointer.y, mods: pointer.mods }))
@@ -1456,6 +1519,9 @@ function onUIChange(ui: UIState, prev: UIState): void {
     ui.focusLayerIds !== prev.focusLayerIds ||
     ui.ghostLayerIds !== prev.ghostLayerIds ||
     ui.shownNodeIds !== prev.shownNodeIds
+  // The light on a loop goes with whatever changes what a click there would do: the tool, a gesture, the stage
+  // taken away, what is shown, the view, a room in front, or something that the scene has found in front of the line.
+  if (scopeChanged || ui.viewMode !== prev.viewMode || ui.presenting !== prev.presenting || ui.hoveredNodeId !== null || ui.hoveredEdgeId !== null) goDark()
   if (scopeChanged) publishHover()
   else {
     if (ui.hoveredNodeId !== prev.hoveredNodeId) refreshDotHost()
@@ -1466,6 +1532,8 @@ function onUIChange(ui: UIState, prev: UIState): void {
 
 function onDocChange(state: DocState, prev: DocState): void {
   if (state.doc === prev.doc) return
+  // The loop that is lit may be gone or lie elsewhere, in this drawing or in another that was opened.
+  goDark()
   // Hiding or locking a layer changes what reacts; grid and spacing settings move the ghost.
   if (state.doc.layers !== prev.doc.layers) publishHover()
   if (state.doc.layers !== prev.doc.layers || state.doc.settings !== prev.doc.settings) refreshGhost()
@@ -1517,6 +1585,7 @@ export function attachInteraction(stage: HTMLElement): () => void {
     stage.removeEventListener('pointerleave', onStagePointerLeave)
     offUI()
     offDoc()
+    goDark()
     stage.style.touchAction = touchAction
     setStageElement(null)
     enteredNodes.clear()

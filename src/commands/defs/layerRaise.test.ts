@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { layerElevation } from '../../model/layers'
-import { ROOM_FULL_FROM } from '../../model/layerRoom'
+import { ROOM_FULL_FROM, roomThatShows } from '../../model/layerRoom'
 import { GAP_MAX } from '../../model/stageGaps'
 import { bringLayerBack, setLayersAside } from '../../remote/viewReach'
 import { loadSample, SAMPLES } from '../../samples'
@@ -10,7 +10,8 @@ import { useUI } from '../../store/uiStore'
 import { commandUnavailable } from '../meta'
 import { getCommand, installHotkeys, isEnabled, runCommand } from '../registry'
 import { registerAllCommands } from './index'
-import { LET_LAYER_DOWN, PUT_ALL_LAYERS_BACK, RAISE_LAYER, raiseStep, staysDown } from './layerRaise'
+import { raisedLabel, raisedOf } from '../../ui/chrome/statusText'
+import { dragCardSays, LET_LAYER_DOWN, PUT_ALL_LAYERS_BACK, RAISE_LAYER, raiseStep, staysDown } from './layerRaise'
 import { ONE_LAYER, SWITCH_TO_3D } from './reasons'
 import { doc, press, resetApp, sampleDocument, toasts, ui } from './testkit'
 
@@ -544,5 +545,59 @@ describe('Raise layer where the layers lie together', () => {
       store().undo()
       expect([spread(), room()]).toEqual([0, {}])
     })
+  })
+})
+
+describe('what the card says while a layer is dragged by its name', () => {
+  const says = (layerId: string) => dragCardSays(doc(), layerId)
+  /** What the status bar says of the raise in the same moment. */
+  const bar = () => raisedLabel(raisedOf(doc().layers, roomThatShows(doc())))
+
+  it('a layer at its place in the drawing: its name alone', () => {
+    expect(says('mid')).toBe('“Mid”')
+  })
+
+  it('a raised layer: its name, then the word and the whole number that the status bar says', () => {
+    store().setLayerGap('mid', 119.6)
+    expect(bar()).toBe('Mid raised 120')
+    expect(says('mid')).toBe(`“Mid”${bar().slice('Mid'.length)}`)
+  })
+
+  it('a layer with no room of its own over a raised layer: which layer it rests on, in the clause that the reason of Let layer down begins with', () => {
+    store().setLayerGap('mid', 80)
+    expect(says('top')).toBe('“Top” rests on “Mid”')
+    ui().setActiveLayer('top')
+    expect(reason(LET_LAYER_DOWN)).toBe(`${says('top')}. Let that layer down`)
+  })
+
+  it('over two raised layers the nearest one is named', () => {
+    const roof = store().addLayer({ relativeTo: 'top', where: 'above', name: 'Roof' })
+    store().setLayerGap('mid', 80)
+    store().setLayerGap('top', 40)
+    expect(says(roof)).toBe('“Roof” rests on “Top”')
+  })
+
+  it('a layer over a raised layer that gains room of its own says its number again', () => {
+    store().setLayerGap('mid', 80)
+    store().setLayerGap('top', 40)
+    expect(says('top')).toBe('“Top” raised 40')
+  })
+
+  it('the layer beneath a raised one rests on nothing: its name alone', () => {
+    store().setLayerGap('mid', 80)
+    expect(says('base')).toBe('“Base”')
+  })
+
+  it('where the layers lie together no room shows: the name alone', () => {
+    store().setLayerGap('mid', 80)
+    setSpread(0)
+    expect([says('mid'), says('top')]).toEqual(['“Mid”', '“Top”'])
+  })
+
+  it('a long name is cut and a layer without a name is called so, as in every sentence about a layer', () => {
+    store().updateLayer('mid', { name: 'M'.repeat(60) })
+    store().updateLayer('top', { name: '  ' })
+    store().setLayerGap('mid', 80)
+    expect(says('top')).toBe(`“Unnamed layer” rests on “${'M'.repeat(39)}…”`)
   })
 })

@@ -216,9 +216,10 @@ export interface HomeLoopSheaves {
   /**
    * Brings the arrays in line with these loops: writes those that are new or drawn otherwise, lets go of those
    * that are gone. The loop that wears the editor's mark (`mark`) has the mark's colour written over its own
-   * room, and its own colour again when the mark goes: a mark moves no loop and makes nothing.
+   * room, and its own colour again when the mark goes: a mark moves no loop and makes nothing. So has the loop
+   * under the pointer (`lit`), in the colour of its light; a loop that is both keeps the mark.
    */
-  take(loops: readonly LoopToDraw[], mark?: HomeLoopMark | null): void
+  take(loops: readonly LoopToDraw[], mark?: HomeLoopMark | null, lit?: HomeLoopMark | null): void
   /**
    * Draws the loops that stand as arches by how far the switch between the views has come (`flat`: 1 in the flat
    * view, 0 in the 3D view): at 1 as the flat view draws them, at 0 as the 3D view does, between the two with the
@@ -665,7 +666,7 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
     return sheaf.ids.push(id) - 1
   }
 
-  const take = (loops: readonly LoopToDraw[], mark: HomeLoopMark | null = null): void => {
+  const take = (loops: readonly LoopToDraw[], mark: HomeLoopMark | null = null, lit: HomeLoopMark | null = null): void => {
     const here = new Set<ID>()
     // Asked once for all of them: a loop that stands as an arch is drawn anew when the other trip is to stand.
     const trip = archedTrip()
@@ -676,7 +677,7 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
       const lies = was !== undefined && was.laid === loop.laid && was.home === loop.home && was.end === loop.end && was.level === loop.level && sameArch(was.arch, loop.arch) && samePassed(was.passed, loop.passed) && was.hidden === loop.hidden && (loop.arch === null || was.trip === trip)
       const tinted = was !== undefined && was.color === loop.color && was.background === loop.background
       const stays = was?.sheaf.key === key
-      const wears = mark?.id === loop.id ? mark.color : null
+      const wears = [mark, lit].find((one) => one?.id === loop.id)?.color ?? null
       const marked = was?.wears === wears
       if (was && lies && tinted && marked && stays) {
         // Its share of the lap goes with the loops of its home: one number is kept, and nothing of the loop is written.

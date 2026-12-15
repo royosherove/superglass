@@ -95,8 +95,30 @@ export const FACT = {
 /** The facts of the card, the shape that stands for the head: the head's keys that are said, and what of a file the drawing does not show. */
 export const CARD_FACT = { factory: HEAD.factory, map: HEAD.map, revision: HEAD.revision, prefer: HEAD.prefer, leftOut: 'left-out' } as const
 
-/** The facts of a standing check's shape: which check it is, how often it runs, what happens when it breaks, and its id where its label is another word. */
-export const CHECK_FACT = { id: INVARIANT.id, check: INVARIANT.check, every: INVARIANT.every, onBreak: INVARIANT.onBreak } as const
+/** The facts of a standing check's shape: which check it is, how often it runs, what happens when it breaks, its sentence for people, and its id where its label is another word. */
+export const CHECK_FACT = { id: INVARIANT.id, check: INVARIANT.check, every: INVARIANT.every, onBreak: INVARIANT.onBreak, about: INVARIANT.about } as const
+
+/** What happens when a standing check breaks: the change is turned down, a mend is proposed, the same and a person is paged, or new work stops. */
+export const ON_BREAK = { refuse: 'refuse', propose: 'propose', proposeAndPage: 'propose-and-page', stop: 'stop' } as const
+
+/** What a check finds where a change is at hand to turn down: such a check alone may refuse. */
+export const FINDS_FILES = 'files'
+
+/** The two boundaries that a standing check can hold data inside. */
+export const BOUNDARY = { dataResidency: 'data-residency', sovereigntyLevel: 'sovereignty-level' } as const
+
+/** The checks that the form asks something of by name. The first keeps a decision for a person in every case. */
+export const CHECK = { personDecides: 'person-decides', triedAs: 'tried-as', boundInside: 'bound-inside' } as const
+
+/** The values that each of those checks must say. */
+export const MUST_SAY: ReadonlyMap<string, readonly string[]> = new Map([
+  [CHECK.personDecides, ['when']],
+  [CHECK.triedAs, ['slots', 'kinds']],
+  [CHECK.boundInside, ['boundary']],
+])
+
+/** The words that a reader of a file may take for yes or no: nothing is named so. */
+export const KEPT_WORDS: ReadonlySet<string> = new Set(['on', 'off', 'yes', 'no'])
 
 /** On a drawing: the last word of a gate's label ("Merge gate"), and the name of the layer whose slots are the platform's. */
 const GATE_WORD = 'gate'

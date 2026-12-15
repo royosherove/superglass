@@ -17,7 +17,7 @@ import { agent } from './agent'
 import { ChatRoot } from './AgentPanel'
 import { TUTORIAL_CHAT } from './store'
 import { arrived, box, eachCaseOnAPageOfItsOwn, host, posted, root, showComposer } from './testing/picturesPage'
-import { dropToAdd, FOLDER_FIRST, NO_CHAT_FOR_FILES, NO_FILES_HERE, NO_FILES_IN_TUTORIAL, noFolderForAgent, notInFolder } from './words'
+import { chooseFolderOf, dropToAdd, NO_CHAT_FOR_FILES, NO_FILES_HERE, NO_FILES_IN_TUTORIAL, noFolderForAgent, notInFolder } from './words'
 
 /**
  * Files dragged over the Agent tab and let go on it (./filesHeld.ts), as a browser tells a page of them, with the
@@ -43,6 +43,8 @@ const frame = () => host.querySelector('[data-testid="agent-drop-hint"]')?.textC
 const stageFrame = () => stage.querySelector('[data-testid="drop-hint"]') !== null
 const chips = () => [...host.querySelectorAll('[data-agent-file] .agent__file-name')].map((chip) => chip.textContent)
 const saidAbove = () => host.querySelector('.agent__files-said .k-status__text')?.textContent ?? null
+const waitingChips = () => [...host.querySelectorAll('[data-agent-file-waits] .agent__file-name')].map((chip) => chip.textContent)
+const askedAbove = () => host.querySelector('.agent__files-ask .k-status__text')?.textContent ?? null
 const said = () => useUI.getState().toasts.map((toast) => toast.message)
 const shapes = () => Object.keys(useDoc.getState().doc.nodes).length
 
@@ -128,7 +130,7 @@ afterEach(() => {
   act(() => stageRoot.unmount())
   stage.remove()
   bridge.store = null
-  agent.store.setState({ takesFolders: false, takesFiles: false, folders: {}, files: {}, fileTrouble: {}, lookingForFiles: {} })
+  agent.store.setState({ takesFolders: false, takesFiles: false, folders: {}, files: {}, waitingFiles: {}, fileTrouble: {}, lookingForFiles: {} })
 })
 
 describe('files held over the Agent tab', () => {
@@ -201,11 +203,11 @@ describe('files let go on the Agent tab', () => {
     expect([document.activeElement, box().value, posted.mock.calls.length, shapes(), said(), saidAbove()]).toEqual([box(), '', 0, before, [], null])
   })
 
-  it('are taken on any part of the tab, and a file that is not in the folder says the sentence of a chosen one', async () => {
+  it('are taken on any part of the tab, and a file that is not in the folder waits above the box under the line of a chosen one', async () => {
     chatTakingFiles()
     search.mockResolvedValue(answer(null))
     const drop = await letGo([file('elsewhere.md')], tab())
-    expect([drop.defaultPrevented, chips(), saidAbove(), said()]).toEqual([true, [], notInFolder(['elsewhere.md']), []])
+    expect([drop.defaultPrevented, chips(), waitingChips(), askedAbove(), saidAbove(), said()]).toEqual([true, [], ['elsewhere.md'], notInFolder(['elsewhere.md']), null, []])
   })
 
   it('a folder among them is not added and is said once; the files beside it are taken', async () => {
@@ -223,12 +225,13 @@ describe('files let go on the Agent tab', () => {
     expect(chips()).toEqual(['notes.md'])
   })
 
-  it('with no folder in the field the frame shows, and let go the app says to choose the folder first and asks the server nothing', async () => {
+  it('with no folder in the field the frame shows, and let go the file waits above the box with the line that asks for its folder; the app says nothing and asks the server nothing', async () => {
     chatTakingFiles(null)
     hover(1)
     expect(frame()).toBe(dropToAdd(1))
     const drop = await letGo([file('notes.md')])
-    expect([drop.defaultPrevented, frame(), said(), search.mock.calls, chips()]).toEqual([true, null, [FOLDER_FIRST], [], []])
+    expect([drop.defaultPrevented, frame(), said(), search.mock.calls, chips(), waitingChips(), askedAbove()]).toEqual([true, null, [], [], [], ['notes.md'], chooseFolderOf(['notes.md'])])
+    expect(document.activeElement).toBe(box())
   })
 
   it('where the chat takes no file no frame shows; the drop is taken all the same, adds nothing and says why in the sentence of the menu', async () => {

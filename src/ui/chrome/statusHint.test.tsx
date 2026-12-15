@@ -208,7 +208,7 @@ describe('the status bar’s hint is the open view’s when nothing else has one
     // With a shape selected the view speaks in place of the sentence about the selection.
     expect(hint()).toBe('A test hint.')
     act(() => useUI.setState({ tool: 'connect' }))
-    expect(hint()).toBe('Drag from one shape to another, or click one and then the other. Esc goes back to selecting.')
+    expect(hint()).toMatch(/^Drag from one shape to another, or click one and then the other\. (Cmd|Ctrl) \+ drag makes a loop\. Esc goes back to selecting\.$/)
     act(() => useUI.setState({ tool: 'select' }))
     expect(hint()).toBe('A test hint.')
   })

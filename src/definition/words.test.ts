@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest'
-import { CARD_SHAPE } from './map'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { KINDS } from './checks'
+import { CARD_SHAPE, loadMap } from './map'
+import type { DefinitionMap } from './map'
 import { MADE_UP_MAP } from './testing'
-import { ARITY, AXIS, BLOCK, CARD_FACT, CHECK_FACT, FACT, FORM, GATE_NEED, HEAD, INVARIANT, ITEM, MODE, OPEN, SCOPE, SLOT, asKey, blockOf, conditionFact, conditionOf, constraintFact, constraintOf, isCard, isCheck, isSlot, keyOf, needFact, needOf, partFact, partOf, scopeFact, scopeOf, slotIs, withFact, withOf } from './words'
+import { ARITY, AXIS, BLOCK, BOUNDARY, CARD_FACT, CHECK, CHECK_FACT, FACT, FINDS_FILES, FORM, GATE_NEED, HEAD, INVARIANT, ITEM, KEPT_WORDS, MODE, MUST_SAY, ON_BREAK, OPEN, SCOPE, SLOT, asKey, blockOf, conditionFact, conditionOf, constraintFact, constraintOf, isCard, isCheck, isSlot, keyOf, needFact, needOf, partFact, partOf, scopeFact, scopeOf, slotIs, withFact, withOf } from './words'
 import type { SlotShape } from './words'
 
 describe('the words of a definition file, to the letter and in the file’s order', () => {
@@ -20,9 +22,42 @@ describe('the words of a definition file, to the letter and in the file’s orde
     ['the facts of the card', CARD_FACT, ['factory', 'map', 'revision', 'prefer', 'left-out']],
     ['the keys of a value of a scope', SCOPE, ['binds', 'change', 'level']],
     ['the keys of an invariant', INVARIANT, ['id', 'check', 'with', 'every', 'on-break', 'about']],
-    ['the facts of a standing check’s shape', CHECK_FACT, ['id', 'check', 'every', 'on-break']],
+    ['the facts of a standing check’s shape', CHECK_FACT, ['id', 'check', 'every', 'on-break', 'about']],
+    ['what happens when a standing check breaks', ON_BREAK, ['refuse', 'propose', 'propose-and-page', 'stop']],
+    ['the boundaries that a standing check holds data inside', BOUNDARY, ['data-residency', 'sovereignty-level']],
+    ['the checks that the form asks something of by name', CHECK, ['person-decides', 'tried-as', 'bound-inside']],
   ])('%s', (_, words, spelled) => {
     expect(Object.values(words)).toEqual(spelled)
+  })
+})
+
+describe('the words of a standing check that the map says in its own way', () => {
+  let map: DefinitionMap
+  beforeAll(async () => {
+    map = await loadMap()
+  })
+
+  it('names its two boundaries in its sentence for that kind of value', () => {
+    for (const boundary of Object.values(BOUNDARY)) expect(map.form.kinds.boundary).toContain(boundary)
+  })
+
+  it('has each check that is asked by name, with every value that the check must say', () => {
+    expect([...MUST_SAY.keys()]).toEqual(Object.values(CHECK))
+    for (const [check, values] of MUST_SAY) expect(map.form.checks.find((each) => each.check === check)?.with.map((value) => value.key)).toEqual(expect.arrayContaining([...values]))
+  })
+
+  it('has a check that finds what a change can be turned down for, and a check that finds something else', () => {
+    const finds = new Set(map.form.checks.map((check) => check.finds))
+    expect(finds.has(FINDS_FILES)).toBe(true)
+    expect(finds.size).toBeGreaterThan(1)
+  })
+
+  it('has a reader for every kind of value that a check takes', () => {
+    expect(Object.keys(KINDS)).toEqual(expect.arrayContaining([...new Set(map.form.checks.flatMap((check) => check.with.map((value) => value.kind)))]))
+  })
+
+  it('names nothing by a word that a file may read as yes or no', () => {
+    expect([...KEPT_WORDS]).toEqual(['on', 'off', 'yes', 'no'])
   })
 })
 

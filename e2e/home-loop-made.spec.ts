@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { clientAndItsNorthDot, glide } from './dotPull.ts'
 import type { Spot } from './dotPull.ts'
-import { edgeCount, homeLoopCount, homeLoopHeights, nodeCount, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { edgeCount, homeLoopCount, homeLoopHeights, homeLoopPoint, nodeCount, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 
 /**
  * A loop is made by a drag from a connection dot with Ctrl held (Cmd on a Mac) at the press, to another shape or
@@ -441,5 +441,101 @@ test('in the 3D view a drag from a dot with the key held makes a loop to another
     await drawn(page, 2)
     expect(await inHand(page)).toMatchObject({ alone: true, likeClient: true, nameOpen: true })
     await standsInItsOutline(page, outline)
+  })
+})
+
+/**
+ * With the Connector tool in hand, presses the middle of "Client" and drags to `to`, with the key held at the
+ * press or without it; `held` runs with the pointer still down there. The key is let go after the release.
+ */
+async function dragWithTheTool(page: Page, to: Spot, withKey: boolean, held: () => Promise<void> = async () => {}): Promise<void> {
+  if ((await ui<string>(page, 'tool')) !== 'connect') await page.keyboard.press('c')
+  await expect.poll(() => ui<string>(page, 'tool')).toBe('connect')
+  const client = await shapeOnPage(page, 'n_a')
+  await page.mouse.move(client.x, client.y, { steps: 6 })
+  if (withKey) await page.keyboard.down('ControlOrMeta')
+  await page.mouse.down()
+  await glide(page, client, to)
+  await held()
+  await page.mouse.up()
+  if (withKey) await page.keyboard.up('ControlOrMeta')
+}
+
+const undoSteps = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().past.length as number)
+
+/** What says that a click would pick the loop under the pointer: the cursor that the stage asks for, and whether the scene holds the ring of a home. */
+const lightOfALoop = (page: Page) =>
+  page.evaluate(() => ({
+    cursor: document.querySelector<HTMLElement>('[data-testid="stage"]')?.style.cursor,
+    ring: window.__app.bridge.root!.scene.getObjectByName('home-ring') !== undefined,
+  }))
+
+test('with the Connector tool a drag from the middle of a shape with the key held makes a loop to another shape; let go on empty space, and without the key, it makes none', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openApp(page, 'mode=2d&sample=tiny')
+  await viewAtRest(page)
+  const [shapes, connectors] = await counts(page)
+  await drawn(page, 0)
+
+  await test.step('the tool at rest names the key that makes a loop', async () => {
+    await page.keyboard.press('c')
+    await expect(statusLine(page)).toHaveText(/^Drag from one shape to another, or click one and then the other\. (Ctrl|Cmd) \+ drag makes a loop\. Esc goes back to selecting\.$/)
+  })
+
+  await test.step('with the key, to "Route": nothing is made while the pointer is down; the release makes one loop, picked, with the Select tool in hand; Undo takes it away', async () => {
+    await dragWithTheTool(page, await shapeOnPage(page, 'n_b'), true, async () => {
+      expect(await homeLoopCount(page)).toBe(0)
+      await expect(statusLine(page)).toHaveText('Release to make the loop to "Route". Esc cancels.')
+      expect(await marksOfADrag(page)).toEqual({ ghost: true, outline: false })
+    })
+    await drawn(page, 1)
+    expect(await picked(page)).not.toBeNull()
+    expect(await ui<string>(page, 'tool')).toBe('select')
+    expect(await counts(page)).toEqual([shapes, connectors])
+    await page.keyboard.press('ControlOrMeta+z')
+    await drawn(page, 0)
+  })
+
+  await test.step('with the key, let go on empty space: no loop, no shape and no step of Undo more, and the tool stays in hand', async () => {
+    await viewAtRest(page)
+    const steps = await undoSteps(page)
+    await dragWithTheTool(page, await aboveClient(page), true, async () => {
+      await expect(statusLine(page)).toHaveText('Release on a shape to make the loop. Esc cancels.')
+      expect(await marksOfADrag(page)).toEqual({ ghost: true, outline: false })
+    })
+    await expect(statusLine(page)).toHaveText(/ drag makes a loop\. Esc goes back to selecting\.$/)
+    expect(await homeLoopCount(page)).toBe(0)
+    expect(await counts(page)).toEqual([shapes, connectors])
+    expect(await undoSteps(page)).toBe(steps)
+    expect(await ui<string>(page, 'tool')).toBe('connect')
+  })
+
+  await test.step('without the key, to "Route": one connector more and no loop', async () => {
+    await dragWithTheTool(page, await shapeOnPage(page, 'n_b'), false)
+    await expect.poll(() => counts(page)).toEqual([shapes, connectors + 1])
+    await drawn(page, 0)
+  })
+
+  await test.step('in the 3D view the drag with the key makes one loop', async () => {
+    await openApp(page, 'mode=3d&sample=tiny')
+    await viewAtRest(page)
+    await drawn(page, 0)
+    await dragWithTheTool(page, await shapeOnPage(page, 'n_b'), true)
+    await drawn(page, 1)
+    expect(await picked(page)).not.toBeNull()
+  })
+
+  await test.step('the pointer at rest on the line of the loop: the stage shows the cursor of a connector and the home wears its ring; off the line both are gone', async () => {
+    const made = (await picked(page))!
+    const empty = await aboveClient(page)
+    // A click on empty space lets the picked loop go: its home wears the ring no more.
+    await page.mouse.click(empty.x, empty.y)
+    await expect.poll(() => picked(page)).toBeNull()
+    await expect.poll(() => lightOfALoop(page)).toEqual({ cursor: '', ring: false })
+    const onTheLine = (await homeLoopPoint(page, made))!
+    await page.mouse.move(onTheLine.x, onTheLine.y, { steps: 6 })
+    await expect.poll(() => lightOfALoop(page)).toEqual({ cursor: 'pointer', ring: true })
+    await page.mouse.move(empty.x, empty.y, { steps: 6 })
+    await expect.poll(() => lightOfALoop(page)).toEqual({ cursor: '', ring: false })
   })
 })

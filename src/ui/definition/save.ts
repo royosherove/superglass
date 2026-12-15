@@ -1,5 +1,5 @@
 import { quoted } from '../../api/labelSaid'
-import { counted, leftOutSaid } from '../../definition/said'
+import { holdsSaid, leftOutSaid } from '../../definition/said'
 import { DEFINITION_FILE_END, writeDefinition } from '../../definition/write'
 import { saidAlone } from '../../drop/words'
 import { safeFileName } from '../../export/download'
@@ -42,7 +42,7 @@ export async function saveDefinition(): Promise<void> {
 
   const fileName = definitionFileName(written.factory)
   const placed = await placeText(fileName, written.text, DEFINITION_FILES, YAML)
-  const holds = `${counted(written.slots, 'slot')} and ${counted(written.forms, 'form')}`
+  const holds = holdsSaid(written)
   const withLeftOut = (sentence: string): string => [sentence, leftOutSaid(written.leftOut)].filter(Boolean).join(' ')
   switch (placed.end) {
     case 'cancelled':

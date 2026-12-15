@@ -36,6 +36,8 @@ interface Posted {
   folder?: string
   files?: string[]
   web?: string
+  /** How many pictures the turn held. */
+  pictures?: number
 }
 
 interface StandIn {
@@ -49,13 +51,19 @@ interface StandIn {
   refuses: string | null
   /** What a search waits for before it answers; null: it answers at once. */
   held: Promise<void> | null
+  /** The folder that each search was asked for, in the order they came. */
+  searchedIn: string[]
+  /** What the server answers when it is asked for the computer's folder dialog: no dialog on this computer, until a case says otherwise. */
+  dialog: { dialog: 'chosen'; folder: string } | { dialog: 'closed' } | { dialog: 'none' }
+  /** How often the folder dialog was asked for. */
+  dialogsAsked: number
 }
 
 /** Stands in for a Superglass server on every address under /api: a workspace that takes the diagram, the agent's chat, and the search for files. */
-async function standInServer(page: Page): Promise<StandIn> {
+async function standInServer(page: Page, pictures = false): Promise<StandIn> {
   const diagrams = new Map<string, { document: unknown; revision: number }>()
   const chats = new Map<string, { chatId: string; diagram: string; turns: { turn: number; message: string; fileNames?: string[] }[] }>()
-  const server: StandIn = { posted: [], places: {}, searches: [], refuses: null, held: null }
+  const server: StandIn = { posted: [], places: {}, searches: [], refuses: null, held: null, searchedIn: [], dialog: { dialog: 'none' }, dialogsAsked: 0 }
   const answerTo = (message: string): string => `The stand-in answers “${message}”.`
 
   const diagramAsked = (route: Route, id: string, rest: string): Promise<void> | void => {
@@ -76,8 +84,8 @@ async function standInServer(page: Page): Promise<StandIn> {
     const method = route.request().method()
     const chat = chats.get(chatId)
     if (rest === '/turns' && method === 'POST') {
-      const { message, diagram, folder, files, web } = route.request().postDataJSON() as Posted & { diagram: string }
-      server.posted.push({ message, ...(folder === undefined ? {} : { folder }), ...(files === undefined ? {} : { files }), ...(web === undefined ? {} : { web }) })
+      const { message, diagram, folder, files, web, pictures } = route.request().postDataJSON() as Omit<Posted, 'pictures'> & { diagram: string; pictures?: unknown[] }
+      server.posted.push({ message, ...(folder === undefined ? {} : { folder }), ...(files === undefined ? {} : { files }), ...(web === undefined ? {} : { web }), ...(pictures === undefined ? {} : { pictures: pictures.length }) })
       if (server.refuses !== null) return route.fulfill({ status: 403, json: { error: server.refuses } })
       const kept = chat ?? { chatId, diagram, turns: [] }
       // The record names the files of a message and never where they lie, as the server's does.
@@ -105,13 +113,18 @@ async function standInServer(page: Page): Promise<StandIn> {
       const { pathname } = new URL(route.request().url())
       const method = route.request().method()
       if (pathname === '/api/health') return route.fulfill({ json: { ok: true, name: 'arch3d', api: 1 } })
-      if (pathname === '/api/agent/harnesses') return route.fulfill({ json: { default: AGENT.id, harnesses: [{ ...AGENT, installed: true, inFolder: true }], keepsChats: true, folders: true, files: true } })
+      if (pathname === '/api/agent/harnesses') return route.fulfill({ json: { default: AGENT.id, harnesses: [{ ...AGENT, installed: true, inFolder: true }], keepsChats: true, folders: true, files: true, ...(pictures ? { pictures: true } : {}) } })
       if (pathname === '/api/agent/chats') return route.fulfill({ json: { chats: [], most: 200, folder: '/work/.chats' } })
       if (pathname === '/api/agent/file-places' && method === 'POST') {
-        const { files } = route.request().postDataJSON() as { files: { name: string }[] }
+        const { files, folder } = route.request().postDataJSON() as { files: { name: string }[]; folder: string }
         server.searches.push(files.map((file) => file.name))
+        server.searchedIn.push(folder)
         if (server.held !== null) await server.held
         return route.fulfill({ json: { files: files.map(({ name }) => (name in server.places ? { place: server.places[name] } : { place: null, look: 'whole' })) } })
+      }
+      if (pathname === '/api/agent/folder-dialog' && method === 'POST') {
+        server.dialogsAsked += 1
+        return route.fulfill({ json: server.dialog })
       }
       if (pathname === '/api/diagrams' && method === 'POST') {
         diagrams.set(DIAGRAM.id, { document: route.request().postDataJSON(), revision: 1 })
@@ -137,8 +150,8 @@ const said = (page: Page, words: string) => page.locator('.chrome-toast, [data-t
 const file = (name: string) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(`what ${name} holds`) })
 
 /** The example in the workspace of a server that takes files, with the chat ready; in the simple interface where the case says so. */
-async function openChat(page: Page, shell: (typeof SHELLS)[number] = 'classic', folder: string | null = FOLDER): Promise<{ server: StandIn; errors: string[] }> {
-  const server = await standInServer(page)
+async function openChat(page: Page, shell: (typeof SHELLS)[number] = 'classic', folder: string | null = FOLDER, pictures = false): Promise<{ server: StandIn; errors: string[] }> {
+  const server = await standInServer(page, pictures)
   await page.setViewportSize({ width: 1280, height: 720 })
   const errors = await openApp(page, 'sample=ticket-to-pull-request&mode=2d&theme=dark')
   await sideTab(page, 'Agent').click()
@@ -354,15 +367,21 @@ test('while the server looks for a file a waiting line with an x stands above th
   expect(errors).toEqual([])
 })
 
-test('by the pointer: the row of the chat menu opens the chooser; a file that is not in the folder gets no chip and one sentence, which "Put away" takes off', async ({ page }) => {
+test('by the pointer: the row of the chat menu opens the chooser; a file that is not in the folder waits as a chip beside the line that names it, and its x takes both off', async ({ page }) => {
   const { server, errors } = await openChat(page)
   server.places = { 'notes.md': 'docs/notes.md' }
 
   await choose(page, () => addFilesByTheMenu(page), ['notes.md', 'elsewhere.pdf'])
   await expect(chipNames(page)).toHaveText(['notes.md'])
-  await expect(page.locator(SAID_ABOVE)).toHaveText('"elsewhere.pdf" is not in the folder of this chat. Choose the folder it is in, then add it again.')
-  await page.locator('.agent__files').getByRole('button', { name: 'Put away' }).click()
+  const waits = page.locator('[data-agent-file-waits]')
+  const line = page.locator('.agent__files-ask')
+  await expect(waits.locator('.agent__file-name')).toHaveText(['elsewhere.pdf'])
+  await expect(line.locator('.k-status__text')).toHaveText('"elsewhere.pdf" is not in the folder of this chat. Choose the folder it is in.')
+  await expect(line.getByRole('button', { name: 'Choose its folder…' })).toBeVisible()
   await expect(page.locator(SAID_ABOVE)).toHaveCount(0)
+  await waits.getByRole('button').click()
+  await expect(line).toHaveCount(0)
+  await expect(waits).toHaveCount(0)
   await expect(chipNames(page)).toHaveText(['notes.md'])
   // A pointer at rest on the chip is told where the file lies.
   await chipNames(page).hover()
@@ -604,3 +623,100 @@ test('the sentence of the frame with the side panel at its narrowest and the tex
   expect({ foot: await foot(page), sideways: await scrollingSideways(page) }).toEqual(before)
   expect(errors).toEqual([])
 })
+
+const WAITS = '[data-agent-file-waits]'
+const ASK = '.agent__files-ask'
+const CHOSEN_FOLDER = '/Users/you/Downloads'
+
+for (const shell of SHELLS) {
+  test(`in the ${shell} interface: a file dropped on a chat with no folder waits above the message box with Choose its folder; Enter sends nothing; the button sets the folder that the dialog answers, the file stands with its place, and Enter sends the message with that folder and that path`, async ({ page }) => {
+    const { server, errors } = await openChat(page, shell, null)
+    // The simple interface opens the chat by its own button.
+    if (shell === 'simple') await page.getByRole('button', { name: 'Agent chat' }).click()
+    await expect(messageBox(page)).toBeInViewport({ ratio: 1 })
+    server.places = { 'report.html': 'site/report.html' }
+    server.dialog = { dialog: 'chosen', folder: CHOSEN_FOLDER }
+    const button = page.locator(ASK).getByRole('button', { name: 'Choose its folder…' })
+
+    expect(await tellOfFiles(page, ['report.html'], await overTheBox(page), ['drop'])).toEqual([true])
+    await expect(page.locator(`${WAITS} .agent__file-name`)).toHaveText(['report.html'])
+    await expect(page.locator(`${ASK} .k-status__text`)).toHaveText('Choose the folder "report.html" is in.')
+    await expect(button).toBeVisible()
+    await expect(messageBox(page)).toBeFocused()
+
+    await page.keyboard.type('Draw what this page shows')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#agent-composer-hint')).toHaveText('Choose the folder first, or take the file off (its x).')
+    // Nothing comes: a bound, then the count.
+    await page.waitForTimeout(5000)
+    expect([server.searches, server.posted, server.dialogsAsked, await said(page, 'First choose the folder').count()]).toEqual([[], [], 0, 0])
+
+    // The button is the last stop before the message box.
+    await page.keyboard.press('Shift+Tab')
+    await expect(button).toBeFocused()
+    await page.keyboard.press('Space')
+    await expect(chipNames(page)).toHaveText(['report.html'])
+    await expect(page.locator(WAITS)).toHaveCount(0)
+    await expect(page.locator(ASK)).toHaveCount(0)
+    await expect(messageBox(page)).toBeFocused()
+    await expect(messageBox(page)).toHaveValue('Draw what this page shows')
+    if (shell === 'classic') await expect(field(page)).toHaveValue(CHOSEN_FOLDER)
+    expect([server.dialogsAsked, server.searches, server.searchedIn]).toEqual([1, [['report.html']], [CHOSEN_FOLDER]])
+
+    await page.keyboard.press('Enter')
+    await expect.poll(() => server.posted).toEqual([{ message: 'Draw what this page shows', folder: CHOSEN_FOLDER, files: [`${CHOSEN_FOLDER}/site/report.html`], web: 'links' }])
+    expect([server.dialogsAsked, server.searches]).toEqual([1, [['report.html']]])
+    expect(errors).toEqual([])
+  })
+}
+
+test('the line of a file that waits and its button, with the side panel at its narrowest and the text at its largest, stand inside the tab and nothing scrolls sideways', async ({ page }) => {
+  // The text size is the browser's to keep: it stands there before the page loads.
+  await page.addInitScript((step) => window.localStorage.setItem('superglass.textSize', JSON.stringify({ step })), TEXT_STEPS.at(-1)!.step)
+  const { errors } = await openChat(page)
+  // A window high enough for the header of the chat and its foot at this text size.
+  await page.setViewportSize({ width: 1280, height: 1000 })
+  await page.evaluate(() => document.fonts.ready)
+  const tab = (await page.locator('[data-agent-panel]').boundingBox())!
+  expect(tab.width).toBeLessThanOrEqual(296)
+  const sideways = await scrollingSideways(page)
+
+  expect(await tellOfFiles(page, ['quarterly-report-of-the-whole-shop.html', 'b.md', 'c.md'], await middleOf(page, '[data-agent-panel]'), ['drop'])).toEqual([true])
+  await expect(page.locator(`${ASK} .k-status__text`)).toHaveText('"quarterly-report-of-the-whole-shop.html" and 2 more are not in the folder of this chat. Choose the folder they are in.')
+  const button = page.locator(ASK).getByRole('button', { name: 'Choose their folder…' })
+  for (const one of [page.locator(ASK), page.locator(`${ASK} .k-status__text`), button]) {
+    const box = (await one.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(tab.x)
+    expect(box.x + box.width).toBeLessThanOrEqual(tab.x + tab.width)
+  }
+  for (const one of [page.locator(WAITS).last(), button, messageBox(page)]) await expect(one).toBeInViewport({ ratio: 1 })
+  expect(await scrollingSideways(page)).toEqual(sideways)
+  expect(errors).toEqual([])
+})
+
+test('a picture dropped on a chat with no folder stands as a picture above the message box, no folder is asked for, and Enter sends the message with the picture and no file', async ({ page }) => {
+  const { server, errors } = await openChat(page, 'classic', null, true)
+  // A small picture made in the page, said to the box as a browser says a file that comes from a folder: the door reads it.
+  const taken = await page.evaluate(async ({ x, y }) => {
+    const canvas = document.createElement('canvas')
+    ;[canvas.width, canvas.height] = [48, 32]
+    const pen = canvas.getContext('2d')!
+    pen.fillStyle = '#22aa77'
+    pen.fillRect(0, 0, 48, 32)
+    const made = await new Promise<Blob>((done) => canvas.toBlob((blob) => done(blob!), 'image/png'))
+    const carried = new DataTransfer()
+    carried.items.add(new File([made], 'photo.png', { type: 'image/png' }))
+    return !document.elementFromPoint(x, y)!.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: carried }))
+  }, await overTheBox(page))
+  expect(taken).toBe(true)
+  await expect(page.locator('.agent__pictures-show')).toHaveCount(1)
+  await expect(messageBox(page)).toBeFocused()
+  for (const none of [CHIP, WAITS, ASK, SAID_ABOVE]) await expect(page.locator(none)).toHaveCount(0)
+
+  await page.keyboard.type('What does this picture show?')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => server.posted.map(({ message, folder, files, pictures }) => ({ message, folder, files, pictures }))).toEqual([{ message: 'What does this picture show?', folder: undefined, files: undefined, pictures: 1 }])
+  expect([server.searches, server.dialogsAsked, await field(page).inputValue()]).toEqual([[], 0, ''])
+  expect(errors).toEqual([])
+})
+

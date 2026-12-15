@@ -1,7 +1,7 @@
 import { AMOUNT, NEED_TYPE } from './map'
 import type { AmountKind, FormWords, Need, NeedType } from './map'
 import { isPlainWord, readLine, writeLine } from './oneLine'
-import type { Line, Pair } from './oneLine'
+import type { Line, Pair, SayKey } from './oneLine'
 import { asKey } from './words'
 
 /**
@@ -113,10 +113,11 @@ const BY_TYPE: Readonly<Record<NeedType, (line: Line, need: Need, units: Units) 
 
 /**
  * A typed text as the value of this need; or, in one sentence, why it is none and what the need takes. `units`
- * are the form's (`map.form.units`): an amount is taken, and later written, in those alone.
+ * are the form's (`map.form.units`): an amount is taken, and later written, in those alone. `say` is how the
+ * sentence says a key that the text holds in braces: for whoever joins the sentence to words of a drawing.
  */
-export function asData(text: string, need: Need, units: Units): Taken {
-  const read = readLine(text)
+export function asData(text: string, need: Need, units: Units, say?: SayKey): Taken {
+  const read = readLine(text, say)
   if ('refused' in read) return read
   return read.line.kind === 'mapping' && need.each !== undefined ? eachOf(read.line.pairs, need, units) : oneOf(read.line, need, units)
 }

@@ -321,11 +321,21 @@ export const fileRemoved = (name: string): string => `${fileNamed(name)} removed
 /** The first of some files by its name, and how many more there are. */
 const firstAndMore = (names: readonly string[]): string => (names.length === 1 ? fileNamed(names[0]) : `${fileNamed(names[0])} and ${names.length - 1} more`)
 const isOrAre = (names: readonly string[], one: string, several: string): string => (names.length === 1 ? one : several)
-/** Above the box: files that the server did not find in the whole folder of the chat. */
-export const notInFolder = (names: readonly string[]): string =>
-  `${firstAndMore(names)} ${isOrAre(names, 'is', 'are')} not in the folder of this chat. Choose the folder ${isOrAre(names, 'it is', 'they are')} in, then add ${isOrAre(names, 'it', 'them')} again.`
-/** Above the box: files that were not found in the part of the folder that the server looked through. */
-export const notInSearched = (names: readonly string[]): string => `${firstAndMore(names)} ${isOrAre(names, 'was', 'were')} not found in what the server could search of the folder.`
+/** What the line of files that wait for their folder ends with: the way to add them. */
+const chooseTheFolder = (names: readonly string[]): string => `Choose the folder ${isOrAre(names, 'it is', 'they are')} in.`
+/** Above the box, beside the button that chooses their folder: files that the server did not find in the whole folder of the chat. */
+export const notInFolder = (names: readonly string[]): string => `${firstAndMore(names)} ${isOrAre(names, 'is', 'are')} not in the folder of this chat. ${chooseTheFolder(names)}`
+/** There: files that were not found in the part of the folder that the server looked through. */
+export const notInSearched = (names: readonly string[]): string => `${firstAndMore(names)} ${isOrAre(names, 'was', 'were')} not found in what the server could search of the folder. ${chooseTheFolder(names)}`
+/** There: files that no folder was looked through for yet. */
+export const chooseFolderOf = (names: readonly string[]): string => `Choose the folder ${firstAndMore(names)} ${isOrAre(names, 'is', 'are')} in.`
+/** The button of that line, which opens the computer's folder dialog as "${CHOOSE_A_FOLDER}" does, and what a resting pointer and a screen reader are told on it. */
+export const chooseTheirFolder = (files: number): string => `Choose ${files === 1 ? 'its' : 'their'} folder${CHOOSE_A_FOLDER.slice(-1)}`
+export const CHAT_WORKS_THERE = 'The chat then works in the folder you choose.'
+/** What a resting pointer and a screen reader are told of a file that waits, where a file with a place says where it lies. */
+export const WAITS_FOR_FOLDER = 'waits for its folder'
+/** Under the box while files wait for their folder: no message goes without them, and these are the two ways out. */
+export const folderFirstOrOff = (files: number): string => `Choose the folder first, or take the ${files === 1 ? 'file off (its x)' : 'files off (the x on each)'}.`
 /**
  * Above the box: a file whose name reads as one that holds a secret is not added. The sentence begins as the one
  * for a file that is drawn from (src/fromFile/words.ts) and ends with what is true here: the file was read by nobody.

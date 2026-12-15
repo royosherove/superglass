@@ -276,6 +276,31 @@ describe('loops packed into the arrays of their sheaves', () => {
     for (const sheaf of drawn.sheaves.values()) expect(sheaf.shadows.length / (SHADOW_ROOM * PIECE_NUMBERS)).toBe(sheaf.points.length / (PIECES_ROOM * PIECE_NUMBERS))
   })
 
+  it('a second loop wears the colour of the light; a loop that is picked and lit keeps the mark, and each write is of that one loop', () => {
+    const doc = homeOf(3)
+    const loops = loopsToDraw(doc, layoutHomeLoops(doc), SLOTS)
+    const drawn = createHomeLoopSheaves()
+    drawn.take(loops)
+    const colourOf = (id: string): number[] => {
+      const first = (drawn.standing.get(id)?.firstPiece ?? 0) * PIECE_NUMBERS
+      return [...sheafOf(drawn, id).colours.slice(first, first + 3)]
+    }
+    const [mark, light] = ['#ffcc00', '#66aaff']
+    const [own, marked, lighted] = [tintOn('#41e0ff', doc.settings.background), mark, light].map((hex) => linearColor(hex).map(Math.fround))
+    const written = () => ({ ...drawn.writes })
+    const atRest = written()
+    drawn.take(loops, { id: 'home>e0', color: mark }, { id: 'home>e1', color: light })
+    expect(['home>e0', 'home>e1', 'home>e2'].map(colourOf)).toEqual([marked, lighted, own])
+    expect(written()).toEqual({ points: atRest.points, colours: atRest.colours + 2 })
+    // The light comes onto the picked loop: it keeps the mark, and only the loop that went dark is written.
+    drawn.take(loops, { id: 'home>e0', color: mark }, { id: 'home>e0', color: light })
+    expect(['home>e0', 'home>e1', 'home>e2'].map(colourOf)).toEqual([marked, own, own])
+    expect(written()).toEqual({ points: atRest.points, colours: atRest.colours + 3 })
+    // The same marks a second time write nothing.
+    drawn.take(loops, { id: 'home>e0', color: mark }, { id: 'home>e0', color: light })
+    expect(written()).toEqual({ points: atRest.points, colours: atRest.colours + 3 })
+  })
+
   it('a loop that wears the mark keeps its shadow in its own colour', () => {
     const doc = homeOf(3)
     const loops = loopsToDraw(doc, layoutHomeLoops(doc), SLOTS, true)

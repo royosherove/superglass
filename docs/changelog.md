@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- The definition file now also holds what a drawing says beyond its slots: its standing checks (a shape with
+  the fact check) and the binding-change gate. To save it, open the list of commands and run "Save the
+  definition as a file".
+- In the simple UI, a screen reader says where a run paused at a breakpoint and which piece of work arrived
+  there, for example Paused at Review agent: pull request 10. It says so at every breakpoint, also after Alt+J
+  (Option+J on a Mac) takes the run to the next one, and when the data flow of a plain diagram pauses at a
+  breakpoint.
+- A picture that you drop on the Agent tab and that is not in the chat's folder is added to your message as a
+  picture, like one you paste.
+- A file that you drop on the Agent tab and that is not in the chat's folder now waits above the message box. Press
+  Choose its folder, choose the folder the file is in, and it is added to your message.
+- A loop lights up when the pointer rests on its line, and the shape it starts from shows a dashed ring while
+  you point at the loop or have it selected.
+- With the Connector tool (C), hold Ctrl (Cmd on a Mac) and drag from one shape to another to make a loop
+  between them. Without the key the same drag connects the two shapes.
+- While you drag a layer by its name in the 3D view, a small card beside the pointer names the layer and says how
+  far it is raised. A layer that a raised layer beneath it holds up says which layer it rests on.
 - Larger text and Smaller text change the text on a selected connector as well as the name of a shape: press
   Ctrl+Shift+Period or Ctrl+Shift+Comma (Shift+Cmd+Period or Shift+Cmd+Comma on a Mac). The connector keeps that
   size as its own, and its options give it the size of the drawing again.

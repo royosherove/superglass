@@ -499,9 +499,15 @@ sees the diagram and no files.
   Type what the agent should do with the files and press Enter: the message goes with the paths of the files, the
   chips are gone, and the agent is told where each file is and reads it itself. In the conversation the message
   shows the names of the files it went with, above its words. The page reads a file's name, size and date,
-  and nothing of what the file holds. A file that is not added says why in one sentence above the box: "… is not in
-  the folder of this chat. Choose the folder it is in, then add it again."; "… was not found in what the server
-  could search of the folder."; "A message takes 8 files: 1 more was not added."; and, for a file whose name reads
+  and nothing of what the file holds, except a picture that is added as a picture, which it reads as it reads one
+  you paste. A browser does not tell Superglass where a file is on your computer. A file
+  that is not in the chat's folder waits above the message box, as a chip with a dashed outline, with the button
+  "Choose its folder…". Choose the folder the file is in, or a folder above it: it becomes the chat's folder and
+  the file is added. A file that you drop while the field Folder is empty waits in the same way. A picture that
+  is not in the chat's folder is added as a picture, like one you paste: the agent gets the picture itself. To
+  send it as a file instead, set the chat's folder first and drop it again. While a file
+  waits, Enter sends nothing: choose the folder, or take the file off by its x. A file that is not added says why
+  in one sentence above the box: "A message takes 8 files: 1 more was not added."; and, for a file whose name reads
   as a key file or a file of settings for a program, "… seems to hold a secret (its name: a file of settings for a
   program), so it was not added to the message." With no folder in the field no chooser opens: the app says "First
   choose the folder your files are in: type or paste it here." and the keyboard goes to the field. While files wait
@@ -2067,12 +2073,14 @@ that are not served from this machine. On top of that:
   may have come up behind the browser's window: look for it among your windows (press the button again and the
   app says so). **"This computer has no folder dialog that Superglass can open…"**: on Linux the button needs
   `zenity` or `kdialog` and a screen; without them, or with a server of before the dialog, type or paste the
-  path. **"A folder dialog is open on this computer already…"**: another tab opened it: choose or close it there.
+  path. **"A folder dialog is open on this computer already…"**: another tab opened it, or the other folder button
+  of this tab: choose or close it there.
 - **A sentence above the message box after "Add files to the message…"**, or after you drop files on the Agent
-  tab: a file was not added. **"… is not in the
-  folder of this chat…"**: set the field Folder to the folder the file is in, or to a folder above it, and add the
-  file again. **"… was not found in what the server could search of the folder."**: the search reads at most 20,000
-  names and goes 8 folders deep; set the field Folder to a folder nearer the file. **"A message takes 8 files…"**:
+  tab: a file was not added, or waits for its folder. **"… is not in the
+  folder of this chat. Choose the folder it is in."**: the file waits above the box; press "Choose its folder…"
+  beside the sentence and choose the folder the file is in, or a folder above it. **"… was not found in what the
+  server could search of the folder…"**: the search reads at most 20,000
+  names and goes 8 folders deep; choose a folder nearer the file. **"A message takes 8 files…"**:
   send these, then add the others to your next message. **"This server cannot look for files: it is older than this
   page…"**: stop the server and start it again. **"These files need a folder…"** at Enter: the field Folder was
   emptied while files waited; choose the folder again, or take the files off. **"This message went with files.

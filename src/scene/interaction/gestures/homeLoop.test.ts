@@ -786,3 +786,75 @@ describe('a loop drawn out of a dot ends on a zone and begins on one', () => {
     expect(useUI.getState().pickedHomeLoopId).toBe(homeLoopsOf(doc())[0].id)
   })
 })
+
+describe('a loop drawn from anywhere on a shape, which has no side: the Connect tool with the key held', () => {
+  /** A drag that begins in the middle of Client, moved to each of these places in turn. */
+  function dragFromTheShape(...places: (readonly [number, number])[]): Gesture {
+    const gesture = createHomeLoopGesture(press(10, 5), { nodeId: 'a', side: null })
+    for (const [x, y] of places) gesture.move(at(x, y))
+    return gesture
+  }
+
+  it('over a shape that can be the end it is the drag from a dot: the same ring and ghost, and one loop in one step at the release', () => {
+    const fromADot = dragTo([200, 0], [300, 10])
+    const ghost = draft()?.drawn
+    fromADot.cancel()
+    const before = steps()
+    const gesture = dragFromTheShape([200, 0], [300, 10])
+    expect(draft()?.over).toEqual({ endId: 'b', why: null })
+    expect(ghost).not.toBeNull()
+    expect(draft()?.drawn).toEqual(ghost)
+    expect(gesture.release(at(300, 10))).toBe('done')
+    expect(loops()).toEqual(['a>b'])
+    expect(steps()).toBe(before + 1)
+    expect(useUI.getState().pickedHomeLoopId).toBe(homeLoopsOf(doc())[0].id)
+  })
+
+  it('over empty space the ghost runs to the pointer and no shape to be is shown', () => {
+    vi.mocked(copyADropAdds).mockClear()
+    dragFromTheShape([200, -150], [300, -300])
+    expect(draft()).toMatchObject({ homeId: 'a', over: null, overEmpty: false })
+    expect(draft()?.adds).toBeUndefined()
+    const furthest = draft()?.drawn?.segments.reduce((far, point) => (Math.hypot(point.x, point.z) > Math.hypot(far.x, far.z) ? point : far))
+    expect(furthest?.x).toBeCloseTo(300, 0)
+    expect(furthest?.z).toBeCloseTo(-300, 0)
+    expect(copyADropAdds).not.toHaveBeenCalled()
+  })
+
+  it('a release over empty space makes nothing, lays no step and says nothing, where no floor is met either', () => {
+    for (const meetsFloor of [true, false]) {
+      sight.meetsFloor = meetsFloor
+      const before = kept()
+      dragFromTheShape([200, -150], [300, -300]).release(at(300, -300))
+      expect(kept()).toEqual(before)
+      expect(kept().doc).toBe(before.doc)
+      expect(draft()).toBeNull()
+    }
+    sight.meetsFloor = true
+  })
+
+  it('a press that does not travel makes nothing: no shape is added beside', () => {
+    const before = kept()
+    const gesture = dragFromTheShape([11, 6])
+    expect(gesture.dragging).toBe(false)
+    gesture.release(at(11, 6))
+    expect(kept()).toEqual(before)
+    expect(kept().doc).toBe(before.doc)
+  })
+
+  it('a release back on its own shape makes nothing and no step', () => {
+    const before = kept()
+    const gesture = dragFromTheShape([200, 100], [20, 10])
+    expect(draft()).toEqual({ homeId: 'a', over: null, drawn: null, overEmpty: false })
+    gesture.release(at(20, 10))
+    expect(kept()).toEqual(before)
+    expect(kept().doc).toBe(before.doc)
+  })
+
+  it('Escape over a shape ends the ghost and makes nothing', () => {
+    const before = kept()
+    dragFromTheShape([200, 0], [300, 10]).cancel()
+    expect(draft()).toBeNull()
+    expect(kept()).toEqual(before)
+  })
+})
