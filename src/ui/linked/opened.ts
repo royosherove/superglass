@@ -91,6 +91,11 @@ export function noteGone(address: string, what: 'changed' | 'previous'): void {
   if (copy?.[what]) noteCopy(address, { ...copy, [what]: false })
 }
 
+/** The workspace keeps no copy of the address any more: the page forgets what it met of one. Which tab shows which copy stays as it is. */
+export function forgetMet(address: string): void {
+  useMetCopies.setState(({ met }) => ({ met: Object.fromEntries(Object.entries(met).filter(([of]) => of !== address)) }))
+}
+
 /** The id the page gave each copy it opened. A later download of the same address is another copy, with another id. */
 const idOf = new Map<string, string>()
 

@@ -142,7 +142,18 @@ describe('who may open the question', () => {
 
   it('has the yes to checks that the app makes by itself given by a download that the person said yes to, and switched by the press of one command', () => {
     expect(importersOf('switchYes', 'src/ui/linked/standingYes.ts')).toEqual(['src/commands/defs/diagrams.ts'])
-    expect(importersOf('setYes', 'src/ui/linked/standingYes.ts')).toEqual(['src/ui/linked/download.ts'])
+    expect(importersOf('setYes', 'src/ui/linked/standingYes.ts')).toEqual(['src/ui/linked/download.ts', 'src/ui/linked/forget.ts'])
+  })
+
+  it('has a forget sent by one file, by one door that the answer of its question alone opens; the command alone opens that question', () => {
+    expect(importersOf('askLinkedForget', 'src/remote/linked.ts')).toEqual(['src/ui/linked/forget.ts'])
+    expect(importersOf('forgetByAnswer', 'src/ui/linked/forget.ts')).toEqual(['src/ui/linked/ForgetQuestion.tsx'])
+    expect(importersOf('askToForget', 'src/ui/linked/forget.ts')).toEqual(['src/commands/defs/diagrams.ts'])
+    // What the browser and the page forget with it is forgotten by that door alone.
+    expect(importersOf('forgetDownload', 'src/ui/linked/downloaded.ts')).toEqual(['src/ui/linked/forget.ts'])
+    expect(importersOf('forgetMet', 'src/ui/linked/opened.ts')).toEqual(['src/ui/linked/forget.ts'])
+    // A row of the shape's own menu runs the command: the menu itself names no door of a forget.
+    expect(importsOf('src/scene/overlay/contextMenu.ts').filter((line) => line.from.includes('ui/linked/forget'))).toEqual([])
   })
 
   it('keeps the yes in a file that the menu of a shape can read: it names no module of the chat and none that asks a host', () => {

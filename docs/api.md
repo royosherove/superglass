@@ -151,7 +151,7 @@ All bodies are JSON (`Content-Type: application/json` is welcome, not required).
 | `GET` | `/api/connect` | [how an agent of the person's own reaches this app](#an-agent-of-the-persons-own): its address, the command, the MCP entry, the diagrams that are open |
 | `GET` | `/api/skill`, `/api/skill/:file` | the files of the agent skill, and one of them as text |
 | | `/api/agent/…` | the agent chat of the app: see [agent.md](agent.md). A turn (`POST /api/agent/chats/:chatId/turns`) names its `harness` by id and, optionally, a `model` and an `effort` by the ids of that harness's own lists (`GET /api/agent/harnesses` gives them as `models` and `efforts`); left out, the harness answers as it is set up, and an id that is not on the list is refused with `400`. A turn about a diagram may also name a `folder`: the whole path of a folder on the server's computer, in which the agent is started and may read files; it is checked before anything is started, only a server that answers this computer alone takes one (`folders: true` in `GET /api/agent/harnesses`), and each refusal is one sentence with a `code` ([agent.md](agent.md), "The folder the agent works in"). A turn is about a diagram of the workspace (`diagram`, its id) or, sent from a tutorial of the app, about that tutorial: `tutorial: { "lines": [ … ] }` in the place of `diagram`, what the app says of the tutorial in hand (at most 60 lines of 240 characters are read; no diagram is read or written; with both, with neither, or with no line that says anything, `400`). `GET /api/agent/harnesses` says `"tutorials": true` where the server takes such a turn: see [In a tutorial](agent.md#in-a-tutorial). What was said in a chat about a diagram is kept in the workspace's folder `.chats`, one file a chat, so that `GET /api/agent/chats` lists the chats, `GET /api/agent/chats/:chatId` reads one also after the server was started again, and `DELETE /api/agent/chats/:chatId` or `DELETE /api/agent/chats` deletes one or all of them: see [The chats that are kept](agent.md#the-chats-that-are-kept). A message may come with pictures: `pictures`, at most 3 data addresses of at most 2 MB each (a PNG, JPEG, WebP or GIF by its first bytes), in the turn's own request; `GET /api/agent/chats/:chatId/pictures?turn=` gives a message's pictures back, and `GET /api/agent/harnesses` says `"pictures": true` where the server takes them: see [What the agent is given of a picture](agent.md#what-the-agent-is-given-of-a-picture) |
-| `POST` | `/api/linked` | [a linked diagram](#linked-diagrams): the server downloads one diagram from an `https` address for the app's own page, after a person said yes there, keeps it in the workspace's `.linked/`, and asks the address whether the file has changed when the page asks for a check |
+| `POST` | `/api/linked` | [a linked diagram](#linked-diagrams): the server downloads one diagram from an `https` address for the app's own page, after a person said yes there, keeps it in the workspace's `.linked/`, asks the address whether the file has changed when the page asks for a check, and removes the kept copy when a person forgets it there |
 | `POST` | `/api/pack-install` | [what an install from GitHub would do](#what-an-install-from-github-would-do): for the app's own page, the server downloads the zip file of one repository on GitHub once and answers what installing the packs of one folder would do; a second request installs the packs that it names, as that answer showed them |
 | | `/api/voice…` | [speech](#speech): what a person says to the agent, handed over by the app's own page and passed to a Whisper program; nothing sent is kept |
 
@@ -3377,7 +3377,9 @@ program to fetch from the web, and the command line and the MCP server have no t
   `check`: the address is asked whether its file has changed since the copy was downloaded; a file that
   has changed is kept beside the copy and offered, never taken by itself. `update`: that changed file
   becomes the copy, and the copy becomes the previous one. `previous`: the copy and the previous one change
-  places, and at the same word again they change back. `update` and `previous` ask nobody.
+  places, and at the same word again they change back. `update` and `previous` ask nobody. `forget`: the
+  server removes what it keeps of the address (the copy, a changed file that waits, the previous copy and
+  the small file beside them) and asks nobody; no file of another address is touched.
 - `fetch`, `open`, `update` and `previous` answer `200 { address, host, card, document }` for a kept copy,
   and `fetch` answers `201` with the same for a download that was kept just now. `document` is the diagram
   as the validator understood the kept file at this request, written again by the server: never the bytes
@@ -3405,6 +3407,12 @@ program to fetch from the web, and the command line and the MCP server have no t
   failed by the server's own trouble (`507`, `500`, and the `404` below). The `card` of a check that went
   out is of the copy as it lies once the host has answered; where none lies there by then, the answer is
   `404` `no-copy`. A check that goes out counts as a download in the limits below.
+- `forget` answers `200 { address, host }` and no document; `404` `no-copy` where nothing is kept of the
+  address; `409` `busy`, with nothing removed, while that very address is being downloaded or checked. It
+  answers `507` `not-removed` where something of the address still lies in the folder after it (a folder
+  stands under one of its names, or a file could not be removed): what is left there is removed by hand, and
+  where the copy itself went no copy of the address is answered from then on. A forget is no request to a host: it is counted in
+  no limit below and waits for no download.
 - The copies are kept in the folder `.linked` of the workspace, for 200 addresses and 500 MB at the most
   ([running.md](running.md), "What is kept where"). No other route lists or reads them.
 - A refusal is `{ error, code }`: `403` `linked-needs-this-computer` (the server answers other computers
@@ -3416,13 +3424,15 @@ program to fetch from the web, and the command line and the MCP server have no t
   asked of a host where they are known by then (`update` and `previous` answer `cannot-keep` where the
   files could not change places: every file is then as it was; and `not-put-back` where a file could not be
   moved back either: nothing was removed, and the copy lies in the folder, whole, perhaps under another
-  name, which [running.md](running.md), "What is kept where", tells); `422` `refused-address` with
+  name, which [running.md](running.md), "What is kept where", tells; `forget` answers `not-removed`
+  where something of the address still lies in the folder after it); `422` `refused-address` with
   `rule`: a rule of the address's text (`too-long`, `unseen`, `not-https`, `unreadable`, `credentials`,
   `port`, `number`, `trailing-dot`, `local-name`, `no-dot` or `host-letters`), `spelling` for an address
   that is not written as it is kept, or `not-public` for a host whose name leads to this computer or a
   private network; `409` `busy` (one download or check at a time; a host whose name is never answered
   holds the next one up for 80 seconds at the most, and two such hosts hold it up until one of the two
-  lookups has ended; `update` and `previous` while that very address is being checked); `429` `too-many`
+  lookups has ended; `update` and `previous` while that very address is being checked, `forget` while it
+  is being downloaded or checked); `429` `too-many`
   (6 a minute and 60 an hour, whoever
   asks); `502` `not-reached`, `host-said` with `status`, `sends-on` with `to` (the `https` address the host
   names, of which nothing was asked: no redirect is followed), `wrong-type`, `packed`, `too-many-pieces`

@@ -296,7 +296,7 @@ describe("POST /api/linked from the app's own page", () => {
 
   it.each([
     ['a third field', JSON.stringify({ address: FLOW, do: 'fetch', yes: true })],
-    ['another word', JSON.stringify({ address: FLOW, do: 'forget' })],
+    ['another word', JSON.stringify({ address: FLOW, do: 'delete' })],
     ['no word', JSON.stringify({ address: FLOW })],
     ['no address', JSON.stringify({ do: 'fetch' })],
     ['an address that is no text', JSON.stringify({ address: 7, do: 'fetch' })],
@@ -306,7 +306,7 @@ describe("POST /api/linked from the app's own page", () => {
   ])('refuses a request with %s, and looks nothing up', async (_what, sent) => {
     const { status, body } = await send(ownPage(), sent).answered
     expect(status).toBe(400)
-    expect(body).toEqual({ error: 'Send { "address": "https://…", "do": "fetch" or "open" or "check" or "update" or "previous" } and nothing else.', code: 'bad-request' })
+    expect(body).toEqual({ error: 'Send { "address": "https://…", "do": "fetch" or "open" or "check" or "update" or "previous" or "forget" } and nothing else.', code: 'bad-request' })
     nothingAsked()
   })
 
@@ -1121,6 +1121,106 @@ describe('POST /api/linked asks nothing of any host', () => {
 
   it('for a longer address', async () => {
     expect((await send(ownPage(), fetchOf(FLOW), 'POST', '/api/linked/open').answered).status).toBe(404)
+    nothingAsked()
+  })
+})
+
+describe('POST /api/linked forgets what is kept of an address when the page asks', () => {
+  const forget = (address = FLOW): Promise<Answered> => ask(address, 'forget')
+  const filesOf = (hash: string, names: string[]): string[] => names.filter((name) => name.startsWith(hash))
+  /** The copy of FLOW is kept, and nothing is noted of how it came. */
+  async function keepFlow(): Promise<void> {
+    await ask(FLOW)
+    standIn.reset()
+    logged.length = 0
+  }
+
+  it('removes the files of that address and answers its address and host: no other address is touched, nobody is asked and no line is logged', async () => {
+    const other = another()
+    await ask(other)
+    await keepFlow()
+    const before = await keptFiles()
+    const { status, body } = await forget()
+    expect([status, body]).toEqual([200, { address: FLOW, host: 'diagrams.example' }])
+    expect(filesOf(HASH, await keptFiles())).toEqual([])
+    expect(await keptFiles()).toEqual(before.filter((name) => !name.startsWith(HASH)))
+    expect((await ask(other, 'open')).status).toBe(200)
+    expect((await ask(FLOW, 'open')).body.code).toBe('no-copy')
+    nothingAsked()
+    expect(logged).toEqual([])
+  })
+
+  it('says that no copy is kept where none is, and makes no folder', async () => {
+    const { status, body } = await forget()
+    expect([status, body]).toEqual([404, { error: 'No copy of this linked diagram is kept in the workspace.', code: 'no-copy' }])
+    nothingAsked()
+    expect(await readdir(path.dirname(folder))).not.toContain(LINKED_FOLDER)
+  })
+
+  it('forgets what the last check found: after a new download a check within the minute asks the host', async () => {
+    // The host says the version of its file, so its 304 to a check is taken for no change.
+    const serveVersion = (): void => standIn.answerWith((_asked, response) => response.writeHead(200, { 'content-type': 'application/json', etag: '"v7"' }).end(DIAGRAM))
+    serveVersion()
+    await ask(FLOW)
+    standIn.answerWith((_asked, response) => response.writeHead(304).end())
+    expect((await ask(FLOW, 'check')).body.found).toBe('same')
+    expect((await forget()).status).toBe(200)
+    serveVersion()
+    expect((await ask(FLOW)).status).toBe(201)
+    standIn.reset()
+    standIn.answerWith((_asked, response) => response.writeHead(304).end())
+    const again = await ask(FLOW, 'check')
+    expect([again.body.found, again.body.soon]).toEqual(['same', undefined])
+    expect(standIn.got).toHaveLength(1)
+  })
+
+  it('removes nothing while that very address is being asked of its host, and says to try again', async () => {
+    await keepFlow()
+    const before = await keptFiles()
+    const letGo = holdAnswer()
+    const checking = ask(FLOW, 'check')
+    await expect.poll(() => standIn.got.length).toBe(1)
+    const { status, body } = await forget()
+    expect([status, body]).toEqual([409, { error: 'This address is being downloaded or checked right now. Try again when that has ended.', code: 'busy' }])
+    expect(await keptFiles()).toEqual(before)
+    letGo()
+    expect((await checking).body.found).toBe('same')
+  })
+
+  it('waits for no request that is under way to another address, and is counted in no rate', async () => {
+    await keepFlow()
+    const letGo = holdAnswer()
+    const downloading = ask()
+    await expect.poll(() => standIn.got.length).toBe(1)
+    expect((await forget()).status).toBe(200)
+    letGo()
+    expect((await downloading).status).toBe(201)
+    for (let asked = 0; asked < 8; asked += 1) expect((await forget(another())).status).toBe(404)
+    expect((await ask()).status).toBe(201)
+  })
+
+  it.each([
+    ['from a page of another site', (): Promise<Answered> => send({ ...ownPage(), Origin: 'https://example.com' }, JSON.stringify({ address: FLOW, do: 'forget' })).answered, 403],
+    ['with a third field', (): Promise<Answered> => send(ownPage(), JSON.stringify({ address: FLOW, do: 'forget', file: `${HASH}.json` })).answered, 400],
+    ['with no address', (): Promise<Answered> => send(ownPage(), JSON.stringify({ do: 'forget' })).answered, 400],
+    ['for the address in another spelling', (): Promise<Answered> => forget(FLOW.replace('https://diagrams.example', 'HTTPS://Diagrams.Example')), 422],
+    ['sent by a GET', (): Promise<Answered> => send(ownPage(), '', 'GET').answered, 405],
+  ])('removes nothing %s', async (_what, asked, refused) => {
+    await keepFlow()
+    const before = await keptFiles()
+    expect((await asked()).status).toBe(refused)
+    expect(await keptFiles()).toEqual(before)
+    expect(before).toHaveLength(2)
+  })
+
+  it('says that not every file could be removed where a folder stands under one of the names: no copy is told of, and a fetch of the address downloads nothing', async () => {
+    await keepFlow()
+    await mkdir(path.join(folder, `${HASH}.previous.json`))
+    const { status, body } = await forget()
+    expect([status, body]).toEqual([507, { error: 'Not every file of this copy could be removed from the folder “.linked” of the workspace. Remove what is left there by hand.', code: 'not-removed' }])
+    expect(filesOf(HASH, await keptFiles())).toEqual([`${HASH}.previous.json`])
+    expect((await ask(FLOW, 'open')).body.code).toBe('no-copy')
+    expect((await ask(FLOW)).body.code).toBe('cannot-keep')
     nothingAsked()
   })
 })

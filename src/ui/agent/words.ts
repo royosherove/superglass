@@ -1,7 +1,7 @@
 /**
  * Words the agent panel says in more than one place, and the ones worth testing.
  */
-import { FILES_A_MESSAGE } from '../../api/chatFiles'
+import { FILES_A_MESSAGE, fileNameOfPath } from '../../api/chatFiles'
 import { PICTURE_BYTES, PICTURE_FILE_BYTES, PICTURE_PIXELS, PICTURES_A_MESSAGE } from '../../api/chatPictures.mjs'
 import { sizeWords } from '../../files/words'
 import type { Seems } from '../../fromFile/secrets'
@@ -325,6 +325,18 @@ const isOrAre = (names: readonly string[], one: string, several: string): string
 const chooseTheFolder = (names: readonly string[]): string => `Choose the folder ${isOrAre(names, 'it is', 'they are')} in.`
 /** Above the box, beside the button that chooses their folder: files that the server did not find in the whole folder of the chat. */
 export const notInFolder = (names: readonly string[]): string => `${firstAndMore(names)} ${isOrAre(names, 'is', 'are')} not in the folder of this chat. ${chooseTheFolder(names)}`
+/**
+ * Above the box, where the server did not take a message because one of its files is not in the folder of the
+ * chat: the server's sentence, to the letter. The server says a long path by its first letters and an ellipsis,
+ * and the name of the file is then gone: where one file that was sent has a path that begins so, it is named
+ * after the sentence. Where more than one begins so, which of them the server meant is not known here, and the
+ * sentence stands alone.
+ */
+export function outsideFolderSays(sentence: string, sent: readonly string[]): string {
+  const cut = /^"(.+)…" /u.exec(sentence)
+  const meant = cut === null ? [] : sent.filter((path) => path.startsWith(cut[1]))
+  return meant.length !== 1 ? sentence : `${sentence} The file is ${fileNamed(fileNameOfPath(meant[0]))}.`
+}
 /** There: files that were not found in the part of the folder that the server looked through. */
 export const notInSearched = (names: readonly string[]): string => `${firstAndMore(names)} ${isOrAre(names, 'was', 'were')} not found in what the server could search of the folder. ${chooseTheFolder(names)}`
 /** There: files that no folder was looked through for yet. */

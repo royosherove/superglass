@@ -121,7 +121,8 @@ const SIMILAR: ReadonlyArray<{ by: SimilarBy; label: string }> = [
  * The entries about the copy that the workspace keeps of the diagram a Diagram shape links to by a web address:
  * whether it has changed online, whether the app checks that by itself when the person goes inside the shape
  * (ticked while it does), and, where the page knows of them, the changed diagram and the copy before the last
- * update. Each runs its command, which nothing but a person's press runs.
+ * update; last, where the page has met a copy, forgetting it. Each runs its command, which nothing but a
+ * person's press runs.
  */
 function copyRows(node: NodeItem, at: Point): MenuItem[] {
   const asked = addressLinkedBy(node)
@@ -137,6 +138,7 @@ function copyRows(node: NodeItem, at: Point): MenuItem[] {
     row('diagram.itselfLinked', COPY_ROWS.itself(asked.host), { checked: yesStands(asked.address) }),
     ...(met?.changed ? [row('diagram.updateLinked', COPY_ROWS.update(asked.host))] : []),
     ...(met?.previous ? [row('diagram.previousLinked', COPY_ROWS.previous(asked.host, inPlace(met)))] : []),
+    ...(met ? [row('diagram.forgetLinked', COPY_ROWS.forget(asked.host))] : []),
   ]
 }
 

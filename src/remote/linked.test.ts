@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LINK_ADDRESS_SAYS } from '../model/linkAddress'
 import type { LinkAddressRule } from '../model/linkAddress'
-import { askLinked, askLinkedCheck } from './linked'
+import { askLinked, askLinkedCheck, askLinkedForget } from './linked'
 import type { LinkedAnswer } from './linked'
 
 const ADDRESS = 'https://diagrams.example/team/payments.superglass.json'
@@ -27,6 +27,29 @@ async function ask(response: Response): Promise<LinkedAnswer | null> {
   fetched.mockResolvedValue(response)
   return askLinked('fetch', ADDRESS, new AbortController().signal)
 }
+
+describe('the request that forgets the kept copy of a linked diagram', () => {
+  const forget = (response: Response): ReturnType<typeof askLinkedForget> => {
+    fetched.mockResolvedValue(response)
+    return askLinkedForget(ADDRESS, new AbortController().signal)
+  }
+
+  it('is one POST with the address and the word "forget", and reads of a yes nothing but that it is one', async () => {
+    expect(await forget(answered(200, { address: ADDRESS, host: 'diagrams.example', document: { nodes: {} } }))).toEqual({ forgotten: true })
+    expect(fetched).toHaveBeenCalledTimes(1)
+    const [url, init] = fetched.mock.calls[0]
+    expect([url, init.method, JSON.parse(init.body as string)]).toEqual(['/api/linked', 'POST', { address: ADDRESS, do: 'forget' }])
+  })
+
+  it.each([
+    [404, 'no-copy'],
+    [409, 'busy'],
+    [507, 'not-removed'],
+    [500, 'failed'],
+  ])('reads a %i of the kind %s as that kind, and never a sentence of the server', async (status, code) => {
+    expect(await forget(answered(status, { error: 'A sentence of the server.', code }))).toEqual({ why: code })
+  })
+})
 
 describe('the request for a linked diagram', () => {
   it('is one POST to the server’s own route with the address and the one word, and nothing else', async () => {

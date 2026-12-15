@@ -5,7 +5,7 @@ import type { AgentHarnessList } from '../../remote/agent'
 import { setup, TAKING_FOLDERS } from './testing/fakeAgent'
 import { DEFAULT_WEB_STAND, useWebReach } from './webReach'
 import { chatFromRecord } from './chat'
-import { fileRemoved, FILES_NEED_FOLDER, FILES_NOT_HELD, FILES_WENT_NEED_FOLDER, NO_FILES_HERE, removeFile, STOPPED_LOOKING, tooManyFiles } from './words'
+import { fileRemoved, FILES_NEED_FOLDER, FILES_NOT_HELD, FILES_WENT_NEED_FOLDER, NO_FILES_HERE, NO_PICTURES_HERE, outsideFolderSays, removeFile, STOPPED_LOOKING, tooManyFiles } from './words'
 
 /** The files that wait above the message box, in the chat's store: on the fake server. */
 
@@ -154,6 +154,163 @@ describe('a message that goes with files', () => {
     expect(state().files.checkout).toEqual([PHOTO])
   })
 
+  /** What the server answers to a message one of whose files is not in the folder of the chat: its code and its sentence. */
+  const OUTSIDE = `"${PAGE}" is not in the folder of this chat. Choose the folder it is in, or take the file off the message.`
+  const outside = (): never => {
+    throw new AgentApiError('refused', OUTSIDE, 403, 'file-outside-folder')
+  }
+
+  it('refused for a file that is not in the folder of the chat, comes back to the box: no turn stays in the conversation, the words and the file are back, the sentence of the server stands above the box, a screen reader is told it once after "Message sent", no toast says it, and one request went', async () => {
+    const { agent, fake, chat, state } = await taking()
+    fake.startAnswer = outside
+    agent.layFiles('checkout', [PAGE], null)
+    const told = state().announcement.n
+    await agent.send('Draw this')
+    expect([chat().turns, state().drafts.checkout, state().files.checkout, state().fileTrouble.checkout, fake.turns.length]).toEqual([[], 'Draw this', [PAGE], OUTSIDE, 1])
+    expect([state().announcement.text, state().announcement.n - told, fake.said]).toEqual([OUTSIDE, 2, []])
+  })
+
+  it('refused so with pictures, has them back above the box too', async () => {
+    const { agent, fake, chat, state } = await taking()
+    const picture = { key: 'picture-1', data: 'data:image/jpeg;base64,AAAA', type: 'image/jpeg' as const, bytes: 1000, width: 640, height: 400 }
+    agent.store.setState({ takesPictures: true, pictures: { checkout: [picture] } })
+    fake.startAnswer = outside
+    agent.layFiles('checkout', [PAGE], null)
+    await agent.send('Draw this')
+    expect([chat().turns, state().pictures.checkout, state().files.checkout, state().fileTrouble.checkout]).toEqual([[], [picture], [PAGE], OUTSIDE])
+  })
+
+  it('refused so in a sentence that says a long path by its first letters, names the file after the sentence of the server where one file that was sent begins so; where two begin so, or none, or the sentence says the path whole, the sentence stands alone', async () => {
+    const deep = `${FOLDER}/reports-of-the-whole-year/quarterly-figures-of-the-shop/drafts-for-the-meeting`
+    const cut = `"${`${deep}/notes.md`.slice(0, 79)}…" is not in the folder of this chat. Choose the folder it is in, or take the file off the message.`
+    const { agent, fake, state } = await taking()
+    fake.startAnswer = () => {
+      throw new AgentApiError('refused', cut, 403, 'file-outside-folder')
+    }
+    agent.layFiles('checkout', [PAGE, `${deep}/notes.md`], null)
+    await agent.send('Draw this')
+    expect([state().fileTrouble.checkout, state().announcement.text]).toEqual([`${cut} The file is "notes.md".`, `${cut} The file is "notes.md".`])
+    expect([outsideFolderSays(cut, [`${deep}/notes.md`, `${deep}/figures.md`]), outsideFolderSays(cut, [PAGE]), outsideFolderSays(OUTSIDE, [PAGE])]).toEqual([cut, cut, OUTSIDE])
+  })
+
+  it('refused so for one of two files that lie deep under one folder, says the sentence of the server alone: the file beside the refused one, which the server took, is not named', async () => {
+    const deep = `${FOLDER}/reports-of-the-whole-year/quarterly-figures-of-the-shop/drafts-for-the-meeting`
+    const cut = `"${`${deep}/elsewhere/notes.md`.slice(0, 79)}…" is not in the folder of this chat. Choose the folder it is in, or take the file off the message.`
+    const { agent, fake, state } = await taking()
+    agent.chooseFolder(`${deep}/here`)
+    fake.startAnswer = () => {
+      throw new AgentApiError('refused', cut, 403, 'file-outside-folder')
+    }
+    agent.layFiles('checkout', [`${deep}/here/here.md`, `${deep}/elsewhere/notes.md`], null)
+    await agent.send('Draw this')
+    expect([state().fileTrouble.checkout, state().files.checkout]).toEqual([cut, [`${deep}/here/here.md`, `${deep}/elsewhere/notes.md`]])
+  })
+
+  /** A message with the page above it, on its way to a server that refuses it so: `refused()` lets the refusal arrive. */
+  async function onItsWay() {
+    const world = await taking()
+    world.fake.startAnswer = outside
+    let arrive: () => void = () => undefined
+    world.fake.slow = new Promise<void>((resolve) => {
+      arrive = resolve
+    })
+    world.agent.layFiles('checkout', [PAGE], null)
+    const sending = world.agent.send('Draw this')
+    const refused = async (): Promise<void> => {
+      world.fake.slow = null
+      arrive()
+      await sending
+    }
+    return { ...world, refused }
+  }
+  type OnItsWay = Awaited<ReturnType<typeof onItsWay>>
+  /** The message as a failed one in the conversation: its words, the names of its files, and the sentence of the server under it. */
+  const FAILED = [['Draw this', ['index.html'], 'failed', OUTSIDE]]
+  const inConversation = ({ chat }: OnItsWay) => chat().turns.map((turn) => [turn.message, turn.fileNames, turn.status, turn.error])
+  /** The box of the chat and everything above it. */
+  const atTheBox = ({ state }: OnItsWay) => [state().drafts.checkout, state().files.checkout, state().waitingFiles.checkout, state().lookingForFiles.checkout, state().pictures.checkout, state().readingPictures.checkout, state().fileTrouble.checkout, state().pictureTrouble.checkout]
+
+  it('refused so after one letter was typed meanwhile, stays a failed message with its words and its file: the letter stays in the box, nothing is laid above it, and "Try again" sends the words with the file', async () => {
+    const world = await onItsWay()
+    const { agent, fake, chat, state } = world
+    agent.setDraft('a')
+    await world.refused()
+    expect(inConversation(world)).toEqual(FAILED)
+    expect([state().drafts.checkout, state().files.checkout, state().fileTrouble.checkout]).toEqual(['a', undefined, undefined])
+    fake.startAnswer = null
+    await agent.retry(chat().turns[0].key)
+    expect(fake.turns.map(({ request }) => [request.message, request.files, request.folder])).toEqual([['Draw this', [PAGE], FOLDER], ['Draw this', [PAGE], FOLDER]])
+    expect(state().drafts.checkout).toBe('a')
+  })
+
+  it('refused so after something came above the box meanwhile, stays a failed message and the box is as the person left it: a file keeps its chip, a file that waits for its folder its waiting chip, a picture its place, a search goes on and a sentence stands', async () => {
+    const report = { name: 'report.html', size: 10, modified: 1_700_000_000_000, whole: null }
+    const picture = { key: 'picture-1', data: 'data:image/jpeg;base64,AAAA', type: 'image/jpeg' as const, bytes: 1000, width: 640, height: 400 }
+    const meanwhile: Array<[(world: OnItsWay) => void, (world: OnItsWay) => unknown, unknown]> = [
+      [({ agent }) => agent.layFiles('checkout', [PHOTO], null), ({ state }) => state().files.checkout, [PHOTO]],
+      [({ agent }) => agent.layWaiting('checkout', [report]), ({ state }) => state().waitingFiles.checkout, [report]],
+      [({ agent }) => void agent.lookForFiles('checkout'), ({ state }) => state().lookingForFiles.checkout, 1],
+      [({ agent }) => agent.store.setState({ pictures: { checkout: [picture] } }), ({ state }) => state().pictures.checkout, [picture]],
+      [({ agent }) => agent.store.setState({ readingPictures: { checkout: 1 } }), ({ state }) => state().readingPictures.checkout, 1],
+      [({ agent }) => agent.layFiles('checkout', [], tooManyFiles(1)), ({ state }) => state().fileTrouble.checkout, tooManyFiles(1)],
+      [({ agent }) => agent.refusePaste(NO_PICTURES_HERE), ({ state }) => state().pictureTrouble.checkout, NO_PICTURES_HERE],
+    ]
+    for (const [add, added, stands] of meanwhile) {
+      const world = await onItsWay()
+      add(world)
+      const left = atTheBox(world)
+      await world.refused()
+      expect([inConversation(world), atTheBox(world), added(world)]).toEqual([FAILED, left, stands])
+    }
+  })
+
+  it('refused so, the x of the file takes the sentence off with it, and the next send takes the words with no file', async () => {
+    const { agent, fake, state } = await taking()
+    fake.startAnswer = outside
+    agent.layFiles('checkout', [PAGE], null)
+    await agent.send('Draw this')
+    fake.startAnswer = null
+    agent.removeFile(PAGE)
+    expect([state().files.checkout, state().fileTrouble.checkout]).toEqual([[], undefined])
+    await agent.send(state().drafts.checkout)
+    expect(posted(fake).map(([files, folder]) => [files, folder])).toEqual([[[PAGE], FOLDER], [undefined, FOLDER]])
+  })
+
+  it('refused in the same sentence with no code, or for another reason, stays a failed message in the conversation, and nothing goes back to the box', async () => {
+    for (const refusal of [new AgentApiError('refused', OUTSIDE, 403), new AgentApiError('refused', 'A message with files needs a folder. Choose the folder that the files are in.', 400, 'files-need-folder')]) {
+      const { agent, fake, chat, state } = await taking()
+      fake.startAnswer = () => {
+        throw refusal
+      }
+      agent.layFiles('checkout', [PAGE], null)
+      await agent.send('Draw this')
+      expect([chat().turns.map((turn) => [turn.status, turn.error]), state().drafts.checkout, state().files.checkout, state().fileTrouble.checkout]).toEqual([[['failed', refusal.message]], '', undefined, undefined])
+    }
+  })
+
+  it('"Try again" that is refused for a file that is not in the folder stays a failed message with the sentence under it', async () => {
+    const { agent, fake, chat, state, key } = await refusedWithAFile()
+    fake.startAnswer = outside
+    await agent.retry(key)
+    const last = chat().turns[chat().turns.length - 1]
+    expect([fake.turns.length, last.status, last.error, state().drafts.checkout, state().files.checkout, state().fileTrouble.checkout]).toEqual([2, 'failed', OUTSIDE, '', undefined, undefined])
+  })
+
+  it('refused so in a chat that was left meanwhile, puts nothing into the box of the chat that stands', async () => {
+    const { agent, fake, state } = await taking()
+    fake.startAnswer = outside
+    let refuse: () => void = () => undefined
+    fake.slow = new Promise<void>((resolve) => {
+      refuse = resolve
+    })
+    agent.layFiles('checkout', [PAGE], null)
+    const sending = agent.send('Draw this')
+    agent.newChat()
+    refuse()
+    await sending
+    expect([state().drafts.checkout, state().files.checkout, state().fileTrouble.checkout]).toEqual(['', undefined, undefined])
+  })
+
   it('"Try again" on a refused message sends the same files with the folder that the field holds then', async () => {
     const { agent, fake, chat } = await taking()
     fake.startAnswer = () => {
@@ -213,6 +370,14 @@ describe('a message that goes with files', () => {
     agent.layFiles('checkout', [PHOTO], tooManyFiles(1))
     await agent.retry(key)
     expect([fake.turns.length, state().files.checkout, state().fileTrouble.checkout]).toEqual([2, [PHOTO], tooManyFiles(1)])
+  })
+
+  it('"Try again" sends the earlier message as it was while a file waits for its folder: the message names no waiting file and the file waits on', async () => {
+    const { agent, fake, state, key } = await refusedWithAFile()
+    const report = { name: 'report.html', size: 10, modified: 1_700_000_000_000, whole: null }
+    agent.layWaiting('checkout', [report])
+    await agent.retry(key)
+    expect([posted(fake).map(([files]) => files), state().waitingFiles.checkout]).toEqual([[[PAGE], [PAGE]], [report]])
   })
 
   it('"Try again" three times in a row sends the same files each time, the folder emptied in between and set again: no turn of the message is without its files', async () => {

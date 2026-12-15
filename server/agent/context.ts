@@ -10,7 +10,7 @@ import { factoryProblems } from '../../src/api/factoryText'
 import { showWhole } from '../../src/api/fields'
 import { IMPORT_WORDS } from '../../src/api/traces'
 import { MOST_TUTORIAL_LINE, MOST_TUTORIAL_LINES } from '../../src/api/tutorialMark.mjs'
-import { addedViewSaid, FACTORY_VIEW_IDS, FACTORY_VIEW_NAMES, isAddedViewId } from '../../src/api/view'
+import { addedViewSaid, FACTORY_VIEW_IDS, FACTORY_VIEW_NAMES, innerDiagram, isAddedViewId } from '../../src/api/view'
 import type { AddedViewId, UiFactoryView } from '../../src/api/view'
 import { known } from '../../src/extend/known'
 import { adviseFactory, countFindings } from '../../src/factory/advice'
@@ -19,6 +19,7 @@ import { LENSES } from '../../src/factory/lenses'
 import { formatClock, formatCount, formatSpan } from '../../src/factory/words'
 import { flattenToRoot } from '../../src/model/diagrams'
 import { BUILT_IN_SCENARIOS, factoryOf, isTour, scenariosOf } from '../../src/model/factory'
+import { connectorIn, shapeIn } from '../../src/model/neighbours'
 import type { ArchDocument, DiagramContent, Scenario } from '../../src/model/types'
 import { FACTORY_LIMITS, LIMITS } from '../../src/model/validate'
 import { NAME, TECH } from '../../src/name.mjs'
@@ -287,7 +288,7 @@ function quoted(text: string, most = 80): string {
 
 function named(content: DiagramContent, shapeIds: string[], most = 30): string {
   const parts = shapeIds.slice(0, most).map((shape) => {
-    const node = content.nodes[shape]
+    const node = shapeIn(content.nodes, shape)
     return node ? `${shape} ${quoted(node.label)}` : shape
   })
   if (shapeIds.length > most) parts.push(`and ${shapeIds.length - most} more`)
@@ -296,7 +297,7 @@ function named(content: DiagramContent, shapeIds: string[], most = 30): string {
 
 function connectorsNamed(content: DiagramContent, edgeIds: string[], most = 20): string {
   const parts = edgeIds.slice(0, most).map((edge) => {
-    const item = content.edges[edge]
+    const item = connectorIn(content.edges, edge)
     if (!item) return edge
     const from = content.nodes[item.source.nodeId]
     const to = content.nodes[item.target.nodeId]
@@ -812,7 +813,7 @@ function ending(earlier: EarlierTurn[], message: string, pictures: string[] = []
 /** What is said before the person's message on a turn about a diagram, and the message. */
 export function turnPrompt(context: TurnContext): string {
   const { document, ui } = context
-  const inner = ui.openDiagram !== null ? document.diagrams?.[ui.openDiagram] : undefined
+  const inner = ui.openDiagram !== null ? innerDiagram(document, ui.openDiagram) : undefined
   const content: DiagramContent = inner ?? document
   const lines: string[] = [CONTEXT_HEAD]
 

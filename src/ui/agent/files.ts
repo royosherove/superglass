@@ -139,6 +139,11 @@ function keepWithoutPlace(key: string, asked: readonly FileToFind[], without: re
  * that is not is kept as a file without a place is (`inHand`: the files themselves, where the asking has them).
  * A search that failed says the one sentence `first`, or its own, and leaves what waits as it is. False where
  * the search was given up meanwhile: nothing is laid then.
+ *
+ * A place is laid only under the folder that the chat has when the answer comes. Where the chat has another by
+ * then, nothing of the answer is laid: the files in hand wait, and are looked for once in the folder that stands
+ * (with none in the field they wait, and `first` is said). A file that waited before stays as it waits: whoever
+ * hears the folder change has asked for it.
  */
 async function lookIn(key: string, folder: string, asked: readonly FileToFind[], first: string | null, inHand: readonly File[], asking: FilesAsking): Promise<boolean> {
   const { find, state, chat } = asking
@@ -152,8 +157,18 @@ async function lookIn(key: string, folder: string, asked: readonly FileToFind[],
     outcome = { paths: [], waits: null, said: error instanceof AgentApiError ? error.message : FILES_NOT_LOOKED_FOR }
   }
   if (!ended()) return false
-  chat.layFiles(key, outcome.paths, outcome.said)
-  if (outcome.waits !== null) keepWithoutPlace(key, asked, outcome.waits, inHand, asking)
+  const stands = folderInUse(state(), key)
+  if (stands === folder) {
+    chat.layFiles(key, outcome.paths, outcome.said)
+    if (outcome.waits !== null) keepWithoutPlace(key, asked, outcome.waits, inHand, asking)
+    return true
+  }
+  const waiting = state().waitingFiles[key] ?? []
+  const known = new Set(waiting.map(sameFile))
+  const fresh = inHand.map(toFind).filter((file) => !known.has(sameFile(file)))
+  if (fresh.length > 0) chat.layWaiting(key, [...waiting, ...fresh.map((file) => ({ ...file, whole: null }))])
+  if (fresh.length > 0 && stands !== null) return lookIn(key, stands, fresh, first, [], asking)
+  if (first !== null) chat.layFiles(key, [], first)
   return true
 }
 

@@ -14,6 +14,7 @@ import { openLinkOf } from '../docTabs/linked'
 import { freshPage, settled, tabNames } from '../docTabs/testkit'
 import { useLinkedQuestion } from './ask'
 import { checkIsDue, DAY_MS } from './checkDue'
+import { useForgetQuestion } from './forget'
 import { setYes } from './standingYes'
 
 vi.mock('../../samples', async () => (await import('../../persistence/testing/app')).fakeSamplesModule())
@@ -61,6 +62,7 @@ async function nothingHappened(tabsBefore: string[]): Promise<void> {
   await settled()
   expect(asked).not.toHaveBeenCalled()
   expect(useLinkedQuestion.getState().asked).toBeNull()
+  expect(useForgetQuestion.getState().asked).toBeNull()
   expect(fetched).not.toHaveBeenCalled()
   expect(toasts.messages()).toEqual([])
   expect(tabNames()).toEqual(tabsBefore)

@@ -1434,6 +1434,9 @@ the rest, Esc folds it back into the shape, and several shapes can share one dia
   (`src/ui/linked/kept.ts`), behind the opened copy: the host is asked only where this browser keeps the
   person's yes for the address (`src/ui/linked/standingYes.ts`; a download gives that yes and
   `diagram.itselfLinked` switches it) and a day has gone by (`src/ui/linked/checkDue.ts`). A change is offered and never taken by itself.
+  `diagram.forgetLinked` opens a question (`src/ui/linked/ForgetQuestion.tsx`), and its answer alone opens the one
+  door of `src/ui/linked/forget.ts`: the server removes what it keeps of that address, and the browser and the
+  page forget what they kept of it.
 
 ### 4.11 Automation: API, CLI, MCP server, agent skill
 
@@ -2192,7 +2195,11 @@ stage ◀── the diagram's own event stream: document changes (they animate i
   works in"). `agent.addFiles` opens the browser's file chooser (`pickFiles`). `addFilesToMessage` asks the server
   once where the chosen files lie under the chat's folder (`filePlaces`: by name, size and date) and lays each
   place, joined to that folder, above the message box (the store's `files`, by the chat's key). `post` names them
-  in the turn's `files`. A sent message shows the names of its files and never a path (`ChatTurn.fileNames`,
+  in the turn's `files`. A message from the box that the server refuses with the code `file-outside-folder` goes
+  back to the box as a busy server puts it back, where the box stands as the message left it (`boxAsLeft`: no
+  words, nothing above it, nothing read or looked for, no sentence); otherwise it stays a failed turn with
+  "Try again" and the box is not touched. The server's sentence is laid in `fileTrouble`, above the
+  box, with the name of the file after it where the server said its path by its first letters and one file that was sent begins so (`outsideFolderSays`). A sent message shows the names of its files and never a path (`ChatTurn.fileNames`,
   `SaidFiles.tsx`). The page reads no byte of a chosen file and keeps no path in the browser's memory.
   Files dragged onto the Agent tab are taken by the root of the chat (`useFilesHeld`, `filesHeld.ts`): it takes
   every drag that carries files, so the two refusals that the drawing's drop keeps on the window step aside, and
@@ -2200,7 +2207,8 @@ stage ◀── the diagram's own event stream: document changes (they animate i
   A file that has no place (no folder in the field, or the folder does not hold it) waits in the store's
   `waitingFiles` by its name, size and date, and `send` sends nothing while one waits. `hearFolders`, which
   `FilesAbove` starts, hears every change of a chat's folder and looks once for the files that wait for that chat
-  (`lookForWaiting`). The button "Choose its folder…" (`chooseItsFolder`) asks `folderFromDialog` and hands the
+  (`lookForWaiting`). `lookIn` lays a place only under the folder that the chat has when the answer comes: where
+  the chat has another by then, the files of that asking wait and are looked for once in it. The button "Choose its folder…" (`chooseItsFolder`) asks `folderFromDialog` and hands the
   chosen folder to `chooseFolder`, as the folder button does. A picture among the files that have no place does
   not wait: the road hands it to the store's `addPictures`, as a paste hands its pictures over.
 

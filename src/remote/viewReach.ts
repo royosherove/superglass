@@ -5,7 +5,7 @@ import { untoast } from '../commands/context'
 import { PAN_STEP, ZOOM_STEP } from '../commands/defs/view'
 import { nodeCenter } from '../model/geometry'
 import { homeLoopsOf, ringOf } from '../model/homeLoop'
-import { shapeIn } from '../model/neighbours'
+import { connectorIn, shapeIn } from '../model/neighbours'
 import type { ArchDocument, ID, Layer } from '../model/types'
 import { bridge, worldToScreen } from '../scene/bridge'
 import { layersAboveCut } from '../scene/layerDive'
@@ -107,9 +107,15 @@ function nearestOnStage(doc: ArchDocument, from: ID): ID | null {
  */
 function leaveLayers(doc: ArchDocument, went: readonly ID[]): void {
   const ui = useUI.getState()
-  const stays = (shape: ID) => !!doc.nodes[shape] && !went.includes(doc.nodes[shape].layerId)
+  const stays = (shape: ID) => {
+    const held = shapeIn(doc.nodes, shape)
+    return !!held && !went.includes(held.layerId)
+  }
   const nodeIds = ui.selection.nodeIds.filter(stays)
-  const edgeIds = ui.selection.edgeIds.filter((id) => !!doc.edges[id] && stays(doc.edges[id].source.nodeId) && stays(doc.edges[id].target.nodeId))
+  const edgeIds = ui.selection.edgeIds.filter((id) => {
+    const held = connectorIn(doc.edges, id)
+    return !!held && stays(held.source.nodeId) && stays(held.target.nodeId)
+  })
   const picked = homeLoopsOf(doc).find((loop) => loop.id === ui.pickedHomeLoopId)
   const hand = went.includes(ui.activeLayerId) ? nearestOnStage(doc, ui.activeLayerId) : null
   const lessSelected = nodeIds.length < ui.selection.nodeIds.length || edgeIds.length < ui.selection.edgeIds.length

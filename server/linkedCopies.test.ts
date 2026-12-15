@@ -5,7 +5,7 @@ import path from 'node:path'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument } from '../src/model/defaults'
 import { parseDocument, serializeDocument } from '../src/model/validate'
-import { LINKED_FOLDER, MOST_ADDRESSES, MOST_FOLDER_BYTES, asDiagram, dropNext, keepCopy, keepNext, keptCopy, noRoomFor, sha256Of, swapPrevious, takeNext } from './linkedCopies'
+import { LINKED_FOLDER, MOST_ADDRESSES, MOST_FOLDER_BYTES, asDiagram, dropNext, forgetCopy, keepCopy, keepNext, keptCopy, noRoomFor, sha256Of, swapPrevious, takeNext } from './linkedCopies'
 import type { CopyFacts } from './linkedCopies'
 import { MOST_BYTES } from './outside'
 
@@ -758,5 +758,110 @@ describe('a text as a diagram', () => {
     ['nothing', '', 'empty'],
   ])('is none for %s, by the word of the validator', (_what, text, kind) => {
     expect(asDiagram(text)).toEqual({ not: kind })
+  })
+})
+
+describe('forgetting what is kept of an address', () => {
+  const CHANGED = serializeDocument(createDocument('Changed online'), { compact: true })
+  const LATER: CopyFacts = { fetched: '2026-12-06T09:30:00.000Z', bytes: 4321, sha256: 'b'.repeat(64), etag: '"v8"' }
+  const OTHER = { address: 'https://diagrams.example/other.json', host: 'diagrams.example' }
+  const ENDINGS = ['meta.json', 'json', 'next.json', 'previous.json']
+  const fileOf = (ending: string): string => path.join(folder, `${HASH}.${ending}`)
+  const ofFlow = (): string[] => readdirSync(folder).filter((name) => name.startsWith(HASH))
+
+  /** The copy of FLOW with the copy before it and a changed file that waits: all four files, laid by this server. */
+  function keepAllFour(): void {
+    keepCopy(dir, FLOW, WRITTEN, FACTS)
+    keepNext(dir, FLOW, CHANGED, LATER)
+    takeNext(dir, FLOW)
+    keepNext(dir, FLOW, WRITTEN, { ...FACTS, fetched: '2026-12-07T09:30:00.000Z' })
+    expect(ofFlow()).toHaveLength(4)
+  }
+
+  it('removes the copy, the changed file, the previous copy and the small file, and leaves another address as it lay', () => {
+    keepCopy(dir, OTHER, WRITTEN, FACTS)
+    const others = readdirSync(folder)
+    const lay = others.map((name) => readFileSync(path.join(folder, name), 'utf8'))
+    keepAllFour()
+    expect(forgetCopy(dir, FLOW)).toBe('forgotten')
+    expect(readdirSync(folder)).toEqual(others)
+    expect(others.map((name) => readFileSync(path.join(folder, name), 'utf8'))).toEqual(lay)
+    expect(keptCopy(dir, FLOW)).toBeNull()
+    expect(keptCopy(dir, OTHER)?.fetchedHere).toBe(true)
+  })
+
+  it('removes the small file first: from the first step on no copy is told of', () => {
+    keepAllFour()
+    const removed: string[] = []
+    disk.stops = (step, file) => {
+      if (step === 'remove') removed.push(path.basename(file))
+      return false
+    }
+    forgetCopy(dir, FLOW)
+    expect(removed).toEqual(ENDINGS.map((ending) => `${HASH}.${ending}`))
+  })
+
+  it('says that no copy is kept where nothing lies under any of the four names, and where there is no folder', () => {
+    expect(forgetCopy(dir, FLOW)).toBe('no-copy')
+    expect(existsSync(folder)).toBe(false)
+    keepCopy(dir, OTHER, WRITTEN, FACTS)
+    expect(forgetCopy(dir, FLOW)).toBe('no-copy')
+    expect(keptCopy(dir, OTHER)).not.toBeNull()
+  })
+
+  it('removes what lies under the four names also where the small file does not tell of it, or where it reads as no copy', () => {
+    plant(WRITTEN.slice(0, 40))
+    writeFileSync(fileOf('next.json'), CHANGED)
+    writeFileSync(fileOf('previous.json'), 'no diagram')
+    expect(forgetCopy(dir, FLOW)).toBe('forgotten')
+    expect(ofFlow()).toEqual([])
+  })
+
+  it.each(ENDINGS)('takes a link under the name that ends .%s for itself: what it leads to is neither removed nor read', (ending) => {
+    const outside = path.join(dir, 'outside.json')
+    writeFileSync(outside, WRITTEN)
+    plant(WRITTEN)
+    rmSync(fileOf(ending), { force: true })
+    symlinkSync(outside, fileOf(ending))
+    expect(forgetCopy(dir, FLOW)).toBe('forgotten')
+    expect(ofFlow()).toEqual([])
+    expect(readFileSync(outside, 'utf8')).toBe(WRITTEN)
+  })
+
+  it('leaves a folder that stands under one of the names, and says that not everything was removed', () => {
+    plant(WRITTEN)
+    mkdirSync(fileOf('next.json'))
+    writeFileSync(path.join(fileOf('next.json'), 'inside'), 'stays')
+    expect(forgetCopy(dir, FLOW)).toBe('not-removed')
+    expect(ofFlow()).toEqual([`${HASH}.next.json`])
+    expect(readdirSync(fileOf('next.json'))).toEqual(['inside'])
+    expect(keptCopy(dir, FLOW)).toBeNull()
+  })
+
+  it('says that not everything was removed where a file cannot be removed', () => {
+    keepCopy(dir, FLOW, WRITTEN, FACTS)
+    disk.stops = (step, file) => step === 'remove' && file === copy
+    expect(forgetCopy(dir, FLOW)).toBe('not-removed')
+    expect(ofFlow()).toEqual([`${HASH}.json`])
+    expect(keptCopy(dir, FLOW)).toBeNull()
+  })
+
+  it('removes nothing through a link that stands in the place of the folder', () => {
+    const elsewhere = path.join(dir, 'elsewhere')
+    mkdirSync(elsewhere)
+    for (const ending of ENDINGS) writeFileSync(path.join(elsewhere, `${HASH}.${ending}`), 'of another place')
+    symlinkSync(elsewhere, folder)
+    expect(forgetCopy(dir, FLOW)).toBe('no-copy')
+    expect(readdirSync(elsewhere)).toHaveLength(4)
+  })
+
+  it('forgets what this running server remembers of the files: the same files laid there again are nobody’s download, and no previous copy is offered', () => {
+    keepCopy(dir, FLOW, WRITTEN, FACTS)
+    keepNext(dir, FLOW, CHANGED, LATER)
+    expect(takeNext(dir, FLOW)).toMatchObject({ fetchedHere: true, previous: true })
+    const lay = ofFlow().map((name) => [name, readFileSync(path.join(folder, name), 'utf8')] as const)
+    expect(forgetCopy(dir, FLOW)).toBe('forgotten')
+    for (const [name, text] of lay) writeFileSync(path.join(folder, name), text)
+    expect(keptCopy(dir, FLOW)).toMatchObject({ fetchedHere: false, previous: false })
   })
 })

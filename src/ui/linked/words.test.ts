@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { LINK_ADDRESS_SAYS } from '../../model/linkAddress'
 import type { LinkAddressRule } from '../../model/linkAddress'
 import type { LinkedRefusal } from '../../remote/linked'
-import { CHECK_SAYS, COPY_COMMANDS, COPY_ROWS, copyLine, ITSELF_SAYS, findingSays, hasLookAlikeLetters, keptLine, notChangedSays, notCheckedSays, previousHint, previousSays, QUESTION, refusalSays, updatedSays } from './words'
+import { CHECK_SAYS, COPY_COMMANDS, COPY_ROWS, copyLine, FORGET, FORGET_SAYS, ITSELF_SAYS, findingSays, hasLookAlikeLetters, keptLine, notChangedSays, notCheckedSays, notForgottenSays, previousHint, previousSays, QUESTION, refusalSays, updatedSays } from './words'
 
 describe('the words of the question', () => {
   it('has a title of fixed words, with no host in it', () => {
@@ -115,6 +115,31 @@ describe('the app’s line for a kept copy on the stage', () => {
   })
 })
 
+describe('the words of forgetting a kept copy', () => {
+  it('names the row of the shape’s menu by the host, with the mark of a window that follows', () => {
+    expect(COPY_ROWS.forget('example.com')).toBe('Forget the copy from example.com…')
+  })
+
+  it('asks in plain words what goes and what follows, and is true where no copy is kept', () => {
+    expect(FORGET).toEqual({
+      title: 'Forget the copy of this linked diagram?',
+      host: 'The linked diagram is at this host:',
+      goes: 'Forgetting removes the copy that this workspace keeps of it, together with the earlier copy and any update that was waiting for you. This cannot be undone.',
+      after: 'After that, going inside the shape asks before it downloads again, and Superglass no longer checks this address by itself. The shape, its link and a tab that already shows the copy stay.',
+      keep: 'Keep it',
+      forget: 'Forget it',
+    })
+  })
+
+  it('says in one line what came of it: forgotten with the host, nothing was kept, or why the copy is still kept', () => {
+    expect(FORGET_SAYS.forgotten('example.com')).toBe('Forgot the copy from example.com. Going inside the shape asks before it downloads again.')
+    expect(FORGET_SAYS.none('example.com')).toBe('No copy from example.com was kept in this workspace.')
+    expect(notForgottenSays({ why: 'not-removed' })).toBe('The server could not remove every file of the copy from the folder .linked of this workspace. Remove what is left there by hand.')
+    expect(notForgottenSays({ why: 'failed' })).toBe('Something went wrong on the server. The copy may still be kept.')
+    expect(notForgottenSays({ why: 'busy' })).toBe(refusalSays({ why: 'busy' }))
+  })
+})
+
 describe('the words of a check for changes', () => {
   it('names its three commands and the switch of the check that the app makes by itself, and the three as rows that name the host', () => {
     expect(COPY_COMMANDS).toEqual({
@@ -122,6 +147,7 @@ describe('the words of a check for changes', () => {
       update: 'Update the linked diagram',
       previous: 'Use the previous copy of the linked diagram',
       itself: 'Check the linked diagram when I go inside',
+      forget: 'Forget the copy of the linked diagram',
     })
     expect([COPY_ROWS.check('example.com'), COPY_ROWS.stop('example.com'), COPY_ROWS.update('example.com'), COPY_ROWS.previous('example.com', 'updated')]).toEqual([
       'Check example.com for changes',

@@ -5,6 +5,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { checkBegins, checkEnds } from '../../ui/linked/asking'
 import { checkByPress, takePrevious, takeUpdate } from '../../ui/linked/check'
+import { useForgetQuestion } from '../../ui/linked/forget'
 import { idForCopy, useMetCopies } from '../../ui/linked/opened'
 import type { MetCopy } from '../../ui/linked/opened'
 import { pressedFor } from '../../ui/linked/rowPress'
@@ -35,10 +36,13 @@ const CHECK = 'diagram.checkLinked'
 const UPDATE = 'diagram.updateLinked'
 const PREVIOUS = 'diagram.previousLinked'
 const ITSELF = 'diagram.itselfLinked'
+const FORGET = 'diagram.forgetLinked'
 const CHECKS_KEPT = 'superglass.linked.checks.v1'
 const MET: MetCopy = { name: 'Payments', fetched: 1_780_000_000_000, own: true, here: false, changed: false, previous: false }
 
 const enabled = (id: string): boolean => isEnabled(getCommand(id)!)
+/** The command that the list of commands leads with for what is typed. */
+const leads = (typed: string): string | undefined => paletteRows(allCommands(), typed).find((row): row is PaletteItem => row.type === 'command')?.command.id
 const meet = (copy: Partial<MetCopy>): void => useMetCopies.setState({ met: { [ASKED.address]: { ...MET, ...copy } } })
 
 /** Adds a Diagram shape with this link to the open diagram and selects it. */
@@ -56,13 +60,42 @@ beforeAll(() => registerAllCommands())
 beforeEach(() => {
   resetApp()
   useMetCopies.setState({ met: {} })
+  useForgetQuestion.setState({ asked: null })
   localStorage.removeItem(CHECKS_KEPT)
   for (const door of [checkByPress, takeUpdate, takePrevious]) vi.mocked(door).mockClear()
 })
 
 describe('the commands about the kept copy of a linked diagram', () => {
   it('are titled as the app’s sentences name them', () => {
-    expect([CHECK, UPDATE, PREVIOUS, ITSELF].map((id) => getCommand(id)!.title)).toEqual([COPY_COMMANDS.check, COPY_COMMANDS.update, COPY_COMMANDS.previous, COPY_COMMANDS.itself])
+    expect([CHECK, UPDATE, PREVIOUS, ITSELF, FORGET].map((id) => getCommand(id)!.title)).toEqual([COPY_COMMANDS.check, COPY_COMMANDS.update, COPY_COMMANDS.previous, COPY_COMMANDS.itself, COPY_COMMANDS.forget])
+  })
+
+  it('asks before it forgets: the command opens the question about the address of the selected Diagram shape, and sends nothing', () => {
+    const sent = vi.fn()
+    vi.stubGlobal('fetch', sent)
+    selectDiagramShape(` ${ASKED.address}#top`)
+    expect([enabled(FORGET), commandHint(FORGET)]).toEqual([true, 'Asks first, then removes the kept copy'])
+    runCommand(FORGET)
+    expect(useForgetQuestion.getState().asked).toEqual(ASKED)
+    expect(sent).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+
+  it('opens no question while a label is typed, and none at the press of a row that was worded for another address', () => {
+    selectDiagramShape(ASKED.address)
+    useUI.setState({ editing: { type: 'node', id: 'any' } })
+    runCommand(FORGET)
+    useUI.setState({ editing: null })
+    pressedFor('https://other.example/d.superglass.json', () => runCommand(FORGET))
+    expect(useForgetQuestion.getState().asked).toBeNull()
+    pressedFor(ASKED.address, () => runCommand(FORGET))
+    expect(useForgetQuestion.getState().asked).toEqual(ASKED)
+  })
+
+  it('is greyed with no Diagram shape with a web address selected and no kept copy in front, and says what to select', () => {
+    expect([enabled(FORGET), commandUnavailable(FORGET)]).toEqual([false, 'Select a Diagram shape with a web address first'])
+    selectDiagramShape('payments.superglass.json')
+    expect(enabled(FORGET)).toBe(false)
   })
 
   it('checks for the selected Diagram shape whose link is a web address, with that address, and says whom it asks', () => {
@@ -152,9 +185,17 @@ describe('the commands about the kept copy of a linked diagram', () => {
     useUI.setState({ appMode })
     selectDiagramShape(ASKED.address)
     meet({ changed: true, previous: true })
-    const leads = (typed: string): string | undefined => paletteRows(allCommands(), typed).find((row): row is PaletteItem => row.type === 'command')?.command.id
     for (const typed of ['linked', 'linked diagram', 'the linked', 'is linked', 'Linked']) expect(leads(typed), typed).toBe(CHECK)
     for (const typed of ['update the linked', 'update diagram']) expect(leads(typed), typed).toBe(UPDATE)
+  })
+
+  it.each(['factory', 'basic'] as const)('never has the command that forgets lead a typing that did not ask for it, in the %s interface: Enter opens its question only where its own words are typed with “linked”', (appMode) => {
+    useUI.setState({ appMode })
+    selectDiagramShape(ASKED.address)
+    meet({ changed: true, previous: true })
+    // “forget” alone leads with what it led with before the command came: the family stands behind until “linked” is typed whole.
+    for (const typed of ['linked', 'linked diagram', 'copy', 'the copy', 'previous copy', 'diagram', 'forget']) expect(leads(typed), typed).not.toBe(FORGET)
+    for (const typed of ['forget linked', 'forget the linked diagram', COPY_COMMANDS.forget]) expect(leads(typed), typed).toBe(FORGET)
   })
 
   it('sends nothing at the press of a menu row that was worded for another address than the one the command speaks of now', () => {

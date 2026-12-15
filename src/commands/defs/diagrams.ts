@@ -11,6 +11,7 @@ import { useUI } from '../../store/uiStore'
 import { openLinkOf } from '../../ui/docTabs/linked'
 import { isChecking } from '../../ui/linked/asking'
 import { checkByPress, takePrevious, takeUpdate } from '../../ui/linked/check'
+import { askToForget } from '../../ui/linked/forget'
 import { goInsideByPress } from '../../ui/linked/goInside'
 import { goKept } from '../../ui/linked/kept'
 import { copyInFront, inPlace, useMetCopies } from '../../ui/linked/opened'
@@ -89,7 +90,7 @@ function copyMet(): MetCopy | undefined {
  * Runs what a person pressed about a kept copy, with the address it speaks of. A row of the shape's menu names
  * the host it was worded for: its press runs nothing where the command speaks of another address by now.
  */
-function aboutCopy(run: (asked: LinkAddress) => Promise<void>): () => void {
+function aboutCopy(run: (asked: LinkAddress) => void | Promise<void>): () => void {
   return () => {
     const asked = copyAddress()
     if (asked && pressIsFor(asked.address)) void run(asked)
@@ -367,6 +368,15 @@ export function diagramCommands(): CommandDef[] {
         },
         unavailable: NEEDS_ADDRESS,
       },
+    },
+    {
+      // Forgetting asks first, in a window of its own: only the answer there removes anything.
+      id: 'diagram.forgetLinked',
+      title: COPY_COMMANDS.forget,
+      group: 'View',
+      run: aboutCopy(askToForget),
+      enabled: () => copyAddress() !== undefined,
+      meta: { hint: 'Asks first, then removes the kept copy', unavailable: NEEDS_ADDRESS },
     },
     ...SIMILAR.map(similarCommand),
   ]

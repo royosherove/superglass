@@ -20,7 +20,7 @@ import { forgetRecentFolder, rememberFolder } from './recentFolders'
 import { backInChat, newChatSays, retoldAfterReload, THE_AGENT, whatIsLeft } from './history/words'
 import type { Taken, WaitingPicture } from './pictures'
 import { webAsked } from './webReach'
-import { chatCouldNotStart, fileRemoved, FILES_NEED_FOLDER, FILES_NOT_HELD, FILES_WENT_NEED_FOLDER, filesAdded, folderChosen, NO_FILES_HERE, NO_FOLDER_CHOSEN, NO_PICTURES_HERE, NO_PICTURES_IN_TUTORIAL, PICTURE_TOO_HEAVY, PICTURE_TOO_LARGE, pictureRemoved, picturesAdded, savedToWorkspace, SERVE_COMMAND, STOPPED_LOOKING, tooManyPictures } from './words'
+import { chatCouldNotStart, fileRemoved, FILES_NEED_FOLDER, outsideFolderSays, FILES_NOT_HELD, FILES_WENT_NEED_FOLDER, filesAdded, folderChosen, NO_FILES_HERE, NO_FOLDER_CHOSEN, NO_PICTURES_HERE, NO_PICTURES_IN_TUTORIAL, PICTURE_TOO_HEAVY, PICTURE_TOO_LARGE, pictureRemoved, picturesAdded, savedToWorkspace, SERVE_COMMAND, STOPPED_LOOKING, tooManyPictures } from './words'
 
 /**
  * The agent chat's state and what drives it (docs/ARCHITECTURE.md §4.16): whether the local server and its
@@ -942,16 +942,31 @@ export function createAgent(deps: AgentDeps): Agent {
         const reason = error instanceof AgentApiError ? error.reason : 'refused'
         // In a chat that was left meanwhile there is no turn to show in its place and no box to put the message back into.
         if (reason === 'busy' && get().chats[diagram]?.chatId !== chatId) return false
+        /** The message leaves the conversation; one that was typed in the box goes back there, unless the box holds words by then, with what went above it. */
+        const backToBox = (): void => {
+          update(diagram, chatId, (c) => turnDropped(c, key))
+          if (!fromBox) return
+          set((s) => (s.drafts[diagram] ? s : { drafts: { ...s.drafts, [diagram]: said }, suggested: withWords(s.suggested, diagram, { standing: suggested, changed: false }) }))
+          backAbove()
+        }
         if (reason === 'busy') {
           // The server is there, and still on an earlier turn of this chat: one that was given up on here, or
           // one started elsewhere. That turn is shown rather than a refusal: the message goes back in the box,
           // and the stream is started anew, which brings the running turn back from its start.
-          update(diagram, chatId, (c) => turnDropped(c, key))
-          if (fromBox) set((s) => (s.drafts[diagram] ? s : { drafts: { ...s.drafts, [diagram]: said }, suggested: withWords(s.suggested, diagram, { standing: suggested, changed: false }) }))
-          if (fromBox) backAbove()
+          backToBox()
           announce(STILL_BUSY)
           deps.notify?.(fromBox ? `${STILL_BUSY} Your message is back in the message box.` : STILL_BUSY)
           relisten(diagram, chatId)
+        } else if (fromBox && error instanceof AgentApiError && error.code === FILE_OUTSIDE_FOLDER && get().chats[diagram]?.chatId === chatId && boxAsLeft(get(), diagram)) {
+          // The server alone judges what lies in a folder. Its sentence names the two ways out, and both are at
+          // the box: the message goes back there, and the sentence stands above it, where a screen reader hears it.
+          // Only into a box that stands as the message left it: where words were typed or something came above it
+          // meanwhile, nothing of the box is touched, and the message stays a failed one with "Try again" (below).
+          backToBox()
+          const why = outsideFolderSays(error.message, named)
+          set((s) => ({ fileTrouble: { ...s.fileTrouble, [diagram]: why } }))
+          // What a screen reader was told last is that the message was sent: it is told the sentence once.
+          announce(why)
         } else if (reason === 'no-server') {
           change(diagram, chatId, (c) => turnRefused(c, key, SERVER_GONE))
           void agent.check()
@@ -1599,6 +1614,20 @@ export function folderInUse(state: Pick<AgentState, 'takesFolders' | 'folders'>,
  * wide. Such a folder leaves the list of recent ones (./recentFolders.ts).
  */
 const FOLDER_AT_FAULT: ReadonlySet<string> = new Set(['bad-folder', 'folder-not-found', 'folder-too-wide'])
+
+/** The server's word for a message it did not take because one of its files is not in the folder of the chat (server/agent/file.ts). */
+const FILE_OUTSIDE_FOLDER = 'file-outside-folder'
+
+/**
+ * True where the box of a chat stands as a message that went from it left it: no words in it, no file and no
+ * picture above it, none that is read or looked for, none that waits for its folder, and no sentence about them.
+ */
+function boxAsLeft(state: AgentState, chat: string): boolean {
+  const none = (above: readonly unknown[] | undefined): boolean => (above?.length ?? 0) === 0
+  const nothingAbove = none(state.files[chat]) && none(state.waitingFiles[chat]) && none(state.pictures[chat])
+  const nothingOnItsWay = !state.readingPictures[chat] && state.lookingForFiles[chat] === undefined
+  return !state.drafts[chat] && nothingAbove && nothingOnItsWay && state.fileTrouble[chat] === undefined && state.pictureTrouble[chat] === undefined
+}
 
 /**
  * The server's words for a message it did not take because of its folder (server/agent/folder.ts has the list):

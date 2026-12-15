@@ -506,7 +506,8 @@ sees the diagram and no files.
   you paste. A browser does not tell Superglass where a file is on your computer. A file
   that is not in the chat's folder waits above the message box, as a chip with a dashed outline, with the button
   "Choose its folder…". Choose the folder the file is in, or a folder above it: it becomes the chat's folder and
-  the file is added. A file that you drop while the field Folder is empty waits in the same way. A picture that
+  the file is added. A file that you drop while the field Folder is empty waits in the same way. A file that is
+  still being looked for when you change the folder is looked for in the new folder. A picture that
   is not in the chat's folder is added as a picture, like one you paste: the agent gets the picture itself. To
   send it as a file instead, set the chat's folder first and drop it again. While a file
   waits, Enter sends nothing: choose the folder, or take the file off by its x. A file that is not added says why
@@ -2086,7 +2087,12 @@ that are not served from this machine. On top of that:
   names and goes 8 folders deep; choose a folder nearer the file. **"A message takes 8 files…"**:
   send these, then add the others to your next message. **"This server cannot look for files: it is older than this
   page…"**: stop the server and start it again. **"These files need a folder…"** at Enter: the field Folder was
-  emptied while files waited; choose the folder again, or take the files off. **"This message went with files.
+  emptied while files waited; choose the folder again, or take the files off. **"… is not in the folder of this
+  chat. Choose the folder it is in, or take the file off the message."** at Enter: the folder of the chat was
+  changed after the file was added. Your message is back in the message box with its files: choose the folder
+  the file is in, or take the file off by its x, and press Enter again. If you typed or added something for
+  your next message meanwhile, the message stays in the conversation with the sentence under it, and the box
+  keeps what you typed: choose the folder the file is in and press "Try again". **"This message went with files.
   Choose the folder they are in, then try again."** after "Try again" or "Ask again": the field Folder is empty;
   choose the folder, then press the button again. **"This page no longer holds the files of this message…"**: the
   page was loaded again after the message was sent; add the files and send the message again.

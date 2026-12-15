@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { workspaceFolder } from '../../remote/workspaceFolder'
-import { isOwnDownload, noteOwnDownload } from './downloaded'
+import { forgetDownload, isOwnDownload, noteOwnDownload } from './downloaded'
 
 vi.mock('../../remote/workspaceFolder', () => ({ workspaceFolder: vi.fn(async () => '/home/me/diagrams') }))
 
@@ -11,6 +11,29 @@ const FOUND = { name: 'Payments', fetched: 1_780_000_000_000, fetchedHere: false
 beforeEach(() => {
   localStorage.clear()
   vi.mocked(workspaceFolder).mockResolvedValue('/home/me/diagrams')
+})
+
+describe('forgetting the download of an address', () => {
+  const OTHER = 'https://diagrams.example/team/other.superglass.json'
+  const kept = (): unknown => JSON.parse(localStorage.getItem('superglass.linked.yes.v1')!)
+
+  it('takes that address out of the folder that the server names, and leaves every other address and folder as it was', async () => {
+    await noteOwnDownload(ADDRESS, FOUND)
+    await noteOwnDownload(OTHER, FOUND)
+    vi.mocked(workspaceFolder).mockResolvedValue('/home/someone/diagrams')
+    await noteOwnDownload(ADDRESS, FOUND)
+    vi.mocked(workspaceFolder).mockResolvedValue('/home/me/diagrams')
+    await forgetDownload(ADDRESS)
+    expect(kept()).toEqual({ '/home/someone/diagrams': { [ADDRESS]: FOUND.fetched }, '/home/me/diagrams': { [OTHER]: FOUND.fetched } })
+    expect(await isOwnDownload(ADDRESS, FOUND)).toBe(false)
+  })
+
+  it('forgets nothing where no server names a workspace folder', async () => {
+    await noteOwnDownload(ADDRESS, FOUND)
+    vi.mocked(workspaceFolder).mockResolvedValue(null)
+    await forgetDownload(ADDRESS)
+    expect(kept()).toEqual({ '/home/me/diagrams': { [ADDRESS]: FOUND.fetched } })
+  })
 })
 
 describe('whether a kept copy is the person’s own download', () => {

@@ -31,7 +31,7 @@ import { CHANGED_UNOPENED, CHECK_SAYS, findingSays, notChangedSays, notCheckedSa
  */
 
 /** Whether the app's server may be asked at all; where not, the app says so and nothing is sent. */
-function serverMayBeAsked(): boolean {
+export function serverMayBeAsked(): boolean {
   if (mayAskServer()) return true
   notify(refusalSays({ why: 'no-server' }), 'error')
   return false

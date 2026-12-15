@@ -46,7 +46,7 @@ import { LIVE_MOST_EVENTS, passedOn } from '../src/api/liveMessage'
 import { noPhasesSaid } from '../src/api/phasesSaid'
 import { LOOKS_WORN, SHOWS_ADDS, STARTS_AGAIN_MEANS } from '../src/api/stepWords'
 import { NAMES_SAID } from '../src/api/pictureNames'
-import { droppedSaid, FLOW_VERBS, isAddedViewId, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, presentsAlone, refusedSaid, slideAsked, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../src/api/view'
+import { droppedSaid, FLOW_VERBS, innerDiagram, isAddedViewId, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, presentsAlone, refusedSaid, slideAsked, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../src/api/view'
 import type { ShapeIsField } from '../src/api/view'
 import { hasImportEnding, IMPORT_WORDS, importRun, readImportRequest, STANDARD_INPUT, traceFileName } from '../src/api/traces'
 import { partWhileMarked } from '../src/factory/picture'
@@ -121,7 +121,7 @@ export function stepCloseIn(document: ArchDocument, asked: { scenario?: string; 
   const steps = scenario?.steps ?? []
   const step = steps[asked.beat - 1]
   if (!step) return null
-  const content = asked.diagram === null ? document : document.diagrams?.[asked.diagram]
+  const content = asked.diagram === null ? document : innerDiagram(document, asked.diagram)
   const here = (diagram: string | undefined): boolean => (diagram ?? null) === asked.diagram
   const toldAlone = !steps.slice(0, asked.beat).some((one, index) => index > 0 && one.hops.length > 0 && one.say.trim() === '')
   const ends = step.hops.flatMap((hop) => {

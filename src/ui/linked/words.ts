@@ -19,6 +19,7 @@ export const COPY_COMMANDS = {
   update: 'Update the linked diagram',
   previous: 'Use the previous copy of the linked diagram',
   itself: 'Check the linked diagram when I go inside',
+  forget: 'Forget the copy of the linked diagram',
 } as const
 
 export const QUESTION = {
@@ -131,6 +132,7 @@ const SAYS: Record<Exclude<LinkedWhy, 'refused-address' | 'host-said'>, string> 
   'no-previous': `No earlier copy of this diagram is kept: one is kept each time you choose “${COPY_COMMANDS.update}”.`,
   'not-put-back':
     'The folder “.linked” of the workspace could not be written, and not every file could be put back where it was. Nothing was removed: your copy is in that folder, whole, but it may lie under another name. docs/running.md says how to bring it back.',
+  'not-removed': 'The server could not remove every file of the copy from the folder .linked of this workspace. Remove what is left there by hand.',
 }
 
 /**
@@ -159,6 +161,7 @@ export const COPY_ROWS = {
   itself: (host: string): string => `Check ${host} when I go inside`,
   update: (host: string): string => `Update from ${host}`,
   previous: (host: string, inPlace: WhichCopy | undefined): string => BROUGHT[inPlace ?? 'either'].row(host),
+  forget: (host: string): string => `Forget the copy from ${host}…`,
 } as const
 
 /** What the app says while a check asks, of one that a person stopped, and of a change that was found and does not wait to be taken any more. */
@@ -240,3 +243,27 @@ export function notChangedSays(word: keyof typeof NOT_WRITTEN, refusal: LinkedRe
 
 /** The app's line where the copy was changed and no tab was opened for it: a shape came in hand, or a label began to be typed, while the server answered. */
 export const CHANGED_UNOPENED = 'The copy was changed. Go inside the shape again to open it.'
+
+/** Every word of the question that is asked before the copy that the workspace keeps of a linked diagram is forgotten. It is true where no copy is kept, too. */
+export const FORGET = {
+  title: 'Forget the copy of this linked diagram?',
+  host: 'The linked diagram is at this host:',
+  goes: 'Forgetting removes the copy that this workspace keeps of it, together with the earlier copy and any update that was waiting for you. This cannot be undone.',
+  after: `After that, going inside the shape asks before it downloads again, and ${NAME.display} no longer checks this address by itself. The shape, its link and a tab that already shows the copy stay.`,
+  keep: 'Keep it',
+  forget: 'Forget it',
+} as const
+
+/** The app's line once the server keeps nothing of the address any more: it removed the copy, or none was kept. */
+export const FORGET_SAYS = {
+  forgotten: (host: string): string => `Forgot the copy from ${host}. Going inside the shape asks before it downloads again.`,
+  none: (host: string): string => `No copy from ${host} was kept in this workspace.`,
+} as const
+
+/** A fault tells nothing of the files, so the page cannot say whether the copy is still kept. */
+const FORGET_FAILED = 'Something went wrong on the server. The copy may still be kept.'
+
+/** Why the copy was not forgotten. */
+export function notForgottenSays(refusal: LinkedRefusal): string {
+  return refusal.why === 'failed' ? FORGET_FAILED : refusalSays(refusal)
+}

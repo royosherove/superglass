@@ -6,10 +6,11 @@ import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { NULL_TAKES_OFF } from '../../src/api/ops'
+import { applyOps, NULL_TAKES_OFF } from '../../src/api/ops'
 import { variableNames } from '../../src/api/variables.mjs'
 import { createDocument } from '../../src/model/defaults'
 import { explanationOf } from '../../src/model/explanation'
+import type { ArchDocument } from '../../src/model/types'
 import { TECH } from '../../src/name.mjs'
 import { headersSaying } from '../../src/api/wire.mjs'
 import { startServer } from '../app'
@@ -21,6 +22,7 @@ import type { PlaceValues } from './harnesses'
 import { SCRATCH_PREFIX, size } from './index'
 import { fileOf, KEPT_CHATS } from './kept'
 import { createParser } from './streams'
+import { firstTurn } from './testkit'
 
 /**
  * The agent service, end to end: a real server on a free port, a throwaway workspace, and a fake harness
@@ -2164,5 +2166,53 @@ describe('what the agent is told', () => {
     const edited = turnPrompt({ ...base, before: document, previousDiagram: 'empty', editedMeanwhile: true })
     expect(edited).toContain('Changed since your last turn: nothing.')
     expect(edited).toContain('The person also edited the diagram while you were working on your last turn')
+  })
+
+  describe('of an id that the drawing does not hold as a key of its own', () => {
+    const EVERY_OBJECT_ANSWERS = ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']
+    /** Two shapes, a connector between them and a diagram inside the first. */
+    const nested = (): ArchDocument =>
+      applyOps(createDocument('Nested'), [
+        { op: 'addShape', id: 'api', concept: 'service', label: 'API' },
+        { op: 'addShape', id: 'db', concept: 'database', label: 'Orders DB' },
+        { op: 'connect', id: 'e1', from: 'api', to: 'db' },
+        { op: 'createSubDiagram', shape: 'api', name: 'Inside API' },
+      ]).doc
+    /** Every place of what a tab says that takes the id of a shape, of a connector or of an open diagram, each naming `id`. */
+    const naming = (document: ArchDocument, id: string): Record<string, unknown> => ({
+      'a selected shape': { selection: { shapes: [id], connectors: [] } },
+      'a selected shape before one that is there': { selection: { shapes: [id, 'api'], connectors: [] } },
+      'a selected shape after one that is there': { selection: { shapes: ['api', id], connectors: [] } },
+      'a selected connector': { selection: { shapes: [], connectors: [id, 'e1'] } },
+      'a shape shown alone': { shown: [id, 'db'] },
+      'the open diagram': { openDiagram: id },
+      'the open diagram with a layer in hand': { openDiagram: id, activeLayer: document.layers[0].id },
+      'the open diagram with shapes shown alone': { openDiagram: id, shown: ['api'] },
+    })
+    /** What a first turn about one drawing says for each of those places. */
+    const said = (document: ArchDocument, id: string): Record<string, string> =>
+      Object.fromEntries(Object.entries(naming(document, id)).map(([place, ui]) => [place, firstTurn(document, ui)]))
+
+    it.each(EVERY_OBJECT_ANSWERS)('says %s as it says any id that the drawing does not hold: selected, shown alone or as the open diagram', (word) => {
+      const document = nested()
+      const unknown = said(document, 'nope')
+      expect(unknown['a selected shape']).toContain('Selected: shape nope.')
+      expect(unknown['a selected connector']).toContain('Selected: 2 connectors: nope, e1 ("API" to "Orders DB").')
+      expect(unknown['the open diagram']).not.toContain('inner diagram')
+      expect(said(document, word)).toEqual(Object.fromEntries(Object.entries(unknown).map(([place, text]) => [place, text.replaceAll('nope', word)])))
+    })
+
+    it('says a shape by its label where the drawing holds it under such a word as a key of its own', () => {
+      const document = nested()
+      const own: string = 'constructor'
+      document.nodes[own] = { ...document.nodes.api, id: own, label: 'Own' }
+      expect(firstTurn(document, { selection: { shapes: [own], connectors: [] } })).toContain('Selected: shape constructor "Own".')
+    })
+
+    it.each(EVERY_OBJECT_ANSWERS)('asks the agent on a turn that names %s as a selected shape and as a selected connector', async (word) => {
+      const events = await turn(`own-${word}`, { message: 'fake:echo hello', ui: { selection: { shapes: [word], connectors: [word] } } })
+      expect(textOf(events)).toContain(`Selected: shape ${word}; connector ${word}.`)
+      expect(events.at(-1)).toMatchObject({ event: 'done', data: { ok: true } })
+    })
   })
 })

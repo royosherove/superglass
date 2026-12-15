@@ -9,7 +9,8 @@ import type { LinkAddressRule } from '../model/linkAddress'
  * asks for the copy that the workspace keeps and reaches no host. `fetch` has the server download the diagram
  * once and keep a copy, after a person said yes to the question that shows the address. `check` has the server
  * ask the host whether the diagram has changed since. `update` makes a changed diagram that a check found the
- * copy, and `previous` puts the copy before it back: neither reaches a host.
+ * copy, and `previous` puts the copy before it back: neither reaches a host. `forget` has the server remove what
+ * it keeps of the address, after a person said so to a question of its own, and reaches no host either.
  *
  * Every answer is read field by field into one of the kinds below. Of what the server says the page keeps a
  * kind, a status as a number, the place a host sends on to and two facts of a copy's card, and never a sentence.
@@ -45,6 +46,7 @@ export type LinkedWhy =
   | 'no-next'
   | 'no-previous'
   | 'not-put-back'
+  | 'not-removed'
 
 /** The kinds that say everything by themselves. */
 type PlainWhy = Exclude<LinkedWhy, 'refused-address' | 'host-said' | 'sends-on'>
@@ -111,6 +113,7 @@ const BY_CODE: Record<string, PlainWhy> = {
   'no-next': 'no-next',
   'no-previous': 'no-previous',
   'not-put-back': 'not-put-back',
+  'not-removed': 'not-removed',
 }
 
 const isRule = (rule: unknown): rule is LinkAddressRule => typeof rule === 'string' && Object.hasOwn(LINK_ADDRESS_SAYS, rule)
@@ -179,7 +182,7 @@ async function answerOf<Yes>(response: Response, read: ReadsYes<Yes>): Promise<Y
  * the one place that sends to the route. Never rejects. Null where the asker ended the request through
  * `signal`: the server then ends what it asked of a host too.
  */
-async function say<Yes>(word: LinkedWord | 'check', address: string, signal: AbortSignal, read: ReadsYes<Yes>): Promise<Yes | LinkedRefusal | null> {
+async function say<Yes>(word: LinkedWord | 'check' | 'forget', address: string, signal: AbortSignal, read: ReadsYes<Yes>): Promise<Yes | LinkedRefusal | null> {
   try {
     const response = await fetch(ROUTE, {
       method: 'POST',
@@ -204,4 +207,12 @@ export function askLinked(word: LinkedWord, address: string, signal: AbortSignal
  */
 export function askLinkedCheck(address: string, signal: AbortSignal): Promise<LinkedChecked | null> {
   return say('check', address, signal, findingOf)
+}
+
+/** The server keeps nothing of the address any more; or why it still may. */
+export type LinkedForgotten = { forgotten: true } | LinkedRefusal
+
+/** Has the server remove what it keeps of the diagram at `address`. Of its yes the page reads nothing but that it is one. */
+export function askLinkedForget(address: string, signal: AbortSignal): Promise<LinkedForgotten | null> {
+  return say('forget', address, signal, () => ({ forgotten: true }))
 }

@@ -219,6 +219,36 @@ describe('an id that the drawing does not hold as a key of its own', () => {
     const { steps } = await met([{ type: 'select', shapes: ['constructor'] }])
     expect(steps[0]).toMatchObject({ did: DID.done, selection: { nodeIds: ['constructor'] } })
   })
+
+  /** What a hide of the layer Data answers and leaves selected, by an action or by the person, after `id` was selected beside the shape Coder. */
+  async function hidden(id: string, as: 'nodeIds' | 'edgeIds', by: 'action' | 'person') {
+    const coder = shape('Coder')
+    useUI.setState({ asideLayerIds: [], toasts: [] })
+    useUI.getState().select({ nodeIds: [coder], edgeIds: [], [as]: as === 'nodeIds' ? [id, coder] : [id] })
+    const told = by === 'action' ? await applyAndTell([{ type: 'focusLayers', hide: [layer('Data')] }]) : []
+    if (by === 'person') hideLayersAsPerson([layer('Data')])
+    return { did: told.map((one) => one.did), selection: useUI.getState().selection, said: useUI.getState().toasts.map((toast) => toast.message) }
+  }
+
+  describe.each(['nodeIds', 'edgeIds'] as const)('in the selection (%s) when a layer is hidden', (as) => {
+    it.each(EVERY_OBJECT_ANSWERS)('%s leaves the selection when an action hides a layer, the shape beside it stays, and the hidden layer is said', async (word) => {
+      const met = await hidden(word, as, 'action')
+      expect(met.selection).toEqual({ nodeIds: [shape('Coder')], edgeIds: [] })
+      expect(met.said).toEqual(['Data is hidden here by an agent. Show everything brings it back.'])
+      expect(met).toEqual(await hidden('nope', as, 'action'))
+    })
+
+    it.each(EVERY_OBJECT_ANSWERS)('%s leaves the selection when the person hides a layer, and the shape beside it stays', async (word) => {
+      const met = await hidden(word, as, 'person')
+      expect(met.selection).toEqual({ nodeIds: [shape('Coder')], edgeIds: [] })
+      expect(met).toEqual(await hidden('nope', as, 'person'))
+    })
+  })
+
+  it('stays selected when a layer is hidden where the drawing holds a shape under such a word as a key of its own, on a layer that stays', async () => {
+    useDoc.setState((s) => ({ doc: { ...s.doc, nodes: { ...s.doc.nodes, constructor: { ...s.doc.nodes[shape('Coder')], id: 'constructor', label: 'Own' } } } }))
+    expect((await hidden('constructor', 'nodeIds', 'action')).selection.nodeIds).toEqual(['constructor', shape('Coder')])
+  })
 })
 
 describe('a saved view on the person’s screen', () => {

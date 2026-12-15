@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AgentApiError } from '../../remote/agent'
 import { agent } from './agent'
 import { beginTurn, emptyChat } from './chat'
 import type { Chat, TurnPicture } from './chat'
@@ -154,6 +155,18 @@ describe('the files that wait above the message box', () => {
     expect(posted.mock.calls[0][1]).toMatchObject({ message: 'Draw what these show', folder: FOLDER, files: [PAGE, PHOTO] })
     expect(strip()).toBeNull()
   })
+
+  it('Enter with a file that the server says is not in the folder of the chat: the words are in the box again, the chip above it, and the sentence of the server above the box with "Put away"', async () => {
+    showComposer()
+    waiting([PAGE])
+    const sentence = `"${PAGE}" is not in the folder of this chat. Choose the folder it is in, or take the file off the message.`
+    posted.mockRejectedValueOnce(new AgentApiError('refused', sentence, 403, 'file-outside-folder'))
+    type('Draw this page')
+    await pressReturn()
+    await vi.waitFor(() => expect(said()).toBe(sentence))
+    expect([box().value, names(), posted.mock.calls.length]).toEqual(['Draw this page', ['index.html'], 1])
+    expect([...strip()!.querySelectorAll('.agent__files-said button')].map((one) => one.textContent)).toEqual(['Put away'])
+  })
 })
 
 describe('the files of a message in the conversation', () => {
@@ -217,6 +230,28 @@ describe('a file that waits for its folder, above the message box', () => {
     act(() => agent.layWaiting('checkout', [{ ...REPORT, name: marked }]))
     expect(waitChips()[0].querySelector('.agent__file-name')?.textContent).toBe(marked)
     expect(strip()?.querySelector('img')).toBeNull()
+  })
+
+  const shownIn = (name: string): string => {
+    act(() => agent.layWaiting('checkout', [{ ...REPORT, name }]))
+    return waitChips()[0].querySelector('.agent__file-name')?.textContent ?? ''
+  }
+
+  it('a name writes out every mark that no person sees and stands on one line: it reads as the line beside it names the file, without the quotation marks', () => {
+    showComposer()
+    waiting([])
+    const unseen = [0x202e, 0x0a, 0x09, 0x200b].map((number) => String.fromCodePoint(number))
+    const name = `invoice${unseen[0]}fdp${unseen[1]}two${unseen[2]}tab${unseen[3]}.exe`
+    const shown = shownIn(name)
+    expect(unseen.filter((mark) => shown.includes(mark))).toEqual([])
+    expect([lineSays(), lineSays()?.startsWith(`"${shown}" is not in the folder`)]).toEqual([notInFolder([name]), true])
+  })
+
+  it('a name of 255 letters is cut as the line beside it cuts it: its first 60 letters and an ellipsis', () => {
+    showComposer()
+    waiting([])
+    const shown = shownIn(`${'n'.repeat(251)}.txt`)
+    expect([shown, lineSays()?.startsWith(`"${shown}" is not in the folder`)]).toEqual([`${'n'.repeat(60)}…`, true])
   })
 
   it('holds the message back: Enter sends nothing, the words stay, and the line under the box says the two ways out', async () => {

@@ -10,6 +10,7 @@ import { useMetCopies } from '../../ui/linked/opened'
 import type { MetCopy } from '../../ui/linked/opened'
 import { pressIsFor } from '../../ui/linked/rowPress'
 import { yesStands } from '../../ui/linked/standingYes'
+import { COPY_ROWS } from '../../ui/linked/words'
 import { buildContextMenu } from './contextMenu'
 import { MORE } from './shapeMenuWords'
 
@@ -22,7 +23,9 @@ vi.mock('../../ui/linked/standingYes', () => ({ yesStands: vi.fn(() => false) })
 
 const ADDRESS = 'https://diagrams.example/team/payments.superglass.json'
 const AT = { x: 400, y: 300 }
-const IDS = ['diagram.open', 'diagram.checkLinked', 'diagram.itselfLinked', 'diagram.updateLinked', 'diagram.previousLinked']
+const IDS = ['diagram.open', 'diagram.checkLinked', 'diagram.itselfLinked', 'diagram.updateLinked', 'diagram.previousLinked', 'diagram.forgetLinked']
+/** The row that forgets the copy: the last, there once the page has met a copy of the address. */
+const FORGET = COPY_ROWS.forget('diagrams.example')
 /** The row that switches whether the app checks by itself when the person goes inside. */
 const ITSELF = 'Check diagrams.example when I go inside'
 const MET: MetCopy = { name: 'Payments', fetched: 1_780_000_000_000, own: true, here: false, changed: false, previous: false }
@@ -85,9 +88,9 @@ describe('the rows about the kept copy of a linked diagram', () => {
   it('offer the changed diagram and the copy before the last update only where the page knows of them', () => {
     link(ADDRESS)
     useMetCopies.setState({ met: { [ADDRESS]: { ...MET, changed: true } } })
-    expect(aboutTheCopy()).toEqual(['Check diagrams.example for changes', ITSELF, 'Update from diagrams.example'])
+    expect(aboutTheCopy()).toEqual(['Check diagrams.example for changes', ITSELF, 'Update from diagrams.example', FORGET])
     useMetCopies.setState({ met: { [ADDRESS]: { ...MET, previous: true } } })
-    expect(aboutTheCopy()).toEqual(['Check diagrams.example for changes', ITSELF, 'Use the other kept copy from diagrams.example'])
+    expect(aboutTheCopy()).toEqual(['Check diagrams.example for changes', ITSELF, 'Use the other kept copy from diagrams.example', FORGET])
     menu().find((row) => row.label === 'Use the other kept copy from diagrams.example')!.onSelect?.()
     expect(ran).toEqual(['diagram.previousLinked'])
   })
@@ -119,9 +122,23 @@ describe('the rows about the kept copy of a linked diagram', () => {
   it('name the copy that the way back would bring where the page’s own step says which of the two stands in place', () => {
     link(ADDRESS)
     useMetCopies.setState({ met: { [ADDRESS]: { ...MET, previous: true, other: MET.fetched - 60_000 } } })
-    expect(aboutTheCopy()).toEqual(['Check diagrams.example for changes', ITSELF, 'Use the previous copy from diagrams.example'])
+    expect(aboutTheCopy()).toEqual(['Check diagrams.example for changes', ITSELF, 'Use the previous copy from diagrams.example', FORGET])
     useMetCopies.setState({ met: { [ADDRESS]: { ...MET, previous: true, other: MET.fetched + 60_000 } } })
-    expect(aboutTheCopy()).toEqual(['Check diagrams.example for changes', ITSELF, 'Use the updated copy from diagrams.example again'])
+    expect(aboutTheCopy()).toEqual(['Check diagrams.example for changes', ITSELF, 'Use the updated copy from diagrams.example again', FORGET])
+  })
+
+  it('offer to forget the copy last, only where the page has met a copy of that address, and run the command with the address', () => {
+    link(ADDRESS)
+    expect(aboutTheCopy()).not.toContain(FORGET)
+    useMetCopies.setState({ met: { 'https://other.example/d.superglass.json': MET } })
+    expect(aboutTheCopy()).not.toContain(FORGET)
+    useMetCopies.setState({ met: { [ADDRESS]: MET } })
+    expect(aboutTheCopy()).toEqual(['Check diagrams.example for changes', ITSELF, FORGET])
+    const allowed: boolean[] = []
+    unregisterCommands(['diagram.forgetLinked'])
+    registerCommands([{ ...fake('diagram.forgetLinked'), run: () => void allowed.push(pressIsFor(ADDRESS), pressIsFor('https://other.example/d.superglass.json')) }])
+    menu().find((row) => row.label === FORGET)!.onSelect?.()
+    expect(allowed).toEqual([true, false])
   })
 
   it.each<[string, () => void]>([

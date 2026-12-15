@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { fileNameOfPath } from '../../api/chatFiles'
+import { showBare } from '../../api/fields'
 import { useEffect } from 'react'
 import { Button, IconButton, StatusLine, Tooltip } from '../kit'
 import { focusAgentChat } from './actions'
@@ -19,7 +20,8 @@ const NONE_WAIT: readonly WaitingFile[] = []
  * name and its x, and under the row ONE sentence at the most: why a chosen file was not added. A resting pointer
  * is told where the file lies, and so is a screen reader after the name. While the server looks for chosen
  * files a waiting line stands above the chips, with an x that gives the search up. A file that has no place yet
- * is a chip with a broken outline after the others, which says that it waits for its folder; where no sentence
+ * is a chip with a broken outline after the others, which says that it waits for its folder and writes its name
+ * as the line beside it does (`showBare`: short, on one line, every mark that no person sees written out); where no sentence
  * stands, one line names such files and holds the button that chooses their folder. NOTHING where no file waits,
  * no search runs and no sentence stands: the composer's nodes are then what they were. A press that takes a thing
  * off ends with the keyboard in the message box, as for the pictures that wait (./PicturesAbove.tsx).
@@ -81,7 +83,7 @@ export function FilesAbove({ diagram }: { diagram: string }) {
           {noPlace.map((file) => (
             <li key={sameFile(file)} className="agent__file agent__file--waits" data-agent-file-waits="">
               <Tooltip content={WAITS_FOR_FOLDER}>
-                <span className="agent__file-name">{file.name}</span>
+                <span className="agent__file-name">{showBare(file.name)}</span>
               </Tooltip>
               <span className="agent__sr">{WAITS_FOR_FOLDER}</span>
               <IconButton

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
@@ -17,7 +17,8 @@ import { openUnder, shapeMenu } from './shape-menu.ts'
  * inside asks before anything is downloaded. Once a download is kept, going inside opens the copy at once, with
  * no question. A kept copy is checked for changes by a command of the list, and by the app itself behind the
  * opened copy where the person said yes to that with the download, once a day at the most: the changed diagram
- * opens in a new tab only when a person takes it, and the copy before it comes back by a command too. NO CASE HERE REACHES THE WEB: the case itself answers the route that would have the server
+ * opens in a new tab only when a person takes it, and the copy before it comes back by a command too. A kept copy
+ * is forgotten by a command that asks first: the server removes the files of that one address. NO CASE HERE REACHES THE WEB: the case itself answers the route that would have the server
  * download (`page.route`), so the server behind the page is never asked to.
  *
  * THESE CASES NEED THE APP'S OWN SERVER BEHIND THE PAGE, with a workspace it may write in: each makes its two
@@ -921,5 +922,111 @@ test('Escape says no to the question and keeps the shape selected: the key that 
     expect(errors).toEqual([])
   } finally {
     await request.delete(`/api/diagrams/${home.id}`).catch(() => null)
+  }
+})
+
+test('Forget removes the kept copy of the selected Diagram shape and what the browser kept of its address, and of nothing else; going inside asks again', async ({ page, request }, testInfo) => {
+  test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: the copies of this case are laid into its workspace.')
+  const { workspace } = (await (await request.get('/api/health')).json()) as { workspace?: string }
+  test.skip(workspace === undefined || !path.isAbsolute(workspace), 'The server does not say where its workspace lies.')
+  const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
+  const home = await make(request, `Home ${tag}`, [
+    { op: 'addShape', concept: CONCEPT, label: 'First' },
+    { op: 'addShape', concept: CONCEPT, label: 'Second' },
+  ])
+  const payments = await make(request, `Payments ${tag}`, [{ op: 'addShape', concept: 'service', label: 'Ledger' }])
+  const first = { host: 'diagrams.example', address: `https://diagrams.example/team/first-${tag}.superglass.json` }
+  const second = { host: 'other.example', address: `https://other.example/team/second-${tag}.superglass.json` }
+  // The two files of a kept copy for each address, as the server writes them, named by the SHA-256 of the address.
+  const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex')
+  const folder = path.join(workspace!, '.linked')
+  const copy = JSON.stringify(((await (await request.get(`/api/diagrams/${payments.id}`)).json()) as { document: unknown }).document)
+  const fetched = new Date().toISOString()
+  const filesOf = ({ address }: { address: string }): string[] => ['json', 'meta.json'].map((ending) => path.join(folder, `${sha256(address)}.${ending}`))
+  const lay = ({ host, address }: { host: string; address: string }): void => {
+    const [diagram, small] = filesOf({ address })
+    writeFileSync(diagram, copy)
+    writeFileSync(small, JSON.stringify({ version: 1, host, fetched, bytes: Buffer.byteLength(copy), sha256: sha256(copy), written: sha256(copy) }))
+  }
+  const lies = (of: { address: string }): string[] => filesOf(of).map((file) => (existsSync(file) ? readFileSync(file, 'utf8') : 'gone'))
+  mkdirSync(folder, { recursive: true })
+  lay(first)
+  lay(second)
+  const asLaid = lies(second)
+  try {
+    // The server itself answers for a kept copy and for a forget. Any other word that the page might send is
+    // answered here, so that nothing of this case can have the server ask a host.
+    const sent: string[] = []
+    await page.route('**/api/linked', async (route) => {
+      const asked = route.request().postDataJSON() as { do: string; address: string }
+      sent.push(`${asked.do} ${asked.address}`)
+      if (asked.do === 'open' || asked.do === 'forget') await route.continue()
+      else await route.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: '…', code: 'not-reached' }) })
+    })
+    const errors = await openApp(page, `doc=${home.id}&mode=2d`)
+    await expect.poll(() => onStage(page)).toBe(home.name)
+    // Both shapes link to their addresses, and the browser keeps a download and a yes to the checks of both, for the folder that the server names.
+    const [firstShape, secondShape] = await page.evaluate(
+      ([concept, one, two, ofFolder, at]) => {
+        const { useDoc } = window.__app
+        const shapes = (Object.values(useDoc.getState().doc.nodes) as Array<{ id: string; concept?: string; label?: string }>).filter((node) => node.concept === concept)
+        const ids = ['First', 'Second'].map((label) => shapes.find((shape) => shape.label === label)!.id)
+        useDoc.getState().apply((draft: { nodes: Record<string, { linkedDiagram?: string }> }) => {
+          draft.nodes[ids[0]].linkedDiagram = one
+          draft.nodes[ids[1]].linkedDiagram = two
+        })
+        localStorage.setItem('superglass.linked.yes.v1', JSON.stringify({ [ofFolder]: { [one]: Date.parse(at), [two]: Date.parse(at) } }))
+        localStorage.setItem('superglass.linked.checks.v1', JSON.stringify({ [ofFolder]: { [one]: Date.now(), [two]: Date.now() } }))
+        return ids
+      },
+      [CONCEPT, first.address, second.address, workspace!, fetched],
+    )
+    const drawing = (): Promise<string> => page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))
+    const before = await drawing()
+    const forgetTitle = await titleOf(page, 'diagram.forgetLinked')
+    const asks = page.getByRole('dialog', { name: 'Forget the copy of this linked diagram?' })
+
+    // The command asks first: the host and the whole address, and "Keep it" under the focus. Enter keeps.
+    await select(page, firstShape)
+    await runFromList(page, forgetTitle)
+    await expect(asks).toBeVisible()
+    await expect(asks.locator('[data-linked-host]')).toHaveText(first.host)
+    await expect(asks.locator('[data-linked-address]')).toHaveText(first.address)
+    await expect(asks.locator('[data-forget-no]')).toBeFocused()
+    const picture = testInfo.outputPath('the-question-of-a-forget.png')
+    await page.screenshot({ path: picture })
+    await testInfo.attach('the question of a forget', { path: picture, contentType: 'image/png' })
+    await page.keyboard.press('Enter')
+    await expect(asks).toHaveCount(0)
+    expect(sent).toEqual([])
+    expect([lies(first).includes('gone'), lies(second)]).toEqual([false, asLaid])
+
+    // The command again, and "Forget it" by the pointer once the question takes a press.
+    await runFromList(page, forgetTitle)
+    await expect(asks.locator('[data-takes-presses="true"]')).toBeVisible()
+    await asks.locator('[data-forget-yes]').click()
+    await expect(page.getByText(`Forgot the copy from ${first.host}. Going inside the shape asks before it downloads again.`).first()).toBeVisible()
+    expect(sent).toEqual([`forget ${first.address}`])
+    // On the disk nothing of the first address is left, and every file of the second lies as it lay.
+    expect([lies(first), lies(second)]).toEqual([['gone', 'gone'], asLaid])
+    // Under the two keys of the browser the first address is gone and the second stands.
+    const kept = await page.evaluate((ofFolder) => ['superglass.linked.yes.v1', 'superglass.linked.checks.v1'].map((key) => Object.keys((JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, Record<string, number>>)[ofFolder] ?? {})), workspace!)
+    expect(kept).toEqual([[second.address], [second.address]])
+    expect(await drawing()).toBe(before)
+
+    // Going inside the first shape asks before it downloads, as for an address that was never downloaded.
+    await askByKey(page, firstShape)
+    await page.keyboard.press('Escape')
+    await expect(question(page)).toHaveCount(0)
+    // Going inside the second opens its copy with no question.
+    await select(page, secondShape)
+    await page.keyboard.press('ControlOrMeta+Enter')
+    await expect.poll(() => onStage(page)).toBe(payments.name)
+    await expect(question(page)).toHaveCount(0)
+    expect(sent).toEqual([`forget ${first.address}`, `open ${first.address}`, `open ${second.address}`])
+    expect(errors).toEqual([])
+  } finally {
+    for (const file of [...filesOf(first), ...filesOf(second)]) rmSync(file, { force: true })
+    for (const each of [home, payments]) await request.delete(`/api/diagrams/${each.id}`).catch(() => null)
   }
 })

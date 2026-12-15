@@ -316,6 +316,26 @@ describe('the answer of a picture of a step taken of the whole drawing (the sent
     expect(stepCloseIn(document, { beat: 99, diagram: null })).toBeNull()
     expect(stepCloseIn(document, { scenario: 'builtin:day', beat: 1, diagram: null })).toBeNull()
   })
+
+  it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf'])('answers for a step in a diagram named %s, which the drawing does not hold, as for any id that it does not hold', (word) => {
+    /** The answer for the first step of a drawing with a diagram inside a shape, where the step and the picture name `diagram`. */
+    const answerIn = (diagram: string): string | null => {
+      const document = applyOps(createDocument('Nested'), [
+        { op: 'addShape', id: 'n1', position: { x: 0, z: 0 } },
+        { op: 'addShape', id: 'n2', position: { x: 300, z: 0 } },
+        { op: 'connect', id: 'e1', from: 'n1', to: 'n2' },
+        { op: 'createSubDiagram', shape: 'n1', name: 'Inside' },
+        { op: 'setScenario', scenario: 'S', steps: [{ hop: 'e1', say: 'one' }] },
+      ]).doc
+      expect(Object.keys(document.diagrams ?? {})).toHaveLength(1)
+      const step = document.factory!.scenarios[0].steps[0]
+      step.hops[0].diagram = diagram
+      step.at = { node: 'n1', diagram }
+      return stepCloseIn(document, { beat: 1, diagram })
+    }
+    expect(answerIn(word)).toBe('Step 1 is small in a picture of the whole drawing: add "shapes" with the ids of the step\'s shapes to close in on it.')
+    expect(answerIn(word)).toBe(answerIn('nope'))
+  })
 })
 
 describe('the words under a picture and what a picture asks the server for (held pure: no picture is taken)', () => {

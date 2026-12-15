@@ -54,6 +54,12 @@ export async function noteOwnDownload(address: string, card: LinkedCard): Promis
   if (folder !== null) rememberFor(KEY, folder, address, card.fetched)
 }
 
+/** Forgets the download of this address that the person said yes to, in the workspace folder that the server names: no copy of it is kept any more. */
+export async function forgetDownload(address: string): Promise<void> {
+  const folder = await workspaceFolder()
+  if (folder !== null) rememberFor(KEY, folder, address, undefined)
+}
+
 /** Whether a kept copy is the person's own download: this browser remembers the yes to this very copy, by when it was downloaded. */
 export async function isOwnDownload(address: string, card: LinkedCard): Promise<boolean> {
   const folder = await workspaceFolder()

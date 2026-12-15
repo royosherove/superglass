@@ -49,6 +49,8 @@ interface StandIn {
   searches: string[][]
   /** The sentence with which the next turns are refused; null: a turn is taken. */
   refuses: string | null
+  /** The server's own word for that refusal, where it has one. */
+  refusalCode: string | null
   /** What a search waits for before it answers; null: it answers at once. */
   held: Promise<void> | null
   /** The folder that each search was asked for, in the order they came. */
@@ -63,7 +65,7 @@ interface StandIn {
 async function standInServer(page: Page, pictures = false): Promise<StandIn> {
   const diagrams = new Map<string, { document: unknown; revision: number }>()
   const chats = new Map<string, { chatId: string; diagram: string; turns: { turn: number; message: string; fileNames?: string[] }[] }>()
-  const server: StandIn = { posted: [], places: {}, searches: [], refuses: null, held: null, searchedIn: [], dialog: { dialog: 'none' }, dialogsAsked: 0 }
+  const server: StandIn = { posted: [], places: {}, searches: [], refuses: null, refusalCode: null, held: null, searchedIn: [], dialog: { dialog: 'none' }, dialogsAsked: 0 }
   const answerTo = (message: string): string => `The stand-in answers “${message}”.`
 
   const diagramAsked = (route: Route, id: string, rest: string): Promise<void> | void => {
@@ -86,7 +88,7 @@ async function standInServer(page: Page, pictures = false): Promise<StandIn> {
     if (rest === '/turns' && method === 'POST') {
       const { message, diagram, folder, files, web, pictures } = route.request().postDataJSON() as Omit<Posted, 'pictures'> & { diagram: string; pictures?: unknown[] }
       server.posted.push({ message, ...(folder === undefined ? {} : { folder }), ...(files === undefined ? {} : { files }), ...(web === undefined ? {} : { web }), ...(pictures === undefined ? {} : { pictures: pictures.length }) })
-      if (server.refuses !== null) return route.fulfill({ status: 403, json: { error: server.refuses } })
+      if (server.refuses !== null) return route.fulfill({ status: 403, json: { error: server.refuses, ...(server.refusalCode === null ? {} : { code: server.refusalCode }) } })
       const kept = chat ?? { chatId, diagram, turns: [] }
       // The record names the files of a message and never where they lie, as the server's does.
       kept.turns.push({ turn: kept.turns.length + 1, message, ...(files === undefined ? {} : { fileNames: files.map((path) => path.split('/').at(-1)!) }) })
@@ -720,3 +722,37 @@ test('a picture dropped on a chat with no folder stands as a picture above the m
   expect(errors).toEqual([])
 })
 
+test('a message whose file is not in the folder of the chat comes back to the message box with its file and the reason above it; with the file taken off, Enter sends the message', async ({ page }) => {
+  const { server, errors } = await openChat(page)
+  const elsewhere = '~/code/site'
+  const sentence = `"${FOLDER}/docs/notes.md" is not in the folder of this chat. Choose the folder it is in, or take the file off the message.`
+  server.places = { 'notes.md': 'docs/notes.md' }
+  expect(await tellOfFiles(page, ['notes.md'], await overTheBox(page), ['drop'])).toEqual([true])
+  await expect(chipNames(page)).toHaveText(['notes.md'])
+  await setFolder(page, elsewhere)
+  server.refuses = sentence
+  server.refusalCode = 'file-outside-folder'
+  await page.keyboard.type('Draw these notes')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => server.posted).toEqual([{ message: 'Draw these notes', folder: elsewhere, files: [`${FOLDER}/docs/notes.md`], web: 'links' }])
+
+  await expect(messageBox(page)).toHaveValue('Draw these notes')
+  await expect(chipNames(page)).toHaveText(['notes.md'])
+  await expect(page.locator(SAID_ABOVE)).toHaveText(sentence)
+  await expect(page.locator('.agent__files-said').getByRole('button', { name: 'Put away' })).toBeVisible()
+  await expect(page.locator('.agent__said')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
+  await expect(messageBox(page)).toBeFocused()
+
+  server.refuses = null
+  // The x of the chip, pressed with a key: the sentence goes with the file.
+  await page.locator(`${CHIP} button`).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator(CHIP)).toHaveCount(0)
+  await expect(page.locator(SAID_ABOVE)).toHaveCount(0)
+  await expect(messageBox(page)).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => server.posted.length).toBe(2)
+  expect([server.posted[1].message, server.posted[1].folder, server.posted[1].files]).toEqual(['Draw these notes', elsewhere, undefined])
+  expect(errors).toEqual([])
+})

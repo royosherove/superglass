@@ -65,6 +65,7 @@ import { ConnectToDialog } from './ui/connectTo/ConnectToDialog'
 import { TurnIntoDialog } from './ui/turnInto/TurnIntoDialog'
 import { ChatHistoryDialog } from './ui/agent/history/ChatHistoryDialog'
 import { ConnectDialog } from './ui/connect/ConnectDialog'
+import { ForgetQuestion } from './ui/linked/ForgetQuestion'
 import { LinkedQuestion } from './ui/linked/LinkedQuestion'
 import { SettingsDialog } from './ui/settings/SettingsDialog'
 import { RoadmapSheet } from './ui/roadmap/RoadmapSheet'
@@ -427,6 +428,7 @@ export default function App() {
         <ConnectDialog />
         <SettingsDialog />
         <LinkedQuestion />
+        <ForgetQuestion />
         <HearingDialog />
         <RoadmapSheet />
         <DecisionsDialog />

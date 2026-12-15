@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Forget the copy of the linked diagram, in the list of commands, Ctrl+K (Cmd+K on a Mac), or in the menu of a
+  Diagram shape, removes the copy that the workspace keeps of a linked diagram; going inside the shape then asks
+  before it downloads again.
+- When a file of your message is not in the chat's folder, the message comes back to the message box with its
+  files and the reason above it: choose the folder the file is in, or take the file off, and send it again.
+  If you typed or added something for your next message meanwhile, the message stays in the conversation:
+  choose the folder the file is in and press "Try again".
+- A file that you add to a message just before you change the chat's folder is looked for in the new folder.
 - In the 2D view, the plate that says the width of a selected loop stands clear of the other loops and of the bars
   around the drawing where there is room.
 - Choose the voice that reads the agent's answers aloud. Open Settings with Ctrl+Comma (Cmd+Comma on a Mac), go

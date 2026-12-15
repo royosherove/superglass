@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import type { MouseEvent as ReactMouseEvent } from 'react'
 import type { LinkAddress } from '../../model/linkAddress'
 import { Button, Dialog } from '../kit'
 import { endQuestion, useLinkedQuestion } from './ask'
 import { downloadCopy } from './download'
 import type { Outcome } from './download'
+import { useLeaving, useTakesPresses } from './firstMoment'
 import { goKept } from './kept'
 import { hasLookAlikeLetters, QUESTION } from './words'
 import './linked.css'
@@ -12,70 +12,22 @@ import './linked.css'
 /**
  * The question before a linked diagram is downloaded from the web (src/model/linkedDiagram.ts). It shows the
  * host on a line of its own and the whole address, both whole however long they are, and "Not now" holds the
- * focus, so Enter and Esc say no.
- *
- * FOR ITS FIRST MOMENT THE QUESTION TAKES NO PRESS. A press that opened it may be the first of two, and the
- * second would fall where the question's buttons now stand: it must neither say yes nor close the question
- * unread. A key that says no is taken at once.
+ * focus, so Enter and Esc say no. For its first moment the question takes no press (./firstMoment.ts).
  */
 
-/** How long the question takes no press, in milliseconds. */
-export const TAKES_NO_PRESS_MS = 700
+export { TAKES_NO_PRESS_MS } from './firstMoment'
 
 type Stage = { at: 'asking' } | { at: 'downloading' } | ({ at: 'answered' } & Extract<Outcome, { says: string }>)
 
-/** False until `what` has stood on the screen for `TAKES_NO_PRESS_MS`: a press in that moment was aimed at what stood there before. */
-function useTakesPresses(what: string): boolean {
-  const [stood, setStood] = useState<string | null>(null)
-  useEffect(() => {
-    const timer = setTimeout(() => setStood(what), TAKES_NO_PRESS_MS)
-    return () => clearTimeout(timer)
-  }, [what])
-  return stood === what
-}
-
 function Question({ asked, namedByHost }: { asked: LinkAddress; namedByHost: boolean }) {
   const [stage, setStage] = useState<Stage>({ at: 'asking' })
-  const takesPresses = useTakesPresses('the question')
+  const { takesPresses, leaveByPress, leaveByButton } = useLeaving(endQuestion)
   // What an answer brings stands where "Download" stood a moment ago, so it waits as the question did.
   const answerTakesPresses = useTakesPresses(stage.at)
   const running = useRef<AbortController | null>(null)
 
-  // The dialog tells of Esc, of its close button and of a press beside it in one call: the last two are presses.
-  const leaveByPress = (): void => {
-    if (takesPresses) endQuestion()
-  }
-  /** The button that says no: a key on it is taken at once (a click with no press behind it), a press after the wait. */
-  const leaveByButton = (e: ReactMouseEvent): void => {
-    if (e.detail === 0 || takesPresses) endQuestion()
-  }
-
-  useEffect(() => {
-    if (takesPresses) return undefined
-    // A press in the wait does not take the focus off "Not now" either, so Enter still says no after it.
-    const keepFocus = (e: MouseEvent): void => e.preventDefault()
-    window.addEventListener('mousedown', keepFocus, true)
-    return () => window.removeEventListener('mousedown', keepFocus, true)
-  }, [takesPresses])
-
-  useEffect(() => {
-    // Esc is a key that says no, so it is taken at once, before the dialog hears of it. The key is the
-    // question's alone: the app's own Escape, which lets go of the selection, never hears of it, so the shape
-    // stays selected and the key that asked asks again. Nor does any listener of this kind that came after the
-    // question; one that was laid before it hears the key first.
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape') return
-      e.preventDefault()
-      e.stopImmediatePropagation()
-      endQuestion()
-    }
-    window.addEventListener('keydown', onKeyDown, true)
-    return () => {
-      window.removeEventListener('keydown', onKeyDown, true)
-      // A question that goes away, however it does, leaves no download behind it: "Stop" is one way of leaving it.
-      running.current?.abort()
-    }
-  }, [])
+  // A question that goes away, however it does, leaves no download behind it: "Stop" is one way of leaving it.
+  useEffect(() => () => running.current?.abort(), [])
 
   const download = async (): Promise<void> => {
     const stop = new AbortController()

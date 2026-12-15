@@ -2362,12 +2362,12 @@ const A_PERSONS_PACKS: FirstRows[] = [
 ]
 
 /*
- * THE FOUR COMMANDS ABOUT THE KEPT COPY OF A LINKED DIAGRAM stand behind until “linked”, their own word, is typed whole (`STANDS_BEHIND` of ./stepsAside.ts).
+ * THE FIVE COMMANDS ABOUT THE KEPT COPY OF A LINKED DIAGRAM stand behind until “linked”, their own word, is typed whole (`STANDS_BEHIND` of ./stepsAside.ts).
  * Typed, the check leads and the update stands right under it (their pair): the update changes which copy is kept, and Enter must not take it where the typing
- * did not ask for it. The switch of the check that the app makes by itself stands under that pair. With nothing selected the four are greyed, in both interfaces.
+ * did not ask for it. The switch of the check that the app makes by itself stands under that pair, and the command that forgets the copy under the switch: it leads no typing but its own title. With nothing selected the five are greyed, in both interfaces.
  */
 const THE_CHECK_BEFORE_THE_UPDATE = 'the check of a linked diagram leads where a typing lists it with the update'
-const ABOUT_THE_KEPT_COPY = ['diagram.checkLinked', 'diagram.updateLinked', 'diagram.itselfLinked', 'diagram.previousLinked']
+const ABOUT_THE_KEPT_COPY = ['diagram.checkLinked', 'diagram.updateLinked', 'diagram.itselfLinked', 'diagram.forgetLinked', 'diagram.previousLinked']
 const THE_KEPT_COPY_OF_A_LINKED_DIAGRAM: FirstRows[] = ['linked', 'linked diagram'].flatMap((typed) =>
   inStates(['B0', 'BASIC'], typed, ABOUT_THE_KEPT_COPY, THE_CHECK_BEFORE_THE_UPDATE, { greyed: ABOUT_THE_KEPT_COPY }),
 )

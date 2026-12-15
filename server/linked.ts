@@ -3,7 +3,7 @@ import { LINK_ADDRESS_SAYS, readLinkAddress } from '../src/model/linkAddress'
 import type { LinkAddress } from '../src/model/linkAddress'
 import type { DocumentErrorKind } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
-import { LINKED_FOLDER, MOST_ADDRESSES, MOST_FOLDER_BYTES, asDiagram, dropNext, keepCopy, keepNext, keptCopy, noRoomFor, sha256Of, swapPrevious, takeNext } from './linkedCopies'
+import { LINKED_FOLDER, MOST_ADDRESSES, MOST_FOLDER_BYTES, asDiagram, dropNext, forgetCopy, keepCopy, keepNext, keptCopy, noRoomFor, sha256Of, swapPrevious, takeNext } from './linkedCopies'
 import type { CopyFacts, KeptCopy, NotBrought } from './linkedCopies'
 import { getOutside, validatorsOf } from './outside'
 import type { Asked, Going, OutsideAnswer, Validators } from './outside'
@@ -27,6 +27,8 @@ import { pressRefusal } from './ownPage'
  * - `update`: the changed file that a check found becomes the copy, and the copy becomes the previous one.
  * - `previous`: the copy and the previous one change places: one step back, and with the same word forth again.
  *   Neither of the two asks anybody.
+ * - `forget`: removes what the workspace keeps of the address: the copy, a changed file that waits, the previous
+ *   copy and the small file beside them. It asks nobody, and it touches no file of another address.
  *
  * Who may ask: the app's own page, on a server that answers this computer alone (`pressRefusal`). The route
  * stands for a press that a person made after the page asked them. A request has no field that says yes, so a
@@ -46,6 +48,8 @@ import { pressRefusal } from './ownPage'
  * the last one was taken is kept). The last two are true only of a file that this running server put there
  * itself, by a check or when a file was taken: any other file in those places is as if none lay there.
  *
+ * The answer of `forget` is `200 { address, host }` and nothing else.
+ *
  * The answer of `check` is `200 { address, host, card, found }` and no document: `found` is `same` or `changed`.
  * An answer that is given from the last check, with nobody asked, also says `soon: true`, a refusal too; its
  * `card` is of the copy as it is kept now. A check that failed by the server's own trouble (507, 500, and 404
@@ -64,9 +68,10 @@ import { pressRefusal } from './ownPage'
  *   Both are said before anything is asked of a host, where they are known by then. `update` and `previous`
  *   say `cannot-keep` where the files could not change places: every file then lies as it lay before. They say
  *   `not-put-back` where a file could not be moved back either: nothing was removed, and the copy lies in the
- *   folder, whole, though it may be under another name (docs/running.md says which).
- * - 409 `busy`, 429 `too-many`: the server's own limits. `update` and `previous` are `busy` while that very
- *   address is being checked.
+ *   folder, whole, though it may be under another name (docs/running.md says which). `forget` says
+ *   `not-removed` where a file of the address still lies in the folder after it.
+ * - 409 `busy`, 429 `too-many`: the server's own limits. `update`, `previous` and `forget` are `busy` while
+ *   that very address is being asked of its host.
  * - 502 `not-reached`; `host-said` with `status`; `sends-on` with `to`; `wrong-type`; `packed`; `too-large`;
  *   `too-many-pieces`; `not-a-diagram` with `kind`, the validator's word for why.
  * - 500 `failed`: something nobody foresaw, and no word of it.
@@ -93,7 +98,7 @@ export const AT_MOST = [
 ] as const
 
 /** What a request may ask for. */
-const WORDS = ['fetch', 'open', 'check', 'update', 'previous'] as const
+const WORDS = ['fetch', 'open', 'check', 'update', 'previous', 'forget'] as const
 type Word = (typeof WORDS)[number]
 
 const NEEDS = {
@@ -127,6 +132,8 @@ const NOT_PUT_BACK = `${NOT_WRITTEN}, and not every file could be put back where
 const BUSY = 'Another linked diagram is being downloaded or checked. Try again when that has ended.'
 const STILL_LOOKING_UP = `${NAME.display} is still waiting for the names of two hosts. Try again in a minute.`
 const BEING_CHECKED = 'This address is being checked for changes right now. Try again when the check has ended.'
+const BEING_ASKED = 'This address is being downloaded or checked right now. Try again when that has ended.'
+const NOT_REMOVED = `Not every file of this copy could be removed from the folder “${LINKED_FOLDER}” of the workspace. Remove what is left there by hand.`
 const NOT_PUBLIC = 'The name of that host leads to this computer or to a private network, not to the web.'
 const NOT_REACHED = 'The host could not be reached, or it did not send the whole diagram within 20 seconds.'
 const SENDS_ON = `The diagram is not at this address: the host names another place. ${NAME.display} asked nothing of that place.`
@@ -297,6 +304,16 @@ function changedPlaces(dir: string, target: LinkAddress, word: 'update' | 'previ
   return why[copy]
 }
 
+/** `forget`: what the folder keeps of the address goes, with what the last check found of it. Nobody is asked. */
+function forgotten(dir: string, target: LinkAddress): Told {
+  // A request to this address's host decides by the files as they lay when it began.
+  if (asking === target.address) return told(409, 'busy', BEING_ASKED)
+  const left = forgetCopy(dir, target)
+  lastChecks.delete(target.address)
+  if (left === 'forgotten') return { status: 200, body: { address: target.address, host: target.host } }
+  return left === 'no-copy' ? told(404, 'no-copy', NO_COPY) : told(507, 'not-removed', NOT_REMOVED)
+}
+
 /** A request that goes out to the address's host: a check of the copy that is kept, or the one download where none is. */
 interface GoesOut {
   check: KeptCopy | null
@@ -308,6 +325,7 @@ interface GoesOut {
  */
 function fromTheFolder(dir: string, target: LinkAddress, word: Word): Told | GoesOut {
   if (word === 'update' || word === 'previous') return changedPlaces(dir, target, word)
+  if (word === 'forget') return forgotten(dir, target)
   const kept = keptCopy(dir, target)
   if (word === 'check') {
     if (kept === null) return told(404, 'no-copy', NO_COPY)

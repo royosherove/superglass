@@ -305,6 +305,11 @@ describe('what SECURITY.md says of the requests that a program can have the serv
     expect(part).toContain(`“${COPY_COMMANDS.itself}”, in the list of commands or in the shape's menu, switches it on and off for an address.`)
   })
 
+  it('says what forgetting the copy of a linked diagram removes, that it asks no host, and that going inside then asks again', () => {
+    const part = (partUnder('\n## What it calls outside your computer\n') ?? '').replace(/\s+/g, ' ')
+    expect(part).toContain(`“${COPY_COMMANDS.forget}”, in the list of commands or in the shape's menu, asks you first and then has the server remove what it keeps of that one address. That asks no host, and going inside the shape then asks you again before anything is downloaded.`)
+  })
+
   it('says of the browser that it keeps for which linked diagrams the app checks by itself, and when it last asked', () => {
     const said = pageAt('../SECURITY.md').replace(/\s+/g, ' ')
     expect(said).toContain('In the same way and within the same bound it keeps for which linked diagrams the app checks for changes by itself, and when it last asked, by workspace folder and address.')

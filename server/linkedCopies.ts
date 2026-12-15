@@ -40,6 +40,8 @@ import type { Validators } from './outside'
  * then renamed; each file
  * read without following a link, to a bound. It is no part of the workspace's diagrams: its name begins with
  * a dot and no file in it ends as a diagram's does, so nothing that lists, reads or watches diagrams sees it.
+ *
+ * Only `forgetCopy` removes what is kept of an address for good, and only the route's word `forget` calls it.
  */
 
 /** The folder's name in the workspace. */
@@ -547,3 +549,26 @@ export const takeNext = (dir: string, target: LinkAddress): KeptCopy | NotBrough
 
 /** The copy and the previous one change places: one step back, and with the same word forth again. Nobody is asked. */
 export const swapPrevious = (dir: string, target: LinkAddress): KeptCopy | NotBrought => brought(dir, target, PREVIOUS)
+
+/** What a forget left: nothing of the address; `no-copy` where nothing lay there; `not-removed` where something still lies under one of its names. */
+export type Forgotten = 'forgotten' | 'no-copy' | 'not-removed'
+
+/**
+ * Removes what the folder keeps of an address: the small file first, so that no copy is told of from the first
+ * step on, then the copy, a changed file that waits and the previous copy, with what this running server
+ * remembers of them. Whatever lies under those four names goes, also what the small file does not tell of.
+ * Each is taken for itself and never followed: a link goes and what it leads to stays, and a folder in such a
+ * place stays. Nothing is removed where the folder is not the server's own.
+ */
+export function forgetCopy(dir: string, target: LinkAddress): Forgotten {
+  const place = placeOf(dir, target)
+  if (!isOwnFolder(place.folder)) return 'no-copy'
+  const files = [SMALL, COPY, NEXT, PREVIOUS].map((ending) => at(place, ending))
+  const lay = files.filter((file) => seenAt(file) !== undefined)
+  for (const file of files) {
+    takeAway(file)
+    movedHere.delete(file)
+  }
+  if (lay.length === 0) return 'no-copy'
+  return lay.some((file) => seenAt(file) !== undefined) ? 'not-removed' : 'forgotten'
+}

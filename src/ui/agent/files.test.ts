@@ -7,7 +7,7 @@ import type { AgentHarnessList, FilePlace, FilePlacesAnswer, FileToFind, FolderD
 import { addFilesLetGo, addFilesToMessage, chooseItsFolder, found, hearFolders, lineOfWaiting, pathIn, withoutSecrets } from './files'
 import type { FilesAsking } from './files'
 import type { DialogAsking } from './folderDialog'
-import { TUTORIAL_CHAT } from './store'
+import { folderInUse, TUTORIAL_CHAT } from './store'
 import { setup, TAKING_FOLDERS } from './testing/fakeAgent'
 import { chooseFolderOf, FILES_NOT_LOOKED_FOR, NO_PICTURES_HERE, tooManyPictures, FOLDER_DIALOG_IS_OPEN, FOLDER_FIRST, FOLDER_FOR_ANOTHER_DIAGRAM, NO_CHAT_FOR_FILES, NO_FILE_SEARCH, NO_FILES_HERE, NO_FILES_IN_TUTORIAL, NO_FOLDER_DIALOG, noFolderForAgent, notInFolder, notInSearched, tooManyFiles } from './words'
 
@@ -436,6 +436,250 @@ describe('a file that waits for its folder', () => {
     await settled()
     expect([world.seen.searches, world.state().files.other, world.state().waitingFiles.other, waits(world)]).toEqual([[], undefined, undefined, ['a.md']])
     stop()
+  })
+
+  describe('a chat that gets another folder while its files are looked for', () => {
+    const OTHER = '/Users/you/code/site'
+    const THIRD = '/Users/you/code/blog'
+    const DONE = (...files: FilePlace[]): FilePlacesAnswer => ({ search: 'done', files })
+    /** A chat that hears its folder, whose every search answers when the row lets it: the folders that were asked, in their order. */
+    async function held(folder: string | null = FOLDER) {
+      const world = await asking([], undefined, TAKING_FILES, folder)
+      const answers: Array<(answer: FilePlacesAnswer) => void> = []
+      const find = world.parts.find
+      world.parts.find = (...asked) => {
+        void find(...asked)
+        return new Promise((answer) => void answers.push(answer))
+      }
+      const stop = hearFolders(world.parts)
+      const asked = (searches: number) => vi.waitFor(() => expect(world.seen.searches.map(([where]) => where)).toHaveLength(searches))
+      return { ...world, answers, stop, asked, folders: () => world.seen.searches.map(([where]) => where), letGo: (...files: File[]) => addFilesLetGo({ files, folders: 0 }, world.parts) }
+    }
+    const lines = (world: World): string => lineOfWaiting(world.state().waitingFiles.checkout ?? [], folderInUse(world.state(), 'checkout'))
+
+    it('a file that is let go gets no place under the folder that the chat had: it waits, is looked for once in the folder that stands, and stands with its place there; no message goes before', async () => {
+      const world = await held()
+      const adding = world.letGo(chosen('a.md'))
+      await world.asked(1)
+      world.agent.chooseFolder(OTHER)
+      world.answers[0](DONE(at('old/a.md')))
+      await world.asked(2)
+      expect([world.state().files.checkout, world.state().waitingFiles.checkout, world.seen.searches[1]]).toEqual([undefined, [{ name: 'a.md', size: 10, modified: 1_700_000_000_000, whole: null }], [OTHER, [{ name: 'a.md', size: 10, modified: 1_700_000_000_000 }], world.state().defaultHarness ?? undefined]])
+      await world.agent.send('Draw this page')
+      expect(world.fake.turns).toEqual([])
+      world.answers[1](DONE(at('new/a.md')))
+      await adding
+      expect([world.state().files.checkout, waits(world), world.folders(), world.seen.toBox]).toEqual([[`${OTHER}/new/a.md`], [], [FOLDER, OTHER], 1])
+      await world.agent.send('Draw this page')
+      expect(world.fake.turns.map(({ request }) => [request.folder, request.files])).toEqual([[OTHER, [`${OTHER}/new/a.md`]]])
+      world.stop()
+    })
+
+    it('where the folder that stands does not hold the file either, it waits on and the line names it', async () => {
+      const world = await held()
+      const adding = world.letGo(chosen('a.md'))
+      await world.asked(1)
+      world.agent.chooseFolder(OTHER)
+      world.answers[0](DONE(at('a.md')))
+      await world.asked(2)
+      world.answers[1](DONE(NOT_THERE))
+      await adding
+      expect([world.state().files.checkout, waits(world), lines(world), world.folders()]).toEqual([undefined, ['a.md'], notInFolder(['a.md']), [FOLDER, OTHER]])
+      world.stop()
+    })
+
+    it('with the field emptied meanwhile the file waits, the line asks for its folder and the server is asked nothing more', async () => {
+      const world = await held()
+      const adding = world.letGo(chosen('a.md'))
+      await world.asked(1)
+      world.agent.chooseFolder('')
+      world.answers[0](DONE(at('a.md')))
+      await adding
+      await settled()
+      expect([world.state().files.checkout, waits(world), lines(world), world.folders(), world.seen.toBox]).toEqual([undefined, ['a.md'], chooseFolderOf(['a.md']), [FOLDER], 1])
+      world.stop()
+    })
+
+    it('a file that waited already, two folders one after the other, and the first answers last with a place: no chip, the file waits as the folder that stands left it, and that folder was asked once', async () => {
+      const world = await held(null)
+      await world.letGo(chosen('a.md'))
+      world.agent.chooseFolder(FOLDER)
+      await world.asked(1)
+      world.agent.chooseFolder(OTHER)
+      await world.asked(2)
+      world.answers[1](DONE(NOT_THERE))
+      await vi.waitFor(() => expect(world.state().waitingFiles.checkout?.map((file) => file.whole)).toEqual([true]))
+      world.answers[0](DONE(at('old/a.md')))
+      await vi.waitFor(() => expect(world.state().lookingForFiles.checkout).toBeUndefined())
+      expect([world.state().files.checkout, world.state().waitingFiles.checkout?.map((file) => file.whole), lines(world), world.folders()]).toEqual([undefined, [true], notInFolder(['a.md']), [FOLDER, OTHER]])
+      world.stop()
+    })
+
+    it('a folder that changes once more during the second search: the file stands with its place under the third folder, each folder asked once', async () => {
+      const world = await held()
+      const adding = world.letGo(chosen('a.md'))
+      await world.asked(1)
+      world.agent.chooseFolder(OTHER)
+      world.answers[0](DONE(at('a.md')))
+      await world.asked(2)
+      world.agent.chooseFolder(THIRD)
+      await world.asked(3)
+      world.answers[1](DONE(at('a.md')))
+      await adding
+      expect([world.state().files.checkout, waits(world)]).toEqual([undefined, ['a.md']])
+      world.answers[2](DONE(at('a.md')))
+      await vi.waitFor(() => expect(world.state().files.checkout).toEqual([`${THIRD}/a.md`]))
+      expect([waits(world), world.folders()]).toEqual([[], [FOLDER, OTHER, THIRD]])
+      world.stop()
+    })
+
+    it('what found no room among the files that were let go is said once, when the folder that stands has answered', async () => {
+      const world = await held()
+      const nine = Array.from({ length: FILES_A_MESSAGE + 1 }, (_, n) => chosen(`${n}.md`))
+      const adding = world.letGo(...nine)
+      await world.asked(1)
+      world.agent.chooseFolder(OTHER)
+      world.answers[0](DONE(...nine.slice(1).map((file) => at(file.name))))
+      await world.asked(2)
+      expect(world.state().fileTrouble.checkout).toBeUndefined()
+      world.answers[1](DONE(...nine.slice(1).map(() => NOT_THERE)))
+      await adding
+      expect([world.state().fileTrouble.checkout, waits(world).length, world.state().files.checkout]).toEqual([tooManyFiles(1), FILES_A_MESSAGE, undefined])
+      world.stop()
+    })
+
+    it('a search that is given up lays nothing and keeps nothing, whatever folder the chat has by then', async () => {
+      const world = await held()
+      const adding = world.letGo(chosen('a.md'))
+      await world.asked(1)
+      world.agent.chooseFolder(OTHER)
+      world.agent.giveUpFiles()
+      world.answers[0](DONE(at('a.md')))
+      await adding
+      expect([world.state().files.checkout, waits(world), world.folders(), world.seen.toBox]).toEqual([undefined, [], [FOLDER], 0])
+      world.stop()
+    })
+
+    it('a picture among the files waits as a file: it is handed to no reader, and stands with its place where the folder that stands holds it', async () => {
+      const world = await held()
+      const photo = (name: string): File => ({ ...chosen(name), type: 'image/png' }) as File
+      const adding = world.letGo(photo('a.png'), photo('b.png'))
+      await world.asked(1)
+      world.agent.chooseFolder(OTHER)
+      world.answers[0](DONE(NOT_THERE, NOT_THERE))
+      await world.asked(2)
+      expect([world.seen.pictures, waits(world)]).toEqual([[], ['a.png', 'b.png']])
+      world.answers[1](DONE(at('img/a.png'), NOT_THERE))
+      await adding
+      expect([world.seen.pictures, world.state().files.checkout, waits(world)]).toEqual([[], [`${OTHER}/img/a.png`], ['b.png']])
+      world.stop()
+    })
+  })
+})
+
+describe('files that are let go while a message is on its way that the server refuses for the folder of its file', () => {
+  const [A, B] = ['/Users/you/A', '/Users/you/B']
+  /** What each folder holds, by name. */
+  const DISK: Record<string, Record<string, string>> = { [A]: { 'a.md': 'docs/a.md', 'b.md': 'b.md' }, [B]: { 'a.md': 'new/a.md', 'x.md': 'x.md', 'y.md': 'y.md' } }
+  const outside = (path: string): string => `"${path}" is not in the folder of this chat. Choose the folder it is in, or take the file off the message.`
+  /** What is under way has its turn. */
+  const settled = () => new Promise<void>((done) => setTimeout(done))
+  const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
+
+  /**
+   * A chat in the folder A that hears its folder, on a server as it is: one search at a time (a second is
+   * refused), answered from the disk when the row lets it; a message is refused where a file of it is not under
+   * the folder that it names, when the row lets its answer arrive.
+   */
+  async function served() {
+    const world = await asking([], undefined, TAKING_FILES, A)
+    const { agent, fake, state, parts } = world
+    const searches: Array<{ folder: string; names: string[]; answer: (answer: FilePlacesAnswer) => void }> = []
+    parts.find = (folder, files) => {
+      if (searches.length > 0) return Promise.reject(new AgentApiError('busy', 'Another search for files is running. Ask again when it has ended.', 409))
+      return new Promise((answer) => void searches.push({ folder, names: files.map((file) => file.name), answer }))
+    }
+    fake.startAnswer = () => {
+      const { chatId, request } = fake.turns[fake.turns.length - 1]
+      const out = (request.files ?? []).find((path) => !path.startsWith(`${request.folder}/`))
+      if (out !== undefined) throw new AgentApiError('refused', outside(out), 403, 'file-outside-folder')
+      return { chatId, turn: String(fake.turns.length) }
+    }
+    const stop = hearFolders(parts)
+    const letGo: string[] = []
+    let arrive: (() => void) | null = null
+    const does: Record<string, () => void> = {
+      'folder A': () => agent.chooseFolder(A),
+      'folder B': () => agent.chooseFolder(B),
+      'field emptied': () => agent.chooseFolder(''),
+      'search answers': () => {
+        const search = searches.shift()
+        search?.answer({ search: 'done', files: search.names.map((name) => (DISK[search.folder]?.[name] === undefined ? NOT_THERE : at(DISK[search.folder][name]))) })
+      },
+      press: () => {
+        if (arrive !== null) return
+        fake.slow = new Promise<void>((resolve) => (arrive = resolve))
+        void agent.send('Draw these')
+      },
+      'turn answers': () => {
+        fake.slow = null
+        arrive?.()
+        arrive = null
+      },
+    }
+    /** One thing after the other, each when what the one before started has had its turn. `drop` lets files go by their names. */
+    const play = async (...events: string[]): Promise<void> => {
+      for (const event of events) {
+        const names = event.startsWith('drop ') ? event.slice(5).split(' ') : []
+        letGo.push(...names)
+        if (names.length > 0) void addFilesLetGo({ files: names.map((name) => chosen(name)), folders: 0 }, parts)
+        else does[event]()
+        await settled()
+      }
+    }
+    const chips = (): readonly string[] => state().files.checkout ?? []
+    const waits = (): string[] => (state().waitingFiles.checkout ?? []).map((file) => file.name)
+    const failed = () => world.chat().turns.filter((turn) => turn.status === 'failed')
+    /** The files that were let go and are no chip, no waiting chip and in no failed message. */
+    const lost = (): string[] => {
+      const kept = new Set([...chips().map(nameOf), ...waits(), ...failed().flatMap((turn) => turn.fileNames ?? [])])
+      return letGo.filter((name) => !kept.has(name))
+    }
+    return { ...world, play, chips, waits, failed, lost, stop }
+  }
+
+  it('a file that went with the message is not lost where another is let go meanwhile: the message stays a failed one that names it, the other file has its chip, and "Try again" sends the file of the message', async () => {
+    const sequences = [
+      ['drop b.md', 'search answers', 'folder B', 'press', 'drop a.md'],
+      ['drop a.md', 'search answers', 'folder B', 'press', 'folder A', 'drop b.md'],
+      ['drop b.md', 'drop a.md', 'search answers', 'folder B', 'press', 'drop a.md'],
+      ['drop b.md', 'search answers', 'folder B', 'press', 'drop a.md', 'drop a.md'],
+      ['drop b.md', 'search answers', 'folder B', 'press', 'drop a.md', 'search answers'],
+      ['drop b.md', 'search answers', 'folder B', 'press', 'folder A', 'drop a.md'],
+      ['drop b.md', 'search answers', 'field emptied', 'folder B', 'press', 'drop a.md'],
+      ['folder B', 'drop a.md', 'search answers', 'folder A', 'press', 'drop b.md'],
+    ]
+    for (const sequence of sequences) {
+      const world = await served()
+      await world.play(...sequence, 'search answers', 'turn answers', 'search answers')
+      expect([sequence, world.lost(), world.failed().length, world.chips().length + world.waits().length]).toEqual([sequence, [], 1, 1])
+      const [message] = world.failed()
+      await world.agent.retry(message.key)
+      expect([sequence, world.fake.turns.length, world.fake.turns.at(-1)?.request.files?.map(nameOf)]).toEqual([sequence, 2, message.fileNames])
+      world.stop()
+    }
+  })
+
+  it('seven files went with the message, two more are let go meanwhile and the chat gets another folder: both stand with their places, the message is a failed one that names its seven, and no sentence stands above the box', async () => {
+    const world = await served()
+    const seven = Array.from({ length: FILES_A_MESSAGE - 1 }, (_, n) => `/Users/you/Z/f${n + 1}.md`)
+    world.agent.layFiles('checkout', seven, null)
+    await world.play('press', 'drop x.md y.md', 'folder B', 'turn answers', 'search answers', 'search answers')
+    expect([world.chips(), world.waits(), world.lost(), world.state().fileTrouble.checkout]).toEqual([[`${B}/x.md`, `${B}/y.md`], [], [], undefined])
+    expect(world.failed().map((turn) => [turn.message, turn.fileNames, turn.error])).toEqual([['Draw these', seven.map(nameOf), outside(seven[0])]])
+    await world.agent.retry(world.failed()[0].key)
+    expect(world.fake.turns.map(({ request }) => request.files)).toEqual([seven, seven])
+    world.stop()
   })
 })
 
