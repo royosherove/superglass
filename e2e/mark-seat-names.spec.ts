@@ -121,12 +121,11 @@ test.describe('the names beside a breakpoint’s sign, at a Mac’s size (1440 x
   })
 
   // Under the row of diagram tabs the stage of a window of 1440 x 820 is 30 px lower and the drawing opens smaller.
-  // No slide beside the sign of “Source control” is free there (another shape's name stands on each), and its name,
-  // which that stage does not show without a sign, takes the names' last resort: the place over its shape, more than
-  // half of it under the sign, because a sign never costs a name. The place beside the sign is held on the stage
-  // this case was written for: in a window 30 px taller.
-  test('before Play, in a window 30 px taller (1440 x 850), the name of “Source control” stands beside its own sign, the sign over its beginning alone and no more than a third of it, no other name on it; with the breakpoint cleared it stands beside no sign, and is shown where it was shown before', async ({ page }) => {
+  // No slide beside the sign of “LLM gateway” is free there (another shape's name stands on each), and its name,
+  // which that stage does not show without a sign, is not shown with one either. The place beside the sign is held
+  // on the stage this case was written for: in a window 30 px taller.
+  test('before Play, in a window 30 px taller (1440 x 850), the name of “LLM gateway” stands beside its own sign, the sign over its beginning alone and no more than a third of it, no other name on it; with the breakpoint cleared it stands beside no sign, and is shown where it was shown before', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 850 })
-    await theNameStandsBesideItsSign(page, 'Source control', 'begun')
+    await theNameStandsBesideItsSign(page, 'LLM gateway', 'begun')
   })
 })
