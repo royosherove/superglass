@@ -9,6 +9,7 @@ import { runScenario } from '../testing/workedRun'
 import { Fields, OpError } from './fields'
 import { applyOps, MOVES_BETWEEN_DIAGRAMS, OP_NAMES } from './ops'
 import type { OpName } from './ops'
+import { FIELD_EXAMPLES, FIGURE, NAME_EXAMPLES } from './testing/opExamples'
 
 /**
  * What an operation says of a text is short, on one line and in letters alone. An operation is written by an
@@ -17,7 +18,7 @@ import type { OpName } from './ops'
  * screen, turn the order of a line, hide words from a person, or go on for a hundred thousand letters.
  *
  * The operations are walked by the app's own list, and their fields are found, not listed: every field that an
- * operation looks at while the examples below are applied, and every text and every name of a map that the
+ * operation looks at while the examples of src/api/testing/opExamples.ts are applied, and every text and every name of a map that the
  * examples send. A marked text is laid at each, as the caller's own, in three lengths. Then the same text is every name that the
  * drawing holds, as a file may hold it, and each operation is sent again: so that it names its things, and
  * with a text that names nothing at each field. Every sentence that comes back is read.
@@ -65,9 +66,6 @@ type Step = string | number
 
 const NOW = '2026-11-23T10:00:00.000Z'
 
-/** A figure of one part, with a name of its own. */
-const FIGURE: Sent = { superglass: 'shape/1', name: 'Kiosk', parts: [{ is: 'box', at: [0, 0.5, 0], size: [1, 1, 1] }] }
-
 /** A drawing with one of everything that an operation can name, a run that it keeps and a file inside it. */
 const PLAIN: ArchDocument = (() => {
   const { doc } = applyOps(createDocument('Plain'), [
@@ -106,91 +104,8 @@ const PLAIN: ArchDocument = (() => {
   return { ...filmed, files: addEntry(undefined, entry('notes.txt', factsOf(new TextEncoder().encode('notes'))))!.files }
 })()
 
-/** What each operation of the app's list is sent here: together the examples of an operation give every field of it that holds fields of its own. */
-const EXAMPLES: Record<OpName, Sent[]> = {
-  addLayer: [{ id: 'l9', name: 'Nine' }],
-  updateLayer: [{ layer: 'top', name: 'Roof' }],
-  removeLayer: [{ layer: 'top' }],
-  mergeLayers: [{ layers: ['top', 'Layer 1'], into: 'Layer 1' }],
-  addShape: [
-    { label: 'Comes later', phase: 'Scale' }, { label: 'Leaves', until: 'Scale' },
-    { id: 'd', label: 'D', factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, style: {}, flow: {}, mark: { color: '#cc79a7' }, position: { x: 1, z: 1 }, size: {} },
-    // No label: the figure's name is the shape's label.
-    { id: 'p', parts: FIGURE },
-    // A label that a shape of the drawing has already.
-    { id: 'd', label: 'A' },
-    { id: 'd', label: 'D', in: 'Zone' },
-  ],
-  updateShape: [
-    { shape: 'a', phase: 'Scale' }, { shape: 'b', until: 'Scale' },
-    { shape: 'a', label: 'Again', factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, style: {}, flow: {}, mark: { color: '#cc79a7' }, position: { x: 1, z: 1 }, size: {} },
-    { shape: 'g', parts: FIGURE },
-    { shape: 'b', in: 'Zone' },
-  ],
-  updateWhere: [{ shapes: { label: 'A', among: ['a', 'b'], not: { among: ['b'], not: { among: ['c'] } } }, set: { phase: 'Scale', locked: true, factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, flow: {}, mark: { color: '#cc79a7' }, size: {}, style: {} } }],
-  removeShape: [{ shape: 'a' }, { shape: 'c' }],
-  moveToLayer: [{ shapes: ['a'], layer: 'top' }],
-  connect: [{ from: 'b', to: 'a', phase: 'Scale' }, { id: 'ba', from: 'b', to: 'a', label: 'back', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
-  updateConnector: [{ connector: 'ab', until: 'Scale' }, { connector: 'ab', label: 'on', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
-  removeConnector: [{ connector: 'ab' }],
-  addLoop: [{ id: 'hba', home: 'b', end: 'a', color: '#cc79a7', outLabel: 'out', backLabel: 'back', wide: 1 }, { id: 'hbga', home: 'b', end: 'a', out: ['g'], back: [] }],
-  updateLoop: [{ loop: 'hab', color: '#cc79a7', outLabel: 'on', backLabel: null, wide: 0.5 }, { loop: { home: 'a', end: 'b' }, reverse: true }, { loop: 'hab', out: [], back: ['g'] }],
-  removeLoop: [{ loop: 'hab' }, { loop: { home: 'a', end: 'b' } }],
-  setSettings: [{ showGrid: true, sim: {} }],
-  rename: [{ name: 'Renamed' }, { name: 'Inside again', diagram: 'Inside C' }],
-  createSubDiagram: [{ shape: 'a', name: 'Inside A' }, { shape: 'c', name: 'Inside C again' }],
-  linkSubDiagram: [{ shape: 'b', to: 'Inside C' }, { shape: 'c', to: null }],
-  wrapShapes: [{ shapes: ['a', 'b'], label: 'Both' }],
-  unwrapShape: [{ shape: 'E and F' }],
-  copyShapes: [{ shapes: ['a', 'b'], layer: 'Top', position: { x: 400, z: 400 } }, { shapes: ['c'] }, { shapes: ['a', 'c'], into: 'Inside C' }, { shapes: ['deep'], diagram: 'Inside C', into: 'root' }],
-  groupShapes: [{ shapes: ['a', 'b'], id: 'team' }],
-  ungroupShapes: [{ shape: 'g' }],
-  saveView: [{ name: 'Second' }, { name: 'Front door' }, { name: 'Front door', start: true }],
-  removeView: [{ view: 'Front door' }],
-  layout: [{ spacing: {} }, { shapes: ['a', 'b'] }],
-  setScenario: [
-    {
-      scenario: 'A day',
-      name: 'A night',
-      about: 'About',
-      steps: [{ hop: 'ab', say: 'one', title: 'One', notes: 'aside', at: { node: 'a' }, shot: { position: [5, 5, 5], target: [0, 0, 0] }, shows: [{ node: 'b' }] }, { hops: [{ from: 'a', to: 'b', label: 'by hand' }], say: 'two' }],
-      starts: [{ at: 'a', label: 'Morning' }],
-      changes: [{ shape: 'b', set: { workers: 2, facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, say: 'more hands' }],
-      clock: {},
-      expects: [{ measure: 'leadTime', is: 'under', value: 5, say: 'fast', at: { node: 'b' } }],
-      whatIfs: [{ name: 'Three at B', about: 'why', changes: [{ shape: 'b', set: { workers: 3, facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } } }] }],
-    },
-    { scenario: 'A day', addStep: { say: 'last', hops: [{ from: 'a', to: 'b' }], at: { node: 'a' }, shot: { position: [5, 5, 5], target: [0, 0, 0] }, shows: [{ node: 'b' }] } },
-    { scenario: 'A day', setStep: { step: 1, say: 'first', hops: [{ from: 'a', to: 'b' }], at: { node: 'a' }, shot: { position: [5, 5, 5], target: [0, 0, 0] }, shows: [{ node: 'b' }] } },
-    { scenario: 'A day', addWhatIf: { name: 'Four at B', changes: [{ shape: 'b', set: { workers: 4, facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } } }] } },
-    { scenario: 'A new day', steps: [{ hop: 'ab', say: 'one' }] },
-    { scenario: 'A day', removeSteps: [1] },
-    { scenario: 'A day', removeWhatIf: ['Two at B'] },
-    // A start at a shape of a diagram inside: the warning says which diagram.
-    { scenario: 'A day', starts: [{ at: 'deep' }] },
-  ],
-  removeScenario: [{ scenario: 'A day' }],
-  setMovie: [
-    { movie: 'Film', name: 'Film again' },
-    { movie: 'A new film', run: 'A day', make: 'auto' },
-    { movie: 'Film', addMark: { at: { time: 1 }, view: { saved: 'Front door' } } },
-    { movie: 'Film', addMark: { at: 'end', view: { frame: ['a'], viewpoint: 'front' }, orbit: {} } },
-    { movie: 'Film', setMark: { mark: 1, at: { time: 1 }, orbit: {} } },
-    { movie: 'Film', removeMarks: [1] },
-  ],
-  removeMovie: [{ movie: 'Film' }],
-  adoptWhatIf: [{ scenario: 'A day', whatIf: 'Two at B' }],
-  setWorkKind: [{ id: 'claim', name: 'Claim' }, { id: 'tax-form', name: 'Tax return' }],
-  removeWorkKind: [{ id: 'tax-form' }],
-  setFactory: [{ office: { from: 9, to: 17 } }],
-  setDecision: [
-    { title: 'One way in', state: 'proposed', why: 'So that it is one place.', considered: ['Two ways in', { what: 'None', why: 'Nobody gets in.' }], follows: 'A second door is a change.', by: 'The team', on: '2026-11-27', shapes: ['a'], connectors: ['ab'] },
-    { decision: 'D1', state: 'replaced', replacedBy: 'D2' },
-  ],
-  removeDecision: [{ decision: 'D1' }],
-  setPhase: [{ name: 'Trial', about: 'Ten customers try it.', index: 0 }, { phase: 'Pilot', name: 'First customers' }, { name: 'pilot' }],
-  removePhase: [{ phase: 'Pilot' }, { phase: 'Scale', into: 'before' }],
-}
+/** Every example that this walk sends for an operation: those that both walks send, then those that are here for a name. */
+const examplesOf = (op: OpName): Sent[] => [...FIELD_EXAMPLES[op], ...(NAME_EXAMPLES[op] ?? [])]
 
 /**
  * Calls that say a name of the drawing only where things stand in a certain way, most of them refused: each is
@@ -375,7 +290,7 @@ function walked(op: OpName): Walked {
   /** A call on the marked drawing: what breaks the rule there is a name that the drawing holds. */
   const readNames = (sent: Sent | undefined): void => readCall(MARKED, sent, (sentence) => kindsBroken(sentence).map((kind) => `the drawing's ${kind}`))
 
-  for (const example of EXAMPLES[op]) {
+  for (const example of examplesOf(op)) {
     peeked.mockClear()
     asked.mockClear()
     const plain = said(PLAIN, { op, ...example })
@@ -448,9 +363,6 @@ const NAMES: readonly string[] = [
   'views[].name',
 ]
 
-/** How many fields the walk finds: a field that an operation looked at, a text that an example sends, or the names of a map inside an example. */
-const FIELDS = 841
-
 /**
  * The sentences that the walk finds breaking the rule, each told by words of its own: where it is written, the
  * operations that say it, and what it says back so (a field of the operation, or a kind of name that the
@@ -464,7 +376,7 @@ const KNOWN: ReadonlyArray<{ says: string; place: string; ops: readonly OpName[]
 
 describe('what an operation says of a text', () => {
   it('has examples here for every operation of the app\'s list', () => {
-    expect(Object.keys(EXAMPLES).sort()).toEqual([...OP_NAMES].sort())
+    expect(Object.keys(FIELD_EXAMPLES).sort()).toEqual([...OP_NAMES].sort())
   })
 
   it('of the examples here, those of two operations alone take a shape into another diagram with the id that it had: the two that a decision follows at once', () => {
@@ -474,7 +386,7 @@ describe('what an operation says of a text', () => {
       const stands = where(applyOps(PLAIN, [{ op, ...example }]).doc)
       return [...stood].some(([shape, diagram]) => stands.has(shape) && stands.get(shape) !== diagram)
     }
-    expect(OP_NAMES.filter((op) => EXAMPLES[op].some((example) => movesOne(op, example)))).toEqual(MOVES_BETWEEN_DIAGRAMS)
+    expect(OP_NAMES.filter((op) => examplesOf(op).some((example) => movesOne(op, example)))).toEqual(MOVES_BETWEEN_DIAGRAMS)
   })
 
   const all: Walked = { reds: [], fields: [], sentences: 0 }
@@ -492,7 +404,8 @@ describe('what an operation says of a text', () => {
   })
 
   it('walks so many fields, and reads more than thirteen thousand sentences', () => {
-    expect(new Set(all.fields).size).toBe(FIELDS)
+    // A floor alone: the fields are held one by one where the walk of what an operation keeps ends (src/persistence/kept/operation-fields.txt).
+    expect(new Set(all.fields).size).toBeGreaterThan(800)
     expect(all.sentences).toBeGreaterThan(13_000)
   })
 

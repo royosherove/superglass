@@ -87,6 +87,7 @@ const KEPT: Record<string, Kept> = Object.fromEntries([
   ...kept('the loop itself, the line from a shape out to another and back: what it is called in a saved SVG, PDF or deck', ['src/export/flat/homeLoops.ts'], /Loop from /),
   ...kept('the loop itself, the line from a shape out to another and back: the tab that shows it', ['src/samples/categories.ts']),
   ...kept('the loop itself, the line from a shape out to another and back: which of its two trips stands as its arch in the 3D view', ['src/ui/settings/LoopArchPart.tsx']),
+  ...kept('the loop itself, the line from a shape out to another and back: the field by which its operations name one', ['src/persistence/kept/operation-fields.txt'], /^(?:remove|update)Loop loop\b/),
 ])
 
 /** The folder of the loop examples: a file there may say the word of the loop itself, and adds no line to the list above. Still red there: a line that also says "to itself" or "to themselves", the words of a connector from a shape to itself. */

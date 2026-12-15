@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Fields, OpError } from '../api/fields'
 import { applyOps, OP_NAMES } from '../api/ops'
 import type { OpName } from '../api/ops'
+import { FIELD_EXAMPLES, FIGURE } from '../api/testing/opExamples'
 import { createDocument } from '../model/defaults'
 import { cleanText } from '../model/line'
 import type { ArchDocument } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
+import { TECH } from '../name.mjs'
 
 /**
  * What an operation keeps of a text is what the drawing's file keeps of it. An operation is written by an agent
@@ -13,12 +15,12 @@ import { parseDocument, serializeDocument } from '../model/validate'
  * in it must not wait for the file to be read again before it is cleaned.
  *
  * The operations are walked by the app's own list, and their fields are found, not listed: every field that an
- * operation looks at while the examples below are applied, and every text and every name of a map that the
+ * operation looks at while the examples of src/api/testing/opExamples.ts are applied, and every text and every name of a map that the
  * examples send. A marked text is laid at each. The operation refuses it, or keeps nothing of it, or keeps what
  * the reader of a file keeps of the same text at the same place: so a label keeps its line break, and a name
  * and a line do not. Where a field keeps the text, a long text is laid there as well, in eight lengths: it is
- * refused, or kept as the file keeps it. The walk's figures are pinned at its end, so that a sentence may name
- * them.
+ * refused, or kept as the file keeps it. The walk's fields are held at its end as a kept list, each with what
+ * became of the text there.
  */
 
 /** Two letters that every way of cleaning leaves, so that the text is found again wherever it was kept. */
@@ -43,9 +45,6 @@ type Became = (typeof BECAME)[number]
 type Sent = Record<string, unknown>
 type Step = string | number
 
-/** A figure of one part, with a name of its own. */
-const FIGURE: Sent = { superglass: 'shape/1', name: 'Kiosk', parts: [{ is: 'box', at: [0, 0.5, 0], size: [1, 1, 1] }] }
-
 /** A drawing with one of everything that an operation can name. */
 const DRAWING: ArchDocument = applyOps(createDocument('Plain'), [
   { op: 'addLayer', id: 'top', name: 'Top' },
@@ -69,85 +68,6 @@ const DRAWING: ArchDocument = applyOps(createDocument('Plain'), [
   { op: 'setScenario', scenario: 'A day', steps: [{ hop: 'ab', say: 'one' }], whatIfs: [{ name: 'Two at B', changes: [{ shape: 'b', set: { workers: 2 } }] }] },
   { op: 'setMovie', movie: 'Film', run: 'A day', make: 'auto' },
 ]).doc
-
-/** What each operation of the app's list is sent here: together the examples of an operation give every field of it that holds fields of its own. */
-const EXAMPLES: Record<OpName, Sent[]> = {
-  addLayer: [{ id: 'l9', name: 'Nine' }],
-  updateLayer: [{ layer: 'top', name: 'Roof' }],
-  removeLayer: [{ layer: 'top' }],
-  mergeLayers: [{ layers: ['top', 'Layer 1'], into: 'Layer 1' }],
-  addShape: [
-    { label: 'Comes later', phase: 'Scale' }, { label: 'Leaves', until: 'Scale' },
-    { id: 'd', label: 'D', factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, style: {}, flow: {}, mark: { color: '#cc79a7' }, position: { x: 1, z: 1 }, size: {} },
-    // No label: the figure's name is the shape's label.
-    { id: 'p', parts: FIGURE },
-  ],
-  updateShape: [
-    { shape: 'a', phase: 'Scale' }, { shape: 'b', until: 'Scale' },
-    { shape: 'a', label: 'Again', factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, style: {}, flow: {}, mark: { color: '#cc79a7' }, position: { x: 1, z: 1 }, size: {} },
-    { shape: 'g', parts: FIGURE },
-  ],
-  updateWhere: [{ shapes: { label: 'A', among: ['a', 'b'], not: { among: ['b'], not: { among: ['c'] } } }, set: { phase: 'Scale', locked: true, factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, flow: {}, mark: { color: '#cc79a7' }, size: {}, style: {} } }],
-  removeShape: [{ shape: 'a' }],
-  moveToLayer: [{ shapes: ['a'], layer: 'top' }],
-  connect: [{ from: 'b', to: 'a', phase: 'Scale' }, { id: 'ba', from: 'b', to: 'a', label: 'back', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
-  updateConnector: [{ connector: 'ab', until: 'Scale' }, { connector: 'ab', label: 'on', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
-  removeConnector: [{ connector: 'ab' }],
-  addLoop: [{ id: 'hba', home: 'b', end: 'a', color: '#cc79a7', outLabel: 'out', backLabel: 'back', wide: 1 }, { id: 'hbga', home: 'b', end: 'a', out: ['g'], back: [] }],
-  updateLoop: [{ loop: 'hab', color: '#cc79a7', outLabel: 'on', backLabel: null, wide: 0.5 }, { loop: { home: 'a', end: 'b' }, reverse: true }, { loop: 'hab', out: [], back: ['g'] }],
-  removeLoop: [{ loop: 'hab' }, { loop: { home: 'a', end: 'b' } }],
-  setSettings: [{ showGrid: true, sim: {} }],
-  rename: [{ name: 'Renamed' }],
-  createSubDiagram: [{ shape: 'a', name: 'Inside A' }],
-  linkSubDiagram: [{ shape: 'b', to: 'Inside C' }],
-  wrapShapes: [{ shapes: ['a', 'b'], label: 'Both' }],
-  unwrapShape: [{ shape: 'E and F' }],
-  copyShapes: [{ shapes: ['a', 'b'], layer: 'Top', position: { x: 400, z: 400 } }, { shapes: ['a', 'c'], into: 'Inside C' }],
-  groupShapes: [{ shapes: ['a', 'b'], id: 'team' }],
-  ungroupShapes: [{ shape: 'g' }],
-  saveView: [{ name: 'Second' }],
-  removeView: [{ view: 'Front door' }],
-  layout: [{ spacing: {} }, { shapes: ['a', 'b'] }],
-  setScenario: [
-    {
-      scenario: 'A day',
-      name: 'A night',
-      about: 'About',
-      steps: [{ hop: 'ab', say: 'one', title: 'One', notes: 'aside', at: { node: 'a' }, shot: { position: [5, 5, 5], target: [0, 0, 0] }, shows: [{ node: 'b' }] }, { hops: [{ from: 'a', to: 'b', label: 'by hand' }], say: 'two' }],
-      starts: [{ at: 'a', label: 'Morning' }],
-      changes: [{ shape: 'b', set: { workers: 2, facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, say: 'more hands' }],
-      clock: {},
-      expects: [{ measure: 'leadTime', is: 'under', value: 5, say: 'fast', at: { node: 'b' } }],
-      whatIfs: [{ name: 'Three at B', about: 'why', changes: [{ shape: 'b', set: { workers: 3, facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } } }] }],
-    },
-    { scenario: 'A day', addStep: { say: 'last', hops: [{ from: 'a', to: 'b' }], at: { node: 'a' }, shot: { position: [5, 5, 5], target: [0, 0, 0] }, shows: [{ node: 'b' }] } },
-    { scenario: 'A day', setStep: { step: 1, say: 'first', hops: [{ from: 'a', to: 'b' }], at: { node: 'a' }, shot: { position: [5, 5, 5], target: [0, 0, 0] }, shows: [{ node: 'b' }] } },
-    { scenario: 'A day', addWhatIf: { name: 'Four at B', changes: [{ shape: 'b', set: { workers: 4, facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } } }] } },
-    { scenario: 'A new day', steps: [{ hop: 'ab', say: 'one' }] },
-    { scenario: 'A day', removeSteps: [1] },
-  ],
-  removeScenario: [{ scenario: 'A day' }],
-  setMovie: [
-    { movie: 'Film', name: 'Film again' },
-    { movie: 'A new film', run: 'A day', make: 'auto' },
-    { movie: 'Film', addMark: { at: { time: 1 }, view: { saved: 'Front door' } } },
-    { movie: 'Film', addMark: { at: 'end', view: { frame: ['a'], viewpoint: 'front' }, orbit: {} } },
-    { movie: 'Film', setMark: { mark: 1, at: { time: 1 }, orbit: {} } },
-    { movie: 'Film', removeMarks: [1] },
-  ],
-  removeMovie: [{ movie: 'Film' }],
-  adoptWhatIf: [{ scenario: 'A day', whatIf: 'Two at B' }],
-  setWorkKind: [{ id: 'claim', name: 'Claim' }],
-  removeWorkKind: [{ id: 'tax-form' }],
-  setFactory: [{ office: { from: 9, to: 17 } }],
-  setDecision: [
-    { title: 'One way in', state: 'proposed', why: 'So that it is one place.', considered: ['Two ways in', { what: 'None', why: 'Nobody gets in.' }], follows: 'A second door is a change.', by: 'The team', on: '2026-11-27', shapes: ['a'], connectors: ['ab'] },
-    { decision: 'D1', state: 'replaced', replacedBy: 'D2' },
-  ],
-  removeDecision: [{ decision: 'D1' }],
-  setPhase: [{ name: 'Trial', about: 'Ten customers try it.', index: 0 }, { phase: 'Pilot', name: 'First customers' }, { name: 'pilot' }],
-  removePhase: [{ phase: 'Pilot' }, { phase: 'Scale', into: 'before' }],
-}
 
 /** Fields that the walk does not enter, each with its reason. */
 const NOT_ENTERED: Readonly<Record<string, string>> = {
@@ -227,10 +147,14 @@ const KEPT: readonly string[] = [
 ]
 
 /**
- * The walk's figures. A field is a place where the marked text was laid: a field that an operation looked at, a
- * text that an example sends, or the names of a map inside an example; the place in a list is left out.
+ * The walk's fields, kept as a file: one a line, sorted, each with what became of the marked text there. A field
+ * is a place where the marked text was laid: a field that an operation looked at, a text that an example sends,
+ * or the names of a map inside an example; the place in a list is left out.
+ *
+ * A change that adds a field or an example changes the list on purpose, by the one command that `RENEW` names.
  */
-const FIGURES = { found: 840, refused: 771, nothingKept: 6, kept: KEPT.length }
+const RENEW = 'npx vitest run src/persistence/validate.operations.test.ts -u'
+const CHANGED = `The fields that the operations look at changed, or what becomes of a text at one of them. Write the kept list anew with "${RENEW}" and read the difference before you commit it: a line that says kept must stand in KEPT.`
 
 const peeked = vi.spyOn(Fields.prototype, 'peek')
 const asked = vi.spyOn(Fields.prototype, 'wrote')
@@ -343,8 +267,8 @@ function walked(op: OpName): Walked {
     if (before === undefined || BECAME.indexOf(one) > BECAME.indexOf(before)) became.set(field, one)
   }
   const notGiven = new Set<string>()
-  const entered = new Set(EXAMPLES[op].flatMap((example) => written(example).holders.map((steps) => fieldOf(pathOf(steps)))))
-  for (const example of EXAMPLES[op]) {
+  const entered = new Set(FIELD_EXAMPLES[op].flatMap((example) => written(example).holders.map((steps) => fieldOf(pathOf(steps)))))
+  for (const example of FIELD_EXAMPLES[op]) {
     const plain = taken({ op, ...example })
     expect(plain.refused, `${op}: the example ${JSON.stringify(example)} is taken`).toBeUndefined()
     const sent = written(example)
@@ -377,7 +301,7 @@ describe('what an operation keeps of a text', () => {
   })
 
   it('has examples here for every operation of the app\'s list', () => {
-    expect(Object.keys(EXAMPLES).sort()).toEqual([...OP_NAMES].sort())
+    expect(Object.keys(FIELD_EXAMPLES).sort()).toEqual([...OP_NAMES].sort())
   })
 
   const all: Walked = { became: new Map(), notEntered: [] }
@@ -397,7 +321,11 @@ describe('what an operation keeps of a text', () => {
     expect(fieldsThat('kept').sort()).toEqual([...KEPT].sort())
   })
 
-  it('finds so many fields in all: at most of them the text is refused, and at a few it is taken and nothing of it is kept', () => {
-    expect({ found: all.became.size, refused: fieldsThat('refused').length, nothingKept: fieldsThat('nothing kept').length, kept: fieldsThat('kept').length }).toEqual(FIGURES)
+  it('finds the fields of the kept list, each with what becomes of a text there: refused, nothing kept or kept', async () => {
+    // The word of the product is typed in no kept list (one command changes it: src/name.mjs): a key of a
+    // figure that is that word is written as a placeholder.
+    const written = (field: string): string => (field.endsWith(`.${TECH.word}`) ? `${field.slice(0, -TECH.word.length)}(the format word)` : field)
+    const lines = [...all.became].map(([field, one]) => `${written(field)}: ${one}`).sort()
+    await expect(`${lines.join('\n')}\n`, CHANGED).toMatchFileSnapshot('./kept/operation-fields.txt')
   })
 })
