@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createDocument, createEdge, createNode } from '../model/defaults'
+import { matchShapes } from '../model/shapeFilter'
 import type { ArchDocument, DiagramContent, ID, NodeItem } from '../model/types'
 import { quickestOf, steadyMs } from '../testing/time'
 import { OpError } from './fields'
@@ -7,6 +8,12 @@ import { layoutDiagram } from './layout'
 import { placeShapes, ROOM_WORK_AT_MOST, tooLong } from './layoutShapes'
 import { applyOps, BATCH_LAYOUT_WORK_AT_MOST, TOO_MUCH_ARRANGING } from './ops'
 import { wideOverSmall } from './testing/yard'
+
+// The walks of a drawing for one id or label are watched; the walk itself is the real one.
+vi.mock('../model/shapeFilter', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../model/shapeFilter')>()
+  return { ...real, matchShapes: vi.fn(real.matchShapes) }
+})
 
 /**
  * A drawing of so many shapes f0, f1, … in rows of 200, 300 apart. The first `joined` of them are a chain, each
@@ -110,6 +117,17 @@ describe('what a layout of some shapes costs', () => {
     expect(Math.max(thousands, oneId, oneLabel) / everyLayer, said).toBeLessThan(4)
   }, 120_000)
 
+  it('a layout of 400 shapes named by their 400 labels walks the drawing for none of them, and arranges what the same list by ids arranges', () => {
+    const drawing = rows(400, 0)
+    const walks = vi.mocked(matchShapes)
+    const byIds = applyOps(drawing, [{ op: 'layout', shapes: Object.keys(drawing.nodes) }])
+    walks.mockClear()
+    const byLabels = applyOps(drawing, [{ op: 'layout', shapes: Object.values(drawing.nodes).map((node) => node.label) }])
+    expect(walks).not.toHaveBeenCalled()
+    expect(byLabels.results[0]).toMatchObject({ say: 'Arranged 400 shapes.' })
+    expect(byLabels).toEqual(byIds)
+  })
+
   it('in a drawing of 19,000 shapes, placing 9,000 of them beside the 10,000 that stay takes at most twelve times what arranging those 9,000 alone takes', () => {
     const runs = 3
     const drawing = rows(19_000, 19_000)
@@ -199,9 +217,9 @@ describe('the layouts of one batch share one budget of work', () => {
   const layouts = (count: number): Array<Record<string, unknown>> => times(count, { op: 'layout', shapes: wide })
   const left = { op: 'layout', ids: [], say: 'Left the 900 shapes where they are.' }
   /** What refused the batch; nothing where it was carried out. */
-  const refusal = (ops: unknown[]): unknown => {
+  const refusal = (ops: unknown[], standing = drawing): unknown => {
     try {
-      applyOps(drawing, ops)
+      applyOps(standing, ops)
       return undefined
     } catch (error) {
       return error
@@ -213,8 +231,21 @@ describe('the layouts of one batch share one budget of work', () => {
     const refused = refusal(layouts(begin + 1))
     expect(refused).toBeInstanceOf(OpError)
     expect(refused).toMatchObject({ index: begin, op: 'layout', message: `ops[${begin}] (layout): ${TOO_MUCH_ARRANGING}` })
-    expect(TOO_MUCH_ARRANGING).toBe('this batch asks for more arranging than one batch may do. Send its operations in several batches, with fewer layouts in each.')
+    expect(TOO_MUCH_ARRANGING).toBe('this batch asks for more arranging than one batch may do. Send the operations before this one as one batch, and the rest after it.')
     expect(JSON.stringify(drawing)).toBe(before)
+  }, 60_000)
+
+  it('what the sentence advises works: the operations before the layout refused are carried out as one batch, and the rest, sent after it, is refused at a later layout of the list or carried out', () => {
+    const all = layouts(2 * begin + 1)
+    const said = { index: begin, message: `ops[${begin}] (layout): ${TOO_MUCH_ARRANGING}` }
+    expect(refusal(all)).toMatchObject(said)
+    const first = applyOps(drawing, all.slice(0, begin))
+    expect(first.results).toMatchObject(times(begin, left))
+    // The rest still holds a layout more than one batch lets begin: it is refused in its turn, further down the list.
+    expect(refusal(all.slice(begin), first.doc)).toMatchObject(said)
+    const second = applyOps(first.doc, all.slice(begin, 2 * begin))
+    expect(second.results).toMatchObject(times(begin, left))
+    expect(applyOps(second.doc, all.slice(2 * begin)).results).toMatchObject([left])
   }, 60_000)
 
   it('a refused batch asks at most one cell of a net for each unit of the budget and of one search more, and a batch of twice the layouts asks no more', () => {

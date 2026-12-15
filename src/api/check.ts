@@ -356,6 +356,18 @@ const inDiagram = <Found extends Finding>(finding: Found, diagram: ID | undefine
 export const ROUTE_WORK = 2_500
 
 /**
+ * What one step of the router's searches weighs where a layout chooses the sides of connectors (./reroute.ts).
+ * There every connector is routed once and, where its route crosses a shape or lies on another connector, again
+ * for each pair of sides that is tried. A route that goes round shapes is found by a search, and the router counts
+ * the steps of its searches (`searchSteps` in ../geometry/path.ts), so a route tells what it took to find:
+ * thousands of steps in a crowded drawing, a few hundred in a drawing with room, none between two shapes that
+ * face each other. Measured: 10,000 layouts of a crowded drawing of 40, 60 or 100 shapes and twice as many
+ * connectors are refused after 24, 27 and 33 seconds of work, and forty layouts of the dearest diagram of an
+ * example, 14 seconds of work, tell 45 million: they stand twice under the budget.
+ */
+export const SIDE_STEP_WORK = 0.5
+
+/**
  * How much work one check of a drawing is, reckoned before the check runs: every shape held against every other,
  * each zone against the shapes twice and against the zones, every connector against every shape and every other
  * connector, and the route of every connector (`ROUTE_WORK` each). One unit is one thing held against another.
@@ -547,10 +559,13 @@ function foundIn(doc: ArchDocument, diagramId: ID | null, look: Looked): Finding
   return view ? look(view, diagramId ?? undefined) : []
 }
 
-/** What is found in a whole document: the main diagram first, then every sub-diagram. */
+/** The diagrams of a document that has its main diagram open, in the order of the check: the main one (`null`) first, then every sub-diagram. */
+const diagramsOf = (flat: ArchDocument): Array<ID | null> => [null, ...Object.keys(flat.diagrams ?? {})]
+
+/** What is found in a whole document, diagram after diagram. */
 function foundInAll(doc: ArchDocument, look: Looked): Finding[] {
   const flat = flattenToRoot(doc)
-  return [null, ...Object.keys(flat.diagrams ?? {})].flatMap((id) => foundIn(flat, id, look))
+  return diagramsOf(flat).flatMap((id) => foundIn(flat, id, look))
 }
 
 /** The findings of one diagram of a document: the main one (`null`) or a sub-diagram by id. */
@@ -586,13 +601,33 @@ export function arrangingCures(finding: Finding): boolean {
 }
 
 /**
+ * The connectors that loop over themselves as `loopsLeft` found them, diagram by diagram (`null`: the main one),
+ * kept between layouts that follow one another: a layout changes the diagram that it arranges and no other.
+ * `looking` hears each diagram before it is looked through.
+ */
+export interface LoopsKept {
+  found: Map<ID | null, Finding[]>
+  looking: (open: ArchDocument) => void
+}
+
+/**
  * What `layout` says of the connectors that loop over themselves, which it does not cure; null where none does.
  * They are those of the WHOLE drawing, whichever diagram is arranged (`arranged`: null for the main one): where
  * one stands in another diagram the clause says in which, since the arranged one may have nothing to fix. It
- * asks for the connectors alone: no loop is laid for it.
+ * asks for the connectors alone: no loop is laid for it. With `kept` it opens and looks through the diagram
+ * arranged and those that `kept` does not hold yet, and takes the others from it.
  */
-export function loopsLeft(doc: ArchDocument, arranged: ID | null): string | null {
-  const loops = foundInAll(doc, checkOpen).filter((finding) => finding.kind === 'loop')
+export function loopsLeft(doc: ArchDocument, arranged: ID | null, kept?: LoopsKept): string | null {
+  const loopsOf: Looked = (open, diagram) => {
+    kept?.looking(open)
+    return checkOpen(open, diagram).filter((finding) => finding.kind === 'loop')
+  }
+  const flat = flattenToRoot(doc)
+  const loops = diagramsOf(flat).flatMap((id) => {
+    const found = (id !== arranged && kept?.found.get(id)) || foundIn(flat, id, loopsOf)
+    kept?.found.set(id, found)
+    return found
+  })
   if (loops.length === 0) return null
   const places = [...new Set(loops.map((finding) => finding.diagram ?? MAIN_DIAGRAM))]
   const elsewhere = places.length === 1 && places[0] === (arranged ?? MAIN_DIAGRAM) ? '' : ` (${places.length === 1 ? `in ${places[0]}` : places.map((place) => `${loops.filter((finding) => (finding.diagram ?? MAIN_DIAGRAM) === place).length} in ${place}`).join(', ')})`

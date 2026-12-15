@@ -2,18 +2,20 @@ import { isCompassSide } from '../geometry/outline'
 import type { ArchDocument, DiagramContent, EdgeItem, ID } from '../model/types'
 import { arrangingCures, checkContent } from './check'
 import type { LeftToFix } from './layout'
+import type { Count } from './layoutShapes'
 import { chooseSides } from './reroute'
 
 /**
  * What an arrangement leaves once the connectors of the shapes that moved have their sides again: the
  * connectors that were given sides, what there is still to fix by hand, and the connectors whose sides started
- * again from automatic. The sides are set in `content`.
+ * again from automatic. The sides are set in `content`. `told` hears the work of choosing them (`chooseSides`).
  */
 export function arrangedLeaves(
   doc: ArchDocument,
   content: DiagramContent,
   diagramId: ID | null,
   movedIds: readonly ID[],
+  told?: Count,
 ): { rerouted: ID[]; findings: ReturnType<typeof checkContent>; reset: ID[] } {
   // The sides of a connector describe the arrangement it was drawn in, as its bend points do: where a shape
   // moved they start again from automatic, and the ones whose automatic route crosses a shape or shares a
@@ -29,7 +31,7 @@ export function arrangedLeaves(
     if (edge.source.side !== 'up' && edge.source.side !== 'down') edge.source.side = 'auto'
     if (edge.target.side !== 'up' && edge.target.side !== 'down') edge.target.side = 'auto'
   }
-  const rerouted = chooseSides(doc, content, moved)
+  const rerouted = chooseSides(doc, content, moved, told)
   // Nothing in a file says who set a side: every connector of which a side stood and is automatic now is named.
   const reset = [...sidedEnds].filter(([, ends]) => ends.some((end) => end.side === 'auto')).map(([id]) => id)
   // What the picture cannot be trusted to show, in words: the layout places shapes, it does not route around them.
@@ -38,8 +40,9 @@ export function arrangedLeaves(
 
 /**
  * The count a layout is handed to choose between two arrangements of a following layer (`layoutDiagram`): how
- * much each leaves to fix by hand in a diagram of `doc`. `diagramId` names the diagram in a finding.
+ * much each leaves to fix by hand in a diagram of `doc`. `diagramId` names the diagram in a finding, and `told`
+ * hears the work of each count as `arrangedLeaves` tells it.
  */
-export function leftToFixIn(doc: ArchDocument, diagramId: ID | null): LeftToFix {
-  return (arranged, moved) => arrangedLeaves(doc, arranged, diagramId, moved).findings.length
+export function leftToFixIn(doc: ArchDocument, diagramId: ID | null, told?: Count): LeftToFix {
+  return (arranged, moved) => arrangedLeaves(doc, arranged, diagramId, moved, told).findings.length
 }

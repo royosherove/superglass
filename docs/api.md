@@ -1447,8 +1447,8 @@ on the grid, left to right
   so; that layout runs no check, so its answer has no `findings`: run the check to see what is left. `shapes`
   cannot be given with `layer`, and needs no `force`.
 - One batch can only do so much arranging. A layout past that refuses the whole batch ("this batch asks for more
-  arranging than one batch may do"): send the operations in several batches, with fewer layouts in each. A batch
-  with one layout always runs.
+  arranging than one batch may do. Send the operations before this one as one batch, and the rest after it."). A
+  batch with one layout always runs.
 - A zone and the shapes inside it are arranged as one thing: the shapes among themselves, the zone fitted around
   them, the whole placed like any shape. Locked shapes are left where they are.
 - Connectors of shapes that moved start again from automatic sides (as their bend points are dropped; a connector

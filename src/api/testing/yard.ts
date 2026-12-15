@@ -51,6 +51,22 @@ export function wideOverSmall(count: number): { drawing: ArchDocument; wide: ID[
   return { drawing, wide: Object.keys(drawing.nodes).filter((id) => id.startsWith('w')) }
 }
 
+/**
+ * A crowded drawing: so many shapes of the usual size in rows of 40, 300 apart (n0, n1, …), and so many connectors
+ * (c0, c1, …), connector k from shape 7k to the shape 1 + 13k after it, each counted round the list of shapes. Most
+ * of them cross shapes and each other wherever the shapes stand, so a layout tries other sides for them.
+ */
+export function crowded(shapes: number, connectors: number): ArchDocument {
+  const drawing = createDocument('Crowded')
+  const layerId = drawing.layers[0].id
+  for (let at = 0; at < shapes; at++) drawing.nodes[`n${at}`] = createNode({ id: `n${at}`, layerId, x: (at % 40) * 300, z: Math.floor(at / 40) * 300, label: `N${at}` })
+  for (let at = 0; at < connectors; at++) {
+    const from = (at * 7) % shapes
+    drawing.edges[`c${at}`] = createEdge({ id: `c${at}`, source: `n${from}`, target: `n${(from + 1 + ((at * 13) % (shapes - 1))) % shapes}` })
+  }
+  return drawing
+}
+
 /** Where each of these shapes stands, as `id: x, z`. */
 export function placesOf(nodes: ArchDocument['nodes'], ids: readonly ID[] = Object.keys(nodes)): Record<ID, string> {
   return Object.fromEntries(ids.map((id) => [id, `${nodes[id].position.x}, ${nodes[id].position.z}`]))

@@ -120,6 +120,7 @@ import type {
 } from '../model/types'
 import { arrangedLeaves, leftToFixIn } from './arrangedLeaves'
 import { arrangingCures, checkContent, checkWork, columnsWidth, loopsLeft, summarizeFindings } from './check'
+import type { LoopsKept } from './check'
 import { findConcept } from './conceptNamed'
 import { removeDecisionNamed, setDecision as setDecisionBy } from './decisions'
 import type { DecisionDoor } from './decisions'
@@ -134,6 +135,7 @@ import type { Fail, Roads } from './fields'
 import { readConnectorFilter, readShapeFilter } from './filterRead'
 import { layoutDiagram, ZONE_PADDING, ZONE_TITLE } from './layout'
 import { noRoom, placeShapes, ROOM_WORK_AT_MOST, tooLong } from './layoutShapes'
+import type { Count } from './layoutShapes'
 import { farEndSaid, isLoop } from './loopSaid'
 import { layPhaseMarks, PHASES_BY_SET_PHASE, readPhaseMarks, removePhase as removePhaseBy, setPhase as setPhaseBy } from './phases'
 import type { PhaseDoor } from './phases'
@@ -1234,16 +1236,19 @@ export const MAX_OPS = 10_000
 
 /**
  * The most work the layouts of one batch do between them before no further layout begins. Each layout tells what
- * its search for room counted (the unit of `ROOM_WORK_AT_MOST`: one thing held against another) and, before each
- * check of a drawing that it asks, what that check holds against what and the routes that it works out
- * (`checkWork`). The first layout of a batch always runs, and a layout that began runs whole. One layout of a tidy
- * drawing of 4,000 shapes, the dearest found that somebody would send, tells 24 million (three checks of 8 million
- * each): the budget stands four times over it, and 150 times over a layout of the dearest example.
+ * its search for room counted (the unit of `ROOM_WORK_AT_MOST`: one thing held against another), before each
+ * check of a drawing that it asks what that check holds against what and the routes that it works out
+ * (`checkWork`), and where it chooses the sides of connectors the steps that the router's searches took for the
+ * routes worked out there, as they are worked out (`SIDE_STEP_WORK`). The first layout of a batch always runs,
+ * and a layout that began runs whole. One layout of a tidy drawing of 4,000 shapes, the dearest found that
+ * somebody would send, tells 24 million (three checks of 8 million each): the budget stands four times over it.
+ * One layout of every diagram of the dearest example tells 1.2 million, half of it for its choosings, and forty
+ * layouts of its main diagram 45 million.
  */
 export const BATCH_LAYOUT_WORK_AT_MOST = 2 * ROOM_WORK_AT_MOST
 
-/** Said by a layout that comes after the layouts of its batch used their budget of work up: what to send instead. */
-export const TOO_MUCH_ARRANGING = 'this batch asks for more arranging than one batch may do. Send its operations in several batches, with fewer layouts in each.'
+/** Said by a layout that comes after the layouts of its batch used their budget of work up: what to send instead, which is always carried out as far as the next such layout. */
+export const TOO_MUCH_ARRANGING = 'this batch asks for more arranging than one batch may do. Send the operations before this one as one batch, and the rest after it.'
 
 /**
  * The limits of the AI factory parts are the document validator's own (`FACTORY_LIMITS` in model/validate.ts,
@@ -1372,6 +1377,8 @@ interface Context {
   written: { explanations: number }
   /** What the layouts of this batch have told of their work so far: a layout begins only while it is under `BATCH_LAYOUT_WORK_AT_MOST`. */
   arranging: { work: number }
+  /** The connectors that loop over themselves, as the layouts found them since the last operation that was no layout. */
+  loopsFound: LoopsKept['found']
   /** The loops of the working copy counted once, while one addLoop follows another; absent, a loop is counted as it comes. Only addLoop reads it. */
   loopCounts?: HomeLoopCounts
   /** The interface the batch draws for: what `connect` gives a new connector, and what `reverse` lays and says of a run (12.1). */
@@ -4150,15 +4157,21 @@ const removeView: Handler = (c, f, scope) => {
   return { op: 'removeView', id: view.id }
 }
 
+/** The count by which a part of a layout tells the budget of its batch the work that it does. */
+const budgetOf = (c: Context): Count => (units) => void (c.arranging.work += units)
+
 /** Tells the budget of the batch's layouts what one check of `content` holds against what: asked before the check runs. */
 function tellCheck(c: Context, content: Pick<DiagramContent, 'nodes' | 'edges'>): void {
   c.arranging.work += checkWork(content)
 }
 
-/** Where connectors of the drawing loop over themselves `layout` says, in the check's one clause, that arranging does not straighten them. */
+/**
+ * Where connectors of the drawing loop over themselves `layout` says, in the check's one clause, that arranging
+ * does not straighten them. The budget of the batch is told one check for each diagram that is looked through:
+ * the one arranged, and each of the others once while one layout follows another.
+ */
 function warnOfLoops(c: Context, arranged: ID | null): void {
-  for (const diagram of [c.doc, ...Object.values(c.doc.diagrams ?? {})]) tellCheck(c, diagram)
-  const clause = loopsLeft(c.doc, arranged)
+  const clause = loopsLeft(c.doc, arranged, { found: c.loopsFound, looking: (open) => tellCheck(c, open) })
   if (clause) c.warn(clause)
 }
 
@@ -4174,9 +4187,15 @@ const LAYOUT_SHAPES_EXAMPLE = '{ "op": "layout", "shapes": ["Lint", "Unit tests"
 function shapesToArrange(c: Context, scope: Scope, written: unknown): { shapes: NodeItem[]; zones: NodeItem[] } {
   if (!Array.isArray(written) || written.length === 0) return c.fail(`"shapes" must be a list of the shapes to arrange, two or more of them by id or label, like ${LAYOUT_SHAPES_EXAMPLE}.`)
   // A text that was read is not looked for again: one label written ten thousand times is one walk of the drawing.
+  // And a long list of labels is one walk too: the labels are read once, and a text that is no id and is the label
+  // of one shape alone, to the letter, is that shape, as `resolveShape` answers. Every other text is asked of it.
   const read = new Map<unknown, NodeItem>()
+  const alone = new Map<string, NodeItem | null>()
+  for (const node of Object.values(scope.content.nodes)) alone.set(node.label, alone.has(node.label) ? null : node)
   written.forEach((reference, i) => {
-    if (!read.has(reference)) read.set(reference, resolveShape(c, scope, reference, `shapes[${i}]`))
+    if (read.has(reference)) return
+    const labelled = typeof reference === 'string' && reference.trim() !== '' && !Object.hasOwn(scope.content.nodes, reference) ? alone.get(reference) : null
+    read.set(reference, labelled ?? resolveShape(c, scope, reference, `shapes[${i}]`))
   })
   const named = new Set(read.values())
   const inDrawing = Object.values(scope.content.nodes).filter((node) => named.has(node))
@@ -4214,7 +4233,7 @@ function arrangeNamed(c: Context, scope: Scope, written: unknown, options: Omit<
     return { outcome: { moved: [], locked }, layers, say: left, tooLong: false }
   }
   const asked = { ...options, shapes: shapes.map((node) => node.id), movable: new Set(free.map((node) => node.id)) }
-  const placed = placeShapes(scope.content, asked, leftToFix, ROOM_WORK_AT_MOST, (units) => void (c.arranging.work += units))
+  const placed = placeShapes(scope.content, asked, leftToFix, ROOM_WORK_AT_MOST, budgetOf(c))
   const why = placed.tooLong ? tooLong(placed.tooLong.shapes) : placed.noRoom ? noRoom(placed.noRoom.shapes, placed.noRoom.apart) : null
   if (why) c.warn(why)
   const moved = free.filter((node) => placed.nodes[node.id]).map((node) => node.id)
@@ -4243,7 +4262,7 @@ const layout: Handler = (c, f, scope) => {
   }
   const spaced = { grid: c.doc.settings.gridSize, direction, rankGap, nodeGap }
   // The layout cannot count what it leaves: that takes the document, and the sides the connectors get afterwards.
-  const counted = leftToFixIn(c.doc, scope.diagramId)
+  const counted = leftToFixIn(c.doc, scope.diagramId, budgetOf(c))
   const leftToFix: LeftToFix = (arranged, moved) => {
     tellCheck(c, arranged)
     return counted(arranged, moved)
@@ -4281,7 +4300,7 @@ const layout: Handler = (c, f, scope) => {
   // A search for room that ended at its bound moved nothing: no check follows it, and the answer counts no findings.
   if (named?.tooLong) return { op: 'layout', ids: outcome.moved, layers: layers.map((l) => l.id), rerouted: [], say: named.say }
   tellCheck(c, scope.content)
-  const { rerouted, findings, reset } = arrangedLeaves(c.doc, scope.content, scope.diagramId, outcome.moved)
+  const { rerouted, findings, reset } = arrangedLeaves(c.doc, scope.content, scope.diagramId, outcome.moved, budgetOf(c))
   if (reset.length > 0) {
     c.warn(
       `${reset.length} ${reset.length === 1 ? 'connector of moved shapes starts' : 'connectors of moved shapes start'} again from automatic sides (${listed(reset, FINDINGS_SHOWN)}). ` +
@@ -5730,6 +5749,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   const unexplained = new Map<ID, Explanation>()
   const written = { explanations: 0 }
   const arranging = { work: 0 }
+  const loopsFound: LoopsKept['found'] = new Map()
   let loopCounts: HomeLoopCounts | undefined
 
   ops.forEach((raw, index) => {
@@ -5746,7 +5766,10 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     // more than one loop counted as it comes, so a loop alone among other operations asks for none.
     if (name !== 'addLoop') loopCounts = undefined
     else if (opName(ops[index + 1]) === 'addLoop') loopCounts ??= countHomeLoops(work)
-    const c: Context = { doc: work, ids, placedForYou, scenariosSet, connectorsNoted, unexplained, written, arranging, loopCounts, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+    // What the layouts found of connectors that loop over themselves is true only while one layout follows another:
+    // any other operation may bend a connector.
+    if (name !== 'layout') loopsFound.clear()
+    const c: Context = { doc: work, ids, placedForYou, scenariosSet, connectorsNoted, unexplained, written, arranging, loopsFound, loopCounts, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
     const f = new Fields(raw as Record<string, unknown>, fail, '', name === 'setScenario' ? SCENARIO_ROADS : name === 'updateWhere' ? UPDATE_WHERE_ROADS : ROADS)
     f.peek('op')
     const stood = thingsStanding(work)

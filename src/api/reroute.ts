@@ -1,9 +1,11 @@
 import type { Rect2 } from '../model/geometry'
+import { searchSteps } from '../geometry/path'
 import { exactRoutes, routeEdge } from '../geometry/routing'
 import { connectorTextSize } from '../model/textSize'
 import type { AnchorSide, ArchDocument, DiagramContent, EdgeItem, ID } from '../model/types'
-import { bodyOf, hasCaption, labelBox, legsOf, SHARED_MIN, sharedLength, segmentHits, shrink, SLACK } from './check'
+import { bodyOf, hasCaption, labelBox, legsOf, SHARED_MIN, sharedLength, segmentHits, shrink, SIDE_STEP_WORK, SLACK } from './check'
 import type { Leg } from './check'
+import type { Count } from './layoutShapes'
 
 /**
  * Choosing sides for connectors after a layout.
@@ -53,17 +55,29 @@ function viewOf(doc: ArchDocument, content: DiagramContent): ArchDocument {
 
 /**
  * Gives the connectors of `content` the sides that keep them clear of shapes and of each other, in place.
- * `only` limits it to connectors that touch one of these shapes (the ones a layout moved).
+ * `only` limits it to connectors that touch one of these shapes (the ones a layout moved). `told` hears the
+ * work as it is done: for the routes worked out, the steps that the router's searches took for them
+ * (`SIDE_STEP_WORK` each), and for each route tried what it is held against.
  * Returns the ids of the connectors whose sides were set.
  */
-export function chooseSides(doc: ArchDocument, content: DiagramContent, only?: ReadonlySet<ID>): ID[] {
+export function chooseSides(doc: ArchDocument, content: DiagramContent, only?: ReadonlySet<ID>, told?: Count): ID[] {
   const view = viewOf(doc, content)
   const hidden = new Set(view.layers.filter((layer) => !layer.visible).map((layer) => layer.id))
   const bodies = new Map<ID, Rect2>()
   for (const node of Object.values(view.nodes)) {
     if (node.kind !== 'zone' && node.kind !== 'text' && !hidden.has(node.layerId)) bodies.set(node.id, shrink(bodyOf(node), SLACK + 2))
   }
+  const connectors = Object.keys(view.edges).length
+  // What a route costs is what the router's searches took for it: their count is read before and after.
+  let counted = searchSteps()
+  /** Tells the steps that the searches took since the last telling, and what the route just tried is held against. */
+  const tellRoute = (held = 0): void => {
+    const steps = searchSteps()
+    told?.((steps - counted) * SIDE_STEP_WORK + held)
+    counted = steps
+  }
   const routes = exactRoutes(view)
+  tellRoute()
   const legs = new Map<ID, Leg[]>()
   for (const edge of Object.values(view.edges)) {
     const route = routes.get(edge.id)
@@ -73,6 +87,7 @@ export function chooseSides(doc: ArchDocument, content: DiagramContent, only?: R
   const rate = (edge: EdgeItem, source: AnchorSide, target: AnchorSide): Rated | null => {
     // An edge object that is not the document's own is routed afresh, on its own.
     const route = routeEdge(view, { ...edge, source: { ...edge.source, side: source }, target: { ...edge.target, side: target } })
+    tellRoute(bodies.size + connectors)
     if (!route) return null
     let crossed = 0
     for (const [id, body] of bodies) {

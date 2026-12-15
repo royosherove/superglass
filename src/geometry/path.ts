@@ -758,6 +758,19 @@ class Frontier {
 /** The frontier of every walk of a search, one after the other: no walk begins before the last has ended. */
 const frontier = new Frontier()
 
+/**
+ * The steps that the searches of this module have taken since it was loaded: one for every point of the grid
+ * that a search lays out, one for every grid step that it looks at to shut it for a wall, and one for every
+ * state that a walk takes up, off its stack or off its frontier.
+ */
+let stepsTaken = 0
+
+/**
+ * How many steps the searches have taken so far. A count of work that reads no clock: whoever wants to know
+ * what the paths that it asks for cost reads it before and after, and the same search always costs the same.
+ */
+export const searchSteps = (): number => stepsTaken
+
 /** One leg of a search: where it starts and how it is heading, where it must end, and what it must keep clear of. */
 interface SearchJob {
   from: Vec2
@@ -809,6 +822,7 @@ function shutSteps(
   const eastTo = Math.min(x1, nx - 2)
   for (let iz = z0; iz <= z1; iz++) {
     for (let ix = Math.max(0, x0 - 1); ix <= eastTo; ix++) {
+      stepsTaken++
       if (open && open({ x: xs[ix], z: zs[iz] }, { x: xs[ix + 1], z: zs[iz] })) continue
       steps.east[ix * nz + iz] = 1
     }
@@ -816,6 +830,7 @@ function shutSteps(
   const southTo = Math.min(z1, nz - 2)
   for (let ix = x0; ix <= x1; ix++) {
     for (let iz = Math.max(0, z0 - 1); iz <= southTo; iz++) {
+      stepsTaken++
       if (open && open({ x: xs[ix], z: zs[iz] }, { x: xs[ix], z: zs[iz + 1] })) continue
       steps.south[ix * nz + iz] = 1
     }
@@ -865,6 +880,7 @@ function searchPath(
   const zs = gz.lines
   const nx = xs.length
   const nz = zs.length
+  stepsTaken += nx * nz
   const clearance =
     rects.length === 2 ? planClearance(rects[0], rects[1], options.minStub) : rects.length === 1 ? options.minStub : 0
 
@@ -932,6 +948,7 @@ function searchPath(
     let left = false
     while (frontier.size > 0) {
       frontier.pop()
+      stepsTaken++
       const soFar = frontier.cost
       const state = frontier.state
       if (soFar > cost[state]) continue
@@ -985,6 +1002,7 @@ function searchPath(
     const order = [0, 0, 0, 0]
     while (stack.length > 0) {
       const state = stack.pop()!
+      stepsTaken++
       const dir = state & 3
       const node = state >> 2
       const ix = Math.floor(node / nz)

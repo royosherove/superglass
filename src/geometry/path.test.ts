@@ -23,6 +23,7 @@ import {
   roundCorners,
   sampleCubic,
   sampleSpline,
+  searchSteps,
   simplify,
   slicePath,
   sub,
@@ -693,6 +694,41 @@ describe('orthogonalPath among other shapes', () => {
     expect(path[0]).toEqual(a.point)
     expectAxisAligned(path)
     expect(entersRect(path, name)).toBe(false)
+  })
+
+  /** The steps that the searches of `run` took. */
+  function stepsOf(run: () => unknown): number {
+    const before = searchSteps()
+    run()
+    return searchSteps() - before
+  }
+
+  it('counts no step for a path that is found without a search, and the same steps each time for the same search', () => {
+    expect(stepsOf(() => orthogonalPath(end(A, 'e'), end(rect(300, 0), 'w'), OPTIONS))).toBe(0)
+    // Two sides that look the same way: a search on the grid of the two shapes alone.
+    const round = (): Vec2[] => orthogonalPath(end(A, 'e'), end(rect(300, 60), 'e'), OPTIONS)
+    const steps = stepsOf(round)
+    expect(steps).toBeGreaterThan(0)
+    expect(stepsOf(round)).toBe(steps)
+  })
+
+  it('counts more steps the more shapes a path goes round: a sheet of them costs over five times what one costs, and a shape far from the path costs nothing', () => {
+    const a = end(A, 'e')
+    const one = stepsOf(() => orthogonalPath(a, end(rect(600, 0), 'w'), OPTIONS, among([rect(300, 0, 120, 120)])))
+    const sheet: Rect2[] = []
+    for (let row = 0; row < 6; row++) {
+      for (let column = 0; column < 8; column++) {
+        if ((row === 0 && column === 0) || (row === 5 && column === 7)) continue
+        sheet.push(rect(column * 240, row * 160, 120, 80))
+      }
+    }
+    const [from, to] = [end(rect(0, 0, 120, 80), 'e'), end(rect(7 * 240, 5 * 160, 120, 80), 'n')]
+    const many = stepsOf(() => orthogonalPath(from, to, OPTIONS, among(sheet)))
+    expect(one).toBeGreaterThan(0)
+    expect(many / one, `${many} steps round the sheet against ${one} round one shape`).toBeGreaterThan(5)
+    // With nothing in the way of the path the other shapes are never searched among.
+    const alone = stepsOf(() => orthogonalPath(a, end(rect(600, 200), 'w'), OPTIONS))
+    expect(stepsOf(() => orthogonalPath(a, end(rect(600, 200), 'w'), OPTIONS, among([rect(300, -400), rect(900, 500)])))).toBe(alone)
   })
 })
 

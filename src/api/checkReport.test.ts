@@ -253,6 +253,11 @@ describe('layout does not count a loop', () => {
     expect(applied.warnings.filter((warning) => warning.includes('loop'))).toEqual(['ops[0] (layout): arranging does not straighten the 2 connectors that loop over themselves (in g2): check_diagram names the operation that does, for each.'])
   })
 
+  it('two connectors that operations bend into loops in a diagram inside, between two layouts of the main diagram, are in what the second layout says', () => {
+    const applied = applyOps(drawn(), [{ op: 'layout' }, ...MOVED, { op: 'layout' }])
+    expect(applied.warnings.filter((warning) => warning.includes('loop'))).toEqual([`ops[${MOVED.length + 1}] (layout): arranging does not straighten the 2 connectors that loop over themselves (in g2): check_diagram names the operation that does, for each.`])
+  })
+
   it('says nothing of loops where there is none', () => {
     expect(applyOps(drawn(), [{ op: 'layout', diagram: 'g2' }]).warnings.filter((warning) => warning.includes('loop'))).toEqual([])
   })

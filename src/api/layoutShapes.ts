@@ -63,7 +63,7 @@ const ROOM_STEPS = 60
 export const ROOM_WORK_AT_MOST = 50_000_000
 
 /** Counts the work of one search. */
-type Count = (units: number) => void
+export type Count = (units: number) => void
 
 /** Ends a search whose work has passed its bound: thrown by its count and caught by `placeShapes` alone. */
 class PastTheBound extends Error {}
