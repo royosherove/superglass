@@ -1,6 +1,6 @@
 import { freeze } from 'immer'
 import { Matrix4, PerspectiveCamera, Vector3 } from 'three'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { archAt, archHeights } from '../../geometry/homeLoopArch'
 import { layoutHomeLoops, ringPoint, shownSpans, wayBackOutside } from '../../geometry/homeLoopLayout'
 import { drawingOf, HOP_FLATTEST, HOP_STEEPEST, movedTo, passing, riseOverFeet } from '../../geometry/testing/homeLoops'
@@ -25,6 +25,17 @@ import { createTravelClock } from './travelClock'
 // These rows hold the 3D drawing as it is with the way back chosen as the arch.
 standAsArch('wayBack')
 
+// The places of travellers that a frame asks ./drawn for, counted: the real function answers.
+const drawnAsked = vi.hoisted(() => ({ travellerAt: 0 }))
+vi.mock('./drawn', async (original) => {
+  const real = await original<typeof import('./drawn')>()
+  const travellerAt: typeof real.travellerAt = (...handed) => {
+    drawnAsked.travellerAt++
+    return real.travellerAt(...handed)
+  }
+  return { ...real, travellerAt }
+})
+
 /** Many loops packed into the arrays that a few meshes draw, with no mesh and no graphics card: what is written when. */
 
 /** As many depth slots as the rows here give the loops of a diagram. */
@@ -33,6 +44,18 @@ const SLOTS = 12
 const take = (drawn: HomeLoopSheaves, doc: ArchDocument): void => drawn.take(loopsToDraw(doc, layoutHomeLoops(doc), SLOTS))
 /** As the 3D view takes them: each with the heights of its arch, from a drawing that is frozen, as the drawing of the store is. */
 const takeStanding = (drawn: HomeLoopSheaves, doc: ArchDocument): void => drawn.take(loopsToDraw(freeze(doc, true), layoutHomeLoops(doc), SLOTS, true))
+
+/** What one frame of the travel asks for these sheaves, with no least length: the lap of each loop, and the place of each traveller. */
+function frameAsks(sheaves: LoopSheaf[]): { laps: number; places: number } {
+  const before = drawnAsked.travellerAt
+  let laps = 0
+  const lapOf = (): number => {
+    laps++
+    return 0.3
+  }
+  for (const sheaf of sheaves) placeTravellers(sheaf, lapOf, () => 0, new Float32Array(sheaf.ids.length * TRAVELLERS_ROOM * TRAVELLER_NUMBERS))
+  return { laps, places: drawnAsked.travellerAt - before }
+}
 
 /** One home at the middle and this many ends on a spiral round it, far enough apart that no two lie on each other, with a loop to each. */
 function homeOf(ends: number): ArchDocument {
@@ -681,22 +704,16 @@ describe('what travels over the arches of a sheaf while it plays in the 3D view 
     expect(drawn.writes).toEqual(writes)
   })
 
-  it('in 3D the travellers of 2,000 loops are placed for a frame in under twelve times what the flat view takes', () => {
+  it('in 3D the travellers of 2,000 loops are placed for a frame with one ask of the lap and three of a place for a loop, as in the flat view', () => {
     const doc = homeOf(LIMITS.loops)
-    const frameOf = (arched: boolean): number => {
+    const frameOf = (arched: boolean): { laps: number; places: number } => {
       const drawn = createHomeLoopSheaves()
       if (arched) takeStanding(drawn, doc)
       else take(drawn, doc)
-      const sheaves = [...drawn.sheaves.values()]
-      const matrices = sheaves.map((sheaf) => new Float32Array(sheaf.ids.length * TRAVELLERS_ROOM * TRAVELLER_NUMBERS))
-      expect(matrices.reduce((sum, { length }) => sum + length, 0)).toBe(LIMITS.loops * 3 * 16)
-      return quickestOf(12, (run) => {
-        sheaves.forEach((sheaf, at) => placeTravellers(sheaf, () => run / 12, () => 0, matrices[at]))
-        return matrices[0][12]
-      })
+      return frameAsks([...drawn.sheaves.values()])
     }
-    // About twice on a quiet machine; the bound is wide because both figures are a few milliseconds on a busy one.
-    expect(frameOf(true)).toBeLessThan(12 * frameOf(false))
+    expect(frameOf(true)).toEqual({ laps: LIMITS.loops, places: TRAVELLERS_ROOM * LIMITS.loops })
+    expect(frameOf(true)).toEqual(frameOf(false))
   })
 
   it('a traveller that is grown is no longer than the line that runs back under it from its tip: close behind the end of its line it is shorter, on the ring, on the arch and on the dashed line under it', () => {
@@ -1129,17 +1146,10 @@ describe('what travels round the loops of a sheaf while it plays', () => {
     expect(drawn.writes).toEqual(writes)
   })
 
-  it('the travellers of 2,000 loops are placed for a frame in under 8 ms', () => {
+  it('the travellers of 2,000 loops are placed for a frame with one ask of the lap and three of a place for a loop', () => {
     const drawn = createHomeLoopSheaves()
     take(drawn, homeOf(LIMITS.loops))
-    const sheaves = [...drawn.sheaves.values()]
-    const matrices = sheaves.map((sheaf) => new Float32Array(sheaf.ids.length * TRAVELLERS_ROOM * TRAVELLER_NUMBERS))
-    expect(matrices.reduce((sum, { length }) => sum + length, 0)).toBe(LIMITS.loops * 3 * 16)
-    const ms = quickestOf(12, (run) => {
-      sheaves.forEach((sheaf, at) => placeTravellers(sheaf, () => run / 12, () => 0, matrices[at]))
-      return matrices[0][12]
-    })
-    expect(ms).toBeLessThan(8)
+    expect(frameAsks([...drawn.sheaves.values()])).toEqual({ laps: LIMITS.loops, places: TRAVELLERS_ROOM * LIMITS.loops })
   })
 
   it('a loop carries as many travellers as lie end to end along half its length at their least on the screen: three, two or one, and those that stay keep their places of the lap', () => {
@@ -1209,27 +1219,31 @@ describe('what travels round the loops of a sheaf while it plays', () => {
     expect([loops, pointed]).toEqual([LIMITS.loops, placedNow])
   })
 
-  it('with the least on the screen asked for every traveller under a lens, a frame of 2,000 loops takes under eight times what it takes with none asked', () => {
+  it('with the least on the screen asked for every traveller under a lens, a frame of 2,000 loops puts two points through the camera for a traveller', () => {
     const drawn = createHomeLoopSheaves()
     take(drawn, homeOf(LIMITS.loops))
-    const sheaves = [...drawn.sheaves.values()]
-    const matrices = sheaves.map((sheaf) => new Float32Array(sheaf.ids.length * TRAVELLERS_ROOM * TRAVELLER_NUMBERS))
     const size = { width: 1280, height: 800 }
     const lens = new PerspectiveCamera(50, size.width / size.height, 10, 100000)
     lens.position.set(4000, 3000, 0)
     lens.lookAt(0, 0, 0)
     lens.updateMatrixWorld()
+    // The same camera behind a counter: a point that is put through it reads its projection once.
+    let [points, pointed] = [0, 0]
+    const counted = new Proxy(lens, {
+      get(camera, key, receiver) {
+        if (key === 'projectionMatrix') points++
+        return Reflect.get(camera, key, receiver)
+      },
+    })
     const seen = (at: Vec3, pointing?: Vec3): number => {
       const pixel = worldPerPixel(lens, size.height, at)
-      return pointing ? leastLengthSeen(at, pointing, 9, pixel, lens, size) : 9 * pixel
+      if (!pointing) return 9 * pixel
+      pointed++
+      return leastLengthSeen(at, pointing, 9, pixel, counted, size)
     }
-    const frameOf = (least: (at: Vec3, pointing?: Vec3) => number): number =>
-      quickestOf(12, (run) => {
-        sheaves.forEach((sheaf, at) => placeTravellers(sheaf, () => run / 12, least, matrices[at]))
-        return matrices[0][12]
-      })
-    // About twice on a quiet machine: two points through the camera for a traveller.
-    expect(frameOf(seen)).toBeLessThan(8 * frameOf(() => 0))
+    for (const sheaf of drawn.sheaves.values()) placeTravellers(sheaf, () => 0.3, seen, new Float32Array(sheaf.ids.length * TRAVELLERS_ROOM * TRAVELLER_NUMBERS))
+    expect(pointed).toBeGreaterThan(LIMITS.loops)
+    expect(points).toBe(2 * pointed)
   })
 })
 

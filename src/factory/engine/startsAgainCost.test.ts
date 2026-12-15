@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import type { ScenarioStep } from '../../model/types'
+import type { Scenario, ScenarioStep } from '../../model/types'
+import { countingList } from '../../testing/countingList'
 import { checkScenario } from './graph'
 import { simulate } from './simulate'
 import { casesOf, factory, scenario } from './testkit'
 import type { ConnectorSpec, ShapeSpec } from './testkit'
 
 /**
- * What a story that starts the work again costs, by the clock. A busy machine slows a run and never speeds
- * one, so each figure is the quickest of a few runs, and each bound is a multiple of an equal story timed
- * beside it in the same process, never a number of milliseconds alone.
+ * What a story that starts the work again costs. The first test holds it by the clock: a busy machine slows a
+ * run and never speeds one, so each figure is the quickest of a few runs, and the bound is a multiple of an
+ * equal story timed beside it in the same process, never a number of milliseconds alone.
  */
 const quickest = (run: () => void, most = 5, spend = 3000): number => {
   let best = Infinity
@@ -19,6 +20,13 @@ const quickest = (run: () => void, most = 5, spend = 3000): number => {
     best = Math.min(best, performance.now() - from)
   }
   return best
+}
+
+/** How often a pass over a story reads one of its steps: the list of its steps behind a counter. */
+const stepReads = (story: Scenario, pass: (counted: Scenario) => unknown): number => {
+  let reads = 0
+  pass({ ...story, steps: countingList(story.steps ?? [], () => void reads++) })
+  return reads
 }
 
 const STEPS = 399
@@ -46,8 +54,8 @@ describe('the cost of a story whose steps say that the work starts again', () =>
   })
 
   // A step of 100 hops takes no such field (the operation refuses it and a file loses it). Handed in memory, the
-  // widest story a document holds must cost what it costs without the field: three times and ten milliseconds
-  // is the room of a busy machine.
+  // widest story a document holds must cost what it costs without the field: counted in the reads of its steps,
+  // which are the same number with the field and without.
   const H = 100
   const wide: ShapeSpec[] = [{ id: 'dev', role: 'source', by: 'person' }, { id: 'h', takes: 1, sends: 'all' }, { id: 'z', takes: 1, joins: true }, ...Array.from({ length: H }, (_, i) => ({ id: `x${i}`, takes: 1 }))]
   const wires = [flow('a0', 'dev', 'h'), ...Array.from({ length: H }, (_, i) => [flow(`s${i}`, 'h', `x${i}`), flow(`j${i}`, `x${i}`, 'z')]).flat()]
@@ -56,16 +64,12 @@ describe('the cost of a story whose steps say that the work starts again', () =>
     ['splits of 100 hops from one shape', Array.from({ length: H }, (_, i) => `s${i}`)],
   ]
   for (const [name, edges] of cases) {
-    it(`399 ${name} that say the field cost what the same steps cost without it, the run and the check of the story`, () => {
+    it(`399 ${name} that say the field read the steps of the story as often as the same steps without it, the run and the check of the story`, () => {
       const graph = factory(wide, wires)
       const again = told('a0', edges, true)
       const plain = told('a0', edges, false)
-      const without = quickest(() => simulate(graph, plain))
-      const withField = quickest(() => simulate(graph, again))
-      expect(withField).toBeLessThan(3 * without + 10)
-      const checked = quickest(() => checkScenario(graph, plain), 3)
-      const checkedField = quickest(() => checkScenario(graph, again), 3)
-      expect(checkedField).toBeLessThan(3 * checked + 10)
+      expect(stepReads(again, (story) => simulate(graph, story))).toBe(stepReads(plain, (story) => simulate(graph, story)))
+      expect(stepReads(again, (story) => checkScenario(graph, story))).toBe(stepReads(plain, (story) => checkScenario(graph, story)))
       expect(simulate(graph, again).items.length).toBe(simulate(graph, plain).items.length)
     })
   }

@@ -4,7 +4,9 @@ import { contentOf, subDiagramsOf, trailOf } from '../../model/diagrams'
 import { BUILT_IN_SCENARIOS } from '../../model/factory'
 import type { ArchDocument, DiagramContent, DiagramFrame, EdgeFactory, ID, NodeFactory, ShapeKind, SubDiagram } from '../../model/types'
 import { FACTORY_LIMITS } from '../../model/validate'
+import { countingShapes } from '../../model/testing/countingShapes'
 import { loadSample } from '../../samples'
+import { countingMap } from '../../testing/countingMap'
 import { PROBLEM_TITLES, readFactory, simulate } from '../engine'
 import type { FactoryGraph, Station } from '../engine/types'
 import * as lensRules from '../lenses/rules'
@@ -1325,76 +1327,72 @@ describe('a hundred shapes', () => {
     return drawing({ layers: ['ground', 'top'], shapes, connectors })
   }
 
-  /** The middle time of a few goes, in milliseconds. */
-  function timed(run: () => unknown): number {
-    for (let i = 0; i < 20; i++) run()
-    const times: number[] = []
-    for (let i = 0; i < 60; i++) {
-      const before = performance.now()
-      run()
-      times.push(performance.now() - before)
-    }
-    return times.sort((a, b) => a - b)[30]
-  }
-
-  it('every function answers in well under a millisecond', () => {
-    const doc = hundred()
-    expect(Object.keys(doc.nodes)).toHaveLength(100)
-    const g = readFactory(doc)
-    const all = [...g.stations.values()]
-    const first = st(g, 's0_0')
-    const agent = st(g, 's0_1')
-    const store = st(g, 's0_2')
-    const last = st(g, 's9_9')
-    const evals = st(g, 's9_7')
+  it('no question asks for more than three times the entries of the graph and the drawing, and the first question of a new graph reads it once', () => {
+    const drawn = hundred()
+    expect(Object.keys(drawn.nodes)).toHaveLength(100)
+    const read = readFactory(drawn)
+    // The graph and the shapes of the drawing behind one counter: an ask of one entry counts 1, a walk of them all their number.
+    let asks = 0
+    const count = (entries: number): void => void (asks += entries)
+    const counted = (): FactoryGraph => ({ ...read, stations: countingMap(read.stations, count), links: countingMap(read.links, count) })
+    const g = counted()
+    const doc: ArchDocument = { ...drawn, nodes: countingShapes(drawn.nodes, count) }
+    const all = [...read.stations.values()]
+    const first = st(read, 's0_0')
+    const agent = st(read, 's0_1')
+    const store = st(read, 's0_2')
+    const last = st(read, 's9_9')
+    const evals = st(read, 's9_7')
     const starts = startsOf(g)
     const judged = (s: Station): boolean => isReview(s) || asksPerson(s, g)
-    const took: Record<string, number> = {
-      scopeOf: timed(() => scopeOf(doc)),
-      inScope: timed(() => inScope(g, '')),
-      diagramOf: timed(() => diagramOf(doc)),
-      nodeOf: timed(() => nodeOf(doc, { node: 's5_5' })),
-      stationOf: timed(() => stationOf(g, { node: 's5_5' })),
-      linkOf: timed(() => linkOf(g, { edge: 's5_5-s5_6' })),
-      linksInto: timed(() => linksInto(g, agent, 'flow')),
-      linksOut: timed(() => linksOut(g, agent)),
-      'isCheck, isReview, isReleasePoint, isStore, isMemory, takesPart of all': timed(() => all.map((s) => [isCheck(s), isReview(s), isReleasePoint(s), isStore(s), isMemory(s), takesPart(s)])),
-      asksPerson: timed(() => asksPerson(agent, g)),
-      'asksPerson of all': timed(() => all.map((s) => asksPerson(s, g))),
-      readsOf: timed(() => readsOf(store, g)),
-      writesOf: timed(() => writesOf(store, g)),
-      endsOf: timed(() => endsOf(g)),
-      upstreamAgent: timed(() => upstreamAgent(last, g)),
-      nearest: timed(() => nearest(doc, first, all)),
-      readingOrder: timed(() => readingOrder(doc, all)),
-      startsOf: timed(() => startsOf(g)),
-      shortestWay: timed(() => shortestWay(g, first, last)),
-      'wayAvoiding, no way': timed(() => wayAvoiding(g, starts, last, judged)),
-      'wayAvoiding, a way': timed(() => wayAvoiding(g, starts, last, isReview)),
-      loopOf: timed(() => loopOf(evals, g)),
-      lostOutcomes: timed(() => lostOutcomes(evals, g, 'bad')),
-      drawingLines: timed(() => drawingLines(doc, g)),
-      listNames: timed(() => listNames(all.map((s) => s.label))),
-      findingId: timed(() => findingId('badEndsHere', { node: 's5_5' })),
-      isIntended: timed(() => isIntended(doc, { node: 's5_5' }, 'badEndsHere')),
+    /** What a question asks when it has been asked before, as in the app: what it keeps of a graph is kept by then. */
+    const asked = (question: () => unknown): number => {
+      question()
+      asks = 0
+      question()
+      return asks
     }
-    // The first question of a graph also reads it once. The least of five new graphs: one alone is one
-    // measurement, which anything else the machine is doing can hold up.
-    let firstQuestion = Infinity
-    for (let i = 0; i < 5; i++) {
-      const fresh = readFactory(doc)
-      const before = performance.now()
-      linksOut(fresh, st(fresh, 's0_1'))
-      firstQuestion = Math.min(firstQuestion, performance.now() - before)
+    const cost: Record<string, number> = {
+      scopeOf: asked(() => scopeOf(doc)),
+      inScope: asked(() => inScope(g, '')),
+      diagramOf: asked(() => diagramOf(doc)),
+      nodeOf: asked(() => nodeOf(doc, { node: 's5_5' })),
+      stationOf: asked(() => stationOf(g, { node: 's5_5' })),
+      linkOf: asked(() => linkOf(g, { edge: 's5_5-s5_6' })),
+      linksInto: asked(() => linksInto(g, agent, 'flow')),
+      linksOut: asked(() => linksOut(g, agent)),
+      'isCheck, isReview, isReleasePoint, isStore, isMemory, takesPart of all': asked(() => all.map((s) => [isCheck(s), isReview(s), isReleasePoint(s), isStore(s), isMemory(s), takesPart(s)])),
+      asksPerson: asked(() => asksPerson(agent, g)),
+      'asksPerson of all': asked(() => all.map((s) => asksPerson(s, g))),
+      readsOf: asked(() => readsOf(store, g)),
+      writesOf: asked(() => writesOf(store, g)),
+      endsOf: asked(() => endsOf(g)),
+      upstreamAgent: asked(() => upstreamAgent(last, g)),
+      nearest: asked(() => nearest(doc, first, all)),
+      readingOrder: asked(() => readingOrder(doc, all)),
+      startsOf: asked(() => startsOf(g)),
+      shortestWay: asked(() => shortestWay(g, first, last)),
+      'wayAvoiding, no way': asked(() => wayAvoiding(g, starts, last, judged)),
+      'wayAvoiding, a way': asked(() => wayAvoiding(g, starts, last, isReview)),
+      loopOf: asked(() => loopOf(evals, g)),
+      lostOutcomes: asked(() => lostOutcomes(evals, g, 'bad')),
+      drawingLines: asked(() => drawingLines(doc, g)),
+      listNames: asked(() => listNames(all.map((s) => s.label))),
+      findingId: asked(() => findingId('badEndsHere', { node: 's5_5' })),
+      isIntended: asked(() => isIntended(doc, { node: 's5_5' }, 'badEndsHere')),
     }
-    took['the first question of a new graph'] = firstQuestion
-    console.info(`a hundred shapes, milliseconds: ${Object.entries(took).map(([name, ms]) => `${name} ${ms.toFixed(4)}`).join('; ')}`)
     // What was asked of the graph is what it should be.
     expect(shortestWay(g, first, last)?.links.length).toBeGreaterThan(40)
     // Every agent asks a person through its inbox, so no way to the last release is unjudged; the reviewers stand aside.
     expect(wayAvoiding(g, starts, last, judged)).toBeNull()
     expect(wayAvoiding(g, starts, last, isReview)?.stations.map((s) => s.id)).toEqual(['s9_0', 's9_1', 's9_5', 's9_6', 's9_7', 's9_8', 's9_9'])
     expect(names(endsOf(g))).toContain('s9_9')
-    for (const [name, ms] of Object.entries(took)) expect(ms, name).toBeLessThan(0.5)
+    const graph = read.stations.size + read.links.size
+    for (const [name, entries] of Object.entries(cost)) expect(entries, name).toBeLessThanOrEqual(3 * (graph + Object.keys(drawn.nodes).length))
+    // The first question of a new graph also reads it once: every station and every link, and none of them twice.
+    const fresh = counted()
+    asks = 0
+    linksOut(fresh, agent)
+    expect(asks - cost.linksOut).toBe(graph)
   })
 })

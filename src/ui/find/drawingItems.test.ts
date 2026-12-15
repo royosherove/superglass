@@ -8,7 +8,7 @@ import type { ArchDocument } from '../../model/types'
 import { FIRST_RUN_SAMPLE, loadSample } from '../../samples'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { quickestOf } from '../../testing/time'
+import { countingList } from '../../testing/countingList'
 import { everydayWords } from '../rail/library'
 import { BY_NAME_EXAMPLES, BY_NAME_SEARCH } from '../connectTo/words'
 import { asRead } from '../wrap/words'
@@ -136,15 +136,31 @@ describe('a thousand shapes', () => {
   const big = thousand()
   const index = indexItems(big, SAID)
 
-  it('are gathered within 100 ms', () => {
+  it('are gathered by asking for the everyday words of each kind of shape, not of each shape, and for the order twice at the most', () => {
     expect(index.items).toHaveLength(1000)
-    expect(quickestOf(5, () => indexItems(big, SAID))).toBeLessThan(100)
+    const asked = { words: 0, order: 0 }
+    indexItems(big, {
+      words: (...handed: Parameters<typeof everydayWords>) => {
+        asked.words++
+        return everydayWords(...handed)
+      },
+      order: (...handed: Parameters<typeof asRead>) => {
+        asked.order++
+        return asRead(...handed)
+      },
+    })
+    // Ten kinds of shape: each is asked for once, and once more by what it runs like where it is a service of AWS.
+    const kinds = new Set(Object.values(big.nodes).map((node) => node.concept)).size
+    expect(asked.words).toBeLessThanOrEqual(2 * kinds)
+    expect(asked.order).toBeLessThanOrEqual(2)
   })
 
-  it.each(['p', 'pa', 'pay', 'queue', 'payment service 12'])('are asked for “%s” within 10 ms, and five rows are answered', (typed) => {
-    const options = { limit: 5, away: () => false }
-    expect(findItems(index, typed, options).rows.length).toBeGreaterThan(0)
-    expect(findItems(index, typed, options).rows.length).toBeLessThanOrEqual(5)
-    expect(quickestOf(60, () => findItems(index, typed, options))).toBeLessThan(10)
+  it.each(['p', 'pa', 'pay', 'queue', 'payment service 12'])('are asked for “%s” with one read of each shape, and five rows are answered', (typed) => {
+    let reads = 0
+    const counted = { ...index, items: countingList(index.items, () => void reads++) }
+    const { rows } = findItems(counted, typed, { limit: 5, away: () => false })
+    expect(rows.length).toBeGreaterThan(0)
+    expect(rows.length).toBeLessThanOrEqual(5)
+    expect(reads).toBe(index.items.length)
   })
 })

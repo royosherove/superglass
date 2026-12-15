@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Scenario, ScenarioStep, StationId } from '../../model/types'
-import { quickestOf } from '../../testing/time'
 import { checkScenario } from './graph'
 import { simulate } from './simulate'
 import { batchWithInbox, doorway, lineWithReviewer, splitAndJoin, ticketToPr, toldSplit, toldSplitSteps, toldTicketSteps } from './testcases'
@@ -1076,19 +1075,23 @@ describe('what is remembered, and what is left alone', () => {
     }
   })
 
-  it('one call on the longest fixture stays under 5 ms', () => {
+  it('one call on the longest fixture asks the engine for one run and the check seven times at the most, for a story it has not been asked about', () => {
     const graph = graphOf(ticketToPr())
-    // Warm, as in the tab; then the best of sixty goes (the bound is only about twice what a go takes: the rule
-    // of `testing/time.ts`), each a story the function has not been asked about: the whole story, and the story
-    // cut where the list is longest (at the agent: seven connectors to try).
+    // Warm, as in the tab; then a story the function has not been asked about: the whole story, and the story
+    // cut where the list is longest (at the agent: seven connectors to try, and the check is asked about each).
     waysOn(graph, scenario({ steps: toldTicketSteps }))
-    for (const count of [toldTicketSteps.length, 1]) {
-      const stories = Array.from({ length: 60 }, () => scenario({ steps: toldTicketSteps.slice(0, count) }))
-      const best = quickestOf(stories.length, (go) => {
-        waysOn(graph, stories[go])
-        toldAt(graph, stories[go])
-      })
-      expect(best, `after ${count} steps`).toBeLessThan(5)
-    }
+    const cost = [toldTicketSteps.length, 1].map((count) => {
+      const story = scenario({ steps: toldTicketSteps.slice(0, count) })
+      const before = { ...asked }
+      waysOn(graph, story)
+      const forTheWays = [asked.checkScenario - before.checkScenario, asked.simulate - before.simulate]
+      // What is told of the same story is read from what the ways kept.
+      toldAt(graph, story)
+      return [...forTheWays, asked.checkScenario - before.checkScenario, asked.simulate - before.simulate]
+    })
+    expect(cost).toEqual([
+      [2, 1, 2, 1],
+      [7, 1, 7, 1],
+    ])
   })
 })

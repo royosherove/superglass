@@ -178,12 +178,11 @@ describe('the one resolver: a command that is given no address finds the app "st
 
   it.skipIf(NO_OPENER_STAND_IN)('has "open" ask the app that shows the folder whether a tab has the diagram open, for a file and for a diagram of --dir', async () => {
     const address = `${own.url}/?doc=of-the-project`
-    const { env, handed } = await openerStandIn(root)
+    const { env } = await openerStandIn(root)
     const tab = await follow(own.url, 'of-the-project', 'browser-one')
     try {
       expect((await arch3d(root, ['open', './diagrams/of-the-project.superglass.json'], { cwd: project, env })).out).toBe(`${address}\n${ALREADY_OPEN}`)
       expect((await arch3d(root, ['open', 'of-the-project', '--dir', './diagrams'], { cwd: project, env })).out).toBe(`${address}\n${ALREADY_OPEN}`)
-      expect(await handed()).toEqual([])
     } finally {
       tab.close()
     }

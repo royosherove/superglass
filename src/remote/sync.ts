@@ -271,8 +271,10 @@ let links = 0
 
 /** What a stream of events says of itself while it stands (`readyState`), as the browser counts it. */
 const STREAM_STANDS = 1
-/** The stream of this page that said hello last, and what the page has told the server of its tabs behind since then. */
-let toldBehind: { stream: { readonly readyState: number }; said: string } | null = null
+/** The stream of this page that said hello last, and what the page has told the server of its tabs behind since then: null where no list counts as said. */
+let toldBehind: { stream: { readonly readyState: number }; said: string | null } | null = null
+/** Whether a list of this page is on its way to the server: no other is sent until its answer has come or its request failed. */
+let listOnItsWay = false
 
 /**
  * Tells the server which diagrams of the workspace stand in this page's tabs behind the one in front, so that a
@@ -280,15 +282,23 @@ let toldBehind: { stream: { readonly readyState: number }; said: string } | null
  * has just said hello. The server keeps what a page said only while a stream of that page stands, so from a hello
  * on nothing counts as said. It is said while that stream stands and where the set differs from what was said
  * last: an empty set is never the first thing said, and a page that follows no stream says nothing. One short
- * request: nothing waits for its answer, and an answer that is no yes is not asked again.
+ * request at a time: when its answer has come or it failed, the page looks once more and sends the set of that
+ * moment, so the list that reaches the server last is the newest. A hello while a list is on its way waits for
+ * it too, and the set is then said whatever it is: that list may reach the server before or after the stream
+ * of the hello. An answer that is no yes is not asked again.
  */
 export function sayTabsBehind(hello?: { readonly readyState: number }): void {
-  if (hello) toldBehind = { stream: hello, said: '[]' }
-  if (toldBehind?.stream.readyState !== STREAM_STANDS) return
+  if (hello) toldBehind = { stream: hello, said: listOnItsWay ? null : '[]' }
+  if (listOnItsWay || toldBehind?.stream.readyState !== STREAM_STANDS) return
   const body = JSON.stringify(workspaceBehind())
   if (body === toldBehind.said) return
   toldBehind.said = body
-  fetch('/api/tabs/behind', { method: 'PUT', headers: { 'Content-Type': 'application/json', ...headersSaying({ client: clientId }) }, body }).catch(() => undefined)
+  listOnItsWay = true
+  const ended = (): void => {
+    listOnItsWay = false
+    sayTabsBehind()
+  }
+  fetch('/api/tabs/behind', { method: 'PUT', headers: { 'Content-Type': 'application/json', ...headersSaying({ client: clientId }) }, body }).then(ended, ended)
 }
 
 // A change of the tabs is looked at once its step is whole: a diagram that goes behind takes its link, and so its stream, with it.

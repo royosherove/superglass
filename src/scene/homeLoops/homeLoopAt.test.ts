@@ -6,7 +6,7 @@ import { createNode } from '../../model/defaults'
 import { pointInFootprint } from '../../model/geometry'
 import type { ArchDocument, Vec3 } from '../../model/types'
 import { LIMITS } from '../../model/validate'
-import { quickestOf } from '../../testing/time'
+import { countingMap } from '../../testing/countingMap'
 import { standAsArch } from './arched'
 import { homeLoopAt } from './homeLoopAt'
 import type { LineOfSight } from './homeLoopAt'
@@ -26,6 +26,23 @@ function drawnOf(doc: ArchDocument, arched = false): HomeLoopSheaves {
 }
 
 const all = () => true
+
+/**
+ * The loop that each line of sight finds, and for how many loops the drawn line was asked for to find it: every
+ * other loop was passed by before a piece of its line was measured.
+ */
+function foundBy(drawn: HomeLoopSheaves, sights: LineOfSight[]): { found: (string | undefined)[]; measured: number[] } {
+  let asks = 0
+  const counted = { sheaves: drawn.sheaves, standing: countingMap(drawn.standing, (loops) => void (asks += loops)) }
+  const measured: number[] = []
+  const found = sights.map((sight) => {
+    asks = 0
+    const id = homeLoopAt(counted, sight, all)?.id
+    measured.push(asks)
+    return id
+  })
+  return { found, measured }
+}
 /** The pointer straight over this place, as the flat view looks, with this reach. */
 const over = (x: number, z: number, reach = 7): LineOfSight => ({ ray: { origin: { x, y: 10_000, z }, direction: { x: 0, y: -1, z: 0 } }, reach: () => reach })
 
@@ -152,7 +169,7 @@ describe('the loop under a point', () => {
     expect(homeLoopAt(two, over(near.x, near.z, 2000), (id) => id !== 'home>near')?.id).toBe('home>far')
   })
 
-  it('the loop under a point is found among 2,000 loops at one shape in under 4 ms', () => {
+  it('the loop under a point is found among 2,000 loops at one shape by measuring the lines of 50 of them at the most', () => {
     const shapes: Placed[] = [{ id: 'home', x: 0, z: 0 }]
     for (let at = 0; at < LIMITS.loops; at++) {
       const reach = 500 + 190 * Math.sqrt(at)
@@ -162,12 +179,11 @@ describe('the loop under a point', () => {
     expect(drawn.standing.size).toBe(LIMITS.loops)
     const asked = Array.from({ length: 12 }, (_, run) => `home>e${150 * run + 7}`)
     const places = asked.map((id) => onLine(drawn, id, 0.3))
-    const found: (string | undefined)[] = []
-    const ms = quickestOf(12, (run) => found.push(homeLoopAt(drawn, over(places[run].x, places[run].z), all)?.id))
+    const { found, measured } = foundBy(drawn, places.map((place) => over(place.x, place.z)))
     // Each place is on the line of the loop it was read from: that loop, or one that crosses it there, answers.
     expect(found.every((id) => id !== undefined)).toBe(true)
     expect(found.filter((id, run) => id === asked[run]).length).toBeGreaterThanOrEqual(9)
-    expect(ms).toBeLessThan(4)
+    expect(Math.max(...measured)).toBeLessThanOrEqual(50)
   })
 })
 
@@ -281,7 +297,7 @@ describe('the loop that a slanted line of sight passes, as the 3D view draws it 
     expect(homeLoopAt(drawn, through(beside, worth, south), all)?.id).toBe('c>d')
   })
 
-  it('the loop on a slanted line of sight is found among 2,000 arched loops at one shape in under 8 ms', () => {
+  it('the loop on a slanted line of sight is found among 2,000 arched loops at one shape by measuring the lines of under half of them', () => {
     const shapes: Placed[] = [{ id: 'home', x: 0, z: 0 }]
     for (let at = 0; at < LIMITS.loops; at++) {
       const reach = 500 + 190 * Math.sqrt(at)
@@ -291,12 +307,11 @@ describe('the loop that a slanted line of sight passes, as the 3D view draws it 
     expect(drawn.standing.size).toBe(LIMITS.loops)
     const asked = Array.from({ length: 12 }, (_, run) => `home>e${150 * run + 7}`)
     const sights = asked.map((id) => through(onArch(drawn, id).apex))
-    const found: (string | undefined)[] = []
-    const ms = quickestOf(12, (run) => found.push(homeLoopAt(drawn, sights[run], all)?.id))
+    const { found, measured } = foundBy(drawn, sights)
     // Each line of sight runs through the arch of the loop it was read from: that loop, or one that it passes nearer to the eye, answers.
     expect(found.every((id) => id !== undefined)).toBe(true)
     expect(found.filter((id, run) => id === asked[run]).length).toBeGreaterThanOrEqual(9)
-    expect(ms).toBeLessThan(8)
+    expect(Math.max(...measured)).toBeLessThan(LIMITS.loops / 2)
   })
 })
 

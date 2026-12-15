@@ -6,6 +6,7 @@ import { contentOf } from '../../model/diagrams'
 import type { ArchDocument, EdgeFactory, NodeFactory, SubDiagram } from '../../model/types'
 import { parseDocument } from '../../model/validate'
 import { loadSample } from '../../samples'
+import { countingShapes } from '../../model/testing/countingShapes'
 import { quickestOf } from '../../testing/time'
 import { readingOrder } from '../advice/read'
 import { checkScenario, fingerprintOf, readFactory } from './graph'
@@ -780,7 +781,7 @@ describe('4.8: the basis', () => {
 })
 
 describe('5.5: what reading a drawing may cost', () => {
-  it('readFactory takes under 5 ms for 100 shapes', () => {
+  it('readFactory asks for the shapes of a drawing of 100 under twenty times each', () => {
     const shapes: Drawn[] = []
     const lines: Line[] = []
     const concepts = ['ephemeral-agent', 'pull-request', 'ci-pipeline', 'reviewer', 'code-step', 'inbox', 'evaluator', 'llm-gateway', 'computer', 'long-term-memory']
@@ -791,7 +792,11 @@ describe('5.5: what reading a drawing may cost', () => {
     }
     const doc = drawing(shapes, lines)
     expect(readFactory(doc).stations.size).toBe(100)
-    expect(quickestRead(doc)).toBeLessThan(5)
+    // A copy that nobody has read, its shapes behind a counter: an ask of one shape counts 1, a walk of them all 100.
+    const fresh = structuredClone(doc)
+    let asks = 0
+    readFactory({ ...fresh, nodes: countingShapes(fresh.nodes, (shapes) => void (asks += shapes)) })
+    expect(asks).toBeLessThan(20 * 100)
   })
 })
 

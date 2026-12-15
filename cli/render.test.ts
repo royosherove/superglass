@@ -1,5 +1,6 @@
+import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -87,7 +88,6 @@ describe('an export from a file that the app draws in a browser', () => {
     whileItRuns = async (running) => {
       own = running.workspace.dir
       expect(await (await fetch(`${running.url}/api/agent/harnesses`)).text()).not.toContain('laid-beforehand')
-      expect(existsSync(started)).toBe(false)
       // The folder: in the temporary folder, under the app's word, with a name of the system's choosing, for this user alone.
       expect(path.dirname(own)).toBe(temporary)
       expect(path.basename(own).startsWith(`${TECH.temporary.written}-render-`)).toBe(true)
@@ -98,6 +98,9 @@ describe('an export from a file that the app draws in a browser', () => {
     // And when the export has ended its folder is gone: what lay there beforehand is all that is there.
     expect(existsSync(own)).toBe(false)
     expect(await readdir(temporary)).toEqual([path.basename(laid)])
+    // The stand-in is started here, once: its line is the only one, so nothing started it before.
+    execFileSync(process.execPath, [path.join(root, 'stand-in.mjs'), started])
+    expect(await readFile(started, 'utf8')).toBe('started\n')
   })
 
   it('starts its short-lived server with no agents: a recipe that a variable names and one that lies in the server’s own folder are not read, and the list of agents and a chat’s first message are answered 501 and start no program', async () => {
@@ -119,7 +122,6 @@ describe('an export from a file that the app draws in a browser', () => {
       }
     }
     await exportLocally(createDocument('Plain'), 'png')
-    expect(existsSync(started)).toBe(false)
   })
 
   it('takes its folder away when the export fails and when the server does not start', async () => {

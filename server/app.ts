@@ -232,10 +232,11 @@ function clientOf(req: IncomingMessage): string {
 const ofATab = (label: string | null): boolean => label !== null && label.startsWith('browser')
 
 /**
- * Whether a browser says that a request comes from a page of the address asked: one of the two headers that a
- * browser writes stands, and it names that page. A program writes neither, whatever it names itself.
+ * Whether a browser says that a page of the address asked sent a request: `Sec-Fetch-Site` is `same-origin`, or
+ * an `Origin` stands, and it names that page. A program writes neither, whatever it names itself, and a browser
+ * writes `Sec-Fetch-Site: none` and no `Origin` where somebody opened the address itself.
  */
-const browserSaysOwnPage = (req: IncomingMessage): boolean => (req.headers['sec-fetch-site'] !== undefined || req.headers.origin !== undefined) && fromOwnPage(req)
+const browserSaysOwnPage = (req: IncomingMessage): boolean => (req.headers['sec-fetch-site'] === 'same-origin' || req.headers.origin !== undefined) && fromOwnPage(req)
 
 /** The most that a page sends to say which diagrams stand in its tabs behind the one in front, in bytes: a few ids. */
 const TABS_BEHIND_BODY = 8 * 1024
@@ -389,9 +390,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   /**
    * The tabs of the app that hear of a new diagram, by their labels, each with its streams that stand (those of
    * a diagram and that of the workspace alike) and with the workspace diagrams that its page says it holds in
-   * tabs behind the one in front. A stream counts where it names itself a tab and its browser says that it
-   * comes from a page of the address asked. One page is one tab, however many streams it follows, and it is
-   * forgotten with what it said when its last stream closes. Nothing of it is saved or sent to anyone.
+   * tabs behind the one in front. A stream counts where it names itself a tab and its browser says that a page
+   * of the address asked opened it. One page is one tab, however many streams it follows: it begins with
+   * no tabs behind at each stream that it gains, and it is forgotten with what it said when its last stream
+   * closes. Nothing of it is saved or sent to anyone.
    */
   const toldTabs = new Map<string, { streams: Set<ServerResponse>; behind: ReadonlySet<string> }>()
   /** How many tabs of the app are told of a diagram that is made under the label `by`: every such tab, and none where no agent made it. */
@@ -503,10 +505,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     streams.add(res)
     if (hearsAgents) agentStreams.add(res)
     const told = follower.tab && client !== null && isLabel(client) && browserSaysOwnPage(req) ? client : null
-    if (told !== null) {
-      if (!toldTabs.has(told)) toldTabs.set(told, { streams: new Set(), behind: new Set() })
-      toldTabs.get(told)?.streams.add(res)
-    }
+    // The page says its tabs behind anew at the hello of every stream: with each stream that it gains it begins with none.
+    if (told !== null) toldTabs.set(told, { streams: new Set(toldTabs.get(told)?.streams).add(res), behind: new Set() })
     req.on('close', () => {
       stop()
       clearInterval(beat)

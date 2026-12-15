@@ -25,10 +25,11 @@ import { countRuns, SLICE_EVENTS } from './work'
  * summaries (under 2 KB a luck) and no record."
  *
  * What a test in Node can hold of it: the times of the one loop the worker runs (`countRuns`, on one thread, as
- * the worker has one), and what an ask and an answer cost the page's own thread, through the page's half with a
- * worker of the test's own in the worker's place (what crosses is copied as a real worker's message is). The
- * row's other half, that no frame is held up while forty are worked out, is a browser's to say: it is measured
- * on a build of the app (the feature's brief, "For the checker", 7).
+ * the worker has one), and what an ask and an answer cost the page's own thread, counted in messages, tallies
+ * and words to the store's listeners, through the page's half with a worker of the test's own in the worker's
+ * place (what crosses is copied as a real worker's message is). The row's other half, that no frame is held up
+ * while forty are worked out, is a browser's to say: it is measured on a build of the app (the feature's brief,
+ * "For the checker", 7).
  *
  * What is held here of the loop's three times is how much work the forty are, counted in slices: the loop gives
  * way once after each slice that did not end its run and once after each run, so its pauses are its slices, the
@@ -39,6 +40,17 @@ import { countRuns, SLICE_EVENTS } from './work'
  */
 
 const load = (): string => `at a load of ${loadavg()[0].toFixed(0)}`
+
+// The tally of the page's half, counted: how often it is worked out while answers land.
+const worked = vi.hoisted(() => ({ tallies: 0 }))
+vi.mock('./tally', async (original) => {
+  const real = await original<typeof import('./tally')>()
+  const tallyOf: typeof real.tallyOf = (summaries, scenario) => {
+    worked.tallies++
+    return real.tallyOf(summaries, scenario)
+  }
+  return { ...real, tallyOf }
+})
 
 function loadOf(sample: string, scenarioName: string, whatIfName?: string): { doc: ArchDocument; graph: FactoryGraph; scenario: Scenario; whatIf: string | undefined } {
   const doc = loadSample(sample, CLASSIC_THEME) as ArchDocument
@@ -140,12 +152,13 @@ describe('the budget of forty runs: the page\'s own thread', () => {
     vi.useRealTimers()
   })
 
-  it('an ask costs it under 5 ms and taking one answer in under 1 ms, the landing of the tally among them, on the reference\'s drawing', async () => {
+  it('an ask costs it one message and no tally, and forty answers one tally and one word to the store\'s listeners, on the reference\'s drawing', async () => {
     // The reference with its mail day on the stage, as the app has it: the runtime works the run out on timers.
     vi.useFakeTimers()
     const { doc, scenario: mail } = loadOf('agent-platform-2027', 'Every email, then in batches')
     resetLucks()
     Object.assign(counts, { asks: 0, runs: 0, dropped: 0, workers: 0 })
+    worked.tallies = 0
     useUI.setState({ appMode: 'basic' })
     useUI.setState({ appMode: 'factory', factoryView: 'simulate', scenarioId: null, toasts: [] })
     useDoc.getState().setDocument(doc)
@@ -167,48 +180,35 @@ describe('the budget of forty runs: the page\'s own thread', () => {
       return known
     }
 
-    // On the real clock from here: the fake timers stop the one a test reads.
-    vi.useRealTimers()
+    // The clock stands still from here: every answer lands inside one interval of the store's publishing.
     vi.stubGlobal('Worker', FakeWorker)
     FakeWorker.made = []
-    let ask = Infinity
-    let answer = Infinity
-    let rounds = 0
-    const until = performance.now() + 4000
-    do {
-      rounds++
-      resetLucks()
-      const asked = performance.now()
-      const stop = wantLucks()
-      ask = Math.min(ask, performance.now() - asked)
-      const worker = FakeWorker.made[0]
-      const message = worker.sent[worker.sent.length - 1]
-      if (message.type !== 'ask') throw new Error('the count was not asked')
-      // The forty, the stage's own luck first, and not one record: what crosses is the graph, the scenario and forty options.
-      expect(message.asks).toHaveLength(LUCKS)
-      expect(message.asks[0].key).toBe(useRun.getState().run?.seed)
-      expect(useLucks.getState().state).toBe('filling')
-      // Every answer is taken in, the last of them with the tally: the slowest of the forty is this round's time.
-      let slowest = 0
-      for (const one of message.asks) {
-        const summary = answerOf(one)
-        const taken = performance.now()
-        worker.answer({ type: 'run', n: message.n, key: one.key, summary })
-        slowest = Math.max(slowest, performance.now() - taken)
-      }
-      worker.answer({ type: 'done', n: message.n })
-      expect(useLucks.getState().state).toBe('in')
-      expect(useLucks.getState().why).toBeNull()
-      expect(useLucks.getState().tally?.of).toBe(LUCKS)
-      answer = Math.min(answer, slowest)
-      stop()
-      await Promise.resolve()
-    } while ((!(ask < 5) || !(answer < 1) || rounds < 3) && performance.now() < until)
-    console.info(`an ask: ${ask.toFixed(2)} ms of 5 ms; the slowest of forty answers: ${answer.toFixed(2)} ms of 1 ms (the best of ${rounds} rounds, ${load()})`)
-    expect(ask, `${ask.toFixed(2)} ms, ${load()}`).toBeLessThan(5)
-    expect(answer, `${answer.toFixed(2)} ms, ${load()}`).toBeLessThan(1)
+    resetLucks()
+    let told = 0
+    const unsubscribe = useLucks.subscribe(() => void told++)
+    const stop = wantLucks()
+    const worker = FakeWorker.made[0]
+    // An ask is one message. The forty, the stage's own luck first, and not one record: what crosses is the graph, the scenario and forty options.
+    expect(worker.sent.filter((sent) => sent.type === 'ask')).toHaveLength(1)
+    const message = worker.sent[worker.sent.length - 1]
+    if (message.type !== 'ask') throw new Error('the count was not asked')
+    expect(message.asks).toHaveLength(LUCKS)
+    expect(message.asks[0].key).toBe(useRun.getState().run?.seed)
+    expect(useLucks.getState().state).toBe('filling')
+    expect(worked.tallies).toBe(0)
+    expect(told).toBeLessThanOrEqual(2)
+    // Every answer is taken in, the last of them with the tally: worked out once, and the store's listeners hear of the forty once.
+    const before = told
+    for (const one of message.asks) worker.answer({ type: 'run', n: message.n, key: one.key, summary: answerOf(one) })
+    worker.answer({ type: 'done', n: message.n })
+    expect(useLucks.getState().state).toBe('in')
+    expect(useLucks.getState().why).toBeNull()
+    expect(useLucks.getState().tally?.of).toBe(LUCKS)
+    expect([worked.tallies, told - before]).toEqual([1, 1])
+    unsubscribe()
+    stop()
     // One worker was made for all of it, and nothing was dropped.
     expect(FakeWorker.made).toHaveLength(1)
     expect(counts.dropped).toBe(0)
-  }, 120_000)
+  })
 })

@@ -104,6 +104,15 @@ describe('who is a tab of the app that was told of a new diagram', () => {
   it('no page under a name that is longer than a caller may name itself', async () => {
     expect(await toldWith(`browser-${'a'.repeat(10_000)}`, OWN_PAGE)).toBe(0)
   })
+
+  it('no stream whose browser says that somebody opened its address, and the stream opens all the same', async () => {
+    expect(await toldWith('browser-abc123', { 'Sec-Fetch-Site': 'none' })).toBe(0)
+    expect(await toldWith('browser-abc123', { 'Sec-Fetch-Site': 'none', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' })).toBe(0)
+  })
+
+  it('a request that names the address asked as its Origin and writes no Sec-Fetch-Site', async () => {
+    expect(await toldWith('browser-abc123', { Origin: base })).toBe(1)
+  })
 })
 
 describe('the diagrams that a page of the app says it holds in tabs behind the one in front', () => {
@@ -169,6 +178,16 @@ describe('the diagrams that a page of the app says it holds in tabs behind the o
     const again = await stream(ONE, OWN_PAGE)
     expect(await behind('plan')).toBe(0)
     await closed(again)
+  })
+
+  it('begins a page that follows one more stream with no list: it holds nothing behind until it says a list, and that list stands', async () => {
+    const first = await stream(ONE, OWN_PAGE)
+    await says(ONE, ['plan'])
+    const second = await stream(ONE, OWN_PAGE)
+    expect(await behind('plan')).toBe(0)
+    await says(ONE, ['notes'])
+    expect([await behind('plan'), await behind('notes')]).toEqual([0, 1])
+    await closed(first, second)
   })
 
   it('takes the list of a page behind a development server that passes /api on', async () => {

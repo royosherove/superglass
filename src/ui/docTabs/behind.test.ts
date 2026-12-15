@@ -11,6 +11,7 @@ import { hearWorkspace } from '../agentSign/workspaceNews'
 import { readWorkspaceNames } from '../linkedDiagram/workspaceNames'
 import { workspaceBehind } from './behind'
 import { MADE_RUN_MS } from './made'
+import { closeSeveral } from './commands'
 import { closeTab, landNext } from './openTabs'
 import { bringToFront } from './swap'
 import { freshPage, keyOf, open, settled, tabNames } from './testkit'
@@ -28,6 +29,11 @@ let server: ReturnType<typeof workspace>
 let toasts: ReturnType<typeof recordToasts>
 /** Each list that the page sent, as it was sent, in order. */
 let said: string[]
+/** The lists that are on their way to the server at this moment, and the most that ever were at once. */
+let onTheirWay: number
+let mostOnTheirWay: number
+/** The lists whose answers a case holds back, oldest first, each with what lets its answer come or makes its request fail; null where the workspace answers at once. */
+let held: { answer: () => void; fail: () => void }[] | null
 
 /** The stream that the page opened last says hello: that of the diagram it is linked to, or that of the workspace. */
 function hello(): void {
@@ -55,14 +61,30 @@ beforeEach(() => {
   toasts = recordToasts()
   vi.mocked(readWorkspaceNames).mockReset()
   said = []
+  onTheirWay = mostOnTheirWay = 0
+  held = null
   const answers = globalThis.fetch
   vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
-    if (String(input) === '/api/tabs/behind') said.push(`${init?.method} ${String(init?.body)}`)
-    return answers(input, init)
+    if (String(input) !== '/api/tabs/behind') return answers(input, init)
+    said.push(`${init?.method} ${String(init?.body)}`)
+    mostOnTheirWay = Math.max(mostOnTheirWay, (onTheirWay += 1))
+    const waiting = held
+    const answer = waiting === null ? answers(input, init) : new Promise<Response>((comes, fails) => waiting.push({ answer: () => comes(new Response('{}')), fail: () => fails(new TypeError('Failed to fetch')) }))
+    return answer.finally(() => (onTheirWay -= 1))
   })
 })
 
+/** The answer of the list that a case held back as number `at` comes, or its request fails, and what follows from it has happened. */
+async function listEnds(at: number, how: 'answer' | 'fail' = 'answer'): Promise<void> {
+  held?.[at]?.[how]()
+  await aMoment()
+}
+
 afterEach(async () => {
+  // Every list that a case held back ends, so that none is on its way as the next case begins.
+  const waiting = held
+  held = null
+  waiting?.forEach((list) => list.answer())
   await vi.advanceTimersByTimeAsync(MADE_RUN_MS)
   disconnectFromWorkspace()
   noteWorkspaceLeft()
@@ -176,5 +198,62 @@ describe('what the page tells the server of its tabs behind the one in front', (
     expect(tabNames()).toEqual(['Plan', 'Sketch', 'Another sketch*'])
     expect(workspaceBehind()).toEqual(['plan'])
     expect(said).toEqual(['PUT ["plan"]'])
+  })
+})
+
+describe('one list of the tabs behind is on its way at a time', () => {
+  it('sends nothing for two more changes of the tabs while the answer of a list is awaited, and then one list: the set as it stands', async () => {
+    await onThePlan()
+    held = []
+    await agentMakes(1)
+    await agentMakes(2)
+    await agentMakes(3)
+    expect(said).toEqual(['PUT ["made-1"]'])
+    await listEnds(0)
+    expect(said).toEqual(['PUT ["made-1"]', 'PUT ["made-1","made-2","made-3"]'])
+    expect(mostOnTheirWay).toBe(1)
+  })
+
+  it('never has two lists on their way when "Close other tabs" closes three tabs behind, and the last list sent is the empty one', async () => {
+    await onThePlan()
+    await agentMakes(1)
+    await agentMakes(2)
+    await agentMakes(3)
+    said.length = 0
+    held = []
+    await closeSeveral('others')
+    await aMoment()
+    expect(tabNames()).toEqual(['Plan*'])
+    for (let at = 0; at < held.length; at += 1) await listEnds(at)
+    expect({ mostOnTheirWay, lists: said.length, last: said.at(-1) }).toEqual({ mostOnTheirWay: 1, lists: 2, last: 'PUT []' })
+  })
+
+  it('sends the next list after a list whose request failed', async () => {
+    await onThePlan()
+    held = []
+    await agentMakes(1)
+    await agentMakes(2)
+    await listEnds(0, 'fail')
+    await agentMakes(3)
+    await listEnds(1)
+    expect(said).toEqual(['PUT ["made-1"]', 'PUT ["made-1","made-2"]', 'PUT ["made-1","made-2","made-3"]'])
+    expect(mostOnTheirWay).toBe(1)
+  })
+
+  it('says the set for a stream that said hello while a list was on its way, once that list has ended: the same list again, and an empty one', async () => {
+    await onThePlan()
+    held = []
+    await agentMakes(1)
+    hello()
+    expect(said).toEqual(['PUT ["made-1"]'])
+    await listEnds(0)
+    expect(said).toEqual(['PUT ["made-1"]', 'PUT ["made-1"]'])
+    await listEnds(1)
+    await closeTab(keyOf('Made 1'))
+    await aMoment()
+    hello()
+    await listEnds(2)
+    expect(said).toEqual(['PUT ["made-1"]', 'PUT ["made-1"]', 'PUT []', 'PUT []'])
+    expect(mostOnTheirWay).toBe(1)
   })
 })

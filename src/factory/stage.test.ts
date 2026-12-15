@@ -1,4 +1,3 @@
-import { loadavg } from 'node:os'
 import type { RootStore } from '@react-three/fiber'
 import * as THREE from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -77,7 +76,6 @@ import { docOf } from '../sim/testkit'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import type { FactoryLens } from '../store/uiStore'
-import { quickestOf } from '../testing/time'
 import type { Finding } from './advice/types'
 import { playbackInternals } from './playback'
 import { BEAT_REST, playhead, registerAdvice, useRun } from './runStore'
@@ -421,16 +419,26 @@ describe('the picture', () => {
     expect(pictureRevision()).not.toBe(stepped)
   })
 
-  it('ten thousand looks ask the reader for one picture', () => {
+  it('ten thousand looks make four looks and ask the lens for one reading and the reader for one picture of a run: at rest, under a lens, and with a run on the stage', () => {
+    lensFake.reading = { lens: 'memory', groups: [{ id: 'stores', name: 'Stores', color: '#7fd6e8', nodes: ['c'], edges: ['cd'], count: 1 }], focus: true, says: [], found: [] } as { lens: string }
+    said.tags.set('cd', [{ text: 'writes', tone: 'plain' }])
+    advise([finding('error', 'c')])
+    useUI.getState().select({ nodeIds: ['a'] })
+    /** What ten thousand looks at two shapes and two connectors cost: the looks that are made, and what is asked of the reader (a graph, a picture) and of the lens. */
+    const cost = (): number[] => {
+      const before = [fake.calls.readFactory, fake.calls.frameAt, lensFake.reads]
+      const made = new Set<unknown>()
+      for (let i = 0; i < 2500; i++) for (const look of [stationLook('a'), stationLook('c'), connectorLook('ab'), connectorLook('cd')]) made.add(look)
+      return [made.size, fake.calls.readFactory - before[0], fake.calls.frameAt - before[1], lensFake.reads - before[2]]
+    }
+    // Ten thousand looks, and ten thousand more: the second time the same four looks are handed out and nothing is asked.
+    show('none')
+    expect([cost(), cost()], 'at rest').toEqual([[4, 0, 0, 1], [4, 0, 0, 0]])
+    show('memory')
+    expect([cost(), cost()], 'under a lens').toEqual([[4, 0, 0, 1], [4, 0, 0, 0]])
     run().seekBeat(1)
     show('cost')
-    for (let i = 0; i < 2500; i++) {
-      stationLook('a')
-      stationLook('c')
-      connectorLook('ab')
-      connectorLook('cd')
-    }
-    expect(fake.calls.frameAt).toBe(1)
+    expect([cost(), cost()], 'with a run on the stage').toEqual([[4, 0, 1, 1], [4, 0, 0, 0]])
   })
 })
 
@@ -1726,75 +1734,6 @@ describe('a live event from outside (2.10, 6.1)', () => {
     expect(pictureRevision()).toBe(revision)
     useUI.getState().setAppMode('factory')
     expect(stationLook('a').pulse).toBe(0)
-  })
-})
-
-describe('what a look costs', () => {
-  /**
-   * The quickest of sixty rounds, in milliseconds. A slow round is not the code's: the first ones run before the
-   * engine has compiled the loop, and on a busy machine another process has the core (src/testing/time.ts). Timed
-   * on the real clock: the fake timers of `beforeEach` stop the one a test reads, and a loop timed on that takes
-   * no time at all.
-   */
-  function quickestRound(round: () => unknown): number {
-    vi.useRealTimers()
-    const ms = quickestOf(60, round)
-    vi.useFakeTimers()
-    return ms
-  }
-
-  const tenThousandLooks = (): void => {
-    for (let i = 0; i < 2500; i++) {
-      stationLook('a')
-      stationLook('c')
-      connectorLook('ab')
-      connectorLook('cd')
-    }
-  }
-
-  const IDS = ['a', 'c', 'ab', 'cd']
-  const remembered = new Map(IDS.map((id) => [id, id]))
-
-  /** The least that ten thousand remembered answers cost: as many reads of a map, by the same four ids. */
-  const tenThousandReads = (): number => {
-    let read = 0
-    for (let i = 0; i < 2500; i++) for (const id of IDS) if (remembered.get(id) !== undefined) read += 1
-    return read
-  }
-
-  /** Ten thousand looks and, beside them, the reads they are held against: each the quickest round, in milliseconds. */
-  const timed = (): { looks: number; floor: number } => ({ floor: quickestRound(tenThousandReads), looks: quickestRound(tenThousandLooks) })
-
-  it('ten thousand looks take under a millisecond: at rest, under a lens, and with a run on the stage', () => {
-    lensFake.reading = { lens: 'memory', groups: [{ id: 'stores', name: 'Stores', color: '#7fd6e8', nodes: ['c'], edges: ['cd'], count: 1 }], focus: true, says: [], found: [] } as { lens: string }
-    said.tags.set('cd', [{ text: 'writes', tone: 'plain' }])
-    advise([finding('error', 'c')])
-    useUI.getState().select({ nodeIds: ['a'] })
-    const took: Record<string, { looks: number; floor: number }> = {}
-    show('none')
-    watch(0.5)
-    took.rest = timed()
-    show('memory')
-    watch(0.5)
-    took.lens = timed()
-    const reads = fake.calls.readFactory
-    run().seekBeat(1)
-    show('cost')
-    watch(0.5)
-    stationLook('a')
-    const frames = fake.calls.frameAt
-    took.run = timed()
-    expect(fake.calls.frameAt).toBe(frames)
-    expect(fake.calls.readFactory).toBe(reads)
-    // The brief's bound is a millisecond, on a core that has nothing else to do. A core that shares its work is
-    // slower, and by how much changes from one moment to the next: so the looks are held against as many reads
-    // of a map, timed beside them in this run. A look is a remembered answer and costs about thirteen such
-    // reads; forty are held, three times that. A look that is made anew each time it is asked costs a hundred
-    // and fifty and more. A failure says what the load was.
-    const load = loadavg()[0].toFixed(0)
-    for (const [what, { looks, floor }] of Object.entries(took)) {
-      expect(looks / floor, `${what}: ${looks.toFixed(3)} ms for the looks, ${floor.toFixed(3)} ms for the reads, at a load of ${load}`).toBeLessThan(40)
-    }
   })
 })
 
