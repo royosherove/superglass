@@ -6,6 +6,7 @@ import { runCommand } from '../../../commands/registry'
 import { thereIn } from '../../../model/phases'
 import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixture, phasesFixtureMoved } from '../../../model/phasesFixture'
 import type { ArchDocument } from '../../../model/types'
+import { BENDS, BENT, bentFixture, BESIDE } from '../../../scene/handles/bentTestkit'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 
@@ -109,5 +110,66 @@ describe('Arrange the shapes while a shape stands in another place from a later 
     runCommand(id)
     expect(steps()).toBe(1)
     expect(toasts()).not.toContain(SAYS)
+  })
+})
+
+describe('Arrange the shapes while a bent connector of a shape it would arrange is drawn without its bend points', () => {
+  /** Two shapes that stand where the file has them in every phase; the bent connector from "Review" ends on the first. */
+  const TWO = ['n_manual_deploy', 'n_production']
+
+  it.each(SHAPES)('%s writes nothing under Pilot and says which phase to show; under Today it arranges as in a drawing with no such connector', (id) => {
+    const before = open(bentFixture(), PILOT, TWO)
+    runCommand(id)
+    refused(before, id)
+    open(phasesFixtureMoved(), TODAY, TWO)
+    runCommand(id)
+    const [plain, plainSteps] = [places(), steps()]
+    open(bentFixture(), TODAY, TWO)
+    runCommand(id)
+    expect(places()).toEqual(plain)
+    expect(steps()).toBe(plainSteps)
+    expect(toasts()).not.toContain(SAYS)
+  })
+})
+
+describe('Tidy the connectors while a connector it would tidy has an end that stands elsewhere', () => {
+  const TIDY = 'arrange.tidyConnectors'
+  const TIDY_SAYS = 'From \u201cPilot\u201d on an end of a connector stands elsewhere. Show an earlier phase to tidy them.'
+  /** What is selected: nothing, the bent connector, a shape at an end of it, and a connector that is not bent with an end on the shape that stands elsewhere. */
+  const SELECTIONS: [string[], string[]][] = [[[], []], [[], [BENT]], [['n_manual_deploy'], []], [[], ['e_reviewer_agent_review']]]
+
+  it('writes nothing, leaves no step of Undo and says once which phase to show', () => {
+    for (const phase of [PILOT, SCALE]) {
+      for (const [nodeIds, edgeIds] of SELECTIONS.slice(phase === SCALE ? 3 : 0)) {
+        const before = open(bentFixture(), phase)
+        select(nodeIds, edgeIds)
+        runCommand(TIDY)
+        const told = `${phase} ${[...nodeIds, ...edgeIds].join(' ')}`
+        expect(doc(), told).toBe(before)
+        expect(steps(), told).toBe(0)
+        expect(toasts(), told).toEqual([TIDY_SAYS])
+      }
+    }
+  })
+
+  it('tidies a selection of which no connector has such an end', () => {
+    open(bentFixture([BESIDE]), PILOT)
+    select([], [BESIDE])
+    runCommand(TIDY)
+    expect(toasts()).not.toContain(TIDY_SAYS)
+    expect(doc().edges[BENT].waypoints).toEqual(BENDS)
+  })
+
+  it('tidies with no phase shown and with Today shown as it does in a drawing with no such place', () => {
+    for (const phase of [null, TODAY]) {
+      open(phasesFixture(), phase)
+      runCommand(TIDY)
+      const [plain, plainSteps, plainSaid] = [structuredClone(doc().edges), steps(), toasts()]
+      open(phasesFixtureMoved(), phase)
+      runCommand(TIDY)
+      expect(doc().edges, String(phase)).toEqual(plain)
+      expect(steps(), String(phase)).toBe(plainSteps)
+      expect(toasts(), String(phase)).toEqual(plainSaid)
+    }
   })
 })

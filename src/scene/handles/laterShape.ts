@@ -25,7 +25,9 @@ import { zonePassengers } from './moveSet'
  * Arrange, which work their places out from the file.
  *
  * A connector of which an end stands elsewhere is drawn there on the route that is worked out, without the
- * bend points of the file: a pull on its line bends nothing and says where it is bent.
+ * bend points of the file: a pull on its line bends nothing and says where it is bent. Every command that would
+ * take or write the bend points of the file asks the same question (`bendsAsideOf`, `bendsAsideAmong`): the
+ * bend points that are not seen stay, and Tidy the connectors and Arrange write nothing and say which phase to show.
  */
 
 /** Why the handle resized nothing, and where it does. */
@@ -115,6 +117,20 @@ export function bendsAsideSays(from: Pick<Phase, 'name'>, drawnEarlier: boolean)
 export function bendsAsideOf(edgeId: ID): Phase | undefined {
   const { doc } = useDoc.getState()
   return doc.edges[edgeId] && bendsAsideFrom(doc, doc.edges[edgeId])
+}
+
+/** `bendsAsideOf` for several connectors: the phase of the first of them that the stage draws without the bend points of the file. */
+export function bendsAsideAmong(edgeIds: readonly ID[]): Phase | undefined {
+  for (const id of edgeIds) {
+    const from = bendsAsideOf(id)
+    if (from) return from
+  }
+  return undefined
+}
+
+/** Why Tidy the connectors changed nothing, and where it tidies: it writes a route for every phase, and one of its connectors is not drawn on the route of the file. */
+export function tidyRefusedSays(from: Pick<Phase, 'name'>): string {
+  return `From ${nameInRoom(from.name)} on an end of a connector stands elsewhere. Show an earlier phase to tidy them.`
 }
 
 /** Why a pull on that connector bends nothing. Undefined where it is bent as the file has it. */

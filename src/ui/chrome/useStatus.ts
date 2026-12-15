@@ -24,6 +24,7 @@ import { useGestures } from '../settings/choices'
 import { useScroll } from '../settings/scrollChoices'
 import { factoryViewParts, onFactoryViewsChanged } from '../factory/slots'
 import { useGroupHeld } from '../groups/heldNow'
+import { useBendsAsideVoice } from '../connectors/handling/shownBends'
 import { useInsideHint, useRimDragHint } from '../inside/useInsideHint'
 import { dialogStands, inFloatingLayer } from '../kit/focus'
 import { useFromTheFirstNotice, useMovedInEveryPhaseNotice, useRunOfAllVoice } from '../phases/statusVoice'
@@ -128,11 +129,13 @@ export function useFocusCount(): number {
 /**
  * Which of a connector's handles the pointer went down on: an end, or a bend of the route (one that is there,
  * or the dot in the middle of a leg that makes one). The handles module names its handles `family:part`
- * (`end:target`, `waypoint:2`, `mid:0`); every other family is a shape's handle and is no business of this.
+ * (`end:target`, `waypoint:2`, `mid:0`), and `line` for a press on the line that bends nothing; every other
+ * family is a shape's handle and is no business of this.
  */
 export function connectorHandle(pressed: string | null): ConnectorHandle | null {
   const family = handleFamily(pressed)
   if (family === 'end') return 'end'
+  if (family === 'line') return 'still'
   return family === 'waypoint' || family === 'mid' ? 'bend' : null
 }
 
@@ -461,11 +464,12 @@ export function useStatusHint(): string {
   const phases = useRunOfAllVoice()
   const wait = useWaitHint()
   const inside = useInsideHint()
+  const bendsAside = useBendsAsideVoice()
   const drag = useRimDragHint()
   const watch = useWatchHint()
   const viewRests = view === startsDrawing(paletteKeyLabel())
   // Build's sentence of rest alone gives way to how a connector is pulled: Basic's bar and the other views hear of held-back dots only.
   const dots = useDotsVoice(factory && viewRests)
-  const basic = lean ? { notice: noRoom, dots, drag, focus } : { notice: noRoom, dots, drag }
-  return statusHint(ctx, factory ? { notice, focus, wait, inside, dots, watch, view, phases, viewRests, drag } : basic)
+  const basic = lean ? { notice: noRoom, dots, drag, bendsAside, focus } : { notice: noRoom, dots, drag, bendsAside }
+  return statusHint(ctx, factory ? { notice, focus, wait, bendsAside, inside, dots, watch, view, phases, viewRests, drag } : basic)
 }

@@ -17,16 +17,18 @@ const EARLIER = '__arch3d'
  */
 
 // `handle`: the name under which the stand-in window holds the app. `ready`: what the exporter waits for before it takes a page for started.
-const page = vi.hoisted(() => ({ jobs: [] as Array<Record<string, unknown>>, calls: [] as string[], handle: '__app', ready: [] as Array<() => boolean> }))
+// `older`: the page is of a build whose handle does not give the writer of the layer names choice.
+const page = vi.hoisted(() => ({ jobs: [] as Array<Record<string, unknown>>, calls: [] as string[], handle: '__app', ready: [] as Array<() => boolean>, older: false }))
 /** The handle's own name: the stand-in app lies under it unless a row says another. */
 const OWN = page.handle
 
 vi.mock('playwright-core', () => {
   // The slice of the app's window the function reaches first. It has no stage, so the function ends at the camera, after the document is laid.
-  const app = {
+  const older = {
     useDoc: { getState: () => ({ setDocument: () => void page.calls.push('setDocument') }) },
     useUI: { getState: () => ({ setNames: (on: boolean) => void page.calls.push(`setNames(${on})`) }) },
   }
+  const app = { ...older, chooseLayerNames: (shown: string) => void page.calls.push(`chooseLayerNames(${shown})`) }
   const standIn = {
     on: () => undefined,
     goto: async () => undefined,
@@ -35,7 +37,7 @@ vi.mock('playwright-core', () => {
     evaluate: async (inPage: (job: unknown) => Promise<unknown>, job?: Record<string, unknown>) => {
       if (job === undefined) return undefined
       page.jobs.push(job)
-      vi.stubGlobal('window', { [page.handle]: app })
+      vi.stubGlobal('window', { [page.handle]: page.older ? older : app })
       await inPage(job).catch(() => undefined)
       vi.unstubAllGlobals()
       return { base64: '', filename: 'picture' }
@@ -88,6 +90,7 @@ beforeEach(() => {
   page.calls.length = 0
   page.handle = OWN
   page.ready.length = 0
+  page.older = false
 })
 
 describe('a 3D picture whose labels lie, because the caller wrote so, has every name as the document has it', () => {
@@ -114,6 +117,40 @@ describe('a picture nobody asked to lie is as it was: the page\'s switch is not 
     await exporter.export(drawing(), 'mp4', {}).finally(() => exporter.close())
     expect(Object.keys(page.jobs[0]).sort()).toEqual(PLAIN_JOB)
     expect(page.calls).toEqual(['setDocument'])
+  })
+})
+
+describe('a 3D picture asked with "layerNames": false has no name of a layer where the sheets are hidden', () => {
+  it('the job says so, the app\'s exporter is handed nothing of it, and the page lets the names go once, BEFORE the document is laid', async () => {
+    const { job, calls } = await pictured(drawing(), { layerNames: false })
+    expect(Object.keys(job).sort()).toEqual([...PLAIN_JOB, 'layerNames'].sort())
+    expect(job.layerNames).toBe(false)
+    expect(job.options).not.toHaveProperty('layerNames')
+    expect(calls).toEqual(['chooseLayerNames(never)', 'setDocument'])
+  })
+
+  it.each<[string, ExportRequestOptions]>([
+    ['"layerNames": true', { layerNames: true }],
+    ['"layerNames": false in the flat view, which has no name of a layer', { mode: '2d', layerNames: false }],
+  ])('%s: the plain job, and the page is told nothing of the names of the layers', async (_asked, options) => {
+    const { job, calls } = await pictured(drawing(), options)
+    expect(Object.keys(job).sort()).toEqual(PLAIN_JOB)
+    expect(job.options).not.toHaveProperty('layerNames')
+    expect(calls).toEqual(['setDocument'])
+  })
+
+  it('a picture asked right after, with no word, is handed the plain job: the choice is of the one picture', async () => {
+    await pictured(drawing(), { layerNames: false })
+    page.jobs.length = 0
+    page.calls.length = 0
+    const { job, calls } = await pictured(drawing(), {})
+    expect(Object.keys(job).sort()).toEqual(PLAIN_JOB)
+    expect(calls).toEqual(['setDocument'])
+  })
+
+  it('a page whose handle has no such writer lays the document as it always did', async () => {
+    page.older = true
+    expect((await pictured(drawing(), { layerNames: false })).calls).toEqual(['setDocument'])
   })
 })
 
@@ -169,6 +206,20 @@ describe('"options.labelMode" takes three values', () => {
   it('anything else is refused before a page is opened, with the three', async () => {
     const exporter = new Exporter({ appUrl: () => 'http://app.test' })
     await expect(exporter.export(drawing(), 'png', { labelMode: 'upright' as ExportRequestOptions['labelMode'] })).rejects.toThrow('"options.labelMode" must be "flat", "billboard" or "document".')
+    expect(page.jobs).toEqual([])
+  })
+})
+
+describe('"options.layerNames" is true or false', () => {
+  it.each<[string, string, unknown]>([
+    ['a text', 'png', 'no'],
+    ['a number', 'png', 0],
+    ['null', 'png', null],
+    ['a list', 'png', [false]],
+    ['a text, for a format that is made without a page', 'svg', 'false'],
+  ])('%s is refused in one sentence that says nothing of it back, before a page is opened', async (_what, format, value) => {
+    const exporter = new Exporter({ appUrl: () => 'http://app.test' })
+    await expect(exporter.export(drawing(), format, { layerNames: value as boolean })).rejects.toThrow(/^"options\.layerNames" must be true or false\.$/)
     expect(page.jobs).toEqual([])
   })
 })

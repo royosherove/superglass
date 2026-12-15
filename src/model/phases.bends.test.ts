@@ -1,7 +1,7 @@
 import { freeze, produce } from 'immer'
 import { describe, expect, it } from 'vitest'
 import { renderSvg } from '../export/svg'
-import { docAsOf, endElsewhereFrom, thereIn, withShapesAsOf } from './phases'
+import { docAsOf, endElsewhereFirst, endElsewhereFrom, thereIn, withShapesAsOf } from './phases'
 import { FIXTURE_INSIDE, FIXTURE_MOVED, FIXTURE_PHASES, phasesFixture, phasesFixtureMoved, phasesFixtureTurned } from './phasesFixture'
 import type { ArchDocument, ID, LaterShape, Vec2 } from './types'
 
@@ -154,6 +154,13 @@ describe('the phase from which on an end of a connector stands elsewhere than th
     expect([null, TODAY, PILOT, SCALE, 'no phase'].map((phase) => from(file, TO_MANUAL, phase))).toEqual([undefined, undefined, PILOT, PILOT, undefined])
     expect(from(file, 'e_reviewer_agent_review', SCALE)).toBe(PILOT)
     expect(from(file, AWAY, SCALE)).toBeUndefined()
+  })
+
+  it('is asked for every phase of a drawing at once: the first, in their order, as of which an end stands elsewhere, and none for a connector between two shapes that stay', () => {
+    const file = bent()
+    const first = (doc: ArchDocument, id: ID): ID | undefined => endElsewhereFirst(doc, doc.nodes, doc.edges[id])?.id
+    expect([TO_MANUAL, 'e_reviewer_agent_review', AWAY].map((id) => first(file, id))).toEqual([PILOT, PILOT, undefined])
+    expect(first(phasesFixture(), TO_MANUAL)).toBeUndefined()
   })
 
   it('is none where a later entry brings the shape back to the place of the file, and none for another sort at that place', () => {

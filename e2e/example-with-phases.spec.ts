@@ -5,9 +5,10 @@ import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 import { win } from './phasesWindow.ts'
 
 /*
- * An example that has phases, opened from the dialog of examples: it stands in AI factory, in the view "Phases",
- * on its first phase, and one message says so. The next example, which has no phases, stands where the person
- * was before. The other files open this example by its address, which shows all its phases at once.
+ * An example that has phases, opened from the dialog of examples: from AI factory it stands in the view "Phases",
+ * on its first phase; from Basic it stays in Basic, on its first phase with the window "Phases" in sight. One
+ * message says so. The next example, which has no phases, stands where the person was before. The other files
+ * open this example by its address, which shows all its phases at once.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -18,13 +19,19 @@ const OPENED = `Opened ${PHASED} on “Today”, phase 1 of 3`
 const ARROWS = 'The arrows beside the phase names show the next.'
 
 const FROM_A_VIEW = `${OPENED}. You are in the view “Phases”. ${ARROWS}`
-const FROM_BASIC = `${OPENED}. You are in AI factory, view “Phases”. ${ARROWS}`
+/** Nobody is moved from Basic, so the message says nothing of a move. */
+const FROM_BASIC = `${OPENED}. ${ARROWS}`
 
-/** Where a person starts in each of the two interfaces, and what the message then says: also where they are. */
+const BUILD = { appMode: 'factory', factoryView: 'build' }
+const BASIC = { appMode: 'basic', factoryView: 'build' }
+const PHASES = { appMode: 'factory', factoryView: 'phases' }
+
+/** Where a person starts in each of the two interfaces, where the example with phases then stands, and what the message says. */
 const STARTS = [
-  { ui: 'classic', start: 'Build', query: 'sample=tiny&mode=2d', from: { appMode: 'factory', factoryView: 'build' }, says: FROM_A_VIEW },
-  { ui: 'simple', start: 'Basic', query: 'sample=tiny&mode=2d&app=basic&shell=lean', from: { appMode: 'basic', factoryView: 'build' }, says: FROM_BASIC },
-  { ui: 'simple', start: 'Build', query: 'sample=tiny&mode=2d&shell=lean', from: { appMode: 'factory', factoryView: 'build' }, says: FROM_A_VIEW },
+  { ui: 'classic', start: 'Build', query: 'sample=tiny&mode=2d', from: BUILD, stands: PHASES, says: FROM_A_VIEW },
+  { ui: 'classic', start: 'Basic', query: 'sample=tiny&mode=2d&app=basic', from: BASIC, stands: BASIC, says: FROM_BASIC },
+  { ui: 'simple', start: 'Basic', query: 'sample=tiny&mode=2d&app=basic&shell=lean', from: BASIC, stands: BASIC, says: FROM_BASIC },
+  { ui: 'simple', start: 'Build', query: 'sample=tiny&mode=2d&shell=lean', from: BUILD, stands: PHASES, says: FROM_A_VIEW },
 ] as const
 
 interface Place {
@@ -67,8 +74,16 @@ const onScreen = (page: Page, words: string) => page.getByText(words, { exact: t
 /** How far the words on the screen are cut, in px: 0 where they stand whole (the simple UI's line holds two lines and ends a longer message with an ellipsis). */
 const cut = (page: Page, words: string) => onScreen(page, words).evaluate((el) => Math.max(el.scrollHeight - el.clientHeight, el.scrollWidth - el.clientWidth, 0))
 
-for (const { ui, start, query, from, says } of STARTS) {
-  test(`in the ${ui} UI, from ${start}, an example with phases, opened from the examples, stands in the view “Phases” on its first phase and says so; the next example stands where the person was`, async ({ page }) => {
+/** The numbers of a run that the phases' window draws: none in Basic, and none for a drawing that is marked as a picture. */
+const numbers = (page: Page) => win(page).locator('.ph-plate__fact, [data-roadmap="number"]')
+
+const TITLES = {
+  Build: 'from Build, an example with phases, opened from the examples, stands in the view “Phases” on its first phase and says so; the next example stands where the person was',
+  Basic: 'from Basic, an example with phases, opened from the examples, stays in Basic on its first phase with the window Phases in sight and says so; the next example stays in Basic',
+} as const
+
+for (const { ui, start, query, from, stands, says } of STARTS) {
+  test(`in the ${ui} UI, ${TITLES[start]}`, async ({ page }) => {
     const errors = await openApp(page, query)
     await viewAtRest(page)
     expect(await place(page)).toMatchObject({ ...from, kept: [null, null] })
@@ -81,8 +96,7 @@ for (const { ui, start, query, from, says } of STARTS) {
     await openExample(page, PHASED)
     expect(await place(page)).toEqual({
       drawing: PHASED,
-      appMode: 'factory',
-      factoryView: 'phases',
+      ...stands,
       inHand: 'Today',
       there: ['Build', 'Manual deploy', 'Production', 'Review', 'Ticket'],
       kept: [null, null],
@@ -90,6 +104,7 @@ for (const { ui, start, query, from, says } of STARTS) {
     await expect(onScreen(page, says)).toBeVisible()
     expect(await cut(page, says), 'the message stands whole').toBe(0)
     await expect(win(page).locator('[role="radio"][aria-checked="true"]')).toHaveText('Today')
+    if (start === 'Basic') await expect(numbers(page)).toHaveCount(0)
 
     // The arrow beside the names, pressed twice: the reviewer agent comes in, then the deploy pipeline.
     const next = win(page).getByRole('button', { name: 'Next phase', exact: true })
@@ -132,7 +147,7 @@ for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build'
     expect(await cut(page, opened), 'the message stands whole').toBe(0)
     expect(await windowSays(page)).toEqual({ phase: 'Before', place: '1 of 4', brings: 'Before: 8 shapes and 10 connectors', cut: 0 })
     // The drawing is marked as a picture: the window has no number, and no sentence in a number's place.
-    await expect(win(page).locator('.ph-plate__fact, [data-roadmap="number"]')).toHaveCount(0)
+    await expect(numbers(page)).toHaveCount(0)
     await expect(win(page)).not.toContainText('No number')
 
     const next = win(page).getByRole('button', { name: 'Next phase', exact: true })

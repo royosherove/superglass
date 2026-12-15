@@ -4,7 +4,7 @@ A drawing can name its **phases** in order, for example "Today", "Pilot" and "Sc
 connector **comes in with** a phase and, if it goes, is **gone from** a later one: "gone from Scale" means not
 there as of Scale, nor after. One drawing then shows how a factory grows, in place of several drawings that drift
 apart. An example: File, "Browse examples", the tab "AI factories", "Ticket to pull request in three phases". It
-opens in the view "Phases", on its first phase.
+opens on its first phase: where you are in the Basic interface, and in the view "Phases" in AI factory.
 
 ## Add phases
 
@@ -91,7 +91,9 @@ changes a number, or a shape is another shape or stands in another place from a 
   phase after it until one gives another place, the shape, its name, its frame and its lines are drawn there, on
   the stage and in the pictures of that phase. A connector that ends on such a shape takes the route that the
   app works out while the shape is drawn at that other place; the bend points you made are kept and are drawn
-  again in every phase in which the shape stands where it starts. "All phases at once" draws it where it
+  again in every phase in which the shape stands where it starts. While such a connector is drawn on the route
+  of the app, Remove all bend points is not offered for it, and Tidy the connectors and Arrange the shapes ask
+  for an earlier phase. "All phases at once" draws it where it
   starts. To turn or resize such a shape with its handles, to align it, space it evenly or arrange it with
   others, show an earlier phase.
 

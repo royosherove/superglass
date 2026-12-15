@@ -2,7 +2,7 @@
 import { act, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { registerCommands, unregisterCommands } from '../../../commands/registry'
 import { EDIT_LABEL } from '../../../commands/renameWords'
 import { REVERSE_TITLE } from '../../../commands/reverseConnectors'
@@ -10,6 +10,7 @@ import { createDocument, createEdge, createNode } from '../../../model/defaults'
 import { resolveEdgeFactory } from '../../../model/factory'
 import type { ArchDocument, ID } from '../../../model/types'
 import { loadSample } from '../../../samples'
+import { BENT, bentFixture, PILOT, showPhase, TODAY } from '../../../scene/handles/bentTestkit'
 import { useDoc } from '../../../store/docStore'
 import { useSelectedEdges } from '../../../store/selectors'
 import { startStoreSync } from '../../../store/sync'
@@ -138,6 +139,20 @@ describe('the toolbar by a selected connector', () => {
     expect(button(CONNECTOR_DASHES)?.getAttribute('aria-keyshortcuts')).toBe('Shift+D')
     expect(button(EDIT_LABEL)?.getAttribute('aria-keyshortcuts')).toBe('Shift+Enter')
     expect(button('Remove all bend points')?.hasAttribute('aria-keyshortcuts')).toBe(false)
+  })
+})
+
+describe('"Remove all bend points" on the toolbar by a selected connector', () => {
+  it('is there while the connector shows bend points, and not while the phase shown draws it without them', () => {
+    act(() => useDoc.getState().setDocument(bentFixture()))
+    onTestFinished(() => act(() => showPhase(null)))
+    select([BENT])
+    const offered = () => names().includes('Remove all bend points')
+    expect(offered()).toBe(true)
+    act(() => showPhase(PILOT))
+    expect(offered()).toBe(false)
+    act(() => showPhase(TODAY))
+    expect(offered()).toBe(true)
   })
 })
 

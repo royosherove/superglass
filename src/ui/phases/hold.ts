@@ -41,18 +41,19 @@ export function phaseHoldsIn(ui: Pick<UIState, 'appMode' | 'factoryView'>): bool
 }
 
 /**
- * Whether the first phases of a drawing are made where the person is: in Basic, which has no view to go to. In
- * AI factory they are made in the view "Phases", whose card says what phases are.
+ * Whether a person who is here stays here for phases: in Basic, which has no view to go to. In AI factory the
+ * first phases of a drawing are made in the view "Phases", whose card says what phases are, and an example with
+ * phases opens there.
  */
-export function firstPhasesStayHere(ui: Pick<UIState, 'appMode'>): boolean {
+export function staysHereForPhases(ui: Pick<UIState, 'appMode'>): boolean {
   return ui.appMode === 'basic'
 }
 
 /**
  * Whether the person is in the view "Phases" itself: the one reader of that. It is the view's own things that
  * ask it (presenting that walks the phases with its plate, a press on the view's open tab, an example that
- * opens on its first phase, the first two phases of a drawing); what follows the phase on the stage asks
- * `phaseHoldsIn`.
+ * opens on its first phase from another view of AI factory, the first two phases of a drawing); what follows the
+ * phase on the stage asks `phaseHoldsIn`.
  */
 export function inViewOfPhases(ui: Pick<UIState, 'appMode' | 'factoryView'>): boolean {
   return ui.appMode === 'factory' && ui.factoryView === VIEW_OF_PHASES

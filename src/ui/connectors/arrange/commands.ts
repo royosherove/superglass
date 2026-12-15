@@ -5,13 +5,14 @@ import { runCommand, shortcutLabel } from '../../../commands/registry'
 import { isNodeEditable, layerById } from '../../../model/layers'
 import { isLoop } from '../../../model/loopLogic'
 import type { EdgeItem, ID, NodeItem } from '../../../model/types'
-import { placeRefused } from '../../../scene/handles/laterShape'
+import { bendsAsideAmong, otherPlaceSays, placeRefused, tidyRefusedSays } from '../../../scene/handles/laterShape'
 import { landedInView } from '../../../scene/layerMotion/landing'
 import { stageSeen } from '../../../scene/layerMotion/seen'
 import { useDoc } from '../../../store/docStore'
 import { isNodeShown } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
 import { NAME_ROOM_ALONE, shortName } from '../../phases/words'
+import { keepsBends } from '../handling/shownBends'
 import { planArrangement } from './arrangeShapes'
 import type { ArrangePlan } from './arrangeShapes'
 import {
@@ -85,6 +86,12 @@ function writeRoute(edge: EdgeItem, planned: EdgeItem): void {
 export function tidyConnectors(): void {
   const { ids, whole, left } = tidySet()
   if (ids.length === 0) return
+  // The plan is made on the routes of the file and is written for every phase: nothing is tidied where the stage draws one of them on another route.
+  const aside = bendsAsideAmong(ids)
+  if (aside) {
+    toast(tidyRefusedSays(aside))
+    return
+  }
   const doc = currentDoc()
   const plan = planTidy(doc, ids, whole)
   const changed = Object.values(plan.edges)
@@ -140,9 +147,18 @@ function heldBy(ids: readonly ID[]): HeldBy {
  * True where one of the shapes that a press arranges, locked or not, is drawn at a place that it says of a later
  * phase: the plan is made from where the file has every shape, and that one is not seen there. Nothing is
  * arranged then, and the message says where the shape is moved (scene/handles/laterShape.ts).
+ *
+ * So too where a connector in reach that was bent by hand ends on one of those shapes and the stage draws it
+ * without its bend points, its other end being such a shape: an arrangement gives up the routes of the
+ * connectors of what it moves, and would take bend points that nobody sees.
  */
 function standsElsewhere(arranged: readonly ID[]): boolean {
-  return placeRefused(arranged, 'arrange')
+  if (placeRefused(arranged, 'arrange')) return true
+  const moved = new Set(arranged)
+  const bent = reachableEdges().filter((edge) => keepsBends(edge) && (moved.has(edge.source.nodeId) || moved.has(edge.target.nodeId)))
+  const from = bendsAsideAmong(bent.map((edge) => edge.id))
+  if (from) toast(otherPlaceSays(from, 'arrange'))
+  return from !== undefined
 }
 
 /** Every shape a person can reach, a locked one too: what a press arranges where it arranges all there is. */

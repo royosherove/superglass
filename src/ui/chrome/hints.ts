@@ -85,7 +85,9 @@ export interface HintContext {
   cut?: CutWords | null
   /**
    * Which handle of a connector is in hand, while one is dragged: one of its two ends, or a bend of its route.
-   * Both report their drag as a move, so the gesture alone does not say. Null or absent when it is not known.
+   * Both report their drag as a move, so the gesture alone does not say. `still`: a press on its line that
+   * bends nothing and says why itself; the hands then do nothing that the bar could teach. Null or absent when
+   * it is not known.
    */
   handle?: ConnectorHandle | null
   /**
@@ -157,7 +159,7 @@ export interface HintContext {
 }
 
 /** The two kinds of handle a selected connector has. */
-export type ConnectorHandle = 'end' | 'bend'
+export type ConnectorHandle = 'end' | 'bend' | 'still'
 
 export interface KeyNames {
   /** The key that means "Mod" in the chord syntax. */
@@ -460,8 +462,8 @@ function addingHint(ctx: HintContext, keys: KeyNames): string {
 function busyHint(ctx: HintContext, keys: KeyNames): string | null {
   // A layer is being held: the button is down, and what is on the stage is there for as long as it is.
   if (ctx.cut?.held) return cutSentence(ctx.cut)
-  // A drag in progress wins: the modifiers that matter are the ones for that drag.
-  if (ctx.gesture) return gestureHint(ctx.gesture, ctx, keys)
+  // A drag in progress wins: the modifiers that matter are the ones for that drag. A press that changes nothing is no drag.
+  if (ctx.gesture && ctx.handle !== 'still') return gestureHint(ctx.gesture, ctx, keys)
   if (ctx.editing) return 'Type the text. Enter finishes, Shift+Enter starts a new line.'
   if (ctx.adding && ctx.tool === 'select') return addingHint(ctx, keys)
 
@@ -525,6 +527,12 @@ export interface HintVoices {
    * shape there (`src/ui/inside/insideHint.ts`). It speaks after the wait and never with it.
    */
   inside?: string | null
+  /**
+   * Why the one selected connector shows no bend point: the phase shown draws an end of it elsewhere, and the
+   * sentence says where it is bent (`useBendsAsideVoice` of `src/ui/connectors/handling/shownBends.ts`). It
+   * speaks in the place of the sentence that teaches the handles of a connector, in both interfaces.
+   */
+  bendsAside?: string | null
   /**
    * What a plate at the rim of an open diagram would do if it were let go now, while one is dragged
    * (`useRimDragHint` of `src/ui/inside/useInsideHint.ts`). It is what the hands are
@@ -591,15 +599,17 @@ function afterPhases(phases: string | null, sentence: string | null): string | n
  * 5. The picked loop, by its two shapes. Else, with nothing selected: "show only" held by a person, then the
  *    diagram inside a shape that is open. Both change what Esc does, which the bar must not stop saying.
  * 6. What work waits for at the step that rests in Build, with nothing selected: the wait's own sentence.
- * 7. Where the one selected connector goes in or comes out of a diagram inside a shape (`inside`).
+ * 7. Why the one selected connector shows no bend point (`bendsAside`); then where it goes in or comes out of a
+ *    diagram inside a shape (`inside`).
  * 8. The open view's hint, with what a run on the stage is of said before it, as before 4 (`phases`); but where that is the view's sentence of rest (`viewRests`), first what 9 says.
  * 9. With nothing selected: what the connection dots of the shape under the pointer say (`dots`: that zooming
  *    in brings those it holds back; in Build, how a connector is pulled out of one); then, while a run stands
  *    at a stop, how the values of the stop are found (`watch`).
  * 10. The sentence the bar always had for the selection.
  *
- * Without voices it is `contextHint`. Basic hears two voices, `dots` and `drag`: its bar is `contextHint` wherever
- * every dot of the shape under the pointer is offered and nothing of a rim is in hand, and wherever something is selected.
+ * Without voices it is `contextHint`. Basic hears three voices, `dots`, `drag` and `bendsAside`: its bar is `contextHint` wherever
+ * every dot of the shape under the pointer is offered and nothing of a rim is in hand, and wherever something is selected
+ * but such a connector.
  */
 export function statusHint(ctx: HintContext, voices: HintVoices = {}): string {
   const keys = ctx.keys
@@ -618,6 +628,7 @@ export function statusHint(ctx: HintContext, voices: HintVoices = {}): string {
     pickedLoopHint(ctx) ??
     placeHint(ctx) ??
     said(voices.wait) ??
+    said(voices.bendsAside) ??
     said(voices.inside) ??
     (voices.viewRests ? (dots ?? watch) : null) ??
     afterPhases(phases, said(voices.view)) ??

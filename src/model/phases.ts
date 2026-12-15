@@ -291,6 +291,15 @@ export function endElsewhereFrom(doc: ArchDocument, connector: EdgeItem, phaseId
 }
 
 /**
+ * The first of the phases, in their order, as of which an end of a connector stands elsewhere than the diagram
+ * handed has it (`endElsewhere`): from that phase on its bend points are set aside. Undefined where both ends
+ * stand, as of every phase, where that diagram has them.
+ */
+export function endElsewhereFirst(doc: ArchDocument, shapes: Record<ID, NodeItem>, connector: EdgeItem): Phase | undefined {
+  return phasesOf(doc).find((phase) => endElsewhere(connector, shapes, (shape) => shapeAsOf(doc, shape, phase.id)))
+}
+
+/**
  * The document with every shape of the open diagram AS OF a phase (`shapeAsOf`): the document itself, the same
  * object, where no shape differs (a null, a word that is no phase, the first phase); else a copy in which those
  * shapes differ, and with them the connectors whose bend points are set aside because an end stands elsewhere

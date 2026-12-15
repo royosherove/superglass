@@ -9,7 +9,8 @@ import { useUI } from '../../store/uiStore'
 import { expectNameSaidSafely } from '../../testing/namesSaid'
 import { shortName } from '../../ui/phases/words'
 import { IDLE, useHandleState } from './handleStore'
-import { anotherShapeSays, bendsAsideOf, bendsAsideSays, moveStartsIn, movesFromPhaseOn, otherPlaceAmong, otherPlaceSays, placeRefused, pullRefusedSays } from './laterShape'
+import { ASIDE_SAYS, BENT, bentFixture, BESIDE, PILOT, showPhase, TODAY } from './bentTestkit'
+import { anotherShapeSays, bendsAsideAmong, bendsAsideOf, bendsAsideSays, moveStartsIn, movesFromPhaseOn, otherPlaceAmong, otherPlaceSays, placeRefused, pullRefusedSays, tidyRefusedSays } from './laterShape'
 import { startAxisMove, startGroupResize, startHeight, startPlaneMove, startResize, startRotate } from './nodeDrags'
 import { RESIZE_HANDLES } from './resizeMath'
 
@@ -245,5 +246,33 @@ describe('the one question of a move made by hand: does it count from the phase 
 
   it('with no phase shown the drawing as the stage draws it is the file itself', () => {
     expect(moveStartsIn(true)).toBe(doc())
+  })
+})
+
+describe('the one question for several connectors, and the sentence of a tidy that tidied nothing', () => {
+  afterEach(() => showPhase(null))
+
+  it('answers the phase of the first of them that the stage draws without the bend points of the file, bent by hand or not', () => {
+    useDoc.getState().setDocument(bentFixture())
+    showPhase(PILOT)
+    expect(bendsAsideAmong([BESIDE, BENT])?.name).toBe('Pilot')
+    expect(bendsAsideAmong([BESIDE, 'e_build_review'])?.name).toBe('Pilot')
+    expect(bendsAsideAmong([BESIDE, 'e_ticket_build'])).toBeUndefined()
+    expect(bendsAsideAmong([])).toBeUndefined()
+    expect(pullRefusedSays(BENT)).toBe(ASIDE_SAYS)
+    for (const phase of [TODAY, null]) {
+      showPhase(phase)
+      expect(bendsAsideAmong([BESIDE, BENT, 'e_build_review']), String(phase)).toBeUndefined()
+    }
+  })
+
+  it('names the phase from which on the end stands there, and sends a person to an earlier phase', () => {
+    expect(tidyRefusedSays({ name: 'Pilot' })).toBe('From “Pilot” on an end of a connector stands elsewhere. Show an earlier phase to tidy them.')
+  })
+
+  it('is 120 letters at the most whatever the phase is named, and a name cannot close its marks', () => {
+    expect(tidyRefusedSays({ name: 'A very long name of a phase '.repeat(20) }).length).toBeLessThanOrEqual(120)
+    expect(tidyRefusedSays({ name: 'A name of a phase of 32 letters..' }).length).toBe(118)
+    expect(tidyRefusedSays({ name: 'So ” on' })).toContain('“So ’ on”')
   })
 })

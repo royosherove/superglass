@@ -274,3 +274,71 @@ describe('a trip of a loop that is hidden', () => {
     expect(steps()).toBe(1)
   })
 })
+
+describe('the width of a loop that is written many times in one drag', () => {
+  beforeEach(() => s().setDocument(homeLoops()))
+  const steps = () => s().past.length
+  const wideNow = () => loopsNow().find((loop) => loop.id === 'h_east')?.wide
+  const WIDTHS = [0.2, 0.35, 0.5, 0.75, 1]
+
+  it('five widths between begin and commit are one step: Undo gives back the very document of before and Redo the last width', () => {
+    const before = s().doc
+    s().begin()
+    for (const wide of WIDTHS) expect(s().updateHomeLoop('h_east', { wide })).toBe(true)
+    expect(steps()).toBe(0)
+    s().commit()
+    expect([steps(), wideNow()]).toEqual([1, 1])
+    s().undo()
+    expect(s().doc).toBe(before)
+    s().redo()
+    expect([steps(), wideNow()]).toEqual([1, 1])
+  })
+
+  it('a drag that is cancelled gives back the very document of before, with the mark of unsaved changes as it was', () => {
+    for (const unsaved of [false, true]) {
+      if (unsaved) s().updateHomeLoop('h_east', { hidden: 'back' })
+      const before = s().doc
+      const stepsBefore = steps()
+      s().begin()
+      for (const wide of WIDTHS) expect(s().updateHomeLoop('h_east', { wide })).toBe(true)
+      s().cancel()
+      expect(s().doc).toBe(before)
+      expect([steps(), s().dirty]).toEqual([stepsBefore, unsaved])
+    }
+  })
+
+  it('outside a drag a width is one step, and taking it away is one more', () => {
+    const before = s().doc
+    expect(s().updateHomeLoop('h_east', { wide: 0.5 })).toBe(true)
+    expect([steps(), wideNow()]).toEqual([1, 0.5])
+    expect(s().updateHomeLoop('h_east', { wide: null })).toBe(true)
+    expect(steps()).toBe(2)
+    expect(serializeDocument(s().doc)).toBe(serializeDocument(before))
+  })
+
+  it('the width that stands, and no width on a loop that says none, lay no step', () => {
+    const plain = s().doc
+    expect(s().updateHomeLoop('h_east', { wide: null })).toBe(true)
+    expect(s().doc).toBe(plain)
+    expect([steps(), s().dirty]).toEqual([0, false])
+    expect(s().updateHomeLoop('h_east', { wide: 0.5 })).toBe(true)
+    const wide = s().doc
+    expect(s().updateHomeLoop('h_east', { wide: 0.5 })).toBe(true)
+    expect(s().doc).toBe(wide)
+    expect(steps()).toBe(1)
+  })
+
+  it('what is no width is refused and changes nothing, inside a drag too', () => {
+    const noWidths = [0, -0.5, 2, Number.NaN, '0.5' as unknown as number]
+    const before = s().doc
+    for (const wide of noWidths) expect(s().updateHomeLoop('h_east', { wide })).toBe(false)
+    expect(s().doc).toBe(before)
+    s().begin()
+    expect(s().updateHomeLoop('h_east', { wide: 0.5 })).toBe(true)
+    const inDrag = s().doc
+    for (const wide of noWidths) expect(s().updateHomeLoop('h_east', { wide })).toBe(false)
+    expect(s().doc).toBe(inDrag)
+    s().commit()
+    expect([steps(), wideNow()]).toEqual([1, 0.5])
+  })
+})

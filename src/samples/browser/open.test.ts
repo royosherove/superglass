@@ -1,6 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerCommands } from '../../commands/registry'
-import { AI_FACTORY } from '../../factory/words/leanLines'
 import { createDocument, createNode } from '../../model/defaults'
 import { phasesOf } from '../../model/phases'
 import { FIXTURE_PHASES } from '../../model/phasesFixture'
@@ -656,38 +655,41 @@ describe('an example that has phases', () => {
 
   beforeAll(() => startHolding())
 
-  it('opens in AI factory, in the view “Phases”, on its first phase, from Basic and from another view', () => {
-    for (const [appMode, view] of [['basic', 'build'], ['factory', 'simulate']] as const) {
-      startIn(appMode, view)
+  it('opens in the view “Phases”, on its first phase, from another view of AI factory', () => {
+    for (const view of ['build', 'simulate'] as const) {
+      startIn('factory', view)
       openSample(PHASED)
-      expect(where(), appMode).toEqual(IN_PHASES)
-      expect(inHand(), appMode).toBe('Today')
-      expect(onStage(), appMode).toBe('Today')
+      expect(where(), view).toEqual(IN_PHASES)
+      expect(inHand(), view).toBe('Today')
+      expect(onStage(), view).toBe('Today')
       openOwnDiagram()
     }
   })
 
-  it('says where the person is when it moved them: the view, and the interface where that changed too', () => {
+  it('stays in Basic on its first phase, in the view that AI factory was left in', () => {
+    startIn('basic', 'story')
+    openSample(PHASED)
+    expect(where()).toEqual({ appMode: 'basic', factoryView: 'story' })
+    expect(inHand()).toBe('Today')
+    expect(onStage()).toBe('Today')
+  })
+
+  it('says where the person is when it moved them: the view', () => {
     startIn('factory', 'build')
     openSample(PHASED)
     expect(said()).toBe(`${OPENED}. You are in the view “Phases”. ${ARROWS}`)
-
-    openOwnDiagram()
-    startIn('basic', 'build')
-    openSample(PHASED)
-    expect(said()).toBe(`${OPENED}. You are in AI factory, view “Phases”. ${ARROWS}`)
-  })
-
-  it('names the interface as the simple UI names it, without reading that UI’s words outside its folder', () => {
-    startIn('basic', 'build')
-    openSample(PHASED)
-    expect(said()).toContain(`You are in ${AI_FACTORY}, view`)
   })
 
   it('says nothing of a move to a person who was in the view “Phases” already', () => {
     startIn('factory', 'phases')
     openSample(PHASED)
     expect(inHand()).toBe('Today')
+    expect(said()).toBe(`${OPENED}. ${ARROWS}`)
+  })
+
+  it('says nothing of a move to a person in Basic', () => {
+    startIn('basic', 'build')
+    openSample(PHASED)
     expect(said()).toBe(`${OPENED}. ${ARROWS}`)
   })
 
@@ -704,6 +706,14 @@ describe('an example that has phases', () => {
     expect(usePhasesWindow.getState().away).toBe(false)
   })
 
+  it('shows the phases’ window again to a person in Basic who had put it away', () => {
+    startIn('basic', 'build')
+    putWindowAway()
+    openSample(PHASED)
+    expect(where().appMode).toBe('basic')
+    expect(usePhasesWindow.getState().away).toBe(false)
+  })
+
   it('leaves an example with no phases, and an example opened by its address, where the person is, with every phase showing', () => {
     startIn('basic', 'build')
     openSample(PLAIN)
@@ -717,33 +727,56 @@ describe('an example that has phases', () => {
     expect(useUI.getState().phaseAt).toBeNull()
   })
 
-  it('keeps nothing of the move for the next visit in the classic UI: the interface and the view are not written to the browser', () => {
+  /** What the browser holds after an example with phases was opened by a person who had put the phases' window away. */
+  function keptAfterOpening(appMode: AppMode, view: FactoryView) {
     const local = memoryStorage()
     const tab = memoryStorage()
     vi.stubGlobal('localStorage', local)
     vi.stubGlobal('sessionStorage', tab)
-    startIn('basic', 'build')
+    startIn(appMode, view)
     putWindowAway()
-
     openSample(PHASED)
-    expect(where()).toEqual(IN_PHASES)
-    // The two keys under which the store keeps the interface and the view that a person chose.
-    expect(local.items.has(browserKey('interface'))).toBe(false)
-    expect(local.items.has(browserKey('factoryView'))).toBe(false)
-    // Two things are written by their owners: the phases' window is in sight again, and this tab keeps the phase in hand.
+    return { local, tab }
+  }
+
+  /** Two things are written by their owners: the phases' window is in sight again, and this tab keeps the phase in hand. */
+  function expectOnlyTheOwnersWrote({ local, tab }: ReturnType<typeof keptAfterOpening>): void {
     expect([...local.items]).toEqual([[browserKey('phasesWindow.v1'), JSON.stringify({ away: false, at: null })]])
     expect([...tab.items]).toEqual([[PHASE_KEY, JSON.stringify([[doc().id, FIXTURE_PHASES.today]])]])
+  }
+
+  it('keeps nothing of the move for the next visit in the classic UI: the interface and the view are not written to the browser', () => {
+    const kept = keptAfterOpening('factory', 'story')
+    expect(where()).toEqual(IN_PHASES)
+    // The two keys under which the store keeps the interface and the view that a person chose.
+    expect(kept.local.items.has(browserKey('interface'))).toBe(false)
+    expect(kept.local.items.has(browserKey('factoryView'))).toBe(false)
+    expectOnlyTheOwnersWrote(kept)
 
     // A person's own press on a view is written, as it always was.
     useUI.getState().setFactoryView('story')
-    expect(local.items.get(browserKey('factoryView'))).toBe('story')
+    expect(kept.local.items.get(browserKey('factoryView'))).toBe('story')
   })
 
-  it('gives the interface and the view back when the next example has no phases', () => {
-    startIn('basic', 'story')
+  it('writes nothing of an interface or a view to the browser for a person in Basic: the window and the phase in hand are kept as always', () => {
+    const kept = keptAfterOpening('basic', 'story')
+    expect(where()).toEqual({ appMode: 'basic', factoryView: 'story' })
+    expectOnlyTheOwnersWrote(kept)
+  })
+
+  it('gives the view back when the next example has no phases', () => {
+    startIn('factory', 'story')
     openSample(PHASED)
     expect(where()).toEqual(IN_PHASES)
 
+    openSample(PLAIN)
+    expect(where()).toEqual({ appMode: 'factory', factoryView: 'story' })
+    expect(said()).toBe('Opened Delivery workflow')
+  })
+
+  it('leaves a person in Basic there when the next example has no phases', () => {
+    startIn('basic', 'story')
+    openSample(PHASED)
     openSample(PLAIN)
     expect(where()).toEqual({ appMode: 'basic', factoryView: 'story' })
     expect(said()).toBe('Opened Delivery workflow')
@@ -761,7 +794,7 @@ describe('an example that has phases', () => {
   })
 
   it('gives nothing back once the person has gone to a view themselves, also when they came back to “Phases”', () => {
-    startIn('basic', 'build')
+    startIn('factory', 'build')
     openSample(PHASED)
     useUI.getState().setFactoryView('simulate')
     openSample(PLAIN)
@@ -774,18 +807,26 @@ describe('an example that has phases', () => {
     expect(where()).toEqual(IN_PHASES)
   })
 
+  it('starts no wait for a person in Basic: one who then goes to AI factory stays where they went when the next example has no phases', () => {
+    startIn('basic', 'simulate')
+    openSample(PHASED)
+    useUI.getState().setAppMode('factory')
+    openSample(PLAIN)
+    expect(where()).toEqual({ appMode: 'factory', factoryView: 'simulate' })
+  })
+
   it('stays where it is for a next drawing that has phases, and gives back to the first one after it that has none', () => {
-    startIn('basic', 'build')
+    startIn('factory', 'build')
     openSample(PHASED)
     openSample(PHASED)
     expect(where()).toEqual(IN_PHASES)
 
     openSample(PLAIN)
-    expect(where()).toEqual({ appMode: 'basic', factoryView: 'build' })
+    expect(where()).toEqual({ appMode: 'factory', factoryView: 'build' })
   })
 
   it('gives back once: a later drawing with no phases stays in the view the person is in', () => {
-    startIn('basic', 'build')
+    startIn('factory', 'build')
     openSample(PHASED)
     openSample(PLAIN)
     useUI.setState({ appMode: 'factory', ...withView('phases') })
@@ -796,8 +837,8 @@ describe('an example that has phases', () => {
 
 describe('the name of the first phase in the message of an example that opens on it', () => {
   it('is said on one line between one pair of marks that it cannot close, a mark that is not seen by its number, in each form of the message', () => {
-    for (const from of [null, { appMode: 'factory', factoryView: 'build' }, { appMode: 'basic', factoryView: 'build' }] as const) {
-      expectNameSaidSafely((name) => openedOnFirstPhase('Ticket to pull request', name, 3, from))
+    for (const moved of [false, true]) {
+      expectNameSaidSafely((name) => openedOnFirstPhase('Ticket to pull request', name, 3, moved))
     }
   })
 })

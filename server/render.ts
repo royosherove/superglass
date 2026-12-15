@@ -21,7 +21,7 @@ import type { ArchDocument, CameraPose, FactoryRun, Scenario, WhatIf } from '../
 import { serializeDocument } from '../src/model/validate'
 import { withStoredPictures } from './files'
 import { withoutKeys } from './agent/harnesses'
-import { isLabelsAsked, namesForPage, withLabelsAsked } from './pictureNames'
+import { isLabelsAsked, layerNamesForPage, namesForPage, withLabelsAsked } from './pictureNames'
 import type { LabelsAsked } from './pictureNames'
 import { DOCUMENT_VISITS_AT_MOST, documentRefused, OUTGREW } from '../src/api/document/asks'
 import { designDocument } from '../src/api/document/build'
@@ -148,6 +148,11 @@ export interface ExportRequestOptions {
    * are off (server/pictureNames.ts); with no word here the picture is as the page draws it.
    */
   labelMode?: LabelsAsked
+  /**
+   * 3D pictures of a diagram whose layer sheets are hidden: `false` leaves the names of the layers out, and the
+   * picture closes in on the shapes. It is of this one picture: nothing of the diagram changes. Default true.
+   */
+  layerNames?: boolean
   /**
    * Pictures and video: show a scenario's work on the stage (its id or name). The picture is then taken in the
    * AI factory interface, at `beat` (a step, 0 the first; the default) or at `time` (seconds into the run).
@@ -652,6 +657,8 @@ function firstLine(error: unknown): string {
 interface PageApp {
   useDoc: { getState: () => { setDocument: (doc: unknown) => void; doc: { views: Array<{ id: string; name: string; pose: CameraPose }> } } }
   useUI?: { getState: () => { setScenario?: (id: string | null) => void; setLens?: (lens: string) => void; setNames?: (on: boolean) => void } }
+  /** The one writer of whether the names of the layers stay while the sheets are hidden: there in a build that knows `options.layerNames`. */
+  chooseLayerNames?: (shown: 'never') => void
   /** The AI factory side: there once the app has loaded it. */
   factory?: {
     useRun: {
@@ -701,6 +708,8 @@ interface PageJob {
   settle: number
   /** `document`: every shape name and zone title is drawn once, as the document has it. Absent: the page's own switch for the readable names stands. */
   names?: 'document'
+  /** `false`: the names of the layers are left out where the sheets are hidden. Absent: they stay. */
+  layerNames?: false
 }
 
 /**
@@ -714,6 +723,8 @@ async function exportInPage(job: PageJob): Promise<{ base64: string; filename: s
   const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
   // Before the document is laid: the readable names are on in every new browser, and no name may be drawn with them first.
   if (job.names === 'document') app.useUI?.getState().setNames?.(false)
+  // Before the document is laid too: the fit of its first frame asks whether the names of the layers are on the stage. The choice is kept by this page's browser alone, which ends with the picture.
+  if (job.layerNames === false) app.chooseLayerNames?.('never')
   app.useDoc.getState().setDocument(job.doc)
   // Let React commit the new diagram before the camera is asked to look at it.
   await pause(100)
@@ -895,6 +906,7 @@ export class Exporter {
       if (!isLabelsAsked(options.labelMode)) throw new ExportError('"options.labelMode" must be "flat", "billboard" or "document".')
       doc = withLabelsAsked(doc, options.labelMode)
     }
+    if (options.layerNames !== undefined && typeof options.layerNames !== 'boolean') throw new ExportError('"options.layerNames" must be true or false.')
     const { extension, mime } = EXPORT_FORMATS[format]
     const filename = exportFileName(what === 'diagram' ? doc.name : filmed ? filmed.movie.name : entryName(what, doc, told), extension)
 
@@ -1012,7 +1024,7 @@ export class Exporter {
     if (!appUrl) {
       throw new ExportError(`A ${format} export is rendered by the web app, which has not been built yet. Run "npm run build" and try again.`, 503)
     }
-    const { diagram: _diagram, layer: _layer, shapes: _shapes, labelMode: _labelMode, scenario: _scenario, beat: _beat, time: _time, part: _part, whatIf: _whatIf, lens: _lens, work: _work, mode, view, viewport, theme, settle, timeout, ...passed } = options
+    const { diagram: _diagram, layer: _layer, shapes: _shapes, labelMode: _labelMode, layerNames: _layerNames, scenario: _scenario, beat: _beat, time: _time, part: _part, whatIf: _whatIf, lens: _lens, work: _work, mode, view, viewport, theme, settle, timeout, ...passed } = options
     if (mode !== undefined && mode !== '2d' && mode !== '3d') throw new ExportError('"options.mode" must be "2d" or "3d".')
     if (view !== undefined) {
       const wanted = typeof view === 'string' ? view.trim().toLowerCase() : ''
@@ -1072,6 +1084,7 @@ export class Exporter {
         run,
         settle: typeof settle === 'number' && settle >= 0 ? Math.min(settle, 10_000) : 700,
         ...namesForPage(options.labelMode, mode, doc),
+        ...layerNamesForPage(options.layerNames, mode),
       }
       let timer: ReturnType<typeof setTimeout> | undefined
       const expired = new Promise<never>((_, reject) => {

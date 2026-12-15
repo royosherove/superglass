@@ -11,7 +11,7 @@ import { useUI } from '../../store/uiStore'
 import { ABOUT_FOLD } from '../aws/standsFor/open'
 import { unfold } from '../factory/build/panel/fieldParts'
 import { FACTORY_VIEW_INFO } from '../factory/views'
-import { firstPhasesStayHere, inViewOfPhases, phaseHoldsIn, VIEW_OF_PHASES } from './hold'
+import { staysHereForPhases, inViewOfPhases, phaseHoldsIn, VIEW_OF_PHASES } from './hold'
 import { askRemoval, freshSettled, keyboardOnBar, MARK_ROW, nameFresh, rename, showFirstCard } from './store'
 import type { Mark } from './store'
 import { placeWindow, showWindow, usePhasesWindow } from './windowKept'
@@ -62,7 +62,7 @@ export function startPhases(): void {
     keyboardOnBar()
     return
   }
-  if (!firstPhasesStayHere(useUI.getState())) toViewOfPhases()
+  if (!staysHereForPhases(useUI.getState())) toViewOfPhases()
   const nothingDrawn = Object.keys(currentDoc().nodes).length === 0
   const ids = setPhases(FIRST_NAMES.map((name) => ({ name })))
   if (!ids) return

@@ -9,6 +9,7 @@ import { isLoop, LOOP_LOGIC_KINDS, LOOP_LOGICS, LOOP_WORD, loopLogicOf, NOTHING_
 import type { LoopLogic } from '../../../model/loopLogic'
 import type { ArrowHead, DashStyle, EdgeItem, EdgeRouting, ID } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
+import { useShowBends } from '../../connectors/handling/shownBends'
 import { RoleLook } from '../../connectors/look/RoleLook'
 import { sayLoop } from '../../factory/build/loopRuns'
 import { InsideButton } from '../../inside/InsideButton'
@@ -274,7 +275,7 @@ function TextButton({ edges, away }: Pick<ConnectorToolProps, 'edges' | 'away'>)
   )
 }
 
-/** "Remove all bend points": there only while a selected connector has one. */
+/** "Remove all bend points": there only while a selected connector shows one. */
 function BendsButton({ away }: Pick<ConnectorToolProps, 'away'>) {
   return (
     <IconButton
@@ -344,7 +345,7 @@ function LoopButton({ edges, ids, away }: ConnectorToolProps) {
 
 export function ConnectorTools(props: ConnectorToolProps) {
   const { edges, away } = props
-  const hasBends = edges.some((e) => (e.waypoints?.length ?? 0) > 0)
+  const hasBends = useShowBends(edges)
 
   return (
     <>

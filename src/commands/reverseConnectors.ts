@@ -3,7 +3,8 @@ import { readFactory } from '../factory/engine'
 import { getRoutes } from '../geometry/routing'
 import { insideShape } from '../model/insideEnds'
 import { leftTheirLine, reversedInPlace, sidesWritten } from '../model/reverse'
-import type { ArchDocument, EdgeEnd, EdgeItem, EdgeStyle, NodeItem } from '../model/types'
+import type { ArchDocument, EdgeEnd, EdgeItem, EdgeStyle, ID, NodeItem } from '../model/types'
+import { bendsAsideOf } from '../scene/handles/laterShape'
 import { edgesWithin } from '../scene/interaction/zones'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
@@ -207,7 +208,13 @@ export function reverseConnectors(): void {
   })
   const moved = new Set(leftTheirLine(before, turns, getRoutes))
   const doc = currentDoc()
-  const ofTheTurn = reversedSays(edges.map((edge) => turnedOf(doc, doc.edges[edge.id], moved.has(edge.id), sidesWritten(edge, turns.get(edge.id)!))), shortcutLabel('edit.undo'), between)
+  // The line of the file is not what the stage draws while a phase is shown that draws an end of the connector elsewhere: nothing is said of that line.
+  const lineSeen = (id: ID): boolean => bendsAsideOf(id) === undefined
+  const ofTheTurn = reversedSays(
+    edges.map((edge) => turnedOf(doc, doc.edges[edge.id], lineSeen(edge.id) && moved.has(edge.id), lineSeen(edge.id) ? sidesWritten(edge, turns.get(edge.id)!) : [])),
+    shortcutLabel('edit.undo'),
+    between,
+  )
   const ofARun = plan ? turnedSays(plan, (id, inside) => nameSaid(shapeOfTurn(doc, doc, id, inside))) : ''
   sayTurned(ofARun === '' ? [ofTheTurn] : [ofTheTurn, ofARun])
   unsayWhenTurnedBack()

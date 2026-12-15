@@ -206,6 +206,13 @@ describe('the handle for scripts (ai-factory-toc.md, T3.7 and T10, row 12)', () 
     expect(held.__app?.useDoc).toBe(page.useDoc)
     expect(held[EARLIER]).toBe(held.__app)
   })
+
+  it('gives the one writer of the layer names choice, by which the page of a picture lets the names go', async () => {
+    await load('/')
+    const held = window as unknown as Record<string, { chooseLayerNames?: unknown } | undefined>
+    const { chooseLayerNames } = await import('../ui/settings/layerNameChoices')
+    expect(held.__app?.chooseLayerNames).toBe(chooseLayerNames)
+  })
 })
 
 describe('the fifth view’s id in the address (ai-factory-toc.md, T3.1)', () => {

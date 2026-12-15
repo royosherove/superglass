@@ -186,7 +186,7 @@ export interface DocState {
   addHomeLoop: (input: Pick<HomeLoop, 'home' | 'end'> & { color?: Color }) => ID | null
   /** A new shape and a loop from `homeId` to it, in one step. It answers the loop's id; null, and no shape, where a rule of a loop says no. */
   addHomeLoopWithEnd: (node: NodeItem, homeId: ID) => ID | null
-  /** Changes a loop's home, end or colour. False, and nothing done, where there is no such loop or the changed loop breaks a rule. */
+  /** Changes a loop's home, end or colour, its texts, its hidden trip or its width. False, and nothing done, where there is no such loop or the changed loop breaks a rule. */
   updateHomeLoop: (id: ID, patch: HomeLoopPatch) => boolean
   removeHomeLoop: (id: ID) => void
 

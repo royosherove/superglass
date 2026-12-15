@@ -8,7 +8,7 @@ import { useDoc } from '../../store/docStore'
 /**
  * A person's own choice of whether the names of the layers stay on the stage while the sheets are hidden, as this
  * browser keeps it: one object under one key. It is theirs and not the drawing's: nothing of it is saved in a
- * drawing, so a picture that the server makes has the names.
+ * drawing, so a picture that the server makes has the names unless its request says `layerNames: false`.
  */
 
 const KEY = browserKey('layerNames')
@@ -16,7 +16,7 @@ const KEY = browserKey('layerNames')
 /** As the app opens: the names stay. */
 const USUAL: Shown = 'always'
 
-/** Who draws by the choice: told whenever Settings, its one writer, changes it. */
+/** Who draws by the choice: told whenever it changes, by Settings or by a picture whose request leaves the names out. */
 const readers = new Set<() => void>()
 
 /** What this browser keeps: the names go with the sheets only where it says so. */

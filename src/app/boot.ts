@@ -27,6 +27,7 @@ import { FACTORY_LENSES, isAddedView, isBuiltInView, useUI, withView } from '../
 import type { FactoryLens } from '../store/uiStore'
 import { honourStartViews } from '../ui/canvas/startView'
 import { layCopiedPacksAtStart } from '../ui/myShapes/start'
+import { chooseLayerNames } from '../ui/settings/layerNameChoices'
 import { playStartsNoRunHere } from '../ui/factory/picture/actions'
 import { factoryViewParts, onFactoryViewsChanged } from '../ui/factory/slots'
 import { viewName } from '../ui/factory/views'
@@ -176,7 +177,8 @@ export function boot(): void {
 
   // Handle for the browser console, the e2e tests and the screenshot harness.
   // `stageRoom`: the last pass of the stage's room (what it was told, every place it gave, the fit, the fixed boxes); null while nothing is declared; with a link's plates alone declared it holds their places and no thing.
-  const debug: Record<string, unknown> = { useDoc, useUI, bridge, runCommand, allCommands, exportApi, sim, art, get stageRoom() { return room.last() } }
+  // `chooseLayerNames`: the one writer of whether the names of the layers stay while the sheets are hidden; the page that draws a picture lets them go by it.
+  const debug: Record<string, unknown> = { useDoc, useUI, bridge, runCommand, allCommands, exportApi, sim, art, chooseLayerNames, get stageRoom() { return room.last() } }
   ;(window as unknown as { __app: typeof debug }).__app = debug
   // The same object under the name that the handle had before, so that a script written for that name still reaches the app.
   ;(window as unknown as Record<string, unknown>).__arch3d = debug

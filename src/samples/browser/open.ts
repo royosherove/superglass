@@ -12,7 +12,7 @@ import { rememberLeftIn } from '../../ui/canvas/takesTheStage'
 import { whenFramed } from '../../ui/canvas/whenFramed'
 import { viewName } from '../../ui/factory/views'
 import { goToView } from '../../ui/inspector/views'
-import { inViewOfPhases, VIEW_OF_PHASES } from '../../ui/phases/hold'
+import { inViewOfPhases, staysHereForPhases, VIEW_OF_PHASES } from '../../ui/phases/hold'
 import { showWindow } from '../../ui/phases/windowKept'
 import { loadSample, SAMPLES } from '../index'
 
@@ -30,9 +30,9 @@ import { loadSample, SAMPLES } from '../index'
  *   diagram it was changed over when that diagram comes back: the stage's one listener remembers it
  *   (`rememberLeftIn` of ui/canvas/takesTheStage.ts).
  *
- * An example that has phases opens on its first phase, in the view that shows a drawing phase by phase
- * (`showFirstPhase`). A person whom that moved gets the interface and the view they were in back with the next
- * drawing that has no phases (`giveBackLater`).
+ * An example that has phases opens on its first phase (`showFirstPhase`): where the person is in Basic, and in
+ * the view that shows a drawing phase by phase in AI factory. A person whom that moved gets the view they were
+ * in back with the next drawing that has no phases (`giveBackLater`).
  */
 
 /**
@@ -114,21 +114,21 @@ export function showOpeningView(id: string): void {
   )
 }
 
-/** Where a person is: the interface, and the view of AI factory that is open in it. */
-type Place = Pick<UIState, 'appMode' | 'factoryView'>
+/** A view of AI factory that a person is in. */
+type View = UIState['factoryView']
 
 /**
- * An example with phases moved the person to the view of phases. Gives them `before`, the interface and the view
- * they were in, back when a drawing with no phases next takes the stage (the next example, their own drawing
+ * An example with phases moved the person to the view of phases. Gives them `before`, the view they were in,
+ * back when a drawing with no phases next takes the stage (the next example, their own drawing
  * that returns): the view of phases would show it under an offer to add phases. A drawing with phases is shown
  * where they are, and the wait goes on. It ends with nothing done once the person goes to an interface or a
  * view themselves: they are where they chose to be.
  *
  * One wait at the most: a person can be moved again only from another place, and going there ended the wait.
- * The place is laid round the store's setters, as the move was: neither is the person's choice, so the browser
+ * The view is laid round the store's setters, as the move was: neither is the person's choice, so the browser
  * keeps neither for the next visit.
  */
-function giveBackLater(before: Place): void {
+function giveBackLater(before: View): void {
   const end = () => {
     endAtAChoice()
     endAtADrawing()
@@ -139,22 +139,23 @@ function giveBackLater(before: Place): void {
   const endAtADrawing = useDoc.subscribe((now, was) => {
     if (now.doc.id === was.doc.id || phasesOf(now.doc).length > 0) return
     end()
-    useUI.setState({ appMode: before.appMode, ...withView(before.factoryView) })
+    useUI.setState(withView(before))
   })
 }
 
 /**
- * Shows the open drawing as of `first`, its first phase: in AI factory's view of phases, with the phases'
- * window in sight, since the message points at its arrows. Called once the example
- * is on the stage: the phase in hand is set back as a drawing takes the stage (ui/phases/hold.ts).
+ * Shows the open drawing as of `first`, its first phase, with the phases' window in sight, since the message
+ * points at its arrows. A person who stays where they are for phases, or is in the view of phases already, is
+ * not moved; anyone else is shown it in the view of phases. Called once the example is on the stage: the phase
+ * in hand is set back as a drawing takes the stage (ui/phases/hold.ts).
  *
- * @returns the place the person was moved from; null where they were in the view of phases already
+ * @returns the view the person was moved from; null where nobody was moved
  */
-function showFirstPhase(first: Phase): Place | null {
+function showFirstPhase(first: Phase): View | null {
   const ui = useUI.getState()
-  const from = inViewOfPhases(ui) ? null : { appMode: ui.appMode, factoryView: ui.factoryView }
+  const from = staysHereForPhases(ui) || inViewOfPhases(ui) ? null : ui.factoryView
   if (from) {
-    useUI.setState({ appMode: 'factory', ...withView(VIEW_OF_PHASES) })
+    useUI.setState(withView(VIEW_OF_PHASES))
     giveBackLater(from)
   }
   showWindow()
@@ -162,24 +163,15 @@ function showFirstPhase(first: Phase): Place | null {
   return from
 }
 
-/** The interface's name, as the switch of the top bar says it. The simple UI's own words are fetched with that UI alone, so they are not read here: a row holds the two alike. */
-const AI_FACTORY = 'AI factory'
-
 /**
- * What is said of an example that opened on `first`, phase 1 of its `count` phases. A person who was moved
- * `from` another place also reads where they are, by the names on the screen: the view, and the interface where
- * that changed too. One who was there already reads nothing of a move.
- *
- * The form with the interface is the longest and the one a person of the simple UI meets first, coming from
- * Basic. It is worded short, so that it stands whole in the two lines that UI has for a message.
+ * What is said of an example that opened on `first`, phase 1 of its `count` phases. A person who was `moved`
+ * also reads where they are, by the view's name on the screen. One who was not reads nothing of a move.
  */
-export function openedOnFirstPhase(name: string, first: string, count: number, from: Place | null): string {
+export function openedOnFirstPhase(name: string, first: string, count: number, moved: boolean): string {
   const opened = `Opened ${name} on ${nameInMarks(first)}, phase 1 of ${count}`
   const arrows = 'The arrows beside the phase names show the next.'
-  const view = `view “${viewName(VIEW_OF_PHASES)}”`
-  if (!from) return `${opened}. ${arrows}`
-  if (from.appMode === 'factory') return `${opened}. You are in the ${view}. ${arrows}`
-  return `${opened}. You are in ${AI_FACTORY}, ${view}. ${arrows}`
+  if (!moved) return `${opened}. ${arrows}`
+  return `${opened}. You are in the view “${viewName(VIEW_OF_PHASES)}”. ${arrows}`
 }
 
 function opened(doc: ArchDocument, name: string): string {
@@ -225,14 +217,14 @@ export function openSample(id: string): boolean {
   const name = SAMPLES.find((sample) => sample.id === id)?.name ?? doc.name
   const phases = phasesOf(doc)
   const first = phases.at(0)
-  let from: Place | null = null
+  let moved = false
   putOnStage(
     doc,
     () => {
       showOpeningView(id)
-      if (first) from = showFirstPhase(first)
+      if (first) moved = showFirstPhase(first) !== null
     },
-    () => (first ? openedOnFirstPhase(name, first.name, phases.length, from) : opened(doc, name)),
+    () => (first ? openedOnFirstPhase(name, first.name, phases.length, moved) : opened(doc, name)),
   )
   return true
 }

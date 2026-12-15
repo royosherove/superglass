@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { ArchClient } from '../cli/client'
-import { LABELS_NEVER_REACH, LABELS_WAYS } from '../server/pictureNames'
+import { LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY } from '../server/pictureNames'
 import type { ArchDocument } from '../src/model/types'
 import { checkReport } from '../src/api/check'
 import { applyOps } from '../src/api/ops'
@@ -165,6 +165,20 @@ describe('the words an agent and a person read', () => {
     const described = (await byMcp(dir, { tool: 'get_catalogue', args: { id: undefined, operations: true } })).text
     const help = (await byCli(dir, { args: ['apply', '--help'] })).text
     for (const words of [described, help]) expect(words).toContain('An id that an earlier operation of the same batch removed (a shape, a connector, a layer, an unwrapped shape) stays in use until the batch has ended, and a new thing under it is refused: to change the picture of a shape and keep the shape, updateShape with artSvg; to put another thing under the id, send a second batch.')
+  })
+
+  it('screenshot_diagram and "options" of export_diagram say what "layerNames" does in the same sentence', async () => {
+    const tools = await toolsOfMcp(await freshWorkspace())
+    const fieldsOf = (tool: string): Record<string, { description?: string; properties?: Record<string, { description?: string }> }> => tools.find((one) => one.name === tool)?.inputSchema.properties ?? {}
+    expect(LAYER_NAMES_WAY).toContain('false leaves the names of the layers out, and the picture closes in on the shapes')
+    expect(fieldsOf('screenshot_diagram').layerNames?.description).toBe(LAYER_NAMES_WAY)
+    expect(fieldsOf('export_diagram').options?.properties?.layerNames?.description).toBe(LAYER_NAMES_WAY)
+  })
+
+  it('screenshot_diagram refuses "layerNames" beside a picture of a film, in the sentence of the other fields', async () => {
+    const film = await byMcp(await freshWorkspace(), { tool: 'screenshot_diagram', args: { movie: 'Film', second: 1, layerNames: false } })
+    expect(film.ok).toBe(false)
+    expect(film.text).toContain('A picture of a movie\'s film is of the film as it is told: leave "layerNames" out ("width" and "height" may stay).')
   })
 
   it('screenshot_diagram says what "labels" does and does not reach, and that "shapes" goes with "scenario"', async () => {
@@ -344,6 +358,12 @@ describe('the words under a picture and what a picture asks the server for (held
   it('asks for no what-if where none was given, and for a what-if that was named', () => {
     expect(pictureOptions({ whatIf: 'none' }, SIZE, true)).toStrictEqual({ ...SIZE, mode: '3d', labelMode: 'billboard', beat: 0 })
     expect(pictureOptions({ whatIf: 'Twice the tickets' }, SIZE, true)).toStrictEqual({ ...SIZE, mode: '3d', labelMode: 'billboard', beat: 0, whatIf: 'Twice the tickets' })
+  })
+
+  it('asks for the names of the layers only where the tool was given a word on them', () => {
+    expect(pictureOptions({ layerNames: false }, SIZE, false)).toStrictEqual({ ...SIZE, mode: '3d', labelMode: 'billboard', layerNames: false })
+    expect(pictureOptions({ layerNames: true, camera: 'top' }, SIZE, false)).toStrictEqual({ ...SIZE, mode: '3d', view: 'top', labelMode: 'billboard', layerNames: true })
+    expect(pictureOptions({}, SIZE, false)).not.toHaveProperty('layerNames')
   })
 
   it('leaves the label mode out for the flat view alone', () => {

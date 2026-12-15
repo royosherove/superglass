@@ -27,6 +27,7 @@ const refused = (act: string): string => `From “Pilot” on this shape stands 
 /** How far north of the row the bend points lie that a file lays on the connector from "Review" to "Manual deploy": the reach of the line tells them. */
 const NORTH = 120
 const ROUTED_AFRESH = 'From “Pilot” on an end of this connector stands elsewhere. Show an earlier phase to bend it.'
+const TIDY_REFUSED = 'From “Pilot” on an end of a connector stands elsewhere. Show an earlier phase to tidy them.'
 
 type Place = { x: number; z: number }
 const phase = (page: Page, name: string) => page.getByTestId('phase-bar').getByRole('radio', { name, exact: true })
@@ -34,6 +35,10 @@ const text = (page: Page) => page.evaluate(() => JSON.stringify(window.__app.use
 const stepsOfUndo = (page: Page) => page.evaluate(() => (window.__app.useDoc.getState() as unknown as { past: unknown[] }).past.length)
 const selected = (page: Page) => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)
 const selectedLines = (page: Page) => page.evaluate(() => window.__app.useUI.getState().selection.edgeIds)
+/** The sentence at the left of the status bar, in both interfaces. */
+const statusLine = (page: Page) => page.locator('.chrome-status__hint')
+/** The name of a command, as the list of commands has it. */
+const titleOf = (page: Page, command: string) => page.evaluate((id) => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === id)!.title, command)
 /** What the app said since it was last asked: each sentence, and the list is emptied. */
 const saidSince = (page: Page) =>
   page.evaluate(() => {
@@ -429,6 +434,76 @@ for (const [ui, shell] of INTERFACES) {
     await expect.poll(() => text(page)).not.toBe(before)
     expect(await stepsOfUndo(page)).toBe(1)
     expect(await saidSince(page)).not.toContain(ROUTED_AFRESH)
+    expect(errors).toEqual([])
+  })
+
+  test(`in ${ui} while a phase draws a bent connector on the route of the app, Remove all bend points is not offered for it, Tidy the connectors changes nothing and says which phase to show, and the status line says why the line shows no bend point; the file keeps its bend points`, async ({ page }) => {
+    const { errors, home, bent } = await openTheFile(page, `${EXAMPLE}${shell}`, true)
+    const before = await text(page)
+    const north = async (): Promise<number | undefined> => (await lineReach(page, bent))?.north
+    const remove = await titleOf(page, 'edge.clearBends')
+    const onTheBar = page.getByRole('button', { name: remove, exact: true })
+    const middle = async () => onPage(page, (await middleOf(page, bent))!)
+    const unchanged = async (): Promise<void> => {
+      expect(await text(page)).toBe(before)
+      expect(await stepsOfUndo(page)).toBe(0)
+    }
+
+    // "Today": a click selects the bent line, and the bar of the connector offers the command by its name.
+    await show(page, 'Today')
+    await expect.poll(north).toBeLessThan(home.z - NORTH + 3)
+    const picked = await middle()
+    await page.mouse.click(picked.x, picked.y)
+    await expect.poll(() => selectedLines(page)).toEqual([bent])
+    await expect(onTheBar).toBeVisible()
+
+    // "Pilot": the bar offers it no more, and the status line says why the line shows no bend point, whole.
+    await show(page, 'Pilot')
+    await expect.poll(north).toBeGreaterThan(home.z - NORTH / 2)
+    expect(await selectedLines(page)).toEqual([bent])
+    await expect(onTheBar).toHaveCount(0)
+    await expect(statusLine(page)).toHaveText(ROUTED_AFRESH)
+    if (shell === '') expect(await statusLine(page).evaluate((line) => line.scrollWidth - line.clientWidth)).toBeLessThanOrEqual(0)
+
+    // The key of the command takes nothing.
+    await pressChord(page, await chordOf(page, 'edge.clearBends'), 'windows')
+    await unchanged()
+
+    // The right-click menu on the line has its row of the tidy and none of the command.
+    const at = await middle()
+    await page.mouse.click(at.x, at.y, { button: 'right' })
+    const rows = page.locator('.k-menu [role^="menuitem"]')
+    await expect(rows.filter({ hasText: /^Tidy this connector/ })).toHaveCount(1)
+    await expect(rows.filter({ hasText: remove })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.k-menu')).toHaveCount(0)
+    expect(await selectedLines(page)).toEqual([bent])
+
+    // The key of "Tidy the connectors" with the line selected: it says once which phase to show and writes nothing.
+    await saidSince(page)
+    await pressChord(page, await chordOf(page, 'arrange.tidyConnectors'), 'windows')
+    expect(await saidSince(page)).toEqual([TIDY_REFUSED])
+    await unchanged()
+
+    // A press on the line that travels 40 px bends nothing, and the status line teaches no bend while the button is down.
+    await viewAtRest(page)
+    const held = await middle()
+    await page.mouse.move(held.x, held.y)
+    await page.mouse.down()
+    await page.mouse.move(held.x + 24, held.y + 32, { steps: 4 })
+    await expect(statusLine(page)).toHaveText(ROUTED_AFRESH)
+    await expect(statusLine(page)).not.toContainText('Drag a bend')
+    await page.mouse.up()
+    expect(await saidSince(page)).toEqual([ROUTED_AFRESH])
+    await unchanged()
+
+    // "Today": the line reaches its bend points again, the bar offers the command, and its press takes them in one step of Undo.
+    await show(page, 'Today')
+    await expect.poll(north).toBeLessThan(home.z - NORTH + 3)
+    await expect(onTheBar).toBeVisible()
+    await onTheBar.click()
+    await expect.poll(() => stepsOfUndo(page)).toBe(1)
+    expect((JSON.parse(await text(page)) as { edges: Record<string, { waypoints?: unknown }> }).edges[bent].waypoints).toBeUndefined()
     expect(errors).toEqual([])
   })
 }

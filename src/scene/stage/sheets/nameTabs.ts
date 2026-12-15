@@ -3,7 +3,8 @@ import type { ArchDocument } from '../../../model/types'
 /**
  * Whether a person keeps the names of the layers on the stage while the sheets are hidden. It is their own choice
  * (src/ui/settings/layerNameChoices.ts, its one writer here), and it is held as a plain value so that what
- * reckons a fit without a window can ask: where nobody says (Node, a picture that the server makes) they stay.
+ * reckons a fit without a window can ask: where nobody says (Node, a picture that the server makes with no word
+ * on the names) they stay.
  */
 let namesStay = true
 

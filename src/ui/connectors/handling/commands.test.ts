@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { commandUnavailable, splitDefs } from '../../../commands/meta'
 import { chordConflicts, commandsForChord, getCommand, isEnabled, registerCommands, runCommand } from '../../../commands/registry'
 import { getRoutes } from '../../../geometry/routing'
 import type { ArchDocument } from '../../../model/types'
 import { agentPlatform } from '../../../samples/factory/agentPlatform'
 import { tiny } from '../../../samples/testing'
+import { ASIDE_SAYS, BENDS, BENT, bentFixture, BESIDE, PILOT, showPhase, TODAY } from '../../../scene/handles/bentTestkit'
 import { useHandleState } from '../../../scene/handles/handleStore'
 import { slideLeg } from '../../../scene/handles/waypointMath'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
-import { connectorHandlingCommands, connectorKeyCommands, throughToast } from './commands'
+import { clearBends, connectorHandlingCommands, connectorKeyCommands, throughToast } from './commands'
 
 const doc = (): ArchDocument => useDoc.getState().doc
 const toasts = (): string[] => useUI.getState().toasts.map((t) => t.message)
@@ -132,5 +133,58 @@ describe('"Remove the bend point in hand"', () => {
     expect(doc().edges.e_ab).toBeDefined()
     // Only a third press is the selection's.
     expect(isEnabled(cmd)).toBe(false)
+  })
+})
+
+describe('"Remove all bend points" while the phase shown draws a connector without its bend points', () => {
+  const steps = (): number => useDoc.getState().past.length
+  const bendsOf = (id: string) => doc().edges[id].waypoints
+
+  /** Opens the drawing with those connectors selected and that phase shown. */
+  function open(made: ArchDocument, phase: string | null, edgeIds: string[]): ArchDocument {
+    useDoc.getState().setDocument(made)
+    select(edgeIds)
+    showPhase(phase)
+    return doc()
+  }
+
+  afterEach(() => showPhase(null))
+
+  it('is greyed for that connector with the sentence that a pull on it says, and takes nothing', () => {
+    const before = open(bentFixture(), PILOT, [BENT])
+    expect(isEnabled(getCommand('edge.clearBends')!)).toBe(false)
+    expect(commandUnavailable('edge.clearBends')).toBe(ASIDE_SAYS)
+    runCommand('edge.clearBends')
+    clearBends()
+    expect(doc()).toBe(before)
+    expect(steps()).toBe(0)
+    expect(toasts()).toEqual([])
+  })
+
+  it('is greyed for several of which none shows a bend point with the sentence of the first that keeps some', () => {
+    open(bentFixture(), PILOT, ['e_build_review', BENT, BESIDE])
+    expect(isEnabled(getCommand('edge.clearBends')!)).toBe(false)
+    expect(commandUnavailable('edge.clearBends')).toBe(ASIDE_SAYS)
+  })
+
+  it('takes the bend points that are seen in one undo step, and the connector that is drawn without its own keeps them', () => {
+    open(bentFixture([BESIDE]), PILOT, [BENT, BESIDE])
+    expect(commandUnavailable('edge.clearBends')).toBeUndefined()
+    runCommand('edge.clearBends')
+    expect(bendsOf(BESIDE)).toBeUndefined()
+    expect(bendsOf(BENT)).toEqual(BENDS)
+    expect(steps()).toBe(1)
+    useDoc.getState().undo()
+    expect(bendsOf(BESIDE)).toEqual(BENDS)
+  })
+
+  it('takes them where the phase shown draws them: with no phase shown and with Today shown', () => {
+    for (const phase of [null, TODAY]) {
+      open(bentFixture(), phase, [BENT])
+      expect(commandUnavailable('edge.clearBends'), String(phase)).toBeUndefined()
+      runCommand('edge.clearBends')
+      expect(bendsOf(BENT), String(phase)).toBeUndefined()
+      expect(steps(), String(phase)).toBe(1)
+    }
   })
 })

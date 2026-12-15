@@ -100,6 +100,8 @@ function nearSpot(landing: Landing, point: Vec2, scale: number): boolean {
  * moved end takes the short way), those go with it, in the same undo step (rule D), and a toast
  * says how many.
  * They are away while the end is held there, so that what is held is what lands, and back when it moves on.
+ * While a phase is shown that draws the connector, with its end there, without the bend points of the file
+ * (laterShape.ts), the file keeps every one of them and nothing is said of a bend point.
  *
  * It is the handle that is put somewhere, wherever on it the pointer took hold. A small move along the side the
  * end is on moves it that far along that side, in both views and also on the sides at the back of a shape in
@@ -211,7 +213,8 @@ export function startEndDrag(e: ThreeEvent<PointerEvent>, edgeId: ID, end: 'sour
       // that would make the line loop back on itself (rule D).
       writeBends(edgeId, bends)
       useDoc.getState().updateEdge(edgeId, end === 'source' ? { source: attach } : { target: attach })
-      given = landing && !sameEnd(landing, original) ? giveBackBesideEnd(edgeId, end, was) : 0
+      // Not while the stage draws the connector, as this step leaves it, without the bend points of the file: none of them makes a loop that is seen.
+      given = landing && !sameEnd(landing, original) && !bendsAsideOf(edgeId) ? giveBackBesideEnd(edgeId, end, was) : 0
 
       // On an edge the end's handle shows exactly where it will attach, whatever lane the route takes meanwhile.
       const onEdge =

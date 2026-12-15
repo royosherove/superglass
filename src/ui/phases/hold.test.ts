@@ -7,7 +7,7 @@ import { FIXTURE_INSIDE, FIXTURE_PHASES, phasesFixture } from '../../model/phase
 import { useDoc } from '../../store/docStore'
 import { isEdgeShown, isNodeShown } from '../../store/selectors'
 import { FACTORY_VIEWS, useUI } from '../../store/uiStore'
-import { arrived, firstNotThere, firstPhasesStayHere, holdsFor, inViewOfPhases, nearestWith, phaseOnStage, startHolding, whereItIs } from './hold'
+import { arrived, firstNotThere, staysHereForPhases, holdsFor, inViewOfPhases, nearestWith, phaseOnStage, startHolding, whereItIs } from './hold'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -206,8 +206,8 @@ describe('where a phase holds the stage', () => {
   })
 
   it('makes the first phases of a drawing where the person is in Basic, and in the view Phases in AI factory', () => {
-    expect(firstPhasesStayHere({ appMode: 'basic' })).toBe(true)
-    expect(firstPhasesStayHere({ appMode: 'factory' })).toBe(false)
+    expect(staysHereForPhases({ appMode: 'basic' })).toBe(true)
+    expect(staysHereForPhases({ appMode: 'factory' })).toBe(false)
   })
 
   it('answers null for a phase the drawing has not', () => {

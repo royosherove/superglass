@@ -19,7 +19,7 @@ import type { SentFile } from './files'
 import { callAloneWords } from '../factory/advice/callAlone'
 import { startsAgainAt } from '../factory/advice/startAgain'
 import { markNotMeantToRun } from '../model/notMeantToRun'
-import { phasesOf } from '../model/phases'
+import { endElsewhereFirst, phasesOf, placeSaidFrom } from '../model/phases'
 import { markPatch } from '../model/shapeColours'
 import { cutWarnings } from '../factory/story/captionFit'
 import { checkScenario, MEASURES, readFactory } from '../factory/engine'
@@ -2764,6 +2764,7 @@ const updateShape: Handler = (c, f, scope) => {
     if (parts !== undefined || sized) standOnBase(node)
     if (x !== undefined) node.position.x = x
     if (z !== undefined) node.position.z = z
+    if (x !== undefined || z !== undefined) warnMovedBefore(c, node)
     if (zone) placeInZone(scope.content, zone, node, x !== undefined && z !== undefined ? { x, z } : null, grid)
     else if (leaveZone && zoneOf(scope.content, node)) {
       // Off to one side first, so that the search for a free spot does not count the shape's own place as taken.
@@ -2775,6 +2776,15 @@ const updateShape: Handler = (c, f, scope) => {
   phases?.(nodes.map((node) => node.id), [])
   const built = nodes.length === 1 && (parts !== undefined || sized) ? builtParts(nodes[0]) : null
   return nodes.length === 1 && !every ? { op: 'updateShape', id: nodes[0].id, ...(built && { size: built.size, say: built.note }) } : { op: 'updateShape', ids: nodes.map((n) => n.id) }
+}
+
+/**
+ * A place that an operation gives a shape is the place of its diagram. Where the shape says another place from a
+ * later phase on, that phase and those after it draw it there still: the answer says which phases the move is of.
+ */
+function warnMovedBefore(c: Context, node: NodeItem): void {
+  const from = placeSaidFrom(c.doc, node, phasesOf(c.doc).at(-1)?.id ?? null)
+  if (from) c.warn(`${show(node.id)} stands in another place from ${quoted(from.name)} on: this move is of the phases before it.`)
 }
 
 /* ------------------------------------------------------- changes by rule */
@@ -3337,7 +3347,10 @@ const updateConnector: Handler = (c, f, scope) => {
     edge.labelAlong = tidyAlong(along)
   } else if (clearAlong) delete edge.labelAlong
   if (clearWaypoints || waypoints?.length === 0) delete edge.waypoints
-  else if (waypoints) edge.waypoints = waypoints
+  else if (waypoints) {
+    edge.waypoints = waypoints
+    warnBendsNotDrawn(c, scope, edge)
+  }
   explain?.([], [edge.id])
   phases?.([], [edge.id])
   const ofARun = reverse ? turnRound(c, scope, edge) : ''
@@ -3347,6 +3360,15 @@ const updateConnector: Handler = (c, f, scope) => {
   // A turn says what the connector is now itself: nothing is noted where it did.
   if (c.interface === 'factory' && ofARun === '' && readBy(edge) !== readBefore) c.connectorsNoted.push({ index: c.index, content: scope.content, edge, head: say ?? `${updatedHead(scope, edge, called)}.` })
   return { op: 'updateConnector', id: edge.id, ...alongWritten(edge, along !== undefined || reverse === true), ...(say === undefined ? {} : { say }) }
+}
+
+/**
+ * Bend points are written for every phase and are drawn where both ends of the connector stand where the diagram
+ * has them. Where a phase draws a shape at an end elsewhere, the answer says from which phase on they are not drawn.
+ */
+function warnBendsNotDrawn(c: Context, scope: Scope, edge: EdgeItem): void {
+  const from = endElsewhereFirst(c.doc, scope.content.nodes, edge)
+  if (from) c.warn(`The bend points of ${edge.id} are not drawn from ${quoted(from.name)} on: an end of it stands elsewhere there.`)
 }
 
 /**

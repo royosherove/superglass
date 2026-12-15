@@ -271,11 +271,14 @@ function frameBetween(home: Body, end: Body): Frame | null {
   return frameOfTips(along, homeTip, endTip, Math.max(1, (length - insetHome - insetEnd) / 2), length)
 }
 
+/** Half the width of a loop this long (half its length) that asks for no width, where nothing is in its way. */
+export const homeLoopPlainHalfWidth = (rx: number): number => clamp(HOME_LOOP_RULES.aspect * rx, HOME_LOOP_RULES.minHalfWidth, HOME_LOOP_RULES.maxHalfWidth)
+
 /** The frame of a ring this long (half its length) that runs this way from tip to tip, or null where a number of it is not finite. */
 function frameOfTips(along: Vec2, homeTip: Vec2, endTip: Vec2, rx: number, length: number): Frame | null {
   const centre = { x: (homeTip.x + endTip.x) / 2, z: (homeTip.z + endTip.z) / 2 }
   if (![homeTip.x, homeTip.z, endTip.x, endTip.z, centre.x, centre.z, rx].every(Number.isFinite)) return null
-  const natural = clamp(HOME_LOOP_RULES.aspect * rx, HOME_LOOP_RULES.minHalfWidth, HOME_LOOP_RULES.maxHalfWidth)
+  const natural = homeLoopPlainHalfWidth(rx)
   return { centre, along, across: { x: -along.z, z: along.x }, rx, length, natural, homeTip, endTip }
 }
 
@@ -727,8 +730,14 @@ function laidByHand(doc: ArchDocument, home: ID, end: ID, id: ID, withIt: () => 
   // Two shapes of two layers are never refused for lying on each other: their loop goes round both.
   if (laid.unseen) return { why: onTwoLayers(from, to) ? 'noRoom' : 'onEachOther' }
   const before = crowdedBefore ?? crowdedHomeLoops(layoutHomeLoops(doc, { shown }))
-  for (const crowded of crowdedHomeLoops(loops)) if (crowded === id || !before.has(crowded)) return { why: 'noRoom' }
+  if (takesRoomByHand(loops, id, before)) return { why: 'noRoom' }
   return { why: null, laid }
+}
+
+/** Whether a hand may not lay the loops so: the loop `id` that it lays or changes has no room among them, or a loop has none that had room `before`. */
+export function takesRoomByHand(loops: ReadonlyMap<ID, LaidHomeLoop>, id: ID, before: ReadonlySet<ID>): boolean {
+  for (const crowded of crowdedHomeLoops(loops)) if (crowded === id || !before.has(crowded)) return true
+  return false
 }
 
 /** One of the two ends of a loop: the shape that it starts at (its home) or the shape that it ends at. */

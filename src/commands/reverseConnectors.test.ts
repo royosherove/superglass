@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { applyOps } from '../api/ops'
 import { getRoutes } from '../geometry/routing'
 import { createEdge, createLayer, createNode } from '../model/defaults'
@@ -8,6 +8,7 @@ import { looksAsMade } from '../model/factory'
 import { reversedEdge } from '../model/reverse'
 import type { ArchDocument, ArrowHead, EdgeItem, Vec2, Vec3 } from '../model/types'
 import { loadSample } from '../samples'
+import { BENDS, BENT, bentFixture, PILOT, showPhase, TODAY } from '../scene/handles/bentTestkit'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { registerAllCommands } from './defs/index'
@@ -636,5 +637,26 @@ describe('"Reverse connector direction": the line a person sees', () => {
     expect(edge(id).waypoints?.length).toBeGreaterThan(1)
     useDoc.getState().undo()
     expect(edge(id)).toEqual(before)
+  })
+})
+
+describe('"Reverse connector direction" while the phase shown draws the connector without its bend points', () => {
+  const planOf = (id: string): Vec2[] => getRoutes(doc()).get(id)!.points.map(({ x, z }) => ({ x, z }))
+
+  afterEach(() => showPhase(null))
+
+  it('turns the connector in every phase and loses no bend point: Today draws it along the line it had, turned', () => {
+    resetApp(bentFixture())
+    useUI.setState({ appMode: 'factory', factoryView: 'phases' })
+    const before = planOf(BENT)
+    select([], [BENT])
+    showPhase(PILOT)
+    expect(useUI.getState().phaseHolds?.phase).toBe(PILOT)
+    reverseConnectors()
+    expect(doc().edges[BENT]).toMatchObject({ source: { nodeId: 'n_manual_deploy' }, target: { nodeId: 'n_review' } })
+    for (const bend of BENDS) expect(doc().edges[BENT].waypoints).toContainEqual(bend)
+    expect(steps()).toBe(1)
+    showPhase(TODAY)
+    expect(planOf(BENT)).toEqual(before.reverse())
   })
 })

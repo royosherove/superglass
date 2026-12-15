@@ -1116,13 +1116,13 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   `settings.showLayerPlanes` off): `LayerSheet` is told `bare`, and its group is `layer-name` where a sheet's is
   `layer-sheet` and a hidden layer's `layer-tag`. That the names stay is a person's own choice, on by default and
   kept in the browser (`src/ui/settings/layerNameChoices.ts`), never in a drawing, so a picture that the server
-  makes has the names. **The rule a maintainer keeps: one function, `nameTabsOnStage` of
-  `scene/stage/sheets/nameTabs.ts`, says whether the tabs are on the stage.** The stage, the fit, the frame of a
-  picture and the stage of a story ask it, so a fit holds the stack with its tabs whether the sheets are drawn or
-  not. Its file loads no window, because the story's planner also runs in Node: the choice's file hands it the
-  person's answer. What is about the sheet itself (the grid, the floors, a sheet that forms, the 3D model) still
-  asks `showLayerPlanes`. Tests: `nameTabs.test.ts` beside the code, `scene/LayerSheets.test.tsx`,
-  `scene/stage/layerNamesTurn.test.ts`, and `e2e/layer-names.spec.ts`.
+  makes has the names unless the request says `layerNames: false`. **The rule a maintainer keeps: one function,
+  `nameTabsOnStage` of `scene/stage/sheets/nameTabs.ts`, says whether the tabs are on the stage.** The stage, the
+  fit, the frame of a picture and the stage of a story ask it, so a fit holds the stack with its tabs whether the
+  sheets are drawn or not. Its file loads no window, because the story's planner also runs in Node: the choice's
+  file hands it the person's answer. What is about the sheet itself (the grid, the floors, a sheet that forms,
+  the 3D model) still asks `showLayerPlanes`. Tests: `nameTabs.test.ts` beside the code,
+  `scene/LayerSheets.test.tsx`, `scene/stage/layerNamesTurn.test.ts`, and `e2e/layer-names.spec.ts`.
 - **Each layer sheet lies around the shapes of its own layer.** Where a sheet lies is answered in one file,
   `scene/stage/sheets/sheetBox.ts`: `layerSheet` gives the box of one layer's sheet, around the shapes of that
   layer, and `stackSheet` the box that holds every sheet. What draws, hides or is pressed by one sheet asks the
@@ -3906,7 +3906,8 @@ On the stage a shape is what `shapeOnStage` answers (src/store/shapeOnStage.ts: 
 holds the stage, the shape of the file itself where none does), and the connectors are routed from the document
 with those shapes (`withShapesOnStage`), in which a connector of which an end stands elsewhere has no bend
 points, so that it has no dot of one and a pull on its line writes nothing and says why (`bendsAsideOf`,
-src/scene/handles/laterShape.ts); the readable names (src/scene/names) are laid out from the same
+src/scene/handles/laterShape.ts), and every command that would take or write the bend points of the file asks
+that one question (`bendsAsideAmong` there; `showsBends` of src/ui/connectors/handling/shownBends.ts); the readable names (src/scene/names) are laid out from the same
 document, and one test lists the folders of the stage that read it (src/store/shapeOnStage.sources.test.ts).
 The document of the store stays the file: showing a phase writes
 nothing, and every edit goes to the shape of the file. While a shape is drawn at a place that an entry of its
@@ -3994,7 +3995,8 @@ window through the window's slot; `Dock.tsx` mounts `RoadmapTable` and `PhaseLis
 the sheet mounts too). Where a phase holds the stage (the Basic interface, and Build, Story, Simulate, Observe and
 Phases of AI factory) is asked
 of `phaseHoldsIn` (`src/ui/phases/hold.ts`), and whether the open view is Phases itself (presenting that walks the
-phases, an example that opens on its first phase, a drawing's first phases) of `inViewOfPhases` beside it; outside
+phases, an example that opens on its first phase, which first asks `staysHereForPhases` whether the person stays
+where they are, a drawing's first phases) of `inViewOfPhases` beside it; outside
 that view the window's word to the stage's room and its chip are mounted through `registerWindowSeat`
 (`src/ui/phases/barParts.ts`);
 where “show this phase” goes of `toWhereAPhaseHolds` (`src/ui/phases/actions.ts`), and what “Show the roadmap”

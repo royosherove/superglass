@@ -256,6 +256,14 @@ describe('contextHint', () => {
     expect(hint).not.toContain('duplicate')
   })
 
+  it('says what it said before the press for as long as a press on the line of a connector bends nothing', () => {
+    const selection = { nodes: 0, edges: 1 }
+    const pressed = ctx({ gesture: 'move', handle: 'still', selection })
+    expect(contextHint(pressed)).toBe(contextHint(ctx({ selection })))
+    expect(statusHint(pressed, { bendsAside: 'Why it shows no bend point.', view: 'A view' })).toBe('Why it shows no bend point.')
+    expect(connectorHandle('line')).toBe('still')
+  })
+
   it('tells which of a connector\'s handles is pressed from the name the handles module gives it', () => {
     expect(connectorHandle('end:source')).toBe('end')
     expect(connectorHandle('end:target')).toBe('end')
@@ -669,6 +677,22 @@ describe('an armed shape that Enter joins to the one in hand', () => {
     }
     expect(contextHint(ctx({ tool: 'place', placing: { imageSrc: 'data:,' }, joinsAfter: 'Customer' }))).toBe('Click to drop the image. Esc cancels.')
     expect(contextHint(ctx({ ...armed, staysArmed: true, joinsAfter: 'Customer' }))).toBe('Click to drop another. Esc when you are done.')
+  })
+})
+
+describe('why the selected connector shows no bend point, in the status line', () => {
+  const WHY = 'From “Pilot” on an end of this connector stands elsewhere. Show an earlier phase to bend it.'
+  const one = ctx({ selection: { nodes: 0, edges: 1 } })
+
+  it('is said in the place of the sentence that teaches the handles of a connector, in Basic and in AI factory', () => {
+    expect(statusHint(one, { bendsAside: WHY })).toBe(WHY)
+    expect(statusHint(one, { bendsAside: WHY, inside: 'Where it goes in.', view: 'A view', phases: 'A run' })).toBe(WHY)
+    expect(statusHint(one, { bendsAside: null })).toBe(contextHint(one))
+  })
+
+  it('speaks after the hands, a notice, what work waits for and the keys of a dock', () => {
+    expect(statusHint(ctx({ gesture: 'move', handle: 'end', selection: one.selection }), { bendsAside: WHY })).toBe(contextHint(ctx({ gesture: 'move', handle: 'end', selection: one.selection })))
+    for (const voice of ['drag', 'notice', 'wait', 'focus'] as const) expect(statusHint(one, { bendsAside: WHY, [voice]: 'Said first.' }), voice).toBe('Said first.')
   })
 })
 

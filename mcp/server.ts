@@ -24,7 +24,7 @@ import { EXPORT_FORMATS, EXPORT_WHATS, refuseSecondFile } from '../server'
 import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
 import { isOwnFolder } from '../server/agent/scratch'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
-import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LYING_NAMES_ARE_SMALL, namesShownLying } from '../server/pictureNames'
+import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, LYING_NAMES_ARE_SMALL, namesShownLying } from '../server/pictureNames'
 import { fileEndsRead } from '../src/model/fileEnds'
 import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
 import { phasesOf } from '../src/model/phases'
@@ -146,6 +146,7 @@ interface PictureAsked {
   layer?: string
   shapes?: string[]
   labels?: (typeof LABELS_ASKED)[number]
+  layerNames?: boolean
   diagram?: string
   scenario?: string
   beat?: number
@@ -165,16 +166,18 @@ interface PictureSize {
 /**
  * What the picture tool asks the server to draw. A picture of a run (`staged`) asks for a step also where no beat
  * was given, counted from 0 as the server counts; the work "first" is asked as the lead and the what-if "none" is
- * not asked. The flat view alone has no label mode.
+ * not asked. The flat view alone has no label mode. The names of the layers are asked only where the tool was
+ * given a word on them.
  */
 export function pictureOptions(asked: PictureAsked, size: PictureSize, staged: boolean): ExportRequestOptions {
-  const { view, camera, layer, shapes, labels, diagram, scenario, beat, time, part, whatIf, lens, work } = asked
+  const { view, camera, layer, shapes, labels, layerNames, diagram, scenario, beat, time, part, whatIf, lens, work } = asked
   const exportOptions: ExportRequestOptions = { ...size, mode: view ?? '3d' }
   if (camera !== undefined) exportOptions.view = camera
   if (diagram !== undefined) exportOptions.diagram = diagram
   if (layer !== undefined) exportOptions.layer = layer
   if (shapes !== undefined) exportOptions.shapes = shapes
   if (view !== '2d') exportOptions.labelMode = labels ?? 'billboard'
+  if (layerNames !== undefined) exportOptions.layerNames = layerNames
   if (staged) {
     if (scenario !== undefined) exportOptions.scenario = scenario
     if (time !== undefined) exportOptions.time = time
@@ -1399,6 +1402,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
             includeSubDiagrams: z.boolean().optional().describe('pptx and pdf: a section for each diagram inside a shape. Default true.'),
             perLayer: z.boolean().optional().describe('pptx and pdf: a slide or page per layer. Default true.'),
             fontFace: z.string().optional().describe('pptx: the font of all text. Default Arial Narrow.'),
+            layerNames: z.boolean().optional().describe(LAYER_NAMES_WAY),
             duration: z.number().positive().optional().describe('Video: seconds.'),
             embedFont: z.boolean().optional().describe('svg: carry the label font inside the file (default true; false makes a much smaller file).'),
           })
@@ -1482,6 +1486,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         layer: z.string().optional().describe('Show this layer alone, filling the picture: its name or id. The other layers are hidden in the picture only.'),
         shapes: z.array(z.string().min(1)).min(1).max(SHAPES_ASKED_MOST).optional().describe(`Close in on these shapes (ids or labels): the picture frames them and what lies between them. ${CLOSE_IN_ON_STEP}`),
         labels: z.enum(LABELS_ASKED).optional().describe(`3D only, how shape names and zone titles are drawn. ${LABELS_WAYS} ${LABELS_NEVER_REACH}`),
+        layerNames: z.boolean().optional().describe(LAYER_NAMES_WAY),
         width: z.number().int().min(200).max(4096).optional().describe(`Width in pixels. Default ${SCREENSHOT.width}.`),
         height: z.number().int().min(200).max(4096).optional().describe(`Height in pixels. Default ${SCREENSHOT.height}.`),
         diagram: z.string().optional().describe('Picture the diagram inside a shape: a sub-diagram id such as "g1". Default: the main diagram.'),
@@ -1497,11 +1502,11 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ id, view, camera, layer, shapes, labels, width, height, diagram, scenario, beat, time, part, whatIf, lens, work, movie, second }) =>
+    async ({ id, view, camera, layer, shapes, labels, layerNames, width, height, diagram, scenario, beat, time, part, whatIf, lens, work, movie, second }) =>
       onDiagram(id, async (client, name) => {
         if (movie !== undefined || second !== undefined) {
           // One frame of a movie's film: the film is the movie's own (its story, its view mode, its camera), so nothing of the diagram's picture goes with it.
-          const beside = Object.entries({ view, camera, layer, shapes, labels, diagram, scenario, beat, time, part, whatIf, lens, work }).filter(([, given]) => given !== undefined)
+          const beside = Object.entries({ view, camera, layer, shapes, labels, layerNames, diagram, scenario, beat, time, part, whatIf, lens, work }).filter(([, given]) => given !== undefined)
           if (beside.length > 0) throw new Error(`A picture of a movie's film is of the film as it is told: leave ${beside.map(([word]) => `"${word}"`).join(', ')} out ("width" and "height" may stay).`)
           // The server's refusal names the API's fields: here they are this tool's own "second" and "movie".
           const inThisToolsWords = (error: unknown): never => {
@@ -1519,7 +1524,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         }
         const size = { width: width ?? SCREENSHOT.width, height: height ?? SCREENSHOT.height }
         const staged = [scenario, beat, time, part, whatIf, lens, work].some((given) => given !== undefined)
-        const asked = { view, camera, layer, shapes, labels, diagram, scenario, beat, time, part, whatIf, lens, work }
+        const asked = { view, camera, layer, shapes, labels, layerNames, diagram, scenario, beat, time, part, whatIf, lens, work }
         const exportOptions = pictureOptions(asked, size, staged)
         let file
         try {

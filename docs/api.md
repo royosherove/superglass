@@ -1126,7 +1126,8 @@ lets the router place that end again), `style`, `flow`, `waypoints` (`null` or `
 [`connect`](#connect): `"while"`, `"recursive"`, or `null` to take it off), `reverse: true`
 (swap the ends), and `from` / `to`: **re-attach** that end to another shape. An end that is re-attached lets go of
 the side and the place it had on the old shape (unless the same operation names a side for it), and of bend
-points drawn for the old route. An end may be brought onto the shape at the other end, or both ends onto one
+points drawn for the old route. Where a later phase draws a shape at an end of the connector elsewhere, the
+bend points you give are not drawn from that phase on, and a warning says from which. An end may be brought onto the shape at the other end, or both ends onto one
 shape: the connector then joins that shape to itself, as in [`connect`](#connect), and `say` tells it
 (`Updated e1 ("Planner" to itself).`); both ends on one zone are refused. `fromInside` and `toInside` are as in [`connect`](#connect), and `null` takes one
 off (`…it now goes in where the app chooses.`). An end that is re-attached says what the same operation gives,
@@ -2872,6 +2873,7 @@ How it went: done in 1.2 h, $1.80, one person, once.
 | `theme` | `"dark"` | `"light"` |
 | `settle` | `700` | milliseconds to wait before rendering |
 | `timeout` | 2 minutes (15 for video) | milliseconds before giving up (`504`) |
+| `layerNames` | `true` | `false`: a 3D picture of a diagram whose layer sheets are hidden has no layer names and closes in on the shapes |
 
 **Pictures** (`png`, `jpeg`, `webp`): `width`, `height` in pixels, or `scale` (a multiple of the viewport,
 default 2, so 3200 × 2000); `quality` 0 to 1 (JPEG, WebP); `framing`: `"fit"` (default over the API: the whole

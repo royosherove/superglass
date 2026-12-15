@@ -8,6 +8,7 @@ import type { LoopLogic } from '../../model/loopLogic'
 import { connectorTextSize } from '../../model/textSize'
 import type { AnchorSide, ArrowHead, DashStyle, EdgeItem, EdgeRouting, ID, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { useShowBends } from '../connectors/handling/shownBends'
 import { RoleLook } from '../connectors/look/RoleLook'
 import { useDecisionsAbout } from '../decisions/about'
 import { DecisionRows } from '../decisions/DecisionsFold'
@@ -180,7 +181,7 @@ export function LineLook({ edges, ids, factory = false, essentials = false }: Gr
   const opacity = commonNumber(edges, (e) => e.style.opacity)
   // The size each text is drawn at: its own, or the one it follows.
   const textSize = commonNumber(edges, (e) => connectorTextSize(e, settings))
-  const hasBends = edges.some((e) => (e.waypoints?.length ?? 0) > 0)
+  const hasBends = useShowBends(edges)
 
   return (
     <>

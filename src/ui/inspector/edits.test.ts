@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { registerShapeTheme } from '../../art'
 import { registerCommands } from '../../commands/registry'
 import { stepFontSize } from '../../commands/styleOps'
@@ -8,6 +8,7 @@ import type { ArchDocument, CameraPose } from '../../model/types'
 import { loadSample } from '../../samples'
 import { bridge } from '../../scene/bridge'
 import type { CameraApi } from '../../scene/bridge'
+import { BENDS, BENT, bentFixture, BESIDE, PILOT, showPhase, TODAY } from '../../scene/handles/bentTestkit'
 import { resetDive, stepDive, unrevealedLayerIds } from '../../scene/layerDive'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -339,6 +340,18 @@ describe('connector edits', () => {
     expect(doc().edges.ab.waypoints).toBeUndefined()
     undo()
     expect(doc().edges.ab.waypoints).toHaveLength(2)
+  })
+
+  it('clears the bends that are seen: a connector that the phase shown draws without its bend points keeps them', () => {
+    useDoc.getState().setDocument(bentFixture([BESIDE]))
+    onTestFinished(() => showPhase(null))
+    showPhase(PILOT)
+    clearBends([BENT, BESIDE])
+    expect(doc().edges[BESIDE].waypoints).toBeUndefined()
+    expect(doc().edges[BENT].waypoints).toEqual(BENDS)
+    showPhase(TODAY)
+    clearBends([BENT])
+    expect(doc().edges[BENT].waypoints).toBeUndefined()
   })
 
   it('gives connectors another kind of line in one undo step, and files nothing where nothing changes', () => {

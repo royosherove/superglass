@@ -6,6 +6,14 @@
   That closes the advisories GHSA-5p2g-fcmc-qvqq and GHSA-w3rx-r6r6-pgpr for a copy built from this repository
   and for a release file. A copy installed with npm still gets the older package beside pptxgenjs, where
   nothing loads it, until pptxgenjs asks for a newer one.
+- While a later phase draws a connector without the bend points you made, they stay safe: Remove all bend
+  points is not offered for it, Tidy the connectors and Arrange the shapes say which phase to show, and the
+  status line says why the selected line shows none. Show the earlier phase and they are drawn again.
+- A picture from the command line, the API or an agent can leave out the layer names of a drawing whose sheets
+  are hidden: add `--option layerNames=false`, or `"layerNames": false` in the export options and on
+  `screenshot_diagram`. The picture then closes in on the shapes.
+- An example with phases that you open from File, Browse examples in the Basic interface now stays in Basic. It
+  opens on its first phase, with the window Phases at the top of the drawing.
 - With a later phase shown, drag a shape or move it with the arrow keys and it moves from that phase on: earlier
   phases keep it where it was. Undo takes the move back.
 - A layout of a large, crowded drawing (from about a hundred shapes with two hundred connectors) answers sooner:

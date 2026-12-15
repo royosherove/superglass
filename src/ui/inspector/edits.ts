@@ -23,6 +23,7 @@ import { cleanLabel } from '../../scene/overlay/labelCommit'
 import { useDoc } from '../../store/docStore'
 import type { SettingsPatch } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { showsBends } from '../connectors/handling/shownBends'
 import { bendsKeptRightAngled } from '../connectors/look/kindOfLine'
 import { clampTo, EXTENT_LIMIT, POSITION_LIMIT, withinLabelLimit } from './limits'
 
@@ -348,13 +349,13 @@ export function reverseEdges(ids: readonly ID[]): void {
   })
 }
 
-/** Removes the manual bend points, letting the router choose the path again. */
+/** Removes the manual bend points that are seen (`showsBends`), letting the router choose the path again. */
 export function clearBends(ids: readonly ID[]): void {
   if (ids.length === 0) return
   useDoc.getState().apply((draft) => {
     for (const id of ids) {
       const edge = draft.edges[id]
-      if (edge?.waypoints) delete edge.waypoints
+      if (edge && showsBends(edge)) delete edge.waypoints
     }
   })
 }

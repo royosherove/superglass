@@ -6,12 +6,14 @@ import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { removeBendInHand } from '../../../scene/handles/bendRemoval'
 import { useHandleState } from '../../../scene/handles/handleStore'
+import { pullRefusedSays } from '../../../scene/handles/laterShape'
+import { keepsBends, showsBends } from './shownBends'
 
 /**
  * The two commands of a connector's bend points ("remove dots from a line").
  *
- * `edge.clearBends`, "Remove all bend points", takes every bend point off the selected connectors in one undo
- * step. Their sides and their places along a side stay: that is "Attach ends automatically". It never promises
+ * `edge.clearBends`, "Remove all bend points", takes every bend point that is seen off the selected connectors
+ * in one undo step (`showsBends`: a connector that a later phase draws without its bend points keeps them). Their sides and their places along a side stay: that is "Attach ends automatically". It never promises
  * a clean line, so when a connector it changed then runs through a shape and did not before, a toast says the
  * way out. Its chord is Alt+Shift+B.
  *
@@ -31,15 +33,14 @@ function selectedConnectors(): EdgeItem[] {
     .filter((edge): edge is EdgeItem => !!edge)
 }
 
-function hasBends(edge: EdgeItem): boolean {
-  return (edge.waypoints?.length ?? 0) > 0
-}
-
 /** Why "Remove all bend points" cannot run right now, as the palette says it on the greyed row. */
 export function whyNotClearBends(): string | undefined {
   const edges = selectedConnectors()
   if (edges.length === 0) return 'Select a connector first'
-  if (edges.some(hasBends)) return undefined
+  if (edges.some(showsBends)) return undefined
+  // None shows a bend point. The first that keeps some which the phase shown does not draw says where they are.
+  const unseen = edges.find(keepsBends)
+  if (unseen) return pullRefusedSays(unseen.id)
   return edges.length === 1 ? 'This connector has no bend points' : 'These connectors have no bend points'
 }
 
@@ -59,11 +60,11 @@ export function throughToast(count: number, tidyIsThere: boolean): string {
   return `${first} “Tidy the connectors” chooses ${count === 1 ? 'its' : 'their'} sides anew.`
 }
 
-/** Takes every bend point off the selected connectors: one undo step. Their ends stay on their sides. */
+/** Takes every bend point that is seen off the selected connectors: one undo step. Their ends stay on their sides. */
 export function clearBends(): void {
   const before = useDoc.getState().doc
   const ids = selectedConnectors()
-    .filter(hasBends)
+    .filter(showsBends)
     .map((edge) => edge.id)
   if (ids.length === 0) return
   const was = runningThrough(before)
@@ -104,7 +105,7 @@ export function connectorHandlingCommands(): CommandDef[] {
       keys: ['Alt+Shift+B'],
       keywords: 'dots clear bends waypoints corners straighten reset route again',
       run: clearBends,
-      enabled: () => selectedConnectors().some(hasBends),
+      enabled: () => selectedConnectors().some(showsBends),
       meta: { hint: 'Takes its bend points off. Its ends stay on their sides.', unavailable: whyNotClearBends },
     },
   ]

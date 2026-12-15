@@ -37,6 +37,11 @@ export function namesForPage(asked: LabelsAsked | undefined, mode: unknown, doc:
   return namesLie(asked, mode, doc) ? { names: 'document' } : {}
 }
 
+/** What the job handed to the page says of the names of the layers: that they are left out of a 3D picture, or nothing, and they stay. The flat view has none. */
+export function layerNamesForPage(asked: boolean | undefined, mode: unknown): { layerNames?: false } {
+  return asked === false && mode !== '2d' ? { layerNames: false } : {}
+}
+
 /** The cameras every picture has that look along the sheets. */
 const LEVEL_CAMERAS = ['front', 'side']
 /** A camera that looks down on the sheets by less than this many degrees stands every name up: `LOW_VIEW_ENTER` of src/scene/nodes/labelView.ts, which the server may not import. */
@@ -66,6 +71,9 @@ export const LABELS_WAYS =
   '"billboard" (default) turns them to face the camera so they can be read, but the name under a picture shape (a person, a standing figure, artwork, an image, every concept the shape theme draws as a picture) still lies on its layer, and one too small to read there is drawn again facing the screen: such a picture shows names both ways. ' +
   '"flat" lays every shape name and zone title on the drawing as the diagram has it, with no readable copy facing the screen, so a small name stays small. ' +
   '"document" is as the diagram is set: flat, or facing the camera.'
+
+/** What "layerNames" does to a picture: said by both doors. */
+export const LAYER_NAMES_WAY = '3D pictures of a diagram whose layer sheets are hidden: false leaves the names of the layers out, and the picture closes in on the shapes. Default true: the names stay.'
 
 /** What no value of "labels" changes. */
 export const LABELS_NEVER_REACH = 'A connector\'s label always faces the camera in 3D, a layer\'s name always faces the camera, and a camera lower than 20 degrees ("front", "side") stands every name up, whatever is asked.'
