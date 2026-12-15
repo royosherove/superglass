@@ -7,20 +7,9 @@ import { casesOf, factory, scenario } from './testkit'
 import type { ConnectorSpec, ShapeSpec } from './testkit'
 
 /**
- * What a story that starts the work again costs. The first test holds it by the clock: a busy machine slows a
- * run and never speeds one, so each figure is the quickest of a few runs, and the bound is a multiple of an
- * equal story timed beside it in the same process, never a number of milliseconds alone.
+ * What a story that starts the work again costs, held by a count and never by the clock: how often a run reads
+ * the steps of its story, beside the same count for an equal story. The same figures on every machine.
  */
-const quickest = (run: () => void, most = 5, spend = 3000): number => {
-  let best = Infinity
-  const began = performance.now()
-  for (let i = 0; i < most && (i === 0 || performance.now() - began < spend); i++) {
-    const from = performance.now()
-    run()
-    best = Math.min(best, performance.now() - from)
-  }
-  return best
-}
 
 /** How often a pass over a story reads one of its steps: the list of its steps behind a counter. */
 const stepReads = (story: Scenario, pass: (counted: Scenario) => unknown): number => {
@@ -35,10 +24,11 @@ const step = (id: string, edges: string[], field: boolean): ScenarioStep => ({ i
 const told = (first: string, edges: string[], field: boolean) => scenario({ steps: [step('0', [first], false), ...Array.from({ length: STEPS }, (_, i) => step(`k${i}`, edges, field))] })
 
 describe('the cost of a story whose steps say that the work starts again', () => {
-  it('399 steps of one hop that each start a piece cost at most ten times the story of 399 pieces that a source sends', () => {
+  it('399 steps of one hop that each start a piece read the steps of the story at most ten times as often as the story of 399 pieces that a source sends', () => {
     // The equal story without the field: the shape the steps leave is a source, which sends a new piece at each
     // step. The same pieces, items and spans; the shape that is no source works on each piece first and holds it
-    // until the story comes to its step. Measured: about four times. Ten leaves room for a busy machine.
+    // until the story comes to its step, so each piece asks what it does next while it waits: an ask reads the
+    // steps that leave its shape, not every step still to come.
     const drawing = (source: boolean) =>
       factory([{ id: 'dev', role: 'source', by: 'person' }, { id: 'h', takes: 1 }, { id: 'x', takes: 1, ...(source ? { role: 'source' as const } : {}) }, { id: 'z', takes: 1 }], [flow('a0', 'dev', 'h'), flow('j0', 'x', 'z')])
     const again = told('a0', ['j0'], true)
@@ -48,9 +38,8 @@ describe('the cost of a story whose steps say that the work starts again', () =>
     expect([run.stopped, casesOf(run).length, run.items.length, run.spans.length]).toEqual(['finished', STEPS + 1, STEPS + 1, 3 * (STEPS + 1)])
     expect([equal.stopped, casesOf(equal).length, equal.items.length, equal.spans.length]).toEqual(['finished', STEPS + 1, STEPS + 1, 3 * (STEPS + 1)])
     expect(checkScenario(drawing(false), again)).toEqual([])
-    const withField = quickest(() => simulate(drawing(false), again), 7)
-    const fromSource = quickest(() => simulate(drawing(true), sent), 7)
-    expect(withField).toBeLessThan(10 * fromSource + 10)
+    const fromSource = stepReads(sent, (story) => simulate(drawing(true), story))
+    expect(stepReads(again, (story) => simulate(drawing(false), story))).toBeLessThanOrEqual(10 * fromSource)
   })
 
   // A step of 100 hops takes no such field (the operation refuses it and a file loses it). Handed in memory, the
@@ -73,4 +62,33 @@ describe('the cost of a story whose steps say that the work starts again', () =>
       expect(simulate(graph, again).items.length).toBe(simulate(graph, plain).items.length)
     })
   }
+})
+
+describe('the cost of a story in which work waits for its turn', () => {
+  it('a visit whose call waits for its step while 395 steps elsewhere each start a piece reads the steps of the story at most fifty times each', () => {
+    // The story splits to an agent and to a shape that starts a piece at each of its steps. The call of the agent
+    // has its step after them, so the visit of the agent asks at every move of the story which call it holds.
+    const graph = factory(
+      [{ id: 'dev', role: 'source', by: 'person' }, { id: 'h', takes: 1, sends: 'all' }, { id: 'agent', takes: 10 }, { id: 'tool', takes: 1 }, { id: 'x', takes: 1 }, { id: 'z', takes: 1 }],
+      [flow('a0', 'dev', 'h'), flow('s0', 'h', 'agent'), flow('s1', 'h', 'x'), { id: 'c', from: 'agent', to: 'tool', role: 'call', carries: 'tool-call' }, flow('o', 'agent', 'z'), flow('j0', 'x', 'z')],
+    )
+    const elsewhere = Array.from({ length: STEPS - 4 }, (_, i) => step(`k${i}`, ['j0'], true))
+    const story = scenario({ steps: [step('0', ['a0'], false), step('s', ['s0', 's1'], false), ...elsewhere, step('c', ['c'], false), step('o', ['o'], false)] })
+    const run = simulate(graph, story)
+    expect([run.stopped, casesOf(run).length, run.marks]).toEqual(['finished', STEPS - 4, []])
+    expect(stepReads(story, (counted) => simulate(graph, counted))).toBeLessThanOrEqual(50 * STEPS)
+  })
+
+  it('50 lanes of a split that are told one after the other each read the steps of the story at most three times', () => {
+    // No step starts the work again here: each lane waits for the step that takes it on to the join.
+    const lanes = Array.from({ length: 50 }, (_, i) => i)
+    const graph = factory(
+      [{ id: 'dev', role: 'source', by: 'person' }, { id: 'h', takes: 1, sends: 'all' }, { id: 'z', takes: 1, joins: true }, ...lanes.map((i) => ({ id: `x${i}`, takes: 1 }))],
+      [flow('a0', 'dev', 'h'), ...lanes.flatMap((i) => [flow(`s${i}`, 'h', `x${i}`), flow(`j${i}`, `x${i}`, 'z')])],
+    )
+    const steps = [step('0', ['a0'], false), step('s', lanes.map((i) => `s${i}`), false), ...lanes.map((i) => step(`j${i}`, [`j${i}`], false))]
+    const story = scenario({ steps })
+    expect(simulate(graph, story).stopped).toBe('finished')
+    expect(stepReads(story, (counted) => simulate(graph, counted))).toBeLessThanOrEqual(3 * lanes.length * steps.length)
+  })
 })

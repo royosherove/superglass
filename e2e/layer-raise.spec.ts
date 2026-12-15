@@ -730,3 +730,63 @@ for (const { name, query, platform, says } of INTERFACES) {
     expect(errors).toEqual([])
   })
 }
+
+/* ------------------------------------------------------------- the name of a dragged layer stays at the pointer */
+
+/** How near the middle of a dragged name stays to the pointer up and down the page, in px. */
+const AT_THE_POINTER = 6
+/**
+ * Across the page the name goes with its sheet, which rises on an upright line of the stage: in a view with
+ * perspective that line leans on the page, by no more than this share of the pointer's travel.
+ */
+const LEAN = 0.2
+
+/** How far the middle of a layer's name is from the pointer, `up` px up the page from the press at `at`, beyond the lean of its sheet. */
+async function fromThePointer(page: Page, layer: LayerName, at: { x: number; y: number }, up: number): Promise<number> {
+  const now = (await names(page))[layer]
+  return Math.round(Math.max(Math.abs(now.x - at.x) - LEAN * up, Math.abs(now.y - (at.y - up))))
+}
+
+for (const { name, query, platform } of INTERFACES) {
+  test(`through a drag of a layer's name the name stays under the pointer, 100 px and 300 px up the page, and Escape puts it back where it was pressed (${name})`, async ({ page }) => {
+    await tellPlatform(page, platform)
+    // On a stage this small 300 px up the page takes the corner of the sheet out of the picture: there a name that is not dragged slides along its edge.
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const errors = await openApp(page, query)
+    await sheetsAtRest(page)
+    const above = await nameAtRest(page, 'Experience')
+
+    const at = await pressAndDrag(page, 'Services', 100)
+    await expect.poll(() => fromThePointer(page, 'Services', at, 100), { message: 'the name is under the pointer 100 px up the page' }).toBeLessThanOrEqual(AT_THE_POINTER)
+    await page.mouse.move(at.x, at.y - 300, { steps: 5 })
+    await expect.poll(() => fromThePointer(page, 'Services', at, 300), { message: 'the name is under the pointer 300 px up the page' }).toBeLessThanOrEqual(AT_THE_POINTER)
+    await expect.poll(async () => above.y - (await names(page)).Experience.y, { message: 'the name of the layer above has gone up with its own sheet' }).toBeGreaterThan(200)
+
+    await page.keyboard.press('Escape')
+    await expect.poll(() => fromThePointer(page, 'Services', at, 0), { message: 'after Escape the name is where it was pressed' }).toBeLessThanOrEqual(2)
+    await page.mouse.up()
+    expect(errors).toEqual([])
+  })
+}
+
+test('with Spread at 0 the name of the dragged layer stays under the pointer as the layers spread apart, and after Escape it stands in its column where it was pressed', async ({ page }) => {
+  const errors = await openApp(page, EXAMPLE)
+  await sheetsAtRest(page)
+  // How the layers came to lie together is not this case's: the store lays them so.
+  await page.evaluate(() => window.__app.useDoc.getState().updateSettings({ layerSpacing: 0 }))
+  await sheetsAtRest(page)
+  const spreadIs = (spread: number) => expect.poll(async () => (await state(page)).spread, { message: `Spread is ${spread}` }).toBe(spread)
+
+  // Services is the ground layer of this example: the opening leaves its sheet where it lay, and its name with it.
+  const at = await pressAndDrag(page, 'Services', 12)
+  await spreadIs(ROOM_FULL_FROM)
+  await expect.poll(() => fromThePointer(page, 'Services', at, 12), { message: 'the name is under the pointer as the layers spread apart' }).toBeLessThanOrEqual(AT_THE_POINTER)
+  await page.mouse.move(at.x, at.y - 100, { steps: 5 })
+  await expect.poll(() => fromThePointer(page, 'Services', at, 100), { message: 'the name is under the pointer 100 px up the page' }).toBeLessThanOrEqual(AT_THE_POINTER)
+
+  await page.keyboard.press('Escape')
+  await spreadIs(0)
+  await expect.poll(() => fromThePointer(page, 'Services', at, 0), { message: 'after Escape the name stands in its column where it was pressed' }).toBeLessThanOrEqual(2)
+  await page.mouse.up()
+  expect(errors).toEqual([])
+})

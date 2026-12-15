@@ -16,6 +16,8 @@ import { WordsWhenRead } from '../../nodes/WordsWhenRead'
 import { askHand } from '../handCursor'
 import { stageView } from '../viewState'
 import { followLayerPress } from './layerCut'
+import { keepHang, nameDragged } from './nameInHand'
+import type { Hang } from './nameInHand'
 import { namePlate } from './namePlate'
 import type { NameColumn, RimPlace } from './namePlate'
 import { noRaycast } from './noRaycast'
@@ -133,8 +135,9 @@ function pixelsAlong(at: THREE.Vector3, dx: number, dy: number, dz: number, came
  * down the screen one under the other with nothing standing in front of them, so every name can be read, is
  * plainly the name of its own sheet and lies on no shape. Seen square to a side it runs along the edge from that
  * corner; seen from further round it ends at the corner; half way to the next side it glides to the next corner.
- * Nothing of it is kept from the frame before: the same camera gives the same plate. The group is the frame of
- * the plate: x along the name, y across it.
+ * Nothing of it is kept from the frame before, so the same camera gives the same plate, but for a drag of its
+ * layer by it: the plate then stays where it hung on its sheet when the drag began (nameInHand.ts). The group is
+ * the frame of the plate: x along the name, y across it.
  *
  * When its place is out of the picture (zoomed in, panned away), the tab slides along its edge to where it
  * shows (tabSlide.ts): the name of a layer is there to read and to click for as long as that edge is in view.
@@ -167,6 +170,7 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
   const plate = useRef<THREE.MeshBasicMaterial>(null)
   const text = useRef<TextMesh>(null)
   const paintedName = useRef<THREE.Group>(null)
+  const hung = useRef<Hang | null>(null)
   const store = useStore()
   const [hovered, setHovered] = useState(false)
 
@@ -228,14 +232,17 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
       const depth = sight.copy(corner).sub(camera.position).dot(camera.getWorldDirection(ahead))
       return size.height / (2 * Math.max(depth, 1e-3) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))
     }
-    const { head, along, left, right, up, growth, back, beyond, drop } = namePlate(axes, rect, width, pixelsWhere, column.widest)
+    // While its layer is dragged by it the name hangs where it hung before the drag, and so stays with the pointer (nameInHand.ts).
+    const held = nameDragged() === layerId ? hung.current : null
+    const hangs = held?.column ?? column
+    const { head, along, left, right, up, growth, back, beyond, drop } = namePlate(axes, hangs.rect, width, pixelsWhere, hangs.widest)
     tab.current.scale.setScalar(growth)
     // The lower edge of the last plate of the column runs beside the edge of the sheet, down the screen from it:
     // the plates of a column slide along the edge as one, and keep clear of each other so.
-    const foot = -drop - (column.tall + HEIGHT) * growth
+    const foot = -drop - (hangs.tall + HEIGHT) * growth
     toClip(head.x + up.x * foot, up.y * foot, head.z + up.z * foot, sheet, outerFrom)
     toClip(head.x + along.x * left + up.x * foot, up.y * foot, head.z + along.z * left + up.z * foot, sheet, outerTo)
-    const slide = tabSlide({
+    const slide = held?.slide ?? tabSlide({
       edge: [edgeFrom, edgeTo],
       outer: [outerFrom, outerTo],
       length: left,
@@ -243,8 +250,9 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
       run: beyond * Math.max(0, right.x * along.x + right.z * along.z),
       frame,
     })
+    if (!held) hung.current = keepHang(hung.current, column, slide)
     // The names of one plane stand as a column down the line of their letters: side by side they are longer than any picture is wide.
-    const under = -drop - (column.down + HEIGHT) * growth
+    const under = -drop - (hangs.down + HEIGHT) * growth
     tab.current.position.set(head.x + along.x * slide - right.x * back + up.x * under, -right.y * back + up.y * under, head.z + along.z * slide - right.z * back + up.z * under)
   })
 

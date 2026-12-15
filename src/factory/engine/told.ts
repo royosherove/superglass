@@ -90,6 +90,12 @@ export interface Story {
 
 const NOBODY: readonly StationId[] = []
 
+/** Steps of a story by their place in it, in the order of the story. `mark`: every one before it was travelled in full or passed over. */
+interface Kept<Entry extends { index: number }> {
+  list: Entry[]
+  mark: number
+}
+
 /** True at a shape where a step can start the work again (`ScenarioStep.startsAgain`): one of the main diagram that takes part in a run. */
 export const mayStartAgain = (station: Station): boolean => station.parent === null && station.role !== 'none'
 
@@ -185,13 +191,6 @@ export function createStory(graph: FactoryGraph, steps: readonly ScenarioStep[],
     wake()
   }
 
-  /** True when a step starts at one of the shapes whose told work waits for the visit that asks. */
-  const startsAtOneOf = (step: ScenarioStep, waits: readonly StationId[]): boolean => {
-    if (waits.length === 0) return false
-    for (const id of startsOf(step)) if (waits.includes(id)) return true
-    return false
-  }
-
   /**
    * The step the story is at starts at another shape. New work from a source is sent (T5), and so is new work
    * at any shape of the main diagram when a step of one hop says that the work starts again there: that shape works on
@@ -236,19 +235,73 @@ export function createStory(graph: FactoryGraph, steps: readonly ScenarioStep[],
     return 'skipped'
   }
 
-  /**
-   * The role of the first hop from a shape in the steps still to come, from step `from` on. Null when there is
-   * none, or when a step before it starts at a shape that waits for this visit: the story cannot get past that
-   * step while the visit lasts, so what comes after it is for a later visit (T3: the same chain of calls told twice).
-   */
-  const laterFrom = (station: Station, waits: readonly StationId[], from: number): 'flow' | 'call' | null => {
-    for (let i = from; i < steps.length; i++) {
-      if (taken[i] >= (steps[i].hops?.length ?? 0)) continue
-      const hops = hopsFrom(steps[i], station)
-      if (hops.length > 0) return hops.some((hop) => hop.link.role === 'call') ? 'call' : 'flow'
-      if (startsAtOneOf(steps[i], waits)) return null
+  /** True for a step still to come: one with hops that was neither travelled in full nor passed over. */
+  const toCome = (index: number): boolean => taken[index] < (steps[index].hops?.length ?? 0)
+
+  /** The steps of a kept list that are still to come, in order. The mark moves past those at its head that are not, so no ask reads them again. */
+  const comingOf = function* <Entry extends { index: number }>(kept: Kept<Entry>): Generator<Entry, void> {
+    for (let i = kept.mark; i < kept.list.length; i++) {
+      if (toCome(kept.list[i].index)) yield kept.list[i]
+      else if (i === kept.mark) kept.mark++
     }
-    return null
+  }
+
+  /** The steps that leave a shape, with the hops that leave it: kept from the first time the shape asks, from the step the story is at then. */
+  const leaving = new Map<StationId, Kept<{ index: number; hops: ToldHop[] }>>()
+  const leavingOf = (station: Station): Kept<{ index: number; hops: ToldHop[] }> => {
+    let kept = leaving.get(station.id)
+    if (!kept) {
+      kept = { list: [], mark: 0 }
+      for (let index = at; index < steps.length; index++) {
+        const hops = toCome(index) ? hopsFrom(steps[index], station) : []
+        if (hops.length > 0) kept.list.push({ index, hops })
+      }
+      leaving.set(station.id, kept)
+    }
+    return kept
+  }
+
+  /** The steps that start at each shape: kept from the first time a visit asks that somebody waits for. */
+  let starting: Map<StationId, Kept<{ index: number }>> | undefined
+  const startingAt = (id: StationId): Kept<{ index: number }> => {
+    if (!starting) {
+      starting = new Map()
+      for (let index = at; index < steps.length; index++) {
+        for (const from of toCome(index) ? startsOf(steps[index]) : []) {
+          const kept = starting.get(from)
+          if (kept) kept.list.push({ index })
+          else starting.set(from, { list: [{ index }], mark: 0 })
+        }
+      }
+    }
+    return starting.get(id) ?? { list: [], mark: 0 }
+  }
+
+  /**
+   * The steps still to come that leave a shape, in the order of the story: the hops of each that leave it. It
+   * ends at a step that starts at a shape whose told work waits for the visit that asks, where that step comes
+   * first and does not itself leave the shape: the story cannot get past that step while the visit lasts, so what
+   * comes after it is for a later visit (T3: the same chain of calls told twice). The drawing and the steps do not
+   * change once a story is made, so the two lists are made once; what was travelled is asked of `taken` at each
+   * ask, so a step travelled in part is still to come.
+   */
+  const ahead = function* (station: Station, waits: readonly StationId[]): Generator<ToldHop[], void> {
+    const theirs = waits.map((id) => comingOf(startingAt(id)))
+    const next = theirs.map((coming) => coming.next())
+    for (const mine of comingOf(leavingOf(station))) {
+      if (next.some((one) => !one.done && one.value.index < mine.index)) return
+      yield mine.hops
+      next.forEach((one, w) => {
+        if (!one.done && one.value.index === mine.index) next[w] = theirs[w].next()
+      })
+    }
+  }
+
+  /** The role of the first hop from a shape in the steps still to come; null when there is none for this visit. */
+  const laterFrom = (station: Station, waits: readonly StationId[]): 'flow' | 'call' | null => {
+    const hops = ahead(station, waits).next().value
+    if (!hops) return null
+    return hops.some((hop) => hop.link.role === 'call') ? 'call' : 'flow'
   }
 
   let opening: StationId | null = null
@@ -287,9 +340,9 @@ export function createStory(graph: FactoryGraph, steps: readonly ScenarioStep[],
         }
         if (isCall) return 'free'
         // A call's visit with nothing more to do in the story leaves the story to whoever asked (T3).
-        if (serves && laterFrom(station, waits, at) === null) return 'end'
+        if (serves && laterFrom(station, waits) === null) return 'end'
         const how = elsewhere(step, waits)
-        if (how === 'wait') return laterFrom(station, waits, at) === 'flow' ? 'wait' : 'end'
+        if (how === 'wait') return laterFrom(station, waits) === 'flow' ? 'wait' : 'end'
         if (how === 'held') return 'end'
       }
       return isCall ? 'free' : 'end'
@@ -304,33 +357,24 @@ export function createStory(graph: FactoryGraph, steps: readonly ScenarioStep[],
         if (mine.length > 0) return 'none'
         // A call's visit with no later call of its own does not move the story on: the answer goes back first,
         // in the step of the call (T3), and whoever asked takes the next step.
-        if (serves && laterFrom(station, waits, at) === null) return 'none'
+        if (serves && laterFrom(station, waits) === null) return 'none'
         const how = elsewhere(step, waits)
-        if (how === 'wait') return laterFrom(station, waits, at) === 'call' ? 'wait' : 'none'
+        if (how === 'wait') return laterFrom(station, waits) === 'call' ? 'wait' : 'none'
         if (how === 'held') return 'none'
       }
       return 'none'
     },
     named(station, waits = NOBODY) {
       const out: Link[] = []
-      for (let i = at; i < steps.length; i++) {
-        if (taken[i] >= (steps[i].hops?.length ?? 0)) continue
-        const hops = hopsFrom(steps[i], station)
+      for (const hops of ahead(station, waits)) {
         if (hops.some((hop) => hop.link.role === 'flow')) break
         for (const hop of hops) if (!out.includes(hop.link)) out.push(hop.link)
-        // What comes after a step of whoever waits for this visit is for a later visit.
-        if (hops.length === 0 && startsAtOneOf(steps[i], waits)) break
       }
       return out
     },
     onward(station, waits = NOBODY) {
-      for (let i = at; i < steps.length; i++) {
-        if (taken[i] >= (steps[i].hops?.length ?? 0)) continue
-        const hops = hopsFrom(steps[i], station)
-        if (hops.length > 0) return hops.find((hop) => hop.link.role === 'flow') ?? hops[0]
-        if (startsAtOneOf(steps[i], waits)) return null
-      }
-      return null
+      const hops = ahead(station, waits).next().value
+      return hops ? (hops.find((hop) => hop.link.role === 'flow') ?? hops[0]) : null
     },
     goesInto(door, entry) {
       const step = current()
