@@ -2941,6 +2941,7 @@ How it went: done in 1.2 h, $1.80, one person, once.
 | `settle` | `700` | milliseconds to wait before rendering |
 | `timeout` | 2 minutes (15 for video) | milliseconds before giving up (`504`) |
 | `layerNames` | `true` | `false`: a 3D picture of a diagram whose layer sheets are hidden has no layer names and closes in on the shapes |
+| `projection` | as the camera has it | `"orthographic"`: a 3D picture or clip of the diagram without perspective, from any camera, with no view saved in the diagram. `"perspective"`: with perspective, also from a saved view that has none |
 
 **Pictures** (`png`, `jpeg`, `webp`): `width`, `height` in pixels, or `scale` (a multiple of the viewport,
 default 2, so 3200 × 2000); `quality` 0 to 1 (JPEG, WebP); `framing`: `"fit"` (default over the API: the whole

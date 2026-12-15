@@ -113,7 +113,7 @@ function inputFor(spec: PlacingSpec): Omit<NewNodeInput, 'layerId'> {
  * ghost). A concept looks the way the diagram's shape theme draws it, which is what `useDoc.addNode` drops.
  */
 export function previewNode(spec: PlacingSpec, theme: string = shapeThemeOf(getDoc())): NodeItem {
-  return createNode({ ...inputFor(spec), layerId: '', theme })
+  return createNode({ ...inputFor(spec), layerId: '', theme, drawing: getDoc().settings })
 }
 
 /**
@@ -311,7 +311,7 @@ export function connectToItself(shapeId: ID): ID | null {
  * source's own.
  */
 function shapeLike(source: NodeItem, at: Vec2): NodeItem {
-  if (source.kind === 'image') return createNode({ layerId: source.layerId, x: at.x, z: at.z })
+  if (source.kind === 'image') return createNode({ layerId: source.layerId, x: at.x, z: at.z, drawing: getDoc().settings })
   const concept = conceptById(source.concept)
   const node = createNode({
     kind: source.kind,
@@ -389,7 +389,7 @@ export function addConnectedCopy(sourceId: ID, side: DotSide, at: Vec2): ID | nu
  */
 export function addConnectedPick(sourceId: ID, side: DotSide, at: Vec2, spec: PlacingSpec): ID | null {
   return addConnected(sourceId, side, (source) =>
-    createNode({ ...inputFor(spec), layerId: source.layerId, x: at.x, z: at.z, theme: shapeThemeOf(getDoc()) }),
+    createNode({ ...inputFor(spec), layerId: source.layerId, x: at.x, z: at.z, theme: shapeThemeOf(getDoc()), drawing: getDoc().settings }),
   )
 }
 

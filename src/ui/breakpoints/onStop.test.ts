@@ -7,10 +7,11 @@ import { WATCH_HINT_AT_STOP } from '../../factory/words/watch'
 import type { FakeCamera } from '../../commands/defs/testkit'
 import { runBeats, runReader, useRun } from '../../factory'
 import { goToNextBreak, runStandsAtStop } from '../../factory/breakStop'
+import { advancePlayback } from '../../factory/playback'
 import { factoryDoc, scenario } from '../../factory/engine/testkit'
 import { DEFAULT_FACTORY_DOC } from '../../model/factory'
 import type { ArchDocument } from '../../model/types'
-import { flowStopSentence, shapeInSentence } from '../../runDebug/words'
+import { flowStopSentence, shapeInSentence, stopCount } from '../../runDebug/words'
 import { bridge } from '../../scene/bridge'
 import { flowEngine, useSim } from '../../sim/simStore'
 import { clearAllBreakpoints, putBackBreakpoints, setBreakpoints, useRunDebug } from '../../store/runDebug'
@@ -20,7 +21,7 @@ import { messageLife } from '../../store/uiStore'
 import { asWhereNoFolderCame, folderHasCome, placeLineStands } from '../chrome/leanStands'
 import { StageStatus } from '../chrome/StageStatus'
 import * as onStop from './onStop'
-import { installBreakStops } from './onStop'
+import { installBreakStops, sentenceOf, stopCountNow } from './onStop'
 
 /** The stop's sentence for the simple UI's chip, as the file answers it (undefined before the export is laid). */
 const stopSaysNow = (): string | null | undefined => (onStop as { stopSaysNow?: () => string | null }).stopSaysNow?.()
@@ -301,48 +302,50 @@ describe('the stop and the place line of the simple UI', () => {
     ui().setShowUI(true)
   })
 
-  it('says no message at a stop while the place line stands, and answers the stop’s sentence for the line’s chip; as the line goes the message is said and kept up; as the line comes back it is taken back', () => {
+  it('says no message at a stop while the place line stands, and answers the stop’s sentence, its count and the hint for the line’s chip; as the line goes the message is said with no count and kept up; as the line comes back it is taken back', () => {
     startShell('lean')
     folderHasCome()
     expect(placeLineStands()).toBe(true)
     expect(goToNextBreak()).toBe(true)
     expect(sentence()).toBeUndefined()
     const name = runReader()?.cases().find((work) => work.case === stopped().case)?.name ?? ''
-    const says = `Paused at ${doc().nodes.b.label}: ${name[0].toLowerCase()}${name.slice(1)}. ${WATCH_HINT_AT_STOP}`
-    expect(stopSaysNow()).toBe(says)
-    // The interface is hidden: no line is on the screen, and the stop is a message again, kept up for as long as the run stands there.
+    const stop = `Paused at ${doc().nodes.b.label}: ${name[0].toLowerCase()}${name.slice(1)}.`
+    const says = `${stop} ${WATCH_HINT_AT_STOP}`
+    const chip = `${stop} ${stopCount(1, STOPS)} ${WATCH_HINT_AT_STOP}`
+    expect(stopSaysNow()).toBe(chip)
+    // The interface is hidden: no line is on the screen, and the stop is a message again, with no count, kept up for as long as the run stands there.
     ui().setShowUI(false)
     expect(sentence()).toBe(says)
     vi.advanceTimersByTime(messageLife(says) * 3)
     expect(sentence()).toBe(says)
     ui().setShowUI(true)
     expect(sentence()).toBeUndefined()
-    expect(stopSaysNow()).toBe(says)
+    expect(stopSaysNow()).toBe(chip)
     // The breakpoint is cleared: the sentence goes with its sign, and the chip has nothing to say.
     clearAllBreakpoints(doc())
     expect(stopSaysNow()).toBeNull()
   })
 
-  it('says the stop as a message with no place line, in the classic UI and in the simple UI until its folder has come, and answers the same sentence; hiding the interface there says nothing anew (a guard)', () => {
+  it('says the stop as a message with no place line, in the classic UI and in the simple UI until its folder has come: the same sentence and hint, and no count; hiding the interface there says nothing anew (a guard)', () => {
     startShell('lean')
     expect(placeLineStands()).toBe(false)
     expect(goToNextBreak()).toBe(true)
     const says = sentence()
-    expect(says).toMatch(/^Paused at /)
-    expect(stopSaysNow()).toBe(says)
+    expect(says).toBe(`${sentenceOf(stopped())} ${WATCH_HINT_AT_STOP}`)
+    expect(stopSaysNow()).toBe(`${sentenceOf(stopped())} ${stopCount(1, STOPS)} ${WATCH_HINT_AT_STOP}`)
     const held = ui().toasts.map((toast) => toast.id)
     ui().setShowUI(false)
     ui().setShowUI(true)
     expect(ui().toasts.map((toast) => toast.id)).toEqual(held)
   })
 
-  it('answers what is said of the stop with no hint of the pointer, where the chip’s words end with the hint; the same with no place line; nothing where the chip has nothing to say', () => {
+  it('answers what is said of the stop with no hint of the pointer, the sentence and the count, where the chip’s words end with the hint; the same with no place line; nothing where the chip has nothing to say', () => {
     startShell('lean')
     folderHasCome()
     expect(stopWordsNow()).toBeNull()
     expect(goToNextBreak()).toBe(true)
     const name = runReader()?.cases().find((work) => work.case === stopped().case)?.name ?? ''
-    const says = `Paused at ${doc().nodes.b.label}: ${name[0].toLowerCase()}${name.slice(1)}.`
+    const says = `Paused at ${doc().nodes.b.label}: ${name[0].toLowerCase()}${name.slice(1)}. ${stopCount(1, STOPS)}`
     expect(stopWordsNow()).toBe(says)
     expect(stopSaysNow()).toBe(`${says} ${WATCH_HINT_AT_STOP}`)
     asWhereNoFolderCame()
@@ -363,6 +366,86 @@ describe('the stop and the place line of the simple UI', () => {
     expect(stopWordsNow()).toBe(says)
     run().seek(stopped().time + 1)
     expect([stopWordsNow(), stopSaysNow()]).toEqual([null, null])
+  })
+})
+
+/** The stops at the breakpoint on “b” in the whole run of the commands' small document. */
+const STOPS = 48
+
+/** Plays the run on, frame by frame as the clock does, until it stands again. */
+function playToStop(): void {
+  run().play()
+  for (let frames = 0; run().playing && frames < 60 * 240; frames++) advancePlayback(1 / 60)
+}
+
+describe('which stop it is and how many there are, said after the sentence of a stop', () => {
+  beforeEach(() => {
+    open('simulate')
+    setBreakpoints(doc(), ['b'], true)
+    startShell('lean')
+    folderHasCome()
+  })
+
+  afterEach(() => {
+    startShell(null)
+    asWhereNoFolderCame()
+    ui().setShowUI(true)
+  })
+
+  it('counts from the stop that Play makes, stop after stop of the jump: the sentence, a blank and the count, and the hint after both', () => {
+    playToStop()
+    expect(sentenceOf(stopped())).toBe('Paused at Route: task 1.')
+    expect([stopWordsNow(), stopCountNow(), stopSaysNow()]).toEqual([`Paused at Route: task 1. ${stopCount(1, STOPS)}`, stopCount(1, STOPS), `Paused at Route: task 1. ${stopCount(1, STOPS)} ${WATCH_HINT_AT_STOP}`])
+    expect(goToNextBreak()).toBe(true)
+    expect(stopWordsNow()).toBe(`Paused at Route: task 2. ${stopCount(2, STOPS)}`)
+    expect(goToNextBreak()).toBe(true)
+    expect([stopWordsNow(), stopCountNow()]).toEqual([`Paused at Route: task 3. ${stopCount(3, STOPS)}`, stopCount(3, STOPS)])
+  })
+
+  it('the message of a stop has no count, where no place line stands: the sentence and the hint', () => {
+    playToStop()
+    expect(sentence()).toBeUndefined()
+    ui().setShowUI(false)
+    expect(sentence()).toBe(`Paused at Route: task 1. ${WATCH_HINT_AT_STOP}`)
+    expect(toasts().join(' ')).not.toContain(stopCount(1, STOPS))
+  })
+
+  it('says no count where the person follows another piece of work than the stop names, the count of that piece where they follow the piece of the stop, and the count of all once they let it go', () => {
+    playToStop()
+    expect(goToNextBreak()).toBe(true)
+    const says = sentenceOf(stopped())
+    const other = runReader()?.cases().find((work) => work.case !== stopped().case)?.case
+    expect(other).toBeDefined()
+    run().follow(other ?? null)
+    expect([stopWordsNow(), stopCountNow(), stopSaysNow()]).toEqual([says, null, `${says} ${WATCH_HINT_AT_STOP}`])
+    run().follow(stopped().case)
+    expect([stopWordsNow(), stopCountNow()]).toEqual([`${says} ${stopCount(1, 1)}`, stopCount(1, 1)])
+    run().follow(null)
+    expect([stopWordsNow(), stopCountNow()]).toEqual([`${says} ${stopCount(2, STOPS)}`, stopCount(2, STOPS)])
+  })
+
+  it('follows the breakpoints: no count while a breakpoint on another shape would make the stop of that moment its own, the count again once that one is cleared, and none once the breakpoint of the stop is cleared', () => {
+    playToStop()
+    expect(goToNextBreak()).toBe(true)
+    const says = sentenceOf(stopped())
+    // Work comes to “b” in the moment in which it begins at “a”: with a breakpoint there too the clock would stop for “a”.
+    setBreakpoints(doc(), ['a'], true)
+    expect([stopWordsNow(), stopCountNow()]).toEqual([says, null])
+    setBreakpoints(doc(), ['a'], false)
+    expect(stopWordsNow()).toBe(`${says} ${stopCount(2, STOPS)}`)
+    clearAllBreakpoints(doc())
+    expect([stopWordsNow(), stopCountNow()]).toEqual([null, null])
+  })
+
+  it('says no count on a plain diagram, also while a run of AI factory still stands at its stop: a data flow keeps no record', () => {
+    playToStop()
+    expect(stopCountNow()).toBe(stopCount(1, STOPS))
+    ui().setAppMode('basic')
+    bridge.store = null
+    useRunDebug.setState({ flowStopped: null })
+    expect([stopWordsNow(), stopCountNow()]).toEqual([null, null])
+    useRunDebug.setState({ flowStopped: { shape: 'b', time: flowEngine.stats.time } })
+    expect([stopWordsNow(), stopCountNow(), stopSaysNow()]).toEqual([flowStopSentence(shapeInSentence(doc().nodes.b.label)), null, flowStopSentence(shapeInSentence(doc().nodes.b.label))])
   })
 })
 
@@ -433,6 +516,29 @@ describe('the stop and the stage’s status region, which a screen reader hears'
       act(() => run().play())
       settle()
       expect(told().at(-1)).toBe('Scenario playing')
+    })
+  })
+
+  it('where the place line stands it is told which stop it is with the sentence, once: a count that turns under a stop that stands is read in the chip and is not told again', () => {
+    aRunWithABreakpoint()
+    startShell('lean')
+    folderHasCome()
+    withRegion((told, settle) => {
+      act(() => playToStop())
+      settle()
+      expect(told().at(-1)).toBe(`Paused at Route: task 1. ${stopCount(1, STOPS)}`)
+      const heard = told().length
+      // The person follows the piece of the stop themselves, then lets it go: the count turns twice, the stop is the same.
+      act(() => run().follow(null))
+      act(() => run().follow(stopped().case))
+      settle()
+      expect(stopCountNow()).toBe(stopCount(1, 1))
+      act(() => run().follow(null))
+      settle()
+      expect(told()).toHaveLength(heard)
+      act(() => void goToNextBreak())
+      settle()
+      expect(told().slice(heard)).toEqual([`Paused at Route: task 2. ${stopCount(2, STOPS)}`])
     })
   })
 

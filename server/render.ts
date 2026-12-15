@@ -17,11 +17,11 @@ import { FONT_NAME_HOLDS, fontName } from '../src/model/deckFont'
 import { diagramAsDocument, flattenToRoot } from '../src/model/diagrams'
 import { fileEndWritten } from '../src/model/fileEnds'
 import { hasLoad, isTour } from '../src/model/factory'
-import type { ArchDocument, CameraPose, FactoryRun, Scenario, WhatIf } from '../src/model/types'
+import type { ArchDocument, CameraPose, FactoryRun, Projection, Scenario, WhatIf } from '../src/model/types'
 import { serializeDocument } from '../src/model/validate'
 import { withStoredPictures } from './files'
 import { withoutKeys } from './agent/harnesses'
-import { isLabelsAsked, layerNamesForPage, namesForPage, withLabelsAsked } from './pictureNames'
+import { isLabelsAsked, isProjection, layerNamesForPage, namesForPage, projectionForPage, withLabelsAsked } from './pictureNames'
 import type { LabelsAsked } from './pictureNames'
 import { DOCUMENT_VISITS_AT_MOST, documentRefused, OUTGREW } from '../src/api/document/asks'
 import { designDocument } from '../src/api/document/build'
@@ -153,6 +153,12 @@ export interface ExportRequestOptions {
    * picture closes in on the shapes. It is of this one picture: nothing of the diagram changes. Default true.
    */
   layerNames?: boolean
+  /**
+   * 3D pictures and clips of the diagram: `"orthographic"` draws the view without perspective and `"perspective"`
+   * with it, whatever the camera or the saved view says. It is of this one picture: nothing of the diagram
+   * changes. Default: a preset camera has perspective, a saved view its own.
+   */
+  projection?: Projection
   /**
    * Pictures and video: show a scenario's work on the stage (its id or name). The picture is then taken in the
    * AI factory interface, at `beat` (a step, 0 the first; the default) or at `time` (seconds into the run).
@@ -681,6 +687,7 @@ interface PageApp {
     root: unknown
     camera: {
       setView: (preset: string, options?: { animate?: boolean }) => void
+      getPose: () => CameraPose
       setPose: (pose: CameraPose, options?: { animate?: boolean }) => Promise<void>
       fit: (what?: 'all' | string[], options?: { animate?: boolean }) => void
     } | null
@@ -710,6 +717,8 @@ interface PageJob {
   names?: 'document'
   /** `false`: the names of the layers are left out where the sheets are hidden. Absent: they stay. */
   layerNames?: false
+  /** The projection of this picture, whatever the camera says. Absent: a preset camera has perspective, a saved view its own. */
+  projection?: Projection
 }
 
 /**
@@ -729,15 +738,22 @@ async function exportInPage(job: PageJob): Promise<{ base64: string; filename: s
   // Let React commit the new diagram before the camera is asked to look at it.
   await pause(100)
   const camera = app.bridge.camera
+  let saved: { pose: CameraPose } | undefined
   if (camera && job.view) {
     const wanted = job.view.trim().toLowerCase()
-    const saved = app.useDoc.getState().doc.views.find((v) => v.id === job.view || v.name.trim().toLowerCase() === wanted)
+    saved = app.useDoc.getState().doc.views.find((v) => v.id === job.view || v.name.trim().toLowerCase() === wanted)
     // The name was checked before the browser was asked: it is a saved view or one of the presets.
     if (saved) await camera.setPose(saved.pose, { animate: false })
     else {
       camera.setView(wanted, { animate: false })
       camera.fit('all', { animate: false })
     }
+  }
+  if (camera && job.projection) {
+    // The camera takes a pose at once, with the projection the pose says: the page's own switch would turn the camera in a motion. A pose that says no zoom keeps the size the camera shows.
+    await camera.setPose({ ...camera.getPose(), projection: job.projection, zoom: 0 }, { animate: false })
+    // The whole drawing is fitted for the projection the picture has. A saved view keeps its own frame.
+    if (!saved) camera.fit('all', { animate: false })
   }
   if (camera && job.focus) {
     await pause(50)
@@ -907,6 +923,11 @@ export class Exporter {
       doc = withLabelsAsked(doc, options.labelMode)
     }
     if (options.layerNames !== undefined && typeof options.layerNames !== 'boolean') throw new ExportError('"options.layerNames" must be true or false.')
+    if (options.projection !== undefined && !isProjection(options.projection)) throw new ExportError('"options.projection" must be "perspective" or "orthographic".')
+    // No field is named: the view is "mode" over the API, --view on the command line and "view" in the MCP tools.
+    if (options.projection === 'perspective' && options.mode === '2d') throw new ExportError('The flat view has no perspective: leave the projection out, or ask for the 3D view.')
+    // The steps of a story and the marks of a movie bring cameras of their own: such a file would follow the projection in one part and not in another.
+    if (options.projection !== undefined && what !== 'diagram') throw new ExportError('Only a picture or a clip of the diagram takes a projection: leave it out for a story, the results or a movie.')
     const { extension, mime } = EXPORT_FORMATS[format]
     const filename = exportFileName(what === 'diagram' ? doc.name : filmed ? filmed.movie.name : entryName(what, doc, told), extension)
 
@@ -1024,7 +1045,7 @@ export class Exporter {
     if (!appUrl) {
       throw new ExportError(`A ${format} export is rendered by the web app, which has not been built yet. Run "npm run build" and try again.`, 503)
     }
-    const { diagram: _diagram, layer: _layer, shapes: _shapes, labelMode: _labelMode, layerNames: _layerNames, scenario: _scenario, beat: _beat, time: _time, part: _part, whatIf: _whatIf, lens: _lens, work: _work, mode, view, viewport, theme, settle, timeout, ...passed } = options
+    const { diagram: _diagram, layer: _layer, shapes: _shapes, labelMode: _labelMode, layerNames: _layerNames, projection: _projection, scenario: _scenario, beat: _beat, time: _time, part: _part, whatIf: _whatIf, lens: _lens, work: _work, mode, view, viewport, theme, settle, timeout, ...passed } = options
     if (mode !== undefined && mode !== '2d' && mode !== '3d') throw new ExportError('"options.mode" must be "2d" or "3d".')
     if (view !== undefined) {
       const wanted = typeof view === 'string' ? view.trim().toLowerCase() : ''
@@ -1085,6 +1106,7 @@ export class Exporter {
         settle: typeof settle === 'number' && settle >= 0 ? Math.min(settle, 10_000) : 700,
         ...namesForPage(options.labelMode, mode, doc),
         ...layerNamesForPage(options.layerNames, mode),
+        ...projectionForPage(options.projection, mode),
       }
       let timer: ReturnType<typeof setTimeout> | undefined
       const expired = new Promise<never>((_, reject) => {

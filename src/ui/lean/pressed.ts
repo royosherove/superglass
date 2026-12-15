@@ -1,6 +1,7 @@
 import { factoryGraph, stageScope } from '../../factory'
 import { runKind } from '../../factory/build/usual'
 import { stationIdOf } from '../../factory/engine/stationId'
+import { goesWithKind } from '../../model/goesWith'
 import type { EdgeItem, ID, NodeItem, Selection } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { BASIC_PLACE } from '../chrome/leanPlace'
@@ -116,6 +117,19 @@ function wordsOfConnectors(place: Place, ids: readonly ID[]): PressedWord[] {
  */
 export function breakpointOnLine(place: Place, selection: Pick<Selection, 'nodeIds'>): boolean {
   return !DRAWN_IN.includes(place) && selection.nodeIds.length > 0
+}
+
+/**
+ * Whether “More” of what is pressed holds the row that adds what goes with a shape (./moreRows.ts): where a
+ * drawing is made, for one shape with no connector beside it that the table of what goes with a shape has rows
+ * for. The table is asked and no kind of shape is named here; the row’s command has rows to show exactly where
+ * the table has, so the row is there only where it can run.
+ */
+export function goesWithInMore(place: Place, selection: Selection): boolean {
+  const { nodeIds, edgeIds } = selection
+  if (!DRAWN_IN.includes(place) || nodeIds.length !== 1 || edgeIds.length > 0) return false
+  const shape = useDoc.getState().doc.nodes[nodeIds[0]]
+  return Boolean(shape) && goesWithKind(shape).length > 0
 }
 
 /** The words for `selection` in `place`, in the line's order: the last stands at the line's right end; where a run is read, “More”, and before it the button of a breakpoint over shapes. None where the line does not hold the tools of what is pressed. */

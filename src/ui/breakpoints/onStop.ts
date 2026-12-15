@@ -1,12 +1,12 @@
 import { revealNodes, untoast } from '../../commands/context'
 import { inFactory } from '../../commands/interface'
 import { factoryGraph, runReader, stageScope, useRun } from '../../factory'
-import { breaksOutOfFlow, breaksOutOfRun, breaksOutOfTelling, notePlayBegins, runStandsAtStop } from '../../factory/breakStop'
+import { breakNumber, breaksOutOfFlow, breaksOutOfRun, breaksOutOfTelling, notePlayBegins, runStandsAtStop } from '../../factory/breakStop'
 import { shapeWords } from '../../factory/observe/say'
 import { showDiagram } from '../../factory/runStore'
 import { allNodes } from '../../model/diagrams'
 import type { FactoryRun, ID } from '../../model/types'
-import { flowStopSentence, flowWillNotPause, shapeInSentence, stopSentence, willNotStop, workInSentence } from '../../runDebug/words'
+import { flowStopSentence, flowWillNotPause, shapeInSentence, stopCount, stopSentence, willNotStop, workInSentence } from '../../runDebug/words'
 import { flowEngine, useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { breakpointsNow, useRunDebug } from '../../store/runDebug'
@@ -35,7 +35,9 @@ import { flowAtStop } from './flowAtStop'
  *    or, where the place line of the simple UI stands, a chip of that line (`stopSaysNow`) and no message. The
  *    card that steps a piece of work says its own steps and never the stop. TO THE EAR the list of messages
  *    reads the message out; where the chip says the stop, the stage's status region does (`stopWordsNow`;
- *    ../chrome/useAnnouncement.ts).
+ *    ../chrome/useAnnouncement.ts). WHICH STOP IT IS AND HOW MANY THERE ARE is said after the sentence by the
+ *    chip and the region ("Breakpoint 2 of 18."; `stopWordsNow` is the one place that lays it), never by the
+ *    message.
  *
  * BASIC'S DATA FLOW has paused by its own clock when its stop is acted on (`atFlowStop`): the shape comes into
  * view, and the sentence is said and stays the same way. The flow is heard only while such a sentence is up, and
@@ -92,8 +94,8 @@ function say(message: string): void {
 
 /**
  * What the app says of a stop: where, and which piece of work, as the list of all work calls it. The ONE place
- * that puts the sentence together: the message here says it, and `stopWordsNow` hands it to whoever else
- * says the stop (the chip of the simple UI's place line, through `stopSaysNow`).
+ * that puts the sentence together: the message here says it, and `stopWordsNow` hands it, with the count of
+ * the stop after it, to whoever else says the stop (the chip of the simple UI's place line, through `stopSaysNow`).
  */
 export function sentenceOf(stop: RunStop): string {
   const graph = factoryGraph()
@@ -144,21 +146,36 @@ function atStop(stop: RunStop): void {
 const flowStopMessage = (stop: FlowStop): string => flowStopSentence(shapeInSentence(useDoc.getState().doc.nodes[stop.shape]?.label ?? ''))
 
 /**
+ * Which stop at a breakpoint the run stands at and how many there are, in the words that `stopWordsNow` ends
+ * with: what the clock answers (`breakNumber`) is said, and nothing is reckoned here. Null where the clock has
+ * no count for the stop, where no breakpoint's stop stands, and for Basic's data flow, which keeps no record.
+ * For the chip of the simple UI's place line, which parts the count from the sentence of the stop.
+ */
+export function stopCountNow(): string | null {
+  const number = inFactory() && stopStands() ? breakNumber() : null
+  return number && stopCount(number.which, number.of)
+}
+
+/**
  * What is said of the breakpoint's stop that the interface in use stands at, in either UI: for a run its
- * sentence, for Basic's data flow the sentence of the flow. Null where no breakpoint's stop stands. Whoever
- * reads it says its whole answer: the chip of the simple UI's place line through `stopSaysNow`, and the
- * stage's status region where that line stands.
+ * sentence and, where the stop has a count, a blank and the count ("Paused at Reviewer: pull request 12.
+ * Breakpoint 2 of 18."); for Basic's data flow the sentence of the flow. Null where no breakpoint's stop
+ * stands. Whoever reads it says its whole answer: the chip of the simple UI's place line through
+ * `stopSaysNow`, and the stage's status region where that line stands.
  */
 export function stopWordsNow(): string | null {
   if (!stopStands()) return null
   const { stopped, flowStopped } = useRunDebug.getState()
-  if (inFactory()) return stopped?.why === 'breakpoint' ? sentenceOf(stopped) : null
-  return flowStopped ? flowStopMessage(flowStopped) : null
+  if (!inFactory()) return flowStopped ? flowStopMessage(flowStopped) : null
+  if (stopped?.why !== 'breakpoint') return null
+  const sentence = sentenceOf(stopped)
+  const count = stopCountNow()
+  return count === null ? sentence : `${sentence} ${count}`
 }
 
 /**
- * The stop's message as it would be said now: what is said of the stop and, for a run, how the values are
- * found until they were seen. For the chip of the simple UI's place line (src/ui/lean/Chips.tsx), which says it
+ * The stop's words as the chip says them now: what is said of the stop (for a run with its count) and, for a
+ * run, how the values are found until they were seen. For the chip of the simple UI's place line (src/ui/lean/Chips.tsx), which says it
  * where no message is said. Null where no breakpoint's stop stands.
  */
 export function stopSaysNow(): string | null {

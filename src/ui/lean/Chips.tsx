@@ -10,7 +10,7 @@ import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { useRunDebug } from '../../store/runDebug'
 import { useUI } from '../../store/uiStore'
-import { stopSaysNow } from '../breakpoints/onStop'
+import { stopCountNow, stopSaysNow } from '../breakpoints/onStop'
 import { CommandButton } from '../chrome/CommandButton'
 import { useCommand } from '../chrome/useCommand'
 import { raisedLabel } from '../chrome/statusText'
@@ -34,12 +34,15 @@ const SHOW_ALL = 'view.showAll'
 /** What "See all" runs for the eyes: after "Show everything" where an eye is closed too, and in its place where an eye alone is closed. */
 const SHOW_ALL_LAYERS = 'layer.showAll'
 
-function Chip({ name, words, more, children }: { name: string; words: string; more?: string; children: React.ReactNode }) {
+/** A chip's sentence, then a count, then a second sentence. Where the line is short the second sentence leaves first and the count after it; the tip says the whole. */
+function Chip({ name, words, count, more, children }: { name: string; words: string; count?: string; more?: string; children: React.ReactNode }) {
   return (
     <span className="lean-chip" data-chip={name} data-testid={`lean-chip-${name}`}>
-      <Tooltip content={more === undefined ? words : `${words} ${more}`} side="bottom">
+      <Tooltip content={[words, count, more].filter((part) => part !== undefined).join(' ')} side="bottom">
         <span className="lean-chip__says">
           <span className="lean-chip__words">{words}</span>
+          {count !== undefined && ' '}
+          {count !== undefined && <span className="lean-chip__count">{count}</span>}
           {more !== undefined && ' '}
           {more !== undefined && <span className="lean-chip__more">{more}</span>}
         </span>
@@ -55,16 +58,26 @@ export function onStopChange(listener: () => void): () => void {
   return () => stops.forEach((stop) => stop())
 }
 
-/** A run that stands at a breakpoint: the stop's own sentence, with how the values are found until they were seen once, and "Continue". */
+/** The words that `said` ends with after a blank, taken off: what stands before them. */
+const without = (said: string, end: string): string => said.slice(0, -end.length - 1)
+
+/**
+ * A run that stands at a breakpoint: the stop's own sentence; then which stop it is and how many there are
+ * ("Breakpoint 2 of 18."); then how the values are found, until they were seen once; and "Continue". Where the
+ * line is short the hint gives way before the count, and the sentence is never cut. The count is handed in by
+ * the one place that laid it after the sentence (`stopCountNow`), and is taken off the end as the hint is: no
+ * word is looked for in the sentence.
+ */
 function StopChip() {
   const says = useSyncExternalStore(onStopChange, stopSaysNow, stopSaysNow)
+  const count = useSyncExternalStore(onStopChange, stopCountNow, stopCountNow)
   const play = PLAY[inFactory() ? 'factory' : 'basic']
   const title = useCommand(play).title
   if (says === null) return null
-  // The sentence of the stop is never cut; how the values are found gives way first.
-  const hinted = says.endsWith(` ${WATCH_HINT_AT_STOP}`)
+  const hint = says.endsWith(` ${WATCH_HINT_AT_STOP}`) ? WATCH_HINT_AT_STOP : undefined
+  const counted = hint === undefined ? says : without(says, hint)
   return (
-    <Chip name="stop" words={hinted ? says.slice(0, -WATCH_HINT_AT_STOP.length - 1) : says} more={hinted ? WATCH_HINT_AT_STOP : undefined}>
+    <Chip name="stop" words={count === null ? counted : without(counted, count)} count={count ?? undefined} more={hint}>
       <CommandButton command={play} label={title ?? CONTINUE} size="sm" tooltipSide="bottom">
         {CONTINUE}
       </CommandButton>

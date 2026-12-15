@@ -90,7 +90,7 @@ function handsOn(draft: ArchDocument, from: ID, outcome: string, to?: ID, spoken
  * footprint and the name under it, so that the name does not land on the shape south of it either.
  */
 function addShape(draft: ArchDocument, concept: string, layerId: ID, where: (size: PlaceSize) => Vec2, run?: Partial<NodeFactory>): NodeItem {
-  const node = createNode({ concept, layerId, x: 0, z: 0, theme: shapeThemeOf(draft) })
+  const node = createNode({ concept, layerId, x: 0, z: 0, theme: shapeThemeOf(draft), drawing: draft.settings })
   const spot = where(placeSizeOf(node))
   node.position = { x: spot.x, z: spot.z }
   if (run) node.factory = { ...run }

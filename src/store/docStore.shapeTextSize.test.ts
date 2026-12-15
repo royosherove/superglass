@@ -236,3 +236,21 @@ describe('a number that would bring a text on a shape to the least or the most a
     expect([s().doc.settings.shapeFontSize, s().past.length]).toEqual([20, 1])
   })
 })
+
+describe('a shape added to a drawing that says a number for the text on its shapes', () => {
+  it('comes at the usual size of its kind in the share of the drawing, and the usual number written then makes it the usual size', () => {
+    s().setShapeTextSize(20)
+    const layerId = s().doc.layers[0].id
+    const [box, person] = (['box', 'person'] as const).map((kind) => s().addNode({ kind, layerId, x: 0, z: 0 }))
+    const sizesNow = () => [box, person].map((id) => s().doc.nodes[id].style.fontSize)
+    expect(sizesNow()).toEqual([20, scaledFontSize(13, SHAPE_TEXT_SIZE, 20)])
+    s().setShapeTextSize(SHAPE_TEXT_SIZE)
+    expect(sizesNow()).toEqual([SHAPE_TEXT_SIZE, 13])
+  })
+
+  it('a shape that says its own size is added at that size', () => {
+    s().setShapeTextSize(20)
+    const id = s().addNode({ kind: 'box', layerId: s().doc.layers[0].id, x: 0, z: 0, style: { fontSize: 32 } })
+    expect(s().doc.nodes[id].style.fontSize).toBe(32)
+  })
+})

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { breakpointHint, breakpointTitle, cleared, clearedAll, flowStopSentence, flowWillNotPause, inBasicPlay, NEXT_HINT, NEXT_KEYWORDS, NEXT_TITLE, PUT_BACK_KEYWORDS, PUT_BACK_TITLE, putBack, setOn, shapeInSentence, stopSentence, tooMany, willNotStop, workInSentence } from './words'
+import { breakpointHint, breakpointTitle, cleared, clearedAll, flowStopSentence, flowWillNotPause, inBasicPlay, NEXT_HINT, NEXT_KEYWORDS, NEXT_TITLE, PUT_BACK_KEYWORDS, PUT_BACK_TITLE, putBack, setOn, shapeInSentence, stopCount, stopSentence, tooMany, willNotStop, workInSentence } from './words'
 
 /** The words of a breakpoint (the brief's rules 7 and 8), each sentence as the owner will read it. */
 
@@ -27,6 +27,12 @@ describe('the sentence of a run that stands at a breakpoint', () => {
   it('keeps the mark a name ends with, and adds no second one', () => {
     expect(stopSentence({ does: 'stays', shape: 'Lead agent', work: 'Where are we on the Acme close?', call: false })).toBe('Paused at Lead agent: Where are we on the Acme close?')
     expect(stopSentence({ does: 'stays', shape: 'Coding agent', work: 'Fix the login timeout.', call: false })).toBe('Paused at Coding agent: Fix the login timeout.')
+  })
+})
+
+describe('the count of a run that stands at a breakpoint', () => {
+  it('says which stop it is and how many there are, and which stop alone where no total is known', () => {
+    expect([stopCount(2, 18), stopCount(2, null)]).toEqual(['Breakpoint 2 of 18.', 'Breakpoint 2.'])
   })
 })
 

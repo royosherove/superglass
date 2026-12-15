@@ -752,6 +752,10 @@ describe('the pure parts of the commands', () => {
     expect(() => exportOptions({ values: { theme: 'sepia' }, positionals: [] }, 'export')).toThrow(/--theme must be one of dark, light/)
   })
 
+  it.each(['export', 'screenshot'])('exportOptions of %s: --option projection=orthographic arrives as that word', (command) => {
+    expect(exportOptions({ values: { option: ['projection=orthographic'] }, positionals: [] }, command)).toMatchObject({ projection: 'orthographic' })
+  })
+
   it('mcpConfig starts this installation', async () => {
     expect(mcpConfig('/opt/superglass')).toEqual({ mcpServers: { superglass: { command: 'node', args: ['/opt/superglass/cli/bin.js', 'mcp'] } } })
     expect(mcpConfig('/opt/superglass', '/data').mcpServers.superglass.args).toEqual(['/opt/superglass/cli/bin.js', 'mcp', '--dir', '/data'])

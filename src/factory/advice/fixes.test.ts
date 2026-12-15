@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
 import { contentOf, subDiagramsOf, trailOf } from '../../model/diagrams'
 import { BUILT_IN_SCENARIOS, connectDefaults, relookDefaults, resolveEdgeFactory, resolveNodeFactory } from '../../model/factory'
+import { scaledFontSize, SHAPE_TEXT_SIZE } from '../../model/textSize'
 import type { ArchDocument, DiagramFrame, EdgeFactory, EdgeItem, ID, NodeFactory, Scenario } from '../../model/types'
 import { loadSample } from '../../samples'
 import { readFactory, simulate } from '../engine'
@@ -139,6 +140,20 @@ function holdForEveryFix(doc: ArchDocument, told?: Scenario): number {
 }
 
 /* -------------------------------------------------------------------- walk 1 */
+
+describe('a shape that a fix adds', () => {
+  it('comes at the usual size of its kind in the share that the drawing says for the text on its shapes', () => {
+    /** The size of the text on the reviewer that "Add a reviewer after Evals" adds. */
+    const added = (doc: ArchDocument): number => {
+      const { doc: next, changed } = applied(doc, fixOf(advise(doc), 'releaseWithoutReview', 'reviewer'))
+      return next.nodes[changed.nodes[0]].style.fontSize
+    }
+    const at20 = gapsDoc()
+    at20.settings.shapeFontSize = 20
+    expect(added(at20)).toBe(scaledFontSize(added(gapsDoc()), SHAPE_TEXT_SIZE, 20))
+    expect(added(at20)).not.toBe(added(gapsDoc()))
+  })
+})
 
 describe('walk 1 on the document with its gaps', () => {
   it('step 4: "Add a reviewer after Evals", connector for connector', () => {

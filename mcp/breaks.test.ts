@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { ArchClient } from '../cli/client'
-import { LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY } from '../server/pictureNames'
+import { LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, PROJECTION_WAY } from '../server/pictureNames'
 import type { ArchDocument } from '../src/model/types'
 import { checkReport } from '../src/api/check'
 import { applyOps } from '../src/api/ops'
@@ -179,6 +179,28 @@ describe('the words an agent and a person read', () => {
     const film = await byMcp(await freshWorkspace(), { tool: 'screenshot_diagram', args: { movie: 'Film', second: 1, layerNames: false } })
     expect(film.ok).toBe(false)
     expect(film.text).toContain('A picture of a movie\'s film is of the film as it is told: leave "layerNames" out ("width" and "height" may stay).')
+  })
+
+  it('screenshot_diagram and "options" of export_diagram say what "projection" does in the same sentence', async () => {
+    const tools = await toolsOfMcp(await freshWorkspace())
+    const fieldsOf = (tool: string): Record<string, { description?: string; properties?: Record<string, { description?: string }> }> => tools.find((one) => one.name === tool)?.inputSchema.properties ?? {}
+    expect(PROJECTION_WAY).toContain('"orthographic" draws the view without perspective, "perspective" with it, whatever the camera or the saved view says')
+    expect(fieldsOf('screenshot_diagram').projection?.description).toBe(PROJECTION_WAY)
+    expect(fieldsOf('export_diagram').options?.properties?.projection?.description).toBe(PROJECTION_WAY)
+  })
+
+  it('screenshot_diagram refuses "projection" beside a picture of a film, in the sentence of the other fields', async () => {
+    const film = await byMcp(await freshWorkspace(), { tool: 'screenshot_diagram', args: { movie: 'Film', second: 1, projection: 'orthographic' } })
+    expect(film.ok).toBe(false)
+    expect(film.text).toContain('A picture of a movie\'s film is of the film as it is told: leave "projection" out ("width" and "height" may stay).')
+  })
+
+  it.each(['screenshot_diagram', 'export_diagram'])('%s refuses a "projection" that is neither of the two words, and names the two', async (tool) => {
+    const args = tool === 'screenshot_diagram' ? { projection: 'flat' } : { format: 'png', options: { projection: 'flat' } }
+    const answer = await byMcp(await freshWorkspace(), { tool, args })
+    expect(answer.ok).toBe(false)
+    expect(answer.text).toContain('perspective')
+    expect(answer.text).toContain('orthographic')
   })
 
   it('screenshot_diagram says what "labels" does and does not reach, and that "shapes" goes with "scenario"', async () => {
@@ -364,6 +386,12 @@ describe('the words under a picture and what a picture asks the server for (held
     expect(pictureOptions({ layerNames: false }, SIZE, false)).toStrictEqual({ ...SIZE, mode: '3d', labelMode: 'billboard', layerNames: false })
     expect(pictureOptions({ layerNames: true, camera: 'top' }, SIZE, false)).toStrictEqual({ ...SIZE, mode: '3d', view: 'top', labelMode: 'billboard', layerNames: true })
     expect(pictureOptions({}, SIZE, false)).not.toHaveProperty('layerNames')
+  })
+
+  it('asks for a projection only where the tool was given one', () => {
+    expect(pictureOptions({ projection: 'orthographic' }, SIZE, false)).toStrictEqual({ ...SIZE, mode: '3d', labelMode: 'billboard', projection: 'orthographic' })
+    expect(pictureOptions({ projection: 'perspective', camera: 'Deck' }, SIZE, false)).toStrictEqual({ ...SIZE, mode: '3d', view: 'Deck', labelMode: 'billboard', projection: 'perspective' })
+    expect(pictureOptions({}, SIZE, false)).not.toHaveProperty('projection')
   })
 
   it('leaves the label mode out for the flat view alone', () => {

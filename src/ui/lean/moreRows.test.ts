@@ -21,6 +21,8 @@ import { SHAPES_SHOW } from '../factory/shellWords'
 import { HOW_IT_IS_TOLD } from '../factory/story/storyWords'
 import { registerViewRow, viewRow } from '../factory/viewList'
 import { ONE_CONNECTOR_AT_A_TIME } from '../shapeOptions/words'
+import { SUGGEST_OPEN } from '../suggest/commands'
+import { useOffers } from '../suggest/store'
 import type { MenuItem } from '../kit'
 import { startLeanCommands } from './leanCommands'
 import { MORE_OF, moreRows, placeName, pressedMoreList } from './moreRows'
@@ -413,6 +415,43 @@ describe('the list “More” of what is pressed', () => {
       expect(row(), JSON.stringify(state)).toBeUndefined()
     }
     clearAllBreakpoints(useDoc.getState().doc)
+  })
+
+  it('More of one pressed shape that something usually goes with holds, directly under Options..., the command that adds what goes with it: under the command’s own title, with the key that the registry shows, and it can run; a press opens the command’s menu for that shape; in Build, on a plain diagram and inside an open diagram; no such row for a shape made from no concept, for several shapes, with a connector beside the shape, or where a run is read', () => {
+    const row = () => pressable(pressedMoreList('Helper')).find((item) => item.command === SUGGEST_OPEN)
+    const underOptions = () => read(pressedMoreList('Helper'))[3]
+    const layerId = useDoc.getState().doc.layers[0].id
+    useDoc.getState().addNode({ id: 'helper', layerId, concept: 'agent', x: 900, label: 'Helper' })
+    useDoc.getState().addNode({ id: 'gateway', layerId, concept: 'llm-gateway', x: 1300, label: 'Gateway' })
+    for (const state of [{ appMode: 'factory', factoryView: 'build' }, { appMode: 'basic', factoryView: 'build' }] as const) {
+      useUI.setState(state)
+      for (const id of ['helper', 'gateway']) {
+        press(id)
+        expect([underOptions(), row()?.disabled ?? false, row()?.shortcut, isFunctionKey(row()?.shortcut ?? 'F1')], `${id} in ${JSON.stringify(state)}`).toEqual([title(SUGGEST_OPEN), false, liveChord(SUGGEST_OPEN), false])
+      }
+      // The row is the command: a press opens its menu for the pressed shape.
+      row()?.onSelect?.()
+      expect(useOffers.getState().menu?.nodeId, JSON.stringify(state)).toBe('gateway')
+      useOffers.setState({ menu: null })
+      // A box made from no concept has nothing that goes with it; several shapes and a shape with a connector have no one shape to add to.
+      for (const selection of [{ nodeIds: ['a'], edgeIds: [] }, { nodeIds: ['helper', 'gateway'], edgeIds: [] }, { nodeIds: ['helper'], edgeIds: ['ab'] }]) {
+        useUI.getState().select(selection)
+        expect(row(), `${JSON.stringify(selection)} in ${JSON.stringify(state)}`).toBeUndefined()
+      }
+    }
+    // Where a run is read the list holds no row that changes the drawing.
+    useUI.setState({ appMode: 'factory', factoryView: 'observe' })
+    press('helper')
+    expect(row()).toBeUndefined()
+    // Inside an open diagram the row and its command find the same shape: the row is there and can run.
+    useUI.setState({ appMode: 'factory', factoryView: 'build' })
+    useDoc.getState().createSubDiagram('b')
+    expect(useDoc.getState().enterDiagram('b')).toBe(true)
+    useDoc.getState().addNode({ id: 'inner', layerId: useDoc.getState().doc.layers[0].id, concept: 'agent', label: 'Inner' })
+    press('inner')
+    expect([underOptions(), row()?.disabled ?? false]).toEqual([title(SUGGEST_OPEN), false])
+    press('helper')
+    expect(row()).toBeUndefined()
   })
 
   it('More of several shapes has Group only while it can run, and Ungroup only while a pressed shape is in a group', () => {

@@ -576,6 +576,7 @@ describe('the looks in the outline', () => {
     expect(sized(withShapeTextSize(every, 17))).toEqual([])
     const twice = withShapeTextSize(withShapeTextSize(every, 16), 17)
     expect(sized(twice)).toEqual([])
+    expect(sized(applyOps(twice, [{ op: 'addShape', kind: 'person', label: 'new' }]).doc)).toEqual([])
     twice.nodes.n1.style.fontSize = 20
     expect(sized(twice)).toEqual([`${SHAPE}, text size 20`])
   })

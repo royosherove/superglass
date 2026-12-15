@@ -56,5 +56,5 @@ export function grownToRead(text: Pick<NodeItem, 'size' | 'style'>, scale: numbe
 export function newTextLook(spec: PlacingSpec, layerId: ID, at: Vec2): Pick<NodeItem, 'size' | 'style'> | undefined {
   if (spec.kind !== 'text' || spec.own || spec.concept || spec.imageSrc) return undefined
   const where = { x: at.x, y: layerElevation(getDoc(), layerId), z: at.z }
-  return grownToRead(createNode({ kind: 'text', layerId }), viewScale(where, worldToScreen))
+  return grownToRead(createNode({ kind: 'text', layerId, drawing: getDoc().settings }), viewScale(where, worldToScreen))
 }

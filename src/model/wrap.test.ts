@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createLayer, createNode } from './defaults'
 import { DEFAULT_FACTORY_DOC } from './factory'
+import { scaledFontSize, SHAPE_TEXT_SIZE } from './textSize'
 import type { ArchDocument, ID, NodeItem, Scenario, ScenarioStep } from './types'
 import { parseDocument, serializeDocument } from './validate'
 import { applyWrap, liesBehind, planWrap, readyWrap, sideToward, waysInto, wrapShape } from './wrap'
@@ -79,6 +80,13 @@ function wrapped(doc: ArchDocument, ids: readonly ID[], as: { layerId?: ID; grid
 }
 
 describe('planning a wrap', () => {
+  it('the new shape comes at the usual size of its kind in the share that the drawing says for the text on its shapes', () => {
+    const doc = line()
+    const usual = ci(doc).style.fontSize
+    doc.settings.shapeFontSize = 20
+    expect([ci(doc).style.fontSize, wrapShape(doc, { kind: 'roundedBox', label: 'Steps' }).style.fontSize]).toEqual([scaledFontSize(usual, SHAPE_TEXT_SIZE, 20), 20])
+  })
+
   it('says what goes inside, what crosses and where the new shape stands, and changes nothing', () => {
     const doc = line()
     const before = structuredClone(doc)

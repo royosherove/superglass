@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { factoryGraph } from '../../factory'
 import { runKind } from '../../factory/build/usual'
 import { factoryDoc } from '../../factory/engine/testkit'
-import { createNode } from '../../model/defaults'
+import { createEdge, createNode } from '../../model/defaults'
 import type { ArchDocument, ID, Selection } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
@@ -15,7 +15,7 @@ import { CONNECTOR_PART, CONNECTOR_PARTS } from '../inspector/connectorParts'
 import { PART } from '../inspector/partNames'
 import { SHAPE_PARTS } from '../inspector/shapeParts'
 import { PLACES } from './places'
-import { breakpointOnLine, pressedWords } from './pressed'
+import { breakpointOnLine, goesWithInMore, pressedWords } from './pressed'
 
 /*
  * Which words the tool line of the simple UI (UI-v2) holds for what is pressed, place by place (./pressed.ts):
@@ -235,5 +235,44 @@ describe('the words of what is pressed, place by place', () => {
     expect([pressedWords('build', one('step')), pressedWords('build', one('frame'))]).toEqual([WITH_WHAT_IT_DOES, THE_FOUR])
     // A shape of the diagram outside is not one of the open diagram: no row of it stands in sight there.
     expect(pressedWords('build', one('agent'))).toEqual(OF_ANOTHER_DIAGRAM)
+  })
+})
+
+describe('whether “More” of what is pressed holds the row that adds what goes with a shape', () => {
+  /** The drawing with an agent and an LLM gateway beside its shapes, each made from its concept as the app makes one, a connector between the two, and one more such agent in the diagram inside “door”. */
+  beforeEach(() => {
+    const doc = drawing()
+    doc.nodes.helper = createNode({ id: 'helper', layerId: doc.groundLayerId, concept: 'agent', x: 900 })
+    doc.nodes.gateway = createNode({ id: 'gateway', layerId: doc.groundLayerId, concept: 'llm-gateway', x: 1300 })
+    doc.edges.asks = createEdge({ id: 'asks', source: 'helper', target: 'gateway' })
+    const inside = doc.diagrams![INSIDE]
+    inside.nodes.inner = createNode({ id: 'inner', layerId: inside.groundLayerId, concept: 'agent', x: 400 })
+    useDoc.getState().setDocument(doc)
+  })
+  const DRAWN = ['build', BASIC_PLACE] as const
+
+  it('holds it in Build and on a plain diagram for one pressed shape that the table of what goes with a shape has rows for: an agent and an LLM gateway, each made from its concept; not for a text, a zone or a shape made from no concept', () => {
+    for (const place of DRAWN) {
+      expect(['helper', 'gateway'].map((id) => goesWithInMore(place, one(id))), place).toEqual([true, true])
+      // The shapes "agent" and "api" are an agent and a system to a run and are made from no concept: the table has no row for them.
+      expect(['title', 'zone', 'agent', 'api'].map((id) => goesWithInMore(place, one(id))), place).toEqual([false, false, false, false])
+    }
+  })
+
+  it('holds it for one shape and nothing beside it: not for several shapes, not with a connector beside the shape, not for connectors alone and not with nothing pressed', () => {
+    const others = [several('helper', 'gateway'), mix(['helper'], 'asks'), lines('asks'), { nodeIds: [], edgeIds: [] }]
+    for (const place of DRAWN) expect(others.map((selection) => goesWithInMore(place, selection)), place).toEqual([false, false, false, false])
+  })
+
+  it('holds it in none of the six places where a run is read, nor in a place that a view added', () => {
+    const read = [...PLACES.map((place) => place.view).filter((view) => view !== 'build'), ADDED]
+    expect(read).toHaveLength(7)
+    expect(read.filter((place) => goesWithInMore(place, one('helper')))).toEqual([])
+  })
+
+  it('inside an open diagram holds it for an agent of that diagram and not for an agent of the diagram outside: the shape is found in the drawing on the stage (a guard)', () => {
+    expect([goesWithInMore('build', one('inner')), goesWithInMore('build', one('helper'))]).toEqual([false, true])
+    expect(useDoc.getState().enterDiagram('door')).toBe(true)
+    expect([goesWithInMore('build', one('inner')), goesWithInMore('build', one('helper')), goesWithInMore('build', one('step'))]).toEqual([true, false, false])
   })
 })

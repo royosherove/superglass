@@ -39,8 +39,9 @@ import { diagramInside } from '../inspector/diagramLinks'
 import type { MenuItem } from '../kit'
 import { ROADMAP_BUTTON } from '../roadmap/words'
 import type { SheetPage } from '../sidePanel/away'
+import { SUGGEST_OPEN } from '../suggest/commands'
 import { titled, worded } from './nameList'
-import { breakpointOnLine } from './pressed'
+import { breakpointOnLine, goesWithInMore } from './pressed'
 
 /*
  * THE ONE TABLE OF THE ROWS OF "MORE", the list that ends the simple UI's (UI-v2's) place line: for each place
@@ -330,12 +331,13 @@ function connectorRows(): CommandRow[] {
   return [{ command: 'view.panel.inspector', words: MORE_ROWS.properties, says: placeNow() === BASIC_PLACE ? MORE_OF_PRESSED_SAYS.connectorsInBasic : MORE_OF_PRESSED_SAYS.connectors }, { command: 'edit.options' }]
 }
 
-/** The rows of pressed shapes, in their order: the page Properties, which says under its word what it holds for them, and the commands under their own titles; the way into a diagram only for one shape that has one; Group and Ungroup each only while it can run; and last, where a drawing is made, the command that sets or clears a breakpoint: where a run is read its button stands on the tool line (./pressed.ts). */
+/** The rows of pressed shapes, in their order: the page Properties, which says under its word what it holds for them, and the commands under their own titles; the command that adds what goes with a shape only where the one pressed shape has such rows (./pressed.ts); the way into a diagram only for one shape that has one; Group and Ungroup each only while it can run; and last, where a drawing is made, the command that sets or clears a breakpoint: where a run is read its button stands on the tool line (./pressed.ts). */
 function shapeRows(): CommandRow[] {
-  const shapes = { nodeIds: selectedNodes().map((shape) => shape.id) }
+  const pressed = { nodeIds: selectedNodes().map((shape) => shape.id), edgeIds: selectedEdges().map((connector) => connector.id) }
   return [
     { command: 'view.panel.inspector', words: MORE_ROWS.properties, says: propertiesHoldsForShapes() },
     { command: 'edit.options' },
+    ...(goesWithInMore(placeNow(), pressed) ? [{ command: SUGGEST_OPEN }] : []),
     ...(pressedOpensADiagram() ? [{ command: 'diagram.open' }] : []),
     { command: 'edit.lock' },
     { command: 'shape.turnInto' },
@@ -344,7 +346,7 @@ function shapeRows(): CommandRow[] {
     { command: 'arrange.liftUp' },
     { command: 'arrange.liftDown' },
     { command: 'file.copyImage.selection' },
-    ...(breakpointOnLine(placeNow(), shapes) ? [] : [{ command: BREAKPOINT }]),
+    ...(breakpointOnLine(placeNow(), pressed) ? [] : [{ command: BREAKPOINT }]),
   ]
 }
 

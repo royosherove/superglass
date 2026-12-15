@@ -10,7 +10,8 @@ import type { NodeItem } from '../model/types'
 import { nameRoom } from '../scene/nodes/labelLayout'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
-import { addConnectedShape, addPickedShape, canAddConnected, connectInOrder, connectSelection, ledToFrom } from './connectedShape'
+import { scaledFontSize, SHAPE_TEXT_SIZE } from '../model/textSize'
+import { addConnectedShape, addPickedShape, canAddConnected, connectInOrder, connectSelection, ledToFrom, shapeAsPicked } from './connectedShape'
 import { registerAllCommands } from './defs'
 import { connectorsFrom, doc, edge, LONG_NAME, LONG_NAME_CUT, node, resetApp, select, toasts, ui } from './defs/testkit'
 import { runCommand } from './registry'
@@ -28,6 +29,17 @@ const steps = () => useDoc.getState().past.length
 const undo = () => useDoc.getState().undo()
 /** The edge that ends at the given shape. */
 const edgeInto = (id: string) => Object.values(doc().edges).find((e) => e.target.nodeId === id)!
+
+describe('a shape picked for a drawing that says a size for the text on its shapes', () => {
+  it('is made at the usual size of its kind in the share of the drawing, a shape of a person’s own too', () => {
+    const layerId = doc().layers[0].id
+    const picked = () => [shapeAsPicked({ kind: 'box' }, layerId), shapeAsPicked({ own: { kind: 'person', label: 'Mine' } }, layerId)].map((shape) => shape.style.fontSize)
+    const usual = picked()
+    useDoc.getState().setShapeTextSize(20)
+    expect(picked()).toEqual(usual.map((size) => scaledFontSize(size, SHAPE_TEXT_SIZE, 20)))
+    expect(picked()[0]).toBe(20)
+  })
+})
 
 describe('adding a connected shape', () => {
   it('needs exactly one selected shape', () => {
@@ -183,6 +195,13 @@ describe('adding a connected shape', () => {
     const id = addConnectedShape('right')!
     expect(node(id).kind).toBe('roundedBox')
     expect(node(id).imageSrc).toBeUndefined()
+  })
+
+  it('the plain box that follows a picture comes at the text size that the drawing says for its shapes', () => {
+    useDoc.getState().setShapeTextSize(20)
+    const picture = useDoc.getState().addNode({ id: 'pic', kind: 'image', layerId: 'top', imageSrc: 'data:image/png;base64,AA' })
+    select([picture])
+    expect(node(addConnectedShape('right')!).style.fontSize).toBe(20)
   })
 
   it('in 3D goes to the layer above, directly over its source, and makes that layer active', () => {

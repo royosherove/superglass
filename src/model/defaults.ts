@@ -14,7 +14,7 @@ import { shapesInOrder, takePack } from '../packs/take'
 import type { PackTaken } from '../packs/take'
 import { markWritten } from './formatMarks'
 import { newId } from './ids'
-import { SHAPE_TEXT_SIZE } from './textSize'
+import { newShapeTextSize, SHAPE_TEXT_SIZE } from './textSize'
 import type {
   ArchDocument,
   Color,
@@ -551,6 +551,12 @@ export interface NewNodeInput {
    * passes the diagram's own theme.
    */
   theme?: string
+  /**
+   * The settings of the drawing that the shape is made for: its text comes at the usual size of its kind in the
+   * share that the drawing says for the text on its shapes. A size said in `style` stays as said, and with no
+   * drawing the shape has the usual size of its kind.
+   */
+  drawing?: Pick<DocSettings, 'shapeFontSize'>
 }
 
 /** How a concept looks in a shape theme: what a new shape of it starts with, and what a theme switch restyles to. */
@@ -634,6 +640,8 @@ export function createNode(input: NewNodeInput): NodeItem {
     : look
       ? { ...look.style, ...input.style }
       : { ...DEFAULT_NODE_STYLE, ...spec.style, ...concept?.style, ...input.style }
+  // The drawing sizes what the kind, the concept, the theme and the artwork say: a size of the maker's own stays.
+  if (input.drawing && input.style?.fontSize === undefined) style.fontSize = newShapeTextSize(style.fontSize, input.drawing)
   const node: NodeItem = {
     id: input.id ?? newId('n'),
     layerId: input.layerId,

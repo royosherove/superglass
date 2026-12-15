@@ -998,7 +998,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
 
   addNode: (input) => {
     // A new concept shape is drawn the way the diagram's own shape theme draws it.
-    const node = createNode({ ...input, theme: input.theme ?? shapeThemeOf(get().doc), phase: phaseOfNew(get().doc, input.phase, get().phaseForNew) })
+    const node = createNode({ ...input, theme: input.theme ?? shapeThemeOf(get().doc), drawing: get().doc.settings, phase: phaseOfNew(get().doc, input.phase, get().phaseForNew) })
     get().apply((d) => {
       d.nodes[node.id] = node
     })

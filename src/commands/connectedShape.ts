@@ -30,7 +30,7 @@ export type ConnectedWhere = ScreenDirection | 'above' | 'below'
 /** What the new shape copies from its source: everything about how it looks, nothing about what it says or does. */
 function shapeLike(source: NodeItem, layerId: ID, at: Vec2): NodeItem {
   // A copy of a picture is rarely what follows a picture; a plain box is.
-  if (source.kind === 'image') return createNode({ layerId, x: at.x, z: at.z })
+  if (source.kind === 'image') return createNode({ layerId, x: at.x, z: at.z, drawing: currentDoc().settings })
   const concept = conceptById(source.concept)
   const node = createNode({
     kind: source.kind,
@@ -58,8 +58,8 @@ function shapeLike(source: NodeItem, layerId: ID, at: Vec2): NodeItem {
  */
 export function shapeAsPicked(spec: PlacingSpec, layerId: ID): NodeItem {
   // A shape of one's own is made as it is, with its name, its body and its size, as a press on the drawing makes it.
-  if (spec.own) return createNode({ ...spec.own, layerId, theme: shapeThemeOf(currentDoc()) })
-  return createNode({ kind: spec.kind, concept: spec.concept, layerId, theme: shapeThemeOf(currentDoc()) })
+  if (spec.own) return createNode({ ...spec.own, layerId, theme: shapeThemeOf(currentDoc()), drawing: currentDoc().settings })
+  return createNode({ kind: spec.kind, concept: spec.concept, layerId, theme: shapeThemeOf(currentDoc()), drawing: currentDoc().settings })
 }
 
 /**

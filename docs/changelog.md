@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- New shapes come at the text size of the drawing. After you set Text size on shapes in this drawing in
+  Settings, under Look, a shape that you drop from the Library, add by typing / and its name, or that your
+  agent adds has its text larger or smaller by the same share as the shapes around it. A shape that you paste
+  or duplicate keeps the size it had.
+- A picture from the command line, the API or an agent can be drawn without perspective with no view saved in
+  the drawing: add `--option projection=orthographic`, or `"projection": "orthographic"` in the export options
+  and on `screenshot_diagram`.
+- In the simple UI, select an agent in Build or on a plain diagram and open More at the right of the tool line:
+  Add what goes with this shape… is in the list. It opens what usually goes with the shape (Memory, Sandbox,
+  Trigger, Model, Tools and more); pick a row and it is added, connected. Alt+R (Option+R on a Mac) opens the
+  same list.
+- In the simple UI, when a run pauses at a breakpoint the line under the top bar also says which stop it is
+  and how many there are, for example Breakpoint 2 of 18. A screen reader says it too.
 - Rename a shape in a drawing made from a factory folder:
   `superglass export <diagram> --what open-factory --dry-run` then says which folder or file moves and which
   files change to follow the new name.

@@ -493,7 +493,7 @@ says which file is there and exits with 4.
 | `--scenario <name>`, `--part lead\|load`, `--what-if <name>` | `scenario`, `part`, `whatIf` | which run: the scenario (default: the diagram's first), its lead or its load, with a what-if |
 | `--lens <lens>`, `--work <which>` | `lens`, `work` | a picture or a video of a run: the lens, with its legend, and the piece of work to follow; with `--what trace`, the piece of work to trace |
 | `--beat <n>`, `--time <s>` | `beat`, `time` | a picture of a run: the step (the flag counts from 1, the option from 0) or the moment to show |
-| `--option <key=value>` | any other | repeatable; the value is read as JSON when it is JSON; a dotted key nests: `--option quality=0.9 --option pageSize=a4 --option viewport.width=1200 --option layerNames=false` |
+| `--option <key=value>` | any other | repeatable; the value is read as JSON when it is JSON; a dotted key nests: `--option quality=0.9 --option pageSize=a4 --option viewport.width=1200 --option layerNames=false --option projection=orthographic` |
 
 ```bash
 superglass export ticket-line --what story --format md --out story.md

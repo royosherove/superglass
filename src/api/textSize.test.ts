@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createNode } from '../model/defaults'
-import { TEXT_SIZE_BOUNDS } from '../model/textSize'
+import { scaledFontSize, SHAPE_TEXT_SIZE, TEXT_SIZE_BOUNDS } from '../model/textSize'
 import type { ArchDocument } from '../model/types'
 import { documentAnswered } from '../model/validate'
 import { describeChanges } from './diff'
@@ -32,6 +32,21 @@ function refusal(op: unknown): string {
   }
   return ''
 }
+
+describe('addShape on a drawing that says a size for the text on its shapes', () => {
+  const at20 = (): ArchDocument => ({ ...drawing(), settings: { ...drawing().settings, shapeFontSize: 20 } })
+  /** The size of the text on a shape that one operation adds. */
+  const added = (doc: ArchDocument, shape: object): number => applyOps(doc, [{ op: 'addShape', id: 'new', ...shape }]).doc.nodes.new.style.fontSize
+
+  it('makes the shape at the usual size of its kind in the share of the drawing', () => {
+    for (const kind of ['box', 'person', 'text']) expect(added(at20(), { kind }), kind).toBe(scaledFontSize(added(drawing(), { kind }), SHAPE_TEXT_SIZE, 20))
+    expect(added(at20(), { kind: 'box' })).toBe(20)
+  })
+
+  it('a size that the operation says stays as said', () => {
+    expect(added(at20(), { kind: 'box', style: { fontSize: 32 } })).toBe(32)
+  })
+})
 
 describe('style.fontSize of a connector: the size of its text', () => {
   it('connect makes a connector that says its own size, and one that says none where none is given or null is', () => {

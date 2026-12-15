@@ -171,6 +171,14 @@ export function stopSentence({ does, shape, work, call }: StopSaid): string {
   return /[.?!…]$/.test(said) ? said : `${said}.`
 }
 
+/**
+ * Which stop at a breakpoint a run stands at, and how many there are: "Breakpoint 2 of 18."; with no total
+ * (the record of the run is still being worked out) "Breakpoint 2."
+ */
+export function stopCount(which: number, of: number | null): string {
+  return of === null ? `Breakpoint ${which}.` : `Breakpoint ${which} of ${of}.`
+}
+
 /** A shape as a sentence names it by its own name alone: on one line; a shape with none is said so. */
 export function shapeInSentence(label: string): string {
   return label.replace(/\s+/g, ' ').trim() || 'a shape with no name'

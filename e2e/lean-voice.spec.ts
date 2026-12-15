@@ -1678,7 +1678,7 @@ test('“Sheets” stands on the foot line in 3D alone, directly before the laye
   expect(errors).toEqual([])
 })
 
-test('the news before the sentence that never changes, at 1280 px at the usual text: with no sign the place’s sentence and a saying of sixty letters are both whole; beside one sign a saying of eighty letters is whole, in Build and at a stop in Observe, and so is the warning of a breakpoint that will not stop; the place’s sentence gives way beside them from its end, its name whole, and a rest of the pointer says it whole; beside two signs a saying of sixty letters is whole; at a stop with nothing said the place’s sentence is whole and the scenario’s name takes the room a chip’s second sentence left; and no part lies on another', async ({ page }) => {
+test('the news before the sentence that never changes, at 1280 px at the usual text: with no sign the place’s sentence and a saying of sixty letters are both whole; beside one sign a saying of eighty letters is whole, in Build and at a stop in Observe, and so is the warning of a breakpoint that will not stop; the place’s sentence gives way beside them from its end, its name whole, and a rest of the pointer says it whole; beside two signs a saying of sixty letters is whole; at a stop with nothing said the stop’s sentence and its count are whole, the place’s sentence gives way from its end with its name whole, and the scenario’s name keeps its least; and no part lies on another', async ({ page }) => {
   test.slow()
   /** A saying of so many letters. */
   const news = (letters: number): string => `${'The review of pull request 10 has ended with two findings, and both of them wait for an answer of yours before it can go on'.slice(0, letters - 1)}.`
@@ -1713,14 +1713,15 @@ test('the news before the sentence that never changes, at 1280 px at the usual t
   await expect(page.locator('.k-tooltip').last()).toHaveText(PLACE_SAYS.build)
   await page.mouse.move(640, 400, { steps: 5 })
 
-  // Observe at a stop, nothing said yet: the sentence is whole, and the scenario's name has the room the chip's second sentence left.
+  // Observe at a stop, nothing said yet: the stop's sentence and its count are whole; the place's sentence gives way from its end, and the scenario's name keeps its least.
   errors.push(...(await opened(page, `${OBSERVE}&shell=lean`)))
   await playToTheStop(page)
   await expect(page.locator(chip('stop'))).toBeVisible()
   await settled(page)
   now = await laid(page)
   const name = await scenarioName(page)
-  expect([now.saysCut, name.letters > 3, name.letters === name.all || name.spare <= 1, now.cut, now.on], `at a stop with nothing said the name shows ${name.letters} of ${name.all} letters and the row keeps ${name.spare} px empty beside it (the place line ${now.forms[0]})`).toEqual([false, true, true, [], []])
+  await expect(page.locator(`${chip('stop')} .lean-chip__count`)).toBeVisible()
+  expect([now.saysCut, now.nameWhole, name.letters >= 3, now.cut, now.on], `at a stop with nothing said the name shows ${name.letters} of ${name.all} letters and the row keeps ${name.spare} px empty beside it (the place line ${now.forms[0]})`).toEqual([true, true, true, [], []])
 
   // One sign, the stop: a saying of eighty letters is whole, and the place's name stands.
   now = await said(news(80))
@@ -1846,6 +1847,13 @@ test('the census of controls holds (a guard): each place as it opens in the simp
       const inHand = await controlsInSight(page)
       figures.push(`Observe with a run in hand: ${inHand} controls`)
       expect(inHand, 'Observe with a run in hand').toBeLessThanOrEqual(50) // found 49
+      // At a stop of a breakpoint, played to by the key, with nothing pressed: the chip of the place line says the stop, with "Continue".
+      await playToTheStop(page)
+      await page.evaluate(() => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: [] }))
+      await viewAtRest(page)
+      const atStop = await controlsInSight(page)
+      figures.push(`Observe at a stop of a breakpoint: ${atStop} controls`)
+      expect(atStop, 'Observe at a stop of a breakpoint').toBeLessThanOrEqual(55) // found 54
     }
     if (name !== 'Build') continue
     // Once something was said: the saying is words, and "Said earlier" is a row of "More": no control more.

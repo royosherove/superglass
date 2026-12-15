@@ -12,10 +12,10 @@ import { fitFreeRoom, useFreeRoom } from '../chrome/freeRoom'
 /**
  * The place line's forms: all whole, the saying to the end of its sentence · without the run chip's line of
  * what work waited for · without the counts of Build's and Basic's sentence · the scenario's name at its least ·
- * without a chip's second sentence · what was last said held to its room, which is its first eighty letters or
+ * without a chip's second sentence (the count of a stop stays) · what was last said held to its room, which is its first eighty letters or
  * more, ending in "…" · the place's sentence giving way from its end, down to the place's name, beside a saying
  * that keeps those eighty · last: the run's headline may be cut, after it the saying down to its least, and
- * after that the place's name goes.
+ * after that the place's name goes; a stop's count has left.
  */
 export const PLACE_FORMS = ['whole', 'no-waits', 'no-counts', 'short-scenario', 'no-more', 'held', 'short-place', 'least'] as const
 

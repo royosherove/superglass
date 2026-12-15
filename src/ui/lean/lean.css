@@ -198,7 +198,7 @@
  * The line is the room and its one inner row the thing of the house's measured fit (./lineFit.ts): the row is
  * laid in the first of the line's forms in which everything left stands whole, and this sheet draws each form
  * by the room's `data-form`. THE ORDER OF GIVING WAY: the line of what work waited for; the counts; the
- * scenario's name, to its least; a chip's second sentence; what follows the first eighty letters of what was
+ * scenario's name, to its least; a chip's second sentence (a stop's count stays to the last form); what follows the first eighty letters of what was
  * last said; THE PLACE'S SENTENCE, from its end, down to the place's name and "…"; and only then the saying,
  * below its eighty: the news outranks the sentence that never changes. In every form
  * but the last the row is as wide as its parts, each as that form counts it, and no part gives way further;
@@ -311,6 +311,7 @@
   text-overflow: ellipsis;
 }
 
+.lean-chip__count,
 .lean-chip__more {
   flex: none;
   color: var(--text-muted);
@@ -531,7 +532,8 @@
 /*
  * `no-more`: a chip's second sentence leaves (how a stop's values are found): it does not change while its
  * sign stands, and gives way before what was last said loses a letter. The scenario's name takes what that
- * leaves spare.
+ * leaves spare. The count of a stop ("Breakpoint 2 of 18.") stays: it changes with every stop, and leaves in
+ * the last form alone.
  */
 .lean-place[data-form='no-more'] .lean-chip__more,
 .lean-place[data-form='held'] .lean-chip__more,
@@ -707,6 +709,10 @@
 
 .lean-place[data-form='least'] .lean-place__what {
   flex: none;
+}
+
+.lean-place[data-form='least'] .lean-chip__count {
+  display: none;
 }
 
 /* A chip whose first sentence has given way holds its press inside its own box. */

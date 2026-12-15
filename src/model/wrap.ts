@@ -517,5 +517,6 @@ export function wrapShape(doc: ArchDocument, as: Pick<WrapAs, 'concept' | 'kind'
     ...(id ? { id } : {}),
     layerId: doc.groundLayerId,
     theme: shapeThemeOf(doc),
+    drawing: doc.settings,
   })
 }

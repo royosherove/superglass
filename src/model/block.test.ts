@@ -86,6 +86,15 @@ function piled(content: DiagramContent): string[] {
 const told = (doc: ArchDocument): string[] => (doc.factory?.scenarios[0].steps ?? []).map((step) => step.title ?? step.say)
 const leadEnds = (doc: ArchDocument): string[] => simulate(readFactory(doc), (doc.factory?.scenarios ?? [])[0]).items.filter((item) => item.parent === null).slice(0, 1).map((item) => item.fate)
 
+describe('the shape that holds a block', () => {
+  it('comes at the text size that the drawing says for its shapes', () => {
+    const line = ticketLine()
+    line.settings.shapeFontSize = 20
+    const plan = planInsert(line, line, part('release-gate'), { on: between(line, 'n_reviewer', 'n_main')[0].id })
+    expect(isRefusal(plan) ? plan : plan.holder.style.fontSize).toBe(20)
+  })
+})
+
 describe('a block on a hand-off: Release gate between Reviewer and Main branch', () => {
   const line = ticketLine()
   const cutId = between(line, 'n_reviewer', 'n_main')[0].id

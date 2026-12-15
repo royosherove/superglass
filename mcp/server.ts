@@ -24,12 +24,13 @@ import { EXPORT_FORMATS, EXPORT_WHATS, refuseSecondFile } from '../server'
 import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
 import { isOwnFolder } from '../server/agent/scratch'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
-import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, LYING_NAMES_ARE_SMALL, namesShownLying } from '../server/pictureNames'
+import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, LYING_NAMES_ARE_SMALL, PROJECTION_WAY, namesShownLying } from '../server/pictureNames'
+import { PROJECTIONS } from '../src/model/choices'
 import { fileEndsRead } from '../src/model/fileEnds'
 import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
 import { phasesOf } from '../src/model/phases'
 import type { LoopLogic } from '../src/model/loopLogic'
-import type { ArchDocument, NodeItem } from '../src/model/types'
+import type { ArchDocument, NodeItem, Projection } from '../src/model/types'
 import { withoutKeptText, writtenWithKeptFiles } from '../src/model/factoryFolder'
 import { documentAnswered } from '../src/model/validate'
 import { catalogue, FACTORY_LENS_IDS, FACTORY_PARTS, FACTORY_VIEW_IDS, isTooLongToSearch, listKinds, LONGEST_SEARCH, MAX_OPS, OP_NAMES, PICTURE_SIZE, pictureNames, SEARCH_TOO_LONG } from '../src/api'
@@ -72,6 +73,7 @@ import { readEveryScheme, sayUnknownKeysShort, sayUnknownNamesShort } from './un
 const SHAPE_KINDS = listKinds().map((kind) => kind.kind) as [string, ...string[]]
 const FORMATS = Object.keys(EXPORT_FORMATS) as [ExportFormat, ...ExportFormat[]]
 const WHATS = Object.keys(EXPORT_WHATS) as [ExportWhat, ...ExportWhat[]]
+const PROJECTIONS_ASKED = [...PROJECTIONS] as [Projection, ...Projection[]]
 /** The lenses of the AI factory, from the API's own list: one added there is offered here. */
 const FACTORY_LENSES = [...FACTORY_LENS_IDS] as [UiFactoryLens, ...UiFactoryLens[]]
 /**
@@ -147,6 +149,7 @@ interface PictureAsked {
   shapes?: string[]
   labels?: (typeof LABELS_ASKED)[number]
   layerNames?: boolean
+  projection?: Projection
   diagram?: string
   scenario?: string
   beat?: number
@@ -170,7 +173,7 @@ interface PictureSize {
  * given a word on them.
  */
 export function pictureOptions(asked: PictureAsked, size: PictureSize, staged: boolean): ExportRequestOptions {
-  const { view, camera, layer, shapes, labels, layerNames, diagram, scenario, beat, time, part, whatIf, lens, work } = asked
+  const { view, camera, layer, shapes, labels, layerNames, projection, diagram, scenario, beat, time, part, whatIf, lens, work } = asked
   const exportOptions: ExportRequestOptions = { ...size, mode: view ?? '3d' }
   if (camera !== undefined) exportOptions.view = camera
   if (diagram !== undefined) exportOptions.diagram = diagram
@@ -178,6 +181,7 @@ export function pictureOptions(asked: PictureAsked, size: PictureSize, staged: b
   if (shapes !== undefined) exportOptions.shapes = shapes
   if (view !== '2d') exportOptions.labelMode = labels ?? 'billboard'
   if (layerNames !== undefined) exportOptions.layerNames = layerNames
+  if (projection !== undefined) exportOptions.projection = projection
   if (staged) {
     if (scenario !== undefined) exportOptions.scenario = scenario
     if (time !== undefined) exportOptions.time = time
@@ -1411,6 +1415,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
             perLayer: z.boolean().optional().describe('pptx and pdf: a slide or page per layer. Default true.'),
             fontFace: z.string().optional().describe('pptx: the font of all text. Default Arial Narrow.'),
             layerNames: z.boolean().optional().describe(LAYER_NAMES_WAY),
+            projection: z.enum(PROJECTIONS_ASKED).optional().describe(PROJECTION_WAY),
             duration: z.number().positive().optional().describe('Video: seconds.'),
             embedFont: z.boolean().optional().describe('svg: carry the label font inside the file (default true; false makes a much smaller file).'),
           })
@@ -1495,6 +1500,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         shapes: z.array(z.string().min(1)).min(1).max(SHAPES_ASKED_MOST).optional().describe(`Close in on these shapes (ids or labels): the picture frames them and what lies between them. ${CLOSE_IN_ON_STEP}`),
         labels: z.enum(LABELS_ASKED).optional().describe(`3D only, how shape names and zone titles are drawn. ${LABELS_WAYS} ${LABELS_NEVER_REACH}`),
         layerNames: z.boolean().optional().describe(LAYER_NAMES_WAY),
+        projection: z.enum(PROJECTIONS_ASKED).optional().describe(PROJECTION_WAY),
         width: z.number().int().min(200).max(4096).optional().describe(`Width in pixels. Default ${SCREENSHOT.width}.`),
         height: z.number().int().min(200).max(4096).optional().describe(`Height in pixels. Default ${SCREENSHOT.height}.`),
         diagram: z.string().optional().describe('Picture the diagram inside a shape: a sub-diagram id such as "g1". Default: the main diagram.'),
@@ -1510,11 +1516,11 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ id, view, camera, layer, shapes, labels, layerNames, width, height, diagram, scenario, beat, time, part, whatIf, lens, work, movie, second }) =>
+    async ({ id, view, camera, layer, shapes, labels, layerNames, projection, width, height, diagram, scenario, beat, time, part, whatIf, lens, work, movie, second }) =>
       onDiagram(id, async (client, name) => {
         if (movie !== undefined || second !== undefined) {
           // One frame of a movie's film: the film is the movie's own (its story, its view mode, its camera), so nothing of the diagram's picture goes with it.
-          const beside = Object.entries({ view, camera, layer, shapes, labels, layerNames, diagram, scenario, beat, time, part, whatIf, lens, work }).filter(([, given]) => given !== undefined)
+          const beside = Object.entries({ view, camera, layer, shapes, labels, layerNames, projection, diagram, scenario, beat, time, part, whatIf, lens, work }).filter(([, given]) => given !== undefined)
           if (beside.length > 0) throw new Error(`A picture of a movie's film is of the film as it is told: leave ${beside.map(([word]) => `"${word}"`).join(', ')} out ("width" and "height" may stay).`)
           // The server's refusal names the API's fields: here they are this tool's own "second" and "movie".
           const inThisToolsWords = (error: unknown): never => {
@@ -1532,7 +1538,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         }
         const size = { width: width ?? SCREENSHOT.width, height: height ?? SCREENSHOT.height }
         const staged = [scenario, beat, time, part, whatIf, lens, work].some((given) => given !== undefined)
-        const asked = { view, camera, layer, shapes, labels, layerNames, diagram, scenario, beat, time, part, whatIf, lens, work }
+        const asked = { view, camera, layer, shapes, labels, layerNames, projection, diagram, scenario, beat, time, part, whatIf, lens, work }
         const exportOptions = pictureOptions(asked, size, staged)
         let file
         try {

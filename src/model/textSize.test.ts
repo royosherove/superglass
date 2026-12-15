@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { sourcesOf } from '../testing/imports'
 import { createDocument, createEdge, createNode, DEFAULT_NODE_STYLE, KINDS } from './defaults'
+import type { NewNodeInput } from './defaults'
 import { boundMetBy, CONNECTOR_TEXT_SIZE, connectorTextSize, newShapeTextSize, scaledFontSize, SHAPE_TEXT_SIZE, TEXT_SIZE_BOUNDS, TEXT_SIZE_FIELD, withShapeTextSize } from './textSize'
 import type { ArchDocument, NodeItem } from './types'
 import { knownEdgeStyle, LIMITS, parseDocument, serializeDocument } from './validate'
@@ -409,6 +410,25 @@ describe('the size of the text on a new shape of a drawing', () => {
 
   it('is limited to the bounds', () => {
     expect([newShapeTextSize(20, { shapeFontSize: most }), newShapeTextSize(13, { shapeFontSize: least })]).toEqual([most, least])
+  })
+
+  /** What a maker hands for a box, a person, a free text, a zone, a picture shape and a concept that the icon tiles draw as a picture. */
+  const MAKERS: ReadonlyArray<Omit<NewNodeInput, 'layerId'>> = [{ kind: 'box' }, { kind: 'person' }, { kind: 'text' }, { kind: 'zone' }, { kind: 'art' }, { concept: 'service', theme: 'tiles' }]
+  /** The shape of a maker, for a drawing where one is handed. */
+  const made = (maker: Omit<NewNodeInput, 'layerId'>, drawing?: NewNodeInput['drawing']): NodeItem => createNode({ ...maker, id: 'new', layerId: 'layer', ...(drawing ? { drawing } : {}) })
+
+  it('a shape made for a drawing that says 20 comes at the usual size of its kind in that share: a box, a person, a free text, a zone, a picture shape and a concept that its theme draws as a picture', () => {
+    expect(made(MAKERS[5]).kind).toBe('art')
+    expect(MAKERS.map((maker) => made(maker, { shapeFontSize: 20 }).style.fontSize)).toEqual(MAKERS.map((maker) => scaledFontSize(made(maker).style.fontSize, SHAPE_TEXT_SIZE, 20)))
+    expect([MAKERS[0], MAKERS[1], MAKERS[2], MAKERS[4]].map((maker) => made(maker, { shapeFontSize: 20 }).style.fontSize)).toEqual([20, 17.33, 26.67, 22.67])
+  })
+
+  it('a size that the maker says stays as said, at the usual number too', () => {
+    for (const fontSize of [32, SHAPE_TEXT_SIZE]) expect(made({ kind: 'box', style: { fontSize } }, { shapeFontSize: 20 }).style.fontSize).toBe(fontSize)
+  })
+
+  it('a drawing that says nothing, the usual number, or a number that is no finite one gives the shape that no drawing gives', () => {
+    for (const maker of MAKERS) for (const drawing of [{}, { shapeFontSize: SHAPE_TEXT_SIZE }, { shapeFontSize: Number.NaN }]) expect(made(maker, drawing)).toEqual(made(maker))
   })
 })
 

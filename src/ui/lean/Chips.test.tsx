@@ -9,6 +9,7 @@ import { resetApp } from '../../commands/defs/testkit'
 import { getCommand, registerCommands, runCommand } from '../../commands/registry'
 import { CONTINUE, SEE_ALL } from '../../factory/words/leanLines'
 import { WATCH_HINT_AT_STOP } from '../../factory/words/watch'
+import { stopCount } from '../../runDebug/words'
 import { useDoc } from '../../store/docStore'
 import { useRunDebug } from '../../store/runDebug'
 import { startShell } from '../../store/shellChoice'
@@ -16,6 +17,7 @@ import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { asWhereNoFolderCame, folderHasCome } from '../chrome/leanStands'
 import { leanGivesDocksBack } from '../factory/leanDocks'
+import { HOVER_DELAY } from '../kit/Tooltip'
 import { leanGivesSidePanelBack } from '../sidePanel/away'
 import { Chips } from './Chips'
 import { startHearer, useSaid } from './hearer'
@@ -33,8 +35,8 @@ vi.mock('../../scene/interaction', async () => (await import('../../commands/def
 /** The chat as the app's commands read it: whether its last turn is at work. No agent is asked anything. */
 const chat = vi.hoisted(() => ({ working: false }))
 vi.mock('../agent/actions', async (original) => ({ ...(await original<typeof import('../agent/actions')>()), agentIsWorking: () => chat.working }))
-const stop = vi.hoisted(() => ({ says: null as string | null }))
-vi.mock('../breakpoints/onStop', async (original) => ({ ...(await original<typeof import('../breakpoints/onStop')>()), stopSaysNow: () => stop.says }))
+const stop = vi.hoisted(() => ({ says: null as string | null, count: null as string | null }))
+vi.mock('../breakpoints/onStop', async (original) => ({ ...(await original<typeof import('../breakpoints/onStop')>()), stopSaysNow: () => stop.says, stopCountNow: () => stop.count }))
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 let page: { host: HTMLDivElement; root: Root }
@@ -42,12 +44,33 @@ let ran: string[]
 const chip = (name: string) => page.host.querySelector<HTMLElement>(`[data-testid="lean-chip-${name}"]`)
 const words = (name: string) => chip(name)?.querySelector('.lean-chip__words')?.textContent ?? null
 const more = (name: string) => chip(name)?.querySelector('.lean-chip__more')?.textContent ?? null
+const counted = (name: string) => chip(name)?.querySelector('.lean-chip__count')?.textContent ?? null
 const button = (name: string) => chip(name)?.querySelector<HTMLButtonElement>('button') ?? null
 const press = (on: Element) => act(() => void on.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
+/** What the chip says at a rest of the pointer on its words. */
+function tip(name: string): string {
+  vi.useFakeTimers()
+  try {
+    const pointer = (kind: string) => {
+      const event = new MouseEvent(kind, { bubbles: true })
+      Object.defineProperty(event, 'pointerType', { value: 'mouse' })
+      act(() => void chip(name)!.querySelector('.lean-chip__says')!.dispatchEvent(event))
+    }
+    pointer('pointerover')
+    act(() => void vi.advanceTimersByTime(HOVER_DELAY))
+    const said = document.querySelector('.k-tooltip')?.textContent ?? ''
+    pointer('pointerout')
+    act(() => void vi.advanceTimersByTime(HOVER_DELAY))
+    return said
+  } finally {
+    vi.useRealTimers()
+  }
+}
 /** The stop's sayer answers another sentence: the chip reads it again when the run's debugger changes. */
-const stopSays = (says: string | null) =>
+const stopSays = (says: string | null, count: string | null = null) =>
   act(() => {
     stop.says = says
+    stop.count = count
     useRunDebug.setState({})
   })
 /** A command of the app under its own title, with a run that is only written down. */
@@ -57,6 +80,7 @@ beforeEach(() => {
   ran = []
   chat.working = false
   stop.says = null
+  stop.count = null
   resetApp()
   registerAllCommands()
   useUI.setState({ appMode: 'factory', factoryView: 'build', showUI: true, buildOnly: false, dialog: null })
@@ -157,6 +181,26 @@ describe('the chips of the place line', () => {
     expect(ran).toEqual(['run.toggle', 'flow.toggle'])
     stopSays(null)
     expect(chip('stop')).toBeNull()
+  })
+
+  it('says which stop it is after the sentence of the stop’s chip and before how the values are found, each in a part of its own: the count and the hint, the count alone, the hint alone, the sentence alone; the tip says the whole; a sentence that ends in words like a count stays whole', () => {
+    const count = stopCount(2, 18)
+    stopSays(`Paused at Route: task 2. ${count} ${WATCH_HINT_AT_STOP}`, count)
+    expect([words('stop'), counted('stop'), more('stop')]).toEqual(['Paused at Route: task 2.', count, WATCH_HINT_AT_STOP])
+    expect(chip('stop')?.querySelector('.lean-chip__says')?.textContent).toBe(`Paused at Route: task 2. ${count} ${WATCH_HINT_AT_STOP}`)
+    expect(tip('stop')).toBe(`Paused at Route: task 2. ${count} ${WATCH_HINT_AT_STOP}`)
+    stopSays(`Paused at Route: task 2. ${count}`, count)
+    expect([words('stop'), counted('stop'), more('stop')]).toEqual(['Paused at Route: task 2.', count, null])
+    expect(tip('stop')).toBe(`Paused at Route: task 2. ${count}`)
+    stopSays(`Paused at Route: task 2. ${WATCH_HINT_AT_STOP}`)
+    expect([words('stop'), counted('stop'), more('stop')]).toEqual(['Paused at Route: task 2.', null, WATCH_HINT_AT_STOP])
+    stopSays('Paused at Route: task 2.')
+    expect([words('stop'), counted('stop'), more('stop')]).toEqual(['Paused at Route: task 2.', null, null])
+    // A piece of work that is named like a count: the chip is handed the count, and looks for no word.
+    stopSays(`Paused at Route: ${count}`)
+    expect([words('stop'), counted('stop'), more('stop')]).toEqual([`Paused at Route: ${count}`, null, null])
+    stopSays(`Paused at Route: ${count} ${stopCount(1, null)}`, stopCount(1, null))
+    expect([words('stop'), counted('stop'), more('stop')]).toEqual([`Paused at Route: ${count}`, stopCount(1, null), null])
   })
 
   it('says the layers that are raised for as long as one is, in the words of the classic status bar, with the one button “Let layer down”: it runs that command on the active layer and is grey where that layer cannot come down; the chip stays in the flat view', () => {

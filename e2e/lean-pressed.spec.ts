@@ -4,8 +4,8 @@ import { deletedSays } from '../src/factory/words/deleted.ts'
 import { CLASSIC_BARS_HERE, classicBarsAre, CONNECT, LINE_LOOK_HOLDS, LOOK_HOLDS, MORE, moreOf, PLAY, SHAPE, TEXT, WHAT_IT_DOES, WHAT_IT_IS } from '../src/factory/words/leanLines.ts'
 import { BREAKPOINT } from '../src/ui/breakpoints/ids.ts'
 import { PART, PART_TITLE } from '../src/ui/inspector/partNames.ts'
-import { edgeCount, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
-import { PLAY_KEY } from './keys.ts'
+import { chordOf, edgeCount, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { PLAY_KEY, pressChord, tellPlatform } from './keys.ts'
 
 /*
  * A PRESSED SHAPE IN THE SIMPLE UI (UI-v2): a press on one shape lays the bar of tools over it, as in the
@@ -14,7 +14,8 @@ import { PLAY_KEY } from './keys.ts'
  * "More" where a run is read; in Build "What
  * it does" too, for a shape that has rows of a run. "What it does" and "Look" each open a part of what the page
  * Properties holds for the shape, in a panel above the line. The line's own buttons do not
- * move when the words come. "More" opens a list under the shape's name; with "Advanced bars here" the bar
+ * move when the words come. "More" opens a list under the shape's name, which for one shape that something
+ * usually goes with holds the command that adds it; with "Advanced bars here" the bar
  * stands alone and the line holds no word of the shape. A pressed connector has its bar too: "What it is", "Look",
  * "Delete" and "More" stand on the line for it. Several shapes have theirs, and so do shapes with connectors: "Put
  * in…", "What it does", "Look", "Delete" and "More" for shapes, "Put in…", "Delete" and "More" for a mix. By
@@ -899,5 +900,82 @@ test('in Observe a pressed shape brings Set a breakpoint beside More: a press se
   await pressShape(page, await shapeCalled(page, PRESSED_SHAPE))
   await press(page, word(page, MORE))
   await expect(rowOf(page, BREAKPOINT).locator('.k-menu__label')).toHaveText(await titleOf(page, BREAKPOINT))
+  expect(errors).toEqual([])
+})
+
+/** The command that opens the menu of what goes with a shape, and the first row of that menu for an agent, as the table of what goes with a shape names it (src/model/goesWith.ts). */
+const GOES_WITH = 'suggest.open'
+const MEMORY = 'Memory'
+const UNDO_KEY = 'edit.undo'
+
+test('in Build More of a pressed agent holds the command that adds what goes with it: a press opens the menu of what goes with the shape, whole inside the window and over the tool line; Memory adds a memory joined to the agent, the agent still pressed, and one Undo takes it back; the key of the command opens the same menu; a zone has no such row, and in Observe the agent has none', async ({ page }) => {
+  test.slow()
+  await tellPlatform(page, 'windows')
+  const errors = await opened(page, LEAN)
+  const [title, shape] = [await titleOf(page, GOES_WITH), await shapeCalled(page, PRESSED_SHAPE)]
+  const row = rowOf(page, GOES_WITH)
+  const menu = page.getByRole('menu')
+  /** “More” of what is pressed, open under its head. */
+  const openMore = async (name: string) => {
+    await press(page, word(page, MORE))
+    await expect(page.locator(HEAD).first()).toHaveText(moreOf(name))
+  }
+
+  // More of the agent: the row says its command's own title and can run; the line holds no word of it.
+  await pressShape(page, shape)
+  expect(await page.locator(WORDS).allTextContents()).not.toContain(title)
+  await openMore(PRESSED_SHAPE)
+  await expect(row.locator('.k-menu__label')).toHaveText(title)
+  await expect(row).not.toHaveAttribute('aria-disabled', 'true')
+
+  // A press: the list goes and the menu of the command stands, whole inside the window and over the tool line.
+  const [shapes, connectors, joined] = [await nodeCount(page), await edgeCount(page), await connectorsAt(page, shape)]
+  await press(page, row)
+  await expect(page.locator(HEAD)).toHaveCount(0)
+  await expect(menu).toHaveCount(1)
+  const name = (await menu.getAttribute('aria-label'))!
+  const [x, y, width, height] = await boxAtRest(menu)
+  const line = await box(page.locator(LINE))
+  expect([x >= 0, y >= 0, x + width <= 1280, y + height <= line[1]], `the menu ${JSON.stringify([x, y, width, height])} stands inside the window, over the tool line ${JSON.stringify(line)}`).toEqual([true, true, true, true])
+
+  // Memory: one shape and one connector more, at the agent, which is still pressed; no name is open, and the place line names both.
+  await press(page, menu.getByRole('menuitem').filter({ has: page.locator('.k-menu__label').getByText(MEMORY, { exact: true }) }))
+  await expect.poll(() => nodeCount(page)).toBe(shapes + 1)
+  await expect.poll(() => edgeCount(page)).toBe(connectors + 1)
+  expect([await connectorsAt(page, shape), await selected(page), await ui(page, 'editing')]).toEqual([joined + 1, [shape], null])
+  const made = await page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ label: string }>).at(-1)!.label)
+  await expect(page.locator(SAID)).toContainText(made)
+  await expect(page.locator(SAID)).toContainText(PRESSED_SHAPE)
+
+  // One Undo takes both back.
+  await pressChord(page, await chordOf(page, UNDO_KEY), 'windows')
+  await expect.poll(() => nodeCount(page)).toBe(shapes)
+  await expect.poll(() => edgeCount(page)).toBe(connectors)
+
+  // The key of the command opens the same menu; Escape closes it.
+  await pressShape(page, shape)
+  await pressChord(page, await chordOf(page, GOES_WITH), 'windows')
+  await expect(menu).toHaveAttribute('aria-label', name)
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+
+  // A zone has nothing that goes with it: its list has the rows of every shape and no such row.
+  const zone = await shapeCalled(page, ZONE)
+  await viewAtRest(page)
+  await pressAt(page, await cornerOf(page, zone))
+  await expect.poll(() => selected(page)).toEqual([zone])
+  await openMore(ZONE)
+  await expect(rowOf(page, OPTIONS)).toHaveCount(1)
+  await expect(row).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  // Where a run is read the list of the agent has no such row.
+  await press(page, place(page, 'Observe'))
+  await inView(page, 'observe')
+  await runReady(page)
+  await pressShape(page, shape)
+  await openMore(PRESSED_SHAPE)
+  await expect(rowOf(page, OPTIONS)).toHaveCount(1)
+  await expect(row).toHaveCount(0)
   expect(errors).toEqual([])
 })

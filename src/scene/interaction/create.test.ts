@@ -7,7 +7,7 @@ import { withManyHomeLoops } from '../../model/testing/homeLoops'
 import { LIMITS } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { addConnectedCopy, addConnectedPick, addCopyWithLoop, copyADropAdds } from './create'
+import { addConnectedCopy, addConnectedPick, addCopyWithLoop, copyADropAdds, previewNode } from './create'
 
 const { today: TODAY, pilot: PILOT } = FIXTURE_PHASES
 const store = () => useDoc.getState()
@@ -79,6 +79,30 @@ describe('a shape picked for a connector pulled out of a shape’s dot', () => {
     pullPick()
     store().undo()
     expect({ shapes: Object.keys(store().doc.nodes).length, connectors: Object.keys(store().doc.edges).length }).toEqual(before)
+  })
+})
+
+describe('in a drawing that says 20 for the text on its shapes', () => {
+  beforeEach(() => {
+    resetApp(phasesFixture())
+    store().setShapeTextSize(20)
+  })
+
+  it('a shape picked for a connector pulled out of a dot comes at 20', () => {
+    const pick = pullPick()
+    expect(store().doc.nodes[pick].style.fontSize).toBe(20)
+  })
+
+  it('the shape that the ghost shows, and that room is found for, has its text at the size at which it lands: a box at 20', () => {
+    expect(previewNode({ kind: 'box' }).style.fontSize).toBe(20)
+  })
+
+  it('the plain box that follows a picture pulled out of its dot comes at 20', () => {
+    const { layerId, position } = store().doc.nodes.n_ticket
+    const picture = store().addNode({ kind: 'image', layerId, x: position.x, z: 900, imageSrc: 'data:image/png;base64,AA' })
+    const follower = addConnectedCopy(picture, 's', { x: position.x, z: 1200 })!
+    const box = store().doc.nodes[follower]
+    expect([box.kind, box.style.fontSize]).toEqual(['roundedBox', 20])
   })
 })
 

@@ -449,7 +449,7 @@ export function planInsert(doc: ArchDocument, content: DiagramContent, block: Bl
   const diagram = diagramOf(block, onto, holderLayer, move)
   // The holder stands within the box round the shapes, so the unwrap keeps them where they are laid.
   const middle = rectCenter(footprintUnion(Object.values(diagram.nodes)) as Rect2)
-  const holder: NodeItem = { ...createNode({ layerId: holderLayer.id, x: middle.x, z: middle.z, label: block.name, phase: hints.phase }), explodesTo: diagram.id }
+  const holder: NodeItem = { ...createNode({ layerId: holderLayer.id, x: middle.x, z: middle.z, label: block.name, phase: hints.phase, drawing: doc.settings }), explodesTo: diagram.id }
   const diagramId = idOf(doc, content) ?? null
   const bends = join.kind === 'cut' ? bendsBefore(join.edge, join.from, landed) : []
   const mark = join.kind === 'cut' ? keptFor(doc, diagramId, join.edge, hints.phase) : undefined

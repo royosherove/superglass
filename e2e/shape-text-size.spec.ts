@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import type { Object3D } from 'three'
 import { TECH } from '../src/name.mjs'
-import { openApp, openSettingsHeading, toSettingsTab, viewAtRest } from './helpers.ts'
+import { lastNodeIds, nodeCount, openApp, openSettingsHeading, stageCentre, toSettingsTab, viewAtRest } from './helpers.ts'
 
 /**
  * The size of the text on the shapes of a drawing: a person sets one number in Settings, by real keys and a
@@ -23,6 +23,8 @@ const KEPT_UNDER = `${TECH.browserPrefix.written}autosave.v1`
 const LARGER = 20
 /** The usual number, which the field shows where a drawing says none. */
 const SHAPE_TEXT_SIZE = 15
+/** A free text, which is made at 20, in the share of the number typed: a new one comes no smaller. */
+const FREE_TEXT_LARGER = 26.67
 
 /** A shape as far as this case reads it. */
 interface Shape {
@@ -176,6 +178,67 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await page.keyboard.press('Enter')
       await expect.poll(async () => said(await drawing(page))).toEqual(atFirst)
       expect('shapeFontSize' in (await drawing(page)).settings).toBe(false)
+      expect(errors).toEqual([])
+    })
+
+    test('after 20 is typed in Settings a shape dropped by a press and a shape dropped by Enter come at 20 and a free text comes larger than they; 15 typed makes them 15', async ({ page }) => {
+      const errors = await openApp(page, query)
+      const settings = page.locator('.k-dialog.settings')
+      const field = settings.locator('[data-settings-part="shapeTextSize"] input')
+      /** Types a number into the field of Settings, leaves the field and closes the dialog. */
+      const typeInSettings = async (size: number) => {
+        await page.keyboard.press('ControlOrMeta+Comma')
+        await toSettingsTab(page, 'Look')
+        await openSettingsHeading(page, 'Text sizes in this drawing')
+        await typeInto(page, field, size)
+        await page.keyboard.press('Tab')
+        await expect.poll(async () => (await drawing(page)).settings.shapeFontSize ?? SHAPE_TEXT_SIZE).toBe(size)
+        await page.keyboard.press('Escape')
+        await expect(settings).toBeHidden()
+      }
+      const inHand = () => page.evaluate(() => window.__app.useUI.getState().placing?.kind ?? null)
+      const sizeOf = async (id: string) => (await drawing(page)).nodes[id]?.style.fontSize
+      /** Takes a box in hand by "/" and its name, with nothing selected. */
+      const takeBox = async () => {
+        await page.evaluate(() => window.__app.useUI.getState().clearSelection())
+        await page.keyboard.press('/')
+        await page.keyboard.type('box')
+        await expect(page.locator('[role="dialog"] [role="option"][aria-selected="true"]')).toContainText('Box')
+        await page.keyboard.press('Enter')
+        await expect.poll(inHand).toBe('box')
+      }
+      /** The shape that a drop adds, once the drawing holds it. */
+      const dropped = async (drop: () => Promise<void>): Promise<string> => {
+        const before = await nodeCount(page)
+        await drop()
+        await expect.poll(() => nodeCount(page)).toBe(before + 1)
+        return (await lastNodeIds(page, 1))[0]
+      }
+
+      await typeInSettings(LARGER)
+      const centre = await stageCentre(page)
+      // A box taken by "/" and its name and dropped by a press on an empty spot; its open name is left as it is.
+      await takeBox()
+      const pressed = await dropped(() => page.mouse.click(centre.x - 320, centre.y - 150))
+      await page.keyboard.press('Escape')
+      // The same box taken again and dropped by Enter, with nothing selected.
+      await takeBox()
+      const entered = await dropped(() => page.keyboard.press('Enter'))
+      await page.keyboard.press('Escape')
+      // A free text taken by its key and dropped by a press.
+      await page.evaluate(() => window.__app.useUI.getState().clearSelection())
+      await page.keyboard.press('t')
+      await expect.poll(inHand).toBe('text')
+      const text = await dropped(() => page.mouse.click(centre.x + 250, centre.y + 150))
+      await expect.poll(() => sizeOf(text)).toBeGreaterThanOrEqual(FREE_TEXT_LARGER)
+      await page.keyboard.press('Escape')
+
+      await expect.poll(async () => [await sizeOf(pressed), await sizeOf(entered)]).toEqual([LARGER, LARGER])
+      await expect.poll(() => nameOnStage(page, pressed, 'Box')).toBe(LARGER)
+
+      // The usual number typed: the two boxes go back with the rest.
+      await typeInSettings(SHAPE_TEXT_SIZE)
+      await expect.poll(async () => [await sizeOf(pressed), await sizeOf(entered)]).toEqual([SHAPE_TEXT_SIZE, SHAPE_TEXT_SIZE])
       expect(errors).toEqual([])
     })
   })

@@ -2539,7 +2539,7 @@ const addShape: Handler = (c, f, scope) => {
   f.finish()
 
   // A concept is drawn the way the document's shape theme draws it (a picture, or its basic shape in the classic theme).
-  const node = createNode({ kind: artSvg !== undefined || parts !== undefined ? undefined : kind, concept: concept?.id, theme: shapeThemeOf(c.doc), layerId: layer.id, label, size, style: present(withoutMarkColour(style)), id, lift, rotation, sim, imageSrc: image, artSvg, parts })
+  const node = createNode({ kind: artSvg !== undefined || parts !== undefined ? undefined : kind, concept: concept?.id, theme: shapeThemeOf(c.doc), drawing: c.doc.settings, layerId: layer.id, label, size, style: present(withoutMarkColour(style)), id, lift, rotation, sim, imageSrc: image, artSvg, parts })
   // The mark's colour is laid on the shape as it was made: whether it has a mark is the shape's to say.
   if (style?.markColor !== undefined) layStyle(node.style, withMarkColour(c, node, { markColor: style.markColor, ...(style.fill === undefined ? {} : { fill: style.fill }) }))
   // A new shape that is one of AWS's icons is never turned (0 is taken).

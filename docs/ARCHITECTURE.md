@@ -1824,7 +1824,9 @@ end, which takes it in hand, and a drag.
   a sentence, so the drawing stands at 15 and the field shows a number that it can write. The store's action
   (`setShapeTextSize`) writes nothing where the new number would bring a text that stands inside the bounds to
   one of them (`boundMetBy` in the same file): it answers which bound, the part of Settings says one sentence
-  that names the number that stands, and the field shows that number again. A copied piece keeps
+  that names the number that stands, and the field shows that number again. A new shape comes at the usual
+  size of its kind in the share of its drawing: `createNode` asks `newShapeTextSize` where its maker hands it
+  the drawing (`drawing` of its input), and a maker that says a size keeps it. A copied piece keeps
   the size of a connector and of a shape's name by those bounds (`parseEdge` and `nodeStyle` in
   `src/commands/fragment.ts`). Reset to
   defaults in Settings writes no drawing: the part of the drawing's size answers it with `KEPT_IN_THE_DRAWING`
@@ -3513,7 +3515,9 @@ window" says which file holds what.
   holds the shape's words at its right end, in a boundary of their own (`src/ui/lean/PressedTools.tsx`;
   `pressed.ts` says which: "Rename", "Delete" and "More" in Build and on a plain diagram; where a run is read
   "More" and, before it over shapes, the button of "Set a breakpoint", which is a row of "More" where a drawing
-  is made; the list of "More" is the second list of `moreRows.ts`). PRESSED CONNECTORS HAVE
+  is made; there "More" of one shape that something usually goes with also holds "Add what goes with this
+  shape…" (`goesWithInMore` of the same file asks the table of `src/model/goesWith.ts`); the list of "More" is
+  the second list of `moreRows.ts`). PRESSED CONNECTORS HAVE
   THEIR WORDS THERE TOO: "What it is" in Build, "Look", "Delete" and "More", and no "Rename"; the two panels are
   the parts `run` and `line` of the list of a connector's parts (`src/ui/inspector/connectorParts.tsx`), which
   `PartWord.tsx` mounts by `ConnectorPartBody`, and their "More" holds Properties, "Options…" and "Advanced bars
@@ -3604,8 +3608,9 @@ window" says which file holds what.
   `SaidEarlier.tsx` is the kit's panel under its button, which
   wears the number of what was not read; the button is in the line only while something was not read or its
   list is open, and at every other time the list is a row of "More". `Chips.tsx` says two standing conditions, each with the one press
-  that ends it: a run at a breakpoint (the stop's own sentence, read from `stopSaysNow` of
-  `src/ui/breakpoints/onStop.ts`, which says no message where the place line stands) and shapes that are not
+  that ends it: a run at a breakpoint (the stop's own sentence, then which stop it is and how many there are,
+  read from `stopSaysNow` and `stopCountNow` of `src/ui/breakpoints/onStop.ts`, which says no message where the
+  place line stands) and shapes that are not
   shown (the bar on the drawing is not drawn there: `src/scene/SceneOverlay.tsx`); an agent at work is said by
   the sign over the diagram (`src/ui/agentSign`) in both interfaces. The line is
   laid by the house's measured fit (`lineFit.ts` over `src/ui/chrome/freeRoom.ts`): it is the room, its one

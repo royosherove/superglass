@@ -4,6 +4,7 @@ import { resetApp } from '../../commands/defs/testkit'
 import { dropArmedShape } from '../../commands/place'
 import { FONT_STEPS } from '../../commands/styleOps'
 import { createNode } from '../../model/defaults'
+import { scaledFontSize, SHAPE_TEXT_SIZE } from '../../model/textSize'
 import type { NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -74,6 +75,43 @@ describe('the size at which a new free text reads', () => {
 
   it('is never under the least letters of the field the words are typed in: the field of a new text is the text’s own size', () => {
     expect(NEW_TEXT_PX).toBeGreaterThanOrEqual(MIN_FONT_PX)
+  })
+})
+
+describe('a drop on a drawing that says 20 for the text on its shapes', () => {
+  /** The size of a free text in the share of that drawing. */
+  const SHARE = scaledFontSize(made().style.fontSize, SHAPE_TEXT_SIZE, 20)
+  beforeEach(() => {
+    resetApp()
+    useDoc.getState().setShapeTextSize(20)
+  })
+  /** The sizes of what a press, Enter and the stage’s own menu drop, each with that kind in the hand. */
+  const dropped = (kind: 'text' | 'box'): number[] => {
+    placeShape({ kind }, { x: 400, z: 300 }, false)
+    const pressed = last().style.fontSize
+    useUI.getState().startPlacing({ kind })
+    dropArmedShape()
+    const entered = last().style.fontSize
+    addShapeAt(kind, { x: 40, y: 30 })
+    return [pressed, entered, last().style.fontSize]
+  }
+
+  it('a box comes at 20 by each of the three', () => {
+    view.zoom = 1
+    expect(dropped('box')).toEqual([20, 20, 20])
+  })
+
+  it('a free text comes in the share of the drawing where its words read so: at 100 per cent, and at 75 per cent, where a text of the usual size is given a smaller step', () => {
+    view.zoom = 1
+    expect(dropped('text')).toEqual([SHARE, SHARE, SHARE])
+    view.zoom = 0.75
+    expect(grownToRead(made(), view.zoom)?.style.fontSize).toBeLessThan(SHARE)
+    expect(dropped('text')).toEqual([SHARE, SHARE, SHARE])
+  })
+
+  it('a free text is larger than the share where its words would not read: at 17 per cent it comes at the step at which they do', () => {
+    view.zoom = 0.17
+    expect(dropped('text')).toEqual([96, 96, 96])
   })
 })
 

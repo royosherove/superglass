@@ -1,4 +1,5 @@
-import type { ArchDocument, SavedView } from '../src/model/types'
+import { PROJECTIONS } from '../src/model/choices'
+import type { ArchDocument, Projection, SavedView } from '../src/model/types'
 
 /**
  * How the names of a picture are drawn, in one place: what a caller may ask of a picture's labels, when the
@@ -42,6 +43,16 @@ export function layerNamesForPage(asked: boolean | undefined, mode: unknown): { 
   return asked === false && mode !== '2d' ? { layerNames: false } : {}
 }
 
+/** Whether a caller asked for one of the two projections of a 3D picture. */
+export function isProjection(value: unknown): value is Projection {
+  return PROJECTIONS.some((one) => one === value)
+}
+
+/** What the job handed to the page says of the projection: the one that was asked of a 3D picture, or nothing, and the camera keeps its own. The flat view has none to choose. */
+export function projectionForPage(asked: Projection | undefined, mode: unknown): { projection?: Projection } {
+  return asked !== undefined && mode !== '2d' ? { projection: asked } : {}
+}
+
 /** The cameras every picture has that look along the sheets. */
 const LEVEL_CAMERAS = ['front', 'side']
 /** A camera that looks down on the sheets by less than this many degrees stands every name up: `LOW_VIEW_ENTER` of src/scene/nodes/labelView.ts, which the server may not import. */
@@ -74,6 +85,9 @@ export const LABELS_WAYS =
 
 /** What "layerNames" does to a picture: said by both doors. */
 export const LAYER_NAMES_WAY = '3D pictures of a diagram whose layer sheets are hidden: false leaves the names of the layers out, and the picture closes in on the shapes. Default true: the names stay.'
+
+/** What "projection" does to a picture: said by both doors. */
+export const PROJECTION_WAY = '3D pictures: "orthographic" draws the view without perspective, "perspective" with it, whatever the camera or the saved view says. Default: a preset camera has perspective, a saved view its own.'
 
 /** What no value of "labels" changes. */
 export const LABELS_NEVER_REACH = 'A connector\'s label always faces the camera in 3D, a layer\'s name always faces the camera, and a camera lower than 20 degrees ("front", "side") stands every name up, whatever is asked.'
