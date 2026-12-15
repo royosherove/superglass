@@ -1,5 +1,6 @@
 import {
   BACKGROUNDS,
+  conceptLook,
   createDocument,
   createEdge,
   createLayer,
@@ -34,9 +35,9 @@ import { getRoutes } from '../geometry/routing'
 import { glyphIds, hasGlyph } from '../glyphs'
 import { keepFont, keepIconMode, present, readFont, readIconMode, sayFontWraps } from '../look/fields'
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
-import { handWins } from '../look/hand'
+import { handWins, standing } from '../look/hand'
 import { keptOf, LOOKS_ASKED, withKept } from '../look/kept'
-import { applyLook } from '../look/palette'
+import { applyLook, shapeIntoLook, shapeOutOfLook } from '../look/palette'
 import type { LookAsked } from '../look/palette'
 import { leftToTheme, lookLaidSays } from '../look/words'
 import { MARK_FORMS } from '../model/choices'
@@ -1414,6 +1415,8 @@ interface Context {
   arranging: { work: number }
   /** The connectors that loop over themselves, as the layouts found them since the last operation that was no layout. */
   loopsFound: LoopsKept['found']
+  /** Where a hand began: the drawing at the start of the batch, then as the last look that the batch laid left it. What the batch wrote since is a hand's (src/look/hand.ts). */
+  hand: { from: ArchDocument }
   /** The loops of the working copy counted once, while one addLoop follows another; absent, a loop is counted as it comes. Only addLoop reads it. */
   loopCounts?: HomeLoopCounts
   /** The interface the batch draws for: what `connect` gives a new connector, and what `reverse` lays and says of a run (12.1). */
@@ -2657,10 +2660,15 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
     const hadOwnPicture = node.artSvg !== undefined
     const hadIconMode = node.style.iconMode
     const wasZone = node.kind === 'zone'
+    // In a look a shape becomes another sort as it was drawn and is laid into the look again: "As drawn" then gives what the same change makes with no look.
+    // So does a shape that names the ready-made shape already and is of another kind: a database that was made a zone and is made a database again.
+    const sort = (concept !== undefined && (concept.id !== node.concept || conceptLook(concept, shapeThemeOf(c.doc)).kind !== node.kind)) || (clearConcept && node.concept !== undefined) || (kind !== undefined && kind !== node.kind)
+    if (sort) node.style = shapeOutOfLook(node, c.doc.settings).style
     if (concept) becomeConcept(shapeThemeOf(c.doc), node, concept)
     else if (clearConcept) delete node.concept
     if (concept && hadOwnPicture) ownPictureWent(c, node)
     if (kind !== undefined && kind !== node.kind) changeKind(shapeThemeOf(c.doc), node, kind)
+    if (sort) node.style = shapeIntoLook(node, c.doc.settings).style
     if (!wasZone && node.kind === 'zone') noZoneRoundALoop(c, scope, node, zoneBy)
     if (size) Object.assign(node.size, size)
     if (style) layStyle(node.style, withMarkColour(c, node, style))
@@ -3674,12 +3682,14 @@ const setSettings: Handler = (c, f, scope) => {
   else if (connectorFontSize !== undefined) settings.connectorFontSize = connectorFontSize
   if (palette === undefined) return { op: 'setSettings' }
   // Last, on the drawing as the fields above left it: a background of this operation stands in place of the ground of the look.
-  const turn = applyLook(c.doc, palette, keptOf(settings), background)
+  // What the batch wrote up to here is a hand's, settled before the look is laid; the hand begins again on what the look leaves.
+  const turn = applyLook(handWins(c.hand.from, c.doc), palette, keptOf(settings), background)
   const canvas = turn.doc.settings.background !== settings.background
   c.doc.settings = withKept(turn.doc.settings, turn.kept)
   c.doc.nodes = turn.doc.nodes
   c.doc.edges = turn.doc.edges
   if (turn.doc.diagrams) c.doc.diagrams = turn.doc.diagrams
+  c.hand.from = standing(c.doc)
   return { op: 'setSettings', say: lookLaidSays(palette, turn.count, canvas, leftToTheme(turn.count, shapeThemeOf(c.doc))) }
 }
 
@@ -5920,6 +5930,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   const written = { explanations: 0 }
   const arranging = { work: 0 }
   const loopsFound: LoopsKept['found'] = new Map()
+  const hand = { from: start }
   let loopCounts: HomeLoopCounts | undefined
 
   ops.forEach((raw, index) => {
@@ -5939,7 +5950,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     // What the layouts found of connectors that loop over themselves is true only while one layout follows another:
     // any other operation may bend a connector.
     if (name !== 'layout') loopsFound.clear()
-    const c: Context = { doc: work, ids, placedForYou, scenariosSet, connectorsNoted, unexplained, written, arranging, loopsFound, loopCounts, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+    const c: Context = { doc: work, ids, placedForYou, scenariosSet, connectorsNoted, unexplained, written, arranging, loopsFound, hand, loopCounts, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
     const f = new Fields(raw as Record<string, unknown>, fail, '', name === 'setScenario' ? SCENARIO_ROADS : name === 'updateWhere' ? UPDATE_WHERE_ROADS : ROADS)
     f.peek('op')
     const stood = thingsStanding(work)
@@ -5969,7 +5980,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   const leftLoops: LeftMember[] = []
   // And a shape that the batch left alone with the word of its group wears it no more, as on the page: said like the loops.
   const leftGroups: NodeItem[] = []
-  const left = handWins(start, withoutUnshown(settleGroups(start, withoutLostHomeLoops(start, work, (lost) => leftLoops.push(lost)), (shape) => leftGroups.push(shape))))
+  const left = handWins(hand.from, withoutUnshown(settleGroups(start, withoutLostHomeLoops(start, work, (lost) => leftLoops.push(lost)), (shape) => leftGroups.push(shape))))
   warnings.push(...leftLoops.slice(0, MOST_LEFT_SAID).map(passesNoMore))
   if (leftLoops.length > MOST_LEFT_SAID) warnings.push(moreLeftHomeLoops(leftLoops.length - MOST_LEFT_SAID))
   warnings.push(...leftGroups.slice(0, MOST_LEFT_SAID).map(inNoGroupAnyMore))

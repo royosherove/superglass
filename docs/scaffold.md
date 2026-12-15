@@ -195,5 +195,6 @@ A drawing marked as not meant to run is made all the same; the README and the co
 simulated run" is written.
 
 A drawing with no shapes is refused (exit 4): "… has no shapes: there is nothing to make a starter repository
-from." A drawing where no shape works is made (the README, `docs`, the mark) and says that there is no place to
+from." A drawing that would be written longer than a drawing file may be is refused too (exit 4): the message
+says how long its file would be and what to do. A drawing where no shape works is made (the README, `docs`, the mark) and says that there is no place to
 make.

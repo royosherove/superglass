@@ -10,7 +10,8 @@ import { liveDiagrams } from '../model/insideEnds'
 import type { ArchDocument, NodeItem } from '../model/types'
 import { serializeDocument } from '../model/validate'
 import { loadSample, SAMPLES } from '../samples'
-import { applyLook, lookGround, LOOKS, lookWrites, madeAutomatic, READS, themeDrawn, turned } from './palette'
+import { keptOf, withKept } from './kept'
+import { applyLook, connectorTurned, lookGround, LOOKS, lookWrites, madeAutomatic, READS, shapeTurned, themeDrawn, turned } from './palette'
 import type { Look } from './palette'
 import { drawingByChance, writtenAndRead } from './testing/chance'
 import { FOUR_CHOSEN, fourOf, OWN_COLOURS } from './testing/ownColours'
@@ -385,5 +386,20 @@ describe.each(LOOKS)('the look "%s" on the examples', (look) => {
 
   it.each(EXAMPLES)('changes nothing but colours on the example "$id"', ({ doc }) => {
     expect(withoutColours(applyLook(doc, look).doc)).toEqual(withoutColours(doc))
+  })
+})
+
+describe('one shape or connector turned alone', () => {
+  it('is what the turn of its whole drawing leaves of it: a look laid, laid again on another canvas, switched and taken off, on 60 drawings made by chance', () => {
+    for (let seed = 7100; seed < 7160; seed += 1) {
+      let doc = writtenAndRead(drawingByChance(seed)).doc
+      for (const [look, background] of [['neon'], ['neon', '#ffffff'], ['dark'], ['none']] as const) {
+        const turn = applyLook(doc, look, keptOf(doc.settings), background)
+        const next = { ...turn.doc, settings: withKept(turn.doc.settings, turn.kept) }
+        for (const [id, node] of Object.entries(doc.nodes)) expect(shapeTurned(node, doc.settings, next.settings)).toEqual(next.nodes[id])
+        for (const [id, edge] of Object.entries(doc.edges)) expect(connectorTurned(edge, doc.settings, next.settings)).toEqual(next.edges[id])
+        doc = next
+      }
+    }
   })
 })

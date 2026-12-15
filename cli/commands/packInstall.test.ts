@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startServer } from '../../server/app'
+import { withoutPage } from '../../server/packInstall/testing/trees'
 import { WRITE_SAYS } from '../../server/packInstall/write'
 import { PACK_LIMITS } from '../../src/extend/packs/manifest'
 import { packFacts } from '../../src/model/packFacts'
@@ -182,7 +183,7 @@ describe('superglass pack install', () => {
     // The list is one thing on standard output, then the question on standard error, then the result.
     expect(ran.said.map((text) => text.slice(0, 3))).toEqual(['out', 'err', 'out'])
     expect(ran.said[0]).toContain('Brings 2 shapes and 3 pictures.')
-    expect(lies(path.join(workspace, 'packs', 'hello'))).toEqual(lies(from))
+    expect(lies(path.join(workspace, 'packs', 'hello'))).toEqual(withoutPage(lies(from)))
   })
 
   it('writes nothing before the yes: a typed no, a dry run and a refusal make no file and no folder, not even packs', async () => {

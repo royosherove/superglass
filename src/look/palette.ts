@@ -5,7 +5,7 @@ import { CONNECTOR_DRAWN, drawnOf, NO_MARK_COLOUR, SHAPE_DRAWN, themeDrawn, with
 import type { DrawnNames } from '../model/drawn'
 import { liveDiagrams } from '../model/insideEnds'
 import { backgroundPatch, textPatch } from '../model/shapeColours'
-import type { ArchDocument, AutoColor, Color, DrawingLook, EdgeItem, ID, NodeItem, NodeStyle, ShapeKind } from '../model/types'
+import type { ArchDocument, AutoColor, Color, DocSettings, DrawingLook, EdgeItem, ID, NodeItem, NodeStyle, ShapeKind } from '../model/types'
 
 /**
  * The look of a whole drawing: dark, neon, or as it was drawn. It is not the list `PALETTE` of stock swatches,
@@ -23,7 +23,10 @@ import type { ArchDocument, AutoColor, Color, DrawingLook, EdgeItem, ID, NodeIte
  * would not read in the look, a colour typed by hand that a table holds, a stock fill in other letters, the wash
  * of a zone, and that a line was automatic where Neon wrote its own over it (the tables read that line back only
  * beside the fill of the look). `none` gives each back over what the tables say and keeps nothing. A value that
- * anything else changed while the look stood is no longer the look's (./hand.ts).
+ * anything else changed while the look stood is no longer the look's (./hand.ts): where the tables would read it
+ * back, it is kept beside itself, so `none` leaves it as it was written. A shape that becomes another sort of
+ * shape while the look stands is taken out of the look for the change and laid into it again (`shapeOutOfLook`,
+ * `shapeIntoLook`), so `none` gives the shape that the same change makes with no look.
  */
 
 /** The looks that a drawing can be turned to. */
@@ -173,7 +176,7 @@ function linesOf(table: LookTable): Color[] {
 
 const LOOK_LINES = new Map(Object.values(TABLES).map((table) => [table, new Set(linesOf(table))] as const))
 
-/** A stored colour that a person chose: not automatic, and not one that the look itself wrote at an earlier turn. */
+/** For the figures alone: a stored colour that counts as chosen by a person: not automatic, and not a colour that the look writes. */
 const chosen = (colour: AutoColor, table: LookTable): boolean => colour !== 'auto' && !LOOK_LINES.get(table)?.has(colour.toLowerCase())
 
 function partnerOf(table: LookTable, node: NodeItem): Partner | undefined {
@@ -316,7 +319,8 @@ function asDrawn<T extends Styled>(item: T, drawn: DrawnNames): T {
 /**
  * One shape in a look, with what the look keeps of it. At the first turn every value is as drawn, and whatever
  * the tables would not give back to the letter is kept, with the wash of a zone that turned or that stands at a
- * wash of a look. Where the same look is laid again, only what this turn took is kept: the rest is the look's own.
+ * wash of a look. Where the same look is laid again, a value that the tables read back with nothing kept beside it
+ * is the look's own (the look wrote it at an earlier turn); the rest is kept as at the first turn.
  *
  * A value that was automatic and that the look wrote over is kept too, as automatic: the tables read a line back
  * only beside the fill that the look wrote with it, and that fill may be another by then.
@@ -326,10 +330,11 @@ function dressedNode(node: NodeItem, table: LookTable, ground: Color, first: boo
   const now = dressNode(was, table, ground, count)
   if (!first && now === was) return node
   const back = nodeByTables(now, table, ground)
-  const took = (field: string): boolean => differ(now, was, field) && (field !== 'stroke' || first || chosen(was.style.stroke, table))
+  const read = first ? was : nodeByTables(was, table, ground)
+  const took = (field: string): boolean => differ(now, was, field) && !differ(read, was, field)
   const wash = (field: string): boolean => field === 'opacity' && was.kind === 'zone' && (took(field) || (first && LOOK_WASHES.some((one) => one === was.style.opacity)))
   const wasAutomatic = (field: string): boolean => valueOf(was, field) === 'auto' && differ(now, was, field)
-  return keeping(was, now, drawnOf(was), (field) => wash(field) || wasAutomatic(field) || (differ(back, was, field) && (first || took(field))))
+  return keeping(was, now, drawnOf(was), (field) => wash(field) || wasAutomatic(field) || (differ(back, was, field) && !differ(read, was, field)))
 }
 
 function dressedEdge(edge: EdgeItem, table: LookTable, ground: Color, first: boolean, count: LookCount): EdgeItem {
@@ -337,7 +342,8 @@ function dressedEdge(edge: EdgeItem, table: LookTable, ground: Color, first: boo
   const now = dressEdge(was, table, ground, count)
   if (!first && now === was) return edge
   const back = edgeByTables(now, table)
-  return keeping(was, now, CONNECTOR_DRAWN, (field) => differ(back, was, field) && (first || chosen(was.style.color, table)))
+  const read = first ? was : edgeByTables(was, table)
+  return keeping(was, now, CONNECTOR_DRAWN, (field) => differ(back, was, field) && !differ(read, was, field))
 }
 
 /** One shape read back from a look: by the tables, and over them every value that the look kept. */
@@ -437,6 +443,38 @@ export function applyLook(doc: ArchDocument, look: LookAsked, kept?: LookKept, b
   return dress(from, look, !again, again ? kept.over : undefined, background, count)
 }
 
+/** The look that a drawing is in and the canvas that it stands on: what one shape needs of the settings to be turned alone. */
+export type LookOf = Pick<DocSettings, 'palette' | 'background'>
+
+/**
+ * One shape through a turn of the look, as `applyLook` turns each shape of a drawing: read back from the look of
+ * `from` where `to` says another or none, then laid into the look of `to` on its canvas.
+ */
+export function shapeTurned(node: NodeItem, from: LookOf, to: LookOf): NodeItem {
+  const count = { ...NOTHING }
+  const first = from.palette !== to.palette
+  const drawn = from.palette && first ? undressNode(node, TABLES[from.palette], from.background, count) : node
+  return to.palette ? dressedNode(drawn, TABLES[to.palette], to.background, first, count) : drawn
+}
+
+/** One connector through a turn of the look, as `shapeTurned` takes a shape. */
+export function connectorTurned(edge: EdgeItem, from: LookOf, to: LookOf): EdgeItem {
+  const count = { ...NOTHING }
+  const first = from.palette !== to.palette
+  const drawn = from.palette && first ? undressEdge(edge, TABLES[from.palette], count) : edge
+  return to.palette ? dressedEdge(drawn, TABLES[to.palette], to.background, first, count) : drawn
+}
+
+/** One shape as it was drawn, taken out of the look that its drawing is in: the very shape where the drawing is in none. */
+export function shapeOutOfLook(node: NodeItem, look: LookOf): NodeItem {
+  return shapeTurned(node, look, { background: look.background })
+}
+
+/** One shape that is as it was drawn, laid into the look that its drawing is in: what the look laid on the whole drawing leaves of it. */
+export function shapeIntoLook(node: NodeItem, look: LookOf): NodeItem {
+  return shapeTurned(node, { background: look.background }, look)
+}
+
 const PARTNERS = Object.values(TABLES).flatMap((table) => [...Object.values(table.fills), table.note])
 /** The values that a look writes in each place where it keeps what was drawn. */
 const LOOK_VALUES: Readonly<Record<string, ReadonlySet<unknown>>> = {
@@ -455,4 +493,12 @@ const LOOK_VALUES: Readonly<Record<string, ReadonlySet<unknown>>> = {
  */
 export function mayBeOfTheLook(field: string, value: unknown, kept: unknown): boolean {
   return value === (kept === NO_MARK_COLOUR ? undefined : kept) || (LOOK_VALUES[field]?.has(value) ?? false)
+}
+
+/**
+ * True for a value that the tables of a look may read back as another: a fill, a line, a connector colour or a
+ * wash that a look writes. Written by anything but a look, it is kept beside itself (./hand.ts).
+ */
+export function tablesMayRead(field: string, value: unknown): boolean {
+  return value !== 'auto' && (LOOK_VALUES[field]?.has(typeof value === 'string' ? value.toLowerCase() : value) ?? false)
 }

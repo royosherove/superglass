@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { breakpointHint, breakpointTitle, cleared, clearedAll, flowStopSentence, flowWillNotPause, inBasicPlay, NEXT_HINT, NEXT_KEYWORDS, NEXT_TITLE, PUT_BACK_KEYWORDS, PUT_BACK_TITLE, putBack, setOn, shapeInSentence, stopCount, stopSentence, tooMany, willNotStop, workInSentence } from './words'
+import { BACK_HINT, BACK_KEYWORDS, BACK_TITLE, breakpointHint, breakpointTitle, cleared, clearedAll, flowStopSentence, flowWillNotPause, inBasicPlay, NEXT_HINT, NEXT_KEYWORDS, NEXT_TITLE, NO_WAY_BACK, PUT_BACK_KEYWORDS, PUT_BACK_TITLE, putBack, setOn, shapeInSentence, stopCount, stopSentence, tooMany, willNotStop, workInSentence } from './words'
 
 /** The words of a breakpoint (the brief's rules 7 and 8), each sentence as the owner will read it. */
 
@@ -139,6 +139,24 @@ describe('the commands’ words', () => {
   it('says in Basic how the data flow gets to the next breakpoint: by the key that plays it, and with no key by what to do', () => {
     expect(inBasicPlay('P')).toBe('In Basic press P: the data flow pauses at the next breakpoint')
     expect(inBasicPlay(undefined)).toBe('In Basic play the data flow: it pauses at the next breakpoint')
+  })
+})
+
+describe('the way back to a breakpoint that a run left', () => {
+  it('is called by what it does, says under its title which stop and that nothing plays, in words that do not begin as the reason of a run at its stop begins, and names no key', () => {
+    expect(BACK_TITLE).toBe('Back to the breakpoint')
+    expect(BACK_HINT).toBe('The run returns to where a breakpoint last paused it, without playing')
+    for (const said of [BACK_TITLE, BACK_KEYWORDS, BACK_HINT, ...Object.values(NO_WAY_BACK)]) expect(said).not.toMatch(/\bF\d|Alt|Option|Ctrl|Cmd|Enter|Return/)
+  })
+
+  it('says why there is nothing to go back to in one short sentence each, with no full stop: none yet, at the stop, its breakpoint cleared, and in a story with other steps what to do', () => {
+    expect(NO_WAY_BACK).toEqual({
+      none: 'The run has not stopped at a breakpoint',
+      cleared: 'The breakpoint that the run stopped at is cleared',
+      otherSteps: 'The steps changed since the stop: follow the piece of work, or stop following, as it was then',
+      atIt: 'The run stands at the breakpoint',
+    })
+    for (const said of Object.values(NO_WAY_BACK)) expect(said).not.toMatch(/[.!?]$/)
   })
 })
 

@@ -579,7 +579,8 @@ for no frame itself.
   (handles, gizmo) call `interaction.claimPointer(e)` in their pointer-down handler so the press is not also
   treated as "pointer went down on empty space".
 - `cancelActiveGesture()` (same file) aborts the gesture in progress and returns true if there was one; the
-  Escape command calls it. Handles cancel their own drags on Escape.
+  Escape command calls it. Handles cancel their own drags on Escape. Another drawing on the stage ends a gesture
+  in progress as a lost window does (`interrupt`): nothing is put back and nothing is laid.
 - While a gesture owns the pointer, call `bridge.camera?.setInputEnabled(false)` and re-enable it afterwards, and
   publish it with `useUI.setGesture(kind)` (the status bar and the floating toolbar react to it).
 - react-three-fiber's canvas listeners run before the camera controls' listeners for the same DOM event, so a
@@ -980,9 +981,10 @@ Exports in the AI factory interface (§4.20):
 The look of a whole drawing (`src/look/palette.ts`) writes ordinary colours into every diagram. What a look takes
 that its tables cannot give back is kept beside the value, in the style of the shape or connector, under the name
 of the value with `Drawn` after it (`src/model/drawn.ts`); `src/look/kept.ts` maps the rest to the settings
-`palette` and `paletteOver`. One store step (`setDrawingLook`) and the handler of `setSettings` lay it; one
-function (`handWins`, `src/look/hand.ts`) takes a kept value away when anything else changes the value beside it.
-Nothing draws from the settings or from what is kept.
+`palette` and `paletteOver`. One store step (`setDrawingLook`) and the handler of `setSettings` lay it and tell
+`handWins` what the look wrote; one function (`handWins`, `src/look/hand.ts`) takes a kept value away when
+anything else changes the value beside it, and a shape that becomes another sort of shape goes out of the look
+and into it again (`shapeOutOfLook`, `shapeIntoLook`). Nothing draws from the settings or from what is kept.
 
 ### 4.8 Clipboard and images (commands module)
 

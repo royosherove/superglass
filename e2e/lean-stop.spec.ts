@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { openApp, viewAtRest } from './helpers.ts'
 import { PLAY_KEY, pressChord } from './keys.ts'
 
@@ -27,6 +27,13 @@ const POPUP = '.chrome-toast:not([data-leaving])'
 const PLAYING = 'Scenario playing'
 const PAUSED = 'Scenario paused'
 const FLOW_PAUSED = 'Data flow paused'
+/** The command that puts a run back at the breakpoint that it left, and the rows of the list of commands. */
+const BACK = 'debug.backToBreakpoint'
+const STEP_BACK = 'run.stepBack'
+const ROWS_OF_COMMANDS = '.palette__rows [role="option"]'
+/** "More" at the end of the place line, and the list that it opens. */
+const MORE_BUTTON = `${PLACE} [data-testid="lean-more"] button`
+const LIST = '.k-menu'
 
 /** Every view has said what it puts in its places: the views' files arrive after the page has started. */
 const viewsHaveSaid = (page: Page) =>
@@ -93,6 +100,53 @@ async function toNextStop(page: Page, deed: () => Promise<void>): Promise<void> 
 }
 
 const play = (page: Page) => page.keyboard.press(PLAY_KEY)
+/** Where the playhead stands, and whether the run plays. */
+const time = (page: Page): Promise<number> => page.evaluate(() => window.__app.factory.useRun.getState().time as number)
+const plays = (page: Page): Promise<boolean> => page.evaluate(() => window.__app.factory.useRun.getState().playing as boolean)
+/** A command as the page's own registry has it: its title, and its first key. */
+const registered = (page: Page, id: string): Promise<{ title: string; key: string }> =>
+  page.evaluate((command) => {
+    const { title, keys } = (window.__app.allCommands() as Array<{ id: string; title: string; keys?: string[] }>).find((one) => one.id === command)!
+    return { title, key: keys?.[0] ?? '' }
+  }, id)
+/** Steps back by the key of the step back, each step once the playhead stands earlier than it stood. */
+async function stepsBack(page: Page, steps: number): Promise<void> {
+  const { key } = await registered(page, STEP_BACK)
+  for (let step = 0; step < steps; step++) {
+    const was = await time(page)
+    await page.keyboard.press(key)
+    await page.waitForFunction((from) => (window.__app.factory.useRun.getState().time as number) < from, was)
+  }
+  await viewAtRest(page)
+}
+/** A press as a hand makes it: the pointer travels to the middle of the control. */
+async function press(page: Page, on: Locator): Promise<void> {
+  const { x, y, width, height } = (await on.boundingBox())!
+  await page.mouse.move(x + width / 2 - 20, y + height / 2 + 14, { steps: 2 })
+  await page.mouse.move(x + width / 2, y + height / 2, { steps: 3 })
+  await page.mouse.down()
+  await page.mouse.up()
+}
+/** One press on "More": its list stands. The row of it that says these words, to the letter. */
+async function moreRow(page: Page, words: string): Promise<Locator> {
+  await expect(page.locator(LIST)).toHaveCount(0)
+  await press(page, page.locator(MORE_BUTTON))
+  await expect(page.locator(LIST).first()).toBeVisible()
+  return page.locator(LIST).first().locator('.k-menu__item').filter({ has: page.locator('.k-menu__label', { hasText: new RegExp(`^${words}$`) }) })
+}
+async function closeList(page: Page): Promise<void> {
+  await page.keyboard.press('Escape')
+  await expect(page.locator(LIST)).toHaveCount(0)
+}
+/** The diagram that the stage shows: the one inside a shape, or null for the drawing's own. */
+const onStage = (page: Page): Promise<string | null> => page.evaluate(() => (window.__app.useDoc.getState().doc.openDiagramId as string | null | undefined) ?? null)
+/** The list of commands by its key, with these words typed: its first row. */
+async function firstRowFor(page: Page, words: string) {
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(page.locator(ROWS_OF_COMMANDS).first()).toBeVisible()
+  await page.keyboard.type(words)
+  return page.locator(ROWS_OF_COMMANDS).first()
+}
 const jump = (page: Page) => pressChord(page, 'Alt+J', 'windows')
 
 /** Which stop the chip says it is, and of how many: its two numbers, read from the page. */
@@ -252,6 +306,111 @@ test('at a breakpoint the chip of the simple UI says which stop it is and how ma
   await expect(page.locator(STOP_WORDS)).toHaveText(/^Paused at Analytics: .+\.$/)
   await expect(page.locator(STOP_COUNT)).toHaveCount(0)
   await expect(page.locator(`${CHIP} .lean-chip__says`)).toHaveText(await page.locator(STOP_WORDS).innerText())
+
+  expect(errors).toEqual([])
+})
+
+test('after two steps back from a breakpoint the list of commands goes back to it: the stop is said again and the run stands where it stood; at the stop the command is grey and says why', async ({ page }) => {
+  // The advanced UI, in a browser that kept nothing.
+  const errors = await openApp(page, OBSERVE)
+  await viewsHaveSaid(page)
+  await viewAtRest(page)
+  await expect(page.locator(PLACE)).toHaveCount(0)
+  await runIsReady(page)
+  await watchRegion(page)
+  await breakpointOn(page, 'Review agent')
+  const { title } = await registered(page, BACK)
+
+  // The run plays to the stop: what the message says and where the playhead stands are the page's.
+  await toNextStop(page, () => play(page))
+  const message = page.locator(POPUP, { hasText: /Paused at Review agent: / })
+  await expect(message).toHaveCount(1)
+  const said = await message.innerText()
+  const stood = await time(page)
+
+  // At the stop the command leads the list for its title, grey, and says why in one sentence.
+  let first = await firstRowFor(page, title)
+  await expect(first).toHaveAttribute('data-command', BACK)
+  await expect(first).toHaveAttribute('aria-disabled', 'true')
+  await expect(first.locator('.palette__hint')).toHaveAttribute('title', /^[A-Z][^.!?]+$/)
+  await page.keyboard.press('Escape')
+  await expect(page.locator(ROWS_OF_COMMANDS)).toHaveCount(0)
+
+  // Two steps back: the run has left the stop, and its message has gone.
+  await stepsBack(page, 2)
+  expect(await time(page)).toBeLessThan(stood)
+  await expect(message).toHaveCount(0)
+
+  // The list again: the row can run; Enter: the same sentence again, the playhead where it stood, and the run does not play.
+  first = await firstRowFor(page, title)
+  await expect(first).toHaveAttribute('data-command', BACK)
+  await expect(first).not.toHaveAttribute('aria-disabled', 'true')
+  await page.keyboard.press('Enter')
+  await expect(page.locator(ROWS_OF_COMMANDS)).toHaveCount(0)
+  await expect(message).toHaveCount(1)
+  expect(await message.innerText()).toBe(said)
+  await viewAtRest(page)
+  expect(await time(page)).toBe(stood)
+  expect(await plays(page)).toBe(false)
+
+  expect(errors).toEqual([])
+})
+
+test('after two steps back the row Back to the breakpoint of More puts the run back at the stop: the chip says what it said; from inside another shape it brings the diagram of the stop back; at the stop More has no such row', async ({ page }) => {
+  const errors = await openApp(page, `${OBSERVE}&shell=lean`)
+  await viewsHaveSaid(page)
+  await viewAtRest(page)
+  await expect(page.locator(PLACE)).toBeVisible()
+  await runIsReady(page)
+  await watchRegion(page)
+  await breakpointOn(page, 'Review agent')
+  const { title } = await registered(page, BACK)
+
+  // The run plays to the first stop and jumps to the second: the chip is read whole, and where the playhead stands.
+  await toNextStop(page, () => play(page))
+  await toNextStop(page, () => jump(page))
+  const says = page.locator(`${CHIP} .lean-chip__says`)
+  await expect(says).toHaveText(/^Paused at Review agent: /)
+  // Every part of it, also one that gives way at this width: the text of the page, not what is in sight.
+  const said = (await says.textContent())!
+  const stood = await time(page)
+  const diagram = await onStage(page)
+
+  // At the stop "More" has no such row.
+  await expect(await moreRow(page, title)).toHaveCount(0)
+  await closeList(page)
+
+  // Two steps back: the row is there, under the title of the command; a press, and the chip says to the letter what it said.
+  await stepsBack(page, 2)
+  await expect(page.locator(CHIP)).toHaveCount(0)
+  let row = await moreRow(page, title)
+  await expect(row).toHaveCount(1)
+  await press(page, row)
+  await expect(page.locator(LIST)).toHaveCount(0)
+  await expect(says).toHaveText(said)
+  await viewAtRest(page)
+  expect(await time(page)).toBe(stood)
+  expect(await plays(page)).toBe(false)
+  await expect(await moreRow(page, title)).toHaveCount(0)
+  await closeList(page)
+
+  // At that stop the stage goes into the diagram inside a shape that has one, by the key that opens it: the row is there, and a press brings the diagram of the stop back.
+  await page.evaluate(() => {
+    const { useDoc, useUI } = window.__app
+    const shapes = Object.values(useDoc.getState().doc.nodes) as Array<{ id: string; explodesTo?: string | null }>
+    useUI.getState().select({ nodeIds: [shapes.find((one) => one.explodesTo)!.id], edgeIds: [] })
+  })
+  await page.keyboard.press('ControlOrMeta+Enter')
+  await expect.poll(() => onStage(page)).not.toBe(diagram)
+  await viewAtRest(page)
+  row = await moreRow(page, title)
+  await expect(row).toHaveCount(1)
+  await press(page, row)
+  await expect(page.locator(LIST)).toHaveCount(0)
+  await expect.poll(() => onStage(page)).toBe(diagram)
+  await viewAtRest(page)
+  await expect(says).toHaveText(said)
+  expect(await time(page)).toBe(stood)
 
   expect(errors).toEqual([])
 })

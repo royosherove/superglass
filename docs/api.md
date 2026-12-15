@@ -606,7 +606,9 @@ Puts the diagram back as it was before the last change made through the server (
 saved from the app); again for the one before. The last 50 states are kept, in `.history/<id>/` inside the
 workspace folder. Answers like `ops` does, with `remaining` (how many more steps back are kept), or `400` when
 there is nothing to undo. An undo that would leave the drawing longer than a drawing file may be (the runs kept
-in it stay) is refused the same way as a whole document (`400`), and the earlier state stays kept. Where the
+in it stay) is refused the same way as a whole document (`400`), and the earlier state stays kept. An undo
+whose newest earlier state cannot be read as a drawing (it is longer than a drawing file may be, or it is no
+drawing) answers `400` too, but that state is not kept: the next undo goes to the state before it, where one is kept. Where the
 earlier state cannot be removed once the diagram is put back (a `.history` folder that cannot be written to),
 the undo is done all the same and its answer carries `note`, a sentence that says so. The undo after it stores
 nothing: where it can remove that state by then, it answers the diagram as it is, with `unchanged: true` and a
@@ -2715,7 +2717,7 @@ reader in `src/factory/traces`.
 ```
 Diagram "Checkout" (document d_9w851231)
 3 layers, 8 shapes, 7 connectors, 1 sub-diagram
-Settings: shape theme tiles, background #0f2440, grid 20, layer spacing 240
+Settings: shape theme tiles, background #0f2440, grid size 20, layer spacing 240
 Phases: none. To add one, apply the operation setPhase with a "name".
 
 Layer "Clients" (l2) top, 2 shapes
@@ -2819,7 +2821,27 @@ brackets after it.
 | a connector | `2 bends` (`waypoints`), `label at 0.3 along` (`labelAlong`) | `connect` and `updateConnector` |
 | a layer | `colour` (`color`) | `addLayer` and `updateLayer` |
 | a loop | `colour` (`color`) | `addLoop` and `updateLoop` |
-| `Settings:` | `shape theme` (`shapeTheme`), `background`, `grid` (`gridSize`), `layer spacing` (`layerSpacing`), `layer sheets hidden` (`showLayerPlanes`), `grid hidden` (`showGrid`), `shadows on` (`showShadows`), `snapping off` (`snapToGrid`), `names float above the shapes` (`labelMode`), `while a step is lit the rest stays at` (`dimLevel`), `text size on connectors` (`connectorFontSize`), `data flow speed` (`sim.speed`), `packets at most` (`sim.maxPackets`), `seed` (`sim.seed`), `packet counters shown` (`sim.showCounters`) | `setSettings`; `text size on shapes` is set in the app alone: Settings, "Text size on shapes in this drawing" |
+
+The settings on the line `Settings:`, and what to send to `setSettings` for each:
+
+| The line says | Send |
+| --- | --- |
+| `shape theme classic` | `"shapeTheme": "classic"` |
+| `background #ffffff` | `"background": "#ffffff"` |
+| `grid size 40` | `"gridSize": 40` |
+| `layer spacing 320` | `"layerSpacing": 320` |
+| `layer sheets hidden` | `"showLayerPlanes": false` |
+| `grid hidden` | `"showGrid": false` |
+| `shadows on` | `"showShadows": true` |
+| `snapping off` | `"snapToGrid": false` |
+| `names float above the shapes` | `"labelMode": "billboard"` |
+| `while a step is lit the rest stays at 0.25` | `"dimLevel": 0.25` |
+| `text size on connectors 16` | `"connectorFontSize": 16` |
+| `text size on shapes 18` | set in the app alone: Settings, "Text size on shapes in this drawing" |
+| `data flow speed 1.5` | `"sim": { "speed": 1.5 }` |
+| `packets at most 800` | `"sim": { "maxPackets": 800 }` |
+| `seed 7` | `"sim": { "seed": 7 }` |
+| `packet counters shown` | `"sim": { "showCounters": true }` |
 
 A name in the outline (its block of scenarios too) and in the list of what changed stands whole and on one line,
 as JSON writes a text: a quotation mark or a backslash of the name has a backslash before it, and a mark that is
@@ -3161,8 +3183,12 @@ the commit and what it said of each pack: 8 answers at the most, each for 10 min
   `replaces`, the id of the pack that stands under that name; `same`, where the pack is installed as it is;
   or `left-out`, with `why` in one sentence. A pack whose id a pack of Superglass also has is left out here;
   `superglass pack install` installs it beside that one. If that pack is already installed and the same, it
-  is answered `same`. No field holds a file of a pack: no path and no
-  picture, and of a shape only the id and the name of a sample. `word` is a random word of 22 letters that
+  is answered `same`. No field of a pack holds a path. For a pack that would be installed or replaced,
+  `sampleFiles` holds the files of up to 6 of its samples as text: for each its `id`, the file of its `shape`
+  and its `picture`, each where the sample has one. A picture of more than 60,000 bytes is left out. The
+  samples of one answer take at most 2,000,000 bytes of it, counted as the answer writes them: from the first
+  picture that does not fit, the later pictures are left out, and a sample may then come with its `id`
+  alone. `word` is a random word of 22 letters that
   names this answer in the second request.
 
 **The second request** is `{ "word": "...", "write": [{ "id": "uml", "does": "install" }] }` and no other
@@ -3898,7 +3924,7 @@ curl http://127.0.0.1:4317/api/diagrams/checkout/outline
 ```
 Diagram "Checkout" (document d_9w851231)
 3 layers, 8 shapes, 7 connectors
-Settings: shape theme tiles, background #0f2440, grid 20, layer spacing 240
+Settings: shape theme tiles, background #0f2440, grid size 20, layer spacing 240
 Phases: none. To add one, apply the operation setPhase with a "name".
 
 Layer "Clients" (l2) top, 2 shapes

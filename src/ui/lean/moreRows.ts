@@ -21,12 +21,13 @@ import {
   viewsOwnPanel,
 } from '../../factory/words/leanLines'
 import { openScenario } from '../../factory'
+import { whyNoBreakToGoBackTo } from '../../factory/breakStop'
 import { PANEL_UNDER_DRAWING } from '../../factory/words/shellNames'
 import { opensItsLink } from '../../model/linkedDiagram'
 import { useDoc } from '../../store/docStore'
 import { selectedEdges, selectedNodes } from '../../store/selectors'
 import { sideViewTab } from '../agent/sideTabs'
-import { BREAKPOINT } from '../breakpoints/ids'
+import { BACK_TO_BREAKPOINT, BREAKPOINT } from '../breakpoints/ids'
 import { itemsOf } from '../chrome/AppMenus'
 import { BASIC_PLACE, placeNow } from '../chrome/leanPlace'
 import type { Place } from '../chrome/leanPlace'
@@ -200,6 +201,13 @@ export const MORE_OF: Readonly<Partial<Record<Place, PlaceRows>>> = {
   },
 }
 
+/**
+ * The way back for a run that left the stop of a breakpoint: the last of the own rows of every place of AI factory, under its command's title, there
+ * only while it can run. In one state it stands though it cannot, grey under its reason: a story whose steps are other steps since the stop, where a
+ * person looks for it here and the reason says what to do. Made as the list is: the clock says which state it is.
+ */
+const backToBreakpoint = (): CommandRow => (whyNoBreakToGoBackTo() === 'otherSteps' ? { command: BACK_TO_BREAKPOINT } : { command: BACK_TO_BREAKPOINT, whileItCanRun: true })
+
 /** The last row of both lists: the classic bars of the open place, on and off, and under the words what they bring back. */
 const classicBars: CommandRow = { command: 'view.shell.bars', words: CLASSIC_BARS_HERE, says: CLASSIC_BARS_SAYS }
 
@@ -239,7 +247,8 @@ const opensPanel = (row: MoreRow): boolean => !isList(row) && !isSource(row) && 
  * The rows of a place's list, in their order. First "Layers, all of them" and "Properties", and third the place's
  * own page; then the place's own rows, before them the one whose words are made as the list is (Build's
  * scenario), and directly under the one that opens its panel under the drawing the row
- * that keeps that panel, there while the panel stands: a person looks for it beside the panel's row; last "Shapes
+ * that keeps that panel, there while the panel stands: a person looks for it beside the panel's row, and after them
+ * in every place of AI factory the way back to a breakpoint that a run left (`backToBreakpoint`); last "Shapes
  * show" in every place of AI factory, a row of the list itself (a person changes what the shapes show often),
  * then "Icon set" in every place (the icon set can be chosen in AI factory as well as in Basic),
  * "Said earlier", there once something was said, the place's lesson and "Classic bars here".
@@ -250,7 +259,7 @@ export function moreRows(place: Place): MoreGroups {
   const keep: CommandRow = { command: 'view.shell.keepUnder', words: keepHere(panelName(place)), whileItCanRun: true }
   return {
     pages: [{ command: 'view.panel.layers', words: MORE_ROWS.layers }, { command: 'view.panel.inspector', words: MORE_ROWS.properties, says: propertiesSays }, ...(page ? [page] : [])],
-    own: [...(first ? [first()] : []), ...own.flatMap((row) => (opensPanel(row) ? [row, keep] : [row]))],
+    own: [...(first ? [first()] : []), ...own.flatMap((row) => (opensPanel(row) ? [row, keep] : [row])), ...(place === BASIC_PLACE ? [] : [backToBreakpoint()])],
     last: [
       ...(place === BASIC_PLACE ? [] : [shapesShow]),
       iconSet,

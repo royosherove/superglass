@@ -1,11 +1,11 @@
 import type { Does } from './arrivals'
 
 /**
- * Every word a person reads about a breakpoint, once: the three commands' titles and what they say, and the
+ * Every word a person reads about a breakpoint, once: the four commands' titles and what they say, and the
  * sentence of a run that stopped at one. Pure: the names of the shape and of the work are handed in.
  */
 
-/* ------------------------------------------------------------- the three commands */
+/* -------------------------------------------------------------- the four commands */
 
 /**
  * What the list of commands finds each of the three by, beside its title. "stop here" and "pause here" find
@@ -99,6 +99,26 @@ export function inBasicPlay(key: string | undefined): string {
   if (key === undefined) return 'In Basic play the data flow: it pauses at the next breakpoint'
   return `In Basic press ${key}: the data flow pauses at the next breakpoint`
 }
+
+/**
+ * The way back for a run that was stepped, dragged or looked away from the stop that a breakpoint last made in
+ * it. It has no key: the list of commands finds it by its title, and by "return", "last stop" and "again".
+ */
+export const BACK_TITLE = 'Back to the breakpoint'
+export const BACK_HINT = 'The run returns to where a breakpoint last paused it, without playing'
+export const BACK_KEYWORDS = 'return last stop pause again'
+/**
+ * Why "Back to the breakpoint" is greyed, by what the clock answers (`whyNoBreakToGoBackTo` of
+ * src/factory/breakStop.ts): no stop is remembered for the run on the stage; its breakpoint stops no run now; a
+ * story whose steps were made anew since the stop, because a piece of work is followed that was not followed
+ * then or the other way round, and its step no longer shows the work arriving; the run stands at the stop.
+ */
+export const NO_WAY_BACK = {
+  none: 'The run has not stopped at a breakpoint',
+  cleared: 'The breakpoint that the run stopped at is cleared',
+  otherSteps: 'The steps changed since the stop: follow the piece of work, or stop following, as it was then',
+  atIt: 'The run stands at the breakpoint',
+} as const
 
 /** What plays, as the sentence of a breakpoint that will stop nothing calls it, and why it stops nothing there. */
 const WILL_NOT_STOP = {

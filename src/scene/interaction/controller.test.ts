@@ -17,6 +17,7 @@ import { DEFAULT_GESTURES } from '../../pointer/gestures'
 import type { Gestures } from '../../pointer/gestures'
 import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
+import { startStoreSync } from '../../store/sync'
 import { useUI } from '../../store/uiStore'
 import { layEscDoor } from '../../ui/chrome/leanPlace'
 import type { LetGo } from '../../ui/chrome/leanPlace'
@@ -4044,6 +4045,104 @@ describe('the loop that a click would pick lights where the pointer rests', () =
         [SAID, failure],
         [SAID, failure],
       ])
+    })
+  })
+})
+
+describe('another drawing opens while something is in hand', () => {
+  const inHand = (): boolean => {
+    const { connection, homeLoopDraft, marquee } = useVisuals.getState()
+    return ui().gesture !== null || connection !== null || homeLoopDraft !== null || marquee !== null
+  }
+  const onEastDotOfA = (e: Event): void => {
+    if (e.type === 'pointerdown') dotPointerDown(three(e as PointerEvent), 'a', 'e')
+  }
+  /** Each thing a hand can hold: its tool, the presses and moves up to mid way, and the release. */
+  const HELD: Array<[string, 'select' | 'connect', () => void, () => void]> = [
+    ['a loop drawn with the Connector tool', 'connect', () => ((scene = onShape('a')), pressAndDrag(0, 0, 300, 0, MOD)), () => fire('pointerup', 300, 0, MOD)],
+    ['a connector drawn with the Connector tool', 'connect', () => ((scene = onShape('a')), pressAndDrag(0, 0, 300, 0)), () => fire('pointerup', 300, 0)],
+    ['the first of the two clicks of the Connector tool', 'connect', () => ((scene = onShape('a')), click(0, 0)), () => ((scene = onShape('b')), click(300, 0))],
+    ['a connector drawn out of a dot', 'select', () => ((scene = onEastDotOfA), pressAndDrag(94, 0, 300, 0)), () => fire('pointerup', 300, 0)],
+    ['a move of a shape', 'select', () => ((scene = onShape('a')), pressAndDrag(0, 0, 40, 200)), () => fire('pointerup', 40, 200)],
+    ['a box drawn on empty space', 'select', () => pressAndDrag(600, 600, 800, 800, MOD), () => fire('pointerup', 800, 800, MOD)],
+  ]
+
+  it.each(HELD)('%s ends there: its marks go, letting go changes nothing in the drawing that opened, and the next press is a plain press', (_what, tool, begin, letGo) => {
+    ui().setTool(tool)
+    // The other drawing has shapes of the same ids at the same places, so a release would find its target there.
+    const twin = { ...structuredClone(doc()), id: 'another' }
+    begin()
+    expect(inHand()).toBe(true)
+    useDoc.getState().setDocument(twin)
+    const opened = doc()
+    expect(inHand()).toBe(false)
+    letGo()
+    expect(doc()).toBe(opened)
+    expect(useDoc.getState().past).toHaveLength(0)
+    expect(useDoc.getState().dirty).toBe(false)
+    expect(useDoc.getState().inGesture()).toBe(false)
+    // The Connector tool may hold a first click of its own by now: with the Select tool nothing is in hand.
+    ui().setTool('select')
+    expect(inHand()).toBe(false)
+    scene = onShape('b')
+    click(300, 0)
+    expect(selected()).toEqual(['b'])
+    expect(doc()).toBe(opened)
+  })
+
+  it('a change of the same drawing in the middle of a drag ends nothing: letting go lays the connector', () => {
+    ui().setTool('connect')
+    scene = onShape('a')
+    pressAndDrag(0, 0, 300, 0)
+    useDoc.getState().addNode({ id: 'new', layerId: 'base', kind: 'box', x: 0, z: -400, label: 'New' })
+    expect(ui().gesture).toBe('connect')
+    fire('pointerup', 300, 0)
+    expect(Object.keys(doc().edges)).toHaveLength(3)
+  })
+
+  it('a moved shape that is let go after a drawing without it opened reports no error and moves nothing', () => {
+    scene = onShape('a')
+    pressAndDrag(0, 0, 40, 200)
+    useDoc.getState().setDocument(createDocument('Another'))
+    const opened = doc()
+    // Counted the way the browser reports an error thrown in a listener.
+    let reported = 0
+    const onError = (e: ErrorEvent): void => {
+      reported += 1
+      e.preventDefault()
+    }
+    window.addEventListener('error', onError)
+    try {
+      fire('pointerup', 40, 200)
+    } finally {
+      window.removeEventListener('error', onError)
+    }
+    expect(reported).toBe(0)
+    expect(doc()).toBe(opened)
+    expect(useDoc.getState().past).toHaveLength(0)
+  })
+
+  describe('with the selection kept to what the drawing holds, as the app keeps it', () => {
+    let stopSync = (): void => {}
+    beforeEach(() => {
+      // As the app starts: the store hears of a drawing before the stage does.
+      detach()
+      stopSync = startStoreSync()
+      detach = attachInteraction(stage)
+    })
+    afterEach(() => stopSync())
+
+    it.each<[string, () => void, () => void]>([
+      ['a move of a shape', () => ((scene = onShape('a')), pressAndDrag(0, 0, 40, 200)), () => fire('pointerup', 40, 200)],
+      ['a box drawn on empty space', () => pressAndDrag(600, 600, 800, 800, MOD), () => fire('pointerup', 800, 800, MOD)],
+      ['a held press on a connector', () => ((scene = onConnector('ab')), fire('pointerdown', 150, 0)), () => fire('pointerup', 150, 0)],
+    ])('%s: nothing stays selected that the drawing that opened does not hold', (_what, begin, letGo) => {
+      select(['b', 'up'])
+      begin()
+      useDoc.getState().setDocument(createDocument('Another'))
+      expect(ui().selection).toEqual({ nodeIds: [], edgeIds: [] })
+      letGo()
+      expect(ui().selection).toEqual({ nodeIds: [], edgeIds: [] })
     })
   })
 })

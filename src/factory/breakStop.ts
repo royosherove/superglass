@@ -236,7 +236,7 @@ export function goToNextBreak(): boolean {
  */
 export function goBackToBreak(): boolean {
   const last = breakToGoBackTo()
-  if (!last) return false
+  if (typeof last === 'string') return false
   const run = useRun.getState()
   run.pause()
   if (last.motion === 'beats') run.seekBeat(last.beat)
@@ -258,28 +258,43 @@ export function runStandsAtStop(): boolean {
  * The stop to go back to: the last that a breakpoint made, where it is of the run on the stage, that run goes
  * as it went then (in time, or in steps), the breakpoint of its shape still stops a run, and the person is off
  * it. In steps the step is asked again, as the clock asks it: the list of steps may have been made anew since,
- * and the step must still show that work arriving at that shape. Null where any of this fails.
+ * and the step must still show that work arriving at that shape. Where one of these fails, which (`NoBreakToGoBackTo`).
  *
  * OFF THE STOP: a debugger's step wrote its own stop over it (a breakpoint's stop is written by `stopFor`
  * alone, which remembers it in the same breath), or the playhead has moved, or the stage shows another diagram
  * than the one of its shape. It asks one step and walks no list.
  */
-function breakToGoBackTo(): BreakMade | null {
+function breakToGoBackTo(): BreakMade | NoBreakToGoBackTo {
   const { run, motion } = useRun.getState()
   const last = lastBreak
-  if (!last || last.run !== run || last.motion !== motion || !breakpoints()?.has(last.arrival.shape)) return null
+  if (!last || last.run !== run || last.motion !== motion) return 'none'
+  if (!breakpoints()?.has(last.arrival.shape)) return useUI.getState().exporting ? 'none' : 'cleared'
   const { arrival } = last
   if (motion === 'beats') {
     const shown = arrivalOfBeat(last.beat)
-    if (!shown || shown.station !== arrival.station || shown.case !== arrival.case || shown.item !== arrival.item) return null
+    if (!shown || shown.station !== arrival.station || shown.case !== arrival.case || shown.item !== arrival.item) return 'otherSteps'
   }
   const atIt = useRunDebug.getState().stopped?.why === 'breakpoint' && runStandsAtStop() && runInternals.pictureScope(stageScope()) === arrival.scope
-  return atIt ? null : last
+  return atIt ? 'atIt' : last
 }
+
+/**
+ * Why there is no stop to go back to. `none`: none is remembered for the run on the stage as it goes now (no
+ * run, no stop yet, another run, or a run that went in time at the stop and goes in steps now, or the other way
+ * round, or a picture or a film is being made, when no breakpoint stops a run). `cleared`: the breakpoint of the stop is cleared. `otherSteps`: in steps, the step of the stop
+ * no longer shows that work arriving there. `atIt`: the run stands at the stop, its diagram on the stage.
+ */
+export type NoBreakToGoBackTo = 'none' | 'cleared' | 'otherSteps' | 'atIt'
 
 /** True while the run on the stage has left the stop that a breakpoint last made in it and can be put back there (`breakToGoBackTo`). */
 export function canGoBackToBreak(): boolean {
-  return breakToGoBackTo() !== null
+  return whyNoBreakToGoBackTo() === null
+}
+
+/** Why the run on the stage cannot be put back at a stop of a breakpoint; null while it can (`breakToGoBackTo`). */
+export function whyNoBreakToGoBackTo(): NoBreakToGoBackTo | null {
+  const last = breakToGoBackTo()
+  return typeof last === 'string' ? last : null
 }
 
 /** Which of the stops at a breakpoint a run stands at, counted from 1, and how many it makes: null while its record is still being worked out. */

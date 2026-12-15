@@ -622,7 +622,7 @@ usual names of a small diagram come out at 14 points.
 ```
 Diagram "Checkout" (document d_9w851231)
 3 layers, 8 shapes, 7 connectors, 1 sub-diagram
-Settings: shape theme tiles, background #0f2440, grid 20, layer spacing 240
+Settings: shape theme tiles, background #0f2440, grid size 20, layer spacing 240
 Phases: none. To add one, apply the operation setPhase with a "name".
 
 Layer "Clients" (l2) top, 2 shapes
@@ -663,7 +663,27 @@ brackets after it.
 | a connector | `2 bends` (`waypoints`), `label at 0.3 along` (`labelAlong`) | `connect` and `updateConnector` |
 | a layer | `colour` (`color`) | `addLayer` and `updateLayer` |
 | a loop | `colour` (`color`) | `addLoop` and `updateLoop` |
-| `Settings:` | `shape theme` (`shapeTheme`), `background`, `grid` (`gridSize`), `layer spacing` (`layerSpacing`), `layer sheets hidden` (`showLayerPlanes`), `grid hidden` (`showGrid`), `shadows on` (`showShadows`), `snapping off` (`snapToGrid`), `names float above the shapes` (`labelMode`), `while a step is lit the rest stays at` (`dimLevel`), `text size on connectors` (`connectorFontSize`), `data flow speed` (`sim.speed`), `packets at most` (`sim.maxPackets`), `seed` (`sim.seed`), `packet counters shown` (`sim.showCounters`) | `setSettings`; `text size on shapes` is set in the app alone: Settings, "Text size on shapes in this drawing" |
+
+The settings on the line `Settings:`, and what to send to `setSettings` for each:
+
+| The line says | Send |
+| --- | --- |
+| `shape theme classic` | `"shapeTheme": "classic"` |
+| `background #ffffff` | `"background": "#ffffff"` |
+| `grid size 40` | `"gridSize": 40` |
+| `layer spacing 320` | `"layerSpacing": 320` |
+| `layer sheets hidden` | `"showLayerPlanes": false` |
+| `grid hidden` | `"showGrid": false` |
+| `shadows on` | `"showShadows": true` |
+| `snapping off` | `"snapToGrid": false` |
+| `names float above the shapes` | `"labelMode": "billboard"` |
+| `while a step is lit the rest stays at 0.25` | `"dimLevel": 0.25` |
+| `text size on connectors 16` | `"connectorFontSize": 16` |
+| `text size on shapes 18` | set in the app alone: Settings, "Text size on shapes in this drawing" |
+| `data flow speed 1.5` | `"sim": { "speed": 1.5 }` |
+| `packets at most 800` | `"sim": { "maxPackets": 800 }` |
+| `seed 7` | `"sim": { "seed": 7 }` |
+| `packet counters shown` | `"sim": { "showCounters": true }` |
 
 A name in the outline (its block of scenarios too) and in the list of what changed stands whole and on one line,
 as JSON writes a text: a quotation mark or a backslash of the name has a backslash before it, and a mark that is

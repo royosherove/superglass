@@ -460,6 +460,19 @@ describe('dragging shapes', () => {
     expect(history()).toBe(0)
   })
 
+  it('let go where it stands after another document came onto the stage, it throws nothing, moves nothing and makes no undo step', () => {
+    const g = createMoveGesture(press(0, 0), 'a', null)
+    g.move(at(80, 80))
+    const other = createDocument('Other')
+    other.layers[0].id = 'base'
+    other.groundLayerId = 'base'
+    other.nodes.a = createNode({ id: 'a', layerId: 'base', x: 0, z: 0 })
+    useDoc.getState().setDocument(other)
+    expect(g.release(at(80, 80))).toBe('done')
+    expect(pos('a')).toEqual({ x: 0, z: 0 })
+    expect(history()).toBe(0)
+  })
+
   it('an undo asked for mid-drag waits its turn: the drag carries on as one step', () => {
     const g = createMoveGesture(press(0, 0), 'a', null)
     g.move(at(80, 80))
@@ -2296,6 +2309,20 @@ describe('a drag made with a later phase shown moves the shapes from that phase 
     dragOver(REVIEW, [{ x: 0, z: 0 }])
     expect(doc()).toBe(before)
     expect(history()).toBe(0)
+  })
+
+  it('interrupted after another drawing came onto the stage, it writes nothing there: a shape that says of a later phase the place where it stands keeps its word, with no step of Undo', () => {
+    open(phasesFixtureMoved())
+    show(PILOT)
+    const g = dragOver(REVIEW, [BY], 'hold')
+    const other = phasesFixture()
+    other.nodes[REVIEW].later = [{ from: PILOT, position: { ...other.nodes[REVIEW].position } }]
+    useDoc.getState().setDocument(other)
+    const arrived = doc()
+    g.interrupt()
+    expect(doc()).toBe(arrived)
+    expect(history()).toBe(0)
+    expect(useDoc.getState().dirty).toBe(false)
   })
 
   it('let go on the very place that a later phase says: the file reads back with no repair as the same text and every phase draws the shape there; a drag that passes over that place and ends elsewhere leaves the word of the later phase as it was', () => {

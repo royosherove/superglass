@@ -4,15 +4,18 @@ import { createRoot } from 'react-dom/client'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerEveryCommand } from '../../commands/defs/everyCommand'
 import { doc, press, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
+import { FACTORY_ONLY } from '../../commands/interface'
 import { commandHint, commandMeta, commandUnavailable } from '../../commands/meta'
 import { listed } from '../../commands/palette/testkit'
 import { allCommands, chordConflicts, getCommand, installHotkeys, isEnabled, runCommand, shortcutLabel } from '../../commands/registry'
 import { useRun } from '../../factory'
-import { breakpointHint, breakpointTitle, CLEAR_ALL_TITLE, cleared, clearedAll, NEXT_TITLE, NONE_AHEAD, NONE_SET, PUT_BACK_TITLE, putBack, SELECT_A_SHAPE, SET_ONE_FIRST, TAKES_NONE, tooMany } from '../../runDebug/words'
+import { factoryDoc, scenario } from '../../factory/engine/testkit'
+import { BACK_HINT, BACK_TITLE, breakpointHint, breakpointTitle, CLEAR_ALL_TITLE, cleared, clearedAll, NEXT_TITLE, NO_WAY_BACK, NONE_AHEAD, NONE_SET, PUT_BACK_TITLE, putBack, SELECT_A_SHAPE, SET_ONE_FIRST, TAKES_NONE, tooMany } from '../../runDebug/words'
 import { useDoc } from '../../store/docStore'
 import { breakpointsNow, MOST_BREAKPOINTS, setBreakpoints, useRunDebug } from '../../store/runDebug'
+import { useUI } from '../../store/uiStore'
 import { StageStatus } from '../chrome/StageStatus'
-import { BREAKPOINT, CLEAR_ALL, TO_BREAKPOINT } from './ids'
+import { BACK_TO_BREAKPOINT, BREAKPOINT, CLEAR_ALL, TO_BREAKPOINT } from './ids'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -397,6 +400,119 @@ describe('the jump to the next breakpoint', () => {
     expect(useRun.getState().playing).toBe(false)
     for (let presses = 0; presses < 400 && !toasts().includes(NONE_AHEAD); presses++) runCommand(TO_BREAKPOINT)
     expect(toasts()).toContain(NONE_AHEAD)
+  })
+})
+
+describe('the way back to the breakpoint that a run left', () => {
+  /** Observe, where a run goes in time, a breakpoint on b and the run put at the first arrival there: the stop, as the store holds it. */
+  function atAStop() {
+    ui().setFactoryView('observe')
+    useRun.getState().wantPart('lead')
+    useRun.getState().ensure()
+    select(['b'])
+    runCommand(BREAKPOINT)
+    runCommand(TO_BREAKPOINT)
+    return useRunDebug.getState().stopped!
+  }
+
+  it('is the fourth of the breakpoint’s commands, right after the jump, under its own title and second line, with no key', () => {
+    const ids = allCommands().map((c) => c.id)
+    expect(ids.indexOf(BACK_TO_BREAKPOINT)).toBe(ids.indexOf(TO_BREAKPOINT) + 1)
+    expect(command(BACK_TO_BREAKPOINT)).toMatchObject({ title: BACK_TITLE, group: command(TO_BREAKPOINT).group })
+    expect(command(BACK_TO_BREAKPOINT).keys ?? []).toEqual([])
+    expect(shortcutLabel(BACK_TO_BREAKPOINT)).toBeUndefined()
+    expect(commandMeta(BACK_TO_BREAKPOINT)?.only).toBe('factory')
+  })
+
+  it('is greyed before a run has stopped at a breakpoint, and says so; run, it moves nothing and says nothing', () => {
+    expect(enabled(BACK_TO_BREAKPOINT)).toBe(false)
+    expect(commandUnavailable(BACK_TO_BREAKPOINT)).toBe(NO_WAY_BACK.none)
+    select(['b'])
+    runCommand(BREAKPOINT)
+    expect(commandUnavailable(BACK_TO_BREAKPOINT)).toBe(NO_WAY_BACK.none)
+    runCommand(BACK_TO_BREAKPOINT)
+    expect(useRunDebug.getState().stopped).toBeNull()
+    expect(toasts()).toEqual([])
+  })
+
+  it('is greyed while the run stands at the stop, and says so; a step off it, it can run and says under its title what it does', () => {
+    atAStop()
+    expect(enabled(BACK_TO_BREAKPOINT)).toBe(false)
+    expect(commandUnavailable(BACK_TO_BREAKPOINT)).toBe(NO_WAY_BACK.atIt)
+    useRun.getState().stepForward()
+    expect(enabled(BACK_TO_BREAKPOINT)).toBe(true)
+    expect(commandUnavailable(BACK_TO_BREAKPOINT)).toBeUndefined()
+    expect(commandHint(BACK_TO_BREAKPOINT)).toBe(BACK_HINT)
+  })
+
+  it('puts the run back at the stop it left, at rest: the stop is written again as it was, and the page says what it said at the stop and nothing more', () => {
+    const stop = atAStop()
+    const said = toasts()
+    expect(said).toHaveLength(1)
+    useRun.getState().stepForward()
+    expect(toasts()).toEqual([])
+    runCommand(BACK_TO_BREAKPOINT)
+    expect(useRunDebug.getState().stopped).toEqual(stop)
+    expect(useRun.getState().playing).toBe(false)
+    expect(toasts()).toEqual(said)
+    expect(commandUnavailable(BACK_TO_BREAKPOINT)).toBe(NO_WAY_BACK.atIt)
+  })
+
+  it('is greyed once the breakpoint of the stop is cleared, and says so; set again, it can run', () => {
+    atAStop()
+    useRun.getState().stepForward()
+    runCommand(BREAKPOINT)
+    expect(enabled(BACK_TO_BREAKPOINT)).toBe(false)
+    expect(commandUnavailable(BACK_TO_BREAKPOINT)).toBe(NO_WAY_BACK.cleared)
+    runCommand(BREAKPOINT)
+    expect(enabled(BACK_TO_BREAKPOINT)).toBe(true)
+  })
+
+  it('in a story whose steps are other steps since the stop, because the piece of work is followed now, it is greyed and says what to do; let go, it can run', () => {
+    // A story whose first step shows two hops at once; with its piece of work followed each hop is a step of its own.
+    const told = scenario({ id: 's_told', name: 'One ticket', steps: [{ id: 's1', hops: [{ edge: 'e1' }, { edge: 'e2' }], say: 'A ticket reaches the agent, and CI runs.' }, { id: 's2', hops: [{ edge: 'e3' }], say: 'Done.' }] })
+    const drawing = factoryDoc(
+      [{ id: 'tickets', label: 'Tickets', role: 'source', every: 600 }, { id: 'agent', label: 'Agent', takes: 100 }, { id: 'ci', label: 'CI', takes: 200 }, { id: 'done', label: 'Done' }],
+      [{ id: 'e1', from: 'tickets', to: 'agent' }, { id: 'e2', from: 'agent', to: 'ci' }, { id: 'e3', from: 'ci', to: 'done' }],
+    )
+    drawing.factory = { ...drawing.factory!, scenarios: [told] }
+    resetApp(drawing)
+    useUI.setState({ scenarioId: told.id })
+    ui().setFactoryView('story')
+    useRun.getState().wantPart('lead')
+    useRun.getState().ensure()
+    setBreakpoints(doc(), ['ci'], true)
+    runCommand(TO_BREAKPOINT)
+    const stop = useRunDebug.getState().stopped!
+    expect(stop).toMatchObject({ shape: 'ci', beat: 0 })
+    useRun.getState().stepForward()
+    expect(enabled(BACK_TO_BREAKPOINT)).toBe(true)
+    useRun.getState().follow(stop.case)
+    expect(enabled(BACK_TO_BREAKPOINT)).toBe(false)
+    expect(commandUnavailable(BACK_TO_BREAKPOINT)).toBe(NO_WAY_BACK.otherSteps)
+    useRun.getState().follow(null)
+    expect(enabled(BACK_TO_BREAKPOINT)).toBe(true)
+  })
+
+  it('is AI factory’s alone: in Basic it is filed with the data flow’s commands, greyed, and says which interface it belongs to', () => {
+    atAStop()
+    useRun.getState().stepForward()
+    ui().setAppMode('basic')
+    expect(command(BACK_TO_BREAKPOINT).group).toBe('Flow')
+    expect(enabled(BACK_TO_BREAKPOINT)).toBe(false)
+    expect(commandUnavailable(BACK_TO_BREAKPOINT)).toBe(FACTORY_ONLY)
+  })
+
+  it('the list of commands leads with it for its title typed whole, greyed where it cannot run and not once it can', () => {
+    const first = () => listed(allCommands(), BACK_TITLE)[0]
+    expect(first().command.id).toBe(BACK_TO_BREAKPOINT)
+    expect(isEnabled(first().command)).toBe(false)
+    atAStop()
+    useRun.getState().stepForward()
+    expect(first().command.id).toBe(BACK_TO_BREAKPOINT)
+    expect(isEnabled(first().command)).toBe(true)
+    // Its first word alone leads where it led before the command came: with the way back to what was looked at.
+    for (const typed of ['back', 'go back']) expect(found(typed)[0], typed).toBe('visited.back')
   })
 })
 

@@ -6,7 +6,7 @@ import { startServer } from '../../server/app'
 import { MOST_BYTES } from '../../server/outside'
 import { startStandIn } from '../../server/outsideStandIn'
 import type { StandIn } from '../../server/outsideStandIn'
-import { treeOf } from '../../server/packInstall/testing/trees'
+import { treeOf, withoutPage } from '../../server/packInstall/testing/trees'
 import { variableWritten } from '../../src/api/variables.mjs'
 import { ARCHIVE_SAYS } from '../../src/extend/packs/archive'
 import { readOrigin, writeOrigin } from '../../src/extend/packs/origin'
@@ -192,7 +192,7 @@ describe('superglass pack install <address>', () => {
     const byFolder = path.join(await workspaceWith('uml'), 'packs')
     expect(lies(path.join(workspace, 'packs')).filter((name) => !name.startsWith('.origin'))).toEqual(lies(byFolder))
     expect([fs.readdirSync(path.join(workspace, 'packs', '.origin')), fs.existsSync(path.join(byFolder, '.origin'))]).toEqual([['uml.json'], false])
-    expect(lies(path.join(workspace, 'packs', 'uml'))).toEqual(lies(HELLO))
+    expect(lies(path.join(workspace, 'packs', 'uml'))).toEqual(withoutPage(lies(HELLO)))
   })
 
   it('asks GitHub once, before the question, through the one way out with no part of its own, and nothing after the yes', async () => {

@@ -30,7 +30,7 @@ import { workCanBeShown } from '../../ui/agentSign/tail'
 import { memoryId, placesFor } from '../../ui/lanes/memory'
 import { copyInFront } from '../../ui/linked/opened'
 import { flagsOf } from '../../store/flags'
-import { breakpointsNow } from '../../store/runDebug'
+import { breakpointsNow, useRunDebug } from '../../store/runDebug'
 import { useUI } from '../../store/uiStore'
 import { hiddenHomeLoopTrip, homeLoopsOf, homeLoopWide } from '../../model/homeLoop'
 import { told } from '../../tutorials/running'
@@ -186,6 +186,11 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^A zone, a text and a note take no breakpoint$/, () => shapes().length > 0 && shapes().every((n) => n.kind === 'zone' || n.kind === 'text' || n.kind === 'note')],
   [/^No breakpoint is set$/, () => breakpointsNow(doc()).size === 0],
   [/^Set a breakpoint first: right click a shape$/, () => breakpointsNow(doc()).size === 0],
+  // The way back to a breakpoint that a run left: none is held for the run on the stage as it goes now; the run stands at it; its breakpoint is cleared; a story with other steps.
+  [/^The run has not stopped at a breakpoint$/, () => !stopOfThisRun() || ui().exporting],
+  [/^The run stands at the breakpoint$/, () => stopOfThisRun() && runStandsAtStop()],
+  [/^The breakpoint that the run stopped at is cleared$/, () => stopOfThisRun() && !breakpointsNow(doc()).has(useRunDebug.getState().stopped!.shape)],
+  [/^The steps changed since the stop: follow the piece of work, or stop following, as it was then$/, () => stopOfThisRun() && useRun.getState().motion === 'beats'],
   // The flags on what others changed (src/ui/flags/commands.ts): with none there is none to go to or to clear.
   [/^Nothing is flagged$/, () => flagsOf(doc().id).length === 0],
   // A debugger's steps for the piece of work in hand (src/ui/runDebug/step.ts): no run yet; no piece to take in hand; nothing to step
@@ -657,6 +662,13 @@ function heldUpNow(): number {
   // asks it for its signs: with its bar and at its moment.
   const asked = { scope: stageScope(), least: stageLeast(), orVisit: motion === 'beats', ...(followCase === null ? {} : { follow: followCase }) }
   return waitingAt(run, factoryGraph(), reader, moment, asked).stops.length
+}
+
+/** True where the store holds a stop that a breakpoint made in the run on the stage, as that run goes now: in time, or in steps. */
+function stopOfThisRun(): boolean {
+  const { stopped } = useRunDebug.getState()
+  const { run, motion } = useRun.getState()
+  return stopped?.why === 'breakpoint' && stopped.run === run && (stopped.beat === null) === (motion === 'time')
 }
 
 describe('what a greyed row says (keyboard-18)', () => {

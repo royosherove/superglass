@@ -165,3 +165,49 @@ describe('a layer whose name does not end at the top of the stage', () => {
     expect(raisedAlone()).toEqual([[], [], ['mid']])
   })
 })
+
+describe('a layer held by its name when another drawing opens', () => {
+  /** The drawing on the stage as another drawing: the same layers under the same ids. */
+  const openACopy = () => store().setDocument({ ...structuredClone(doc()), id: 'another' })
+  const atRest = () => [ui().gesture, layerDragPointer(), layerDragAtTheTop()]
+
+  it('is let go of there: let go at the top of the stage, it hides no layer of the drawing that opened and changes nothing in it', () => {
+    pressName()
+    dragTo()
+    openACopy()
+    const opened = kept()
+    expect(atRest()).toEqual([null, null, false])
+    letGo()
+    expect([hidden(), theirs(), room(), kept()]).toEqual([[], [], {}, opened])
+    expect(toasts()).toEqual([])
+  })
+
+  it('lays no room in the drawing that opened where the pointer goes on up the page', () => {
+    pressName()
+    send('pointermove', 400)
+    openACopy()
+    const opened = kept()
+    send('pointermove', 300)
+    letGo()
+    expect([room(), kept()]).toEqual([{}, opened])
+  })
+
+  it('says nothing of a Spread that the drag had opened, and leaves the drawing that opened as it came', () => {
+    setSpread(0)
+    pressName()
+    send('pointermove', 400)
+    openACopy()
+    const opened = kept()
+    letGo()
+    expect([toasts(), kept()]).toEqual([[], opened])
+  })
+
+  it('is still held after a change of the same drawing: let go at the top, it is hidden', () => {
+    pressName()
+    dragTo()
+    layerAbove('top', 'Roof')
+    expect(layerDragAtTheTop()).toBe(true)
+    letGo()
+    expect(hidden()).toContain('mid')
+  })
+})

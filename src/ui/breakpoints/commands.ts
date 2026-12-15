@@ -1,11 +1,14 @@
 import { toast, untoast } from '../../commands/context'
-import { inFactory } from '../../commands/interface'
+import { inFactory, onlyIn } from '../../commands/interface'
 import type { CommandDef } from '../../commands/meta'
 import { getCommand, registerCommands, shortcutLabel } from '../../commands/registry'
 import type { Command, CommandGroup } from '../../commands/registry'
-import { goToNextBreak } from '../../factory/breakStop'
+import { goBackToBreak, goToNextBreak, whyNoBreakToGoBackTo } from '../../factory/breakStop'
 import type { ID } from '../../model/types'
 import {
+  BACK_HINT,
+  BACK_KEYWORDS,
+  BACK_TITLE,
   BREAKPOINT_KEYWORDS,
   BREAKPOINT_NAMES,
   breakpointHint,
@@ -18,6 +21,7 @@ import {
   NEXT_HINT,
   NEXT_KEYWORDS,
   NEXT_TITLE,
+  NO_WAY_BACK,
   NONE_AHEAD,
   NONE_SET,
   PUT_BACK_KEYWORDS,
@@ -32,17 +36,17 @@ import { useDoc } from '../../store/docStore'
 import { breakpointsNow, breakpointsToPutBack, clearAllBreakpoints, MOST_BREAKPOINTS, putBackBreakpoints, setBreakpoints, takesBreakpoint, useRunDebug } from '../../store/runDebug'
 import { useUI } from '../../store/uiStore'
 import { unlessFirstRunOfPicture } from '../factory/picture/actions'
-import { BREAKPOINT, CLEAR_ALL, TO_BREAKPOINT } from './ids'
+import { BACK_TO_BREAKPOINT, BREAKPOINT, CLEAR_ALL, TO_BREAKPOINT } from './ids'
 
 /**
  * The commands of a breakpoint (./ids.ts names them): one sets a breakpoint on the selected shapes or clears
  * theirs, one clears every breakpoint of the drawing and then puts back what it cleared, one puts the run at the
- * next arrival at a breakpoint without playing. F9 is the breakpoint's key in the editors people debug code in; each has a second chord
+ * next arrival at a breakpoint without playing, one puts a run that left the stop of a breakpoint back at it. F9 is the breakpoint's key in the editors people debug code in; each has a second chord
  * with no function key, for a keyboard whose top row is the media keys.
  *
  * IN BOTH INTERFACES: a breakpoint pauses AI factory's run and Basic's data flow. The first two are the same in
  * both. The third is AI factory's alone: Basic's data flow keeps no record to look ahead in, so there it is
- * greyed and says how the flow gets to the next breakpoint.
+ * greyed and says how the flow gets to the next breakpoint. The fourth is AI factory's alone too, and has no key.
  */
 
 /** The selected shapes of the open diagram, those of them that can take a breakpoint, and whether every one of those has one. */
@@ -158,7 +162,16 @@ function whyNoNext(): string | undefined {
   return anySet() ? undefined : SET_ONE_FIRST
 }
 
-/** Where the three are filed: with the run's commands in AI factory, with the data flow's in Basic. */
+/**
+ * Why the run cannot be put back at the stop of a breakpoint, or nothing when it can: the clock says which
+ * (`whyNoBreakToGoBackTo`), and this file reckons nothing of it again.
+ */
+function whyNoWayBack(): string | undefined {
+  const why = whyNoBreakToGoBackTo()
+  return why === null ? undefined : NO_WAY_BACK[why]
+}
+
+/** Where the four are filed: with the run's commands in AI factory, with the data flow's in Basic. */
 function filedUnder(): CommandGroup {
   return inFactory() ? 'Factory' : 'Flow'
 }
@@ -166,14 +179,14 @@ function filedUnder(): CommandGroup {
 /**
  * A command's title and its group are fixed texts in the registry. What "set or clear" does follows the
  * selection and the breakpoints that stand, what "clear all" does follows whether it has something to put back
- * (its keywords turn with its title), and where the three are filed follows the interface. So a command
+ * (its keywords turn with its title), and where the four are filed follows the interface. So a command
  * is registered again, in its place and with everything else as it was, whenever one of them turns (as
  * `retitleWrite` of ../explain/commands.ts and "Present" of ../../commands/defs/factory.ts are): the menu's
  * row, the list of commands, the sheet of keys and the key then say one thing.
  */
 function registerAnew(): void {
   const group = filedUnder()
-  const turned = [BREAKPOINT, CLEAR_ALL, TO_BREAKPOINT].flatMap((id) => {
+  const turned = [BREAKPOINT, CLEAR_ALL, TO_BREAKPOINT, BACK_TO_BREAKPOINT].flatMap((id) => {
     const registered = getCommand(id)
     if (!registered) return []
     const words = id === BREAKPOINT ? { title: setOrClearTitle() } : id === CLEAR_ALL ? clearAllWords() : {}
@@ -232,5 +245,17 @@ export function breakpointCommands(): CommandDef[] {
       // AI factory's alone: the sheet of keys leaves it out in Basic, and the list of commands says there what to do.
       meta: { hint: NEXT_HINT, only: 'factory', unavailable: whyNoNext },
     },
+    // AI factory's alone, with no key: what happens at a stop follows from the stop that the clock writes again, and the command says nothing.
+    ...onlyIn('factory', [
+      {
+        id: BACK_TO_BREAKPOINT,
+        title: BACK_TITLE,
+        group,
+        keywords: BACK_KEYWORDS,
+        run: () => void goBackToBreak(),
+        enabled: () => whyNoWayBack() === undefined,
+        meta: { hint: BACK_HINT, unavailable: whyNoWayBack },
+      },
+    ]),
   ]
 }

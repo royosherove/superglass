@@ -8,12 +8,15 @@ import { createDocument } from '../src/model/defaults'
 import type { ArchDocument } from '../src/model/types'
 import { LIMITS } from '../src/model/validate'
 import type { SerializeOptions } from '../src/model/validate'
+import { EARLIER_STATE_NOT_READ } from './history'
 import { Workspace, WorkspaceError } from './workspace'
 
 /*
  * An undo that is refused keeps its earlier state, so the same undo can be asked again. The drawings are small:
  * the writer of a drawing file is told to hand back, for the drawing of one shape that the undo would leave, a
- * text of one character more than a drawing file holds.
+ * text of one character more than a drawing file holds. An undo whose newest earlier state cannot be read as a
+ * drawing is refused in one sentence and that state is removed: for a state that is too long, the length of a
+ * drawing file is lowered in memory to one character under the state.
  */
 
 const writer = vi.hoisted(() => ({ tooLongWithOneShape: false }))
@@ -24,6 +27,11 @@ vi.mock('../src/model/validate', async (original) => {
     writer.tooLongWithOneShape && Object.keys(doc.nodes).length === 1 ? ' '.repeat(real.LIMITS.text + 1) : real.serializeDocument(doc, options)
   return { ...real, serializeDocument }
 })
+
+const REAL = LIMITS.text
+const bound = (most: number): void => {
+  ;(LIMITS as { text: number }).text = most
+}
 
 let dir: string
 let workspace: Workspace
@@ -37,6 +45,20 @@ function held(folder = dir, under = ''): Array<[name: string, text: string]> {
 
 const earlierStates = (): string[] => held().map(([name]) => name).filter((name) => name.startsWith('.history/'))
 
+const besideThem = (): Array<[name: string, text: string]> => held().filter(([name]) => !name.startsWith('.history/'))
+
+/** Lays `text` as the newest earlier state of the drawing. */
+const asNewestState = (text: string): void => writeFileSync(path.join(dir, earlierStates().at(-1) ?? ''), text)
+
+/** What an undo was refused with, and what the workspace told of it. */
+async function refusedUndo(): Promise<{ refused: unknown; told: unknown[] }> {
+  const told: unknown[] = []
+  const stop = workspace.onChange((event) => told.push(event))
+  const refused = await workspace.undo('line').catch((error: unknown) => error)
+  stop()
+  return { refused, told }
+}
+
 const names = (doc: ArchDocument): string[] => Object.values(doc.nodes).map((node) => node.label)
 
 beforeEach(async () => {
@@ -49,6 +71,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  bound(REAL)
   await rm(dir, { recursive: true, force: true })
 })
 
@@ -78,5 +101,32 @@ describe('an undo of a drawing in a workspace', () => {
 
     const undone = await workspace.undo('line')
     expect([names(undone.document), undone.remaining]).toEqual([[], 0])
+  })
+
+  it('is refused in one sentence where its newest earlier state is longer than a drawing file may be: that state is removed, the drawing is as it was, and the next undo goes to the state before it', async () => {
+    const drawing = besideThem()
+    const { revision } = await workspace.get('line')
+    const tooLong = JSON.stringify({ ...JSON.parse(readFileSync(path.join(dir, earlierStates().at(-1) ?? ''), 'utf8')), name: 'Kept '.repeat(4000) })
+    asNewestState(tooLong)
+    bound(tooLong.length - 1)
+
+    const { refused, told } = await refusedUndo()
+    expect(refused).toBeInstanceOf(WorkspaceError)
+    expect(refused).toMatchObject({ code: 'invalid', status: 400, message: EARLIER_STATE_NOT_READ })
+    expect([told, besideThem(), (await workspace.get('line')).revision, earlierStates().length]).toEqual([[], drawing, revision, 1])
+
+    const undone = await workspace.undo('line')
+    expect([names(undone.document), undone.remaining]).toEqual([[], 0])
+  })
+
+  it('is refused in the same sentence where its newest earlier state is no drawing, and the sentence says nothing of what that state held or where it lay', async () => {
+    const drawing = besideThem()
+    asNewestState(`no drawing: ${String.fromCharCode(60)}First${String.fromCharCode(62)}`)
+
+    const { refused, told } = await refusedUndo()
+    expect(refused).toBeInstanceOf(WorkspaceError)
+    expect(refused).toMatchObject({ code: 'invalid', status: 400, message: EARLIER_STATE_NOT_READ })
+    expect([told, besideThem(), earlierStates().length]).toEqual([[], drawing, 1])
+    expect([EARLIER_STATE_NOT_READ.includes('First'), EARLIER_STATE_NOT_READ.includes(path.sep), EARLIER_STATE_NOT_READ.length <= 300, /^[ -~]+$/.test(EARLIER_STATE_NOT_READ)]).toEqual([false, false, true, true])
   })
 })

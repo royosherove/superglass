@@ -1,6 +1,8 @@
 import { produce } from 'immer'
+import { alsoTooLongToSave } from '../api/tooLongSaid'
 import type { ArchDocument } from '../model/types'
-import { parseDocument, serializeDocument } from '../model/validate'
+import { parseDocument, serializeDocument, writtenTooLong } from '../model/validate'
+import type { WrittenTooLong } from '../model/validate'
 import { NAME } from '../name.mjs'
 import { keptNow, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
@@ -159,15 +161,17 @@ function store(doc: ArchDocument, text: string): Stored {
 
 type Trouble = 'pictures' | 'full' | 'unavailable'
 
-function explain(trouble: Trouble): string {
-  const save = `Save it to a file${saveShortcut()}`
+/** A trouble in words. `tooLong`: how long the file of the drawing would be, where a save of it would be refused. */
+function explain(trouble: Trouble, tooLong: WrittenTooLong | undefined): string {
+  // The advice to save, or what a save would say where it would be refused.
+  const save = (lest: string): string => (tooLong ? alsoTooLongToSave(tooLong) : `Save it to a file${saveShortcut()} so you do not lose ${lest}.`)
   if (trouble === 'pictures') {
-    return `This diagram is too large to keep in the browser with its pictures. ${save} so you do not lose them.`
+    return `This diagram is too large to keep in the browser with its pictures. ${save('them')}`
   }
   if (trouble === 'full') {
-    return `This diagram is too large to keep in the browser. ${save} so you do not lose your work.`
+    return `This diagram is too large to keep in the browser. ${save('your work')}`
   }
-  return `This browser is not letting ${NAME.display} keep your work between visits. ${save} so you do not lose it.`
+  return `This browser is not letting ${NAME.display} keep your work between visits. ${save('it')}`
 }
 
 let stopCurrent: (() => void) | null = null
@@ -225,7 +229,7 @@ export function startAutosave(holds: StorageHolds = 'nothing'): () => void {
     // Once per spell of trouble: a toast after every edit would be noise, not a warning.
     if (told === trouble) return
     told = trouble
-    notify(explain(trouble), 'error')
+    notify(explain(trouble, writtenTooLong(useDoc.getState().doc)), 'error')
   }
 
   /**

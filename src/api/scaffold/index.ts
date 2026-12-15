@@ -5,8 +5,10 @@ import { everyContent } from '../../model/factory'
 import { notMeantToRun } from '../../model/notMeantToRun'
 import { docAsOf, phasesOf, ranksOf } from '../../model/phases'
 import type { ArchDocument, ID } from '../../model/types'
+import { writtenTooLong } from '../../model/validate'
 import { show } from '../fields'
 import { quoted } from '../labelSaid'
+import { fileTooLong } from '../tooLongSaid'
 import { markOf, markText, NAMES_WRITTEN } from './mark'
 import { docsFiles } from './pages/docs'
 import type { Made } from './pages/made'
@@ -104,10 +106,15 @@ export function scaffoldOf(document: ArchDocument, told: ScaffoldTold = {}): Sca
   }
 }
 
-/** Why no starter is made of a drawing, in the one sentence every door says; null for a drawing that has a shape. */
+/**
+ * Why no starter is made of a drawing, in the one sentence every door says: it has no shape, or its file, which a
+ * starter holds whole, would be longer than a drawing file may be. Null for a drawing that a starter is made of.
+ */
 export function scaffoldRefused(document: ArchDocument): string | null {
   const doc = flattenToRoot(document)
-  return Object.keys(doc.nodes).length === 0 ? `${doc.name} has no shapes: there is nothing to make a starter repository from.` : null
+  if (Object.keys(doc.nodes).length === 0) return `${doc.name} has no shapes: there is nothing to make a starter repository from.`
+  const tooLong = writtenTooLong(document)
+  return tooLong ? fileTooLong(tooLong, 'written') : null
 }
 
 /** A phase asked by its name or its id, alike at every door; a word that names none is refused with the names there are. */

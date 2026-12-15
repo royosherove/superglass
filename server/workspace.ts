@@ -637,7 +637,8 @@ export class Workspace {
    * The undo after it finds the diagram already as its newest earlier state and stores nothing: where it can
    * remove that state now, it answers the diagram as it is with `unchanged` and a `note`; where it cannot, it
    * is refused.
-   * @throws WorkspaceError `not-found`, `conflict`, or `invalid` when there is nothing to undo
+   * @throws WorkspaceError `not-found`, `conflict`, or `invalid` when there is nothing to undo or the newest earlier
+   *   state cannot be read as a drawing
    */
   undo(id: string, options: WriteOptions = {}): Promise<StoredDiagram & { remaining: number; note?: string; unchanged?: true }> {
     return this.queue(id, async () => {
@@ -649,6 +650,8 @@ export class Workspace {
         // A diagram that already is as that state (one that could not be removed after its undo) is not stored again.
         if (serializeDocument(flattenToRoot(back)) === serializeDocument(flattenToRoot(current.doc))) return null
         return this.store(id, back, current.revision + 1, [])
+      }).catch((error: unknown) => {
+        throw Workspace.refused(error)
       })
       if (stepped === null) {
         throw new WorkspaceError('invalid', `There is nothing to undo for ${showId(id)}: no earlier state of it is kept (the last 50 changes made through ${NAME.display} are).`)

@@ -21,6 +21,7 @@ import type { RunningServer } from './app'
 import { lookAt } from './packInstall/look'
 import { startInstall, writePack } from './packInstall/write'
 import type { CameFrom } from './packInstall/write'
+import { withoutPage } from './packInstall/testing/trees'
 import { makePacksFolder, pageOf, readPack } from './packs'
 
 /**
@@ -259,9 +260,9 @@ describe('GET /api/packs', () => {
     const row = await pack('hello')
     const drawn = (await shapes('hello', ...row.shapes)).filter((shape) => shape.picture).map((shape) => shape.id)
     expect({ icons: names('icon'), shapes: names('shape'), pictures: names('shapePicture') }).toEqual({ icons: row.icons, shapes: row.shapes, pictures: drawn })
-    // Nothing of the example is left, and each file would be written under the name it has.
+    // Nothing of the example is left, and each file of the pack would be written under the name it has: the page beside them is passed.
     expect(tree.left).toEqual({})
-    expect(tree.files.map((file) => file.as).sort()).toEqual(paths)
+    expect(tree.files.map((file) => file.as).sort()).toEqual(withoutPage(paths))
   })
 
   it('says the example pack once it is copied in, with no restart: its name, its release, its three icons and its two shapes', async () => {

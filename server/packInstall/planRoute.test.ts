@@ -7,6 +7,8 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ARCHIVE_SAYS } from '../../src/extend/packs/archive'
+import { PACK_FILE, PACK_LIMITS } from '../../src/extend/packs/manifest'
+import { SAMPLE_LIMITS } from '../../src/extend/packs/sampleFiles'
 import { readPackAddresses } from '../../src/extend/packs/source'
 import { COMMIT, repositoryZip } from '../../src/solid/model/testing/repositoryZip'
 import type { Held } from '../../src/solid/model/testing/repositoryZip'
@@ -21,8 +23,8 @@ import { PACKS_FOLDER } from '../packs'
 import { cutShort } from '../testing/cutShort'
 import { lookAt } from './look'
 import { packInstallRoute } from './planRoute'
-import { HELLO, SVG, lay } from './testing/laid'
-import { treeOf } from './testing/trees'
+import { HELLO, SVG, lay, smallFile } from './testing/laid'
+import { treeOf, withoutPage } from './testing/trees'
 
 /**
  * `POST /api/pack-install`, end to end: a real server on a free port and a throwaway workspace, with a stand-in
@@ -238,6 +240,7 @@ function routed(handed: { thisComputerOnly?: boolean; dir?: string; res?: EventE
 const SETS = 'octo/shapes/sets@main'
 const AT_COMMIT = `/octo/shapes/zip/${COMMIT}`
 const TREE = treeOf(HELLO)
+const HELLO_SHAPES = TREE.shapes as Held
 /** The example pack under another name of its own: an install of the example would replace it. */
 const BEFORE = { ...TREE, 'superglass-pack.json': String(TREE['superglass-pack.json']).replace('Hello pack', 'Hello before') }
 /** A folder of a repository that holds three packs. */
@@ -469,7 +472,10 @@ describe('POST /api/pack-install answers the plan of the command', () => {
     if ('refused' in look) throw new Error('the example pack is not there')
     return { ...look.packs[0].card, id: 'uml' }
   }
-  const planOf = (does: Record<string, unknown>): Record<string, unknown> => ({ from: 'github.com/octo/shapes@main', folder: 'uml', commit: COMMIT, into: packs, said: [], notLookedAt: 0, packs: [{ ...card(), ...does }], word: expect.stringMatching(/^[\w-]{22}$/) })
+  /** The files of the samples of the example pack, in the order of its card. */
+  const sampleFiles = [{ id: 'router', shape: HELLO_SHAPES['router.json'], picture: HELLO_SHAPES['router.svg'] }, { id: 'crate', shape: HELLO_SHAPES['crate.json'] }]
+  /** An answer for the example pack: a pack that would be written comes with the files of its samples. */
+  const planOf = (does: Record<string, unknown>): Record<string, unknown> => ({ from: 'github.com/octo/shapes@main', folder: 'uml', commit: COMMIT, into: packs, said: [], notLookedAt: 0, packs: [{ ...card(), ...does, ...(does.does !== 'same' && { sampleFiles }) }], word: expect.stringMatching(/^[\w-]{22}$/) })
 
   it('says of a pack that is new that it would be installed, with its card, where it comes from and where it would go', async () => {
     const { status, body, headers } = await ask()
@@ -478,9 +484,12 @@ describe('POST /api/pack-install answers the plan of the command', () => {
     expect(Object.keys(body)).toEqual(['from', 'folder', 'commit', 'into', 'said', 'notLookedAt', 'packs', 'word'])
   })
 
-  it('holds no path of a file of a pack, no byte of a picture and of a shape only the id and the name of a sample', async () => {
-    const { text } = await ask()
-    for (const kept of ['.svg', '.json', '<svg', 'viewBox', '"concept"']) expect(text).not.toContain(kept)
+  it('holds no path of a file of a pack, and the text of a file only among the files of the samples of a pack that would be written', async () => {
+    const { text, body } = await ask()
+    for (const name of ['.svg', '.json']) expect(text).not.toContain(name)
+    const beside = JSON.stringify({ ...body, packs: (body.packs as Record<string, unknown>[]).map((pack) => ({ ...pack, sampleFiles: [] })) })
+    for (const kept of ['<svg', 'viewBox', '"concept"', 'hexagon']) expect(beside).not.toContain(kept)
+    expect(text).toContain('hexagon')
   })
 
   it('says of a pack that stands as it is that nothing would change', async () => {
@@ -512,6 +521,104 @@ describe('POST /api/pack-install answers the plan of the command', () => {
     const { status, body } = await ask()
     fs.rmSync(packs)
     expect([status, body]).toEqual([409, { error: '"packs" in the workspace is a link or a file, not a real folder, so nothing is installed there.', code: 'no-plan' }])
+  })
+})
+
+describe('POST /api/pack-install hands the files of the samples of a pack that would be written', () => {
+  interface Sample {
+    id: string
+    shape?: string
+    picture?: string
+  }
+  const SHAPE = String(HELLO_SHAPES['crate.json'])
+  /** A picture of exactly so many bytes. */
+  const pictureOf = (bytes: number): string => SVG.replace('</svg>', `${' '.repeat(bytes - SVG.length)}</svg>`)
+  /** The file of a shape, of exactly so many bytes. */
+  const shapeOf = (bytes: number): string => SHAPE + ' '.repeat(bytes - SHAPE.length)
+  /** A pack of shapes that names no samples: each file of its folder of shapes by its name. */
+  const shaped = (shapes: Record<string, string>): Held => ({ [PACK_FILE]: smallFile('Shaped', 'shapes'), shapes })
+  /** A pack of pictures and no shape. */
+  const drawn = (icons: Record<string, string>): Held => ({ [PACK_FILE]: smallFile('Drawn', 'icons'), icons })
+  /** The files of the samples of each pack of an answer, in its order. */
+  const samplesIn = (body: Record<string, unknown>): (Sample[] | undefined)[] => (body.packs as { sampleFiles?: Sample[] }[]).map((pack) => pack.sampleFiles)
+  /** The bytes that a text takes in an answer; none where it is not there. */
+  const inAnswer = (text?: string): number => (text === undefined ? 0 : Buffer.byteLength(JSON.stringify(text)))
+
+  it('hands for each sample that the card names the file of its shape and the picture of that shape, in the order of the card', async () => {
+    const { body } = await ask()
+    expect((body.packs as { samples: { id: string }[] }[])[0].samples.map(({ id }) => id)).toEqual(['router', 'crate'])
+    expect(samplesIn(body)).toEqual([[{ id: 'router', shape: HELLO_SHAPES['router.json'], picture: HELLO_SHAPES['router.svg'] }, { id: 'crate', shape: HELLO_SHAPES['crate.json'] }]])
+  })
+
+  it('hands as the picture of a shape the picture of that shape, never a picture that the pack holds under the same name', async () => {
+    await serveRepository({ uml: { ...TREE, icons: { 'router.svg': SVG, 'crate.svg': SVG } } })
+    const [samples] = samplesIn((await ask()).body)
+    expect(samples?.map(({ id, picture }) => [id, picture])).toEqual([['router', HELLO_SHAPES['router.svg']], ['crate', undefined]])
+  })
+
+  it('hands none for a pack that is installed as it is, that is left out or that the look refuses: such an answer holds no text of a file', async () => {
+    lay(path.join(packs, 'mine'), TREE)
+    await serveRepository({ sets: { bare: { [PACK_FILE]: String(TREE[PACK_FILE]) }, c4: TREE, mine: TREE } })
+    const { body, text } = await ask(SETS)
+    expect((body.packs as { id: string; does: string }[]).map(({ id, does }) => [id, does])).toEqual([['bare', 'left-out'], ['c4', 'left-out'], ['mine', 'same']])
+    expect(samplesIn(body)).toEqual([undefined, undefined, undefined])
+    for (const kept of ['<svg', 'viewBox', 'hexagon']) expect(text).not.toContain(kept)
+  })
+
+  it('hands six samples of a pack at the most: its first shapes where it names none, and of a pack with no shape its first pictures by name', async () => {
+    const names = Array.from({ length: PACK_LIMITS.samples + 2 }, (_, at) => `n${at + 1}`)
+    await serveRepository({ sets: { drawn: drawn(Object.fromEntries(names.map((name, at) => [`${name}.svg`, pictureOf(SVG.length + at)]))), shaped: shaped(Object.fromEntries(names.map((name) => [`${name}.json`, SHAPE]))) } })
+    const first = names.slice(0, PACK_LIMITS.samples)
+    expect(samplesIn((await ask(SETS)).body)).toEqual([first.map((id, at) => ({ id, picture: pictureOf(SVG.length + at) })), first.map((id) => ({ id, shape: SHAPE }))])
+  })
+
+  it('hands the pictures of a folder of pictures that has no small file', async () => {
+    await serveRepository({ uml: { 'b.svg': pictureOf(SVG.length + 1), 'a.svg': SVG } })
+    expect(samplesIn((await ask()).body)).toEqual([[{ id: 'a', picture: SVG }, { id: 'b', picture: pictureOf(SVG.length + 1) }]])
+  })
+
+  it('hands the file of a shape at the most bytes that a shape may have, and no sample of a shape of one byte more', async () => {
+    const full = shapeOf(PACK_LIMITS.shapeBytes)
+    await serveRepository({ uml: shaped({ 'full.json': full, 'over.json': shapeOf(PACK_LIMITS.shapeBytes + 1) }) })
+    expect(samplesIn((await ask()).body)).toEqual([[{ id: 'full', shape: full }]])
+  })
+
+  it('hands a picture at the most bytes of a picture and leaves out one of a byte more: its sample comes without it', async () => {
+    const [most, over] = [pictureOf(SAMPLE_LIMITS.pictureBytes), pictureOf(SAMPLE_LIMITS.pictureBytes + 1)]
+    await serveRepository({ sets: { drawn: drawn({ 'a.svg': most, 'b.svg': over }), shaped: shaped({ 'a.json': SHAPE, 'a.svg': most, 'b.json': SHAPE, 'b.svg': over }) } })
+    expect(samplesIn((await ask(SETS)).body)).toEqual([[{ id: 'a', picture: most }, { id: 'b' }], [{ id: 'a', shape: SHAPE, picture: most }, { id: 'b', shape: SHAPE }]])
+  })
+
+  describe('within the bytes that the samples of one answer take in it', () => {
+    const [PACKS, SHAPES] = [6, PACK_LIMITS.samples]
+    const whole = pictureOf(SAMPLE_LIMITS.pictureBytes)
+    const each = inAnswer(SHAPE) + inAnswer(whole)
+    /** So many samples fit whole; the next is the one that the bound falls in. */
+    const fit = Math.floor(SAMPLE_LIMITS.answerBytes / each)
+    /** The picture that fills the answer to its bound beside the file of its shape, and so many bytes more. */
+    const filling = (more: number): string => pictureOf(SAMPLE_LIMITS.answerBytes - fit * each - inAnswer(SHAPE) - (inAnswer(SVG) - SVG.length) + more)
+    /** The samples of an answer for six packs of six shapes: whole pictures, then `falls`, then small pictures. */
+    async function answered(falls: string): Promise<Sample[]> {
+      const pictureAt = (at: number): string => (at < fit ? whole : at === fit ? falls : SVG)
+      const pack = (first: number): Held => shaped(Object.fromEntries(Array.from({ length: SHAPES }, (_, at) => [[`s${at + 1}.json`, SHAPE], [`s${at + 1}.svg`, pictureAt(first + at)]]).flat()))
+      await serveRepository({ sets: Object.fromEntries(Array.from({ length: PACKS }, (_, at) => [`p${at + 1}`, pack(at * SHAPES)])) })
+      return samplesIn((await ask(SETS)).body).flatMap((samples) => samples ?? [])
+    }
+    const taken = (samples: readonly Sample[]): number => samples.reduce((sum, { shape, picture }) => sum + inAnswer(shape) + inAnswer(picture), 0)
+
+    it('hands a picture that fills them to the byte, and of the samples after it the ids alone', async () => {
+      const samples = await answered(filling(0))
+      expect([samples.length, fit < PACKS * SHAPES - 2, taken(samples)]).toEqual([PACKS * SHAPES, true, SAMPLE_LIMITS.answerBytes])
+      expect(samples[fit]).toMatchObject({ shape: SHAPE, picture: filling(0) })
+      expect(samples.slice(fit + 1).map((sample) => Object.keys(sample))).toEqual([['id'], ['id']])
+    })
+
+    it('leaves out a picture of one byte more and every picture after it, however small, and hands the files of the shapes that still fit', async () => {
+      const samples = await answered(filling(1))
+      expect(samples.slice(0, fit).every(({ picture }) => picture === whole)).toBe(true)
+      expect(samples.slice(fit).map((sample) => Object.keys(sample))).toEqual([['id', 'shape'], ['id', 'shape'], ['id', 'shape']])
+      expect(taken(samples)).toBeLessThan(SAMPLE_LIMITS.answerBytes)
+    })
   })
 })
 
@@ -652,7 +759,7 @@ describe('POST /api/pack-install installs what its own answer showed', () => {
     expect([status, body]).toEqual([200, { ...where(), installed: ['uml'], replaced: [], notInstalled: [], originNotKept: [] }])
     expect(headers).toMatchObject(BROWSER_SAFE)
     expect(requests()).toEqual({ lookedUp: [HOST, HOST], dialled: 2, got: [ZIP_PATH, AT_COMMIT] })
-    expect(holds(path.join(packs, 'uml'))).toEqual(holds(HELLO))
+    expect(holds(path.join(packs, 'uml'))).toEqual(withoutPage(holds(HELLO)))
     expect(logged).toEqual([`Pack install: ${HOST}: a plan for 1 pack.`, `Pack install: ${HOST}: wrote 1 of 1 pack.`])
   })
 
@@ -706,7 +813,7 @@ describe('POST /api/pack-install installs what its own answer showed', () => {
     const { status, body } = await write(word, ticks)
     const [{ id, to }] = body.replaced as { id: string; to: string }[]
     expect([status, body.installed, id, path.dirname(path.dirname(to)), path.basename(to)]).toEqual([200, ['uml'], 'uml', path.join(packs, '.removed'), 'uml'])
-    expect([holds(to), holds(path.join(packs, 'uml'))]).toEqual([stood, holds(HELLO)])
+    expect([holds(to), holds(path.join(packs, 'uml'))]).toEqual([stood, withoutPage(holds(HELLO))])
   })
 
   it('stops at the pack that the writer refuses: what was written stays, the packs after it are not tried, and the answer says which', async () => {
@@ -1054,6 +1161,12 @@ describe('the file of POST /api/pack-install', () => {
     expect([node, wayOut]).toEqual([['node:crypto'], 0])
     expect(importsOf('server/packInstall/installShown.ts').filter(({ from }) => from === './write').map(({ takes }) => takes).join(' ')).toMatch(/^\W*startInstall\W+writePack\W+CameFrom\W+Planned\W*$/)
     for (const name of ['getOutside', 'removePack', 'planInstall']) expect(taken).not.toContain(name)
+  })
+
+  it('makes the files of the samples from what the look holds in memory: that file imports nothing of Node, no way out and no writer', () => {
+    const { node, outside: wayOut, taken } = reaches('server/packInstall/sampleFiles.ts')
+    expect([node, wayOut]).toEqual([[], 0])
+    for (const name of ['getOutside', 'writePack', 'startInstall', 'removePack', 'planInstall']) expect(taken).not.toContain(name)
   })
 
   it('is named by no source of the command line and of the MCP server: no command and no tool of an agent asks the route', () => {

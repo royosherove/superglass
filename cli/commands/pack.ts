@@ -608,7 +608,7 @@ where a folder should be.
 
 Examples
   ${PRODUCT_NAME.command} pack check examples/packs/hello
-  ${PRODUCT_NAME.command} pack check examples/packs/hello --page > README.md
+  ${PRODUCT_NAME.command} pack check examples/packs/hello --page > examples/packs/hello/README.md
   ${PRODUCT_NAME.command} pack install ./examples/packs/hello --dir ./diagrams
   ${PRODUCT_NAME.command} pack install royosherove/superglass-extra-shapes/uml --dir ./diagrams
   ${PRODUCT_NAME.command} pack install royosherove/superglass-extra-shapes/uml royosherove/superglass-extra-shapes/bpmn

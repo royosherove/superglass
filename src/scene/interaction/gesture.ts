@@ -24,7 +24,8 @@ export interface Gesture {
   /** Abort, restoring whatever the gesture changed. */
   cancel(): void
   /**
-   * The pointer is lost for good (the window lost focus mid-drag, so the release will never arrive).
+   * The gesture cannot go on: the window lost focus mid-drag, or another drawing came onto the stage. The
+   * gesture is over after this call, whether or not a release still arrives.
    * Gestures that have visibly changed something keep what the person was looking at; the rest just stop.
    */
   interrupt(): void

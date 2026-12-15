@@ -4,6 +4,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startServer } from '../../server/app'
 import { sha256Of } from '../../server/linkedCopies'
+import { withoutPage } from '../../server/packInstall/testing/trees'
 import { PACK_LIMITS, PACK_ROWS_MOST } from '../../src/extend/packs/manifest'
 import type { PackListing } from '../../src/extend/packs/manifest'
 import { writeOrigin } from '../../src/extend/packs/origin'
@@ -464,7 +465,7 @@ describe('superglass pack remove', () => {
     expect((await pack(['install', removed.removed, '--dir', workspace, '--yes'])).code).toBe(EXIT.ok)
     expect((await pack(['list', '--dir', workspace])).out).toBe(before)
     expect(before.split('\n')[1]).toBe(HELLO_LINE)
-    expect(holds(path.join(workspace, 'packs', 'hello'))).toEqual(stood)
+    expect(holds(path.join(workspace, 'packs', 'hello'))).toEqual(withoutPage(stood))
     expect(holds(removed.removed)).toEqual(stood)
   })
 

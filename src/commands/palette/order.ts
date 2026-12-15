@@ -733,7 +733,8 @@ export function whatCanRunFirst<Row extends Listed>(found: Found<Row>[], typed: 
 export function takesAwayOnlyWhereAsked<Row extends Listed>(found: Found<Row>[], typed: string): Found<Row>[] {
   const [first] = found
   if (!first || first.match.loose || !first.row.enabled || !takesAway(first.row.command) || asksToTakeAway(first.row.command, typed)) return found
-  const at = found.findIndex((f) => !takesAway(f.row.command))
+  // Not to a command of the other interface that stands behind until its own word is typed: its greyed row says only where it belongs, and one that says what to do here leads.
+  const at = found.findIndex((f) => !takesAway(f.row.command) && !(waitsElsewhere(f) && standsBehind(f, saidOf(typed))))
   return at > 0 ? withFirst(found, at) : found
 }
 

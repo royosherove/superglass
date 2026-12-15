@@ -235,7 +235,10 @@ function abort(): void {
   end()
 }
 
-/** The pointer is gone for good: let the gesture keep or drop what it has done, then end it. */
+/**
+ * The gesture cannot go on (the window lost focus, another drawing came onto the stage): let it keep or drop
+ * what it has done, then end it. The button may still be down: the release that follows finds nothing in hand.
+ */
 function interrupt(): void {
   pressedOn = null
   if (!active) return
@@ -1536,6 +1539,9 @@ function onUIChange(ui: UIState, prev: UIState): void {
 
 function onDocChange(state: DocState, prev: DocState): void {
   if (state.doc === prev.doc) return
+  // Another drawing is on the stage: what is in hand was begun in the one that left, and ends as it does where
+  // the window loses focus, so its release lays nothing here. A change of the same drawing ends nothing.
+  if (state.doc.id !== prev.doc.id) interrupt()
   // The loop that is lit may be gone or lie elsewhere, in this drawing or in another that was opened.
   goDark()
   // Hiding or locking a layer changes what reacts; grid and spacing settings move the ghost.

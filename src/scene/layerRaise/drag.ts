@@ -26,7 +26,8 @@ import { looksDownTheStack } from './fromAbove'
  * Let go at the top of the stage (atTheTop.ts), the drag raises nothing: the layer and the layers above it that
  * are on the stage are hidden in this window, as "Hide layer here" hides, and no room is left under it.
  *
- * Escape, a pointer that is cancelled and a window that loses the focus put back what the drag changed.
+ * Escape, a pointer that is cancelled and a window that loses the focus put back what the drag changed. Another
+ * drawing that comes onto the stage ends the drag: nothing is put back, laid, hidden or said in that drawing.
  */
 
 /** What the drag reads of the press on a name. */
@@ -162,11 +163,15 @@ export function followLayerDrag(down: NamePress, layerId: ID, at: { x: number; z
     window.removeEventListener('pointercancel', lost, true)
     window.removeEventListener('blur', putBack)
     window.removeEventListener('keydown', key, true)
+    offDoc()
   }
   window.addEventListener('pointermove', move, true)
   window.addEventListener('pointerup', up, true)
   window.addEventListener('pointercancel', lost, true)
   window.addEventListener('blur', putBack)
   window.addEventListener('keydown', key, true)
+  const offDoc = useDoc.subscribe((state, prev) => {
+    if (state.doc.id !== prev.doc.id) end()
+  })
   return () => dragged
 }

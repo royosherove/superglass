@@ -112,9 +112,13 @@ export function walked(doc: ArchDocument, lay: (doc: ArchDocument, look: LookAsk
   return { texts, said }
 }
 
-/** Colours and washes that a person chooses while a look stands: none is one that a look writes. */
-const HAND_COLOURS = ['#222222', '#111111', '#fefefe', '#00ff00', '#123456', '#abcdef', '#ff0000', '#0000ff', '#777777', '#e8e8e8', '#000000', '#c0ffee', '#ffffff', '#dfe5ee'].filter((colour) => !ofALook(colour))
-const HAND_WASHES = [0.5, 0.7, 0.05, 1].filter((wash) => !ofALook(wash))
+/** Colours and washes that a person chooses while a look stands: among them a dark fill of each look, lines of Neon, its connector colour and washes of a look. */
+const HAND_COLOURS = ['#222222', '#111111', '#fefefe', '#00ff00', '#123456', '#abcdef', '#ff0000', '#0000ff', '#777777', '#e8e8e8', '#000000', '#c0ffee', '#ffffff', '#dfe5ee', '#1b212d', '#0b0f17', '#4cc9ff', '#e8fbff', '#39ff88', '#3df5ff']
+const HAND_WASHES = [0.5, 0.7, 0.05, 1, 0.22, 0.3]
+/** The same without what a look writes: for a shape that is added while a look stands. */
+const ADDED_COLOURS = HAND_COLOURS.filter((colour) => !ofALook(colour))
+/** What a shape becomes while a look stands: a ready-made shape, a plain shape again, another outline. */
+const OTHER_SORTS = [{ concept: 'database' }, { concept: 'database' }, { concept: null }, { kind: 'zone' }, { kind: 'box' }, { kind: 'note' }, { kind: 'roundedBox' }, { kind: 'ellipse' }] as const
 const ADDED_KINDS = ['box', 'roundedBox', 'note', 'zone', 'text', 'ellipse', 'cylinder', 'actor'] as const
 
 /** One step of a walk through a look: a look laid, a change by hand, or the drawing written and read again. */
@@ -123,6 +127,10 @@ export interface HandStep {
   look?: Look
   /** A canvas colour that is set in the same turn as the look. */
   background?: string
+  /** A change by hand that comes in one batch with the look, before it. */
+  before?: HandStep
+  /** A change by hand that comes in one batch with the look, after it. */
+  after?: HandStep
   /** A change by hand, as operations. */
   ops?: readonly unknown[]
   /** Where the change wrote one value of a shape or connector of the first diagram: a row can write it by a step of its own. */
@@ -133,9 +141,11 @@ export interface HandStep {
 
 /**
  * The walk of a seed over the drawing of that seed: four to twelve steps, the first a look, then a look laid
- * again or switched, changes by hand, and the drawing written and read. The changes by hand touch one value of
- * a shape or connector (a fill, a line, a text colour, a wash, a width), the canvas, every shape at once, or add
- * a shape; they reach the diagram inside the first box too.
+ * again or switched (one in four with a canvas colour, one in three with a change by hand in its batch, before
+ * it, after it or both), changes by hand, and the drawing written and read. The changes by hand touch one value
+ * of a shape or connector (a fill, a line, a text colour, a wash, a width), the canvas, every shape at once, add
+ * a shape, or make a shape another sort of shape (a ready-made one, a plain one again, another outline); they
+ * reach the diagram inside the first box too.
  */
 export function handSteps(seed: number): HandStep[] {
   const next = numbers(seed + 0x5eed)
@@ -145,62 +155,114 @@ export function handSteps(seed: number): HandStep[] {
   let added = 0
   const steps: HandStep[] = []
   const count = 4 + Math.floor(next() * 9)
+  const onAShape = (): HandStep => {
+    const field = pick(['fill', 'fill', 'stroke', 'textColor', 'opacity', 'strokeWidth'])
+    const value = field === 'opacity' ? pick(HAND_WASHES) : field === 'strokeWidth' ? pick([1, 3]) : pick(HAND_COLOURS)
+    if (next() < 0.15) return { ops: [{ op: 'updateShape', shape: pick(['in0', 'in1']), diagram: 'Inside', style: { [field]: value } }] }
+    const id = `s${Math.floor(next() * shapes)}`
+    return { ops: [{ op: 'updateShape', shape: id, style: { [field]: value } }], wrote: { in: 'nodes', id, field } }
+  }
+  const onAConnector = (): HandStep => {
+    const id = `c${Math.floor(next() * (shapes - 1))}`
+    const field = pick(['color', 'color', 'width'])
+    return { ops: [{ op: 'updateConnector', connector: id, style: { [field]: field === 'width' ? pick([1, 4]) : pick(HAND_COLOURS) } }], wrote: { in: 'edges', id, field } }
+  }
+  const oneValue = (): HandStep => (next() < 0.7 ? onAShape() : onAConnector())
   while (steps.length < count) {
     const what = next()
     if (steps.length === 0 || what < 0.22) {
-      steps.push(next() < 0.1 ? { look: pick(['dark', 'neon'] as const), background: pick(HAND_COLOURS) } : { look: pick(['dark', 'neon'] as const) })
-    } else if (what < 0.55) {
-      const field = pick(['fill', 'fill', 'stroke', 'textColor', 'opacity', 'strokeWidth'])
-      const value = field === 'opacity' ? pick(HAND_WASHES) : field === 'strokeWidth' ? pick([1, 3]) : pick(HAND_COLOURS)
-      if (next() < 0.15) steps.push({ ops: [{ op: 'updateShape', shape: pick(['in0', 'in1']), diagram: 'Inside', style: { [field]: value } }] })
-      else {
-        const id = `s${Math.floor(next() * shapes)}`
-        steps.push({ ops: [{ op: 'updateShape', shape: id, style: { [field]: value } }], wrote: { in: 'nodes', id, field } })
+      const step: HandStep = next() < 0.25 ? { look: pick(['dark', 'neon'] as const), background: pick(HAND_COLOURS) } : { look: pick(['dark', 'neon'] as const) }
+      if (next() < 0.33) {
+        const where = next()
+        if (where < 0.7) step.before = oneValue()
+        if (where > 0.3) step.after = oneValue()
       }
+      steps.push(step)
+    } else if (what < 0.55) {
+      steps.push(onAShape())
     } else if (what < 0.67) {
-      const id = `c${Math.floor(next() * (shapes - 1))}`
-      const field = pick(['color', 'color', 'width'])
-      steps.push({ ops: [{ op: 'updateConnector', connector: id, style: { [field]: field === 'width' ? pick([1, 4]) : pick(HAND_COLOURS) } }], wrote: { in: 'edges', id, field } })
+      steps.push(onAConnector())
     } else if (what < 0.77) {
       const id = `a${added++}`
-      const style = { ...(next() < 0.6 ? { fill: pick(HAND_COLOURS) } : {}), ...(next() < 0.4 ? { stroke: pick(HAND_COLOURS) } : {}), ...(next() < 0.4 ? { textColor: pick(HAND_COLOURS) } : {}) }
+      const style = { ...(next() < 0.6 ? { fill: pick(ADDED_COLOURS) } : {}), ...(next() < 0.4 ? { stroke: pick(ADDED_COLOURS) } : {}), ...(next() < 0.4 ? { textColor: pick(ADDED_COLOURS) } : {}) }
       steps.push({ ops: [next() < 0.15 ? { op: 'addShape', id, concept: 'database', label: id, style } : { op: 'addShape', id, kind: pick(ADDED_KINDS), label: id, style }] })
     } else if (what < 0.83) {
       steps.push({ ops: [{ op: 'setSettings', background: pick(HAND_COLOURS) }] })
     } else if (what < 0.9) {
       steps.push({ ops: [{ op: 'updateShape', shapes: 'all', style: { strokeWidth: pick([1, 3]) } }] })
+    } else if (what < 0.96) {
+      const id = `s${1 + Math.floor(next() * (shapes - 1))}`
+      steps.push({ ops: [{ op: 'updateShape', shape: id, ...pick(OTHER_SORTS) }] })
     } else steps.push({ read: true })
   }
   return steps
 }
 
-/** How a row walks: how it lays a look, and how it makes a change by hand (by the operations of the step where it says nothing). */
+/**
+ * How a row walks: how it lays a look, how it makes a change by hand (by the operations of the step where it
+ * says nothing), and how it runs a look with the changes of its batch as one batch (each a step of its own where
+ * it says nothing).
+ */
 export interface Walker {
   lay: (doc: ArchDocument, look: LookAsked, background?: string) => ArchDocument
   hand?: (doc: ArchDocument, step: HandStep, twin: ArchDocument) => ArchDocument
+  batch?: (doc: ArchDocument, ops: readonly unknown[]) => ArchDocument
+}
+
+/** True where a change by hand writes the very values that stand: it is no change, in a look or out of one. */
+function standsAlready(doc: ArchDocument, step: HandStep): boolean {
+  const op = step.ops?.[0] as { shape?: string; connector?: string; diagram?: string; style?: Record<string, unknown> } | undefined
+  if (!op?.style) return false
+  const content = op.diagram ? Object.values(doc.diagrams ?? {}).find((sub) => sub.name === op.diagram) : doc
+  const item = op.connector !== undefined ? content?.edges[op.connector] : content?.nodes[op.shape ?? '']
+  return item !== undefined && Object.entries(op.style).every(([field, value]) => (item.style as object as Record<string, unknown>)[field] === value)
 }
 
 /**
  * A drawing walked through looks with changes by hand between them, then taken out of its look, beside its twin:
- * the same drawing with the same changes that never was in a look. The written text of both, and whatever the
- * reader said on the way.
+ * the same drawing with the same changes that never was in a look. The written text of both, whatever the
+ * reader said on the way, and how many changes by hand were left out for both: each wrote the very value that
+ * stood in the look, which is no change.
  */
-export function walkedWithTwin(doc: ArchDocument, steps: readonly HandStep[], { lay, hand }: Walker): { lit: string; twin: string; said: string[] } {
+export function walkedWithTwin(doc: ArchDocument, steps: readonly HandStep[], { lay, hand, batch }: Walker): { lit: string; twin: string; said: string[]; leftOut: number } {
   let lit = doc
   let twin = doc
+  let leftOut = 0
   const said: string[] = []
+  const byHand = (step: HandStep): void => {
+    twin = applyOps(twin, step.ops ?? []).doc
+    lit = hand ? hand(lit, step, twin) : applyOps(lit, step.ops ?? []).doc
+  }
+  /** The change where it is one: counted and left out where it writes what stands in `on`. */
+  const change = (step: HandStep | undefined, on: ArchDocument): HandStep | undefined => {
+    if (!step || !standsAlready(on, step)) return step
+    leftOut += 1
+    return undefined
+  }
   for (const step of steps) {
     if (step.look) {
+      const canvas = step.background === undefined ? [] : [{ op: 'setSettings', background: step.background }]
+      const before = change(step.before, lit)
+      const found = before ? applyOps(lit, before.ops ?? []).doc : lit
+      const after = change(step.after, step.after ? lay(found, step.look, step.background) : found)
+      if (batch && (before || after)) {
+        const around = (middle: readonly unknown[]): unknown[] => [...(before?.ops ?? []), ...middle, ...(after?.ops ?? [])]
+        lit = batch(lit, around([{ op: 'setSettings', palette: step.look, ...(step.background === undefined ? {} : { background: step.background }) }]))
+        twin = applyOps(twin, around(canvas)).doc
+        continue
+      }
+      if (before) byHand(before)
       lit = lay(lit, step.look, step.background)
-      if (step.background) twin = applyOps(twin, [{ op: 'setSettings', background: step.background }]).doc
+      if (canvas.length > 0) twin = applyOps(twin, canvas).doc
+      if (after) byHand(after)
     } else if (step.ops) {
-      twin = applyOps(twin, step.ops).doc
-      lit = hand ? hand(lit, step, twin) : applyOps(lit, step.ops).doc
+      const one = change(step, lit)
+      if (one) byHand(one)
     } else {
       const read = writtenAndRead(lit)
       said.push(...read.said)
       lit = read.doc
     }
   }
-  return { lit: serializeDocument(lay(lit, 'none')), twin: serializeDocument(twin), said }
+  return { lit: serializeDocument(lay(lit, 'none')), twin: serializeDocument(twin), said, leftOut }
 }

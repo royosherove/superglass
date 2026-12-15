@@ -4,7 +4,7 @@ import { lstat, mkdir, open, readdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { textUpTo } from '../cli/io'
 import type { ArchDocument } from '../src/model/types'
-import { parseDocument } from '../src/model/validate'
+import { DocumentError, parseDocument } from '../src/model/validate'
 import { DIAGRAM_FILE_BYTES } from './diagramBytes'
 
 /**
@@ -97,6 +97,13 @@ async function newestState(dir: string, id: string): Promise<{ file: string; tex
   return text === null ? null : { file, text }
 }
 
+/**
+ * Said by an undo whose newest earlier state cannot be read as a drawing, for a file by its path and for a
+ * workspace alike. It names no file and nothing that the state holds.
+ */
+export const EARLIER_STATE_NOT_READ =
+  'The newest earlier state of this drawing could not be read as a drawing, so the drawing was not changed and that state was removed. If an earlier state is kept, undo again to go back to it.'
+
 /** What a step back came to. */
 export interface SteppedBack<Written> {
   /** What `write` handed back; null where it wrote nothing, as the diagram already was as that state. */
@@ -117,7 +124,8 @@ function nameOf(failure: unknown): string {
 /**
  * One step back: hands the diagram as it was before the last remembered change to `write`, and forgets that state
  * once `write` has ended. Where `write` refuses, the state stays kept, so the same step can be asked again. A
- * state that is no diagram is forgotten as its text is refused: the next step back reaches the one before it.
+ * state that cannot be read as a diagram (it is longer than a drawing file may be, or it is no diagram) is
+ * forgotten and refused with `EARLIER_STATE_NOT_READ`: the next step back reaches the one before it.
  * `write` answers null where the diagram already is as that state and it wrote nothing: the state is forgotten
  * all the same. A state that cannot be removed then is no failure of the step: it is told in `stays`.
  * Null when there is nothing to go back to.
@@ -131,7 +139,7 @@ export async function stepBack<Written>(dir: string, id: string, write: (earlier
     earlier = parseDocument(state.text).doc
   } catch (error) {
     await forget()
-    throw error
+    throw error instanceof DocumentError ? new DocumentError(EARLIER_STATE_NOT_READ, error.kind) : error
   }
   const written = await write(earlier)
   const stays = await forget().then(() => null, nameOf)

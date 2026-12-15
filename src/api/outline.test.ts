@@ -2,6 +2,7 @@ import { keepFolder } from '../model/factoryFolder'
 import { drawingKeeping, EMPTY_FILE, MIXED_FILES } from '../testing/keptFolders'
 import { describe, expect, it } from 'vitest'
 import { CONCEPTS, createDocument, DEFAULT_SETTINGS, KINDS } from '../model/defaults'
+import { DIM_AUTO } from '../model/dimSetting'
 import { homeLoopsOf } from '../model/homeLoop'
 import { group, groupWordByShape, ungroup } from '../model/group'
 import { phasesFixture } from '../model/phasesFixture'
@@ -11,6 +12,7 @@ import type { ArchDocument, ShapeKind } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { catalogue, findConcepts } from './catalogue'
 import { describeChanges } from './diff'
+import { show } from './fields'
 import { applyOps } from './ops'
 import { describeDocument, SETTING_WORDS, summarize } from './outline'
 import { ADD_A_PHASE } from './phases'
@@ -41,7 +43,7 @@ describe('describeDocument', () => {
       [
         'Diagram "Checkout" (document d_test)',
         '2 layers, 3 shapes, 2 connectors, 1 sub-diagram',
-        'Settings: shape theme tiles, background #0f2440, grid 20, layer spacing 240',
+        'Settings: shape theme tiles, background #0f2440, grid size 20, layer spacing 240',
         'Phases: none. To add one, apply the operation setPhase with a "name".',
         '',
         'Layer "Services" (l2) top, 2 shapes',
@@ -101,7 +103,7 @@ describe('describeDocument', () => {
     doc.layers[0].id = 'l1'
     doc.groundLayerId = 'l1'
     expect(describeDocument(doc)).toBe(
-      ['Diagram "Empty" (document d_empty)', '1 layer, 0 shapes, 0 connectors', 'Settings: shape theme tiles, background #0f2440, grid 20, layer spacing 240', 'Phases: none. To add one, apply the operation setPhase with a "name".', '', 'Layer "Layer 1" (l1) ground, empty', ''].join('\n'),
+      ['Diagram "Empty" (document d_empty)', '1 layer, 0 shapes, 0 connectors', 'Settings: shape theme tiles, background #0f2440, grid size 20, layer spacing 240', 'Phases: none. To add one, apply the operation setPhase with a "name".', '', 'Layer "Layer 1" (l1) ground, empty', ''].join('\n'),
     )
   })
 
@@ -787,7 +789,7 @@ describe('the line "Settings:" of the outline', () => {
   const MOST_LETTERS = 2400
 
   it('says the four settings of every drawing and no other of a new drawing', () => {
-    expect(USUAL).toBe('Settings: shape theme tiles, background #0f2440, grid 20, layer spacing 240')
+    expect(USUAL).toBe('Settings: shape theme tiles, background #0f2440, grid size 20, layer spacing 240')
     expect(FIELDS).toHaveLength(12)
     expect(Object.keys(SET)).toEqual(FIELDS.map(([field]) => field))
   })
@@ -805,7 +807,33 @@ describe('the line "Settings:" of the outline', () => {
   it('says them in the order of the settings, those of the data flow last, on one line', () => {
     const line = settingsLine(drawingWith(everySetting((field) => SET[field][0])))
     expect(line).toBe(`${USUAL}, ${SETTING_WORDS.map(([field, word]) => `${word}${SET[field][1]}`).join(', ')}`)
-    expect(line).toHaveLength(334)
+    expect(line).toHaveLength(339)
+  })
+
+  it.each(WRONG.filter(([, value]) => typeof value !== 'number'))('says %s as the background short and written out, with the settings after it where they stand', (_sort, value) => {
+    const text = describeDocument(drawingWith({ background: value }))
+    const lines = text.split('\n')
+    expect(lines).toHaveLength(describeDocument(createDocument('Set')).split('\n').length)
+    expect(lines.map((line, at) => (line.startsWith('Settings:') ? at : -1)).filter((at) => at >= 0)).toEqual([2])
+    expect(lines[2]).toBe(USUAL.replace(DEFAULT_SETTINGS.background, () => show(value)))
+    expect([...lines[2]].filter((mark) => MARKS.includes(mark) && mark !== MARKS[1])).toEqual([])
+    // The line of a new drawing, with sixty units in the place of its colour, each written out in six letters, then three dots and two quotation marks.
+    expect(lines[2].length).toBeLessThanOrEqual(436)
+  })
+
+  it.each([
+    ['sim.speed', 1.004],
+    ['sim.speed', 1.504],
+    ['sim.maxPackets', 400.004],
+    ['sim.seed', 1.004],
+  ])('says %s of %d in its own digits', (field, value) => {
+    const word = SETTING_WORDS.find(([its]) => its === field)![1]
+    expect(settingsLine(drawingWith({ [field]: value }))).toBe(`${USUAL}, ${word} ${value}`)
+  })
+
+  it('says nothing of a level that is the word for "reckon it", and any other text there in quotation marks', () => {
+    expect(settingsLine(drawingWith({ dimLevel: DIM_AUTO }))).toBe(USUAL)
+    expect(settingsLine(drawingWith({ dimLevel: 'dim' }))).toBe(`${USUAL}, ${SETTING_WORDS.find(([field]) => field === 'dimLevel')![1]} "dim"`)
   })
 
   it.each(WRONG)('keeps %s in any setting on the line, short and written out', (_sort, value) => {

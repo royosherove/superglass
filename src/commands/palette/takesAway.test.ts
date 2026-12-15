@@ -31,6 +31,7 @@ beforeAll(async () => {
 const BREAKPOINT = 'debug.breakpoint'
 const CLEAR_ALL = 'debug.breakpoints.clearAll'
 const TO_BREAKPOINT = 'debug.toBreakpoint'
+const BACK_TO_BREAKPOINT = 'debug.backToBreakpoint'
 
 /** The first rows of the list for what was typed, by id. */
 const ids = (typed: string, rows = 3): string[] => listed(offered(), typed).slice(0, rows).map((row) => row.command.id)
@@ -80,6 +81,11 @@ describe('a debugger’s words where a breakpoint stands on the selected shape',
   it('in Basic too: the first row is the jump to the next breakpoint, greyed, and Enter clears nothing', () => {
     enter('SET_BASIC')
     for (const typed of ['debug', 'debugger']) expect(first(typed), typed).toMatchObject({ command: { id: TO_BREAKPOINT }, enabled: false })
+  })
+
+  it('in Basic the first row is not handed to a command of the other interface that stands behind until its own word is typed: “breakpoint” leads with the jump, greyed, then the two that clear, then the way back to a breakpoint', () => {
+    enter('SET_BASIC')
+    expect(ids('breakpoint', 4)).toEqual([TO_BREAKPOINT, BREAKPOINT, CLEAR_ALL, BACK_TO_BREAKPOINT])
   })
 
   it.each([

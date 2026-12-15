@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { createDocument } from '../model/defaults'
+import { SHAPE_TEXT_SIZE_TITLE } from '../ui/settings/ShapeTextSizePart'
 import { CONNECTOR_STYLE_WORDS, SHAPE_STYLE_WORDS } from './diff'
 import { applyOps } from './ops'
 import { describeDocument, SETTING_WORDS } from './outline'
@@ -53,7 +54,6 @@ const SENT = {
   connectorItself: '`connect` and `updateConnector`',
   layer: '`addLayer` and `updateLayer`',
   loop: '`addLoop` and `updateLoop`',
-  settings: '`setSettings`',
 }
 
 /**
@@ -80,16 +80,30 @@ function saidBy(line: string, words: ReadonlyArray<readonly [string, string]>): 
   return words.filter(([, word]) => parts.some((part) => part === word || part === `not ${word}` || part.startsWith(`${word} `))).map(([field, word]) => [field, word])
 }
 
-/** The rows of the table in a part of a page: each word with the field in brackets after it, or with its own name, by where they are sent. */
-function table(file: string, heading: string): Array<{ sent: string; pairs: Pair[] }> {
+/** The rows of the tables in a part of a page, each as its cells: those of the looks have three, those of the settings two. */
+function rowsOf(file: string, heading: string, cells: number): string[][] {
   const part = read(file).split(/^(?=## )/m).find((candidate) => candidate.startsWith(`${heading}\n`)) ?? ''
   return part
     .split('\n')
     .filter((line) => line.startsWith('| ') && line.includes('`'))
-    .map((line) => {
-      const cells = line.split('|').map((cell) => cell.trim())
-      return { sent: cells[3], pairs: [...cells[2].matchAll(/`([^`]+)`(?: \(`([^`]+)`\))?/g)].map((found): Pair => [found[2] ?? found[1], found[1]]) }
-    })
+    .map((line) => line.split('|').slice(1, -1).map((cell) => cell.trim()))
+    .filter((row) => row.length === cells)
+}
+
+/** The rows of the table of the looks: each word with the field in brackets after it, or with its own name, by where they are sent. */
+function table(file: string, heading: string): Array<{ sent: string; pairs: Pair[] }> {
+  return rowsOf(file, heading, 3).map((cells) => ({ sent: cells[2], pairs: [...cells[1].matchAll(/`([^`]+)`(?: \(`([^`]+)`\))?/g)].map((found): Pair => [found[2] ?? found[1], found[1]]) }))
+}
+
+/** The rows of the table of the settings: the words as the line "Settings:" says them, and what the page sends for them. */
+function settingRows(file: string, heading: string): Array<{ says: string; sent: string }> {
+  return rowsOf(file, heading, 2).map(([says, sent]) => ({ says: says.replace(/^`|`$/g, ''), sent }))
+}
+
+/** What the line "Settings:" says, one setting each, of a new drawing after each of these was sent to `setSettings`. */
+function settingsAfter(sent: string[]): string[] {
+  const { doc } = applyOps(createDocument('Set'), sent.map((fields) => ({ op: 'setSettings', ...JSON.parse(`{${fields}}`) })))
+  return describeDocument(doc).split('\n')[2].replace('Settings: ', '').split(', ')
 }
 
 const rowSent = (file: string, heading: string, sent: string) => table(file, heading).find((row) => row.sent.startsWith(sent))
@@ -136,19 +150,25 @@ describe('the field of each look that the outline says', () => {
     }
   })
 
-  it.each(PAGES)('%s names the field of setSettings for each setting that the line "Settings:" says, and where a person sets the one that no operation takes', (file, heading) => {
-    const inTheApp = 'shapeFontSize'
-    const taken = SETTING_WORDS.filter(([field]) => field !== inTheApp)
-    const { doc } = applyOps(createDocument('Set'), [
-      { op: 'setSettings', showLayerPlanes: false, showGrid: false, showShadows: true, snapToGrid: false, labelMode: 'billboard', dimLevel: 0.25, connectorFontSize: 16, sim: { speed: 1.5, maxPackets: 800, seed: 7, showCounters: true } },
-    ])
-    const line = describeDocument(doc).split('\n')[2]
-    expect(taken.filter(([, word]) => !line.includes(`, ${word}`))).toEqual([])
-    const row = rowSent(file, heading, SENT.settings)
-    const pairs = row?.pairs ?? []
-    expect(pairs.filter(([field]) => taken.some(([its]) => its === field))).toEqual(taken)
-    expect(pairs.filter(([, word]) => !line.includes(word))).toEqual([])
-    expect(row?.sent).toContain(`\`${SETTING_WORDS.find(([field]) => field === inTheApp)?.[1]}\``)
+  it.each(PAGES)('%s lists the settings of the line "Settings:" in a table of their own, each with what setSettings is sent to bring its words', (file, heading) => {
+    const rows = settingRows(file, heading)
+    const usual = settingsAfter([])
+    const words: Array<readonly [string, string]> = SETTING_WORDS
+    // The rows are the four settings that every line says, then every setting of the list, in the order of the line.
+    const missed = (list: typeof words) => list.filter(([, word], at) => !`${rows[usual.length + at]?.says} `.startsWith(`${word} `))
+    const joined = ['glow', 'glow on'] as const
+    expect(rows).toHaveLength(usual.length + words.length)
+    expect(missed(words)).toEqual([])
+    expect(missed([...words, joined])).toEqual([joined])
+    // What a row sends is in code. Sent alone to a new drawing it brings the words of its row, and no other word of the line moves.
+    const taken = rows.filter((row) => row.sent.startsWith('`'))
+    const fields = (row: { sent: string }): string => row.sent.replace(/^`|`$/g, '')
+    for (const row of taken) expect([row.says, settingsAfter([fields(row)]).filter((said) => !usual.includes(said))]).toEqual([row.says, [row.says]])
+    // All of them sent bring the whole line as the rows say it, in their order.
+    expect(settingsAfter(taken.map(fields))).toEqual(taken.map((row) => row.says))
+    // The one setting that no operation takes says where a person sets it.
+    const inTheApp = SETTING_WORDS.find(([field]) => field === 'shapeFontSize')![1]
+    expect(rows.filter((row) => !taken.includes(row)).map((row) => [row.says.startsWith(`${inTheApp} `), row.sent.includes(`"${SHAPE_TEXT_SIZE_TITLE}"`)])).toEqual([[true, true]])
   })
 
   it('the description of the tool that reads a diagram names the field of each word that is not its own field', () => {

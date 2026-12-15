@@ -1,13 +1,14 @@
 import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { scaffoldOf, scaffoldSays } from '../../src/api/scaffold'
 import { NAMES_READ, readMark } from '../../src/api/scaffold/mark'
 import { example, OTHER_NAMES } from '../../src/api/scaffold/testkit'
+import { fileTooLong } from '../../src/api/tooLongSaid'
 import { createDocument } from '../../src/model/defaults'
 import type { ArchDocument } from '../../src/model/types'
-import { serializeDocument } from '../../src/model/validate'
+import { LIMITS, serializeDocument, writtenTooLong } from '../../src/model/validate'
 import { EXIT } from '../errors'
 import type { Io } from '../io'
 import { run } from '../run'
@@ -20,6 +21,13 @@ let root: string
 beforeAll(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'arch3d-cli-scaffold-'))
 })
+
+const REAL = LIMITS.text
+const bound = (most: number): void => {
+  ;(LIMITS as { text: number }).text = most
+}
+
+afterEach(() => bound(REAL))
 
 afterAll(async () => {
   await rm(root, { recursive: true, force: true })
@@ -187,5 +195,20 @@ describe('superglass scaffold', () => {
 
   it('says its own sentence for a drawing that is not there', async () => {
     expect((await scaffold('./no-such.superglass.json', '--out', './none')).code).toBe(EXIT.notFound)
+  })
+
+  it.each([[[]], [['--dry-run']], [['--force']]])('refuses a drawing whose file would be longer than a drawing file may be, with %j: exit 4, one sentence, and no folder is made', async (options) => {
+    const doc = example()
+    const written = serializeDocument(doc)
+    const file = path.join(root, `in one line ${options.length}${options.join('')}.superglass.json`)
+    await writeFile(file, JSON.stringify(JSON.parse(written)))
+    const out = path.join(root, `too-long${options.join('')}`)
+    bound(written.length - 1)
+    const found = writtenTooLong(doc)
+    if (found === undefined) throw new Error('The drawing fits the lowered bound.')
+
+    const ran = await scaffold(file, '--out', out, ...options)
+    expect([ran.code, ran.err, ran.out]).toEqual([EXIT.refused, `superglass: ${fileTooLong(found, 'written')}`, ''])
+    expect(await readdir(root)).not.toContain(path.basename(out))
   })
 })

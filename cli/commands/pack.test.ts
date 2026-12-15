@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from '../../server/app'
+import { PACK_PAGE } from '../../server/packInstall/testing/trees'
 import type { PackListing } from '../../src/extend/packs/manifest'
 import { EXIT } from '../errors'
 import type { Io } from '../io'
@@ -12,6 +13,8 @@ import { run } from '../run'
 
 const HELLO = path.resolve(__dirname, '../../examples/packs/hello')
 const SMALL = 'superglass-pack.json'
+/** Nobody writes the page of the example pack by hand: it is what `pack check --page` prints, and one command writes it anew. */
+const HELLO_PAGE_OLD = `examples/packs/hello/${PACK_PAGE} no longer says what the pack's files say. Its words are the files' (${SMALL}, shapes/): change them there, then write the page anew with "npx vitest run --config server/vitest.config.ts cli/commands/pack.test.ts -u" and read the difference before you commit it.`
 
 let root: string
 
@@ -279,10 +282,10 @@ describe('superglass pack check', () => {
     expect(JSON.parse(broken.out)).toMatchObject({ taken: false, packs: [{ id: 'broken-json', taken: false, faults: [expect.stringContaining('"brings" must say what the pack brings')] }] })
   })
 
-  it('prints the page of a pack with --page: Markdown made from the pack\'s files, in place of its card, exit 0', async () => {
+  it('prints the page of a pack with --page: Markdown made from the pack\'s files, in place of its card, exit 0; the README.md of the example pack is that page', async () => {
     const said = await check(HELLO, '--page')
     expect(said).toMatchObject({ code: EXIT.ok, err: '' })
-    await expect(`${said.out}\n`, 'The page of examples/packs/hello changed. See that the change is meant, then write it anew with -u.').toMatchFileSnapshot(path.resolve(__dirname, '../../src/api/copiedPackPages/hello.txt'))
+    await expect(`${said.out}\n`, HELLO_PAGE_OLD).toMatchFileSnapshot(path.join(HELLO, PACK_PAGE))
     expect(said.out).not.toContain(HELLO_CARD.split('\n')[0])
   })
 

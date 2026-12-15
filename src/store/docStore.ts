@@ -1,5 +1,5 @@
 import { clampOffset, isCompassSide } from '../geometry/outline'
-import { freeze, produce } from 'immer'
+import { current, freeze, produce } from 'immer'
 import { create } from 'zustand'
 import type { StateCreator } from 'zustand'
 import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
@@ -30,9 +30,10 @@ import { markStartView } from '../model/startView'
 import { boundMetBy, withShapeTextSize } from '../model/textSize'
 import type { TextSizeBound } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
+import { isAlready } from '../model/become'
 import { handWins } from '../look/hand'
 import { keptOf, withKept } from '../look/kept'
-import { applyLook } from '../look/palette'
+import { applyLook, shapeIntoLook, shapeOutOfLook } from '../look/palette'
 import type { LookAsked, LookCount } from '../look/palette'
 import { applyInsert, isRefusal, landedBy, planInsert } from '../model/block'
 import type { Block, InsertAt, InsertHints } from '../model/block'
@@ -72,6 +73,8 @@ import type {
  * With `fromPhaseOn` and a later phase in hand (`phaseForNew`) the recipe runs on the drawing as that phase draws
  * it, and what it changes is written from that phase on (model/phaseEdit.ts); without it, and with no later
  * phase in hand, the recipe runs on the document itself.
+ * With `laysLook` the step is the look of the whole drawing being laid: every colour that it writes is the
+ * look's, and what the look keeps beside one stays (look/hand.ts).
  * For continuous gestures (dragging, sliders) wrap the changes in `begin()` … `commit()` so the
  * whole gesture becomes a single undo step; `cancel()` restores the state from before `begin()`, the
  * "unsaved changes" mark included. Undo and redo wait while a gesture is open.
@@ -103,7 +106,7 @@ export interface DocState {
   dirty: boolean
 
   /* history */
-  apply: (recipe: (draft: ArchDocument) => void, opts?: { history?: boolean; fromPhaseOn?: boolean }) => void
+  apply: (recipe: (draft: ArchDocument) => void, opts?: { history?: boolean; fromPhaseOn?: boolean; laysLook?: boolean }) => void
   begin: () => void
   commit: () => void
   cancel: () => void
@@ -735,7 +738,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
   apply: (recipe, opts) => {
     const prev = get().doc
     const made = opts?.fromPhaseOn ? freeze(editFromPhase(prev, get().phaseForNew, (drawn) => produce(drawn, recipe)).doc, true) : produce(prev, recipe)
-    const next = followDecisions(prev, handWins(prev, withoutUnshown(settleGroups(prev, withoutLostHomeLoops(prev, withoutLostInsides(prev, withoutStrayChanges(withoutRemoved(prev, made))))))))
+    const next = followDecisions(prev, handWins(prev, withoutUnshown(settleGroups(prev, withoutLostHomeLoops(prev, withoutLostInsides(prev, withoutStrayChanges(withoutRemoved(prev, made)))))), opts?.laysLook ? [{ before: prev, after: made }] : undefined))
     if (next === prev) return
     if (gestureBase || opts?.history === false) {
       set((s) => ({ doc: next, revision: s.revision + 1, dirty: true }))
@@ -876,7 +879,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
       d.edges = turn.doc.edges
       if (turn.doc.diagrams) d.diagrams = turn.doc.diagrams
       if (turn.doc.trail) d.trail = turn.doc.trail
-    })
+    }, { laysLook: true })
     return turn.count
   },
 
@@ -1021,7 +1024,17 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
 
   becomeShape: (ids, choice) => {
     const { doc: before, phaseForNew } = get()
-    get().apply(shapesBecome(before, phaseForNew, ids, choice), { fromPhaseOn: true })
+    const become = shapesBecome(before, phaseForNew, ids, choice)
+    // In a look, with no later phase in hand, a shape becomes that sort as it was drawn and is laid into the look again:
+    // "As drawn" then gives what the same change makes with no look.
+    const look = before.settings
+    const turning = look.palette === undefined || phaseOfNew(before, undefined, phaseForNew) !== undefined ? [] : ids.filter((id) => before.nodes[id] && !isAlready(before.nodes[id], choice))
+    const inItsLook = (draft: ArchDocument): void => {
+      for (const id of turning) draft.nodes[id].style = shapeOutOfLook(before.nodes[id], look).style
+      become(draft)
+      for (const id of turning) draft.nodes[id].style = shapeIntoLook(current(draft.nodes[id]), look).style
+    }
+    get().apply(turning.length > 0 ? inItsLook : become, { fromPhaseOn: true })
     // Written inside the step of the change, so that one Undo takes both.
     if (get().doc !== before) get().apply(shapesSettled(ids), { history: false })
   },

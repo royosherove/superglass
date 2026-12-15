@@ -4,7 +4,7 @@ import type { ArchDocument } from '../model/types'
 import { LIMITS, writtenCounts } from '../model/validate'
 import { loadSample, SAMPLES } from '../samples'
 import { applyOps, createFromOps } from './ops'
-import { batchTooLong, drawingTooLong, fileTooLong } from './tooLongSaid'
+import { alsoTooLongToSave, batchTooLong, drawingTooLong, fileTooLong } from './tooLongSaid'
 
 /** What is said of a drawing that would be written longer than a drawing file may be, and that no drawing that comes with the app is said so. */
 
@@ -33,6 +33,20 @@ describe('what is said of a drawing that would be written longer than a drawing 
     expect(fileTooLong({ characters: 200_000_000, moreThan: true }, 'exported')).toBe(
       'This drawing is too long to be exported as one file: its file would be more than 200,000,000 characters long, and a drawing file holds 104,857,600 at the most, so nothing was exported. Use shorter texts, fewer shapes or story steps, or put part of it into another drawing.',
     )
+  })
+
+  it('says of a starter repository that is not made how long the file of its drawing would be, and the same advice', () => {
+    expect(fileTooLong({ characters: 106_485_905, moreThan: false }, 'written')).toBe(
+      'This drawing is too long to be written as one file: its file would be 106,485,905 characters long, and a drawing file holds 104,857,600 at the most, so nothing was written. Use shorter texts, fewer shapes or story steps, or put part of it into another drawing.',
+    )
+    expect(fileTooLong({ characters: Number.MAX_SAFE_INTEGER, moreThan: true }, 'written').length).toBeLessThanOrEqual(300)
+  })
+
+  it('says after a trouble of the browser, in the place of an advice to save, what Save would say of the drawing', () => {
+    expect(alsoTooLongToSave({ characters: 106_485_905, moreThan: false })).toBe(
+      'It is also too long to be saved as one file: its file would be 106,485,905 characters long, and a drawing file holds 104,857,600 at the most. Use shorter texts, fewer shapes or story steps, or put part of it into another drawing.',
+    )
+    expect(alsoTooLongToSave({ characters: Number.MAX_SAFE_INTEGER, moreThan: true }).length).toBeLessThanOrEqual(300)
   })
 
   it('keeps each sentence to 300 letters at the largest figure', () => {

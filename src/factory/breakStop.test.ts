@@ -29,7 +29,7 @@ import { useDoc } from '../store/docStore'
 import { breakpointsNow, clearAllBreakpoints, setBreakpoints, useRunDebug } from '../store/runDebug'
 import { useUI } from '../store/uiStore'
 import { installBreakStops, sentenceOf } from '../ui/breakpoints/onStop'
-import { breakNumber, breaksOutOfFlow, breaksOutOfRun, breaksOutOfTelling, canGoBackToBreak, goBackToBreak, goToNextBreak, pauseFlowAtBreak, runStandsAtStop } from './breakStop'
+import { breakNumber, breaksOutOfFlow, breaksOutOfRun, breaksOutOfTelling, canGoBackToBreak, goBackToBreak, goToNextBreak, pauseFlowAtBreak, runStandsAtStop, whyNoBreakToGoBackTo } from './breakStop'
 import { doorway } from './engine/testcases'
 import { factoryDoc, scenario } from './engine/testkit'
 import { advancePlayback } from './playback'
@@ -1252,5 +1252,80 @@ describe('a run that left the stop a breakpoint made can be put back at it', () 
     expect(goBackToBreak()).toBe(true)
     expect(run().beat).toBe(0)
     expect(stopped()).toEqual(stop)
+  })
+
+  it('says why there is none to go back to, and nothing while there is one: none remembered before a stop and in another run, at the stop, and the breakpoint of the stop cleared, alone or with every other', () => {
+    useDoc.getState().setDocument(line())
+    open('simulate', 's_three')
+    expect(whyNoBreakToGoBackTo()).toBe('none')
+    const stop = atSecondStop()
+    expect(whyNoBreakToGoBackTo()).toBe('atIt')
+    run().stepForward()
+    expect(whyNoBreakToGoBackTo()).toBeNull()
+    setBreakpoints(doc(), [stop.shape], false)
+    expect(whyNoBreakToGoBackTo()).toBe('cleared')
+    clearAllBreakpoints(doc())
+    expect(whyNoBreakToGoBackTo()).toBe('cleared')
+    setBreakpoints(doc(), ['ci', 'review'], true)
+    expect(whyNoBreakToGoBackTo()).toBeNull()
+    // While a picture or a film is made no breakpoint stops a run: there is none, and its breakpoint is not said to be cleared.
+    useUI.setState({ exporting: true })
+    expect(whyNoBreakToGoBackTo()).toBe('none')
+    useUI.setState({ exporting: false })
+    expect(whyNoBreakToGoBackTo()).toBeNull()
+    // Back on the stop by hand: the run stands at it, and its breakpoint cleared there says that first.
+    run().seek(stop.time)
+    expect(whyNoBreakToGoBackTo()).toBe('atIt')
+    setBreakpoints(doc(), [stop.shape], false)
+    expect(whyNoBreakToGoBackTo()).toBe('cleared')
+    // The same drawing laid anew: its run is another run.
+    useDoc.getState().setDocument(line())
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['ci', 'review'], true)
+    expect(whyNoBreakToGoBackTo()).toBe('none')
+  })
+
+  it('says that none is remembered where the run goes another way than at the stop: a stop in time asked in steps, and a stop of a telling asked in time', () => {
+    atSecondStop()
+    run().stepForward()
+    run().setMotion('beats')
+    expect(whyNoBreakToGoBackTo()).toBe('none')
+    run().setMotion('time')
+    expect(whyNoBreakToGoBackTo()).toBeNull()
+    atStopOfTelling()
+    expect(whyNoBreakToGoBackTo()).toBe('atIt')
+    run().stepForward()
+    expect(whyNoBreakToGoBackTo()).toBeNull()
+    run().setMotion('time')
+    expect(whyNoBreakToGoBackTo()).toBe('none')
+  })
+
+  it('in steps it says that the steps are other steps where that step no longer shows the work arriving there: with the piece of the stop followed since, and with a followed piece let go since; nothing once the steps are those of the stop again', () => {
+    const drawing = line()
+    drawing.factory!.scenarios.push(twoHops())
+    useDoc.getState().setDocument(drawing)
+    open('story', 's_two_hops')
+    setBreakpoints(doc(), ['ci'], true)
+    expect(goToNextBreak()).toBe(true)
+    const piece = stopped()!.case
+    run().stepForward()
+    expect(whyNoBreakToGoBackTo()).toBeNull()
+    run().follow(piece)
+    expect(whyNoBreakToGoBackTo()).toBe('otherSteps')
+    expect(canGoBackToBreak()).toBe(false)
+    run().follow(null)
+    expect(whyNoBreakToGoBackTo()).toBeNull()
+    // The other way round: the stop is made while the piece is followed, on a later step than the one that shows CI with none followed.
+    run().follow(piece)
+    run().seekBeat(0)
+    expect(goToNextBreak()).toBe(true)
+    expect(stopped()!.beat).toBeGreaterThan(0)
+    run().stepForward()
+    expect(whyNoBreakToGoBackTo()).toBeNull()
+    run().follow(null)
+    expect(whyNoBreakToGoBackTo()).toBe('otherSteps')
+    expect(goBackToBreak()).toBe(false)
+    run().follow(piece)
+    expect(whyNoBreakToGoBackTo()).toBeNull()
   })
 })

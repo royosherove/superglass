@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { clientAndItsNorthDot, glide } from './dotPull.ts'
 import type { Spot } from './dotPull.ts'
-import { edgeCount, homeLoopCount, homeLoopHeights, homeLoopPoint, nodeCount, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { edgeCount, homeLoopCount, homeLoopHeights, homeLoopPoint, nodeCount, nodePosition, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 import { pressChord } from './keys.ts'
 
 /**
@@ -563,5 +563,55 @@ test('with the Connector tool a drag from the middle of a shape with the key hel
     await restOnTheLine()
     await page.mouse.move(empty.x, empty.y, { steps: 6 })
     await expect.poll(() => lightOfALoop(page)).toEqual(dark)
+  })
+})
+
+test('another drawing opens in the middle of a drag: the drag ends there and letting go adds nothing to the drawing that opened', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'mode=2d&sample=tiny')
+  await viewAtRest(page)
+  const [shapes, connectors] = await counts(page)
+  await drawn(page, 0)
+  const asItStood = await page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))
+  /** Opens the drawing as it stood before any drag, as another drawing: the same shapes at the same places. */
+  const openACopy = (name: string) =>
+    page.evaluate(([json, as]) => window.__app.useDoc.getState().setDocument({ ...JSON.parse(json), id: 'd_' + as.replaceAll(' ', '_'), name: as }), [asItStood, name])
+  const drawingName = () => page.evaluate(() => window.__app.useDoc.getState().doc.name as string)
+  const noMarks = { ghost: false, outline: false }
+
+  await test.step('a loop drawn out with the Connector tool: its ghost goes when the copy opens, and the release makes no loop, no connector and no step of Undo', async () => {
+    await dragWithTheTool(page, await shapeOnPage(page, 'n_b'), true, async () => {
+      await expect.poll(() => marksOfADrag(page)).toEqual({ ghost: true, outline: false })
+      await openACopy('First copy')
+      await expect.poll(() => ui<string | null>(page, 'gesture')).toBeNull()
+      await expect.poll(() => marksOfADrag(page)).toEqual(noMarks)
+    })
+    await viewAtRest(page)
+    expect(await drawingName()).toBe('First copy')
+    expect(await homeLoopCount(page)).toBe(0)
+    expect(await counts(page)).toEqual([shapes, connectors])
+    expect(await undoSteps(page)).toBe(0)
+  })
+
+  await test.step('a shape moved half way with the Select tool: let go where it is after the copy opened, it stands where the copy has it; then a click selects a shape', async () => {
+    await page.keyboard.press('Escape')
+    await expect.poll(() => ui<string>(page, 'tool')).toBe('select')
+    const home = await nodePosition(page, 'n_a')
+    const client = await shapeOnPage(page, 'n_a')
+    await page.mouse.move(client.x, client.y, { steps: 6 })
+    await page.mouse.down()
+    await glide(page, client, await aboveClient(page))
+    await expect.poll(() => nodePosition(page, 'n_a')).not.toEqual(home)
+    await openACopy('Second copy')
+    await expect.poll(() => ui<string | null>(page, 'gesture')).toBeNull()
+    await page.mouse.up()
+    await viewAtRest(page)
+    expect(await drawingName()).toBe('Second copy')
+    expect(await nodePosition(page, 'n_a')).toEqual(home)
+    expect(await undoSteps(page)).toBe(0)
+    expect(errors).toHaveLength(0)
+    const route = await shapeOnPage(page, 'n_b')
+    await page.mouse.click(route.x, route.y)
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds as string[])).toEqual(['n_b'])
   })
 })

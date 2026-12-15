@@ -10,8 +10,9 @@ import { markNotMeantToRun } from '../../model/notMeantToRun'
 import { phasesOf } from '../../model/phases'
 import type { ArchDocument, DiagramContent, ID, NodeItem } from '../../model/types'
 import { nameOf } from '../../model/unwrap'
-import { parseDocument, serializeDocument } from '../../model/validate'
+import { LIMITS, parseDocument, serializeDocument, writtenTooLong } from '../../model/validate'
 import { UNSEEN_NAME, UNSEEN_NAME_SAID } from '../../testing/namesSaid'
+import { fileTooLong } from '../tooLongSaid'
 import { phaseAsked, scaffoldOf, scaffoldRefused, scaffoldSays, TO_WRITE } from './index'
 import { markOf, NAMES_WRITTEN, readMark } from './mark'
 import { example, linksOf, OTHER_NAMES, shapeNamed, textOf } from './testkit'
@@ -513,6 +514,24 @@ describe('a drawing with nothing to make a starter from', () => {
     expect(scaffoldRefused(empty)).toBe('Empty line has no shapes: there is nothing to make a starter repository from.')
     expect(scaffoldRefused(example())).toBeNull()
     expect(scaffoldOf(empty).files.map((file) => file.path)).toEqual(['README.md', 'docs/drawing.superglass.json', MARK_PATH])
+  })
+
+  it('is refused in one sentence when its file would be longer than a drawing file may be, and is not refused once it fits', () => {
+    const real = LIMITS.text
+    const bound = (most: number): void => {
+      ;(LIMITS as { text: number }).text = most
+    }
+    const doc = example()
+    const { length } = serializeDocument(doc)
+    try {
+      bound(length - 1)
+      const found = writtenTooLong(doc)
+      expect([found !== undefined, scaffoldRefused(doc)]).toEqual([true, found && fileTooLong(found, 'written')])
+      bound(length)
+      expect(scaffoldRefused(doc)).toBeNull()
+    } finally {
+      bound(real)
+    }
   })
 
   it('is made where no shape works, and says that there is no place to make', () => {

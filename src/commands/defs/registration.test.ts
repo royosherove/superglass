@@ -617,6 +617,8 @@ const KEYS: Record<string, string[]> = {
   'debug.breakpoint': ['F9', 'Alt+P'],
   'debug.breakpoints.clearAll': ['Alt+Shift+P', 'Shift+Mod+F9'],
   'debug.toBreakpoint': ['Shift+F9', 'Alt+J'],
+  // The way back to a breakpoint that a run left: no key.
+  'debug.backToBreakpoint': [],
   // The watch window's two (src/ui/runWatch/commands.ts): no key.
   'debug.watch': [],
   'debug.watchAway': [],
@@ -1058,8 +1060,8 @@ describe('the commands of the AI factory interface: the shared commands and the 
       .map((c) => c.id)
       .filter((id) => !listed.has(id) && !id.startsWith('factory.lens.'))
     const PRESENTING = ['factory.present.end', 'run.stepForward.present', 'run.stepBack.present', 'run.restart.present']
-    // A breakpoint's three (src/ui/breakpoints/commands.ts): of the run's group, listed after the factory's own.
-    const BREAKPOINTS = ['debug.breakpoint', 'debug.breakpoints.clearAll', 'debug.toBreakpoint']
+    // A breakpoint's four (src/ui/breakpoints/commands.ts): of the run's group, listed after the factory's own.
+    const BREAKPOINTS = ['debug.breakpoint', 'debug.breakpoints.clearAll', 'debug.toBreakpoint', 'debug.backToBreakpoint']
     // The watch window's two (src/ui/runWatch/commands.ts): listed right after the breakpoints', no row of the table, and no chord.
     const WATCH_WINDOW = ['debug.watch', 'debug.watchAway']
     // The six that step a piece of work (src/ui/runDebug/commands.ts): listed after the watch window's.

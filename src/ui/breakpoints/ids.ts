@@ -1,5 +1,5 @@
 /**
- * The ids of a breakpoint's three commands (./commands.ts), apart from the commands themselves: the stage's menu
+ * The ids of a breakpoint's four commands (./commands.ts), apart from the commands themselves: the stage's menu
  * names its rows by them and must not bring the runtime of a run along to do it.
  */
 
@@ -9,3 +9,5 @@ export const BREAKPOINT = 'debug.breakpoint'
 export const CLEAR_ALL = 'debug.breakpoints.clearAll'
 /** "Jump to the next breakpoint". */
 export const TO_BREAKPOINT = 'debug.toBreakpoint'
+/** "Back to the breakpoint". */
+export const BACK_TO_BREAKPOINT = 'debug.backToBreakpoint'

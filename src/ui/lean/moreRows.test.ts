@@ -10,10 +10,11 @@ import { createDocument, createEdge, createNode } from '../../model/defaults'
 import { LINKED_DIAGRAM_CONCEPT } from '../../model/linkedDiagram'
 import type { ArchDocument } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { NO_WAY_BACK } from '../../runDebug/words'
 import { breakpointsNow, clearAllBreakpoints } from '../../store/runDebug'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
-import { BREAKPOINT } from '../breakpoints/ids'
+import { BACK_TO_BREAKPOINT, BREAKPOINT } from '../breakpoints/ids'
 import { BASIC_PLACE } from '../chrome/leanPlace'
 import type { Place } from '../chrome/leanPlace'
 import { asWhereNoFolderCame } from '../chrome/leanStands'
@@ -25,7 +26,7 @@ import { SUGGEST_OPEN } from '../suggest/commands'
 import { useOffers } from '../suggest/store'
 import type { MenuItem } from '../kit'
 import { startLeanCommands } from './leanCommands'
-import { MORE_OF, moreRows, placeName, pressedMoreList } from './moreRows'
+import { MORE_OF, moreList, moreRows, placeName, pressedMoreList } from './moreRows'
 import type { CommandRow, MoreRow } from './moreRows'
 import { PLACES } from './places'
 
@@ -37,6 +38,9 @@ import { PLACES } from './places'
  * here as the list a person opens, with those commands loaded.
  */
 
+// Why a run cannot be put back at a breakpoint is the clock's to say (src/factory/breakStop.test.ts): here the test says it.
+const clock = vi.hoisted(() => ({ why: 'none' as 'none' | 'cleared' | 'otherSteps' | 'atIt' | null }))
+vi.mock('../../factory/breakStop', async (original) => ({ ...(await original<typeof import('../../factory/breakStop')>()), whyNoBreakToGoBackTo: () => clock.why }))
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
 vi.mock('../../scene/interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
@@ -47,6 +51,8 @@ const EIGHT: readonly Place[] = [...PLACES.map((place) => place.view), BASIC_PLA
 const ADDED: Place = 'x-costs'
 
 const isCommand = (row: MoreRow): row is CommandRow => 'command' in row
+/** The way back to a breakpoint that a run left, as `written` writes it: the last own row of every place of AI factory, there while it can run. */
+const BACK = `<${BACK_TO_BREAKPOINT}>?`
 /** A row in one line: its words, or its command where it says that command's title; `?` where it is there only while it can run; its second line; its note; a small list's rows after `>`; a list of the menus' in brackets. */
 function written(row: MoreRow): string {
   if ('rows' in row) return `${row.words} > ${row.rows.map(written).join(', ')}`
@@ -68,6 +74,7 @@ let takeBack: (() => void) | undefined
 afterEach(() => {
   takeBack?.()
   takeBack = undefined
+  clock.why = 'none'
 })
 
 describe('the one table of the rows of “More”', () => {
@@ -104,20 +111,21 @@ describe('the one table of the rows of “More”', () => {
       'Check it for what would not run (under the drawing)',
       'Keep “To fix” open here?',
       'Basic: a plain diagram, data flow',
+      BACK,
     ])
     expect(written(moreRows('observe').pages[2])).toBe('Observe: worth a look | With the run and what happened at a shape')
-    expect(own('observe')).toEqual(['The record? (under the drawing)', 'Keep the record open here?', 'Open a recorded run…', 'Keep this run > <run.keep>, <run.save>', 'A scenario from this path', 'Live events and AWS…', '<debug.watch>?', '<debug.watchAway>?'])
+    expect(own('observe')).toEqual(['The record? (under the drawing)', 'Keep the record open here?', 'Open a recorded run…', 'Keep this run > <run.keep>, <run.save>', 'A scenario from this path', 'Live events and AWS…', '<debug.watch>?', '<debug.watchAway>?', BACK])
     // Story's row says the heading of its page's fold, read from the Story view's own words.
     // (The heading's own words are spelled by the Story tab's test file alone: here they are read, by the rule of one test file a word.)
     expect(written(moreRows('story').pages[2]).toLowerCase()).toContain(HOW_IT_IS_TOLD.toLowerCase())
     expect(written(moreRows('story').pages[2])).toBe('Story: how it is told, what the room sees at each step | With the steps and their words, problems, other ways')
-    expect(own('story')).toEqual(['Start with the first step, by hand', 'Another ending from this step', 'Problems: steps that can no longer happen', 'The storyboard? (under the drawing)', 'Keep the storyboard open here?'])
+    expect(own('story')).toEqual(['Start with the first step, by hand', 'Another ending from this step', 'Problems: steps that can no longer happen', 'The storyboard? (under the drawing)', 'Keep the storyboard open here?', BACK])
     expect(written(moreRows('simulate').pages[2])).toBe('Simulate: the load, how much work arrives and for how long | With how sure, what it should reach, where the numbers come from')
-    expect(own('simulate')).toEqual(['Compare two runs…', 'The charts and the table? (under the drawing)', 'Keep the charts and the table open here?', 'A scenario from this path', 'Keep this run > <run.keep>, <run.save>'])
+    expect(own('simulate')).toEqual(['Compare two runs…', 'The charts and the table? (under the drawing)', 'Keep the charts and the table open here?', 'A scenario from this path', 'Keep this run > <run.keep>, <run.save>', BACK])
     expect(written(moreRows('bottleneck').pages[2])).toBe('Bottleneck: be led through it, five steps')
     // One name for a place's own page: its row begins with the name its head says, which is the place's.
     for (const place of ['observe', 'story', 'simulate', 'bottleneck'] as const) expect(moreRows(place).pages[2].words, place).toMatch(new RegExp(`^${placeName(place)}: [a-z]`))
-    expect(own('bottleneck')).toEqual(['<bottleneck.prove>', 'Tried: everything so far (under the drawing)', 'Keep “Tried” open here?', 'The bottleneck as text', '<bottleneck.play.new>'])
+    expect(own('bottleneck')).toEqual(['<bottleneck.prove>', 'Tried: everything so far (under the drawing)', 'Keep “Tried” open here?', 'The bottleneck as text', '<bottleneck.play.new>', BACK])
     expect(own('phases')).toEqual([
       'Roadmap? (under the drawing)',
       'Keep the roadmap open here?',
@@ -125,8 +133,9 @@ describe('the one table of the rows of “More”', () => {
       'What a phase shows only?',
       'The business case…',
       'The phases’ window, movable > <phase.window>?, <phase.windowHide>?, <phase.windowMove>?, <phase.windowHome>?',
+      BACK,
     ])
-    expect(own('movie')).toEqual(['Spotlight while presenting'])
+    expect(own('movie')).toEqual(['Spotlight while presenting', BACK])
     expect(moreRows(BASIC_PLACE).pages.map(written)).toEqual(['Layers, all of them', 'Properties | With nothing pressed: speed and packet limit'])
     // Basic has the two small lists of phases that the place Phases has, to the letter, after its own two rows.
     expect(own(BASIC_PLACE)).toEqual(['Packet counters', 'Saved views as slides > <view.saveView>, [savedViews]', own('phases')[2], own('phases')[5]])
@@ -189,13 +198,13 @@ describe('the one table of the rows of “More”', () => {
     }
   })
 
-  it('lets no list have more than fourteen rows at its top, nor eleven as its place opens, but Observe’s, which is known at sixteen and twelve, and Build’s, at fourteen and twelve; and no small list more than seven rows of its own beside a list of the menus’ (a guard)', () => {
+  it('lets no list have more than fourteen rows at its top, nor eleven as its place opens, but Observe’s, which is known at seventeen and twelve, and Build’s, at fifteen and twelve; and no small list more than seven rows of its own beside a list of the menus’ (a guard)', () => {
     /** The rows that are there only at a stop, once something was said, or while the place's panel stands: not as a place opens. */
-    const LATER = new Set(['debug.watch', 'debug.watchAway', 'help.messages', 'view.shell.keepUnder'])
+    const LATER = new Set(['debug.watch', 'debug.watchAway', BACK_TO_BREAKPOINT, 'help.messages', 'view.shell.keepUnder'])
     /** Observe's list with the row that keeps the record under the record's: a known exception to the eleven and fourteen that read at a glance; every list is a row longer since "Icon set" stands in each. */
-    const OBSERVE = { most: 16, opens: 12 }
+    const OBSERVE = { most: 17, opens: 12 }
     /** Build's list with the row of the scenario, which left Build's place line and stands here: the second known exception, a row longer as it opens. */
-    const BUILD = { most: 14, opens: 12 }
+    const BUILD = { most: 15, opens: 12 }
     const KNOWN: Partial<Record<Place, { most: number; opens: number }>> = { observe: OBSERVE, build: BUILD }
     for (const place of [...EIGHT, ADDED]) {
       const { most, opens } = KNOWN[place] ?? { most: 14, opens: 11 }
@@ -209,7 +218,7 @@ describe('the one table of the rows of “More”', () => {
     takeBack = registerViewRow({ ...viewRow('observe')!, view: 'x-costs', name: 'Costs', command: 'factory.view.x-costs' })
     const { pages, own, last } = moreRows(ADDED)
     expect(pages.map(written)).toEqual(['Layers, all of them', 'Properties', '<factory.panel>'])
-    expect(own.map(written)).toEqual(['<factory.dock>? (under the drawing)', `${keepHere(thePanel(PANEL_UNDER_DRAWING))}?`])
+    expect(own.map(written)).toEqual(['<factory.dock>? (under the drawing)', `${keepHere(thePanel(PANEL_UNDER_DRAWING))}?`, BACK])
     expect(last.map(written)).toEqual([
       'Shapes show [lenses]',
       ICON_SET,
@@ -217,6 +226,17 @@ describe('the one table of the rows of “More”', () => {
       'Help for Costs | A lesson, in the advanced UI',
       'Advanced bars here | The tools and shapes at the left, the zoom buttons, the legend',
     ])
+  })
+
+  it('keeps the way back to a breakpoint in the list where it cannot run in one state alone, a story whose steps are other steps since the stop: there a person looks for it; in every other state the row is there only while it can run, and Basic has none', () => {
+    const factory = EIGHT.filter((place) => place !== BASIC_PLACE)
+    for (const why of ['none', 'cleared', 'atIt', null] as const) {
+      clock.why = why
+      for (const place of [...factory, ADDED]) expect(written(moreRows(place).own.at(-1)!), `${place}, ${why}`).toBe(BACK)
+    }
+    clock.why = 'otherSteps'
+    for (const place of [...factory, ADDED]) expect(written(moreRows(place).own.at(-1)!), place).toBe(`<${BACK_TO_BREAKPOINT}>`)
+    expect(commandsIn(moreRows(BASIC_PLACE).own)).not.toContain(BACK_TO_BREAKPOINT)
   })
 
   it('names no command whose button stands in sight on the classic run bar: those rows wait for the step that takes the bar’s buttons (a guard)', () => {
@@ -452,6 +472,20 @@ describe('the list “More” of what is pressed', () => {
     expect([underOptions(), row()?.disabled ?? false]).toEqual([title(SUGGEST_OPEN), false])
     press('helper')
     expect(row()).toBeUndefined()
+  })
+
+  it('the list of Story has the way back to a breakpoint grey, under its reason, where the steps are other steps since the stop; no such row where the run stands at the stop or has not stopped; and the row that can run where a stop was left', () => {
+    const row = () => pressable(moreList('story')).find((item) => item.command === BACK_TO_BREAKPOINT)
+    clock.why = 'otherSteps'
+    expect(row()).toMatchObject({ label: title(BACK_TO_BREAKPOINT), disabled: true, description: NO_WAY_BACK.otherSteps })
+    for (const why of ['none', 'atIt', 'cleared'] as const) {
+      clock.why = why
+      expect(row(), why).toBeUndefined()
+    }
+    clock.why = null
+    expect(row()).toMatchObject({ label: title(BACK_TO_BREAKPOINT) })
+    expect(row()?.disabled ?? false).toBe(false)
+    expect(row()?.description).toBeUndefined()
   })
 
   it('More of several shapes has Group only while it can run, and Ungroup only while a pressed shape is in a group', () => {

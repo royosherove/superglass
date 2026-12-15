@@ -1,6 +1,7 @@
 import { CLASSIC_THEME } from '../art/registry'
 import { isHexColor } from '../model/colors'
 import { conceptById, createLayer, createNode, DEFAULT_EDGE_STYLE, DEFAULT_SETTINGS } from '../model/defaults'
+import { DIM_AUTO } from '../model/dimSetting'
 import { flattenToRoot } from '../model/diagrams'
 import { explanationOf, wordsOf } from '../model/explanation'
 import { LINK_ROLE_STYLE, resolveEdgeFactory } from '../model/factory'
@@ -33,7 +34,7 @@ import { ADD_A_PHASE } from './phases'
  *
  *   Diagram "Checkout" (document d_k3x9q2ab)
  *   2 layers, 3 shapes, 2 connectors
- *   Settings: shape theme tiles, background #0f2440, grid 20, layer spacing 240
+ *   Settings: shape theme tiles, background #0f2440, grid size 20, layer spacing 240
  *   Phases: none. To add one, apply the operation setPhase with a "name".
  *
  *   Layer "Services" (l2) top, 2 shapes
@@ -237,6 +238,9 @@ const switched = (value: unknown, usual: boolean): true | null => (value === !us
 /** A number of a setting as a line says it: null where it is not there, or is the one of a new drawing. */
 const numberSet = (value: unknown, usual?: number): string | null => (value === undefined ? null : usual === undefined ? amount(value) : amountSet(value, usual))
 
+/** A number of the data flow as a line says it: in its own digits, null where it is not there or is the one of a new drawing. */
+const ownDigits = (value: unknown, usual: number): string | null => (value === undefined || value === usual ? null : typeof value === 'number' && Number.isFinite(value) ? String(value) : show(value))
+
 /** The settings after the first four that are not those of a new drawing, each in its word. */
 function otherSettings(settings: DocSettings): string[] {
   const usual = DEFAULT_SETTINGS
@@ -248,12 +252,13 @@ function otherSettings(settings: DocSettings): string[] {
     showShadows: switched(settings.showShadows, usual.showShadows),
     snapToGrid: switched(settings.snapToGrid, usual.snapToGrid),
     labelMode: settings.labelMode === 'billboard' ? true : null,
-    dimLevel: numberSet(settings.dimLevel, usual.dimLevel),
+    // The word for "reckon it" is kept as nothing said, so it says nothing here.
+    dimLevel: (settings.dimLevel as unknown) === DIM_AUTO ? null : numberSet(settings.dimLevel, usual.dimLevel),
     connectorFontSize: numberSet(settings.connectorFontSize, usual.connectorFontSize),
     shapeFontSize: numberSet(settings.shapeFontSize, usual.shapeFontSize),
-    'sim.speed': numberSet(sim.speed, usual.sim.speed),
-    'sim.maxPackets': numberSet(sim.maxPackets, usual.sim.maxPackets),
-    'sim.seed': numberSet(sim.seed, usual.sim.seed),
+    'sim.speed': ownDigits(sim.speed, usual.sim.speed),
+    'sim.maxPackets': ownDigits(sim.maxPackets, usual.sim.maxPackets),
+    'sim.seed': ownDigits(sim.seed, usual.sim.seed),
     'sim.showCounters': switched(sim.showCounters, usual.sim.showCounters),
   })
 }
@@ -431,7 +436,7 @@ export function describeDocument(doc: ArchDocument): string {
   const lines = [
     `Diagram ${quotedWhole(flat.name)} (document ${flat.id})`,
     counts.join(', '),
-    `Settings: ${[`shape theme ${shapeThemeOf(flat)}`, `background ${flat.settings.background}`, `grid ${number(flat.settings.gridSize)}`, `layer spacing ${number(flat.settings.layerSpacing)}`, ...otherSettings(flat.settings)].join(', ')}`,
+    `Settings: ${[`shape theme ${shapeThemeOf(flat)}`, `background ${colour(flat.settings.background)}`, `grid size ${number(flat.settings.gridSize)}`, `layer spacing ${number(flat.settings.layerSpacing)}`, ...otherSettings(flat.settings)].join(', ')}`,
     // At the head: whoever reads the outline cut at a bound loses what stands last.
     phases.length > 0 ? `Phases: ${phases.map((phase) => `${phase.id} ${quotedWhole(phase.name)}`).join(', ')}` : `Phases: none. ${ADD_A_PHASE}`,
     // The files that the drawing keeps from a factory folder are somebody else's words: counted, never shown.

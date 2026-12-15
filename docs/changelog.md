@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- The example pack in `examples/packs/hello` has a README.md that says what the pack is and lists its shapes. It is
+  the page that `superglass pack check examples/packs/hello --page` prints.
+- When another drawing opens while you are dragging on the diagram, the drag ends there. Letting go adds nothing
+  to the drawing that opened and changes nothing in it.
+- The API page and the skill for agents list the settings that the outline names in a table of their own: each
+  row has the words of the outline and what to send to `setSettings` for them.
+- The outline of a drawing says the size of its grid as `grid size 20`.
+- After a run pauses at a breakpoint and you step or drag away from it, Back to the breakpoint puts the run
+  at that stop again. Find it in the list of commands, Ctrl+K (Cmd+K on a Mac); in the simple UI it is also
+  a row of More.
+- Keep working while a drawing is in Dark or Neon: set the look again, type a colour, or change a box into a
+  database. As drawn then gives you the drawing with that work, in its own colours.
+- When a diagram is too large for the browser to keep and too long to save as one file, the app says how to make
+  it shorter. `superglass export --format json` and `superglass scaffold` say the same of such a drawing and write
+  nothing.
 - On a plain diagram (Basic), the card of a shape now shows which way its connectors lead, as in AI factory: rest
   the pointer on a shape, and while its card shows, small dots move along its connectors on the drawing and in the
   card's small map, toward the shape on what comes in and away from it on what goes out. The dots rest while the

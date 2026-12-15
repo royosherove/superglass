@@ -13,6 +13,7 @@ import { LOOK_LIMITS } from './look'
 import type { Looked, MemoryPack } from './look'
 import { addressOf, lookingAtAddress, namedIn } from './lookAddress'
 import { packOfTheApp } from './ownPack'
+import { sampleFilesOf } from './sampleFiles'
 import { planInstall } from './write'
 import type { Planned } from './write'
 
@@ -29,8 +30,9 @@ import type { Planned } from './write'
  * packs, word }`: the repository as the command prints it, the folder that the address names (the empty text
  * where it names the repository alone), the commit that
  * the zip says, the full path of the workspace's folder of packs, what the look says beside the packs, how
- * many folders it did not look at, for each pack its card with what an install would do with it (`does`), and
- * a random word under which the server keeps what this answer showed (./installShown.ts).
+ * many folders it did not look at, for each pack its card with what an install would do with it (`does`) and,
+ * where an install would write it, the files of its samples as text (`sampleFiles`, ./sampleFiles.ts), and a
+ * random word under which the server keeps what this answer showed (./installShown.ts).
  *
  * THE SECOND REQUEST is `{ "word": "<the word of an answer>", "write": [{ "id", "does" }] }` and no other
  * field: packs of that answer, each with the `does` that it showed, install or replace. It names no address and
@@ -217,7 +219,8 @@ function atCommit(download: PackDownload, commit: string): PackDownload {
 /** The answer of the first form: what an install would do, and a word under which what it showed is kept. */
 const planFor = (download: PackDownload, dir: string): AnswerOf => ({ commit, look, plan }) => {
   const from = sourceSaid(download)
-  const packs = look.packs.map((pack, at) => ({ ...pack.card, ...plan[at] }))
+  const samples = sampleFilesOf(look.packs, plan)
+  const packs = look.packs.map((pack, at) => ({ ...pack.card, ...plan[at], ...(samples[at] && { sampleFiles: samples[at] }) }))
   const offered = offersOf(look.packs, plan).map(({ said }) => said)
   const word = keepShown({ workspace: dir, download: atCommit(download, commit), from, offered }, Date.now())
   const body = { from, folder: folderOf(download), commit, into: path.join(dir, PACKS_FOLDER), said: look.said, notLookedAt: look.notLookedAt, packs, word }

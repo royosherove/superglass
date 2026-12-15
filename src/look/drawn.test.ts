@@ -11,6 +11,7 @@ import { keptOf, withKept } from './kept'
 import { applyLook, LOOKS } from './palette'
 import type { LookAsked } from './palette'
 import { drawingByChance, handSteps, walked, walkedWithTwin, writtenAndRead } from './testing/chance'
+import type { HandStep, Walker } from './testing/chance'
 import { OWN_COLOURS } from './testing/ownColours'
 
 /** The rule laid as everything lays it: the drawing that it answers, with what it answers to keep in the two settings. */
@@ -21,6 +22,9 @@ function byTheRule(doc: ArchDocument, look: LookAsked, background?: string): Arc
 
 const byTheOperation = (doc: ArchDocument, look: LookAsked, background?: string): ArchDocument =>
   applyOps(doc, [background === undefined ? { op: 'setSettings', palette: look } : { op: 'setSettings', palette: look, background }]).doc
+
+/** The two ways that a row walks: by the rule with the operations around it, and by the operations, a look with the changes of its batch in one batch. */
+const WALKERS: readonly Walker[] = [{ lay: byTheRule }, { lay: byTheOperation, batch: (doc, ops) => applyOps(doc, ops).doc }]
 
 /** Every name that a look keeps a value under, as often as it stands in the drawing. */
 function keptIn(doc: ArchDocument): string[] {
@@ -106,21 +110,81 @@ describe('after a change by hand to another value of the same shape or connector
     it.each(OTHER_VALUE)('%s', (_name, doc, hand) => {
       const twin = serializeDocument(applyOps(doc, hand).doc)
       for (const lay of [byTheRule, byTheOperation]) {
-        expect(walkedWithTwin(doc, [{ look }, { ops: hand }], { lay })).toEqual({ lit: twin, twin, said: [] })
-        expect(walkedWithTwin(doc, [{ look }, { read: true }, { ops: hand }, { read: true }], { lay })).toEqual({ lit: twin, twin, said: [] })
+        expect(walkedWithTwin(doc, [{ look }, { ops: hand }], { lay })).toEqual({ lit: twin, twin, said: [], leftOut: 0 })
+        expect(walkedWithTwin(doc, [{ look }, { read: true }, { ops: hand }, { read: true }], { lay })).toEqual({ lit: twin, twin, said: [], leftOut: 0 })
       }
     })
   })
 
-  it('on 400 drawings made by chance from the seeds 7600 to 7999 in which nobody typed a colour that a look writes, each walked through looks with changes by hand between them, by the rule and by the operation: each comes out of its look as its twin that never was in one', () => {
+  it('on 400 drawings made by chance from the seeds 7600 to 7999, colours of a look typed in them and by the hands, each walked through looks with changes by hand between them and in the batch of a look, shapes that become another sort among them, by the rule and by the operation: each comes out of its look as its twin that never was in one', () => {
     const red: number[] = []
     for (let seed = 7600; seed < 8000; seed += 1) {
-      const doc = writtenAndRead(drawingByChance(seed, false)).doc
+      const doc = writtenAndRead(drawingByChance(seed)).doc
       const steps = handSteps(seed)
-      const whole = [walkedWithTwin(doc, steps, { lay: byTheRule }), walkedWithTwin(doc, steps, { lay: byTheOperation })]
-      if (whole.some((one) => one.lit !== one.twin || one.said.length > 0)) red.push(seed)
+      if (WALKERS.map((walker) => walkedWithTwin(doc, steps, walker)).some((one) => one.lit !== one.twin || one.said.length > 0)) red.push(seed)
     }
     expect(red).toEqual([])
+  })
+})
+
+const recolour = (connector: string, color: string) => [{ op: 'updateConnector', connector, style: { color } }]
+const canvas = (background: string) => [{ op: 'setSettings', background }]
+const become = (shape: string, to: object) => [{ op: 'updateShape', shape, ...to }]
+const twoBoxes = (a: Partial<NodeStyle>, b: Partial<NodeStyle> = {}) => drawing([{ ...box('a'), style: a }, { ...box('b'), style: b }, { op: 'connect', id: 'c', from: 'a', to: 'b', style: { color: '#ff00aa' } }])
+
+const wrapped = () => drawing([{ ...box('a'), style: { fill: '#45b6ff' } }, { op: 'addShape', id: 'b', kind: 'ellipse', label: 'b', style: { fill: '#ffffff', stroke: '#222222' } }, box('c')])
+const WRAP = [{ op: 'wrapShapes', shapes: ['a', 'b'], id: 'w', label: 'w' }]
+const UNWRAP = [{ op: 'unwrapShape', shape: 'w' }]
+
+/** A drawing and work in a look: the same look laid again, colours that a look writes typed by hand, a look and a change in one batch. */
+const WORK_IN_A_LOOK: Array<[name: string, doc: ArchDocument, steps: HandStep[]]> = [
+  ['a border of one\'s own that Neon took, after the canvas is changed by hand and Neon is laid again on that canvas', twoBoxes({ fill: '#1d1f24', stroke: '#002200' }), [{ look: 'neon' }, { ops: canvas('#0000ff') }, { look: 'neon', background: '#0000ff' }]],
+  ['a border of one\'s own that Neon took, after a stock fill is set by hand and Neon is laid again', twoBoxes({ fill: '#c0ffee', stroke: '#002200' }), [{ look: 'neon' }, { ops: restyle('a', { fill: '#ffffff' }) }, { look: 'neon' }]],
+  ['a border typed in a colour of Neon in the batch that lays Neon, after the look', twoBoxes({}), [{ look: 'neon', after: { ops: restyle('a', { stroke: '#39ff88' }) } }]],
+  ['a border typed in a colour of Neon in the batch that lays Neon again on a light canvas, before the look', twoBoxes({}), [{ look: 'neon' }, { look: 'neon', background: '#ffffff', before: { ops: restyle('a', { stroke: '#39ff88' }) } }]],
+  ['a border typed in a colour of Neon in the batch that takes the look off, before it', twoBoxes({ stroke: '#333333' }), [{ look: 'neon' }, { look: 'dark', before: { ops: restyle('a', { stroke: '#e8fbff' }) } }]],
+  ['a border typed in a colour of Neon before the look, after Neon is laid again on a canvas on which it does not read', twoBoxes({ fill: '#c0ffee', stroke: '#4cc9ff' }), [{ look: 'neon' }, { look: 'neon', background: '#ffffff' }]],
+  ['a dark fill of each look and the connector colour of Neon, typed while Neon stands', twoBoxes({ fill: '#c0ffee' }, { fill: '#c0ffee' }), [{ look: 'neon' }, { ops: restyle('a', { fill: '#0b0f17' }) }, { ops: restyle('b', { fill: '#1b212d' }) }, { ops: recolour('c', '#3df5ff') }, { look: 'dark' }]],
+  ['a border typed in a colour of Neon, after a fill by hand beside which Neon writes that very line', twoBoxes({ fill: '#c0ffee', stroke: '#e8fbff' }), [{ look: 'neon' }, { ops: restyle('a', { fill: '#0b0f17' }) }]],
+  ['a box with a border and words of its own that becomes a database while Dark stands, in a stock fill', twoBoxes({ stroke: '#222222', textColor: '#111111' }), [{ look: 'dark' }, { ops: become('a', { concept: 'database' }) }]],
+  ['a box with a border and words of its own that becomes a database while Dark stands, in a fill of its own', twoBoxes({ fill: '#c0ffee', stroke: '#222222', textColor: '#111111' }), [{ look: 'dark' }, { ops: become('a', { concept: 'database' }) }]],
+  ['a box with a border and words of its own that becomes a zone while Dark stands, and one that a rule for every box makes a database', twoBoxes({ stroke: '#222222', textColor: '#111111' }, { stroke: '#222222' }), [{ look: 'dark' }, { ops: become('a', { kind: 'zone' }) }, { ops: [{ op: 'updateWhere', shapes: { kind: 'box' }, set: { concept: 'database' } }] }]],
+  ['a zone that becomes a box and a box that becomes a note while Neon stands', drawing([{ op: 'addShape', id: 'z', kind: 'zone', label: 'z' }, box('a')]), [{ look: 'neon' }, { ops: become('z', { kind: 'box' }) }, { ops: become('a', { kind: 'note' }) }]],
+  ['a database that becomes a plain shape again while Neon stands, then Dark', drawing([{ op: 'addShape', id: 'd', concept: 'database', label: 'd' }]), [{ look: 'neon' }, { ops: become('d', { concept: null }) }, { look: 'dark' }]],
+  ['a wash of a look typed on a zone while Dark stands', drawing([{ op: 'addShape', id: 'z', kind: 'zone', label: 'z', style: { opacity: 0.5 } }]), [{ look: 'dark' }, { ops: restyle('z', { opacity: 0.22 }) }, { look: 'neon' }]],
+  ['a database that becomes a zone and the same database again while Neon stands', drawing([{ op: 'addShape', id: 'd', concept: 'database', label: 'd' }, box('a')]), [{ look: 'neon' }, { ops: become('d', { kind: 'zone' }) }, { ops: become('d', { concept: 'database' }) }]],
+  ['a database that becomes a zone and the same database again while Dark stands, then Neon', drawing([{ op: 'addShape', id: 'd', concept: 'database', label: 'd' }, box('a')]), [{ look: 'dark' }, { ops: become('d', { kind: 'zone' }) }, { ops: become('d', { concept: 'database' }) }, { look: 'neon' }]],
+  ['a box in a stock fill and an ellipse with a border of its own, wrapped into a shape before Neon and unwrapped after it, all in one batch', wrapped(), [{ look: 'neon', before: { ops: WRAP }, after: { ops: UNWRAP } }]],
+  ['the same two wrapped before Neon and unwrapped after it in one batch, while Dark stands', wrapped(), [{ look: 'dark' }, { look: 'neon', before: { ops: WRAP }, after: { ops: UNWRAP } }]],
+]
+
+describe('after work in a look, "As drawn" gives the drawing that the same work makes with no look', () => {
+  it.each(WORK_IN_A_LOOK)('%s', (_name, doc, steps) => {
+    for (const walker of WALKERS) {
+      const out = walkedWithTwin(doc, steps, walker)
+      expect(out).toEqual({ lit: out.twin, twin: out.twin, said: [], leftOut: 0 })
+      const read = walkedWithTwin(doc, steps.flatMap((step) => [step, { read: true as const }]), walker)
+      expect(read).toEqual({ lit: read.twin, twin: read.twin, said: [], leftOut: 0 })
+    }
+  })
+
+  it('a shape that becomes another sort while a look stands is at once what the same look laid again leaves: a database wears its own border and words and no fill of the look, a box made a zone has the wash of the look, a zone made a box has none', () => {
+    const drawn = drawing([{ ...box('a'), style: { stroke: '#222222', textColor: '#111111' } }, box('b'), { op: 'addShape', id: 'z', kind: 'zone', label: 'z' }])
+    const sorts = [...become('a', { concept: 'database' }), ...become('b', { kind: 'zone' }), ...become('z', { kind: 'box' })]
+    const plain = applyOps(drawn, sorts).doc
+    const turned = applyOps(byTheOperation(drawn, 'dark'), sorts).doc
+    expect(applyLook(turned, 'dark', keptOf(turned.settings)).doc).toBe(turned)
+    expect(turned.nodes.a.style).toEqual(plain.nodes.a.style)
+    expect([turned.nodes.b.style.opacity, turned.nodes.b.style.opacityDrawn]).toEqual([0.22, plain.nodes.b.style.opacity])
+    expect([turned.nodes.z.style.opacity, 'opacityDrawn' in turned.nodes.z.style]).toEqual([plain.nodes.z.style.opacity, false])
+    expect(writtenAndRead(turned).said).toEqual([])
+  })
+
+  it('keeps a colour of a look that a hand typed beside itself, in the file of that one shape, and nothing on a shape that nobody touched', () => {
+    const neon = byTheOperation(twoBoxes({ fill: '#c0ffee' }, { fill: '#c0ffee' }), 'neon')
+    const typed = applyOps(neon, restyle('a', { fill: '#0b0f17', stroke: '#4cc9ff' })).doc
+    expect([typed.nodes.a.style.fillDrawn, typed.nodes.a.style.strokeDrawn, keptIn(typed)]).toEqual(['#0b0f17', '#4cc9ff', ['fillDrawn', 'strokeDrawn']])
+    expect(typed.nodes.b).toEqual(neon.nodes.b)
   })
 })
 

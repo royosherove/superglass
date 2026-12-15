@@ -263,16 +263,21 @@ export function createMoveGesture(
     if (dead) drag = null
   }
 
+  /**
+   * Whether the store still holds the step that this drag opened. Undo, or a drawing put on the stage, closes it
+   * during the drag and takes the shapes away from us: the drag is then let go of, and its end writes nothing.
+   */
+  const stepIsOpen = (): boolean => {
+    if (useDoc.getState().inGesture()) return true
+    shapesMoved.end()
+    drag = null
+    dead = true
+    clearGuides()
+    return false
+  }
+
   const update = (p: PointerSample): void => {
-    if (!drag) return
-    // Undo (or anything else that ends the document gesture) during the drag takes the shapes away from us.
-    if (!useDoc.getState().inGesture()) {
-      shapesMoved.end()
-      drag = null
-      dead = true
-      clearGuides()
-      return
-    }
+    if (!drag || !stepIsOpen()) return
     if (p.mods.alt && !drag.alt) {
       restart(p)
       if (!drag) return
@@ -354,8 +359,8 @@ export function createMoveGesture(
 
     release(p) {
       if (marquee) return marquee.release(p)
+      if (drag) update(p)
       if (drag) {
-        update(p)
         shapesMoved.end()
         // A bend point beside a shape that moved alone is given back where the line would loop back on itself,
         // in this drag's own undo step, and one toast says how many went.
@@ -396,7 +401,7 @@ export function createMoveGesture(
     interrupt() {
       if (marquee) {
         marquee.interrupt()
-      } else if (drag) {
+      } else if (drag && stepIsOpen()) {
         // The shapes stay where they were last seen, as one undo step.
         shapesMoved.end()
         settleDragged(drag.fromPhaseOn, drag.starts)

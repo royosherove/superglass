@@ -580,7 +580,7 @@ you do not write it by hand. It has the pack's name, what it is about, a table o
 folder holds `example.superglass.json`, how to open that drawing. A pack with a fault gets no page: its card
 says the fault.
 
-    superglass pack check examples/packs/hello --page > README.md
+    superglass pack check examples/packs/hello --page > examples/packs/hello/README.md
 
 `superglass pack install <folder>` installs the packs of a folder of this computer into `packs/` of the
 workspace. The folder is one pack, or holds several. Start its path with `./`, `/` or `~`: `./my-pack`, not

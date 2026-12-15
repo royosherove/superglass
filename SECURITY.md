@@ -362,7 +362,9 @@ folder is yours alone.
   a folder or a file where you run the command is never asked of GitHub. The server asks the same host in
   the same way, within the same bounds, for two requests of the app's own page (`POST /api/pack-install`).
   The first hands it such an address: the server answers what an install would do, with a
-  random word for that answer, and writes nothing. The second names that word and the packs to install: the
+  random word for that answer, and writes nothing. That answer also holds the files of up to six samples
+  of each pack that would be installed, as text from that zip file. The second names that word and the
+  packs to install: the
   server asks the same host once more, for the commit that the first answer showed, and writes only the
   packs that the request names, and only where an install would still do with each what the first answer
   said and the files of each are those that the first answer was made from. The server keeps a word in

@@ -1,6 +1,7 @@
 import type { Browser } from 'playwright-core'
 import { describeFactory, FACTORY_LENS_IDS, FactoryRequestError, readFollow, scenarioNamed, whatWasTried, workAsked, workToFollow } from '../src/api'
 import type { UiAction, UiFactoryLens, UiFactoryView, UiFollow } from '../src/api'
+import { fileTooLong } from '../src/api/tooLongSaid'
 import { variableValue } from '../src/api/variables.mjs'
 import { partWhileMarked } from '../src/factory/picture'
 import { loadOfficialArt } from '../src/art'
@@ -18,7 +19,7 @@ import { diagramAsDocument, flattenToRoot } from '../src/model/diagrams'
 import { fileEndWritten } from '../src/model/fileEnds'
 import { hasLoad, isTour } from '../src/model/factory'
 import type { ArchDocument, CameraPose, FactoryRun, Projection, Scenario, WhatIf } from '../src/model/types'
-import { serializeDocument } from '../src/model/validate'
+import { serializeDocument, writtenTooLong } from '../src/model/validate'
 import { withStoredPictures } from './files'
 import { withoutKeys } from './agent/harnesses'
 import { isLabelsAsked, isProjection, layerNamesForPage, namesForPage, projectionForPage, withLabelsAsked } from './pictureNames'
@@ -942,7 +943,12 @@ export class Exporter {
   private async inNode(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions): Promise<Uint8Array> {
     const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
     const number = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) ? value : undefined)
-    if (format === 'json') return new TextEncoder().encode(serializeDocument(doc))
+    if (format === 'json') {
+      // Asked before the text is made: a file longer than this is not opened again.
+      const tooLong = writtenTooLong(doc)
+      if (tooLong) throw new ExportError(fileTooLong(tooLong, 'exported'))
+      return new TextEncoder().encode(serializeDocument(doc))
+    }
     // A drawing past the bound is refused twice over: by what it holds, before anything is built, and by what its pages would draw, before a letter is written.
     // Between the two the laying out is bounded by the work it takes, counted from its first asking until the pages are counted:
     // nothing is awaited in between, so the work that is counted is this export's own and not that of another ask.

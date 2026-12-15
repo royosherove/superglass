@@ -1237,6 +1237,11 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     why: 'The title of the command that puts a run at the next breakpoint begins with "jump" and says "to the". While no breakpoint is set it cannot run, and greyed it led "ju", "jum", "jump to" and "jump to the", where the command that goes to a shape by its name led and, in Story, the last step; in Story it also took the first row of "jump" from the last step. A title takes no leading row from a typing that led before it: while the command cannot run it stands behind until a word of its own is typed whole (a word of a breakpoint or of a debugger, "leap", "next", "continue"), where it leads greyed and says why. With a breakpoint set it stands where its name puts it.',
   },
   {
+    commands: ['debug.backToBreakpoint'],
+    words: ['back'],
+    why: 'The command that puts a run back at the breakpoint that it left says "breakpoint" in its title, and "stop", "pause", "last", "return" and "again" among its words. By its title it took the third row of "breakpoint" from "Clear all breakpoints". It stands behind unless "back" is typed whole, the word that its title begins with: a person who types the title finds it first, and every other typing leads as it led.',
+  },
+  {
     commands: ['view.shell.bars', 'view.shell.keepSide', 'view.shell.keepUnder'],
     words: ['classic', 'keep'],
     why: 'The simple UI’s three commands of what a place keeps say everyday words in their titles and second lines ("here", "bars", "side panel", "open", "legend", "reload"): typed alone each of those led with another row before the three came. They stand behind unless "classic" or "keep" is typed whole, which lead with the rows they led with all the same.',

@@ -98,7 +98,7 @@ describe('the step that turns a drawing to a look', () => {
     }
   })
 
-  it('a drawing walked through looks with changes by hand between them, each a step of the store, comes out of its look as its twin that never was in one: 120 drawings made by chance', () => {
+  it('a drawing walked through looks with changes by hand between them, each a step of the store, comes out of its look as its twin that never was in one: 120 drawings made by chance, colours of a look typed in them and by the hands', () => {
     const byTheStore = (from: ArchDocument, look: LookAsked, background?: string): ArchDocument => {
       if (background !== undefined) return applyOps(from, [{ op: 'setSettings', palette: look, background }]).doc
       useDoc.getState().setDocument(from)
@@ -123,10 +123,33 @@ describe('the step that turns a drawing to a look', () => {
     }
     const red: number[] = []
     for (let seed = 7600; seed < 7720; seed += 1) {
-      const out = walkedWithTwin(writtenAndRead(drawingByChance(seed, false)).doc, handSteps(seed), { lay: byTheStore, hand: byAStep(seed % 2 === 1) })
+      const out = walkedWithTwin(writtenAndRead(drawingByChance(seed)).doc, handSteps(seed), { lay: byTheStore, hand: byAStep(seed % 2 === 1) })
       if (out.lit !== out.twin || out.said.length > 0) red.push(seed)
     }
     expect(red).toEqual([])
+  })
+
+  it('Change shape while a look stands: the shape wears its own border at once, one Undo takes the change back, and "none" gives the shape that the same change makes with no look', () => {
+    const drawn = applyOps(createDocument('Change shape'), [{ op: 'addShape', id: 'a', kind: 'box', label: 'a', style: { stroke: '#222222', textColor: '#111111' } }, { op: 'addShape', id: 'z', kind: 'zone', label: 'z' }]).doc
+    const change = (): void => {
+      useDoc.getState().becomeShape(['a'], { concept: 'database' })
+      useDoc.getState().becomeShape(['z'], { kind: 'box' })
+    }
+    useDoc.getState().setDocument(drawn)
+    change()
+    const twin = serializeDocument(doc())
+    useDoc.getState().setDocument(drawn)
+    lay('dark')
+    const dark = doc()
+    change()
+    expect([doc().nodes.a.style.stroke, doc().nodes.a.style.textColor, doc().nodes.z.style.opacity]).toEqual(['#222222', '#111111', 1])
+    useDoc.getState().undo()
+    useDoc.getState().undo()
+    expect(doc()).toBe(dark)
+    useDoc.getState().redo()
+    useDoc.getState().redo()
+    lay('none')
+    expect(serializeDocument(doc())).toBe(twin)
   })
 
   it('"none" takes the two settings away where no colour of the look is left', () => {

@@ -10,7 +10,7 @@ import { LOOK_LIMITS } from './look'
 import type { MemoryPack } from './look'
 import { lookAtZip } from './lookZip'
 import { HELLO } from './testing/laid'
-import { lies, treeOf } from './testing/trees'
+import { lies, treeOf, withoutPage } from './testing/trees'
 import { planInstall, startInstall, WRITE_SAYS, writePack } from './write'
 
 /** The writer of packs takes a pack that the look of a repository zip showed as it takes one of a folder. */
@@ -65,7 +65,7 @@ describe('a pack that was looked at in a repository zip is written into packs/ o
       expect([as, fs.readFileSync(written).equals(Buffer.from(entry.data ?? [])), fs.statSync(written).mode & 0o777]).toEqual([as, true, 0o600])
     }
     expect(shown(readPack(standing(workspace), 'hello').row)).toEqual(shown(pack.row))
-    expect(lies(standing(workspace))).toEqual(lies(HELLO))
+    expect(lies(standing(workspace))).toEqual(withoutPage(lies(HELLO)))
   })
 
   it('leaves alone a pack whose files stand there byte for byte, and replaces one that differs in a byte: the pack that stood lies whole in packs/.removed', async () => {
