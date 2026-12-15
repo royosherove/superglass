@@ -10,6 +10,16 @@ export const HOW_IT_IS_TOLD = 'How it is told'
 /** The line of the step in hand that names the shapes `story.shows` makes appear with it (until 25 November 2026 "Brings onto the stage"). */
 export const APPEAR_AT_STEP = 'Shapes that appear at this step'
 
+/** The line of the step in hand that names the shapes that wear another name or fill colour there (`ScenarioStep.looks`), whichever step gave it. */
+export const LOOKS_AT_STEP = 'Shapes that look different at this step'
+
+/** The two fields of that line's hand, for the one selected shape. */
+export const LOOK_NAME = 'Name from this step on'
+export const LOOK_FILL = 'Fill from this step on'
+
+/** Said once where the step in hand or the selected shape changes while a name is still being typed there. */
+export const LOOK_NOT_KEPT = 'The name you were typing was not kept: the step or the shape changed.'
+
 /** What a story is and what a scenario is, in the one sentence the window says: under the scenario's name in the tab, where nothing is drawn yet, and in the storyboard's empty line. */
 export const STORY_IS = 'A story is a scenario told step by step. The scenario says what work arrives; each step is one move of it, or words alone, with a caption.'
 

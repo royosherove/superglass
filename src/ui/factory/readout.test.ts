@@ -154,7 +154,7 @@ describe('playheadWords', () => {
  * fact at a time.
  */
 describe('runStands', () => {
-  const paused: RunFacts = { playing: false, inHand: true, stopSpeaks: false, run: run(), status: 'ready', beat: 2, beats: 5 }
+  const paused: RunFacts = { playing: false, inHand: true, stopSpeaks: false, run: run(), status: 'ready', motion: 'beats', time: 0, beat: 2, beats: 5 }
   const stands = (change: Partial<RunFacts>) => runStands({ ...paused, ...change })
 
   it('says playing while the command of Play says so, whatever else is so: with no run on the stage, where the loops play alone; with a run nobody has in hand; at the start; while a stop is said; while the run is worked out or out of date', () => {
@@ -193,6 +193,39 @@ describe('runStands', () => {
 
   it('has nothing to say while the run is worked out, or out of date, and nothing plays', () => {
     expect([stands({ status: 'working' }), stands({ status: 'old' }), stands({ status: 'old', beat: 4 })]).toEqual([null, null, null])
+  })
+
+  /* By the clock: a run of 49 minutes, paused 20 minutes in. Its steps say nothing there: none is counted. */
+  const END = 49 * MIN
+  const byClock = (change: Partial<RunFacts>) => stands({ motion: 'time', time: 20 * MIN, beat: -1, beats: 0, ...change })
+
+  it('by the clock, says playing while the command of Play says so, whatever else is so: at the start, at the end, with a run nobody has in hand, while a stop is said, while the run is worked out or out of date', () => {
+    const cases: Partial<RunFacts>[] = [{}, { time: 0 }, { time: END }, { inHand: false }, { stopSpeaks: true }, { status: 'working' }, { status: 'old' }]
+    expect(cases.map((change) => byClock({ ...change, playing: true }))).toEqual(cases.map(() => 'playing'))
+  })
+
+  it('by the clock, says paused of a run in hand that does not play, with the playhead between the start and the end of the run', () => {
+    expect([0.5, 1, 20 * MIN, END - 0.1].map((time) => byClock({ time }))).toEqual(['paused', 'paused', 'paused', 'paused'])
+  })
+
+  it('by the clock, says at the end of a run in hand that does not play, with the playhead at the end of the run or past it', () => {
+    expect([END, END + 1].map((time) => byClock({ time }))).toEqual(['atEnd', 'atEnd'])
+  })
+
+  it('by the clock, has nothing to say at the start, which is where the run bar says “at the start”: under half a second in', () => {
+    const times = [-1, 0, 0.49, 0.5, 2]
+    expect(times.map((time) => byClock({ time }))).toEqual([null, null, null, 'paused', 'paused'])
+    expect(times.map((time) => playheadWords({ run: run(), motion: 'time', time, beat: -1, beats: 0 })?.endsWith('at the start'))).toEqual([true, true, true, false, false])
+  })
+
+  it('by the clock, has nothing to say while no run is on the stage, of a run that nobody played, stepped or stopped, wherever a view left its playhead, while a stop is said, and while the run is worked out or out of date and nothing plays', () => {
+    const cases: Partial<RunFacts>[] = [{ run: null, status: 'none' }, { inHand: false }, { inHand: false, time: END }, { stopSpeaks: true }, { stopSpeaks: true, time: END }, { status: 'working' }, { status: 'old', time: END }]
+    expect(cases.map(byClock)).toEqual(cases.map(() => null))
+  })
+
+  it('asks the steps nothing where the run goes by the clock, and the clock nothing where it goes by steps', () => {
+    expect([byClock({ beat: 4, beats: 5 }), byClock({ beat: 0, beats: 1 }), byClock({ time: END, beat: 2, beats: 5 })], 'by the clock').toEqual(['paused', 'paused', 'atEnd'])
+    expect([stands({ time: END }), stands({ time: 20 * MIN, beat: -1 }), stands({ time: 0, beat: 4 })], 'by steps').toEqual(['paused', null, 'atEnd'])
   })
 })
 

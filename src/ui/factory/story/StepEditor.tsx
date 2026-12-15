@@ -16,11 +16,12 @@ import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { Button, Field, IconButton, Kbd, Row, Section } from '../../kit'
 import { runOr, useShellCommand } from '../useShellCommand'
-import { addNote, branch, commitDraft, deleteStep, editCaption, fold, setShows, setStory, showSelection } from './actions'
+import { addNote, branch, commitDraft, deleteStep, editCaption, fold, looksAtStep, setShows, setStory, showSelection } from './actions'
 import { BRANCH_TITLE, FOLD_TITLE, NOTE_TITLE } from './commands'
 import { onStage, useStory } from './store'
 import type { StoryState } from './store'
 import { WordsField } from './StoryHeader'
+import { StepLooks } from './StepLooks'
 import { ABOUT_ASKS, APPEAR_AT_STEP } from './storyWords'
 import { CommandButton } from './TellingOptions'
 import { showOpeningTyped } from './openingTyped'
@@ -30,7 +31,7 @@ import { callHoldsWords } from '../../../factory/words/callWaits'
 /**
  * "Step n of m": the step in hand, as words (docs/design/ai-factory-spec.md, 9.4). Its caption first, which is
  * what the room reads under the drawing, then its title, both typed here; notes for the presenter; the
- * connectors the stop travels; the parts it brings onto the stage; one line of what the run says of it; and
+ * connectors the stop travels; the parts it brings onto the stage; the shapes that look different at it; one line of what the run says of it; and
  * what can be done with it. Before the first step, "The start": the scenario's opening words.
  *
  * The step in hand is the first step the stop on the stage tells, or the one picked among those it tells (a
@@ -201,12 +202,33 @@ function shapeAt(graph: FactoryGraph, ref: NodeRef): Station | undefined {
   return shapes.get(`${ref.diagram ?? ''}|${ref.node}`)
 }
 
+/** Shapes by name, the first `room` of them: "Agents, Models". */
+function namesOf(graph: FactoryGraph, shapes: readonly NodeRef[], room: number): string {
+  return shapes
+    .slice(0, room)
+    .map((ref) => shapeName(shapeAt(graph, ref)))
+    .join(', ')
+}
+
+/** Names with how many shapes they leave unsaid: "Agents, Models and 4 more". */
+const andMore = (names: string, more: number): string => (more > 0 ? `${names} and ${more} more` : names)
+
 /** The shapes a step brings onto the stage, by name: "Agents, Models"; past six, the first six "and 4 more"; "nothing" for none. */
 function showsWords(graph: FactoryGraph, shows: readonly NodeRef[]): string {
-  if (shows.length === 0) return 'nothing'
-  const names = shows.map((ref) => shapeName(shapeAt(graph, ref)))
-  if (names.length <= NAMES_SHOWN) return names.join(', ')
-  return `${names.slice(0, NAMES_SHOWN).join(', ')} and ${names.length - NAMES_SHOWN} more`
+  return shows.length === 0 ? 'nothing' : andMore(namesOf(graph, shows, NAMES_SHOWN), shows.length - NAMES_SHOWN)
+}
+
+/**
+ * The shapes that look different at a step, by name: first those that the step itself gives a look, then those
+ * that wear the look of an earlier step; six names in all, then how many more; "none" for none. No name and no
+ * colour of a look is said.
+ */
+function looksWords(graph: FactoryGraph, { fromThis, fromEarlier }: ReturnType<typeof looksAtStep>): string {
+  const all = fromThis.length + fromEarlier.length
+  if (all === 0) return 'none'
+  const here = namesOf(graph, fromThis, NAMES_SHOWN)
+  const earlier = namesOf(graph, fromEarlier, Math.max(0, NAMES_SHOWN - fromThis.length))
+  return andMore([here && `from this step: ${here}`, earlier && `from earlier steps: ${earlier}`].filter(Boolean).join('; '), all - NAMES_SHOWN)
 }
 
 /* --------------------------------------------------------------------------- facts */
@@ -547,6 +569,8 @@ export const StepEditor = memo(function StepEditor({ doc, graph, scenario, beat,
           </div>
         </div>
       )}
+
+      {step !== null && <StepLooks stepId={step.id} line={looksWords(graph, looksAtStep())} />}
 
       {row && !tour && (
         <p className="story-step__facts">

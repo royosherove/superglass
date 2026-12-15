@@ -68,7 +68,7 @@ import { MARK_THENS, MARK_WAYS, MOVIE_LIMITS, MOVIE_MODES, MOVIE_SHAPES, MOVIE_S
 import type { CameraMark, MarkAt, MarkFrame, MarkOrbit, MarkView, Movie, MovieAngle, PlaysRun, PlaysStory } from './movie'
 import { canBeLater, cleanPhases, readItemPhases, readPhases } from './phases'
 import type { FieldReader } from './phases'
-import { LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, LOOK_LETS_IN, lookWritten, readDiffers, unknownInPlace } from './shapeDiffers'
+import { emptyName, LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, LOOK_LETS_IN, lookWritten, readDiffers, unknownInPlace } from './shapeDiffers'
 import type { DifferFields } from './shapeDiffers'
 import { isCopiedShapeId } from '../packs/id'
 import { keepFirstStartView, startViewOf } from './startView'
@@ -2364,8 +2364,8 @@ const LOOK_FAULTS = {
   asDrawn: [(at: number) => `look ${at} of "looks" wrote "asDrawn" as something other than true; ignored that`, (fell: readonly number[]) => `${severalLooks(fell)} wrote "asDrawn" as something other than true; ignored that`],
   both: [(at: number) => `look ${at} of "looks" said "asDrawn" and a name or a colour beside it, where "asDrawn" stands alone; removed it`, (fell: readonly number[]) => `${severalLooks(fell)} said "asDrawn" and a name or a colour beside it, where "asDrawn" stands alone; removed them`],
   label: [
-    (at: number) => `look ${at} of "looks" had a name ("label") that was not a text of ${count(LIMITS.label)} characters at the most, free of control characters; removed the name`,
-    (fell: readonly number[]) => `${severalLooks(fell)} had a name ("label") that was not a text of ${count(LIMITS.label)} characters at the most, free of control characters; removed the names`,
+    (at: number) => `look ${at} of "looks" had a name ("label") that was empty or was not a text of ${count(LIMITS.label)} characters at the most, free of control characters; removed the name`,
+    (fell: readonly number[]) => `${severalLooks(fell)} had a name ("label") that was empty or was not a text of ${count(LIMITS.label)} characters at the most, free of control characters; removed the names`,
   ],
   fill: [(at: number) => `look ${at} of "looks" had a fill colour that was not written like "style": { "fill": "#3d6dff" }; removed the colour`, (fell: readonly number[]) => `${severalLooks(fell)} had a fill colour that was not written like "style": { "fill": "#3d6dff" }; removed the colours`],
   nothing: [
@@ -2375,6 +2375,15 @@ const LOOK_FAULTS = {
 } as const
 
 type LookFault = keyof typeof LOOK_FAULTS
+
+/** How what a look says is read: as a shape's own fields are, unmended, but an empty name is no name. */
+const LOOK_FIELDS: DifferFields = {
+  ...UNMENDED_FIELDS,
+  label: (value) => {
+    const name = UNMENDED_FIELDS.label(value)
+    return name === undefined || emptyName(name) ? undefined : name
+  },
+}
 
 /**
  * One look as written, checked key by key: the look that stands, why each thing of it that does not stand
@@ -2398,7 +2407,7 @@ function lookRead(report: Report, where: string, written: unknown, to: Pointing)
   if (!found.ok) return { faults: [], pointsNowhere: found.why }
   const drawn = wrote('asDrawn')
   if (drawn === true) return wrote('label') === undefined && style === undefined ? { look: { ...found.ref, asDrawn: true }, faults: [] } : { faults: ['both'] }
-  const { differs, fell } = readDiffers(written, LOOK_LETS_IN, UNMENDED_FIELDS)
+  const { differs, fell } = readDiffers(written, LOOK_LETS_IN, LOOK_FIELDS)
   const faults: LookFault[] = drawn === undefined ? [] : ['asDrawn']
   for (const thing of fell) if (thing === 'label' || thing === 'fill') faults.push(thing)
   // A style that is no object holds no colour: the reader passes over it, so it is said here.

@@ -4,10 +4,10 @@ import * as actions from './actions'
 import { runBeats, useStory } from './store'
 
 /**
- * The Story view's own commands: twenty-five, in the order the Factory menu's Story submenu, the palette and
+ * The Story view's own commands: twenty-six, in the order the Factory menu's Story submenu, the palette and
  * the cheat sheet list them. First the eighteen of the specification's table (docs/design/ai-factory-spec.md,
- * 9.7), in its order and with its titles; after them the seven the first version of the view had beyond that
- * table and keeps (recording by clicking, the route, other ways, the directed camera, the export). Each runs
+ * 9.7), in its order and with its titles; after them the eight the view has beyond that table and keeps
+ * (recording by clicking, the route, other ways, the directed camera, the export, how a shape looks). Each runs
  * one function of actions.ts and nothing else; whether it can run, and the sentence it shows when it cannot,
  * are that file's `can` and `whyNot`.
  *
@@ -48,6 +48,9 @@ export const BRANCH_TITLE = 'Copy the story up to this step and go on another wa
 /** The titles of `story.nameTag` and `story.camera`, and the words of their switches in Story's tab (./TellingOptions.tsx). */
 export const NAME_TAG_TITLE = 'Show the name tag on the work'
 export const CAMERA_TITLE = 'Zoom in on each step'
+
+/** The title of `story.look`, and the words of its button on a step of Story's tab while no one shape is selected (./StepLooks.tsx). */
+export const LOOK_TITLE = 'Change how the selected shape looks from this step on'
 
 const settings = () => useStory.getState().settings
 
@@ -181,7 +184,7 @@ const TABLE: readonly Row[] = [
 ]
 
 /**
- * The seven the view keeps beyond that table (nothing that works is taken out). Two had a
+ * The eight the view keeps beyond that table (nothing that works is taken out). Two had a
  * chord the grammar gives to something else and are in the palette and the menu only: Record steps (Shift+6
  * adds the next step) and the route (Shift+Y goes to the next step that cannot happen). "Take the other way"
  * keeps Shift+9, the next in this view's list.
@@ -241,6 +244,13 @@ const KEPT: readonly Row[] = [
     run: () => actions.followStory(),
     // On means the story holds the camera now, not only that the switch was left on.
     checked: () => useStory.getState().angle !== null,
+  },
+  {
+    id: 'story.look',
+    title: LOOK_TITLE,
+    keywords: 'rename recolour colour color fill name label state wears look',
+    hint: 'A name or a fill colour, in the Story tab. The drawing stays as you drew it',
+    run: () => actions.editLook(),
   },
 ]
 

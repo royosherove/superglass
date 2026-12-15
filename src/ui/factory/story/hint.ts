@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { keyWord, shortcutLabel } from '../../../commands/registry'
-import { factoryGraph, openScenario } from '../../../factory'
+import { factoryGraph, openScenario, useRun } from '../../../factory'
 import { PLAY_KEY } from '../../../factory/words/playKey'
 import { leanInUse } from '../../../store/shellChoice'
 import { useUI } from '../../../store/uiStore'
@@ -16,7 +16,8 @@ import { useStory, watchStores } from './store'
  * and after a press that asked it is the question itself, with the way that the key takes in the rows; where
  * the simple UI's foot line has no room for all of that, the way the key takes is kept whole and the list of
  * ways is left to the stage card and the rows. While recording a story that has neither a step nor a start yet,
- * the first click says where the work starts. Null when Story is not the open view and when there is nothing to
+ * the first click says where the work starts. While a story plays by itself the simple UI's line says that the
+ * key of "Play" pauses it. Null when Story is not the open view and when there is nothing to
  * step through.
  */
 
@@ -76,7 +77,7 @@ export function storyHint(): string | null {
   }
   const question = questionNow()
   if (question !== null) return asks(question)
-  if (scenario.steps.length > 0) return `' next step, ; back, ${PLAY_KEY} plays by itself`
+  if (scenario.steps.length > 0) return `' next step, ; back, ${PLAY_KEY} ${leanInUse() && useRun.getState().playing ? 'pauses' : 'plays by itself'}`
   if (factoryGraph().entries.length === 0) return null
   return `This scenario has no steps yet.${firstPress()}`
 }

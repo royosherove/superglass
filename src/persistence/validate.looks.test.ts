@@ -102,7 +102,7 @@ describe('the looks of a story step in a file', () => {
     expect(got).toEqual({
       looks: [{ ...SHAPE, style: GREY }, { ...SHAPE, label: 'A: closed' }, { ...SHAPE, label: 'A: open' }, { ...SHAPE, label: 'A: late' }],
       warnings: [
-        `${HEAD}: look 1 of "looks" had a name ("label") that was not a text of 10,000 characters at the most, free of control characters; removed the name.`,
+        `${HEAD}: look 1 of "looks" had a name ("label") that was empty or was not a text of 10,000 characters at the most, free of control characters; removed the name.`,
         `${HEAD}: 3 looks (2, 3 and 4) had a fill colour that was not written like "style": { "fill": "#3d6dff" }; removed the colours.`,
       ],
     })
@@ -110,11 +110,23 @@ describe('the looks of a story step in a file', () => {
     expect(read([{ ...SHAPE, label: 'A: closed', style: { fill: ' #8a8f98 ' } }]).warnings).toEqual([`${HEAD}: look 1 of "looks" had a fill colour that was not written like "style": { "fill": "#3d6dff" }; removed the colour.`])
   })
 
+  it('opens a look that says an empty name without that name and says so: the colour beside it stays, and a look left saying nothing goes', () => {
+    const EMPTY = 'had a name ("label") that was empty or was not a text of 10,000 characters at the most, free of control characters'
+    expect(read([{ ...SHAPE, label: '', style: GREY }])).toEqual({ looks: [{ ...SHAPE, style: GREY }], warnings: [`${HEAD}: look 1 of "looks" ${EMPTY}; removed the name.`] })
+    expect(read([{ ...SHAPE, label: 'A' }, { ...SHAPE, label: ' ', style: GREY }, { ...SHAPE, label: '\n', style: GREY }])).toEqual({
+      looks: [{ ...SHAPE, label: 'A' }, { ...SHAPE, style: GREY }, { ...SHAPE, style: GREY }],
+      warnings: [`${HEAD}: 2 looks (2 and 3) ${EMPTY}; removed the names.`],
+    })
+    const alone = read([{ ...SHAPE, label: '' }])
+    expect(alone.looks).toBeUndefined()
+    expect(alone.warnings).toEqual([`${HEAD}: look 1 of "looks" ${EMPTY}; removed the name.`, `${HEAD}: look 1 of "looks" was left saying nothing and was removed: ${SAYS}.`])
+  })
+
   it('leaves out a look that then says nothing, and says what a look must hold', () => {
     expect(read([{ ...SHAPE }, { ...SHAPE, style: {} }, { ...SHAPE, label: 7 }, { ...SHAPE, asDrawn: true }])).toEqual({
       looks: [{ ...SHAPE, asDrawn: true }],
       warnings: [
-        `${HEAD}: look 3 of "looks" had a name ("label") that was not a text of 10,000 characters at the most, free of control characters; removed the name.`,
+        `${HEAD}: look 3 of "looks" had a name ("label") that was empty or was not a text of 10,000 characters at the most, free of control characters; removed the name.`,
         `${HEAD}: 3 looks (1, 2 and 3) were left saying nothing and were removed: ${SAYS}.`,
       ],
     })

@@ -3511,8 +3511,10 @@ window" says which file holds what.
 - **In the simple UI the top of the window is two lines of words, in the classic parts' own cells**: the
   top line in the top bar's (`src/ui/lean/TopLine.tsx`: "Menu", the drawing's name with its list, the places,
   "Present", "Agent") and the place line in the strip's (`PlaceLine.tsx`: what the open place is for, in Build,
-  in Phases and in Story how a run in hand stands instead (playing, paused or at the end, in Build and in Phases
-  with what the key of "Play" does next, in Story the state alone, for its foot says its keys:
+  in Phases, in Story, in Observe, in Simulate and in Bottleneck how a run in hand stands instead (playing,
+  paused or at the end, which is the last step where a run goes by steps and the end of the run where it goes
+  by the clock; with what the key of "Play" does next, but in Story the state alone, for its foot says its
+  keys, and in Observe, Simulate and Bottleneck the state alone where the computer asks for less motion:
   `runStands` of `src/ui/factory/readout.ts`, from the one fact of `src/ui/runDebug/shown.ts`), in Basic how
   the data flow stands (playing or paused: `flowStands` of that file, which asks `flowHeld` of
   `src/sim/bar/readout.ts`, as the flow bar does), in Build

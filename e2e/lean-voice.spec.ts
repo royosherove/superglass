@@ -1836,6 +1836,17 @@ test('the census of controls holds (a guard): each place as it opens in the simp
     expect((await box(page.locator(STAGE))).slice(2), `${name}: the stage’s width and height`).toEqual([1280, 544])
     const least = AT_LEAST[name]
     if (least) expect([free >= least[0], zoom >= least[1]], `${name}: free ${free} per cent (at least ${least[0]}), zoom ${zoom} (at least ${least[1]})`).toEqual([true, true])
+    if (name === 'Observe') {
+      // With a run in hand, played and paused by the key: the stepping card is on the drawing beside the run bar.
+      await page.keyboard.press(PLAY_KEY)
+      await page.waitForFunction(() => window.__app.factory.useRun.getState().playing)
+      await page.keyboard.press(PLAY_KEY)
+      await page.waitForFunction(() => !window.__app.factory.useRun.getState().playing)
+      await viewAtRest(page)
+      const inHand = await controlsInSight(page)
+      figures.push(`Observe with a run in hand: ${inHand} controls`)
+      expect(inHand, 'Observe with a run in hand').toBeLessThanOrEqual(50) // found 49
+    }
     if (name !== 'Build') continue
     // Once something was said: the saying is words, and "Said earlier" is a row of "More": no control more.
     await say(page, 'Something is said.')

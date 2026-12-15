@@ -70,7 +70,7 @@ describe('hostile looks of a story step', () => {
     expect(read(`[{${A},"label":${text(most)}}]`)).toEqual({ looks: [{ ...SHAPE, label: most }], warnings: [] })
     const got = read(`[{${A},"label":${text(`${most}x`)},"style":{"fill":"#112233"}}]`)
     expect(got.looks).toEqual([{ ...SHAPE, style: { fill: '#112233' } }])
-    expect(got.warnings).toEqual([`${HEAD}: look 1 of "looks" had a name ("label") that was not a text of 10,000 characters at the most, free of control characters; removed the name.`])
+    expect(got.warnings).toEqual([`${HEAD}: look 1 of "looks" had a name ("label") that was empty or was not a text of 10,000 characters at the most, free of control characters; removed the name.`])
   })
 
   it.each([

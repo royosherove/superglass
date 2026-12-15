@@ -63,7 +63,7 @@ import type { HomeLoopCounts, HomeLoopTrip, LeftMember } from '../model/homeLoop
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { reversedInPlace } from '../model/reverse'
 import { markStartView, startViewOf } from '../model/startView'
-import { lookWritten } from '../model/shapeDiffers'
+import { emptyName, lookWritten } from '../model/shapeDiffers'
 import type { StepShapeList } from '../model/stepFields'
 import { readingOrder } from '../commands/navigate'
 import { changeMark } from '../workMark/marked'
@@ -4691,6 +4691,7 @@ function readLook(c: Context, written: unknown, field: string, where: Places, in
   const ref = readNodeRef(c, diagram === undefined ? { node } : { node, diagram }, field, where, inside)
   const label = f.text('label', { max: LABEL_MAX })
   if (label !== undefined && cleanText(label, 'label') !== label) c.fail(`"${field}.label" holds a character that a name does not keep (a control character, or a line end that is not a line feed). Send the name without it.`)
+  if (label !== undefined && emptyName(label)) c.fail(`"${field}.label" is empty: a look says a name of at least one letter, or no name. Leave "label" out to keep the name that the shape has.`)
   const style = f.object('style')
   const fill = style?.color('fill', { names: PALETTE })
   style?.finish()

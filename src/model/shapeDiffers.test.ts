@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createNode } from './defaults'
-import { asOne, choiceOf, DIFFER_COLOURS, DIFFER_THINGS, differing, differsGiven, LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, LOOK_LETS_IN, lookWritten, placeMoved, placesMoved, readDiffers, withDiffers, saysPlace } from './shapeDiffers'
+import { asOne, choiceOf, DIFFER_COLOURS, DIFFER_THINGS, differing, differsGiven, LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, emptyName, LOOK_LETS_IN, lookWritten, placeMoved, placesMoved, readDiffers, withDiffers, saysPlace } from './shapeDiffers'
 import type { DifferFields, ShapeDiffers } from './shapeDiffers'
 import type { LaterShape, NodeItem } from './types'
 
@@ -190,6 +190,16 @@ describe('a look of a story step', () => {
     expect(JSON.stringify(lookWritten(held))).toBe('{"node":"n","diagram":"g","label":"A: closed","style":{"fill":"#112233"}}')
     expect(JSON.stringify(lookWritten({ label: 'A: closed', node: 'n' }))).toBe('{"node":"n","label":"A: closed"}')
     expect(JSON.stringify(lookWritten({ style: { fill: '#112233' }, node: 'n' }))).toBe('{"node":"n","style":{"fill":"#112233"}}')
+  })
+
+  it('says no name where the name has no letter: the colour beside it stands, and alone it is no look', () => {
+    for (const empty of ['', ' ', '\n', ' \t\n ']) {
+      expect(emptyName(empty)).toBe(true)
+      expect(lookWritten({ node: 'n', label: empty })).toBeUndefined()
+      expect(JSON.stringify(lookWritten({ node: 'n', label: empty, style: { fill: '#112233' } }))).toBe('{"node":"n","style":{"fill":"#112233"}}')
+    }
+    for (const name of ['A', ' A ', '0', '-']) expect(emptyName(name)).toBe(false)
+    expect(JSON.stringify(lookWritten({ node: 'n', label: ' A ' }))).toBe('{"node":"n","label":" A "}')
   })
 
   it('is written as drawn by that key alone, and only where the key is true', () => {

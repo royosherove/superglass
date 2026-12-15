@@ -98,7 +98,6 @@ describe('setScenario and the looks of a step', () => {
       { node: second, style: { fill: '#8A8F98' } },
       { node: first, label: 'Two lines\nand a\ttab', style: { fill: ' #fff ' } },
       { node: second, label: 7 },
-      { node: first, label: '' },
       { node: first, asDrawn: true },
     ]
     const laid = said(doc, { setStep: { step: 'st2', looks: given } }).doc
@@ -108,7 +107,6 @@ describe('setScenario and the looks of a step', () => {
       { node: second, style: { fill: GREY } },
       { node: first, label: 'Two lines\nand a\ttab', style: { fill: '#fff' } },
       { node: second, label: '7' },
-      { node: first, label: '' },
       { node: first, asDrawn: true },
     ])
     const read = parseDocument(serializeDocument(laid))
@@ -168,6 +166,22 @@ describe('setScenario and the looks of a step', () => {
     expect(said(before, { steps: asJson(before).map((step) => (step.id === 'st3' ? { ...step, looks: [looks[0]] } : step)) }).say).toContain('2 looks of shapes went with the steps that were replaced')
   })
 
+  it('removeSteps says after the sentence of a step that held looks how many went with it, by a count alone, and nothing more of a step that held none', () => {
+    const { doc } = withThree()
+    const [first] = Object.keys(doc.nodes)
+    steps(doc)[4].looks = [{ node: first, label: 'Mine' }]
+    const { doc: left, say } = said(doc, { removeSteps: ['st3', 'st5', 'st6'] })
+    expect(steps(left).map((step) => step.id)).toEqual(['st1', 'st2', 'st4'])
+    const removed = say.split(/(?=Removed step )/).filter((part) => part.startsWith('Removed step '))
+    expect(removed).toHaveLength(3)
+    expect(removed[0]).toMatch(/^Removed step 3 \(st3\): .+\. 3 looks of shapes went with it\. $/)
+    expect(removed[1]).toMatch(/^Removed step 5 \(st5\): .+\. 1 look of a shape went with it\. $/)
+    expect(removed[2].startsWith('Removed step 6 (st6): ')).toBe(true)
+    expect(say.match(/went with it/g)).toHaveLength(2)
+    expect(say).not.toMatch(/A: closed|CI: red|Mine|#8a8f98|#ff6b63/)
+    expect(said(ticketLine(), { removeSteps: ['st3'] }).say).not.toContain('went with it')
+  })
+
   it('refuses and never mends, each in one sentence that names its field and says what to send', () => {
     const doc = ticketLine()
     const [node] = Object.keys(doc.nodes)
@@ -194,6 +208,20 @@ describe('setScenario and the looks of a step', () => {
     expect(refused([{ node, style: { fill: GREY, stroke: GREY } }])).toContain('unknown field "setStep.looks[0].style.stroke". Fields here: "fill".')
     expect(refusal(doc, { steps: [{ say: 'One.' }, { say: 'Two.', looks: [{ node }] }] })).toContain('"steps[1].looks[0]" says nothing')
     expect(refusal(doc, { addStep: { say: 'Done.', looks: [{ node }] } })).toContain('"addStep.looks[0]" says nothing')
+    expect(steps(doc).some((step) => step.looks)).toBe(false)
+  })
+
+  it('refuses a name that is empty, one blank or a line feed alone, in one sentence that says what to send, and writes nothing', () => {
+    const doc = ticketLine()
+    const [node] = Object.keys(doc.nodes)
+    for (const empty of ['', ' ', '\n']) {
+      for (const look of [{ node, label: empty }, { node, label: empty, style: { fill: GREY } }]) {
+        expect(refusal(doc, { setStep: { step: 'st3', looks: [look] } })).toBe(
+          'ops[0] (setScenario): "setStep.looks[0].label" is empty: a look says a name of at least one letter, or no name. Leave "label" out to keep the name that the shape has.',
+        )
+      }
+    }
+    expect(refusal(doc, { addStep: { say: 'Done.', looks: [{ node, label: 'A' }, { node, label: ' ' }] } })).toContain('"addStep.looks[1].label" is empty')
     expect(steps(doc).some((step) => step.looks)).toBe(false)
   })
 
@@ -267,8 +295,8 @@ describe('setScenario and the looks of a step', () => {
       expect(lettersOf(full)).toBe(1_747_626)
       expect(parseDocument(serializeDocument(full)).warnings).toEqual([])
       expect(refusal(full, { addStep: { say: 'One more.', looks: [{ node, label: 'A' }] } })).toContain(`to 1,747,627 characters in all (1,747,627 of them in "${NAME}" (s1)); a document holds ${MOST} at most. ${DO}`)
-      // A look that says no name, and a name that is empty, bring no letter.
-      const more = said(full, { addStep: { say: 'One more.', looks: [{ node, asDrawn: true }, { node, style: { fill: GREY } }, { node, label: '' }] } }).doc
+      // A look that says no name brings no letter.
+      const more = said(full, { addStep: { say: 'One more.', looks: [{ node, asDrawn: true }, { node, style: { fill: GREY } }] } }).doc
       expect(lettersOf(more)).toBe(1_747_626)
     })
 
@@ -414,6 +442,6 @@ describe('"steps" given whole over a story that holds looks', () => {
     expect(said(ticketLine(), { steps: example('ticket-line.scenario.json').steps }).say).toBe('')
     const { doc: before } = withLooks()
     expect(said(before, { addStep: { say: 'Done.' } }).say).not.toContain('went')
-    expect(said(before, { removeSteps: ['st3'] }).say).not.toContain('went')
+    expect(said(before, { removeSteps: ['st2'] }).say).not.toContain('went')
   })
 })

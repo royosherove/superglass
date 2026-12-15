@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- In the simple UI, the line at the top left of Observe, Simulate and Bottleneck says how a run stands once you
+  play or step it: playing, paused or at the end, with what Space does next. In Story, the line at the foot says
+  that Space pauses while the story plays.
+- In Story, a step can change how a shape looks from that step on. Go to a step, select one shape and, in the
+  Story tab under Shapes that look different at this step, type a name or pick a fill colour; As drawn puts the
+  shape back. The drawing itself stays as you drew it.
 - What your agent reads about your view says a long name by its first 48 letters, in quotation marks. An agent
   that hides layers is told in one sentence which layers you hid yourself: twelve by name, then how many more.
 - Arrange the shapes and Arrange this layer leave the drawing as it is, and say what to do, where the

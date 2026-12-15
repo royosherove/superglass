@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, viewAtRest } from './helpers.ts'
+import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 
 /**
  * A story step gives a shape another look: as the story is told, the stage draws the shape with the
@@ -9,6 +9,8 @@ import { openApp, viewAtRest } from './helpers.ts'
  * looks laid on three of its steps through what the page hands a case: CI turns red with a new name, a later
  * step turns it grey and leaves the name, and the step after that puts it back. With real keys and a real
  * pointer; what the stage draws is read from the scene, once the view rests.
+ *
+ * And a person gives the looks: on the step in hand, in the Story tab, with no look laid beforehand.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -130,6 +132,143 @@ for (const [ui, query] of [
     await reads(page, red, AT[1][1])
     // Nothing was written: the drawing is the text that it was, and Undo gained no step.
     expect(await file(page)).toEqual(before)
+    expect(errors).toEqual([])
+  })
+}
+
+/** A swatch of the palette of a shape's colours, and its name there. */
+const SLATE = { name: 'Slate', fill: '#8a94a6' }
+/** The title of the command that leads to the hand, as the list of commands shows it. */
+const LOOK_TITLE = 'Change how the selected shape looks from this step on'
+
+const hand = (page: Page) => ({
+  line: page.locator('.story-looks__names'),
+  name: page.locator('.story-looks__name input'),
+  fill: page.locator('.story-looks__hand [aria-label^="Fill from this step on"]'),
+  asDrawn: page.locator('.story-looks').getByRole('button', { name: 'As drawn' }),
+  command: page.locator('.story-looks').getByRole('button', { name: LOOK_TITLE }),
+})
+
+/** Runs the command by the list of commands, its whole title typed. */
+async function byTheList(page: Page): Promise<void> {
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(page.getByRole('combobox', { name: 'Find a command' })).toBeFocused()
+  await page.keyboard.type(LOOK_TITLE)
+  await page.keyboard.press('Enter')
+}
+
+for (const [ui, query] of [
+  ['classic', ''],
+  ['simple', '&shell=lean'],
+] as const) {
+  test(`a person gives a shape another name and another fill colour from the step in hand on and puts it back as drawn; each is one Undo, the stage follows at once and the drawing is not written (the ${ui} UI)`, async ({ page }) => {
+    const errors = await openApp(page, `sample=ticket-to-pull-request&view=story&mode=2d${query}`)
+    await page.waitForFunction(() => !!window.__app.factory?.useRun)
+    const stops = await page.evaluate((story) => {
+      const app = window.__app
+      app.useUI.getState().setScenario(story)
+      const told = app.useDoc.getState().doc.factory.scenarios.find((scenario: { id: string }) => scenario.id === story) as { steps: Array<{ id: string; say: string; hops: unknown[] }> }
+      return told.steps.filter((step) => !(step.hops.length > 0 && step.say.trim() === '')).map((step) => step.id)
+    }, STORY)
+    await expect.poll(() => page.evaluate(() => window.__app.factory.openScenario().id)).toBe(STORY)
+    const before = await file(page)
+    const asDrawn = await inFile(page)
+    // The shape of the document, kept by the page: an act of the hand must leave it the object that it is.
+    await page.evaluate((id) => void ((window as unknown as { shapeWas: unknown }).shapeWas = window.__app.useDoc.getState().doc.nodes[id]), SHAPE)
+    const sameShape = () => page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id] === (window as unknown as { shapeWas: unknown }).shapeWas, SHAPE)
+    const [last, red, after] = ['s_told_8', 's_told_9', 's_told_10'].map((id) => stops.indexOf(id))
+    const { line, name, fill, asDrawn: back, command } = hand(page)
+
+    // To the step: by a press on its row of the list of steps; the simple UI keeps that list off the screen, so by the key.
+    if (ui === 'classic') {
+      await rows(page).nth(red).click()
+    } else {
+      await page.locator('[data-testid="stage"]').click({ position: { x: 8, y: 300 } })
+      for (let at = 0; at <= red; at++) {
+        await page.keyboard.press("'")
+        await expect.poll(() => beat(page)).toBe(at)
+      }
+    }
+    await reads(page, red, asDrawn)
+    // A click on the shape selects it. The simple UI shows the Story tab when the command asks for it.
+    const at = await shapeOnPage(page, SHAPE)
+    await page.mouse.click(at.x, at.y)
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)).toEqual([SHAPE])
+    if (ui === 'simple') await byTheList(page)
+    await expect(line).toHaveText('none')
+    await expect(name).toHaveValue(asDrawn.name)
+    await expect(command).toHaveCount(0)
+    await expect(back).toHaveCount(0)
+
+    // A name, typed and kept with Enter: worn at this step and at the next, not at the step before.
+    await name.click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('CI: red')
+    expect((await file(page)).undo).toBe(before.undo)
+    await page.keyboard.press('Enter')
+    await reads(page, red, { name: 'CI: red', fill: asDrawn.fill })
+    await expect(line).toHaveText(`from this step: ${asDrawn.name}`)
+    expect((await file(page)).undo).toBe(before.undo + 1)
+    expect(await sameShape()).toBe(true)
+    await page.keyboard.press("'")
+    await reads(page, after, { name: 'CI: red', fill: asDrawn.fill })
+    await expect(line).toHaveText(`from earlier steps: ${asDrawn.name}`)
+    await page.keyboard.press(';')
+    await page.keyboard.press(';')
+    await reads(page, last, asDrawn)
+    await expect(line).toHaveText('none')
+    await page.keyboard.press("'")
+    await reads(page, red, { name: 'CI: red', fill: asDrawn.fill })
+
+    // A colour, chosen from the palette of the chip: one step more.
+    await fill.click()
+    await page.locator(`.k-colorpop [aria-label="${SLATE.name}"]`).click()
+    await reads(page, red, { name: 'CI: red', fill: SLATE.fill })
+    if (await page.locator('.k-colorpop').isVisible()) await page.keyboard.press('Escape')
+    expect((await file(page)).undo).toBe(before.undo + 2)
+    expect(await sameShape()).toBe(true)
+
+    // In Build the drawing is as drawn while the step wears the look, and Story wears it again.
+    await page.keyboard.press('Shift+Digit1')
+    await expect.poll(() => view(page)).toBe('build')
+    await reads(page, red, asDrawn)
+    await page.keyboard.press('Shift+Digit2')
+    await expect.poll(() => view(page)).toBe('story')
+    await reads(page, red, { name: 'CI: red', fill: SLATE.fill })
+
+    // The step after it, and "As drawn": the drawing again from there on, and the step before still wears the look.
+    await page.keyboard.press("'")
+    await reads(page, after, { name: 'CI: red', fill: SLATE.fill })
+    await back.click()
+    await reads(page, after, asDrawn)
+    await expect(line).toHaveText(`from this step: ${asDrawn.name}`)
+    expect((await file(page)).undo).toBe(before.undo + 3)
+    expect(await sameShape()).toBe(true)
+    await page.keyboard.press(';')
+    await reads(page, red, { name: 'CI: red', fill: SLATE.fill })
+
+    // The list of commands puts the keyboard into the name field; Escape leaves it and writes nothing.
+    await byTheList(page)
+    await expect(name).toBeFocused()
+    await page.keyboard.type('never kept')
+    await page.keyboard.press('Escape')
+    await expect(name).toHaveValue('CI: red')
+    expect((await file(page)).undo).toBe(before.undo + 3)
+
+    // Undo three times: the stage and the drawing are those of the beginning.
+    for (const want of [{ name: 'CI: red', fill: SLATE.fill }, { name: 'CI: red', fill: asDrawn.fill }, asDrawn]) {
+      await page.keyboard.press('ControlOrMeta+z')
+      await reads(page, red, want)
+    }
+    expect(await file(page)).toEqual(before)
+    expect(await inFile(page)).toEqual(asDrawn)
+
+    // With nothing selected the place of the hand holds the one button of the command, off, and its tip says why.
+    await page.keyboard.press('Escape')
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)).toEqual([])
+    await expect(command).toBeDisabled()
+    await expect(command).toHaveAttribute('title', 'Select one shape first')
+    await expect(name).toHaveCount(0)
     expect(errors).toEqual([])
   })
 }

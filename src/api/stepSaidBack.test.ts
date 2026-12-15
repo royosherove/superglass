@@ -8,10 +8,10 @@ import { describeDocument } from './outline'
 
 /*
  * A story read back says, on one line under each step that has them, the shapes the step brings onto the stage
- * ("shows"), the beginning of its notes ("notes") and its camera ("shot"), in the text of a scenario and in the
- * outline alike. The line stands further in than the line of its step and begins with the name of a field, so
+ * ("shows"), the shapes that it gives another look ("looks"), the beginning of its notes ("notes") and its
+ * camera ("shot"), in the text of a scenario and in the outline alike. The line stands further in than the line of its step and begins with the name of a field, so
  * that nothing counts it as a step; the words of a drawing in it are bounded, on one line and in quotation
- * marks; a step that has none of the three has no such line.
+ * marks; a step that has none of the four has no such line.
  */
 
 const NAME = 'Walk'
@@ -49,25 +49,25 @@ const withSteps = (doc: ArchDocument, lay: (step: ScenarioStep, index: number) =
 }
 /** True for a letter that a text of one step a line must not hold: a control other than the line break, or half of a mark of two units. */
 const notSeen = (letter: string): boolean => (letter < ' ' && letter !== '\n') || /^[\ud800-\udfff]$/.test(letter)
-/** The lines that begin with the name of one of the three fields. */
-const saidBack = (text: string): string[] => text.split('\n').filter((line) => /^ +(shows|notes|shot): /.test(line))
+/** The lines that begin with the name of one of the four fields. */
+const saidBack = (text: string): string[] => text.split('\n').filter((line) => /^ +(shows|looks|notes|shot): /.test(line))
 
 const CAPTIONS = [
   { say: 'One.', at: 'Ticket' },
   { say: 'Two.', at: 'Coding agent' },
 ]
 
-describe('under a step, what it brings, its notes and its camera', () => {
-  it('says the three on one line under the step, each by the name of its field, in both texts', () => {
+describe('under a step, what it brings, the looks it gives, its notes and its camera', () => {
+  it('says the four on one line under the step, each by the name of its field, in both texts', () => {
     const doc = told([
       { hop: 'Ticket -> Coding agent', say: 'A ticket comes in.' },
-      { hop: 'CI -> Reviewer', say: 'A reviewer gets it.', shows: ['Reviewer', 'Merged'], notes: 'Say why the review waits.', shot: 'whole' },
+      { hop: 'CI -> Reviewer', say: 'A reviewer gets it.', shows: ['Reviewer', 'Merged'], looks: [{ node: 'CI', label: 'CI: red' }], notes: 'Say why the review waits.', shot: 'whole' },
     ])
     for (const text of texts(doc)) {
       expect(text).toContain(
         '    1. n1 "Ticket" -> n2 "Coding agent" (e1): A ticket comes in.\n' +
           '    2. n3 "CI" -> n4 "Reviewer" (e3): A reviewer gets it.\n' +
-          '        shows: n4, n5; notes: "Say why the review waits."; shot: whole\n',
+          '        shows: n4, n5; looks: n3; notes: "Say why the review waits."; shot: whole\n',
       )
       expect(saidBack(text)).toHaveLength(1)
     }
@@ -86,9 +86,9 @@ describe('under a step, what it brings, its notes and its camera', () => {
     }
   })
 
-  it('says nothing under a step that has none of the three, nor for an empty list and notes of blanks', () => {
+  it('says nothing under a step that has none of the four, nor for empty lists and notes of blanks', () => {
     const plain = told(CAPTIONS)
-    const empty = withSteps(plain, () => ({ shows: [], notes: ' \n ' }))
+    const empty = withSteps(plain, () => ({ shows: [], looks: [], notes: ' \n ' }))
     for (const [at, text] of texts(plain).entries()) {
       expect(saidBack(text)).toEqual([])
       expect(text).toContain('    1. caption at n1 "Ticket": One.\n    2. caption at n2 "Coding agent": Two.\n')
@@ -101,6 +101,41 @@ describe('under a step, what it brings, its notes and its camera', () => {
     for (const text of texts(doc)) {
       expect(saidBack(text)).toEqual(['        shot: a camera of its own'])
       expect(text).not.toContain('123456')
+    }
+  })
+})
+
+describe('the shapes that a step gives another look', () => {
+  const RED = '#d64545'
+
+  it('says them by their ids after what the step brings and before its notes, each shape once in the order of the list, and no name and no colour of a look', () => {
+    const doc = told([
+      { say: 'One.', at: 'Ticket', shows: ['Reviewer'], looks: [{ node: 'CI', label: 'CI: red', style: { fill: RED } }, { node: 'Reviewer', asDrawn: true }, { node: 'CI', style: { fill: '#8a8f98' } }], notes: 'Why.' },
+      { say: 'Two.', at: 'Ticket', looks: [{ node: 'Merged', style: { fill: RED } }] },
+    ])
+    for (const text of texts(doc)) {
+      expect(saidBack(text)).toEqual(['        shows: n4; looks: n3, n4; notes: "Why."', '        looks: n5'])
+      expect(text).not.toContain('CI: red')
+      expect(text).not.toContain(RED)
+    }
+  })
+
+  it('names twelve and then says how many more', () => {
+    const count = 15
+    const doc = told([{ say: 'One.', at: 'Shape 1', looks: Array.from({ length: count }, (_, index) => ({ node: `Shape ${index + 1}`, label: 'Busy' })) }], createFromOps('Many', Array.from({ length: count }, (_, index) => ({ op: 'addShape', concept: 'reviewer', label: `Shape ${index + 1}` }))).doc)
+    for (const text of texts(doc)) expect(saidBack(text)).toEqual(['        looks: n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11, n12 and 3 more'])
+  })
+
+  it('says a shape that is not in the diagram as the line of what a step brings says one, and a shape of a diagram inside a shape with its diagram', () => {
+    const doc = withSteps(told(CAPTIONS), (_, index) => (index === 0 ? { looks: [{ node: 'n9', label: 'Gone' }, { node: 'n1', diagram: 'g1', asDrawn: true }] } : {}))
+    for (const text of texts(doc)) expect(saidBack(text)).toEqual(['        looks: n9 (not in the diagram), n1 (not in the diagram) in g1'])
+  })
+
+  it('says nothing of looks where a document made in memory holds what is no list or no look', () => {
+    const plain = told(CAPTIONS)
+    for (const held of ['grey', 7, {}, [7, null, 'n1', { node: 'n1' }, { label: 'A' }, { node: 'n1', asDrawn: true, label: 'A' }, { node: 'n1', label: ' ' }]]) {
+      const laid = withSteps(plain, () => ({ looks: held }))
+      for (const [at, text] of texts(plain).entries()) expect(texts(laid)[at]).toBe(text)
     }
   })
 })

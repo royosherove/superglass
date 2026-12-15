@@ -25,6 +25,9 @@ export const LATER_LETS_IN: readonly DifferThing[] = ['position']
 /** What a look of a story step says of its shape: the name and the fill colour. */
 export const LOOK_LETS_IN: readonly DifferThing[] = ['label', 'fill']
 
+/** A name that a look cannot say: one with no letter in it. Whoever reads, takes or writes a look asks here. */
+export const emptyName = (name: string): boolean => name.trim() === ''
+
 /** The key of a shape under which each thing is written. */
 const KEY_OF: Record<DifferThing, keyof ShapeDiffers> = { position: 'position', label: 'label', size: 'size', fill: 'style', stroke: 'style', textColor: 'style' }
 
@@ -53,6 +56,9 @@ const HELD: DifferFields = { place: finite, label: words, size: { width: finite,
 function own(held: unknown, key: string): unknown {
   return typeof held === 'object' && held !== null && Object.hasOwn(held, key) ? (held as Record<string, unknown>)[key] : undefined
 }
+
+/** What memory may hold of a look: as `HELD`, but an empty name is no name. */
+const LOOK_HELD: DifferFields = { ...HELD, label: (value) => (typeof value === 'string' && !emptyName(value) ? value : undefined) }
 
 const saysNothing = (said: object): boolean => Object.keys(said).length === 0
 
@@ -266,7 +272,7 @@ export function lookWritten(held: unknown): StepLook | undefined {
   const [node, diagram] = [own(held, 'node'), own(held, 'diagram')]
   if (typeof node !== 'string' || (diagram !== undefined && typeof diagram !== 'string')) return undefined
   const ref: NodeRef = diagram === undefined ? { node } : { node, diagram }
-  const { differs } = readDiffers(held, LOOK_LETS_IN, HELD)
+  const { differs } = readDiffers(held, LOOK_LETS_IN, LOOK_HELD)
   if (own(held, 'asDrawn') === true) return saysNothing(differs) ? { ...ref, asDrawn: true } : undefined
   return saysNothing(differs) ? undefined : { ...ref, ...differs }
 }

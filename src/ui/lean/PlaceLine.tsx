@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { onCommandsChanged, shortcutLabel } from '../../commands/registry'
 import { nameOnOneLine, saidName } from '../../drop/words'
 import { useRun } from '../../factory'
+import { reducedMotion } from '../../factory/runStore'
 import { BASIC, BASIC_SAYS, OUT, pressedShape, runSays } from '../../factory/words/leanLines'
 import { kindName, namesItsKind } from '../../model/shapeWords'
 import type { NodeItem } from '../../model/types'
@@ -23,6 +24,7 @@ import { ScenarioPicker } from '../factory/ScenarioPicker'
 import { viewRow } from '../factory/viewList'
 import { Tooltip } from '../kit'
 import { useRunInHand } from '../runDebug/shown'
+import { useReducedMotion } from '../tutorials/useReducedMotion'
 import { Chips, onStopChange, PLAY } from './Chips'
 import { useSaid } from './hearer'
 import { LastSaid, SaidAloud } from './LastSaid'
@@ -35,9 +37,10 @@ import { SaidEarlier } from './SaidEarlier'
 /*
  * The place line of the simple UI (UI-v2): where a person is. At its left the open place's name and what it is
  * for, one sentence, the same whatever the drawing holds: what a place needs is said as in the classic UI, by
- * the run's chip on this line and by the view's own card. In Build, in Phases and in Story, while a run is in
- * hand, the sentence says how the run stands (`runStands` of ../factory/readout.ts), in Build and in Phases with
- * what the key of "Play" does next, else what the place is for. In Basic it says so of the data flow, while it
+ * the run's chip on this line and by the view's own card. In Build, in Phases, in Story, in Observe, in Simulate
+ * and in Bottleneck, while a run is in hand, the sentence says how the run stands (`runStands` of
+ * ../factory/readout.ts), in every one of them but Story with what the key of "Play" does next, else what the
+ * place is for. In Basic it says so of the data flow, while it
  * plays and while it was paused with packets on their way (`flowStands` of that file), else what Basic is for.
  * Build's sentence, and Basic's, is followed by the counts of the drawing, and while one shape is pressed by that
  * shape's name and its kind in their place.
@@ -156,13 +159,16 @@ const PLAY_KEY = { factory: (): string | undefined => shortcutLabel(PLAY.factory
 
 /**
  * The places of AI factory whose sentence says how a run in hand stands, each with whether it also says what the
- * key of "Play" does next. Story says the state alone: its foot says its keys. Every other place says what it is
- * for, whatever a run does.
+ * key of "Play" does next. Story says the state alone: its foot says its keys. Movie, and a place that an
+ * extension adds, says what it is for, whatever a run does.
  */
 const SAYS_A_RUN: ReadonlyMap<AnyView, { namesKey: boolean }> = new Map<AnyView, { namesKey: boolean }>([
   ['build', { namesKey: true }],
   ['phases', { namesKey: true }],
   ['story', { namesKey: false }],
+  ['observe', { namesKey: true }],
+  ['simulate', { namesKey: true }],
+  ['bottleneck', { namesKey: true }],
 ])
 
 /**
@@ -170,7 +176,8 @@ const SAYS_A_RUN: ReadonlyMap<AnyView, { namesKey: boolean }> = new Map<AnyView,
  * names that key: in a place of `SAYS_A_RUN` a run in hand, under the name of the place's tab; in Basic the data
  * flow, under the name of Basic's. Each is asked of ../factory/readout.ts, in AI factory the run alone and in Basic
  * the flow alone. Undefined in every other place and where there is nothing to say: the place then says what it is
- * for. The line hears the stores by what the answer is, so the counters of a flow that turn redraw nothing while
+ * for. Where the run goes by the clock and the computer asks for less motion, nothing plays by itself (`play` of
+ * the run's store says so), so no key is named there: the state alone. The line hears the stores by what the answer is, so the counters of a flow that turn redraw nothing while
  * the answer stands. The words are no live region: a screen reader hears a run from the stage's own
  * (../chrome/announce.ts), once.
  */
@@ -180,11 +187,15 @@ function useRunSays(factory: boolean, view: AnyView): string | undefined {
   const inHand = useRunInHand()
   const stopped = useSyncExternalStore(onStopChange, stopSpeaks, stopSpeaks)
   const key = useSyncExternalStore(onCommandsChanged, PLAY_KEY[plays], PLAY_KEY[plays])
-  const ofRun = useRun(({ run, status, beat, beats }) => (factory ? runStands({ run, status, beat, beats, playing, inHand, stopSpeaks: stopped }) : null))
+  const ofRun = useRun(({ run, status, motion, time, beat, beats }) => (factory ? runStands({ run, status, motion, time, beat, beats, playing, inHand, stopSpeaks: stopped }) : null))
   const ofFlow = useSim(({ stats }) => (factory ? null : flowStands({ playing, stopSpeaks: stopped, stats })))
+  // The hook hears the computer's setting turn while the page is open; the store gives the answer that its `play` asks.
+  const byClock = useRun((state) => state.motion === 'time')
+  const lessMotion = useReducedMotion()
+  const playsNothing = byClock && lessMotion && reducedMotion()
   const ofPlace = SAYS_A_RUN.get(view)
   const place = factory ? ofPlace && viewRow(view)?.name : BASIC
-  const namesKey = factory ? ofPlace?.namesKey : true
+  const namesKey = factory ? ofPlace?.namesKey && !playsNothing : true
   const stands = factory ? ofRun : ofFlow
   return place === undefined || stands === null ? undefined : runSays(place, stands, namesKey ? key : undefined)
 }

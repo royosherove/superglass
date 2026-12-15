@@ -8,6 +8,7 @@ import { getCommand, isEnabled, registerCommands, runCommand, shortcutLabel, unr
 import { saidName } from '../../drop/words'
 import { useRun } from '../../factory'
 import { factoryDoc } from '../../factory/engine/testkit'
+import { advancePlayback } from '../../factory/stage'
 import { BASIC, BASIC_SAYS, INSIDE, MORE, OUT, PLACE_SAYS, runSays } from '../../factory/words/leanLines'
 import { createDocument } from '../../model/defaults'
 import { kindName } from '../../model/shapeWords'
@@ -119,6 +120,12 @@ describe('the place line of the simple UI', () => {
     { view: 'story', name: 'Story', namesKey: false, tells: 'the state alone while the registry holds the key of “Play”', playing: ': playing.', paused: ': paused.', atEnd: ': at the end.' },
     { view: 'phases', name: 'Phases', namesKey: true, tells: 'each with what the key of “Play” does next', playing: ': playing. Space pauses.', paused: ': paused. Space continues.', atEnd: ': at the end. Space plays it again.' },
   ] as const
+  /** The places where a run goes by the clock, by their tabs' names: each says how a run in hand stands with what the key of “Play” does next. */
+  const BY_THE_CLOCK = [
+    { view: 'observe', name: 'Observe' },
+    { view: 'simulate', name: 'Simulate' },
+    { view: 'bottleneck', name: 'Bottleneck' },
+  ] as const
   const open = (view: FactoryView) => act(() => useUI.setState({ factoryView: view }))
 
   describe('in Build, of a run', () => {
@@ -192,9 +199,9 @@ describe('the place line of the simple UI', () => {
       expect([says(), counts()]).toEqual(['Build: paused. Space continues.', `${[saidName(pressed.label, ''), kindName(pressed)].join(', ')}.`])
     })
 
-    it('says of Observe, Simulate, Bottleneck and Movie, and of Basic, what each says with no run, to the letter, while a run plays and after it was paused', () => {
-      const others = PLACES.map((place) => place.view).filter((view) => view !== 'build' && SAY_A_RUN.every((place) => place.view !== view))
-      expect(others).toEqual(['observe', 'simulate', 'bottleneck', 'movie'])
+    it('says of Movie, and of Basic, what each says with no run, to the letter, while a run plays and after it was paused', () => {
+      const others = PLACES.map((place) => place.view).filter((view) => view !== 'build' && [...SAY_A_RUN, ...BY_THE_CLOCK].every((place) => place.view !== view))
+      expect(others).toEqual(['movie'])
       run(PLAY)
       for (const playing of [true, false]) {
         for (const view of others) {
@@ -280,6 +287,165 @@ describe('the place line of the simple UI', () => {
       }
       open('build')
       expect(says()).toBe('Build: paused. Space continues.')
+    })
+  })
+
+  describe('in Observe, Simulate and Bottleneck, of a run that goes by the clock', () => {
+    /** The end of the run on the stage, in seconds. */
+    const end = () => useRun.getState().run!.ended
+    /** Puts the playhead somewhere as the run bar's scrubber does, and a view as it opens: no command of the run runs. */
+    const seek = (time: number) => act(() => useRun.getState().seek(time))
+    /** A run in hand, paused halfway: played, paused, and the playhead put halfway. */
+    const pausedHalfway = () => {
+      run(PLAY)
+      run(PLAY)
+      seek(end() / 2)
+    }
+    /** The computer's answer to whether less motion is asked, with whoever hears it turn while the page is open. */
+    const computer = { lessMotion: false, hears: new Set<() => void>() }
+    const asksLessMotion = (asked: boolean) =>
+      act(() => {
+        computer.lessMotion = asked
+        for (const heard of computer.hears) heard()
+      })
+
+    beforeEach(() => {
+      computer.lessMotion = false
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        get matches() {
+          return computer.lessMotion && query.includes('prefers-reduced-motion')
+        },
+        media: query,
+        addEventListener: (_: string, heard: () => void) => computer.hears.add(heard),
+        removeEventListener: (_: string, heard: () => void) => computer.hears.delete(heard),
+      }))
+      act(() => useDoc.setState({ doc: lineOfThreeSteps() }))
+      draw()
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      computer.hears.clear()
+    })
+
+    it.each(BY_THE_CLOCK)('says in $name how the run stands, in the sentence’s two parts, the name of the place and what gives way: playing while it plays, paused with the playhead between the start and the end of the run, at the end with the playhead at the end of the run, each with what the key of “Play” does next; and what $name is for as it opens with nobody having played, wherever the playhead is, and after “Back to the start”', ({ view, name }) => {
+      const key = shortcutLabel(PLAY)
+      open(view)
+      // A run on the stage that nobody has in hand, as a view leaves it that works one out as it opens.
+      run(PLAY)
+      run('run.restart')
+      expect([key, useRun.getState().motion, says()]).toEqual(['Space', 'time', PLACE_SAYS[view]])
+      // Observe reads a finished run from its end and Bottleneck goes to the worst moment: neither has paused anything.
+      for (const time of [end(), end() / 2]) {
+        seek(time)
+        expect([useRun.getState().time, says()], 'nobody played').toEqual([time, PLACE_SAYS[view]])
+      }
+      run(PLAY)
+      expect([part('name'), part('what'), says()]).toEqual([name, ': playing. Space pauses.', runSays(name, 'playing', key)])
+      run(PLAY)
+      expect([useRun.getState().time, part('name'), part('what'), says()]).toEqual([end() / 2, name, ': paused. Space continues.', runSays(name, 'paused', key)])
+      seek(end())
+      expect([part('name'), part('what'), says()]).toEqual([name, ': at the end. Space plays it again.', runSays(name, 'atEnd', key)])
+      run('run.restart')
+      expect([useRun.getState().run !== null, says()]).toEqual([true, PLACE_SAYS[view]])
+    })
+
+    it.each(BY_THE_CLOCK)('says in $name what $name is for with the playhead at the start, which is the first half second of the run; while a stop at a breakpoint is said beside it; and while the run is worked out or out of date and nothing plays; and playing, whatever the run’s state, while it plays', ({ view, name }) => {
+      open(view)
+      pausedHalfway()
+      expect(says()).toBe(`${name}: paused. Space continues.`)
+      for (const time of [0, 0.4]) {
+        seek(time)
+        expect([useRun.getState().time, says()], 'at the start').toEqual([time, PLACE_SAYS[view]])
+      }
+      seek(end() / 2)
+      const stop = vi.spyOn(onStop, 'stopSaysNow').mockReturnValue('The work stopped at Agent.')
+      act(() => useRun.setState({ speed: useRun.getState().speed }))
+      expect(says(), 'a stop is said').toBe(PLACE_SAYS[view])
+      stop.mockRestore()
+      for (const status of ['working', 'old'] as const) {
+        act(() => useRun.setState({ status }))
+        expect(says(), status).toBe(PLACE_SAYS[view])
+        act(() => useRun.setState({ playing: true }))
+        expect(says(), `${status}, playing`).toBe(`${name}: playing. Space pauses.`)
+        act(() => useRun.setState({ playing: false }))
+      }
+      act(() => useRun.setState({ status: 'ready' }))
+      expect(says()).toBe(`${name}: paused. Space continues.`)
+    })
+
+    it.each(BY_THE_CLOCK)('says in $name the state alone where the registry has no key for the command of “Play”', ({ view, name }) => {
+      open(view)
+      pausedHalfway()
+      const play = getCommand(PLAY)!
+      act(() => {
+        unregisterCommands([PLAY])
+        registerCommands([{ ...play, keys: [] }])
+      })
+      expect([shortcutLabel(PLAY), says()]).toEqual([undefined, `${name}: paused.`])
+    })
+
+    it.each(BY_THE_CLOCK)('says in $name the state alone, paused, at the end and playing, where the computer asks for less motion, for nothing plays by itself there, while the registry holds the key of “Play”; and names the key again once the setting is given back', ({ view, name }) => {
+      open(view)
+      pausedHalfway()
+      expect([shortcutLabel(PLAY), says()]).toEqual(['Space', `${name}: paused. Space continues.`])
+      asksLessMotion(true)
+      expect([shortcutLabel(PLAY), says()]).toEqual(['Space', `${name}: paused.`])
+      seek(end())
+      expect(says()).toBe(`${name}: at the end.`)
+      act(() => useRun.setState({ playing: true }))
+      expect(says()).toBe(`${name}: playing.`)
+      act(() => useRun.setState({ playing: false }))
+      asksLessMotion(false)
+      expect([shortcutLabel(PLAY), says()]).toEqual(['Space', `${name}: at the end. Space plays it again.`])
+    })
+
+    it('names the key of “Play” in Build and in Phases where the computer asks for less motion: a run that goes by steps plays there', () => {
+      pausedOnTheFirstStep()
+      asksLessMotion(true)
+      expect([useRun.getState().motion, says()]).toEqual(['beats', 'Build: paused. Space continues.'])
+      open('phases')
+      expect([useRun.getState().motion, says()]).toEqual(['beats', 'Phases: paused. Space continues.'])
+    })
+
+    /** The line inside a counter of its draws, with what the sentence said at each. */
+    const drawnWithACount = () => {
+      const said: Array<string | undefined> = []
+      act(() =>
+        page.root.render(
+          <Profiler id="line" onRender={() => said.push(says())}>
+            <PlaceLine />
+          </Profiler>,
+        ),
+      )
+      return said
+    }
+
+    it('is drawn no second time while the clock runs and the answer stands', () => {
+      const said = drawnWithACount()
+      open('observe')
+      run(PLAY)
+      let published = 0
+      const heard = useRun.subscribe((now, before) => {
+        if (now.time !== before.time) published++
+      })
+      const before = said.length
+      act(() => {
+        for (let frame = 0; published < 8 && frame < 6000; frame++) advancePlayback(1 / 60, true)
+      })
+      heard()
+      expect([published >= 8, useRun.getState().playing, said.length - before, says()]).toEqual([true, true, 0, 'Observe: playing. Space pauses.'])
+    })
+
+    it('never draws paused between playing and at the end as a run plays out: the store says that nothing plays before it publishes the playhead of that frame', () => {
+      const said = drawnWithACount()
+      open('observe')
+      run(PLAY)
+      const from = said.length - 1
+      let frames = 0
+      for (; useRun.getState().playing && frames < 6000; frames++) act(() => advancePlayback(1 / 60, true))
+      expect([useRun.getState().playing, useRun.getState().time >= end()], `played out after ${frames} frames`).toEqual([false, true])
+      expect([...new Set(said.slice(from))]).toEqual(['Observe: playing. Space pauses.', 'Observe: at the end. Space plays it again.'])
     })
   })
 

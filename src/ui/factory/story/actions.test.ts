@@ -34,6 +34,7 @@ import type { ArchDocument, ID, Scenario, ScenarioStep } from '../../../model/ty
 import { parseDocument, serializeDocument } from '../../../model/validate'
 import { bridge } from '../../../scene/bridge'
 import { useDoc } from '../../../store/docStore'
+import { shapeOnStage } from '../../../store/shapeOnStage'
 import { startStoreSync } from '../../../store/sync'
 import { useUI } from '../../../store/uiStore'
 // The shell follows the scenario in hand through undo and redo too, and in the app it is loaded before these
@@ -48,6 +49,7 @@ import {
   copyStory,
   deleteStep,
   editCaption,
+  editLook,
   exportStory,
   fold,
   followStory,
@@ -55,6 +57,8 @@ import {
   goToSteps,
   goToWay,
   keepPath,
+  lookAtStep,
+  looksAtStep,
   moveStep,
   nameWork,
   newStory,
@@ -65,6 +69,8 @@ import {
   recordFrom,
   removeImpossible,
   retell,
+  selectedShape,
+  setLook,
   setRecorder,
   setShows,
   setStart,
@@ -77,6 +83,7 @@ import {
   toggleRoute,
   whyNot,
 } from './actions'
+import type { LookChange } from './actions'
 import { nextStepNow } from './nextStepNow'
 import { onStage, runBeats, STORY_DEFAULTS, useStory, waysOnNow } from './store'
 
@@ -568,6 +575,235 @@ describe('ways on: takeWay, takeFirstWay and addStep with a selection (9.4, 9.7;
     expect(rejected()).toEqual([])
     expect(can('problem.next')).toBe(false)
     expect(toasts()).toContain('Removed 2 steps that could not happen.')
+  })
+})
+
+describe('how a shape looks from the step in hand on: setLook', () => {
+  const GREY = '#8a8f98'
+  const RED = '#d64545'
+  const looksOf = (at: number) => openScenario().steps[at].looks
+  const select = (...nodeIds: ID[]) => useUI.setState({ selection: { nodeIds, edgeIds: [] } })
+  /** The step at that place in hand, with the shape selected. */
+  const at = (place: number, node: ID = 'ci') => {
+    run().seekBeat(place)
+    select(node)
+  }
+  /** Looks laid on a step as a file or an agent brings them: one edit of the document. */
+  const lay = (place: number, looks: unknown[]) =>
+    useDoc.getState().apply((draft) => {
+      const told = factoryOf(draft).scenarios.find((one) => one.id === openScenario().id)
+      if (told) told.steps[place].looks = looks as ScenarioStep['looks']
+    })
+  const onStageNow = () => {
+    const { label, style } = shapeOnStage(doc(), doc().nodes.ci)
+    return { name: label, fill: style.fill }
+  }
+
+  it('gives a shape that wears nothing a name, then a fill colour beside it: one look of that shape, one undo step each, and the drawing is not written', () => {
+    at(3)
+    const drawn = doc().nodes.ci
+    setLook('ci', { name: 'CI: red' })
+    expect(looksOf(3)).toEqual([{ node: 'ci', label: 'CI: red' }])
+    expect(undoSteps()).toBe(1)
+    setLook('ci', { fill: RED })
+    expect(looksOf(3)).toEqual([{ node: 'ci', label: 'CI: red', style: { fill: RED } }])
+    expect(undoSteps()).toBe(2)
+    expect(lookAtStep('ci')).toEqual({ name: 'CI: red', fill: RED, worn: true })
+    expect(doc().nodes.ci).toBe(drawn)
+    // The same again is no edit.
+    setLook('ci', { name: 'CI: red' })
+    setLook('ci', { fill: RED.toUpperCase() })
+    expect(undoSteps()).toBe(2)
+    expect(run().beat).toBe(3)
+  })
+
+  it('says only what an earlier step does not say already, and puts a shape back as drawn by `asDrawn` where an earlier step dresses it', () => {
+    lay(2, [{ node: 'ci', label: 'CI: red', style: { fill: RED } }])
+    at(4)
+    expect(lookAtStep('ci')).toEqual({ name: 'CI: red', fill: RED, worn: true })
+    // What the shape wears already is not said again.
+    const history = undoSteps()
+    setLook('ci', { name: 'CI: red' })
+    setLook('ci', { fill: RED })
+    expect(looksOf(4)).toBeUndefined()
+    expect(undoSteps()).toBe(history)
+    setLook('ci', { fill: GREY })
+    expect(looksOf(4)).toEqual([{ node: 'ci', style: { fill: GREY } }])
+    expect(lookAtStep('ci')).toEqual({ name: 'CI: red', fill: GREY, worn: true })
+    // A colour chosen back to the one it would wear without this step takes the fill off the look, and the look goes.
+    setLook('ci', { fill: RED })
+    expect('looks' in openScenario().steps[4]).toBe(false)
+    setLook('ci', { asDrawn: true })
+    expect(looksOf(4)).toEqual([{ node: 'ci', asDrawn: true }])
+    expect(lookAtStep('ci')).toEqual({ name: doc().nodes.ci.label, fill: doc().nodes.ci.style.fill, worn: false })
+    // A name typed on a step that puts the shape back: the look says the name, and the colour of the earlier step is worn again.
+    setLook('ci', { name: 'CI: green' })
+    expect(looksOf(4)).toEqual([{ node: 'ci', label: 'CI: green' }])
+    expect(lookAtStep('ci')).toEqual({ name: 'CI: green', fill: RED, worn: true })
+    expect(looksOf(2)).toEqual([{ node: 'ci', label: 'CI: red', style: { fill: RED } }])
+  })
+
+  it('takes a look off where a name is typed back to what the shape would wear without this step, where the name is empty, and by "as drawn"', () => {
+    at(3)
+    const step = onStage().step
+    const drawn = doc().nodes.ci.label
+    setLook('ci', { name: 'CI: red' })
+    setLook('ci', { name: drawn })
+    expect(openScenario().steps[3]).toEqual(step)
+    setLook('ci', { name: 'CI: red' })
+    setLook('ci', { name: '  ' })
+    expect('looks' in openScenario().steps[3]).toBe(false)
+    setLook('ci', { name: 'CI: red' })
+    setLook('ci', { fill: GREY })
+    setLook('ci', { name: '' })
+    expect(looksOf(3)).toEqual([{ node: 'ci', style: { fill: GREY } }])
+    setLook('ci', { asDrawn: true })
+    expect('looks' in openScenario().steps[3]).toBe(false)
+    // Nothing is worn: as drawn again writes nothing.
+    const history = undoSteps()
+    setLook('ci', { asDrawn: true })
+    expect(undoSteps()).toBe(history)
+  })
+
+  it('leaves one look of the shape where the step held two, at the place of the first, and every other look and step to the letter', () => {
+    lay(3, [{ node: 'pr', label: 'PR: open' }, { node: 'ci', label: 'CI: red' }, { node: 'agent', asDrawn: true }, { node: 'ci', style: { fill: RED } }, { node: 'ci', diagram: 'within', label: 'Inside' }])
+    lay(5, [{ node: 'ci', asDrawn: true }])
+    const others = openScenario().steps.map((step) => step.looks)
+    at(3)
+    expect(lookAtStep('ci')).toEqual({ name: 'CI: red', fill: RED, worn: true })
+    setLook('ci', { fill: GREY })
+    expect(looksOf(3)).toEqual([{ node: 'pr', label: 'PR: open' }, { node: 'ci', label: 'CI: red', style: { fill: GREY } }, { node: 'agent', asDrawn: true }, { node: 'ci', diagram: 'within', label: 'Inside' }])
+    expect(openScenario().steps.map((step, place) => (place === 3 ? null : step.looks))).toEqual(others.map((looks, place) => (place === 3 ? null : looks)))
+    expect(undoSteps()).toBe(3)
+    setLook('ci', { asDrawn: true })
+    expect(looksOf(3)).toEqual([{ node: 'pr', label: 'PR: open' }, { node: 'agent', asDrawn: true }, { node: 'ci', diagram: 'within', label: 'Inside' }])
+  })
+
+  it('names the shapes that look different at the step in hand: those of this step first, each once, then those that an earlier step dressed', () => {
+    lay(2, [{ node: 'ci', label: 'CI: red' }, { node: 'pr', style: { fill: GREY } }])
+    lay(4, [{ node: 'agent', label: 'Busy' }, { node: 'pr', asDrawn: true }, { node: 'agent', style: { fill: RED } }])
+    run().seekBeat(1)
+    expect(looksAtStep()).toEqual({ fromThis: [], fromEarlier: [] })
+    run().seekBeat(2)
+    expect(looksAtStep()).toEqual({ fromThis: [{ node: 'ci' }, { node: 'pr' }], fromEarlier: [] })
+    run().seekBeat(3)
+    expect(looksAtStep()).toEqual({ fromThis: [], fromEarlier: [{ node: 'ci' }, { node: 'pr' }] })
+    run().seekBeat(4)
+    expect(looksAtStep()).toEqual({ fromThis: [{ node: 'agent' }, { node: 'pr' }], fromEarlier: [{ node: 'ci' }] })
+  })
+
+  it('keeps a name as a file keeps the name of a shape, and refuses the look past what a step holds in one sentence', () => {
+    at(3)
+    setLook('ci', { name: `  A${String.fromCharCode(27)}[31m\r\nB${String.fromCharCode(0x202e)}  ` })
+    const kept = looksOf(3)?.[0].label ?? ''
+    expect([...kept].every((letter) => letter === '\n' || letter >= ' ')).toBe(true)
+    expect(kept.startsWith('A')).toBe(true)
+    setLook('ci', { name: 'N'.repeat(10_001) })
+    expect(looksOf(3)?.[0].label).toHaveLength(10_000)
+    setLook('ci', { fill: 'crimson' })
+    expect(looksOf(3)?.[0].style).toBeUndefined()
+    // Every act through the hand is what a file keeps: written and read again with no repair, the same looks.
+    setLook('ci', { fill: GREY })
+    const read = parseDocument(serializeDocument(doc()))
+    expect(read.warnings).toEqual([])
+    expect(factoryOf(read.doc).scenarios.find((one) => one.id === openScenario().id)?.steps[3].looks).toEqual(looksOf(3))
+    // The 201st look of a step.
+    lay(4, Array.from({ length: 200 }, () => ({ node: 'pr', label: 'PR' })))
+    at(4)
+    const history = undoSteps()
+    setLook('ci', { name: 'One more' })
+    expect(looksOf(4)).toHaveLength(200)
+    expect(undoSteps()).toBe(history)
+    expect(toasts()).toContain('A step holds 200 looks of shapes at most.')
+    // A look of the shape that the step holds already is changed in its place.
+    setLook('pr', { name: 'PR: merged' })
+    expect(looksOf(4)).toEqual([{ node: 'pr', label: 'PR: merged' }])
+  })
+
+  it('the stage draws what the story now says after each act and after its undo, with no press between', () => {
+    at(3)
+    const drawn = onStageNow()
+    setLook('ci', { name: 'CI: red' })
+    expect(onStageNow()).toEqual({ name: 'CI: red', fill: drawn.fill })
+    setLook('ci', { fill: GREY })
+    expect(onStageNow()).toEqual({ name: 'CI: red', fill: GREY })
+    useDoc.getState().undo()
+    expect(onStageNow()).toEqual({ name: 'CI: red', fill: drawn.fill })
+    useDoc.getState().undo()
+    expect(onStageNow()).toEqual(drawn)
+    expect(shapeOnStage(doc(), doc().nodes.ci)).toBe(doc().nodes.ci)
+    useDoc.getState().redo()
+    expect(onStageNow()).toEqual({ name: 'CI: red', fill: drawn.fill })
+  })
+
+  it('needs a step of a story in hand and one shape selected, and says which', () => {
+    run().seekBeat(3)
+    expect(whyNot('story.look')).toBe('Select one shape first')
+    select('ci', 'pr')
+    expect(whyNot('story.look')).toBe('Select one shape first')
+    useUI.setState({ selection: { nodeIds: ['ci'], edgeIds: ['e6'] } })
+    expect(whyNot('story.look')).toBe('Select one shape first')
+    setLook('ci', { name: 'CI: red' })
+    expect(looksOf(3)).toBeUndefined()
+    select('ci')
+    expect(can('story.look')).toBe(true)
+    run().seekBeat(-1)
+    expect(whyNot('story.look')).toBe(whyNot('story.shows'))
+    expect(lookAtStep('ci')).toBeUndefined()
+  })
+
+  /** Ids that are no shape of the drawing, though every object answers to each of them. */
+  const NO_SHAPES: ID[] = ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']
+
+  it('selectedShape answers as for no selection where the selected id is no shape of the drawing, whatever word it is', () => {
+    run().seekBeat(3)
+    for (const id of NO_SHAPES) {
+      select(id)
+      expect(selectedShape(), id).toBeUndefined()
+      expect(whyNot('story.look'), id).toBe('Select one shape first')
+    }
+    select('ci')
+    expect(selectedShape()).toBe('ci')
+  })
+
+  it('lookAtStep answers nothing for an id that is no shape of the drawing, whatever word it is', () => {
+    at(3)
+    for (const id of NO_SHAPES) expect(lookAtStep(id), id).toBeUndefined()
+    expect(lookAtStep('ci')).toEqual({ name: doc().nodes.ci.label, fill: doc().nodes.ci.style.fill, worn: false })
+  })
+
+  it('setLook writes nothing and throws nothing for an id that is no shape of the drawing, whatever word it is', () => {
+    // A shape is selected, so the command is on: the act itself asks whether its id is a shape.
+    at(3)
+    const before = doc()
+    const changes: LookChange[] = [{ name: 'A look of no shape' }, { fill: RED }, { asDrawn: true }]
+    for (const id of NO_SHAPES) {
+      for (const change of changes) {
+        expect(() => setLook(id, change), `${id} ${Object.keys(change)[0]}`).not.toThrow()
+        expect(doc(), `${id} ${Object.keys(change)[0]}`).toBe(before)
+      }
+    }
+    expect(toasts()).toEqual([])
+    // The same with that id as the selection: the command is off, and says so.
+    for (const id of NO_SHAPES) {
+      select(id)
+      for (const change of changes) expect(() => setLook(id, change), `${id} ${Object.keys(change)[0]}`).not.toThrow()
+      expect(doc(), id).toBe(before)
+    }
+    expect(new Set(toasts())).toEqual(new Set(['Select one shape first.']))
+    expect(undoSteps()).toBe(0)
+    // A shape of the drawing takes its look after it.
+    select('ci')
+    setLook('ci', { name: 'CI: red' })
+    expect(looksOf(3)).toEqual([{ node: 'ci', label: 'CI: red' }])
+  })
+
+  it('editLook shows the Story tab, pauses and asks the name field of the look to take the cursor', () => {
+    at(3)
+    editLook()
+    expect(ui().sidePanel).toBe('view')
+    expect(story().focus).toBe('look')
+    expect(run().playing).toBe(false)
   })
 })
 

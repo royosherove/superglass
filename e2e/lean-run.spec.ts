@@ -8,7 +8,8 @@ import { win } from './phasesWindow.ts'
 /*
  * WHAT A RUN SAYS IN THE SIMPLE UI: in Build and in Phases the sentence at the left of the place line says how a
  * run that a person has in hand stands, playing, paused or at the end, each with what the key of "Play" does
- * next, and in Story the state alone; with no run in hand it says what the place is for. The run bar and the stepping card come and go as they did, and the
+ * next, and in Story the state alone; with no run in hand it says what the place is for. In Observe, in Simulate and in Bottleneck, where a run
+ * goes by the clock, it says so by the clock, and the state alone where less motion is asked. The run bar and the stepping card come and go as they did, and the
  * classic UI shows what it showed. On a plain diagram the sentence says so of the data flow: playing, or paused
  * with packets on their way, else what Basic is for. By a real pointer and real keys, at 1280 x 720; each state is read from the
  * line once the run's store says the fact. The sentences are read from their file, never typed here.
@@ -389,5 +390,134 @@ test('in Phases of the simple UI the sentence at the top left says how the run s
   await pressChord(page, await keyOf(page, BACK_TO_THE_START), 'windows')
   await stands(page, 'atStart')
   await holds(PLACE_SAYS.phases, 'after “Back to the start”')
+  expect(errors).toEqual([])
+})
+
+/* In Observe, in Simulate and in Bottleneck: the run goes by the clock. */
+
+const OBSERVE = 'shell=lean&sample=ai-software-factory&mode=2d&view=observe'
+const FASTER = 'run.faster'
+/** A second of the run: past its start, which is its first half second. */
+const PAST_THE_START = 1
+
+interface ClockNow {
+  playing: boolean
+  time: number
+  ended: number
+}
+const clockNow = (page: Page): Promise<ClockNow> =>
+  page.evaluate(() => {
+    const { run, playing, time } = window.__app.factory.useRun.getState()
+    return { playing, time, ended: run?.ended ?? 0 }
+  })
+
+/**
+ * Waits until the run's store says where a whole run stands by the clock: playing, playing past its start or played
+ * out, at rest between its start and its end, at rest at its end, or at rest at its start.
+ */
+const standsByClock = (page: Page, how: 'playing' | 'pastTheStart' | 'between' | 'atEnd' | 'atStart') =>
+  page.waitForFunction(
+    ([wanted, past]) => {
+      const { run, status, playing, time } = window.__app.factory.useRun.getState()
+      if (run === null || status !== 'ready') return false
+      if (wanted === 'playing') return playing
+      if (wanted === 'pastTheStart') return !playing || time >= past
+      if (wanted === 'atStart') return !playing && time === 0
+      if (wanted === 'atEnd') return !playing && time >= run.ended
+      return !playing && time >= past && time < run.ended
+    },
+    [how, PAST_THE_START] as const,
+  )
+
+test('in Observe, Simulate and Bottleneck of the simple UI the sentence at the top left says how the run stands by the clock and what Space does next: what the place is for as it opens and after a press on the scrubber, playing after Space, paused after Space again, at the end once it has played out, what the place is for after Shift+P, and the state alone where less motion is asked', async ({ page }) => {
+  const errors = await opened(page, OBSERVE)
+  const says = page.locator(SAYS)
+  const key = await keyOf(page, PLAY)
+  expect(key, 'the key of “Play” in the registry').toBe(PLAY_KEY)
+  const backToTheStart = await keyOf(page, BACK_TO_THE_START)
+
+  // As Observe opens it reads the finished run from its end: nobody played, so it says what Observe is for.
+  await runIsWhole(page)
+  await viewAtRest(page)
+  const asOpened = await clockNow(page)
+  expect([asOpened.playing, asOpened.ended > 0, asOpened.time], 'as Observe opens: the playhead at the end of the run').toEqual([false, true, asOpened.ended])
+  await expect(says, 'as Observe opens').toHaveText(PLACE_SAYS.observe)
+  await expect(page.locator(CARD), 'as Observe opens: no stepping card').toHaveCount(0)
+
+  // With no run in hand: a press on the scrubber moves the playhead between the start and the end and runs no command of the run.
+  const track = (await page.locator(SCRUBBER).boundingBox())!
+  await page.mouse.move(track.x + track.width * 0.4 - 40, track.y - 30, { steps: 3 })
+  await page.mouse.move(track.x + track.width * 0.4, track.y + track.height / 2, { steps: 5 })
+  await page.mouse.down()
+  await page.mouse.up()
+  await standsByClock(page, 'between')
+  await expect(says, 'the playhead moved by the scrubber, no run in hand').toHaveText(PLACE_SAYS.observe)
+  await expect(page.locator(CARD), 'no run in hand: no stepping card').toHaveCount(0)
+
+  await page.keyboard.press(PLAY_KEY)
+  await standsByClock(page, 'playing')
+  await expect(says, 'playing').toHaveText(runSays('Observe', 'playing', key))
+  await page.keyboard.press(PLAY_KEY)
+  await standsByClock(page, 'between')
+  await expect(says, 'paused').toHaveText(runSays('Observe', 'paused', key))
+
+  // Played out, at a faster speed by its key: the run of the example is a whole day.
+  const faster = await keyOf(page, FASTER)
+  for (let press = 0; press < 4; press++) await page.keyboard.press(faster)
+  await page.keyboard.press(PLAY_KEY)
+  await standsByClock(page, 'atEnd')
+  await expect(says, 'played out').toHaveText(runSays('Observe', 'atEnd', key))
+
+  // At the end the key plays the run again, from its start.
+  await page.keyboard.press(PLAY_KEY)
+  await standsByClock(page, 'playing')
+  await expect(says, 'played again from the end').toHaveText(runSays('Observe', 'playing', key))
+  await page.keyboard.press(PLAY_KEY)
+  await page.waitForFunction(() => !window.__app.factory.useRun.getState().playing)
+
+  await pressChord(page, backToTheStart, 'windows')
+  await standsByClock(page, 'atStart')
+  await expect(says, 'after “Back to the start”').toHaveText(PLACE_SAYS.observe)
+  await expect(page.locator(RUN_BAR), 'Observe keeps its run bar').toHaveCount(1)
+
+  // Simulate and Bottleneck, each by its tab with no run in hand: its own sentence, then the run under its own name.
+  for (const [name, view] of [['Simulate', 'simulate'], ['Bottleneck', 'bottleneck']] as const) {
+    await press(page, place(page, name))
+    await runIsWhole(page)
+    await viewAtRest(page)
+    await expect(says, `as ${name} opens`).toHaveText(PLACE_SAYS[view])
+    await page.keyboard.press(PLAY_KEY)
+    await standsByClock(page, 'playing')
+    await expect(says, `${name}, playing`).toHaveText(runSays(name, 'playing', key))
+    await standsByClock(page, 'pastTheStart')
+    await page.keyboard.press(PLAY_KEY)
+    await page.waitForFunction(() => !window.__app.factory.useRun.getState().playing)
+    const rests = await clockNow(page)
+    await expect(says, `${name}, at rest ${Math.round(rests.time)} s into ${Math.round(rests.ended)}`).toHaveText(runSays(name, rests.time >= rests.ended ? 'atEnd' : 'paused', key))
+    await pressChord(page, backToTheStart, 'windows')
+    await standsByClock(page, 'atStart')
+    await expect(says, `${name}, after “Back to the start”`).toHaveText(PLACE_SAYS[view])
+  }
+
+  // Where less motion is asked nothing plays by itself: Space leaves the place's own sentence, and a step says the state alone.
+  await press(page, place(page, 'Observe'))
+  await runIsWhole(page)
+  await viewAtRest(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.keyboard.press(PLAY_KEY)
+  await settled(page)
+  expect((await clockNow(page)).playing, 'less motion asked: Space plays nothing').toBe(false)
+  await expect(says, 'less motion asked, after Space').toHaveText(PLACE_SAYS.observe)
+  const next = await keyOf(page, NEXT_STEP)
+  for (let step = 0; step < 8; step++) {
+    const { time, ended } = await clockNow(page)
+    if (time >= PAST_THE_START && time < ended) break
+    await page.keyboard.press(next)
+    await page.waitForFunction((before) => window.__app.factory.useRun.getState().time !== before, time)
+  }
+  await standsByClock(page, 'between')
+  await expect(says, 'less motion asked, after a step: no key').toHaveText(runSays('Observe', 'paused', undefined))
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect(says, 'the setting given back: the key again').toHaveText(runSays('Observe', 'paused', key))
   expect(errors).toEqual([])
 })

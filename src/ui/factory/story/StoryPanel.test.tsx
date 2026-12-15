@@ -21,14 +21,14 @@ import { startShell } from '../../../store/shellChoice'
 import { useUI } from '../../../store/uiStore'
 import { fillRunning } from '../../../tutorials/running'
 import { FROM_PATH_TITLE, KEEP_PATH_TITLE, ONE_PIECE } from '../shellWords'
-import { addStep, moveStep, nextProblem, setRecorder } from './actions'
-import { BRANCH_TITLE, CAMERA_TITLE, FOLD_TITLE, NAME_TAG_TITLE, NOTE_TITLE } from './commands'
+import { addStep, editLook, moveStep, nextProblem, setLook, setRecorder } from './actions'
+import { BRANCH_TITLE, CAMERA_TITLE, FOLD_TITLE, LOOK_TITLE, NAME_TAG_TITLE, NOTE_TITLE } from './commands'
 import { storyHint } from './hint'
 import { NEW_WORK, NO_STEPS_YET } from './nextStep'
 import { nextStepNow } from './nextStepNow'
 import { runBeats, STORY_DEFAULTS, useStory, waysOnNow } from './store'
 import { StoryPanel } from './StoryPanel'
-import { ALSO_CHOOSE, OWN_PATH, STORY_IS } from './storyWords'
+import { ALSO_CHOOSE, LOOK_FILL, LOOK_NAME, LOOK_NOT_KEPT, LOOKS_AT_STEP, OWN_PATH, STORY_IS } from './storyWords'
 import { WorkCard } from './WorkCard'
 
 /**
@@ -2159,10 +2159,11 @@ describe('notes for the presenter, and what a step brings onto the stage (9.4)',
 
   it('has the parts of the step in hand in the order of 9.4', () => {
     const labels = [...host.querySelectorAll('.story-step .k-field__label, .story-step .story-moves__label')].map((one) => one.textContent)
-    expect(labels).toEqual(['Caption', 'Title', 'Notes for the presenter', 'Moves', 'Shapes that appear at this step'])
+    expect(labels).toEqual(['Caption', 'Title', 'Notes for the presenter', 'Moves', 'Shapes that appear at this step', LOOKS_AT_STEP])
     const section = sectionCalled('Step 2 of 14') as HTMLElement
     const after = [...section.querySelectorAll('.story-shows ~ *')]
-    expect(after[0]?.classList.contains('story-step__facts')).toBe(true)
+    expect(after[0]?.classList.contains('story-looks')).toBe(true)
+    expect(after[1]?.classList.contains('story-step__facts')).toBe(true)
     expect([...section.querySelectorAll('.k-row button')].map((one) => one.textContent?.trim())).toEqual([
       NOTE_TITLE,
       FOLD_TITLE,
@@ -2235,6 +2236,132 @@ describe('notes for the presenter, and what a step brings onto the stage (9.4)',
     go(() => useUI.getState().select({ nodeIds: ['ticket', 'agent', 'computers', 'gateway', 'model', 'tools', 'conversation', 'pr'], edgeIds: [] }))
     click(button('Use the selection'))
     expect(host.querySelector('.story-shows__names')?.textContent).toBe('New ticket, Coding agent, Cloud computers, LLM gateway, Bedrock, Tools and 2 more')
+  })
+})
+
+describe('how shapes look at the step in hand: the line, and the hand for the one selected shape', () => {
+  beforeEach(() => {
+    open(told())
+    go(() => run().seekBeat(1))
+  })
+
+  const line = () => host.querySelector('.story-looks__names')?.textContent
+  const select = (...nodeIds: ID[]) => go(() => useUI.getState().select({ nodeIds, edgeIds: [] }))
+  const nameField = () => {
+    const field = stepField(LOOK_NAME)?.querySelector('input')
+    if (!field) throw new Error('No name field of a look')
+    return field
+  }
+  const looksOf = (at: number) => openScenario().steps[at].looks
+
+  it('is a group named by its heading that says "none", and with no shape or several selected holds the one button of the command, off, with why', () => {
+    const group = host.querySelector('.story-looks')
+    expect(group?.getAttribute('role')).toBe('group')
+    expect(group?.getAttribute('aria-label')).toBe(LOOKS_AT_STEP)
+    expect(line()).toBe('none')
+    for (const selected of [[], ['ci', 'pr']]) {
+      select(...selected)
+      expect(button(LOOK_TITLE).disabled).toBe(true)
+      expect(button(LOOK_TITLE).title).toBe('Select one shape first')
+      expect(stepField(LOOK_NAME)).toBeUndefined()
+      expect(hasButton('As drawn')).toBe(false)
+    }
+    // Before the first step there is no step to give a look, and no group.
+    go(() => run().seekBeat(-1))
+    expect(host.querySelector('.story-looks')).toBeNull()
+  })
+
+  it('with a selected id that is no shape of the drawing the tab draws, and the group says what it says with no shape selected', () => {
+    for (const id of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']) {
+      select(id)
+      expect(useUI.getState().selection.nodeIds, id).toEqual([id])
+      expect(tab(), id).not.toBeNull()
+      expect(line(), id).toBe('none')
+      expect(button(LOOK_TITLE).disabled, id).toBe(true)
+      expect(button(LOOK_TITLE).title, id).toBe('Select one shape first')
+      expect(stepField(LOOK_NAME), id).toBeUndefined()
+      expect(hasButton('As drawn'), id).toBe(false)
+    }
+    expect(openScenario().steps.some((step) => step.looks)).toBe(false)
+    // A shape of the drawing selected after it has its hand.
+    select('ci')
+    expect(nameField().value).toBe('CI pipeline')
+  })
+
+  it('with one shape selected a name is kept on Enter as one undo step, the line names the shape, and "As drawn" takes the look off', () => {
+    select('ci')
+    expect(hasButton(LOOK_TITLE)).toBe(false)
+    expect(nameField().value).toBe('CI pipeline')
+    expect(nameField().maxLength).toBe(10_000)
+    expect(host.querySelector(`.story-looks__hand [aria-label^="${LOOK_FILL}: "]`)).not.toBeNull()
+    expect(hasButton('As drawn')).toBe(false)
+    const history = undoSteps()
+    focus(nameField())
+    type(nameField(), 'CI: red')
+    // While a name is typed nothing is written.
+    expect(looksOf(1)).toBeUndefined()
+    expect(undoSteps()).toBe(history)
+    press('Enter')
+    expect(looksOf(1)).toEqual([{ node: 'ci', label: 'CI: red' }])
+    expect(undoSteps()).toBe(history + 1)
+    expect(nameField().value).toBe('CI: red')
+    expect(line()).toBe('from this step: CI pipeline')
+    expect(doc().nodes.ci.label).toBe('CI pipeline')
+    click(button('As drawn'))
+    expect('looks' in openScenario().steps[1]).toBe(false)
+    expect(undoSteps()).toBe(history + 2)
+    expect(line()).toBe('none')
+    expect(nameField().value).toBe('CI pipeline')
+  })
+
+  it('Escape drops a typed name and the field shows what stood', () => {
+    select('ci')
+    focus(nameField())
+    type(nameField(), 'Never kept')
+    press('Escape')
+    expect(nameField().value).toBe('CI pipeline')
+    expect(looksOf(1)).toBeUndefined()
+    expect(toasts()).toEqual([])
+  })
+
+  it('a step or a shape that changes while a name is typed drops the name and says so: it reaches no other step and no other shape', () => {
+    select('ci')
+    focus(nameField())
+    type(nameField(), 'Half a name')
+    go(() => run().seekBeat(2))
+    expect(toasts()).toEqual([LOOK_NOT_KEPT])
+    expect(nameField().value).toBe('CI pipeline')
+    go(() => useUI.setState({ toasts: [] }))
+    focus(nameField())
+    type(nameField(), 'Half a name')
+    select('pr')
+    expect(toasts()).toEqual([LOOK_NOT_KEPT])
+    expect(nameField().value).toBe('Pull request')
+    expect(openScenario().steps.some((step) => step.looks)).toBe(false)
+  })
+
+  it('names the shapes of this step first and then those that an earlier step dressed, six names in all and then how many more', () => {
+    select('ci')
+    go(() => setLook('ci', { name: 'CI: red' }))
+    go(() => run().seekBeat(2))
+    expect(line()).toBe('from earlier steps: CI pipeline')
+    expect(nameField().value).toBe('CI: red')
+    expect(hasButton('As drawn')).toBe(true)
+    for (const node of ['ticket', 'agent', 'computers', 'gateway', 'model', 'tools']) {
+      select(node)
+      go(() => setLook(node, { name: 'Busy' }))
+    }
+    expect(line()).toBe('from this step: New ticket, Coding agent, Cloud computers, LLM gateway, Bedrock, Tools and 1 more')
+    select('tools')
+    click(button('As drawn'))
+    expect(line()).toBe('from this step: New ticket, Coding agent, Cloud computers, LLM gateway, Bedrock; from earlier steps: CI pipeline')
+  })
+
+  it('the command puts the keyboard in the name field of the selected shape', () => {
+    select('ci')
+    go(() => editLook())
+    expect(document.activeElement).toBe(nameField())
+    expect(story().focus).toBeNull()
   })
 })
 

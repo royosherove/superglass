@@ -540,11 +540,12 @@ interface Told {
   places: readonly Place[]
 }
 
-/** Each act in a sentence, in the story's numbers after the change: what went, what changed, what was added, then the ids of all. */
+/** Each act in a sentence, in the story's numbers after the change: what went (with how many looks of shapes, where a step held some), what changed, what was added, then the ids of all. */
 function saySteps(graph: FactoryGraph, { was, placesWas, places }: Told, named: Named, written: Written): string[] {
   const placeWas = (id: ID): Place => placesWas.find((one) => one.id === id) as Place
   const placeNow = (id: ID): Place => places.find((one) => one.id === id) as Place
-  const said = named.removed.map((id) => `Removed ${called(placeWas(id))}: ${stepWords(graph, was[placeWas(id).number - 1])}.`)
+  const wentWith = looksOf(was)
+  const said = named.removed.map((id) => `Removed ${called(placeWas(id))}: ${stepWords(graph, was[placeWas(id).number - 1])}.${wentWith.has(id) ? ` ${looksCounted(wentWith.get(id)?.length ?? 0)} went with it.` : ''}`)
   said.push(...retoldWords(placesWas, places, named.removed))
   if (named.removed.length > 0) said.push(written.leftByRemoval === 0 ? 'No steps are left: the work finds its own way by the rules of the shapes.' : `${areLeft(written.leftByRemoval, 'step')}.`)
   if (named.change && written.changed) said.push(changedAndMovedWords(written.changed, named.change, placeWas(written.changed.was.id).number, placeNow(written.changed.now.id)))

@@ -34,6 +34,9 @@ export function runOnStage(run: Pick<FactoryRun, 'totals' | 'items'> | null, gra
   return false
 }
 
+/** Whether a playhead that goes by the clock is at the start: under half a second in, however the last frame rounded it. */
+const atTheStart = (time: Seconds): boolean => time < 0.5
+
 /**
  * Where the playhead is, in words: "Mon 09:42, 42 min in" in time, "Step 4 of 14" in beats, and before the
  * first step "The start, 14 steps". Null when no run is on the stage. The playback bar and the status bar both
@@ -52,18 +55,17 @@ export function playheadWords(state: Playhead): string | null {
   }
   const time = Math.max(0, state.time)
   const clock = formatClock(run, time)
-  // Under half a second in is the start, however the last frame rounded it.
-  if (time < 0.5) return `${clock}, at the start`
+  if (atTheStart(time)) return `${clock}, at the start`
   // The clock counts whole minutes, so within the first hour the time in does too: "09:31, 31 min in", never 32.
   const told = time >= 60 && time < 3600 ? Math.floor(time / 60) * 60 : time
   return `${clock}, ${formatSpan(told)} in`
 }
 
-/** How a run stands: it plays, it was paused between its first step and its last, or it rests on its last step. */
+/** How a run stands: it plays, it was paused between its start and its end, or it rests at its end. */
 export type RunStands = 'playing' | 'paused' | 'atEnd'
 
 /** What `runStands` is handed: what the run's store publishes of the run and its playhead, and three facts of the page. */
-export interface RunFacts extends Pick<RunState, 'run' | 'status' | 'beat' | 'beats'> {
+export interface RunFacts extends Pick<RunState, 'run' | 'status' | 'motion' | 'time' | 'beat' | 'beats'> {
   /** The command of Play says checked: a run plays, or the loops play alone with no run on the stage. */
   playing: boolean
   /** A person played, stepped or stopped this run, or asked for its card (src/ui/runDebug/shown.ts). */
@@ -78,13 +80,18 @@ export interface RunFacts extends Pick<RunState, 'run' | 'status' | 'beat' | 'be
  *
  * While it plays it is playing, whatever else is so. Otherwise only a run that a person has in hand says
  * anything: a view that puts the playhead somewhere by itself as it opens has paused nothing. Nothing is said
- * at the start (before the first step: nothing was played yet, or it was taken back), of a run with no step,
- * while a stop is said, and while the run is worked out or out of date. The end is the last step, counted in
- * steps, as the store publishes them.
+ * at the start (nothing was played yet, or it was taken back), of a run with no step where it goes by steps,
+ * while a stop is said, and while the run is worked out or out of date. Where the run goes by steps the start
+ * is before the first step and the end is the last step, as the store publishes them. Where it goes by the
+ * clock the start is what the run bar calls the start (`playheadWords`) and the end is the end of the run.
  */
 export function runStands(facts: RunFacts): RunStands | null {
   if (facts.playing) return 'playing'
   if (!facts.run || !facts.inHand || facts.stopSpeaks || facts.status !== 'ready') return null
+  if (facts.motion === 'time') {
+    if (atTheStart(facts.time)) return null
+    return facts.time >= facts.run.ended ? 'atEnd' : 'paused'
+  }
   if (facts.beats <= 0 || facts.beat < 0) return null
   return facts.beat >= facts.beats - 1 ? 'atEnd' : 'paused'
 }

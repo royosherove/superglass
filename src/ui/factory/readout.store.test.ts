@@ -9,8 +9,8 @@ import { runStands } from './readout'
 
 /*
  * `runStands` held against the run's store: the store starts a run over when Play is pressed at its end, by a
- * figure that it does not publish, so the two cannot be one expression. This row plays a small run out through
- * the store and asks both.
+ * figure that it does not publish, so the two cannot be one expression. These rows play a small run out through
+ * the store, by steps and by the clock, and ask both.
  */
 
 /** Trigger, Agent, CI, Review: one piece of work, three steps. */
@@ -72,5 +72,29 @@ describe('runStands and Play of the run’s store', () => {
     run().stepForward()
     run().stepForward()
     expect([run().beat, stands()]).toEqual([2, 'atEnd'])
+  })
+
+  it('says at the end where a run has played out by the clock, and there a press of Play starts the run over from its start', () => {
+    run().setMotion('time')
+    run().play()
+    expect([run().motion, stands()]).toEqual(['time', 'playing'])
+    let frames = 0
+    while (run().playing && frames < MOST_FRAMES) {
+      advancePlayback(FRAME, true)
+      frames++
+    }
+    const { ended } = run().run!
+    expect([run().playing, run().time >= ended, stands()], `played out after ${frames} frames`).toEqual([false, true, 'atEnd'])
+
+    run().play()
+    advancePlayback(FRAME, true)
+    expect([run().playing, run().time < ended, stands()]).toEqual([true, true, 'playing'])
+    // Paused in its first half second the run is at its start, as the run bar says it; past it, paused.
+    run().pause()
+    expect([run().time < 0.5, stands()]).toEqual([true, null])
+    run().seek(ended / 2)
+    expect([run().time, stands()]).toEqual([ended / 2, 'paused'])
+    run().restart()
+    expect([run().time, stands()]).toEqual([0, null])
   })
 })

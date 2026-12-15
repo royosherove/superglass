@@ -597,7 +597,7 @@ function clamp(value: number, low: number, high: number): number {
  * The system asks for less motion, and nobody is recording: an export is not watched, so it moves as always.
  * Nor while a movie drives the camera: the person was asked first and chose to play it.
  */
-function reducedMotion(): boolean {
+export function reducedMotion(): boolean {
   if (useUI.getState().exporting || movieDrives()) return false
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 }

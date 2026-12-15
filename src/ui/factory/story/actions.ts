@@ -4,14 +4,18 @@ import { editableScenario, engine, factoryGraph, openScenario, pickScenario, run
 import type { Beat, FactoryGraph, Station, WayOn } from '../../../factory/engine/types'
 import { buildStoryboard, storyScript } from '../../../factory/story'
 import { itemOf, kindAt, leadOf, sentenceFor } from '../../../factory/story/captions'
+import { looksAt } from '../../../factory/story/looksAt'
 import { cutAfter, insertSteps, linkOfHop, moveStep as stepMoved, noteStep, removeSteps, stepsOf, withWorkName } from '../../../factory/story/path'
 import type { StepContext } from '../../../factory/story/path'
 import { stepAlong, stepsFromRun } from '../../../factory/story/steps'
 import { otherWays, samePlace } from '../../../factory/story/ways'
 import { PLAY_KEY } from '../../../factory/words/playKey'
 import { factoryOf, isTour, kindsOf, scenariosOf } from '../../../model/factory'
+import { isHexColor } from '../../../model/colors'
 import { newId } from '../../../model/ids'
-import type { ID, NodeRef, Scenario, ScenarioStart, ScenarioStep, WorkKindId } from '../../../model/types'
+import { shapeIn } from '../../../model/neighbours'
+import { emptyName, lookWritten } from '../../../model/shapeDiffers'
+import type { ID, NodeRef, Scenario, ScenarioStart, ScenarioStep, StepLook, WorkKindId } from '../../../model/types'
 import { cleanText, FACTORY_LIMITS, LIMITS } from '../../../model/validate'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
@@ -551,6 +555,7 @@ const OTHER_WORK = "Follow the story's own work first: this is another piece of 
 const NO_OTHER_WAY = 'No other story starts with the same steps as this one'
 const ALL_CAN_HAPPEN = 'Every step of this story can happen'
 const NO_LEAD = 'A tour has no lead: nothing travels in it'
+const ONE_SHAPE = 'Select one shape first'
 
 const always = (): undefined => undefined
 const nothingToRun = (): string | undefined => (somethingToRun() ? undefined : NOTHING_TO_RUN)
@@ -646,7 +651,7 @@ function cannotFold(): string | undefined {
 
 /**
  * Why each command of the view cannot run now; undefined when it can. The eighteen of the specification's 9.7,
- * in its order, then the seven the view keeps, by what comes after `story.` in their ids.
+ * in its order, then the eight the view keeps, by what comes after `story.` in their ids.
  */
 const REASONS: Record<string, () => string | undefined> = {
   // On a scenario with no steps the path is kept first: then whatever stops that stops this.
@@ -684,6 +689,7 @@ const REASONS: Record<string, () => string | undefined> = {
   },
   camera: always,
   export: nothingToRun,
+  look: () => noOwnStep() ?? (selectedShape() === undefined ? ONE_SHAPE : undefined),
 
   // `otherWay(-1)` asks under this name; no command has it.
   previousWay: noOtherWay,
@@ -1176,6 +1182,137 @@ export function setShows(shapes: readonly NodeRef[] | null): void {
     }),
   )
   if (changed) settle()
+}
+
+/* --------------------------------------------------------------- how a shape looks */
+
+/**
+ * The one shape that is selected in the diagram on the stage, with no connector beside it; undefined otherwise,
+ * and where the selected id is no shape of that diagram.
+ */
+export function selectedShape(): ID | undefined {
+  const { nodeIds, edgeIds } = useUI.getState().selection
+  return nodeIds.length === 1 && edgeIds.length === 0 && shapeIn(useDoc.getState().doc.nodes, nodeIds[0]) ? nodeIds[0] : undefined
+}
+
+const sameShape = (a: NodeRef, b: NodeRef): boolean => a.node === b.node && (a.diagram ?? null) === (b.diagram ?? null)
+
+/** The looks that a step holds, each as a file can hold it. */
+function looksOf(step: ScenarioStep): StepLook[] {
+  return Array.isArray(step.looks) ? step.looks.flatMap((held) => lookWritten(held) ?? []) : []
+}
+
+/**
+ * What the shapes of one diagram wear by these steps at the stop on the stage, which is the one that tells the
+ * step in hand: asked of `looksAt`, and reckoned nowhere else.
+ */
+function wornBy(steps: readonly ScenarioStep[], diagram: ID | null): ReturnType<typeof looksAt> {
+  const { scenario, beats, index } = onStage()
+  return looksAt({ ...scenario, steps: [...steps] }, beats, index, diagram)
+}
+
+/**
+ * The shapes that look different at the step in hand: those of which the step itself holds a look, each once
+ * in the order of its list (a look that puts a shape back as drawn counts), then the shapes of the diagram on
+ * the stage that wear a look of an earlier step.
+ */
+export function looksAtStep(): { fromThis: NodeRef[]; fromEarlier: NodeRef[] } {
+  const here = stepOnStage()
+  if (!here) return { fromThis: [], fromEarlier: [] }
+  const fromThis: NodeRef[] = []
+  for (const { node, diagram } of looksOf(here.step)) {
+    const ref = diagram === undefined ? { node } : { node, diagram }
+    if (!fromThis.some((one) => sameShape(one, ref))) fromThis.push(ref)
+  }
+  const open = useDoc.getState().doc.openDiagramId ?? null
+  const fromEarlier = [...wornBy(here.scenario.steps, open).keys()].map(shapeOnStage).filter((ref) => !fromThis.some((one) => sameShape(one, ref)))
+  return { fromThis, fromEarlier }
+}
+
+/**
+ * The name and the fill colour that a shape of the diagram on the stage wears at the step in hand, over the
+ * shape of the drawing where it wears none, and whether it wears anything. Undefined where no step of a story
+ * is in hand, and for a shape that is not there.
+ */
+export function lookAtStep(node: ID): { name: string; fill: string; worn: boolean } | undefined {
+  const here = stepOnStage()
+  const shape = shapeIn(useDoc.getState().doc.nodes, node)
+  if (!here || !shape) return undefined
+  const worn = wornBy(here.scenario.steps, useDoc.getState().doc.openDiagramId ?? null).get(node)
+  return { name: worn?.label ?? shape.label, fill: worn?.style?.fill ?? shape.style.fill, worn: worn !== undefined }
+}
+
+/** How many looks the steps of the document's own scenarios hold. */
+function looksInAll(): number {
+  return scenariosOf(useDoc.getState().doc).reduce((sum, scenario) => sum + scenario.steps.reduce((held, step) => held + (Array.isArray(step.looks) ? step.looks.length : 0), 0), 0)
+}
+
+/** What a person changes of how a shape looks from the step in hand on. */
+export type LookChange = { name: string } | { fill: string } | { asDrawn: true }
+
+/**
+ * How one shape of the diagram on the stage looks from the step in hand on (`ScenarioStep.looks`): a name, a
+ * fill colour, or as the drawing has it again. The step then holds one look of that shape at the most, where
+ * the first one stood or at the end of its list; every other look, and every other step, stays as it is. One
+ * undo step; the drawing is not written.
+ *
+ * A name is kept as a file keeps the name of a shape. A name or a colour that the shape would wear without
+ * this step, and an empty name, are not said: a look left saying nothing goes. As drawn takes the looks of
+ * this step off the shape, and says `asDrawn` where an earlier step still dresses it.
+ */
+export function setLook(node: ID, change: LookChange): void {
+  if (refused('look')) return
+  const here = stepOnStage()
+  const shape = shapeIn(useDoc.getState().doc.nodes, node)
+  if (!here || !shape) return
+  const ref = shapeOnStage(node)
+  const { scenario, step } = here
+  const held = looksOf(step)
+  const others = held.filter((look) => !sameShape(look, ref))
+  const mine = wornBy([step], ref.diagram ?? null).get(node)
+  const without = wornBy(
+    scenario.steps.map((one) => (one.id === step.id ? { ...one, looks: others } : one)),
+    ref.diagram ?? null,
+  ).get(node)
+
+  let look: StepLook | undefined
+  if ('asDrawn' in change) {
+    look = without ? { ...ref, asDrawn: true } : undefined
+  } else {
+    const name = 'name' in change ? clip(cleanText(change.name, 'label').trim(), LIMITS.label) : mine?.label
+    const fill = 'fill' in change ? change.fill.trim().toLowerCase() : mine?.style?.fill
+    if (fill !== undefined && !isHexColor(fill)) return
+    const label = name === undefined || emptyName(name) || name === (without?.label ?? shape.label) ? undefined : name
+    const style = fill === undefined || fill === (without?.style?.fill ?? shape.style.fill).toLowerCase() ? undefined : { fill }
+    look = label === undefined && style === undefined ? undefined : { ...ref, ...(label === undefined ? {} : { label }), ...(style === undefined ? {} : { style }) }
+  }
+
+  const first = held.findIndex((one) => sameShape(one, ref))
+  const looks = look === undefined ? others : first < 0 ? [...others, look] : held.flatMap((one, at) => (at === first ? [look] : sameShape(one, ref) ? [] : [one]))
+  if (JSON.stringify(looks) === JSON.stringify(held)) return
+  if (looks.length > held.length) {
+    const past = looks.length > FACTORY_LIMITS.looks ? `A step holds ${FACTORY_LIMITS.looks} looks of shapes at most.` : looksInAll() >= FACTORY_LIMITS.looksInAll ? `A drawing holds ${FACTORY_LIMITS.looksInAll.toLocaleString('en-US')} looks of shapes at most.` : undefined
+    if (past !== undefined) return say(past)
+  }
+  const changed = edit((told) =>
+    withStep(told, step.id, (one) => {
+      if (looks.length > 0) return { ...one, looks }
+      const { looks: _looks, ...rest } = one
+      return rest
+    }),
+  )
+  if (changed) settle()
+}
+
+/**
+ * Shows the Story tab and puts the cursor in the name that the selected shape wears from the step in hand on,
+ * beside its fill colour and "As drawn".
+ */
+export function editLook(): void {
+  if (refused('look')) return
+  useRun.getState().pause()
+  showTab()
+  useStory.setState({ focus: 'look' })
 }
 
 /** Brings the shapes selected in the diagram on the stage onto the stage with the step in hand; with nothing selected, nothing. */

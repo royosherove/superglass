@@ -82,7 +82,7 @@ export interface StoryState {
    */
   picked: ID | null
   /** The field that takes the cursor at the next render; the field clears it. `'start'`: the head unfolds and the keyboard goes to "Starts at". `'problems'`: the tab unfolds "Problems" and brings it into view. */
-  focus: 'name' | 'work' | 'start' | 'title' | 'caption' | 'notes' | 'waysOn' | 'steps' | 'problems' | null
+  focus: 'name' | 'work' | 'start' | 'title' | 'caption' | 'notes' | 'look' | 'waysOn' | 'steps' | 'problems' | null
   /**
    * The answer `story.addStep` got when it added nothing because several ways lead on: the status bar says its
    * question (./hint.ts) for as long as a press would still get that answer and the tab's rows hold the keyboard.
