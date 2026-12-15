@@ -7,6 +7,7 @@ import { factoryGraph, useRun } from '../../../factory'
 import { TRACE_NAMES_FACT, WORDS } from '../../../factory/traces'
 import { agentSays, otlpOf, toolSays } from '../../../factory/traces/fixtures'
 import { drawing, sample } from '../../../factory/traces/testkit'
+import { loadSample } from '../../../samples'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { NOT_SHOWN, ON_THE_STAGE, RecordedRun, SET_BESIDE } from '../observe/panel/RecordedRun'
@@ -271,6 +272,21 @@ describe('a long table', () => {
 })
 
 describe('the tab’s block', () => {
+  it('offers the made-up run by the drawing as the stage shows it: not while the phase in hand has none of the shapes that it fits', () => {
+    const example = structuredClone(loadSample('ticket-to-pull-request')!)
+    example.phases = [
+      { id: 'first', name: 'First' },
+      { id: 'second', name: 'Second' },
+    ]
+    for (const shape of Object.values(example.nodes)) shape.phase = 'second'
+    act(() => useDoc.getState().setDocument(example))
+    expect(document.querySelector('[data-testid="traces-made-up"]')).not.toBeNull()
+    act(() => useUI.getState().holdPhase({ phase: 'first', shapes: [], gone: [] }))
+    expect(document.querySelector('[data-testid="traces-made-up"]')).toBeNull()
+    act(() => useUI.getState().holdPhase(null))
+    expect(document.querySelector('[data-testid="traces-made-up"]')).not.toBeNull()
+  })
+
   it('with nothing in hand is the door: the button, where the made-up run fits, and that everything is read on this machine', () => {
     expect(text('[data-testid="traces-block"]')).toContain('Open a recorded run…')
     expect(text('[data-testid="traces-made-up-where"]')).toBe('A made-up recorded run fits the example “Ticket to merged pull request”.')

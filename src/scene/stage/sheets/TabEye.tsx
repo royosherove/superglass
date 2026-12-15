@@ -89,8 +89,9 @@ export function TabEye({ layerId, at, pointed }: TabEyeProps) {
   const spatial = useUI((s) => s.viewMode === '3d')
   const bare = useUI((s) => s.exporting || s.presenting || pageIsFilm(s))
   const cutAt = useUI((s) => cutLayerOf(s, { layers: stack }))
-  // A layer the cut has taken off the stage has no tab, hidden or not.
-  const onStage = spatial && !bare && !layersAboveCut({ layers: stack }, cutAt).includes(layerId)
+  const hiddenHere = useUI((s) => s.asideLayerIds.includes(layerId))
+  // A layer the cut has taken off the stage has no tab, hidden or not; nor has a layer that is hidden in this window.
+  const onStage = spatial && !bare && !hiddenHere && !layersAboveCut({ layers: stack }, cutAt).includes(layerId)
   const { near, onEye } = useNear(pointed, onStage)
   const host = useEyeHost()
   if (!layer || !onStage) return null

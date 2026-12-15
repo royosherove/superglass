@@ -2246,6 +2246,10 @@ A person, by a command or through the agent, shows only the shapes they want to 
   (`raisedToPutBack` answers whether, and for which layers): it says what is raised in the words of the status
   bar, and its button runs `layer.putAllBack`. While a layer is hidden here and a layer is raised, the list
   ends with that button under the title of the command (`listEndsWithPutBack` answers whether).
+  The row of such a layer in the Layers panel says "hidden here" by one answer, `rowHiddenHere` of
+  `src/ui/layers/layerMath.ts`, which the list of layers of the simple UI reads too, and `TabEye` draws no eye
+  on the stage for a layer of the set. The Export dialog says how many such layers a picture, a clip or a file
+  leaves out (`hiddenHereNote` of `src/export/dialog/settings.ts`, counted in `useExportContext`).
 
 ### 4.18 The tool rail: factory families first
 
@@ -3829,8 +3833,9 @@ shows an explanation or a decision names it.
   nothing; arrows at both ends carry both ways), `flowingPlace` makes a place that answers for which shape the way
   is shown now, and `BEAT_MS` is how long one beat lasts. The place of the page is made once, in
   `src/ui/neighbours/flowPlace.ts`. The card writes it through `useHoverFlow` (`src/ui/neighbours/useHoverFlow.ts`), which
-  the map of a card calls: it tells the place whether a run plays and whether less motion is asked, then the shape
-  of the card, and nothing for the card that is open or for a shape with no map. The box of the map wears
+  the map of a card calls: it tells the place whether a run plays, or on a plain diagram (Basic) whether the data
+  flow plays, and whether less motion is asked, then the shape of the card, and nothing for the card that is open
+  or for a shape with no map. The box of the map wears
   `data-flow` as the place answers (`travel`, or `still` where less motion is asked), and a stroke wears
   `data-way` (`one` or `both`, from `src/ui/neighbours/ways.ts`). The mark is painted by
   `src/ui/neighbours/flow.css` alone: a dot that crosses the stroke once a beat, or a still arrowhead; a test
@@ -3849,7 +3854,8 @@ shows an explanation or a decision names it.
   run changes, and the dots are spaced anew only when the camera moves. While no card is up the mesh is not
   visible, costs no draw call and asks for no frame. With reduced motion each of those connectors wears one
   small still arrowhead at its middle instead of dots, drawn by the same mesh; it points the way the connector
-  carries and asks for no frame while it stands. Nothing is drawn in a saved picture or in Basic.
+  carries and asks for no frame while it stands. Nothing is drawn in a saved picture; what the mesh reads of the
+  page is `reads.ts`, the same in both interfaces.
 - **Tests**: `when.test.ts`, `hands.test.ts`, `place.test.ts`, `WhatIsCard.test.tsx`, `mount.test.ts` and
   `panelSentence.test.ts` beside the code.
 
@@ -4029,7 +4035,10 @@ shows it (`docOnStage`, src/store/docOnStage.ts: `docAsOf(doc, phase)` while `us
 the document itself), and hands it over again when the phase or a mark of a phase changes. A run asks the same
 function: where a phase holds the stage the run store reads its graph, its record and the engine's own
 `useRun.problems` from the drawing as of that phase, and another phase makes the run old as an edit does
-(src/factory/runStore.ts). Presenting's slides have a third maker, registered
+(src/factory/runStore.ts). Whoever lays a drawing or a graph beside a run asks the store: `drawingOfRun` for
+the drawing, `graphOfRun` for its graph, and `runNamesGraph` for the graph that the run on the stage names its
+shapes in (the open diagram's own for a run of that diagram alone). `factoryGraph` is the graph that the panels
+and the commands edit by, with every phase. Presenting's slides have a third maker, registered
 by `registerSlides` (src/commands/slides.ts): in the view Phases, on a drawing with two phases or more, a
 slide is a phase (src/ui/phases/walk.ts), and a plate on the stage says it (Plate.tsx). The phase in hand is
 kept for the tab by the drawing's id (remembered.ts), never in the document.

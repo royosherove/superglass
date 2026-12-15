@@ -6,7 +6,7 @@ import { followSays } from '../../commands/defs/factory'
 import { commandUnavailable } from '../../commands/meta'
 import { startPresenting } from '../../commands/present'
 import { getCommand, isEnabled } from '../../commands/registry'
-import { factoryGraph, RUN_SPEEDS, useRun } from '../../factory'
+import { graphOfRun, RUN_SPEEDS, useRun } from '../../factory'
 import { useLoopsAlone } from '../../sim/loopsPlay'
 import { useDoc } from '../../store/docStore'
 import { useRunDebug } from '../../store/runDebug'
@@ -76,7 +76,7 @@ export function PlaybackBar() {
   const stepCardAway = useRunDebug((s) => s.cardAway)
   // Whether a run is on the stage for the bar. The drawing has a say in it (a record of nothing, of a drawing in
   // which nothing takes part, is no run), so it is asked again when the document is another one.
-  const onStage = useDoc(() => runOnStage(run, factoryGraph()))
+  const onStage = useDoc(() => runOnStage(run, graphOfRun()))
   /** Whether the scenario was playing when the scrubber was taken hold of: it plays on from where it is let go. */
   const wasPlaying = useRef(false)
   const room = useRef<HTMLDivElement>(null)

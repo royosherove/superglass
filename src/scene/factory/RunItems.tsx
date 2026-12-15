@@ -3,7 +3,7 @@ import type { ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { Vector3 } from 'three'
 import type { Camera, OrthographicCamera } from 'three'
-import { connectorLook, factoryGraph, playhead, runReader, stagePicture, stageScope, stationLook, useRun } from '../../factory'
+import { connectorLook, graphOfRun, playhead, runReader, stagePicture, stageScope, stationLook, useRun } from '../../factory'
 import { stationIdOf } from '../../factory/engine/stationId'
 import { setPointedWork } from '../../commands/pointedWork'
 import type { RoutedEdge } from '../../geometry/routeTypes'
@@ -124,7 +124,7 @@ function ownCardOf(hit: ItemHit): CardWords | null {
   } catch {
     return null
   }
-  const said = workSays(found, hit.item, playhead().time, factoryGraph().stations, useDoc.getState().doc, reader.totals().cost)
+  const said = workSays(found, hit.item, playhead().time, graphOfRun().stations, useDoc.getState().doc, reader.totals().cost)
   return said && { title: said.title, text: said.been === '' ? said.sums : `${said.been}. ${said.sums}` }
 }
 

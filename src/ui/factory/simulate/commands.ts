@@ -1,6 +1,6 @@
 import { keyHint, toast } from '../../../commands/context'
 import type { ViewCommandDef } from '../../../commands/defs/factory'
-import { factoryGraph, openScenario, runReader, useRun } from '../../../factory'
+import { factoryGraph, graphOfRun, openScenario, runReader, useRun } from '../../../factory'
 import type { Station } from '../../../factory/engine/types'
 import type { Verdict } from '../../../factory/simulate/types'
 import { KEEP_ARRIVING_FIRST, KEEP_ARRIVING_TITLE } from '../../../factory/words/loadTitles'
@@ -506,7 +506,7 @@ function resultsAsText(): string | null {
   const { run, comparing, constraint } = useRun.getState()
   const reader = runReader()
   if (!run || !reader) return null
-  return resultsText(run, factoryGraph(), reader, {
+  return resultsText(run, graphOfRun(), reader, {
     was: comparing?.run ?? null,
     whatIf: onStage(),
     doc: useDoc.getState().doc,

@@ -4,6 +4,7 @@ import { zoneOfNode } from '../model/factory'
 import { footprintBounds, rectUnion } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import type { DiagramContent, ID, NodeItem, Vec2 } from '../model/types'
+import { WORLD } from '../model/validate'
 import { CORNER_INSET } from '../scene/nodes/labelLayout'
 import { LINE_HEIGHT } from '../scene/nodes/textFit'
 
@@ -22,7 +23,11 @@ import { LINE_HEIGHT } from '../scene/nodes/textFit'
  * Beside its original it never passes another shape: a copy far from its original reads as a shape that moved.
  * Only where no side and no corner has a place does it stand just past the nearest thing in its way, level with
  * its original or in line with it: past one shape at the most, and no further off than `BEYOND_REACH`. Where
- * that has no place either it lies a step down and to the right on its original, as a paste does (`offsetStepOf`).
+ * that has no place either it stands at the nearest free place of its row or of its column, past as many shapes
+ * as it takes: a copy never lies on its original.
+ *
+ * A paste asks for a place: under the pointer, or where what was copied stands. Its copies stand exactly there
+ * where they lie there on nothing, and else beside that place by the same order.
  *
  * Several shapes go as one block. A name written under a shape counts as part of the room the shape takes, so
  * a copy lies on no name and lays its own on nothing. A connector takes no place, but of the places of one
@@ -55,8 +60,6 @@ const BEYOND_REACH = 320
  * way and gives no line its spacing.
  */
 const SIGHT = BEYOND_REACH + LINE_REACH.x
-/** What lies on its original is never offset by less than this, however fine the grid, so it does not hide it. */
-const MIN_OFFSET = 20
 /** Less than this is no overlap and no distance: sums of positions are not exact. */
 const EPSILON = 1e-6
 
@@ -176,6 +179,11 @@ function onNothing(copied: readonly Standing[], others: readonly Standing[], by:
   const together = moved(boxOf(copied).room, by)
   const near = [...copied, ...others].filter((there) => !apart(together, there.room, CLEARANCE))
   return copied.every((original) => near.every((there) => apart(moved(original.room, by), there.room, CLEARANCE)))
+}
+
+/** True where the copies, as they stand, lie on none of the shapes and on none of their names. */
+function liesFree(copied: readonly Standing[], others: readonly Standing[]): boolean {
+  return copied.every((copy) => others.every((there) => apart(copy.room, there.room, CLEARANCE)))
 }
 
 /** True where a copy keeps the gap of its line from a shape of that line, along each axis it was moved on. */
@@ -325,8 +333,9 @@ function stopsPast(block: Standing, side: Side, others: readonly Standing[], zon
 /**
  * The nearest place on one side that is just past something, within `BEYOND_REACH` and past one shape at the
  * most: on no shape, on no name and across no zone's edge. With `stays`, where the zones hold the originals.
+ * With `anywhere`, past as many shapes and as far as it takes, at a place that `anywhere` lets a copy stand at.
  */
-function nearestBeyond(side: Side, copied: readonly Standing[], others: readonly Standing[], zones: readonly ZoneThere[], stays: boolean): Beyond | undefined {
+function nearestBeyond(side: Side, copied: readonly Standing[], others: readonly Standing[], zones: readonly ZoneThere[], stays: boolean, anywhere?: (by: Vec2) => boolean): Beyond | undefined {
   const block = boxOf(copied)
   const length = lengthOf(block.room, side.axis)
   const walls = ahead(
@@ -337,8 +346,8 @@ function nearestBeyond(side: Side, copied: readonly Standing[], others: readonly
   // Each distance once: shapes that lie on each other end at the same place, and a place is tried once.
   return [...new Set(stopsPast(block, side, others, zones))]
     .map((far) => ({ by: toward(side, far), clear: far - length }))
-    .filter(({ clear }) => clear >= CLEARANCE - EPSILON && clear <= BEYOND_REACH + EPSILON)
-    .filter(({ clear }) => walls.filter((wall) => wall < clear - EPSILON).length <= 1)
+    .filter(({ clear }) => clear >= CLEARANCE - EPSILON)
+    .filter(({ by, clear }) => (anywhere ? anywhere(by) : clear <= BEYOND_REACH + EPSILON && walls.filter((wall) => wall < clear - EPSILON).length <= 1))
     .sort((one, other) => one.clear - other.clear)
     .find(({ by }) => onNothing(copied, others, by) && keepsToZones(copied, by, zones, stays))
 }
@@ -354,24 +363,25 @@ function nearestBeyond(side: Side, copied: readonly Standing[], others: readonly
  * @param copied what is copied, as it stands: one shape or more
  * @param others every other shape that is in a copy's way
  * @param zones the zones a copy may not lie across
+ * @param anywhere given, the copy goes past as many shapes as it takes, however far: to the nearest free place of
+ *   its row or of its column at which `anywhere` lets it stand. `others` are then the shapes of that row and column.
  */
-export function placeBeyond(copied: readonly Standing[], others: readonly Standing[], zones: readonly ZoneThere[] = []): Vec2 | null {
+export function placeBeyond(copied: readonly Standing[], others: readonly Standing[], zones: readonly ZoneThere[] = [], anywhere?: (by: Vec2) => boolean): Vec2 | null {
   for (const stays of [true, false]) {
-    const places = SIDES.flatMap((side) => nearestBeyond(side, copied, others, zones, stays) ?? [])
+    const places = SIDES.flatMap((side) => nearestBeyond(side, copied, others, zones, stays, anywhere) ?? [])
     const nearest = places.reduce<Beyond | null>((best, place) => (best === null || place.clear < best.clear - EPSILON ? place : best), null)
     if (nearest) return nearest.by
   }
   return null
 }
 
-/** How far a thing is laid from the one it lies on: a step of the grid, and never less than `MIN_OFFSET`. */
-export function offsetStepOf(gridSize: number): number {
-  const grid = Math.max(1, gridSize)
-  return Math.ceil(MIN_OFFSET / grid) * grid
-}
-
 function standing(node: NodeItem): Standing {
   return { foot: footprintBounds(node), room: roomOf(node) }
+}
+
+/** True where one of `nodes`, as it stands, lies on one of `shapes` or on its name. */
+export function liesOn(nodes: readonly NodeItem[], shapes: readonly NodeItem[]): boolean {
+  return !liesFree(nodes.map(standing), shapes.map(standing))
 }
 
 /** The zones a shape stands in, the smallest first: the one that holds its centre, the one that holds that zone, and so on. */
@@ -418,6 +428,19 @@ function reachesInto(stretch: Rect2, node: NodeItem): boolean {
   return x + reach > stretch.minX && x - reach < stretch.maxX && z + reach > stretch.minZ && z - reach < stretch.maxZ
 }
 
+/**
+ * True where the shape may reach into the row or the column of the box, however far along it: there a copy laid
+ * level with the box or in line with it can meet it. By a bound that measures no name (`roomReach`).
+ */
+function mayStandInLine(box: Rect2, node: NodeItem): boolean {
+  const reach = roomReach(node)
+  const { x, z } = node.position
+  // A name is written under its shape: over its middle a shape that is not turned ends where its footprint ends.
+  const over = node.rotation === 0 ? node.size.depth / 2 : reach
+  const inRow = z + reach > box.minZ - CLEARANCE && z - over < box.maxZ + CLEARANCE
+  return inRow || (x + reach > box.minX - CLEARANCE && x - reach < box.maxX + CLEARANCE)
+}
+
 /** True where the line may cross the stretch: its two ends are not both on one side of it. */
 function runsThrough(stretch: Rect2, line: Line): boolean {
   return (
@@ -428,29 +451,66 @@ function runsThrough(stretch: Rect2, line: Line): boolean {
   )
 }
 
+/** A place that copies are asked to stand at: they stand there where they lie there on nothing. */
+export interface Asked {
+  /** The shapes that turn the copies aside there. Not given: every shape that is in their way. */
+  turns?: (other: NodeItem) => boolean
+}
+
 /**
- * How far the copies of `nodes` are moved from their originals in the diagram `doc`, as it stands. `there` is
+ * How far the copies of `nodes` are moved from their originals in the diagram `doc`, as it stands. `inSight` is
  * every other shape in sight of whoever copies. A zone is a backdrop: it is in the way of a zone alone, and not
  * of one that stands in it; a shape is in the way of a shape.
  *
+ * With `asked`, `nodes` are copies laid at a place that was asked for, and `inSight` is every shape in sight.
+ * They are moved by nothing where they lie there on nothing, and else beside that place. A shape that wears the
+ * id of a copy and stands exactly where the copy is asked for is its original: the copy is laid beside it as
+ * Duplicate lays it.
+ *
  * Only what stands near is asked for its room: a copy of a few shapes costs what stands round them, and of the
- * rest of a large drawing one look at each shape and connector.
+ * rest of a large drawing one look at each shape and connector. Where the drawing is packed so that the copy
+ * goes to the end of its row or column, the shapes of that row and column are asked too, each once.
+ *
+ * @param _gridSize not read: a copy keeps its gap to the unit, whatever the grid
  */
-export function copyOffsetAmong(doc: DiagramContent, nodes: readonly NodeItem[], there: readonly NodeItem[], gridSize: number): Vec2 {
+export function copyOffsetAmong(doc: DiagramContent, nodes: readonly NodeItem[], inSight: readonly NodeItem[], _gridSize?: number, asked?: Asked): Vec2 {
   const stands = new Map<ID, NodeItem>(nodes.map((node) => [node.id, node]))
+  const copies = new Map(stands)
+  const isOriginal = (other: NodeItem): boolean => {
+    const copy = copies.get(other.id)
+    return asked !== undefined && copy !== undefined && copy.position.x === other.position.x && copy.position.z === other.position.z
+  }
+  const there = asked ? inSight.filter((other) => !isOriginal(other)) : inSight
   const around = nodes.map((node) => new Set(zonesAround(doc, node)))
   const isHome = (zone: NodeItem): boolean => around.every((ids) => ids.has(zone.id))
   const zonesCopied = nodes.some((node) => node.kind === 'zone')
   const shapesCopied = nodes.some((node) => node.kind !== 'zone')
   const inTheWay = (other: NodeItem): boolean => (other.kind === 'zone' ? zonesCopied && !isHome(other) : shapesCopied)
   for (const node of there) stands.set(node.id, node)
+  const rooms = new Map<NodeItem, Standing>()
+  const standingOf = (node: NodeItem): Standing => {
+    const known = rooms.get(node) ?? standing(node)
+    rooms.set(node, known)
+    return known
+  }
   const copied = nodes.map(standing)
   const stretch = stretchOf(copied, there.filter((node) => node.kind === 'zone' && isHome(node)))
   const near = there.filter((node) => reachesInto(stretch, node))
   // A zone lies under connectors as it lies under shapes: only the copy of a shape keeps off them.
   const lines = zonesCopied ? [] : linesBetween(doc, stands).filter((line) => runsThrough(stretch, line))
   const zones = near.filter((node) => node.kind === 'zone').map((zone) => zoneThere(zone, isHome(zone)))
-  const others = near.filter(inTheWay).map(standing)
-  const step = offsetStepOf(gridSize)
-  return placeBeside(copied, others, zones, lines) ?? placeBeyond(copied, others, zones) ?? { x: step, z: step }
+  const others = near.filter(inTheWay).map(standingOf)
+  if (asked && there.length === inSight.length) {
+    const turning = asked.turns ? there.filter(asked.turns).filter(inTheWay).map(standingOf) : others
+    if (liesFree(copied, turning)) return { x: 0, z: 0 }
+  }
+  const beside = placeBeside(copied, others, zones, lines) ?? placeBeyond(copied, others, zones)
+  if (beside) return beside
+  const block = boxOf(copied).room
+  const inLine = there.filter((node) => mayStandInLine(block, node))
+  const inWorld = (by: Vec2): boolean => nodes.every(({ position }) => Math.abs(position.x + by.x) <= WORLD && Math.abs(position.z + by.z) <= WORLD)
+  const zonesInLine = inLine.filter((node) => node.kind === 'zone').map((zone) => zoneThere(zone, isHome(zone)))
+  // The place past the last thing of a row is free. Only a row and a column that both run from end to end of what
+  // a position may be leave none: the copy then lies on what stands at its right, and not on its original.
+  return placeBeyond(copied, inLine.filter(inTheWay).map(standingOf), zonesInLine, inWorld) ?? toward(RIGHT, lengthOf(block, 'x') + COPY_GAP)
 }

@@ -5,7 +5,7 @@ import { drawnBefore, isNoMoment, phasesOf, saysLaterPlace, shapeAsOf } from '..
 import type { ArchDocument, EdgeItem, ID, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import type { PhaseHolds, UIState } from '../../store/uiStore'
+import type { UIState } from '../../store/uiStore'
 import { LIVE_NOTICE_MS } from '../chrome/liveNotice'
 import { arrived, inViewOfPhases } from './hold'
 import { changedInEveryPhaseSays, fromTheFirstSays, movedFromPhaseOnSays, movedInEveryPhaseSays, ownColoursSays, RUN_OF_ALL } from './words'
@@ -14,7 +14,7 @@ import { changedInEveryPhaseSays, fromTheFirstSays, movedFromPhaseOnSays, movedI
  * WHAT THE STATUS LINE SAYS OF PHASES. Where no phase holds the stage nothing of phases stands over the drawing,
  * and where one does the phases' window keeps one height with a run on the stage as without. So the things a
  * person must still be told are one quiet sentence each in
- * the line at the window's foot: what a run is of, in every view of AI factory; which phase a shape is of that
+ * the line at the window's foot: that a run is of all phases at once, wherever no phase holds the stage; which phase a shape is of that
  * is drawn where the stage shows every phase; that a move made with a later phase in hand counts from that phase
  * on, or is of every phase where it was written into the file itself; and that another name, size, look or pair
  * of ends made there is of every phase.
@@ -28,23 +28,16 @@ function showsEveryPhase(ui: Where): boolean {
   return ui.appMode === 'factory' && ui.phaseHolds === null && !inViewOfPhases(ui)
 }
 
-/** True while the phase on the stage leaves something of the open diagram out: a shape, or a connector between two shapes that are there. */
-function leavesOut(doc: ArchDocument, holds: PhaseHolds | null): boolean {
-  return holds !== null && (holds.gone.length > 0 || holds.shapes.length < Object.keys(doc.nodes).length)
-}
-
 /**
  * The voice `phases` of the status line (src/ui/chrome/hints.ts): that the run on the stage is of all phases at
  * once. Said in every view of AI factory while a run is there, on a drawing that is the factory of no single
- * phase, wherever no phase holds the stage; and in Build, Story, Simulate and Observe while the phase on the
- * stage leaves something out: the stage then shows less than the run is of. In the view "Phases" with a phase in
- * hand the run is of that phase, which the phases' window names. Null otherwise.
+ * phase, wherever no phase holds the stage. Where a phase holds it the run is of that phase, which the phases'
+ * window names, and nothing is said. Null otherwise.
  */
 export function useRunOfAllVoice(): string | null {
-  const ofWhole = useUI((s) => s.appMode === 'factory' && (s.phaseHolds === null || !inViewOfPhases(s)))
+  const ofEveryPhase = useUI((s) => s.appMode === 'factory' && s.phaseHolds === null)
   const running = useRun((s) => s.run !== null)
-  const holds = useUI((s) => s.phaseHolds)
-  const ofAll = useDoc((s) => ofWhole && running && (isNoMoment(s.doc) || leavesOut(s.doc, holds)))
+  const ofAll = useDoc((s) => ofEveryPhase && running && isNoMoment(s.doc))
   return ofAll ? RUN_OF_ALL : null
 }
 

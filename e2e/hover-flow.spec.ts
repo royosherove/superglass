@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { BEAT_MS } from '../src/hoverFlow/pace.ts'
 import { openApp, ui, viewAtRest } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /**
  * Which way the connectors of a shape carry, shown in its card: while the card is up, a small dot crosses the
@@ -546,4 +547,62 @@ test('where less motion is asked the still arrowheads stand in the 3D view too',
 
   await leave(page)
   await expect.poll(async () => await headsOf(page)).toMatchObject({ visible: false, heads: [] })
+})
+
+test('on a plain diagram dots move in the card and on the drawing while the card of a shape is up; none while the data flow plays; they return when it is paused or stopped, and the stage rests when the card has gone', async ({ page }) => {
+  const errors = await openApp(page, 'app=basic&sample=layered-system&mode=2d')
+  expect(await ui<string>(page, 'appMode')).toBe('basic')
+  const before = await written(page)
+  const flowPlays = () => page.evaluate(() => window.__app.sim.useSim.getState().playing as boolean)
+  const onTheWay = () => page.evaluate(() => window.__app.sim.flowEngine.inFlight as number)
+
+  // "Orders": one connector comes in, from "API gateway" north of it, and two go out, beside it and south of it.
+  await restOn(page, 'Orders')
+  await expect(page.locator(MAP)).toHaveAttribute('data-flow', 'travel')
+  await expect.poll(() => movingOf(page, MAP)).toEqual([ONE_WAY, ONE_WAY, ONE_WAY])
+  await expect.poll(async () => (await dotsOf(page)).visible).toBe(true)
+  await expect.poll(async () => (await dotsOf(page)).flow.connectors).toBe(3)
+  const orders = await topOf(page, 'Orders')
+  const moved = await movedFrom(page, orders)
+  const comesIn = moved.filter((dot) => dot.z < orders.z - orders.depth)
+  const goesOut = moved.filter((dot) => dot.z >= orders.z - orders.depth)
+  expect(comesIn.length).toBeGreaterThan(0)
+  expect(goesOut.length).toBeGreaterThan(0)
+  expect(nearer(comesIn)).toBeGreaterThan(comesIn.length / 2)
+  expect(fartherTogether(comesIn)).toBeLessThan(0)
+  expect(nearer(goesOut)).toBeLessThan(goesOut.length / 2)
+  expect(fartherTogether(goesOut)).toBeGreaterThan(0)
+
+  // The data flow plays: the card of the shape comes, and nothing in it or on the drawing shows a way.
+  await page.keyboard.press(PLAY_KEY)
+  await expect.poll(flowPlays).toBe(true)
+  await restOn(page, 'Orders')
+  await expect(page.locator('[data-flow]')).toHaveCount(0)
+  await expect.poll(async () => (await dotsOf(page)).visible).toBe(false)
+  const asked = (await dotsOf(page)).flow.asked
+  await expect.poll(onTheWay).toBeGreaterThan(0)
+  expect(await dotsOf(page)).toMatchObject({ visible: false, flow: { asked } })
+
+  // Paused, its packets held on the connectors: the dots move again.
+  await page.keyboard.press(PLAY_KEY)
+  await expect.poll(flowPlays).toBe(false)
+  expect(await onTheWay()).toBeGreaterThan(0)
+  await restOn(page, 'Orders')
+  await expect(page.locator(MAP)).toHaveAttribute('data-flow', 'travel')
+  await expect.poll(async () => (await dotsOf(page)).visible).toBe(true)
+
+  // Stopped: they move on, with no move of the pointer.
+  await page.evaluate(() => window.__app.runCommand('flow.stop'))
+  await expect.poll(onTheWay).toBe(0)
+  const stopped = (await dotsOf(page)).flow.asked
+  await expect.poll(async () => (await dotsOf(page)).flow.asked).toBeGreaterThan(stopped)
+  await expect(page.locator(MAP)).toHaveAttribute('data-flow', 'travel')
+
+  // The card goes: no dot, and the stage draws nothing more.
+  await leave(page)
+  await expect.poll(async () => (await dotsOf(page)).visible).toBe(false)
+  await expect.poll(() => drawnAtRest(page), { timeout: 20_000 }).toBe(0)
+
+  expect(await written(page)).toEqual(before)
+  expect(errors).toEqual([])
 })

@@ -1,14 +1,10 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
-import { connectorLook, pictureRevision, runIsMoving } from '../../factory/stage'
-import { useDoc } from '../../store/docStore'
-import { useUI } from '../../store/uiStore'
+import { runIsMoving } from '../../factory/stage'
 import { pageFlow } from '../../ui/neighbours/flowPlace'
-import { onStageOf } from '../../ui/neighbours/ways'
-import { drawnRoutes } from '../handles/carried'
 import { createFlowMesh } from './dotMesh'
-import type { FlowReads } from './dotMesh'
 import { flowFrames } from './frames'
+import { PAGE_READS } from './reads'
 
 /**
  * WHICH WAY THE CONNECTORS OF A SHAPE CARRY, SHOWN ON THE DRAWING. While the card of a shape is up, a row of
@@ -19,25 +15,12 @@ import { flowFrames } from './frames'
  * (src/ui/neighbours/flowPlace.ts), and how far the beat has gone its pace (src/hoverFlow/pace.ts). It tells
  * the place whether the run moves, so that the dots here and the marks of the card are gone meanwhile. One
  * mesh (./dotMesh.ts): while no card is up it is not visible, and it asks for no frame while none is up or
- * while arrowheads stand still (./frames.ts). In no saved picture and not in Basic.
+ * while arrowheads stand still (./frames.ts). In both interfaces, and in no saved picture (./reads.ts).
  */
-
-const READS: FlowReads = {
-  clock: () => performance.now(),
-  drawn: () => {
-    const ui = useUI.getState()
-    return ui.appMode === 'factory' && !ui.exporting
-  },
-  doc: () => useDoc.getState().doc,
-  routes: drawnRoutes,
-  onStage: onStageOf,
-  wearsWait: (connector) => connectorLook(connector).tie !== undefined,
-  picture: pictureRevision,
-}
 
 export function HoverFlow() {
   const invalidate = useThree((state) => state.invalidate)
-  const dots = useMemo(() => createFlowMesh(READS), [])
+  const dots = useMemo(() => createFlowMesh(PAGE_READS), [])
   const frames = useMemo(() => flowFrames(pageFlow, dots), [dots])
   useEffect(
     () => () => {

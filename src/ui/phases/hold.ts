@@ -23,7 +23,8 @@ import { allOfPhaseShows, comesInWith, everythingOf, goneFrom, showingWhereComes
  * `phaseHoldsIn` is the ONE reader of that, and nothing else in the phases' and the roadmap's folders names a
  * view. Everywhere else `phaseHolds` is null and the stage shows every phase, whatever is in hand. The phase in
  * hand is one: chosen in one of those places it is in hand in the others, and back where a phase holds it is as
- * it was. While presenting from anywhere but the view "Phases" no phase holds: the stage shows every phase.
+ * it was. While presenting in AI factory the phase holds the stage as it did; in Basic, whose saved views are of
+ * every phase, none holds until presenting ends.
  * What is drawn while a phase holds comes in with it (`useDoc.phaseForNew`); what is drawn anywhere else is
  * there from the first phase.
  */
@@ -68,9 +69,9 @@ export function openTabPressed(): void {
   if (inViewOfPhases(useUI.getState()) && phasesOf(useDoc.getState().doc).length > 0) showWindow()
 }
 
-/** The phase in hand, where a phase holds the stage. None while presenting from anywhere but the view "Phases": that shows the saved views or tells a story, on every phase. */
+/** The phase in hand, where a phase holds the stage. None while presenting in Basic: that shows the saved views, on every phase. */
 function phaseToHold(doc: ArchDocument, ui: Where): Phase | undefined {
-  if (!phaseHoldsIn(ui) || ui.phaseAt === null || (ui.presenting && !inViewOfPhases(ui))) return undefined
+  if (!phaseHoldsIn(ui) || ui.phaseAt === null || (ui.presenting && ui.appMode === 'basic')) return undefined
   return phasesOf(doc).find((phase) => phase.id === ui.phaseAt)
 }
 

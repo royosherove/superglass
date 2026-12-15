@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { commandHint } from '../../commands/meta'
 import { runCommand } from '../../commands/registry'
-import { chipWaits, chipWords, factoryGraph, openScenario, SEND_STREAM_COMMAND, useRun } from '../../factory'
+import { chipWaits, chipWords, graphOfRun, openScenario, SEND_STREAM_COMMAND, useRun } from '../../factory'
 import type { ChipWords } from '../../factory'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -57,7 +57,7 @@ export function RunChip() {
   const words = chipWords({
     run,
     status,
-    graph: factoryGraph(),
+    graph: graphOfRun(),
     scenario,
     part,
     advice,
@@ -68,7 +68,7 @@ export function RunChip() {
     // What the lead waited for (T2.6), as the runtime reads it: nothing unless a whole run of the lead is on the stage.
     ...chipWaits(),
     // A recorded run on the stage says "Recorded …" before its own headline (the owner's feature "traces"): null for every run the engine worked out.
-    recorded: chipOfRecorded(run, factoryGraph()),
+    recorded: chipOfRecorded(run, graphOfRun()),
   })
   const button = chipButton(words, advice, run !== null && status !== 'none')
 

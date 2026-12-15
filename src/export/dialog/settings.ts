@@ -197,6 +197,11 @@ export interface ExportContext {
    * what the stage shows, so those layers are not in them either.
    */
   outOfSight: number
+  /**
+   * How many layers with an open eye are hidden in this window (`useUI.asideLayerIds`). The stage draws none of
+   * them, so no picture, clip or file shows them but the JSON, which holds the whole drawing.
+   */
+  hiddenHere?: number
   /** How many diagrams open from shapes of the one on the stage, however deep. */
   diagramsInside: number
   /** Largest side the graphics card can draw, when known. */
@@ -776,6 +781,20 @@ export function outOfSightNote(context: Pick<ExportContext, 'outOfSight'>, what:
   if (!(count > 0)) return undefined
   const layers = count === 1 ? 'One lower layer is' : `${count} lower layers are`
   return `${layers} out of sight from this far out, on the stage and in the ${what}. Zoom in, or switch off "Reveal lower layers as you zoom in", to bring ${count === 1 ? 'it' : 'them'} back.`
+}
+
+/** What a file of each kind of format is called where the dialog says what the file leaves out; a kind that leaves nothing out has no word. */
+const LEFT_OUT_OF: Partial<Record<FormatKind, string>> = { picture: 'picture', video: 'clip', drawing: 'file', pages: 'file', model: 'file' }
+
+/**
+ * What to tell someone whose picture, clip or file will lack layers because they are hidden in this window.
+ * Nothing while no layer is, and nothing for a format that leaves none out (JSON holds the whole drawing).
+ */
+export function hiddenHereNote(context: Pick<ExportContext, 'hiddenHere'>, kind: FormatKind): string | undefined {
+  const count = context.hiddenHere ?? 0
+  const file = LEFT_OUT_OF[kind]
+  if (!(count > 0) || !file) return undefined
+  return `${count === 1 ? 'One layer hidden here is' : `${count} layers hidden here are`} not in the ${file}.`
 }
 
 /** What a dive shows, in a sentence: with the stage's reveal on, each layer also comes into view only as the camera gets there. */

@@ -88,6 +88,37 @@ beforeEach(() => {
 const undo = () => useDoc.getState().undo()
 const newNodes = () => Object.values(doc().nodes).filter((n) => !['a', 'b', 'c', 'm'].includes(n.id))
 
+/** Stands in for a mounted scene with the pointer over it, pointing at this place of the layer. */
+function pointAt(x: number, z: number): void {
+  // The stage is asked for a frame at every change of the document: the stand-in takes the asking.
+  bridge.store = { getState: () => ({ invalidate: () => {} }) } as never
+  bridge.camera = null
+  bridge.pointer.overStage = true
+  vi.mocked(stagePoint).mockReturnValue({ x, y: 0, z })
+}
+
+/** Where Duplicate lays the copies of these shapes in the drawing as it stands: laid, read and taken back. */
+function whereDuplicateLays(ids: string[]): Array<{ x: number; z: number }> {
+  select(ids)
+  duplicateSelection()
+  const places = ui().selection.nodeIds.map(position)
+  undo()
+  select(ids)
+  return places
+}
+
+/** The new shapes that lie on a shape or on its name, or have one lying on theirs: by their ids. */
+function piled(): string[] {
+  const shapes = Object.values(doc().nodes).filter((shape) => shape.kind !== 'zone')
+  const lieOnEachOther = (one: (typeof shapes)[number], other: (typeof shapes)[number]) => {
+    const [a, b] = [roomOf(one), roomOf(other)]
+    return a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ
+  }
+  return newNodes()
+    .filter((copy) => copy.kind !== 'zone' && shapes.some((other) => other.id !== copy.id && lieOnEachOther(copy, other)))
+    .map((copy) => copy.id)
+}
+
 describe('copy', () => {
   it('puts the selected shapes and the connectors between them on the clipboard as text', () => {
     select(['a', 'b'])
@@ -161,7 +192,7 @@ describe('copy', () => {
 
 describe('paste', () => {
   it('round-trips: what was copied comes back as new shapes with the same look, selected', () => {
-    select(['a', 'b'])
+    const byDuplicate = whereDuplicateLays(['a', 'b'])
     const { transfer } = fire('copy')
     const { event } = fire('paste', clipboardWith(transfer.getData('text/plain')))
     expect(event.defaultPrevented).toBe(true)
@@ -172,9 +203,9 @@ describe('paste', () => {
     const [copyA, copyB] = pasted.map(node)
     expect(copyA).toMatchObject({ kind: 'roundedBox', label: 'Client', size: node('a').size, style: node('a').style })
     expect(copyB).toMatchObject({ kind: 'diamond', label: 'Route', size: node('b').size, style: node('b').style })
-    // One grid step down and to the right of the originals.
-    expect(copyA.position).toEqual({ x: 20, z: 20 })
-    expect(copyB.position).toEqual({ x: 260, z: 20 })
+    // Beside the originals, as one block: where Duplicate lays the two.
+    expect([copyA.position, copyB.position]).toEqual(byDuplicate)
+    expect(piled()).toEqual([])
     // The connector between them came along, re-attached to the copies.
     const [edgeId] = ui().selection.edgeIds
     expect(edge(edgeId)).toMatchObject({
@@ -206,28 +237,142 @@ describe('paste', () => {
     expect(ui().selection.nodeIds.map((id) => node(id).layerId)).toEqual(['mid', 'top'])
   })
 
-  it('steps each further paste of the same thing one more step away', () => {
+  it.each([
+    ['off the stage', () => {}],
+    ['still on the shape that was copied', () => pointAt(30, -10)],
+  ])('lays each further paste of the same thing on a free place of its own: ten pastes with the pointer %s', (_where, point) => {
     select(['a'])
     const text = fire('copy').transfer.getData('text/plain')
+    point()
+    for (let pastes = 0; pastes < 10; pastes++) fire('paste', clipboardWith(text))
+    expect(newNodes()).toHaveLength(10)
+    // None on the original, none on a copy before it, none on another shape or on a name.
+    expect(piled()).toEqual([])
+    expect(new Set(newNodes().map((copy) => `${copy.position.x} ${copy.position.z}`)).size).toBe(10)
+  })
+
+  it.each([[['a']], [['b']], [['c']], [['a', 'b']], [['a', 'b', 'c']]])('lays the copies of %j where Duplicate lays them: with the pointer off the stage, and with the pointer on a shape that was copied', (shapes) => {
+    const byDuplicate = whereDuplicateLays(shapes)
+    const text = fire('copy').transfer.getData('text/plain')
     fire('paste', clipboardWith(text))
+    expect(ui().selection.nodeIds.map(position)).toEqual(byDuplicate)
+    undo()
+    // On the first of them, off its middle: the pointer asked for no place.
+    pointAt(node(shapes[0]).position.x + 30, node(shapes[0]).position.z - 10)
     fire('paste', clipboardWith(text))
+    expect(ui().selection.nodeIds.map(position)).toEqual(byDuplicate)
+  })
+
+  it('brings a shape that was cut back where it stood, and lays what was copied into an emptied drawing at its own places', () => {
+    select(['c'])
+    const cut = fire('cut').transfer.getData('text/plain')
+    expect(node('c')).toBeUndefined()
+    fire('paste', clipboardWith(cut))
+    expect(ui().selection.nodeIds.map(position)).toEqual([{ x: 480, z: 0 }])
+    select(['a', 'b'])
+    const text = fire('copy').transfer.getData('text/plain')
+    useDoc.getState().apply((draft) => {
+      draft.nodes = {}
+      draft.edges = {}
+    })
     fire('paste', clipboardWith(text))
-    expect(newNodes().map((n) => n.position)).toEqual([
-      { x: 20, z: 20 },
-      { x: 40, z: 40 },
-      { x: 60, z: 60 },
+    expect(ui().selection.nodeIds.map(position)).toEqual([
+      { x: 0, z: 0 },
+      { x: 240, z: 0 },
     ])
+  })
+
+  it('lands under a pointer on an empty place, and on another shape too; a second paste at that place stands beside it', () => {
+    select(['c'])
+    const text = fire('copy').transfer.getData('text/plain')
+    pointAt(1000, 500)
+    fire('paste', clipboardWith(text))
+    expect(ui().selection.nodeIds.map(position)).toEqual([{ x: 1000, z: 500 }])
+    // The pointer has not moved: the next copy stands at the right of the first, 40 units from it, and not on it.
+    fire('paste', clipboardWith(text))
+    expect(ui().selection.nodeIds.map(position)).toEqual([{ x: 1000 + node('c').size.width + 40, z: 500 }])
+    expect(piled()).toEqual([])
+    // On the diamond, which it was not copied from: the copy lands on it, its middle under the pointer.
+    pointAt(240, 0)
+    fire('paste', clipboardWith(text))
+    expect(ui().selection.nodeIds.map(position)).toEqual([{ x: 240, z: 0 }])
+  })
+
+  it('meets the drawing as it stands now: the copy of a shape that moved since it was copied stands beside it where it stands', () => {
+    select(['c'])
+    const text = fire('copy').transfer.getData('text/plain')
+    useDoc.getState().updateNode('c', { position: { x: 480, z: 400 } })
+    const byDuplicate = whereDuplicateLays(['c'])
+    fire('paste', clipboardWith(text))
+    expect(ui().selection.nodeIds.map(position)).toEqual(byDuplicate)
+    // The place that it left is free: a shape cut from there and pasted comes back to it.
+    expect(byDuplicate).not.toContainEqual({ x: 480, z: 0 })
+  })
+
+  it('is brought into view with the shapes it stands beside, the copies named first; under the pointer it is shown alone', () => {
+    const camera = resetApp()
+    bridge.store = { getState: () => ({ invalidate: () => {} }) } as never
+    select(['a', 'b'])
+    const text = fire('copy').transfer.getData('text/plain')
+    camera.calls.length = 0
+    fire('paste', clipboardWith(text))
+    expect(camera.calls).toEqual([['fit', [...ui().selection.nodeIds, 'a', 'b'], { least: true }]])
+    pointAt(1000, 500)
+    bridge.camera = camera as never
+    camera.calls.length = 0
+    fire('paste', clipboardWith(text))
+    expect(camera.calls).toEqual([['fit', ui().selection.nodeIds, { least: true }]])
+  })
+
+  it('keeps a copy in the zone of its original where that has room, and lays it past the zone’s edge where it has none', () => {
+    useDoc.getState().updateNode('c', { position: { x: 480, z: 400 } })
+    const room = roomOf(node('c'))
+    const zoneRound = (width: number) =>
+      useDoc.getState().apply((draft) => {
+        const zone = createNode({ id: 'z', layerId: 'base', kind: 'zone', x: 480 + (width - 160) / 2, z: 400, label: '' })
+        draft.nodes.z = { ...zone, size: { ...zone.size, width, depth: room.maxZ - room.minZ + 40 } }
+      })
+    const edge = () => node('z').position.x + node('z').size.width / 2
+    select(['c'])
+    const text = fire('copy').transfer.getData('text/plain')
+    // A zone with room for a second cylinder at the right of the first.
+    zoneRound(480)
+    fire('paste', clipboardWith(text))
+    const [inside] = ui().selection.nodeIds.map(node)
+    expect(inside.position.z).toBe(400)
+    expect(roomOf(inside).maxX).toBeLessThan(edge())
+    undo()
+    // A zone that holds the one cylinder and no more: the copy stands outside it, clear of its edge.
+    zoneRound(160)
+    fire('paste', clipboardWith(text))
+    const [outside] = ui().selection.nodeIds.map(node)
+    const edges = { minX: node('z').position.x - 80, maxX: edge(), minZ: 400 - node('z').size.depth / 2, maxZ: 400 + node('z').size.depth / 2 }
+    const copy = roomOf(outside)
+    expect(copy.minX >= edges.maxX + 8 || copy.maxX <= edges.minX - 8 || copy.minZ >= edges.maxZ + 8 || copy.maxZ <= edges.minZ - 8).toBe(true)
+    expect(piled()).toEqual([])
+  })
+
+  it('sees what a Duplicate sees: in the 3D view of Basic a shape of the layer below is in the way of nothing', () => {
+    useUI.setState({ appMode: 'basic', viewMode: '3d' })
+    ui().setActiveLayer('mid')
+    select(['m'])
+    const text = fire('copy').transfer.getData('text/plain')
+    fire('paste', clipboardWith(text))
+    expect(node(ui().selection.nodeIds[0])).toMatchObject({ layerId: 'mid', position: { x: 200, z: 0 } })
+  })
+
+  it('meets its original from another layer in the flat view: pasted onto the top layer, the copy stands beside it', () => {
+    const byDuplicate = whereDuplicateLays(['a'])
+    const text = fire('copy').transfer.getData('text/plain')
+    ui().setActiveLayer('top')
+    fire('paste', clipboardWith(text))
+    expect(ui().selection.nodeIds.map(node)).toMatchObject([{ layerId: 'top', position: byDuplicate[0] }])
   })
 
   it('centres the pasted shapes under the pointer when it is over the stage', () => {
     select(['a', 'b'])
     const text = fire('copy').transfer.getData('text/plain')
-    // Stand in for a mounted scene with the pointer over it, pointing at (1003, 497) on the layer.
-    // The stage is asked for a frame at every change of the document: the stand-in takes the asking.
-    bridge.store = { getState: () => ({ invalidate: () => {} }) } as never
-    bridge.camera = null
-    bridge.pointer.overStage = true
-    vi.mocked(stagePoint).mockReturnValue({ x: 1003, y: 0, z: 497 })
+    pointAt(1003, 497)
     fire('paste', clipboardWith(text))
     // a and b span x from -80 to 315 and z from -55 to 55: their middle is (117.5, 0). The shift to the
     // pointer is snapped to the grid, so both stay on it: (880, 500).
@@ -676,18 +821,27 @@ describe('duplicate', () => {
     expect(position(copyOf())).toEqual({ x: 480, z: 400 + (room.maxZ - room.minZ) + 40 })
   })
 
-  it('lies a step of the grid down and to the right on its original, and never less than 20 units, in a drawing packed two deep all round', () => {
+  it('stands at the nearest free place of its row, on no shape, in a drawing packed two deep all round, whatever the grid', () => {
     aloneInItsRow()
     // Cylinders two deep round the one, 8 units from it and from each other: no side and no corner has room for one more, and past each neighbour stands another.
     packRound('c', 2)
     useDoc.getState().updateNode('c', { label: '' })
+    const { width } = node('c').size
+    const lies = (id: string) => {
+      const room = roomOf(node(id))
+      return Object.values(doc().nodes).filter((other) => other.id !== id && room.minX < roomOf(other).maxX && room.maxX > roomOf(other).minX && room.minZ < roomOf(other).maxZ && room.maxZ > roomOf(other).minZ)
+    }
     select(['c'])
     duplicateSelection()
-    expect(position(copyOf())).toEqual({ x: 500, z: 420 })
+    // Level with its original, 8 units past the second shape at its right: the end of its column is as near, and right comes first.
+    expect(position(copyOf())).toEqual({ x: 480 + 3 * (width + 8), z: 400 })
+    expect(lies(copyOf())).toEqual([])
+    // The next copy stands past the second shape under it, to the unit on a grid of 8 too.
     useDoc.getState().updateSettings({ gridSize: 8 })
     select(['c'])
     duplicateSelection()
-    expect(position(copyOf())).toEqual({ x: 504, z: 424 })
+    expect(position(copyOf())).toEqual({ x: 480, z: 400 + 3 * (width + 8) })
+    expect(lies(copyOf())).toEqual([])
   })
 
   it('is brought into view with its original: the least move that keeps both, the copy named first', () => {
@@ -847,11 +1001,11 @@ describe('shapes made of artwork', () => {
 
 describe('copy and paste from a menu', () => {
   it('pastes the copy kept in memory when the browser gives no clipboard access', async () => {
-    select(['c'])
+    const [byDuplicate] = whereDuplicateLays(['c'])
     copyFromMenu()
     await pasteFromMenu()
     expect(newNodes()).toHaveLength(1)
-    expect(newNodes()[0]).toMatchObject({ kind: 'cylinder', label: 'Store', position: { x: 500, z: 20 } })
+    expect(newNodes()[0]).toMatchObject({ kind: 'cylinder', label: 'Store', position: byDuplicate })
   })
 
   it('says what to do when there is nothing to paste', async () => {

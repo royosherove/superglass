@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { keepShown } from '../../commands/context'
 import { resetApp, select, toasts, ui } from '../../commands/defs/testkit'
+import { graphOfRun } from '../../factory/runStore'
 import { phasesOf } from '../../model/phases'
 import { FIXTURE_INSIDE, FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import { useDoc } from '../../store/docStore'
@@ -147,15 +148,37 @@ describe('where a phase holds the stage', () => {
     expect(ui().phaseHolds?.phase).toBe(TODAY)
   })
 
-  it('draws every phase while presenting from Build, and the phase in hand holds the stage again when presenting ends; presenting from the view Phases keeps the phase on the stage', () => {
+  it('gives a run the drawing as of “Pilot” in Build, Story, Simulate and Observe, and the whole drawing in Bottleneck and in Movie; from Build to Bottleneck and back the run is of every phase and then of “Pilot” again', () => {
+    const runHas = (shape: string): boolean => graphOfRun().stations.has(shape)
     ui().showPhase(PILOT)
+    for (const view of ['build', 'story', 'simulate', 'observe'] as const) {
+      ui().setFactoryView(view)
+      expect([view, runHas('n_reviewer_agent'), runHas('n_deploy_pipeline')]).toEqual([view, true, false])
+    }
+    for (const view of ['bottleneck', 'movie'] as const) {
+      ui().setFactoryView(view)
+      expect([view, runHas('n_deploy_pipeline')]).toEqual([view, true])
+    }
     ui().setFactoryView('build')
-    useUI.setState({ presenting: true })
-    expect(ui().phaseHolds).toBeNull()
-    expect(ui().shownNodeIds).toBeNull()
-    expect(ui().phaseAt).toBe(PILOT)
-    useUI.setState({ presenting: false })
-    expect(ui().phaseHolds?.phase).toBe(PILOT)
+    expect(runHas('n_deploy_pipeline')).toBe(false)
+    ui().setFactoryView('bottleneck')
+    expect(runHas('n_deploy_pipeline')).toBe(true)
+    ui().setFactoryView('build')
+    expect(runHas('n_deploy_pipeline')).toBe(false)
+  })
+
+  it('keeps the phase in hand on the stage while presenting from Build, Story, Simulate and Observe, and nothing has turned when presenting ends; presenting from the view Phases keeps the phase on the stage', () => {
+    ui().showPhase(PILOT)
+    for (const view of ['build', 'story', 'simulate', 'observe'] as const) {
+      ui().setFactoryView(view)
+      const before = { holds: ui().phaseHolds, shown: ui().shownNodeIds }
+      expect(before.holds?.phase).toBe(PILOT)
+      useUI.setState({ presenting: true })
+      expect({ holds: ui().phaseHolds, shown: ui().shownNodeIds }).toEqual(before)
+      useUI.setState({ presenting: false })
+      expect({ holds: ui().phaseHolds, shown: ui().shownNodeIds }).toEqual(before)
+      expect(ui().phaseAt).toBe(PILOT)
+    }
     ui().setFactoryView('phases')
     useUI.setState({ presenting: true })
     expect(ui().phaseHolds?.phase).toBe(PILOT)

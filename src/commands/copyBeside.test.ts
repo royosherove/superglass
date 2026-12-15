@@ -200,6 +200,60 @@ describe('where a copy stands', () => {
     })
   })
 
+  describe('at the nearest free place of its row or column, where none just past one neighbour is free', () => {
+    const { right, under, over, left } = hemmedIn
+    const corners = [shape(200, { top: 80 }), shape(200, { top: -160 }), shape(-200, { top: 80 }), shape(-200, { top: -160 })]
+    /** A second shape past the one at each side, 40 from it. */
+    const further = { right: shape(400), under: shape(0, { top: 200 }), over: shape(0, { top: -280 }), left: shape(-400) }
+    const twoDeep = [right, under, over, left, ...corners, ...Object.values(further)]
+    /** The place past as many shapes as it takes, wherever a position may be. */
+    const inLine = (copied: Standing[], others: Standing[], zones: ZoneThere[] = []) => placeBeyond(copied, others, zones, () => true)
+
+    it('stands past the second shape under it in a drawing packed two deep: in line with its original, 8 units clear', () => {
+      expect(placeBeyond([shape(0)], twoDeep)).toBeNull()
+      // Under it and over it the way is as short: under comes first.
+      expect(inLine([shape(0)], twoDeep)).toEqual({ x: 0, z: 328 })
+    })
+
+    it('goes past as many shapes as it takes: in a drawing packed five deep it stands past the fifth', () => {
+      const steps = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5]
+      const fiveDeep = steps.flatMap((column) => steps.filter((row) => column !== 0 || row !== 0).map((row) => shape(200 * column, { top: -40 + 120 * row })))
+      expect(fiveDeep).toHaveLength(120)
+      expect(inLine([shape(0)], fiveDeep)).toEqual({ x: 0, z: 688 })
+    })
+
+    it('takes the nearest of the four ways, and the first in their order where two are as near', () => {
+      // Four deep under it and over it: the end of its row, two deep, is nearer. At its right first.
+      const fourDeep = [...twoDeep, ...[320, 440, -400, -520].map((top) => shape(0, { top }))]
+      expect(inLine([shape(0)], fourDeep)).toEqual({ x: 568, z: 0 })
+      // One shape more at its right: the end at its left is nearer now.
+      expect(inLine([shape(0)], [...fourDeep, shape(600)])).toEqual({ x: -568, z: 0 })
+    })
+
+    it('takes several shapes as one block, by their own box', () => {
+      // Two shapes 8 apart with two more 8 apart at each end of their row, and long shapes four deep over and under them.
+      const rows = [-392, -304, -216, -128, 48, 136, 224, 312].map((top) => shape(-800, { width: 2000, top }))
+      expect(inLine([shape(0), shape(168)], [shape(336), shape(504), shape(-168), shape(-336), ...rows])).toEqual({ x: 672, z: 0 })
+    })
+
+    it('lies across the edge of no zone: past the edge of a zone that is full, and inside one that has a place however far', () => {
+      // The zone ends 20 units under the second shape under it: the copy stands 8 units clear of that edge.
+      expect(inLine([shape(0)], twoDeep, [zone(-460, 620, -300, 300)])).toEqual({ x: 0, z: 348 })
+      // A zone with room at the end of the row: the copy stays in it, though the place under the zone is nearer.
+      expect(inLine([shape(0)], twoDeep, [zone(-460, 800, -300, 300)])).toEqual({ x: 568, z: 0 })
+    })
+
+    it('lies on no name: it stands 8 units under the name of the last shape under it', () => {
+      const named = shape(0, { top: 200, name: 100 })
+      const others = [...twoDeep.filter((there) => there !== further.under), named, shape(0, { top: -400 })]
+      expect(inLine([shape(0)], others)).toEqual({ x: 0, z: 354 })
+    })
+
+    it('passes a place that it is not let stand at for the next nearest', () => {
+      expect(placeBeyond([shape(0)], twoDeep, [], (by) => by.z <= 0)).toEqual({ x: 0, z: -328 })
+    })
+  })
+
   describe('several shapes', () => {
     // 80 apart, the second lower: their box is 400 wide and 180 deep.
     const block = [shape(0), shape(240, { top: 60 })]

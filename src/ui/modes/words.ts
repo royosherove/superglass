@@ -93,9 +93,10 @@ const NO_STEP_YET = ' No step to tell yet: add shapes and connect them. Each ste
  * than that one slide (presenting from a story that was told to its end begins on the last step, and a person
  * before a room is told the way on); and where there is no slide at all it says how one is made.
  * `saveView` is the title of the command that saves a view; `firstKey` the key of the command that goes to the
- * first slide, as the keyboard prints it, or '' where it has none.
+ * first slide, as the keyboard prints it, or '' where it has none. `asOf` is the name of the phase that holds
+ * the stage while a story is told: the story is told as of it, and the line says so after the story's name.
  */
-export function presentingLine(what: string, slides: SlidesSaid, saveView: string, firstKey: string): string {
+export function presentingLine(what: string, slides: SlidesSaid, saveView: string, firstKey: string, asOf?: string): string {
   const { word, count, at, name, fact, inside, empty } = slides
   const counted = at >= 1 && count >= at
   const last = counted && at === count
@@ -105,7 +106,8 @@ export function presentingLine(what: string, slides: SlidesSaid, saveView: strin
   const howOneIsMade = word === 'view' ? noViewYet(saveView) : NO_STEP_YET
   // The slide's one fact is a sentence of its own after the place: "… phase 2 of 3: “Pilot”. Done 42 a day."
   const told = fact ? ` ${fact}${/[.…!?]$/.test(fact) ? '' : '.'}` : ''
-  return `Presenting “${what}”${place}${where}.${told}${toTheStart}${empty ? howOneIsMade : ''}`
+  const ofPhase = asOf === undefined ? '' : ` as of ${nameInMarks(asOf)}`
+  return `Presenting “${what}”${ofPhase}${place}${where}.${told}${toTheStart}${empty ? howOneIsMade : ''}`
 }
 
 /** The name, for a screen reader, of the line while presenting: what its sentence and its controls are about. */

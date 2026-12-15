@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { FocusEvent, RefObject } from 'react'
-import { baselineReader, engine, factoryGraph, formatClock, runReader, useRun } from '../../../../factory'
+import { baselineReader, formatClock, runNamesGraph, runReader, useRun } from '../../../../factory'
 import type { FactoryGraph, Station } from '../../../../factory/engine/types'
 import { PLAY_KEY } from '../../../../factory/words/playKey'
 import { subDiagramsOf, trailOf } from '../../../../model/diagrams'
@@ -48,25 +48,6 @@ interface Live {
   nothing: string | null
   /** For each line that stands for a shape: the line's id, the shape's fill ('' for none) and its name. */
   shapes: Array<[id: string, fill: string, name: string]>
-}
-
-/** The graph of the open inner diagram alone, kept for the document it was read from. */
-let inner: { doc: ArchDocument; graph: FactoryGraph } | null = null
-
-/**
- * The graph a run on the stage is worked out on, as the document is now: the whole document's, or the open
- * inner diagram's when the run is of that alone.
- */
-function graphNow(doc: ArchDocument, alone: boolean): FactoryGraph {
-  if (!alone || !doc.openDiagramId) return factoryGraph()
-  if (inner === null || inner.doc !== doc) {
-    try {
-      inner = { doc, graph: engine.readFactory(doc, { root: doc.openDiagramId }) }
-    } catch {
-      return factoryGraph()
-    }
-  }
-  return inner.graph
 }
 
 /**
@@ -164,7 +145,6 @@ export function OverTime() {
   const run = useRun((s) => s.run)
   const status = useRun((s) => s.status)
   const other = useRun((s) => s.comparing?.run ?? null)
-  const alone = useRun((s) => s.alone)
   const docId = useDoc((s) => s.doc.id)
   const [rule, setRule] = useState<{ slice: number; by: 'pointer' | 'keys' } | null>(null)
 
@@ -174,11 +154,11 @@ export function OverTime() {
     const reader = runReader()
     if (!reader) return null
     const { doc } = useDoc.getState()
-    const graph = graphNow(doc, alone)
+    const graph = runNamesGraph()
     if (!(run.totals.started > 0) || !(run.ended > 0)) return { run, docId: doc.id, graph, charts: [], axis: null }
     const twin = other ? baselineReader() : null
     return { run, docId: doc.id, graph, charts: charts(run, reader, graph, other && twin ? { run: other, reader: twin } : null), axis: timeAxis(run, graph) }
-  }, [run, status, other, alone])
+  }, [run, status, other])
   // While the next run is being worked out the last lines stay (3.8). They go when their run is dropped, and
   // with their document when another one comes onto the stage: its first run is not this factory's next one.
   const [last, setLast] = useState(fresh)
@@ -196,7 +176,7 @@ export function OverTime() {
     useCallback(
       (s: { doc: ArchDocument }) => {
         if (!drawn) return ''
-        const graph = graphNow(s.doc, alone)
+        const graph = runNamesGraph()
         const live: Live = { nothing: nothingToDraw(drawn.run, graph, whole), shapes: [] }
         for (const chart of drawn.charts) {
           for (const line of chart.lines) {
@@ -208,7 +188,7 @@ export function OverTime() {
         }
         return JSON.stringify(live)
       },
-      [drawn, alone, whole],
+      [drawn, whole],
     ),
   )
   const live = useMemo((): Live => (said === '' ? { nothing: null, shapes: [] } : (JSON.parse(said) as Live)), [said])

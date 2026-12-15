@@ -75,9 +75,14 @@ export function moviesOf(doc: ArchDocument): readonly Movie[] {
   return factoryOf(doc).movies ?? []
 }
 
+/** The scenario that a movie plays, as a story or as a run. */
+export function scenarioOf(movie: Movie): ID {
+  return 'story' in movie.plays ? movie.plays.story : movie.plays.run
+}
+
 /**
- * The movie this browser last chose for the document, whatever story is in hand: the chosen one, else the one
- * the address names, else the document's first. Entering the view puts ITS story in hand.
+ * The movie this browser last chose for the document, whatever scenario is in hand: the chosen one, else the one
+ * the address names, else the document's first. Entering the view puts ITS scenario in hand.
  */
 export function movieLastChosen(doc: ArchDocument = useDoc.getState().doc): Movie | null {
   const movies = moviesOf(doc)
@@ -85,22 +90,18 @@ export function movieLastChosen(doc: ArchDocument = useDoc.getState().doc): Movi
   return movies.find((movie) => movie.id === chosen[doc.id]) ?? movies.find((movie) => movie.id === named || movie.name === named) ?? movies[0] ?? null
 }
 
-/** Whether a movie films this story. */
-function films(movie: Movie, story: ID): boolean {
-  return 'story' in movie.plays && movie.plays.story === story
-}
-
 /**
- * THE MOVIE IN HAND for the document on the stage: the one this browser last chose where it films the story in
- * hand, else the document's first movie of that story. Null where the story has none.
+ * THE MOVIE IN HAND for the document on the stage: the one this browser last chose where it plays the scenario
+ * in hand, as a story or as a run, else the document's first movie that does. Null where the scenario has none.
  */
 export function movieInHand(doc: ArchDocument = useDoc.getState().doc): Movie | null {
-  const story = openScenario().id
+  const scenario = openScenario().id
+  const plays = (movie: Movie): boolean => scenarioOf(movie) === scenario
   const last = movieLastChosen(doc)
-  return last && films(last, story) ? last : (moviesOf(doc).find((movie) => films(movie, story)) ?? null)
+  return last && plays(last) ? last : (moviesOf(doc).find(plays) ?? null)
 }
 
-/** The same for a component: it draws again when the document's movies, the choice or the story in hand change. */
+/** The same for a component: it draws again when the document's movies, the choice or the scenario in hand change. */
 export function useMovieInHand(): Movie | null {
   const doc = useDoc((s) => s.doc)
   useMovie((s) => s.chosen)

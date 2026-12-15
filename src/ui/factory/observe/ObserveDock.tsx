@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import { factoryGraph, formatCount, stageScope, useRun } from '../../../factory'
+import { formatCount, graphOfRun, stageScope, useRun } from '../../../factory'
 import { countOf, hasRecordKeeper, listRows, LOOKS, workRowId } from '../../../factory/observe'
 import type { Look, LookContext, Trace, TraceRow } from '../../../factory/observe'
 import type { Selection } from '../../../model/types'
@@ -77,7 +77,7 @@ export function ObserveDock() {
   )
 
   // A zone, a note or a title takes no part in a run: a drawing of those alone has nothing to trace.
-  const graph = read?.graph ?? factoryGraph()
+  const graph = read?.graph ?? graphOfRun()
   const takesPart = useMemo(() => [...graph.stations.values()].some((station) => station.role !== 'none'), [graph])
 
   // Under "Blind spots" every piece of work is kept, so the list of all work is never empty: a factory with

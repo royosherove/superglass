@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { docAsOf } from '../model/phases'
-import type { ArchDocument, FactoryRun, ID } from '../model/types'
+import type { FactoryRun, ID } from '../model/types'
 import { useDoc } from '../store/docStore'
+import { clearAllBreakpoints, setBreakpoints } from '../store/runDebug'
 import { useUI } from '../store/uiStore'
-import { factoryDoc } from './engine/testkit'
-import { factoryGraph, openScenario, REDO_DELAY, useRun } from './runStore'
+import type { FactoryView } from '../store/uiStore'
+import { breaksOutOfRun, breaksOutOfTelling } from './breakStop'
+import { graphOfRun, openScenario, REDO_DELAY, runNamesGraph, useRun } from './runStore'
+import { hold, LATER, NEXT, TODAY, twoPhases } from './runStore.phasesTestkit'
 
 /*
  * A run where a phase holds the stage is of the drawing as of that phase. The product's own engine works these
@@ -12,46 +14,17 @@ import { factoryGraph, openScenario, REDO_DELAY, useRun } from './runStore'
  * shape, the connector to it, and the second shape inside with its connector come in with the second phase.
  */
 
-const TODAY = 'today'
-const NEXT = 'next'
-/** The stations and connectors that are there from the second phase on, as a run names them. */
-const LATER = ['late', 'toLate', 'w/in2', 'w/i1']
-
-function drawing(): ArchDocument {
-  const doc = factoryDoc(
-    [{ id: 'src', role: 'source', by: 'system' }, { id: 'mid', takes: 5 }, { id: 'w', inside: 'in' }, { id: 'late', takes: 30 }],
-    [
-      { id: 'toMid', from: 'src', to: 'mid' },
-      { id: 'toW', from: 'mid', to: 'w' },
-      { id: 'toLate', from: 'w', to: 'late' },
-    ],
-    { in: { shapes: [{ id: 'in1', takes: 10 }, { id: 'in2', takes: 20 }], connectors: [{ id: 'i1', from: 'in1', to: 'in2' }] } },
-  )
-  doc.phases = [
-    { id: TODAY, name: 'Today' },
-    { id: NEXT, name: 'Next' },
-  ]
-  doc.nodes.late.phase = NEXT
-  doc.edges.toLate.phase = NEXT
-  doc.diagrams!.in.nodes.in2.phase = NEXT
-  doc.diagrams!.in.edges.i1.phase = NEXT
-  return doc
-}
-
 const run = () => useRun.getState()
 const record = (): FactoryRun => run().run!
 /** Everywhere the record has work: the shapes and the connectors of its spans. */
 const places = (): string[] => [...new Set(record().spans.map((span) => span.at))]
-const stations = (): string[] => [...factoryGraph().stations.keys()]
+const stations = (): string[] => [...graphOfRun().stations.keys()]
 const moment = (): void => {
   vi.advanceTimersByTime(REDO_DELAY)
 }
 
-/** A phase holds the stage, as the view Phases makes it hold; null: all phases at once. */
-function hold(phase: ID | null): void {
-  const { doc } = useDoc.getState()
-  useUI.getState().holdPhase(phase === null ? null : { phase, shapes: Object.keys(docAsOf(doc, phase).nodes), gone: [] })
-}
+/** The views in which a phase holds the stage. The phase is laid on the stage by hand here, so no view decides. */
+const VIEWS: FactoryView[] = ['phases', 'build', 'story', 'simulate', 'observe']
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -59,7 +32,7 @@ beforeEach(() => {
   useUI.setState({ appMode: 'basic' })
   useUI.setState({ appMode: 'factory', factoryView: 'phases', scenarioId: null, toasts: [], selection: { nodeIds: [], edgeIds: [] }, exporting: false })
   hold(null)
-  useDoc.getState().setDocument(drawing())
+  useDoc.getState().setDocument(twoPhases())
 })
 
 afterEach(() => {
@@ -67,7 +40,11 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('what a run is of where a phase holds the stage', () => {
+describe.each(VIEWS)('what a run is of where a phase holds the stage, in the view %s', (view) => {
+  beforeEach(() => {
+    useUI.setState({ factoryView: view })
+  })
+
   it('with no phase holding, the graph and a played run are of the whole drawing', () => {
     expect(stations()).toEqual(expect.arrayContaining(['late', 'w/in2']))
     run().play()
@@ -105,6 +82,27 @@ describe('what a run is of where a phase holds the stage', () => {
     expect(places().filter((at) => ['in2', 'i1'].includes(at))).toEqual([])
   })
 
+  it('hands a view the graph that the run names its shapes in: as of the phase, for the whole drawing and for the open diagram run alone', () => {
+    const named = (): string[] => [...runNamesGraph().stations.keys(), ...runNamesGraph().links.keys()]
+    hold(TODAY)
+    run().play()
+    expect(named()).toEqual(expect.arrayContaining(['src', 'w/in1']))
+    expect(named().filter((id) => LATER.includes(id))).toEqual([])
+    hold(null)
+    useDoc.getState().apply((doc) => {
+      delete doc.edges.toW
+    })
+    useDoc.getState().enterDiagram('w')
+    run().play()
+    moment()
+    expect(run().alone).toBe(true)
+    expect(named()).toEqual(expect.arrayContaining(['in1', 'in2', 'i1']))
+    hold(TODAY)
+    moment()
+    expect(named()).toContain('in1')
+    expect(named().filter((id) => ['in2', 'i1'].includes(id))).toEqual([])
+  })
+
   it('runs the scenario as the drawing of the phase has it, and leaves the scenario as it is written', () => {
     const id = useDoc.getState().addScenario({ name: 'Two starts', starts: [{ at: { node: 'src' }, when: 0 }, { at: { node: 'late' }, when: 60 }] })
     useUI.getState().setScenario(id)
@@ -120,7 +118,8 @@ describe('what a run is of where a phase holds the stage', () => {
 })
 
 describe('a press on another phase with a run on the stage', () => {
-  it('goes on playing: the run is called old, then is of the phase now shown a moment later, the playhead kept', () => {
+  it.each(['phases', 'story'] as const)('in the view %s it goes on playing: the run is called old, then is of the phase now shown a moment later, the playhead kept', (view) => {
+    useUI.setState({ factoryView: view })
     hold(TODAY)
     run().play()
     run().seekBeat(1)
@@ -198,5 +197,25 @@ describe('a press on another phase with a run on the stage', () => {
     moment()
     expect(run().run).toBe(first)
     expect(run().status).toBe('ready')
+  })
+})
+
+describe('a breakpoint on a shape that the phase on the stage lacks', () => {
+  afterEach(() => {
+    clearAllBreakpoints(useDoc.getState().doc)
+  })
+
+  it.each([
+    ['story', breaksOutOfTelling],
+    ['simulate', breaksOutOfRun],
+  ] as const)('in the view %s stops nothing: it is among the breakpoints that the run never comes to, and is met again with all phases at once', (view, never) => {
+    useUI.setState({ factoryView: view })
+    setBreakpoints(useDoc.getState().doc, ['late'], true)
+    hold(TODAY)
+    run().play()
+    expect(never()).toEqual(['late'])
+    hold(null)
+    moment()
+    expect(never()).toEqual([])
   })
 })

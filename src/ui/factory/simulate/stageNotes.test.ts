@@ -3,6 +3,7 @@ import { playhead, REDO_DELAY, runReader, useRun } from '../../../factory'
 import type { Callout } from '../../../factory'
 import { DAY, HOUR } from '../../../factory/engine/testkit'
 import { findingsOf } from '../../../factory/findings'
+import { hold, LATER, TODAY, twoPhases } from '../../../factory/runStore.phasesTestkit'
 import { advancePlayback } from '../../../factory/stage'
 import type { ID, Scenario, ScenarioChange } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
@@ -10,7 +11,7 @@ import { startStoreSync } from '../../../store/sync'
 import { useUI } from '../../../store/uiStore'
 import { enter, leave } from './enter'
 import { lineWithReviewer } from './model/fixtures'
-import { startStageNotes } from './stageNotes'
+import { stageOfRun, startStageNotes } from './stageNotes'
 import { initialSimulate, useSimulate } from './store'
 
 /**
@@ -471,5 +472,34 @@ describe('one voice about waiting on the stage', () => {
     useUI.getState().setWaits(false)
     expect(plates().map((plate) => plate.id)).toEqual(['simulate.waitsMost', 'simulate.whatIf.reviewer'])
     expect(plates().find((plate) => plate.id === 'simulate.whatIf.reviewer')).toEqual(whatIf)
+  })
+})
+
+describe('the run as Simulate reads it where a phase holds the stage', () => {
+  it('names its shapes in a graph of the phase: no shape and no connector that comes in later, for the whole drawing and for the open diagram run alone', () => {
+    // Through Basic and back: the store forgets under which view a run was last asked for.
+    useUI.setState({ appMode: 'basic' })
+    useUI.setState({ appMode: 'factory', factoryView: 'simulate' })
+    useDoc.getState().setDocument(twoPhases())
+    const named = (): string[] => {
+      const graph = stageOfRun().graph
+      return [...graph.stations.keys(), ...graph.links.keys()]
+    }
+    hold(TODAY)
+    useRun.getState().play()
+    expect(named()).toContain('w/in1')
+    expect(named().filter((id) => LATER.includes(id))).toEqual([])
+    hold(null)
+    useDoc.getState().apply((doc) => {
+      delete doc.edges.toW
+    })
+    useDoc.getState().enterDiagram('w')
+    useRun.getState().play()
+    hold(TODAY)
+    vi.advanceTimersByTime(REDO_DELAY)
+    expect(useRun.getState().alone).toBe(true)
+    expect(named()).toContain('in1')
+    expect(named().filter((id) => ['in2', 'i1'].includes(id))).toEqual([])
+    hold(null)
   })
 })

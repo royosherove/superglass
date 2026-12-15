@@ -50,6 +50,7 @@ beforeEach(() => {
   upper = useDoc.getState().addLayer({ relativeTo: lower, where: 'above' })
   useDoc.getState().updateLayer(upper, { name: 'Agents' })
   useUI.setState({ viewMode: '3d', exporting: false, presenting: false, soloRestore: null, layerCutId: null, layerCutHeldId: null })
+  useUI.getState().setLayersAside([])
   useUI.getState().setActiveLayer(lower)
   // A stage as the app lays it: the canvas, then the overlay of the bars and cards that float over it.
   document.body.innerHTML = '<main class="app__stage"><div class="app__canvas"></div><div class="app__overlay"><button id="bar">Top view</button></div></main>'
@@ -138,6 +139,18 @@ describe('when a tab carries its eye', () => {
     useUI.setState({ layerCutId: lower })
     show()
     expect(eye()).toBeNull()
+  })
+
+  it('not on a layer that is hidden in this window, in hand or with a closed eye: it has no tab', () => {
+    useUI.getState().setActiveLayer(upper)
+    useUI.getState().setLayersAside([upper])
+    show()
+    expect(eye()).toBeNull()
+    useDoc.getState().updateLayer(upper, { visible: false })
+    show()
+    expect(eye()).toBeNull()
+    act(() => useUI.getState().setLayersAside([]))
+    expect(eye()).not.toBeNull()
   })
 })
 

@@ -29,7 +29,7 @@ import {
   toast,
   transact,
 } from './context'
-import { copyOffset, offsetStep } from './copyBeside'
+import { copyOffset, pasteOffset } from './copyBeside'
 import { buildFragment, fragmentBounds, parseFragment, planPaste, retargetFragment, serializeFragment, withArrivingExplanations } from './fragment'
 import type { ClipboardFragment, LayerLook } from './fragment'
 import { addImageFromFile } from './images'
@@ -61,20 +61,20 @@ interface HeldCopy {
 }
 
 let held: HeldCopy | null = null
-/** How often the same clipboard content has been pasted without a pointer position: each paste steps further. */
-let cascade = { text: '', count: 0 }
+/** The copies that the clipboard content in hand has laid: a further paste of it stands on none of them. */
+let laid = { text: '', ids: new Set<ID>() }
 
 function hold(fragment: ClipboardFragment): string {
   const text = serializeFragment(fragment)
   held = { fragment, text, onSystemClipboard: false }
-  cascade = { text, count: 0 }
+  laid = { text, ids: new Set() }
   return text
 }
 
 /** Forgets the copy kept in memory (used by tests). */
 export function clearClipboard(): void {
   held = null
-  cascade = { text: '', count: 0 }
+  laid = { text: '', ids: new Set() }
 }
 
 /* ------------------------------------------------------------ copy and cut */
@@ -115,18 +115,17 @@ export function cutSelection(): string | null {
 
 /* ------------------------------------------------------------------- paste */
 
-/** How far pasted shapes are shifted from where they were copied. */
-function pasteOffset(fragment: Fragment, layerId: ID, sourceText: string): Vec2 {
+/**
+ * How far pasted shapes are moved from where they were copied, and the shapes they then stand beside: the rule
+ * of ./copyBeside.ts, asked for the place under the pointer where that is over the stage (the shift to it
+ * snapped to the grid).
+ */
+function placeOfPaste(fragment: Fragment, layerId: ID, sourceText: string): { offset: Vec2; beside: ID[] } {
   const doc = currentDoc()
   const bounds = fragmentBounds(fragment)
-  if (bounds && pointerOnStage()) {
-    const hit = stagePoint(layerElevation(doc, layerId))
-    if (hit) return shiftOnto(bounds, hit, doc.settings)
-  }
-  if (cascade.text !== sourceText) cascade = { text: sourceText, count: 0 }
-  cascade.count += 1
-  const shift = offsetStep() * cascade.count
-  return { x: shift, z: shift }
+  const hit = pointerOnStage() ? stagePoint(layerElevation(doc, layerId)) : null
+  if (laid.text !== sourceText) laid = { text: sourceText, ids: new Set() }
+  return pasteOffset(fragment.nodes, bounds && hit ? shiftOnto(bounds, hit, doc.settings) : null, laid.ids)
 }
 
 /**
@@ -166,7 +165,8 @@ function addLayers(looks: ReadonlyArray<LayerLook | null>, where: 'above' | 'bel
 
 /**
  * Inserts a fragment: its anchor layer lands on the active layer, centred under the pointer when that is over
- * the stage and otherwise one step down and to the right of where it was copied. Selects what was pasted.
+ * the stage and otherwise beside the shapes it was copied from, where Duplicate lays a copy; a copy lies on no
+ * shape it was copied from and on no copy pasted before it. Selects what was pasted.
  *
  * A piece that spans layers keeps its storeys: when the document has too few layers above or below the active
  * one, the missing ones are added, named and coloured like the layers the shapes came from. Shapes that
@@ -192,15 +192,14 @@ export function pasteFragment(copied: ClipboardFragment, sourceText: string): bo
     // The files the copied shapes name come along in this step: where a copy lands, a file is found by its bytes.
     keepCarriedFiles(fragment.files)
     const placed = retargetFragment(fragment, currentDoc(), layer.id)
-    const created = useDoc.getState().insertFragment(placed, {
-      offset: pasteOffset(placed, layer.id, sourceText),
-      fallbackLayerId: layer.id,
-    })
-    return { created, layers }
+    const { offset, beside } = placeOfPaste(placed, layer.id, sourceText)
+    const created = useDoc.getState().insertFragment(placed, { offset, fallbackLayerId: layer.id })
+    for (const id of created.nodeIds) laid.ids.add(id)
+    return { created, layers, beside }
   })
-  const { created, layers } = outcome
+  const { created, layers, beside } = outcome
   if (created.nodeIds.length === 0) return false
-  selectCreated(created)
+  selectCreated(created, beside)
 
   const said: string[] = []
   if (layers.length === 1) said.push(`Added the layer “${layers[0]}” to keep the pasted shapes on the storeys they were copied from.`)

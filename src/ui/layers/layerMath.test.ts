@@ -35,11 +35,13 @@ import {
   nameTooltip,
   nearestSlot,
   neighbourLayer,
+  HIDDEN_HERE_LABEL,
   panelOrder,
   planShowOnly,
   planSolo,
   rowDive,
   rowFocus,
+  rowHiddenHere,
   rowRun,
   rowSummary,
   scrollToShow,
@@ -696,6 +698,12 @@ describe('wording', () => {
     expect(layerRowId('abc')).toBe('layers-row-abc')
   })
 
+  it('a listener hears that a layer is hidden in this window, in the words of the row, and nothing else of why it is not showing', () => {
+    expect(HIDDEN_HERE_LABEL).toBe('hidden here')
+    expect(rowSummary('Data', 2, { hiddenHere: true })).toBe('Data, 2 shapes, hidden here')
+    expect(rowSummary('Data', 2, { hiddenHere: true, locked: true, cut: 'above' })).toBe('Data, 2 shapes, locked, hidden here')
+  })
+
   it('has one name for the setting that fades layers (layers-17)', () => {
     expect(FADE_SETTING).toBe('Fade layers as you zoom through them')
   })
@@ -766,6 +774,24 @@ describe('layers in focus', () => {
     expect(WAITING_LABEL).toBe('zoom in')
     expect(WAITING_TOOLTIP).toBe('Not on the stage yet. It appears as you zoom in')
     expect(WAITING_TOOLTIP).not.toBe(FADED_TOOLTIP)
+  })
+})
+
+describe('rowHiddenHere', () => {
+  const data = { id: 'data', visible: true }
+
+  it('is true of a layer with an open eye that is hidden in this window', () => {
+    expect(rowHiddenHere(data, null, ['data'])).toBe(true)
+    expect(rowHiddenHere(data, null, ['other'])).toBe(false)
+  })
+
+  it('leaves a layer with a closed eye to the row of a closed eye, hidden in this window or not', () => {
+    expect(rowHiddenHere({ id: 'data', visible: false }, null, ['data'])).toBe(false)
+  })
+
+  it('leaves the layer that is shown alone as it is: its eye is the way back to the others', () => {
+    expect(rowHiddenHere(data, 'data', ['data'])).toBe(false)
+    expect(rowHiddenHere(data, 'other', ['data'])).toBe(true)
   })
 })
 

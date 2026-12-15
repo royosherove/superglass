@@ -31,7 +31,7 @@ import { saysNumbersUnderName, setsNumberOfLine } from './picture'
 import { CAUSE_WORD, groundOf, heldLongest, sayLegend, sayPace, sayStop, sayTie, sayWait, sayWorkWaits, signWords, WAIT_WORDS, waitingAt } from './waits'
 import type { SayContext, Stop, TriedRun, Wait, WaitCard, WaitCause, Waiting } from './waits'
 import { advancePlayback as advanceClock, playbackIsAnimating as clockIsAnimating, pictureRevision, playbackInternals } from './playback'
-import { factoryGraph, openScenario, playhead, runInternals, runReader, stageScope, useRun } from './runStore'
+import { factoryGraph, graphOfRun, openScenario, playhead, runInternals, runReader, stageScope, useRun } from './runStore'
 import { awayWords, formatCount, formatMoney, formatShare, formatSpan, formatTokens, linkTags, outcomeWords, setupLine } from './words'
 import { lineSigns } from './words/lineSigns'
 import type { LineSigns } from './words/lineSigns'
@@ -1907,7 +1907,7 @@ function readingNow(ui: UIState): Reading | null {
   // names out), so where the drawing is still the one the run was worked out on, its own graph is the one read.
   // While the names stay the same the graph in hand stays too: the reader keeps what it worked out for it.
   const ranOn = runInternals.graph()
-  const drawn = factoryGraph()
+  const drawn = graphOfRun()
   const named = drawn.basis === ranOn.basis ? drawn : ranOn
   const graph = readFor !== null && readFor.graph.basis === named.basis && namesOf(readFor.graph) === namesOf(named) ? readFor.graph : named
   if (readFor !== null && (readFor.reader !== reader || readFor.scope !== scope || readFor.follow !== followCase || readFor.steps !== steps)) {

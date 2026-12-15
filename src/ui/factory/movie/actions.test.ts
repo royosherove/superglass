@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openScenario, runBeats, useRun } from '../../../factory'
+import { movieOfRun } from '../../../factory/movie/auto'
+import { editableScenario } from '../../../factory/runStore'
+import { createDocument } from '../../../model/defaults'
 import type { ArchDocument } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
-import { addThisView, makeMovie } from './actions'
+import { addThisView, makeMovie, makeRunMovie } from './actions'
 import { moviesOf, movieInHand, useMovie } from './store'
-import { stageAway, stageWithStory, steppedFrames } from './testkit'
+import { stageAway, stageWithRun, stageWithStory, steppedFrames } from './testkit'
 import type { StandIn } from './testkit'
 
 /** The document with its movies left out: what no command of the view may change. */
@@ -67,5 +70,50 @@ describe('what the card\'s buttons do to the document', () => {
     })
     makeMovie()
     expect(moviesOf(useDoc.getState().doc)).toEqual([])
+  })
+})
+
+describe('the press that films the run on the stage', () => {
+  afterEach(stageAway)
+
+  it('makes the movie of a run of the scenario in hand on a drawing with no story: in hand at once, nothing else changed, one undo', () => {
+    stageWithRun()
+    const before = useDoc.getState().doc
+    const undo = useDoc.getState().past.length
+    makeRunMovie()
+    const movie = movieInHand()
+    expect(movie?.plays).toEqual({ run: openScenario().id })
+    expect(movie).toEqual(movieOfRun(openScenario(), { id: movie?.id ?? '', name: `${openScenario().name}, run movie`, mode: '3d', angle: movie?.angle }))
+    expect(movie?.angle).toBeDefined()
+    expect(butMovies(useDoc.getState().doc)).toEqual(butMovies(before))
+    expect(useDoc.getState().past.length).toBe(undo + 1)
+    useDoc.getState().undo()
+    expect(moviesOf(useDoc.getState().doc)).toEqual([])
+    expect(movieInHand()).toBeNull()
+  })
+
+  it('films a run of a told scenario too, beside a movie of its story, under a name of its own', () => {
+    stageWithStory()
+    makeMovie()
+    makeRunMovie()
+    expect(moviesOf(useDoc.getState().doc).map((movie) => movie.name)).toEqual([`${openScenario().name}, movie`, `${openScenario().name}, run movie`])
+    expect(movieInHand()?.plays).toEqual({ run: openScenario().id })
+  })
+
+  it('makes nothing where the view has no stop to play', () => {
+    stageWithRun()
+    useDoc.getState().setDocument(createDocument())
+    expect(runBeats()).toEqual([])
+    makeRunMovie()
+    expect(moviesOf(useDoc.getState().doc)).toEqual([])
+  })
+
+  it('leaves a movie of the built-in scenario out of hand once an edit copies that scenario into the drawing: the copy is another scenario', () => {
+    stageWithRun()
+    makeRunMovie()
+    const builtIn = openScenario().id
+    expect(editableScenario(builtIn)).not.toBe(builtIn)
+    expect(movieInHand()).toBeNull()
+    expect(moviesOf(useDoc.getState().doc)).toHaveLength(1)
   })
 })

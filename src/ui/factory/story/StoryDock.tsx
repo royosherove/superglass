@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef } from 'react'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react'
-import { factoryGraph, runReader, useRun } from '../../../factory'
+import { graphOfRun, runReader, useRun } from '../../../factory'
 import { nothingStarts } from '../../../factory/advice'
 import { rowsOf } from '../../../factory/story/facts'
 import type { StepRow } from '../../../factory/story/facts'
@@ -134,7 +134,7 @@ export function StoryDock() {
 
   // Worked out when the run, the document or the scenario changes, never for a step: the rows are the tab's too.
   const { rows, drawn, noSource } = useMemo(() => {
-    const graph = factoryGraph()
+    const graph = graphOfRun()
     const reader = runReader()
     // Read again when the status changes: a run is one object while it is being worked out, and whole when ready.
     const there = status !== 'none' && run !== null && reader !== null && beats.length > 0

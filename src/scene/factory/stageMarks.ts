@@ -1,4 +1,4 @@
-import { factoryGraph, stageScope, useRun } from '../../factory'
+import { factoryGraph, graphOfRun, stageScope, useRun } from '../../factory'
 import type { MovingItem, RestingItem } from '../../factory/engine'
 import type { ArchDocument, Color, FactoryRun, MarkForm, Seconds, StationId, WorkMark } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -41,7 +41,7 @@ function markedNow(): Marked {
 }
 
 function carriedNow(run: FactoryRun, shapes: ReadonlySet<StationId>): CarriedMarks {
-  if (!carried?.of(run, shapes)) carried = carriedMarks(run, factoryGraph(), shapes)
+  if (!carried?.of(run, shapes)) carried = carriedMarks(run, graphOfRun(), shapes)
   return carried
 }
 
@@ -95,7 +95,7 @@ export function stageMarks(): StageMark[] {
   const { run } = useRun.getState()
   const { marks, shapes } = markedNow()
   if (!run || marks.size === 0) return []
-  const { stations } = factoryGraph()
+  const { stations } = graphOfRun()
   return carriedNow(run, shapes)
     .worn()
     .flatMap((id) => {

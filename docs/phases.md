@@ -45,12 +45,12 @@ phases has one window at the top of the drawing, named "Phases". The phase in ha
 
 In Bottleneck and Movie every phase is drawn and nothing of phases stands over the drawing. In the Basic interface
 the window shows no numbers and no "Roadmap", and Play (Space) sends data only where the phase in hand has a shape
-and a connector. In "Phases", with a phase in hand, Play (Space) runs the drawing as of that phase: work starts and
-travels only where the phase has a shape and a connector, with the numbers that the phases up to it change. In
-every other view, and with "All phases at once", a run, a story and the numbers of Simulate and Observe are of
-every phase at once. While such a run is on the stage and the phase in hand leaves something out, the status bar
-says "This run is of all phases at once." It says so too wherever a thing is gone from a phase, a phase
-changes a number, or a shape is another shape or stands in another place from a later phase on.
+and a connector. In Build, Story, Simulate, Observe and "Phases", with a phase in hand, a run is of the drawing as
+of that phase: work starts and travels only where the phase has a shape and a connector, with the numbers that
+the phases up to it change. In Bottleneck and Movie, and with "All phases at once", a run, a story and the
+numbers are of every phase at once. While such a run is on the stage, the status bar says "This run is of all
+phases at once." on a drawing where a thing is gone from a phase, a phase changes a number, or a shape is
+another shape or stands in another place from a later phase on.
 
 ## Say when a thing comes and goes
 
@@ -140,12 +140,14 @@ the shape where work waits longest. Each number is held against the phase before
 - **"Present"** in the window (Shift+5 in the view "Phases"), from two phases on, shows the phases one by one on a
   bare stage, from the phase in hand, or the first when none is: the Right arrow shows the next, the Left
   arrow the one before, Escape ends. A plate names each phase with its place ("2 of 3") and its one number, and
-  after the last phase comes the roadmap's table. From every other view Present tells the story in hand, with
-  every phase drawn.
+  after the last phase comes the roadmap's table. From Build, Story, Simulate and Observe, Present tells the
+  story in hand as of the phase in hand and names the phase in its line; from Bottleneck and Movie it tells it
+  with every phase drawn.
 - **An export** made with a phase in hand, where the window stands, is of the drawing as of that phase, and its name
   says so: "Ticket to pull request in three phases, as of Pilot.svg". JSON is the file itself, always whole. A
-  file of a running view (the results, the story, the trace, the bottleneck, a movie) runs all phases at once,
-  or the phase in hand when it is made in "Phases" with one.
+  file of a running view (the results, the story, the trace, the bottleneck, a movie) is of the run on the
+  stage: of the phase in hand in Build, Story, Simulate, Observe and "Phases", and of all phases at once in
+  Bottleneck and Movie.
 
 ## In the file, by command line and by MCP
 

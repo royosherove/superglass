@@ -1,6 +1,7 @@
 import { LAYER_NOT_SHOWN, LAYER_SHOWN_ALONE, shapesOn } from '../../factory/words/leanLines'
 import type { ID, Layer, NodeItem } from '../../model/types'
 import { layerLabel } from '../chrome/statusText'
+import { rowHiddenHere } from '../layers/layerMath'
 
 /*
  * THE ROWS OF THE LIST OF LAYERS that the layer's button of the simple UI's (UI-v2's) foot line opens
@@ -60,7 +61,7 @@ export function layerRows({ layers, nodes, inHand, notShown, hiddenHere, alone }
   return [...layers].reverse().map((layer) => {
     const { name, state } = nameAndState(layer)
     const says = `${shapesOn(held.get(layer.id) ?? 0)}${saidOf(layer, state, { notShown, alone })}`
-    const back = layer.visible && layer.id !== alone && hiddenHere.includes(layer.id)
+    const back = rowHiddenHere(layer, alone, hiddenHere)
     return { id: layer.id, name, color: layer.color, inHand: layer.id === inHand, says, hidden: !layer.visible, hiddenHere: back, locked: layer.locked, alone: layer.id === alone }
   })
 }

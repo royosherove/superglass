@@ -2,7 +2,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react'
 import { createElement, useMemo, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties } from 'react'
 import { commandUnavailable } from '../../../commands/meta'
-import { factoryGraph, runReader, useRun } from '../../../factory'
+import { graphOfRun, runReader, useRun } from '../../../factory'
 import type { Beat, FactoryGraph, RunReader } from '../../../factory/engine/types'
 import { factsOf, lineage } from '../../../factory/story/facts'
 import { leadCase, workName } from '../../../factory/story/path'
@@ -207,7 +207,7 @@ export function WorkCard() {
   const reading = useMemo(() => {
     const reader = runReader()
     // Read again when the status changes: a run is one object while it is being worked out, and whole when ready.
-    return !tour && status !== 'none' && run && reader ? read(doc, factoryGraph(), run, reader, scenario, beats, index, followed) : null
+    return !tour && status !== 'none' && run && reader ? read(doc, graphOfRun(), run, reader, scenario, beats, index, followed) : null
   }, [tour, doc, run, status, scenario, beats, index, followed])
 
   if (exporting) return null

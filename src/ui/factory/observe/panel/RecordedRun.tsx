@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { toast } from '../../../../commands/context'
-import { factoryGraph, useRun } from '../../../../factory'
+import { graphOfRun, useRun } from '../../../../factory'
 import {
   CONFIRMED_BY_A_REAL_FILE,
   sayFigures,
@@ -14,6 +14,7 @@ import {
   WORDS,
 } from '../../../../factory/traces'
 import { useDoc } from '../../../../store/docStore'
+import { useUI } from '../../../../store/uiStore'
 import { Button } from '../../../kit'
 import { runOr, useShellCommand } from '../../useShellCommand'
 import { caseInHand } from '../reading'
@@ -55,11 +56,12 @@ const FOLD_PAST = 5
  * line names that example. It stands in the tab and as the second button of Observe's empty states.
  */
 export function TraceDoor() {
-  // The drawing decides whether the made-up run fits: looked at again when it changes (the runtime hands the
-  // same graph out until the document is another one).
+  // The drawing as the stage shows it decides whether the made-up run fits: looked at again when it changes or
+  // another phase holds the stage (the runtime hands the same graph out until then).
   useDoc((s) => s.doc)
+  useUI((s) => s.phaseHolds?.phase)
   const open = useShellCommand(RUN_OPEN)
-  const graph = factoryGraph()
+  const graph = graphOfRun()
   const fits = useMemo(() => madeUpFits(graph), [graph])
   return (
     <>
@@ -180,7 +182,7 @@ export function RecordedRun({ door = true }: { door?: boolean }) {
 
   const { report, placing } = hand
   const facts = report.recorded
-  const graph = factoryGraph()
+  const graph = graphOfRun()
   const beside = isBeside(comparing)
   // The recorded run in hand is the run on the stage (docs/traces.md: it is Observe's, and on the stage while Observe is open).
   const staged = hand.run !== null && handed && onTheStage === hand.run

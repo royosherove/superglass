@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useRun } from '../../../factory'
+import { openScenario, runBeats, useRun } from '../../../factory'
 import { runInternals } from '../../../factory/runStore'
+import { movieOfRun } from '../../../factory/movie/auto'
 import { movieDrives } from '../../../factory/movie/driving'
 import { diveFollowsCamera, setDiveFollowsCamera } from '../../../scene/layerDive'
 import { cubeShown } from '../../../scene/stage/cubeShown'
+import { useDoc } from '../../../store/docStore'
 import { blocked } from '../../../store/doorTestkit'
 import { useUI } from '../../../store/uiStore'
-import { makeMovie } from './actions'
+import { addThisView, makeMovie } from './actions'
 import { answerMotion, filmInHand, filmMoves, playFilm, poseAt, secondNow, stopFilm, watch } from './driver'
-import { MOTION_ASKED_KEY, useMovie } from './store'
-import { stageAway, stageWithStory, steppedFrames } from './testkit'
+import { MOTION_ASKED_KEY, movieInHand, useMovie } from './store'
+import { stageAway, stageWithRun, stageWithStory, steppedFrames } from './testkit'
 import type { StandIn } from './testkit'
 
 describe('the movie\'s camera driver', () => {
@@ -251,5 +253,58 @@ describe('the movie\'s camera driver', () => {
     playFilm()
     expect(useMovie.getState().asking).toBeNull()
     expect(useMovie.getState().filming).toBe(true)
+  })
+})
+
+describe('a movie of a run, on a drawing that has no story', () => {
+  let camera: StandIn
+  let frames: ReturnType<typeof steppedFrames>
+  let unwatch: () => void
+  beforeEach(() => {
+    localStorage.removeItem(MOTION_ASKED_KEY)
+    camera = stageWithRun()
+    frames = steppedFrames()
+    useDoc.getState().setMovies([movieOfRun(openScenario(), { id: 'r', name: 'A run', mode: '3d' })])
+    unwatch = watch()
+  })
+  afterEach(() => {
+    unwatch()
+    stageAway()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('is a film of every stop of the run and three seconds of ending, and its camera turns along it', () => {
+    const film = filmInHand()
+    expect(film?.movie.plays).toEqual({ run: openScenario().id })
+    if (!film) return
+    expect(openScenario().steps).toEqual([])
+    expect(film.times.beats).toHaveLength(runBeats().length)
+    expect(film.times.ending).toBe(3)
+    expect(film.times.seconds).toBeCloseTo(film.times.beats[film.times.beats.length - 1].ends + film.times.ending, 6)
+    const places = new Set(Array.from({ length: 9 }, (_, i) => JSON.stringify(poseAt(film, (film.times.seconds * (i + 1)) / 10).position)))
+    expect(places.size).toBeGreaterThanOrEqual(3)
+  })
+
+  it('plays from the card with the interface away, and Escape brings the interface and the view back', () => {
+    const theirs = camera.pose
+    playFilm()
+    frames(10)
+    expect(useUI.getState().showUI).toBe(false)
+    expect(filmMoves()).toBe(true)
+    expect(camera.pose).not.toEqual(theirs)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(useUI.getState().showUI).toBe(true)
+    expect(useMovie.getState().filming).toBe(false)
+    expect(camera.pose).toEqual(theirs)
+  })
+
+  it('"Add this view" at a stop that nobody told adds a camera mark there and names the stop as the playback bar does', () => {
+    useRun.getState().seekBeat(1)
+    frames(4)
+    camera.pose = { position: [900, 700, 300], target: [10, 0, 20], projection: 'perspective', zoom: 1 }
+    addThisView()
+    expect(movieInHand()?.marks).toHaveLength(3)
+    expect(useMovie.getState().said).toBe('A camera mark was added at stop 2.')
   })
 })

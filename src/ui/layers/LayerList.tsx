@@ -17,6 +17,7 @@ import {
   panelOrder,
   rowCut,
   rowDive,
+  rowHiddenHere,
   rowFocus,
   scrollToShow,
   selectedCounts,
@@ -77,6 +78,7 @@ export function LayerList({ rowEnd }: { /** What ends the first row, after its o
   const selectedIds = useUI((s) => s.selection.nodeIds)
   const focusIds = useUI((s) => s.focusLayerIds)
   const ghostIds = useUI((s) => s.ghostLayerIds)
+  const hiddenHereIds = useUI((s) => s.asideLayerIds)
   const shownIds = useUI((s) => s.shownNodeIds)
   const tickedIds = useTicks((s) => s.ids)
   const waitingIds = useWaitingLayers()
@@ -409,8 +411,9 @@ export function LayerList({ rowEnd }: { /** What ends the first row, after its o
                 alone={layer.id === aloneId}
                 focus={rowFocus(focusIds, layer.id)}
                 focused={focusIds.length}
-                // A layer the cut has taken away is neither faded nor waiting for the zoom: its row says the cut.
-                dive={cut?.above.includes(layer.id) ? null : rowDive(ghostIds, waitingIds, layer.id)}
+                // A layer the cut has taken away, or one that is hidden in this window, is neither faded nor waiting for the zoom.
+                dive={cut?.above.includes(layer.id) || hiddenHereIds.includes(layer.id) ? null : rowDive(ghostIds, waitingIds, layer.id)}
+                hiddenHere={rowHiddenHere(layer, aloneId, hiddenHereIds)}
                 cut={rowCut(cut?.layerId ?? null, cut?.above ?? NO_LAYERS, layer.id)}
                 cutRule={cut?.layerId === layer.id && cut.above.length > 0}
                 count={counts[layer.id] ?? 0}

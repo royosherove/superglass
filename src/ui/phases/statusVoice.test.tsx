@@ -143,21 +143,30 @@ describe('what a run is of, in the status line', () => {
     expect(said.run).toBeNull()
   })
 
-  it('says it in Build on a drawing whose phases only add things while the phase on the stage leaves something out, and nothing there with all phases at once or the last phase in hand; in the view Phases the run is of the phase in hand', () => {
+  it('says nothing in Build on a drawing whose phases only add things, whatever the phase on the stage leaves out: the run is of the phase in hand, and with all phases at once it is of the last', () => {
     act(() => useDoc.getState().setDocument(onlyAdds()))
     run(true)
     view('build')
     expect(said.run).toBeNull()
     act(() => useUI.getState().showPhase(TODAY))
-    expect(said.run).toBe(IN_SHORT)
-    view('phases')
     expect(said.run).toBeNull()
-    view('build')
-    expect(said.run).toBe(IN_SHORT)
     act(() => useUI.getState().showPhase(SCALE))
     expect(said.run).toBeNull()
     act(() => useUI.getState().showPhase(null))
     expect(said.run).toBeNull()
+  })
+
+  it('with a phase in hand says it where every phase is drawn, in Bottleneck, in Movie and in an added view, and not in Build, Story, Simulate and Observe, where the run is of that phase', () => {
+    run(true)
+    act(() => useUI.getState().showPhase(PILOT))
+    for (const everyPhase of ['bottleneck', 'movie', 'x-added'] as const) {
+      view(everyPhase)
+      expect(said.run).toBe(IN_SHORT)
+    }
+    for (const ofPhase of ['build', 'story', 'simulate', 'observe'] as const) {
+      view(ofPhase)
+      expect(said.run).toBeNull()
+    }
   })
 
   it('is said before the view’s own sentence and before the keys’ where the keyboard is, and takes the place of nothing', () => {

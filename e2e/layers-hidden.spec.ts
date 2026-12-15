@@ -285,3 +285,98 @@ for (const { name, query } of INTERFACES) {
     expect(errors).toEqual([])
   })
 }
+
+test('the row of a layer that is hidden here says hidden here in Layers until the layer is back, its eye stays the eye of the drawing, and no eye stands on the stage for a layer in hand that is hidden here: the drawing, the steps of Undo and what the browser keeps are as they were', async ({ page }) => {
+  await tellPlatform(page, 'mac')
+  const errors = await openApp(page, REFERENCE)
+  await viewAtRest(page)
+  const row = (id: string) => page.locator(`[data-layer-row="${id}"]`)
+  /** The row says that its layer is hidden here: the attribute stands with the mark (the words are held where the row is mounted without a browser). */
+  const says = (id: string) => page.locator(`[data-layer-row="${id}"][data-hidden-here]`)
+  const inHand = () => ui<string>(page, 'activeLayerId')
+  const eyeOpen = (id: string) => page.evaluate((layer) => (window.__app.useDoc.getState().doc.layers as Array<{ id: string; visible: boolean }>).find((l) => l.id === layer)!.visible, id)
+  const before = await kept(page)
+  const records = await layerId(page, RECORDS)
+  await expect(says(records)).toHaveCount(0)
+
+  // Hidden by its key: the row says so, and says nothing of a zoom.
+  await page.evaluate((layer) => window.__app.useUI.getState().setActiveLayer(layer), records)
+  await pressChord(page, await keyOf(page, 'layer.hideHere'), 'mac')
+  await expect.poll(() => hiddenHere(page)).toEqual([records])
+  await viewAtRest(page)
+  await expect(says(records)).toHaveCount(1)
+  await expect(row(records)).not.toHaveAttribute('data-dive')
+  await expect(row(records).locator('.layers__eye')).toHaveAttribute('aria-label', /^Hide layer/)
+
+  // A click on the row takes the layer in hand: no eye stands on the stage for it, where its name would be.
+  await row(records).locator('.layers__name').click()
+  await expect.poll(inHand).toBe(records)
+  await viewAtRest(page)
+  await expect(page.locator(`[data-layer-eye="${records}"]`)).toHaveCount(0)
+  expect(await eyeOpen(records)).toBe(true)
+
+  // Brought back by the options of its row: the row is the row of every day, and nothing of the drawing moved.
+  await row(records).getByRole('button', { name: 'Layer options' }).click()
+  await page.getByRole('menuitem', { name: BRING_BACK }).click()
+  await expect.poll(() => hiddenHere(page)).toEqual([])
+  await viewAtRest(page)
+  await expect(says(records)).toHaveCount(0)
+  await expect(page.locator(`[data-layer-eye="${records}"]`)).toHaveCount(1)
+  expect(await eyeOpen(records)).toBe(true)
+  expect(await kept(page)).toEqual(before)
+
+  // Hidden as an agent hides: the row says the same, until the list on the stage brings the layer back.
+  const [people] = await hide(page, [PEOPLE])
+  await expect(says(people)).toHaveCount(1)
+  await expect(row(people)).not.toHaveAttribute('data-dive')
+  await page.locator('.layers-hidden').getByRole('button').click()
+  await expect.poll(() => hiddenHere(page)).toEqual([])
+  await viewAtRest(page)
+  await expect(says(people)).toHaveCount(0)
+  expect(await kept(page)).toEqual(before)
+  expect(errors).toEqual([])
+})
+
+test('with a layer hidden here Export says that the layer is not in the picture, and says nothing of it for JSON or once the layer is back', async ({ page }) => {
+  const errors = await openApp(page, REFERENCE)
+  await viewAtRest(page)
+  /** The sentence over the preview: it carries the count that it says. */
+  const sentence = page.locator('.xd__options [data-hidden-here]')
+  const openExport = async (format: string) => {
+    await page.evaluate(() => window.__app.runCommand('file.export'))
+    await page.locator(`[data-format="${format}"]`).click()
+    await expect(page.locator(`[data-format="${format}"]`)).toHaveAttribute('aria-selected', 'true')
+  }
+  const closeExport = async () => {
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.xd__options')).toHaveCount(0)
+  }
+
+  // One layer hidden here: the picture leaves it out, and the window says so.
+  const [records] = await hide(page, [RECORDS])
+  await openExport('png')
+  await expect(sentence).toHaveAttribute('data-hidden-here', '1')
+  await expect(sentence).toHaveText(/^One layer .* picture\.$/)
+  await closeExport()
+
+  // Two: the sentence counts them; the JSON holds the whole drawing, so nothing is said there.
+  const both = await hide(page, [RECORDS, PEOPLE])
+  await openExport('png')
+  await expect(sentence).toHaveAttribute('data-hidden-here', '2')
+  await expect(sentence).toHaveText(/^2 layers .* picture\.$/)
+  await page.locator('[data-format="json"]').click()
+  await expect(page.locator('[data-format="json"]')).toHaveAttribute('aria-selected', 'true')
+  await expect(sentence).toHaveCount(0)
+  await closeExport()
+
+  // Both back: the window says nothing of hidden layers.
+  expect(both).toContain(records)
+  await agentSends(page, [{ type: 'focusLayers', show: both }])
+  await expect.poll(() => hiddenHere(page)).toEqual([])
+  await viewAtRest(page)
+  await openExport('png')
+  await expect(page.locator('.xd__options')).toHaveCount(1)
+  await expect(sentence).toHaveCount(0)
+  await closeExport()
+  expect(errors).toEqual([])
+})

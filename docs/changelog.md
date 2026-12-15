@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- On a plain diagram (Basic), the card of a shape now shows which way its connectors lead, as in AI factory: rest
+  the pointer on a shape, and while its card shows, small dots move along its connectors on the drawing and in the
+  card's small map, toward the shape on what comes in and away from it on what goes out. The dots rest while the
+  data flow plays and return when it is paused or stopped. With reduced motion a small still arrowhead points the
+  way instead.
+- Paste lays a copy beside the shape you copied, where Duplicate lays it. Paste again and each copy stands on a
+  free place of its own. Point at an empty place of the drawing and the copy lands there. In a crowded drawing
+  a copy stands at the nearest free place of its row or column.
+- With a phase in hand in Build, Story, Simulate or Observe, a run is of the drawing as of that phase: work
+  starts and travels only where the phase has a shape and a connector, and the numbers count only that.
+  Present (Shift+5) from these views tells the story as of the phase in hand and names the phase in its line.
+- While a layer is hidden in your own window, the Export dialog says that it is not in the picture, the clip or
+  the file. Export to JSON holds the whole drawing.
+- In the Layers panel, a layer that you hid in your own window says hidden here. Bring back is in the options of
+  its row.
+- In the Movie view, Make a movie of this run films the run of your drawing with a slowly turning camera, also on a
+  drawing that has no story. Press Play on the card to watch it.
 - New shapes come at the text size of the drawing. After you set Text size on shapes in this drawing in
   Settings, under Look, a shape that you drop from the Library, add by typing / and its name, or that your
   agent adds has its text larger or smaller by the same share as the shapes around it. A shape that you paste

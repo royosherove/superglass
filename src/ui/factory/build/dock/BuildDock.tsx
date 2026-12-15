@@ -1,9 +1,7 @@
 import { X } from 'lucide-react'
-import { engine, factoryGraph, useRun } from '../../../../factory'
+import { drawingOfRun, graphOfRun, runNamesGraph, useRun } from '../../../../factory'
 import { countFindings, readDrawing } from '../../../../factory/advice'
 import { restLine } from '../../picture/actions'
-import type { FactoryGraph } from '../../../../factory/engine/types'
-import type { ArchDocument } from '../../../../model/types'
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
 import { IconButton, Switch } from '../../../kit'
@@ -13,26 +11,6 @@ import { useBuild, useFindings } from '../store'
 import { FixList } from './FixList'
 import { runLine } from './rows'
 import './dock.css'
-
-const alone = new WeakMap<ArchDocument, FactoryGraph>()
-
-/**
- * The graph the run on the stage was worked out on: the document's, or, for a run of the open inner diagram
- * alone (the core's I7), that diagram read as if it were the main one. Read once for a document.
- */
-function graphOfRun(doc: ArchDocument, ofOpenDiagramAlone: boolean): FactoryGraph {
-  if (!ofOpenDiagramAlone || !doc.openDiagramId) return factoryGraph()
-  let graph = alone.get(doc)
-  if (!graph) {
-    try {
-      graph = engine.readFactory(doc, { root: doc.openDiagramId })
-    } catch {
-      graph = factoryGraph()
-    }
-    alone.set(doc, graph)
-  }
-  return graph
-}
 
 /**
  * What the Build view puts in the dock under the stage (docs/design/ai-factory-spec.md, 8.6): "To fix". From
@@ -46,12 +24,13 @@ export function BuildDock() {
   const showIdeas = useBuild((s) => s.showIdeas)
   const run = useRun((s) => s.run)
   const status = useRun((s) => s.status)
-  const runIsAlone = useRun((s) => s.alone)
   const close = useShellCommand('factory.dock')
   // Words, not objects: a drag of a shape changes the document sixty times a second and these lines stay as they are.
-  const drawing = useDoc((s) => restLine(s.doc, factoryGraph()) ?? readDrawing(s.doc, factoryGraph()).join('\n'))
+  // The lines read the drawing as the stage shows it: another phase in hand is another drawing.
+  useUI((s) => s.phaseHolds?.phase)
+  const drawing = useDoc((s) => restLine(drawingOfRun(s.doc), graphOfRun()) ?? readDrawing(drawingOfRun(s.doc), graphOfRun()).join('\n'))
   const onStage = run !== null && (status === 'ready' || status === 'old')
-  const fromRun = useDoc((s) => (onStage && run ? runLine(run, graphOfRun(s.doc, runIsAlone)) : ''))
+  const fromRun = useDoc(() => (onStage && run ? runLine(run, runNamesGraph()) : ''))
   const { toFix } = countFindings(findings)
 
   return (

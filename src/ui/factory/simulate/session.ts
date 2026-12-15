@@ -1,6 +1,6 @@
 import { toast } from '../../../commands/context'
 import { runCommand } from '../../../commands/registry'
-import { editableScenario, engine, factoryGraph, noteTrial, openScenario, pickScenario, runReader, useRun } from '../../../factory'
+import { editableScenario, factoryGraph, noteTrial, openScenario, pickScenario, runNamesGraph, runReader, useRun } from '../../../factory'
 import type { RunState } from '../../../factory'
 import type { Fix } from '../../../factory/advice'
 import type { FactoryGraph, RunReader } from '../../../factory/engine/types'
@@ -1066,27 +1066,6 @@ interface Way {
   nodeId: ID
 }
 
-/** The graph of the open inner diagram alone, for the document it was read from. */
-let aloneGraph: { doc: ArchDocument; graph: FactoryGraph } | null = null
-
-/**
- * The graph the run on the stage names its shapes in: the whole factory's, or that of the open inner diagram
- * when the run is of that diagram alone (the core's I7: it then names its shapes as if it were the main one).
- */
-function graphOfRun(): FactoryGraph {
-  const { doc } = useDoc.getState()
-  const root = doc.openDiagramId ?? null
-  if (!useRun.getState().alone || root === null) return factoryGraph()
-  if (aloneGraph?.doc !== doc) {
-    try {
-      aloneGraph = { doc, graph: engine.readFactory(doc, { root }) }
-    } catch {
-      return factoryGraph()
-    }
-  }
-  return aloneGraph.graph
-}
-
 /**
  * Finds a shape of the run in the document. The doors are the parts of its id but the last (a run names a
  * shape by the shapes that are opened to reach it, I6); a run of the open diagram alone names its shapes from
@@ -1313,7 +1292,7 @@ export function goToWaitsMost(): void {
     toast('There is no run to read yet.')
     return
   }
-  const places = placesToGo(run, graphOfRun(), runReader())
+  const places = placesToGo(run, runNamesGraph(), runReader())
   if (places.length === 0) {
     toast('Nothing waits anywhere in this run.')
     return

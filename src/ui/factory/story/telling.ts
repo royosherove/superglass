@@ -1,8 +1,8 @@
 import { addAfterEffect } from '@react-three/fiber'
 import type { RootStore } from '@react-three/fiber'
-import { engine, factoryGraph, playhead, runReader, showBeat, stageScope, useRun } from '../../../factory'
+import { playhead, runNamesGraph, runReader, showBeat, stageScope, useRun } from '../../../factory'
 import type { RunState } from '../../../factory'
-import type { Beat, FactoryGraph } from '../../../factory/engine/types'
+import type { Beat } from '../../../factory/engine/types'
 import { filmShowsCaptions, movieDrives } from '../../../factory/movie/driving'
 import { planShots, routeShot } from '../../../scene/factory/director'
 import type { Lens, Shot } from '../../../scene/factory/director'
@@ -97,20 +97,6 @@ function sceneScope(): StationId {
   return useRun.getState().alone ? '' : stageScope()
 }
 
-/** The open diagram's own graph, read once for each state of the document. */
-let aloneGraph: { of: ArchDocument; as: FactoryGraph } | null = null
-
-/**
- * The graph the run on the stage names its shapes in: the whole document's, or, for a run of the open diagram
- * alone (the core's I7), that diagram's own, in which it is the main one.
- */
-function storyGraph(): FactoryGraph {
-  const { doc } = useDoc.getState()
-  if (!useRun.getState().alone || !doc.openDiagramId) return factoryGraph()
-  if (aloneGraph?.of !== doc) aloneGraph = { of: doc, as: engine.readFactory(doc, { root: doc.openDiagramId }) }
-  return aloneGraph.as
-}
-
 /**
  * The caption as the playback takes it: its words, and the step's tone for its edge. No size: the scene draws a
  * caption a third larger while someone presents, whichever view wrote it (6.5).
@@ -190,7 +176,7 @@ function dress(): void {
     const { scenario, beat, beats } = onStage()
     const arrived = hasArrived()
     // Which shapes are on the stage is not asked: parts arrive by the playback (6.6).
-    const wear = dressFor(useDoc.getState().doc, storyGraph(), playback.run, reader, scenario, beat, {
+    const wear = dressFor(useDoc.getState().doc, runNamesGraph(), playback.run, reader, scenario, beat, {
       beats,
       scope: sceneScope(),
       // For an audience the work is named, whatever the switch says.
@@ -819,7 +805,6 @@ export function leave(): void {
   lastFailure = ''
   plan = null
   aloneDoc = null
-  aloneGraph = null
   awaited = false
   switching = false
   waiting = false

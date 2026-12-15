@@ -161,6 +161,15 @@ export function rowDive(ghostIds: readonly ID[], waitingIds: readonly ID[], id: 
   return ghostIds.includes(id) ? 'faded' : null
 }
 
+/**
+ * True where the row of a layer says that the layer is hidden in this window: its eye is open, it is not the
+ * layer that is shown alone (whose eye is the way back to the others), and it is one of `hiddenHere`
+ * (`useUI.asideLayerIds`). A layer with a closed eye has the row of a closed eye, hidden in this window or not.
+ */
+export function rowHiddenHere(layer: Pick<Layer, 'id' | 'visible'>, alone: ID | null, hiddenHere: readonly ID[]): boolean {
+  return layer.visible && layer.id !== alone && hiddenHere.includes(layer.id)
+}
+
 /* ---------------------------------------------------------------------- cut */
 
 /**
@@ -639,14 +648,15 @@ export const FADE_SETTING = 'Fade layers as you zoom through them'
 export function rowSummary(
   name: string,
   count: number,
-  state: { hidden?: boolean; locked?: boolean; ground?: boolean; ticked?: boolean; cut?: RowCut; sheet?: string | null } = {},
+  state: { hidden?: boolean; locked?: boolean; ground?: boolean; ticked?: boolean; cut?: RowCut; hiddenHere?: boolean; sheet?: string | null } = {},
 ): string {
   const parts = [name, count === 0 ? 'no shapes' : plural(count, 'shape', 'shapes')]
   if (state.ticked) parts.push('ticked')
   if (state.ground) parts.push('ground layer')
   if (state.hidden) parts.push('hidden')
   if (state.locked) parts.push('locked')
-  if (state.cut === 'above') parts.push('not showing')
+  if (state.hiddenHere) parts.push(HIDDEN_HERE_LABEL)
+  else if (state.cut === 'above') parts.push('not showing')
   if (state.cut === 'at') parts.push('only this layer and those beneath it are showing')
   // How solid its sheet is ("solid sheet", "sheet 60% solid"), said only of one that is not see-through.
   if (state.sheet) parts.push(state.sheet)
@@ -662,6 +672,9 @@ export const FADED_TOOLTIP = 'Faded while you zoom through it'
  */
 export const WAITING_LABEL = 'zoom in'
 export const WAITING_TOOLTIP = 'Not on the stage yet. It appears as you zoom in'
+
+/** The marker on a row whose layer is hidden in this window (`rowHiddenHere`): the one thing the row says of why the layer is not showing. */
+export const HIDDEN_HERE_LABEL = 'hidden here'
 
 /** The spread slider's read-out: the distance between layers, or "Flat" when the stack is collapsed. */
 export function spreadLabel(spacing: number): string {

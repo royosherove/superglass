@@ -5,7 +5,7 @@ import { formatEntry } from './formats'
 import { MoviePanel } from './moviePanel'
 import { DrawingOptions, ModelOptions, PagesOptions, PictureOptions, ResultsClipOptions, StoryClipOptions, VideoOptions } from './panels'
 import { Preview } from './Preview'
-import { entryTitle, formatOf, leadSentence, outputSummary, previewPlan, whatOf } from './settings'
+import { entryTitle, formatOf, hiddenHereNote, leadSentence, outputSummary, previewPlan, whatOf } from './settings'
 import type { ExportContext, ExportSettings } from './settings'
 import { TextPreview } from './TextPreview'
 
@@ -53,6 +53,7 @@ export function OptionsPanel({ settings, context, error, unavailable, busy }: Op
   const title = entryTitle(settings, context)
   const summary = what === 'diagram' ? '' : outputSummary(settings, context)
   const lead = what === 'diagram' ? LEAD[format] : leadSentence(settings, context)
+  const hiddenHere = what === 'diagram' ? hiddenHereNote(context, kind) : undefined
   return (
     <div className="xd__options" role="group" aria-label={`${entry.name} options`}>
       {problem && (
@@ -72,6 +73,11 @@ export function OptionsPanel({ settings, context, error, unavailable, busy }: Op
         </div>
       )}
       {lead && <p className="xd__lead">{lead}</p>}
+      {hiddenHere && (
+        <p className="xd__lead" data-hidden-here={context.hiddenHere}>
+          {hiddenHere}
+        </p>
+      )}
       {what !== 'diagram' && kind === 'text' ? <TextPreview what={what} paused={busy} /> : <Preview plan={previewPlan(settings, context)} paused={busy} />}
       {what === 'diagram' && kind === 'picture' && <PictureOptions format={format} context={context} />}
       {what === 'diagram' && kind === 'drawing' && <DrawingOptions format={format} context={context} />}

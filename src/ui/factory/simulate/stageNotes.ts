@@ -1,9 +1,9 @@
-import { baselineReader, engine, factoryGraph, openScenario, playhead, runReader, stageScope, useRun } from '../../../factory'
+import { baselineReader, openScenario, playhead, runNamesGraph, runReader, stageScope, useRun } from '../../../factory'
 import type { Callout, RunState } from '../../../factory'
 import type { Cursor, FactoryGraph, RunReader, StationNow } from '../../../factory/engine'
 import { findingsOf } from '../../../factory/findings'
 import type { RunFinding } from '../../../factory/findings'
-import type { ArchDocument, FactoryRun, ID, Seconds, StationId } from '../../../model/types'
+import type { FactoryRun, ID, Seconds, StationId } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { plates } from './model/plates'
@@ -37,27 +37,14 @@ const EVERY_MS = 500
 
 /* ------------------------------------------------------- the run as this view reads it */
 
-let aloneFor: { doc: ArchDocument; root: ID; graph: FactoryGraph } | null = null
-
 /**
  * The graph the run on the stage names its shapes in, and the diagram on the stage as that run names it ('' the
  * main one). A run of the open inner diagram alone (the core's I7) names its shapes as if that diagram were the
  * main one: its graph is the graph of that diagram, and its scope is ''.
  */
 export function stageOfRun(): { graph: FactoryGraph; scope: StationId } {
-  const { doc } = useDoc.getState()
-  const root = doc.openDiagramId ?? null
-  if (!useRun.getState().alone || root === null) return { graph: factoryGraph(), scope: stageScope() }
-  if (!aloneFor || aloneFor.doc !== doc || aloneFor.root !== root) {
-    let graph: FactoryGraph
-    try {
-      graph = engine.readFactory(doc, { root })
-    } catch {
-      graph = factoryGraph()
-    }
-    aloneFor = { doc, root, graph }
-  }
-  return { graph: aloneFor.graph, scope: '' }
+  const alone = useRun.getState().alone && (useDoc.getState().doc.openDiagramId ?? null) !== null
+  return { graph: runNamesGraph(), scope: alone ? '' : stageScope() }
 }
 
 /**

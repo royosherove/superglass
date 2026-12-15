@@ -9,6 +9,7 @@ import { MOVIE_KEY, movieInHand, movieLastChosen, useMovie } from './store'
 import { stageAway, stageWithStory } from './testkit'
 
 const movieOf = (id: string, story: string): Movie => ({ id, name: `Film ${id}`, plays: { story }, marks: [] })
+const runMovieOf = (id: string, run: string): Movie => ({ id, name: `Run film ${id}`, plays: { run }, marks: [] })
 
 describe('which movie is in hand', () => {
   beforeEach(() => {
@@ -43,6 +44,21 @@ describe('which movie is in hand', () => {
     expect(movieInHand()?.id).toBe('a')
     useUI.getState().setScenario(second.id)
     expect(movieInHand()?.id).toBe('b')
+  })
+
+  it('is a movie of a run while the scenario that it plays is in hand', () => {
+    useDoc.getState().setMovies([runMovieOf('r', openScenario().id)])
+    expect(movieInHand()?.id).toBe('r')
+    useDoc.getState().setMovies([runMovieOf('r', 'some other scenario')])
+    expect(movieInHand()).toBeNull()
+  })
+
+  it('is the first movie of the scenario in hand, of its story or of its run, until this browser chooses the other', () => {
+    const scenario = openScenario().id
+    useDoc.getState().setMovies([movieOf('a', scenario), runMovieOf('r', scenario)])
+    expect(movieInHand()?.id).toBe('a')
+    useMovie.getState().choose(useDoc.getState().doc.id, 'r')
+    expect(movieInHand()?.id).toBe('r')
   })
 
   it('is the movie the address names until one is chosen', () => {

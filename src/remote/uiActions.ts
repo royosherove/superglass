@@ -10,7 +10,7 @@ import { workspaceLabel } from '../extend/workspace'
 import { cardSentence, inLineAt, triedRows } from '../factory/bottleneck'
 import { recordEnd } from '../factory/engine/measures'
 import { PLAYS_NO_RUN_WHILE_MARKED } from '../factory/picture'
-import { baselineReader, factoryGraph, openScenario, pickScenario, runReader, useRun } from '../factory/runStore'
+import { baselineReader, factoryGraph, graphOfRun, openScenario, pickScenario, runReader, useRun } from '../factory/runStore'
 import { chainOfCard, stageWaits, waitCard } from '../factory/stage'
 import { chipWords, nameNow, workName } from '../factory/words'
 import { flattenToRoot } from '../model/diagrams'
@@ -99,7 +99,7 @@ function plateWords(): string | null {
 function headlineWords(): string {
   const { run, part, alone } = useRun.getState()
   if (!run) return ''
-  return chipWords({ run, status: 'ready', graph: factoryGraph(), scenario: openScenario(), part, advice: [], whatIf: null, alone, lastChange: null, now: 0 }).text
+  return chipWords({ run, status: 'ready', graph: graphOfRun(), scenario: openScenario(), part, advice: [], whatIf: null, alone, lastChange: null, now: 0 }).text
 }
 
 /**

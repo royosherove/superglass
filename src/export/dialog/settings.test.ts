@@ -24,6 +24,7 @@ import {
   exportOptions,
   firstLines,
   formatOf,
+  hiddenHereNote,
   includesView,
   kindOf,
   leadSentence,
@@ -518,6 +519,25 @@ describe('the remembered settings', () => {
     expect(now.picture.scale).toBe(3)
     expect(now.picture.shape).toBe('view')
     expect(now.background).toBe('white')
+  })
+})
+
+describe('layers that are hidden in this window', () => {
+  it('says nothing while no layer is hidden here, whatever the format', () => {
+    expect(hiddenHereNote(context, 'picture')).toBeUndefined()
+    expect(hiddenHereNote({ hiddenHere: 0 }, 'video')).toBeUndefined()
+  })
+
+  it('says how many layers the picture, the clip or the file leaves out, by the kind of the format', () => {
+    expect(hiddenHereNote({ hiddenHere: 1 }, 'picture')).toBe('One layer hidden here is not in the picture.')
+    expect(hiddenHereNote({ hiddenHere: 2 }, 'picture')).toBe('2 layers hidden here are not in the picture.')
+    expect(hiddenHereNote({ hiddenHere: 1 }, 'video')).toBe('One layer hidden here is not in the clip.')
+    expect((['drawing', 'pages', 'model'] as const).map((kind) => hiddenHereNote({ hiddenHere: 3 }, kind))).toEqual(Array(3).fill('3 layers hidden here are not in the file.'))
+  })
+
+  it('says nothing for JSON, which holds the whole drawing, and nothing for a text', () => {
+    expect(hiddenHereNote({ hiddenHere: 2 }, 'data')).toBeUndefined()
+    expect(hiddenHereNote({ hiddenHere: 2 }, 'text')).toBeUndefined()
   })
 })
 

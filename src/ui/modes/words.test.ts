@@ -34,6 +34,14 @@ describe('the sentences that say how to leave a mode', () => {
     expect(steps(3, 10, 'Inside CI')).toBe('Presenting “A working day”, step 3 of 10, inside “Inside CI”.')
   })
 
+  it('names the phase that holds the stage after the story, before how far it is, and no phase where none holds', () => {
+    const steps = (at: number, count: number, asOf?: string) => presentingLine('A ticket, from the board to production', { word: 'step', at, count, empty: false }, 'Save this view', 'Home', asOf)
+    expect(steps(2, 3, 'Today')).toBe('Presenting “A ticket, from the board to production” as of “Today”, step 2 of 3.')
+    expect(steps(3, 3, 'Today')).toBe('Presenting “A ticket, from the board to production” as of “Today”, step 3 of 3, the last. Home goes back to the start.')
+    expect(steps(0, 0, 'Pilot')).toBe('Presenting “A ticket, from the board to production” as of “Pilot”.')
+    expect(steps(2, 3)).toBe('Presenting “A ticket, from the board to production”, step 2 of 3.')
+  })
+
   it('says why "Next" does nothing where the run has no step, and what makes one', () => {
     expect(presentingLine('A working day', { word: 'step', at: 0, count: 0, empty: true }, 'Save this view', 'Home')).toBe(
       'Presenting “A working day”. No step to tell yet: add shapes and connect them. Each step the work takes is a slide.',

@@ -1,6 +1,7 @@
 import { Ellipsis, Eye, EyeOff, Focus, GripVertical, Lock, LockOpen } from 'lucide-react'
 import { memo, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent, PointerEvent, RefObject } from 'react'
+import { HIDE_LAYER_HERE_HINT } from '../../commands/defs/layerHide'
 import { keyWord } from '../../commands/registry'
 import { LAYER_COLORS, PALETTE } from '../../model/defaults'
 import type { ID, Layer } from '../../model/types'
@@ -20,6 +21,7 @@ import {
   GROUND_TOOLTIP,
   layerRowId,
   nameTooltip,
+  HIDDEN_HERE_LABEL,
   rowSummary,
   WAITING_LABEL,
   WAITING_TOOLTIP,
@@ -86,6 +88,8 @@ export interface LayerRowProps {
    * layers above the cut, which are not on the stage ('above': the row is muted).
    */
   cut: RowCut
+  /** The layer is hidden in this window (`rowHiddenHere`): the row says so in one mark, in place of any other reason why it is not showing. */
+  hiddenHere?: boolean
   /** The cut is at this layer and has taken layers away: a thin rule above the row parts them from what is shown. */
   cutRule: boolean
   /** Shapes on the layer, and how many of them are selected. */
@@ -119,6 +123,7 @@ export const LayerRow = memo(function LayerRow({
   focused,
   dive,
   cut,
+  hiddenHere = false,
   cutRule,
   count,
   selected,
@@ -159,7 +164,7 @@ export const LayerRow = memo(function LayerRow({
         role="row"
         id={layerRowId(id)}
         data-layer-row={id}
-        aria-label={rowSummary(layer.name, count, { hidden: !layer.visible, locked: layer.locked, ground, ticked, cut, sheet: solidSummary(layer) })}
+        aria-label={rowSummary(layer.name, count, { hidden: !layer.visible, locked: layer.locked, ground, ticked, cut, hiddenHere, sheet: solidSummary(layer) })}
         aria-selected={active}
         aria-current={active || undefined}
         className={cx(
@@ -170,7 +175,7 @@ export const LayerRow = memo(function LayerRow({
           focus === 'in' && 'is-focused',
           focus === 'out' && 'is-unfocused',
           dive === 'faded' && 'is-faded',
-          dive === 'waiting' && 'is-waiting',
+          (dive === 'waiting' || hiddenHere) && 'is-waiting',
           cut === 'above' && 'is-cut',
           cut === 'at' && 'is-cut-at',
           cutRule && 'has-cut-rule',
@@ -180,6 +185,7 @@ export const LayerRow = memo(function LayerRow({
         data-focus={focus ?? undefined}
         data-dive={dive ?? undefined}
         data-cut={cut ?? undefined}
+        data-hidden-here={hiddenHere || undefined}
         // The mark of the active row is in its layer's own colour, as its sheet on the stage is (layers.css).
         style={{ '--layer-color': layer.color, transform: shift !== 0 ? `translateY(${shift}px)` : undefined } as CSSProperties}
         onPointerDown={(e) => onPointerDown(e, id)}
@@ -261,7 +267,12 @@ export const LayerRow = memo(function LayerRow({
               <span className="layers__tag layers__dive">{WAITING_LABEL}</span>
             </Tooltip>
           )}
-          {cut === 'above' && !renaming && (
+          {hiddenHere && !renaming && (
+            <Tooltip content={HIDE_LAYER_HERE_HINT}>
+              <span className="layers__tag layers__dive">{HIDDEN_HERE_LABEL}</span>
+            </Tooltip>
+          )}
+          {cut === 'above' && !hiddenHere && !renaming && (
             <Tooltip content={ABOVE_CUT_TOOLTIP}>
               <span className="layers__tag layers__dive">not showing</span>
             </Tooltip>

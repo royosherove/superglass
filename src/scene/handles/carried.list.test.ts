@@ -24,7 +24,7 @@ describe('what is drawn on or along a connector', () => {
       // The marker on a selected connector, which stands over the middle of its line.
       'src/scene/hereMarker/HereMarker.tsx',
       // The dots that show which way the connectors of a shape carry, which move along its lines.
-      'src/scene/hoverFlow/HoverFlow.tsx',
+      'src/scene/hoverFlow/reads.ts',
       // The marks of an end that leads into a shape's diagram.
       'src/scene/inside/EndMarks.tsx',
       // The connectors lit for the shape the small map points at.

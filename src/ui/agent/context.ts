@@ -1,4 +1,4 @@
-import { factoryGraph, openScenario, runReader, useRun } from '../../factory/runStore'
+import { graphOfRun, openScenario, runReader, useRun } from '../../factory/runStore'
 import { verdict, verdictText } from '../../factory/simulate'
 import { factoryOf, hasLoad, isTour } from '../../model/factory'
 import type { AgentUiContext } from '../../remote/agent'
@@ -66,7 +66,7 @@ export function inHandSentence(picked: string | null, bottleneck: string | null 
     if (isTour(scenario) && !hasLoad(scenario)) return null
     const compared = state.comparing ? (state.comparing.run ?? state.comparing.summary) : null
     // As the card writes it, and as `superglass run` prints it: "Falls behind at Reviewer: 54 a day arrive there, 12 a day leave."
-    return sentence(verdictText(verdict(state.run, factoryGraph(), reader, compared)))
+    return sentence(verdictText(verdict(state.run, graphOfRun(), reader, compared)))
   } catch {
     // A run the verdict cannot read is a turn with nothing in hand, not a turn that cannot be sent.
     return null

@@ -9,6 +9,7 @@ import type { Slides } from '../../commands/slides'
 import { useRun } from '../../factory'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { phaseOnStage } from '../phases/hold'
 import { saysPresentingKeys } from '../chrome/toastList'
 import { useCommand } from '../chrome/useCommand'
 import { Button, Tooltip } from '../kit'
@@ -215,6 +216,7 @@ export default function ModeNote() {
   const factory = useUI((s) => s.appMode === 'factory')
   const scenario = useScenarioName()
   const drawing = useDoc((s) => s.doc.name)
+  const asOf = useUI((s) => (s.phaseHolds ? phaseOnStage()?.name : undefined))
   const back = useCommand(SLIDE_BEFORE)
   const next = useCommand(NEXT_SLIDE)
   const saveView = useCommand(SAVE_VIEW)
@@ -242,7 +244,7 @@ export default function ModeNote() {
       onMouseDown={(event) => event.preventDefault()}
     >
       <span role="status" className="modes-note__line">
-        {presentingLine(factory && slides.word !== 'phase' ? scenario : drawing, slides, saveView.title ?? '', first.chord ? formatChord(first.chord) : '')}
+        {presentingLine(factory && slides.word !== 'phase' ? scenario : drawing, slides, saveView.title ?? '', first.chord ? formatChord(first.chord) : '', slides.word === 'step' ? asOf : undefined)}
       </span>
       <span className="modes-note__controls">
         <Button shortcut={back.chord} disabled={!slides.canGoBack} data-command={SLIDE_BEFORE} onClick={() => runCommand(SLIDE_BEFORE)}>

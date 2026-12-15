@@ -183,8 +183,11 @@ const SAYS_CHANGE_FOR = 6000
  */
 const NOTHING_COMES_IN = 'Nothing of this scenario comes in here'
 
+/** What the chip says where no shape of the drawing takes part in a run; a card that greys a button for it says the same. */
+export const NOTHING_TO_RUN = 'Nothing to run yet'
+
 /** True when a shape of the drawing takes part in a run. */
-function somethingTakesPart(graph: FactoryGraph): boolean {
+export function somethingTakesPart(graph: FactoryGraph): boolean {
   for (const station of graph.stations.values()) if (station.role !== 'none') return true
   return false
 }
@@ -272,7 +275,7 @@ export function chipWords(state: ChipState): ChipWords {
   const worth = count('warning')
   const after = worth > 0 ? `${formatCount(worth)} worth fixing` : ''
   const toFix = broken > 0 || worth > 0
-  if (!somethingTakesPart(state.graph)) return { before: '', text: 'Nothing to run yet', tone: 'plain', after: '', busy: false, toFix: false }
+  if (!somethingTakesPart(state.graph)) return { before: '', text: NOTHING_TO_RUN, tone: 'plain', after: '', busy: false, toFix: false }
   if (state.part === 'lead' && isTour(state.scenario)) {
     const steps = state.scenario.steps.length
     return { before: '', text: `A tour in ${formatCount(steps)} ${steps === 1 ? 'step' : 'steps'}: nothing travels`, tone: 'plain', after, busy: false, toFix }

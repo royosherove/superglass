@@ -4,7 +4,7 @@ import { isDark } from '../../model/colors'
 import { openDiagramName } from '../../model/diagrams'
 import { scenariosOf } from '../../model/factory'
 import type { ArchDocument, ID } from '../../model/types'
-import { unrevealedLayerIds } from '../../scene/layerDive'
+import { isLayerCutAway, unrevealedLayerIds } from '../../scene/layerDive'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { maxTextureSize, stageSize } from '../capture'
@@ -157,9 +157,13 @@ export function useExportContext(): ExportContext {
   const canDive = useMemo(() => documentCanDive(doc), [doc])
   const diagramsInside = useMemo(() => countDiagramsInside(doc), [doc])
   // Layers are revealed in the 3D view only. The stage publishes the layers that are ghosts or still out of
-  // sight whenever that set changes; which of them are the ones out of sight is asked of the dive itself.
+  // sight whenever that set changes; which of them are the ones out of sight is asked of the dive itself. A
+  // layer that is taken off the stage (hidden in this window, or above a pinned layer) is not one of them: no
+  // zoom brings it back.
   const reveal = useUI((s) => s.reveal) && viewMode === '3d'
-  const outOfSight = useUI((s) => (s.reveal && s.ghostLayerIds.length > 0 ? unrevealedLayerIds().length : 0))
+  const outOfSight = useUI((s) => (s.reveal && s.ghostLayerIds.length > 0 ? unrevealedLayerIds().filter((id) => !isLayerCutAway(id)).length : 0))
+  const hiddenHereIds = useUI((s) => s.asideLayerIds)
+  const hiddenHere = useMemo(() => doc.layers.filter((layer) => layer.visible && hiddenHereIds.includes(layer.id)).length, [doc.layers, hiddenHereIds])
   return useMemo(
     () => ({
       name,
@@ -171,11 +175,12 @@ export function useExportContext(): ExportContext {
       canDive,
       reveal,
       outOfSight: reveal ? outOfSight : 0,
+      hiddenHere,
       diagramsInside,
       maxSide: maxTextureSize() ?? undefined,
       factory,
     }),
-    [name, doc.name, stage, viewMode, hasFlow, visibleLayers, canDive, reveal, outOfSight, diagramsInside, factory],
+    [name, doc.name, stage, viewMode, hasFlow, visibleLayers, canDive, reveal, outOfSight, hiddenHere, diagramsInside, factory],
   )
 }
 

@@ -30,7 +30,7 @@ import { readingSeconds } from './words/reading'
  *
  * - `useRun`: what the four views and the shell read and drive. It changes a few times a second while
  *   something plays, so it is kept apart from `useUI`.
- * - `playhead()`, `runReader()`, `baselineReader()`, `factoryGraph()`: this frame's values, for the stage
+ * - `playhead()`, `runReader()`, `baselineReader()`, `graphOfRun()`: this frame's values, for the stage
  *   contract (stage.ts) and for a view's own frame callbacks.
  * - `snapshotPlayback()` / `restorePlayback()`: for exporters.
  *
@@ -357,9 +357,16 @@ const EMPTY_GRAPH: FactoryGraph = Object.freeze({
   basis: '',
 })
 
-let graph: FactoryGraph = EMPTY_GRAPH
-/** The document `graph` was read from. */
-let graphDoc: ArchDocument | null = null
+/** A graph with the drawing it was read from: it is read anew only for another drawing. */
+interface GraphRead {
+  doc: ArchDocument | null
+  graph: FactoryGraph
+}
+/** What the panels and the commands read, and what a run reads where its drawing is another. */
+const drawnGraph: GraphRead = { doc: null, graph: EMPTY_GRAPH }
+const runDrawingGraph: GraphRead = { doc: null, graph: EMPTY_GRAPH }
+/** The open diagram of the drawing that a run is of, read alone as if it were the main one. */
+const openAloneGraph: GraphRead & { root: ID | null } = { doc: null, root: null, graph: EMPTY_GRAPH }
 
 /** The reader of the run on the stage, and of the record it is compared with. */
 let reader: RunReader | null = null
@@ -811,25 +818,36 @@ function recallScenario(doc: ArchDocument): void {
  * follows every change of the document finds a run that was worked out of the shapes as they were old.
  */
 export function readDrawingAnew(): void {
-  graphDoc = null
+  drawnGraph.doc = null
+  runDrawingGraph.doc = null
+  openAloneGraph.doc = null
   if (useUI.getState().appMode !== 'factory') return
   touch()
   refresh()
 }
 
 /**
- * The drawing that a run is of. In the view "Phases" it is the document as the stage shows it: where a phase
- * holds the stage that is the drawing as of the phase, so work starts and travels only where the phase has a
- * shape and a connector. In every other view a run is of every phase at once, whatever phase is in hand there,
- * and the status line says so (`useRunOfAllVoice`).
+ * The drawing that a run is of: in AI factory the drawing as the stage shows it. Where a phase holds the stage
+ * that is the drawing as of the phase, so work starts and travels only where the phase has a shape and a
+ * connector; where none holds it is the document, every phase at once, and the status line says so
+ * (`useRunOfAllVoice`). Where a phase holds is the stage's own answer: no view is named here.
  */
-function drawingOfRun(doc: ArchDocument): ArchDocument {
-  const { appMode, factoryView } = useUI.getState()
-  return appMode === 'factory' && factoryView === 'phases' ? docOnStage(doc) : doc
+export function drawingOfRun(doc: ArchDocument): ArchDocument {
+  return useUI.getState().appMode === 'factory' ? docOnStage(doc) : doc
 }
 
 function drawingRun(): ArchDocument {
   return drawingOfRun(useDoc.getState().doc)
+}
+
+/**
+ * The drawing that the panels and the commands read to change it: the document with every phase, and in the
+ * view "Phases", which changes nothing by a panel, the drawing as its stage shows it.
+ */
+function drawingEdited(): ArchDocument {
+  const { appMode, factoryView } = useUI.getState()
+  const { doc } = useDoc.getState()
+  return appMode === 'factory' && factoryView === 'phases' ? docOnStage(doc) : doc
 }
 
 /**
@@ -847,18 +865,55 @@ function startRun(found: FactoryGraph, scenario: Scenario, options: SimulateOpti
   return engine.startSimulation(found, scenarioRun(scenario), options)
 }
 
-/** The graph of the drawing that a run is of, kept up to date. Empty when the engine cannot read it. */
-export function factoryGraph(): FactoryGraph {
-  const doc = drawingRun()
-  if (doc !== graphDoc) {
-    graphDoc = doc
+/** The graph of a drawing, read once for as long as the drawing stays. Empty when the engine cannot read it. */
+function graphRead(kept: GraphRead, doc: ArchDocument): FactoryGraph {
+  if (doc !== kept.doc) {
+    kept.doc = doc
     try {
-      graph = engine.readFactory(doc)
+      kept.graph = engine.readFactory(doc)
     } catch {
-      graph = EMPTY_GRAPH
+      kept.graph = EMPTY_GRAPH
     }
   }
-  return graph
+  return kept.graph
+}
+
+/**
+ * The graph that the panels and the commands read to change the drawing, kept up to date: it has every shape
+ * that a person can edit. What says a run asks `graphOfRun`.
+ */
+export function factoryGraph(): FactoryGraph {
+  return graphRead(drawnGraph, drawingEdited())
+}
+
+/**
+ * The graph of the drawing that a run is of, kept up to date: a run is worked out on it, found old by it and
+ * said by it. It is the same graph as `factoryGraph` wherever the two drawings are one.
+ */
+export function graphOfRun(): FactoryGraph {
+  const doc = drawingRun()
+  return doc === drawingEdited() ? factoryGraph() : graphRead(runDrawingGraph, doc)
+}
+
+/**
+ * The graph that the run on the stage names its shapes in, as the drawing is now: the graph of the drawing that
+ * a run is of, or, for a run of the open diagram alone, that diagram read as if it were the main one. The docks,
+ * the cards and the notes of a view that say a run ask here.
+ */
+export function runNamesGraph(): FactoryGraph {
+  const doc = drawingRun()
+  const root = doc.openDiagramId ?? null
+  if (!useRun.getState().alone || root === null) return graphOfRun()
+  if (openAloneGraph.doc !== doc || openAloneGraph.root !== root) {
+    openAloneGraph.doc = doc
+    openAloneGraph.root = root
+    try {
+      openAloneGraph.graph = engine.readFactory(doc, { root })
+    } catch {
+      openAloneGraph.graph = graphOfRun()
+    }
+  }
+  return openAloneGraph.graph
 }
 
 /**
@@ -981,7 +1036,7 @@ export function lensReading(): LensReading | null {
   if (ui.appMode !== 'factory') return null
   const lens = ui.lens[ui.factoryView]
   const { doc } = useDoc.getState()
-  const found = factoryGraph()
+  const found = graphOfRun()
   const scope = stageScope()
   const record = reader ? useRun.getState().run : null
   const key = `${drawnKey(doc, found)}\u0001${placedKey(doc)}`
@@ -1179,7 +1234,7 @@ function constraintField(run: FactoryRun | null): { constraint?: Constraint | nu
  * is that scenario. What the trail is of now is returned.
  */
 function tidyTried(scenario: Scenario): TrailOf {
-  const now: TrailOf = { basis: factoryGraph().basis, scenarioId: scenario.id, load: loadKey(scenario), seed: seedOverride, sent: sentKey(null) }
+  const now: TrailOf = { basis: graphOfRun().basis, scenarioId: scenario.id, load: loadKey(scenario), seed: seedOverride, sent: sentKey(null) }
   const before = triedOf
   const same =
     before !== null &&
@@ -1240,7 +1295,7 @@ function noteWhole(record: FactoryRun, summary?: RunSummary): void {
     takeKnown(record)
     if (before !== undefined && before !== from) readOf.delete(before)
     const tried_ = record.asDrawn ? undefined : record.whatIf
-    const at = tried_ ? changedShape(scenario.whatIfs?.find((candidate) => candidate.id === tried_.id), graphs.get(record) ?? factoryGraph()) : undefined
+    const at = tried_ ? changedShape(scenario.whatIfs?.find((candidate) => candidate.id === tried_.id), graphs.get(record) ?? graphOfRun()) : undefined
     const row: TriedRun = {
       whatIf,
       name: tried_ ? tried_.name : NO_WHAT_IF,
@@ -1373,7 +1428,7 @@ function comparedHeld(run: FactoryRun): { record: FactoryRun; summary: RunSummar
   const scenario = openScenario()
   const other = comparing.what === 'whatIf' ? (scenario.whatIfs?.find((candidate) => candidate.id === comparing.whatIf) ?? null) : null
   if (comparing.what === 'whatIf' && !other) return null
-  return ranOf.get(record) === ranKey(record, factoryGraph().basis, null, sentKey(null), contentWith(scenario, other)) ? { record, summary: comparing.summary } : null
+  return ranOf.get(record) === ranKey(record, graphOfRun().basis, null, sentKey(null), contentWith(scenario, other)) ? { record, summary: comparing.summary } : null
 }
 
 /**
@@ -1526,7 +1581,7 @@ let chipSaid: { run: FactoryRun; loads: boolean; load: FactoryRun | null; constr
  * a diagram that was run alone, one that is gone); '' when nothing says.
  */
 function shapeName(record: FactoryRun, source: FactoryGraph, id: StationId): string {
-  return factoryGraph().stations.get(id)?.label.trim() || record.names?.[id]?.trim() || source.stations.get(id)?.label.trim() || ''
+  return graphOfRun().stations.get(id)?.label.trim() || record.names?.[id]?.trim() || source.stations.get(id)?.label.trim() || ''
 }
 
 /**
@@ -1571,7 +1626,7 @@ export function chipWaits(): ChipWaits {
   const constraint = load === null ? null : (constraints.get(load) ?? null)
   const waiting = load !== null && constraint === null && constraintReader !== null && !unread.has(load)
   // What the shapes are called is part of the answer: a rename is said at once, a drag asks nothing again.
-  const words = drawnKey(useDoc.getState().doc, factoryGraph())
+  const words = drawnKey(useDoc.getState().doc, graphOfRun())
   if (chipSaid && chipSaid.run === run && chipSaid.loads === loads && chipSaid.load === load && chipSaid.constraint === constraint && chipSaid.waiting === waiting && chipSaid.words === words) return chipSaid.says
   let says = NO_CHIP_WAITS
   try {
@@ -1591,7 +1646,7 @@ function leadWaits(run: FactoryRun, of: RunReader, loads: boolean, load: Factory
   const lead = of.cases().find((one) => one.lead)
   // A tour has no lead: nothing travels, and nothing waits.
   if (!lead) return NO_CHIP_WAITS
-  const source = graphs.get(run) ?? runGraph ?? factoryGraph()
+  const source = graphs.get(run) ?? runGraph ?? graphOfRun()
   const end = lead.ended ?? run.ended
   const whole = Math.max(0, end - lead.born)
   const waits = heldLongest(run, source, of, lead.case, EVERY_WAIT)
@@ -1716,7 +1771,7 @@ function plainFinding(problem: FactoryProblem): Finding {
  * stand).
  */
 function publishProblems(scenario: Scenario, again = false): void {
-  const found = factoryGraph()
+  const found = graphOfRun()
   const { doc } = useDoc.getState()
   // The engine's own list is in the key: a connector's way in that stops holding moves nothing else (it is read as nothing said).
   // The mark is in the key too: the findings about running the drawing rest, and come back, the moment it turns (src/factory/picture.ts).
@@ -1989,7 +2044,7 @@ function makeRun(opts: { keep: boolean; alone?: boolean; quiet?: boolean }): boo
 /** `makeRun` without its words: true when a run was made, false when the engine could not work it out. */
 function workOut(opts: { keep: boolean; alone?: boolean }): boolean {
   const scenario = openScenario()
-  const whole = factoryGraph()
+  const whole = graphOfRun()
   const key = scenarioKey(scenario)
   const doc = drawingRun()
   let source = whole
@@ -2195,7 +2250,7 @@ function sayLastChange(): void {
   let next: RunState['lastChange'] = null
   if (run && made && reader && run !== before.record && made.scenarioId === before.scenarioId && made.root === before.root && part === before.part && staged === before.whatIf) {
     try {
-      const was = readerOf(before.record, graphs.get(before.record) ?? runGraph ?? factoryGraph())
+      const was = readerOf(before.record, graphs.get(before.record) ?? runGraph ?? graphOfRun())
       const said = describeDifference(before.record.totals, run.totals, { before: was.cases(), after: reader.cases(), names: { ...before.record.names, ...run.names } })
       if (said) next = { say: said, before: before.record, at: Date.now() }
     } catch {
@@ -2339,7 +2394,7 @@ function startComparing(what: Compared): void {
   const id = typeof what === 'string' ? what : 'kept' in what ? what.kept : what.whatIf
   comparingJob = null
   try {
-    const graph = stageRoot ? engine.readFactory(drawingRun(), { root: stageRoot }) : factoryGraph()
+    const graph = stageRoot ? engine.readFactory(drawingRun(), { root: stageRoot }) : graphOfRun()
     let job: BaselineJob
     if (kind === 'kept') {
       const kept = factoryOf(doc).kept.find((candidate) => candidate.id === id)
@@ -2543,7 +2598,7 @@ function redo(): void {
 function madeFromWhatStands(): boolean {
   if (!made) return false
   const key = scenarioKey(openScenario())
-  return made.basis === factoryGraph().basis && made.whole === key.whole && made.part === useRun.getState().part && made.seed === seedOverride && made.sent === sentKey(made.root)
+  return made.basis === graphOfRun().basis && made.whole === key.whole && made.part === useRun.getState().part && made.seed === seedOverride && made.sent === sentKey(made.root)
 }
 
 /** True when the run on the stage is what is wanted now: made from what stands, and not of an inner diagram alone that is no longer the open one. */
@@ -2808,7 +2863,7 @@ function refresh(): void {
   // It is only noted here: a run of the other part is found old below, and worked out again a moment later.
   lookAtWish(scenario)
   tidyWhatIf(scenario)
-  const found = factoryGraph()
+  const found = graphOfRun()
   const key = scenarioKey(scenario)
   // An edit drops the record of the part that is off the stage (2.3): it was of the factory and the scenario as they were.
   if (aside && (aside.made.basis !== found.basis || aside.made.whole !== key.whole)) {
@@ -3033,7 +3088,7 @@ function putAside(): void {
 function asideFor(part: RunPart): Aside | null {
   if (!aside || aside.part !== part) return null
   const key = scenarioKey(openScenario())
-  const holds = aside.made.basis === factoryGraph().basis && aside.made.whole === key.whole && aside.made.seed === seedOverride && aside.made.sent === sentKey(null)
+  const holds = aside.made.basis === graphOfRun().basis && aside.made.whole === key.whole && aside.made.seed === seedOverride && aside.made.sent === sentKey(null)
   if (!holds) aside = null
   return aside
 }
@@ -3238,7 +3293,7 @@ function nearestSpeed(speed: number): number {
  */
 function sendFrom(at: ID | undefined): NodeRef | null {
   const { doc } = useDoc.getState()
-  const found = factoryGraph()
+  const found = graphOfRun()
   const scope = stageScope()
   const here = (nodeId: ID): NodeRef => (doc.openDiagramId ? { node: nodeId, diagram: doc.openDiagramId } : { node: nodeId })
   if (at !== undefined) return doc.nodes[at] ? here(at) : null
@@ -3292,7 +3347,7 @@ function takeHandedOff(): void {
   leftSteps = null
   keepStage = false
   stagedBeat = ''
-  seen = { basis: factoryGraph().basis, whole: '' }
+  seen = { basis: graphOfRun().basis, whole: '' }
   head.time = 0
   head.beat = -1
   head.progress = 1
@@ -3681,7 +3736,7 @@ export const useRun: UseBoundStore<StoreApi<RunState>> = create<RunState>()((set
       stopComparing()
       try {
         const summary = engine.summarize(what.run, what.name, new Date().toISOString())
-        baseline = readerOf(what.run, graphs.get(what.run) ?? runGraph ?? factoryGraph())
+        baseline = readerOf(what.run, graphs.get(what.run) ?? runGraph ?? graphOfRun())
         set({ comparing: { what: 'run', name: what.name, summary, run: what.run } })
       } catch {
         baseline = null
@@ -3796,7 +3851,7 @@ export const useRun: UseBoundStore<StoreApi<RunState>> = create<RunState>()((set
   load: (run, opts) => {
     // Playback belongs to the AI factory interface: in Basic nothing comes onto the stage.
     if (useUI.getState().appMode !== 'factory') return false
-    const source = factoryGraph()
+    const source = graphOfRun()
     const keep = opts?.keep === true
     const { followCase, playing } = get()
     let followed: number | null = null
@@ -3935,7 +3990,7 @@ export function takeRunOff(): void {
   leftSteps = null
   keepStage = false
   stagedBeat = ''
-  seen = { basis: factoryGraph().basis, whole: '' }
+  seen = { basis: graphOfRun().basis, whole: '' }
   head.time = 0
   head.beat = -1
   head.progress = 1
@@ -4003,7 +4058,7 @@ export const runInternals = {
   /** The scope to read the run's picture with: the stage's, or '' while the run is of the open diagram alone. */
   pictureScope: (scope: StationId): StationId => (stageRoot ? '' : scope),
   /** The graph the run on the stage was worked out on. */
-  graph: (): FactoryGraph => runGraph ?? factoryGraph(),
+  graph: (): FactoryGraph => runGraph ?? graphOfRun(),
   /** True while a run is still being worked out: the playhead waits at the end of what there is for more. */
   isWorking: (): boolean => working !== null,
   /** True while anything is being worked out, the record a run is compared with too: the scene keeps drawing frames so it gets its slices. */

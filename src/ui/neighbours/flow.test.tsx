@@ -9,6 +9,8 @@ import { createLayer, createNode } from '../../model/defaults'
 import { drawing, wire } from '../../model/testing/drawing'
 import type { ArchDocument, EdgeItem, ID } from '../../model/types'
 import { agentPlatform } from '../../samples/factory/agentPlatform'
+import { connectorsCounted, hubOfTwelve } from '../../scene/hoverFlow/testing'
+import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { closeCard, openCard } from '../whatIs/open'
@@ -19,6 +21,7 @@ import type { NeighbourMapProps } from './NeighbourMap'
 import { openInside, through } from './testing/insideDiagram'
 import { theLine } from './testing/line'
 import { idOf, onTheStageOfAiFactory } from './testing/stage'
+import { useHoverFlow } from './useHoverFlow'
 
 /*
  * For which shape the page shows the way of the connectors, what the map of a card wears for it and which way
@@ -62,6 +65,7 @@ afterEach(() => {
   act(() => root.unmount())
   host.remove()
   useRun.setState({ playing: false })
+  useSim.setState({ playing: false })
   pageFlow.tellPlaying(false)
   pageFlow.tellLessMotion(false)
   vi.unstubAllGlobals()
@@ -135,14 +139,42 @@ describe('which shape the page shows the way for', () => {
     expect(worn()).toBe('still')
   })
 
-  it('tells nothing and wears nothing in Basic, where the stage shows no way: the map is there all the same', () => {
+  it('in Basic the map tells its shape and wears travel, as in AI factory', () => {
     act(() => useUI.setState({ appMode: 'basic' }))
     show('agent', { by: 'pointer' })
 
-    expect(box()).not.toBeNull()
+    expect(pageFlow.flowingNow()).toMatchObject({ of: { shape: 'agent' }, travel: true })
+    expect(worn()).toBe('travel')
+  })
+
+  it('in Basic nothing is worn while the data flow plays, and the map wears travel from a new moment once it is paused or stopped', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    act(() => useUI.setState({ appMode: 'basic' }))
+    show('agent', { by: 'pointer' })
+    expect(pageFlow.flowingNow()).toMatchObject({ since: 1000 })
+
+    act(() => useSim.setState({ playing: true }))
     expect(pageFlow.flowingNow()).toBeNull()
-    expect(told).toEqual([])
     expect(worn()).toBeNull()
+
+    now.mockReturnValue(5000)
+    act(() => useSim.setState({ playing: false }))
+    expect(pageFlow.flowingNow()).toMatchObject({ of: { shape: 'agent' }, since: 5000 })
+    expect(worn()).toBe('travel')
+    now.mockRestore()
+  })
+
+  it('hears the run in AI factory and the data flow in Basic, and never the other', () => {
+    act(() => useSim.setState({ playing: true }))
+    show('agent', { by: 'pointer' })
+    expect(worn()).toBe('travel')
+
+    act(() => {
+      useSim.setState({ playing: false })
+      useRun.setState({ playing: true })
+      useUI.setState({ appMode: 'basic' })
+    })
+    expect(worn()).toBe('travel')
   })
 
   it.each(['pointer', 'keys'] as const)('tells nothing and wears nothing in the card that is open, whichever hand opened it (%s)', (by) => {
@@ -335,5 +367,31 @@ describe('the way a stroke of the map wears', () => {
 
     show(idOf('Lead agent'), { by: 'pointer' })
     expect(waysDrawn()).toEqual(['one', 'one', 'one', 'one', 'one'])
+  })
+})
+
+describe('what the hook of the map costs on a large drawing', () => {
+  /** The hook alone, as the map of a card calls it. */
+  const Told = ({ shape }: { shape: ID }) => (useHoverFlow('shape', shape), null)
+
+  /** How often the connectors are walked, and how many are read, for one change of the store that leaves them as they are while the hook is up. */
+  function aChangeCosts(drawn: ArchDocument) {
+    const { doc, count } = connectorsCounted(drawn)
+    act(() => useDoc.setState({ doc }))
+    act(() => root.render(createElement(Told, { shape: 'hub' })))
+    expect(pageFlow.flowingNow()).toMatchObject({ of: { shape: 'hub' } })
+    const before = { ...count }
+    act(() => useDoc.setState({ doc: { ...doc } }))
+    return { walks: count.walks - before.walks, read: count.read - before.read }
+  }
+
+  it('a change of the store while a card is up walks the connectors as often among 5,000 as among twelve, and reads each of the others three times at the most', () => {
+    const few = aChangeCosts(hubOfTwelve())
+    act(() => root.render(null))
+    const many = aChangeCosts(hubOfTwelve(5000))
+
+    expect(few.walks).toBeGreaterThan(0)
+    expect(many.walks).toBe(few.walks)
+    expect((many.read - few.read) / (5000 - 12)).toBeLessThanOrEqual(3)
   })
 })

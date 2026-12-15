@@ -2,7 +2,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { factoryGraph, useRun } from '../../../../factory'
+import { drawingOfRun, graphOfRun, useRun } from '../../../../factory'
 import { countFindings } from '../../../../factory/advice'
 import type { Finding, Fix } from '../../../../factory/advice'
 import { TONE_COLORS } from '../../../../model/factory'
@@ -92,7 +92,7 @@ function useDocFacts(findings: readonly Finding[], unfolded: ReadonlySet<string>
       names: findings.map((finding) =>
         finding.all.length > NAMES_AFTER && unfolded.has(findingKey(finding.id)) ? finding.all.map((ref) => nameOfRef(s.doc, ref)) : null,
       ),
-      empty: quiet ? emptyWords(s.doc, factoryGraph()) : null,
+      empty: quiet ? emptyWords(drawingOfRun(s.doc), graphOfRun()) : null,
     } satisfies DocFacts),
   )
   return useMemo(() => JSON.parse(json) as DocFacts, [json])

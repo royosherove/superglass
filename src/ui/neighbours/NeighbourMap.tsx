@@ -562,8 +562,8 @@ function useRowsThatFit(mapRef: MapRef, counted: number, gaveWayTo: number | und
  * that came to a hand (../whatIs/stageButtons.ts). In a diagram inside a shape, the shapes OUTSIDE it that lead
  * to the shape stand last on their side, marked as outside, and a press on one leaves the diagram for it
  * (./OutsideTile.tsx). Nothing for a shape that no connector joins to another shape
- * of the open diagram and that the doorway of the open diagram does not lead to. The marks of the way of the
- * work are AI factory's alone, as they are on the stage (./useHoverFlow.ts).
+ * of the open diagram and that the doorway of the open diagram does not lead to. The marks of which way each
+ * connector carries are shown in both interfaces, as they are on the stage (./useHoverFlow.ts).
  */
 export function NeighbourMap(props: NeighbourMapProps) {
   const { shape, by } = props

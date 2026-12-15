@@ -1,4 +1,4 @@
-import { engine, factoryGraph, runReader, useRun } from '../../../factory'
+import { runNamesGraph, runReader, useRun } from '../../../factory'
 import { recordEnd } from '../../../factory/engine/measures'
 import type { CaseSummary, FactoryGraph, RunReader } from '../../../factory/engine/types'
 import { findingsOf } from '../../../factory/findings'
@@ -214,22 +214,6 @@ function namesOf(graph: FactoryGraph): string {
   return names
 }
 
-/** The graph of an inner diagram that is run alone (the core's I7), read once for a document. */
-let aloneGraph: { doc: ArchDocument; graph: FactoryGraph } | null = null
-
-/** The graph the run on the stage was worked out on: the document's, or the open inner diagram's when it is run alone. */
-function graphOfRun(doc: ArchDocument, alone: boolean): FactoryGraph {
-  if (!alone || !doc.openDiagramId) return factoryGraph()
-  if (aloneGraph?.doc !== doc) {
-    try {
-      aloneGraph = { doc, graph: engine.readFactory(doc, { root: doc.openDiagramId }) }
-    } catch {
-      return factoryGraph()
-    }
-  }
-  return aloneGraph.graph
-}
-
 function sizeOf(run: FactoryRun): Size {
   return { spans: run.spans.length, items: run.items.length, marks: run.marks.length, ended: run.ended, stopped: run.stopped }
 }
@@ -251,7 +235,7 @@ function current(): Memo | null {
     return null
   }
   const { doc } = useDoc.getState()
-  const graph = graphOfRun(doc, alone)
+  const graph = runNamesGraph()
   // Nothing that is read here looks at the layers, or at which diagram is open unless the run is of that diagram alone.
   const made: Basis = { run, basis: graph.basis, names: namesOf(graph), teams: teamsKey(graph), factory: doc.factory, root: alone ? (doc.openDiagramId ?? null) : null }
   const growing = status === 'working'

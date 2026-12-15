@@ -7,7 +7,7 @@ import { viewOpensOn } from '../../sidePanel/away'
 import { enter as wearStory, leave as takeStoryOff } from '../story/telling'
 import { filmInHand, stopFilm, watch } from './driver'
 import { hideFrame, showFrame } from './frameHost'
-import { movieLastChosen } from './store'
+import { movieLastChosen, scenarioOf } from './store'
 
 /**
  * Entering and leaving the Movie view (the view's brief, rules 2 and 10). The view wears Story's dress by
@@ -22,11 +22,11 @@ let holdFound = false
 /** Takes the movie in hand off the stage as its film: there while the view is open. */
 let offStage: (() => void) | null = null
 
-/** The view opens: the story of the movie last chosen is in hand, the stage wears the story, the film's frame is on it. */
+/** The view opens: the scenario of the movie last chosen is in hand, the stage wears the story, the film's frame is on it. */
 export function enter(): void {
   const movie = movieLastChosen()
-  const story = movie && 'story' in movie.plays ? movie.plays.story : null
-  if (story !== null && story !== useUI.getState().scenarioId && scenariosOf(useDoc.getState().doc).some((one) => one.id === story)) useUI.getState().setScenario(story)
+  const scenario = movie ? scenarioOf(movie) : null
+  if (scenario !== null && scenario !== useUI.getState().scenarioId && scenariosOf(useDoc.getState().doc).some((one) => one.id === scenario)) useUI.getState().setScenario(scenario)
   holdFound = useRun.getState().cameraHeld
   // The film on the stage is the movie in hand: one that leaves its captions out is seen without them here.
   offStage = showFilmOf(() => filmInHand()?.movie)

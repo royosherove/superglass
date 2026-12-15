@@ -6,6 +6,7 @@ import type { CaseSummary } from '../../../factory/engine/types'
 import { findingsOf as sharedFindingsOf } from '../../../factory/findings'
 import type { RunFinding } from '../../../factory/findings'
 import { findingsOf } from '../../../factory/observe/findings'
+import { hold, LATER, TODAY, twoPhases } from '../../../factory/runStore.phasesTestkit'
 import { LOOK_ORDER, LOOKS } from '../../../factory/observe/looks'
 import { problemsOf } from '../../../factory/observe/problems'
 import { listRows, placeOf, traceOf, workRowId } from '../../../factory/observe/trace'
@@ -1146,5 +1147,34 @@ describe('startReading(): what the shapes show when the view first opens after t
     elsewhere.ui.setState({ factoryView: 'observe' })
     elsewhere.startReading()()
     expect(elsewhere.shown()).toBe(LOOKS.people.overlay)
+  })
+})
+
+describe('the run as Observe reads it where a phase holds the stage', () => {
+  it('names its shapes in a graph of the phase: no shape and no connector that comes in later, for the whole drawing and for the open diagram run alone', () => {
+    // Through Basic and back: the store forgets under which view a run was last asked for.
+    useUI.setState({ appMode: 'basic' })
+    useUI.setState({ appMode: 'factory', factoryView: 'observe' })
+    useDoc.getState().setDocument(twoPhases())
+    const named = (): string[] => {
+      const graph = reading()!.graph
+      return [...graph.stations.keys(), ...graph.links.keys()]
+    }
+    hold(TODAY)
+    useRun.getState().play()
+    expect(named()).toContain('w/in1')
+    expect(named().filter((id) => LATER.includes(id))).toEqual([])
+    hold(null)
+    useDoc.getState().apply((doc) => {
+      delete doc.edges.toW
+    })
+    useDoc.getState().enterDiagram('w')
+    useRun.getState().play()
+    hold(TODAY)
+    vi.advanceTimersByTime(REDO_DELAY)
+    expect(useRun.getState().alone).toBe(true)
+    expect(named()).toContain('in1')
+    expect(named().filter((id) => ['in2', 'i1'].includes(id))).toEqual([])
+    hold(null)
   })
 })

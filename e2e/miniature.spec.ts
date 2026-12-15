@@ -631,8 +631,9 @@ async function stageDraws(page: Page, ms: number): Promise<{ frames: number; sec
 }
 
 test('the small model swells into place and then turns clockwise, the stage draws no more than the steps of the turn, and when the model has gone the stage rests', async ({ page }) => {
-  // In Basic: in AI factory the dots on the connectors of the shape under the pointer ask for every frame while its card is up (src/scene/hoverFlow).
+  // On a drawing without connectors: the dots on the connectors of the shape under the pointer ask for every frame while its card is up (src/scene/hoverFlow).
   const errors = await openApp(page, `${SAMPLE}&app=basic`)
+  await page.evaluate(() => window.__app.useDoc.getState().setDocument({ ...window.__app.useDoc.getState().doc, edges: {} }))
   await viewAtRest(page)
   await noteSizes(page)
   await restOn(page, AGENT)

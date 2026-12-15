@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRun } from '../../../factory'
+import { scenariosOf } from '../../../model/factory'
+import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { useStory } from '../story/store'
 import { factoryViewParts } from '../slots'
@@ -45,6 +47,19 @@ describe('the Movie view\'s registration', () => {
     expect(playback.callouts).toEqual([])
     expect(document.querySelector('.movie-frame')).toBeNull()
     expect(useUI.getState().showUI).toBe(true)
+  })
+
+  it('opens on the scenario of the movie last chosen, of a run as of a story', () => {
+    const [first, second] = scenariosOf(useDoc.getState().doc)
+    useDoc.getState().setMovies([{ id: 'r', name: 'A run', plays: { run: second.id }, marks: [] }])
+    useUI.getState().setScenario(first.id)
+    const parts = factoryViewParts('movie')
+    parts.enter?.()
+    try {
+      expect(useUI.getState().scenarioId).toBe(second.id)
+    } finally {
+      parts.leave?.()
+    }
   })
 
   it('has ONE camera: with Story\'s closer look at each step switched on, Story\'s directed camera travels to a step while no movie drives, and stands down while one does', () => {

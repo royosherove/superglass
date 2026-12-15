@@ -1,50 +1,34 @@
 import { clipLength } from '../../../export/dialog/settings'
-import { PLAY_KEY } from '../../../factory/words/playKey'
+import type { StopWords } from '../../../factory/words/stops'
 import type { Movie } from '../../../model/movie'
 
 /**
  * The sentences of the Movie view's card, each said by one function (the view's brief, rule 14: "movie",
  * "camera mark", "Add this view", "Play"; never "pin", "tab", "keyframe", "record" or "render" on the page).
- * What more than one place says of a movie is the pure half's (src/factory/movie/words.ts).
+ * What more than one place says of a movie is the pure half's (src/factory/movie/words.ts). The words of the
+ * buttons and the names of a new movie are in ./buttons.ts and are handed on from here.
  */
 
-export const NO_STORY = 'Tell a story first: a movie films a story.'
-export const GO_TO_STORY = 'Go to Story'
-export const NO_MOVIE = 'No movie yet.'
-export const MAKE_MOVIE = 'Make a movie of this story'
-export const STORY_TO_FILM = 'The story to film'
-export const PLAY = 'Play'
-export const ADD_VIEW = 'Add this view'
-export const EXPORT = 'Export'
-export const BACK_TO_PATH = 'Back to the path'
-export const NOT_NOW = 'Not now'
-/** Under the buttons: what Play does to the page and the keys that hold while the interface is away. */
-export const PLAY_SAYS = `Play hides everything but the film. ${PLAY_KEY} pauses, Esc ends.`
-export const PAUSE_TO_MOVE = `Pause (${PLAY_KEY}) to move the camera.`
-export const CAMERA_YOURS = 'The camera is yours. Add this view, or play to go back to the path.'
-
-/** What a new movie of a story is called: the story's name, then what it is. */
-export function movieName(story: string): string {
-  return `${story.trim() || 'Story'}, movie`
-}
+export * from './buttons'
 
 const counted = (n: number, one: string, many: string): string => (n === 1 ? `1 ${one}` : `${n} ${many}`)
 
 /**
  * The card's sentence of the movie in hand: "A chat message becomes a release, movie: 16 steps, about 1 min 40 s,
- * 18 camera marks"; it ends ", without captions" for a movie that leaves them out.
+ * 18 camera marks"; it ends ", without captions" for a movie that leaves them out. `stop`: what the playback bar
+ * calls the stops of the scenario that plays (steps where it is told, stops where nobody told it).
  */
-export function movieLine(movie: Pick<Movie, 'name' | 'marks' | 'captions'>, steps: number, seconds: number): string {
-  const holds = `${movie.name}: ${counted(steps, 'step', 'steps')}, about ${clipLength(seconds)}, ${counted(movie.marks.length, 'camera mark', 'camera marks')}`
+export function movieLine(movie: Pick<Movie, 'name' | 'marks' | 'captions'>, stops: number, seconds: number, stop: StopWords): string {
+  const holds = `${movie.name}: ${counted(stops, stop.one, stop.many)}, about ${clipLength(seconds)}, ${counted(movie.marks.length, 'camera mark', 'camera marks')}`
   return movie.captions === false ? `${holds}, without captions` : holds
 }
 
-/** Where on the film a view was added: a step by the number the playback bar gives it, or one of the film's two ends. */
+/** Where on the film a view was added: a stop by the number the playback bar gives it, or one of the film's two ends. */
 export type FilmPlace = { step: number } | 'opening' | 'ending'
 
-/** What "Add this view" did: a camera mark's view replaced, or one camera mark more. */
-export function viewAddedWords(place: FilmPlace, replaced: boolean): string {
-  const where = typeof place === 'string' ? `the ${place}` : `step ${place.step}`
+/** What "Add this view" did: a camera mark's view replaced, or one camera mark more. `stop`: the playback bar's word for a stop. */
+export function viewAddedWords(place: FilmPlace, replaced: boolean, stop: StopWords): string {
+  const where = typeof place === 'string' ? `the ${place}` : `${stop.one} ${place.step}`
   return replaced ? `${where.charAt(0).toUpperCase()}${where.slice(1)} now has your view.` : `A camera mark was added at ${where}.`
 }
 

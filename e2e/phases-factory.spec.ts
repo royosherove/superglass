@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { lastNodeIds, nodeCount, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /**
  * Phases where a person works in AI factory: on a drawing with phases the window "Phases" stands over the stage
@@ -52,6 +53,54 @@ const marksOf = (page: Page, id: string) =>
     const node = (window.__app.useDoc.getState().doc as unknown as { nodes: Record<string, { phase?: string; until?: string }> }).nodes[nodeId]
     return { comesIn: node?.phase ?? null, goneFrom: node?.until ?? null }
   }, id)
+/** What the status line says while a run of every phase is on the stage. */
+const RUN_OF_ALL = 'This run is of all phases at once.'
+/** A shape that comes in with Pilot, and one that comes in with Scale. */
+const WITH_PILOT = 'Reviewer agent'
+const WITH_SCALE = 'Deploy pipeline'
+/** The button that plays and pauses, in either interface. */
+const playButton = (page: Page) => page.locator(`button[aria-keyshortcuts="${PLAY_KEY}"]:visible`).first()
+
+/** The shapes of the open diagram that the run on the stage names, by their names; null with no run. */
+const shapesOfRun = (page: Page): Promise<string[] | null> =>
+  page.evaluate(() => {
+    const { doc } = window.__app.useDoc.getState()
+    const { run } = window.__app.factory.useRun.getState()
+    return run === null ? null : Object.keys(run.stations).flatMap((id) => (doc.nodes[id] ? [doc.nodes[id].label] : []))
+  })
+
+/** The shapes that the stage shows, by their names. */
+const shapesOnStage = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const { doc } = window.__app.useDoc.getState()
+    const holds = window.__app.useUI.getState().phaseHolds
+    return (holds ? holds.shapes : Object.keys(doc.nodes)).map((id: string) => doc.nodes[id].label)
+  })
+
+/** Waits for the run that stands after a press on a phase: worked out, and naming the shape or not as the phase has it. */
+const runStands = (page: Page, shape: string, named: boolean) =>
+  page.waitForFunction(
+    ([label, wanted]) => {
+      const { doc } = window.__app.useDoc.getState()
+      const { run, status } = window.__app.factory.useRun.getState()
+      return run !== null && status === 'ready' && Object.keys(run.stations).some((id) => doc.nodes[id]?.label === label) === wanted
+    },
+    [shape, named] as const,
+  )
+
+/** The shapes that the run names and the stage does not show. */
+const runBeyondStage = async (page: Page): Promise<string[]> => {
+  const onStage = await shapesOnStage(page)
+  return ((await shapesOfRun(page)) ?? []).filter((shape) => !onStage.includes(shape))
+}
+
+/** What must be the same at the end: the drawing as it is written, and how many steps Undo has. */
+const written = (page: Page): Promise<{ drawing: string; undo: number }> =>
+  page.evaluate(() => {
+    const { doc, past } = window.__app.useDoc.getState()
+    return { drawing: JSON.stringify(doc), undo: past.length }
+  })
+
 const toasts = (page: Page) => page.evaluate(() => (window.__app.useUI.getState() as unknown as { toasts: Array<{ message: string }> }).toasts.map((toast) => toast.message))
 
 for (const [ui, shell] of INTERFACES) {
@@ -169,13 +218,18 @@ for (const [ui, shell] of INTERFACES) {
     })
   }
 
-  test(`in ${ui} with a run on the stage in Story and a phase in hand that leaves something out, the status line says whole that the run is of all phases at once`, async ({ page }) => {
+  test(`in ${ui} with a run on the stage in Story and a phase in hand, the run names no shape that the phase lacks and the status line says nothing of all phases; with all phases at once it says whole that the run is of all phases at once`, async ({ page }) => {
     await page.setViewportSize(SIZES[0])
     await openApp(page, EXAMPLE + shell)
     await phase(page, 'Today').click()
     await place(page, 'Story').click()
     await expect(phase(page, 'Today')).toHaveAttribute('aria-checked', 'true')
-    await expect(statusLine(page)).toContainText('This run is of all phases at once.')
+    await runStands(page, WITH_PILOT, false)
+    expect(await runBeyondStage(page)).toEqual([])
+    await expect(page.getByText(RUN_OF_ALL)).toHaveCount(0)
+    await page.getByTestId('phase-all').click()
+    await runStands(page, WITH_SCALE, true)
+    await expect(statusLine(page)).toContainText(RUN_OF_ALL)
     // The words are in the page whether they are cut or not: a line that is cut is wider than its box.
     expect(await statusLine(page).evaluate((line) => line.scrollWidth - line.clientWidth)).toBeLessThanOrEqual(0)
   })
@@ -206,18 +260,75 @@ for (const [ui, shell] of INTERFACES) {
   })
 }
 
-test('Present from Build with a phase in hand tells the story on a stage with every phase drawn and no plate, and the phase holds the stage again when presenting ends', async ({ page }) => {
+test('Present from Build and from Story with a phase in hand keeps the drawing as of that phase on a bare stage with no plate, tells the story as of it, names the phase in its line, and the phase still holds when presenting ends', async ({ page }) => {
   await page.setViewportSize(SIZES[0])
-  await openApp(page, EXAMPLE)
+  const errors = await openApp(page, EXAMPLE)
+  const presenting = () => page.evaluate(() => (window.__app.useUI.getState() as unknown as { presenting: boolean }).presenting)
   await phase(page, 'Pilot').click()
   await expect.poll(async () => (await now(page)).shown?.length).toBe(6)
-  await page.mouse.click(700, 560)
-  await page.keyboard.press('Shift+5')
-  await expect.poll(() => page.evaluate(() => (window.__app.useUI.getState() as unknown as { presenting: boolean }).presenting)).toBe(true)
-  await expect(overStage(page)).toHaveCount(0)
-  expect(await now(page)).toMatchObject({ inHand: 'Pilot', shown: null })
-  await page.keyboard.press('Escape')
-  await expect.poll(() => page.evaluate(() => (window.__app.useUI.getState() as unknown as { presenting: boolean }).presenting)).toBe(false)
-  await expect(phase(page, 'Pilot')).toHaveAttribute('aria-checked', 'true')
-  expect((await now(page)).shown?.length).toBe(6)
+  const ofPilot = (await now(page)).shown!
+  for (const view of ['Build', 'Story'] as const) {
+    await place(page, view).click()
+    await page.mouse.click(700, 560)
+    await page.keyboard.press('Shift+5')
+    await expect.poll(presenting).toBe(true)
+    await expect(overStage(page)).toHaveCount(0)
+    expect(await now(page), view).toMatchObject({ inHand: 'Pilot', shown: ofPilot })
+    await runStands(page, WITH_PILOT, true)
+    expect(await runBeyondStage(page), view).toEqual([])
+    await expect(page.locator('.modes-note__line'), view).toContainText('as of “Pilot”')
+    await page.keyboard.press('Escape')
+    await expect.poll(presenting).toBe(false)
+    await expect(phase(page, 'Pilot')).toHaveAttribute('aria-checked', 'true')
+    expect(await now(page), view).toMatchObject({ inHand: 'Pilot', shown: ofPilot })
+  }
+  expect(errors).toEqual([])
 })
+
+for (const [ui, shell] of INTERFACES) {
+  test(`in ${ui}, in Build, Story, Simulate and Observe a run is of the phase in hand: on Pilot no work is at a shape that Pilot lacks, a press on Today goes on with the work of Today, with all phases at once the run is of the whole drawing, and in Bottleneck it is of every phase whatever is in hand`, async ({ page }) => {
+    // Four views, each with three phases in hand and a run worked out anew at every press.
+    test.slow()
+    await page.setViewportSize(SIZES[0])
+    const errors = await openApp(page, EXAMPLE + shell)
+    await viewAtRest(page)
+    const atStart = await written(page)
+
+    await phase(page, 'Pilot').click()
+    await page.keyboard.press(PLAY_KEY)
+    await expect(playButton(page)).toHaveAttribute('aria-pressed', 'true')
+    await runStands(page, WITH_PILOT, true)
+    expect(await runBeyondStage(page)).toEqual([])
+    await phase(page, 'Today').click()
+    await expect(playButton(page)).toHaveAttribute('aria-pressed', 'true')
+    await runStands(page, WITH_PILOT, false)
+    expect(await runBeyondStage(page)).toEqual([])
+    await page.keyboard.press(PLAY_KEY)
+    await expect(playButton(page)).toHaveAttribute('aria-pressed', 'false')
+
+    for (const view of RUNNING_VIEWS) {
+      await place(page, view).click()
+      await phase(page, 'Pilot').click()
+      await runStands(page, WITH_PILOT, true)
+      await runStands(page, WITH_SCALE, false)
+      expect(await runBeyondStage(page), view).toEqual([])
+      await expect(page.getByText(RUN_OF_ALL), view).toHaveCount(0)
+      await phase(page, 'Today').click()
+      await runStands(page, WITH_PILOT, false)
+      expect(await runBeyondStage(page), view).toEqual([])
+      await page.getByTestId('phase-all').click()
+      await runStands(page, WITH_SCALE, true)
+      expect(await shapesOfRun(page), view).toEqual(expect.arrayContaining([WITH_PILOT, WITH_SCALE]))
+      await expect(statusLine(page), view).toContainText(RUN_OF_ALL)
+    }
+
+    await phase(page, 'Pilot').click()
+    await runStands(page, WITH_SCALE, false)
+    await place(page, 'Bottleneck').click()
+    await runStands(page, WITH_SCALE, true)
+    await expect(statusLine(page)).toContainText(RUN_OF_ALL)
+
+    expect(await written(page)).toEqual(atStart)
+    expect(errors).toEqual([])
+  })
+}
