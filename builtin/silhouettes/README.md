@@ -25,8 +25,8 @@ shape's size can change with its picture: run `superglass check <diagram>` after
   name. A shape that stands for an AWS service, or for a part of one, is drawn with AWS's own icon of that service: the 4 files that `iconSet/` holds for such
   shapes are never shown.
 - It draws 62 shapes as a tile in the shape's own colour with its sign: each has a sign of its own and no picture in this set.
-- Every other shape is drawn with the set's picture of the shape most like it. By pack: 14 of Abstract bindings, 12 of Open Factory Spec, 8 of Strands, 5 of
-  Kiro, 1 of Flow.
+- Every other shape is drawn with the set's picture of the shape most like it. By pack: 14 of Abstract bindings, 12 of Open Factory Spec, 8 of Network, 8 of
+  Strands, 5 of Kiro, 1 of Flow.
 
 What a shape means is on the page of its pack: [The packs](../README.md#the-packs).
 

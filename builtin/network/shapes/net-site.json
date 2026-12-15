@@ -1,0 +1,9 @@
+{
+  "name": "Site",
+  "hint": "One place with its own network: an office, a depot, a station",
+  "group": "Architecture",
+  "kind": "zone",
+  "style": { "fill": "#2fc55e" },
+  "run": { "role": "none" },
+  "order": 4320
+}

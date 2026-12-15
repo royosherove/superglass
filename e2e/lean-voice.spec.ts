@@ -1804,7 +1804,7 @@ const freeDrawing = (page: Page) =>
     return Math.round((free / all) * 1000) / 10
   })
 
-test('the census of controls holds (a guard): each place as it opens in the simple UI, and Basic, has no more controls in sight than the look’s bar names, and Build no more once something was said; the stage has the room’s width and height in every one; in Build and in Observe the drawing is free in no less of the window, and the example stands at no smaller a zoom, than the bar names', async ({ page }) => {
+test('the census of controls holds (a guard): each place as it opens in the simple UI, and Basic, has no more controls in sight than the look’s bar names, and Build no more once something was said, and with a run in hand no more than were found there; the stage has the room’s width and height in every one; in Build and in Observe the drawing is free in no less of the window, and the example stands at no smaller a zoom, than the bar names', async ({ page }) => {
   test.slow()
   // Each bar of the controls counts what the census found once the rail had left the simple UI, and one more; Simulate
   // reads one more on some loads, and its bar counts that reading and one. The drawing's free share and the example's
@@ -1841,6 +1841,15 @@ test('the census of controls holds (a guard): each place as it opens in the simp
     await say(page, 'Something is said.')
     await expect(page.locator(EARLIER)).toBeHidden()
     expect(await controlsInSight(page), 'Build once something was said').toBeLessThanOrEqual(most)
+    // With a run in hand, played and paused by the key: the run bar and the stepping card are on the drawing.
+    await page.keyboard.press(PLAY_KEY)
+    await page.waitForFunction(() => window.__app.factory.useRun.getState().playing && window.__app.factory.useRun.getState().beat >= 0)
+    await page.keyboard.press(PLAY_KEY)
+    await page.waitForFunction(() => !window.__app.factory.useRun.getState().playing)
+    await viewAtRest(page)
+    const inHand = await controlsInSight(page)
+    figures.push(`Build with a run in hand: ${inHand} controls`)
+    expect(inHand, 'Build with a run in hand').toBeLessThanOrEqual(45) // found 44
   }
   test.info().annotations.push({ type: 'the figures read', description: figures.join(' | ') })
   expect(errors).toEqual([])

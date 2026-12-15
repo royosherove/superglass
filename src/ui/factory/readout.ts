@@ -8,9 +8,9 @@ import type { FactoryRun, ID, Seconds, WhatIf } from '../../model/types'
 /**
  * What the shell says about the run on the stage: whether there is one for the playback bar, where the playhead
  * is and what the scrubber goes over (docs/design/ai-factory-core.md, 1.2; docs/design/ai-factory-spec.md, 2.2),
- * and which of the run chip's words are its button (docs/design/ai-factory-spec.md, 2.5). Pure: no React, no
- * stores. Times and money are said by src/factory/words, and so is every word of the chip (`chipWords`):
- * nothing here writes a sentence about a run.
+ * how the run stands for a person who has it in hand (`runStands`), and which of the run chip's words are its
+ * button (docs/design/ai-factory-spec.md, 2.5). Pure: no React, no stores. Times and money are said by
+ * src/factory/words, and so is every word of the chip (`chipWords`): nothing here writes a sentence about a run.
  */
 
 type Playhead = Pick<RunState, 'run' | 'motion' | 'time' | 'beat' | 'beats'>
@@ -55,6 +55,36 @@ export function playheadWords(state: Playhead): string | null {
   // The clock counts whole minutes, so within the first hour the time in does too: "09:31, 31 min in", never 32.
   const told = time >= 60 && time < 3600 ? Math.floor(time / 60) * 60 : time
   return `${clock}, ${formatSpan(told)} in`
+}
+
+/** How a run stands: it plays, it was paused between its first step and its last, or it rests on its last step. */
+export type RunStands = 'playing' | 'paused' | 'atEnd'
+
+/** What `runStands` is handed: what the run's store publishes of the run and its playhead, and three facts of the page. */
+export interface RunFacts extends Pick<RunState, 'run' | 'status' | 'beat' | 'beats'> {
+  /** The command of Play says checked: a run plays, or the loops play alone with no run on the stage. */
+  playing: boolean
+  /** A person played, stepped or stopped this run, or asked for its card (src/ui/runDebug/shown.ts). */
+  inHand: boolean
+  /** A stop at a breakpoint is said beside the answer, with the way on: the stop says where the run stands. */
+  stopSpeaks: boolean
+}
+
+/**
+ * How the run stands, as one word for whoever says it; null where there is nothing to say of it. The ONE answer:
+ * a sentence about the state of a run asks here and adds no rule of its own.
+ *
+ * While it plays it is playing, whatever else is so. Otherwise only a run that a person has in hand says
+ * anything: a view that puts the playhead somewhere by itself as it opens has paused nothing. Nothing is said
+ * at the start (before the first step: nothing was played yet, or it was taken back), of a run with no step,
+ * while a stop is said, and while the run is worked out or out of date. The end is the last step, counted in
+ * steps, as the store publishes them.
+ */
+export function runStands(facts: RunFacts): RunStands | null {
+  if (facts.playing) return 'playing'
+  if (!facts.run || !facts.inHand || facts.stopSpeaks || facts.status !== 'ready') return null
+  if (facts.beats <= 0 || facts.beat < 0) return null
+  return facts.beat >= facts.beats - 1 ? 'atEnd' : 'paused'
 }
 
 /** What the scrubber goes over, as a kit `Slider` takes it. */

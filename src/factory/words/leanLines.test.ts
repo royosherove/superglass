@@ -7,7 +7,10 @@ import { nowSimple } from './shellSwitch'
  * is for is one sentence a place, the same whatever the drawing holds: none of them holds a figure.
  */
 
-const said = (): string[] => [words.MENU, words.MENU_SAYS, ...Object.values(words.NAME_LIST), words.NAME_SAYS, ...Object.values(words.EXAMPLE_IN_FRONT).flatMap((one) => [one.label, one.detail]), words.SAVES_A_FILE, words.INSIDE, words.OUT, ...Object.values(words.PLACE_SAYS), words.BASIC_SAYS, words.AGENT, words.AGENT_NAME, words.AGENT_SAYS, words.BASIC, words.AI_FACTORY, words.ROW_OF_PLACES, words.ROW_OF_INTERFACES, ...Object.values(words.SHEET_NAMES), words.CLOSE, words.SHAPES, words.SHAPE_FIELD, ...ENTER_WORDS.map(words.landsInTheMiddle), words.noShapeFound('queue', 'the door'), ...ENTER_WORDS.map(words.shapeListKeys), words.FAMILIES, ...Object.values(words.MORE_OF_PRESSED_SAYS), words.PRESSED_WORDS_STOPPED, words.WHAT_IT_DOES, words.LOOK_HOLDS, words.WHAT_IT_IS, words.LINE_LOOK_HOLDS]
+/** How a run can stand, as the sentence of a run says each. */
+const RUN_STANDS = ['playing', 'paused', 'atEnd'] as const
+
+const said = (): string[] => [words.MENU, words.MENU_SAYS, ...Object.values(words.NAME_LIST), words.NAME_SAYS, ...Object.values(words.EXAMPLE_IN_FRONT).flatMap((one) => [one.label, one.detail]), words.SAVES_A_FILE, words.INSIDE, words.OUT, ...Object.values(words.PLACE_SAYS), words.BASIC_SAYS, ...RUN_STANDS.flatMap((stands) => [words.runSays('Build', stands, 'Space'), words.runSays('Build', stands, undefined)]), words.AGENT, words.AGENT_NAME, words.AGENT_SAYS, words.BASIC, words.AI_FACTORY, words.ROW_OF_PLACES, words.ROW_OF_INTERFACES, ...Object.values(words.SHEET_NAMES), words.CLOSE, words.SHAPES, words.SHAPE_FIELD, ...ENTER_WORDS.map(words.landsInTheMiddle), words.noShapeFound('queue', 'the door'), ...ENTER_WORDS.map(words.shapeListKeys), words.FAMILIES, ...Object.values(words.MORE_OF_PRESSED_SAYS), words.PRESSED_WORDS_STOPPED, words.WHAT_IT_DOES, words.LOOK_HOLDS, words.WHAT_IT_IS, words.LINE_LOOK_HOLDS]
 
 /** The first word of each row of the name's list: where a sentence names a row by it, that word is a name. */
 const ROWS_BY_NAME = new RegExp(`\\b(${Object.values(words.NAME_LIST).map((row) => row.split(/[ …]/)[0]).join('|')})\\b`, 'g')
@@ -56,6 +59,7 @@ describe('the words of the simple UI’s two lines', () => {
         movie: 'Movie: film a story, to send or to play before a room.',
       },
       BASIC_SAYS: 'Basic: boxes and arrows. Play shows how data flows.',
+      runSays: expect.any(Function),
       pressedShape: expect.any(Function),
       AGENT: 'Agent',
       AGENT_NAME: 'Agent chat',
@@ -236,6 +240,12 @@ describe('the words of the simple UI’s two lines', () => {
       expect(one, one).not.toMatch(/\b[A-Z]{3,}\b|\bF\d{1,2}\b/)
       expect(one, one).not.toMatch(/[·→←↔⇒]|->|palette|today[’']s|\d/i)
     }
+  })
+
+  it('says how a run stands under the name of the place that is handed, to the letter: playing, paused and at the end, each with what the handed key does next; with no key handed, the state alone', () => {
+    expect(RUN_STANDS.map((stands) => words.runSays('Build', stands, 'Space'))).toEqual(['Build: playing. Space pauses.', 'Build: paused. Space continues.', 'Build: at the end. Space plays it again.'])
+    expect(RUN_STANDS.map((stands) => words.runSays('Build', stands, undefined))).toEqual(['Build: playing.', 'Build: paused.', 'Build: at the end.'])
+    expect(words.runSays('Observe', 'paused', 'Space')).toBe('Observe: paused. Space continues.')
   })
 
   it('keeps the house’s form in every one of them: sentence case, no word in capitals, no middle dot, no arrow, no “palette”, no “today’s” for the classic UI, no function key, no figure (a guard)', () => {

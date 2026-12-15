@@ -128,6 +128,14 @@ describe('a concept that not every set has drawn yet', () => {
       'gcp-cloud-load-balancing wears gateway',
       'gcp-cloud-cdn wears gateway',
       'gcp-cloud-dns wears gateway',
+      'net-router wears gateway',
+      'net-switch wears gateway',
+      'net-firewall wears egress-gateway',
+      'net-load-balancer wears gateway',
+      'net-server wears computer',
+      'net-access-point wears gateway',
+      'net-modem wears gateway',
+      'net-internet wears external',
     ])
     const inFolders = builtInFolderConcepts().map((concept) => concept.id)
     for (const concept of WEARERS) {

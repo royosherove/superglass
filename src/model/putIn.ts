@@ -158,16 +158,17 @@ const ofNotation = (pack: (typeof SHIPPED_PACKS)[number] | undefined): boolean =
 
 /**
  * The pack a kind comes with, where its zones are among the kinds of their family only for a selection with a
- * shape of that pack: the pack of a notation, or a pack of zones alone, as Cloud's.
+ * shape of that pack: the pack of a notation, a pack of zones alone, as Cloud's, or a pack that stays off the left
+ * bar until a person ticks it, as Network's.
  */
 const packKeptToItsOwn = (id: string) =>
-  SHIPPED_PACKS.find((pack) => pack.shapes.some((shape) => shape.id === id) && (ofNotation(pack) || pack.shapes.every((shape) => shape.kind === 'zone')))
+  SHIPPED_PACKS.find((pack) => pack.shapes.some((shape) => shape.id === id) && (ofNotation(pack) || pack.bar === false || pack.shapes.every((shape) => shape.kind === 'zone')))
 
 /**
  * The kinds that fit the selection, the likeliest first: for ONE shape what usually goes round it by the table
  * of what goes with a shape (each row with the zones it counts too); then the surrounding kinds of the
  * families the selected shapes are of, the family of most of them first; then the two that fit anything.
- * A zone of a notation's pack or of a pack of zones alone is among a family's kinds only where a shape of that
+ * A zone of a notation's pack, of a pack of zones alone or of a pack off the left bar is among a family's kinds only where a shape of that
  * pack is selected: for any other selection the first kinds are what they were before the pack came. Among the
  * kinds of a family the zones of a notation's pack stand first, since whoever selected a shape of a notation
  * draws in it; the zones of a pack of zones alone keep their place in the catalogue's order.

@@ -14,8 +14,8 @@ const INTERFACES = [
 ]
 /** The two general packs: no category of the bar, and no icon of it by pack until they are ticked. */
 const GENERAL = ['Architecture', 'Flow']
-/** The packs that are no icon of the bar until they are ticked: the two general ones, Cloud, which holds only zones, and Azure services, Cloudflare services and Google Cloud services, which say that they stay off. */
-const OFF_AT_FIRST = ['Architecture', 'Azure services', 'Cloud', 'Cloudflare services', 'Flow', 'Google Cloud services']
+/** The packs that are no icon of the bar until they are ticked: the two general ones, Cloud, which holds only zones, and Azure services, Cloudflare services, Google Cloud services and Network, which say that they stay off. */
+const OFF_AT_FIRST = ['Architecture', 'Azure services', 'Cloud', 'Cloudflare services', 'Flow', 'Google Cloud services', 'Network']
 
 /** Names from A to Z, capitals and marks not counted: the order of the ticks. */
 const letters = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -199,8 +199,12 @@ test.describe('at 1280 by 720, where the bar and the index have more than they s
       const began = await icons(page)
       await openList(page)
       await grown(page)
-      // Nothing rolls at this size: the line under the ticks is in sight.
+      // The rows of packs may roll at this size; the line under them stands outside what rolls and is in sight, and the last row can be brought into sight.
       await expect(list(page).getByText('AWS, Basic shapes and the Library never leave the bar.', { exact: true })).toBeInViewport({ ratio: 1 })
+      await expect(list(page).getByRole('button', { name: 'Reset', exact: true })).toBeInViewport({ ratio: 1 })
+      const lastRow = list(page).getByRole('checkbox').last()
+      await lastRow.scrollIntoViewIfNeeded()
+      await expect(lastRow).toBeInViewport({ ratio: 1 })
       await list(page).getByRole('button', { name: 'Untick all', exact: true }).click()
 
       // In the bar's own order, so that each tick puts its icon last.

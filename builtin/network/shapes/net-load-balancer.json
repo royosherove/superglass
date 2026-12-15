@@ -1,0 +1,8 @@
+{
+  "name": "Load balancer",
+  "hint": "Spreads incoming traffic over several servers",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#b79cff" },
+  "order": 4270
+}

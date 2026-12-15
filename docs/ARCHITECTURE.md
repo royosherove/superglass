@@ -2337,7 +2337,7 @@ of its tool line shows the same families (4.28), and "Advanced bars here" brings
   Its sections are the packs that ship shapes, each under its name (`packGroups.ts`: from A to Z by their names,
   capitals and marks not counted), or the categories: "By pack" and "By category" beside the search field
   choose, and the browser keeps the choice (`src/store/shapeGrouping.ts`). Either way the packs of cloud makers'
-  services, those whose small file says `"bar": false`, stand last, after AWS (`cloudMakerPacks`), under one line
+  services, those whose small file says `"bar": false` and a `notice`, stand last, after AWS (`cloudMakerPacks`), under one line
   and the words Cloud services. A row of that area shows its maker alone (`makerAlone` of `packGroups.ts`: the
   pack's name less its last word), and the index shows a soft edge where it goes on, by pack and by category.
   By pack the packs of the workspace that brought shapes follow as sections of their own, from A to Z, under one
@@ -3502,6 +3502,8 @@ window" says which file holds what.
 - **In the simple UI the top of the window is two lines of words, in the classic parts' own cells**: the
   top line in the top bar's (`src/ui/lean/TopLine.tsx`: "Menu", the drawing's name with its list, the places,
   "Present", "Agent") and the place line in the strip's (`PlaceLine.tsx`: what the open place is for, in Build
+  how a run in hand stands instead (playing, paused or at the end, with what the key of "Play" does next:
+  `runStands` of `src/ui/factory/readout.ts`, from the one fact of `src/ui/runDebug/shown.ts`), in Build
   and in Basic with the counts of shapes and connectors, "Inside …" with "Out", then the classic scenario's
   picker, in every place but Build, and run's chip, and at its right what the app last said). While one shape is
   pressed the line says that shape's name and its kind where it says the counts, and the round of the window's

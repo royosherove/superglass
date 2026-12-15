@@ -4,7 +4,8 @@ import { simulate } from '../../factory/engine'
 import { factory, scenario } from '../../factory/engine/testkit'
 import type { ConnectorSpec, ShapeSpec } from '../../factory/engine/testkit'
 import type { FactoryRun, RunTotals } from '../../model/types'
-import { chipButton, MOST_NOTCHES, playheadWords, runOnStage, scrubberOf, scrubStep, speedLabel, whatIfName } from './readout'
+import { chipButton, MOST_NOTCHES, playheadWords, runOnStage, runStands, scrubberOf, scrubStep, speedLabel, whatIfName } from './readout'
+import type { RunFacts } from './readout'
 
 const MIN = 60
 const HOUR = 3600
@@ -143,6 +144,54 @@ describe('playheadWords', () => {
     expect(playheadWords({ run: untold, motion: 'beats', time: 0, beat: -1, beats: 0 })).toBe('No steps')
     // In time the bar says the clock, whoever told what.
     expect(playheadWords({ run: untold, motion: 'time', time: 42 * MIN, beat: 3, beats: 52 })).toBe('Mon 09:42, 42 min in')
+  })
+})
+
+/**
+ * How a run stands, for whoever says it in a word: playing, paused, at the end, or nothing to say. The facts are
+ * handed in; the rows take a run of five steps that a person has in hand, paused on its third step, and turn one
+ * fact at a time.
+ */
+describe('runStands', () => {
+  const paused: RunFacts = { playing: false, inHand: true, stopSpeaks: false, run: run(), status: 'ready', beat: 2, beats: 5 }
+  const stands = (change: Partial<RunFacts>) => runStands({ ...paused, ...change })
+
+  it('says playing while the command of Play says so, whatever else is so: with no run on the stage, where the loops play alone; with a run nobody has in hand; at the start; while a stop is said; while the run is worked out or out of date', () => {
+    const cases: Partial<RunFacts>[] = [{}, { run: null, status: 'none', beat: -1, beats: 0, inHand: false }, { inHand: false }, { beat: -1 }, { stopSpeaks: true }, { status: 'working' }, { status: 'old' }]
+    expect(cases.map((change) => stands({ ...change, playing: true }))).toEqual(cases.map(() => 'playing'))
+  })
+
+  it('says paused of a run in hand that does not play, from its first step to the one before its last', () => {
+    expect([0, 1, 2, 3].map((beat) => stands({ beat }))).toEqual(['paused', 'paused', 'paused', 'paused'])
+  })
+
+  it('says at the end of a run in hand that does not play, with the playhead on its last step; a run of one step is at its end on that step', () => {
+    expect([stands({ beat: 4 }), stands({ beat: 0, beats: 1 })]).toEqual(['atEnd', 'atEnd'])
+  })
+
+  it('has nothing to say while no run is on the stage', () => {
+    expect(stands({ run: null, status: 'none', beat: -1, beats: 0 })).toBeNull()
+  })
+
+  it('has nothing to say of a run that nobody played, stepped or stopped, wherever a view left its playhead: in the middle, or on the last step', () => {
+    expect([stands({ inHand: false }), stands({ inHand: false, beat: 4 })]).toEqual([null, null])
+  })
+
+  it('has nothing to say at the start: before the first Play, after “Back to the start”, and with the playhead dragged back there', () => {
+    expect(stands({ beat: -1 })).toBeNull()
+  })
+
+  it('has nothing to say of a run with no step: no step is its last', () => {
+    expect(stands({ beat: -1, beats: 0 })).toBeNull()
+    expect(stands({ beat: 0, beats: 0 })).toBeNull()
+  })
+
+  it('has nothing to say while a stop at a breakpoint is said beside it: the stop says where the run stands', () => {
+    expect([stands({ stopSpeaks: true }), stands({ stopSpeaks: true, beat: 4 })]).toEqual([null, null])
+  })
+
+  it('has nothing to say while the run is worked out, or out of date, and nothing plays', () => {
+    expect([stands({ status: 'working' }), stands({ status: 'old' }), stands({ status: 'old', beat: 4 })]).toEqual([null, null, null])
   })
 })
 

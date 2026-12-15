@@ -47,7 +47,6 @@ describe('a shape that names a product is suggested after a general shape that t
   })
 
   it.each([
-    ['Load balancer', 'azure-load-balancer'],
     ['App Service', 'azure-app-service'],
   ])('"%s" finds a product alone and suggests it', (written, product) => {
     expect(suggested(written)).toEqual([product])
@@ -118,10 +117,11 @@ describe('a text that names one maker is suggested no shape of another maker', (
   })
 
   it.each([
-    ['AWS load balancer', []],
+    ['AWS load balancer', ['net-load-balancer']],
     ['aws load balancing', ['aws-elastic-load-balancing']],
-    ['google load balancer', ['gcp-cloud-load-balancing']],
-    ['cloudflare load balancer', ['cloudflare-load-balancing']],
+    ['google load balancer', ['gcp-cloud-load-balancing', 'net-load-balancer']],
+    ['cloudflare load balancer', ['cloudflare-load-balancing', 'net-load-balancer']],
+    ['azure api gateway', ['azure-api-management', 'gateway']],
   ])('"%s" suggests %j', (written, ids) => {
     expect(suggested(written)).toEqual(ids)
   })

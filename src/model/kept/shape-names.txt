@@ -666,3 +666,14 @@ Google Cloud CDN	gcp-cloud-cdn
 Google Cloud DNS	gcp-cloud-dns
 Identity	identity
 Table	table
+Router	net-router
+Switch	net-switch
+Firewall	net-firewall
+Load balancer	net-load-balancer
+Server	net-server
+Access point	net-access-point
+Modem	net-modem
+Internet	net-internet
+Site	net-site
+Rack	net-rack
+VLAN	net-vlan

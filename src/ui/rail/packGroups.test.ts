@@ -32,6 +32,7 @@ const NAMES = [
   'Harnesses',
   'Kiro',
   'Models',
+  'Network',
   'Open Factory Spec',
   'People',
   'Strands',
@@ -56,7 +57,7 @@ describe('the packs as the Library groups them', () => {
   it('say the folder of each pack and its own sentence', () => {
     expect(packs.map((pack) => pack.pack)).toEqual([
       'abstract', 'access-and-safety', 'agent-processes', 'agents', 'architecture', 'azure', 'c4', 'channels', 'ci-cd', 'cloud', 'cloudflare', 'context', 'decisions',
-      'environments', 'extensions', 'flow', 'gcp', 'harnesses', 'kiro', 'models', 'open-factory', 'people', 'strands', 'tests', 'tools', 'triggers', 'work-and-code',
+      'environments', 'extensions', 'flow', 'gcp', 'harnesses', 'kiro', 'models', 'network', 'open-factory', 'people', 'strands', 'tests', 'tools', 'triggers', 'work-and-code',
       'workflows',
     ])
     for (const pack of packs) expect(pack.about.trim(), pack.group).not.toBe('')
@@ -70,7 +71,7 @@ describe('the packs as the Library groups them', () => {
       const own = new Set(pack.concepts.map((concept) => concept.id))
       expect(pack.concepts, pack.group).toEqual(CONCEPTS.filter((concept) => own.has(concept.id)))
     }
-    expect(packs.map((pack) => pack.concepts.length)).toEqual([14, 8, 13, 20, 13, 12, 10, 15, 20, 7, 24, 11, 6, 8, 9, 8, 12, 13, 9, 8, 12, 9, 9, 12, 5, 18, 14, 6])
+    expect(packs.map((pack) => pack.concepts.length)).toEqual([14, 8, 13, 20, 13, 12, 10, 15, 20, 7, 24, 11, 6, 8, 9, 8, 12, 13, 9, 8, 11, 12, 9, 9, 12, 5, 18, 14, 6])
   })
 
   it('have names that begin with the letters of their folders, or with the words that a folder’s short name stands for, and none that another section of the Library has', () => {
@@ -115,7 +116,7 @@ describe('the packs on the left bar', () => {
     ])
     // The buttons of the categories keep the places they have by category.
     expect(bar.map((pack) => pack.group).filter((name) => !NO_CATEGORY.includes(name))).toEqual(factoryFamilies().map((family) => family.group))
-    expect(bar.map((pack) => pack.group).sort()).toEqual(NAMES.filter((name) => !isGeneralPack(name) && name !== 'Cloud' && !PACKS_OFF_THE_BAR.some((pack) => pack.name === name)).sort())
+    expect(bar.map((pack) => pack.group).sort()).toEqual(NAMES.filter((name) => !isGeneralPack(name) && name !== 'Cloud' && name !== 'Network' && !PACKS_OFF_THE_BAR.some((pack) => pack.name === name)).sort())
   })
 
   it('leave out a pack that holds zones alone, which go round shapes that stand already: “Cloud”', () => {
@@ -131,8 +132,10 @@ describe('the packs on the left bar', () => {
     for (const theme of shapeThemes()) expect(shownBeforeUse(ticked, theme.id).get('Cloud'), theme.id).toBe('cloud-account')
   })
 
-  it('leave out each pack whose small file says that it stays off the bar; none of them holds a zone', () => {
-    expect(SHIPPED_PACKS.filter((pack) => pack.bar !== undefined).map((pack) => pack.id).sort()).toEqual(PACKS_OFF_THE_BAR.map((pack) => pack.folder).sort())
+  it('leave out each pack whose small file says that it stays off the bar: “Network” and the packs of the cloud makers, none of which holds a zone', () => {
+    expect(SHIPPED_PACKS.filter((pack) => pack.bar !== undefined).map((pack) => pack.id).sort()).toEqual([...PACKS_OFF_THE_BAR.map((pack) => pack.folder), 'network'].sort())
+    expect(SHIPPED_PACKS.find((pack) => pack.id === 'network')?.bar).toBe(false)
+    expect(bar.map((one) => one.group)).not.toContain('Network')
     for (const { folder, name } of PACKS_OFF_THE_BAR) {
       const pack = SHIPPED_PACKS.find((one) => one.id === folder)
       expect(pack?.bar, folder).toBe(false)
@@ -211,7 +214,7 @@ describe('the packs on the left bar', () => {
 })
 
 describe('the packs of cloud makers’ services, which the Library lists last', () => {
-  it('are the packs whose small file says that they stay off the left bar, in the order in which they join it, each with its shapes in the catalogue’s order', () => {
+  it('are the packs whose small file says that they stay off the left bar and says a notice, in the order in which they join it, each with its shapes in the catalogue’s order', () => {
     const makers = cloudMakerPacks()
     expect(makers.map((pack) => [pack.pack, pack.group])).toEqual(PACKS_OFF_THE_BAR.map((pack) => [pack.folder, pack.name]))
     expect(makers.length).toBeGreaterThan(0)
@@ -223,10 +226,12 @@ describe('the packs of cloud makers’ services, which the Library lists last', 
     const before = cloudMakerPacks().map((pack) => pack.group)
     const kiro = SHIPPED_PACKS.find((pack) => pack.id === 'kiro')!
     kiro.bar = false
+    kiro.notice = 'The names in this pack are their owner\'s.'
     try {
       expect(cloudMakerPacks().map((pack) => pack.group)).toEqual(['Kiro', ...before])
     } finally {
       delete kiro.bar
+      delete kiro.notice
     }
     expect(cloudMakerPacks().map((pack) => pack.group)).toEqual(before)
   })

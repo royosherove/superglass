@@ -19,7 +19,7 @@ const CATEGORIES = [
 ]
 const PACKS = [
   'Abstract bindings', 'Access and safety', 'Agent processes', 'Agents', 'Architecture', 'C4 model', 'Channels', 'CI/CD', 'Cloud', 'Context', 'Decisions',
-  'Environments', 'Extensions', 'Flow', 'Harnesses', 'Kiro', 'Models', 'Open Factory Spec', 'People', 'Strands', 'Tests', 'Tools', 'Triggers', 'Work and code',
+  'Environments', 'Extensions', 'Flow', 'Harnesses', 'Kiro', 'Models', 'Network', 'Open Factory Spec', 'People', 'Strands', 'Tests', 'Tools', 'Triggers', 'Work and code',
   'Workflows',
 ]
 /** The packs of cloud makers' services, in the order in which they join the left bar: their sections end the list either way. */

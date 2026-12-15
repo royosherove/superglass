@@ -323,6 +323,17 @@ gcp-pubsub 56cf6d87ca5e5be3
 gcp-cloud-load-balancing 4b5fd7127dfc2e96
 gcp-cloud-cdn 4ec0feb9e8d37135
 gcp-cloud-dns 5c2ddebc7b104480
+net-router 83bf0e89389b0585
+net-switch ee50b9905484b0fc
+net-firewall 40412aaccd9cd8e8
+net-load-balancer 36babfd22fc91a5e
+net-server cac413452f182a01
+net-access-point 820bbee14a7e12cd
+net-modem 0bbb8b7e50def06a
+net-internet c64a1fe58c4fdea9
+net-site f6529fc749cc224b
+net-rack e1e7fd0a9db46c9e
+net-vlan 14862ec9df1938fd
 aws-bedrock-agents 6be37801f8d530bd
 aws-bedrock-knowledge-bases ce550ef4728e4cc8
 aws-bedrock-guardrails 5efb342509054851

@@ -609,9 +609,9 @@
   margin-right: auto;
 }
 
-/* The packs roll where the window is too short for them. */
+/* The packs roll where the window is too short for them, and take no more room than they need: the line under them follows the last row. */
 .rail-bar-packs__rows {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-height: 0;
   padding: 0 var(--sp-3) var(--sp-1);
   overflow-y: auto;
@@ -644,9 +644,10 @@
   flex: none;
 }
 
-/* What no tick takes off the bar: one quiet line under the ticks. */
+/* What no tick takes off the bar: one quiet line under the ticks, outside what rolls, so that it stays in sight. */
 .rail-bar-packs__always {
-  margin: var(--sp-2) 0 0;
+  flex: none;
+  margin: var(--sp-1) var(--sp-3) var(--sp-1);
   color: var(--text-faint);
   font-size: var(--text-xs);
 }
@@ -657,6 +658,11 @@
   flex: none;
   padding: var(--sp-2) var(--sp-3);
   border-top: 1px solid var(--line);
+}
+
+/* The foot of the list of packs stays at the foot of the panel where the rows leave room. */
+.rail-bar-packs__foot {
+  margin-top: auto;
 }
 
 /* --------------------------------------------------------------- a pack's page */

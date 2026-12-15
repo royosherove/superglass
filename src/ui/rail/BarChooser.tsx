@@ -113,10 +113,10 @@ export function BarChooser({ takesKeys, onBack, onType }: BarChooserProps) {
             )
           })}
         </div>
-        <p id={alwaysId} className="rail-bar-packs__always">
-          AWS, Basic shapes and the Library never leave the bar.
-        </p>
       </div>
+      <p id={alwaysId} className="rail-bar-packs__always">
+        AWS, Basic shapes and the Library never leave the bar.
+      </p>
       <div className="rail-bar-packs__foot">
         <Button size="sm" shortcut="Escape" onClick={onBack}>
           Back to all shapes

@@ -1,0 +1,9 @@
+{
+  "name": "VLAN",
+  "hint": "A group of devices kept apart on a shared network",
+  "group": "Architecture",
+  "kind": "zone",
+  "style": { "fill": "#8f7df2" },
+  "run": { "role": "none" },
+  "order": 4340
+}

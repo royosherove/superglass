@@ -505,7 +505,7 @@ describe('an operation takes an AWS concept', () => {
     ['message-queue', ['event-message', 'c4-queue']],
     ['cloud-function', ['function']],
     ['file-system', ['shared-filesystem']],
-    ['load-balancer', ['azure-load-balancer']],
+    ['load-balancer', ['net-load-balancer']],
     ['virtual-machine', []],
     ['KMS key', ['aws-key-management-service']],
     ['RDS Postgres', ['aws-rds']],
@@ -517,12 +517,11 @@ describe('an operation takes an AWS concept', () => {
     ['a database', ['database', 'c4-database']],
     ['the function', ['function']],
     ['the repo', ['repo']],
-    ['the server', []],
+    ['the server', ['net-server']],
     ['agent service', ['agent', 'service']],
     ['Message queue', ['event-message', 'c4-queue']],
     ['Cloud Function', ['function']],
     ['File system', ['shared-filesystem']],
-    ['Load balancer', ['azure-load-balancer']],
     ['Virtual machine', []],
     ['Table storage', ['table', 'storage']],
     ['App Service', ['azure-app-service']],
@@ -552,7 +551,7 @@ describe('an operation takes an AWS concept', () => {
     expect(suggested('Amazon Elastic IP address')).toEqual(['aws-res-ec2-elastic-ip-address'])
     // One word behind the vendor's word is a part too; a part that is not said whole is not.
     expect(suggested('aws-bucket')).toEqual(['aws-res-simple-storage-service-bucket', 'aws-braket', 'aws-budgets'])
-    expect(suggested('AWS load balancer')).toEqual([])
+    expect(suggested('AWS load balancer')).toEqual(['net-load-balancer'])
     // Nor is a part with a word left over that is no word of it: a message of SQS is no "message queue".
     expect(suggested('aws-message-queue')).toEqual(['event-message', 'c4-queue'])
     expect(suggested('SQS message queue')).toEqual(['aws-simple-queue-service'])

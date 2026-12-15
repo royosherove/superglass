@@ -68,6 +68,8 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   Power.
 - [Models](models/README.md) (`models`, 8 shapes): Where model calls go: hosted inference, a gateway in front of it, an endpoint you host yourself and an
   embedding model.
+- [Network](network/README.md) (`network`, 11 shapes): The devices of a computer network as shapes, from a router to a server, with zones for a site, a rack and
+  a VLAN.
 - [Open Factory Spec](open-factory/README.md) (`open-factory`, 12 shapes): The parts of a software factory in the words of the Open Factory Spec: stages, gates,
   workers, automations and runners.
 - [People](people/README.md) (`people`, 9 shapes): The people of a software factory by role: developer, product person, user, reviewer, on-call engineer, domain
@@ -120,9 +122,10 @@ The small file may also say `use`, when to use the pack (one line of 160 charact
 shapes go together (one line of 240). The pack's page shows both.
 
 A pack here may also say `"bar": false`: it then stays off the left bar until a person ticks it in the Library's
-list "On the left bar", and the Library lists it at the foot of its sections, after AWS. And it may say `notice`,
+list "On the left bar". And it may say `notice`,
 one line of 600 characters about the names of others that the
-pack uses: the pack's page ends with it, and so does the list under [The packs](#the-packs). A pack in a
+pack uses: the pack's page ends with it, and so does the list under [The packs](#the-packs). A pack that says
+both is listed at the foot of the Library's sections, after AWS. A pack in a
 workspace cannot say either.
 
 ```json

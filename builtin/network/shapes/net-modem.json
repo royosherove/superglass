@@ -1,0 +1,8 @@
+{
+  "name": "Modem",
+  "hint": "Joins a site to the line of its internet provider",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#b5d85a" },
+  "order": 4300
+}

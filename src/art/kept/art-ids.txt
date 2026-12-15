@@ -1286,6 +1286,14 @@ tiles/merge-queue
 tiles/model
 tiles/monitor
 tiles/monitoring
+tiles/net-access-point
+tiles/net-firewall
+tiles/net-internet
+tiles/net-load-balancer
+tiles/net-modem
+tiles/net-router
+tiles/net-server
+tiles/net-switch
 tiles/new-ticket
 tiles/on-call
 tiles/open-factory-automation

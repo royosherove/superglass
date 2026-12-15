@@ -1,0 +1,8 @@
+{
+  "name": "Switch",
+  "hint": "Joins the devices of one network by cable",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#4fd1a5" },
+  "order": 4250
+}

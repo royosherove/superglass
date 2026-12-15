@@ -1,0 +1,9 @@
+{
+  "name": "Access point",
+  "hint": "Lets devices join the network by Wi-Fi",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ffb84d" },
+  "words": "wifi wlan",
+  "order": 4290
+}

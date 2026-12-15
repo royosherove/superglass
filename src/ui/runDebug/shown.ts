@@ -39,6 +39,9 @@ function note(came: boolean): void {
   if (useCame.getState().came !== came) useCame.setState({ came })
 }
 
+/** The same fact for a component that says how the run stands: whether a person has the run in hand. */
+export const useRunInHand = (): boolean => useCame((state) => state.came)
+
 /** The commands of the playback bar that step a run by hand: each brings the card, as Play does. */
 const STEPS_BY_HAND: ReadonlySet<string> = new Set(['run.stepForward', 'run.stepForward.page', 'run.stepBack', 'run.stepBack.page'])
 

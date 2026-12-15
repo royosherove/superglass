@@ -851,7 +851,7 @@ describe('the parts of an AI factory (the core, section 6)', () => {
     expect(best('kanban')).toBe('task-board')
     expect(best('laptop')).toBe('local-computer')
     expect(best('temporal')).toBe('durable-workflow')
-    expect(best('firewall')).toBe('egress-gateway')
+    expect(found('firewall')).toContain('egress-gateway')
     expect(best('mock')).toBe('service-twin')
     expect(best('transcript')).toBe('agent-session')
     expect(found('vm')).toContain('computer')

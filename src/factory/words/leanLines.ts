@@ -78,6 +78,20 @@ export const PLACE_SAYS = {
 /** The same of the app's plain interface, which has no places. */
 export const BASIC_SAYS = 'Basic: boxes and arrows. Play shows how data flows.'
 
+/** How a run stands, and what the key of “Play” does next there. */
+const RUN_STANDS = {
+  playing: { is: 'playing', key: 'pauses' },
+  paused: { is: 'paused', key: 'continues' },
+  atEnd: { is: 'at the end', key: 'plays it again' },
+} as const
+
+/**
+ * How a run stands, said in the place line where the place’s own sentence stands: the name of the place as its
+ * tab says it, the state, and what the key of “Play” does next; `key` is that key as the registry prints it.
+ * Where the command has no working key the state stands alone.
+ */
+export const runSays = (place: string, stands: keyof typeof RUN_STANDS, key: string | undefined): string => `${place}: ${RUN_STANDS[stands].is}.${key === undefined ? '' : ` ${key} ${RUN_STANDS[stands].key}.`}`
+
 /**
  * The one pressed shape, where the place line counts the drawing while none is pressed: its name, as a sentence
  * says a name, then the name of its kind. Either stands alone where the other is not said.

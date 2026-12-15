@@ -1,0 +1,8 @@
+{
+  "name": "Server",
+  "hint": "A machine that answers requests from other machines",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#aab8d4" },
+  "order": 4280
+}

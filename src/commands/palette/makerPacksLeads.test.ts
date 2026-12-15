@@ -137,7 +137,6 @@ const STILL_LEADS: Record<string, string> = {
 const STILL_LEADS_BY_LIST: Record<string, { fullBasic: string | null; leanBasic?: string; elsewhere: string }> = {
   s3: { fullBasic: 'view.toggleMode', elsewhere: c('aws-simple-storage-service') },
   bucket: { fullBasic: c('aws-simple-storage-service'), elsewhere: c('storage') },
-  'load balancer': { fullBasic: c('azure-load-balancer'), elsewhere: c('gateway') },
   sql: { fullBasic: c('aws-athena'), elsewhere: c('database') },
   db: { fullBasic: c('rag-db'), elsewhere: c('database') },
   blob: { fullBasic: null, elsewhere: c('storage') },
@@ -188,7 +187,6 @@ const STILL_LEADS_IN_THE_LIBRARY: Record<string, string> = {
   lambda: 'function',
   s3: 'storage',
   bucket: 'storage',
-  'load balancer': 'gateway',
   gateway: 'llm-gateway',
   service: 'service',
   storage: 'storage',

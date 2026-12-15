@@ -20,7 +20,7 @@ R2, D1, KV and Queues.
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
 - Packs with shapes of the same categories: [Abstract bindings](../abstract/README.md), [Access and safety](../access-and-safety/README.md),
   [Architecture](../architecture/README.md), [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md),
-  [Google Cloud services](../gcp/README.md), [Open Factory Spec](../open-factory/README.md).
+  [Google Cloud services](../gcp/README.md), [Network](../network/README.md), [Open Factory Spec](../open-factory/README.md).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

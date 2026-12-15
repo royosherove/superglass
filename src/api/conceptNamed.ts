@@ -176,23 +176,33 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
   const within = ` ${plain} `
   /** The words of what a concept is called, where a run of the written words is exactly that; no word where none is. */
   const runOf = (spec: ConceptSpec): string[] => textsOf(spec).map(wordsOf).find((words) => words.length > 0 && within.includes(` ${words.join(' ')} `)) ?? []
+  // The products of the one cloud maker that a text names are counted apart and stand first: a shape of no maker that
+  // holds more of the written words stands behind them ("google load balancer" names Google's before a plain one).
+  const ofTheMakerNamed = (spec: ConceptSpec): boolean => oneMaker && !vendor && makerOf.get(spec.id) === makersNamed[0]
   const byWords = (): ConceptSpec[] => {
     if (said.length < 2 || nearly.length > 0 || holding.length > 0) return []
     const words = new Set(said)
     const whole = said.join('')
     let best = 2
     let most: Array<{ spec: ConceptSpec; run: boolean }> = []
+    let bestOfTheMaker = 2
+    let mostOfTheMaker: ConceptSpec[] = []
     for (const spec of all) {
       const own = new Set(textsOf(spec).flatMap(wordsOf))
       const held = own.has(whole) ? words.size : [...own].filter((word) => words.has(word)).length
       if (held === 0) continue
       const run = runOf(spec).length > 0
       const count = held + (run ? 1 : 0)
+      if (ofTheMakerNamed(spec) && count >= bestOfTheMaker) {
+        mostOfTheMaker = count > bestOfTheMaker ? [spec] : [...mostOfTheMaker, spec]
+        bestOfTheMaker = count
+      }
       if (count > best) most = []
       if (count >= best) most.push({ spec, run })
       best = Math.max(best, count)
     }
-    return [...askedFirst(most.filter((one) => one.run).map((one) => one.spec)), ...askedFirst(most.filter((one) => !one.run).map((one) => one.spec))]
+    const found = [...askedFirst(most.filter((one) => one.run).map((one) => one.spec)), ...askedFirst(most.filter((one) => !one.run).map((one) => one.spec))]
+    return [...mostOfTheMaker, ...found.filter((spec) => !mostOfTheMaker.includes(spec))]
   }
   const worded = byWords()
   const lettered = worded.length > 0 ? byLetters.filter((text) => distance(written, text) <= 2) : byLetters
@@ -215,7 +225,8 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
   const steps = exact.length > 0 ? [exact, icons, nearly, exact.some(asked) ? [] : holding.filter(asked)] : [icons, nearly, holding, ...(holding.length > 0 ? [] : [specsOf(lettered), worded])]
   // Among the concepts that one step finds, a shape that names a product stands after those that name none, unless a
   // word that was written is the product's own (`aProductGivesWay`): "claude" names Claude Code before Claude Duet.
-  const givesWay = new Set(all.filter((spec) => said.every((word) => aProductGivesWay(spec.id, word))))
+  // A product of the one maker that the text names gives way to none.
+  const givesWay = new Set(all.filter((spec) => !ofTheMakerNamed(spec) && said.every((word) => aProductGivesWay(spec.id, word))))
   const generalFirst = (step: ConceptSpec[]): ConceptSpec[] => [...step.filter((spec) => !givesWay.has(spec)), ...step.filter((spec) => givesWay.has(spec))]
   const ids = [...new Set(steps.flatMap(generalFirst).map((spec) => spec.id))].slice(0, 3)
   return fail(notInCatalogue(written, ids))

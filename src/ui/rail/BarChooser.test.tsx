@@ -87,7 +87,7 @@ describe('the list “On the left bar”', () => {
     expect([at('C4 model').checked, at('Flow').checked]).toEqual([false, true])
     expect(localStorage.getItem(KEY)).toBe('{"agents":false,"c4":false,"flow":true}')
     click(at('Agents'))
-    expect(PACKS.map((pack) => pack.group).filter((name) => !ticked().includes(name))).toEqual(['Architecture', 'Azure services', 'C4 model', 'Cloud', 'Cloudflare services', 'Google Cloud services'])
+    expect(PACKS.map((pack) => pack.group).filter((name) => !ticked().includes(name))).toEqual(['Architecture', 'Azure services', 'C4 model', 'Cloud', 'Cloudflare services', 'Google Cloud services', 'Network'])
   })
 
   it.each(PACKS_OFF_THE_BAR)('has a row for $name, a pack that says it stays off the bar, with no tick in a browser that never chose, under the picture of its first shape; its tick is kept under the pack’s folder, and “Reset” takes it off again', ({ folder, name, first }) => {
@@ -138,9 +138,10 @@ describe('the list “On the left bar”', () => {
     expect(after('Reset')).toEqual([AS_IT_BEGAN, null])
   })
 
-  it('says under the ticks that AWS, Basic shapes and the Library never leave the bar: one line of at most 70 letters, which a screen reader hears of the list', () => {
+  it('says under the ticks that AWS, Basic shapes and the Library never leave the bar: one line of at most 70 letters, which a screen reader hears of the list and which stands outside the rows that roll', () => {
     show()
-    const line = host.querySelector('.rail-bar-packs__rows p')
+    const line = host.querySelector('.rail-bar-packs__always')
+    expect(line?.closest('.rail-bar-packs__rows')).toBeNull()
     expect(line?.textContent).toBe('AWS, Basic shapes and the Library never leave the bar.')
     expect(line?.textContent?.length).toBeLessThanOrEqual(70)
     expect(list().getAttribute('aria-describedby')).toBe(line?.id)

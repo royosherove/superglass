@@ -1,0 +1,11 @@
+{
+  "format": "superglass-pack",
+  "version": 1,
+  "name": "Network",
+  "about": "The devices of a computer network as shapes, from a router to a server, with zones for a site, a rack and a VLAN.",
+  "use": "When a drawing shows the devices of an office, a site or a data room and how they are joined. For the frames of a cloud, see Cloud; for services, Architecture.",
+  "together": "The Internet reaches a site by its Modem and Router, with a Firewall behind them. Switches join Servers and Access points; a Load balancer stands in front of several Servers. A Site holds Racks; a VLAN goes round the devices it keeps apart.",
+  "bar": false,
+  "release": "1.0.0",
+  "brings": { "shapes": { "contract": 1 } }
+}

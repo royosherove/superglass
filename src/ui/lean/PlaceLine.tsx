@@ -1,21 +1,28 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { onCommandsChanged, shortcutLabel } from '../../commands/registry'
 import { nameOnOneLine, saidName } from '../../drop/words'
-import { BASIC_SAYS, OUT, pressedShape } from '../../factory/words/leanLines'
+import { useRun } from '../../factory'
+import { BASIC_SAYS, OUT, pressedShape, runSays } from '../../factory/words/leanLines'
 import { kindName, namesItsKind } from '../../model/shapeWords'
 import type { NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import type { AnyView } from '../../store/uiStore'
 import { Boundary } from '../Boundary'
+import { stopSaysNow } from '../breakpoints/onStop'
 import { CommandButton } from '../chrome/CommandButton'
 import { lineStandsAgain, placeLineFailed } from '../chrome/leanStands'
 import { countsLabel } from '../chrome/statusText'
 import { useCommand } from '../chrome/useCommand'
 import { useCounts } from '../chrome/useStatus'
 import { RestChip } from '../factory/picture/RestChip'
+import { runStands } from '../factory/readout'
 import { RunChip } from '../factory/RunChip'
 import { ScenarioPicker } from '../factory/ScenarioPicker'
+import { viewRow } from '../factory/viewList'
 import { Tooltip } from '../kit'
-import { Chips } from './Chips'
+import { useRunInHand } from '../runDebug/shown'
+import { Chips, onStopChange, PLAY } from './Chips'
 import { useSaid } from './hearer'
 import { LastSaid, SaidAloud } from './LastSaid'
 import { PLACE_FORMS, useLineFit } from './lineFit'
@@ -27,7 +34,9 @@ import { SaidEarlier } from './SaidEarlier'
 /*
  * The place line of the simple UI (UI-v2): where a person is. At its left the open place's name and what it is
  * for, one sentence, the same whatever the drawing holds: what a place needs is said as in the classic UI, by
- * the run's chip on this line and by the view's own card. Build's sentence, and Basic's, is followed by the
+ * the run's chip on this line and by the view's own card. In Build, while a run is in hand, the sentence says
+ * how the run stands and what the key of "Play" does next (`runStands` of ../factory/readout.ts), else what
+ * Build is for. Build's sentence, and Basic's, is followed by the
  * counts of the drawing, and while one shape is pressed by that shape's name and its kind in their place.
  * Inside a shape's diagram a chip follows, with the
  * way out, and after it the chips of what stands for a while (./Chips.tsx). Then the classic UI's own parts
@@ -136,6 +145,28 @@ function Counts() {
   return <span className="lean-place__counts">{pressed ? pressedSays(pressed) : countsLabel({ ...counts, shownNodes: null })}.</span>
 }
 
+/** Whether the chip of a stop at a breakpoint speaks now: what ./Chips.tsx asks, and no second rule of a stop. */
+const stopSpeaks = (): boolean => stopSaysNow() !== null
+
+/** The key of "Play" as the registry prints it now; undefined where the command has no working key. */
+const playKey = (): string | undefined => shortcutLabel(PLAY.factory)
+
+/**
+ * How the run stands, as the sentence of the open place: in Build, while a run in hand has a state to say
+ * (../factory/readout.ts), under the name of Build's tab and with what the key of "Play" does next. Undefined
+ * in every other place and where there is nothing to say: the place then says what it is for. The words are no
+ * live region: a screen reader hears a run from the stage's own (../chrome/announce.ts), once.
+ */
+function useRunSays(view: AnyView | null): string | undefined {
+  const playing = useCommand(PLAY.factory).checked === true
+  const inHand = useRunInHand()
+  const stopped = useSyncExternalStore(onStopChange, stopSpeaks, stopSpeaks)
+  const key = useSyncExternalStore(onCommandsChanged, playKey, playKey)
+  const stands = useRun(({ run, status, beat, beats }) => runStands({ run, status, beat, beats, playing, inHand, stopSpeaks: stopped }))
+  const place = view === 'build' ? viewRow(view)?.name : undefined
+  return place === undefined || stands === null ? undefined : runSays(place, stands, key)
+}
+
 /**
  * Everything of the line that gives way where it is short of room: the sentence, the chips, the classic parts
  * and the app's voice. As it mounts it says that the line stands, which ends the veto of a fault
@@ -145,11 +176,12 @@ function WhatGivesWay() {
   const factory = useUI((s) => s.appMode === 'factory')
   const view = useUI((s) => s.factoryView)
   const anySaid = useSaid((s) => s.said.rows.length > 0)
+  const ofRun = useRunSays(factory ? view : null)
   // Said twice (the development server mounts twice), it is said once.
   useLayoutEffect(() => lineStandsAgain('place'), [])
   return (
     <>
-      <Says>{factory ? (placeSays(view) ?? '') : BASIC_SAYS}</Says>
+      <Says>{factory ? (ofRun ?? placeSays(view) ?? '') : BASIC_SAYS}</Says>
       {(!factory || view === 'build') && <Counts />}
       <Inside />
       <Chips />

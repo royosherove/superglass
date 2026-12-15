@@ -1,0 +1,8 @@
+{
+  "name": "Firewall",
+  "hint": "Lets through only the traffic that its rules allow",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#ff6b5a" },
+  "order": 4260
+}

@@ -17,11 +17,15 @@ import { listed } from './testkit'
  */
 
 /**
- * The shapes that came after the packs of the three older walks: the services of a cloud maker. A list as it was before an older pack came has none of
- * them either, so what an older walk says led is what led then.
+ * The shapes that came after the packs of the older walks: the services of a cloud maker and the shapes of the pack "Network" (builtin/network). A list as
+ * it was before an older pack came has none of them either, so what an older walk says led is what led then.
  */
-const CAME_LATER: ReadonlySet<string> = new Set(MAKER_SHAPES.map((shape) => shape.id))
-const cameLater = (command: Command): boolean => CAME_LATER.has(command.id.replace('insert.concept.', ''))
+const MAKERS_SHAPES: ReadonlySet<string> = new Set(MAKER_SHAPES.map((shape) => shape.id))
+/** The pack that came last. A walk of an older pack reads no shape of it, in the list as it is now either: what that walk says is what its pack moved. */
+const ofThePackThatCameLast = (shape: string): boolean => shape.startsWith('net-')
+const shapeCameLater = (shape: string): boolean => MAKERS_SHAPES.has(shape) || ofThePackThatCameLast(shape)
+const shapeOf = (command: Command): string => command.id.replace('insert.concept.', '')
+const cameLater = (command: Command): boolean => shapeCameLater(shapeOf(command))
 
 /** A list on the whole registry for each typing: the time of a test is not the measure here. The longest file of these walks, ./makerPacksLeads.test.ts, takes between three and four minutes alone. */
 export const AS_LONG_AS_IT_TAKES = 900_000
@@ -67,7 +71,7 @@ export function leadsNow(now: readonly Command[], typed: string, shell: Shell, s
 export function ledElsewhere(typings: readonly string[], isNew: (command: Command) => boolean, shell: Shell, state: ListState, toAddAShape: boolean, cameAfter = cameLater): string[] {
   chooseShell(shell)
   enter(state)
-  const now = offered()
+  const now = offered().filter((command) => isNew(command) || !ofThePackThatCameLast(shapeOf(command)))
   const before = now.filter((command) => !isNew(command) && !cameAfter(command))
   return typings.flatMap((typed) => {
     const leads = leadsNow(now, typed, shell, state, toAddAShape)
@@ -80,8 +84,8 @@ export function ledElsewhere(typings: readonly string[], isNew: (command: Comman
 }
 
 /** The typings for which the Library leads with another shape than it led with before the new shapes came, under the older shape that led. */
-export function ledInTheLibrary(typings: readonly string[], isNew: (shape: string) => boolean, cameAfter = (shape: string): boolean => CAME_LATER.has(shape)): Record<string, string[]> {
-  const now = libraryEntries()
+export function ledInTheLibrary(typings: readonly string[], isNew: (shape: string) => boolean, cameAfter = shapeCameLater): Record<string, string[]> {
+  const now = libraryEntries().filter((entry) => isNew(entry.id) || !ofThePackThatCameLast(entry.id))
   const before = now.filter((entry) => !isNew(entry.id) && !cameAfter(entry.id))
   const best = (entries: typeof now, typed: string): string | undefined => {
     const found = searchLibrary(entries, typed)

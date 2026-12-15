@@ -4,9 +4,11 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { resetApp, sampleDocument } from '../../commands/defs/testkit'
-import { getCommand, isEnabled, registerCommands, runCommand } from '../../commands/registry'
+import { getCommand, isEnabled, registerCommands, runCommand, shortcutLabel, unregisterCommands } from '../../commands/registry'
 import { saidName } from '../../drop/words'
-import { BASIC_SAYS, INSIDE, MORE, OUT, PLACE_SAYS } from '../../factory/words/leanLines'
+import { useRun } from '../../factory'
+import { factoryDoc } from '../../factory/engine/testkit'
+import { BASIC_SAYS, INSIDE, MORE, OUT, PLACE_SAYS, runSays } from '../../factory/words/leanLines'
 import { createDocument } from '../../model/defaults'
 import { kindName } from '../../model/shapeWords'
 import { useDoc } from '../../store/docStore'
@@ -14,6 +16,7 @@ import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { asWhereNoFolderCame, folderHasCome, placeLineFailed, placeLineStands } from '../chrome/leanStands'
+import * as onStop from '../breakpoints/onStop'
 import { CHIP } from '../factory/picture/words'
 import { leanGivesDocksBack } from '../factory/leanDocks'
 import { registerFactoryView } from '../factory/slots'
@@ -82,6 +85,115 @@ describe('the place line of the simple UI', () => {
         expect(says(), view).not.toMatch(/\d|nothing|no shapes|needs|yet/i)
       }
     }
+  })
+
+  describe('in Build, of a run', () => {
+    const PLAY = 'run.toggle'
+    const run = (id: string) => act(() => void runCommand(id))
+    const part = (name: string) => line().querySelector(`.lean-place__says > .lean-place__${name}`)?.textContent
+    const counts = () => line().querySelector('.lean-place__counts')?.textContent ?? null
+    /** A run in hand, paused on the first of its steps: played, then stepped once by hand. */
+    const pausedOnTheFirstStep = () => {
+      run(PLAY)
+      run(PLAY)
+      run('run.stepForward')
+    }
+
+    /** Four shapes in a line: one piece of work goes through them in three steps. */
+    const lineOfThreeSteps = () =>
+      factoryDoc(
+        [{ id: 'a', role: 'source', by: 'system', makes: 'request' }, ...['b', 'c', 'd'].map((id) => ({ id, by: 'agent' as const, takes: 60 }))],
+        [
+          { id: 'ab', from: 'a', to: 'b' },
+          { id: 'bc', from: 'b', to: 'c' },
+          { id: 'cd', from: 'c', to: 'd' },
+        ],
+      )
+
+    beforeEach(() => {
+      act(() => useDoc.setState({ doc: lineOfThreeSteps() }))
+      draw()
+    })
+
+    it('says how the run stands, in the sentence’s two parts, the name of the place and what gives way: playing while it plays, paused after a pause, at the end on the last step, each with what the key of “Play” does next; and what Build is for before the first Play and after “Back to the start”', () => {
+      const key = shortcutLabel(PLAY)
+      expect([key, says()]).toEqual(['Space', PLACE_SAYS.build])
+      run(PLAY)
+      expect([part('name'), part('what'), says()]).toEqual(['Build', ': playing. Space pauses.', runSays('Build', 'playing', key)])
+      pausedOnTheFirstStep()
+      const { beat, beats } = useRun.getState()
+      expect([beat, beats]).toEqual([0, 3])
+      expect([part('name'), part('what'), says()]).toEqual(['Build', ': paused. Space continues.', runSays('Build', 'paused', key)])
+      for (let step = beat; step < beats - 1; step++) run('run.stepForward')
+      expect([part('name'), part('what'), says()]).toEqual(['Build', ': at the end. Space plays it again.', runSays('Build', 'atEnd', key)])
+      run('run.restart')
+      expect([useRun.getState().run !== null, says()]).toEqual([true, PLACE_SAYS.build])
+    })
+
+    it('says what Build is for of a run that nobody played, stepped or stopped, wherever a view left its playhead; the same playhead says paused once the run is in hand', () => {
+      run(PLAY)
+      run('run.restart')
+      // As a view leaves it that reads a run from a moment of its own as it opens.
+      act(() => useRun.setState({ beat: 0 }))
+      expect([useRun.getState().playing, useRun.getState().beats > 1, says()]).toEqual([false, true, PLACE_SAYS.build])
+      act(() => useRun.setState({ playing: true }))
+      act(() => useRun.setState({ playing: false, beat: 0 }))
+      expect(says()).toBe('Build: paused. Space continues.')
+    })
+
+    it('says what Build is for with the playhead dragged back to the start, while a stop at a breakpoint is said beside it, and while the run is worked out or out of date and nothing plays; and playing, whatever the run’s state, while it plays', () => {
+      pausedOnTheFirstStep()
+      expect(says()).toBe('Build: paused. Space continues.')
+      act(() => useRun.setState({ beat: -1 }))
+      expect(says(), 'at the start').toBe(PLACE_SAYS.build)
+      act(() => useRun.setState({ beat: 0 }))
+      const stop = vi.spyOn(onStop, 'stopSaysNow').mockReturnValue('The work stopped at Agent.')
+      act(() => useRun.setState({ speed: useRun.getState().speed }))
+      expect(says(), 'a stop is said').toBe(PLACE_SAYS.build)
+      stop.mockRestore()
+      for (const status of ['working', 'old'] as const) {
+        act(() => useRun.setState({ status }))
+        expect(says(), status).toBe(PLACE_SAYS.build)
+        act(() => useRun.setState({ playing: true }))
+        expect(says(), `${status}, playing`).toBe('Build: playing. Space pauses.')
+        act(() => useRun.setState({ playing: false, beat: 0 }))
+      }
+      act(() => useRun.setState({ status: 'ready' }))
+      expect(says()).toBe('Build: paused. Space continues.')
+    })
+
+    it('leaves the second sentence out where the registry has no key for the command of “Play”: the state alone', () => {
+      pausedOnTheFirstStep()
+      const play = getCommand(PLAY)!
+      act(() => {
+        unregisterCommands([PLAY])
+        registerCommands([{ ...play, keys: [] }])
+      })
+      expect([shortcutLabel(PLAY), says()]).toEqual([undefined, 'Build: paused.'])
+    })
+
+    it('follows the sentence of a run with the counts of the drawing, and with the name and the kind of one pressed shape, as it follows what Build is for', () => {
+      pausedOnTheFirstStep()
+      expect([says(), counts()]).toEqual(['Build: paused. Space continues.', '4 shapes, 3 connectors.'])
+      const pressed = useDoc.getState().doc.nodes.a
+      act(() => useUI.getState().select({ nodeIds: ['a'], edgeIds: [] }))
+      expect([says(), counts()]).toEqual(['Build: paused. Space continues.', `${[saidName(pressed.label, ''), kindName(pressed)].join(', ')}.`])
+    })
+
+    it('says of every other place, and of Basic, what it says with no run, to the letter, while a run plays and after it was paused', () => {
+      run(PLAY)
+      for (const playing of [true, false]) {
+        for (const { view } of PLACES.filter((place) => place.view !== 'build')) {
+          act(() => useUI.setState({ factoryView: view }))
+          act(() => useRun.setState({ playing, beat: 0 }))
+          expect(says(), `${view}, ${playing ? 'playing' : 'paused'}`).toBe(PLACE_SAYS[view])
+        }
+        act(() => useUI.setState({ appMode: 'basic' }))
+        expect(says(), 'Basic').toBe(BASIC_SAYS)
+        act(() => useUI.setState({ appMode: 'factory', factoryView: 'build' }))
+      }
+      expect(says()).toBe('Build: paused. Space continues.')
+    })
   })
 
   it('lays the place’s sentence as its two parts, the place’s name and what the place is for, which together are the sentence to the letter; a rest of the pointer says nothing while no part is cut, and the sentence whole where one is', () => {

@@ -969,6 +969,40 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
       why: 'Three zones of the pack "Cloud" are named with a word that led with another row before the pack came, in Basic too. "account" and "network", the last words of "Cloud account" and "Virtual network", led with the zone Boundary: each is its zone\'s own word (the zone\'s row of the families that stand behind), so that the whole name leads with the zone, and typed alone it leads with Boundary as it did. "public", the first word of "Public subnet", led with a resource icon of AWS, which stands behind every other row. Each zone steps aside for the row that led and stands right under it; with more of its name typed ("public s") the zone leads.',
     }),
   ),
+  {
+    aside: 'insert.concept.net-switch',
+    for: 'view.toggleMode',
+    when: 'whether or not the other can run',
+    upTo: ['switch'],
+    inBasicToo: true,
+    why: '"switch" is the first word of "Switch 2D / 3D", which led for it before the pack "Network" came, in Basic too, and it is the whole name of the shape Switch. The command keeps its row: the shape steps aside for it and stands right under it. Where the list holds shapes alone the shape leads.',
+  },
+  {
+    aside: 'insert.concept.net-site',
+    for: 'insert.concept.aws-site-to-site-vpn',
+    when: 'whether or not the other can run',
+    from: 'site to',
+    inBasicToo: true,
+    why: 'The zone Site of the pack "Network" leads once "site", its whole name, is typed. "site to site" is on its way to AWS Site-to-Site VPN, which led for it before the pack came, in Basic too: from "site to" on the zone steps aside for that service and stands under it.',
+  },
+  ...(['insert.concept.gateway', 'insert.concept.azure-load-balancer'] as const).map(
+    (led): StepsAside => ({
+      aside: 'insert.concept.net-load-balancer',
+      for: led,
+      when: 'whether or not the other can run',
+      upTo: ['balancer', 'load balance'],
+      inBasicToo: true,
+      why: 'The shape Load balancer of the pack "Network" leads once its whole name is typed. "balancer" alone and the beginnings of "load balancer" led with API gateway before the pack came and, where that shape is not in the list, with Azure Load Balancer: on the way to its name the shape steps aside for the one of the two that is listed and stands under it.',
+    }),
+  ),
+  {
+    aside: 'insert.concept.net-access-point',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['access poin'],
+    inBasicToo: true,
+    why: 'The beginnings of "access point" led with a resource icon of AWS before the pack "Network" came, in Basic too, and such an icon stands on a later shelf than a shape that stands behind. The shape Access point steps aside for that row and stands under it. With its name typed whole the shape leads.',
+  },
   ...(
     [
       ['github-issues', 'issues'],
@@ -1066,6 +1100,26 @@ const OPEN_FACTORY_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: read
   ['runner', ['runner']],
   ['scorer', ['scorer']],
   ['benchmark', ['benchmark']],
+]
+
+/**
+ * The eleven shapes of the pack "Network" (builtin/network), each with the word that is its own: its name, where that name typed whole must lead
+ * with the shape before a row that led for it, and "balancer", the last word of "Load balancer", so that the whole name leads. "switch" is also a
+ * word that a command is found by: that command leads and the shape stands under it (its pair). Access point, Modem and VLAN have none: their
+ * whole names find nothing that stands before them. IN THE PACK'S OWN ORDER, as the shapes of the pack "Open Factory Spec".
+ */
+const NETWORK_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
+  ['router', ['router']],
+  ['switch', ['switch']],
+  ['firewall', ['firewall']],
+  ['load-balancer', ['balancer']],
+  ['server', ['server']],
+  ['access-point', []],
+  ['modem', []],
+  ['internet', ['internet']],
+  ['site', ['site']],
+  ['rack', ['rack']],
+  ['vlan', []],
 ]
 
 /**
@@ -1250,6 +1304,13 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
       commands: [`insert.concept.${shape}`],
       words,
       why: 'The names, the labels and the hints of the shapes of a cloud maker\'s services hold words that led with other rows before the shapes came: "cloudf" with Amazon CloudFront, "workers" with Spawn sub-agents, "kv" with Kiro in VS Code, "dns" with Amazon Route 53, "waf" with AWS WAF, "tunnel" with AWS Site-to-Site VPN, "load balancing" with Elastic Load Balancing, "bucket" with Storage, "sql" with Database. Each shape stands behind while its name is being typed, so such a typing lists what it listed, row for row, and the shape follows. A whole name finds its shape first: nothing else is found for it. A label that found nothing before the shape came ("pages", "r2", "d1", "queues") is the shape\'s own word: typed whole it leads with the shape.',
+    }),
+  ),
+  ...NETWORK_SHAPES.map(
+    ([shape, words]): StandsBehind => ({
+      commands: [`insert.concept.net-${shape}`],
+      words,
+      why: 'The names of the shapes of the pack "Network" begin with letters and hold words that led with other rows before the pack came: "rout" with OpenRouter, "serv" with Service, "fire" with a command of a run, "net" with Boundary, "load" and "point" with commands, "access" with Access policy. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads once its whole name is typed.',
     }),
   ),
   ...NAMED_AGENTS.map(

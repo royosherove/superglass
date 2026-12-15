@@ -323,6 +323,17 @@ gcp-pubsub
 gcp-cloud-load-balancing
 gcp-cloud-cdn
 gcp-cloud-dns
+net-router
+net-switch
+net-firewall
+net-load-balancer
+net-server
+net-access-point
+net-modem
+net-internet
+net-site
+net-rack
+net-vlan
 aws-bedrock-agents
 aws-bedrock-knowledge-bases
 aws-bedrock-guardrails

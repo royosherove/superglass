@@ -1,0 +1,8 @@
+{
+  "name": "Router",
+  "hint": "Passes traffic between networks and picks the way",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#6f8cff" },
+  "order": 4240
+}

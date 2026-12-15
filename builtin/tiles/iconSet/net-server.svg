@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" data-height="18">
+  <path d="M19 1H77A18 18 0 0 1 95 19V77A18 18 0 0 1 77 95H19A18 18 0 0 1 1 77V19A18 18 0 0 1 19 1Z" fill="#aab8d4" stroke="#677189" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="0"/>
+  <path d="M19 8H77A11 11 0 0 1 88 19V77A11 11 0 0 1 77 88H19A11 11 0 0 1 8 77V19A11 11 0 0 1 19 8Z" fill="none" stroke="#808ca5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M45.7 53.54L44.94 55.39M50.3 53.54A5.9984 5.9984 0 1 0 45.7 42.46L44.94 40.61M50.3 42.46L51.06 40.61M51.06 55.39L50.3 53.54A5.9984 5.9984 0 1 1 45.7 42.46M53.54 45.7L55.39 44.94M53.54 50.3L55.39 51.06M33 44L32 44A4 4 0 0 1 28 40L28 32A4 4 0 0 1 32 28L64 28A4 4 0 0 1 68 32L68 40A4 4 0 0 1 64 44L63 44M33 52L32 52A4 4 0 0 0 28 56L28 64A4 4 0 0 0 32 68L64 68A4 4 0 0 0 68 64L68 56A4 4 0 0 0 64 52L63 52M36 60L36.02 60M36 36L36.02 36M42.46 45.7L40.61 44.94M42.46 50.3L40.61 51.06" fill="none" stroke="#141b2d" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" data-role="mark"/>
+</svg>

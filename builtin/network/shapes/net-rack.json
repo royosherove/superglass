@@ -1,0 +1,9 @@
+{
+  "name": "Rack",
+  "hint": "A cabinet that holds servers and network devices",
+  "group": "Architecture",
+  "kind": "zone",
+  "style": { "fill": "#8a94a6" },
+  "run": { "role": "none" },
+  "order": 4330
+}

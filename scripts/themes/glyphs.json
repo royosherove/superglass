@@ -317,5 +317,14 @@
   "gcp-pubsub": { "glyph": "rss", "why": "a feed that every subscriber follows" },
   "gcp-cloud-load-balancing": { "glyph": "waypoints", "why": "traffic led on to one of several servers" },
   "gcp-cloud-cdn": { "glyph": "truck", "why": "content delivered near the people who ask" },
-  "gcp-cloud-dns": { "glyph": "book", "why": "the book in which a name is looked up" }
+  "gcp-cloud-dns": { "glyph": "book", "why": "the book in which a name is looked up" },
+
+  "net-router": { "glyph": "route", "why": "a way picked from one network to another" },
+  "net-switch": { "glyph": "arrow-right-left", "why": "traffic passed both ways between the devices on its cables" },
+  "net-firewall": { "glyph": "flame", "why": "the fire that the wall keeps out" },
+  "net-load-balancer": { "glyph": "git-fork", "why": "one stream of traffic parted over several servers" },
+  "net-server": { "glyph": "server-cog", "why": "a machine at work, answering requests" },
+  "net-access-point": { "glyph": "wifi", "why": "the waves of Wi-Fi" },
+  "net-modem": { "glyph": "radio", "why": "a signal sent down the provider's line" },
+  "net-internet": { "glyph": "orbit", "why": "the wider world round your own network" }
 }

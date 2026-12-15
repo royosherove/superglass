@@ -443,15 +443,17 @@ describe('the packs of the list of shapes', () => {
     }
   })
 
-  it('end with one pack more the moment its small file says that it stays off the left bar, by pack and by category; where no pack says so they are the packs from A to Z and the families, whole', () => {
+  it('end with one pack more the moment its small file says that it stays off the left bar and says a notice, by pack and by category; where no pack says so they are the packs from A to Z and the families, whole', () => {
     const kiro = SHIPPED_PACKS.find((pack) => pack.id === 'kiro')!
     kiro.bar = false
+    kiro.notice = 'The names in this pack are their owner\'s.'
     try {
       const makers = cloudMakerPacks()
       expect(makers.length).toBe(MAKERS.length + 1)
       for (const grouping of ['pack', 'category'] as const) expect(namesOf(grouping, false, CLASSIC_THEME).slice(-makers.length).map(said), grouping).toEqual(makers.map(named))
     } finally {
       delete kiro.bar
+      delete kiro.notice
     }
     const off = SHIPPED_PACKS.filter((pack) => pack.bar === false)
     for (const pack of off) delete pack.bar

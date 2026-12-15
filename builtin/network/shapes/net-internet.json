@@ -1,0 +1,8 @@
+{
+  "name": "Internet",
+  "hint": "Every network outside your own",
+  "group": "Architecture",
+  "kind": "cloud",
+  "style": { "fill": "#8ecdf7" },
+  "order": 4310
+}

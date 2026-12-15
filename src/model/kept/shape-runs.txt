@@ -324,6 +324,17 @@ gcp-pubsub {"role":"wait"}
 gcp-cloud-load-balancing {"takes":0.2,"varies":0.3}
 gcp-cloud-cdn {"takes":0.2,"varies":0.3}
 gcp-cloud-dns {"takes":0.2,"varies":0.3}
+net-router {"takes":0.2,"varies":0.3}
+net-switch {"takes":0.2,"varies":0.3}
+net-firewall {"takes":0.2,"varies":0.3}
+net-load-balancer {"takes":0.2,"varies":0.3}
+net-server {"takes":0.2,"varies":0.3}
+net-access-point {"takes":0.2,"varies":0.3}
+net-modem {"takes":0.2,"varies":0.3}
+net-internet {"takes":0.2,"varies":0.3}
+net-site {"role":"none","takes":0.2,"varies":0.3}
+net-rack {"role":"none","takes":0.2,"varies":0.3}
+net-vlan {"role":"none","takes":0.2,"varies":0.3}
 aws-bedrock-agents {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
 aws-bedrock-knowledge-bases {"by":"system","takes":0.3,"varies":0.3}
 aws-bedrock-guardrails {"outcomes":{"allowed":0.98,"denied":0.02},"catches":0.2}

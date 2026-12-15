@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- In the simple UI, the line at the top left of Build says how a run stands while you play it: playing, paused or
+  at the end, each with what Space does next. Shift+P goes back to the start.
+- New built-in pack, Network, with eight shapes (Router, Switch, Firewall, Load balancer, Server, Access point,
+  Modem and Internet) and three zones (Site, Rack and VLAN). Type "/" and a name, or open the Library. To put
+  the pack on the left bar, tick it in the Library's list On the left bar. The shapes are our own drawings.
 - Drag files from your computer onto the Agent tab to add them to your next message. A dashed frame shows where
   to let go, and each file that is in the chat's folder stands above the message box, the same as with "Add files
   to the message".

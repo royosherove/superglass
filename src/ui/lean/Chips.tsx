@@ -29,7 +29,7 @@ import { notShownNow } from './layerRows'
  */
 
 /** The commands the two presses run: each is the classic UI's own, under the chip's word. */
-const PLAY = { factory: 'run.toggle', basic: 'flow.toggle' } as const
+export const PLAY = { factory: 'run.toggle', basic: 'flow.toggle' } as const
 const SHOW_ALL = 'view.showAll'
 /** What "See all" runs for the eyes: after "Show everything" where an eye is closed too, and in its place where an eye alone is closed. */
 const SHOW_ALL_LAYERS = 'layer.showAll'
@@ -50,7 +50,7 @@ function Chip({ name, words, more, children }: { name: string; words: string; mo
 }
 
 /** Tells `listener` whenever what the stop's sayer would say may have changed: the run, the stop, the breakpoints, Basic's data flow, and that the values of a stop were seen. */
-function onStopChange(listener: () => void): () => void {
+export function onStopChange(listener: () => void): () => void {
   const stops = [useRunDebug.subscribe(listener), useRun.subscribe(listener), useSim.subscribe(listener), useDoc.subscribe(listener), useUI.subscribe(listener), onBreakMark(listener)]
   return () => stops.forEach((stop) => stop())
 }

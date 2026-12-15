@@ -546,7 +546,7 @@ const AN_AGENT_OF_YOUR_OWN: FirstRows[] = [
     { typed: 'skill', state, first: [c('skill'), c('skill-registry'), 'agent.connect'], rule: A_SHAPE_KEEPS_ITS_NAME },
     { typed: 'claude', state, first: [c('claude-code'), c('claude-desktop'), 'agent.connect'], rule: A_SHAPE_KEEPS_ITS_NAME },
     { typed: 'codex', state, first: [c('codex-cli'), 'agent.connect'], rule: A_SHAPE_KEEPS_ITS_NAME },
-    { typed: 'server', state, first: [c('mcp-server'), c('discord'), 'agent.connect'], rule: A_SHAPE_KEEPS_ITS_NAME },
+    { typed: 'server', state, first: [c('net-server'), c('mcp-server'), c('discord')], listed: ['agent.connect'], rule: A_SHAPE_KEEPS_ITS_NAME },
     { typed: 'cli', state, first: [c('kiro-cli'), c('codex-cli'), c('gemini-cli')], listed: ['agent.connect'], rule: A_SHAPE_KEEPS_ITS_NAME },
     { typed: 'kiro', state, first: [c('kiro-ide'), c('kiro-cli'), c('kiro-crew'), c('kiro-power'), c('kiro-mobile'), c('kiro-headless'), c('kiro-web'), c('kiro-vscode'), c('kiro-acp')], listed: ['agent.connect'], rule: A_SHAPE_KEEPS_ITS_NAME },
     // The word on the top bar ("Agents: yes"): the command among the first three, after the chat's two rows.
@@ -2528,6 +2528,26 @@ const THE_OPEN_FACTORY_SPEC: FirstRows[] = [
 ]
 
 /*
+ * THE SHAPES OF THE PACK “NETWORK” (builtin/network). Each stands behind while its name is being typed (`STANDS_BEHIND` of ./stepsAside.ts), so the letters
+ * and the words of the names lead with what they led with. A whole name leads with its shape. “switch” is the first word of a command that led for it:
+ * the command keeps its row and the shape stands under it, as the shape Load balancer under “balancer”, Access point on the way to its name and the zone
+ * Site once “site to” is typed (five pairs of ./stepsAside.ts). “server” is said with the words of an agent of one's own. ./networkLeads.test.ts walks
+ * every beginning.
+ */
+const network = (shape: string) => c(`net-${shape}`)
+const UNDER_WHAT_LED_BEFORE_THE_NETWORK = 'steps aside for the row that led before the shapes of the pack “Network” came, and stands under it'
+const THE_NETWORK: FirstRows[] = [
+  ...['router', 'firewall', 'modem', 'internet', 'site', 'rack', 'vlan'].flatMap((name) => inStates(['B0', 'BASIC'], name, [network(name)], A_SHAPES_WHOLE_NAME)),
+  ...inStates(['B0', 'BASIC'], 'load balancer', [network('load-balancer')], A_SHAPES_WHOLE_NAME),
+  ...inStates(['B0', 'BASIC'], 'access point', [network('access-point')], A_SHAPES_WHOLE_NAME),
+  ...inStates(['B0', 'BASIC'], 'switch', ['view.toggleMode', network('switch')], UNDER_WHAT_LED_BEFORE_THE_NETWORK),
+  ...inStates(['B0'], 'balancer', [c('gateway'), network('load-balancer')], UNDER_WHAT_LED_BEFORE_THE_NETWORK),
+  ...inStates(['BASIC'], 'balancer', [c('azure-load-balancer'), network('load-balancer')], UNDER_WHAT_LED_BEFORE_THE_NETWORK),
+  ...inStates(['B0', 'BASIC'], 'access poin', [c('aws-res-simple-storage-service-vpc-access-points'), network('access-point')], UNDER_WHAT_LED_BEFORE_THE_NETWORK),
+  ...inStates(['B0', 'BASIC'], 'site to site', [c('aws-site-to-site-vpn'), network('site')], UNDER_WHAT_LED_BEFORE_THE_NETWORK),
+]
+
+/*
  * THE ZONES OF THE PACK “CLOUD” (builtin/cloud). Each stands behind while its name is being typed (`STANDS_BEHIND` of ./stepsAside.ts), so the letters and the
  * words of the names lead with what they led with: “cloud” with the basic shape Cloud, “vpc” with the service of AWS that the word names; the zones of the pack
  * follow. A whole name leads with its zone, and so does “vnet”, which found nothing before. “account” and “network”, the last words of two names, lead with the
@@ -2679,6 +2699,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...THE_LIVE_AWS,
   ...THE_MARKER,
   ...THE_MOVIE_VIEW,
+  ...THE_NETWORK,
   ...THE_OPEN_FACTORY_SPEC,
   ...THE_OPTIONS_OF_A_SHAPE,
   ...THE_PARTS_OF_CONTINUUM,
