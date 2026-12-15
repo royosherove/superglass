@@ -348,8 +348,15 @@ export interface DocSettings {
    * drawing was last sized together (src/model/textSize.ts). Each shape goes on saying its own size. Absent: the usual one.
    */
   shapeFontSize?: number
+  /** The look that the whole drawing was turned to (src/look/palette.ts). A record for the way back: nothing draws from it. Absent: as drawn. */
+  palette?: DrawingLook
+  /** The canvas colour that the look replaced, for the way back. Absent where it replaced none. */
+  paletteOver?: Color
   sim: SimSettings
 }
+
+/** A look that a whole drawing can be turned to. */
+export type DrawingLook = 'dark' | 'neon'
 
 /** A font a shape's words may be set in, beside the usual one. */
 export type ShapeFont = 'mono'

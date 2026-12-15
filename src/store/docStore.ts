@@ -30,6 +30,9 @@ import { markStartView } from '../model/startView'
 import { boundMetBy, withShapeTextSize } from '../model/textSize'
 import type { TextSizeBound } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
+import { keptOf, withKept } from '../look/kept'
+import { applyLook } from '../look/palette'
+import type { LookAsked, LookCount } from '../look/palette'
 import { applyInsert, isRefusal, landedBy, planInsert } from '../model/block'
 import type { Block, InsertAt, InsertHints } from '../model/block'
 import { applyWrap, readyWrap } from '../model/wrap'
@@ -84,9 +87,10 @@ export type { Fragment }
 
 /**
  * What `updateSettings` lays. The size of the text on shapes is not among it: that number changes together with
- * the shapes, by `setShapeTextSize` alone.
+ * the shapes, by `setShapeTextSize` alone. Nor is the look of the drawing with the canvas colour that it
+ * replaced: the two are written together with the colours of the look.
  */
-export type SettingsPatch = Partial<Omit<DocSettings, 'sim' | 'shapeFontSize'>> & { sim?: Partial<SimSettings> }
+export type SettingsPatch = Partial<Omit<DocSettings, 'sim' | 'shapeFontSize' | 'palette' | 'paletteOver'>> & { sim?: Partial<SimSettings> }
 
 export interface DocState {
   doc: ArchDocument
@@ -136,6 +140,13 @@ export interface DocState {
    * re-skinned; nothing else changes. See model/themes.ts.
    */
   setShapeTheme: (themeId: string) => void
+  /**
+   * Turns the whole drawing (every diagram in it) to a look, or with `none` takes the look off again: the
+   * colours and the two settings that keep the way back, as one undo step; no step where nothing changes.
+   * Answers what turned, with the colours of a person's own that became automatic and that `none` does not
+   * give back. See look/palette.ts.
+   */
+  setDrawingLook: (look: LookAsked) => LookCount
   /**
    * Sets the size of the text on the shapes of the drawing, as the size of the name on a plain box, and sizes
    * every text on every shape of the document in the same share (model/textSize.ts): one undo step. Nothing is
@@ -850,6 +861,22 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
       if (next.diagrams) d.diagrams = next.diagrams
       if (next.trail) d.trail = next.trail
     })
+  },
+
+  setDrawingLook: (look) => {
+    const current = get().doc
+    const turn = applyLook(current, look, keptOf(current.settings))
+    const settings = withKept(turn.doc.settings, turn.kept)
+    const keepsTheSame = settings.palette === current.settings.palette && settings.paletteOver === current.settings.paletteOver
+    if (turn.doc === current && keepsTheSame) return turn.count
+    get().apply((d) => {
+      d.settings = settings
+      d.nodes = turn.doc.nodes
+      d.edges = turn.doc.edges
+      if (turn.doc.diagrams) d.diagrams = turn.doc.diagrams
+      if (turn.doc.trail) d.trail = turn.doc.trail
+    })
+    return turn.count
   },
 
   setShapeTextSize: (size) => {

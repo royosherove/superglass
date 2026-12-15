@@ -3,7 +3,10 @@ import type { CommandDef } from '../../commands/meta'
 import type { IconMode, NodeItem, ShapeFont } from '../../model/types'
 // Why a command rests with nothing selected is one sentence of the app: read where a command of the bar's says it.
 import { SELECT_FIRST } from '../moveInto/words'
+import { LOOKS_ASKED } from '../../look/kept'
+import { drawingLook, layDrawingLook } from './drawingLook'
 import { drawingHasIcons, layFont, layIconMode, selectedIcons, selectedWords } from './edits'
+import { LOOK_HINTS, lookTitle } from './words'
 
 /**
  * "Monospace font" and "Usual font", in the list of commands (Mod+K): the words of the selected text shapes and
@@ -13,6 +16,11 @@ import { drawingHasIcons, layFont, layIconMode, selectedIcons, selectedWords } f
  * "Icons in one colour" and "Icons as made", beside them: the selected shapes that are drawn as an icon (a tile
  * of a shape theme, a maker's picture, a picture of one's own) with their sign in one ink on the shape's own
  * fill, and back; and each with ", whole drawing" for every icon of every diagram of the drawing.
+ *
+ * "Drawing look: Dark", "Drawing look: Neon" and "Drawing look: As drawn": every diagram of the drawing in dark
+ * colours, in neon colours, and with the look taken off again (the canvas and the stock colours come back; a
+ * colour of a person's own that a look made automatic stays automatic). Always offered: the same row pressed
+ * again takes in what was added since.
  */
 
 const NO_WORDS_SELECTED = 'Select a text or a note first'
@@ -73,4 +81,17 @@ export function iconCommands(): CommandDef[] {
     // Found by the same words, so that the rows stand together under "icons": one sets, one takes back.
     ...iconRows('made', 'Icons as made', 'The colours each picture was made in', 'icons icon tiles tile aws mono monochrome off back original own colours color', undefined),
   ]
+}
+
+/** One row for each look, and one for the drawing as it was drawn; the row of the look that the drawing is in is ticked. */
+export function drawingLookCommands(): CommandDef[] {
+  return LOOKS_ASKED.map((look) => ({
+    id: `look.drawing.${look}`,
+    title: lookTitle(look),
+    group: 'Style',
+    keywords: 'whole night black restyle recolour recolor',
+    run: () => layDrawingLook(look),
+    checked: () => drawingLook() === look,
+    meta: { hint: LOOK_HINTS[look] },
+  }))
 }

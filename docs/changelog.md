@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- In the simple UI, the line at the top left of Story and of Phases says how a run stands once you play or step
+  it: playing, paused or at the end. In Phases it also says what Space does next.
+- Make a whole drawing dark or neon: press Ctrl+K (Cmd+K on a Mac), type neon and choose Drawing look: Dark, Neon
+  or As drawn. One Undo takes it back, and a saved drawing remembers its look. Agents set it with `setSettings`
+  and `"palette"`.
+  A line, text or connector colour of your own becomes automatic under Dark or Neon. The message says how many.
+  Undo gives them back while the drawing is open; As drawn does not.
 - A story can change how a shape looks as it is told. Ask your agent to give a step a new name or fill colour
   for a shape: in Story the shape wears it from that step to the end, or until a later step changes it or puts
   it back. Everywhere else the drawing is as you drew it. For a script: `looks` on a step of `setScenario`.

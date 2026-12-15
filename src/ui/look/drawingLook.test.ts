@@ -1,0 +1,130 @@
+// @vitest-environment jsdom
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { applyOps } from '../../api'
+import { registerAllCommands } from '../../commands/defs'
+import { resetApp } from '../../commands/defs/testkit'
+import { commandHint } from '../../commands/meta'
+import { getCommand, isEnabled, runCommand } from '../../commands/registry'
+import { lookGround } from '../../look/palette'
+import { FOUR_AUTOMATIC, FOUR_CHOSEN, fourOf, OWN_COLOURS } from '../../look/testing/ownColours'
+import { createDocument } from '../../model/defaults'
+import type { ArchDocument } from '../../model/types'
+import { parseDocument, serializeDocument } from '../../model/validate'
+import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
+
+vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
+vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
+vi.mock('../../scene/interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
+
+/** "Drawing look: Dark", "Drawing look: Neon" and "Drawing look: As drawn" in the app's list of commands: what a press writes, the tick, and the one message. */
+
+const DARK = 'look.drawing.dark'
+const NEON = 'look.drawing.neon'
+const AS_DRAWN = 'look.drawing.none'
+const THREE = [DARK, NEON, AS_DRAWN]
+
+const doc = () => useDoc.getState().doc
+const steps = () => useDoc.getState().past.length
+const ticked = () => THREE.filter((id) => getCommand(id)!.checked?.())
+const messages = () => useUI.getState().toasts.map((toast) => toast.message)
+
+/** A white box, a note and a connector on a light canvas, and one shape that its icon set draws. */
+function drawing(): ArchDocument {
+  return applyOps(createDocument('A look, pressed'), [
+    { op: 'setSettings', background: 'paper', shapeTheme: 'tiles' },
+    { op: 'addShape', id: 'white', kind: 'box', label: 'White box', style: { fill: 'white' } },
+    { op: 'addShape', id: 'note', kind: 'note', label: 'A note' },
+    { op: 'addShape', id: 'db', concept: 'database', label: 'Orders' },
+    { op: 'connect', id: 'line', from: 'white', to: 'note' },
+  ]).doc
+}
+
+beforeAll(() => registerAllCommands())
+beforeEach(() => {
+  resetApp(drawing())
+  for (const toast of useUI.getState().toasts) useUI.getState().dismissToast(toast.id)
+})
+
+describe('the three rows of the look of a whole drawing', () => {
+  it('are rows of the group Style in both interfaces, always offered, each with a line that says what it does and no key of its own', () => {
+    for (const appMode of ['basic', 'factory'] as const) {
+      useUI.setState({ appMode })
+      expect(THREE.map((id) => [getCommand(id)?.title, getCommand(id)?.group, getCommand(id)?.keys, isEnabled(getCommand(id)!)]), appMode).toEqual([
+        ['Drawing look: Dark', 'Style', undefined, true],
+        ['Drawing look: Neon', 'Style', undefined, true],
+        ['Drawing look: As drawn', 'Style', undefined, true],
+      ])
+    }
+    expect(THREE.map(commandHint)).toEqual([
+      'A dark canvas and dark boxes, in every diagram of this drawing',
+      'A black canvas and bright outlines, in every diagram of this drawing',
+      'Brings back the canvas and boxes, not your own colours made automatic',
+    ])
+  })
+
+  it('tick the row of the look that the drawing is in: "As drawn" where its file keeps none', () => {
+    expect(ticked()).toEqual([AS_DRAWN])
+    runCommand(NEON)
+    expect(ticked()).toEqual([NEON])
+    runCommand(DARK)
+    expect(ticked()).toEqual([DARK])
+    runCommand(AS_DRAWN)
+    expect(ticked()).toEqual([AS_DRAWN])
+  })
+
+  it('a press is one step of Undo and one message, which takes the place of the one before and names the icon set that suits a dark canvas', () => {
+    runCommand(DARK)
+    expect([steps(), doc().settings.background]).toEqual([1, lookGround('dark')])
+    expect(messages()).toHaveLength(1)
+    expect(messages()[0]).toMatch(/^Drawing look: Dark\. The canvas and \d+ colours changed\. 1 shape keeps the colours of their icon set: “Icon set: Slate” suits a dark canvas\. Undo \(.+\) takes it back\.$/)
+    runCommand(NEON)
+    expect(steps()).toBe(2)
+    expect(messages()).toHaveLength(1)
+    expect(messages()[0]).toMatch(/^Drawing look: Neon\. /)
+    runCommand(AS_DRAWN)
+    expect(messages()).toEqual([expect.stringMatching(/^Drawing look: As drawn\. The canvas and \d+ colours are back\. \d+ border or connector colours are automatic\. Undo \(.+\) takes it back\.$/)])
+  })
+
+  it.each([
+    ['Dark', DARK, 'The canvas and 4 colours are back\\.'],
+    ['Neon', NEON, 'The canvas and 4 colours are back\\. 5 border or connector colours are automatic\\.'],
+  ])('%s says how many border, text and connector colours of your own are automatic now; saved and opened again, “As drawn” leaves them automatic and says of none that it is back', (name, look, back) => {
+    resetApp(applyOps(createDocument('Colours of my own'), OWN_COLOURS).doc)
+    expect(fourOf(doc())).toEqual(FOUR_CHOSEN)
+    runCommand(look)
+    expect(messages().at(-1)).toMatch(
+      new RegExp(`^Drawing look: ${name}\\. The canvas and \\d+ colours changed\\. 4 border, text or connector colours of your own are automatic now: “As drawn” does not bring them back\\. Undo \\(.+\\) takes it back\\.$`),
+    )
+    resetApp(parseDocument(JSON.parse(serializeDocument(doc()))).doc)
+    runCommand(AS_DRAWN)
+    expect([steps(), fourOf(doc())]).toEqual([1, FOUR_AUTOMATIC])
+    expect(messages().at(-1)).toMatch(new RegExp(`^Drawing look: As drawn\\. ${back} Undo \\(.+\\) takes it back\\.$`))
+  })
+
+  it('pressed again where nothing turns it writes no step and says that the drawing is in that look already', () => {
+    runCommand(DARK)
+    runCommand(DARK)
+    expect(steps()).toBe(1)
+    expect(messages()).toEqual(['This drawing is in the look Dark already.'])
+    runCommand(AS_DRAWN)
+    runCommand(AS_DRAWN)
+    expect(steps()).toBe(2)
+    expect(messages()).toEqual(['This drawing is in no look already.'])
+  })
+
+  it('pressed again after a shape was added it takes that shape in, as one more step', () => {
+    runCommand(DARK)
+    useDoc.getState().setDocument(applyOps(doc(), [{ op: 'addShape', id: 'added', kind: 'box', label: 'Added since', style: { fill: 'white' } }]).doc)
+    const added = doc().nodes.added.style.fill
+    runCommand(DARK)
+    expect(doc().nodes.added.style.fill).not.toBe(added)
+    expect(messages()).toEqual([expect.stringMatching(/^Drawing look: Dark\. 1 colour changed\./)])
+  })
+
+  it('names no icon set where the drawing is drawn in the set that suits a dark canvas already', () => {
+    useDoc.getState().setShapeTheme('slate')
+    runCommand(DARK)
+    expect(messages()[0]).not.toContain('icon set')
+  })
+})

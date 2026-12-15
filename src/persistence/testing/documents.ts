@@ -2,6 +2,7 @@ import { expect } from 'vitest'
 import { parseArtwork, serializeArtwork } from '../../art/parse'
 import { packArtwork } from '../../art/registry'
 import { readParts } from '../../solid/parts'
+import { DRAWING_LOOKS } from '../../model/choices'
 import { conceptById, createDocument, createEdge, createLayer, createNode, DEFAULT_SETTINGS, KINDS } from '../../model/defaults'
 import { COVER_LIMITS } from '../../model/cover'
 import { TODAY_LIMITS, TODAY_NUMBERS, type Today } from '../../model/today'
@@ -467,6 +468,8 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
     dimLevel: 0.4,
     connectorFontSize: 16,
     shapeFontSize: 20,
+    palette: 'dark',
+    paletteOver: '#ffffff',
     sim: { speed: 2, maxPackets: 50, seed: 42, showCounters: true },
   },
   factory: FACTORY_DOC,
@@ -1481,11 +1484,13 @@ export function problems(doc: ArchDocument): string[] {
 
   content(doc, '')
 
-  if (plain(doc.settings, 'settings', ['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'sim'], ['dimLevel', 'connectorFontSize', 'shapeFontSize'], true)) {
+  if (plain(doc.settings, 'settings', ['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'sim'], ['dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver'], true)) {
     const s = doc.settings
     if ('dimLevel' in s) check(num(s.dimLevel, 0.1, 0.9), 'the level of the step back')
     if ('connectorFontSize' in s) check(num(s.connectorFontSize, 1, 1000), 'the size of the text on connectors')
     if ('shapeFontSize' in s) check(typeof s.shapeFontSize === 'number' && asTextSizeField(s.shapeFontSize) === s.shapeFontSize, 'the size of the text on shapes, as the field of that size writes it')
+    if ('palette' in s) check((DRAWING_LOOKS as readonly unknown[]).includes(s.palette), 'the look of the drawing')
+    if ('paletteOver' in s) check('palette' in s && hex(s.paletteOver), 'the canvas colour that the look replaced')
     check(typeof s.shapeTheme === 'string' && THEME_ID.test(s.shapeTheme) && !(s.shapeTheme in Object.prototype), 'shape theme')
     check(hex(s.background), 'background')
     check(num(s.layerSpacing, 0, 2000), 'layer spacing')

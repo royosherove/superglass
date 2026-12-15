@@ -35,11 +35,12 @@ import { SaidEarlier } from './SaidEarlier'
 /*
  * The place line of the simple UI (UI-v2): where a person is. At its left the open place's name and what it is
  * for, one sentence, the same whatever the drawing holds: what a place needs is said as in the classic UI, by
- * the run's chip on this line and by the view's own card. In Build, while a run is in hand, the sentence says
- * how the run stands and what the key of "Play" does next (`runStands` of ../factory/readout.ts), else what
- * Build is for. In Basic it says so of the data flow, while it plays and while it was paused with packets on
- * their way (`flowStands` of that file), else what Basic is for. Build's sentence, and Basic's, is followed by the
- * counts of the drawing, and while one shape is pressed by that shape's name and its kind in their place.
+ * the run's chip on this line and by the view's own card. In Build, in Phases and in Story, while a run is in
+ * hand, the sentence says how the run stands (`runStands` of ../factory/readout.ts), in Build and in Phases with
+ * what the key of "Play" does next, else what the place is for. In Basic it says so of the data flow, while it
+ * plays and while it was paused with packets on their way (`flowStands` of that file), else what Basic is for.
+ * Build's sentence, and Basic's, is followed by the counts of the drawing, and while one shape is pressed by that
+ * shape's name and its kind in their place.
  * Inside a shape's diagram a chip follows, with the
  * way out, and after it the chips of what stands for a while (./Chips.tsx). Then the classic UI's own parts
  * until their spots are built: the scenario's picker, in every place but Build (there the scenario is a row of
@@ -154,12 +155,24 @@ const stopSpeaks = (): boolean => stopSaysNow() !== null
 const PLAY_KEY = { factory: (): string | undefined => shortcutLabel(PLAY.factory), basic: (): string | undefined => shortcutLabel(PLAY.basic) }
 
 /**
- * How what plays stands, as the sentence of the open place, with what the key of "Play" does next: in Build a
- * run in hand, under the name of Build's tab; in Basic the data flow, under the name of Basic's. Each is asked
- * of ../factory/readout.ts, in AI factory the run alone and in Basic the flow alone. Undefined in every other
- * place and where there is nothing to say: the place then says what it is for. The line hears the stores by
- * what the answer is, so the counters of a flow that turn redraw nothing while the answer stands. The words are
- * no live region: a screen reader hears a run from the stage's own (../chrome/announce.ts), once.
+ * The places of AI factory whose sentence says how a run in hand stands, each with whether it also says what the
+ * key of "Play" does next. Story says the state alone: its foot says its keys. Every other place says what it is
+ * for, whatever a run does.
+ */
+const SAYS_A_RUN: ReadonlyMap<AnyView, { namesKey: boolean }> = new Map<AnyView, { namesKey: boolean }>([
+  ['build', { namesKey: true }],
+  ['phases', { namesKey: true }],
+  ['story', { namesKey: false }],
+])
+
+/**
+ * How what plays stands, as the sentence of the open place, with what the key of "Play" does next where the place
+ * names that key: in a place of `SAYS_A_RUN` a run in hand, under the name of the place's tab; in Basic the data
+ * flow, under the name of Basic's. Each is asked of ../factory/readout.ts, in AI factory the run alone and in Basic
+ * the flow alone. Undefined in every other place and where there is nothing to say: the place then says what it is
+ * for. The line hears the stores by what the answer is, so the counters of a flow that turn redraw nothing while
+ * the answer stands. The words are no live region: a screen reader hears a run from the stage's own
+ * (../chrome/announce.ts), once.
  */
 function useRunSays(factory: boolean, view: AnyView): string | undefined {
   const plays = factory ? 'factory' : 'basic'
@@ -169,9 +182,11 @@ function useRunSays(factory: boolean, view: AnyView): string | undefined {
   const key = useSyncExternalStore(onCommandsChanged, PLAY_KEY[plays], PLAY_KEY[plays])
   const ofRun = useRun(({ run, status, beat, beats }) => (factory ? runStands({ run, status, beat, beats, playing, inHand, stopSpeaks: stopped }) : null))
   const ofFlow = useSim(({ stats }) => (factory ? null : flowStands({ playing, stopSpeaks: stopped, stats })))
-  const place = !factory ? BASIC : view === 'build' ? viewRow(view)?.name : undefined
+  const ofPlace = SAYS_A_RUN.get(view)
+  const place = factory ? ofPlace && viewRow(view)?.name : BASIC
+  const namesKey = factory ? ofPlace?.namesKey : true
   const stands = factory ? ofRun : ofFlow
-  return place === undefined || stands === null ? undefined : runSays(place, stands, key)
+  return place === undefined || stands === null ? undefined : runSays(place, stands, namesKey ? key : undefined)
 }
 
 /**

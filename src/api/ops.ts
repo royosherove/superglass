@@ -34,6 +34,10 @@ import { getRoutes } from '../geometry/routing'
 import { glyphIds, hasGlyph } from '../glyphs'
 import { keepFont, keepIconMode, present, readFont, readIconMode, sayFontWraps } from '../look/fields'
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
+import { keptOf, LOOKS_ASKED, withKept } from '../look/kept'
+import { applyLook } from '../look/palette'
+import type { LookAsked } from '../look/palette'
+import { leftToTheme, lookLaidSays } from '../look/words'
 import { MARK_FORMS } from '../model/choices'
 import { nameIn } from '../model/decisions'
 import type { Considered, DecisionState } from '../model/decisions'
@@ -571,6 +575,15 @@ export interface SetSettingsOp {
    * document, as the app's own theme switch does; positions, labels and connectors stay.
    */
   shapeTheme?: string
+  /**
+   * The look of the whole drawing: `"dark"` or `"neon"` writes ordinary colours into every diagram (the canvas,
+   * plain shapes in stock colours, the wash of zones, and every line, text and connector colour that would not
+   * read there); `"none"` brings back the canvas and the stock colours that the look turned and nobody changed
+   * since; a line, text or connector colour of your own that the look made automatic stays automatic. The answer
+   * counts what turned and how many colours of your own became automatic. A `background` in the same operation
+   * stands in place of the canvas colour of the look. To take in shapes that were added since, set the look again.
+   */
+  palette?: LookAsked
   /**
    * How far the rest steps back while a step of a scenario is lit: a share of its opacity from 0.1 (nearly gone) to
    * 0.9 (almost as drawn), or `"auto"` (the default): reckoned from the background so that names can still be read.
@@ -3611,6 +3624,7 @@ const setSettings: Handler = (c, f, scope) => {
     const themes = shapeThemes()
     c.fail(`"shapeTheme" ${show(shapeTheme)} is not a shape theme.${didYouMean(shapeTheme, themes.map((t) => t.id))} Themes: ${themes.map((t) => `"${t.id}" (${t.name})`).join(', ')}.`)
   }
+  const palette = f.oneOf('palette', LOOKS_ASKED)
   const dimLevel = dimLevelAsked(c, f)
   const connectorFontSize = f.isNull('connectorFontSize') ? null : f.number('connectorFontSize', TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most)
   const sim = f.object('sim')
@@ -3657,7 +3671,15 @@ const setSettings: Handler = (c, f, scope) => {
   else if (dimLevel !== undefined) settings.dimLevel = dimLevel
   if (connectorFontSize === null) delete settings.connectorFontSize
   else if (connectorFontSize !== undefined) settings.connectorFontSize = connectorFontSize
-  return { op: 'setSettings' }
+  if (palette === undefined) return { op: 'setSettings' }
+  // Last, on the drawing as the fields above left it: a background of this operation stands in place of the ground of the look.
+  const turn = applyLook(c.doc, palette, keptOf(settings), background)
+  const canvas = turn.doc.settings.background !== settings.background
+  c.doc.settings = withKept(turn.doc.settings, turn.kept)
+  c.doc.nodes = turn.doc.nodes
+  c.doc.edges = turn.doc.edges
+  if (turn.doc.diagrams) c.doc.diagrams = turn.doc.diagrams
+  return { op: 'setSettings', say: lookLaidSays(palette, turn.count, canvas, leftToTheme(turn.count, shapeThemeOf(c.doc))) }
 }
 
 const rename: Handler = (c, f, scope) => {

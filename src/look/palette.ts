@@ -1,8 +1,9 @@
+import { DRAWING_LOOKS } from '../model/choices'
 import { contrast, labelOnBackground, mix } from '../model/colors'
 import { DEFAULT_NODE_STYLE, KINDS, PALETTE } from '../model/defaults'
 import { liveDiagrams } from '../model/insideEnds'
 import { backgroundPatch, textPatch } from '../model/shapeColours'
-import type { ArchDocument, AutoColor, Color, EdgeItem, ID, NodeItem, NodeStyle, ShapeKind } from '../model/types'
+import type { ArchDocument, AutoColor, Color, DrawingLook, EdgeItem, ID, NodeItem, NodeStyle, ShapeKind } from '../model/types'
 
 /**
  * The look of a whole drawing: dark, neon, or as it was drawn. It is not the list `PALETTE` of stock swatches,
@@ -14,11 +15,15 @@ import type { ArchDocument, AutoColor, Color, EdgeItem, ID, NodeItem, NodeStyle,
  *
  * The way back is the same tables read the other way, for every value that still equals what a look wrote. So
  * each table is one to one and no colour of a table is a colour of a stock list (`palette.test.ts` holds both).
+ *
+ * What the way back does not hold: a line, a colour of words or a connector colour that a person chose and that
+ * would not read in the look. A look takes it as an automatic one, nothing keeps what it was, and `none` leaves
+ * it automatic. The count says how many there were (`madeAutomatic`), for the caller to say so at that moment.
  */
 
 /** The looks that a drawing can be turned to. */
-export const LOOKS = ['dark', 'neon'] as const
-export type Look = (typeof LOOKS)[number]
+export const LOOKS = DRAWING_LOOKS
+export type Look = DrawingLook
 /** What can be asked for: a look, or `none`, the drawing as it was drawn. */
 export type LookAsked = Look | 'none'
 
@@ -60,7 +65,7 @@ const TABLES: Readonly<Record<Look, LookTable>> = {
       '#dfe5ee': { fill: '#252d3b' },
       '#1d1f24': { fill: '#2f3848' },
     },
-    note: { fill: '#8a6a1c' },
+    note: { fill: '#d4a11e' },
   },
   neon: {
     ground: '#05060a',
@@ -79,7 +84,7 @@ const TABLES: Readonly<Record<Look, LookTable>> = {
       '#ff7eb6': { fill: '#150a11', line: '#ff6ec7' },
       '#ffd23f': { fill: '#131006', line: '#ffe14d' },
     },
-    note: { fill: '#120f04', line: '#ffc929' },
+    note: { fill: '#f0b429', line: '#ffc929' },
     accent: '#3df5ff',
   },
 }
@@ -102,10 +107,14 @@ export interface LookCount {
   lines: number
   /** Connectors whose stored colour was turned. */
   inks: number
-  /** Shapes whose stored colour of words was turned. */
+  /** Shapes whose stored colour of words was turned: each a colour that a person chose, which `none` does not give back. */
   words: number
   /** Zones whose wash was turned. */
   washes: number
+  /** Of `lines`: the lines that a person chose and that would not read, which `none` does not give back. */
+  ownLines: number
+  /** Of `inks`: the connector colours that a person chose and that would not read, which `none` does not give back. */
+  ownInks: number
   /** Shapes that a shape theme draws, left as their theme draws them (their zones are among the washes). */
   themeDrawn: number
   /** Plain shapes in a fill that a person chose (no stock colour), left as they are. */
@@ -120,11 +129,19 @@ export interface LookTurn {
   count: LookCount
 }
 
-const NOTHING: LookCount = { fills: 0, lines: 0, inks: 0, words: 0, washes: 0, themeDrawn: 0, own: 0 }
+const NOTHING: LookCount = { fills: 0, lines: 0, inks: 0, words: 0, washes: 0, ownLines: 0, ownInks: 0, themeDrawn: 0, own: 0 }
 
 /** How many colours a turn wrote: none says that the drawing was in that look already. */
 export function turned(count: LookCount): number {
   return count.fills + count.lines + count.inks + count.words + count.washes
+}
+
+/**
+ * How many colours that a person chose (of a line, of words, of a connector) a look took as automatic ones:
+ * they are among what turned, and `none` does not give them back.
+ */
+export function madeAutomatic(count: LookCount): number {
+  return count.ownLines + count.ownInks + count.words
 }
 
 /** A shape that a shape theme draws: a look writes no colour on it (the switch of the shape theme owns its fill). */
@@ -145,6 +162,17 @@ export function lookWrites(look: Look): Color[] {
 }
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
+
+/** The lines and the connector colour that a look writes. */
+function linesOf(table: LookTable): Color[] {
+  const lines = [...Object.values(table.fills), table.note].flatMap((one) => (one.line ? [one.line] : []))
+  return table.accent ? [...lines, table.accent] : lines
+}
+
+const LOOK_LINES = new Map(Object.values(TABLES).map((table) => [table, new Set(linesOf(table))] as const))
+
+/** A stored colour that a person chose: not automatic, and not one that the look itself wrote at an earlier turn. */
+const chosen = (colour: AutoColor, table: LookTable): boolean => colour !== 'auto' && !LOOK_LINES.get(table)?.has(colour.toLowerCase())
 
 function partnerOf(table: LookTable, node: NodeItem): Partner | undefined {
   if (node.kind === 'note' && same(node.style.fill, NOTE_FILL)) return table.note
@@ -196,6 +224,7 @@ function dressNode(node: NodeItem, table: LookTable, ground: Color, count: LookC
   // A stored line that does not read gives way; Neon then keeps the hue of the old fill as the line of its near black partner.
   const gaveWay = !reads(next.style.stroke, ground, READS.line)
   if (gaveWay || (line && next.style.stroke === 'auto')) {
+    if (gaveWay && chosen(next.style.stroke, table)) count.ownLines += 1
     lay({ stroke: line ?? 'auto' })
     count.lines += 1
   }
@@ -209,8 +238,9 @@ function dressNode(node: NodeItem, table: LookTable, ground: Color, count: LookC
 
 /** One connector in a look: a colour that does not read becomes automatic, and Neon stores its bright colour in place of automatic. */
 function dressEdge(edge: EdgeItem, table: LookTable, ground: Color, count: LookCount): EdgeItem {
-  const stays = reads(edge.style.color, ground, READS.line) && !(table.accent && edge.style.color === 'auto')
-  if (stays) return edge
+  const gaveWay = !reads(edge.style.color, ground, READS.line)
+  if (!gaveWay && !(table.accent && edge.style.color === 'auto')) return edge
+  if (gaveWay && chosen(edge.style.color, table)) count.ownInks += 1
   count.inks += 1
   return { ...edge, style: { ...edge.style, color: table.accent ?? 'auto' } }
 }
@@ -306,9 +336,10 @@ function dress(doc: ArchDocument, look: Look, over: Color | undefined, backgroun
  * drawing; hand that `kept` in again at the next turn. Where the answered `doc` is the drawing that was given,
  * nothing turned and there is no step to write.
  *
- * `none` gives back every colour that still is what the look wrote and answers no `kept`. The same look laid
- * again turns what was added since and nothing else. A switch to the other look reads the old one back first.
- * `background` is one that the caller sets in the same turn: it stands in place of the ground of the look.
+ * `none` gives back every colour that still is what the look wrote and answers no `kept`; a colour of a person's
+ * own that the look took as automatic stays automatic (`madeAutomatic`). The same look laid again turns what
+ * was added since and nothing else. A switch to the other look reads the old one back first. `background` is
+ * one that the caller sets in the same turn: it stands in place of the ground of the look.
  */
 export function applyLook(doc: ArchDocument, look: LookAsked, kept?: LookKept, background?: Color): LookTurn {
   const count = { ...NOTHING }

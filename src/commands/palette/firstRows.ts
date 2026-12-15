@@ -2655,6 +2655,16 @@ const READING_THE_ANSWERS_ALOUD: readonly FirstRows[] = (['B0', 'SIM', 'BASIC'] 
  * order, never at the end because it is the newest. The order of the lines means nothing to a row, since every
  * row enters its state anew.
  */
+/** The three commands of the look of a whole drawing stand behind (./stepsAside.ts) until "neon" or "look" is typed whole: there they lead, the look that was typed first. */
+const THE_DRAWING_LOOKS: FirstRows[] = (['B0', 'BASIC'] as const).flatMap((state) =>
+  each(state, 'the words of the look of a whole drawing lead with its commands, which stand behind for every other typing', {
+    neon: 'look.drawing.neon',
+    look: 'look.drawing.dark',
+    'drawing look': 'look.drawing.dark',
+    'dark look': 'look.drawing.dark',
+  }),
+)
+
 export const FIRST_ROWS: readonly FirstRows[] = [
   ...ALL_LAYERS_PUT_BACK,
   ...ALL_THAT_WAS_OPENED,
@@ -2744,6 +2754,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...TO_ANYTHING_ON_THE_DRAWING,
   ...WHAT_A_PERSON_ASKS_FOR,
   ...WHAT_IS_CONNECTED,
+  ...THE_DRAWING_LOOKS,
   ...WHAT_SCROLLING_DOES,
   ...WITHOUT_ARTICLE,
   ...WORDS_IN_ANOTHER_VIEW,

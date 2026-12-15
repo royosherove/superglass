@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest'
+import { applyOps } from '.'
+import { lookGround, LOOKS } from '../look/palette'
+import { FOUR_AUTOMATIC, FOUR_CHOSEN, fourOf, OWN_COLOURS } from '../look/testing/ownColours'
+import { createDocument } from '../model/defaults'
+import type { ArchDocument } from '../model/types'
+import { parseDocument, serializeDocument } from '../model/validate'
+
+/** setSettings "palette": the whole drawing in a look by one operation, with a count in its answer. */
+
+/** A white box, a smoke box in a diagram inside it, a note, a shape of the shape theme and a connector, on a light canvas. */
+function drawing(): ArchDocument {
+  return applyOps(createDocument('A look, asked for'), [
+    { op: 'setSettings', background: 'paper', shapeTheme: 'tiles' },
+    { op: 'addShape', id: 'white', kind: 'box', label: 'Secret plan', style: { fill: 'white' } },
+    { op: 'addShape', id: 'note', kind: 'note', label: 'A note' },
+    { op: 'addShape', id: 'db', concept: 'database', label: 'Orders' },
+    { op: 'addShape', id: 'own', kind: 'box', label: 'Mine', style: { fill: '#c0ffee' } },
+    { op: 'connect', id: 'line', from: 'white', to: 'note' },
+    { op: 'createSubDiagram', shape: 'white', name: 'Inside' },
+    { op: 'addShape', id: 'inner', kind: 'box', label: 'Inner', style: { fill: 'smoke' }, diagram: 'Inside' },
+  ]).doc
+}
+
+const set = (doc: ArchDocument, settings: Record<string, unknown>) => {
+  const { doc: after, results } = applyOps(doc, [{ op: 'setSettings', ...settings }])
+  return { after, say: (results[0] as { say?: string }).say }
+}
+
+describe('setSettings "palette"', () => {
+  it.each(LOOKS)('"%s" turns every diagram of the drawing and keeps the way back in the two settings', (look) => {
+    const before = drawing()
+    const { after } = set(before, { palette: look })
+    expect([after.settings.background, after.settings.palette, after.settings.paletteOver]).toEqual([lookGround(look), look, before.settings.background])
+    expect(after.nodes.white.style.fill).not.toBe(before.nodes.white.style.fill)
+    const inner = (doc: ArchDocument) => Object.values(doc.diagrams ?? {})[0].nodes.inner.style.fill
+    expect(inner(after)).not.toBe(inner(before))
+    expect(after.nodes.own.style.fill).toBe('#c0ffee')
+  })
+
+  it('answers one sentence of figures: what turned, the shapes left to their shape theme with the theme that suits a dark canvas, and the fills that are no stock colour', () => {
+    expect(set(drawing(), { palette: 'neon' }).say).toBe(
+      'The drawing is in the neon look: the canvas, 3 fills, 3 lines and 1 connector colour turned. 1 shape is drawn by its shape theme and keeps its colours: the shape theme "slate" suits a dark canvas (setSettings "shapeTheme": "slate"). 1 shape keeps a fill that is no stock colour.',
+    )
+  })
+
+  it('names no shape theme where the drawing is in the one that suits a dark canvas, also when it is set in the same operation', () => {
+    expect(set(drawing(), { palette: 'dark', shapeTheme: 'slate' }).say).not.toContain('shape theme')
+  })
+
+  it('holds no name and no text of the drawing in its answer', () => {
+    for (const palette of [...LOOKS, 'none']) expect(set(drawing(), { palette }).say).not.toMatch(/Secret|Orders|Mine|Inner|A look, asked for/)
+  })
+
+  it('"none" gives back what the look wrote, says what came back and takes both settings away', () => {
+    const before = drawing()
+    const { after, say } = set(set(before, { palette: 'dark' }).after, { palette: 'none' })
+    expect(after.settings).toEqual(before.settings)
+    expect([after.nodes, after.edges, after.diagrams]).toEqual([before.nodes, before.edges, before.diagrams])
+    expect(say).toMatch(/^The drawing is in no look now: the canvas and \d+ fills came back\. A line, text or connector colour of your own that the look made automatic stays automatic\.$/)
+  })
+
+  it.each([
+    ['dark', 'the canvas and 4 fills came back'],
+    ['neon', 'the canvas and 4 fills came back, and 3 lines and 2 connector colours are automatic'],
+  ])('"%s" says how many line, text and connector colours of your own became automatic; after a save, "none" leaves them automatic and does not say that they came back', (look, back) => {
+    const before = applyOps(createDocument('Colours of my own'), OWN_COLOURS).doc
+    expect(fourOf(before)).toEqual(FOUR_CHOSEN)
+    const laid = set(before, { palette: look })
+    expect(laid.say).toContain(' turned. 4 colours of your own became automatic (2 lines, 1 connector colour and 1 text colour): "palette": "none" does not give them back. ')
+    const saved = parseDocument(JSON.parse(serializeDocument(laid.after)))
+    expect(saved.warnings).toEqual([])
+    const asDrawn = set(saved.doc, { palette: 'none' })
+    expect(fourOf(asDrawn.after)).toEqual(FOUR_AUTOMATIC)
+    expect(asDrawn.say).toBe(`The drawing is in no look now: ${back}. A line, text or connector colour of your own that the look made automatic stays automatic.`)
+  })
+
+  it('says that the drawing is in that look already, or in no look, where nothing turns', () => {
+    const dark = set(drawing(), { palette: 'dark', shapeTheme: 'slate' }).after
+    expect(set(dark, { palette: 'dark' }).say).toBe('The drawing is in the dark look already: nothing turned. 1 shape keeps a fill that is no stock colour.')
+    expect(set(drawing(), { palette: 'none' }).say).toBe('The drawing is in no look already: nothing came back.')
+  })
+
+  it('a background given in the same operation stands in place of the ground of the look, and is not given back', () => {
+    const { after } = set(drawing(), { palette: 'dark', background: '#101010' })
+    expect([after.settings.background, after.settings.palette, 'paletteOver' in after.settings]).toEqual(['#101010', 'dark', false])
+    expect(set(after, { palette: 'none' }).after.settings.background).toBe('#101010')
+  })
+
+  it('refuses another word with a sentence that names the three', () => {
+    expect(() => set(drawing(), { palette: 'sepia' })).toThrow('"palette" must be one of "dark", "neon", "none", not "sepia".')
+  })
+
+  it('says nothing of a look where no look is asked for', () => {
+    expect(set(drawing(), { showGrid: false }).say).toBeUndefined()
+  })
+})

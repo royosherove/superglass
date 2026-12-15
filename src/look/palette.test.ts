@@ -2,15 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { applyOps } from '../api'
 import { artworkFor, CLASSIC_THEME, shapeThemes } from '../art/registry'
 import { contrast, labelOnBackground, mix, resolveEdgeColor, resolveStroke, resolveTextColor } from '../model/colors'
-import { BACKGROUNDS, conceptLook, CONCEPTS, KINDS, LAYER_COLORS, LINE_COLORS, PALETTE } from '../model/defaults'
+import { BACKGROUNDS, conceptLook, CONCEPTS, createDocument, KINDS, LAYER_COLORS, LINE_COLORS, PALETTE } from '../model/defaults'
 import { contentOf, flattenToRoot } from '../model/diagrams'
 import { HOME_LOOP_COLORS } from '../model/homeLoop'
 import { liveDiagrams } from '../model/insideEnds'
 import type { ArchDocument, NodeItem } from '../model/types'
 import { serializeDocument } from '../model/validate'
 import { loadSample, SAMPLES } from '../samples'
-import { applyLook, lookGround, LOOKS, lookWrites, READS, themeDrawn, turned } from './palette'
+import { applyLook, lookGround, LOOKS, lookWrites, madeAutomatic, READS, themeDrawn, turned } from './palette'
 import type { Look } from './palette'
+import { FOUR_AUTOMATIC, FOUR_CHOSEN, fourOf, OWN_COLOURS } from './testing/ownColours'
 
 type Content = Pick<ArchDocument, 'nodes' | 'edges'>
 
@@ -224,10 +225,47 @@ describe.each(LOOKS)('the look "%s"', (look) => {
     expect(switched.kept).toEqual(straight.kept)
   })
 
+  it('gives a note a fill that tells from the ground, and its automatic words read on it', () => {
+    const note = after.nodes.note
+    expect(contrast(note.style.fill, lookGround(look))).toBeGreaterThanOrEqual(READS.line)
+    expect(note.style.textColor).toBe('auto')
+    expect(contrast(resolveTextColor(note, lookGround(look)), note.style.fill)).toBeGreaterThanOrEqual(READS.words)
+  })
+
   it('writes no colour of a stock list or of a shape theme, and no colour twice', () => {
     expect(lookWrites(look).filter((colour) => STOCK.has(colour))).toEqual([])
     // One to one: no two stock fills share a partner, so the way back is never a guess.
     expect(new Set(lookWrites(look)).size).toBe(lookWrites(look).length)
+  })
+})
+
+describe.each(LOOKS)('line, text and connector colours of one\'s own that do not read in the look "%s"', (look) => {
+  const before = applyOps(createDocument('Colours of my own'), OWN_COLOURS).doc
+  const there = applyLook(before, look)
+
+  it('give way and are counted: two lines, the colour of the words of one shape and one connector colour', () => {
+    expect(fourOf(before)).toEqual(FOUR_CHOSEN)
+    expect([there.count.ownLines, there.count.words, there.count.ownInks, madeAutomatic(there.count)]).toEqual([2, 1, 1, 4])
+  })
+
+  it('are automatic after "none", which counts none of them, and the colours that read are as they were chosen', () => {
+    const back = applyLook(there.doc, 'none', there.kept)
+    expect(fourOf(back.doc)).toEqual(FOUR_AUTOMATIC)
+    expect(madeAutomatic(back.count)).toBe(0)
+    for (const doc of [there.doc, back.doc]) expect([doc.nodes.brightline.style.stroke, doc.nodes.mine.style.textColor]).toEqual(['#ff9a3d', '#003300'])
+  })
+
+  it('are counted once: not where the look is laid again, and not at a switch to the other look', () => {
+    expect(madeAutomatic(applyLook(there.doc, look, there.kept).count)).toBe(0)
+    expect(madeAutomatic(applyLook(there.doc, LOOKS.find((one) => one !== look)!, there.kept).count)).toBe(0)
+  })
+})
+
+describe('a line and a connector colour that Neon wrote', () => {
+  it('are the look\'s: where they give way on a background that is given later, they are not counted as colours of one\'s own', () => {
+    const there = applyLook(plain(), 'neon')
+    const again = applyLook(there.doc, 'neon', there.kept, '#ffffff')
+    expect([again.count.lines > 0, again.count.inks > 0, madeAutomatic(again.count)]).toEqual([true, true, 0])
   })
 })
 

@@ -3,11 +3,12 @@ import type { Locator, Page } from '@playwright/test'
 import { AI_FACTORY, BASIC, BASIC_SAYS, PLACE_SAYS, runSays } from '../src/factory/words/leanLines.ts'
 import { openApp, settled, viewAtRest } from './helpers.ts'
 import { PLAY_KEY, pressChord } from './keys.ts'
+import { win } from './phasesWindow.ts'
 
 /*
- * WHAT A RUN SAYS IN THE SIMPLE UI: in Build the sentence at the left of the place line says how a run that a
- * person has in hand stands, playing, paused or at the end, each with what the key of "Play" does next; with no
- * run in hand it says what Build is for. The run bar and the stepping card come and go as they did, and the
+ * WHAT A RUN SAYS IN THE SIMPLE UI: in Build and in Phases the sentence at the left of the place line says how a
+ * run that a person has in hand stands, playing, paused or at the end, each with what the key of "Play" does
+ * next, and in Story the state alone; with no run in hand it says what the place is for. The run bar and the stepping card come and go as they did, and the
  * classic UI shows what it showed. On a plain diagram the sentence says so of the data flow: playing, or paused
  * with packets on their way, else what Basic is for. By a real pointer and real keys, at 1280 x 720; each state is read from the
  * line once the run's store says the fact. The sentences are read from their file, never typed here.
@@ -277,5 +278,116 @@ test('there and back: with the data flow paused the classic UI shows what it sho
   await page.waitForFunction(() => window.__app.useUI.getState().appMode === 'basic')
   await flows(page, 'held')
   await expect(page.locator(SAYS)).toHaveText(paused)
+  expect(errors).toEqual([])
+})
+
+/* In Story and in Phases: the run, as in Build. Story says the state alone, for its foot says its keys. */
+
+const STORY = 'shell=lean&sample=ai-software-factory&mode=2d&view=story'
+const PHASES = 'shell=lean&sample=ticket-in-three-phases&mode=2d&view=phases'
+/** The sentence of the foot. */
+const FOOT = '.chrome-status__hint'
+/** The track of the run bar's scrubber: a press on it moves the playhead and runs no command of the run. */
+const SCRUBBER = `${RUN_BAR} [role="slider"]`
+
+/** Waits until a run stands whole in the store, worked out and not out of date. */
+const runIsWhole = (page: Page) => page.waitForFunction(() => window.__app.factory.useRun.getState().run !== null && window.__app.factory.useRun.getState().status === 'ready')
+
+/** Steps by the key of "Next step" to the step before the last. */
+async function steppedNearTheEnd(page: Page): Promise<void> {
+  const next = await keyOf(page, NEXT_STEP)
+  const { beat, beats } = await runNow(page)
+  for (let at = beat; at < beats - 2; at++) {
+    await page.keyboard.press(next)
+    await page.waitForFunction((after) => window.__app.factory.useRun.getState().beat > after, at)
+  }
+}
+
+test('in Story of the simple UI the sentence at the top left says how the run stands, the state alone, while the foot says the keys: paused after a step, playing after Space, at the end once it has played out, and what Story is for after Shift+P and where the playhead was moved with no run in hand', async ({ page }) => {
+  const errors = await opened(page, STORY)
+  const says = page.locator(SAYS)
+  expect(await keyOf(page, PLAY), 'the key of “Play” in the registry').toBe(PLAY_KEY)
+  await runIsWhole(page)
+  await expect(says, 'as Story opens').toHaveText(PLACE_SAYS.story)
+  await expect(page.locator(FOOT), 'the foot says the key of “Play”').toContainText(PLAY_KEY)
+
+  // With no run in hand: a press on the scrubber moves the playhead off the start and runs no command of the run.
+  const track = (await page.locator(SCRUBBER).boundingBox())!
+  await page.mouse.move(track.x + track.width * 0.4 - 40, track.y - 30, { steps: 3 })
+  await page.mouse.move(track.x + track.width * 0.4, track.y + track.height / 2, { steps: 5 })
+  await page.mouse.down()
+  await page.mouse.up()
+  await stands(page, 'paused')
+  await expect(says, 'the playhead moved by the scrubber, no run in hand').toHaveText(PLACE_SAYS.story)
+  await expect(page.locator(CARD), 'no run in hand: no stepping card').toHaveCount(0)
+
+  // A step by its key takes the run in hand. No sentence of Story holds the key: the name is handed in with none.
+  const moved = await runNow(page)
+  await page.keyboard.press(await keyOf(page, NEXT_STEP))
+  await page.waitForFunction((after) => window.__app.factory.useRun.getState().beat > after, moved.beat)
+  await stands(page, 'paused')
+  await expect(says, 'after a step').toHaveText(runSays('Story', 'paused', undefined))
+
+  await page.keyboard.press(PLAY_KEY)
+  await stands(page, 'playing')
+  await expect(says, 'playing').toHaveText(runSays('Story', 'playing', undefined))
+  await expect(page.locator(FOOT), 'while it plays the foot still says the key').toContainText(PLAY_KEY)
+  await page.keyboard.press(PLAY_KEY)
+  await stands(page, 'paused')
+  await expect(says, 'paused').toHaveText(runSays('Story', 'paused', undefined))
+
+  await steppedNearTheEnd(page)
+  await page.keyboard.press(PLAY_KEY)
+  await stands(page, 'atEnd')
+  await expect(says, 'played out').toHaveText(runSays('Story', 'atEnd', undefined))
+
+  // At the end the key starts the story over.
+  await page.keyboard.press(PLAY_KEY)
+  await stands(page, 'playing')
+  await expect(says, 'played again from the end').toHaveText(runSays('Story', 'playing', undefined))
+  await page.keyboard.press(PLAY_KEY)
+  await stands(page, 'paused')
+
+  await pressChord(page, await keyOf(page, BACK_TO_THE_START), 'windows')
+  await stands(page, 'atStart')
+  await expect(says, 'after “Back to the start”').toHaveText(PLACE_SAYS.story)
+  await expect(page.locator(RUN_BAR), 'Story keeps its run bar').toHaveCount(1)
+  expect(errors).toEqual([])
+})
+
+test('in Phases of the simple UI the sentence at the top left says how the run stands and what Space does next: playing, also after a press on another phase, paused, at the end, and what Phases is for after Shift+P', async ({ page }) => {
+  const errors = await opened(page, PHASES)
+  const says = page.locator(SAYS)
+  const key = await keyOf(page, PLAY)
+  expect(key, 'the key of “Play” in the registry').toBe(PLAY_KEY)
+  const holds = async (sentence: string, where: string) => {
+    await expect(says, where).toHaveText(sentence)
+    await expect(page.locator(CARD), `${where}: Phases has no stepping card`).toHaveCount(0)
+  }
+  await holds(PLACE_SAYS.phases, 'as Phases opens')
+
+  await page.keyboard.press(PLAY_KEY)
+  await stands(page, 'playing')
+  await holds(runSays('Phases', 'playing', key), 'playing')
+
+  // Another phase: the run is worked out again for it and goes on playing.
+  await press(page, win(page).locator('[role="radio"][aria-checked="false"]').first())
+  await page.waitForFunction(() => window.__app.factory.useRun.getState().status === 'ready' && window.__app.factory.useRun.getState().playing)
+  await holds(runSays('Phases', 'playing', key), 'playing, after a press on another phase')
+
+  await page.keyboard.press(PLAY_KEY)
+  await stands(page, 'paused')
+  const paused = await runNow(page)
+  expect([paused.beat >= 0, paused.beat < paused.beats - 1], `paused on step ${paused.beat + 1} of ${paused.beats}: past the start, before the end`).toEqual([true, true])
+  await holds(runSays('Phases', 'paused', key), 'paused')
+
+  await steppedNearTheEnd(page)
+  await page.keyboard.press(PLAY_KEY)
+  await stands(page, 'atEnd')
+  await holds(runSays('Phases', 'atEnd', key), 'played out')
+
+  await pressChord(page, await keyOf(page, BACK_TO_THE_START), 'windows')
+  await stands(page, 'atStart')
+  await holds(PLACE_SAYS.phases, 'after “Back to the start”')
   expect(errors).toEqual([])
 })

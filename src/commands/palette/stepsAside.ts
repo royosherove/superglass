@@ -1320,4 +1320,9 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
       why: 'The names of the named agents that have a shape of their own (OpenClaw, NVIDIA NemoClaw, NanoClaw, Hermes Agent, Instinct, Claude Duet, Grok Bot, Meta Muse, OpenAI dots) begin with letters and hold a word that led with other rows before the shapes came: "openc" with OpenCode, "opencl" with Always-on agent, whose hint names OpenClaw, "h" with Hook, "i" with IDE, "claude" with Claude Code, "dots" with Show grid, and "agent" with the shape Agent or with the chat. Each shape stands behind until the word that is its own is typed whole; where nothing else is found on the way to that word, it leads.',
     }),
   ),
+  {
+    commands: ['look.drawing.dark', 'look.drawing.neon', 'look.drawing.none'],
+    words: ['neon', 'look'],
+    why: 'The three commands that turn a whole drawing dark, neon and back as it was drawn have titles that say "drawing", "dark" and "as drawn": they would lead "dark", where "Switch between dark and light" leads, "as drawn", where "Colours as drawn" leads, and typings of a drawing. A new command takes no leading row from a typing that led before it came: they stand behind until "neon" or "look" is typed whole, two words that led with no row that says them.',
+  },
 ]

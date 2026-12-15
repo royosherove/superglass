@@ -57,8 +57,8 @@ const LISTS: readonly [Shell, ListState][] = [
 const WORKERS = `workers: ${c('spawn-sub-agents')} -> ${c('cloudflare-workers')}`
 /** A WHOLE LABEL that no older shape has, where the C4 deployment node led, found by letters of its name. */
 const CDN = `cdn: ${c('c4-deployment-node')} -> ${c('cloudflare-cdn')}`
-/** ON THE WAY TO “dns”, where the C4 deployment node led, found by letters of its name: it stands behind as the shapes of a maker's pack do, so no pair keeps it. */
-const DN = `dn: ${c('c4-deployment-node')} -> ${c('cloudflare-dns')}`
+/** ON THE WAY TO “dns”, where “Drawing look: Neon” stands first of the rows that stand behind, found by the first letters of two of its words (the C4 deployment node led there before that command came): each stands behind as the shapes of a maker's pack do, so no pair keeps it. */
+const DN = `dn: look.drawing.neon -> ${c('cloudflare-dns')}`
 /** ON THE WAY TO “load balancer” and “load balancing”, in Basic alone: a command that cannot run there stood first and Elastic Load Balancing led; from “load bal” on it leads as it did. */
 const LOAD_BA = `load ba: ${c('aws-elastic-load-balancing')} -> ${c('azure-load-balancer')}`
 /** ON THE WAY TO “kubernetes”, where the C4 deployment node led, found by letters of its name. */

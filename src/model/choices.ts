@@ -3,6 +3,7 @@ import type {
   ArrowHead,
   DashStyle,
   Doer,
+  DrawingLook,
   EdgeRouting,
   FactoryRun,
   IconMode,
@@ -53,6 +54,7 @@ export const MARK_FORMS = choices<MarkForm>({ dot: true, diamond: true, triangle
 export const NODE_ROLES = choices<NodeRole>({ auto: true, source: true, process: true, sink: true })
 export const NODE_ROUTINGS = choices<NodeRouting>({ random: true, all: true, roundRobin: true })
 export const LABEL_MODES = choices<LabelMode>({ flat: true, billboard: true })
+export const DRAWING_LOOKS = choices<DrawingLook>({ dark: true, neon: true })
 export const PROJECTIONS = choices<Projection>({ perspective: true, orthographic: true })
 export const SHAPE_FONTS = choices<ShapeFont>({ mono: true })
 export const ICON_MODES = choices<IconMode>({ mono: true, outline: true })

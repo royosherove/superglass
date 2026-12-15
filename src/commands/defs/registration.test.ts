@@ -13,6 +13,7 @@ import appMenus from '../../ui/chrome/AppMenus.tsx?raw'
 import { FOLLOW_TITLE, WAITS_TITLE } from '../../ui/factory/shellWords'
 import { registerFactoryView } from '../../ui/factory/slots'
 import leanCommands from '../../ui/lean/leanCommands.ts?raw'
+import { LOOK_NAMES } from '../../ui/look/words'
 import toastsSource from '../../ui/Toasts.tsx?raw'
 import { shortcutSections } from '../cheatsheet/model'
 import { commandMeta } from '../meta'
@@ -327,6 +328,8 @@ describe('the command set', () => {
         // And so are the parts of its services ("AWS Lambda: Lambda Function").
         ...AWS_RESOURCE_CONCEPTS.flatMap((c) => c.name.split(/\s+/)),
         ...shapeThemes().flatMap((t) => t.name.split(/\s+/)),
+        // The looks of a whole drawing are named as their choices are ("Drawing look: As drawn").
+        ...Object.values(LOOK_NAMES).flatMap((name) => name.split(/\s+/)),
         'Automatic',
         // The two interfaces, the four views and the side panel's tab are names (ai-factory-core.md, section 0).
         'Basic',

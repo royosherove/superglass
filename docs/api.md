@@ -1224,7 +1224,7 @@ same operation. Where a shape, a list or `reverse` was sent, the result says the
 
 Document settings (no `diagram`): `background` (a colour, or `blueprint`, `paper`, `graphite`, `white`,
 `black`), `layerSpacing` (0 to 2000; 0 flattens the stack), `showLayerPlanes`, `showGrid`, `showShadows`,
-`gridSize` (1 to 200), `snapToGrid`, `labelMode` (`flat`, `billboard`), `shapeTheme`, `dimLevel` (`"auto"`, or
+`gridSize` (1 to 200), `snapToGrid`, `labelMode` (`flat`, `billboard`), `shapeTheme`, `palette` (`"dark"`, `"neon"`, `"none"`), `dimLevel` (`"auto"`, or
 0.1 to 0.9), `connectorFontSize` (the size of the label of every connector that says none of its own, 1 to 1000; `null` goes back to 13), `sim` (`speed`, `maxPackets`, `seed`, `showCounters`).
 
 `dimLevel` says how far the rest of the drawing steps back while a step of a scenario is lit (in Story, at a
@@ -1242,9 +1242,21 @@ diagram of the document, is restyled (kind, picture, default size and colours; w
 and sizes keep the factor they were scaled by); positions, labels, connectors and layers stay. Shapes added
 afterwards are drawn in the new theme. Run `layout` or `check` afterwards when sizes changed a lot.
 
+`palette` turns the whole drawing to a look: `"dark"` or `"neon"` writes ordinary colours into every diagram
+(the canvas, plain shapes in stock colours, the wash of zones, and every line, text and connector colour that
+would not read there), and `"none"` brings back the canvas and the stock colours that the look turned and
+nobody changed since. What `"none"` does not bring back: a line, text or connector colour of your own that the
+look made automatic stays automatic (in the app, Undo brings it back while the drawing is open). The answer
+says in one line what turned, how many colours of your own became automatic, how many shapes keep the
+colours of their shape theme (`"slate"` suits a dark canvas) and how many keep a fill of their own. A
+`background` in the same operation stands in place of the canvas colour of the look. To take in shapes that
+were added since, set the look again. In the app it is "Drawing look: Dark", "Drawing look: Neon" and
+"Drawing look: As drawn" in the list of commands, which Ctrl+K (Cmd+K on a Mac) opens.
+
 ```json
 { "op": "setSettings", "background": "paper", "layerSpacing": 320, "sim": { "speed": 1.5 } }
 { "op": "setSettings", "shapeTheme": "classic" }
+{ "op": "setSettings", "palette": "dark" }
 ```
 
 ### rename

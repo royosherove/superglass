@@ -13,6 +13,7 @@ import {
   COMPARISONS,
   DASHES,
   DOERS,
+  DRAWING_LOOKS,
   FATES,
   HOLD_REASONS,
   ICON_MODES,
@@ -1962,6 +1963,11 @@ function buildSettings(report: Report, top: Reader): DocSettings {
   const connectorFontSize = r.optional('connectorFontSize', textSize)
   // Read and kept, and nothing more: no shape is resized by what a file says for its drawing.
   const shapeFontSize = r.optional('shapeFontSize', asTheFieldWrites)
+  // The look of the drawing and the canvas colour that it replaced: a record for the way back. The colour means
+  // nothing without the look, and a drawing that says neither is as drawn.
+  const palette = r.optional('palette', choice(DRAWING_LOOKS))
+  const paletteOver = r.optional('paletteOver', color)
+  if (paletteOver !== undefined && palette === undefined) r.warn('"paletteOver" is kept only beside "palette"; ignored.')
   const s = r.child('sim', 'the data flow settings')
   const sim: SimSettings = {
     speed: s.required('speed', number(0.01, 100), d.sim.speed),
@@ -1974,6 +1980,8 @@ function buildSettings(report: Report, top: Reader): DocSettings {
   if (typeof dimLevel === 'number') settings.dimLevel = dimLevel
   put(settings, 'connectorFontSize', connectorFontSize)
   put(settings, 'shapeFontSize', shapeFontSize)
+  put(settings, 'palette', palette)
+  if (palette !== undefined) put(settings, 'paletteOver', paletteOver)
   r.finish(settings)
   return settings
 }
@@ -4163,7 +4171,7 @@ type SavedDocument = Omit<ArchDocument, 'openDiagramId' | 'trail'>
 // of the main diagram; then the diagrams inside its shapes, each in the same order.
 const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name', 'settings', 'factory', 'explanations', 'decisions', 'cover', 'phases', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'diagrams', 'files', 'factoryFolder'])
 const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops'])
-const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'sim'])
+const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'sim'])
 const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 'showCounters'])
 const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly'])
 const VIEW_KEYS = keysOf<SavedView>()(['id', 'name', 'pose', 'start'])

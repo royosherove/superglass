@@ -34,7 +34,7 @@ import { connectToCommands } from '../../ui/connectTo/commands'
 import { settingsCommands } from '../../ui/settings/commands'
 import { shapeOptionsCommands } from '../../ui/shapeOptions/commands'
 import { shapeColourCommands } from '../../ui/shapeColours/commands'
-import { fontCommands, iconCommands } from '../../ui/look/commands'
+import { drawingLookCommands, fontCommands, iconCommands } from '../../ui/look/commands'
 import { putInCommands } from '../../ui/putIn/commands'
 import { docTabCommands } from '../../ui/docTabs/commands'
 import { voiceCommands } from '../../ui/voice/commands'
@@ -109,6 +109,8 @@ export function commandDefs(): CommandDef[] {
     // "Monospace font": the words of the selected texts and notes in a font whose columns line up, by keys.
     ...fontCommands(),
     ...iconCommands(),
+    // "Drawing look: Dark": every diagram of the drawing in dark or neon colours, and back as it was drawn.
+    ...drawingLookCommands(),
     // "Step the rest back further while a step is lit": how far the rest of the drawing steps back, by keys.
     ...stepBackCommands(),
     // "Change shape…": the list of every shape, open on what the selected shape is.

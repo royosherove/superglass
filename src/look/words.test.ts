@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { fontNotSetSays, fontWrapsSays, iconModeNotSetSays, iconModeTakenOffSays } from './words'
+import type { LookCount } from './palette'
+import { fontNotSetSays, fontWrapsSays, iconModeNotSetSays, iconModeTakenOffSays, leftToTheme, lookLaidSays, SUITS_A_DARK_CANVAS } from './words'
 
 describe('a font given to a shape that is no text and no note', () => {
   it('is counted in one sentence', () => {
@@ -26,5 +27,45 @@ describe('words in the font that are wider than their shape', () => {
     )
     expect(fontWrapsSays('"Title" (n1)', 262, 2)).toMatch(/\(n1\) are wider .* So are the words of 1 more shape\.$/)
     expect(fontWrapsSays('"Title" (n1)', 262, 4)).toMatch(/ So are the words of 3 more shapes\.$/)
+  })
+})
+
+describe('what setSettings answers of a look', () => {
+  const count = (over: Partial<LookCount>): LookCount => ({ fills: 0, lines: 0, inks: 0, words: 0, washes: 0, ownLines: 0, ownInks: 0, themeDrawn: 0, own: 0, ...over })
+  const STAYS = 'A line, text or connector colour of your own that the look made automatic stays automatic.'
+
+  it('lists what turned word by word of the count, each with its figure, and leaves out what did not', () => {
+    expect(lookLaidSays('neon', count({ fills: 3, lines: 1, inks: 4, washes: 2 }), true, 0)).toBe('The drawing is in the neon look: the canvas, 3 fills, 1 line, 4 connector colours and 2 zone washes turned.')
+    expect(lookLaidSays('neon', count({ washes: 1 }), false, 0)).toBe('The drawing is in the neon look: 1 zone wash turned.')
+  })
+
+  it('counts the line, text and connector colours of your own that became automatic, and says that "none" does not give them back', () => {
+    expect(lookLaidSays('dark', count({ fills: 3, lines: 2, inks: 1, words: 1, ownLines: 2, ownInks: 1 }), true, 0)).toBe(
+      'The drawing is in the dark look: the canvas, 3 fills, 2 lines, 1 connector colour and 1 text colour turned. 4 colours of your own became automatic (2 lines, 1 connector colour and 1 text colour): "palette": "none" does not give them back.',
+    )
+    expect(lookLaidSays('neon', count({ lines: 5, inks: 3, ownLines: 1 }), false, 0)).toBe(
+      'The drawing is in the neon look: 5 lines and 3 connector colours turned. 1 colour of your own became automatic (1 line): "palette": "none" does not give it back.',
+    )
+    expect(lookLaidSays('neon', count({ lines: 5, inks: 3 }), false, 0)).not.toContain('of your own')
+  })
+
+  it('"none" says what came back and which lines and connector colours are automatic, and never that a colour of your own came back', () => {
+    expect(lookLaidSays('none', count({ fills: 2, washes: 1 }), true, 0)).toBe(`The drawing is in no look now: the canvas, 2 fills and 1 zone wash came back. ${STAYS}`)
+    expect(lookLaidSays('none', count({ fills: 2, inks: 1 }), false, 0)).toBe(`The drawing is in no look now: 2 fills came back, and 1 connector colour is automatic. ${STAYS}`)
+    expect(lookLaidSays('none', count({ lines: 3, inks: 2 }), false, 0)).toBe(`The drawing is in no look now: 3 lines and 2 connector colours are automatic. ${STAYS}`)
+  })
+
+  it('counts the shapes that are left to their shape theme and names the theme that suits a dark canvas, and the shapes in a fill of their own', () => {
+    expect(lookLaidSays('dark', count({ fills: 1, words: 1, themeDrawn: 9, own: 2 }), false, 9)).toBe(
+      'The drawing is in the dark look: 1 fill and 1 text colour turned. 1 colour of your own became automatic (1 text colour): "palette": "none" does not give it back. 9 shapes are drawn by their shape theme and keep its colours: the shape theme "slate" suits a dark canvas (setSettings "shapeTheme": "slate"). 2 shapes keep a fill that is no stock colour.',
+    )
+    expect(leftToTheme(count({ themeDrawn: 9 }), 'tiles')).toBe(9)
+    expect(leftToTheme(count({ themeDrawn: 9 }), SUITS_A_DARK_CANVAS)).toBe(0)
+    expect(lookLaidSays('none', count({ fills: 1, themeDrawn: 9 }), false, 9)).not.toContain('shape theme')
+  })
+
+  it('says that nothing turned where the drawing is in the look already, or in no look', () => {
+    expect(lookLaidSays('neon', count({}), false, 0)).toBe('The drawing is in the neon look already: nothing turned.')
+    expect(lookLaidSays('none', count({}), false, 0)).toBe('The drawing is in no look already: nothing came back.')
   })
 })
