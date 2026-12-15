@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer, request } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -335,6 +335,21 @@ describe('changing diagrams', () => {
     const broken = await call('GET', '/api/diagrams/broken')
     expect(broken.status).toBe(422)
     await rm(path.join(dir, 'broken.superglass.json'))
+  })
+
+  it.skipIf(process.platform === 'win32')('lists a link that points at itself with what is wrong, beside the diagrams', async () => {
+    await call('POST', '/api/diagrams', { id: 'beside', name: 'Beside' })
+    await symlink('self.superglass.json', path.join(dir, 'self.superglass.json'))
+    try {
+      const [health, list, self] = [await call('GET', '/api/health'), await call('GET', '/api/diagrams'), await call('GET', '/api/diagrams/self')]
+      expect([health.status, list.status, self.status]).toEqual([200, 200, 422])
+      const listed = (id: string): { name: string; error?: string } => list.body.diagrams.find((d: { id: string }) => d.id === id)
+      expect(listed('beside')).toMatchObject({ name: 'Beside', revision: 1 })
+      expect(listed('self').error).toMatch(/^self\.superglass\.json cannot be opened: ELOOP: /)
+      expect([self.body.error, listed('self').error?.includes(path.sep)]).toEqual([listed('self').error, false])
+    } finally {
+      await rm(path.join(dir, 'self.superglass.json'))
+    }
   })
 })
 

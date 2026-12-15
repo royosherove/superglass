@@ -192,6 +192,30 @@ function notOpened(found: Stats): string | undefined {
 /** A diagram's file named for a message: its id on one line and in letters alone, since a file's name may hold a mark, then the ending that the file has. */
 const fileSaid = (id: string, name: string): string => `${showLines(id) === id ? id : show(id)}${name.slice(id.length)}`
 
+/** The one place of what is said of a diagram's file that cannot be opened, and why. */
+const cannotBeOpened = (id: string, file: string, why: string): WorkspaceError =>
+  new WorkspaceError('unreadable', `${fileSaid(id, path.basename(file))} cannot be opened: ${why}`)
+
+/**
+ * Why an error says that a file is not read: its first line, in letters alone, since it may quote a few letters of
+ * the file. Where `file` is given the error is the system's, which names the file by its whole path: the name alone is said.
+ */
+const whyOf = (error: unknown, file?: string): string => {
+  const said = error instanceof Error ? error.message : String(error)
+  return showLines((file === undefined ? said : said.replaceAll(file, () => path.basename(file))).split('\n')[0])
+}
+
+/**
+ * True where a file's time and size are those of the last look at it: it did not change since. Where the file's
+ * number on the disk and the time at which its entry last changed are kept too, both must be those of the look:
+ * another file under the same name, and the same file written with its time set back, are not as it was.
+ */
+const asItWas = (kept: { mtimeMs: number; size: number; ino?: number; ctimeMs?: number }, found: Stats): boolean =>
+  kept.mtimeMs === found.mtimeMs &&
+  kept.size === found.size &&
+  (kept.ino === undefined || kept.ino === found.ino) &&
+  (kept.ctimeMs === undefined || kept.ctimeMs === found.ctimeMs)
+
 /** What is said of an id whose file lies under more than one ending: its files, and the way on. */
 const liesTwice = (id: string, names: readonly string[]): string =>
   `${showId(id)} has ${names.length} files in the workspace, ${names.map((name) => fileSaid(id, name)).join(' and ')}: rename all but one, and each is then a diagram of its own.`
@@ -236,6 +260,8 @@ export function refuseSecondFile(dir: string, file: string, door: keyof typeof W
 export class Workspace {
   readonly dir: string
   private readonly entries = new Map<string, Entry>()
+  /** By id, what was said of a file whose bytes came and were refused, with the file as it lay at the look before the read: its name, time, size, number on the disk and the time at which its entry last changed. */
+  private readonly refusals = new Map<string, { file: string; mtimeMs: number; size: number; ino: number; ctimeMs: number; said: string }>()
   private readonly queues = new Map<string, Promise<unknown>>()
   private readonly listeners = new Set<(event: ChangeEvent) => void>()
   private watcher: FSWatcher | null = null
@@ -320,8 +346,10 @@ export class Workspace {
   }
 
   /**
-   * The diagram as it is on disk right now, reading the file only when it changed since last time. `lying` are
-   * the names of its files that are there, where the caller has just read the folder.
+   * The diagram as it is on disk right now, reading the file only when it changed since last time: a file whose
+   * bytes came and were refused is answered by what was said of it for as long as the same file lies under the
+   * same name as the look found it: a change of its time, its size, its rights or its place has it read again.
+   * `lying` are the names of its files that are there, where the caller has just read the folder.
    * Call inside the diagram's queue.
    */
   private async load(id: string, lying?: readonly string[]): Promise<Entry> {
@@ -332,7 +360,9 @@ export class Workspace {
     try {
       info = await stat(file)
     } catch (error) {
-      if (!isMissing(error)) throw error
+      // What stands under the name and cannot be looked at, as a link that points at itself, is one file that cannot be opened: nothing is kept of it.
+      if (!isMissing(error)) throw cannotBeOpened(id, file, whyOf(error, file))
+      this.refusals.delete(id)
       if (known) {
         this.entries.delete(id)
         this.emit({ id, kind: 'deleted', revision: known.revision, by: 'file', modified: new Date().toISOString() })
@@ -341,19 +371,33 @@ export class Workspace {
     }
     // Looked at before a byte is read: a folder or a device is never opened, and a device may give bytes without end.
     const refused = notOpened(info)
-    if (refused !== undefined) throw new WorkspaceError('unreadable', `${fileSaid(id, path.basename(file))} cannot be opened: ${refused}`)
-    if (known && known.mtimeMs === info.mtimeMs && known.size === info.size) return known
+    if (refused !== undefined) throw cannotBeOpened(id, file, refused)
+    const refusal = this.refusals.get(id)
+    if (refusal && refusal.file === file && asItWas(refusal, info)) throw new WorkspaceError('unreadable', refusal.said)
+    if (known && asItWas(known, info)) return known
 
-    let parsed
+    // What is said of bytes that came and were refused is kept with the file as the look found it.
+    const refuse = (why: string): WorkspaceError => {
+      const error = cannotBeOpened(id, file, why)
+      this.refusals.set(id, { file, mtimeMs: info.mtimeMs, size: info.size, ino: info.ino, ctimeMs: info.ctimeMs, said: error.message })
+      return error
+    }
+    let text: string
     try {
       // The look does not bound the read: a file may grow after it, and of some files the system says no size.
-      parsed = parseDocument(await textUpTo(createReadStream(file), DIAGRAM_FILE_BYTES))
+      text = await textUpTo(createReadStream(file), DIAGRAM_FILE_BYTES)
     } catch (error) {
       if (isMissing(error)) throw new WorkspaceError('not-found', `There is no diagram called ${showId(id)} in the workspace.`)
-      // The reason quotes a few letters of the file, and the file's name may hold a mark: both are said on one line, in letters alone.
-      const reason = error instanceof PastBound ? TOO_LARGE : showLines((error instanceof Error ? error.message : String(error)).split('\n')[0])
-      throw new WorkspaceError('unreadable', `${fileSaid(id, path.basename(file))} cannot be opened: ${reason}`)
+      // Where the system gave no bytes nothing is kept: the next ask tries the file again.
+      throw error instanceof PastBound ? refuse(TOO_LARGE) : cannotBeOpened(id, file, whyOf(error))
     }
+    let parsed
+    try {
+      parsed = parseDocument(text)
+    } catch (error) {
+      throw refuse(whyOf(error))
+    }
+    this.refusals.delete(id)
     const entry: Entry = {
       doc: parsed.doc,
       revision: known ? known.revision + 1 : 1,
@@ -390,6 +434,7 @@ export class Workspace {
     const reread = parseDocument(text)
     const entry: Entry = { doc: reread.doc, revision, mtimeMs: info.mtimeMs, size: info.size, warnings: [...warnings, ...reread.warnings], kept: reread.kept }
     this.entries.set(id, entry)
+    this.refusals.delete(id)
     return entry
   }
 
@@ -421,8 +466,11 @@ export class Workspace {
       if (isMissing(error)) return []
       throw error
     }
+    const found = diagramsAmong(names)
+    // A list asks for no id whose file is gone, so what is kept of a refused file that lies there no more is dropped here.
+    for (const id of this.refusals.keys()) if (!found.has(id)) this.refusals.delete(id)
     const out: DiagramInfo[] = []
-    for (const [id, files] of [...diagramsAmong(names)].sort(([a], [b]) => a.localeCompare(b))) {
+    for (const [id, files] of [...found].sort(([a], [b]) => a.localeCompare(b))) {
       const [file] = files
       try {
         const entry = await this.queue(id, () => this.load(id, files))
