@@ -3,9 +3,11 @@ import { createRoot, extend } from '@react-three/fiber'
 import type { ReconcilerRoot, RootStore } from '@react-three/fiber'
 import { act } from 'react'
 import * as THREE from 'three'
-import type { WebGLRenderer } from 'three'
+import type { Object3D, WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRun } from '../factory'
+import { getRoutes, MOVED_ROUTE_NEARNESS } from '../geometry/routing'
+import { makeDoc } from '../geometry/testing/drawing'
 import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import { newSubDiagram } from '../model/diagrams'
 import type { ArchDocument } from '../model/types'
@@ -17,6 +19,18 @@ import { CUT_MS } from './layerDive'
 import { worldPerPixel } from './edges/screen'
 import { EdgesView } from './EdgesView'
 import { useRim } from './inside/rimState'
+import { shapesMoved } from './shapesMoved'
+
+/** How often each connector was rendered: a connector asks for its look once each time it is. */
+const rendered = vi.hoisted(() => new Map<string, number>())
+vi.mock('./edges/look', async (original) => {
+  const real = await original<typeof import('./edges/look')>()
+  const edgeLook: typeof real.edgeLook = (edge, ...rest) => {
+    rendered.set(edge.id, (rendered.get(edge.id) ?? 0) + 1)
+    return real.edgeLook(edge, ...rest)
+  }
+  return { ...real, edgeLook }
+})
 
 /**
  * What a run and a lens ask of the connectors is read as they are drawn, not through React, so a change of
@@ -481,3 +495,88 @@ describe('a connector to a layer that is not shown', () => {
   })
 })
 
+
+describe('connectors that a held drag moves with their two shapes', () => {
+  const ids = Array.from({ length: 40 }, (_, i) => `g${i}`)
+  /** Forty shapes in a grid, each joined to the next by a connector of two bend points. */
+  const grid = (): ArchDocument =>
+    makeDoc(
+      ids.map((id, i) => ({ id, x: (i % 10) * 400, z: Math.floor(i / 10) * 300 })),
+      ids.slice(1).map((id, i) => {
+        const at = { x: (i % 10) * 400, z: Math.floor(i / 10) * 300 }
+        return { id: `c${i}`, source: ids[i], target: id, waypoints: (i + 1) % 10 === 0 ? [] : [{ x: at.x + 150, z: at.z - 90 }, { x: at.x + 250, z: at.z - 90 }] }
+      }),
+    )
+  const group = (id: string): Object3D => store.getState().scene.getObjectByName(`edge:${id}`)!
+  /** The object of a connector's line: another object once the line is made anew. */
+  const lines = (): Object3D[] => {
+    const found: Object3D[] = []
+    store.getState().scene.traverse((object) => void ((object as { isLineSegments2?: boolean }).isLineSegments2 && found.push(object)))
+    return found
+  }
+  let time = 0
+  const frame = () => act(() => store.getState().advance((time += 1 / 60)))
+
+  /**
+   * A held drag of these shapes, three steps with a frame after each. Says which connectors were rendered at any
+   * step, whether a line was made anew, and which connectors stand further than the router's nearness from
+   * where the router has them: the route each line was made from, moved by as far as its group stands.
+   */
+  function drag(moving: readonly string[]) {
+    const start = useDoc.getState().doc
+    const made = getRoutes(start)
+    const linesAtStart = lines()
+    const seen = { rendered: new Set<string>(), linesKept: true, away: [] as string[] }
+    act(() => useDoc.getState().begin())
+    for (const by of [-12.5, -30, -47.5]) {
+      rendered.clear()
+      act(() =>
+        shapesMoved.step((draft) => {
+          for (const id of moving) draft.nodes[id].position = { x: start.nodes[id].position.x + by, z: start.nodes[id].position.z + by / 2 }
+          for (const edge of Object.values(start.edges)) {
+            if (!edge.waypoints?.length || !moving.includes(edge.source.nodeId) || !moving.includes(edge.target.nodeId)) continue
+            draft.edges[edge.id].waypoints = edge.waypoints.map((w) => ({ x: w.x + by, z: w.z + by / 2 }))
+          }
+        }),
+      )
+      frame()
+      for (const id of rendered.keys()) seen.rendered.add(id)
+      const now = getRoutes(useDoc.getState().doc)
+      const kept = lines()
+      seen.linesKept &&= kept.length === linesAtStart.length && kept.every((line, i) => line === linesAtStart[i] || rendered.has(line.parent?.name.slice(5) ?? ''))
+      for (const [id, route] of now) {
+        if (rendered.has(id) || seen.rendered.has(id)) continue
+        const { x, z } = group(id).position
+        const from = made.get(id)!.points
+        if (route.points.some((p, i) => Math.abs(from[i].x + x - p.x) > MOVED_ROUTE_NEARNESS || Math.abs(from[i].z + z - p.z) > MOVED_ROUTE_NEARNESS)) seen.away.push(id)
+      }
+    }
+    return { ...seen, rendered: [...seen.rendered].sort() }
+  }
+  const end = () => {
+    rendered.clear()
+    act(() => {
+      shapesMoved.end()
+      useDoc.getState().commit()
+    })
+    frame()
+  }
+
+  beforeEach(() => {
+    act(() => useDoc.getState().setDocument(grid()))
+    frame()
+  })
+
+  it('renders no connector and makes no line anew at a step of a drag of all shapes: each line stands where the router has its route; when the drag ends each is made anew, where it stood', () => {
+    expect(drag(ids)).toEqual({ rendered: [], linesKept: true, away: [] })
+    expect(group('c3').position.x).toBe(-47.5)
+    end()
+    expect(rendered.size).toBe(39)
+    expect(group('c3').position.x).toBe(0)
+  })
+
+  it('renders only the connectors with one end at rest in a drag of a half of the shapes', () => {
+    // The two upper rows of the grid, away from the rest: one connector goes from them to the rest.
+    expect(drag(ids.slice(0, 20))).toEqual({ rendered: ['c19'], linesKept: true, away: [] })
+  })
+})

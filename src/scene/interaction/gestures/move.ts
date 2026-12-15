@@ -1,4 +1,3 @@
-import { dragOfShapes } from '../../../geometry/routing'
 import { footprintBounds, footprintUnion, nodeBaseY } from '../../../model/geometry'
 import type { Rect2 } from '../../../model/geometry'
 import { pressPicks } from '../../../model/group'
@@ -17,6 +16,7 @@ import type { Gesture } from '../gesture'
 import { dragThreshold, planePoint, rayAt, sightSine, travelled, unitsPerPixelAt } from '../pointer'
 import type { PointerSample, PressInfo } from '../pointer'
 import { nodeReacts } from '../reach'
+import { shapesMoved } from '../../shapesMoved'
 import { heldOverAShape } from '../../dropInto/heldOver'
 import { resolveDrag } from '../snapping'
 import type { Axis } from '../snapping'
@@ -259,7 +259,7 @@ export function createMoveGesture(
     if (!drag) return
     // Undo (or anything else that ends the document gesture) during the drag takes the shapes away from us.
     if (!useDoc.getState().inGesture()) {
-      dragOfShapes.end()
+      shapesMoved.end()
       drag = null
       dead = true
       clearGuides()
@@ -269,7 +269,6 @@ export function createMoveGesture(
       restart(p)
       if (!drag) return
     }
-    const store = useDoc.getState()
     const follow = drag.follow
     let raw: Vec2
     if (follow.on === 'plane') {
@@ -297,7 +296,8 @@ export function createMoveGesture(
     if (delta.x === drag.applied.x && delta.z === drag.applied.z) return
     drag.applied = delta
     const { starts, bends } = drag
-    store.apply((d) => {
+    // The routes between shapes that moved together move with them until the drag ends.
+    shapesMoved.step((d) => {
       for (const [id, start] of starts) {
         const node = d.nodes[id]
         if (!node) continue
@@ -313,8 +313,6 @@ export function createMoveGesture(
         })
       }
     })
-    // The routes between shapes that moved together move with them until the drag ends.
-    dragOfShapes.step(useDoc.getState().doc, store.doc)
   }
 
   /** The drag as a rest over another shape needs it (scene/dropInto): none before it begins, under a marquee or once dead. */
@@ -350,7 +348,7 @@ export function createMoveGesture(
       if (marquee) return marquee.release(p)
       if (drag) {
         update(p)
-        dragOfShapes.end()
+        shapesMoved.end()
         // A bend point beside a shape that moved alone is given back where the line would loop back on itself,
         // in this drag's own undo step, and one toast says how many went.
         const gone = giveBackBesideMoved(drag.starts)
@@ -373,7 +371,7 @@ export function createMoveGesture(
       if (marquee) {
         marquee.cancel()
       } else if (drag) {
-        dragOfShapes.end()
+        shapesMoved.end()
         useDoc.getState().cancel()
         if (drag.restore) useUI.getState().select(drag.restore)
         clearGuides()
@@ -391,7 +389,7 @@ export function createMoveGesture(
         marquee.interrupt()
       } else if (drag) {
         // The shapes stay where they were last seen, as one undo step.
-        dragOfShapes.end()
+        shapesMoved.end()
         useDoc.getState().commit()
         clearGuides()
       }

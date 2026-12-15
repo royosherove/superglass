@@ -269,7 +269,9 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   object) and `routeEdge(doc, edge)`. `RoutedEdge` is defined in `geometry/routeTypes.ts`. Scene, simulation and
   exporters all use the same routes. While shapes are dragged, the route of a connector whose two shapes move
   together is moved with them, no further than a millionth of a unit from the route worked out again
-  (`dragOfShapes`); when the drag ends the routes are worked out again. Exporters and the API ask `exactRoutes`,
+  (`dragOfShapes`); when the drag ends the routes are worked out again. While the drag is held the stage puts a
+  shape that only moved where the document has it, and a connector that moved with its two shapes where the
+  router has its route, without rendering either again (`scene/shapesMoved.ts`, `EdgesView`). Exporters and the API ask `exactRoutes`,
   which never returns a moved route.
 
 ### Stores

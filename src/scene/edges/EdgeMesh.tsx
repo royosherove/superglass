@@ -1,10 +1,11 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { Group } from 'three'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { HEAD_IN_FLIGHT } from '../../geometry/shownStretch'
 import { resolveEdgeColor, selectionColor } from '../../model/colors'
 import { connectorTextSize } from '../../model/textSize'
-import type { Color, EdgeItem, ID } from '../../model/types'
+import type { Color, EdgeItem, ID, Vec2 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useEdgeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
@@ -69,6 +70,11 @@ export interface EdgeMeshProps {
   /** The layers of the connector's two ends: it is as faint, and as deaf to the pointer, as the weaker of them. */
   sourceLayerId: ID
   targetLayerId: ID
+  /**
+   * How far the connector stands from where its line was made: in a held drag of shapes it moves as one with
+   * its two shapes, with everything that was made for it (EdgesView). Read at every frame. Absent: it never does.
+   */
+  movedBy?: () => Vec2
   /** The 2D view: labels lie flat. */
   flat: boolean
   /** Whether the document lets the connector be pointed at (focus and the dive may still say no). */
@@ -156,8 +162,18 @@ function ShownEdge({
   haloReady = false,
   half,
   ghost = false,
+  movedBy,
 }: EdgeMeshProps) {
   const id = edge.id
+  // Everything of the connector stands in one group, which is put where the connector stands now.
+  const whole3d = useRef<Group>(null)
+  const place = useCallback(() => {
+    const by = movedBy?.()
+    const group = whole3d.current
+    if (by && group && (group.position.x !== by.x || group.position.z !== by.z)) group.position.set(by.x, 0, by.z)
+  }, [movedBy])
+  // At once after a render too: a line that was just made anew is never drawn where the line before it stood.
+  useLayoutEffect(place)
   const selected = useUI((s) => isSelected(s.selection.edgeIds, id))
   const hovered = useUI((s) => s.hoveredEdgeId === id)
   // With one end shown it is never the interaction module's hovered connector: the pointer on it is said apart.
@@ -238,6 +254,7 @@ function ShownEdge({
   const whole = !departing && !(reveal < 1) && half === undefined
   const tieNow = useCallback(() => (whole ? edgeTie(id) : null), [whole, id])
   useFrame(({ invalidate }, delta) => {
+    place()
     const asked = edgeGlow(id)
     const onStage = runOnStage()
     const settled = onStage ? settleGlow(travelled.current, asked, delta) : asked
@@ -352,7 +369,7 @@ function ShownEdge({
   const { drawnWidth, least } = useCrossingWidth(id, { drawnWidth: strokeWidth(dash, look.width), least: leastLinePx(strokeWidth(dash, ownWidth(edge)), factory) })
 
   return (
-    <group name={departing ? `edge-leaving:${id}` : `edge:${id}`}>
+    <group ref={whole3d} name={departing ? `edge-leaving:${id}` : `edge:${id}`}>
       {layout.segments.length >= 2 && (
         <EdgeLine
           segments={layout.segments}
@@ -403,7 +420,7 @@ function ShownEdge({
           onMeasure={onMeasure}
         />
       )}
-      <LoopSign edge={edge} line={layout.path.samples} background={background} fade={fade} />
+      <LoopSign edge={edge} line={layout.path.samples} background={background} fade={fade} movedBy={movedBy} />
       {interactive && !inert && !departing && (half === undefined || layout.reach.length >= 2) && (
         // Whole and with one end shown it has two targets, never one that changes hands: the scene goes on
         // counting a target that stays as the one the pointer is on and reports no enter to the hands that came.

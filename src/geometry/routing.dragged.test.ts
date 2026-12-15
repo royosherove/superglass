@@ -3,18 +3,9 @@ import { createDocument, createEdge, createLayer, createNode } from '../model/de
 import type { AnchorSide, ArchDocument, EdgeItem, EdgeRouting, ID, NodeItem, ShapeKind } from '../model/types'
 import type { RoutedEdge } from './routeTypes'
 import { dragOfShapes, getRoutes, MOVED_ROUTE_NEARNESS } from './routing'
+import { built } from './testing/builtRoutes'
 
-/** How many routes were built: the router measures the line of every route it builds, once. */
-const built = vi.hoisted(() => ({ routes: 0 }))
-
-vi.mock('./path', async (importOriginal) => {
-  const real = await importOriginal<typeof import('./path')>()
-  const measurePath: typeof real.measurePath = (...line) => {
-    built.routes++
-    return real.measurePath(...line)
-  }
-  return { ...real, measurePath }
-})
+vi.mock('./path', async (importOriginal) => (await import('./testing/builtRoutes')).pathThatCounts(importOriginal))
 
 /**
  * Routes while shapes are dragged: whatever the router keeps from one step of a drag to the next, the routes
@@ -256,6 +247,30 @@ describe('routes while shapes are dragged', () => {
     expect(wrong).toEqual([])
     // The routes that are the router's answer at another place: under one in a thousand.
     expect(elsewhere, `${elsewhere} of ${routed}`).toBeLessThan(routed / 1000)
+  })
+
+  it('says, for the step that a drag holds, which connectors moved with their two shapes, from which route and by how far', () => {
+    const start = grid(60, 10)
+    const before = getRoutes(start)
+    const ids = Object.keys(start.nodes)
+    // The left half of the grid, away from the rest.
+    const half = new Set(ids.filter((_, i) => i % 10 < 5))
+    const next = stepped(start, start, half, { x: -37.5, z: -23.125 })
+    dragOfShapes.step(next, start)
+    // Not before the step is routed.
+    expect(dragOfShapes.moved(next).size).toBe(0)
+    const routes = getRoutes(next)
+    const moved = dragOfShapes.moved(next)
+    const within = Object.values(start.edges).filter((edge) => half.has(edge.source.nodeId) && half.has(edge.target.nodeId))
+    expect([...moved.keys()]).toEqual(within.map((edge) => edge.id))
+    for (const [id, { route, from, by }] of moved) {
+      expect(route).toBe(routes.get(id))
+      expect(from).toBe(before.get(id))
+      expect(by).toEqual({ x: -37.5, z: -23.125 })
+    }
+    expect(dragOfShapes.moved(start).size).toBe(0)
+    dragOfShapes.end()
+    expect(dragOfShapes.moved(next).size).toBe(0)
   })
 
   it('in a drag of all shapes no route is built at a step, in a drag of a half only those with one end at rest, and each that moved once when the drag ends', () => {

@@ -1,11 +1,15 @@
 import { useThree } from '@react-three/fiber'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRun } from '../factory'
+import type { RoutedEdge } from '../geometry/routeTypes'
+import { dragOfShapes, sameBut } from '../geometry/routing'
+import type { MovedRoute } from '../geometry/routing'
 import { halfShownEdges } from '../model/halfShown'
 import type { EdgeEnd, HalfShownEdge } from '../model/halfShown'
 import { layerElevation, visibleEdges } from '../model/layers'
-import type { ID } from '../model/types'
+import type { EdgeItem, ID, Vec2 } from '../model/types'
 import { useDoc } from '../store/docStore'
+import { withShapesOnStage } from '../store/shapeOnStage'
 import { useUI } from '../store/uiStore'
 import { EdgeMesh } from './edges/EdgeMesh'
 import type { HalfView } from './edges/layout'
@@ -73,6 +77,35 @@ function useHalves(levels: readonly number[], flat: boolean, spread: number): Re
   )
 }
 
+/** What a connector was last handed, and how far it stands from there: moved as one with its two shapes since its line was made. */
+interface Handed {
+  edge: EdgeItem
+  route: RoutedEdge
+  by: Vec2
+  /** `by` as it is now, for the connector to read at every frame: the same function for as long as the connector is drawn. */
+  movedBy: () => Vec2
+}
+
+const NOT_MOVED: Vec2 = { x: 0, z: 0 }
+
+/**
+ * What a connector is handed now. In a held drag of shapes a connector whose route the router moved with its
+ * two shapes (`moved`) keeps the connector and the route its line was made from: nothing of it is rendered or
+ * made anew, and its group stands moved by as far as the router says. Any other is handed its connector and
+ * its route as they are, where its line was made.
+ */
+function handedNow(known: Map<ID, Handed>, edge: EdgeItem, route: RoutedEdge, moved: MovedRoute | undefined): Handed {
+  const was = known.get(edge.id)
+  if (was && moved && moved.route === route && moved.from === was.route && sameBut(was.edge, edge, 'waypoints')) {
+    was.by = moved.by
+    return was
+  }
+  const now: Handed = was ?? { edge, route, by: NOT_MOVED, movedBy: () => now.by }
+  Object.assign(now, { edge, route, by: NOT_MOVED })
+  known.set(edge.id, now)
+  return now
+}
+
 export function EdgesView() {
   const doc = useDoc((s) => s.doc)
   const flat = useUI((s) => s.viewMode === '2d')
@@ -103,6 +136,10 @@ export function EdgesView() {
 
   // As they are drawn now: the document's, and for a connector whose end is carried over nothing, to the pointer.
   const routes = useDrawnRoutes(doc)
+  // The connectors that a held drag of shapes moved with their two shapes: the router says which, from where and by how far.
+  const moved = dragOfShapes.moved(withShapesOnStage(doc))
+  const [handed] = useState(() => new Map<ID, Handed>())
+  for (const id of handed.keys()) if (!doc.edges[id]) handed.delete(id)
   const departing = useDepartingEdges(doc)
 
   // The connectors of which one end is seen: those into a layer whose eye is closed come after the whole ones,
@@ -153,11 +190,13 @@ export function EdgesView() {
         // With one end shown it is as faint, and as far stepped back, as the layer a person sees.
         const seen = halfShown.get(edge.id)
         const seenLayer = seen && layers[seen.shown]
+        const now = handedNow(handed, edge, route, moved.get(edge.id))
         return (
           <EdgeMesh
             key={edge.id}
-            edge={edge}
-            route={route}
+            edge={now.edge}
+            route={now.route}
+            movedBy={now.movedBy}
             background={doc.settings.background}
             sheets={sheets}
             sourceLayerId={seenLayer ?? layers.source}

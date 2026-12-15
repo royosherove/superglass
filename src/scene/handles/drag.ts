@@ -49,6 +49,8 @@ export interface DragSpec {
    * modifier key goes down or up, so it must work from the state captured at the start, not accumulate.
    */
   update: (input: DragInput) => void
+  /** Runs first when a drag that has travelled ends, however it ends: before its undo step is closed or taken back. */
+  ending?: () => void
   /** Decides at release whether the change stays (default) or the document goes back to how it was. */
   release?: (input: DragInput) => DragOutcome
   /** Runs last, however the drag ended (released, cancelled, interrupted). */
@@ -138,6 +140,7 @@ function finish(s: Session, how: Ending): void {
   session = null
   listen(false)
   if (s.started) {
+    s.spec.ending?.()
     const doc = useDoc.getState()
     // 'interrupted': someone else already closed the undo step (undo, a new document); leave history alone.
     if (how === 'commit') doc.commit()

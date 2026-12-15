@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createRoot, extend } from '@react-three/fiber'
 import type { ReconcilerRoot, RootState, RootStore } from '@react-three/fiber'
-import { act } from 'react'
+import { act, Profiler } from 'react'
 import type { ReactNode, Ref } from 'react'
 import * as THREE from 'three'
 import { Raycaster, Vector3 } from 'three'
@@ -70,6 +70,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { beginLayerMotion, layerMotionFrame, resetLayerMotion, TRAVEL_MS } from '../layerMotion/motion'
 import { smallName } from '../names'
+import { shapesMoved } from '../shapesMoved'
 import { DIMMED_OPACITY, ORDER, PULSE_BUMP, PULSE_GLOW, PULSE_RISE_MOST } from './constants'
 import { NOTHING_TYPED, useNameTyped } from './nameTyped'
 import { LeavingNodeMesh, NodeMesh } from './NodeMesh'
@@ -646,5 +647,96 @@ describe('a shape whose name is being typed in its field', () => {
 
     act(() => useUI.setState({ editing: null }))
     expect(met()).toBe(true)
+  })
+})
+
+describe('shapes that a held drag moves', () => {
+  const ids = Array.from({ length: 200 }, (_, i) => `g${i}`)
+  /** The shapes of which React rendered anything, with how often: a Profiler round each counts. */
+  const rendered = new Map<string, number>()
+
+  function grid(): ArchDocument {
+    const doc = createDocument('Test')
+    ids.forEach((id, i) => (doc.nodes[id] = createNode({ id, kind: 'box', layerId: doc.layers[0].id, x: (i % 20) * 260, z: Math.floor(i / 20) * 200, label: `Shape ${i}` })))
+    return doc
+  }
+
+  /** The shapes whose object does not stand at the very numbers the document holds for it. */
+  const awayFromTheDocument = (): string[] =>
+    ids.filter((id) => {
+      const { x, z } = useDoc.getState().doc.nodes[id].position
+      return shape(id).position.x !== x || shape(id).position.z !== z
+    })
+
+  /** A held drag of these shapes: three steps, each followed by a frame; then its end. Says what React rendered and which shapes stood elsewhere, step by step. */
+  function drag(moving: readonly string[]): { rendered: number[]; away: string[] } {
+    const start = useDoc.getState().doc.nodes
+    const seen = { rendered: [] as number[], away: [] as string[] }
+    act(() => useDoc.getState().begin())
+    for (const by of [12.5, 30, 47.5]) {
+      rendered.clear()
+      act(() =>
+        shapesMoved.step((draft) => {
+          for (const id of moving) draft.nodes[id].position = { x: start[id].position.x + by, z: start[id].position.z - by / 2 }
+        }),
+      )
+      frame()
+      seen.rendered.push(rendered.size)
+      seen.away.push(...awayFromTheDocument())
+    }
+    rendered.clear()
+    act(() => {
+      shapesMoved.end()
+      useDoc.getState().commit()
+    })
+    frame()
+    seen.rendered.push(rendered.size)
+    seen.away.push(...awayFromTheDocument())
+    return seen
+  }
+
+  it('renders no shape that only moved, at a step or at the end, and each stands where the document has it; a shape selected afterwards is rendered alone, at its place', () => {
+    useDoc.getState().setDocument(grid())
+    act(() => {
+      store = root.render(
+        <>
+          {ids.map((id) => (
+            <Profiler key={id} id={id} onRender={(of) => rendered.set(of, (rendered.get(of) ?? 0) + 1)}>
+              <NodeMesh id={id} />
+            </Profiler>
+          ))}
+        </>,
+      )
+    })
+    frame()
+
+    // All of them, then every second one: the shapes at rest are not rendered either.
+    expect(drag(ids)).toEqual({ rendered: [0, 0, 0, 0], away: [] })
+    expect(drag(ids.filter((_, i) => i % 2 === 0))).toEqual({ rendered: [0, 0, 0, 0], away: [] })
+    expect(shape('g4').position.x).toBe(4 * 260 + 47.5 + 47.5)
+
+    rendered.clear()
+    act(() => useUI.getState().select({ nodeIds: ['g4'], edgeIds: [] }))
+    frame()
+    expect([...rendered.keys()]).toEqual(['g4'])
+    expect(awayFromTheDocument()).toEqual([])
+  })
+
+  it('renders a shape of which something else changed in the middle of the drag, and a shape moved with no drag held, as always', () => {
+    useDoc.getState().setDocument(grid())
+    mount(['g0', 'g1'])
+    const body = () => shape('g0').getObjectByName('text')?.userData.text
+    act(() => useDoc.getState().begin())
+    act(() => shapesMoved.step((draft) => void (draft.nodes.g0.position.x += 40)))
+    act(() => useDoc.getState().apply((draft) => void (draft.nodes.g0.label = 'Renamed')))
+    frame()
+    expect(body()).toBe('Renamed')
+    expect(shape('g0').position.x).toBe(40)
+    act(() => {
+      shapesMoved.end()
+      useDoc.getState().commit()
+    })
+    act(() => useDoc.getState().apply((draft) => void (draft.nodes.g1.position.x += 15)))
+    expect(shape('g1').position.x).toBe(260 + 15)
   })
 })

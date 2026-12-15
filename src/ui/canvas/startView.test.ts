@@ -240,7 +240,7 @@ describe('a start view from which the stage would show nothing of the drawing', 
 
   /** The stage is there and has its size. */
   function stageIsThere(): void {
-    bridge.store = { getState: () => ({ size: { width: 1280, height: 720 } }) } as unknown as typeof bridge.store
+    bridge.store = { getState: () => ({ size: { width: 1280, height: 720 }, invalidate: () => {} }) } as unknown as typeof bridge.store
   }
 
   afterEach(() => {

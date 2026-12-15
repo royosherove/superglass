@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerShapeTheme } from '../../../art'
 import { getRoutes, MOVED_ROUTE_NEARNESS } from '../../../geometry/routing'
+import { built } from '../../../geometry/testing/builtRoutes'
 import { createDocument, createEdge, createLayer, createNode } from '../../../model/defaults'
 import type { NewNodeInput } from '../../../model/defaults'
 import { zoneOfNode } from '../../../model/factory'
@@ -49,17 +50,7 @@ vi.mock('../stage', () => ({
 // What this browser keeps of a person's pulls is dotsLearned.ts's own to test: here a pull is heard of.
 vi.mock('../view/dotsLearned', () => ({ dotWasPulled: vi.fn() }))
 
-/** How many routes were built: the router measures the line of every route it builds, once. */
-const built = vi.hoisted(() => ({ routes: 0 }))
-
-vi.mock('../../../geometry/path', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../../geometry/path')>()
-  const measurePath: typeof real.measurePath = (...line) => {
-    built.routes++
-    return real.measurePath(...line)
-  }
-  return { ...real, measurePath }
-})
+vi.mock('../../../geometry/path', async (importOriginal) => (await import('../../../geometry/testing/builtRoutes')).pathThatCounts(importOriginal))
 
 const NONE: Mods = { shift: false, alt: false, mod: false }
 

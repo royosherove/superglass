@@ -2,6 +2,8 @@
 import type { ThreeEvent } from '@react-three/fiber'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getRoutes } from '../../geometry/routing'
+import { built } from '../../geometry/testing/builtRoutes'
+import { makeDoc } from '../../geometry/testing/drawing'
 import type { ArchDocument, ID, Vec2 } from '../../model/types'
 import { agentPlatform } from '../../samples/factory/agentPlatform'
 import { kitchen, tiny } from '../../samples/testing'
@@ -34,6 +36,7 @@ vi.mock('../bridge', () => ({
   invalidate: () => {},
 }))
 vi.mock('../interaction', () => ({ interaction: { claimPointer: vi.fn() } }))
+vi.mock('../../geometry/path', async (importOriginal) => (await import('../../geometry/testing/builtRoutes')).pathThatCounts(importOriginal))
 
 function press(x: number, y: number): ThreeEvent<PointerEvent> {
   const native = new PointerEvent('pointerdown', { button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse', clientX: x, clientY: y })
@@ -113,6 +116,50 @@ describe('a shape moved by the 3D gizmo asks rule D at its release', () => {
     expect(bends()).toEqual([{ x: -18.75, z: 40 }, { x: 23.75, z: 40 }])
     expect(toasts()).toEqual([])
   })
+})
+
+describe('many shapes moved by the 3D gizmo take the routes between them along', () => {
+  const ids = Array.from({ length: 60 }, (_, i) => `g${i}`)
+  /** Sixty shapes in a grid, each joined to the next by a connector of two bend points. */
+  const grid = (): ArchDocument =>
+    makeDoc(
+      ids.map((id, i) => ({ id, x: (i % 10) * 260, z: Math.floor(i / 10) * 200 })),
+      ids.map((id, i) => {
+        const at = { x: (i % 10) * 260 + 130, z: Math.floor(i / 10) * 200 }
+        return { id: `c${i}`, source: id, target: ids[(i + 1) % ids.length], waypoints: [{ x: at.x, z: at.z - 60 }, { x: at.x, z: at.z + 60 }] }
+      }),
+    )
+  /** How many routes the router builds while this runs. */
+  const builtIn = (run: () => void): number => {
+    built.routes = 0
+    run()
+    return built.routes
+  }
+  /** The routes of a drawing as text: two that are the same to the last digit are the same text. */
+  const routesOf = (drawing: ArchDocument) => JSON.stringify([...getRoutes(drawing)])
+  const starts: Array<[string, () => void]> = [
+    ['an arrow', () => startAxisMove(press(0, 0), ids, { x: 0, y: 0, z: 0 }, 'x', 'ew-resize')],
+    ['the square', () => startPlaneMove(press(0, 0), ids, { x: 0, y: 0, z: 0 })],
+  ]
+  /** How the drag ends, and how many routes are built by then: each that moved once, and none where the shapes went back. */
+  const ends: Array<[string, () => void, number]> = [
+    ['the release', () => fire('pointerup', 70, 30), ids.length],
+    ['Escape', () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })), 0],
+    ['a drag that another hand ended', () => (useDoc.getState().commit(), fire('pointermove', 90, 40)), ids.length],
+  ]
+  for (const [by, start] of starts) {
+    for (const [end, finish, builtByTheEnd] of ends) {
+      it(`${by}: no route is built at a step, and after ${end} the routes are those of the drawing read afresh`, () => {
+        open(grid())
+        getRoutes(doc())
+        start()
+        const steps = [[20, 10], [50, 20], [70, 30]].map(([x, y]) => builtIn(() => (fire('pointermove', x, y), getRoutes(doc()))))
+        expect(steps).toEqual([0, 0, 0])
+        expect(builtIn(() => (finish(), getRoutes(doc())))).toBe(builtByTheEnd)
+        expect(routesOf(doc())).toBe(routesOf(JSON.parse(JSON.stringify(doc())) as ArchDocument))
+      })
+    }
+  }
 })
 
 describe("an end's drag asks rule D where the end is held, and says so at its release", () => {

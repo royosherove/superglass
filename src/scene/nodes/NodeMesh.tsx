@@ -27,6 +27,7 @@ import { presenceOpacity } from '../layerDive'
 import { nodeThroughSheets } from '../stage/sheets/floorView'
 import { nodeRise } from '../layerMotion/motion'
 import { easeOut, easeOutBack, nodeArrival } from '../liveChanges'
+import { shapesMoved } from '../shapesMoved'
 import {
   ARRIVE_FROM,
   DIMMED_OPACITY,
@@ -174,6 +175,11 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   // lit in a run of the AI factory interface. Both go to the pieces of the shape directly (see presence.ts)
   // rather than through React.
   const [presence] = useState(() => createPresence(presenceOpacity(layerId)))
+  /**
+   * The shape as the document has it now. A held drag moves a shape with no render of it (shapesMoved.ts), so
+   * its place is read here and never from the shape that was handed down. One that is leaving stays where it stood.
+   */
+  const asItStands = (): NodeItem => (leaving ? node : shapesMoved.asItStands(node))
   /** Puts the shape in the state this moment asks for. True when how solid it is has changed. */
   const step = (): boolean => {
     // Arriving, a shape grows to its size with a small overshoot while it fades in; leaving, it shrinks a
@@ -192,7 +198,8 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
       }
     }
     // Under a layer sheet that is partly solid the shape shows by as much as the sheets over it let through.
-    const shown = presenceOpacity(layerId) * fade * nodeThroughSheets(useDoc.getState().doc, node)
+    const now = asItStands()
+    const shown = presenceOpacity(layerId) * fade * nodeThroughSheets(useDoc.getState().doc, now)
     // 1 as usual, in Basic and with no run on the stage; less while something else is lit. A shape that is
     // leaving stays as far back as it stood.
     const look = stationLook(id)
@@ -203,7 +210,9 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
     // (liveChanges.ts): it is still in the diagram and in its group, so the stage still answers for it.
     const worn = leaving ? ringLeftWith(node) : undefined
     const tint = worn === undefined ? look.tint : worn
-    if (!leaving) noteRing(node, tint)
+    // The object the document holds for a shape that a drag moved is on the stage, with its ring, as the one handed down is.
+    if (!leaving) noteRing(now, tint)
+    if (now !== node) noteOnStage(now, true)
     ring.current?.(tint)
     // Lit in front of a room (the look's `lit`): a ring in the colour a selection has on this canvas, by as much
     // as the shape is lit. One that is leaving wears none.
@@ -220,7 +229,8 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
     // On its way to another layer the shape is drawn part of the way there (scene/layerMotion): the document
     // has it at its end place already. One that is leaving goes from where it stood.
     const height = elevation + node.lift + rank * STACK_STEP + (leaving ? 0 : nodeRise(id))
-    if (body && body.position.y !== height) body.position.y = height
+    const { x, z } = now.position
+    if (body && (body.position.x !== x || body.position.y !== height || body.position.z !== z)) body.position.set(x, height, z)
     const pulse = leaving ? 0 : nodePulse(id)
     const scale = swollenScale(standing, pulse, grow)
     if (body && body.scale.x !== scale) body.scale.setScalar(scale)
@@ -250,6 +260,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
       ? Math.max(style.strokeWidth, HOVER_STROKE)
       : style.strokeWidth
   const stroke = resolveStroke(node, background)
+  const place = asItStands().position
   /** What every ring of the shape is told of it. */
   const ringed = { parent: group, kind, size, footprint, relief: relief?.relief, opacity: dim, front: selected, light: !isDark(background), top: standing }
 
@@ -259,7 +270,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
         ref={group}
         name={leaving ? `node-leaving:${id}` : `node:${id}`}
         // A shape overlapping an earlier one of the same height sits a hair higher, so their tops never tie.
-        position={[node.position.x, elevation + node.lift + rank * STACK_STEP, node.position.z]}
+        position={[place.x, elevation + node.lift + rank * STACK_STEP, place.z]}
         rotation={[0, nodeRotationY(node), 0]}
         raycast={raycastIfDrawn}
         {...handlers}
@@ -360,16 +371,20 @@ function LiveNode({ node }: { node: NodeItem }) {
 /**
  * One shape in the scene: body (or, for artwork, relief), border, picture, label, the badge of a shape that opens into a diagram,
  * hover / selection marks and the ring of a lens, placed on its layer.
- * Subscribes to its own shape only, so dragging one shape does not re-render the others.
+ * Subscribes to its own shape only, so dragging one shape does not re-render the others; and a shape that a
+ * held drag only moves is not rendered either: its object is put where the document has it (shapesMoved.ts).
  * Pointer events are forwarded to the interaction controller; nothing is decided here, except that a shape
  * which can be pointed at keeps a press or a click from also reaching what is behind it.
  * A shape that "show only" has taken off the stage is not drawn at all, like a shape on a hidden layer.
  */
 export const NodeMesh = memo(function NodeMesh({ id }: { id: ID }) {
-  const node = useShapeOnStage(id)
+  const node = useShapeOnStage(id, shapesMoved.onlyMoved)
   const shown = useNodeShown(id)
   useEffect(() => {
-    if (node) noteOnStage(node, shown)
+    if (!node) return
+    noteOnStage(node, shown)
+    // And the object the document holds for it now, where a drag moved the shape since.
+    noteOnStage(shapesMoved.asItStands(node), shown)
   }, [node, shown])
   return node && shown ? <LiveNode node={node} /> : null
 })

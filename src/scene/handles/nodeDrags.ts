@@ -9,9 +9,11 @@ import { sizedByHandles } from '../../solid/solid'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { screenToVertical, worldToScreen } from '../bridge'
+import { shapesMoved } from '../shapesMoved'
 import { closestOnAxis, heightsFromDrag, liftTravel, snappedTravel } from './axisMath'
 import { releaseBesideMoved } from './bendRemoval'
 import { beginHandleDrag } from './drag'
+import type { DragInput, DragOutcome } from './drag'
 import { FRAME, useHandleState } from './handleStore'
 import { placeRefusedAtHandle, resizeRefused } from './laterShape'
 import { layResizedTogether } from './layResized'
@@ -304,9 +306,12 @@ function optionOnGizmo(nodeIds: readonly ID[]) {
   }
 }
 
-/** Puts every mover at its start plus `delta`. With `carry` off, zone contents go back to where they started. */
+/**
+ * Puts every mover at its start plus `delta`: one step of a drag of shapes, whose routes move along where both
+ * their shapes do. With `carry` off, zone contents go back to where they started.
+ */
 function applyPlanMove(movers: PlanMovers, delta: Vec2, carry: boolean): void {
-  useDoc.getState().apply((d) => {
+  shapesMoved.step((d) => {
     const place = (starts: Map<ID, Vec2>, by: Vec2) => {
       for (const [id, start] of starts) {
         const node = d.nodes[id]
@@ -326,6 +331,15 @@ function applyPlanMove(movers: PlanMovers, delta: Vec2, carry: boolean): void {
       edge.waypoints = start.map((w) => ({ x: tidy(w.x + by.x), z: tidy(w.z + by.z) }))
     }
   })
+}
+
+/**
+ * The release of a move by an arrow or by the square. A bend point beside a shape that moved alone is given back
+ * where the line would loop, as after a drag of the shape: asked of the routes once the drag has ended.
+ */
+function releasePlanMove(option: ReturnType<typeof optionOnGizmo>, input: DragInput): DragOutcome {
+  shapesMoved.end()
+  return releaseBesideMoved(option.movers(false), option.carry(input.alt))
 }
 
 /** Moves the shapes along one axis of the layer plane only. `origin` is where the gizmo stands. */
@@ -355,8 +369,8 @@ export function startAxisMove(
       const travel = snappedTravel(movers.anchor[axis], along - grab, snapStep(input.mod))
       applyPlanMove(movers, axis === 'x' ? { x: travel, z: 0 } : { x: 0, z: travel }, option.carry(input.alt))
     },
-    // A bend point beside a shape that moved alone is given back where the line would loop, as after a drag of the shape.
-    release: (input) => releaseBesideMoved(option.movers(false), option.carry(input.alt)),
+    ending: shapesMoved.end,
+    release: (input) => releasePlanMove(option, input),
     done: option.done,
   })
 }
@@ -390,8 +404,8 @@ export function startPlaneMove(e: ThreeEvent<PointerEvent>, nodeIds: readonly ID
         option.carry(input.alt),
       )
     },
-    // A bend point beside a shape that moved alone is given back where the line would loop, as after a drag of the shape.
-    release: (input) => releaseBesideMoved(option.movers(false), option.carry(input.alt)),
+    ending: shapesMoved.end,
+    release: (input) => releasePlanMove(option, input),
     done: option.done,
   })
 }

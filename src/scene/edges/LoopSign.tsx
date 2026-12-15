@@ -1,9 +1,9 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { inkFor } from '../../model/colors'
 import { LOOP_LOGICS, loopLogicOf } from '../../model/loopLogic'
 import type { LoopLogic } from '../../model/loopLogic'
-import type { Color, EdgeItem, ID, Vec3 } from '../../model/types'
+import type { Color, EdgeItem, ID, Vec2, Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { stageFrame } from '../factory/frame'
 import { createPlate, setPlate } from '../factory/plate'
@@ -40,16 +40,32 @@ export interface LoopSignProps {
   background: Color
   /** What makes the connector faint. */
   fade: EdgeFade
+  /** How far the connector, the sign with it, stands from where that line was made (EdgeMesh). */
+  movedBy?: () => Vec2
 }
 
-export function LoopSign({ edge, line, background, fade }: LoopSignProps) {
+export function LoopSign({ edge, line, background, fade, movedBy }: LoopSignProps) {
   const logic = loopLogicOf(edge)
-  return logic ? <Ring id={edge.id} shapeId={edge.source.nodeId} logic={logic} line={line} background={background} fade={fade} /> : null
+  return logic ? <Ring id={edge.id} shapeId={edge.source.nodeId} logic={logic} line={line} background={background} fade={fade} movedBy={movedBy} /> : null
 }
 
-function Ring({ id, shapeId, logic, line, background, fade }: Omit<LoopSignProps, 'edge'> & { id: ID; shapeId: ID; logic: LoopLogic }) {
-  const middle = useDoc((s) => s.doc.nodes[shapeId]?.position)
-  const at = useMemo(() => (middle ? loopSignAt(line, middle) : null), [line, middle])
+function Ring({ id, shapeId, logic, line, background, fade, movedBy }: Omit<LoopSignProps, 'edge'> & { id: ID; shapeId: ID; logic: LoopLogic }) {
+  /**
+   * Where the sign stands on the line it was handed, read at the frame: the middle of its shape is taken as
+   * that line sees it, which is as far from where the document has the shape as the connector stands moved.
+   */
+  const laid = useRef<{ line: readonly Vec3[]; x: number; z: number; at: Vec3 | null } | null>(null)
+  const signAt = (): Vec3 | null => {
+    const middle = useDoc.getState().doc.nodes[shapeId]?.position
+    if (!middle) return null
+    const by = movedBy?.()
+    const x = middle.x - (by?.x ?? 0)
+    const z = middle.z - (by?.z ?? 0)
+    const last = laid.current
+    if (last && last.line === line && last.x === x && last.z === z) return last.at
+    laid.current = { line, x, z, at: loopSignAt(line, { x, z }) }
+    return laid.current.at
+  }
   const plate = useMemo(() => {
     const made = createPlate({ order: LINE_SIGN_ORDER, depthTest: false })
     // For a test and a checker: the sign of this connector, by name.
@@ -63,16 +79,19 @@ function Ring({ id, shapeId, logic, line, background, fade }: Omit<LoopSignProps
   useEffect(() => book.empty(), [graphics])
   // Nothing of the scene graph changes with what the sign shows, so the canvas has to be told to draw again.
   const invalidate = useThree((state) => state.invalidate)
-  useEffect(() => invalidate(), [logic, at, background, fade, invalidate])
+  useEffect(() => invalidate(), [logic, line, background, fade, invalidate])
 
   useFrame(({ camera }) => {
+    const at = signAt()
     const opacity = at ? fadeNow(fade) : 0
     if (!at || opacity <= 0.01) {
       plate.hide()
       return
     }
     const usual = signPx(stageFrame.height)
-    const perPixel = worldPerPixel(camera, stageFrame.height, at)
+    // How large a pixel is where the sign stands on the stage: with its connector, that far from where the line was made.
+    const by = movedBy?.()
+    const perPixel = worldPerPixel(camera, stageFrame.height, by ? { x: at.x + by.x, y: at.y, z: at.z + by.z } : at)
     const across = signAcross(usual, perPixel > 0 ? 1 / perPixel : 0)
     const form = signForm(across)
     const resolution = Math.max(1, Math.min(4, Math.ceil(stageFrame.pixelRatio.value)))

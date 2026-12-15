@@ -223,7 +223,8 @@ describe('paste', () => {
     select(['a', 'b'])
     const text = fire('copy').transfer.getData('text/plain')
     // Stand in for a mounted scene with the pointer over it, pointing at (1003, 497) on the layer.
-    bridge.store = { getState: () => ({}) } as never
+    // The stage is asked for a frame at every change of the document: the stand-in takes the asking.
+    bridge.store = { getState: () => ({ invalidate: () => {} }) } as never
     bridge.camera = null
     bridge.pointer.overStage = true
     vi.mocked(stagePoint).mockReturnValue({ x: 1003, y: 0, z: 497 })

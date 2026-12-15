@@ -2378,7 +2378,7 @@ function takenFor(edge: EdgeItem, around: Surroundings): string {
 }
 
 /** True when two items have the same keys with the very same values, the key `but` aside. */
-function sameBut<T extends object>(p: T, q: T, but: keyof T): boolean {
+export function sameBut<T extends object>(p: T, q: T, but: keyof T): boolean {
   const keys = Object.keys(p) as Array<keyof T>
   return keys.length === Object.keys(q).length && keys.every((key) => key in q && (key === but || p[key] === q[key]))
 }
@@ -2593,6 +2593,15 @@ let stepOfDrag: { doc: ArchDocument; from: ArchDocument } | null = null
 let dragsEnded = 0
 const hearersOfEnd = new Set<() => void>()
 
+/** A route that a drag of shapes moved with its two shapes: the route, the one it was last worked out as, and how far it stands from that one. */
+export interface MovedRoute {
+  route: RoutedEdge
+  from: RoutedEdge
+  by: Vec2
+}
+
+const NONE_MOVED: ReadonlyMap<ID, MovedRoute> = new Map()
+
 /** The maps of routes that hold a route moved with its shapes: answered only while the drag holds their document. */
 const withMovedRoutes = new WeakSet<Map<ID, RoutedEdge>>()
 
@@ -2612,6 +2621,22 @@ export const dragOfShapes = {
     stepOfDrag = null
     dragsEnded++
     for (const hear of hearersOfEnd) hear()
+  },
+  /**
+   * For the document that the drag holds as its step, once it is routed: each connector whose route moved with
+   * its two shapes (`MovedRoute`). None for any other document, and none for a route worked out in this step.
+   */
+  moved(doc: ArchDocument): ReadonlyMap<ID, MovedRoute> {
+    const routes = stepOfDrag?.doc === doc ? routesByDocument.get(doc) : undefined
+    if (!routes) return NONE_MOVED
+    const moved = new Map<ID, MovedRoute>()
+    for (const edge of Object.values(doc.edges)) {
+      const entry = entries.get(edge)
+      const was = entry?.moved
+      const by = was && moveOf(was.a, entry.a)
+      if (was && by && entry.route && entry.route !== was.route && routes.get(edge.id) === entry.route) moved.set(edge.id, { route: entry.route, from: was.route, by })
+    }
+    return moved
   },
   ended: (): number => dragsEnded,
   onEnd(hear: () => void): () => void {

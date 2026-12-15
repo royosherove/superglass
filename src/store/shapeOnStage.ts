@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { anotherSortFrom, placeSaidFrom, shapeAsOf } from '../model/phases'
 import type { ArchDocument, ID, NodeItem, Phase } from '../model/types'
 import { useDoc } from './docStore'
@@ -77,12 +78,26 @@ function useAsked<Answer>(ask: () => Answer): Answer {
   return useDoc(ask)
 }
 
-/** `shapeOnStage` of the open diagram's shape `id`, for a component. Undefined where there is no such shape. */
-export function useShapeOnStage(id: ID): NodeItem | undefined {
+/**
+ * `shapeOnStage` of the open diagram's shape `id`, for a component. Undefined where there is no such shape.
+ *
+ * With `same`: while the stage draws the file's own shape and `same` says that it differs from the shape
+ * answered before in nothing the component draws, the answer stays the object answered before, so the
+ * component is not drawn anew. `same` is asked with the shape that the answer stands for and the shape now.
+ */
+export function useShapeOnStage(id: ID, same?: (before: NodeItem, now: NodeItem) => boolean): NodeItem | undefined {
+  const last = useRef<{ answered: NodeItem; standsFor: NodeItem } | null>(null)
   return useAsked(() => {
     const { doc } = useDoc.getState()
     const shape = doc.nodes[id]
-    return shape && shapeOnStage(doc, shape)
+    const now = shape && shapeOnStage(doc, shape)
+    const before = last.current
+    if (before && now && now === shape && (now === before.standsFor || same?.(before.standsFor, now))) {
+      before.standsFor = now
+      return before.answered
+    }
+    last.current = now ? { answered: now, standsFor: now } : null
+    return now
   })
 }
 
