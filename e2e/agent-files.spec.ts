@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page, Route } from '@playwright/test'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { WEB_IN_A_FOLDER, WEB_WITH_FILES, WEB_WORDS } from '../src/ui/agent/webWords.ts'
-import { openApp, sideTab } from './helpers.ts'
+import { nodeCount, openApp, sideTab } from './helpers.ts'
 
 /*
  * Files added to a message of the chat: "Add files to the message" in the chat's menu and in the list of
@@ -11,7 +11,8 @@ import { openApp, sideTab } from './helpers.ts'
  * real keys on the development server. No Superglass server and no program is started: the server's answers
  * are stood in for here, with a list of agents that says "folders" and "files", a table of where files lie, and
  * what every posted turn held kept beside its message. The chooser is the browser's: a case takes it as it
- * opens and hands it files made in memory, which the page never reads.
+ * opens and hands it files made in memory, which the page never reads. Files dragged onto the Agent tab are
+ * made in the page and said to the node under a point as a browser says files that come from a folder.
  */
 
 const DIAGRAM = { id: 'ticket-line', name: 'Ticket to merged pull request' }
@@ -505,5 +506,101 @@ test('with the whole web chosen and a file waiting, the line under the row Web s
   await page.keyboard.press('Enter')
   await expect.poll(() => server.posted).toEqual([{ message: 'Draw these notes', folder: FOLDER, files: [`${FOLDER}/notes.md`], web: 'links' }])
   await expect(cost).toHaveText(WEB_IN_A_FOLDER.web)
+  expect(errors).toEqual([])
+})
+
+const TAB_FRAME = '[data-testid="agent-drop-hint"]'
+const DRAWING_FRAME = '[data-testid="drop-hint"]'
+
+/**
+ * Says to the node under a point what a browser says of files dragged from a folder: that they come over it, are
+ * held there, or are let go. The files are made in the page. Answers, for each thing said, whether the page took it.
+ */
+const tellOfFiles = (page: Page, names: string[], at: { x: number; y: number }, events: Array<'dragenter' | 'dragover' | 'drop'>) =>
+  page.evaluate(
+    ({ names, at, events }) => {
+      const carried = new DataTransfer()
+      for (const name of names) carried.items.add(new File([`what ${name} holds`], name, { type: 'text/plain' }))
+      const under = document.elementFromPoint(at.x, at.y)!
+      return events.map((type) => !under.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y, dataTransfer: carried })))
+    },
+    { names, at, events },
+  )
+
+/** The middle of a thing on the page. */
+async function middleOf(page: Page, selector: string): Promise<{ x: number; y: number }> {
+  const box = (await page.locator(selector).boundingBox())!
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+const overTheBox = (page: Page) => middleOf(page, BOX)
+
+for (const shell of SHELLS) {
+  test(`in the ${shell} interface: files dragged over the Agent tab show a dashed frame and "Drop to add 2 files to your message"; let go, they stand as chips above the message box with the keyboard in the box, the drawing has no new shape and nothing was refused; held over the drawing the tab shows no frame`, async ({ page }) => {
+    const { server, errors } = await openChat(page, shell)
+    // The simple interface opens the chat by its own button.
+    if (shell === 'simple') await page.getByRole('button', { name: 'Agent chat' }).click()
+    await expect(messageBox(page)).toBeInViewport({ ratio: 1 })
+    const names = ['index.html', 'notes.md']
+    server.places = { 'index.html': 'site/index.html', 'notes.md': 'notes.md' }
+    const shapes = await nodeCount(page)
+    const tab = (await page.locator('[data-agent-panel]').boundingBox())!
+    const overTheDrawing = { x: tab.x / 2, y: tab.y + tab.height / 2 }
+    const refused = said(page, 'Nothing was added.')
+
+    await tellOfFiles(page, names, await overTheBox(page), ['dragenter', 'dragover'])
+    await expect(page.locator(TAB_FRAME)).toHaveText('Drop to add 2 files to your message')
+    await expect(page.locator(TAB_FRAME)).toHaveCSS('border-top-style', 'dashed')
+    await expect(page.locator(DRAWING_FRAME)).toHaveCount(0)
+
+    expect(await tellOfFiles(page, names, await overTheBox(page), ['drop'])).toEqual([true])
+    await expect(chipNames(page)).toHaveText(names)
+    await expect(page.locator(TAB_FRAME)).toHaveCount(0)
+    await expect(messageBox(page)).toBeFocused()
+    await expect(messageBox(page)).toHaveValue('')
+    await expect(refused).toHaveCount(0)
+    // Nothing comes: a bound, then the count.
+    await page.waitForTimeout(5000)
+    expect([server.searches, server.posted, await nodeCount(page), await refused.count()]).toEqual([[names], [], shapes, 0])
+
+    await tellOfFiles(page, names, overTheDrawing, ['dragenter', 'dragover'])
+    await expect(page.locator(DRAWING_FRAME)).toBeVisible()
+    await expect(page.locator(TAB_FRAME)).toHaveCount(0)
+    // Carried back over the tab.
+    await tellOfFiles(page, names, await overTheBox(page), ['dragenter', 'dragover'])
+    await expect(page.locator(TAB_FRAME)).toBeVisible()
+    await expect(page.locator(DRAWING_FRAME)).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(page.locator(TAB_FRAME)).toHaveCount(0)
+    await expect(page.locator(DRAWING_FRAME)).toHaveCount(0)
+
+    await messageBox(page).click()
+    await page.keyboard.type('Draw what these describe')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => server.posted).toEqual([{ message: 'Draw what these describe', folder: FOLDER, files: [`${FOLDER}/site/index.html`, `${FOLDER}/notes.md`], web: 'links' }])
+    expect([server.searches, await nodeCount(page)]).toEqual([[names], shapes])
+    expect(errors).toEqual([])
+  })
+}
+
+test('the sentence of the frame with the side panel at its narrowest and the text at its largest stands inside the tab, nothing scrolls sideways, and the box and Send stand where they stood', async ({ page }) => {
+  // The text size is the browser's to keep: it stands there before the page loads.
+  await page.addInitScript((step) => window.localStorage.setItem('superglass.textSize', JSON.stringify({ step })), TEXT_STEPS.at(-1)!.step)
+  const { errors } = await openChat(page)
+  await page.evaluate(() => document.fonts.ready)
+  const tab = (await page.locator('[data-agent-panel]').boundingBox())!
+  expect(tab.width).toBeLessThanOrEqual(296)
+  expect(await page.evaluate(() => document.documentElement.getAttribute('data-text-size'))).toBe(String(TEXT_STEPS.at(-1)!.step))
+  const before = { foot: await foot(page), sideways: await scrollingSideways(page) }
+
+  await tellOfFiles(page, ['a.md', 'b.md', 'c.md'], await middleOf(page, '[data-agent-panel]'), ['dragenter', 'dragover'])
+  const sentence = page.locator(`${TAB_FRAME} .so-drop__note`)
+  await expect(sentence).toHaveText('Drop to add 3 files to your message')
+  const frame = (await page.locator(TAB_FRAME).boundingBox())!
+  const words = (await sentence.boundingBox())!
+  expect(frame.x).toBeGreaterThanOrEqual(tab.x)
+  expect(frame.x + frame.width).toBeLessThanOrEqual(tab.x + tab.width)
+  expect(words.x).toBeGreaterThanOrEqual(frame.x)
+  expect(words.x + words.width).toBeLessThanOrEqual(frame.x + frame.width)
+  expect({ foot: await foot(page), sideways: await scrollingSideways(page) }).toEqual(before)
   expect(errors).toEqual([])
 })

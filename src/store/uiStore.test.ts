@@ -473,3 +473,32 @@ describe('each view’s dock while the simple UI (UI-v2) is in use: nothing of i
     expect(storage.items.get('superglass.dock.2')).toBe('{}')
   })
 })
+
+describe('who hid a layer here', () => {
+  it('knows which of the hidden layers the person hid, and takes every other for an agent’s', async () => {
+    const { hiddenByPerson } = await import('./uiStore')
+    const ui = await load(memoryStorage())
+    ui().setLayersAside(['data', 'tools', 'people'], ['tools', 'gone'])
+    expect(ui().asideLayerIds).toEqual(['data', 'tools', 'people'])
+    expect(hiddenByPerson(ui())).toEqual(['tools'])
+  })
+
+  it('takes a set that was laid past the writer for agents’ layers alone', async () => {
+    const { useUI, hiddenByPerson } = await import('./uiStore')
+    useUI.getState().setLayersAside(['data', 'tools'], ['tools'])
+    useUI.setState({ asideLayerIds: ['tools'] })
+    expect(hiddenByPerson(useUI.getState())).toEqual([])
+  })
+
+  it('brings every layer back for an empty list, whoever hid it, and keeps nothing of who hid', async () => {
+    const { hiddenByPerson } = await import('./uiStore')
+    const storage = memoryStorage()
+    const ui = await load(storage)
+    ui().setLayersAside(['data', 'tools'], ['tools'])
+    ui().setLayersAside([])
+    expect(ui().asideLayerIds).toEqual([])
+    ui().setLayersAside(['tools'])
+    expect(hiddenByPerson(ui())).toEqual([])
+    expect([...storage.items.values()].join(' ')).not.toContain('tools')
+  })
+})

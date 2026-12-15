@@ -4,6 +4,7 @@ import { sentParts } from '../../api/sentParts'
 import { layerForNewShapes } from '../../commands/context'
 import { footprintOfPicture } from '../../commands/images'
 import { keyWord } from '../../commands/registry'
+import { carriesFiles, droppedFiles } from '../../drop/carried'
 import { isNoDiagram } from '../../drop/noDiagram'
 import { becomes, besideLast, FILE_SHAPE, typeTold } from '../../drop/plan'
 import { isCad, pictureType, tell, TELL_BYTES } from '../../drop/tell'
@@ -53,10 +54,6 @@ interface Held {
   types: string[]
   /** Alt is held: SVG files will be added as flat pictures. */
   flat: boolean
-}
-
-function carriesFiles(e: DragEvent): boolean {
-  return !!e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')
 }
 
 /** A file input takes dropped files by itself; everything else must not. */
@@ -155,14 +152,6 @@ async function addFigure(file: File, at: Spot | undefined): Promise<ID | null> {
   }
   const name = judged.parts.name ?? shapeNameOf(file.name.replace(/\.shape\.json$/i, ''), 'Figure')
   return placeOwnShape({ name, body: { parts: judged.parts } }, at)
-}
-
-/** The files of a drop without its folders (a folder is no file, and reading one fails), and how many folders came. */
-function droppedFiles(transfer: DataTransfer | null): { files: File[]; folders: number } {
-  const items = Array.from(transfer?.items ?? []).filter((item) => item.kind === 'file')
-  const all = Array.from(transfer?.files ?? [])
-  const files = all.filter((_, index) => items[index]?.webkitGetAsEntry()?.isDirectory !== true)
-  return { files, folders: all.length - files.length }
 }
 
 /**

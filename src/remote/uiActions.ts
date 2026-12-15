@@ -1,4 +1,5 @@
 import { show } from '../api/fields'
+import { quoted } from '../api/labelSaid'
 import { DID, FACTORY_VIEW_NAMES, FLOW_VERBS, HELD_PRESENTING, HELD_WHILE_PRESENTING, MAX_TOAST, PAN_WAYS, readFollow, readSlide, readSlides, refusedBecause, slideInHandSaid, wayToDiagram, workToFollow } from '../api/view'
 import type { SlidesSaid, UiFactoryLens, UiFactoryView, UiFollow, UiSlide, UiViewMode, UiViewpoint, ViewState } from '../api/view'
 import { duringAScriptsPick } from '../commands/presentPointer'
@@ -23,7 +24,7 @@ import { BASIC_ONLY, flowAtRest, linesWhileFlowing, sourcesToShow, useSim, whyNo
 import { programBegins } from './byProgram'
 import { FREE_HAND, handBusySaid, waitsForHand, whenHandFree } from './hand'
 import type { HandAnswer } from './hand'
-import { bringLayerBack, panView, setLayersAside, shapesNotAside, shapesOfArea, viewSeen, zoomView } from './viewReach'
+import { bringLayerBack, bringLayersBack, panView, setLayersAside, shapesNotAside, shapesOfArea, viewSeen, zoomView } from './viewReach'
 import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { FACTORY_LENSES, FACTORY_VIEWS, isAddedView, isBuiltInView, useUI } from '../store/uiStore'
@@ -654,6 +655,11 @@ function doneBut(leftOut: readonly string[]): true | string {
   return leftOut.length > 0 ? `${DID.done}; left out: ${leftOut.join('; ')}` : true
 }
 
+/** What a branch answers that has more to say than whether it changed anything since `was`: that, then each thing said. */
+function didAnd(was: string, more: readonly string[]): true | string {
+  return more.length > 0 ? [stateNow() === was ? DID.nothing : DID.done, ...more].join('; ') : true
+}
+
 /** Takes the camera of this tab where a `view` action says: the 2D or the 3D view, a saved view, a viewpoint, a framing, a zoom and a pan, in that order. */
 async function applyView(a: Record<string, unknown>, doc: ArchDocument, ui: UIState): Promise<true | string> {
   // The whole action is judged before any of it is taken: one that is dropped changes nothing, also not the 2D or the 3D view.
@@ -872,14 +878,19 @@ async function applyOne(action: unknown): Promise<boolean | string> {
     }
     case 'showAll':
       ui.showOnly(null)
-      // Everything: a layer set aside on this page comes back too.
-      setLayersAside([])
+      // Everything: a layer set aside on this page comes back too, whoever hid it.
+      ui.setLayersAside([])
       return true
     case 'focusLayers': {
-      // With `hide` alone the focus is left as it is.
-      if (a.hide === undefined || a.layers !== undefined) ui.setFocusLayers(ids(a.layers).filter((id) => doc.layers.some((l) => l.id === id)))
-      if (a.hide !== undefined) setLayersAside(ids(a.hide))
-      return true
+      const was = stateNow()
+      // With `hide` or `show` alone the focus is left as it is.
+      if ((a.hide === undefined && a.show === undefined) || a.layers !== undefined) ui.setFocusLayers(ids(a.layers).filter((id) => doc.layers.some((l) => l.id === id)))
+      const stay = a.hide === undefined ? [] : setLayersAside(ids(a.hide))
+      const closed = bringLayersBack(ids(a.show))
+      return didAnd(was, [
+        ...stay.map((name) => `${quoted(name)} stays hidden here: the person hid it`),
+        ...closed.map((name) => `${quoted(name)} is hidden in the diagram itself: the operation updateLayer with "visible": true shows it`),
+      ])
     }
     case 'view':
       return applyView(a, doc, ui)

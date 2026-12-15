@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createNode } from './defaults'
-import { asOne, choiceOf, DIFFER_COLOURS, DIFFER_THINGS, differing, differsGiven, LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, placeMoved, placesMoved, readDiffers, withDiffers, saysPlace } from './shapeDiffers'
+import { asOne, choiceOf, DIFFER_COLOURS, DIFFER_THINGS, differing, differsGiven, LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, LOOK_LETS_IN, lookWritten, placeMoved, placesMoved, readDiffers, withDiffers, saysPlace } from './shapeDiffers'
 import type { DifferFields, ShapeDiffers } from './shapeDiffers'
 import type { LaterShape, NodeItem } from './types'
 
@@ -177,6 +177,30 @@ describe('what a shape says of a later phase', () => {
     expect(placeMoved({ x: -995, z: 995 }, { x: -10, z: 10 }, 1000)).toEqual({ x: -1000, z: 1000 })
     expect(saysPlace(later[0])).toBe(true)
     for (const held of [null, 'a text', { from: 'p_a' }, { from: 'p_a', position: { x: 1 } }, { from: 'p_a', position: { x: Number.NaN, z: 0 } }]) expect(saysPlace(held)).toBe(false)
+  })
+})
+
+describe('a look of a story step', () => {
+  it('lets in the name and the fill colour and nothing else of what may differ', () => {
+    expect(LOOK_LETS_IN).toEqual(['label', 'fill'])
+  })
+
+  it('is written by its own keys in one order and by nothing else that is held there', () => {
+    const held = { more: 1, style: { textColor: '#445566', stroke: '#000000', fill: '#112233' }, size: { width: 9 }, label: 'A: closed', position: { x: 1, z: 2 }, diagram: 'g', node: 'n' }
+    expect(JSON.stringify(lookWritten(held))).toBe('{"node":"n","diagram":"g","label":"A: closed","style":{"fill":"#112233"}}')
+    expect(JSON.stringify(lookWritten({ label: 'A: closed', node: 'n' }))).toBe('{"node":"n","label":"A: closed"}')
+    expect(JSON.stringify(lookWritten({ style: { fill: '#112233' }, node: 'n' }))).toBe('{"node":"n","style":{"fill":"#112233"}}')
+  })
+
+  it('is written as drawn by that key alone, and only where the key is true', () => {
+    expect(JSON.stringify(lookWritten({ asDrawn: true, more: 1, diagram: 'g', node: 'n' }))).toBe('{"node":"n","diagram":"g","asDrawn":true}')
+    expect(JSON.stringify(lookWritten({ node: 'n', asDrawn: 1, label: 'A: closed' }))).toBe('{"node":"n","label":"A: closed"}')
+  })
+
+  it('is not written where it names no shape, says nothing, or says that it is as drawn beside a name or a colour', () => {
+    const held: unknown[] = [null, 7, 'x', [], {}, { node: 'n' }, { node: 7, label: 'A: closed' }, { label: 'A: closed' }, { node: 'n', diagram: 7, label: 'A: closed' }, { node: 'n', label: 7 }, { node: 'n', style: { fill: 7 } }, { node: 'n', style: { stroke: '#000000' } }, { node: 'n', style: [] }]
+    const both: unknown[] = [{ node: 'n', asDrawn: true, label: 'A: closed' }, { node: 'n', asDrawn: true, style: { fill: '#112233' } }, { node: 'n', asDrawn: 'yes' }, Object.create({ node: 'n', label: 'A: closed' })]
+    for (const look of [...held, ...both]) expect(lookWritten(look)).toBeUndefined()
   })
 })
 

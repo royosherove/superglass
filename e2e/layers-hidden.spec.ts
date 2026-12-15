@@ -184,3 +184,35 @@ test('the list does not move the view, is not drawn while presenting, with the i
   expect(stage.right - box.right, 'at the right of the stage').toBeLessThanOrEqual(MARGIN)
   expect(errors).toEqual([])
 })
+
+test('an agent brings back one of the layers that it hid: that layer is on the stage again and has no row in the list Layers hidden here, the other stays hidden with its row, and the drawing, the steps of Undo and what the browser keeps are as they were', async ({ page }) => {
+  const errors = await openApp(page, REFERENCE)
+  await viewAtRest(page)
+  const list = page.locator('.layers-hidden')
+  const rows = list.getByRole('button')
+  const before = await kept(page)
+  const [people, records] = await hide(page, [PEOPLE, RECORDS])
+  await expect(rows).toHaveText([PEOPLE, RECORDS])
+  const stood = await pose(page)
+
+  // The first layer comes back alone, and the view stays where it stood.
+  await agentSends(page, [{ type: 'focusLayers', show: [people] }])
+  await expect.poll(() => hiddenHere(page)).toEqual([records])
+  await viewAtRest(page)
+  await expect(rows).toHaveText([RECORDS])
+  expect(await pose(page), 'the view was moved').toBe(stood)
+
+  // A layer that is on the stage: nothing changes.
+  await agentSends(page, [{ type: 'focusLayers', show: [people] }])
+  await viewAtRest(page)
+  await expect.poll(() => hiddenHere(page)).toEqual([records])
+  await expect(rows).toHaveText([RECORDS])
+
+  // An empty hide: nothing is hidden and the list is gone.
+  await agentSends(page, [{ type: 'focusLayers', hide: [] }])
+  await expect.poll(() => hiddenHere(page)).toEqual([])
+  await viewAtRest(page)
+  await expect(list).toHaveCount(0)
+  expect(await kept(page)).toEqual(before)
+  expect(errors).toEqual([])
+})

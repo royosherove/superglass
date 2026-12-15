@@ -132,6 +132,12 @@ export interface UIState {
    * above the cut is (scene/layerDive.ts), in no document, no saved file and no undo step. "Show everything" ends it.
    */
   asideLayerIds: ID[]
+  /**
+   * Which layers of `asideLayerIds` the person hid themselves; every other layer of that set was hidden by an
+   * agent. It speaks of one list alone, the one it was written with (`of`): read it through `hiddenByPerson`.
+   * Kept on this page like the set, and it ends with it.
+   */
+  asidePerson: { of: readonly ID[]; ids: readonly ID[] }
   /** Fade layers to a ghost as the 3D camera zooms down through them (see scene/layerDive.ts). Remembered across reloads. */
   dive: boolean
   /** Keep lower layers out of sight until the 3D camera has zoomed in far enough to reach them. Remembered across reloads. */
@@ -297,8 +303,11 @@ export interface UIState {
   setProjection: (projection: Projection) => void
   /** Replaces the set of layers in focus (an empty list turns focus off). */
   setFocusLayers: (ids: readonly ID[]) => void
-  /** Replaces the set of layers set aside on this page (an empty list brings them all back). */
-  setLayersAside: (ids: readonly ID[]) => void
+  /**
+   * Replaces the set of layers set aside on this page (an empty list brings them all back, whoever hid them).
+   * `byPerson`: those of them that the person hid themselves; the others are taken for an agent's.
+   */
+  setLayersAside: (ids: readonly ID[], byPerson?: readonly ID[]) => void
   /** Adds the layer to the focus set, or removes it when it is already there. */
   toggleFocusLayer: (id: ID) => void
   setDive: (on: boolean) => void
@@ -396,6 +405,11 @@ function uniq(ids: readonly ID[]): ID[] {
   return [...new Set(ids)]
 }
 
+/** The layers hidden on this page that the person hid themselves: none of a set that was laid without saying who hid. */
+export function hiddenByPerson(ui: Pick<UIState, 'asideLayerIds' | 'asidePerson'>): readonly ID[] {
+  return ui.asidePerson.of === ui.asideLayerIds ? ui.asidePerson.ids : []
+}
+
 /** The shown set while a phase holds the stage: what was chosen among the shapes that are there, else the phase's own set. */
 function shownUnderPhase(holds: PhaseHolds, nodeIds: readonly ID[] | null, by: 'person' | 'story' | 'phase'): Pick<UIState, 'shownNodeIds' | 'shownBy'> {
   const chosen = by === 'phase' || !nodeIds ? [] : uniq(nodeIds).filter((id) => holds.shapes.includes(id))
@@ -465,6 +479,7 @@ export function freshSession() {
     projection: 'perspective',
     focusLayerIds: [],
     asideLayerIds: [],
+    asidePerson: { of: [], ids: [] },
     dive: true,
     reveal: false,
     ghostLayerIds: [],
@@ -666,7 +681,12 @@ export const useUI = create<UIState>()((set, get) => ({
   setViewMode: (viewMode) => set({ viewMode }),
   setProjection: (projection) => set({ projection }),
   setFocusLayers: (ids) => set({ focusLayerIds: uniq(ids) }),
-  setLayersAside: (ids) => set((s) => (ids.length === 0 && s.asideLayerIds.length === 0 ? s : { asideLayerIds: uniq(ids) })),
+  setLayersAside: (ids, byPerson = []) =>
+    set((s) => {
+      if (ids.length === 0 && s.asideLayerIds.length === 0) return s
+      const aside = uniq(ids)
+      return { asideLayerIds: aside, asidePerson: { of: aside, ids: aside.filter((id) => byPerson.includes(id)) } }
+    }),
   toggleFocusLayer: (id) =>
     set((s) => {
       const focusLayerIds = s.focusLayerIds.includes(id) ? s.focusLayerIds.filter((x) => x !== id) : [...s.focusLayerIds, id]

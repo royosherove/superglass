@@ -1,4 +1,4 @@
-import type { ID, KindChoice, LaterShape, NodeItem, NodeStyle, ShapeKind, Size3, Vec2 } from './types'
+import type { ID, KindChoice, LaterShape, NodeItem, NodeRef, NodeStyle, ShapeKind, Size3, StepLook, Vec2 } from './types'
 
 /** The three colours of a shape that may differ. */
 export const DIFFER_COLOURS = ['fill', 'stroke', 'textColor'] as const satisfies ReadonlyArray<keyof NodeStyle>
@@ -21,6 +21,9 @@ export type DifferThing = (typeof DIFFER_THINGS)[number]
 
 /** What an entry of a shape's `later` may say beside its phase and its change of shape. */
 export const LATER_LETS_IN: readonly DifferThing[] = ['position']
+
+/** What a look of a story step says of its shape: the name and the fill colour. */
+export const LOOK_LETS_IN: readonly DifferThing[] = ['label', 'fill']
 
 /** The key of a shape under which each thing is written. */
 const KEY_OF: Record<DifferThing, keyof ShapeDiffers> = { position: 'position', label: 'label', size: 'size', fill: 'style', stroke: 'style', textColor: 'style' }
@@ -252,4 +255,18 @@ export function laterWritten(held: unknown): LaterShape | undefined {
   const from = own(held, 'from')
   if (typeof from !== 'string') return undefined
   return laterEntry(from, choiceOf(held as LaterShape), readDiffers(held, LATER_LETS_IN, HELD).differs)
+}
+
+/**
+ * A look of a story step as a file holds it: the shape that it names, then what a look lets in or `asDrawn`,
+ * each only as a value that a file can hold, by its keys in one order and by nothing else that is held there.
+ * Undefined where it names no shape, says nothing, or says `asDrawn` beside a name or a colour.
+ */
+export function lookWritten(held: unknown): StepLook | undefined {
+  const [node, diagram] = [own(held, 'node'), own(held, 'diagram')]
+  if (typeof node !== 'string' || (diagram !== undefined && typeof diagram !== 'string')) return undefined
+  const ref: NodeRef = diagram === undefined ? { node } : { node, diagram }
+  const { differs } = readDiffers(held, LOOK_LETS_IN, HELD)
+  if (own(held, 'asDrawn') === true) return saysNothing(differs) ? { ...ref, asDrawn: true } : undefined
+  return saysNothing(differs) ? undefined : { ...ref, ...differs }
 }

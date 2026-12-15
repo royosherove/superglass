@@ -59,7 +59,7 @@ import type { HomeLoopCounts, HomeLoopTrip, LeftMember } from '../model/homeLoop
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { reversedInPlace } from '../model/reverse'
 import { markStartView, startViewOf } from '../model/startView'
-import { STEP_SHAPE_LISTS, type StepShapeList } from '../model/stepFields'
+import type { StepShapeList } from '../model/stepFields'
 import { readingOrder } from '../commands/navigate'
 import { changeMark } from '../workMark/marked'
 import type { MarkChange } from '../workMark/marked'
@@ -136,6 +136,7 @@ import { readConnectorFilter, readShapeFilter } from './filterRead'
 import { layoutDiagram, ZONE_PADDING, ZONE_TITLE } from './layout'
 import { noRoom, placeShapes, ROOM_WORK_AT_MOST, tooLong } from './layoutShapes'
 import type { Count } from './layoutShapes'
+import { DEFAULT_LAYOUT_STRATEGY, LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } from './layoutStrategies'
 import { farEndSaid, isLoop } from './loopSaid'
 import { layPhaseMarks, PHASES_BY_SET_PHASE, readPhaseMarks, removePhase as removePhaseBy, setPhase as setPhaseBy } from './phases'
 import type { PhaseDoor } from './phases'
@@ -148,6 +149,7 @@ import type { MovieDoor } from './movies'
 import type { MovieMode, MovieShape } from '../model/movie'
 import { keptExtensionRefused } from './view'
 import type { LayoutDirection, LayoutOptions, LayoutOutcome, LeftToFix } from './layout'
+import type { LayoutStrategy } from './layoutStrategies'
 import { DREW_A_ZONE, isDrawnAsZone } from './zoneConcepts'
 
 /**
@@ -707,8 +709,8 @@ export interface RemoveViewOp extends Targeted {
 }
 
 /**
- * Tidies a layer, or every layer (default), into a layered flow on the grid (api/layout.ts); or, with `shapes`,
- * only the shapes named (api/layoutShapes.ts).
+ * Tidies a layer, or every layer (default), on the grid: into a layered flow, or the way `strategy` names
+ * (api/layout.ts); or, with `shapes`, only the shapes named (api/layoutShapes.ts).
  */
 export interface LayoutOp extends Targeted {
   op: 'layout'
@@ -721,6 +723,8 @@ export interface LayoutOp extends Targeted {
    */
   shapes?: ShapeRef[]
   direction?: LayoutDirection
+  /** How the shapes are set out, by a name of api/layoutStrategies.ts: a flow where left out. */
+  strategy?: LayoutStrategy
   spacing?: { rank?: number; node?: number }
   /**
    * Arrange even a diagram the check finds nothing wrong with. Without it such a diagram is left as it is, so
@@ -1103,6 +1107,8 @@ export interface OpResult {
   removedShapes?: ID[]
   /** layout: the layers that were arranged. */
   layers?: ID[]
+  /** layout: the strategy, where the operation named one. */
+  strategy?: LayoutStrategy
   /** layout: true when the arrangement was left as it was because the check found nothing to fix. */
   kept?: boolean
   /** layout: how many things the check still finds in the diagram afterwards; absent where a search for room ended at its bound, which no check follows. */
@@ -4274,7 +4280,8 @@ const layout: Handler = (c, f, scope) => {
   if (c.arranging.work >= BATCH_LAYOUT_WORK_AT_MOST) c.fail(TOO_MUCH_ARRANGING)
   const reference = f.peek('layer')
   const written = f.peek('shapes')
-  const direction = f.oneOf('direction', ['right', 'down'] as const)
+  const strategy = f.oneOf('strategy', LAYOUT_STRATEGY_NAMES)
+  const direction = f.oneOf('direction', LAYOUT_STRATEGIES[strategy ?? DEFAULT_LAYOUT_STRATEGY].directions)
   const spacing = f.object('spacing')
   const rankGap = spacing?.number('rank', 0, 10_000)
   const nodeGap = spacing?.number('node', 0, 10_000)
@@ -4284,7 +4291,8 @@ const layout: Handler = (c, f, scope) => {
   if (written !== undefined && reference !== undefined) {
     c.fail('"shapes" and "layer" both say what to arrange: give one of them ("layer" for a whole layer, "shapes" for those shapes alone).')
   }
-  const spaced = { grid: c.doc.settings.gridSize, direction, rankGap, nodeGap }
+  const spaced = { grid: c.doc.settings.gridSize, direction, strategy, rankGap, nodeGap }
+  const answer = { op: 'layout' as const, ...(strategy && { strategy }) }
   // The layout cannot count what it leaves: that takes the document, and the sides the connectors get afterwards.
   const counted = leftToFixIn(c.doc, scope.diagramId, budgetOf(c), SIDES_WORK_AT_MOST)
   const leftToFix: LeftToFix = (arranged, moved) => {
@@ -4313,7 +4321,7 @@ const layout: Handler = (c, f, scope) => {
           `and arranging it would have moved ${trial.moved.length} ${trial.moved.length === 1 ? 'shape' : 'shapes'}. Add "force": true to arrange it anyway.`,
       )
       warnOfLoops(c, scope.diagramId)
-      return { op: 'layout', ids: [], layers: layers.map((l) => l.id), kept: true, findings: 0 }
+      return { ...answer, ids: [], layers: layers.map((l) => l.id), kept: true, findings: 0 }
     }
   }
 
@@ -4322,7 +4330,7 @@ const layout: Handler = (c, f, scope) => {
     c.warn(`left ${outcome.locked.length} locked ${outcome.locked.length === 1 ? 'shape' : 'shapes'} where ${outcome.locked.length === 1 ? 'it is' : 'they are'} (${listed(outcome.locked)}).`)
   }
   // A search for room that ended at its bound moved nothing: no check follows it, and the answer counts no findings.
-  if (named?.tooLong) return { op: 'layout', ids: outcome.moved, layers: layers.map((l) => l.id), rerouted: [], say: named.say }
+  if (named?.tooLong) return { ...answer, ids: outcome.moved, layers: layers.map((l) => l.id), rerouted: [], say: named.say }
   tellCheck(c, scope.content)
   const { rerouted, findings, reset, notLookedAt } = arrangedLeaves(c.doc, scope.content, scope.diagramId, outcome.moved, budgetOf(c), SIDES_WORK_AT_MOST)
   if (reset.length > 0) {
@@ -4340,7 +4348,7 @@ const layout: Handler = (c, f, scope) => {
     if (findings.length > FINDINGS_SHOWN) c.warn(`and ${findings.length - FINDINGS_SHOWN} more: the check lists them all.`)
   }
   const sidesReset = reset.length > 0 ? { sidesReset: reset.slice(0, FINDINGS_SHOWN), sidesResetCount: reset.length } : {}
-  return { op: 'layout', ids: outcome.moved, layers: layers.map((l) => l.id), findings: findings.length, rerouted, ...sidesReset, ...(named && { say: named.say }) }
+  return { ...answer, ids: outcome.moved, layers: layers.map((l) => l.id), findings: findings.length, rerouted, ...sidesReset, ...(named && { say: named.say }) }
 }
 
 /* --------------------------------------------- scenarios, kinds, office hours */
@@ -4702,7 +4710,9 @@ function readSteps(c: Context, value: unknown, scope: Scope, inside: Inside, alo
     const notes = f.text('notes', { max: SAY_MAX, kept: 'label' })
     const again = f.peek('startsAgain')
     if (again !== undefined && typeof again !== 'boolean') c.fail(`"${field}.startsAgain" must be true (${STARTS_AGAIN_MEANS}), or false or null to take it off, not ${show(again)}.`)
-    const lists = new Map<StepShapeList, unknown>(STEP_SHAPE_LISTS.map((key) => [key, f.peek(key)]))
+    // Of a step's lists of shapes an operation gives these. Any other is not asked for, so it is refused as a field that is not known.
+    const asked = ['shows'] as const satisfies readonly StepShapeList[]
+    const lists = new Map<StepShapeList, unknown>(asked.map((key) => [key, f.peek(key)]))
     const shot = readShot(c, f, field)
     const id = f.text('id')
     f.finish()
@@ -4721,7 +4731,7 @@ function readSteps(c: Context, value: unknown, scope: Scope, inside: Inside, alo
     const refused = alone ? null : startsAgainRefused(step, field)
     if (refused) c.fail(refused)
     // What reads each list of shapes of a step: the list to lay, or nothing where it names no shape.
-    const listReaders: { [K in StepShapeList]: (written: unknown) => ScenarioStep[K] | undefined } = {
+    const listReaders: { [K in (typeof asked)[number]]: (written: unknown) => ScenarioStep[K] | undefined } = {
       shows: (showing) => {
         if (!Array.isArray(showing)) return c.fail(`"${field}.shows" must be a list of the shapes that come onto the stage with this step (ids, or what is written on them), not ${show(showing)}.`)
         if (showing.length > MAX_SHOWS) c.fail(`"${field}.shows" holds ${showing.length} shapes; a step brings ${MAX_SHOWS} onto the stage at most.`)
@@ -4733,12 +4743,12 @@ function readSteps(c: Context, value: unknown, scope: Scope, inside: Inside, alo
         return shows.length > 0 ? shows : undefined
       },
     }
-    const readList = <K extends StepShapeList>(key: K): void => {
+    const readList = <K extends (typeof asked)[number]>(key: K): void => {
       const written = lists.get(key)
       const list = written === undefined ? undefined : listReaders[key](written)
       if (list !== undefined) step[key] = list
     }
-    STEP_SHAPE_LISTS.forEach((key) => readList(key))
+    asked.forEach((key) => readList(key))
     if (shot !== undefined) step.shot = shot
     return { step, id }
   })

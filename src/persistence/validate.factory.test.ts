@@ -443,8 +443,8 @@ describe('parseDocument reads scenarios', () => {
     step.hops = [{ edge: 'e_gone' }]
     step.at = { node: 'n_gone', diagram: 'g_inside' }
     const { doc, warnings } = expectSound(input)
-    const { notes, shows, shot } = FULL.factory.scenarios[0].steps[0]
-    expect(doc.factory?.scenarios[0].steps).toEqual([{ id: 'st_1', hops: [], say: 'The ticket reaches the agent.', title: 'Ticket arrives', notes, shows, shot }])
+    const { notes, shows, looks, shot } = FULL.factory.scenarios[0].steps[0]
+    expect(doc.factory?.scenarios[0].steps).toEqual([{ id: 'st_1', hops: [], say: 'The ticket reaches the agent.', title: 'Ticket arrives', notes, shows, looks, shot }])
     expect(warnings).toEqual([
       'Scenario "s_main", step "st_1": hop 1 was removed: the connector "e_gone" does not exist.',
       'Scenario "s_main", step "st_1": "at" was ignored: the shape "n_gone" in diagram "g_inside" does not exist.',

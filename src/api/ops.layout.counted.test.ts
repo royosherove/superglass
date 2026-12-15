@@ -165,4 +165,11 @@ describe('what a batch of layouts that somebody would send tells the budget', ()
     const arranged = applyOps(crowded(4_000, 2), [{ op: 'layout', force: true }]).doc
     expect(toldBy(arranged, [{ op: 'layout' }])).toBeLessThan(BATCH_LAYOUT_WORK_AT_MOST / 4)
   }, 60_000)
+
+  it.each([
+    ['plain', {}],
+    ['with "force"', { force: true }],
+  ])('one grid of 4,000 loose shapes tells under a quarter of the budget: %s', (_how, extra) => {
+    expect(toldBy(crowded(4_000, 0), [{ op: 'layout', strategy: 'grid', ...extra }])).toBeLessThan(BATCH_LAYOUT_WORK_AT_MOST / 4)
+  }, 60_000)
 })

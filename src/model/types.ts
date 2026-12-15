@@ -685,6 +685,13 @@ export interface ScenarioStart {
   label?: string
 }
 
+/**
+ * How a shape looks from a step of a story on: its name, its fill colour or both, under the shape's own keys, or
+ * `asDrawn` alone, which shows the shape as the drawing has it again. A look never writes the shape.
+ */
+export type StepLook = NodeRef &
+  ((Pick<ShapeDiffers, 'label'> & { style?: Pick<NonNullable<ShapeDiffers['style']>, 'fill'>; asDrawn?: undefined }) | { asDrawn: true; label?: undefined; style?: undefined })
+
 /** One connector travelled in a step. */
 export interface StepHop extends EdgeRef {
   /** Against the arrow. Never needed for a call: its answer comes back by itself. */
@@ -713,6 +720,8 @@ export interface ScenarioStep {
    * step is on the stage only from that step on; shapes no step names are on the stage throughout.
    */
   shows?: NodeRef[]
+  /** How shapes look from this step on, each look laid in its order. Absent where the step changes no look. */
+  looks?: StepLook[]
   /** The camera a person chose for the step: the whole diagram, or a pose as a saved view keeps one. Read and kept; nothing in the first wave writes it. */
   shot?: 'whole' | SavedView['pose']
 }

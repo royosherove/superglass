@@ -50,6 +50,18 @@
   --agent-pictures-row: calc(var(--agent-waiting-side) + var(--agent-composer-gap));
 }
 
+/* Files held over the tab (src/ui/agent/filesHeld.ts): the frame of the drawing's drop (.so-drop of
+   src/scene/overlay/overlay.css) over the whole tab. It takes no press and moves nothing under it; its sentence
+   stands on two lines where the panel has no room for one. */
+.agent__drop {
+  z-index: 2;
+  pointer-events: none;
+}
+
+.agent__drop .so-drop__note {
+  text-align: center;
+}
+
 /* For screen readers only: who is speaking, and the answers as they finish. Never part of what is copied. */
 .agent__sr {
   position: absolute;

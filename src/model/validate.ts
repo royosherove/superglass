@@ -67,13 +67,13 @@ import { MARK_THENS, MARK_WAYS, MOVIE_LIMITS, MOVIE_MODES, MOVIE_SHAPES, MOVIE_S
 import type { CameraMark, MarkAt, MarkFrame, MarkOrbit, MarkView, Movie, MovieAngle, PlaysRun, PlaysStory } from './movie'
 import { canBeLater, cleanPhases, readItemPhases, readPhases } from './phases'
 import type { FieldReader } from './phases'
-import { LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, readDiffers, unknownInPlace } from './shapeDiffers'
+import { LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, LOOK_LETS_IN, lookWritten, readDiffers, unknownInPlace } from './shapeDiffers'
 import type { DifferFields } from './shapeDiffers'
 import { isCopiedShapeId } from '../packs/id'
 import { keepFirstStartView, startViewOf } from './startView'
 import { STEP_SHAPE_LISTS, type StepShapeList } from './stepFields'
 import { asTextSizeField, TEXT_SIZE_BOUNDS, TEXT_SIZE_FIELD } from './textSize'
-import type { AnchorSide, ArchDocument, AutoColor, CameraPose, Color, DiagramContent, DocSettings, EdgeEnd, EdgeFactory, EdgeFlow, EdgeItem, EdgeRef, EdgeStyle, Explanation, FactoryDoc, FactoryRun, HomeLoop, ID, InsidePlace, KindChoice, LaterShape, Layer, NodeFactory, NodeItem, NodeRef, NodeSim, NodeStyle, Phase, RecordedFacts, RunItem, RunMark, RunSpan, RunSummary, RunTotals, SavedView, Scenario, ScenarioChange, ScenarioCheck, ScenarioClock, ScenarioStart, ScenarioStep, ShapeKind, SimSettings, Size3, StationTotals, StepHop, SubDiagram, TimeSplit, Vec2, WhatIf, WorkKind, WorkMark } from './types'
+import type { AnchorSide, ArchDocument, AutoColor, CameraPose, Color, DiagramContent, DocSettings, EdgeEnd, EdgeFactory, EdgeFlow, EdgeItem, EdgeRef, EdgeStyle, Explanation, FactoryDoc, FactoryRun, HomeLoop, ID, InsidePlace, KindChoice, LaterShape, Layer, NodeFactory, NodeItem, NodeRef, NodeSim, NodeStyle, Phase, RecordedFacts, RunItem, RunMark, RunSpan, RunSummary, RunTotals, SavedView, Scenario, ScenarioChange, ScenarioCheck, ScenarioClock, ScenarioStart, ScenarioStep, ShapeKind, SimSettings, Size3, StationTotals, StepHop, StepLook, SubDiagram, TimeSplit, Vec2, WhatIf, WorkKind, WorkMark } from './types'
 
 /**
  * Reading and writing documents safely.
@@ -178,8 +178,8 @@ const CAMERA = 10_000_000
  * The limits of the AI factory parts of a document (docs/design/ai-factory-core.md, 2.5, and the first revision,
  * docs/design/ai-factory-spec.md, 3.3). Exported, like `LIMITS`, so that an editor or an operation can refuse
  * what a file may not hold. Past a limit a number is clamped, a text is shortened and a list keeps its first
- * entries (the kept runs: the latest), each with a warning. Three of them refuse a document, as the totals of
- * shapes and connectors do: `hopsInAll`, `startsInAll` and `showsInAll`.
+ * entries (the kept runs: the latest), each with a warning. Four of them refuse a document, as the totals of
+ * shapes and connectors do: `hopsInAll`, `startsInAll`, `showsInAll` and `looksInAll`.
  */
 export const FACTORY_LIMITS = {
   /**
@@ -231,6 +231,10 @@ export const FACTORY_LIMITS = {
    * longer than a file may be (`LIMITS.text`).
    */
   showsInAll: 200_000,
+  /** Looks of shapes that one step holds (`ScenarioStep.looks`). */
+  looks: 200,
+  /** Looks of shapes that the steps of all scenarios hold, in the whole document: counted and refused as `showsInAll` is, and for the same reason. */
+  looksInAll: 200_000,
   /**
    * The most a hand-off's `share` may be. It is a weight among the hand-offs that leave a shape, as a connector's
    * weight is in Basic; only a call's `share` (the share of visits that make the call) is held to 0 to 1.
@@ -1000,15 +1004,16 @@ function firstWritten(value: unknown, limit: number): unknown[] {
 
 /**
  * Refuses a document whose scenarios hold too much in all: the hops of every step, the shapes every step brings
- * onto the stage and the starts of every scenario, counted before any of the AI factory part is read, as shapes
- * and connectors are (`checkTotals`). Counted is what would be read: the scenarios, steps, hops, shapes brought
- * and starts within the limit of each list (what is past one of those is cut with a warning, as it always was).
+ * onto the stage, the looks of shapes of every step and the starts of every scenario, counted before any of the
+ * AI factory part is read, as shapes and connectors are (`checkTotals`). Counted is what would be read: the
+ * scenarios, steps, hops, shapes brought, looks and starts within the limit of each list (what is past one of those is cut with a warning, as it always was).
  * Without this a document at every limit of a scenario would be too long to be written to a file and read back.
  */
 function checkFactoryTotals(factory: Raw): void {
   let hops = 0
   let starts = 0
   let shows = 0
+  let looks = 0
   for (const scenario of firstWritten(own(factory, 'scenarios'), FACTORY_LIMITS.scenarios)) {
     if (!isRecord(scenario)) continue
     const listed = own(scenario, 'starts')
@@ -1019,12 +1024,15 @@ function checkFactoryTotals(factory: Raw): void {
       if (Array.isArray(travelled)) hops += Math.min(travelled.length, FACTORY_LIMITS.hops)
       const brought = own(step, 'shows')
       if (Array.isArray(brought)) shows += Math.min(brought.length, FACTORY_LIMITS.shows)
+      const worn = own(step, 'looks')
+      if (Array.isArray(worn)) looks += Math.min(worn.length, FACTORY_LIMITS.looks)
     }
   }
   const totals: ReadonlyArray<[found: number, limit: number, what: string]> = [
     [hops, FACTORY_LIMITS.hopsInAll, 'hops in the steps of its scenarios'],
     [starts, FACTORY_LIMITS.startsInAll, 'starts in its scenarios'],
     [shows, FACTORY_LIMITS.showsInAll, 'shapes to bring onto the stage in the steps of its scenarios'],
+    [looks, FACTORY_LIMITS.looksInAll, 'looks of shapes in the steps of its scenarios'],
   ]
   for (const [found, limit, what] of totals) {
     if (found > limit) throw new DocumentError(`This diagram has ${count(found)} ${what}, more than the ${count(limit)} ${NAME.display} can open.`, 'too-large')
@@ -1485,8 +1493,8 @@ function unmended<T>(read: Coerce<T>): (value: unknown) => T | undefined {
   }
 }
 
-/** What a shape may say of its own fields from a later phase on: each as the shape's own reader takes it, and never mended. */
-const LATER_FIELDS: DifferFields = {
+/** What may differ on a shape, from a later phase on or from a step of a story on: each value as the shape's own reader takes it, and never mended. */
+const UNMENDED_FIELDS: DifferFields = {
   place: unmended(OWN_FIELD.place),
   label: unmended(OWN_FIELD.label),
   size: { width: unmended(OWN_FIELD.width), depth: unmended(OWN_FIELD.depth), height: unmended(OWN_FIELD.height) },
@@ -1538,7 +1546,7 @@ function laterRead(written: unknown, unknownKey: UnknownKey): { entry?: LaterSha
   const from = own(written, 'from')
   if (typeof from !== 'string') return { faults: ['phase'] }
   const choice = laterChoice(written)
-  const { differs, fell } = readDiffers(written, LATER_LETS_IN, LATER_FIELDS)
+  const { differs, fell } = readDiffers(written, LATER_LETS_IN, UNMENDED_FIELDS)
   const faults: LaterFault[] = [...(typeof choice === 'string' ? [choice] : []), ...fell.map((): LaterFault => 'place')]
   const entry = laterEntry(from, typeof choice === 'string' ? undefined : choice, differs)
   return entry ? { entry, faults } : { faults: faults.length > 0 ? faults : ['nothing'] }
@@ -2326,6 +2334,61 @@ function buildStart(report: Report, where: string, raw: Raw, to: Pointing): Scen
   return start
 }
 
+/** A look of a step and the style inside one, in the words of a repair. */
+const LOOK_NOUN = 'a look of a step'
+const LOOK_STYLE_NOUN = 'the style of a look of a step'
+
+/** What a look holds, for whoever wrote one that says nothing. */
+const LOOK_HOLDS = 'a look says a name ("label"), a fill colour ("style" with "fill") or both, or "asDrawn": true alone'
+
+/** Why something that a look of a step says cannot stand as it is written: said once for a step, of one look by its number in the list and of several by their count. */
+const LOOK_FAULTS = {
+  object: [(at: number) => `look ${at} of "looks" was not written as an object; removed it`, (n: number) => `${n} looks were not written as objects; removed them`],
+  asDrawn: [(at: number) => `look ${at} of "looks" wrote "asDrawn" as something other than true; ignored that`, (n: number) => `${n} looks wrote "asDrawn" as something other than true; ignored that`],
+  both: [(at: number) => `look ${at} of "looks" said "asDrawn" and a name or a colour beside it, where "asDrawn" stands alone; removed it`, (n: number) => `${n} looks said "asDrawn" and a name or a colour beside it, where "asDrawn" stands alone; removed them`],
+  label: [
+    (at: number) => `look ${at} of "looks" had a name ("label") that was not a text of ${count(LIMITS.label)} characters at the most, free of control characters; removed the name`,
+    (n: number) => `${n} looks had a name ("label") that was not a text of ${count(LIMITS.label)} characters at the most, free of control characters; removed the names`,
+  ],
+  fill: [(at: number) => `look ${at} of "looks" had a fill colour that was not written like "style": { "fill": "#3d6dff" }; removed the colour`, (n: number) => `${n} looks had a fill colour that was not written like "style": { "fill": "#3d6dff" }; removed the colours`],
+  nothing: [
+    (at: number) => `look ${at} of "looks" was left saying nothing and was removed: ${LOOK_HOLDS}`,
+    (n: number) => `${n} looks were left saying nothing and were removed: ${LOOK_HOLDS}`,
+  ],
+} as const
+
+type LookFault = keyof typeof LOOK_FAULTS
+
+/**
+ * One look as written, checked key by key: the look that stands, why each thing of it that does not stand
+ * cannot, or why it points at no shape. Only true says `asDrawn`, and it stands alone; a name or a colour that
+ * falls leaves the other standing. A look is never held against its shape. Each key that nobody knows is said.
+ */
+function lookRead(report: Report, where: string, written: unknown, to: Pointing): { look?: StepLook; faults: LookFault[]; pointsNowhere?: string } {
+  if (!isRecord(written)) return { faults: ['object'] }
+  // As it is written: null is a value here, and it is no name, no colour and not true.
+  const wrote = (key: string): unknown => (Object.hasOwn(written, key) ? written[key] : undefined)
+  const r = new Reader(report, where, LOOK_NOUN, written)
+  const found = pointed(r, 'node', to)
+  for (const key of ['label', 'style', 'asDrawn']) r.peek(key)
+  r.finish()
+  const style = wrote('style')
+  if (isRecord(style)) {
+    const inStyle = new Reader(report, where, LOOK_STYLE_NOUN, style)
+    inStyle.peek('fill')
+    inStyle.finish()
+  }
+  if (!found.ok) return { faults: [], pointsNowhere: found.why }
+  const drawn = wrote('asDrawn')
+  if (drawn === true) return wrote('label') === undefined && style === undefined ? { look: { ...found.ref, asDrawn: true }, faults: [] } : { faults: ['both'] }
+  const { differs, fell } = readDiffers(written, LOOK_LETS_IN, UNMENDED_FIELDS)
+  const faults: LookFault[] = drawn === undefined ? [] : ['asDrawn']
+  for (const thing of fell) if (thing === 'label' || thing === 'fill') faults.push(thing)
+  // A style that is no object holds no colour: the reader passes over it, so it is said here.
+  if (style !== undefined && !isRecord(style)) faults.push('fill')
+  return Object.keys(differs).length > 0 ? { look: { ...found.ref, ...differs }, faults } : { faults: [...faults, 'nothing'] }
+}
+
 function buildStep(report: Report, scenario: string, raw: Raw, id: ID, to: Pointing): ScenarioStep {
   const where = `${scenario}, step ${quote(id)}`
   const r = new Reader(report, where, 'a step of a scenario', raw)
@@ -2388,6 +2451,29 @@ function buildStep(report: Report, scenario: string, raw: Raw, id: ID, to: Point
         else r.warn(`shape ${index + 1} of "shows" was removed: ${found.why}.`)
       }
       return shows
+    },
+    // How shapes look from the step on. What cannot stand of a look is left out and said, of one look by its
+    // number and of several that fall alike by their count, never with a value that the file wrote in one; a
+    // look that points at no shape goes with why; a look that then says nothing goes, and so does a list that
+    // keeps none.
+    looks: (written) => {
+      if (!Array.isArray(written)) {
+        r.warn('"looks" was not written as a list; ignored it.')
+        return undefined
+      }
+      const most = FACTORY_LIMITS.looks
+      if (written.length > most) r.warn(`had ${count(written.length)} looks of shapes; read the first ${count(most)}.`)
+      // Never more of it than is read: a list may only claim to be huge.
+      const read = Array.from({ length: Math.min(written.length, most) }, (_, index) => lookRead(report, where, written[index], to))
+      read.forEach((one, index) => {
+        if (one.pointsNowhere !== undefined) r.warn(`look ${index + 1} of "looks" was removed: ${one.pointsNowhere}.`)
+      })
+      for (const [fault, [one, several]] of Object.entries(LOOK_FAULTS)) {
+        const fell = read.flatMap((look, index) => (look.faults.some((why) => why === fault) ? [index + 1] : []))
+        if (fell.length > 0) r.warn(`${fell.length === 1 ? one(fell[0]) : several(fell.length)}.`)
+      }
+      const looks = read.flatMap((one) => one.look ?? [])
+      return looks.length > 0 ? looks : undefined
     },
   }
   const readList = <K extends StepShapeList>(key: K): void => {
@@ -4100,7 +4186,7 @@ const WHAT_IF_KEYS = keysOf<WhatIf>()(['id', 'name', 'about', 'play', 'by', 'cha
 const CLOCK_KEYS = keysOf<ScenarioClock>()(['day', 'hour', 'lasts', 'seed'])
 const NODE_REF_KEYS = keysOf<NodeRef>()(['node', 'diagram'])
 const START_KEYS = keysOf<ScenarioStart>()(['at', 'when', 'count', 'kind', 'label'])
-const STEP_KEYS = keysOf<ScenarioStep>()(['id', 'title', 'say', 'notes', 'at', 'hops', 'startsAgain', 'shows', 'shot'])
+const STEP_KEYS = keysOf<ScenarioStep>()(['id', 'title', 'say', 'notes', 'at', 'hops', 'startsAgain', 'shows', 'looks', 'shot'])
 const HOP_KEYS = keysOf<StepHop>()(['edge', 'diagram', 'back', 'label'])
 export const MOVIE_KEYS = keysOf<Movie>()(['id', 'name', 'plays', 'mode', 'angle', 'shape', 'opening', 'ending', 'captions', 'marks'])
 export const PLAYS_STORY_KEYS = keysOf<PlaysStory>()(['story', 'steps'])
@@ -4239,6 +4325,16 @@ function writtenLater(later: unknown): LaterShape[] | undefined {
   return written.length > 0 ? written : undefined
 }
 
+/**
+ * The looks of a step as a file holds them: as many as a file keeps, each as `lookWritten` writes it. No list
+ * and an empty one are not written.
+ */
+function writtenLooks(looks: unknown): StepLook[] | undefined {
+  if (!Array.isArray(looks)) return undefined
+  const written = looks.slice(0, FACTORY_LIMITS.looks).flatMap((look) => lookWritten(look) ?? [])
+  return written.length > 0 ? written : undefined
+}
+
 function orderedEnd(end: EdgeEnd): EdgeEnd {
   const out = ordered(end, EDGE_END_KEYS)
   if (typeof out !== 'object' || out === null) return out
@@ -4336,6 +4432,11 @@ function orderedStep(step: ScenarioStep): ScenarioStep {
   if (out.at !== undefined) out.at = ordered(out.at, NODE_REF_KEYS)
   out.hops = each(out.hops, (hop) => ordered(hop, HOP_KEYS))
   if (out.shows !== undefined) out.shows = each(out.shows, (ref) => ordered(ref, NODE_REF_KEYS))
+  if (out.looks !== undefined) {
+    const looks = writtenLooks(out.looks)
+    if (looks) out.looks = looks
+    else delete out.looks
+  }
   if (isObject(out.shot)) out.shot = ordered(out.shot, POSE_KEYS)
   return out
 }

@@ -281,6 +281,12 @@ export const ADD_FILES_ROW = 'Add files to the message…'
 /** What the command says of itself in the list of commands. */
 export const ADD_FILES_HINT = 'Pick files for your next message'
 
+/** What the frame says while files are held over the tab, by how many the browser says they are (it may say none before they are let go). */
+export function dropToAdd(count: number): string {
+  if (count === 1) return 'Drop to add this file to your message'
+  return count > 1 ? `Drop to add ${count} files to your message` : 'Drop to add to your message'
+}
+
 /** What the command says where the chat takes no files, and opens nothing. */
 export const NO_FILES_HERE = 'This server takes no files with a message: it is an older server, or one that other computers can reach.'
 export const NO_FILES_IN_TUTORIAL = 'A chat about a tutorial takes no files.'

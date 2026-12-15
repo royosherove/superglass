@@ -120,6 +120,12 @@ describe('what the skill says can be drawn', () => {
     const reference = await readFile(path.join(skillDir(), 'reference.md'), 'utf8')
     for (const op of OP_NAMES) expect(reference, op).toContain(`\`${op}\``)
   })
+
+  it('reference.md names every strategy of a layout with what it is for', async () => {
+    const { LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } = await import('../src/api/layoutStrategies')
+    const reference = await readFile(path.join(skillDir(), 'reference.md'), 'utf8')
+    for (const name of LAYOUT_STRATEGY_NAMES) expect(reference, name).toContain(`\`${name}\` (${LAYOUT_STRATEGIES[name].use})`)
+  })
 })
 
 describe('installSkill', () => {

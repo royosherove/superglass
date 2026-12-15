@@ -22,7 +22,7 @@ import { forgivingId, resolveWhere } from '../where'
  * this touches the diagram; it is sent to the tabs that have it open, so it needs the server.
  */
 
-const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', '2d', '3d', 'frame', 'zoom', 'pan', 'open', 'close', 'say', 'scenario', 'flow', 'present'] as const
+const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', 'show', '2d', '3d', 'frame', 'zoom', 'pan', 'open', 'close', 'say', 'scenario', 'flow', 'present'] as const
 type Verb = (typeof VERBS)[number]
 
 const VIEWPOINTS = ['iso', 'top', 'front', 'side']
@@ -255,6 +255,9 @@ export function viewActions(
       return [{ type: 'focusLayers', layers: [...rest] }]
     case 'hide':
       return [{ type: 'focusLayers', hide: [...rest] }]
+    case 'show':
+      needs('the layers to bring back (show-all brings back every layer)')
+      return [{ type: 'focusLayers', show: [...rest] }]
     case 'zoom':
       return [{ type: 'view', zoom: zoomTo(rest.length === 1 ? rest[0] : '', '"view zoom"') }]
     case 'pan': {
@@ -352,7 +355,7 @@ export const viewCommand: Command = {
   name: 'view',
   group: 'Drawing',
   summary: 'see what is on screen in the app, or change it: select, show only, focus, hide a layer, frame, zoom, 2D / 3D',
-  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|2d|3d|frame|zoom|pan|open|close|say|scenario|flow|present] [arguments] [options]`,
+  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|show|2d|3d|frame|zoom|pan|open|close|say|scenario|flow|present] [arguments] [options]`,
   help: `With nothing after the diagram: says what the person who has it open in the app is looking at (the view,
 the inner diagram that is open, what is selected, what is shown, the layers in focus, and while they
 present, which slide is up).
@@ -371,6 +374,8 @@ dropped whole and says so.
   hide [<layer>...]          take these layers off the screen in every tab, with nothing saved; none (or
                              show-all, or a reload) brings them back. For good: ${NAME.command} apply with
                              { "op": "updateLayer", "layer": "…", "visible": false }
+  show <layer>...            bring these layers back on the screen and leave the others hidden;
+                             show-all brings back every layer
   2d | 3d                    switch to the flat view or the 3D view
   frame [all|selection|<shape>...]   fit that into the view (default: everything); a zone is a shape
   zoom in|out|<percent>      one step closer or further out, as the person's key, or to a percent
@@ -456,6 +461,7 @@ Examples
   ${NAME.command} view checkout zoom in
   ${NAME.command} view checkout frame "Orders DB" --zoom 100
   ${NAME.command} view checkout hide "People and surfaces"
+  ${NAME.command} view checkout show "People and surfaces"
   ${NAME.command} view checkout say "Showing the order path" --tone success
   ${NAME.command} view bike-share flow play --only "Rider [Person]"
   ${NAME.command} view bike-share flow --all

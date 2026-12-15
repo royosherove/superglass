@@ -130,7 +130,7 @@ A failure prints `{ "error": "…", "exit": 4, "opIndex": 1 }` on standard error
 | `select` | `id`, `shapes?`, `connectors?`, `frame?`, `diagram?` | selects them in the app (nothing: clears) |
 | `show_only` | `id`, `shapes` or `where` (`concept`, `kind`, `family`, `does`), `frame?`, `diagram?` | only these shapes are shown, until `show_all`; `where: { "family": "Agents" }` shows the agents |
 | `show_all` | `id`, `layers?`, `frame?` | everything shown again |
-| `focus_layers` | `id`, `layers` (empty: off), `diagram?` | these layers bright, the others dimmed |
+| `focus_layers` | `id`, `layers` (empty: off), `hide`, `show`, `diagram?` | these layers bright, the others dimmed; `hide` takes layers off the person's screen with nothing saved; `show` brings the layers named back and leaves the others hidden |
 | `set_view` | `id`, `mode?` (`2d`, `3d`), `viewpoint?` (`iso`, `top`, `front`, `side`), `frame?` (`all`, `selection`, shapes), `flow?` (`play`, `pause`, `stop`), `flowOnly?` (shapes), `diagram?` | moves their camera; in Basic, `flow` plays, pauses or stops the data flow and `flowOnly` shows only the data that those shapes send (`[]`: every colour again) |
 | `open_inner_diagram` | `id`, `shape` | opens the diagram inside a shape |
 | `close_inner_diagram` | `id` | goes back one level |
@@ -148,7 +148,7 @@ operations `setScenario`, `adoptWhatIf`, `removeScenario`, `setWorkKind`, `remov
 connectors are described in `factories.md`, with a worked example (`setFactory` with `"picture": true` marks a drawing that is
 not meant to run as a factory: the findings about running it rest and no load is worked out; `false` takes the mark off); `screenshot_diagram` also takes `scenario` with `beat` or `time`, and
 with it `part`, `whatIf`, `lens` and `work`; `export_diagram` takes `what` (`story`, `results`, `trace`, `factory`, `bottleneck`, or `document` for the design document as text) and the format `md`.
-The command line has them as `superglass view <diagram> [select|show-only|show-all|focus|hide|2d|3d|frame|zoom|pan|open|close|say|scenario|flow|present] …`
+The command line has them as `superglass view <diagram> [select|show-only|show-all|focus|hide|show|2d|3d|frame|zoom|pan|open|close|say|scenario|flow|present] …`
 (`superglass view <diagram>` alone reads the view).
 
 **Many runs at once** (one run is one draw of the chances): `superglass run <diagram> [<scenario>] --lucks 40`, `run_scenario` with `lucks: 40`, or
@@ -260,7 +260,7 @@ A list of JSON objects, each with an `op`. A batch is applied in order, as a who
 | `removeDecision` | `decision`! (its tag or its id); the number is not given again |
 | `setPhase` | `name` (a new phase's name, or with `phase` its new name), `phase` (the id or the name of the one to change), `index` (its place in the order, 0 is the first; default: a new phase goes last), `about` (one sentence on what it is; `""` takes it off). A name that a phase has already finds that phase. The result gives its id (`p1`, `p2` …). A drawing has 12 phases at the most |
 | `removePhase` | `phase`! (its id or its name), `into`: `before` \| `after`. Without `into` nothing is deleted: what came in with the phase comes in with the next one. With `into` the phase is merged into that neighbour, and what is then in no phase is deleted; the result names it |
-| `layout` | `layer` (default: every layer; with it that layer alone is arranged and lined up with the layers that stay), `shapes` (two or more ids or labels: only those are arranged, among themselves, and nothing else moves; not with `layer`), `direction`: `right` (default) \| `down`, `spacing` `{rank, node}`, `force: true` (arrange even a diagram the check finds nothing wrong with). A chain of more than seven steps is folded into rows, unless shapes of another layer connect to its steps: then a chain of up to twelve steps stays one row; a zone with nothing in it goes past the end of its layer |
+| `layout` | `layer` (default: every layer; with it that layer alone is arranged and lined up with the layers that stay), `shapes` (two or more ids or labels: only those are arranged, among themselves, and nothing else moves; not with `layer`), `direction`: `right` (default) \| `down`, `strategy`: `flow` (follows the connectors, each shape after the ones that lead to it) \| `grid` (rows and columns of equal cells in the order of the drawing, for shapes that no connector orders), default `flow`, `spacing` `{rank, node}`, `force: true` (arrange even a diagram the check finds nothing wrong with). A chain of more than seven steps is folded into rows, unless shapes of another layer connect to its steps: then a chain of up to twelve steps stays one row; a zone with nothing in it goes past the end of its layer (in a grid it takes a cell) |
 
 `style.fontSize`: 1 to 1000, the size of the label; `null` goes back to the size of the drawing. `style.dash`: `solid` \| `dashed` \| `dotted`. `style.arrowStart` / `arrowEnd`: `none` \| `arrow` \| `dot` \| `bar`, a short line across the end (the
 default is an arrow at the end only). Sides: `n` is the top of the page, `s` the bottom, `up` is towards the
@@ -420,7 +420,7 @@ change their VIEW and leave the diagram alone:
 | what they are looking at and have selected ("this", "these"), and while they present the slide in hand (`slide in hand: view 2 of 5, "Detail"`) | `get_view` | `superglass view <diagram>` |
 | select shapes | `select` | `superglass view <diagram> select <shape>…` |
 | show only some shapes; everything again | `show_only`, `show_all` | `… show-only <shape>…`, `… show-all` |
-| dim all layers but some | `focus_layers` | `… focus <layer>…` |
+| dim all layers but some; hide layers on their screen; bring one back | `focus_layers` | `… focus <layer>…`, `… hide <layer>…`, `… show <layer>…` |
 | 2D or 3D, a viewpoint, what fills the view | `set_view` | `… 3d --viewpoint iso --frame all`, `… frame <shape>…` |
 | play, pause or stop the data flow of Basic; show only the data that some shapes send (each by its label in the colour legend above the play bar, or by its id; `Loops` names the row Loops, which keeps the arrowheads on loops moving); every colour again | `set_view` with `flow`, `flowOnly` | `… flow play --only "Rider [Person]"`, `… flow pause`, `… flow --all` |
 | open the diagram inside a shape; go back | `open_inner_diagram`, `close_inner_diagram` | `… open <shape>`, `… close` |
@@ -549,7 +549,7 @@ emoji counts as two). A short word is not an id: `"concept":
   ordered to keep connectors from crossing, and put on the grid with 120 between steps and 60 between neighbours.
   When every layer is arranged each layer gets a band of its own down the page, top layer first, so nothing covers
   anything else in the 2D view, and a shape lines up with its partners on other layers. Unconnected shapes go in
-  rows. Locked shapes stay put. The same diagram always gives the same result.
+  rows; with `strategy: "grid"` every shape takes a cell of a grid and no connector is read. Locked shapes stay put. The same diagram always gives the same result.
 - To place by hand instead, keep 280 between column centres (160 wide + 120) and 140 to 160 between rows.
 - Good diagrams: 2 to 4 layers; 3 to 7 shapes on each; labels of one to three words; a connector label only where
   it says something ("HTTPS", "publishes"); one main direction of flow; detail moved into sub-diagrams.

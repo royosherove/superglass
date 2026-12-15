@@ -2,10 +2,10 @@ import type { NodeRef, ScenarioStep } from './types'
 
 /**
  * The fields of a step that no run reads: what a person tells the story with (the caption, the title, the notes),
- * the camera, and which shapes come onto the stage. A run that was made before one of them changed still stands:
+ * the camera, which shapes come onto the stage and how shapes look. A run that was made before one of them changed still stands:
  * a field named here is left out of what a run depends on, and the record of a run says it as the step says it now.
  */
-export const STEP_NO_RUN_READS = ['say', 'title', 'notes', 'shot', 'shows'] as const satisfies readonly (keyof ScenarioStep)[]
+export const STEP_NO_RUN_READS = ['say', 'title', 'notes', 'shot', 'shows', 'looks'] as const satisfies readonly (keyof ScenarioStep)[]
 
 export type StepNoRunReads = (typeof STEP_NO_RUN_READS)[number]
 
@@ -25,7 +25,7 @@ type ShapeListField = { [K in keyof ScenarioStep]-?: NonNullable<ScenarioStep[K]
  * where it stands, and a step that a block brings names the shapes where the block lands. An entry may hold more
  * than the shape it names: the rest of it is kept.
  */
-export const STEP_SHAPE_LISTS = ['shows'] as const satisfies readonly ShapeListField[]
+export const STEP_SHAPE_LISTS = ['shows', 'looks'] as const satisfies readonly ShapeListField[]
 
 export type StepShapeList = (typeof STEP_SHAPE_LISTS)[number]
 

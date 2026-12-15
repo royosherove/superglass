@@ -92,10 +92,28 @@ describe('focusLayers: a layer set aside with nothing saved', () => {
     expect(refused({ type: 'focusLayers' })).toMatch(/"layers" must be a list of layer names or ids \(an empty list turns focus off\)/)
   })
 
-  it('refuses a layer to hide that is not there, and names the two fields', () => {
+  it('refuses a layer to hide that is not there, and names the three fields', () => {
     expect(refused({ type: 'focusLayers', hide: ['Nowhere'] })).toMatch(/"hide": "Nowhere" is not the id or the name of a layer/)
     expect(refused({ type: 'focusLayers', hide: 'People and surfaces' })).toMatch(/"hide" must be a list of layer names or ids \(an empty list ends the hiding\)/)
-    expect(refused({ type: 'focusLayers', layers: [], dim: true })).toContain('Fields here: "layers", "hide", "evenPresenting".')
+    expect(refused({ type: 'focusLayers', layers: [], dim: true })).toContain('Fields here: "layers", "hide", "show", "evenPresenting".')
+  })
+
+  it('takes "show" alone or beside "hide", by name or id, and then says nothing of the focus', () => {
+    const [layer] = reference().layers
+    expect(resolved({ type: 'focusLayers', show: ['people and surfaces', 'l_people'] })).toEqual({ type: 'focusLayers', show: ['l_people'] })
+    expect(resolved({ type: 'focusLayers', hide: [layer.name], show: ['l_people'], evenPresenting: true })).toEqual({ type: 'focusLayers', hide: [layer.id], show: ['l_people'], evenPresenting: true })
+    expect(resolved({ type: 'focusLayers', layers: [], show: ['l_people'] })).toEqual({ type: 'focusLayers', layers: [], show: ['l_people'] })
+  })
+
+  it('refuses a layer to show that is not there with the layers that are, and a "show" that is no list or too long a list', () => {
+    expect(refused({ type: 'focusLayers', show: ['Nowhere'] })).toMatch(/"show": "Nowhere" is not the id or the name of a layer in the diagram\. Layers there, top first: "People and surfaces" \(l_people\)/)
+    expect(refused({ type: 'focusLayers', show: 'People and surfaces' })).toMatch(/"show" must be a list of layer names or ids \(name the layers to bring back\), not "People and surfaces"/)
+    expect(refused({ type: 'focusLayers', show: Array.from({ length: 5001 }, () => 'l_people') })).toMatch(/"show" must be a list of layer names or ids/)
+  })
+
+  it('refuses an empty "show" with what to send, and a layer that one action both hides and shows, by its name', () => {
+    expect(refused({ type: 'focusLayers', show: [] })).toContain('"show" is empty: name the layers to bring back, or use { "type": "showAll" } to bring every layer back.')
+    expect(refused({ type: 'focusLayers', hide: ['l_people'], show: ['People and surfaces'] })).toContain('"hide" and "show" both name the layer "People and surfaces": one action hides a layer or brings it back, not both.')
   })
 })
 

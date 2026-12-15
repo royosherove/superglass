@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { FILES_A_MESSAGE } from '../../api/chatFiles'
+import { FOLDER as FOLDER_NOT_DROPPED } from '../../drop/words'
 import { AgentApiError } from '../../remote/agent'
 import type { AgentHarnessList, FilePlace, FilePlacesAnswer, FileToFind } from '../../remote/agent'
-import { addFilesToMessage, found, pathIn, withoutSecrets } from './files'
+import { addFilesLetGo, addFilesToMessage, found, pathIn, withoutSecrets } from './files'
 import type { FilesAsking } from './files'
 import { TUTORIAL_CHAT } from './store'
 import { setup, TAKING_FOLDERS } from './testing/fakeAgent'
@@ -67,7 +68,7 @@ describe('files chosen for the next message', () => {
   })
 
   it('the sources of the road name nothing that reads what a file holds', () => {
-    const sources = ['files.ts', 'FilesAbove.tsx'].map((file) => readFileSync(new URL(file, import.meta.url), 'utf8')).join('\n')
+    const sources = ['files.ts', 'FilesAbove.tsx', 'filesHeld.ts', '../../drop/carried.ts'].map((file) => readFileSync(new URL(file, import.meta.url), 'utf8')).join('\n')
     expect(sources.match(/FileReader|createObjectURL|createImageBitmap|arrayBuffer|\.text\(|\.stream\(|\.bytes\(|\.slice\((?!0, room\))/g)).toBeNull()
   })
 
@@ -202,6 +203,35 @@ describe('where no chooser opens', () => {
     const { add, seen, state } = await asking([])
     await add()
     expect([seen.chooser, seen.searches, seen.said, state().fileTrouble.checkout]).toEqual([1, [], [], undefined])
+  })
+})
+
+describe('files that are let go on the tab', () => {
+  it('go the road from where the chooser hands its files over: no chooser opens, and the search, the refused name, the chip and the keyboard are those of chosen files', async () => {
+    const { parts, seen, state } = await asking([], { search: 'done', files: [at('notes.md')] })
+    const letGo = [chosen('notes.md'), chosen('prod.env')]
+    await addFilesLetGo({ files: letGo, folders: 0 }, parts)
+    expect([seen.chooser, seen.searches.map(([, asked]) => asked.map((file) => file.name)), state().files.checkout, seen.said, seen.toBox]).toEqual([0, [['notes.md']], [`${FOLDER}/notes.md`], [], 1])
+    expect(state().fileTrouble.checkout).toBe(withoutSecrets(letGo).said)
+  })
+
+  it('a folder among them is said once, in the words of a folder let go on the drawing, and the files beside it go the road; a folder alone asks the server nothing', async () => {
+    const beside = await asking([], { search: 'done', files: [at('notes.md')] })
+    await addFilesLetGo({ files: [chosen('notes.md')], folders: 2 }, beside.parts)
+    const alone = await asking([])
+    await addFilesLetGo({ files: [], folders: 1 }, alone.parts)
+    expect([beside.seen.said, beside.state().files.checkout, alone.seen.said, alone.seen.searches]).toEqual([[FOLDER_NOT_DROPPED], [`${FOLDER}/notes.md`], [FOLDER_NOT_DROPPED], []])
+  })
+
+  it('with no folder in the field, and where the chat takes no files, the road says its own sentence and nothing is looked for', async () => {
+    const noFolder = await asking([], undefined, TAKING_FILES, null)
+    await addFilesLetGo({ files: [chosen('a.md')], folders: 0 }, noFolder.parts)
+    const older = await asking([], undefined, TAKING_FOLDERS)
+    await addFilesLetGo({ files: [chosen('a.md')], folders: 0 }, older.parts)
+    expect([noFolder, older].map(({ seen }) => [seen.said, seen.toField, seen.searches])).toEqual([
+      [[FOLDER_FIRST], 1, []],
+      [[NO_FILES_HERE], 0, []],
+    ])
   })
 })
 

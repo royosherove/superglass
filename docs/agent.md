@@ -482,7 +482,9 @@ sees the diagram and no files.
   line that begins "Created the diagram" has the button "Open it".
 - **Files for a message.** To ask about files in the folder, open the chat's "…" menu and choose "Add files to the
   message…", or press Ctrl+K (Cmd+K on a Mac), type "add files" and press Enter. The browser's file chooser opens:
-  choose up to 8 files that are in the folder of the field Folder, or in a folder inside it. The server looks for
+  choose up to 8 files that are in the folder of the field Folder, or in a folder inside it. You can also drag
+  files from a folder on your computer onto the Agent tab. While you hold them over the tab a dashed frame shows;
+  let go, and they are added like files you choose from the menu. The server looks for
   each file in that folder by its name, size and date, and each file it finds stands above the message box as a
   chip: the file's name and an x that takes it off. Rest the pointer on a chip to see where the file is. While the
   server looks, a line above the message box says so: press its x, or Esc in the message box, to stop looking.
@@ -2058,7 +2060,8 @@ that are not served from this machine. On top of that:
   app says so). **"This computer has no folder dialog that Superglass can open…"**: on Linux the button needs
   `zenity` or `kdialog` and a screen; without them, or with a server of before the dialog, type or paste the
   path. **"A folder dialog is open on this computer already…"**: another tab opened it: choose or close it there.
-- **A sentence above the message box after "Add files to the message…"**: a file was not added. **"… is not in the
+- **A sentence above the message box after "Add files to the message…"**, or after you drop files on the Agent
+  tab: a file was not added. **"… is not in the
   folder of this chat…"**: set the field Folder to the folder the file is in, or to a folder above it, and add the
   file again. **"… was not found in what the server could search of the folder."**: the search reads at most 20,000
   names and goes 8 folders deep; set the field Folder to a folder nearer the file. **"A message takes 8 files…"**:

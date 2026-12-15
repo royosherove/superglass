@@ -136,6 +136,42 @@ async function takeInHand(page: Page, shape: Shape, shapes: readonly Shape[]): P
 
 const UNDO = 'Mod+Z'
 
+const LOOSE = ['a', 'b', 'c', 'd', 'e']
+const PAIR = ['near', 'far']
+/** How the two shapes of the group stand to each other: no arrangement sets two shapes so. */
+const APART = { x: 140, z: 440 }
+
+/**
+ * A drawing as a file: the page's own drawing with its shapes replaced by five loose boxes that lie on each other
+ * and two more, a group, that stand `APART`. All on one layer.
+ */
+async function fileWithAGroupApart(page: Page) {
+  const own = await page.evaluate(() => JSON.parse(JSON.stringify(window.__app.useDoc.getState().doc)) as Record<string, unknown> & { nodes: Record<string, object> })
+  const [box] = Object.values(own.nodes)
+  const shape = (id: string, x: number, z: number, word?: string) => [id, { ...box, id, label: id, position: { x, z }, ...(word ? { groupId: word } : {}) }]
+  const nodes = Object.fromEntries([
+    ...LOOSE.map((id, at) => shape(id, at * 20, at * 20)),
+    shape(PAIR[0], 600, -300, 'u_p7m2x4kd'),
+    shape(PAIR[1], 600 + APART.x, -300 + APART.z, 'u_p7m2x4kd'),
+  ])
+  const { format, version, settings, layers, groundLayerId } = own
+  const drawing = { format, version, id: 'd_group_apart', name: 'Group apart', settings, layers, groundLayerId, nodes, edges: {}, views: [] }
+  return { name: 'Group apart.superglass.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(drawing)) }
+}
+
+/** Pairs of shapes of the open drawing whose footprints lie on each other. */
+const lyingOnEachOther = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const shapes = Object.values(window.__app.useDoc.getState().doc.nodes as Record<string, { id: string; position: Place; size: { width: number; depth: number } }>)
+    const out: string[] = []
+    for (const [at, a] of shapes.entries()) {
+      for (const b of shapes.slice(at + 1)) {
+        if (Math.abs(a.position.x - b.position.x) < (a.size.width + b.size.width) / 2 && Math.abs(a.position.z - b.position.z) < (a.size.depth + b.size.depth) / 2) out.push(`${a.id} / ${b.id}`)
+      }
+    }
+    return out
+  })
+
 for (const [name, shell] of [
   ['classic', '&shell=full'],
   ['simple', '&shell=lean'],
@@ -256,5 +292,36 @@ for (const [name, shell] of [
     for (const shape of near.onLayer) expect(await wholeOnStage(page, shape.id), shape.label).toBe(true)
     expect(await pose(page)).toBe(near.stood)
     expect(near.errors).toEqual([])
+  })
+
+  test(`${name} interface, flat view: Arrange the shapes keeps a group of shapes together: the group moves as one, its shapes stand to each other as they stood, and one Undo puts everything back`, async ({ page }) => {
+    const errors = await openApp(page, `sample=tiny&mode=2d${shell}`)
+    const chooser = page.waitForEvent('filechooser')
+    await viewAtRest(page)
+    await page.keyboard.press('ControlOrMeta+o')
+    await (await chooser).setFiles(await fileWithAGroupApart(page))
+    await expect.poll(() => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes))).toEqual([...LOOSE, ...PAIR])
+    const shapes = await shapesOf(page)
+    const start = await placesOf(page, shapes)
+    const steps = await undoSteps(page)
+    const apart = async (): Promise<Place> => {
+      const now = await placesOf(page, shapes)
+      return { x: now[PAIR[1]].x - now[PAIR[0]].x, z: now[PAIR[1]].z - now[PAIR[0]].z }
+    }
+    expect(await apart()).toEqual(APART)
+    expect(await lyingOnEachOther(page)).not.toEqual([])
+    expect((await selection(page)).nodeIds).toEqual([])
+
+    await press(page, name, shapes, 'Left to right', 'Arrange the shapes left to right')
+    await expect.poll(async () => (await movedSince(page, shapes, start)).map((shape) => shape.id)).toEqual(expect.arrayContaining(PAIR))
+    await viewAtRest(page)
+    expect(await apart()).toEqual(APART)
+    expect(await lyingOnEachOther(page)).toEqual([])
+
+    expect(await undoSteps(page)).toBe(steps + 1)
+    await pressChord(page, UNDO, 'windows')
+    await expect.poll(() => movedSince(page, shapes, start)).toEqual([])
+    expect(await undoSteps(page)).toBe(steps)
+    expect(errors).toEqual([])
   })
 }

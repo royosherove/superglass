@@ -126,8 +126,9 @@ export type UiAction =
   /**
    * Puts these layers in focus (the others are dimmed). An empty list turns focus off. `hide`: sets these layers
    * aside on every page that has the diagram open at that moment, with nothing saved (an empty list ends it).
+   * `show`: brings these layers back on those pages where they are set aside, and leaves the others aside.
    */
-  | ({ type: 'focusLayers'; layers?: ID[]; hide?: ID[] } & EvenPresenting)
+  | ({ type: 'focusLayers'; layers?: ID[]; hide?: ID[]; show?: ID[] } & EvenPresenting)
   /**
    * Changes how the diagram is looked at: the flat or the 3D view, a viewpoint, and what to frame (`fit`, and
    * `layers`: the shapes of those layers); `keepZoom`: the least move that brings what is framed into the
@@ -393,7 +394,7 @@ export interface ViewState {
   viewpoint?: ViewpointSaid
   /** The camera, as the operation `saveView` takes it: "keep this view as Overview" is this, then that operation. */
   camera?: ViewCamera
-  /** Layers set aside on this page by an agent (`focusLayers.hide`): not on the stage, and nothing of it saved. */
+  /** Layers set aside on this page, whoever hid them (an agent by `focusLayers.hide`): not on the stage, and nothing of it saved. */
   hiddenHere?: ID[]
   /** How many of the shapes on the stage are in the window, and their ids when they are `NAMED_IN_WINDOW` or fewer. */
   inWindow?: { shapes: number; of: number; ids?: ID[] }
@@ -680,11 +681,15 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         known([])
         return { type: 'showAll' }
       case 'focusLayers': {
-        known(['layers', 'hide', 'evenPresenting'])
-        // `layers` alone is the action as it was; with `hide` it may be left out: the focus is then left as it is.
-        if (raw.hide === undefined) return { type: 'focusLayers', layers: layersNamed(raw.layers, 'layers', 'an empty list turns focus off'), ...even() }
-        const hide = layersNamed(raw.hide, 'hide', 'an empty list ends the hiding')
-        return raw.layers === undefined ? { type: 'focusLayers', hide, ...even() } : { type: 'focusLayers', layers: layersNamed(raw.layers, 'layers', 'an empty list turns focus off'), hide, ...even() }
+        known(['layers', 'hide', 'show', 'evenPresenting'])
+        const hide = raw.hide === undefined ? undefined : layersNamed(raw.hide, 'hide', 'an empty list ends the hiding')
+        const back = raw.show === undefined ? undefined : layersNamed(raw.show, 'show', 'name the layers to bring back')
+        if (back?.length === 0) return fail('"show" is empty: name the layers to bring back, or use { "type": "showAll" } to bring every layer back.')
+        const both = content.layers.find((layer) => hide?.includes(layer.id) && back?.includes(layer.id))
+        if (both) return fail(`"hide" and "show" both name the layer ${show(both.name)}: one action hides a layer or brings it back, not both.`)
+        // `layers` alone is the action as it was; with `hide` or `show` it may be left out: the focus is then left as it is.
+        const focus = raw.layers === undefined && (hide || back) ? {} : { layers: layersNamed(raw.layers, 'layers', 'an empty list turns focus off') }
+        return { type: 'focusLayers', ...focus, ...(hide ? { hide } : {}), ...(back ? { show: back } : {}), ...even() }
       }
       case 'view': {
         known(['mode', 'preset', 'fit', 'layers', 'keepZoom', 'saved', 'zoom', 'pan', 'evenPresenting'])

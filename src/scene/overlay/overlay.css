@@ -115,7 +115,9 @@
 /* --------------------------------------------------------------------- drop hint */
 
 /* Shown while files are held over the stage. A frame says "the whole stage takes this"; the note says what
-   letting go will do. It sits at the top so it is never under the spot being aimed at. */
+   letting go will do. It sits at the top so it is never under the spot being aimed at. The Agent tab wears the
+   same frame while files are held over it (src/styles/agent.css), in the app's accent: the colour of the
+   selection is the scene's and is not set there. */
 .so-drop {
   position: absolute;
   inset: var(--sp-2);
@@ -123,7 +125,7 @@
   align-content: start;
   justify-items: center;
   padding-top: var(--sp-4);
-  border: 1.5px dashed color-mix(in srgb, var(--so-select) 75%, transparent);
+  border: 1.5px dashed color-mix(in srgb, var(--so-select, var(--accent)) 75%, transparent);
   border-radius: var(--radius-lg);
   animation: so-appear var(--dur-fast) var(--ease);
 }

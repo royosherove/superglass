@@ -31,6 +31,12 @@ describe('the verbs an agent zooms, steps sideways and hides a layer with', () =
     expect(viewActions('hide', [])).toEqual([{ type: 'focusLayers', hide: [] }])
   })
 
+  it('show names the layers to bring back and sends nothing else; with none it says what to type and names show-all', () => {
+    expect(viewActions('show', ['People and surfaces', 'Data'])).toEqual([{ type: 'focusLayers', show: ['People and surfaces', 'Data'] }])
+    expect(() => viewActions('show', [])).toThrow(UsageError)
+    expect(() => viewActions('show', [])).toThrow('"view show" needs the layers to bring back (show-all brings back every layer).')
+  })
+
   it('frame goes to a layer with --layer, alone or with shapes, and keeps the zoom with --keep-zoom', () => {
     expect(viewActions('frame', [], { layers: ['Systems of record'] })).toEqual([{ type: 'view', layers: ['Systems of record'] }])
     expect(viewActions('frame', ['Lead agent'], { layers: ['Agents'], keepZoom: true })).toEqual([{ type: 'view', fit: ['Lead agent'], layers: ['Agents'], keepZoom: true }])

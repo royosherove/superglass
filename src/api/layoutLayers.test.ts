@@ -222,15 +222,21 @@ describe('a long chain that shapes of another layer connect to', () => {
 
 describe('shapes of a following layer that are also connected to each other', () => {
   it('puts each person over their own step, and a person with no step in a row of their own', () => {
-    const drawn = made('tied-people')
-    // Ana and Cy are a group of shapes: arranging reads no group and leaves it as it is.
-    for (const label of ['Ana', 'Cy']) shape(drawn, label).groupId = 'g1'
-    const doc = arranged(drawn)
+    const doc = arranged(made('tied-people'))
     expect(off(doc, overSteps(5))).toEqual([0, 0, 0, 0, 0])
     expect(rows(doc, PEOPLE.slice(0, 5))).toBe(1)
     // Flo hands to Ana and has no step: they stand between the other people and the steps.
     expect(shape(doc, 'Flo').position.z).toBeGreaterThan(shape(doc, 'Ana').position.z)
     expect(shape(doc, 'Flo').position.z).toBeLessThan(shape(doc, '1 Intake').position.z)
+  })
+
+  it('carries two of those people who are a group of shapes as one: they stand to each other as they stood, and stay a group', () => {
+    const drawn = made('tied-people')
+    for (const label of ['Ana', 'Cy']) shape(drawn, label).groupId = 'g1'
+    const apart = (doc: ArchDocument): number[] => [shape(doc, 'Cy').position.x - shape(doc, 'Ana').position.x, shape(doc, 'Cy').position.z - shape(doc, 'Ana').position.z]
+    const doc = arranged(drawn)
+    expect(apart(doc)).toEqual(apart(drawn))
+    expect(shape(doc, 'Ana').position).not.toEqual(shape(drawn, 'Ana').position)
     expect(['Ana', 'Ben', 'Cy'].map((label) => shape(doc, label).groupId)).toEqual(['g1', undefined, 'g1'])
   })
 

@@ -1,5 +1,6 @@
 import { FILES_A_MESSAGE, fileNameOfPath } from '../../api/chatFiles'
 import { pickFiles } from '../../commands/images'
+import { FOLDER } from '../../drop/words'
 import { seemsSecret } from '../../fromFile/secrets'
 import { AgentApiError, agentApi } from '../../remote/agent'
 import type { FilePlace, FilePlacesAnswer, FileToFind } from '../../remote/agent'
@@ -12,7 +13,8 @@ import { FILES_NOT_LOOKED_FOR, FOLDER_FIRST, NO_CHAT_FOR_FILES, NO_FILE_SEARCH, 
 
 /**
  * "Add files to the message" (the chat's menu and the command; docs/agent.md, "The folder the agent works in"):
- * the browser's own file chooser, then the server's search for each chosen file in the folder of the chat. A file
+ * the browser's own file chooser, then the server's search for each chosen file in the folder of the chat. Files
+ * that are let go on the tab (./filesHeld.ts) go the same road from where the chooser hands its files over. A file
  * that is found waits above the message box as a path; the agent reads it itself. Of a chosen file this page
  * reads its name, its size and the time of its last change, and never a byte of what it holds. A file whose NAME
  * reads as one that holds a secret (a key file, a file of settings for a program) is not added, and not looked
@@ -136,6 +138,16 @@ export async function addFilesToMessage({ choose, find, state, chat, say, goToFi
   if (!ended()) return
   chat.layFiles(key, outcome.paths, outcome.said)
   toBox()
+}
+
+/**
+ * Files that were let go on the Agent tab go the road of chosen ones, handed over where the chooser hands its
+ * own: every check before and after it is the same line. A folder among them is no file: it is said once, and
+ * the files beside it are taken.
+ */
+export function addFilesLetGo({ files, folders }: { files: File[]; folders: number }, asking: FilesAsking = own()): Promise<void> {
+  if (folders > 0) asking.say(FOLDER)
+  return addFilesToMessage({ ...asking, choose: () => Promise.resolve(files) })
 }
 
 /** What the command and the row of the chat's menu run: the Agent tab comes forward, then the asking. */

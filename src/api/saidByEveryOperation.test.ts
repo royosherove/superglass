@@ -449,15 +449,18 @@ const NAMES: readonly string[] = [
 ]
 
 /** How many fields the walk finds: a field that an operation looked at, a text that an example sends, or the names of a map inside an example. */
-const FIELDS = 840
+const FIELDS = 841
 
 /**
  * The sentences that the walk finds breaking the rule, each told by words of its own: where it is written, the
  * operations that say it, and what it says back so (a field of the operation, or a kind of name that the
  * drawing holds). A sentence is told by the first row whose words it has. A row here must still break the
- * rule: the case fails when it no longer does, and the row then leaves this list. No sentence stands here now.
+ * rule: the case fails when it no longer does, and the row then leaves this list.
  */
-const KNOWN: ReadonlyArray<{ says: string; place: string; ops: readonly OpName[]; of: readonly string[] }> = []
+const KNOWN: ReadonlyArray<{ says: string; place: string; ops: readonly OpName[]; of: readonly string[] }> = [
+  // The layout carries the group of b and g as it stands, which leaves connector ab through g, and says the finding.
+  { says: 'runs through', place: 'src/api/check.ts, nameConnector: the label of a connector in a finding', ops: ['layout'], of: ["the drawing's edges.{}.label"] },
+]
 
 describe('what an operation says of a text', () => {
   it('has examples here for every operation of the app\'s list', () => {

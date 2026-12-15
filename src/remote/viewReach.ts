@@ -10,7 +10,7 @@ import { layersAboveCut } from '../scene/layerDive'
 import { ISO_AZIMUTH, ISO_POLAR } from '../scene/stage/constants'
 import { cutLayerOf } from '../scene/stage/sheets/layerCut'
 import { useDoc } from '../store/docStore'
-import { useUI } from '../store/uiStore'
+import { hiddenByPerson, useUI } from '../store/uiStore'
 import { handNow } from './hand'
 
 /**
@@ -114,28 +114,67 @@ function leaveLayers(doc: ArchDocument, went: readonly ID[]): void {
 }
 
 /**
- * Sets these layers aside on this page (an empty list brings every layer back), and says so where layers went.
+ * An agent sets these layers aside on this page, in place of what agents set aside before (an empty list brings
+ * those back), and the page says so where layers went. A layer that the person hid themselves stays hidden and
+ * stays the person's, named here or not: the names of those layers are what this returns.
  * What was selected on a layer that goes is let go before this returns, and the layer in hand is one that is
  * seen (`leaveLayers`); a layer that was aside already, and one that comes back, change neither.
  */
-export function setLayersAside(ids: readonly ID[]): void {
+export function setLayersAside(ids: readonly ID[]): string[] {
   const ui = useUI.getState()
   const { doc } = useDoc.getState()
-  const aside = doc.layers.filter((layer) => ids.includes(layer.id))
+  const byPerson = hiddenByPerson(ui)
+  const aside = doc.layers.filter((layer) => ids.includes(layer.id) || byPerson.includes(layer.id))
   const newly = aside.filter((layer) => !ui.asideLayerIds.includes(layer.id))
-  ui.setLayersAside(aside.map((layer) => layer.id))
-  if (newly.length === 0) return
-  leaveLayers(
-    doc,
-    newly.map((layer) => layer.id),
+  ui.setLayersAside(
+    aside.map((layer) => layer.id),
+    byPerson,
   )
-  ui.toast(asideSaid(newly.map((layer) => layer.name)))
+  if (newly.length > 0) {
+    leaveLayers(
+      doc,
+      newly.map((layer) => layer.id),
+    )
+    ui.toast(asideSaid(newly.map((layer) => layer.name)))
+  }
+  return aside.filter((layer) => byPerson.includes(layer.id)).map((layer) => layer.name)
 }
 
-/** A layer comes back from the set (a shape on it was picked). */
+/**
+ * The person hides these layers on this page themselves: they join what is hidden here and stay through an
+ * agent's hide. What was selected on a layer that goes is let go and the layer in hand is one that is seen, as
+ * for an agent's hide; nothing is said, because the person saw their own hand do it.
+ */
+export function hideLayersAsPerson(ids: readonly ID[]): void {
+  const ui = useUI.getState()
+  const { doc } = useDoc.getState()
+  const named = doc.layers.filter((layer) => ids.includes(layer.id)).map((layer) => layer.id)
+  const newly = named.filter((id) => !ui.asideLayerIds.includes(id))
+  // In the layers' own order, as an agent's hide lays the set: the same layers hidden are the same list.
+  const aside = doc.layers.filter((layer) => ui.asideLayerIds.includes(layer.id) || named.includes(layer.id)).map((layer) => layer.id)
+  ui.setLayersAside(aside, [...hiddenByPerson(ui), ...named])
+  if (newly.length > 0) leaveLayers(doc, newly)
+}
+
+/** A layer comes back from the set, whoever hid it (its row of the list was pressed, or a shape on it was picked). */
 export function bringLayerBack(id: ID): void {
   const ui = useUI.getState()
-  if (ui.asideLayerIds.includes(id)) ui.setLayersAside(ui.asideLayerIds.filter((one) => one !== id))
+  if (ui.asideLayerIds.includes(id))
+    ui.setLayersAside(
+      ui.asideLayerIds.filter((one) => one !== id),
+      hiddenByPerson(ui),
+    )
+}
+
+/**
+ * Brings these layers back where they are hidden on this page, whoever hid them, and leaves every other layer
+ * as it is. Returns the names of those whose eye is closed in the drawing itself: this never changes the
+ * drawing, so they are not seen for all that.
+ */
+export function bringLayersBack(ids: readonly ID[]): string[] {
+  const named = useDoc.getState().doc.layers.filter((layer) => ids.includes(layer.id))
+  for (const layer of named) bringLayerBack(layer.id)
+  return named.filter((layer) => !layer.visible).map((layer) => layer.name)
 }
 
 // Layers set aside are those of the diagram on the stage: another document, or a diagram inside a shape, has its

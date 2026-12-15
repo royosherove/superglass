@@ -7,7 +7,7 @@ import { COVER_LIMITS } from '../../model/cover'
 import { TODAY_LIMITS, TODAY_NUMBERS, type Today } from '../../model/today'
 import { asTextSizeField } from '../../model/textSize'
 import { flattenToRoot } from '../../model/diagrams'
-import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, FactoryDoc, HomeLoop, ID, Layer, NodeFactory, NodeItem, RunSummary, ScenarioStep, ShapeKind, SubDiagram } from '../../model/types'
+import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, FactoryDoc, HomeLoop, ID, Layer, NodeFactory, NodeItem, NodeRef, RunSummary, ScenarioStep, ShapeKind, SubDiagram } from '../../model/types'
 import { EXPLAIN_LIMITS, pictureOf } from '../../model/explanationRead'
 import { DOCUMENT_FORMAT, LIMITS, parseDocument, serializeDocument } from '../../model/validate'
 import { isCopiedShapeId } from '../../packs/id'
@@ -56,9 +56,13 @@ type CompleteFactory = CompleteFields<Omit<FactoryDoc, 'today'>> & { today: Requ
 /**
  * A step that leaves nothing out but `startsAgain`: every hop of the fixture names the diagram inside the first
  * shape, and only a step of one hop in the main diagram says that the work starts again.
- * validate.startsAgain.test.ts holds that field.
+ * validate.startsAgain.test.ts holds that field. Its looks are of both forms: one that says a name and a colour,
+ * and one that says the shape as drawn.
  */
-type CompleteStep = CompleteFields<Omit<ScenarioStep, 'startsAgain'>> & { startsAgain?: never }
+type CompleteStep = CompleteFields<Omit<ScenarioStep, 'startsAgain' | 'looks'>> & {
+  startsAgain?: never
+  looks: [Required<NodeRef> & { label: string; style: { fill: string } }, Required<NodeRef> & { asDrawn: true }]
+}
 
 /**
  * A shape that leaves nothing out. Artwork (`art`, `artSvg`) belongs to artwork shapes and to no others, so a
@@ -215,6 +219,10 @@ const FACTORY_DOC = {
           at: { node: 'n_c', diagram: 'g_inside' },
           notes: 'Say why the ticket was opened.',
           shows: [{ node: 'n_a', diagram: 'g_inside' }],
+          looks: [
+            { node: 'n_a', diagram: 'g_inside', label: 'A: closed', style: { fill: '#8a8f98' } },
+            { node: 'n_a', diagram: 'g_inside', asDrawn: true },
+          ],
           shot: { position: [120, 90, 160], target: [0, 0, 0], projection: 'orthographic', zoom: 1.5 },
         },
       ],
@@ -1078,7 +1086,7 @@ export function problems(doc: ArchDocument): string[] {
       const stepIds = new Set<unknown>()
       check(Array.isArray(scenario.steps) && scenario.steps.length <= 400, `${w} step count`)
       for (const step of Array.isArray(scenario.steps) ? scenario.steps : []) {
-        if (!plain(step, `${w} step`, ['id', 'hops', 'say'], ['title', 'at', 'notes', 'startsAgain', 'shows', 'shot'])) continue
+        if (!plain(step, `${w} step`, ['id', 'hops', 'say'], ['title', 'at', 'notes', 'startsAgain', 'shows', 'looks', 'shot'])) continue
         check(id(step.id) && !stepIds.has(step.id), `${w} step id ${String(step.id)}`)
         stepIds.add(step.id)
         check(words(step.say, 2000), `${w} step caption`)
@@ -1089,6 +1097,20 @@ export function problems(doc: ArchDocument): string[] {
         if ('shows' in step) {
           check(Array.isArray(step.shows) && step.shows.length <= 200, `${w} step shows count`)
           for (const shown of Array.isArray(step.shows) ? step.shows : []) pointsAt(shown, `${w} step shows`, 'node')
+        }
+        // How shapes look from the step on: one look at least; each points at a shape that is there and holds a
+        // name, a fill colour or both, or says the shape as drawn and nothing else.
+        if ('looks' in step) {
+          check(Array.isArray(step.looks) && step.looks.length >= 1 && step.looks.length <= 200, `${w} step looks count`)
+          for (const look of Array.isArray(step.looks) ? step.looks : []) {
+            pointsAt(look, `${w} step look`, 'node', ['label', 'style', 'asDrawn'])
+            if (typeof look !== 'object' || look === null) continue
+            const said = look as Raw
+            if ('asDrawn' in said) check(said.asDrawn === true && !('label' in said) && !('style' in said), `${w} step look as drawn alone`)
+            else check('label' in said || 'style' in said, `${w} step look says something`)
+            if ('label' in said) check(label(said.label), `${w} step look name`)
+            if ('style' in said && plain(said.style, `${w} step look style`, ['fill'])) check(hex(said.style.fill), `${w} step look fill`)
+          }
         }
         // The camera of a step: the whole diagram, or a pose as a saved view has one.
         if ('shot' in step && step.shot !== 'whole' && plain(step.shot, `${w} step shot`, ['position', 'target', 'projection', 'zoom'])) {

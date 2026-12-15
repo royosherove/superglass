@@ -2172,6 +2172,9 @@ stage ◀── the diagram's own event stream: document changes (they animate i
   place, joined to that folder, above the message box (the store's `files`, by the chat's key). `post` names them
   in the turn's `files`. A sent message shows the names of its files and never a path (`ChatTurn.fileNames`,
   `SaidFiles.tsx`). The page reads no byte of a chosen file and keeps no path in the browser's memory.
+  Files dragged onto the Agent tab are taken by the root of the chat (`useFilesHeld`, `filesHeld.ts`): it takes
+  every drag that carries files, so the two refusals that the drawing's drop keeps on the window step aside, and
+  `addFilesLetGo` hands the dropped files to `addFilesToMessage` where the chooser hands over its own.
 
 ### 4.17 Show only
 
@@ -2196,7 +2199,8 @@ A person, by a command or through the agent, shows only the shapes they want to 
   src/ui/phases/hold.ts alone, which asks the model's `thereIn`; a phase holds the stage in AI factory's view
   Phases and nowhere else. A bar, a status line or Esc speaks of "show only" only when
   `shownBy` is `'person'`.
-- Layers hidden here: while a layer is hidden in this window with nothing saved (`useUI.asideLayerIds`),
+- Layers hidden here: while a layer is hidden in this window with nothing saved (`useUI.asideLayerIds`;
+  `hiddenByPerson` of that store says which of them the person hid, and every other is an agent's),
   `LayersHiddenList` (`src/ui/layersHidden`) lists those layers at the top right of the stage, under the view
   cube in the 3D view. Each row is a button that brings its layer back by `bringLayerBack`. Whether the list
   stands is answered in one place, `layersListed`: a layer of the drawing is hidden here, the interface is

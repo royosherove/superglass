@@ -10,6 +10,7 @@ import { practising } from './asking'
 import { isWorking, workingTurn } from './chat'
 import { Composer } from './Composer'
 import { Conversation } from './Conversation'
+import { useFilesHeld } from './filesHeld'
 import { lookWhetherKept, useKeptNow } from './history/keptNow'
 import { useKeyboardKept } from './keyboardKept'
 import { keepKeyboard } from './keyboardStays'
@@ -19,7 +20,7 @@ import { useSavedOnOpening } from './savedOnOpening'
 import { harnessInUse, TUTORIAL_CHAT } from './store'
 import { useTaskLine, useTutorialTitle } from './aboutTutorial'
 import { TutorialStart } from './TutorialChat'
-import { SAVING_TO_WORKSPACE } from './words'
+import { dropToAdd, SAVING_TO_WORKSPACE } from './words'
 import { pastedInTheChat, typedOnAButton } from './wordsIntoBox'
 
 /**
@@ -31,6 +32,8 @@ import { pastedInTheChat, typedOnAButton } from './wordsIntoBox'
  * person who was writing out of the chat (./keyboardKept.ts). The same holds where the panel shows no message
  * box: what is written on a card's button or at a wait is never the drawing's. And the keyboard that stood on a
  * thing the panel takes off the page stays with the panel, each time it is drawn anew (./keyboardStays.ts).
+ * Files dragged from a folder of the computer are taken anywhere on it: while they are held over it, it wears
+ * the frame of the drawing's drop with one sentence, and let go they wait above the message box (./filesHeld.ts).
  */
 export function ChatRoot({ state, children }: { state: string; children: ReactNode }) {
   const keyboardKept = useKeyboardKept()
@@ -38,6 +41,7 @@ export function ChatRoot({ state, children }: { state: string; children: ReactNo
   useLayoutEffect(() => {
     if (root.current) keepKeyboard(root.current, agent)
   })
+  const filesHeld = useFilesHeld(root)
   return (
     <section
       ref={root}
@@ -50,6 +54,11 @@ export function ChatRoot({ state, children }: { state: string; children: ReactNo
       {...keyboardKept}
     >
       {children}
+      {filesHeld !== null && (
+        <div className="so-drop agent__drop" role="status" data-testid="agent-drop-hint">
+          <span className="so-drop__note">{dropToAdd(filesHeld)}</span>
+        </div>
+      )}
     </section>
   )
 }

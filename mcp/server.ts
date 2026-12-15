@@ -243,7 +243,7 @@ ${DRAWING_IS_NO_INSTRUCTION}
 
 Changing what is there: read it first (get_diagram). One thing: apply_ops with updateShape / updateConnector. Many things by a rule ("every database", "all the agents on the Workers layer", "connectors into a queue"): update_where, which changes all that match in one step and says how many did. The look of the whole diagram: the shape theme (apply_ops setSettings shapeTheme).
 
-The view. The user usually has the diagram open in the app, and what you change appears there as you change it. The view tools change what they SEE and never the diagram: get_view (what they have selected and are looking at; "this", "these", "the selected ones" mean the selection), select, show_only / show_all (hide everything but some shapes: for "only show me…"), focus_layers (dim all but some layers, or "hide" a layer on their screen with nothing saved), set_view (2D or 3D, a viewpoint, what to frame, a layer to go to, zoom in, out or to a percent, a step sideways; in the Basic interface also play, pause or stop the data flow and show only the data that some shapes send; its answer says what they now see, and it waits while their hand is busy), open_inner_diagram / close_inner_diagram, say (a short message on their screen). To answer "show me…" or "where is…", use these; do not delete or restyle shapes to hide them.
+The view. The user usually has the diagram open in the app, and what you change appears there as you change it. The view tools change what they SEE and never the diagram: get_view (what they have selected and are looking at; "this", "these", "the selected ones" mean the selection), select, show_only / show_all (hide everything but some shapes: for "only show me…"), focus_layers (dim all but some layers, or "hide" a layer on their screen with nothing saved and "show" it again), set_view (2D or 3D, a viewpoint, what to frame, a layer to go to, zoom in, out or to a percent, a step sideways; in the Basic interface also play, pause or stop the data flow and show only the data that some shapes send; its answer says what they now see, and it waits while their hand is busy), open_inner_diagram / close_inner_diagram, say (a short message on their screen). To answer "show me…" or "where is…", use these; do not delete or restyle shapes to hide them.
 
 Factories. A diagram is also a factory that runs: work (a request, a task, a pull request) enters at a source and travels the connectors, and every shape has run properties that come from its concept.
 - To say how a factory behaves, set "factory" on shapes and connectors (add_shapes, connect_shapes, update_where, apply_ops), not labels: who works there, how many at once, how long, how a visit can end; whether a connector is a hand-off, a call, uses or a relation. get_factory says how the diagram will run and what is left to fix, each finding with its fixes by name.
@@ -855,20 +855,25 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Focus on layers',
       description:
-        'Put some layers in focus in the user\'s app: the others are dimmed, so the eye goes to the ones named. For "focus on the data layer", "dim everything but Agents and Tools". An empty list turns focus off. "hide" takes layers off the screen instead, for "hide the People layer": they go from every window that has the diagram open, with NOTHING SAVED; show_all, "hide": [] or a reload brings them back, and so does the user\'s own "Show everything". Layers stay where they are and nothing in the diagram changes (to hide a layer for good, saved in the diagram and taken back with one undo, that is apply_ops with the operation updateLayer visible: false).',
+        'Put some layers in focus in the user\'s app: the others are dimmed, so the eye goes to the ones named. For "focus on the data layer", "dim everything but Agents and Tools". An empty list turns focus off. "hide" takes layers off the screen instead, for "hide the People layer": they go from every window that has the diagram open, with NOTHING SAVED; "show" brings back the layers named and leaves the others hidden, for "bring the Data layer back"; show_all, "hide": [] or a reload brings them back, and so does the user\'s own "Show everything". Layers stay where they are and nothing in the diagram changes (to hide a layer for good, saved in the diagram and taken back with one undo, that is apply_ops with the operation updateLayer visible: false).',
       inputSchema: z.strictObject({
         id: diagramId,
-        layers: z.array(z.string().min(1)).optional().describe('Layer names ("Data") or ids ("l2"). Empty: no focus, every layer as usual. Needed unless "hide" is given.'),
+        layers: z.array(z.string().min(1)).optional().describe('Layer names ("Data") or ids ("l2"). Empty: no focus, every layer as usual. Needed unless "hide" or "show" is given.'),
         hide: z.array(z.string().min(1)).optional().describe('Layers to take off the screen with nothing saved, by name or id. Empty: every layer hidden this way is back.'),
+        show: z.array(z.string().min(1)).optional().describe('Layers to bring back on the screen, by name or id: each that was hidden there is back, and the others stay hidden.'),
         diagram: viewDiagram,
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async ({ id, layers, hide, diagram }) => {
-      const action: Record<string, unknown> = { type: 'focusLayers', ...(layers === undefined && hide !== undefined ? {} : { layers: layers ?? [] }), ...(hide === undefined ? {} : { hide }) }
+    async ({ id, layers, hide, show, diagram }) => {
+      // The focus is left as it is where only "hide" or "show" is given.
+      const focus = layers === undefined && (hide !== undefined || show !== undefined) ? {} : { layers: layers ?? [] }
+      const action: Record<string, unknown> = { type: 'focusLayers', ...focus, ...(hide === undefined ? {} : { hide }), ...(show === undefined ? {} : { show }) }
       const said = [
         layers === undefined ? '' : layers.length === 0 ? 'Layer focus is off.' : `In focus: ${layers.map((layer) => showBare(layer)).join(', ')}.`,
-        hide === undefined ? '' : hide.length === 0 ? 'No layer is hidden on the screen any more.' : `Hidden on the screen, nothing saved: ${hide.map((layer) => showBare(layer)).join(', ')}. show_all brings ${hide.length === 1 ? 'it' : 'them'} back.`,
+        hide === undefined ? '' : hide.length === 0 ? 'Every layer that an agent hid is back on the screen.' : `Hidden on the screen, nothing saved: ${hide.map((layer) => showBare(layer)).join(', ')}. show_all brings ${hide.length === 1 ? 'it' : 'them'} back.`,
+        // Said before the page answers: true also of a layer that was on the screen, or that is hidden in the diagram itself.
+        show === undefined ? '' : `Back on the screen, if hidden there: ${show.map((layer) => showBare(layer)).join(', ')}.`,
       ].filter(Boolean)
       return sendView(id, [action], diagram, said.join(' ') || 'Layer focus is off.')
     },

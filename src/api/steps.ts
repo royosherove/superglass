@@ -220,7 +220,7 @@ function indexAfter(steps: readonly ScenarioStep[], after: ID | null | undefined
 const storedKey = (field: string): string => (field === 'hop' ? 'hops' : field)
 
 /** A step's lists of shapes, as a sentence names each. */
-const SHAPE_LIST_WORDS: Record<StepShapeList, string> = { shows: 'shown shapes' }
+const SHAPE_LIST_WORDS: Record<StepShapeList, string> = { shows: 'shown shapes', looks: 'looks of shapes' }
 
 /** What a stored step keeps, as a sentence names it; "say" and "id" are said in words of their own. */
 const KEPT_WORDS: Array<[key: keyof ScenarioStep, words: string]> = [
@@ -233,8 +233,8 @@ const KEPT_WORDS: Array<[key: keyof ScenarioStep, words: string]> = [
   ['startsAgain', 'start of the work again'],
 ]
 
-/** A step that neither says nor said that the work starts again is told as before that field was: nothing is named that it never had. */
-const keptWords = (was: ScenarioStep, now: ScenarioStep): typeof KEPT_WORDS => KEPT_WORDS.filter(([key]) => key !== 'startsAgain' || was.startsAgain === true || now.startsAgain === true)
+/** That the work starts again, and the looks of shapes, are named only for a step that has them before or after: nothing is named that a step never had. */
+const keptWords = (was: ScenarioStep, now: ScenarioStep): typeof KEPT_WORDS => KEPT_WORDS.filter(([key]) => (key !== 'startsAgain' && key !== 'looks') || was[key] !== undefined || now[key] !== undefined)
 
 /**
  * Why a step may not say that the work starts again, or null: a caption travels nothing, the work starts again

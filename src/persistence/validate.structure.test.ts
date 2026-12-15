@@ -310,6 +310,8 @@ describe('parseDocument drops what it does not know', () => {
         'Ignored the unknown property "extra" on a reference to a shape.',
         'Ignored the unknown property "extra" on a step of a scenario.',
         'Ignored the unknown property "extra" on a hop of a step.',
+        'Ignored the unknown property "extra" on a look of a step.',
+        'Ignored the unknown property "extra" on the style of a look of a step.',
         'Ignored the unknown property "extra" on the camera of a step.',
         'Ignored the unknown property "extra" on a change of a scenario.',
         'Ignored the unknown property "extra" on the target of a change.',

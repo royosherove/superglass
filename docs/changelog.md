@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Drag files from your computer onto the Agent tab to add them to your next message. A dashed frame shows where
+  to let go, and each file that is in the chat's folder stands above the message box, the same as with "Add files
+  to the message".
+- An agent or a script can arrange shapes in a grid: the operation `layout` takes `strategy`, and with `"grid"`
+  it sets the shapes out in rows and columns of equal cells, in the order of the drawing. It suits what no
+  connector orders, such as an inventory or the shapes of a pack. Every arrangement now keeps a group of shapes
+  together: the group moves as one and keeps its arrangement, in the app too.
+- Your agent can bring back one layer that it hid and leave the others hidden: ask it in the chat, or run
+  `superglass view <diagram> show <layer>`.
 - The lock file takes image-size 2.3.0 in place of 1.2.1, the package that pptxgenjs asks for and never loads.
   That closes the advisories GHSA-5p2g-fcmc-qvqq and GHSA-w3rx-r6r6-pgpr for a copy built from this repository
   and for a release file. A copy installed with npm still gets the older package beside pptxgenjs, where

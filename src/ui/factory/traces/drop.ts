@@ -1,3 +1,4 @@
+import { carriesFiles } from '../../../drop/carried'
 import { HEAD, headKind, isRefusal, TRACE_LIMITS } from '../../../factory/traces'
 import type { RefusalWhy } from '../../../factory/traces'
 import { openFromFile } from '../../../persistence'
@@ -50,10 +51,6 @@ export async function takeDropped(file: File): Promise<Dropped> {
   // A kind that is named and not read yet: one toast that says what it is.
   refuseWith(read.say, text)
   return 'trace'
-}
-
-function carriesFiles(e: DragEvent): boolean {
-  return !!e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')
 }
 
 /** Every file that is held is a picture, as far as the browser says before the drop: a picture belongs on the stage. */

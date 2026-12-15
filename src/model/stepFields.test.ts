@@ -49,6 +49,7 @@ const SAID: Required<Pick<ScenarioStep, StepNoRunReads>> = {
   notes: 'Say where the ticket comes from',
   shot: 'whole',
   shows: [{ node: 'b' }],
+  looks: [{ node: 'b', label: 'Closed', style: { fill: '#8a8f98' } }],
 }
 
 /** Lays one of those values on a step. */

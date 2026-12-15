@@ -563,8 +563,14 @@ export function describeToolCall(name: string, input: unknown): Activity {
     case 'show_all':
       return { line: 'Showed everything again', kind: 'view' }
     case 'focus_layers': {
-      const layers = Array.isArray(args.layers) ? args.layers.length : null
-      return { line: layers === null || layers === 0 ? 'Brought every layer back into focus' : `Focused ${plural(layers, 'layer')}`, kind: 'view' }
+      const named = (list: unknown): number | null => (Array.isArray(list) ? list.length : null)
+      const [layers, hide, back] = [named(args.layers), named(args.hide), named(args.show)]
+      const did = [
+        ...(layers === null ? [] : [layers === 0 ? 'brought every layer back into focus' : `focused ${plural(layers, 'layer')}`]),
+        ...(hide === null ? [] : [hide === 0 ? 'brought back the layers it hid' : `hid ${plural(hide, 'layer')} from view`]),
+        ...(back === null ? [] : [`brought ${plural(back, 'layer')} back into view`]),
+      ]
+      return { line: did.length === 0 ? 'Brought every layer back into focus' : sentenceOf(did), kind: 'view' }
     }
     case 'set_view':
       return { line: viewLine(args), kind: 'view' }

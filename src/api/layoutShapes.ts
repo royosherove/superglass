@@ -4,6 +4,7 @@ import type { DiagramContent, ID, NodeItem } from '../model/types'
 import { shrink, SLACK } from './check'
 import { layoutDiagram } from './layout'
 import type { LayoutDirection, LeftToFix } from './layout'
+import type { LayoutStrategy } from './layoutStrategies'
 
 /**
  * Some shapes of a diagram arranged among themselves: where they would stand. Pure: the diagram is read and
@@ -25,6 +26,8 @@ export interface ShapesAsked {
   movable: ReadonlySet<ID>
   /** Which way the flow runs: left to right (default) or top to bottom. */
   direction?: LayoutDirection
+  /** How the shapes are set out among themselves: the layout's own where left out. */
+  strategy?: LayoutStrategy
   /** Grid size: every shape centre ends up on a multiple of it, and the block looks for room a grid step at a time. */
   grid: number
   /** Space between consecutive ranks, and between neighbours in a rank: the layout's own where left out. */
@@ -237,7 +240,7 @@ export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToF
   for (const edge of Object.values(content.edges)) if (among.has(edge.source.nodeId) && among.has(edge.target.nodeId)) copy.edges[edge.id] = structuredClone(edge)
   const theirLayers = new Set(moving.map((id) => copy.nodes[id].layerId))
   const layerIds = content.layers.filter((layer) => theirLayers.has(layer.id)).map((layer) => layer.id)
-  layoutDiagram(copy, { layerIds, grid: asked.grid, direction: asked.direction, rankGap: asked.rankGap, nodeGap: asked.nodeGap }, leftToFix)
+  layoutDiagram(copy, { layerIds, grid: asked.grid, direction: asked.direction, strategy: asked.strategy, rankGap: asked.rankGap, nodeGap: asked.nodeGap }, leftToFix)
 
   const grid = Math.max(1, asked.grid)
   const bound = countTo(workAtMost)

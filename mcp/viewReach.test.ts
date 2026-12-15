@@ -146,6 +146,7 @@ describe('one request, three doors: the page is relayed the same actions, and ea
     { name: 'a shape framed at a percent', api: { type: 'view', fit: ['Coder'], zoom: 100 }, cli: ['frame', 'Coder', '--zoom', '100'], mcp: { tool: 'set_view', args: { frame: ['Coder'], zoom: 100 } }, relayed: [{ type: 'view', fit: ['n2'], zoom: 100 }] },
     { name: 'a saved view', api: { type: 'view', saved: 'Overview' }, cli: ['frame', '--saved', 'Overview'], mcp: { tool: 'set_view', args: { saved: 'Overview' } }, relayed: [{ type: 'view', saved: 'v1' }] },
     { name: 'a layer hidden with nothing saved', api: { type: 'focusLayers', hide: ['Agents'] }, cli: ['hide', 'Agents'], mcp: { tool: 'focus_layers', args: { hide: ['Agents'] } }, relayed: [{ type: 'focusLayers', hide: ['l2'] }] },
+    { name: 'a layer brought back and the others left hidden', api: { type: 'focusLayers', show: ['Agents'] }, cli: ['show', 'Agents'], mcp: { tool: 'focus_layers', args: { show: ['Agents'] } }, relayed: [{ type: 'focusLayers', show: ['l2'] }] },
     { name: 'a plain show-all', api: { type: 'showAll' }, cli: ['show-all'], mcp: { tool: 'show_all', args: {} }, relayed: [{ type: 'showAll' }] },
   ]
 
@@ -458,8 +459,22 @@ describe('the surface stays what it was', () => {
     expect(UI_ACTION_TYPES).toHaveLength(11)
     const args = (name: string): string[] => Object.keys(tools.find((tool) => tool.name === name)?.inputSchema.properties ?? {})
     expect(args('set_view')).toEqual(['id', 'mode', 'viewpoint', 'frame', 'layers', 'keepZoom', 'saved', 'zoom', 'pan', 'flow', 'flowOnly', 'diagram'])
-    expect(args('focus_layers')).toEqual(['id', 'layers', 'hide', 'diagram'])
+    expect(args('focus_layers')).toEqual(['id', 'layers', 'hide', 'show', 'diagram'])
     expect(args('show_all')).toEqual(['id', 'layers', 'frame'])
+  })
+
+  it('focus_layers says first what was asked back, and of an empty hide that the layers an agent hid are back', async () => {
+    expect((await through(() => byMcp('focus_layers', { show: ['Agents', 'l1'] }))).told).toMatch(/^Back on the screen, if hidden there: Agents, l1\.\n/)
+    expect((await through(() => byMcp('focus_layers', { hide: [] }))).told).toMatch(/^Every layer that an agent hid is back on the screen\.\n/)
+    expect((await through(() => byMcp('focus_layers', { hide: ['Agents'], show: ['Data'] }))).told).toMatch(/^Hidden on the screen, nothing saved: Agents\. show_all brings it back\. Back on the screen, if hidden there: Data\.\n/)
+    expect((await through(() => byMcp('focus_layers', { layers: ['Data'], show: ['Agents'] }))).actions).toEqual([{ type: 'focusLayers', layers: ['l1'], show: ['l2'] }])
+    expect((await mcpWhole('focus_layers', { show: [] })).text).toContain('"show" is empty: name the layers to bring back')
+  })
+
+  it('the tool says how one hidden layer comes back, in its description and in what an agent is told first', async () => {
+    const { tools } = await client.listTools()
+    expect(tools.find((tool) => tool.name === 'focus_layers')?.description).toContain('"show" brings back the layers named and leaves the others hidden, for "bring the Data layer back"')
+    expect(client.getInstructions()).toContain('focus_layers (dim all but some layers, or "hide" a layer on their screen with nothing saved and "show" it again)')
   })
 
   it('the two ways to hide a layer name each other', async () => {

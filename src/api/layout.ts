@@ -1,11 +1,15 @@
 import { footprintBounds, pointInFootprint } from '../model/geometry'
+import { groupsOf } from '../model/group'
 import type { Rect2 } from '../model/geometry'
 import type { DiagramContent, EdgeItem, ID, NodeItem, Vec2 } from '../model/types'
+import { DEFAULT_LAYOUT_STRATEGY } from './layoutStrategies'
+import type { LayoutDirection, LayoutStrategy } from './layoutStrategies'
 
 /**
- * Tidy layout: arranges the shapes of a layer as a layered flow on the grid.
+ * Tidy layout: arranges the shapes of a layer on the grid, as a layered flow or, by the strategy "grid", in
+ * equal cells (./layoutStrategies.ts names the strategies).
  *
- * The recipe is the classic one, kept small:
+ * The recipe of a flow is the classic one, kept small:
  *  1. connectors that close a loop are turned around (for ranking only), so the graph has a direction;
  *  2. every shape gets a rank: the longest path that leads to it (a shape always sits after what feeds it);
  *  3. within a rank, shapes are ordered by the barycentre of their neighbours, sweeping back and forth, which
@@ -38,11 +42,17 @@ import type { DiagramContent, EdgeItem, ID, NodeItem, Vec2 } from '../model/type
  * fitted around them, and that whole takes its place in the layer like any other shape. "Inside" is geometry
  * (a shape whose centre is within the zone's outline), the same rule the app uses when a zone is dragged.
  *
+ * A group of shapes is one thing too: it takes one place and each of its shapes stays where it stood to the
+ * others. A group with a locked shape stays where it is, whole.
+ *
+ * A grid reads no connector: the shapes of a layer, and those inside a zone, stand in equal cells in the order
+ * of the drawing. Bands, zones as one thing and the layers that stay are those of a flow.
+ *
  * Deterministic: the same diagram always gives the same result, and laying out twice changes nothing more.
  * Locked shapes are left where they are.
  */
 
-export type LayoutDirection = 'right' | 'down'
+export type { LayoutDirection }
 
 export interface LayoutOptions {
   /** The layers to arrange, in any order. */
@@ -51,6 +61,8 @@ export interface LayoutOptions {
   grid: number
   /** Which way the flow runs: left to right (default) or top to bottom. */
   direction?: LayoutDirection
+  /** How the shapes are set out: along their connectors (default), or in equal cells. */
+  strategy?: LayoutStrategy
   /** Space between consecutive ranks. Default 120. */
   rankGap?: number
   /** Space between neighbours in a rank, and between separate parts. Default 60. */
@@ -67,10 +79,15 @@ export interface LayoutOutcome {
 interface Settings {
   grid: number
   right: boolean
+  strategy: LayoutStrategy
   rankGap: number
   nodeGap: number
   /** The shapes that a connector joins to a shape of another layer. */
   acrossLayers: ReadonlySet<ID>
+  /** The group of shapes that each shape of one moves with. */
+  mates: ReadonlyMap<ID, readonly ID[]>
+  /** The shapes of a group that holds a locked shape: such a group stays where it is, whole. */
+  stay: ReadonlySet<ID>
 }
 
 /** Room kept around the shapes of a zone when it is refitted, and above them for its title. */
@@ -409,9 +426,9 @@ function axesFor(right: boolean): Axes {
       }
 }
 
-/** A thing a layer arranges: one shape, or a zone with everything inside it, which moves as a whole. */
+/** A thing a layer arranges: one shape, a group of shapes, or a zone with everything inside it, which moves as a whole. */
 interface Unit {
-  /** The shape, or the zone of a group. */
+  /** The shape, the zone, or the first shape of a group of shapes, standing in the middle of the unit. */
   node: NodeItem
   /** Where every shape that moves with the unit sits, relative to the unit's centre (zones excluded). */
   offsets: Map<ID, Vec2>
@@ -424,6 +441,21 @@ interface Unit {
 function single(node: NodeItem): Unit {
   const bounds = footprintBounds(node)
   return { node, offsets: new Map([[node.id, { x: 0, z: 0 }]]), frames: new Map(), width: bounds.maxX - bounds.minX, depth: bounds.maxZ - bounds.minZ }
+}
+
+/** A group of shapes as one unit, carried as it stands: each shape keeps its place among the others. */
+function carried(shapes: readonly NodeItem[], s: Settings): Unit {
+  const bounds = union(shapes.map(footprintBounds))
+  const first = shapes[0].position
+  // A whole number of grid cells from the first shape, so that shapes that stood on the grid stand on it afterwards.
+  const middle = { x: first.x + roundTo((bounds.minX + bounds.maxX) / 2 - first.x, s.grid), z: first.z + roundTo((bounds.minZ + bounds.maxZ) / 2 - first.z, s.grid) }
+  return {
+    node: { ...shapes[0], position: middle },
+    offsets: new Map(shapes.map((shape) => [shape.id, { x: shape.position.x - middle.x, z: shape.position.z - middle.z }])),
+    frames: new Map(),
+    width: 2 * Math.max(middle.x - bounds.minX, bounds.maxX - middle.x),
+    depth: 2 * Math.max(middle.z - bounds.minZ, bounds.maxZ - middle.z),
+  }
 }
 
 function rectCentre(r: Rect2): Vec2 {
@@ -546,10 +578,43 @@ function pack(blocks: readonly Block[], s: Settings, ax: Axes, aside: (block: Bl
   }
 }
 
+/**
+ * Sets parts out in equal cells, in their order: each cell as long as the longest part and as wide as the
+ * widest, as near to a square of cells as the count allows, one row along the flow after another. Every part
+ * stands in the middle of its cell, a zone with nothing in it too.
+ */
+function cells(blocks: readonly Block[], s: Settings, ax: Axes): void {
+  const gap = ceilTo(s.nodeGap, s.grid)
+  let longest = 0
+  let widest = 0
+  for (const { rect } of blocks) {
+    longest = Math.max(longest, ax.flowMax(rect) - ax.flowMin(rect))
+    widest = Math.max(widest, ax.crossMax(rect) - ax.crossMin(rect))
+  }
+  const inRow = Math.ceil(Math.sqrt(blocks.length))
+  blocks.forEach((block, at) => {
+    const middle = rectCentre(block.rect)
+    const along = (at % inRow) * ceilTo(longest + gap, s.grid)
+    const across = Math.floor(at / inRow) * ceilTo(widest + gap, s.grid)
+    ax.move(block, roundTo(along - ax.flowOf(middle), s.grid), roundTo(across - ax.crossOf(middle), s.grid))
+  })
+}
+
+/** What each strategy makes of the one arranger: whether connectors order the shapes, and who sets loose parts out. */
+const PRESETS: Record<LayoutStrategy, { connectors: boolean; place: typeof pack }> = {
+  flow: { connectors: true, place: pack },
+  grid: { connectors: false, place: cells },
+}
+
+/** The connectors that an arrangement reads: none where its strategy goes by the order of the drawing alone. */
+function connectorsRead(content: DiagramContent, s: Pick<Settings, 'strategy'>): EdgeItem[] {
+  return PRESETS[s.strategy].connectors ? Object.values(content.edges) : []
+}
+
 /** A zone and what is inside it as one unit: the inside arranged, the zone fitted around it with room for its title. */
 function group(zone: NodeItem, kids: readonly Unit[], edges: readonly EdgeItem[], s: Settings, ax: Axes): Unit {
   const blocks = blocksOf(kids, linksAmong(kids, edges), s, ax)
-  pack(blocks, s, ax)
+  PRESETS[s.strategy].place(blocks, s, ax)
   const inner = union(blocks.map((b) => b.rect))
   const rect = {
     minX: Math.floor((inner.minX - ZONE_PADDING) / s.grid) * s.grid,
@@ -575,7 +640,8 @@ function group(zone: NodeItem, kids: readonly Unit[], edges: readonly EdgeItem[]
 
 /**
  * The units of a layer: every shape on its own, except that a zone with shapes inside it is one unit with
- * them. The smallest zone around a shape holds it, and a zone can only sit inside a larger one.
+ * them, and so is a group of shapes that stand in one zone, or all in none. The smallest zone around a shape
+ * holds it, and a zone can only sit inside a larger one.
  */
 function unitsOf(free: readonly NodeItem[], edges: readonly EdgeItem[], s: Settings, ax: Axes): Unit[] {
   const area = (node: NodeItem): number => node.size.width * node.size.depth
@@ -583,19 +649,46 @@ function unitsOf(free: readonly NodeItem[], edges: readonly EdgeItem[], s: Setti
   const before = (a: NodeItem, b: NodeItem): number => area(a) - area(b) || (order.get(a.id) as number) - (order.get(b.id) as number)
   const zones = free.filter((node) => node.kind === 'zone')
   const kidsOf = new Map<ID, NodeItem[]>()
+  const holderOf = new Map<ID, NodeItem | undefined>()
   const top: NodeItem[] = []
   for (const node of free) {
     const holder = zones
       .filter((zone) => zone !== node && pointInFootprint(zone, node.position) && (node.kind !== 'zone' || before(node, zone) < 0))
       .sort(before)[0]
+    holderOf.set(node.id, holder)
     if (holder) kidsOf.set(holder.id, [...(kidsOf.get(holder.id) ?? []), node])
     else top.push(node)
   }
+  // The groups that one unit can carry, each read once: every shape of it is here, none is a zone, one zone holds them all or none does.
+  const byId = new Map(free.map((node) => [node.id, node]))
+  const whole = new Map<readonly ID[], NodeItem[] | null>()
+  const groupOf = (node: NodeItem): NodeItem[] | null => {
+    const ids = s.mates.get(node.id)
+    if (!ids) return null
+    if (!whole.has(ids)) {
+      const shapes = ids.map((id) => byId.get(id))
+      const fits = shapes.every((shape) => shape !== undefined && shape.kind !== 'zone' && holderOf.get(shape.id) === holderOf.get(node.id))
+      whole.set(ids, fits ? (shapes as NodeItem[]) : null)
+    }
+    return whole.get(ids) as NodeItem[] | null
+  }
   const build = (node: NodeItem): Unit => {
     const kids = kidsOf.get(node.id)
-    return kids ? group(node, kids.map(build), edges, s, ax) : single(node)
+    return kids ? group(node, among(kids), edges, s, ax) : single(node)
   }
-  return top.map(build)
+  // A group stands where its first shape stands in the order of the drawing.
+  const among = (siblings: readonly NodeItem[]): Unit[] => {
+    const units: Unit[] = []
+    const done = new Set<readonly NodeItem[]>()
+    for (const node of siblings) {
+      const shapes = groupOf(node)
+      if (!shapes) units.push(build(node))
+      else if (!done.has(shapes)) units.push(carried(shapes, s))
+      if (shapes) done.add(shapes)
+    }
+    return units
+  }
+  return among(top)
 }
 
 /**
@@ -626,11 +719,11 @@ function planLayer(content: DiagramContent, layerId: ID, partner: Partner, edge:
   const ax = axesFor(s.right)
   const onLayer = Object.values(content.nodes).filter((n) => n.layerId === layerId)
   const locked = onLayer.filter((n) => n.locked).map((n) => n.id)
-  const free = onLayer.filter((n) => !n.locked)
+  const free = onLayer.filter((n) => !n.locked && !s.stay.has(n.id))
   if (free.length === 0) return { units: [], blocks: [], locked, before: null, pinned: false, cut: false }
 
   const freeIds = new Set(free.map((n) => n.id))
-  const edges = Object.values(content.edges)
+  const edges = connectorsRead(content, s)
   // Connectors inside the layer shape the flow; connectors to other layers say where along it a shape belongs.
   const within = edges.filter((e) => freeIds.has(e.source.nodeId) && freeIds.has(e.target.nodeId))
   const units = unitsOf(free, within, s, ax)
@@ -693,7 +786,7 @@ function planLayer(content: DiagramContent, layerId: ID, partner: Partner, edge:
   if (loose.length > 0) {
     // A zone with nothing in it is no part of any flow: it goes past the end of everything else.
     const emptyZone = (block: Block): boolean => block.members.length === 1 && units[block.members[0]].node.kind === 'zone' && units[block.members[0]].frames.size === 0
-    pack(loose, s, ax, emptyZone)
+    PRESETS[s.strategy].place(loose, s, ax, emptyZone)
     const all = union(loose.map((b) => b.rect))
     const taken = held.length > 0 ? union(held.map((h) => h.block.rect)) : null
     const along = ceilTo((taken ? ax.flowMin(taken) : (edge ?? 0)) - ax.flowMin(all), s.grid)
@@ -716,10 +809,24 @@ function placedRects(plan: Plan): Rect2[] {
   return out
 }
 
+/** The group of each shape that is in one; the shapes of a group with a locked shape are `stay` instead. */
+function groupsByShape(content: DiagramContent): Pick<Settings, 'mates' | 'stay'> {
+  const mates = new Map<ID, readonly ID[]>()
+  const stay = new Set<ID>()
+  for (const ids of groupsOf(content)) {
+    const held = ids.some((id) => content.nodes[id].locked)
+    for (const id of ids) {
+      if (held) stay.add(id)
+      else mates.set(id, ids)
+    }
+  }
+  return { mates, stay }
+}
+
 /** The shapes that a connector joins to a shape of another layer, whichever way the connector points. */
-function shapesJoinedAcrossLayers(content: DiagramContent): Set<ID> {
+function shapesJoinedAcrossLayers(content: DiagramContent, edges: readonly EdgeItem[]): Set<ID> {
   const out = new Set<ID>()
-  for (const edge of Object.values(content.edges)) {
+  for (const edge of edges) {
     const a = content.nodes[edge.source.nodeId]
     const b = content.nodes[edge.target.nodeId]
     if (a && b && a.layerId !== b.layerId) out.add(a.id).add(b.id)
@@ -744,12 +851,16 @@ function shapesJoinedAcrossLayers(content: DiagramContent): Set<ID> {
  */
 function arrange(content: DiagramContent, options: LayoutOptions, toPartners: boolean): { outcome: LayoutOutcome; cut: boolean } {
   const grid = Math.max(1, options.grid)
+  const strategy = options.strategy ?? DEFAULT_LAYOUT_STRATEGY
+  const read = connectorsRead(content, { strategy })
   const settings: Settings = {
     grid,
     right: options.direction !== 'down',
+    strategy,
     rankGap: Math.max(0, options.rankGap ?? 120),
     nodeGap: Math.max(grid, options.nodeGap ?? 60),
-    acrossLayers: shapesJoinedAcrossLayers(content),
+    acrossLayers: shapesJoinedAcrossLayers(content, read),
+    ...groupsByShape(content),
   }
   const ax = axesFor(settings.right)
   const stack = content.layers.map((l) => l.id)
@@ -760,7 +871,7 @@ function arrange(content: DiagramContent, options: LayoutOptions, toPartners: bo
   // How many connectors each layer has of its own, and how many join each pair of layers.
   const own = new Map<ID, number>(targets.map((id) => [id, 0]))
   const joins = new Map<string, number>()
-  for (const edge of Object.values(content.edges)) {
+  for (const edge of read) {
     const a = content.nodes[edge.source.nodeId]
     const b = content.nodes[edge.target.nodeId]
     if (!a || !b || !own.has(a.layerId) || !own.has(b.layerId)) continue
@@ -897,10 +1008,11 @@ export type LeftToFix = (arranged: DiagramContent, moved: readonly ID[]) => numb
  * Shapes of a following layer that are also connected to each other go each to their own partner only where
  * that leaves no more to fix by hand than keeping their flow does: in one row over their partners, a connector
  * between two of them may run through the ones between, which a person sees at once. Both arrangements are
- * tried on copies and counted by `leftToFix`; without a count the flow is kept.
+ * tried on copies and counted by `leftToFix`; without a count the flow is kept. A strategy that reads no
+ * connector has one arrangement: it is worked out once, on no copy, and nothing is counted.
  */
 export function layoutDiagram(content: DiagramContent, options: LayoutOptions, leftToFix?: LeftToFix): LayoutOutcome {
-  if (leftToFix) {
+  if (leftToFix && PRESETS[options.strategy ?? DEFAULT_LAYOUT_STRATEGY].connectors) {
     const apart = structuredClone(content)
     const tried = arrange(apart, options, true)
     if (tried.cut) {

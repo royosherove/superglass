@@ -1,6 +1,7 @@
 import type { OpName } from '../src/api'
 import { EXPLANATION_MOST } from '../src/api/explanationField'
 import { didYouMean, LONGEST_SHOWN, show } from '../src/api/fields'
+import { DEFAULT_LAYOUT_STRATEGY, LAYOUT_DIRECTIONS, LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } from '../src/api/layoutStrategies'
 import { SHOWS_ADDS, STARTS_AGAIN_MEANS } from '../src/api/stepWords'
 import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
 import { LIMITS } from '../src/model/validate'
@@ -236,11 +237,13 @@ export const OPS: readonly OpDoc[] = [
   },
   {
     op: 'layout',
-    does: 'arrange the diagram: a flow on the grid, a band per layer, zones around their shapes; warns about what is left to fix',
-    fields: ['layer', 'shapes', 'direction', 'spacing', 'force'],
+    does: 'arrange the diagram: a flow or a grid of equal cells, a band per layer, zones around their shapes; warns about what is left to fix',
+    fields: ['layer', 'shapes', 'direction', 'strategy', 'spacing', 'force'],
     signature:
       'layer (default: every layer), shapes [two or more ids or labels: only those are arranged, among themselves, and nothing else moves; not with layer], ' +
-      'direction: right|down (default right), spacing {rank, node}, force: true (arrange even a diagram the check finds nothing wrong with; without it such a diagram is left as it is)',
+      `direction: ${LAYOUT_DIRECTIONS.join('|')} (default ${LAYOUT_DIRECTIONS[0]}), ` +
+      `strategy: ${LAYOUT_STRATEGY_NAMES.map((name) => `${name} (${LAYOUT_STRATEGIES[name].use})`).join(' | ')} (default ${DEFAULT_LAYOUT_STRATEGY}), ` +
+      'spacing {rank, node}, force: true (arrange even a diagram the check finds nothing wrong with; without it such a diagram is left as it is)',
     example: { op: 'layout' },
   },
   {

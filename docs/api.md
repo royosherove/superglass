@@ -1427,11 +1427,20 @@ film, Back and Forward, and an agent's own way in (the action `openDiagram`, and
 Tidies a diagram: arranges the shapes of every layer (or of one: `layer`; or only some shapes: `shapes`) as a flow
 on the grid, left to right
 (`direction: "down"` for top to bottom), with no overlaps. `spacing`: `rank` between steps of the flow (120),
-`node` between neighbours (60).
+`node` between neighbours (60). `strategy` picks how the shapes are set out: `"flow"` (the default) follows the
+connectors, each shape after the ones that lead to it; `"grid"` gives rows and columns of equal cells in the order
+of the drawing, for shapes that no connector orders. Another name is refused.
 
 - Shapes are ranked by what feeds them (a connector always points forward, loops aside), ordered to keep
   connectors from crossing, and placed on the grid.
 - Parts that are not connected to each other are set out separately; loose shapes go in rows.
+- With `"strategy": "grid"` the shapes of a layer stand in equal cells, which suits what no connector orders: an
+  inventory, the shapes of a pack, people. They keep the order of the drawing, row after row from left to right
+  (with `direction: "down"`, column after column from top to bottom), in as many columns as the square root of
+  their count, rounded up. Each cell is as wide as the widest shape and as deep as the deepest, with
+  `spacing.node` between two cells. No connector is read. A zone with its shapes takes one cell and its inside is
+  a grid of its own; a zone with nothing in it takes a cell like any shape; a group of shapes takes one cell.
+  Layers get their bands, and `layer`, `shapes`, locked shapes and `force` work as in a flow.
 - When every layer is arranged, each layer gets a band of its own down the page, the top layer first, so
   nothing covers anything else in the 2D view (which lays the layers over each other) and in 3D the layers step
   down towards the viewer. A shape lines up with its partners on the other layers: a database sits straight
@@ -1451,7 +1460,8 @@ on the grid, left to right
   arranging than one batch may do. Send the operations before this one as one batch, and the rest after it."). A
   batch with one layout always runs.
 - A zone and the shapes inside it are arranged as one thing: the shapes among themselves, the zone fitted around
-  them, the whole placed like any shape. Locked shapes are left where they are.
+  them, the whole placed like any shape. Locked shapes are left where they are. A group of shapes moves as one
+  in every layout and keeps its arrangement; a group with a locked shape stays where it is.
 - Connectors of shapes that moved start again from automatic sides (as their bend points are dropped; a connector
   from such a shape to itself too gives up its sides and its bend points, which the app's own arrangement carries), and
   those whose automatic route would cross a shape, run along an unrelated connector, or come round a corner into
@@ -1484,12 +1494,13 @@ on the grid, left to right
   layer connect to its steps. A zone with nothing in it is set past the far end of its layer.
 - The same diagram always gives the same result, and laying out twice changes nothing more.
 
-Result: `ids` (the shapes that moved), `layers`, `findings` (left out when a layout with `shapes` gave up finding room), `rerouted`, `sidesReset` with `sidesResetCount`, `kept`; with `shapes` also `say`: how many shapes were arranged, or that they were left where they are.
+Result: `ids` (the shapes that moved), `layers`, `strategy` (where the operation named one), `findings` (left out when a layout with `shapes` gave up finding room), `rerouted`, `sidesReset` with `sidesResetCount`, `kept`; with `shapes` also `say`: how many shapes were arranged, or that they were left where they are.
 
 ```json
 { "op": "layout" }
 { "op": "layout", "layer": "Services", "direction": "down", "spacing": { "rank": 80 } }
 { "op": "layout", "shapes": ["Lint", "Unit tests", "Build"] }
+{ "op": "layout", "strategy": "grid" }
 ```
 
 ### Run properties: `factory` on addShape, updateShape, connect, updateConnector and updateWhere
@@ -3509,7 +3520,7 @@ that has the diagram open:
 | `{ "type": "select", "shapes": [..], "connectors": [..] }` | selects them (both empty: clears the selection) |
 | `{ "type": "showOnly", "shapes": [..] }` | shows only these shapes and the connectors between them. In the place of `shapes`, `"where": { "family": "Agents" }` shows every shape that matches a rule with `concept`, `kind`, `family` or `does`, as in the table of rules for shapes under [`updateWhere`](#updatewhere). The `actions` of the answer name the shapes that matched; a rule that matches no shape is refused and the view stays as it is |
 | `{ "type": "showAll" }` | shows everything again, a layer that `focusLayers.hide` took off the screen too |
-| `{ "type": "focusLayers", "layers": [..], "hide": [..] }` | `layers`: puts these layers in focus, the others dimmed (empty: focus off). `hide`: takes these layers off the screen of every tab that has the diagram open at that moment, with nothing saved (empty: they are back); `layers` may be left out then. See [A layer hidden on the screen](#a-layer-hidden-on-the-screen-and-a-layer-hidden-for-good) |
+| `{ "type": "focusLayers", "layers": [..], "hide": [..], "show": [..] }` | `layers`: puts these layers in focus, the others dimmed (empty: focus off). `hide`: takes these layers off the screen of every tab that has the diagram open at that moment, with nothing saved (empty: they are back). `show`: brings these layers back on the screen and leaves the others hidden. `layers` may be left out with `hide` or `show`: the focus then stays as it is. See [A layer hidden on the screen](#a-layer-hidden-on-the-screen-and-a-layer-hidden-for-good) |
 | `{ "type": "view", "mode": "2d" \| "3d", "preset": "iso" \| "top" \| "front" \| "side", "fit": "all" \| "selection" \| [..], "layers": [..], "keepZoom": true, "zoom": "in" \| "out" \| 100, "pan": "left" \| "right" \| "up" \| "down" }` | the flat or the 3D view, a viewpoint, and what to frame (any of them, applied in this order). `layers` (names or ids): the shapes of those layers are framed, with the shapes of `fit` when both are given; a layer with no shapes, a hidden one and one hidden on the screen are left out and said. A zone is a shape: name it in `fit`. `keepZoom`: the least move that brings the shapes or layers named into the window, at the zoom the person has (nothing moves when they are in sight). A shape in `fit` (or in `select`) that is on a layer hidden on the screen is left out and said. `"saved": "Overview"`: a saved view of the diagram, by its name or id: the person's camera goes there as their own press on it does, in the 2D or 3D view it was saved in (alone, or with `zoom` or `pan`; one that is not there is refused with the saved views that are; one from which the stage would show nothing of the diagram is dropped, the page says so, and the person's camera stays). So "keep this view as Overview" is `GET …/ui`, then the operation `saveView` with its `camera`, and "back to Overview" is `saved`. `zoom`: one step closer or further out, as the person's own key, or a percent as the status bar shows it (5 to 800; anything else is refused with the range); after a `fit` it leaves what was framed in the middle. `pan`: one step sideways, as the person's arrow key |
 | `{ "type": "openDiagram", "shape": "…" }` | opens the diagram inside a shape (the sub-diagram's id or name works too), with the whole diagram in frame: its start view is for a person's own press |
 | `{ "type": "closeDiagram" }` | goes back one level |
@@ -3611,6 +3622,9 @@ toward the layer, and what was selected on the layer is let go). Nothing is save
 revision are what they were, there is nothing to undo, a tab opened afterwards and a reload show the layer.
 Each tab says "People and surfaces is hidden here by an agent. Show everything brings it back." It ends with
 `{ "type": "showAll" }`, with `"hide": []` (the hiding alone), and with the person's own "Show everything".
+`{ "type": "focusLayers", "show": ["People and surfaces"] }` brings that one layer back and leaves every other
+hidden layer hidden: the view stays where it is, and a layer that is hidden for good stays hidden, which the
+answer says.
 For good, saved in the diagram, seen in every export and taken back with one undo, it is the operation
 [`updateLayer`](#updatelayer) with `"visible": false`.
 
