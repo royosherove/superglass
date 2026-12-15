@@ -4,8 +4,8 @@ import { NAMED_SERVICES } from '../src/testing/namedServices.ts'
 import { lastNodeIds, nodeCount, openApp, stageCentre } from './helpers.ts'
 
 /**
- * The named services that have a shape of their own (GitHub Issues, Notion, E2B, Claude Platform, Octopus Deploy,
- * Datadog) are found after "/" by their names, in both interfaces and both UIs, and land as their own shapes.
+ * The named services that have a shape of their own (GitHub Issues, Notion, E2B, Docker Sandboxes, Claude Platform,
+ * Ollama, Octopus Deploy, Datadog) are found after "/" by their names, in both interfaces and both UIs, and land as their own shapes.
  * "github" and "claude" still lead to GitHub and to Claude Code.
  */
 
@@ -61,7 +61,7 @@ async function letGo(page: Page, said: string): Promise<void> {
 
 for (const { name, query } of INTERFACES) {
   for (const { name: ui, shell } of SHELLS) {
-    test(`${name}, ${ui}: each of the six named services is taken in hand by its name typed after the slash and lands as its own shape; GitHub and Claude Code are still the first rows of their words`, async ({ page }) => {
+    test(`${name}, ${ui}: each of the named services is taken in hand by its name typed after the slash and lands as its own shape; GitHub and Claude Code are still the first rows of their words`, async ({ page }) => {
       const errors = await openApp(page, `${query}&shell=${shell}`)
 
       for (const service of NAMED_SERVICES) {

@@ -3,12 +3,13 @@ import { parseArtwork, serializeArtwork } from '../../art/parse'
 import { packArtwork } from '../../art/registry'
 import { readParts } from '../../solid/parts'
 import { DRAWING_LOOKS } from '../../model/choices'
+import { CONNECTOR_DRAWN, NO_MARK_COLOUR, SHAPE_DRAWN } from '../../model/drawn'
 import { conceptById, createDocument, createEdge, createLayer, createNode, DEFAULT_SETTINGS, KINDS } from '../../model/defaults'
 import { COVER_LIMITS } from '../../model/cover'
 import { TODAY_LIMITS, TODAY_NUMBERS, type Today } from '../../model/today'
 import { asTextSizeField } from '../../model/textSize'
 import { flattenToRoot } from '../../model/diagrams'
-import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, FactoryDoc, HomeLoop, ID, Layer, NodeFactory, NodeItem, NodeRef, RunSummary, ScenarioStep, ShapeKind, SubDiagram } from '../../model/types'
+import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, FactoryDoc, HomeLoop, ID, Layer, NodeFactory, NodeItem, NodeRef, NodeStyle, RunSummary, ScenarioStep, ShapeKind, SubDiagram } from '../../model/types'
 import { EXPLAIN_LIMITS, pictureOf } from '../../model/explanationRead'
 import { DOCUMENT_FORMAT, LIMITS, parseDocument, serializeDocument } from '../../model/validate'
 import { isCopiedShapeId } from '../../packs/id'
@@ -76,8 +77,16 @@ type CompleteStep = CompleteFields<Omit<ScenarioStep, 'startsAgain' | 'looks'>> 
  * so no phase lies between for a change to be from. validate.later.test.ts holds that field.
  */
 type CompleteShape =
-  | (CompleteFields<Omit<NodeItem, 'kind' | 'art' | 'artSvg' | 'parts' | 'file' | 'groupId' | 'later'>> & { kind: Exclude<ShapeKind, 'art'>; art?: never; artSvg?: never; parts?: never; file?: never; groupId?: ID; later?: never })
-  | (CompleteFields<Omit<NodeItem, 'kind' | 'parts' | 'file' | 'groupId' | 'later'>> & { kind: 'art'; parts?: never; file?: never; groupId?: ID; later?: never })
+  | (CompleteFields<Omit<NodeItem, 'kind' | 'style' | 'art' | 'artSvg' | 'parts' | 'file' | 'groupId' | 'later'>> & { kind: Exclude<ShapeKind, 'art'>; style: CompleteStyle; art?: never; artSvg?: never; parts?: never; file?: never; groupId?: ID; later?: never })
+  | (CompleteFields<Omit<NodeItem, 'kind' | 'style' | 'parts' | 'file' | 'groupId' | 'later'>> & { kind: 'art'; style: CompleteStyle; parts?: never; file?: never; groupId?: ID; later?: never })
+
+/**
+ * The style of a shape that leaves nothing out but what a drawing look kept of it. A shape of the fixture says
+ * a concept, so a shape theme draws it, and such a shape holds nothing that a look kept but the wash of a zone;
+ * none of the fixture is a zone. drawingLook.test.ts holds those values on plain shapes and on zones.
+ */
+type KeptName = (typeof SHAPE_DRAWN)[keyof typeof SHAPE_DRAWN]
+type CompleteStyle = CompleteFields<Omit<NodeStyle, KeptName>> & { [K in KeptName]?: never }
 
 /**
  * A connector that leaves nothing out but what a loop says of itself (`logic`): only a connector from a shape to
@@ -440,7 +449,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
       routing: 'curved',
       label: 'calls',
       labelAlong: 0.25,
-      style: { color: '#e5383b', width: 4, dash: 'dotted', arrowStart: 'dot', arrowEnd: 'none', opacity: 0.25, fontSize: 18 },
+      style: { color: '#e5383b', width: 4, dash: 'dotted', arrowStart: 'dot', arrowEnd: 'none', opacity: 0.25, fontSize: 18, colorDrawn: '#101060' },
       flow: { enabled: false, speed: 120, weight: 3, color: 'auto', size: 9 },
       factory: RUN_CONNECTOR,
       waypoints: [
@@ -628,7 +637,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
           routing: 'straight',
           label: 'feeds',
           labelAlong: 0.8,
-          style: { color: 'auto', width: 1.5, dash: 'dashed', arrowStart: 'arrow', arrowEnd: 'dot', opacity: 0.6, fontSize: 9.5 },
+          style: { color: 'auto', width: 1.5, dash: 'dashed', arrowStart: 'arrow', arrowEnd: 'dot', opacity: 0.6, fontSize: 9.5, colorDrawn: 'auto' },
           flow: { enabled: true, speed: 60, weight: 0.5, color: '#2fc5a0', size: 3 },
           factory: RUN_CONNECTOR,
           waypoints: [{ x: 130, z: 12.5 }],
@@ -887,6 +896,8 @@ export function problems(doc: ArchDocument): string[] {
   const id = (value: unknown) => typeof value === 'string' && SAFE_ID.test(value) && !(value in Object.prototype)
   const hex = (value: unknown) => typeof value === 'string' && HEX.test(value)
   const auto = (value: unknown) => value === 'auto' || hex(value)
+  // What a look kept as drawn stands only in a drawing that says its look.
+  const inLook = (doc.settings as { palette?: unknown } | undefined)?.palette !== undefined
   /** A concept of the catalogue, as the reader asks it: an AWS tile is one too. */
   const concept = (value: unknown) => typeof value === 'string' && conceptById(value) !== undefined
   const label = (value: unknown) => typeof value === 'string' && value.length <= 10_000 && !CONTROL.test(value)
@@ -1334,13 +1345,22 @@ export function problems(doc: ArchDocument): string[] {
           check(num(node.size.width, 1, 1e5) && num(node.size.depth, 1, 1e5) && num(node.size.height, 0, 1e5), `${w} size values`)
         }
         check(num(node.rotation, -1e6, 1e6), `${w} rotation`)
-        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['markColor', 'font', 'iconMode'], true)) {
+        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['markColor', 'font', 'iconMode', ...Object.values(SHAPE_DRAWN)], true)) {
           const s = node.style
           check(hex(s.fill), `${w} fill`)
           check(auto(s.stroke) && auto(s.textColor), `${w} stroke / text colour`)
           if ('markColor' in s) check(auto(s.markColor), `${w} mark colour`)
           if ('font' in s) check(s.font === 'mono', `${w} font`)
           if ('iconMode' in s) check(s.iconMode === 'mono' || s.iconMode === 'outline', `${w} icon mode`)
+          const kept = s as Record<string, unknown>
+          // A shape that a shape theme draws holds no colour from before the look, and only a zone holds a wash.
+          const colours = !('concept' in node) && node.kind !== 'art'
+          const drawn = (name: string, held: boolean, good: (value: unknown) => boolean) => check(!(name in kept) || (inLook && held && good(kept[name])), `${w} ${name}, kept from before the look`)
+          drawn(SHAPE_DRAWN.fill, colours, hex)
+          drawn(SHAPE_DRAWN.stroke, colours, auto)
+          drawn(SHAPE_DRAWN.textColor, colours, auto)
+          drawn(SHAPE_DRAWN.markColor, colours, (value) => value === NO_MARK_COLOUR || auto(value))
+          drawn(SHAPE_DRAWN.opacity, node.kind === 'zone', (value) => num(value, 0, 1))
           check(num(s.strokeWidth, 0, 100) && num(s.fontSize, 1, 1000) && num(s.opacity, 0, 1), `${w} style numbers`)
           check(bool(s.bold) && bool(s.italic), `${w} style flags`)
         }
@@ -1409,7 +1429,9 @@ export function problems(doc: ArchDocument): string[] {
         if ('labelAlong' in edge) check(num(edge.labelAlong, 0, 1), `${w} label place`)
         // What a loop says of itself: one of two words, and only on a connector from a shape to itself.
         if ('logic' in edge) check(['while', 'recursive'].includes(edge.logic as string) && edge.source.nodeId === edge.target.nodeId, `${w} logic`)
-        if (plain(edge.style, `${w} style`, ['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity'], ['fontSize'], true)) {
+        if (plain(edge.style, `${w} style`, ['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity'], ['fontSize', ...Object.values(CONNECTOR_DRAWN)], true)) {
+          const kept = (edge.style as Record<string, unknown>).colorDrawn
+          if (kept !== undefined) check(inLook && auto(kept), `${w} colour kept from before the look`)
           const s = edge.style
           check(auto(s.color), `${w} colour`)
           check(num(s.width, 0.1, 100) && num(s.opacity, 0, 1), `${w} style numbers`)

@@ -1,6 +1,9 @@
+import { connectorTextSize } from '../model/textSize'
+import type { SaysTextSize } from '../model/textSize'
 import type {
   ArrowHead,
   DashStyle,
+  DocSettings,
   EdgeRouting,
   EdgeStyle,
   NodeStyle,
@@ -19,6 +22,20 @@ export function stepFontSize(size: number, direction: 1 | -1): number {
     if (FONT_STEPS[i] < size - 1e-6) return FONT_STEPS[i]
   }
   return Math.min(size, FONT_STEPS[0])
+}
+
+/**
+ * The size that the text of a connector takes one step up or down the ladder from the size at which it is drawn,
+ * or null where the step changes nothing: at an end of the ladder and beyond it.
+ */
+export function steppedConnectorTextSize(
+  edge: SaysTextSize,
+  settings: Pick<DocSettings, 'connectorFontSize'>,
+  direction: 1 | -1,
+): number | null {
+  const drawn = connectorTextSize(edge, settings)
+  const stepped = stepFontSize(drawn, direction)
+  return stepped === drawn ? null : stepped
 }
 
 export const DASH_CYCLE: readonly DashStyle[] = ['solid', 'dashed', 'dotted']

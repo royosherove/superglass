@@ -115,6 +115,7 @@
   "llm-gateway": { "glyph": "router", "why": "one governed door for model calls" },
   "inference-endpoint": { "glyph": "cpu", "why": "a model on compute you run" },
   "sagemaker-endpoint": { "glyph": "server-cog", "why": "your model on a managed server" },
+  "ollama": { "glyph": "hard-drive", "why": "a model kept on your own disk" },
   "embedding-model": { "glyph": "axis-3d", "why": "text placed as vectors in space" },
 
   "decision-model": { "glyph": "brain-circuit", "why": "a model decides what happens next" },
@@ -220,6 +221,7 @@
   "work-queue": { "glyph": "list-todo", "why": "tasks listed, waiting for an agent" },
   "traces": { "glyph": "chart-no-axes-gantt", "why": "spans of a run, laid out" },
   "e2b": { "glyph": "square-terminal", "why": "a prompt that runs inside closed walls" },
+  "docker-sandboxes": { "glyph": "shield", "why": "a guard around the code an agent runs" },
 
   "step": { "glyph": "arrow-right", "why": "the next thing in the flow" },
   "human-step": { "glyph": "user", "why": "this step is done by people" },

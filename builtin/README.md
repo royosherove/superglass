@@ -66,7 +66,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   and general ones.
 - [Kiro](kiro/README.md) (`kiro`, 9 shapes): Kiro's interfaces as shapes: the IDE, the CLI, web and mobile sessions, a crew, Kiro inside other editors and a
   Power.
-- [Models](models/README.md) (`models`, 8 shapes): Where model calls go: hosted inference, a gateway in front of it, an endpoint you host yourself and an
+- [Models](models/README.md) (`models`, 9 shapes): Where model calls go: hosted inference, a gateway in front of it, an endpoint you host yourself and an
   embedding model.
 - [Network](network/README.md) (`network`, 11 shapes): The devices of a computer network as shapes, from a router to a server, with zones for a site, a rack and
   a VLAN.
@@ -78,7 +78,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   the Factory.
 - [Tests](tests/README.md) (`tests`, 12 shapes): Kinds of test, from unit to acceptance tests and evals of AI output, and a twin of an outside service to test
   against.
-- [Tools](tools/README.md) (`tools`, 5 shapes): Where agents' work waits, runs and is scored: a work queue, a sandbox, traces and evals, a stage of a software
+- [Tools](tools/README.md) (`tools`, 6 shapes): Where agents' work waits, runs and is scored: a work queue, a sandbox, traces and evals, a stage of a software
   factory.
 - [Triggers](triggers/README.md) (`triggers`, 18 shapes): What starts a run: a message, a new ticket, a schedule, a webhook, a code push, a failed build, an
   alarm, a manual run.

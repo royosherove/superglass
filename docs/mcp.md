@@ -228,9 +228,8 @@ How a model is told to choose (the server's instructions say this): to answer "s
 the…", use the view tools and leave the diagram alone; to change a set of things described by what they are
 ("every database", "the agents on the Workers layer"), use `update_where`, not one `updateShape` per shape; for
 the look of the whole diagram, the shape theme (`apply_ops` with `setSettings { shapeTheme }`), and a dark or a
-neon look of all its colours (`setSettings { palette }`: `dark` or `neon`; `none` brings back the canvas and the
-stock colours that the look turned, and a line, text or connector colour of your own that the look made
-automatic stays automatic).
+neon look of all its colours (`setSettings { palette }`: `dark` or `neon`; `none` brings back every colour that
+the look turned and nobody changed since).
 
 Notes on a few of them:
 

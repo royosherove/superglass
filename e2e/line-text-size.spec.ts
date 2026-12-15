@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 import type { Object3D } from 'three'
 import { TECH } from '../src/name.mjs'
 import { openApp, openSettingsHeading, toSettingsTab, viewAtRest } from './helpers.ts'
+import { pressChord } from './keys.ts'
 import { openOptionsOfPressed } from './optionsOfPressed.ts'
 
 /**
@@ -23,6 +24,10 @@ const LOADS = 'loads'
 const KEPT_UNDER = `${TECH.browserPrefix.written}autosave.v1`
 /** The size typed in Settings for every line that says none of its own. */
 const OF_DRAWING = 20
+/** The keys of Larger text, Smaller text and Undo, as the list of commands writes them. */
+const LARGER = 'Shift+Mod+.'
+const SMALLER = 'Shift+Mod+,'
+const UNDO = 'Mod+Z'
 
 interface Line {
   id: string
@@ -204,6 +209,40 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await expect(page.locator('.k-dialog.settings')).toBeHidden()
       const sizes = async () => Object.fromEntries(Object.entries(await textsOnStage(page)).map(([id, text]) => [id, text.size]))
       await expect.poll(sizes).toEqual(Object.fromEntries(Object.keys(asOpened).map((id) => [id, id === line.id ? own : OF_DRAWING])))
+    })
+
+    test('Larger text and Smaller text step the text of a selected line on the stage, the line keeps the size as its own, and one Undo takes a press back', async ({ page }) => {
+      // The app is loaded twice: the example, and the page that keeps its drawing.
+      test.slow()
+      await openApp(page, EXAMPLE)
+      const example = await page.evaluate(() => window.__app.useDoc.getState().doc)
+      const errors = await openApp(page, query)
+      await page.evaluate((doc) => window.__app.useDoc.getState().setDocument(doc), example)
+      const id = Object.values(await lines(page)).find((line) => line.label === LOADS)!.id
+      const sizes = async () => Object.fromEntries(Object.entries(await textsOnStage(page)).map(([line, text]) => [line, text.size]))
+      const ownSize = async () => (await lines(page))[id].style.fontSize
+
+      // As it opens: the line follows its drawing, which says no size, so its text is drawn at the usual one.
+      await expect.poll(async () => Object.keys(await sizes()).length).toBeGreaterThan(3)
+      const asOpened = await sizes()
+      expect([asOpened[id], await ownSize()]).toEqual([13, undefined])
+
+      // One press of Larger text: this line alone, one step up, as its own size and as one step of Undo.
+      await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: [id] }), id)
+      const steps = await undoSteps(page)
+      await pressChord(page, LARGER, 'windows')
+      await expect.poll(sizes).toEqual({ ...asOpened, [id]: 14 })
+      expect([await ownSize(), (await settings(page)).connectorFontSize, await undoSteps(page)]).toEqual([14, undefined, steps + 1])
+
+      await pressChord(page, SMALLER, 'windows')
+      await pressChord(page, SMALLER, 'windows')
+      await expect.poll(sizes).toEqual({ ...asOpened, [id]: 12 })
+
+      // Undo by its key, as often as steps were made: the line follows its drawing again.
+      while ((await undoSteps(page)) > steps) await pressChord(page, UNDO, 'windows')
+      await expect.poll(sizes).toEqual(asOpened)
+      expect(await ownSize()).toBeUndefined()
+      expect(errors).toEqual([])
     })
   })
 }

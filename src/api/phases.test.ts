@@ -248,6 +248,8 @@ describe('removePhase', () => {
   it('reads a shape that stands in another place from a later phase on where that phase draws it, and says nothing else new of it', () => {
     const [moved, plain, standsThere] = [phasesFixtureMoved(), phasesFixture(), phasesFixture()].map((doc) => ({ ...doc, id: 'd_one' }))
     standsThere.nodes[FIXTURE_MOVED.shape].position = { ...FIXTURE_MOVED.later[0].position }
+    // A connector at a shape that stands elsewhere is drawn without its bend points, and the outline counts bend points.
+    for (const connector of Object.values(standsThere.edges)) if ([connector.source.nodeId, connector.target.nodeId].includes(FIXTURE_MOVED.shape)) delete connector.waypoints
     expect(describeDocument(docAsOf(moved, TODAY))).toBe(describeDocument(docAsOf(plain, TODAY)))
     for (const phase of [PILOT, SCALE]) expect(describeDocument(docAsOf(moved, phase))).toBe(describeDocument(docAsOf(standsThere, phase)))
   })

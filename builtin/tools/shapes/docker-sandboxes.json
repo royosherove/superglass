@@ -1,0 +1,10 @@
+{
+  "name": "Docker Sandboxes",
+  "hint": "An isolated workspace on your own machine where an agent runs code, in Docker Sandboxes",
+  "group": "Tools",
+  "kind": "box",
+  "glyph": "shield",
+  "style": { "fill": "#1d63ed" },
+  "run": { "role": "none" },
+  "order": 1927
+}

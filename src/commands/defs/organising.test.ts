@@ -514,6 +514,75 @@ describe('style', () => {
     expect(node('a').style.fontSize).toBe(14)
   })
 
+  it('steps the text of a selected connector from the size at which it is drawn', () => {
+    select([], ['ab'])
+    press('Shift+Mod+.')
+    expect(edge('ab').style.fontSize).toBe(14)
+    press('Shift+Mod+,')
+    press('Shift+Mod+,')
+    expect(edge('ab').style.fontSize).toBe(12)
+    expect(edge('bc').style.fontSize).toBeUndefined()
+  })
+
+  it('steps a connector from the size its drawing says for connectors, and leaves that number alone', () => {
+    useDoc.getState().updateSettings({ connectorFontSize: 20 })
+    select([], ['ab'])
+    press('Shift+Mod+.')
+    expect(edge('ab').style.fontSize).toBe(24)
+    expect(doc().settings.connectorFontSize).toBe(20)
+  })
+
+  it('steps a connector whose own size is off the ladder onto it', () => {
+    useDoc.getState().updateEdges(['ab'], { style: { fontSize: 26 } })
+    select([], ['ab'])
+    press('Shift+Mod+.')
+    expect(edge('ab').style.fontSize).toBe(28)
+    press('Shift+Mod+,')
+    expect(edge('ab').style.fontSize).toBe(24)
+  })
+
+  it('steps a connector and a shape in one press, and one undo gives both back', () => {
+    select(['a'], ['ab'])
+    const before = steps()
+    press('Shift+Mod+.')
+    expect([node('a').style.fontSize, edge('ab').style.fontSize]).toEqual([16, 14])
+    expect(steps()).toBe(before + 1)
+    undo()
+    expect([node('a').style.fontSize, edge('ab').style.fontSize]).toEqual([15, undefined])
+  })
+
+  it('writes nothing where the text of a connector is past the end of the ladder', () => {
+    useDoc.getState().updateSettings({ connectorFontSize: 150 })
+    select([], ['ab'])
+    const before = { doc: doc(), steps: steps() }
+    press('Shift+Mod+.')
+    expect(doc()).toBe(before.doc)
+    expect(steps()).toBe(before.steps)
+    press('Shift+Mod+,')
+    expect(edge('ab').style.fontSize).toBe(128)
+  })
+
+  it('offers the text size steps for a connector, and says what to select when nothing is selected', () => {
+    select([])
+    for (const id of ['style.fontLarger', 'style.fontSmaller']) {
+      expect(enabled(id), id).toBe(false)
+      expect(commandUnavailable(id), id).toBe('Select a shape or a connector first')
+    }
+    expect(commandUnavailable('style.bold')).toBe('Select a shape first')
+    select([], ['ab'])
+    expect(['style.fontLarger', 'style.fontSmaller', 'style.bold'].map(enabled)).toEqual([true, true, false])
+  })
+
+  it('steps the selected connector from inside a text field, and keeps the chord from the browser', () => {
+    const input = document.createElement('textarea')
+    document.body.appendChild(input)
+    select([], ['ab'])
+    const event = press('Shift+Mod+.', input)
+    expect(event.defaultPrevented).toBe(true)
+    expect(edge('ab').style.fontSize).toBe(14)
+    input.remove()
+  })
+
   it('fills the selected shapes with a swatch', () => {
     select(['a', 'b'])
     expect(checked('style.fill.red')).toBe(false)

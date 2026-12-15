@@ -976,6 +976,13 @@ Exports in the AI factory interface (§4.20):
   the field stands, at the top of the window or in the tab in front, and the name is kept by `renameDocument`,
   as from every other door.
 
+The look of a whole drawing (`src/look/palette.ts`) writes ordinary colours into every diagram. What a look takes
+that its tables cannot give back is kept beside the value, in the style of the shape or connector, under the name
+of the value with `Drawn` after it (`src/model/drawn.ts`); `src/look/kept.ts` maps the rest to the settings
+`palette` and `paletteOver`. One store step (`setDrawingLook`) and the handler of `setSettings` lay it; one
+function (`handWins`, `src/look/hand.ts`) takes a kept value away when anything else changes the value beside it.
+Nothing draws from the settings or from what is kept.
+
 ### 4.8 Clipboard and images (commands module)
 
 - Copy / cut / paste run from the browser's native `copy` / `cut` / `paste` events (no permission prompt, works
@@ -1799,7 +1806,9 @@ end, which takes it in hand, and a drag.
   `connectorTextSize` in `src/model/textSize.ts` answers it, and whatever draws, measures, exports or checks a
   label asks there: the stage, the label's editor, where a pointer finds the label, the flat exports and the
   check. The bounds of a text size, 1 to 1000, stand beside it. So a connector follows its drawing when it is
-  drawn. A shape goes on saying its own size (`style.fontSize`): it is resized when the number of its drawing
+  drawn. Larger text and Smaller text step a selected connector from the size at which it is drawn, by
+  `steppedConnectorTextSize` in `src/commands/styleOps.ts`, and write the connector's own size.
+  A shape goes on saying its own size (`style.fontSize`): it is resized when the number of its drawing
   changes (`settings.shapeFontSize`, 15 where the drawing says none), by the one function `withShapeTextSize` in
   the same file, which sizes every text on every shape of the document in the same share. A file's number is
   kept where the field of a text size could have written it: 6 to 200 at one decimal (`TEXT_SIZE_FIELD` in the

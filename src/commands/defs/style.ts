@@ -22,6 +22,7 @@ import {
   nextInCycle,
   ROUTING_CYCLE,
   stepFontSize,
+  steppedConnectorTextSize,
 } from '../styleOps'
 
 /**
@@ -74,13 +75,25 @@ function flagCommand(flag: 'bold' | 'italic', title: string, key: string, keywor
   }
 }
 
+/** Whether Larger text and Smaller text have something to step: a shape's name or the text of a selected connector. */
+function hasTextToStep(): boolean {
+  return textTargets().length > 0 || selectedEdges().length > 0
+}
+
+/** One step for every shape and every selected connector, each from its own size; a connector keeps the size as its own. */
 function changeFontSize(direction: 1 | -1): void {
-  const targets = ids(textTargets())
-  if (targets.length === 0) return
-  applyBurst(`font:${targets.join(',')}`, (draft) => {
-    for (const id of targets) {
+  const shapes = ids(textTargets())
+  const connectors = ids(selectedEdges())
+  if (shapes.length === 0 && connectors.length === 0) return
+  applyBurst(`font:${shapes.join(',')}|${connectors.join(',')}`, (draft) => {
+    for (const id of shapes) {
       const node = draft.nodes[id]
       if (node) node.style.fontSize = stepFontSize(node.style.fontSize, direction)
+    }
+    for (const id of connectors) {
+      const edge = draft.edges[id]
+      const size = edge ? steppedConnectorTextSize(edge, draft.settings, direction) : null
+      if (edge && size !== null) edge.style.fontSize = size
     }
   })
 }
@@ -297,7 +310,7 @@ export function styleCommands(): CommandDef[] {
       keywords: 'font size bigger increase grow label',
       allowInInputs: true,
       run: () => changeFontSize(1),
-      enabled: () => textTargets().length > 0,
+      enabled: hasTextToStep,
     },
     {
       id: 'style.fontSmaller',
@@ -307,7 +320,7 @@ export function styleCommands(): CommandDef[] {
       keywords: 'font size decrease shrink label',
       allowInInputs: true,
       run: () => changeFontSize(-1),
-      enabled: () => textTargets().length > 0,
+      enabled: hasTextToStep,
     },
     {
       id: 'style.cycleDash',

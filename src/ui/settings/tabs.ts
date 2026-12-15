@@ -27,6 +27,7 @@ const TABS = [
     lines: [
       'textSize',
       { heading: TEXT_SIZES_IN_DRAWING, parts: ['lineTextSize', 'shapeTextSize'] },
+      'drawingLook',
       'marker',
       'zoneWalls',
       'startEnd',

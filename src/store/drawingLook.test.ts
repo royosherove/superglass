@@ -1,16 +1,20 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { applyOps } from '../api'
 import { lookGround, madeAutomatic, turned } from '../look/palette'
+import type { LookAsked } from '../look/palette'
+import { drawingByChance, handSteps, walked, walkedWithTwin, writtenAndRead } from '../look/testing/chance'
+import type { HandStep } from '../look/testing/chance'
 import { FOUR_AUTOMATIC, FOUR_CHOSEN, fourOf, OWN_COLOURS } from '../look/testing/ownColours'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
+import { serializeDocument } from '../model/validate'
 import { useDoc } from './docStore'
 
 /** The step that turns the whole drawing to a look: the colours and the two settings that keep the way back, together. */
 
 const doc = () => useDoc.getState().doc
 const steps = () => useDoc.getState().past.length
-const lay = (look: 'dark' | 'neon' | 'none') => useDoc.getState().setDrawingLook(look)
+const lay = (look: LookAsked) => useDoc.getState().setDrawingLook(look)
 
 function drawing(): ArchDocument {
   return applyOps(createDocument('A look, laid'), [
@@ -53,14 +57,76 @@ describe('the step that turns a drawing to a look', () => {
     expect(steps()).toBe(2)
   })
 
-  it('answers how many line, text and connector colours of one\'s own became automatic: "none" leaves them so, and Undo gives them back', () => {
+  it('answers how many line, text and connector colours of one\'s own became automatic: "none" gives them back, and so does Undo', () => {
     useDoc.getState().setDocument(applyOps(createDocument('Colours of my own'), OWN_COLOURS).doc)
     expect(madeAutomatic(lay('dark'))).toBe(4)
-    expect(madeAutomatic(lay('none'))).toBe(0)
+    expect(fourOf(doc())).toEqual(FOUR_AUTOMATIC)
+    lay('none')
+    expect(fourOf(doc())).toEqual(FOUR_CHOSEN)
+    useDoc.getState().undo()
     expect(fourOf(doc())).toEqual(FOUR_AUTOMATIC)
     useDoc.getState().undo()
-    useDoc.getState().undo()
     expect(fourOf(doc())).toEqual(FOUR_CHOSEN)
+  })
+
+  it('a colour changed while a look stands is the person\'s: "none" leaves it, and one Undo brings the automatic colour back with what the look kept', () => {
+    useDoc.getState().setDocument(applyOps(createDocument('Colours of my own'), OWN_COLOURS).doc)
+    lay('dark')
+    const laid = doc()
+    useDoc.getState().apply((draft) => {
+      draft.nodes.ownline.style.stroke = '#00ff00'
+    })
+    expect('strokeDrawn' in doc().nodes.ownline.style).toBe(false)
+    useDoc.getState().undo()
+    expect(doc()).toBe(laid)
+    useDoc.getState().redo()
+    lay('none')
+    expect(fourOf(doc())).toEqual(['#d00000', '#00ff00', '#002200', '#101060'])
+  })
+
+  it('writes the letters that the operation writes, there and back, on drawings made by chance', () => {
+    const byTheStore = (from: ArchDocument, look: LookAsked): ArchDocument => {
+      useDoc.getState().setDocument(from)
+      lay(look)
+      return doc()
+    }
+    const byTheOperation = (from: ArchDocument, look: LookAsked): ArchDocument => applyOps(from, [{ op: 'setSettings', palette: look }]).doc
+    for (let seed = 7100; seed < 7140; seed += 1) {
+      const drawn = writtenAndRead(drawingByChance(seed)).doc
+      expect(walked(drawn, byTheStore, false)).toEqual(walked(drawn, byTheOperation, false))
+      for (const look of ['dark', 'neon'] as const) expect(serializeDocument(byTheStore(drawn, look))).toBe(serializeDocument(byTheOperation(drawn, look)))
+    }
+  })
+
+  it('a drawing walked through looks with changes by hand between them, each a step of the store, comes out of its look as its twin that never was in one: 120 drawings made by chance', () => {
+    const byTheStore = (from: ArchDocument, look: LookAsked, background?: string): ArchDocument => {
+      if (background !== undefined) return applyOps(from, [{ op: 'setSettings', palette: look, background }]).doc
+      useDoc.getState().setDocument(from)
+      lay(look)
+      return doc()
+    }
+    /** The one value that the step changed, written as the twin has it; with Undo and Redo after it for every other drawing. */
+    const byAStep = (again: boolean) => (from: ArchDocument, step: HandStep, twin: ArchDocument): ArchDocument => {
+      const { wrote } = step
+      if (!wrote) return applyOps(from, step.ops ?? []).doc
+      useDoc.getState().setDocument(from)
+      const styleOf = (one: ArchDocument): Record<string, unknown> => one[wrote.in][wrote.id].style as object as Record<string, unknown>
+      const value = styleOf(twin)[wrote.field]
+      useDoc.getState().apply((draft) => {
+        styleOf(draft)[wrote.field] = value
+      })
+      if (again) {
+        useDoc.getState().undo()
+        useDoc.getState().redo()
+      }
+      return doc()
+    }
+    const red: number[] = []
+    for (let seed = 7600; seed < 7720; seed += 1) {
+      const out = walkedWithTwin(writtenAndRead(drawingByChance(seed, false)).doc, handSteps(seed), { lay: byTheStore, hand: byAStep(seed % 2 === 1) })
+      if (out.lit !== out.twin || out.said.length > 0) red.push(seed)
+    }
+    expect(red).toEqual([])
   })
 
   it('"none" takes the two settings away where no colour of the look is left', () => {

@@ -7,7 +7,7 @@ Where agents' work waits, runs and is scored: a work queue, a sandbox, traces an
 **How the shapes go together.** A factory stage is a zone around one stage of the work. A sandbox is a zone around the agent that runs code in it. E2B is a box
 that the agent is joined to by a line. A work queue comes before an agent, and traces and evals score its runs.
 
-- Pack `tools`: 5 shapes, all in the category Tools (`superglass catalogue --group Tools`).
+- Pack `tools`: 6 shapes, all in the category Tools (`superglass catalogue --group Tools`).
 - In the app: the Library, under Tools.
 - From a terminal: `superglass catalogue --pack tools` prints this page.
 - By id: `superglass add-shape <diagram> --concept work-queue`, or [the operation](../../docs/api.md#operations)
@@ -27,6 +27,8 @@ that the agent is joined to by a line. A work queue comes before an agent, and t
 - **Sandbox** (`sandbox`): An isolated workspace where an agent runs code.
   - Outline: zone, which holds other shapes. Also found in the app by: container vm.
 - **E2B** (`e2b`): An isolated workspace on E2B where an agent runs code.
+  - Outline: box. Takes no part when a diagram runs.
+- **Docker Sandboxes** (`docker-sandboxes`): An isolated workspace on your own machine where an agent runs code, in Docker Sandboxes.
   - Outline: box. Takes no part when a diagram runs.
 - **Factory stage** (`factory-stage`): One stage of the factory: plan, build, verify or ship.
   - Outline: zone, which holds other shapes. Label: Stage. Also found in the app by: phase lane step.

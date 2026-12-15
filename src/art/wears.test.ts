@@ -9,7 +9,7 @@ import { wearsPictureOf } from './wears'
 /**
  * A concept that not every set has drawn yet wears, in a set that has not drawn it, the set's picture of the
  * concept it is most like, under its own id. Icon tiles has drawn the shapes of Kiro, of Strands, of the
- * abstract bindings and of the Open Factory Spec. A concept that has a sign of its own (the six named services) is
+ * abstract bindings and of the Open Factory Spec. A concept that has a sign of its own (a named service) is
  * drawn as a tile of its own in every set and wears a picture in none: its row keeps it out of the files that
  * every set's folder holds.
  */
@@ -43,6 +43,7 @@ describe('a concept that not every set has drawn yet', () => {
       'strands-factory wears cloud-session',
       'strands-harness wears terminal-agent',
       'strands-harness-sdk wears terminal-agent',
+      'ollama wears inference-endpoint',
       'strands-decider wears decision-model',
       'strands-stash wears file-context',
       'notion wears spec',
@@ -53,6 +54,7 @@ describe('a concept that not every set has drawn yet', () => {
       'datadog wears monitoring',
       'strands-evals wears evals',
       'e2b wears computer',
+      'docker-sandboxes wears computer',
       'linked-diagram wears spec',
       'open-factory-configuration wears file-context',
       'open-factory-stage wears agent-step',

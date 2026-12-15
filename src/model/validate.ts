@@ -46,6 +46,8 @@ import {
 import { isHexColor } from './colors'
 import { conceptById, conceptLook, createLayer, DEFAULT_EDGE_STYLE, DEFAULT_NODE_STYLE, DEFAULT_SETTINGS, KINDS } from './defaults'
 import type { ConceptSpec } from './defaults'
+import { CONNECTOR_DRAWN, drawnOf, NO_MARK_COLOUR, SHAPE_DRAWN, withoutDrawn } from './drawn'
+import type { DrawnNames } from './drawn'
 import { flattenToRoot } from './diagrams'
 import { DIM_AUTO, DIM_LEVEL } from './dimSetting'
 import { readCover } from './cover'
@@ -383,6 +385,9 @@ class Report {
   unknown = 0
   /** The names of the properties nobody knows that were kept as written, each once. */
   readonly kept = new Set<string>()
+  /** How many values kept from before a drawing look could not be read, and the first of them (`readDrawn`). */
+  wrongDrawn = 0
+  firstWrongDrawn = ''
   /**
    * Which diagram is being read, in the words that follow the name of one of its items: nothing for the main
    * diagram, ` in diagram "g_orders"` for a diagram inside a shape. Ids are unique within one diagram only, so
@@ -586,6 +591,16 @@ function keptAsWritten(name: string, value: unknown): string | number | boolean 
   if (typeof value === 'number') return Number.isFinite(value) ? asWritten(value) : undefined
   if (typeof value !== 'string' || value.length > LIMITS.keptText) return undefined
   return cleanText(value, 'line') === value && value.search(NEVER_SAID) < 0 ? value : undefined
+}
+
+/** What a drawing look keeps of a value, by the name that it is kept under: read by the reader of that value. */
+const DRAWN_READERS: Readonly<Record<string, Coerce<unknown>>> = {
+  fillDrawn: color,
+  strokeDrawn: autoColor,
+  textColorDrawn: autoColor,
+  markColorDrawn: (value) => (value === NO_MARK_COLOUR ? { ok: true, value } : autoColor(value)),
+  opacityDrawn: number(0, 1),
+  colorDrawn: autoColor,
 }
 
 /* ------------------------------------------------------------------- reader */
@@ -1427,6 +1442,7 @@ function buildNode(
   if (font !== undefined) node.style.font = font
   const iconMode = style?.optional('iconMode', choice(ICON_MODES))
   if (iconMode !== undefined) node.style.iconMode = iconMode
+  if (style) readDrawn(report, style, node.style, SHAPE_DRAWN)
   if (conceptId !== undefined) node.concept = conceptId
   const sim = buildNodeSim(r)
   if (sim) node.sim = sim
@@ -1787,6 +1803,7 @@ function buildEdge(
   }
   // Optional: a connector that says no size for its text follows its drawing, and has no such property.
   put(edge.style, 'fontSize', style.optional('fontSize', textSize))
+  readDrawn(report, style, edge.style, CONNECTOR_DRAWN)
   const flow = buildEdgeFlow(r)
   if (flow) edge.flow = flow
   const run = r.optionalChild('factory', 'the run properties of a connector')
@@ -2169,6 +2186,49 @@ const OUTCOME_RULE = `whose name is not 1 to ${FACTORY_LIMITS.outcomeName} lette
 const FACT_RULE = `whose name is not a line of 1 to ${FACTORY_LIMITS.factName} characters`
 /** Why a well-formed name is still refused as a key of a map: "constructor", "toString". */
 const TAKEN_NAME = 'which is a name every object already has'
+
+/**
+ * What a drawing look kept beside the values of a style, laid onto the style that was read. Each is taken only as
+ * it is written: one that its reader would refuse or mend is dropped and counted (`settleDrawn` says them).
+ */
+function readDrawn(report: Report, style: Reader, onto: object, drawn: DrawnNames): void {
+  for (const name of Object.values(drawn)) {
+    const value = style.peek(name)
+    if (value === undefined) continue
+    const outcome = DRAWN_READERS[name](value)
+    if (outcome.ok && !outcome.note) (onto as Raw)[name] = outcome.value
+    else if (report.wrongDrawn++ === 0) report.firstWrongDrawn = `"${name}": ${describe(value)}`
+  }
+}
+
+/**
+ * What a drawing look kept stands only in a drawing that says its look, and there only under the names that its
+ * kind of shape can hold (`drawnOf`): one under another name is counted with those that could not be read.
+ * However many could not be read, and however many stand in a drawing that is in no look, the drawing gets one
+ * line for each.
+ */
+function settleDrawn(report: Report, doc: ArchDocument): void {
+  const values = (n: number): string => `${count(n)} ${n === 1 ? 'value' : 'values'}`
+  const inLook = doc.settings.palette !== undefined
+  let dropped = 0
+  const settle = (item: { style: object }, drawn: DrawnNames, held: DrawnNames): void => {
+    const style = withoutDrawn(item.style, drawn, (field) => inLook && field in held)
+    if (style === item.style) return
+    const gone = Object.entries(item.style).filter(([name]) => !(name in style))
+    if (!inLook) dropped += gone.length
+    else {
+      if (report.wrongDrawn === 0) report.firstWrongDrawn = `"${gone[0][0]}": ${describe(gone[0][1])}`
+      report.wrongDrawn += gone.length
+    }
+    item.style = style
+  }
+  for (const diagram of [doc, ...Object.values(doc.diagrams ?? {})]) {
+    for (const node of Object.values(diagram.nodes)) settle(node, SHAPE_DRAWN, drawnOf(node))
+    for (const edge of Object.values(diagram.edges)) settle(edge, CONNECTOR_DRAWN, CONNECTOR_DRAWN)
+  }
+  if (report.wrongDrawn > 0) report.add(`Dropped ${values(report.wrongDrawn)} kept from before a drawing look that could not be read (the first: ${report.firstWrongDrawn}).`)
+  if (dropped > 0) report.add(`Dropped ${values(dropped)} kept from before a drawing look: this drawing is in no look.`)
+}
 
 function isTakenName(name: string): boolean {
   return POLLUTING_KEYS.has(name) || name in Object.prototype
@@ -3633,6 +3693,7 @@ function parse(input: unknown): ParsedDocument {
   const pointing: Pointing = { drawn: whole.drawn, diagram: foundDiagrams.resolve, kinds }
   if (factory && ownKinds) doc.factory = buildFactory(report, factory, ownKinds.kinds, pointing)
   cleanPhases(doc, phases, (note) => report.add(note), (where, entry) => buildChange(report, where, entry, pointing))
+  settleDrawn(report, doc)
   const shown = withShownExplanations(report, doc, explanations.read)
   return { doc: shown, warnings: report.warnings, repairs: report.repairs, kept: [...report.kept].sort() }
 }
@@ -4189,14 +4250,14 @@ const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoo
 const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
 const VEC2_KEYS = keysOf<Vec2>()(['x', 'z'])
 const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
-const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode'])
+const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn'])
 const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
 const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'style', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until'])
 const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color', 'out', 'back', 'wide', 'outLabel', 'backLabel', 'hidden'])
 const EDGE_END_KEYS = keysOf<EdgeEnd>()(['nodeId', 'side', 'offset', 'inside', 'insideAt'])
 const INSIDE_PLACE_KEYS = keysOf<InsidePlace>()(['side', 'offset'])
-const EDGE_STYLE_KEYS = keysOf<EdgeStyle>()(['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity', 'fontSize'])
+const EDGE_STYLE_KEYS = keysOf<EdgeStyle>()(['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity', 'fontSize', 'colorDrawn'])
 const EDGE_FLOW_KEYS = keysOf<EdgeFlow>()(['enabled', 'speed', 'weight', 'color', 'size'])
 
 // The AI factory parts: the run properties of a shape and of a connector, and the document's scenarios, kinds of

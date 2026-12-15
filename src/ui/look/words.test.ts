@@ -16,12 +16,12 @@ describe('the message after a press of a drawing look', () => {
     expect(lookSays(pressed({ colours: 0, leftToIconSet: 1 }))).toContain(' 1 shape keeps the colours of their icon set: ')
   })
 
-  it('counts the border, text and connector colours of your own that are automatic now, and says that “As drawn” does not bring them back', () => {
+  it('counts the border, text and connector colours of your own that are automatic now, and says that “As drawn” brings them back', () => {
     expect(lookSays(pressed({ automatic: 4 }))).toBe(
-      'Drawing look: Dark. The canvas and 12 colours changed. 4 border, text or connector colours of your own are automatic now: “As drawn” does not bring them back. Undo (Ctrl+Z) takes it back.',
+      'Drawing look: Dark. The canvas and 12 colours changed. 4 border, text or connector colours of your own are automatic now: “As drawn” brings them back. Undo (Ctrl+Z) takes it back.',
     )
     expect(lookSays(pressed({ look: 'neon', canvas: false, colours: 3, automatic: 1, leftToIconSet: 2 }))).toBe(
-      'Drawing look: Neon. 3 colours changed. 1 border, text or connector colour of your own is automatic now: “As drawn” does not bring it back. 2 shapes keep the colours of their icon set: “Icon set: Slate” suits a dark canvas. Undo (Ctrl+Z) takes it back.',
+      'Drawing look: Neon. 3 colours changed. 1 border, text or connector colour of your own is automatic now: “As drawn” brings it back. 2 shapes keep the colours of their icon set: “Icon set: Slate” suits a dark canvas. Undo (Ctrl+Z) takes it back.',
     )
     expect(lookSays(pressed({}))).not.toContain('of your own')
   })
@@ -32,9 +32,9 @@ describe('the message after a press of a drawing look', () => {
     expect(lookSays(pressed({ look: 'none', colours: 0 }))).toBe('Drawing look: As drawn. The canvas is back. Undo (Ctrl+Z) takes it back.')
   })
 
-  it('"As drawn" says of the bright borders and connector colours of Neon that they are automatic, not that they are back', () => {
-    expect(lookSays(pressed({ look: 'none', colours: 4, automatic: 5 }))).toBe('Drawing look: As drawn. The canvas and 4 colours are back. 5 border or connector colours are automatic. Undo (Ctrl+Z) takes it back.')
-    expect(lookSays(pressed({ look: 'none', canvas: false, colours: 0, automatic: 1 }))).toBe('Drawing look: As drawn. 1 border or connector colour is automatic. Undo (Ctrl+Z) takes it back.')
+  it('"As drawn" counts every colour that came back in one figure, and says of none that it is automatic', () => {
+    expect(lookSays(pressed({ look: 'none', colours: 9 }))).toBe('Drawing look: As drawn. The canvas and 9 colours are back. Undo (Ctrl+Z) takes it back.')
+    expect(lookSays(pressed({ look: 'none', colours: 9, automatic: 0 }))).not.toContain('automatic')
   })
 
   it('where nothing turned it says that the drawing is in that look already, or in no look', () => {

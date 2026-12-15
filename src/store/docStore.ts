@@ -30,6 +30,7 @@ import { markStartView } from '../model/startView'
 import { boundMetBy, withShapeTextSize } from '../model/textSize'
 import type { TextSizeBound } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
+import { handWins } from '../look/hand'
 import { keptOf, withKept } from '../look/kept'
 import { applyLook } from '../look/palette'
 import type { LookAsked, LookCount } from '../look/palette'
@@ -734,7 +735,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
   apply: (recipe, opts) => {
     const prev = get().doc
     const made = opts?.fromPhaseOn ? freeze(editFromPhase(prev, get().phaseForNew, (drawn) => produce(drawn, recipe)).doc, true) : produce(prev, recipe)
-    const next = followDecisions(prev, withoutUnshown(settleGroups(prev, withoutLostHomeLoops(prev, withoutLostInsides(prev, withoutStrayChanges(withoutRemoved(prev, made)))))))
+    const next = followDecisions(prev, handWins(prev, withoutUnshown(settleGroups(prev, withoutLostHomeLoops(prev, withoutLostInsides(prev, withoutStrayChanges(withoutRemoved(prev, made))))))))
     if (next === prev) return
     if (gestureBase || opts?.history === false) {
       set((s) => ({ doc: next, revision: s.revision + 1, dirty: true }))

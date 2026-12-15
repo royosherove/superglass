@@ -1307,7 +1307,7 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     ([service, word]): StandsBehind => ({
       commands: [`insert.concept.${service}`],
       words: [word],
-      why: 'The names of the six named services that have a shape of their own (GitHub Issues, Notion, E2B, Claude Platform, Octopus Deploy, Datadog) begin with letters that led with other rows before the shapes came: "e" with Email, "no" with Note, "da" with Database, "oc" with OpenCode, "claude" with Claude Code, "github" with GitHub. Each shape stands behind until the word that is its own is typed whole; where nothing else is found on the way to that word, it leads.',
+      why: 'The names of named services that have a shape of their own (GitHub Issues, Notion, E2B, Claude Platform, Octopus Deploy, Datadog) begin with letters that led with other rows before the shapes came: "e" with Email, "no" with Note, "da" with Database, "oc" with OpenCode, "claude" with Claude Code, "github" with GitHub. Each shape stands behind until the word that is its own is typed whole; where nothing else is found on the way to that word, it leads.',
     }),
   ),
   ...MAKER_SHAPES.map(

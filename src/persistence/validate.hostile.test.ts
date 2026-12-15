@@ -256,7 +256,7 @@ describe('parseDocument survives a wrong value in any place', () => {
         // no mark, and that is said. And so may the colour of the mark on its picture: the picture is then drawn
         // in its own colours. And so may the font of its words: they are then set in the usual font. And so may
         // the way its icon is drawn: it is then drawn as its picture was made.
-        '(diagrams\\.\\w+\\.)?nodes\\.\\w+\\.(id|concept|sim(\\.\\w+)?|imageSrc|locked|art|style\\.(markColor|font|iconMode)|mark(\\.(glyph|form))?|startPoint|endPoint)' +
+        '(diagrams\\.\\w+\\.)?nodes\\.\\w+\\.(id|concept|sim(\\.\\w+)?|imageSrc|locked|art|style\\.(markColor|font|iconMode|fillDrawn|markColorDrawn|opacityDrawn|strokeDrawn|textColorDrawn)|mark(\\.(glyph|form))?|startPoint|endPoint)' +
         // A link to a diagram may go where no connector says a shape of that diagram at this shape. Where one
         // does (the fixture's two "e_ab", at both their ends), the way it said goes with the link, and that is
         // said: one repair for each.
@@ -266,7 +266,7 @@ describe('parseDocument survives a wrong value in any place', () => {
         // The size of a connector's text is optional: a connector that says none follows its drawing, and a drawing the usual size.
         // The place of an end on the shape inside is optional as a whole; the shape inside itself is not counted here: every
         // end of this document keeps a place on it, which names nothing once the shape is not said, and that is reported.
-        '|(diagrams\\.\\w+\\.)?edges\\.\\w+\\.(id|labelAlong|style\\.fontSize|flow(\\.\\w+)?|waypoints|(source|target)\\.(offset|insideAt))' +
+        '|(diagrams\\.\\w+\\.)?edges\\.\\w+\\.(id|labelAlong|style\\.(fontSize|colorDrawn)|flow(\\.\\w+)?|waypoints|(source|target)\\.(offset|insideAt))' +
         // The main diagram's connector, which nothing points at. (The one inside the first shape is what the
         // scenario's step travels and one of its changes names: with it gone, they go, and that is said.)
         '|edges\\.\\w+' +

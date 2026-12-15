@@ -1,0 +1,11 @@
+{
+  "name": "Ollama",
+  "hint": "A model served on your own machine by Ollama",
+  "group": "Models",
+  "kind": "roundedBox",
+  "glyph": "hard-drive",
+  "style": { "fill": "#2b2d31" },
+  "size": { "height": 56 },
+  "sim": { "delay": 0.5 },
+  "order": 1005
+}

@@ -16,7 +16,7 @@ export const LOOK_NAMES: Readonly<Record<LookAsked, string>> = { none: 'As drawn
 export const LOOK_HINTS: Readonly<Record<LookAsked, string>> = {
   dark: 'A dark canvas and dark boxes, in every diagram of this drawing',
   neon: 'A black canvas and bright outlines, in every diagram of this drawing',
-  none: 'Brings back the canvas and boxes, not your own colours made automatic',
+  none: 'Brings back every colour this drawing had before Dark or Neon',
 }
 
 /** The title of the row of a choice. */
@@ -25,15 +25,11 @@ export const lookTitle = (look: LookAsked): string => `${DRAWING_LOOK}: ${LOOK_N
 /** What a press did, as its message says it. */
 export interface LookPressed {
   look: LookAsked
-  /** How many colours of shapes and connectors changed; with "As drawn", how many came back as they were. */
+  /** How many colours of shapes and connectors changed; with "As drawn", how many came back. */
   colours: number
   /** True where the canvas colour changed, or came back. */
   canvas: boolean
-  /**
-   * With a look: how many of the colours that changed were a border, text or connector colour that a person
-   * chose, which is automatic now and which "As drawn" does not bring back. With "As drawn": how many borders
-   * and connector colours of the look are automatic now; they are not among the colours that came back.
-   */
+  /** With a look: how many of the colours that changed were a border, text or connector colour that a person chose, which is automatic now and which "As drawn" brings back. */
   automatic: number
   /** How many shapes keep the colours of their icon set while another set would suit the look; none where the set suits already. */
   leftToIconSet: number
@@ -54,15 +50,11 @@ function whatTurned({ look, colours: count, canvas }: LookPressed): string {
   return ` ${what} ${one ? 'is' : 'are'} back.`
 }
 
-/**
- * The colours that are automatic now, as a sentence; nothing where there are none. After a look they were a
- * person's own, and the sentence says that "As drawn" does not bring them back; after "As drawn" they were the look's.
- */
-function nowAutomatic({ look, automatic: count }: LookPressed): string {
+/** The colours of a person's own that a look made automatic, as a sentence that says the way back; nothing where there are none. */
+function nowAutomatic({ automatic: count }: LookPressed): string {
   if (count === 0) return ''
   const one = count === 1
-  if (look === 'none') return ` ${count} border or connector ${one ? 'colour is' : 'colours are'} automatic.`
-  return ` ${count} border, text or connector ${one ? 'colour' : 'colours'} of your own ${one ? 'is' : 'are'} automatic now: “${LOOK_NAMES.none}” does not bring ${one ? 'it' : 'them'} back.`
+  return ` ${count} border, text or connector ${one ? 'colour' : 'colours'} of your own ${one ? 'is' : 'are'} automatic now: “${LOOK_NAMES.none}” brings ${one ? 'it' : 'them'} back.`
 }
 
 /** The one message after a press: the look, what changed, the colours that are automatic now, the icon set that suits it, and the way back. */

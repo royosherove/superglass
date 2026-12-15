@@ -2588,7 +2588,7 @@ const THE_CLOUD: FirstRows[] = [
 ]
 
 /*
- * THE SHAPES OF NAMED SERVICES (GitHub Issues, Notion, E2B, Claude Platform, Octopus Deploy, Datadog). Each stands behind while its name is being typed
+ * THE SHAPES OF NAMED SERVICES (GitHub Issues, Notion, E2B, Claude Platform, Octopus Deploy, Datadog and those that came after them). Each stands behind while its name is being typed
  * (`STANDS_BEHIND` of ./stepsAside.ts), so the letters of the names lead with what they led with, and the word that is the shape's own leads with the
  * shape. “issues” and “platform”, the last words of two names, lead with what they led with: the shape steps aside and stands right under it (two pairs
  * of ./stepsAside.ts).

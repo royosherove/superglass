@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { ARROW_CYCLE, DASH_CYCLE, nextArrows, nextInCycle, ROUTING_CYCLE, stepFontSize } from './styleOps'
+import {
+  ARROW_CYCLE,
+  DASH_CYCLE,
+  nextArrows,
+  nextInCycle,
+  ROUTING_CYCLE,
+  stepFontSize,
+  steppedConnectorTextSize,
+} from './styleOps'
 
 describe('stepFontSize', () => {
   it('walks the ladder of sizes', () => {
@@ -19,6 +27,30 @@ describe('stepFontSize', () => {
     expect(stepFontSize(128, 1)).toBe(128)
     expect(stepFontSize(300, 1)).toBe(300)
     expect(stepFontSize(4, -1)).toBe(4)
+  })
+})
+
+describe('steppedConnectorTextSize', () => {
+  const follows = { style: {} }
+
+  it('steps from the size the connector says, else the one its drawing says, else the usual one', () => {
+    expect(steppedConnectorTextSize(follows, {}, 1)).toBe(14)
+    expect(steppedConnectorTextSize(follows, {}, -1)).toBe(12)
+    expect(steppedConnectorTextSize(follows, { connectorFontSize: 20 }, 1)).toBe(24)
+    expect(steppedConnectorTextSize({ style: { fontSize: 26 } }, { connectorFontSize: 20 }, 1)).toBe(28)
+    expect(steppedConnectorTextSize({ style: { fontSize: 26 } }, { connectorFontSize: 20 }, -1)).toBe(24)
+  })
+
+  it('steps a size beyond the ladder back onto it', () => {
+    expect(steppedConnectorTextSize(follows, { connectorFontSize: 150 }, -1)).toBe(128)
+    expect(steppedConnectorTextSize(follows, { connectorFontSize: 5 }, 1)).toBe(8)
+  })
+
+  it('says that a step past an end of the ladder changes nothing', () => {
+    expect(steppedConnectorTextSize({ style: { fontSize: 128 } }, {}, 1)).toBeNull()
+    expect(steppedConnectorTextSize(follows, { connectorFontSize: 150 }, 1)).toBeNull()
+    expect(steppedConnectorTextSize({ style: { fontSize: 8 } }, {}, -1)).toBeNull()
+    expect(steppedConnectorTextSize(follows, { connectorFontSize: 5 }, -1)).toBeNull()
   })
 })
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyOps } from '.'
 import { lookGround, LOOKS } from '../look/palette'
-import { FOUR_AUTOMATIC, FOUR_CHOSEN, fourOf, OWN_COLOURS } from '../look/testing/ownColours'
+import { FOUR_CHOSEN, fourOf, OWN_COLOURS } from '../look/testing/ownColours'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
@@ -57,22 +57,67 @@ describe('setSettings "palette"', () => {
     const { after, say } = set(set(before, { palette: 'dark' }).after, { palette: 'none' })
     expect(after.settings).toEqual(before.settings)
     expect([after.nodes, after.edges, after.diagrams]).toEqual([before.nodes, before.edges, before.diagrams])
-    expect(say).toMatch(/^The drawing is in no look now: the canvas and \d+ fills came back\. A line, text or connector colour of your own that the look made automatic stays automatic\.$/)
+    expect(say).toMatch(/^The drawing is in no look now: the canvas and \d+ fills came back\.$/)
   })
 
   it.each([
-    ['dark', 'the canvas and 4 fills came back'],
-    ['neon', 'the canvas and 4 fills came back, and 3 lines and 2 connector colours are automatic'],
-  ])('"%s" says how many line, text and connector colours of your own became automatic; after a save, "none" leaves them automatic and does not say that they came back', (look, back) => {
+    ['dark', 'the canvas, 4 fills, 2 lines, 1 connector colour and 1 text colour came back'],
+    ['neon', 'the canvas, 4 fills, 4 lines, 2 connector colours and 1 text colour came back'],
+  ])('"%s" says how many line, text and connector colours of your own became automatic; after a save, "none" brings them back and counts them', (look, back) => {
     const before = applyOps(createDocument('Colours of my own'), OWN_COLOURS).doc
     expect(fourOf(before)).toEqual(FOUR_CHOSEN)
     const laid = set(before, { palette: look })
-    expect(laid.say).toContain(' turned. 4 colours of your own became automatic (2 lines, 1 connector colour and 1 text colour): "palette": "none" does not give them back. ')
+    expect(laid.say).toContain(' turned. 4 colours of your own became automatic (2 lines, 1 connector colour and 1 text colour). ')
     const saved = parseDocument(JSON.parse(serializeDocument(laid.after)))
     expect(saved.warnings).toEqual([])
     const asDrawn = set(saved.doc, { palette: 'none' })
-    expect(fourOf(asDrawn.after)).toEqual(FOUR_AUTOMATIC)
-    expect(asDrawn.say).toBe(`The drawing is in no look now: ${back}. A line, text or connector colour of your own that the look made automatic stays automatic.`)
+    expect(fourOf(asDrawn.after)).toEqual(FOUR_CHOSEN)
+    expect(asDrawn.say).toBe(`The drawing is in no look now: ${back}.`)
+    expect(serializeDocument(asDrawn.after)).toBe(serializeDocument(before))
+  })
+
+  it.each(LOOKS)('"%s" counts no colour of your own where it writes none: a name under a standing figure in a colour that does not read stays, and the look set again says that nothing turned', (look) => {
+    const before = applyOps(createDocument('A name under a shape'), [{ op: 'addShape', id: 'figure', kind: 'actor', label: 'A figure', style: { fill: '#c0ffee', textColor: 'ink' } }]).doc
+    const laid = set(before, { palette: look })
+    expect(laid.say).toBe(`The drawing is in the ${look} look: the canvas turned. 1 shape keeps a fill that is no stock colour.`)
+    expect(laid.after.nodes.figure.style).toEqual(before.nodes.figure.style)
+    const again = set(laid.after, { palette: look })
+    expect(again.say).toBe(`The drawing is in the ${look} look already: nothing turned. 1 shape keeps a fill that is no stock colour.`)
+    expect(again.after).toEqual(laid.after)
+  })
+
+  it('a colour that an operation writes while a look stands is kept by "none", which brings the others back', () => {
+    const dark = set(applyOps(createDocument('Colours of my own'), OWN_COLOURS).doc, { palette: 'dark' }).after
+    const changed = applyOps(dark, [
+      { op: 'updateShape', shape: 'ownline', style: { stroke: '#00ff00' } },
+      { op: 'updateConnector', connector: 'navy', style: { color: '#00ff00' } },
+    ]).doc
+    expect(fourOf(set(changed, { palette: 'none' }).after)).toEqual(['#d00000', '#00ff00', '#002200', '#00ff00'])
+  })
+
+  it('a colour written in the batch that lays the look is kept by "none" too, and a write of the value that stands changes nothing', () => {
+    const before = applyOps(createDocument('Colours of my own'), OWN_COLOURS).doc
+    const both = applyOps(before, [
+      { op: 'setSettings', palette: 'dark' },
+      { op: 'updateShape', shape: 'ownline', style: { stroke: '#00ff00' } },
+      { op: 'updateShape', shape: 'mine', style: { stroke: 'auto' } },
+    ]).doc
+    expect(fourOf(set(both, { palette: 'none' }).after)).toEqual(['#d00000', '#00ff00', '#002200', '#101060'])
+  })
+
+  it('a copy of a shape that the look turned comes back as its original does', () => {
+    const dark = set(applyOps(createDocument('Colours of my own'), OWN_COLOURS).doc, { palette: 'dark' }).after
+    const copied = applyOps(dark, [{ op: 'copyShapes', shapes: ['ownline'] }])
+    const copy = (copied.results[0] as { ids: string[] }).ids[0]
+    const back = set(copied.doc, { palette: 'none' }).after
+    expect(back.nodes[copy].style).toEqual(back.nodes.ownline.style)
+    expect(back.nodes[copy].style.stroke).toBe('#333333')
+  })
+
+  it('takes no value kept from before the look: its name in a style is refused as any name that the operation does not know', () => {
+    const dark = set(drawing(), { palette: 'dark' }).after
+    expect(() => applyOps(dark, [{ op: 'updateShape', shape: 'white', style: { strokeDrawn: '#ff0000' } }])).toThrow(/strokeDrawn/)
+    expect(() => applyOps(dark, [{ op: 'updateConnector', connector: 'line', style: { colorDrawn: '#ff0000' } }])).toThrow(/colorDrawn/)
   })
 
   it('says that the drawing is in that look already, or in no look, where nothing turns', () => {

@@ -111,6 +111,7 @@ claude-platform {"by":"system","workers":8,"takes":6,"varies":0.5,"cost":0.03,"t
 llm-gateway {"by":"system","takes":0.05,"varies":0.5}
 inference-endpoint {"by":"system","workers":8,"takes":6,"varies":0.5,"cost":0.03,"tokens":4000}
 sagemaker-endpoint {"by":"system","workers":8,"takes":6,"varies":0.5,"cost":0.03,"tokens":4000}
+ollama {"by":"system","workers":8,"takes":6,"varies":0.5,"cost":0.03,"tokens":4000}
 embedding-model {"by":"system","workers":8,"takes":0.2,"varies":0.5,"cost":0.0001,"tokens":500}
 decision-model {"by":"agent","takes":1,"cost":0.001,"tokens":300}
 strands-decider {"by":"agent","takes":1,"cost":0.001,"tokens":300}
@@ -210,6 +211,7 @@ work-queue {"role":"wait","by":"system"}
 traces {"by":"system"}
 sandbox {"role":"none","by":"system"}
 e2b {"role":"none","by":"system"}
+docker-sandboxes {"role":"none","by":"system"}
 strands-box {"by":"system"}
 factory-stage {"role":"none","by":"system"}
 step {"takes":30,"varies":0.3}

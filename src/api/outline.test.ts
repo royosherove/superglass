@@ -2,10 +2,12 @@ import { keepFolder } from '../model/factoryFolder'
 import { drawingKeeping, EMPTY_FILE, MIXED_FILES } from '../testing/keptFolders'
 import { describe, expect, it } from 'vitest'
 import { CONCEPTS, createDocument, KINDS } from '../model/defaults'
+import { homeLoopsOf } from '../model/homeLoop'
 import { group, groupWordByShape, ungroup } from '../model/group'
 import { phasesFixture } from '../model/phasesFixture'
 import { PNG } from '../model/testing/pictures'
-import type { ArchDocument } from '../model/types'
+import { withShapeTextSize } from '../model/textSize'
+import type { ArchDocument, ShapeKind } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { catalogue, findConcepts } from './catalogue'
 import { describeChanges } from './diff'
@@ -222,7 +224,7 @@ describe('describeDocument, of a drawing with phases', () => {
     const lines = describeDocument(phasesFixture()).split('\n')
     expect(lines).toContain('Phases: p_today "Today", p_pilot "Pilot", p_scale "Scale"')
     expect(lines.find((line) => line.trimStart().startsWith('n_reviewer_agent_checklist "Checklist" ['))).toMatch(/, comes in with p_pilot, gone from p_scale$/)
-    expect(lines.find((line) => line.includes('(e_reviewer_agent_read_checklist'))).toContain('(e_reviewer_agent_read_checklist, comes in with p_pilot, gone from p_scale, ')
+    expect(lines.find((line) => line.includes('(e_reviewer_agent_read_checklist'))).toContain('(e_reviewer_agent_read_checklist, 2 bends, comes in with p_pilot, gone from p_scale, ')
   })
 })
 
@@ -359,7 +361,7 @@ describe('a loop in the outline', () => {
       { op: 'addLoop', home: 'API gateway', end: 'Orders DB' },
     ])
     const outline = describeDocument(doc)
-    expect(under(outline, 'n1')).toEqual([expect.stringMatching(/^-> n2 /), expect.stringMatching(/^-> n3 /), 'loop to n2 "Orders" and back (h1)', 'loop to n3 "Orders DB" and back (h3)'])
+    expect(under(outline, 'n1')).toEqual([expect.stringMatching(/^-> n2 /), expect.stringMatching(/^-> n3 /), 'loop to n2 "Orders" and back (h1)', 'loop to n3 "Orders DB" and back (h3), colour #3ddc97'])
     expect(under(outline, 'n2')).toEqual([])
     expect(under(outline, 'n3')).toEqual(['loop to n1 "API gateway" and back (h2)'])
   })
@@ -500,5 +502,239 @@ describe('the group of a shape in the outline', () => {
     const text = describeDocument(doc)
     expect([...new Set(groupWordByShape(doc).values())]).toEqual(['u1', 'people'])
     for (const id of new Set(groupWordByShape(doc).values())) expect(text).toContain(`in group ${id}`)
+  })
+})
+
+describe('the looks in the outline', () => {
+  /** Two plain boxes on one layer, a connector and a loop between them: no look was set. */
+  function plain(): ArchDocument {
+    const doc = createDocument('Looks')
+    doc.id = 'd_test'
+    doc.layers[0].id = 'l1'
+    doc.groundLayerId = 'l1'
+    return applyOps(doc, [
+      { op: 'addShape', label: 'A', position: { x: 0, z: 0 } },
+      { op: 'addShape', label: 'B', position: { x: 280, z: 0 } },
+      { op: 'connect', from: 'A', to: 'B' },
+      { op: 'addLoop', home: 'A', end: 'B' },
+    ]).doc
+  }
+
+  /** That drawing after `set` wrote into it, as memory holds it: no reader of a file stood between. */
+  function withLooks(set: (doc: ArchDocument) => void): ArchDocument {
+    const doc = plain()
+    set(doc)
+    return doc
+  }
+
+  const linesOf = (doc: ArchDocument): string[] => describeDocument(doc).split('\n')
+  const lineOf = (doc: ArchDocument, begins: string): string => linesOf(doc).find((line) => line.trimStart().startsWith(begins)) ?? ''
+
+  const LAYER = 'Layer "Layer 1" (l1) ground, 2 shapes'
+  const SHAPE = '  n1 "A" [roundedBox] at 0,0'
+  const CONNECTOR = '    -> n2 "B" (e1'
+  const LOOP = '    loop to n2 "B" and back (h1)'
+
+  it('says none of them of a drawing in which no look was set', () => {
+    expect(linesOf(plain()).slice(5)).toEqual([LAYER, SHAPE, `${CONNECTOR})`, LOOP, '  n2 "B" [roundedBox] at 280,0', ''])
+  })
+
+  it.each([
+    ['outline colour #1f2937', { stroke: '#1f2937' }],
+    ['outline width 4', { strokeWidth: 4 }],
+    ['text colour #ffffff', { textColor: '#ffffff' }],
+    ['text size 18', { fontSize: 18 }],
+    ['not bold', { bold: false }],
+    ['italic', { italic: true }],
+    ['opacity 0.6', { opacity: 0.6 }],
+  ])('the line of a shape says "%s" where that was set, and the line of a shape beside it does not', (words, style) => {
+    const doc = withLooks((d) => Object.assign(d.nodes.n1.style, style))
+    expect(lineOf(doc, 'n1 ')).toBe(`${SHAPE}, ${words}`)
+    expect(lineOf(doc, 'n2 ')).toBe(lineOf(plain(), 'n2 '))
+  })
+
+  it('says them together after the icon and before the lift, in the order of the list of what changed', () => {
+    const doc = withLooks((d) => {
+      Object.assign(d.nodes.n1.style, { fill: '#8f7df2', iconMode: 'mono', stroke: '#1f2937', strokeWidth: 4, textColor: '#ffffff', fontSize: 18, bold: false, italic: true, opacity: 0.6 })
+      d.nodes.n1.lift = 20
+    })
+    expect(lineOf(doc, 'n1 ')).toBe(`${SHAPE}, fill #8f7df2, icon mono, outline colour #1f2937, outline width 4, text colour #ffffff, text size 18, not bold, italic, opacity 0.6, lift 20`)
+  })
+
+  it('says "bold" of a shape whose sort is not bold, and nothing while it is as its sort is', () => {
+    const made = applyOps(plain(), [{ op: 'addShape', id: 'words', kind: 'person', label: 'T', position: { x: 0, z: 200 } }]).doc
+    expect(KINDS.person.style?.bold).toBe(false)
+    expect(lineOf(made, 'words ')).not.toContain('bold')
+    made.nodes.words.style.bold = true
+    expect(lineOf(made, 'words ')).toMatch(/, bold$/)
+  })
+
+  it('says no text size in a drawing whose text was sized together, in one step or in two, whatever the kind of a shape; then the size of the one shape that was set by hand', () => {
+    const kinds = Object.keys(KINDS).filter((kind) => kind !== 'art') as ShapeKind[]
+    const every = applyOps(plain(), kinds.map((kind, at) => ({ op: 'addShape' as const, kind, label: kind, position: { x: at * 200, z: 400 } }))).doc
+    expect(describeDocument(withShapeTextSize(every, 17))).not.toContain('text size')
+    const twice = withShapeTextSize(withShapeTextSize(every, 16), 17)
+    expect(describeDocument(twice)).not.toContain('text size')
+    twice.nodes.n1.style.fontSize = 20
+    expect(linesOf(twice).filter((line) => line.includes('text size'))).toEqual([`${SHAPE}, text size 20`])
+  })
+
+  it('says none of them of a picture of its own that was made and never touched: it is held against its kind, not against a plain box', () => {
+    const doc = applyOps(plain(), [{ op: 'addShape', id: 'pic', label: 'Sign', artSvg: '<svg viewBox="0 0 10 10"><rect width="5" height="5" fill="#112233"/></svg>', position: { x: 0, z: 200 } }]).doc
+    expect(doc.nodes.pic.concept).toBeUndefined()
+    expect(lineOf(doc, 'pic ')).not.toMatch(/outline|text|bold|italic|opacity/)
+    doc.nodes.pic.style.strokeWidth = 3
+    expect(lineOf(doc, 'pic ')).toContain(', outline width 3')
+  })
+
+  it.each([
+    ['colour #f59e0b', (d: ArchDocument) => void (d.edges.e1.style.color = '#f59e0b')],
+    ['width 4', (d: ArchDocument) => void (d.edges.e1.style.width = 4)],
+    ['opacity 0.5', (d: ArchDocument) => void (d.edges.e1.style.opacity = 0.5)],
+    ['text size 16', (d: ArchDocument) => void (d.edges.e1.style.fontSize = 16)],
+    ['1 bend', (d: ArchDocument) => void (d.edges.e1.waypoints = [{ x: 620, z: -20 }])],
+    ['2 bends', (d: ArchDocument) => void (d.edges.e1.waypoints = [{ x: 620, z: -20 }, { x: 620, z: 280 }])],
+    ['label at 0.3 along', (d: ArchDocument) => void (d.edges.e1.labelAlong = 0.3)],
+  ])('the brackets of a connector say "%s" where that was set, and no other line turns', (words, set) => {
+    const doc = withLooks(set)
+    expect(linesOf(doc)).toEqual(linesOf(plain()).map((line) => (line === `${CONNECTOR})` ? `${CONNECTOR}, ${words})` : line)))
+  })
+
+  it('says them together after the heads of the two ends and before "no data flow": colour, width, opacity, text size, how many bend points, the place of the label', () => {
+    const doc = withLooks((d) => {
+      const edge = d.edges.e1
+      Object.assign(edge.style, { dash: 'dashed', arrowEnd: 'dot', color: '#f59e0b', width: 4, opacity: 0.5, fontSize: 16 })
+      edge.waypoints = [{ x: 620, z: -20 }, { x: 620, z: 280 }]
+      edge.labelAlong = 0.3
+      edge.flow = { enabled: false }
+    })
+    expect(lineOf(doc, '-> n2')).toBe(`${CONNECTOR}, dashed, dot at its end, colour #f59e0b, width 4, opacity 0.5, text size 16, 2 bends, label at 0.3 along, no data flow)`)
+  })
+
+  it('says nothing of the sides that the ends of a connector attach to, and of its bend points only how many: where they lie is read in the drawing itself', () => {
+    const doc = withLooks((d) => {
+      Object.assign(d.edges.e1.source, { side: 'e', offset: 0.5 })
+      d.edges.e1.target.side = 'w'
+    })
+    expect(describeDocument(doc)).toBe(describeDocument(plain()))
+    doc.edges.e1.waypoints = Array.from({ length: 200 }, (_, at) => ({ x: 1_000_000 + 1 / 3, z: -at / 7 }))
+    expect(lineOf(doc, '-> n2')).toBe(`${CONNECTOR}, 200 bends)`)
+  })
+
+  it('says no width of a connector that is as wide as the app makes one of its role, and the width of one that is not', () => {
+    const call = withLooks((d) => {
+      d.edges.e1.factory = { role: 'call' }
+      d.edges.e1.style.width = 1.75
+    })
+    expect(lineOf(call, '-> n2')).not.toContain('width')
+    call.edges.e1.style.width = 3
+    expect(lineOf(call, '-> n2')).toContain(', width 3')
+    expect(lineOf(withLooks((d) => void (d.edges.e1.style.width = 1.75)), '-> n2')).toBe(`${CONNECTOR}, width 1.75)`)
+  })
+
+  it('says the colour of a layer last on its line, where it is not the one that a new layer gets at its place in the stack', () => {
+    expect(lineOf(withLooks((d) => void (d.layers[0].color = '#e0669b')), 'Layer ')).toBe(`${LAYER}, colour #e0669b`)
+    expect(lineOf(withLooks((d) => void (d.layers[0].color = d.layers[0].color.toUpperCase())), 'Layer ')).toBe(LAYER)
+    const two = applyOps(plain(), [{ op: 'addLayer', name: 'Above' }]).doc
+    expect(lineOf(two, 'Layer "Above"')).toBe('Layer "Above" (l2) top, empty')
+    two.layers[1].color = two.layers[0].color
+    expect(lineOf(two, 'Layer "Above"')).toBe(`Layer "Above" (l2) top, empty, colour ${two.layers[0].color}`)
+  })
+
+  it('says the colour of a loop first after its id, before its texts, where it is not the colour that the first loop of a shape gets', () => {
+    const doc = applyOps(plain(), [{ op: 'updateLoop', loop: 'h1', color: '#c4a7ff', outLabel: 'asks' }]).doc
+    expect(lineOf(doc, 'loop ')).toBe(`${LOOP}, colour #c4a7ff, text out "asks"`)
+    const second = applyOps(applyOps(plain(), [{ op: 'addShape', label: 'C', position: { x: 560, z: 0 } }]).doc, [{ op: 'addLoop', home: 'A', end: 'C' }]).doc
+    expect(linesOf(second).filter((line) => line.includes('loop to'))).toEqual([LOOP, '    loop to n3 "C" and back (h2), colour #3ddc97'])
+  })
+
+  it('reads field by field: a key of a style that the outline does not name adds no word', () => {
+    const doc = withLooks((d) => {
+      Object.assign(d.nodes.n1.style, { fillDrawn: '#000000', strokeDrawn: '#000000', textColorDrawn: '#000000', markColorDrawn: '#000000', opacityDrawn: 0.5, later: 'a key of a later day' })
+      Object.assign(d.edges.e1.style, { colorDrawn: '#000000', opacityDrawn: 0.5, later: 'a key of a later day' })
+    })
+    expect(describeDocument(doc)).toBe(describeDocument(plain()))
+  })
+
+  describe('of a drawing that no reader of a file held', () => {
+    // A line break, a quotation mark, the mark that turns the reading order and the escape mark, each from its number.
+    const [BREAK, QUOTE, TURN, ESCAPE] = [10, 34, 0x202e, 27].map((mark) => String.fromCharCode(mark))
+    const FORGED = `${QUOTE}, colour #000000`
+    const NO_COLOUR = `#ff0000${BREAK}${FORGED}${TURN}${ESCAPE}${'x'.repeat(10_000)}`
+    const no = <Value>(value: unknown): Value => value as Value
+
+    /** Every look set: honest values, or in each place a value of the wrong sort (`wrong`). */
+    function everyLook(wrong: boolean): ArchDocument {
+      const text = <Value>(honest: Value): Value => (wrong ? no<Value>(NO_COLOUR) : honest)
+      return withLooks((d) => {
+        Object.assign(d.nodes.n1.style, {
+          fill: text('#8f7df2'),
+          markColor: text('#00ff00'),
+          stroke: text('#1f2937'),
+          textColor: text('#ffffff'),
+          strokeWidth: wrong ? Number.NaN : 4,
+          fontSize: wrong ? Number.POSITIVE_INFINITY : 18,
+          opacity: text(0.6),
+        })
+        const edge = d.edges.e1
+        Object.assign(edge.style, { color: text('#f59e0b'), width: wrong ? Number.NaN : 4, opacity: wrong ? Number.NEGATIVE_INFINITY : 0.5, fontSize: text(16) })
+        edge.waypoints = Array.from({ length: 200 }, (_, at) => (wrong && at === 1 ? no<{ x: number; z: number }>(NO_COLOUR) : { x: wrong ? Number.NaN : 620, z: at }))
+        edge.labelAlong = text(0.3)
+        d.layers[0].color = text('#e0669b')
+        homeLoopsOf(d)[0].color = text('#c4a7ff')
+      })
+    }
+
+    it('says each value on its line, short, in quotation marks that it cannot close, and no mark that is not seen as it came: as many lines as with honest values', () => {
+      const lines = linesOf(everyLook(true))
+      expect(lines).toHaveLength(linesOf(everyLook(false)).length)
+      // The longest line is the shape's: four colours and an opacity, each shown as sixty letters written out.
+      expect(Math.max(...lines.map((line) => line.length))).toBeLessThanOrEqual(600)
+      const text = lines.join(BREAK)
+      for (const mark of [TURN, ESCAPE]) expect(text).not.toContain(mark)
+      // A quotation mark of a value has a backslash before it: the words after it stay inside its quotes.
+      expect(text).toContain(`\\${FORGED}`)
+      expect(text).not.toMatch(new RegExp(`(?<!\\\\)${FORGED}`))
+    })
+
+    it('says what is no finite number by a plain word and a text in quotation marks, and counts bend points whatever they hold', () => {
+      const wrong = everyLook(true)
+      expect(lineOf(wrong, 'n1 ')).toContain(', outline width NaN,')
+      expect(lineOf(wrong, 'n1 ')).toContain(', text size Infinity,')
+      expect(lineOf(wrong, 'n1 ')).toMatch(/, opacity "#ff0000\\n\\", colour #000000/)
+      expect(lineOf(wrong, '-> n2')).toMatch(/, width NaN, opacity -Infinity, text size "#ff0000\\n[^"]*\\", colour #000000[^"]*…", 200 bends, label at "#ff0000\\n[^"]*\\", colour #000000[^"]*…" along\)$/)
+      expect(lineOf(withLooks((d) => void (d.edges.e1.waypoints = no<[]>({ length: 3 }))), '-> n2')).toBe(`${CONNECTOR})`)
+    })
+
+    it('says a colour bare only where nothing stands round it: a blank or a line break round it is shown', () => {
+      const doc = withLooks((d) => {
+        d.nodes.n1.style.stroke = `#1f2937${BREAK}`
+        d.nodes.n1.style.textColor = ' #ffffff'
+        d.edges.e1.style.color = 'AUTO'
+      })
+      expect(lineOf(doc, 'n1 ')).toBe(`${SHAPE}, outline colour "#1f2937\\n", text colour " #ffffff"`)
+      expect(lineOf(doc, '-> n2')).toBe(`${CONNECTOR})`)
+    })
+
+    it('rounds a number of a look as a place is rounded', () => {
+      const doc = withLooks((d) => {
+        d.nodes.n1.style.opacity = 1 / 3
+        d.edges.e1.style.width = 10 / 3
+        d.edges.e1.labelAlong = 2 / 3
+      })
+      expect(lineOf(doc, 'n1 ')).toBe(`${SHAPE}, opacity 0.33`)
+      expect(lineOf(doc, '-> n2')).toBe(`${CONNECTOR}, width 3.33, label at 0.67 along)`)
+    })
+
+    it('a line of a shape and of a connector gains at the most what these counts of letters say, whatever its looks hold', () => {
+      for (const wrong of [false, true]) {
+        const doc = everyLook(wrong)
+        const bare = withLooks((d) => {
+          Object.assign(d.nodes.n1.style, { fill: doc.nodes.n1.style.fill, markColor: doc.nodes.n1.style.markColor })
+        })
+        expect(lineOf(doc, 'n1 ').length - lineOf(bare, 'n1 ').length).toBeLessThanOrEqual(wrong ? 320 : 110)
+        expect(lineOf(doc, '-> n2').length - lineOf(plain(), '-> n2').length).toBeLessThanOrEqual(wrong ? 330 : 90)
+      }
+    })
   })
 })

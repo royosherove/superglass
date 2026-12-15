@@ -4,6 +4,7 @@ import { artworkFor, CLASSIC_THEME, shapeThemes } from '../art/registry'
 import { contrast, labelOnBackground, mix, resolveEdgeColor, resolveStroke, resolveTextColor } from '../model/colors'
 import { BACKGROUNDS, conceptLook, CONCEPTS, createDocument, KINDS, LAYER_COLORS, LINE_COLORS, PALETTE } from '../model/defaults'
 import { contentOf, flattenToRoot } from '../model/diagrams'
+import { CONNECTOR_DRAWN, SHAPE_DRAWN, withoutDrawn } from '../model/drawn'
 import { HOME_LOOP_COLORS } from '../model/homeLoop'
 import { liveDiagrams } from '../model/insideEnds'
 import type { ArchDocument, NodeItem } from '../model/types'
@@ -11,7 +12,8 @@ import { serializeDocument } from '../model/validate'
 import { loadSample, SAMPLES } from '../samples'
 import { applyLook, lookGround, LOOKS, lookWrites, madeAutomatic, READS, themeDrawn, turned } from './palette'
 import type { Look } from './palette'
-import { FOUR_AUTOMATIC, FOUR_CHOSEN, fourOf, OWN_COLOURS } from './testing/ownColours'
+import { drawingByChance, writtenAndRead } from './testing/chance'
+import { FOUR_CHOSEN, fourOf, OWN_COLOURS } from './testing/ownColours'
 
 type Content = Pick<ArchDocument, 'nodes' | 'edges'>
 
@@ -54,12 +56,12 @@ function opened(doc: ArchDocument): ArchDocument {
   return { ...doc, ...contentOf(sub), openDiagramId: sub.id, trail: [{ ...contentOf(doc), diagramId: null, viaNodeId: 'white' }] }
 }
 
-/** A drawing without the colours that a look may write: what is left must be the same before and after. */
+/** A drawing without the colours that a look may write and without what it keeps of them: what is left must be the same before and after. */
 function withoutColours(doc: ArchDocument): unknown {
   const content = (one: Content) => ({
     ...one,
-    nodes: Object.values(one.nodes).map(({ style: { fill: _fill, stroke: _stroke, textColor: _words, opacity: _wash, ...style }, ...node }) => ({ ...node, style })),
-    edges: Object.values(one.edges).map(({ style: { color: _colour, ...style }, ...edge }) => ({ ...edge, style })),
+    nodes: Object.values(one.nodes).map(({ style: { fill: _fill, stroke: _stroke, textColor: _words, opacity: _wash, ...style }, ...node }) => ({ ...node, style: withoutDrawn(style, SHAPE_DRAWN) })),
+    edges: Object.values(one.edges).map(({ style: { color: _colour, ...style }, ...edge }) => ({ ...edge, style: withoutDrawn(style, CONNECTOR_DRAWN) })),
   })
   const { background: _ground, ...settings } = doc.settings
   return { ...content(doc), settings, diagrams: Object.values(doc.diagrams ?? {}).map(content) }
@@ -151,7 +153,7 @@ describe.each(LOOKS)('the look "%s"', (look) => {
     expect(themeDrawn(zoned.nodes.ci)).toBe(true)
     const there = applyLook(zoned, look)
     const { style } = there.doc.nodes.ci
-    expect(style).toEqual({ ...zoned.nodes.ci.style, opacity: style.opacity })
+    expect(style).toEqual({ ...zoned.nodes.ci.style, opacity: style.opacity, opacityDrawn: zoned.nodes.ci.style.opacity })
     expect(contrast(mix(there.doc.settings.background, style.fill, style.opacity), there.doc.settings.background)).toBeGreaterThanOrEqual(READS.wash)
     expect(applyLook(there.doc, 'none', there.kept).doc.nodes.ci.style).toEqual(zoned.nodes.ci.style)
   })
@@ -248,24 +250,97 @@ describe.each(LOOKS)('line, text and connector colours of one\'s own that do not
     expect([there.count.ownLines, there.count.words, there.count.ownInks, madeAutomatic(there.count)]).toEqual([2, 1, 1, 4])
   })
 
-  it('are automatic after "none", which counts none of them, and the colours that read are as they were chosen', () => {
+  it('are automatic in the look and come back with "none", which counts them, and the colours that read are as they were chosen', () => {
     const back = applyLook(there.doc, 'none', there.kept)
-    expect(fourOf(back.doc)).toEqual(FOUR_AUTOMATIC)
-    expect(madeAutomatic(back.count)).toBe(0)
+    expect([fourOf(there.doc).filter((colour) => FOUR_CHOSEN.includes(colour)), fourOf(back.doc)]).toEqual([[], FOUR_CHOSEN])
+    expect([back.count.lines >= 2, back.count.words, back.count.inks >= 1]).toEqual([true, 1, true])
     for (const doc of [there.doc, back.doc]) expect([doc.nodes.brightline.style.stroke, doc.nodes.mine.style.textColor]).toEqual(['#ff9a3d', '#003300'])
   })
 
-  it('are counted once: not where the look is laid again, and not at a switch to the other look', () => {
+  it('are counted once where the look is laid again, and anew at a switch to the other look, which takes them as the first did', () => {
     expect(madeAutomatic(applyLook(there.doc, look, there.kept).count)).toBe(0)
-    expect(madeAutomatic(applyLook(there.doc, LOOKS.find((one) => one !== look)!, there.kept).count)).toBe(0)
+    expect(madeAutomatic(applyLook(there.doc, LOOKS.find((one) => one !== look)!, there.kept).count)).toBe(4)
+  })
+})
+
+/** A name that stands under its shape in Ink, which does not read on a dark canvas: on a standing figure, a person and a picture. */
+function namesUnder(): ArchDocument {
+  return applyOps(createDocument('Names under shapes'), [
+    { op: 'addShape', id: 'actor', kind: 'actor', label: 'A figure', style: { textColor: 'ink' } },
+    { op: 'addShape', id: 'person', kind: 'person', label: 'A person', style: { textColor: 'ink' } },
+    { op: 'addShape', id: 'picture', kind: 'image', label: 'A picture', style: { fill: '#c0ffee', textColor: 'ink' } },
+  ]).doc
+}
+
+/** How many shapes and connectors of a drawing differ from the drawing before in each value that a look counts. */
+function lettersChanged(before: ArchDocument, after: ArchDocument): Record<'fills' | 'lines' | 'inks' | 'words' | 'washes', number> {
+  const real = { fills: 0, lines: 0, inks: 0, words: 0, washes: 0 }
+  const now = diagramsOf(after)
+  diagramsOf(before).forEach((content, index) => {
+    for (const [id, { style: was }] of Object.entries(content.nodes)) {
+      const { style } = now[index].nodes[id]
+      const fill = style.fill !== was.fill
+      if (fill) real.fills += 1
+      if (style.stroke !== was.stroke) real.lines += 1
+      if (style.opacity !== was.opacity) real.washes += 1
+      // A mark colour that comes with a new fill, where the shape had none, is part of that fill.
+      if (style.textColor !== was.textColor || (style.markColor !== was.markColor && !(fill && was.markColor === undefined))) real.words += 1
+    }
+    for (const [id, edge] of Object.entries(content.edges)) if (now[index].edges[id].style.color !== edge.style.color) real.inks += 1
+  })
+  return real
+}
+
+describe.each(LOOKS)('what the look "%s" counts', (look) => {
+  it('is no text colour where it writes none: a name under a figure, a person or a picture stays as it is and is not counted as a colour of one\'s own', () => {
+    const before = namesUnder()
+    const there = applyLook(before, look)
+    expect(shapesOf(there.doc).map((node) => [node.style.textColor, 'textColorDrawn' in node.style])).toEqual(Array(3).fill(['#1d1f24', false]))
+    expect([there.count.words, madeAutomatic(there.count)]).toEqual([0, 0])
+  })
+
+  it('is nothing where the look is laid again on such a drawing: the very drawing is answered', () => {
+    const there = applyLook(namesUnder(), look)
+    const again = applyLook(there.doc, look, there.kept)
+    expect(again.doc).toBe(there.doc)
+    expect([turned(again.count), madeAutomatic(again.count)]).toEqual([0, 0])
+  })
+
+  it('is one text colour where it makes the mark of an icon automatic, and nothing where it is laid again', () => {
+    const before = structuredClone(namesUnder())
+    before.nodes.person.style.iconMode = 'outline'
+    const there = applyLook(before, look)
+    expect([there.doc.nodes.person.style.markColor, there.doc.nodes.person.style.markColorDrawn, there.count.words]).toEqual(['auto', 'none', 1])
+    const again = applyLook(there.doc, look, there.kept)
+    expect([again.doc === there.doc, turned(again.count), madeAutomatic(again.count)]).toEqual([true, 0, 0])
+  })
+
+  it('is the letters that changed, on every example and on 500 drawings made by chance from the seeds 7100 to 7599; laid again it changes and counts nothing', () => {
+    const drawings: Array<[name: string, doc: ArchDocument]> = [...EXAMPLES.map(({ id, doc }): [string, ArchDocument] => [id, doc]), ...Array.from({ length: 500 }, (_, index): [string, ArchDocument] => [`seed ${7100 + index}`, writtenAndRead(drawingByChance(7100 + index)).doc])]
+    const red: string[] = []
+    for (const [name, doc] of drawings) {
+      const there = applyLook(doc, look)
+      const { fills, lines, inks, words, washes } = there.count
+      const again = applyLook(there.doc, look, there.kept)
+      if (JSON.stringify({ fills, lines, inks, words, washes }) !== JSON.stringify(lettersChanged(doc, there.doc)) || again.doc !== there.doc || turned(again.count) + madeAutomatic(again.count) > 0) red.push(name)
+    }
+    expect(red).toEqual([])
   })
 })
 
 describe('a line and a connector colour that Neon wrote', () => {
-  it('are the look\'s: where they give way on a background that is given later, they are not counted as colours of one\'s own', () => {
+  it('are the look\'s: where they give way on a background that is given later, a line becomes automatic and is not counted as a colour of one\'s own', () => {
     const there = applyLook(plain(), 'neon')
     const again = applyLook(there.doc, 'neon', there.kept, '#ffffff')
-    expect([again.count.lines > 0, again.count.inks > 0, madeAutomatic(again.count)]).toEqual([true, true, 0])
+    expect([again.count.lines > 0, madeAutomatic(again.count)]).toEqual([true, 0])
+  })
+
+  it('a connector that stands in the colour of Neon is not written again and not counted, and the look laid once more on that background answers the very drawing', () => {
+    const there = applyLook(plain(), 'neon')
+    const again = applyLook(there.doc, 'neon', there.kept, '#ffffff')
+    expect([again.doc.edges.auto, again.count.inks]).toEqual([there.doc.edges.auto, 0])
+    const once = applyLook(again.doc, 'neon', again.kept, '#ffffff')
+    expect([once.doc === again.doc, turned(once.count)]).toEqual([true, 0])
   })
 })
 

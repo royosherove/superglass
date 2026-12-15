@@ -201,8 +201,15 @@ function afterLoop(loop: HomeLoop, say: TextSaid): string {
   return [...HOME_LOOP_TRIPS.map((trip) => labelSaid(loop, trip, say)), wideSaid(loop), hiddenSaid(loop)].flatMap((said) => (said === undefined ? [] : [`, ${said}`])).join('')
 }
 
-/** A loop as the outline lists it under its home, with its texts whole and the trip that it hides; `name` is how the outline names a shape. */
-export const homeLoopLine = (loop: HomeLoop, name: ShapeSaid): string => `loop ${homeLoopTrip(loop, name)} (${loop.id})${afterLoop(loop, quotedWhole)}`
+/** A colour as a line says it, of a loop and of a layer: `colour` is the colour as that line shows a value. */
+export const colourSaid = (colour: string): string => `colour ${colour}`
+
+/**
+ * A loop as the outline lists it under its home, with its texts whole and the trip that it hides; `name` is how the
+ * outline names a shape, `colour` the colour of the loop as the outline shows it, where it says one.
+ */
+export const homeLoopLine = (loop: HomeLoop, name: ShapeSaid, colour?: string): string =>
+  `loop ${homeLoopTrip(loop, name)} (${loop.id})${colour === undefined ? '' : `, ${colourSaid(colour)}`}${afterLoop(loop, quotedWhole)}`
 
 /** A loop from its home on, as an answer says it: its trip where it passes a shape between its two ends, else the two ends alone. */
 function fromHome(loop: HomeLoop, name: ShapeSaid): string {
@@ -222,7 +229,7 @@ export const homeLoopAdded = (loop: HomeLoop, name: ShapeSaid): string => `Added
 function homeLoopNow(loop: HomeLoop, name: ShapeSaid | undefined, color: string | undefined, hidden: boolean, texts: readonly HomeLoopTrip[], wide: boolean): string[] {
   return [
     ...(name ? [`now ${fromHome(loop, name)}`] : []),
-    ...(color === undefined ? [] : [`colour ${color}`]),
+    ...(color === undefined ? [] : [colourSaid(color)]),
     ...texts.map((trip) => labelSaid(loop, trip, quoted) ?? `no text ${trip}`),
     ...(wide ? [wideSaid(loop) ?? 'the usual width'] : []),
     ...(hidden ? [hiddenSaid(loop) ?? 'both trips shown'] : []),

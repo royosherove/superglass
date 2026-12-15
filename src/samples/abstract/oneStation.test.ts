@@ -108,14 +108,9 @@ describe('one station, filled two ways', () => {
     }
   })
 
-  it('draws a product in the shape that its row of the one table of products names, and every other product as a plain rounded plate, every one alike, by a name of the table, and each row of its two ways for its three slots once', () => {
-    const plain = PLATES.filter((plate) => plate.concept === undefined)
-    for (const plate of plain) {
-      expect(plate.kind, plate.label).toBe('roundedBox')
-      expect([plate.style, plate.size], plate.label).toEqual([plain[0].style, plain[0].size])
-    }
+  it('draws every product in the shape that its row of the one table of products names, by a name of the table, and each row of its two ways for its three slots once', () => {
     expect(PLATES.map((plate) => [oneLine(plate.label), plate.concept]).sort()).toEqual(SHOWN.map((product) => [product.name, product.shape]).sort())
-    expect(plain).toHaveLength(2)
+    expect(PLATES.filter((plate) => plate.concept === undefined)).toEqual([])
     expect(new Set(SHOWN.map((product) => product.name)).size).toBe(SHOWN.length)
   })
 

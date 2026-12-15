@@ -1248,10 +1248,8 @@ afterwards are drawn in the new theme. Run `layout` or `check` afterwards when s
 
 `palette` turns the whole drawing to a look: `"dark"` or `"neon"` writes ordinary colours into every diagram
 (the canvas, plain shapes in stock colours, the wash of zones, and every line, text and connector colour that
-would not read there), and `"none"` brings back the canvas and the stock colours that the look turned and
-nobody changed since. What `"none"` does not bring back: a line, text or connector colour of your own that the
-look made automatic stays automatic (in the app, Undo brings it back while the drawing is open). The answer
-says in one line what turned, how many colours of your own became automatic, how many shapes keep the
+would not read there), and `"none"` brings back every colour that the look turned and nobody changed since. The
+answer says in one line what turned, how many colours of your own became automatic, how many shapes keep the
 colours of their shape theme (`"slate"` suits a dark canvas) and how many keep a fill of their own. A
 `background` in the same operation stands in place of the canvas colour of the look. To take in shapes that
 were added since, set the look again. In the app it is "Drawing look: Dark", "Drawing look: Neon" and
@@ -2750,20 +2748,25 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
 - `Keeps a factory folder: 11 files, not shown here.` on the next line, where the drawing was made from a
   [factory folder](open-factory.md): the outline counts the files that the drawing keeps and shows nothing of them.
 - Layers from the top of the stack down. After the name and id: `top`, `ground`, `hidden`, `locked` where they
-  apply, then the number of shapes (or `empty`).
+  apply, then the number of shapes (or `empty`), then `colour #rrggbb` where the layer's colour is not the one
+  that a new layer gets at its place in the stack.
 - A shape line: `id "label" [concept, kind] at x,z`, then only what differs from a fresh shape of its sort:
-  `size WxDxH`, `fill #rrggbb`, `lift`, `rotated`, `locked`, `in group <group id>` (a shape that is in a
-  group says so on its line: `in group u1`), `explodes into <sub-diagram id>`,
+  `size WxDxH`, `fill #rrggbb`, `outline colour`, `outline width`, `text colour`, `text size`, `bold` or
+  `not bold`, `italic` and `opacity` where one was set, `lift`, `rotated`, `locked`, `in group <group id>` (a
+  shape that is in a group says so on its line: `in group u1`), `explodes into <sub-diagram id>`,
   `marks what leaves it (#rrggbb, icon <glyph>, form <form>)` for a shape with a mark.
 - Under a shape, one `->` line per connector that starts there: the target, `on "<layer>"` when it is on another
   layer, then in brackets the connector id, its label, and what is unusual about it (`dashed`, `curved`,
   `no arrowheads`, `arrows both ways` where both ends are arrows, any other end that is not the usual one
   (nothing at the start, an arrow at the end) by its name: `dot at its end`, `bar at its start`,
-  `none at its end`, `bar at both ends`; `no data flow`).
+  `none at its end`, `bar at both ends`; a `colour`, `width`, `opacity` or `text size` that was set; how many
+  bend points it has (`2 bends`: where they lie, and which sides its ends attach to, is in the connector in the
+  JSON of the drawing); `label at 0.3 along` where the label was placed; `no data flow`).
 - After them, one line per loop that starts at the shape: `loop to <end> and back (<loop id>)`. Where it
   passes more shapes, the line names them in the order of each trip:
   `loop by <shapes> to <end> and back by <shapes> (<loop id>)`. The shape at the other end and the shapes
-  that it passes have no line for it. A text that it says on a trip follows the id in quotation marks:
+  that it passes have no line for it. Its colour follows the id where it is not the first colour that the app
+  gives: `, colour #rrggbb`. A text that it says on a trip follows in quotation marks:
   `, text out "<text>", text back "<text>"`.
 - A shape or a connector that shows an explanation says so last, with the first sixty letters of its words in
   quotes: `explained "Writes the change on a branch of its own. Never merges alone:…"` (on a connector, among

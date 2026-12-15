@@ -12,13 +12,14 @@ describe('the tabs of Settings', () => {
     expect(SETTINGS_TABS.flatMap((tab) => tab.parts).sort()).toEqual(SETTINGS_PARTS.map((part) => part.id).sort())
   })
 
-  it('are "Mouse" with the mouse and the card of a shape; "Look" with the text size first, then the heading "Text sizes in this drawing" with the text size on lines and on shapes behind it, the marker, the zone walls, the flags, and the heading "In the 3D view" with the names of the layers, what a layer sheet fits and the arch of a loop behind it; "Agent" with the connections and the style guide; "Icon packs" with no part of the list', () => {
+  it('are "Mouse" with the mouse and the card of a shape; "Look" with the text size first, then the heading "Text sizes in this drawing" with the text size on lines and on shapes behind it, the drawing look, the marker, the zone walls, the flags, and the heading "In the 3D view" with the names of the layers, what a layer sheet fits and the arch of a loop behind it; "Agent" with the connections and the style guide; "Icon packs" with no part of the list', () => {
     expect(SETTINGS_TABS.map((tab) => [tab.title, ...tab.lines.map(said)])).toEqual([
       ['Mouse', 'Mouse and track pad', 'Card of a shape'],
       [
         'Look',
         'Interface text size',
         ['Text sizes in this drawing', 'Text size on lines in this drawing', 'Text size on shapes in this drawing'],
+        'Drawing look',
         'Marker on what is selected',
         'Zone walls',
         'Start and end flags',
@@ -34,9 +35,9 @@ describe('the tabs of Settings', () => {
     expect(tabOf('packs')).toBeUndefined()
   })
 
-  it('count a part behind a heading as a part of its tab: "Look" holds all nine, in the order they are drawn, and its reset reaches all nine', () => {
-    const nine = ['textSize', 'lineTextSize', 'shapeTextSize', 'marker', 'zoneWalls', 'startEnd', 'layerNames', 'sheetFit', 'loopArch']
-    expect(nine.map(tabOf)).toEqual(nine.map(() => 'look'))
-    expect(resetReaches('look')).toEqual(nine)
+  it('count a part behind a heading as a part of its tab: "Look" holds all ten, in the order they are drawn, and its reset reaches all ten', () => {
+    const ten = ['textSize', 'lineTextSize', 'shapeTextSize', 'drawingLook', 'marker', 'zoneWalls', 'startEnd', 'layerNames', 'sheetFit', 'loopArch']
+    expect(ten.map(tabOf)).toEqual(ten.map(() => 'look'))
+    expect(resetReaches('look')).toEqual(ten)
   })
 })

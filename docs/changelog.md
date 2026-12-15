@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Larger text and Smaller text change the text on a selected connector as well as the name of a shape: press
+  Ctrl+Shift+Period or Ctrl+Shift+Comma (Shift+Cmd+Period or Shift+Cmd+Comma on a Mac). The connector keeps that
+  size as its own, and its options give it the size of the drawing again.
+- Docker Sandboxes and Ollama have shapes of their own. Type "/" and the name to add one; in the Library,
+  Docker Sandboxes stands in Tools and Ollama in Models. The example "One station, filled two ways" (File,
+  Browse examples, Factory specs) draws both with these shapes in its phase "On a laptop". The pictures are
+  our own drawings, not logos.
+- Your agent reads how a drawing looks in its outline: the outline, the text and the opacity of a shape, the
+  colour, the width and the number of bend points of a connector, and the colour of a layer and of a loop,
+  wherever one was set.
 - In a PowerPoint export, a name that stands under or beside its shape keeps the lines it has in the drawing. In
   SVG, PDF and PowerPoint exports, a long word of up to 60 letters in such a name or in the label of a connector
   stays in one piece, and in SVG and PDF exports also in the title of a zone.
@@ -34,10 +44,10 @@
 - In the simple UI, the line at the top left of Story and of Phases says how a run stands once you play or step
   it: playing, paused or at the end. In Phases it also says what Space does next.
 - Make a whole drawing dark or neon: press Ctrl+K (Cmd+K on a Mac), type neon and choose Drawing look: Dark, Neon
-  or As drawn. One Undo takes it back, and a saved drawing remembers its look. Agents set it with `setSettings`
-  and `"palette"`.
+  or As drawn, or choose it in Settings on the tab Look. One Undo takes it back, and a saved drawing remembers
+  its look. Agents set it with `setSettings` and `"palette"`.
   A line, text or connector colour of your own becomes automatic under Dark or Neon. The message says how many.
-  Undo gives them back while the drawing is open; As drawn does not.
+  As drawn brings them back, also after you save and open the drawing again.
 - A story can change how a shape looks as it is told. Ask your agent to give a step a new name or fill colour
   for a shape: in Story the shape wears it from that step to the end, or until a later step changes it or puts
   it back. Everywhere else the drawing is as you drew it. For a script: `looks` on a step of `setScenario`.

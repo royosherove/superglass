@@ -18,8 +18,8 @@ import { LOOK_HINTS, lookTitle } from './words'
  * fill, and back; and each with ", whole drawing" for every icon of every diagram of the drawing.
  *
  * "Drawing look: Dark", "Drawing look: Neon" and "Drawing look: As drawn": every diagram of the drawing in dark
- * colours, in neon colours, and with the look taken off again (the canvas and the stock colours come back; a
- * colour of a person's own that a look made automatic stays automatic). Always offered: the same row pressed
+ * colours, in neon colours, and with the look taken off again (every colour that the look turned and nobody
+ * changed since comes back). Always offered: the same row pressed
  * again takes in what was added since.
  */
 

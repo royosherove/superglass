@@ -9,6 +9,7 @@ import { ARROW_HEADS, DASHES, ICON_MODES, NODE_ROLES, NODE_ROUTINGS, ROUTINGS, S
 import { isHexColor } from '../model/colors'
 import { storeysLacking } from '../model/copy'
 import { conceptById, createEdge, createNode, KINDS } from '../model/defaults'
+import { NO_MARK_COLOUR } from '../model/drawn'
 import { flattenToRoot, subDiagramsOf } from '../model/diagrams'
 import { explanationOf, sameWords } from '../model/explanation'
 import { notArrivedWhole } from '../model/explanationRead'
@@ -265,6 +266,12 @@ function nodeStyle(raw: unknown): Partial<NodeStyle> {
     opacity: finite(raw.opacity, 0, 1),
     font: oneOf(raw.font, SHAPE_FONTS),
     iconMode: oneOf(raw.iconMode, ICON_MODES),
+    // What a drawing look kept of the shape goes with its copy, so that the two come back alike.
+    fillDrawn: color(raw.fillDrawn),
+    markColorDrawn: raw.markColorDrawn === NO_MARK_COLOUR ? NO_MARK_COLOUR : autoColor(raw.markColorDrawn),
+    opacityDrawn: finite(raw.opacityDrawn, 0, 1),
+    strokeDrawn: autoColor(raw.strokeDrawn),
+    textColorDrawn: autoColor(raw.textColorDrawn),
   })
 }
 
@@ -421,6 +428,7 @@ function parseEdge(raw: unknown, nodeIds: ReadonlySet<ID>): EdgeItem | null {
       arrowEnd: oneOf(style.arrowEnd, ARROW_HEADS),
       opacity: finite(style.opacity, 0, 1),
       fontSize: finite(style.fontSize, TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most),
+      colorDrawn: autoColor(style.colorDrawn),
     }),
     flow: Object.keys(flow).length > 0 ? flow : undefined,
     waypoints,

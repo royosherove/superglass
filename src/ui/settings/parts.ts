@@ -4,6 +4,7 @@ import { isDefaultChoice } from '../../startEnd/flag/choice'
 import { AGENT_STYLE_PART } from './AgentStylePart'
 import { CARD_STAY_PART } from './CardStayPart'
 import { CONNECTIONS_PART } from './ConnectionsPart'
+import { DRAWING_LOOK_PART } from './DrawingLookPart'
 import { gesturesInUse, onGesturesChange, resetGestures } from './choices'
 import { LAYER_NAMES_PART } from './LayerNamesPart'
 import { LINE_TEXT_SIZE_PART } from './LineTextSizePart'
@@ -68,6 +69,7 @@ export const SETTINGS_PARTS: readonly SettingsPart[] = [
   TEXT_SIZE_PART,
   LINE_TEXT_SIZE_PART,
   SHAPE_TEXT_SIZE_PART,
+  DRAWING_LOOK_PART,
   CONNECTIONS_PART,
   AGENT_STYLE_PART,
 ]

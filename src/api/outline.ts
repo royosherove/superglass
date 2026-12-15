@@ -1,24 +1,29 @@
 import { CLASSIC_THEME } from '../art/registry'
-import { conceptById, createNode } from '../model/defaults'
+import { isHexColor } from '../model/colors'
+import { conceptById, createLayer, createNode, DEFAULT_EDGE_STYLE } from '../model/defaults'
 import { flattenToRoot } from '../model/diagrams'
 import { explanationOf, wordsOf } from '../model/explanation'
+import { LINK_ROLE_STYLE, resolveEdgeFactory } from '../model/factory'
 import { groupWordByShape } from '../model/group'
-import { homeLoopsOf } from '../model/homeLoop'
+import { HOME_LOOP_COLORS, homeLoopsOf } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { sheetMark } from '../model/layerSheet'
 import { keptFilesOf } from '../model/factoryFolder'
 import { phasesOf } from '../model/phases'
 import type { Phased } from '../model/phases'
 import { startViewOf } from '../model/startView'
+import { newShapeTextSize } from '../model/textSize'
 import { shapeThemeOf } from '../model/themes'
-import type { ArchDocument, DiagramContent, EdgeItem, HomeLoop, ID, NodeItem } from '../model/types'
+import type { ArchDocument, DiagramContent, EdgeItem, EdgeStyle, HomeLoop, ID, Layer, NodeItem, NodeStyle } from '../model/types'
 import { namesModel } from '../solid/body'
 import { markSaid } from '../workMark/words'
 import { MARKED_LINE } from '../factory/picture'
 import { notMeantToRun } from '../model/notMeantToRun'
 import { decisionOutline } from './decisions'
+import { CONNECTOR_STYLE_WORDS, SHAPE_STYLE_WORDS } from './diff'
 import { connectorRunNotes, scenarioOutline, shapeRunNotes } from './factoryText'
-import { homeLoopLine } from './homeLoopSaid'
+import { show } from './fields'
+import { colourSaid, homeLoopLine } from './homeLoopSaid'
 import { quotedWhole, sayShapeInside } from './labelSaid'
 import { farEndSaid, logicNoted } from './loopSaid'
 import { ADD_A_PHASE } from './phases'
@@ -64,6 +69,16 @@ import { ADD_A_PHASE } from './phases'
  * and moved as one. No operation takes that id: a group is ended by naming one of its shapes (ungroupShapes).
  *
  *     n5 "Lint" [step, roundedBox] at 0,0, in group u1
+ *
+ * A look that was set is said where it is not the usual one of its sort, in the words of the list of what
+ * changed: the outline, the text and the opacity of a shape, the colour, the width, the opacity and the text size
+ * of a connector with how many bend points it has and the place of its label, and the colour of a layer and of a
+ * loop. Where the bend points lie, and which sides the ends attach to, is read in the drawing itself:
+ *
+ *   Layer "Data" (l4) ground, 2 shapes, colour #e0669b
+ *     n5 "Payments" [service, roundedBox] at 780,-80, fill #8f7df2, outline colour #1f2937, outline width 4, text size 18, not bold, opacity 0.6
+ *       -> n6 "Ledger" (e7 "SQL", dashed, colour #f59e0b, width 4, 2 bends, label at 0.3 along)
+ *       loop to n4 "Orders" and back (h1), colour #3ddc97
  *
  * A shape of a sub-diagram that a connector of the diagram above goes in at or comes out of has a line under it
  * for each such connector, naming the shape at its other end and the shape whose diagram this is:
@@ -117,6 +132,91 @@ function number(value: number): string {
   return String(Math.round(value * 100) / 100)
 }
 
+/** A colour as a line says it: bare where it is `auto` or # with three or six digits and nothing round them, else as any value is shown. */
+function colour(value: unknown): string {
+  return typeof value === 'string' && (value === 'auto' || (isHexColor(value) && value === value.trim())) ? value : show(value)
+}
+
+/** A number of a look as a line says it: rounded where it is a finite number, else as any value is shown. */
+function amount(value: unknown): string {
+  return typeof value === 'number' && Number.isFinite(value) ? number(value) : show(value)
+}
+
+/** A colour that was set, as a line says it: null where it is the usual one, in capitals or not. */
+function colourSet(value: unknown, usual: string): string | null {
+  return typeof value === 'string' && value.toLowerCase() === usual.toLowerCase() ? null : colour(value)
+}
+
+/** A number of a look that was set, as a line says it: null where it is the usual one, or as near to it as `near`. */
+function amountSet(value: unknown, usual: number, near = 0): string | null {
+  return typeof value === 'number' && Math.abs(value - usual) <= near ? null : amount(value)
+}
+
+/** Whether a shape is bold or italic, where that is not the usual of its sort: null where it is. */
+function flagSet(value: unknown, usual: boolean): boolean | null {
+  return Boolean(value) === usual ? null : Boolean(value)
+}
+
+/** What each field of a look says, by its key: a value after its word, a flag as its word or "not" before it, null where the field says nothing. */
+type LooksSaid<Style> = Partial<Record<keyof Style, string | boolean | null>>
+
+/** The looks that say something, each after its word of the list of what changed, in the order of that list. */
+function looksInWords<Style>(words: ReadonlyArray<[keyof Style, string]>, said: LooksSaid<Style>): string[] {
+  return words.flatMap(([key, word]) => {
+    const value = said[key]
+    return value === null || value === undefined ? [] : [typeof value === 'boolean' ? `${value ? '' : 'not '}${word}` : `${word} ${value}`]
+  })
+}
+
+/**
+ * How near to the usual size the text of a shape counts as never set: a drawing whose text was sized in several
+ * steps rounds each step, and lands a few hundredths from the size that one step gives.
+ */
+const SAME_TEXT_SIZE = 0.03
+
+/** The outline, the text and the opacity of a shape, where they are not those of a fresh shape of its sort (`usual`) in this drawing. */
+function shapeLooks(doc: ArchDocument, style: NodeStyle, usual: NodeStyle): string[] {
+  return looksInWords<NodeStyle>(SHAPE_STYLE_WORDS, {
+    stroke: colourSet(style.stroke, usual.stroke),
+    strokeWidth: amountSet(style.strokeWidth, usual.strokeWidth),
+    textColor: colourSet(style.textColor, usual.textColor),
+    fontSize: amountSet(style.fontSize, newShapeTextSize(usual.fontSize, doc.settings), SAME_TEXT_SIZE),
+    bold: flagSet(style.bold, usual.bold),
+    italic: flagSet(style.italic, usual.italic),
+    opacity: amountSet(style.opacity, usual.opacity),
+  })
+}
+
+/**
+ * The colour, the width, the opacity and the text size of a connector where they are not the usual ones, then how
+ * many bend points it has and the place of its label where one was set. A width is usual where the app gives it
+ * to a connector of that role when it makes one.
+ */
+function connectorLooks(content: DiagramContent, edge: EdgeItem): string[] {
+  const { style, waypoints } = edge
+  const made = LINK_ROLE_STYLE[resolveEdgeFactory(content, edge).role]?.width
+  const looks = looksInWords<EdgeStyle>(CONNECTOR_STYLE_WORDS, {
+    color: colourSet(style.color, DEFAULT_EDGE_STYLE.color),
+    width: style.width === made ? null : amountSet(style.width, DEFAULT_EDGE_STYLE.width),
+    opacity: amountSet(style.opacity, DEFAULT_EDGE_STYLE.opacity),
+    fontSize: style.fontSize === undefined ? null : amount(style.fontSize),
+  })
+  if (Array.isArray(waypoints) && waypoints.length > 0) looks.push(plural(waypoints.length, 'bend'))
+  if (edge.labelAlong !== undefined) looks.push(`label at ${amount(edge.labelAlong)} along`)
+  return looks
+}
+
+/** The colour of a layer where it is not the one that a new layer gets at its place in the stack, counted from the ground up. */
+function layerColour(layer: Layer, place: number): string | null {
+  const set = colourSet(layer.color, createLayer(layer.name, place, layer.id).color)
+  return set === null ? null : colourSaid(set)
+}
+
+/** The colour of a loop where it is not the one that the first loop of a shape gets. */
+function loopColour(loop: HomeLoop): string | undefined {
+  return colourSet(loop.color, HOME_LOOP_COLORS[0]) ?? undefined
+}
+
 /** The most of an explanation that a line says: enough to tell what it is about, and to know that it is there. */
 const EXPLAINED_MOST = 60
 
@@ -146,17 +246,21 @@ function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, i
   // Never the text of a body of the shape's own: only that it has one, and which.
   const own = node.parts ? 'own parts' : namesModel(node) ? 'own 3D model' : node.artSvg ? 'own picture' : null
   if (own) parts[0] = parts[0].replace(/\[(?:[^\]]*, )?art\]/, (sort) => sort.replace('art]', `art, ${own}]`))
-  const fresh = createNode({ kind: node.kind === 'art' ? undefined : node.kind, concept: conceptById(node.concept)?.id, theme, layerId: node.layerId })
+  const concept = conceptById(node.concept)?.id
+  const fresh = createNode({ kind: node.kind === 'art' ? undefined : node.kind, concept, theme, layerId: node.layerId })
   if (node.size.width !== fresh.size.width || node.size.depth !== fresh.size.depth || node.size.height !== fresh.size.height) {
     parts.push(`size ${number(node.size.width)}x${number(node.size.depth)}x${number(node.size.height)}`)
   }
-  if (node.style.fill.toLowerCase() !== fresh.style.fill.toLowerCase()) parts.push(`fill ${node.style.fill}`)
+  const fill = colourSet(node.style.fill, fresh.style.fill)
+  if (fill !== null) parts.push(`fill ${fill}`)
   // The colour a person or an agent chose for the shape's mark (style.markColor): absent, the picture's own.
-  if (node.style.markColor !== undefined) parts.push(`mark colour ${node.style.markColor}`)
+  if (node.style.markColor !== undefined) parts.push(`mark colour ${colour(node.style.markColor)}`)
   // The font a text shape's or a note's words are set in (style.font): absent, the usual one.
   if (node.style.font !== undefined) parts.push(`font ${node.style.font}`)
   // The way a person or an agent has the shape's icon drawn (style.iconMode): absent, as it was made.
   if (node.style.iconMode !== undefined) parts.push(`icon ${node.style.iconMode}`)
+  // A picture that names no concept is made as its kind is, not as a plain box: its looks are held against that.
+  parts.push(...shapeLooks(doc, node.style, node.kind === 'art' && concept === undefined ? createNode({ kind: 'art', layerId: node.layerId }).style : fresh.style))
   if (node.lift !== 0) parts.push(`lift ${number(node.lift)}`)
   if (node.rotation !== 0) parts.push(`rotated ${number(node.rotation)}`)
   if (node.locked) parts.push('locked')
@@ -214,6 +318,7 @@ function connectorLine(doc: ArchDocument, content: DiagramContent, edge: EdgeIte
     if (arrowStart !== 'none') notes.push(`${arrowStart} at its start`)
     if (arrowEnd !== 'arrow') notes.push(`${arrowEnd} at its end`)
   }
+  notes.push(...connectorLooks(content, edge))
   if (edge.flow?.enabled === false) notes.push('no data flow')
   notes.push(...phaseNotes(edge), ...connectorRunNotes(doc, content, edge), ...logicNoted(edge))
   const explained = explainedNote(doc, edge)
@@ -246,13 +351,13 @@ function describeContent(doc: ArchDocument, content: DiagramContent, indent: str
     // Its sheet in the 3D view, where it is not the see-through one, in the pane's words and rounding.
     const sheet = sheetMark(layer)
     if (sheet) marks.push(sheet)
-    lines.push(`${indent}Layer ${quotedWhole(layer.name)} (${layer.id}) ${[marks.join(' '), nodes.length > 0 ? plural(nodes.length, 'shape') : 'empty'].filter(Boolean).join(', ')}`)
+    lines.push(`${indent}Layer ${quotedWhole(layer.name)} (${layer.id}) ${[marks.join(' '), nodes.length > 0 ? plural(nodes.length, 'shape') : 'empty', layerColour(layer, i)].filter(Boolean).join(', ')}`)
     for (const node of nodes) {
       lines.push(`${indent}  ${shapeLine(doc, content, node, groupOf.get(node.id))}`)
       for (const way of outside.get(node.id) ?? []) lines.push(`${indent}    ${way}`)
       for (const edge of outgoing.get(node.id) ?? []) lines.push(`${indent}    ${connectorLine(doc, content, edge, node)}`)
       // A loop stands under the shape it starts from alone, after that shape's connectors: nothing under its end.
-      for (const loop of loopsFrom.get(node.id) ?? []) lines.push(`${indent}    ${homeLoopLine(loop, (shape) => shapeName(content.nodes[shape]))}`)
+      for (const loop of loopsFrom.get(node.id) ?? []) lines.push(`${indent}    ${homeLoopLine(loop, (shape) => shapeName(content.nodes[shape]), loopColour(loop))}`)
     }
   }
   if (content.views.length > 0) {

@@ -677,3 +677,5 @@ Internet	net-internet
 Site	net-site
 Rack	net-rack
 VLAN	net-vlan
+Ollama	ollama
+Docker Sandboxes	docker-sandboxes

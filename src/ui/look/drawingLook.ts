@@ -27,10 +27,9 @@ export function drawingLook(): LookAsked {
 
 /**
  * Turns the whole drawing to a look, or takes the look off again, as ONE undo step, and says what it did: the
- * press of a row of the list of commands and of the line in Settings. "As drawn" brings back the canvas, the
- * fills and the washes that still are what the look wrote, and makes the bright borders and connector colours
- * of Neon automatic. A colour of a person's own that a look took as automatic stays automatic: the message of
- * the look counts those, and the message of "As drawn" counts what came back apart from what is automatic.
+ * press of a row of the list of commands and of the line in Settings. The message of a look counts the colours
+ * of a person's own that it made automatic; "As drawn" brings back every colour that the look turned and
+ * nobody changed since, and its message counts them.
  */
 export function layDrawingLook(look: LookAsked): void {
   const before = useDoc.getState().doc
@@ -40,8 +39,8 @@ export function layDrawingLook(look: LookAsked): void {
   say(
     lookSays({
       look,
-      colours: look === 'none' ? count.fills + count.washes : turned(count),
-      automatic: look === 'none' ? count.lines + count.inks : madeAutomatic(count),
+      colours: turned(count),
+      automatic: look === 'none' ? 0 : madeAutomatic(count),
       canvas: after.settings.background !== before.settings.background,
       leftToIconSet: suiting ? leftToTheme(count, shapeThemeOf(after)) : 0,
       suitingRow: `${ICON_SET}: ${suiting?.name}`,

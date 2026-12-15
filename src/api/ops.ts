@@ -34,6 +34,7 @@ import { getRoutes } from '../geometry/routing'
 import { glyphIds, hasGlyph } from '../glyphs'
 import { keepFont, keepIconMode, present, readFont, readIconMode, sayFontWraps } from '../look/fields'
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
+import { handWins } from '../look/hand'
 import { keptOf, LOOKS_ASKED, withKept } from '../look/kept'
 import { applyLook } from '../look/palette'
 import type { LookAsked } from '../look/palette'
@@ -579,8 +580,7 @@ export interface SetSettingsOp {
   /**
    * The look of the whole drawing: `"dark"` or `"neon"` writes ordinary colours into every diagram (the canvas,
    * plain shapes in stock colours, the wash of zones, and every line, text and connector colour that would not
-   * read there); `"none"` brings back the canvas and the stock colours that the look turned and nobody changed
-   * since; a line, text or connector colour of your own that the look made automatic stays automatic. The answer
+   * read there); `"none"` brings back every colour that the look turned and nobody changed since. The answer
    * counts what turned and how many colours of your own became automatic. A `background` in the same operation
    * stands in place of the canvas colour of the look. To take in shapes that were added since, set the look again.
    */
@@ -5969,7 +5969,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   const leftLoops: LeftMember[] = []
   // And a shape that the batch left alone with the word of its group wears it no more, as on the page: said like the loops.
   const leftGroups: NodeItem[] = []
-  const left = withoutUnshown(settleGroups(start, withoutLostHomeLoops(start, work, (lost) => leftLoops.push(lost)), (shape) => leftGroups.push(shape)))
+  const left = handWins(start, withoutUnshown(settleGroups(start, withoutLostHomeLoops(start, work, (lost) => leftLoops.push(lost)), (shape) => leftGroups.push(shape))))
   warnings.push(...leftLoops.slice(0, MOST_LEFT_SAID).map(passesNoMore))
   if (leftLoops.length > MOST_LEFT_SAID) warnings.push(moreLeftHomeLoops(leftLoops.length - MOST_LEFT_SAID))
   warnings.push(...leftGroups.slice(0, MOST_LEFT_SAID).map(inNoGroupAnyMore))

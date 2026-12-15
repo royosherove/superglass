@@ -110,6 +110,7 @@ claude-platform
 llm-gateway
 inference-endpoint
 sagemaker-endpoint
+ollama
 embedding-model
 decision-model
 strands-decider
@@ -209,6 +210,7 @@ work-queue
 traces
 sandbox
 e2b
+docker-sandboxes
 strands-box
 factory-stage
 step

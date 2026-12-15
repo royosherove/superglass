@@ -6,7 +6,7 @@ import { resetApp } from '../../commands/defs/testkit'
 import { commandHint } from '../../commands/meta'
 import { getCommand, isEnabled, runCommand } from '../../commands/registry'
 import { lookGround } from '../../look/palette'
-import { FOUR_AUTOMATIC, FOUR_CHOSEN, fourOf, OWN_COLOURS } from '../../look/testing/ownColours'
+import { FOUR_CHOSEN, fourOf, OWN_COLOURS } from '../../look/testing/ownColours'
 import { createDocument } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
 import { parseDocument, serializeDocument } from '../../model/validate'
@@ -59,7 +59,7 @@ describe('the three rows of the look of a whole drawing', () => {
     expect(THREE.map(commandHint)).toEqual([
       'A dark canvas and dark boxes, in every diagram of this drawing',
       'A black canvas and bright outlines, in every diagram of this drawing',
-      'Brings back the canvas and boxes, not your own colours made automatic',
+      'Brings back every colour this drawing had before Dark or Neon',
     ])
   })
 
@@ -83,22 +83,22 @@ describe('the three rows of the look of a whole drawing', () => {
     expect(messages()).toHaveLength(1)
     expect(messages()[0]).toMatch(/^Drawing look: Neon\. /)
     runCommand(AS_DRAWN)
-    expect(messages()).toEqual([expect.stringMatching(/^Drawing look: As drawn\. The canvas and \d+ colours are back\. \d+ border or connector colours are automatic\. Undo \(.+\) takes it back\.$/)])
+    expect(messages()).toEqual([expect.stringMatching(/^Drawing look: As drawn\. The canvas and \d+ colours are back\. Undo \(.+\) takes it back\.$/)])
   })
 
   it.each([
-    ['Dark', DARK, 'The canvas and 4 colours are back\\.'],
-    ['Neon', NEON, 'The canvas and 4 colours are back\\. 5 border or connector colours are automatic\\.'],
-  ])('%s says how many border, text and connector colours of your own are automatic now; saved and opened again, “As drawn” leaves them automatic and says of none that it is back', (name, look, back) => {
+    ['Dark', DARK, 'The canvas and 8 colours are back\\.'],
+    ['Neon', NEON, 'The canvas and 11 colours are back\\.'],
+  ])('%s says how many border, text and connector colours of your own are automatic now, and that “As drawn” brings them back; saved and opened again, it does', (name, look, back) => {
     resetApp(applyOps(createDocument('Colours of my own'), OWN_COLOURS).doc)
     expect(fourOf(doc())).toEqual(FOUR_CHOSEN)
     runCommand(look)
     expect(messages().at(-1)).toMatch(
-      new RegExp(`^Drawing look: ${name}\\. The canvas and \\d+ colours changed\\. 4 border, text or connector colours of your own are automatic now: “As drawn” does not bring them back\\. Undo \\(.+\\) takes it back\\.$`),
+      new RegExp(`^Drawing look: ${name}\\. The canvas and \\d+ colours changed\\. 4 border, text or connector colours of your own are automatic now: “As drawn” brings them back\\. Undo \\(.+\\) takes it back\\.$`),
     )
     resetApp(parseDocument(JSON.parse(serializeDocument(doc()))).doc)
     runCommand(AS_DRAWN)
-    expect([steps(), fourOf(doc())]).toEqual([1, FOUR_AUTOMATIC])
+    expect([steps(), fourOf(doc())]).toEqual([1, FOUR_CHOSEN])
     expect(messages().at(-1)).toMatch(new RegExp(`^Drawing look: As drawn\\. ${back} Undo \\(.+\\) takes it back\\.$`))
   })
 
@@ -111,6 +111,17 @@ describe('the three rows of the look of a whole drawing', () => {
     runCommand(AS_DRAWN)
     expect(steps()).toBe(2)
     expect(messages()).toEqual(['This drawing is in no look already.'])
+  })
+
+  it('counts no colour of one\'s own where it writes none: a name under a standing figure in a colour that does not read stays, and a second press says that the drawing is in that look already', () => {
+    useDoc.getState().setDocument(applyOps(createDocument('A name under a shape'), [{ op: 'addShape', id: 'figure', kind: 'actor', label: 'A figure', style: { textColor: 'ink' } }]).doc)
+    const words = doc().nodes.figure.style.textColor
+    runCommand(DARK)
+    expect([steps(), doc().nodes.figure.style.textColor]).toEqual([1, words])
+    expect(messages().at(-1)).not.toContain('of your own')
+    runCommand(DARK)
+    expect(steps()).toBe(1)
+    expect(messages()).toEqual(['This drawing is in the look Dark already.'])
   })
 
   it('pressed again after a shape was added it takes that shape in, as one more step', () => {

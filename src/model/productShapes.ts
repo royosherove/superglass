@@ -9,14 +9,16 @@
  */
 
 /**
- * The six named services that have a shape of their own, each with the word that is its own: a word of its name that, typed whole, must lead with the
+ * The named services that have a shape of their own, each with the word that is its own: a word of its name that, typed whole, must lead with the
  * shape. On the way to that word the shape stands behind what led before it came.
  */
 export const NAMED_SERVICES: ReadonlyArray<readonly [service: string, ownWord: string]> = [
   ['github-issues', 'issues'],
   ['notion', 'notion'],
   ['e2b', 'e2b'],
+  ['docker-sandboxes', 'sandboxes'],
   ['claude-platform', 'platform'],
+  ['ollama', 'ollama'],
   ['octopus-deploy', 'octopus'],
   ['datadog', 'datadog'],
 ]

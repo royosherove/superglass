@@ -85,6 +85,12 @@ export interface NodeStyle {
   font?: ShapeFont
   /** How the shape's icon is drawn. Absent: as its picture was made. */
   iconMode?: IconMode
+  /** What the look of the drawing took of this shape, each as it was drawn (./drawn.ts). Absent: the look took nothing that its tables do not give back. */
+  fillDrawn?: Color
+  markColorDrawn?: AutoColor | 'none'
+  opacityDrawn?: number
+  strokeDrawn?: AutoColor
+  textColorDrawn?: AutoColor
 }
 
 /**
@@ -247,6 +253,8 @@ export interface EdgeStyle {
   opacity: number
   /** The size of the connector's text, in world units. Absent: the drawing's (src/model/textSize.ts). */
   fontSize?: number
+  /** The colour that the look of the drawing took, as it was drawn (./drawn.ts). */
+  colorDrawn?: AutoColor
 }
 
 /** Data-flow behaviour of an edge. Stored as a partial; see `resolveEdgeFlow`. */

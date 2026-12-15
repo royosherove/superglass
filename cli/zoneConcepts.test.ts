@@ -57,8 +57,8 @@ describe('superglass catalogue, of a concept that is drawn as a zone', () => {
   })
 
   it.each([
-    ['with no option', ['catalogue'], '  sandbox        zone     440x300  #8a94a6  An isolated workspace where an agent runs code'],
-    ['with --group', ['catalogue', '--group', 'Tools'], '  sandbox        zone     440x300  #8a94a6  An isolated workspace where an agent runs code'],
+    ['with no option', ['catalogue'], '  sandbox           zone     440x300  #8a94a6  An isolated workspace where an agent runs code'],
+    ['with --group', ['catalogue', '--group', 'Tools'], '  sandbox           zone     440x300  #8a94a6  An isolated workspace where an agent runs code'],
     ['with --search', ['catalogue', '--search', 'sandbox'], 'sandbox                                 zone     440x300  #8a94a6  An isolated workspace where an agent runs code'],
   ])('prints the row of sandbox %s as it did, letter for letter', async (_what, args, row) => {
     expect((await printed(args)).split('\n')).toContain(row)

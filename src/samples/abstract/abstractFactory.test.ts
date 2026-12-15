@@ -184,10 +184,10 @@ describe('abstract factories with phases', () => {
     expect(PLATES.filter((plate) => plate.label === 'Kiro').map((plate) => plate.id)).toEqual(['n_cloud_spec_store', 'n_cloud_agent'])
   })
 
-  it('names a shape for a product only where the Library has a shape by the very name of the product, among the shapes of the packs and the services of AWS: seventeen rows of the table of thirty-one, and no other row has such a shape', () => {
+  it('names a shape for a product only where the Library has a shape by the very name of the product, among the shapes of the packs and the services of AWS: no other row has such a shape', () => {
     const byItsName = (name: string): string | undefined => [...CONCEPTS, ...AWS_CONCEPTS].find((shape) => shape.name === name)?.id
     expect(PRODUCTS.map((product) => [product.name, product.shape])).toEqual(PRODUCTS.map((product) => [product.name, byItsName(product.name)]))
-    expect([PRODUCTS.length, PRODUCTS.filter((product) => product.shape !== undefined).length]).toEqual([31, 17])
+    expect([PRODUCTS.length, PRODUCTS.filter((product) => product.shape !== undefined).length]).toEqual([31, 19])
   })
 
   it('lays a product in its shape as the app makes that shape from the Library, under the name of the product: nothing differs but its place, its id, its phases and its explanation', () => {

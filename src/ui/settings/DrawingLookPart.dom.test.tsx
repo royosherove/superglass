@@ -1,0 +1,89 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import type { Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { applyOps } from '../../api'
+import { OWN_COLOURS } from '../../look/testing/ownColours'
+import { createDocument } from '../../model/defaults'
+import { useDoc } from '../../store/docStore'
+import { memoryStorage } from '../../store/testkit'
+import { useUI } from '../../store/uiStore'
+import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { lookTitle } from '../look/words'
+import { SettingsDialog } from './SettingsDialog'
+import { DRAWINGS_OWN_LOOK, RESET } from './words'
+
+/**
+ * The part "Drawing look" of Settings, as the dialog draws it on "Look": one line, the heading with the three
+ * choices beside it, the look of the open drawing chosen; a press is the press of the row in the list of
+ * commands; and the reset of the tab's foot leaves the look of a drawing alone.
+ */
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+let page: { host: HTMLDivElement; root: Root }
+
+const look = () => document.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])')!
+const part = () => document.querySelector<HTMLElement>('[data-settings-part="drawingLook"]')!
+const choices = () => [...part().querySelectorAll<HTMLButtonElement>('[role="radio"]')]
+const chosen = () => choices().find((one) => one.getAttribute('aria-checked') === 'true')?.textContent
+const reset = () => [...document.querySelectorAll<HTMLButtonElement>('.k-dialog__foot button')].find((one) => one.textContent === RESET)!
+const press = (el: HTMLElement): void => act(() => el.click())
+const messages = () => useUI.getState().toasts.map((toast) => toast.message)
+
+beforeEach(() => {
+  vi.stubGlobal('localStorage', memoryStorage())
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  // The page this test runs in has no 2D canvas for the pictures of the other parts.
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  Element.prototype.scrollIntoView ??= () => {}
+  countWhatIsInThePageAsOnScreen()
+  act(() => useDoc.getState().setDocument(applyOps(createDocument('Colours of my own'), OWN_COLOURS).doc))
+  page = placeInPage()
+  act(() => useUI.getState().openDialog('settings'))
+  act(() => page.root.render(<SettingsDialog />))
+  press([...document.querySelectorAll<HTMLElement>('.k-dialog [role="tab"]')].find((tab) => tab.textContent === 'Look')!)
+})
+
+afterEach(() => {
+  takeOutOfPage(page)
+  act(() => useUI.getState().openDialog(null))
+  for (const toast of useUI.getState().toasts) useUI.getState().dismissToast(toast.id)
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('the part "Drawing look" of Settings', () => {
+  it('is one line right under the heading "Text sizes in this drawing": its heading with "As drawn", "Dark" and "Neon" beside it and no rows, and the sentence about a drawing’s own look still ends the tab', () => {
+    const lines = [...look().children]
+    expect(lines[lines.indexOf(part()) - 1].textContent).toContain('Text sizes in this drawing')
+    expect(part().querySelector('.settings__part-head')?.textContent).toBe('Drawing look')
+    expect(choices().map((one) => one.textContent)).toEqual(['As drawn', 'Dark', 'Neon'])
+    expect([...part().querySelectorAll('p, input, select')]).toEqual([])
+    expect(look().lastElementChild?.textContent).toBe(DRAWINGS_OWN_LOOK)
+  })
+
+  it('shows the look of the open drawing, also when the list of commands or Undo changed it', () => {
+    expect(chosen()).toBe('As drawn')
+    act(() => void useDoc.getState().setDrawingLook('dark'))
+    expect(chosen()).toBe('Dark')
+    act(() => useDoc.getState().undo())
+    expect(chosen()).toBe('As drawn')
+  })
+
+  it('a press of "Neon" turns the drawing in one step of Undo and says the message of the row; "As drawn" brings every colour back', () => {
+    const drawn = useDoc.getState().doc
+    const steps = useDoc.getState().past.length
+    press(choices()[2])
+    expect([chosen(), useDoc.getState().doc.settings.palette, useDoc.getState().past.length - steps]).toEqual(['Neon', 'neon', 1])
+    expect(messages().at(-1)).toMatch(new RegExp(`^${lookTitle('neon')}\\. .* 4 border, text or connector colours of your own are automatic now: “As drawn” brings them back\\.`))
+    press(choices()[0])
+    expect([chosen(), useDoc.getState().doc.nodes, useDoc.getState().doc.edges]).toEqual(['As drawn', drawn.nodes, drawn.edges])
+  })
+
+  it('"Reset to defaults" leaves the look of the drawing: the part has nothing that the browser keeps', () => {
+    press(choices()[1])
+    press(reset())
+    expect([chosen(), useDoc.getState().doc.settings.palette]).toEqual(['Dark', 'dark'])
+  })
+})

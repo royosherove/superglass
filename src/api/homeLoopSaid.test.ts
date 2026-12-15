@@ -49,6 +49,11 @@ describe('the hidden trip of a loop, as it is said', () => {
     expect(homeLoopLine({ ...loop, hidden: 'back' }, name)).toBe('loop to B and back (h1), the trip back hidden')
     expect(homeLoopLine(loop, name)).toBe('loop to B and back (h1)')
   })
+
+  it('the outline says the colour of a loop that it is handed, first after the id, in the word that the answer of a change has for it', () => {
+    expect(homeLoopLine({ ...loop, outLabel: 'asks', hidden: 'back' }, name, '#123456')).toBe('loop to B and back (h1), colour #123456, text out "asks", the trip back hidden')
+    expect(homeLoopUpdated(loop, undefined, '#123456', false)).toBe('Updated the loop (h1): colour #123456.')
+  })
 })
 
 describe('the two texts of a loop, as they are said', () => {

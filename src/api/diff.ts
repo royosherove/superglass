@@ -343,7 +343,7 @@ function layerLines(before: DiagramContent, after: DiagramContent): string[] {
   return lines
 }
 
-const SHAPE_STYLE_WORDS: Array<[keyof NodeStyle, string]> = [
+export const SHAPE_STYLE_WORDS: Array<[keyof NodeStyle, string]> = [
   ['fill', 'fill'],
   ['stroke', 'outline colour'],
   ['strokeWidth', 'outline width'],
@@ -357,7 +357,7 @@ const SHAPE_STYLE_WORDS: Array<[keyof NodeStyle, string]> = [
   ['opacity', 'opacity'],
 ]
 
-const CONNECTOR_STYLE_WORDS: Array<[keyof EdgeStyle, string]> = [
+export const CONNECTOR_STYLE_WORDS: Array<[keyof EdgeStyle, string]> = [
   ['color', 'colour'],
   ['width', 'width'],
   ['dash', 'line style'],

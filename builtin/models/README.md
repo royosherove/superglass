@@ -6,9 +6,9 @@ Where model calls go: hosted inference, a gateway in front of it, an endpoint yo
 Architecture.
 
 **How the shapes go together.** Model calls go through the LLM gateway, where there is one, to LLM inference (AWS Bedrock, OpenRouter and Claude Platform are
-three products for it) or to an inference endpoint that you run yourself (the SageMaker endpoint is one).
+three products for it) or to an inference endpoint you run yourself (the SageMaker endpoint and Ollama are two).
 
-- Pack `models`: 8 shapes, all in the category Models (`superglass catalogue --group Models`).
+- Pack `models`: 9 shapes, all in the category Models (`superglass catalogue --group Models`).
 - In the app: the Library, under Models.
 - From a terminal: `superglass catalogue --pack models` prints this page.
 - By id: `superglass add-shape <diagram> --concept llm-inference`, or [the operation](../../docs/api.md#operations)
@@ -34,6 +34,7 @@ Every shape here but LLM gateway has the same outline: rounded box.
   - Also found in the app by: self hosted serving.
 - **SageMaker endpoint** (`sagemaker-endpoint`): A model served from AWS SageMaker.
   - Also found in the app by: aws.
+- **Ollama** (`ollama`): A model served on your own machine by Ollama.
 - **Embedding model** (`embedding-model`): Turns text into vectors for search.
   - Label: Embeddings. Also found in the app by: embed.
 

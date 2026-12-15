@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, viewAtRest } from './helpers.ts'
+import { openApp, toSettingsTab, viewAtRest } from './helpers.ts'
 
 /** The look of a whole drawing, by the list of commands: dark, neon, and back as it was drawn. */
 
@@ -170,3 +170,98 @@ test('a sticky note is told from the canvas in the dark and in the neon look', a
   }
   expect(errors).toEqual([])
 })
+
+const DARK = 'look.drawing.dark'
+/** The look that each command lays, as the drawing keeps it. */
+const KEPT_AS: Record<string, string> = { [DARK]: 'dark', [NEON]: 'neon', [AS_DRAWN]: 'none' }
+/** The words that lead to each command in the list. */
+const WORDS: Record<string, string> = { [DARK]: 'drawing look dark', [NEON]: 'neon', [AS_DRAWN]: 'drawing look as' }
+/** An example with border and text colours of its own that do not read on a dark canvas. */
+const OWN_COLOURS = 'sample=whiteboard-workflow'
+/** The key under which the app keeps the open drawing by itself, and opens it again (`AUTOSAVE_KEY` of src/persistence/storage.ts). */
+const KEPT_UNDER = 'superglass.autosave.v1'
+
+/** The page loaded again, once the browser keeps the drawing in the look that a command laid. */
+async function reloadedAfter(page: Page, command: string): Promise<void> {
+  await page.waitForFunction(({ key, look }) => (/"palette":\s*"(\w+)"/.exec(localStorage.getItem(key) ?? '')?.[1] ?? 'none') === look, { key: KEPT_UNDER, look: KEPT_AS[command] })
+  await page.reload()
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
+}
+
+test('Drawing look: Dark, a reload, then As drawn gives the saved text of the drawing back to the letter, colours of its own too; the same after Neon and after Dark then Neon', async ({ page }) => {
+  await openApp(page, `${OWN_COLOURS}&mode=2d`)
+  const example = await drawing(page)
+  const errors = await openApp(page, 'mode=2d')
+  await page.evaluate((doc) => window.__app.useDoc.getState().setDocument(doc), example as unknown)
+  const start = await savedText(page)
+
+  for (const way of [[DARK], [NEON], [DARK, NEON]]) {
+    for (const look of way) {
+      await runByWords(page, WORDS[look], look)
+      const said = (await messages(page)).at(-1) ?? ''
+      expect(said.startsWith(`${await titleOf(page, look)}. `), said).toBe(true)
+      // The colours of the example's own that Dark makes automatic, as a plain figure, with the way back.
+      if (look === DARK && way.length === 1) expect(said).toContain(` 14 border, text or connector colours of your own are automatic now: “${(await titleOf(page, AS_DRAWN)).split(': ')[1]}” brings them back.`)
+      await reloadedAfter(page, look)
+    }
+    const inLook = await savedText(page)
+    expect(inLook).not.toBe(start)
+
+    await runByWords(page, WORDS[AS_DRAWN], AS_DRAWN)
+    expect(await savedText(page)).toBe(start)
+    // After the reload the page has the one step: Undo and Redo walk the two texts.
+    await page.keyboard.press('ControlOrMeta+Z')
+    expect(await savedText(page)).toBe(inLook)
+    await page.keyboard.press('ControlOrMeta+Shift+Z')
+    expect(await savedText(page)).toBe(start)
+    await reloadedAfter(page, AS_DRAWN)
+    expect(await savedText(page)).toBe(start)
+  }
+  expect(errors).toEqual([])
+})
+
+const settings = (page: Page) => page.locator('.k-dialog.settings')
+/** The line of the look of the drawing in Settings, and the choice that is made on it. */
+const lookLine = (page: Page) => settings(page).locator('[data-settings-part="drawingLook"]')
+const lookChosen = (page: Page) => lookLine(page).locator('[role="radio"][aria-checked="true"]')
+/** How far the rows of the tab that shows are higher than their panel: nought where the tab shows whole. */
+const toScroll = (page: Page) => settings(page).locator('.settings__panel:not([hidden])').evaluate((panel) => panel.scrollHeight - panel.clientHeight)
+/** The name of a look as its row of the list of commands says it after the name of the thing. */
+const lookName = async (page: Page, id: string) => (await titleOf(page, id)).split(': ')[1]
+
+for (const [name, query] of Object.entries(INTERFACES)) {
+  test(`in Settings, Look, the line Drawing look shows the look of the drawing; a press of Neon turns the stage behind the dialog in one step of Undo and says the message of the row; Reset to defaults leaves the look; the tab shows whole (the ${name} interface)`, async ({ page }) => {
+    const errors = await openApp(page, `sample=tiny&${query}`)
+    const before = await drawing(page)
+    const stepsBefore = await steps(page)
+    await page.keyboard.press('ControlOrMeta+Comma')
+    await expect(settings(page)).toBeVisible()
+    await toSettingsTab(page, 'Look')
+    await expect(lookChosen(page)).toHaveText(await lookName(page, AS_DRAWN))
+    expect(await toScroll(page)).toBe(0)
+
+    // Tab reaches the three choices as one stop; from the first, the Left arrow goes round to the last and chooses it.
+    for (let tabs = 0; tabs < 40 && !(await lookLine(page).evaluate((line) => line.contains(document.activeElement))); tabs++) await page.keyboard.press('Tab')
+    await expect(lookChosen(page)).toBeFocused()
+    await page.keyboard.press('ArrowLeft')
+    await expect(lookChosen(page)).toHaveText(await lookName(page, NEON))
+    const turned = await drawing(page)
+    expect([turned.settings.palette, turned.settings.paletteOver]).toEqual(['neon', before.settings.background])
+    expect(turned.settings.background).not.toBe(before.settings.background)
+    expect(await steps(page)).toBe(stepsBefore + 1)
+    const neonSaid = `${await titleOf(page, NEON)}. `
+    expect((await messages(page)).filter((message) => message.startsWith(neonSaid))).toHaveLength(1)
+
+    // At the largest text size the three choices still stand on the line of the heading, and the tab still shows whole.
+    for (let larger = 0; larger < 3; larger++) await page.evaluate(() => window.__app.runCommand('settings.textLarger'))
+    const [heading, choices] = await lookLine(page).evaluate((line) => [line.querySelector('.settings__part-head'), line.querySelector('[role="radiogroup"]')].map((one) => one!.getBoundingClientRect()).map((box) => ({ top: box.top, bottom: box.bottom })))
+    expect(choices.top < heading.bottom && heading.top < choices.bottom, 'the choices beside the heading').toBe(true)
+    expect(await toScroll(page)).toBe(0)
+
+    // The reset brings the text size of this browser back and leaves the look, which the drawing keeps.
+    await settings(page).getByRole('button', { name: 'Reset to defaults' }).click()
+    await expect(lookChosen(page)).toHaveText(await lookName(page, NEON))
+    expect((await drawing(page)).settings.palette).toBe('neon')
+    expect(errors).toEqual([])
+  })
+}

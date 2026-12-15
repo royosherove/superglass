@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { NONE_BRINGS_BACK, OWN_STAYS_AUTOMATIC } from './words'
+import { NONE_BRINGS_BACK } from './words'
 
 /**
- * What the pages say of the way back from the look of a whole drawing, held against the two sentences of
- * ./words.ts: what `none` brings back, and what stays automatic. Each place that names `palette` says both.
+ * What the pages say of the way back from the look of a whole drawing, held against the one clause of
+ * ./words.ts: what `none` brings back. Each place that names `palette` says it.
  */
 
 /** A file as one line of plain words: no mark of code, no star of a comment, one space between words. */
@@ -28,12 +28,11 @@ const PLACES: Array<[file: string, speaks: number]> = [
 ]
 
 describe('the pages on the way back from the look of a whole drawing', () => {
-  it.each(PLACES)('%s says what "none" brings back, and that a colour of your own that the look made automatic stays automatic', (file, speaks) => {
-    const text = page(file)
-    expect([times(text, `none ${NONE_BRINGS_BACK}`), times(text, OWN_STAYS_AUTOMATIC)]).toEqual([speaks, speaks])
+  it.each(PLACES)('%s says that "none" brings back every colour that the look turned and nobody changed since', (file, speaks) => {
+    expect(times(page(file), `none ${NONE_BRINGS_BACK}`)).toBe(speaks)
   })
 
-  it.each(PLACES)('%s does not say that "none" gives the colours back', (file) => {
-    expect(page(file)).not.toMatch(/none (?:to give|gives) (?:them|the colours) back|gives back every colour/)
+  it.each(PLACES)('%s names no colour that does not come back', (file) => {
+    expect(page(file)).not.toMatch(/stays automatic|does not (?:give|bring)/)
   })
 })

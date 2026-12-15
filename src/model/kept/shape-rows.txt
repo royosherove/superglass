@@ -110,6 +110,7 @@ claude-platform 7c61421083cbd5ec
 llm-gateway 3224010d79498169
 inference-endpoint b8b5136ece4dd92a
 sagemaker-endpoint 017fab62d3f6d746
+ollama 41dcc68d417030c9
 embedding-model 2adc3d8b4ba8e3d7
 decision-model 548ddb964b78593a
 strands-decider 227dd876d018a5d2
@@ -209,6 +210,7 @@ work-queue ff142fa75a4dee2b
 traces a0be77db2766bc97
 sandbox 85be6062b7a76866
 e2b 10b40143a2aa9e2f
+docker-sandboxes fe9c37eb7fc7c12f
 strands-box ff849896fcb4c182
 factory-stage a3d62f5fb513e27b
 step 74269039ce926d5d

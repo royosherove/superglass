@@ -56,9 +56,9 @@ export const PRODUCTS: readonly Product[] = [
   { slot: 'code_host', way: 'own', name: 'Forgejo', class: 'open-source' },
   { slot: 'deployer', way: 'own', name: 'Argo CD', class: 'open-source' },
   { slot: 'monitoring', way: 'own', name: 'SigNoz', class: 'open-source' },
-  { slot: 'sandbox', way: 'laptop', name: 'Docker Sandboxes', class: 'local' },
+  { slot: 'sandbox', way: 'laptop', name: 'Docker Sandboxes', class: 'local', shape: 'docker-sandboxes' },
   { slot: 'agent', way: 'laptop', name: 'OpenCode', class: 'local', shape: 'opencode' },
-  { slot: 'model', way: 'laptop', name: 'Ollama', class: 'local' },
+  { slot: 'model', way: 'laptop', name: 'Ollama', class: 'local', shape: 'ollama' },
 ]
 
 /** What every row of products says of its names: the day they stood. */
