@@ -1,7 +1,7 @@
 import { heldForList, ownWord } from './store'
 import type { VoiceState } from './store'
 import { TRY_IS_LISTENING } from './hearing/words'
-import { FAULT, HOLDING, LISTENING, MIC_OFF, MIC_OFF_BRIEF, NO_PAUSE, OPENING, OPENING_BRIEF, PAUSED, PAUSED_BRIEF, SENT, WORKING, WRITING } from './words'
+import { FAULT, HOLDING, LISTENING, MIC_OFF, MIC_OFF_BRIEF, NO_PAUSE, OPENING, OPENING_BRIEF, PAUSED, PAUSED_BRIEF, READING_ALOUD, READING_BRIEF, SENT, WORKING, WRITING } from './words'
 
 /** What the sign says, worked out of the voice's state in one place for its two forms (./VoiceOnStage.tsx). */
 
@@ -9,10 +9,12 @@ import { FAULT, HOLDING, LISTENING, MIC_OFF, MIC_OFF_BRIEF, NO_PAUSE, OPENING, O
  * The sign's head: what the microphone is doing, and the same in the one word the short sign has room for.
  * `agentSignOff`: the sign of an agent at work is kept off the stage (`agentSignKeptOff` of ./where.ts); there,
  * and there alone, the short sign's word says that the agent works. `trying`: "Try it" of "How the app hears…"
- * holds a track (`trialListens`): a sign that stands behind that dialog says so for as long.
+ * holds a track (`trialListens`): a sign that stands behind that dialog says so for as long. While an answer is
+ * read aloud the head says so, with the microphone on or off, and what it said before after.
  */
 export function headOf(state: VoiceState, agentSignOff: boolean, trying = false): { whole: string; brief: string } {
   if (trying) return { whole: TRY_IS_LISTENING, brief: LISTENING }
+  if (state.reading === 'aloud') return { whole: READING_ALOUD, brief: READING_BRIEF }
   // Under the list of commands nothing asks for a press: the listening goes on by itself.
   if (state.mic === 'paused') return { whole: heldForList(state) ? PAUSED_BRIEF : PAUSED, brief: PAUSED_BRIEF }
   if (state.mic === 'opening') return { whole: OPENING, brief: OPENING_BRIEF }

@@ -1,10 +1,11 @@
 import type { CommandDef } from '../../commands/meta'
+import { aloudWay, setAloud } from './aloudWay'
 import { openHearing } from './hearing/open'
 import { sendWay } from './sendWay'
 import { turnsOff } from './store'
-import { voice } from './voice'
+import { canReadAloud, voice } from './voice'
 import { noBoxHere } from './where'
-import { HEARING_HINT, HEARING_KEYWORDS, HEARING_TITLE, LISTEN_KEYWORDS, LISTEN_TITLE, listenHint } from './words'
+import { ALOUD_HINT, ALOUD_KEYWORDS, ALOUD_TITLE, HEARING_HINT, HEARING_KEYWORDS, HEARING_TITLE, LISTEN_KEYWORDS, LISTEN_TITLE, listenHint, NO_VOICE_HERE } from './words'
 
 /**
  * The command of the microphone: "Talk to the agent", a toggle, in the list of commands and the Agent menu.
@@ -16,7 +17,10 @@ import { HEARING_HINT, HEARING_KEYWORDS, HEARING_TITLE, LISTEN_KEYWORDS, LISTEN_
  * "How the app hears…" opens the dialog with the steps that start Whisper, "Try it" and the row "Send"; never
  * greyed: the dialog says where things stand.
  *
- * Both are in the list and the menu on a plain diagram as in AI factory: the microphone stands wherever the
+ * "Read the agent's answers aloud" is a switch, ticked while it is on and kept in this browser: a voice made on
+ * the person's own computer reads each answer, and nothing is sent anywhere. Greyed where the browser has no such voice.
+ *
+ * All three are in the list and the menu on a plain diagram as in AI factory: the microphone stands wherever the
  * message box of a diagram stands.
  */
 
@@ -42,6 +46,17 @@ const hearing: CommandDef = {
   meta: { hint: HEARING_HINT },
 }
 
+const aloud: CommandDef = {
+  id: 'voice.aloud',
+  title: ALOUD_TITLE,
+  group: 'Agent',
+  keywords: ALOUD_KEYWORDS,
+  run: () => setAloud(!aloudWay.getState().on),
+  checked: () => aloudWay.getState().on,
+  enabled: canReadAloud,
+  meta: { hint: ALOUD_HINT, unavailable: () => (canReadAloud() ? undefined : NO_VOICE_HERE) },
+}
+
 export function voiceCommands(): CommandDef[] {
-  return [listen, hearing]
+  return [listen, hearing, aloud]
 }

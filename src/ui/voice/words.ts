@@ -19,7 +19,29 @@ export const HEARING_TITLE = 'How the app hears…'
 export const HEARING_KEYWORDS = 'whisper recogniser set up install steps try it voice hearing speech sound listen microphone settings send it when i stop talking'
 export const HEARING_HINT = 'Start Whisper on your Mac, try it, choose when your words are sent'
 
+/** The command that has the agent's answers read aloud; the reason it is greyed where the browser has no voice made on this computer. */
+export const ALOUD_TITLE = 'Read the agent’s answers aloud'
+export const ALOUD_KEYWORDS = 'out loud narrate'
+export const ALOUD_HINT = 'A voice of this computer reads each answer; nothing is sent'
+export const NO_VOICE_HERE = 'This browser has no voice on this computer to read aloud with'
+
 export const LISTENING = 'Listening'
+/** The sign's head while an answer is read aloud, and the same in the short sign's one word. */
+export const READING_BRIEF = 'Reading'
+export const READING_ALOUD = `${READING_BRIEF} aloud`
+/** The sign's button while an answer is read aloud, and beside it the way to silence it with no pointer. */
+export const QUIET = 'Quiet'
+export const SAY_QUIET = 'or say “quiet”'
+/** What became of “quiet” or “stop” that silenced an answer; what the sign says of “quiet” while nothing is read. */
+export const READING_STOPPED = 'reading stopped.'
+export const NOTHING_READ = 'Nothing is being read aloud.'
+/** What the sign says of words heard while an answer was read aloud, also where they began before it: the loudspeaker is heard too, so they are not taken. */
+export const NOT_HEARD_ALOUD = 'Not heard while the answer was read aloud: say it again.'
+/** The message, once for an answer, where the browser did not speak it or its voice failed: the answer stays in the chat. */
+export const NOT_READ = {
+  refused: 'Your browser did not read the answer aloud.',
+  failed: 'The answer could not be read aloud.',
+} as const
 /** The same in the short sign, whose head has room for a word: what the microphone is doing, never a sentence. */
 export const OPENING_BRIEF = 'Waiting'
 export const OPENING = `${OPENING_BRIEF} for your browser to allow the microphone`

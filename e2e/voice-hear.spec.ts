@@ -1028,7 +1028,7 @@ test('on a plain diagram the microphone stands before Send and a spoken sentence
   expect(await microphone(page)).toEqual({ calls: 1, open: 0 })
   expect(server.asked).toHaveLength(1)
 
-  expect(await commandsOfTalking(page)).toEqual(['voice.listen', 'voice.hearing'])
+  expect(await commandsOfTalking(page)).toEqual(['voice.listen', 'voice.hearing', 'voice.aloud'])
   await page.getByRole('menubar').getByRole('menuitem', { name: 'Agent', exact: true }).click()
   await bothRowsOfTheMenu(page)
   await noRealRecogniser(page)

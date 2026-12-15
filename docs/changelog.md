@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The app can read the agent's answers aloud. Open the list of commands with Ctrl+K (Cmd+K on a Mac) and run
+  "Read the agent's answers aloud": each answer is read by a voice of your own computer, and nothing is sent
+  anywhere. A long answer is read as its first two sentences and "The rest is in the chat." To silence it,
+  press Quiet on the sign, or say "quiet" or "stop" while the microphone is on.
 - In the simple UI, the line at the top left of Build says how a run stands while you play it: playing, paused or
   at the end, each with what Space does next. Shift+P goes back to the start.
 - New built-in pack, Network, with eight shapes (Router, Switch, Firewall, Load balancer, Server, Access point,

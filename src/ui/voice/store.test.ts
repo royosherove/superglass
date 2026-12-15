@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { HearingAbout } from '../../voice/about'
+import { browsersOwnVoice } from '../../voice/aloud/browsersOwn'
+import { BEGINS_WITHIN_MS, createPlayer, longestMs } from '../../voice/aloud/player'
+import { REMOTE_DEFAULT, standInVoice } from '../../voice/aloud/testing/standInVoice'
+import { THE_REST } from '../../voice/aloud/whatIsRead'
 import { HOLD_MS } from '../../voice/pause'
 import { scriptedRecogniser } from '../../voice/testing/scriptedRecogniser'
 import { clock } from '../agent/testing/fakeAgent'
-import { AFTER_LIST_MS, createVoice, turnsOff } from './store'
+import { AFTER_LIST_MS, AIMED_MS, createVoice, turnsOff } from './store'
 import type { TurnSeen } from './store'
-import { AGENT_WORKING, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, GOES_ON_AFTER_LIST, NOT_SENT_AFTER, nowOn, PAUSED_BY_DIALOG, SAY_SEND_IT } from './words'
+import { AGENT_WORKING, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, GOES_ON_AFTER_LIST, heardSays, NOT_HEARD_ALOUD, NOT_READ, NOT_SENT_AFTER, NOTHING_READ, nowOn, PAUSED_BY_DIALOG, READING_STOPPED, SAY_SEND_IT } from './words'
 
 const ABOUT: HearingAbout = { way: 'whisper', where: 'this machine', answers: true }
 
@@ -18,7 +22,11 @@ async function settled(): Promise<void> {
 function setup() {
   const time = clock()
   const { recogniser, hear } = scriptedRecogniser()
+  /** The browser's voice: it makes no sound, and a row begins, ends, refuses or fails the line it was asked for. */
+  const { page, voice: aloud } = standInVoice()
   const world = {
+    /** The row "Read the agent's answers aloud". */
+    readsAloud: false,
     diagram: 'd1' as string | null,
     noBox: null as string | null,
     drafts: { d1: '' } as Record<string, string>,
@@ -72,6 +80,7 @@ function setup() {
         changed()
       },
       lastTurn: () => world.turn,
+      answer: () => (world.turn?.text ?? '').split('\n').filter(Boolean).map((line) => ({ type: 'paragraph', spans: [{ text: line }] })),
       subscribe(listener) {
         chatListeners.add(listener)
         return () => void chatListeners.delete(listener)
@@ -91,6 +100,8 @@ function setup() {
     dialogAsked: () => world.dialogAsked,
     onDialogs: (listener) => void dialogListeners.add(listener),
     sendsByItself: () => world.sendsByItself,
+    readsAloud: () => world.readsAloud,
+    player: createPlayer({ speaker: browsersOwnVoice(page), setTimeout: time.setTimeout, clearTimeout: time.clearTimeout }),
     pageHidden: () => world.hidden,
     onPageShown: (listener) => void pageListeners.add(listener),
     now: time.now,
@@ -127,6 +138,22 @@ function setup() {
     world.turn = { key: world.turn?.key ?? 't0', working: false, ended, text, made }
     changed()
   }
+  /** The agent works on a turn that nobody spoke. */
+  const works = (key: string): void => {
+    world.turn = { key, working: true, ended: null, text: '', made: null }
+    changed()
+  }
+  /** The row "Read the agent's answers aloud" is turned. */
+  const readAloud = (on: boolean): void => {
+    world.readsAloud = on
+    voice.aloudChanged()
+  }
+  /** A turn works and ends with this answer, and the voice begins its line. */
+  const answered = (key: string, text = 'Added Gate after Builder.'): void => {
+    works(key)
+    ends('done', text)
+    aloud.begin()
+  }
   /** Turns the microphone on: the press, and the first sound the microphone hands over. */
   const listen = async (): Promise<void> => {
     await voice.toggle()
@@ -144,7 +171,7 @@ function setup() {
     world.dialog = world.listAlone = stands
     dialogListeners.forEach((listener) => listener())
   }
-  return { voice, hear, world, time, state, draft, listen, ends, changed, dialog, list, showPage: () => pageListeners.forEach((listener) => listener()) }
+  return { voice, hear, aloud, world, time, state, draft, listen, ends, works, readAloud, answered, changed, dialog, list, showPage: () => pageListeners.forEach((listener) => listener()) }
 }
 
 describe('before a track opens', () => {
@@ -1317,5 +1344,352 @@ describe('the list of commands alone holds the listening, and it goes on by itse
     await off.voice.toggle()
     expect(off.state()).toMatchObject(PAUSED_BY_A_DIALOG)
     voice.off()
+  })
+})
+
+describe('an answer read aloud', () => {
+  const lines = (aloud: ReturnType<typeof setup>['aloud']): string[] => aloud.asked.map((line) => line.text)
+
+  it('reads the answer of a turn that ends, once, with the microphone off and with it on: a short one whole, a long one as its beginning', async () => {
+    const { aloud, state, works, ends, readAloud, listen } = setup()
+    readAloud(true)
+    works('t1')
+    expect(state().reading).toBeNull()
+    ends('done', 'Added Gate after Builder.')
+    expect(state()).toMatchObject({ mic: 'off', reading: 'asked' })
+    aloud.begin()
+    expect(state().reading).toBe('aloud')
+    ends('done', 'Added Gate after Builder.')
+    aloud.end()
+    expect(state().reading).toBeNull()
+    await listen()
+    works('t2')
+    ends('done', 'One. Two. Three.')
+    aloud.begin()
+    expect(state()).toMatchObject({ mic: 'on', reading: 'aloud' })
+    aloud.end()
+    expect(lines(aloud)).toEqual(['Added Gate after Builder.', `One. Two. ${THE_REST}`])
+    expect(aloud.asked.every((line) => line.voice?.localService === true)).toBe(true)
+  })
+
+  it('reads nothing while the row is off, and with it off follows no chat', () => {
+    const { aloud, state, works, ends } = setup()
+    works('t1')
+    ends('done')
+    expect(lines(aloud)).toEqual([])
+    expect(state().reading).toBeNull()
+  })
+
+  it('never reads a turn that had ended before the row was turned on, a chat that was brought back, a stopped turn or an answer with no words', () => {
+    const { aloud, world, works, ends, readAloud, changed } = setup()
+    works('t1')
+    ends('done', 'Ended before the row was on.')
+    readAloud(true)
+    changed()
+    // A chat that is brought back shows turns that this page never saw working.
+    world.turn = { key: 'old', working: false, ended: 'done', text: 'Said yesterday.', made: null }
+    changed()
+    works('t2')
+    ends('stopped', 'Half an answer.')
+    works('t3')
+    ends('done', '')
+    expect(lines(aloud)).toEqual([])
+  })
+
+  it('reads a failed turn by the sentence under it', () => {
+    const { aloud, works, ends, readAloud } = setup()
+    readAloud(true)
+    works('t1')
+    ends('failed', 'The agent could not finish.')
+    expect(lines(aloud)).toEqual(['The agent could not finish.'])
+  })
+
+  it('never reads an answer that ends under a dialog or on a hidden page', () => {
+    const { aloud, world, works, ends, readAloud, dialog } = setup()
+    readAloud(true)
+    dialog(true)
+    works('t1')
+    ends('done')
+    dialog(false)
+    world.hidden = true
+    works('t2')
+    ends('done')
+    expect(lines(aloud)).toEqual([])
+  })
+
+  it('reads one line at a time: a newer answer takes the place of a line that is still read', () => {
+    const { aloud, state, answered, readAloud } = setup()
+    readAloud(true)
+    answered('t1', 'First answer.')
+    answered('t2', 'Second answer.')
+    expect(aloud.cancelled).toBe(1)
+    expect(lines(aloud)).toEqual(['First answer.', 'Second answer.'])
+    expect(state().reading).toBe('aloud')
+    aloud.end()
+    expect(state().reading).toBeNull()
+  })
+
+  type At = ReturnType<typeof setup>
+  const ROADS: [string, (at: At) => void][] = [
+    ['“Quiet” is pressed', ({ voice }) => voice.signPressed()],
+    ['the row is turned off', ({ readAloud }) => readAloud(false)],
+    ['a dialog comes to stand', ({ dialog }) => dialog(true)],
+    ['the list of commands opens', ({ list }) => list(true)],
+    ['the page is hidden', ({ world, showPage }) => ((world.hidden = true), showPage())],
+    ['another drawing comes onto the stage', ({ world, changed }) => ((world.diagram = 'd2'), changed())],
+  ]
+  const WITH_THE_MICROPHONE: [string, (at: At) => void][] = [
+    ['“quiet” is said', ({ hear }) => hear.say('Quiet.')],
+    ['“stop” is said', ({ hear }) => hear.say('stop')],
+    ['“stop listening” is said', ({ hear }) => hear.say('stop listening')],
+    ['the microphone is turned off', ({ voice }) => voice.off()],
+  ]
+
+  it.each(ROADS)('is silent at once when %s, with the microphone off', (_road, take) => {
+    const at = setup()
+    at.readAloud(true)
+    at.answered('t1')
+    expect(at.state().reading).toBe('aloud')
+    take(at)
+    expect(at.aloud.cancelled).toBe(1)
+    expect(at.state().reading).toBeNull()
+  })
+
+  it.each([...ROADS, ...WITH_THE_MICROPHONE])('is silent at once when %s, with the microphone on', async (_road, take) => {
+    const at = setup()
+    at.readAloud(true)
+    await at.listen()
+    at.answered('t1')
+    expect(at.state()).toMatchObject({ mic: 'on', reading: 'aloud' })
+    take(at)
+    expect(at.aloud.cancelled).toBe(1)
+    expect(at.state().reading).toBeNull()
+  })
+
+  it('says what became of “quiet” and of “stop” that silenced a line, and goes on listening; “stop” stops an agent that works too', async () => {
+    const { hear, state, world, listen, readAloud, answered, works } = setup()
+    readAloud(true)
+    await listen()
+    answered('t1')
+    hear.say('Quiet.')
+    expect(state()).toMatchObject({ mic: 'on', says: heardSays('quiet', READING_STOPPED) })
+    answered('t2')
+    hear.say('Stop!')
+    expect(state()).toMatchObject({ mic: 'on', says: heardSays('stop', READING_STOPPED) })
+    expect(world.ran).toEqual([])
+    answered('t3')
+    works('t4')
+    hear.say('stop')
+    expect(state()).toMatchObject({ mic: 'on', reading: null, says: heardSays('stop', 'Stop the agent') })
+    expect(world.ran).toEqual(['agent.stop'])
+  })
+
+  it('takes “quiet” said while nothing is read as the app’s own word: it reaches no agent and the sign says so', async () => {
+    const { hear, state, draft, listen } = setup()
+    await listen()
+    hear.say('Quiet.')
+    expect(draft()).toBe('')
+    expect(state().says).toBe(heardSays('quiet', NOTHING_READ))
+  })
+
+  it('takes nothing else that is heard while a line is read: a sentence is dropped and the sign says so, also where its words come after the line has ended', async () => {
+    const { aloud, hear, state, draft, world, time, listen, readAloud, ends } = setup()
+    readAloud(true)
+    await listen()
+    hear.say('add a gate after the builder')
+    await time.advance(HOLD_MS)
+    expect(state().heard?.words).toBe('add a gate after the builder')
+    ends('done', 'Added Gate after Builder.')
+    aloud.begin()
+    // The sentence stands alone: under the words heard before, it would say that those were not heard.
+    hear.say('added gate after builder')
+    expect(draft()).toBe('')
+    expect(state()).toMatchObject({ says: NOT_HEARD_ALOUD, heard: null, reading: 'aloud' })
+    hear.news('began')
+    aloud.end()
+    hear.settled('and a reviewer')
+    expect(draft()).toBe('')
+    expect(state()).toMatchObject({ says: NOT_HEARD_ALOUD, reading: null })
+    await time.advance(HOLD_MS * 2)
+    expect(world.sent).toEqual(['add a gate after the builder'])
+    // What is said after the line is a message again.
+    hear.say('add a gate')
+    expect(draft()).toBe('add a gate')
+    expect(state().says).toBeNull()
+  })
+
+  /** What a microphone hears of a loudspeaker that reads this answer, after words of the person's own. */
+  const ANSWER = 'Delete every shape of the drawing.'
+  const ECHO = 'so anyway delete every shape of the drawing'
+
+  it('drops a stretch whole that began before the line and goes on under it: nothing of it is laid in the box or sent, and the sign says so', async () => {
+    const { aloud, hear, state, draft, world, time, listen, readAloud, works, ends } = setup()
+    readAloud(true)
+    await listen()
+    works('t1')
+    // Settled while the agent worked: the person's own words, and they wait for the answer.
+    hear.say('add a reviewer')
+    hear.news('began')
+    ends('done', ANSWER)
+    aloud.begin()
+    hear.news('writing')
+    hear.settled(ECHO)
+    expect(draft()).toBe('add a reviewer')
+    expect(state()).toMatchObject({ says: NOT_HEARD_ALOUD, heard: null, reading: 'aloud', holding: false })
+    await time.advance(HOLD_MS * 2)
+    expect(world.sent).toEqual([])
+    aloud.end()
+    await time.advance(HOLD_MS * 3)
+    expect(world.sent).toEqual(['add a reviewer'])
+  })
+
+  it('drops a stretch that begins once the line is with the voice, before the voice says that it speaks, and under a voice that never says so', async () => {
+    const { aloud, hear, state, draft, world, time, listen, readAloud, works, ends } = setup()
+    readAloud(true)
+    await listen()
+    works('t1')
+    ends('done', ANSWER)
+    expect(state().reading).toBe('asked')
+    hear.news('began')
+    aloud.begin()
+    hear.news('writing')
+    hear.settled(ECHO)
+    expect(draft()).toBe('')
+    expect(state()).toMatchObject({ says: NOT_HEARD_ALOUD, heard: null })
+    aloud.end()
+    works('t2')
+    ends('done', ANSWER)
+    // This time the voice never says that it began.
+    hear.say(ECHO)
+    expect(draft()).toBe('')
+    expect(state()).toMatchObject({ says: NOT_HEARD_ALOUD, heard: null, reading: 'asked' })
+    aloud.end()
+    await time.advance(HOLD_MS * 3)
+    expect(world.sent).toEqual([])
+  })
+
+  it('takes a word that silences the line also from a stretch that began before the line', async () => {
+    const { aloud, hear, state, draft, listen, readAloud, works, ends } = setup()
+    readAloud(true)
+    await listen()
+    works('t1')
+    hear.news('began')
+    ends('done', ANSWER)
+    aloud.begin()
+    hear.settled('Quiet.')
+    expect(aloud.cancelled).toBe(1)
+    expect(draft()).toBe('')
+    expect(state()).toMatchObject({ mic: 'on', reading: null, says: heardSays('quiet', READING_STOPPED) })
+  })
+
+  it('takes a stretch that is open as a turn ends where no line is read: the row is off, the answer has no words, or no voice is made on this machine', async () => {
+    for (const unread of ['row off', 'no words', 'no voice'] as const) {
+      const { aloud, hear, draft, world, time, listen, readAloud, works, ends } = setup()
+      if (unread === 'no voice') aloud.voices = [REMOTE_DEFAULT]
+      readAloud(unread !== 'row off')
+      await listen()
+      works('t1')
+      hear.news('began')
+      ends('done', unread === 'no words' ? '---' : ANSWER)
+      hear.settled('add a reviewer')
+      expect(draft()).toBe('add a reviewer')
+      await time.advance(HOLD_MS)
+      expect(world.sent).toEqual(['add a reviewer'])
+      expect(aloud.asked).toEqual([])
+    }
+  })
+
+  it('says once that the browser did not read an answer, or that the voice failed: the reading ends at once and the answer stays in the chat', () => {
+    const { aloud, state, world, works, ends, readAloud } = setup()
+    readAloud(true)
+    works('t1')
+    ends('done')
+    aloud.refuse()
+    expect(state().reading).toBeNull()
+    works('t2')
+    ends('done')
+    aloud.begin()
+    aloud.fail()
+    expect(state().reading).toBeNull()
+    expect(world.toasts).toEqual([NOT_READ.refused, NOT_READ.failed])
+  })
+
+  it('reads nothing and says nothing where the browser has no voice made on this machine', () => {
+    const { aloud, state, world, works, ends, readAloud } = setup()
+    aloud.voices = [REMOTE_DEFAULT]
+    readAloud(true)
+    works('t1')
+    ends('done')
+    expect(lines(aloud)).toEqual([])
+    expect(state().reading).toBeNull()
+    expect(world.toasts).toEqual([])
+  })
+
+  it('does not turn the microphone off by a press that lands as the line ends: a later press does', async () => {
+    const { aloud, voice, state, time, listen, readAloud, answered } = setup()
+    readAloud(true)
+    await listen()
+    answered('t1')
+    aloud.end()
+    voice.signPressed()
+    expect(state().mic).toBe('on')
+    await time.advance(AIMED_MS)
+    voice.signPressed()
+    expect(state().mic).toBe('off')
+  })
+
+  it('silences a line that neither ends nor fails at its bound: the sign never stays for a voice that has gone still, and no voice speaks on without its sign', async () => {
+    const { aloud, hear, state, world, time, listen, readAloud, answered } = setup()
+    readAloud(true)
+    await listen()
+    answered('t1', 'Added Gate after Builder.')
+    await time.advance(longestMs('Added Gate after Builder.') - 1)
+    expect(state().reading).toBe('aloud')
+    expect(aloud.cancelled).toBe(0)
+    await time.advance(1)
+    expect(state().reading).toBeNull()
+    expect(aloud.cancelled).toBe(1)
+    expect(world.toasts).toEqual([])
+    // The next answer is read at once, and can be silenced.
+    answered('t2', 'Next.')
+    expect(state().reading).toBe('aloud')
+    hear.say('quiet')
+    expect(aloud.cancelled).toBe(2)
+    expect(state()).toMatchObject({ reading: null, says: heardSays('quiet', READING_STOPPED) })
+  })
+
+  it('counts the bound of a line from when the voice begins it: a voice that begins late is read under its sign for as long', async () => {
+    const { aloud, state, time, works, ends, readAloud } = setup()
+    readAloud(true)
+    works('t1')
+    ends('done', 'Done.')
+    await time.advance(BEGINS_WITHIN_MS - 1)
+    expect(state().reading).toBe('asked')
+    aloud.begin()
+    await time.advance(longestMs('Done.') - 1)
+    expect(state().reading).toBe('aloud')
+    expect(aloud.cancelled).toBe(0)
+    await time.advance(1)
+    expect(state().reading).toBeNull()
+    expect(aloud.cancelled).toBe(1)
+  })
+
+  it('silences a voice that does not begin an answer in time and says once that the answer was not read: it never speaks later, with no sign', async () => {
+    const { aloud, state, world, time, works, ends, readAloud } = setup()
+    readAloud(true)
+    works('t1')
+    ends('done', 'Done.')
+    await time.advance(BEGINS_WITHIN_MS - 1)
+    expect(state().reading).toBe('asked')
+    expect(aloud.cancelled).toBe(0)
+    await time.advance(1)
+    expect(state().reading).toBeNull()
+    expect(aloud.cancelled).toBe(1)
+    expect(world.toasts).toEqual([NOT_READ.failed])
+    aloud.begin()
+    await time.advance(longestMs('Done.') * 2)
+    expect(state().reading).toBeNull()
+    expect(aloud.cancelled).toBe(1)
+    expect(world.toasts).toEqual([NOT_READ.failed])
   })
 })

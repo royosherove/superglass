@@ -3,7 +3,7 @@ import { ICON_SET, NEXT_ICON_SET } from '../../commands/defs/themeWords'
 import type { AppMode, FactoryView } from '../../store/uiStore'
 import { CLEAR_TITLE, MARK_TITLE, SOURCES_TITLE } from '../../workMark/words'
 import { BREAKPOINT, CLEAR_ALL, TO_BREAKPOINT } from '../breakpoints/ids'
-import { HEARING_TITLE, LISTEN_TITLE } from '../voice/words'
+import { ALOUD_TITLE, HEARING_TITLE, LISTEN_TITLE } from '../voice/words'
 import { BY_NAME_TITLE } from '../connectTo/words'
 import { DOCK_TITLE, SHAPES_SHOW, WAITS_TITLE } from '../factory/shellWords'
 import { FACTORY_VIEW_INFO, MORE_VIEWS } from '../factory/views'
@@ -816,6 +816,7 @@ const AGENT: MenuSpec = {
     // The microphone of the chat, after the chat's own three rows, on a plain diagram as in AI factory: not there until its command is.
     later('voice.listen', LISTEN_TITLE),
     later('voice.hearing', HEARING_TITLE),
+    later('voice.aloud', ALOUD_TITLE),
     later('agent.chooseAgent', 'Choose the agent, model and effort'),
     // An agent the person runs themselves, outside the app: the row says whether one can connect.
     { ...later('agent.connect', CONNECT_TITLE), saysHint: true },

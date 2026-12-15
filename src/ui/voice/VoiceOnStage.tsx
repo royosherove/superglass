@@ -16,7 +16,7 @@ import { agentOf, headOf, heardOf, shortLineOf, underTrial } from './signSays'
 import type { VoiceState } from './store'
 import { fromFaultToHearing, useVoice, voice } from './voice'
 import { agentSignKeptOff, chatOnScreen } from './where'
-import { beforeTheQuestion, CLOSE, FAULT, GO_ON, HEARING_TITLE, LISTENING, NO_PAUSE, NOT_NOW, orInTheList, SAY_SEND_IT, SAY_STOP, SEND_ONLY_ON_SAY, STOP_AGENT, STOP_LISTENING } from './words'
+import { beforeTheQuestion, CLOSE, FAULT, GO_ON, HEARING_TITLE, LISTENING, NO_PAUSE, NOT_NOW, orInTheList, QUIET, SAY_QUIET, SAY_SEND_IT, SAY_STOP, SEND_ONLY_ON_SAY, STOP_AGENT, STOP_LISTENING } from './words'
 import './voice.css'
 
 /** How long the person has been speaking, as "0:07": the level and the seconds stand where words cannot yet. */
@@ -190,6 +190,10 @@ const stood = (presenting: boolean, sign: ReactElement, asks = false): ReactElem
  * WHILE PRESENTING its words take a room's size, by the window's width as the phases' plate does;
  * at a desk it is as it was. Where nothing can hear it offers "How the app hears…"; while "Try it" of that dialog
  * holds a track, the sign behind the dialog says so in its head and nothing under it.
+ * WHILE AN ANSWER IS READ ALOUD, and only then, its head says "Reading aloud" and its one button says "Quiet" and
+ * silences the voice; with the microphone off the sign comes with the line and leaves with it. The button keeps
+ * its place and its size in every form, so no form grows; for a moment after the line has ended a press on it
+ * does nothing (./store.ts, `signPressed`).
  */
 function Sign() {
   const exporting = useUI((s) => s.exporting)
@@ -204,7 +208,8 @@ function Sign() {
   if (state.mic === 'asking' && state.about) return stood(presenting, <Asking about={state.about} room={presenting} />, true)
   const live = state.mic === 'opening' || state.mic === 'on'
   const paused = state.mic === 'paused'
-  if (!live && !paused && !state.faultInSign) return null
+  const reading = state.reading === 'aloud'
+  if (!live && !paused && !state.faultInSign && !reading) return null
 
   const said = trying ? underTrial(state) : state
   const head = headOf(state, agentSignOff, trying)
@@ -262,9 +267,9 @@ function Sign() {
             {HEARING_TITLE}
           </Button>
         )}
-        <Button tabIndex={-1} data-voice-stop="" onClick={voice.off}>
+        <Button tabIndex={-1} data-voice-stop="" data-voice-quiet={reading ? '' : undefined} onClick={voice.signPressed}>
           <span className="voice-sign__stop" data-voice-short-size={STOP_LISTENING}>
-            {live ? STOP_LISTENING : CLOSE}
+            {reading ? QUIET : live ? STOP_LISTENING : CLOSE}
           </span>
         </Button>
         {live && state.agentWorking && (
@@ -272,7 +277,7 @@ function Sign() {
             {STOP_AGENT}
           </Button>
         )}
-        {live && <span className="voice-sign__hint">{SAY_STOP}</span>}
+        {live && <span className="voice-sign__hint">{reading ? SAY_QUIET : SAY_STOP}</span>}
         {!live && state.fault !== null && <span className="voice-sign__hint">{orInTheList(shortcutLabel('help.palette'))}</span>}
       </div>
     </div>,

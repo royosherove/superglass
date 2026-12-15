@@ -5,13 +5,18 @@ import { openDiagramOfWorkspace } from '../../remote/openDiagram'
 import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
 import { messageLife, useUI } from '../../store/uiStore'
+import { browsersOwnVoice } from '../../voice/aloud/browsersOwn'
+import { createPlayer } from '../../voice/aloud/player'
 import { browserMicrophone } from '../../voice/microphone'
 import type { Recogniser } from '../../voice/recogniser'
 import { throughServer } from '../../voice/throughServer'
 import { agent } from '../agent/agent'
 import { dialogStands, onDialogs, oneDialogStands } from '../kit/focus'
 import { lookForAgent } from '../agent/asking'
-import { isWorking, turnText } from '../agent/chat'
+import { endWords, isWorking, turnText } from '../agent/chat'
+import type { ChatTurn } from '../agent/chat'
+import { parseRichText } from '../agent/textBlocks'
+import { aloudWay } from './aloudWay'
 import { openHearing } from './hearing/open'
 import { aboutHearing, hearingServer } from './server'
 import { sendWay } from './sendWay'
@@ -19,6 +24,8 @@ import { createVoice } from './store'
 import type { ChatDoor, TurnSeen, VoiceState } from './store'
 import { noBoxHere } from './where'
 import { MADE_A_DIAGRAM } from './words'
+
+const lastOfChat = (): ChatTurn | undefined => agent.store.getState().chats[useRemote.getState().documentId ?? '']?.turns.at(-1)
 
 /** The chat of the drawing on the stage, through the chat's own store and nothing beside it. */
 const chat: ChatDoor = {
@@ -41,11 +48,16 @@ const chat: ChatDoor = {
   draft: () => agent.currentDraft(),
   setDraft: (text) => agent.setDraft(text),
   lastTurn(): TurnSeen | undefined {
-    const turn = agent.store.getState().chats[useRemote.getState().documentId ?? '']?.turns.at(-1)
+    const turn = lastOfChat()
     if (turn === undefined) return undefined
     const working = isWorking(turn)
     const made = turn.items.flatMap((item) => (item.type === 'activity' ? item.lines : [])).find((one) => one.line.startsWith(MADE_A_DIAGRAM))
     return { key: turn.key, working, ended: working ? null : turn.status === 'done' || turn.status === 'stopped' ? turn.status : 'failed', text: turn.status === 'failed' ? (turn.error ?? '') : turnText(turn), made: made ?? null }
+  },
+  answer() {
+    const turn = lastOfChat()
+    if (turn === undefined) return []
+    return parseRichText(turn.status === 'failed' ? (endWords(turn) ?? '') : turnText(turn))
   },
   subscribe(listener) {
     const stops = [agent.store.subscribe(listener), useRemote.subscribe(listener)]
@@ -72,7 +84,17 @@ export async function allowedBefore(): Promise<boolean> {
   }
 }
 
-/** Talking to the agent in this page: Whisper through the app's own server. */
+/** The browser's own voice, made on this machine: it says an answer's line, one at a time. */
+const player = createPlayer({
+  speaker: browsersOwnVoice(),
+  setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
+  clearTimeout: (handle) => globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>),
+})
+
+/** Whether this browser has a voice made on this computer to read an answer aloud with. */
+export const canReadAloud = (): boolean => player.canSpeak()
+
+/** Talking to the agent in this page: Whisper through the app's own server, and the answer read aloud by the browser's own voice. */
 export const voice = createVoice({
   recogniser: whisperHere('voice'),
   about: aboutHearing,
@@ -84,6 +106,8 @@ export const voice = createVoice({
     whyNot: () => commandUnavailable(id) ?? commandHint(id),
   }),
   sendsByItself: () => sendWay.getState().way === 'pause',
+  readsAloud: () => aloudWay.getState().on,
+  player,
   // The commands are registered, and with them this module is loaded, where there is no page too (the command line's and the tests' Node).
   // Every dialog that stands on the page, whichever store opened it.
   dialogOpen: () => globalThis.document !== undefined && dialogStands(),
@@ -102,6 +126,7 @@ export const voice = createVoice({
 })
 
 sendWay.subscribe(() => voice.sendWayChanged())
+aloudWay.subscribe(() => voice.aloudChanged())
 
 /** From a fault's sentence, in the sign or under the box, to "How the app hears": the sentence is answered and leaves. */
 export function fromFaultToHearing(): void {

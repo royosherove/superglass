@@ -2642,6 +2642,15 @@ const TABLE_STEPS_ASIDE = 'steps aside for Task item up to “ta”: what led be
 const A_TABLE_AMONG_THE_SHAPES: readonly FirstRows[] = inStates(['B0', 'BASIC'], 'ta', [c('task-item'), c('table')], TABLE_STEPS_ASIDE)
 
 /**
+ * Reading the agent's answers aloud (`voice.aloud`): its own wordings find nothing else, so it leads for them,
+ * greyed where the browser has no voice made on its own computer, as in these rows.
+ */
+const READ_ALOUD_BY_ITS_OWN_WORDS = 'the wording of reading aloud, for which nothing else is found, leads with the command that reads the agent’s answers aloud'
+const READING_THE_ANSWERS_ALOUD: readonly FirstRows[] = (['B0', 'SIM', 'BASIC'] as const).flatMap((state) =>
+  ['aloud', 'read aloud', 'out loud'].map((typed) => ({ typed, state, first: ['voice.aloud'], greyed: ['voice.aloud'], rule: READ_ALOUD_BY_ITS_OWN_WORDS })),
+)
+
+/**
  * One table a line, A to Z as `LC_ALL=C sort` orders the names: a new table adds one line at its place in that
  * order, never at the end because it is the newest. The order of the lines means nothing to a row, since every
  * row enters its state anew.
@@ -2673,6 +2682,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...ONE_LAYER_ARRANGED,
   ...PUT_IN_A_ZONE,
   ...RAISING_A_LAYER,
+  ...READING_THE_ANSWERS_ALOUD,
   ...REVERSE_A_CONNECTOR,
   ...STEPPING_ASIDE,
   ...STOPPING_THE_MICROPHONE,

@@ -468,12 +468,13 @@ describe('what this wave added: show only, connector ends, the agent', () => {
     expectTidy(five)
   })
 
-  it('offers "Talk to the agent" and then "How the app hears…" after the chat’s three rows once their commands are there, and not before', () => {
+  it('offers "Talk to the agent", "How the app hears…" and then "Read the agent’s answers aloud" after the chat’s three rows once their commands are there, and not before', () => {
     const chat = [command('agent.chat'), command('agent.newChat'), command('agent.stop')]
     const titles = (commands: Command[]) => resolveMenu(menu('agent'), context(commands)).map((r) => (r.type === 'command' ? r.title : r.type))
     expect(titles(chat)).toEqual(['Chat with an agent', 'Start a new chat', 'Chat history…', 'separator', 'Stop the agent'])
     expect(titles([...chat, command('voice.listen', { title: 'Whatever the registry says', checked: () => true })])).toEqual(['Chat with an agent', 'Start a new chat', 'Chat history…', 'Talk to the agent', 'separator', 'Stop the agent'])
     expect(titles([...chat, command('voice.listen'), command('voice.hearing', { title: 'Whatever the registry says' })])).toEqual(['Chat with an agent', 'Start a new chat', 'Chat history…', 'Talk to the agent', 'How the app hears…', 'separator', 'Stop the agent'])
+    expect(titles([...chat, command('voice.listen'), command('voice.hearing'), command('voice.aloud', { title: 'Whatever the registry says' })])).toEqual(['Chat with an agent', 'Start a new chat', 'Chat history…', 'Talk to the agent', 'How the app hears…', 'Read the agent’s answers aloud', 'separator', 'Stop the agent'])
   })
 
   it('keeps the move gizmo within reach, with the rest of the editor that is laid over the diagram', () => {

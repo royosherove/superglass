@@ -1,10 +1,10 @@
 /**
- * The six things a person says that are the app's own and never reach the agent, in one table. Each counts
+ * The seven things a person says that are the app's own and never reach the agent, in one table. Each counts
  * only when it is the WHOLE of one stretch: "undo." is Undo, "undo the reviewer" is a message for the agent.
  * Never matched as the list of commands matches a typing: that list always has a first row.
  */
 
-export type SpokenAct = 'stop-listening' | 'stop-agent' | 'send' | 'scratch' | 'undo' | 'redo'
+export type SpokenAct = 'stop-listening' | 'stop-agent' | 'quiet' | 'send' | 'scratch' | 'undo' | 'redo'
 
 export interface SpokenWord {
   act: SpokenAct
@@ -23,6 +23,7 @@ export interface SpokenWord {
 export const SPOKEN: readonly SpokenWord[] = [
   { act: 'stop-listening', phrase: 'stop listening', also: ['microphone off'], underDialog: true },
   { act: 'stop-agent', phrase: 'stop', also: ['stop the agent'], underDialog: true },
+  { act: 'quiet', phrase: 'quiet', also: [], underDialog: true },
   { act: 'send', phrase: 'send it', also: [], underDialog: false },
   { act: 'scratch', phrase: 'scratch that', also: [], underDialog: false },
   { act: 'undo', phrase: 'undo', also: ['undo that'], underDialog: false },

@@ -2,18 +2,21 @@ import { createStore } from 'zustand/vanilla'
 import type { StoreApi } from 'zustand/vanilla'
 import { fold, typedWords } from '../../commands/fuzzy'
 import type { HearingAbout } from '../../voice/about'
+import type { Player } from '../../voice/aloud/player'
+import { whatIsRead } from '../../voice/aloud/whatIsRead'
+import type { AnswerBlock } from '../../voice/aloud/whatIsRead'
 import { HOLD_MS } from '../../voice/pause'
 import type { HearingFault, NoPause, Recogniser, StretchNews } from '../../voice/recogniser'
 import { spokenWord } from '../../voice/spoken'
-import type { SpokenWord } from '../../voice/spoken'
+import type { SpokenAct, SpokenWord } from '../../voice/spoken'
 import { withSuggestion } from '../agent/suggestions'
-import { AGENT_STOPPED, AGENT_WORKING, CANNOT, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, GOES_ON_AFTER_LIST, heardSays, madeNotShown, NOT_SENT_AFTER, NOTHING_TO_SCRATCH, NOTHING_TO_SEND, nowOn, oneLine, PAUSED, PAUSED_BY_DIALOG, SAY_SEND_IT, SCRATCHED } from './words'
+import { AGENT_STOPPED, AGENT_WORKING, CANNOT, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, GOES_ON_AFTER_LIST, heardSays, madeNotShown, NOT_HEARD_ALOUD, NOT_READ, NOT_SENT_AFTER, NOTHING_READ, NOTHING_TO_SCRATCH, NOTHING_TO_SEND, nowOn, oneLine, PAUSED, PAUSED_BY_DIALOG, READING_STOPPED, SAY_SEND_IT, SCRATCHED } from './words'
 
 /**
  * Talking to the agent (a person talks, and the agent answers in text): what is heard is judged here,
  * on a recogniser that is handed in, so every rule runs on a scripted one with a clock moved by hand.
  *
- * A stretch that is one of the app's six words, whole, is the app's (src/voice/spoken.ts). Everything else is
+ * A stretch that is one of the app's seven words, whole, is the app's (src/voice/spoken.ts). Everything else is
  * laid after what the message box holds and HELD for a breath (`HOLD_MS`), then sent by the Composer's own
  * `send`: the same turn as a typed one, refused where Enter is. The hold stands still from the moment a person
  * begins to speak until those words are judged and while the agent works; after a turn that failed, was stopped
@@ -25,6 +28,14 @@ import { AGENT_STOPPED, AGENT_WORKING, CANNOT, DIALOG_OPEN, DRAWING_CHANGED, DRO
  * holds the listening instead: when it has closed and what its row did stands on the page the app listens again with
  * no press, unless that row asked for a dialog (drawn by then or not), the page was hidden or the microphone was
  * turned meanwhile, and only where the browser still allows the microphone: its own question comes up at a press alone.
+ *
+ * WHERE THE PERSON ASKED FOR IT, THE ANSWER OF A TURN THAT ENDS IS READ ALOUD by a voice of their own machine, one
+ * line at a time, with the microphone on or off: the chat is followed for as long, and a turn is read only where
+ * it was seen working and then ended. While a line is with the voice the hold stands still, and of what is heard
+ * only "quiet", "stop" and "stop listening" are taken, ALSO OF A STRETCH THAT BEGAN BEFORE THE LINE AND GOES ON
+ * UNDER IT: the loudspeaker would come back as a message. The voice never
+ * speaks where its sign cannot be pressed: a dialog, a hidden page, another drawing on the stage, the microphone
+ * turned off or paused and the row turned off silence it at once.
  */
 
 /** The agent's last turn in the chat on the stage, as far as talking needs it. */
@@ -54,6 +65,8 @@ export interface ChatDoor {
   draft(): string
   setDraft(text: string): void
   lastTurn(): TurnSeen | undefined
+  /** The last turn's answer as the chat shows it, in the blocks of the chat's own reader; of a failed turn, the sentence under it. Asked when it is read aloud. */
+  answer(): readonly AnswerBlock[]
   /** Tells when the chat, or the drawing on the stage, changes. */
   subscribe(listener: () => void): () => void
 }
@@ -93,6 +106,10 @@ interface VoiceDeps {
   onDialogs(listener: () => void): void
   /** The row "Send": true where a heard message goes after a breath, false where only "send it" sends. */
   sendsByItself(): boolean
+  /** The row "Read the agent's answers aloud": true where the answer of a turn that ends is read. */
+  readsAloud(): boolean
+  /** Says a line by a voice made on this machine, one line at a time. */
+  player: Player
   pageHidden(): boolean
   /** Tells when the page is hidden or shown again, for as long as the page lives. */
   onPageShown(listener: () => void): void
@@ -137,6 +154,8 @@ export interface VoiceState {
   agentWorking: boolean
   /** The last spoken turn, for the sign where the chat is off the page: that it works (said while someone presents), then the agent's one line. */
   spokenTurn: { working: boolean; line: string } | null
+  /** An answer's line is with the voice: `asked` of it, then `aloud` once the browser says that it speaks: the sign says so then. */
+  reading: 'asked' | 'aloud' | null
 }
 
 interface Voice {
@@ -153,6 +172,10 @@ interface Voice {
   sendWayChanged(): void
   /** The way from a fault's sentence to what puts it right was taken: the sentence leaves the sign and the box. */
   faultRead(): void
+  /** The row "Read the agent's answers aloud" was turned. */
+  aloudChanged(): void
+  /** The press on the sign's one button: "Quiet" while an answer is read aloud, else what turns the microphone off or closes the sign. */
+  signPressed(): void
 }
 
 const QUIET = { level: 0, stretch: 'quiet', speakingSince: null, soFar: '', heard: null, says: null, noPause: null, holding: false, sent: false } as const
@@ -168,6 +191,15 @@ const WHY_PAUSED = { page: null, dialog: PAUSED_BY_DIALOG, list: GOES_ON_AFTER_L
  */
 export const AFTER_LIST_MS = 250
 
+/**
+ * How long after a line has ended a press on the sign's button does nothing: the button said "Quiet" as the
+ * pointer came, so that press never turns the microphone off. Longer than a hand needs to stop, shorter than a second look.
+ */
+export const AIMED_MS = 600
+
+/** The app's own words that are taken while an answer is read aloud: each silences it. */
+const TAKEN_OVER_THE_VOICE: readonly SpokenAct[] = ['quiet', 'stop-agent', 'stop-listening']
+
 /** Whether the microphone's button is lit: a track is open or asked for, from the press until it is off, but not while it is paused. */
 export const micIsLit = (state: Pick<VoiceState, 'mic'>): boolean => state.mic !== 'off' && state.mic !== 'paused'
 
@@ -182,15 +214,17 @@ export const ownWord = (heard: string): SpokenWord | null => spokenWord(typedWor
 
 export function createVoice(deps: VoiceDeps): Voice {
   const { recogniser, chat } = deps
-  const store = createStore<VoiceState>()(() => ({ mic: 'off', fault: null, faultInSign: false, about: null, agentWorking: false, spokenTurn: null, ...QUIET }))
+  const store = createStore<VoiceState>()(() => ({ mic: 'off', fault: null, faultInSign: false, about: null, agentWorking: false, spokenTurn: null, reading: null, ...QUIET }))
   const set = (part: Partial<VoiceState>): void => store.setState(part)
   const listening = (): boolean => store.getState().mic === 'on'
 
   let hands: ComposerHands | null = null
-  /** Stretches that began and are neither settled nor dropped: the hold stands still while there is one. */
-  let open = 0
-  /** Of those, the ones begun on a drawing that has left the stage: their words are dropped. */
-  let stale = 0
+  /**
+   * Stretches that began and are neither settled nor dropped, oldest first: the hold stands still while there is
+   * one. Each with the sentence of why its words are not taken (it began on a drawing that has left the stage, or
+   * an answer's line was with the voice while it was open), or null.
+   */
+  let open: (string | null)[] = []
   /** The stretches laid into the box since the last message went, oldest first: what "scratch that" takes out. */
   let laid: string[] = []
   /** Nothing goes by itself until the person says "send it" or "scratch that". */
@@ -203,6 +237,10 @@ export function createVoice(deps: VoiceDeps): Voice {
   /** The next turn that begins was spoken; then its key. */
   let spoken: true | string | null = null
   let unfollow: (() => void) | null = null
+  /** The recogniser was started for the listening that stands. */
+  let started = false
+  /** When a line last stopped being read aloud, by the store's clock. */
+  let readUntil = Number.NEGATIVE_INFINITY
   /** The listening that is ending pauses: by the hidden `page`, and goes on when it is shown; by a `dialog`, and goes on at a press alone; or by the `list` of commands alone, and goes on when the list has closed. */
   let pausing: keyof typeof WHY_PAUSED | null = null
   /** A track was opened in this visit of the page: the sentence before the browser's question was read once. */
@@ -305,7 +343,7 @@ export function createVoice(deps: VoiceDeps): Voice {
   /** Starts the hold anew, whole, where heard words wait and nothing stands in its way. */
   const hold = (): void => {
     stopHold()
-    if (!listening() || laid.length === 0 || open > 0 || locked) return
+    if (!listening() || laid.length === 0 || open.length > 0 || locked || store.getState().reading !== null) return
     if (chat.lastTurn()?.working) return waits(AGENT_WORKING)
     if (!deps.sendsByItself()) return waits(SAY_SEND_IT)
     waits(null)
@@ -339,15 +377,51 @@ export function createVoice(deps: VoiceDeps): Voice {
     recogniser.cancel()
   }
 
+  /** A line is no longer with the voice: what waited for it goes on. */
+  const lineOver = (): void => {
+    if (store.getState().reading === 'aloud') readUntil = deps.now()
+    set({ reading: null })
+    hold()
+  }
+
+  /** Silence at once: the player tells the line as ended. True when a line was with the voice. */
+  const quiet = (): boolean => {
+    if (store.getState().reading === null) return false
+    deps.player.stop()
+    return true
+  }
+
+  /**
+   * Reads the answer of a turn that has just ended, in place of a line that is still read, where the person
+   * asked for it and the sign can be pressed. Where the browser refuses or the voice fails, a message says so once.
+   */
+  const readAloud = (turn: TurnSeen): void => {
+    if (turn.ended === null || !deps.readsAloud() || !deps.player.canSpeak() || deps.pageHidden() || deps.dialogOpen()) return
+    const line = whatIsRead(turn.ended, chat.answer())
+    if (line === null) return
+    deps.player.stop()
+    stopHold()
+    set({ reading: 'asked' })
+    const said = deps.player.say(line, (news) => {
+      if (news === 'began') return set({ reading: 'aloud' })
+      lineOver()
+      if (news !== 'ended') deps.toast(NOT_READ[news])
+    })
+    if (!said) return lineOver()
+    // A stretch that is open goes on under the line: the loudspeaker would be in its words, so it is dropped whole.
+    if (store.getState().reading !== null) open = open.map((why) => why ?? NOT_HEARD_ALOUD)
+  }
+
   /** One of the app's own words: does it, and has the sign say what became of it. */
   const act = (word: SpokenWord, heard: string): void => {
     const says = (became: string): void => set({ heard: { words: heard, struck: false }, says: heardSays(word.phrase, became), sent: false })
-    const run = (id: 'agent.stop' | 'edit.undo' | 'edit.redo'): void => {
+    const run = (id: 'agent.stop' | 'edit.undo' | 'edit.redo', silenced = false): void => {
       const command = deps.command(id)
-      says(command.run() ? command.title : (command.whyNot() ?? CANNOT[word.act] ?? command.title))
+      says(command.run() ? command.title : silenced ? READING_STOPPED : (command.whyNot() ?? CANNOT[word.act] ?? command.title))
     }
     if (word.act === 'stop-listening') return turnOff()
-    if (word.act === 'stop-agent') return run('agent.stop')
+    if (word.act === 'quiet') return says(quiet() ? READING_STOPPED : NOTHING_READ)
+    if (word.act === 'stop-agent') return run('agent.stop', quiet())
     if (word.act === 'undo') return run('edit.undo')
     if (word.act === 'redo') return run('edit.redo')
     if (word.act === 'scratch') return says(scratch() ? SCRATCHED : NOTHING_TO_SCRATCH)
@@ -367,18 +441,23 @@ export function createVoice(deps: VoiceDeps): Voice {
     set({ heard: { words: heard, struck: false }, says: null, sent: false })
   }
 
-  /** A stretch is over, written down or dropped. True when it was begun on a drawing that has left the stage. */
-  const closed = (): boolean => {
-    open = Math.max(0, open - 1)
-    if (open === 0) set({ stretch: 'quiet', speakingSince: null, soFar: '' })
-    if (stale === 0) return false
-    stale -= 1
-    return true
+  /** A stretch is over, written down or dropped: the sentence of why its words are not taken, or null where they are. */
+  const closed = (): string | null => {
+    const why = open.shift() ?? null
+    if (open.length === 0) set({ stretch: 'quiet', speakingSince: null, soFar: '' })
+    return why
+  }
+
+  /** The words of a stretch that was open while an answer's line was with the voice are one of the words that silence it. */
+  const silences = (words: string): boolean => {
+    const word = ownWord(words.trim())
+    return word !== null && TAKEN_OVER_THE_VOICE.includes(word.act)
   }
 
   const stretchNews = (news: StretchNews): void => {
     if (news === 'began') {
-      open += 1
+      // From the moment a line is handed to the voice: a voice may speak before it says so.
+      open.push(store.getState().reading !== null ? NOT_HEARD_ALOUD : null)
       stopHold()
       if (lineTimer !== null) deps.clearTimeout(lineTimer)
       lineTimer = null
@@ -389,7 +468,7 @@ export function createVoice(deps: VoiceDeps): Voice {
     else if (news === 'cut' || news === 'too-loud') set({ noPause: news })
     else if (news === 'paused') set({ noPause: null })
     else {
-      const sentence = closed() ? null : DROPPED[news]
+      const sentence = closed() === null ? DROPPED[news] : null
       if (sentence) set({ says: sentence })
       hold()
     }
@@ -410,10 +489,13 @@ export function createVoice(deps: VoiceDeps): Voice {
     const turn = chat.lastTurn()
     const before = seen
     seen = turn
+    // Asked here alone, for the reading and for the sign's line: this turn was seen working, and has ended.
+    const justEnded = turn !== undefined && !turn.working && before?.key === turn.key && before.working
+    if (justEnded) readAloud(turn)
+    if (!listening()) return
     set({ agentWorking: turn?.working === true })
     if (turn === undefined) return
     if (spoken === true && turn.working && turn.key !== before?.key) spoken = turn.key
-    const justEnded = !turn.working && before?.key === turn.key && before.working
     if (turn.key === spoken) {
       const line = turn.working ? '' : turn.ended === 'stopped' ? AGENT_STOPPED : oneLine(turn.text)
       if (turn.working || justEnded) set({ spokenTurn: { working: turn.working, line } })
@@ -442,10 +524,10 @@ export function createVoice(deps: VoiceDeps): Voice {
     stopHold()
     laid = []
     locked = false
-    stale = open
+    open = open.map(() => DRAWING_CHANGED)
     seen = undefined
     spoken = null
-    set({ heard: null, says: open > 0 ? DRAWING_CHANGED : null, sent: false, spokenTurn: null })
+    set({ heard: null, says: open.length > 0 ? DRAWING_CHANGED : null, sent: false, spokenTurn: null })
     const why = chat.noBox()
     if (now === null || why !== null) {
       turnOff()
@@ -454,18 +536,49 @@ export function createVoice(deps: VoiceDeps): Voice {
   }
 
   const chatChanged = (): void => {
-    if (!listening()) return
-    if (chat.diagram() !== on) drawingChanged(chat.diagram())
-    else turnChanged()
+    const now = chat.diagram()
+    const { mic } = store.getState()
+    if (now === on) {
+      // While the browser is asked for the microphone the listening looks at no turn; one that ends is still read.
+      if (mic !== 'opening' || deps.readsAloud()) turnChanged()
+      return
+    }
+    quiet()
+    if (mic === 'on') return drawingChanged(now)
+    // The browser is still asked for the microphone: the change is met once the track is open.
+    if (mic === 'opening') return
+    on = now
+    seen = chat.lastTurn()
+  }
+
+  /** The chat is followed while the microphone listens or answers are read aloud. */
+  const followChat = (): void => {
+    const wanted = started || deps.readsAloud()
+    if (wanted && unfollow === null) unfollow = chat.subscribe(chatChanged)
+    else if (!wanted && unfollow !== null) {
+      unfollow()
+      unfollow = null
+    }
+  }
+
+  /** The row was turned: off, it silences; on, the chat is followed from its last turn as it stands now. */
+  const aloudChanged = (): void => {
+    if (!deps.readsAloud()) quiet()
+    else if (unfollow === null) {
+      on = chat.diagram()
+      seen = chat.lastTurn()
+    }
+    followChat()
   }
 
   const ended = (): void => {
-    unfollow?.()
-    unfollow = null
+    started = false
+    quiet()
+    followChat()
     stopHold()
     if (lineTimer !== null) deps.clearTimeout(lineTimer)
     lineTimer = null
-    open = stale = 0
+    open = []
     laid = []
     locked = false
     spoken = null
@@ -483,13 +596,15 @@ export function createVoice(deps: VoiceDeps): Voice {
     if (on !== null) await chat.open(on).catch(() => {})
     if (store.getState().mic !== 'opening') return
     seen = chat.lastTurn()
-    unfollow = chat.subscribe(chatChanged)
+    started = true
+    followChat()
     recogniser.start({
       onSoFar: (words) => set({ soFar: words }),
       onSettled(words) {
         const dropped = closed()
-        if (dropped) set({ says: DRAWING_CHANGED })
-        else judge(words)
+        if (dropped === null || (dropped === NOT_HEARD_ALOUD && silences(words))) judge(words)
+        // The sentence stands alone: under the words heard before, it would say that those were not heard.
+        else set({ heard: null, says: dropped })
         hold()
       },
       onLevel(level) {
@@ -523,6 +638,7 @@ export function createVoice(deps: VoiceDeps): Voice {
   deps.onPageShown(() => {
     const { mic } = store.getState()
     if (deps.pageHidden()) {
+      quiet()
       if (byList()) return noGoingOn()
       if (mic !== 'opening' && mic !== 'on') return
       pausing = 'page'
@@ -538,6 +654,7 @@ export function createVoice(deps: VoiceDeps): Voice {
 
   deps.onDialogs(() => {
     const { mic } = store.getState()
+    if (deps.dialogOpen()) quiet()
     if (!deps.dialogOpen()) {
       // The last one has gone: after the list alone the listening goes on; after any other the sign is in plain
       // sight again, for as long as a message of its sentence stays.
@@ -552,15 +669,23 @@ export function createVoice(deps: VoiceDeps): Voice {
     if (byDialog()) return stopLeaving()
     if (mic !== 'opening' && mic !== 'on') return
     // The press was made and the recogniser not yet started: it never is.
-    if (unfollow === null) return void heldByDialog()
+    if (!started) return void heldByDialog()
     // Only a track that is open is held for the list: one that the browser is still asked for ends as under any dialog.
     pausing = mic === 'on' && deps.listAlone() ? 'list' : 'dialog'
     turnOff()
   })
 
+  aloudChanged()
+
   return {
     store,
     off,
+    aloudChanged,
+    signPressed() {
+      if (store.getState().reading === 'aloud') return void quiet()
+      // A press that was aimed at "Quiet" and lands as the line ends does not turn the microphone off.
+      if (deps.now() - readUntil >= AIMED_MS) off()
+    },
     composer(now) {
       hands = now
     },

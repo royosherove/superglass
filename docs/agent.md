@@ -149,8 +149,8 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   drawing as an image shape. What the agent drew from a picture is taken back with Esc, which
   leaves the message box, and then Ctrl+Z (Cmd+Z on a Mac), once for each thing it did.
 - **Talking to the agent.** The microphone beside Send: what you say is written into the message box when
-  you pause and sent a second and a half later, as the message you would have typed. Six things said alone
-  are the app's own: stop listening, stop, send it, scratch that, undo, redo. Say “make a new diagram”: the
+  you pause and sent a second and a half later, as the message you would have typed. Seven things said alone
+  are the app's own: stop listening, stop, quiet, send it, scratch that, undo, redo. Say “make a new diagram”: the
   agent makes it, it comes onto the stage and the sign says “Now on “\<its name>”: a new chat.” “How the app
   hears…” (the list of commands; the button where nothing can hear) shows the steps that start Whisper on
   your own Mac, each line with Copy and what the Terminal prints when it worked, and above them one script
@@ -160,6 +160,14 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   only when you say “send it”. While the page is hidden the microphone pauses. It also pauses when a dialog
   opens: press the microphone to go on. After the list of commands it goes on by itself, unless the row you chose opens a dialog or the browser would ask you again for the microphone. Before a room the sign's words are as large as a slide's. “Sent a second and a half later” is the way “When I stop talking” of the
   row “Send”.
+- **Answers read aloud.** Run “Read the agent's answers aloud” from the list of commands or the Agent menu:
+  the row is ticked, this browser keeps the choice, and each answer of the agent is read by a voice of your
+  own computer. Nothing is sent anywhere. A short answer is read whole, a long one as its first two sentences
+  and “The rest is in the chat.” Code, the addresses of links and ids are not read. While it reads, a sign on
+  the stage says “Reading aloud”: press Quiet on it, or say “quiet” or “stop” while the microphone is on, and
+  it is silent at once. A dialog that opens, a hidden page and another drawing on the stage silence it too.
+  What you say while an answer is read is not taken as a message, but for “quiet”, “stop” and “stop
+  listening”: say it again after. The row is greyed in a browser that has no voice of its own computer.
 - **A sign over the diagram while the agent works.** At the bottom right of the diagram a small sign says
   “Agent at work” and counts the time, even when the Agent tab is hidden or the side panel is closed. When
   the agent is done, the sign says “Agent is done” for four seconds, then goes away. If the agent fails,

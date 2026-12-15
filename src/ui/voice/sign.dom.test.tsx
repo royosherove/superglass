@@ -4,16 +4,19 @@ import type { ReactNode } from 'react'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FIND_A_COMMAND, helpCommands } from '../../commands/defs/help'
-import { splitDefs } from '../../commands/meta'
-import { allCommands, getCommand, registerCommands } from '../../commands/registry'
+import { commandUnavailable, splitDefs } from '../../commands/meta'
+import { allCommands, getCommand, registerCommands, runCommand } from '../../commands/registry'
 import { useRemote } from '../../remote/status'
 import { room } from '../../scene/stageRoom/room'
 import type { Placed } from '../../stageRoom'
 import { useUI } from '../../store/uiStore'
+import { OF_THIS_MACHINE, REMOTE_DEFAULT, standInVoice } from '../../voice/aloud/testing/standInVoice'
 import { agent } from '../agent/agent'
+import { beginTurn, emptyChat } from '../agent/chat'
 import { Composer } from '../agent/Composer'
 import { Dialog } from '../kit/Dialog'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { setAloud } from './aloudWay'
 import { LISTEN, voiceCommands } from './commands'
 import { trial } from './hearing/here'
 import { sendWay, setSendWay } from './sendWay'
@@ -378,8 +381,8 @@ describe('the command "Talk to the agent"', () => {
     set({ mic: 'asking' })
     for (const appMode of ['basic', 'factory'] as const) {
       act(() => useUI.setState({ appMode }))
-      expect(voiceCommands().map((command) => command.id)).toEqual([LISTEN, 'voice.hearing'])
-      expect(allCommands().filter((command) => command.id.startsWith('voice.'))).toHaveLength(2)
+      expect(voiceCommands().map((command) => command.id)).toEqual([LISTEN, 'voice.hearing', 'voice.aloud'])
+      expect(allCommands().filter((command) => command.id.startsWith('voice.'))).toHaveLength(3)
       expect(getCommand(LISTEN)?.title).toBe('Talk to the agent')
       expect(getCommand(LISTEN)?.checked?.()).toBe(true)
       expect(voice.store.getState().mic).toBe('asking')
@@ -514,5 +517,68 @@ describe('the sign behind the dialog while "Try it" holds a track', () => {
     act(() => trial.store.setState(IDLE, true))
     expect(head()).toBe('The microphone is off')
     expect(under()).toEqual([FAULT['nothing-answers']])
+  })
+})
+
+describe('an answer read aloud', () => {
+  const head = (): string | null | undefined => sign()?.querySelector('.voice-sign__state')?.textContent
+
+  afterEach(() => {
+    act(() => setAloud(false))
+    Reflect.deleteProperty(globalThis, 'speechSynthesis')
+    Reflect.deleteProperty(globalThis, 'SpeechSynthesisUtterance')
+  })
+
+  it('says “Reading aloud” in the sign’s head and “Reading” in the short sign’s one word, and the sign’s one button says “Quiet” at the size it has', () => {
+    draw(<VoiceOnStage />)
+    set({ mic: 'on', reading: 'aloud' })
+    expect(head()).toBe('Reading aloud')
+    expect(sign()?.querySelector('.voice-sign__brief')?.textContent).toBe('Reading')
+    expect(sign()?.dataset.voiceShortSize).toBe(LISTENING)
+    const stops = [...sign()!.querySelectorAll<HTMLElement>('[data-voice-stop]')]
+    expect(stops.map((stop) => [stop.textContent, stop.querySelector<HTMLElement>('.voice-sign__stop')?.dataset.voiceShortSize])).toEqual([['Quiet', STOP_LISTENING]])
+    expect(sign()?.querySelector('.voice-sign__hint')?.textContent).toBe('or say “quiet”')
+    set({ reading: null })
+    expect(head()).toBe(LISTENING)
+    expect(stops[0].textContent).toBe(STOP_LISTENING)
+    expect(sign()?.querySelector('.voice-sign__hint')?.textContent).toBe('or say “stop listening”')
+  })
+
+  it('reads the answer of a turn that ends in the chat, with the row on and the microphone off: the sign comes with the line and says “Reading aloud”; “Quiet” silences it and the sign leaves', () => {
+    const { page, voice: aloud } = standInVoice()
+    Object.assign(globalThis, page)
+    draw(<VoiceOnStage />)
+    act(() => setAloud(true))
+    const chat = beginTurn(emptyChat('c1', 'checkout'), 'add a gate after the builder', 0)
+    act(() => agent.store.setState({ chats: { checkout: chat } }))
+    expect(sign()).toBeNull()
+    act(() => agent.store.setState({ chats: { checkout: { ...chat, turns: [{ ...chat.turns[0], status: 'done', items: [{ type: 'text', text: '**Added** Gate after `Builder`.' }] }] } } }))
+    expect(aloud.asked).toEqual([{ text: 'Added Gate after Builder.', voice: OF_THIS_MACHINE }])
+    expect(sign()).toBeNull()
+    act(() => aloud.begin())
+    expect(head()).toBe('Reading aloud')
+    expect(sign()?.querySelector('.voice-sign__hint')).toBeNull()
+    act(() => sign()!.querySelector<HTMLElement>('[data-voice-quiet]')!.click())
+    expect(aloud.cancelled).toBe(1)
+    expect(sign()).toBeNull()
+    expect(aloud.asked).toHaveLength(1)
+  })
+
+  it('is a switch in the list of commands: greyed with its reason where the browser has no voice made on this computer, ticked while it is on and kept in this browser', () => {
+    registerCommands(splitDefs(voiceCommands()))
+    const row = getCommand('voice.aloud')
+    expect(row?.title).toBe('Read the agent’s answers aloud')
+    expect(row?.enabled?.()).toBe(false)
+    expect(commandUnavailable('voice.aloud')).toBe('This browser has no voice on this computer to read aloud with')
+    const { page, voice: aloud } = standInVoice([REMOTE_DEFAULT])
+    Object.assign(globalThis, page)
+    expect(row?.enabled?.()).toBe(false)
+    aloud.voices = [REMOTE_DEFAULT, OF_THIS_MACHINE]
+    expect(row?.enabled?.()).toBe(true)
+    expect(commandUnavailable('voice.aloud')).toBeUndefined()
+    expect(row?.checked?.()).toBe(false)
+    act(() => void runCommand('voice.aloud'))
+    expect(row?.checked?.()).toBe(true)
+    expect(localStorage.getItem('superglass.voice.aloud')).toBe('on')
   })
 })
