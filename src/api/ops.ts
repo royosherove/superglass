@@ -133,7 +133,7 @@ import type { ConnectorNoted } from './connectorRead'
 import { oneLine, quoted, saidApart, sayShape, withShapesSaid } from './labelSaid'
 import type { Fail, Roads } from './fields'
 import { readConnectorFilter, readShapeFilter } from './filterRead'
-import { layoutDiagram, ZONE_PADDING, ZONE_TITLE } from './layout'
+import { layoutDiagram, ZONE_PADDING, ZONE_TITLE, ZonesTooDeep } from './layout'
 import { noRoom, placeShapes, ROOM_WORK_AT_MOST, tooLong } from './layoutShapes'
 import type { Count } from './layoutShapes'
 import { DEFAULT_LAYOUT_STRATEGY, LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } from './layoutStrategies'
@@ -1247,8 +1247,8 @@ export const MAX_OPS = 10_000
  * check of a drawing that it asks what that check holds against what and the routes that it works out
  * (`checkWork`), and where it chooses the sides of connectors the steps that the router's searches took for the
  * routes worked out there, as they are worked out (`SIDE_STEP_WORK`). The first layout of a batch always runs,
- * and a layout that began is carried out: each choosing of sides alone ends at a bound of its own
- * (`SIDES_WORK_AT_MOST`). One layout of a tidy drawing of 4,000 shapes, the dearest found that
+ * and a layout that began is carried out, unless its places are ones a drawing file cannot hold
+ * (`pastWhatAFileHolds`): each choosing of sides alone ends at a bound of its own (`SIDES_WORK_AT_MOST`). One layout of a tidy drawing of 4,000 shapes, the dearest found that
  * somebody would send, tells 24 million (three checks of 8 million each): the budget stands four times over it.
  * One layout of every diagram of the dearest example tells 1.2 million, half of it for its choosings, and forty
  * layouts of its main diagram 45 million.
@@ -4245,8 +4245,9 @@ function shapesToArrange(c: Context, scope: Scope, written: unknown): { shapes: 
  * Arranges the shapes named among themselves and sets them down clear of what stays (./layoutShapes.ts): only
  * their places are written. Where the drawing does not allow it, or the search for room ends at its bound of
  * work, nothing moves and a warning says why: the list was well written, and a refusal would take the whole
- * batch with it. Only a layout that comes after the layouts of its batch used their budget of work up refuses
- * (`BATCH_LAYOUT_WORK_AT_MOST`): the search tells that budget what it counts. `tooLong`: the search ended at its
+ * batch with it. A layout refuses only after the layouts of its batch used their budget of work up
+ * (`BATCH_LAYOUT_WORK_AT_MOST`: the search tells that budget what it counts) or where its places are ones a drawing
+ * file cannot hold (`pastWhatAFileHolds`). `tooLong`: the search ended at its
  * bound.
  */
 function arrangeNamed(c: Context, scope: Scope, written: unknown, options: Omit<LayoutOptions, 'layerIds'>, leftToFix: LeftToFix): { outcome: LayoutOutcome; layers: Layer[]; say: string; tooLong: boolean } {
@@ -4276,6 +4277,23 @@ function arrangeNamed(c: Context, scope: Scope, written: unknown, options: Omit<
   return { outcome: { moved, locked }, layers, say: why ? left : `Arranged ${shapes.length} shapes.`, tooLong: !!placed.tooLong }
 }
 
+/**
+ * What a layout says in place of arranging, where it worked out a place or a zone's side that a drawing file
+ * cannot hold (`WORLD`, `EXTENT`); null where a file holds them all. Asked of the shapes that the arrangement
+ * moved, whichever strategy and scope made it.
+ */
+function pastWhatAFileHolds(content: DiagramContent, moved: readonly ID[]): string | null {
+  const nodes = moved.map((id) => content.nodes[id])
+  const shapes = nodes.filter((node) => Math.abs(node.position.x) > WORLD || Math.abs(node.position.z) > WORLD).length
+  const zones = nodes.filter((node) => node.kind === 'zone' && (node.size.width > EXTENT || node.size.depth > EXTENT)).length
+  if (shapes + zones === 0) return null
+  const would = [
+    ...(shapes > 0 ? [`set ${shapes} ${shapes === 1 ? 'shape' : 'shapes'} outside what a position may be (${-WORLD} to ${WORLD})`] : []),
+    ...(zones > 0 ? [`make ${zones} ${zones === 1 ? 'zone' : 'zones'} larger than a side may be (${EXTENT})`] : []),
+  ]
+  return `this arrangement would ${would.join(' and would ')}, so nothing is arranged. Arrange fewer shapes at a time with "shapes" or "layer", or move shapes that stand far apart nearer first.`
+}
+
 const layout: Handler = (c, f, scope) => {
   if (c.arranging.work >= BATCH_LAYOUT_WORK_AT_MOST) c.fail(TOO_MUCH_ARRANGING)
   const reference = f.peek('layer')
@@ -4302,6 +4320,15 @@ const layout: Handler = (c, f, scope) => {
   const named = written === undefined ? undefined : arrangeNamed(c, scope, written, spaced, leftToFix)
   const layers = named?.layers ?? (reference === undefined || reference === 'all' ? scope.content.layers : [resolveLayer(c, scope, reference, 'layer')])
   const options = { ...spaced, layerIds: layers.map((l) => l.id) }
+  // The arranger says in a form of its own that zones stand too deep inside one another: here it is a refusal like every other.
+  const arrangedIn = (content: DiagramContent): LayoutOutcome => {
+    try {
+      return layoutDiagram(content, options, leftToFix)
+    } catch (error) {
+      if (error instanceof ZonesTooDeep) c.fail(`${error.message} Take zones out of one another first, or arrange some shapes with "shapes".`)
+      throw error
+    }
+  }
 
   // A diagram the check finds nothing wrong with is tidy already, most likely because someone arranged it by
   // hand: it is left as it is unless the op insists. Not so a first draft: shapes this very batch dropped in the
@@ -4314,7 +4341,7 @@ const layout: Handler = (c, f, scope) => {
     return checkContent(c.doc, scope.content, scope.diagramId).filter(arrangingCures).length === 0
   }
   if (!named && !force && !draft && Object.keys(scope.content.nodes).length > 0 && nothingToFix()) {
-    const trial = layoutDiagram(structuredClone(scope.content), options, leftToFix)
+    const trial = arrangedIn(structuredClone(scope.content))
     if (trial.moved.length > 0) {
       c.warn(
         `left the arrangement as it is: the check finds nothing to fix in it (no overlaps, no connector through a shape or along another), ` +
@@ -4325,7 +4352,10 @@ const layout: Handler = (c, f, scope) => {
     }
   }
 
-  const outcome = named?.outcome ?? layoutDiagram(scope.content, options, leftToFix)
+  const outcome = named?.outcome ?? arrangedIn(scope.content)
+  // Before the check and the choosing of sides: a layout that is refused pays for neither.
+  const past = pastWhatAFileHolds(scope.content, outcome.moved)
+  if (past) c.fail(past)
   if (outcome.locked.length > 0) {
     c.warn(`left ${outcome.locked.length} locked ${outcome.locked.length === 1 ? 'shape' : 'shapes'} where ${outcome.locked.length === 1 ? 'it is' : 'they are'} (${listed(outcome.locked)}).`)
   }

@@ -322,9 +322,9 @@
   "net-router": { "glyph": "route", "why": "a way picked from one network to another" },
   "net-switch": { "glyph": "arrow-right-left", "why": "traffic passed both ways between the devices on its cables" },
   "net-firewall": { "glyph": "flame", "why": "the fire that the wall keeps out" },
-  "net-load-balancer": { "glyph": "git-fork", "why": "one stream of traffic parted over several servers" },
+  "net-load-balancer": { "glyph": "custom:load-balancer", "why": "one line of traffic parted to three servers" },
   "net-server": { "glyph": "server-cog", "why": "a machine at work, answering requests" },
-  "net-access-point": { "glyph": "wifi", "why": "the waves of Wi-Fi" },
-  "net-modem": { "glyph": "radio", "why": "a signal sent down the provider's line" },
-  "net-internet": { "glyph": "orbit", "why": "the wider world round your own network" }
+  "net-access-point": { "glyph": "custom:access-point", "why": "the waves of Wi-Fi over the box that sends them" },
+  "net-modem": { "glyph": "custom:modem", "why": "a box with its lights at the end of the provider's line" },
+  "net-internet": { "glyph": "custom:internet", "why": "the whole world, drawn as a globe" }
 }

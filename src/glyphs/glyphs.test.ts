@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { CUSTOM_GLYPHS } from './custom'
 import { GLYPH_DATA } from './data'
@@ -17,6 +19,20 @@ describe('glyphs', () => {
     expect(hasGlyph(undefined)).toBe(false)
     expect(glyphNodes('nope')).toBeNull()
     expect(glyphIds().length).toBe(Object.keys(GLYPH_DATA).length + Object.keys(CUSTOM_GLYPHS).length)
+  })
+
+  it('draws signs of its own for four network devices: a modem, a load balancer, the internet and an access point', () => {
+    for (const id of ['custom:modem', 'custom:load-balancer', 'custom:internet', 'custom:access-point']) expect(hasGlyph(id), id).toBe(true)
+  })
+
+  it('copies no drawing of its own from the installed glyph library: no path of an own glyph longer than a short stroke is a path of an icon there', () => {
+    const icons = fileURLToPath(new URL('../../node_modules/lucide-react/dist/esm/icons', import.meta.url))
+    const theirs = new Set(readdirSync(icons).flatMap((file) => [...readFileSync(`${icons}/${file}`, 'utf8').matchAll(/\bd: "([^"]+)"/g)].map(([, d]) => d)))
+    expect(theirs.size).toBeGreaterThan(1000)
+    // A short straight stroke is no copy: thousands of icons share strokes such as the line across a circle.
+    const long = Object.entries(CUSTOM_GLYPHS).flatMap(([id, nodes]) => nodes.flatMap(([, { d }]) => (d !== undefined && d.length > 12 ? [{ id, d }] : [])))
+    expect(long.length).toBeGreaterThan(0)
+    expect(long.filter(({ d }) => theirs.has(d))).toEqual([])
   })
 
   it('every glyph is made of plain svg elements with string attributes and no stroke or fill of its own', () => {

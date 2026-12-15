@@ -1459,9 +1459,14 @@ of the drawing, for shapes that no connector orders. Another name is refused.
 - One batch can only do so much arranging. A layout past that refuses the whole batch ("this batch asks for more
   arranging than one batch may do. Send the operations before this one as one batch, and the rest after it."). A
   batch with one layout always runs.
+- A layout that would set a shape outside what a position may be (-1000000 to 1000000), or make a zone larger
+  than a side may be, is refused and changes nothing; so is a layout of zones more than 100 deep inside one
+  another.
 - A zone and the shapes inside it are arranged as one thing: the shapes among themselves, the zone fitted around
-  them, the whole placed like any shape. Locked shapes are left where they are. A group of shapes moves as one
-  in every layout and keeps its arrangement; a group with a locked shape stays where it is.
+  them, the whole placed like any shape. Locked shapes are left where they are. The shapes of a group that a
+  layout arranges move as one and keep their arrangement, where they stand in one zone or in none; with `shapes`,
+  a shape of the group that the list does not name stays where it is. A group with a locked shape stays where it
+  is.
 - Connectors of shapes that moved start again from automatic sides (as their bend points are dropped; a connector
   from such a shape to itself too gives up its sides and its bend points, which the app's own arrangement carries), and
   those whose automatic route would cross a shape, run along an unrelated connector, or come round a corner into

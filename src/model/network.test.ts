@@ -27,11 +27,11 @@ const DEVICES = [
   device('router', 'Router', 'ellipse', '#6f8cff', 'route', 'gateway'),
   device('switch', 'Switch', 'roundedBox', '#4fd1a5', 'arrow-right-left', 'gateway'),
   device('firewall', 'Firewall', 'box', '#ff6b5a', 'flame', 'egress-gateway'),
-  device('load-balancer', 'Load balancer', 'hexagon', '#b79cff', 'git-fork', 'gateway'),
+  device('load-balancer', 'Load balancer', 'hexagon', '#b79cff', 'custom:load-balancer', 'gateway'),
   device('server', 'Server', 'box', '#aab8d4', 'server-cog', 'computer'),
-  device('access-point', 'Access point', 'ellipse', '#ffb84d', 'wifi', 'gateway'),
-  device('modem', 'Modem', 'roundedBox', '#b5d85a', 'radio', 'gateway'),
-  device('internet', 'Internet', 'cloud', '#8ecdf7', 'orbit', 'external'),
+  device('access-point', 'Access point', 'ellipse', '#ffb84d', 'custom:access-point', 'gateway'),
+  device('modem', 'Modem', 'roundedBox', '#b5d85a', 'custom:modem', 'gateway'),
+  device('internet', 'Internet', 'cloud', '#8ecdf7', 'custom:internet', 'external'),
 ]
 const zone = (part: string, name: string, fill: string) => ({ id: `net-${part}`, name, kind: 'zone', fill })
 const ZONES = [zone('site', 'Site', '#2fc55e'), zone('rack', 'Rack', '#8a94a6'), zone('vlan', 'VLAN', '#8f7df2')]

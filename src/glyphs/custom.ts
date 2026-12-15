@@ -25,4 +25,36 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['circle', { cx: '15', cy: '13', r: '3.5' }],
     ['path', { d: 'm17.6 15.6 3.4 3.4' }],
   ],
+  // A low box with two lights and a slot, and a cable running off from under it: the device at the end of a provider's line.
+  'custom:modem': [
+    ['rect', { x: '3', y: '5', width: '18', height: '8', rx: '2' }],
+    ['path', { d: 'M7 9h.01' }],
+    ['path', { d: 'M10.5 9h.01' }],
+    ['path', { d: 'M14.5 9H17' }],
+    ['path', { d: 'M12 13v3a3 3 0 0 0 3 3h6' }],
+  ],
+  // One line that parts into three, each ending at a small box of its own: traffic shared out among servers.
+  'custom:load-balancer': [
+    ['path', { d: 'M3 12h14.5' }],
+    ['path', { d: 'M8 12c4 0 3-7.25 7-7.25h2.5' }],
+    ['path', { d: 'M8 12c4 0 3 7.25 7 7.25h2.5' }],
+    ['rect', { x: '17.5', y: '3', width: '3.5', height: '3.5', rx: '1' }],
+    ['rect', { x: '17.5', y: '10.25', width: '3.5', height: '3.5', rx: '1' }],
+    ['rect', { x: '17.5', y: '17.5', width: '3.5', height: '3.5', rx: '1' }],
+  ],
+  // A globe under a net of three meridians and two parallels: the web of lines round the whole world.
+  'custom:internet': [
+    ['circle', { cx: '12', cy: '12', r: '10' }],
+    ['ellipse', { cx: '12', cy: '12', rx: '5', ry: '10' }],
+    ['path', { d: 'M12 2v20' }],
+    ['path', { d: 'M3 8h18' }],
+    ['path', { d: 'M3 16h18' }],
+  ],
+  // Two waves over a small box with its aerial: a device that brings the network by Wi-Fi.
+  'custom:access-point': [
+    ['rect', { x: '7', y: '16', width: '10', height: '5', rx: '1.5' }],
+    ['path', { d: 'M12 16v-3.5' }],
+    ['path', { d: 'M8.5 10a4.5 4.5 0 0 1 7 0' }],
+    ['path', { d: 'M5 7a9 9 0 0 1 14 0' }],
+  ],
 }

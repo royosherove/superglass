@@ -101,6 +101,20 @@ const WRAP_AFTER = 7
 const WRAP_ROW = 6
 /** A chain that a shape of another layer is connected to stays one row when it has no more steps than this. */
 const ONE_ROW_UP_TO = 12
+/**
+ * How many zones may stand inside one another in a drawing that is arranged: a zone inside this many others is
+ * one too deep. A zone with what stands in it is made one unit by a call one deeper each time (`unitsOf`), and
+ * the count is kept there. Measured: the command line still arranges zones 1,999 deep, twenty times this, and
+ * no drawing of a person comes near it.
+ */
+const ZONES_DEEP_AT_MOST = 100
+
+/** What an arrangement ends with where the zones of the drawing stand deeper inside one another than `ZONES_DEEP_AT_MOST`. Its message says so in plain words. */
+export class ZonesTooDeep extends Error {
+  constructor() {
+    super(`this drawing has zones more than ${ZONES_DEEP_AT_MOST} deep inside one another, which is more than a layout arranges.`)
+  }
+}
 
 // The "+ 0" turns a negative zero into a plain one, so it never reaches a document.
 function ceilTo(value: number, grid: number): number {
@@ -641,7 +655,8 @@ function group(zone: NodeItem, kids: readonly Unit[], edges: readonly EdgeItem[]
 /**
  * The units of a layer: every shape on its own, except that a zone with shapes inside it is one unit with
  * them, and so is a group of shapes that stand in one zone, or all in none. The smallest zone around a shape
- * holds it, and a zone can only sit inside a larger one.
+ * holds it, and a zone can only sit inside a larger one. Zones deeper inside one another than
+ * `ZONES_DEEP_AT_MOST` end it with `ZonesTooDeep`.
  */
 function unitsOf(free: readonly NodeItem[], edges: readonly EdgeItem[], s: Settings, ax: Axes): Unit[] {
   const area = (node: NodeItem): number => node.size.width * node.size.depth
@@ -672,23 +687,25 @@ function unitsOf(free: readonly NodeItem[], edges: readonly EdgeItem[], s: Setti
     }
     return whole.get(ids) as NodeItem[] | null
   }
-  const build = (node: NodeItem): Unit => {
+  // `around`: how many zones the shape stands inside.
+  const build = (node: NodeItem, around: number): Unit => {
+    if (node.kind === 'zone' && around >= ZONES_DEEP_AT_MOST) throw new ZonesTooDeep()
     const kids = kidsOf.get(node.id)
-    return kids ? group(node, among(kids), edges, s, ax) : single(node)
+    return kids ? group(node, among(kids, around + 1), edges, s, ax) : single(node)
   }
   // A group stands where its first shape stands in the order of the drawing.
-  const among = (siblings: readonly NodeItem[]): Unit[] => {
+  const among = (siblings: readonly NodeItem[], around: number): Unit[] => {
     const units: Unit[] = []
     const done = new Set<readonly NodeItem[]>()
     for (const node of siblings) {
       const shapes = groupOf(node)
-      if (!shapes) units.push(build(node))
+      if (!shapes) units.push(build(node, around))
       else if (!done.has(shapes)) units.push(carried(shapes, s))
       if (shapes) done.add(shapes)
     }
     return units
   }
-  return among(top)
+  return among(top, 0)
 }
 
 /**

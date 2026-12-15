@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- In the icon set Icon tiles, four shapes of the pack Network show signs drawn for them: a box with lights on
+  Modem, one line that parts into three on Load balancer, a globe on Internet and waves over a box on Access
+  point.
 - When you show another phase in the Basic interface, or in Build, Story, Simulate or Observe, the drawing moves
   just far enough to keep every shape of that phase clear of the window Phases. A view that you placed yourself
   stays where it is.
@@ -23,8 +26,8 @@
   to the message".
 - An agent or a script can arrange shapes in a grid: the operation `layout` takes `strategy`, and with `"grid"`
   it sets the shapes out in rows and columns of equal cells, in the order of the drawing. It suits what no
-  connector orders, such as an inventory or the shapes of a pack. Every arrangement now keeps a group of shapes
-  together: the group moves as one and keeps its arrangement, in the app too.
+  connector orders, such as an inventory or the shapes of a pack. An arrangement keeps a group of shapes
+  together: the shapes of a group that it arranges move as one and keep their arrangement, in the app too.
 - Your agent can bring back one layer that it hid and leave the others hidden: ask it in the chat, or run
   `superglass view <diagram> show <layer>`.
 - The lock file takes image-size 2.3.0 in place of 1.2.1, the package that pptxgenjs asks for and never loads.
