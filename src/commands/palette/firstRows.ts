@@ -66,6 +66,8 @@ function each(state: ListState, rule: string, firstByTyped: Readonly<Record<stri
 const BUILDING = ['B0', 'B1'] as const
 /** The rule of a row that no rule of the order moves: what main's list gives, read off main's list and off no older one. A row that a rule turns says that rule. */
 const AS_IT_WAS = 'as it was'
+/** “Hide layer here”: the words of its title lead to it, and what was typed before it came leads where it led. */
+const HIDE_HERE_IS_ITS_TITLE = 'stands behind until “here” is typed whole: the words of its title lead to it; “hide”, “hide layer” and “layer” lead where they led'
 
 /** The four views that are not Build. */
 const OTHER_VIEWS = ['SIM', 'STORY', 'OBSERVE', 'BOTTLENECK'] as const
@@ -1486,7 +1488,7 @@ const A_BREAKPOINT: FirstRows[] = [
   // Basic's data flow pauses at a breakpoint too: its own words find it there, greyed with nothing selected and none set.
   ...each('BASIC', A_GREYED_ROW_STAYS, { breakpoint: 'debug.breakpoint', break: 'debug.breakpoint', 'clear breakpoints': 'debug.breakpoints.clearAll', 'next breakpoint': 'debug.toBreakpoint' }, true),
   // A word of its second line alone takes no row of main's there: “here” is Approval gate and the start view, as it was.
-  { typed: 'here', state: 'BASIC', first: [c('approval-gate'), 'view.startView'], listed: ['debug.breakpoint'], rule: AS_IT_WAS },
+  { typed: 'here', state: 'BASIC', first: ['layer.hideHere', c('approval-gate'), 'view.startView'], listed: ['debug.breakpoint'], rule: HIDE_HERE_IS_ITS_TITLE },
   // THE TWO ROWS OF MAIN THE BREAKPOINT TURNS IN BASIC: its titles begin with “Set” and “Clear” and are the shortest that do, and Basic's list has no rule that holds a row back.
   // “Set start point” and “Set end point” came after: the row that led leads, and the two stand right under it (several that step aside for the row under
   // it), in Build as in Basic, with a shape selected too.
@@ -2627,6 +2629,13 @@ const RAISING_A_LAYER: readonly FirstRows[] = [
  * ALL LAYERS PUT BACK. “Put all layers back” stands behind until “layers” is typed whole (./stepsAside.ts): its title begins with “put” and ends with
  * “back”, which led to other commands before it came. Its own words lead to it, greyed while no layer is raised or hidden here.
  */
+const HIDING_A_LAYER_HERE: readonly FirstRows[] = [
+  ...inStates(['B0', 'BASIC'], 'hide layer here', ['layer.hideHere'], HIDE_HERE_IS_ITS_TITLE),
+  ...inStates(['B0', 'BASIC'], 'hide here', ['layer.hideHere'], HIDE_HERE_IS_ITS_TITLE),
+  ...inStates(['BASIC'], 'hide', ['layer.hideTicked', 'view.ui', 'layer.toggleVisible'], HIDE_HERE_IS_ITS_TITLE, { greyed: ['layer.hideTicked'] }),
+  ...inStates(['BASIC'], 'hide layer', ['layer.hideTicked', 'layer.toggleVisible', 'layer.solo'], HIDE_HERE_IS_ITS_TITLE, { greyed: ['layer.hideTicked'] }),
+  ...inStates(['BASIC'], 'layer', ['layer.toggleVisible', 'layer.toggleLock', 'layer.reorderUp'], HIDE_HERE_IS_ITS_TITLE),
+]
 const ITS_OWN_WORDS_LEAD = 'stands behind until “layers” is typed whole: its own words lead to it, and every other typing leads where it led'
 const ALL_LAYERS_PUT_BACK: readonly FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'put all layers back', ['layer.putAllBack'], ITS_OWN_WORDS_LEAD, { greyed: ['layer.putAllBack'] }),
@@ -2667,6 +2676,7 @@ const THE_DRAWING_LOOKS: FirstRows[] = (['B0', 'BASIC'] as const).flatMap((state
 
 export const FIRST_ROWS: readonly FirstRows[] = [
   ...ALL_LAYERS_PUT_BACK,
+  ...HIDING_A_LAYER_HERE,
   ...ALL_THAT_WAS_OPENED,
   ...AN_AGENT_OF_YOUR_OWN,
   ...AWS_BY_NAME,

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { doc, resetApp, select } from '../../commands/defs/testkit'
 import { commandsForChord, getCommand, runCommand, setSingleKeysEnabled } from '../../commands/registry'
+import { hideLayersAsPerson, setLayersAside } from '../../remote/viewReach'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import type { AnyView } from '../../store/uiStore'
@@ -72,6 +73,8 @@ afterEach(async () => {
   await settled()
   for (const undo of takeBack.splice(0)) undo()
   agent.working = false
+  // No later case meets a layer that was hidden in this window.
+  ui().setLayersAside([])
   vi.unstubAllGlobals()
   // No later case meets the simple UI: the classic UI in use, no folder come, no door laid, nothing held.
   layEscDoor(null)
@@ -219,6 +222,38 @@ describe('what Escape says it let go in the simple UI, where the place line spea
     expect(said()).toEqual(['Showing every layer again.'])
     escLetGo('cut', doc())
     expect(said()).toEqual(['Showing every layer again.'])
+  })
+
+  it('says that every layer shows again only where none that the person hid in this window stays hidden: where one stays it says what came back, which layer stays and the way back', () => {
+    const says = (what: 'aside' | 'cut'): string[] => {
+      escLetGo(what, doc())
+      return said()
+    }
+    hideLayersAsPerson(['mid'])
+    expect(says('aside')).toEqual(['Showing what an agent hid again. The layer Mid, which you hid here, stays hidden: Show everything (Alt+Shift+Q) brings it back.'])
+    expect(says('cut')).toEqual(['Showing the layers above again. The layer Mid, which you hid here, stays hidden: Show everything (Alt+Shift+Q) brings it back.'])
+    hideLayersAsPerson(['top'])
+    expect(says('aside')).toEqual(['Showing what an agent hid again. The layers Mid and Top, which you hid here, stay hidden: Show everything (Alt+Shift+Q) brings them back.'])
+    // A layer that an agent hid is not the person's: it is not said to stay.
+    ui().setLayersAside(['top'])
+    expect(says('cut')).toEqual(['Showing every layer again.'])
+    ui().setLayersAside([])
+    expect([says('aside'), says('cut')]).toEqual([['Showing every layer again.'], ['Showing every layer again.']])
+  })
+
+  it('says it at the press itself: Escape brings back what an agent hid beside a layer that the person hid, and the sentence is of what stands then', () => {
+    hideLayersAsPerson(['mid'])
+    setLayersAside(['top'])
+    said()
+    expect(runCommand('tool.cancel')).toBe(true)
+    expect(ui().asideLayerIds).toEqual(['mid'])
+    expect(said()).toEqual(['Showing what an agent hid again. The layer Mid, which you hid here, stays hidden: Show everything (Alt+Shift+Q) brings it back.'])
+    // With no layer of the person's hidden, the same press says that every layer shows again.
+    ui().setLayersAside([])
+    setLayersAside(['top'])
+    said()
+    expect(runCommand('tool.cancel')).toBe(true)
+    expect([ui().asideLayerIds, said()]).toEqual([[], ['Showing every layer again.']])
   })
 
   it('says nothing new for the rungs whose sentence is the command’s own or that are silent: the shape in hand, a drag, adding to the selection, the selection and “show only”', () => {

@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { show } from '../api/fields'
 import { quoted } from '../api/labelSaid'
 import { applyOps } from '../api/ops'
-import { asideSaid, DID, HELD_PRESENTING } from '../api/view'
+import { asideSaid, DID, HELD_PRESENTING, named } from '../api/view'
 import { editCommands } from '../commands/defs/edit'
 import { toolCommands } from '../commands/defs/tools'
 import { layerRaiseCommands, PUT_ALL_LAYERS_BACK } from '../commands/defs/layerRaise'
 import { PAN_STEP, viewCommands, ZOOM_STEP } from '../commands/defs/view'
+import { takenBackHearers } from '../commands/context'
 import { registerCommands, runCommand } from '../commands/registry'
 import type { ArchDocument, ID } from '../model/types'
 import { createDocument } from '../model/defaults'
@@ -482,6 +483,18 @@ describe('a layer set aside', () => {
       expect(useDoc.getState().past).toEqual([])
     })
 
+    it('is said to a person who adds a shape to it or moves one to it without naming an agent, and so is a sentence of layers of both kinds', () => {
+      const stop = followCut(() => {})
+      hideLayersAsPerson([layer('Data')])
+      useUI.getState().setActiveLayer(layer('Data'))
+      expect(addBoxAt({ x: 0, z: 0 })).toBeNull()
+      expect(useUI.getState().toasts.at(-1)?.message).toBe('Data is hidden here. Show everything brings it back.')
+      moveToLayer([shape('Coder')], layer('Data'))
+      expect(useUI.getState().toasts.at(-1)?.message).toBe('Moved 1 shape to “Data”. Data is hidden here. Show everything brings it back.')
+      expect(asideSaid(['Data', 'Archive'], true)).toBe('Data, Archive are hidden here. Show everything brings them back.')
+      stop()
+    })
+
     it('is added to what is hidden here already, and a layer that an agent hid becomes the person’s', () => {
       setLayersAside([layer('Archive')])
       hideLayersAsPerson([layer('Data'), layer('Archive')])
@@ -499,7 +512,6 @@ describe('a layer set aside', () => {
     it.each<[string, () => unknown]>([
       ['the action showAll', () => applyUiActions([{ type: 'showAll' }])],
       ['“Show everything”', () => runCommand('view.showAll')],
-      ['Escape', () => runCommand('tool.cancel')],
       ['“Put all layers back”', () => runCommand(PUT_ALL_LAYERS_BACK)],
       ['another drawing on the stage', () => useDoc.setState((s) => ({ doc: { ...drawing(), id: 'another' }, revision: s.revision + 1 }))],
     ])('comes back with every other layer by %s, and nothing is kept of who hid', async (_way, bringsAllBack) => {
@@ -586,6 +598,7 @@ describe('a layer set aside', () => {
 
   describe('show: an agent brings layers back', () => {
     const CLOSED = '"Data" is hidden in the diagram itself: the operation updateLayer with "visible": true shows it'
+    const BACK = '"Data" is back: the person had hidden it'
 
     it('brings back the layer named and leaves the other hidden: nothing is said, the focus, the camera and the document are as they were', async () => {
       setLayersAside([layer('Data'), layer('Archive')])
@@ -602,12 +615,86 @@ describe('a layer set aside', () => {
       expect(useDoc.getState().past).toEqual([])
     })
 
-    it('brings back a layer that the person hid as one that an agent hid, and it is nobody’s afterwards', async () => {
+    it('brings back a layer that the person hid, says that the person had hidden it, and it is nobody’s afterwards', async () => {
       setLayersAside([layer('Archive')])
       hideLayersAsPerson([layer('Data')])
-      expect((await applyAndTell([{ type: 'focusLayers', show: [layer('Data')] }]))[0].did).toBe(DID.done)
+      expect((await applyAndTell([{ type: 'focusLayers', show: [layer('Data')] }]))[0].did).toBe(`done; ${BACK}`)
       expect(useUI.getState().asideLayerIds).toEqual([layer('Archive')])
       expect(hiddenByPerson(useUI.getState())).toEqual([])
+    })
+
+    it('names in one sentence every layer that the person had hidden when everything is shown, and answers a plain "show all" as it did where none was theirs', async () => {
+      const first = useDoc.getState().doc.layers[0]
+      setLayersAside([layer('Archive')])
+      expect((await applyAndTell([{ type: 'showAll' }]))[0].did).toBe(DID.done)
+      setLayersAside([layer('Archive')])
+      hideLayersAsPerson([layer('Data'), first.id])
+      expect((await applyAndTell([{ type: 'showAll' }]))[0].did).toBe(`done; ${quoted(first.name)}, "Data" are back: the person had hidden them`)
+      expect(useUI.getState().asideLayerIds).toEqual([])
+    })
+
+    it('names twelve layers at the most and says how many more, each name as every answer says a name', async () => {
+      const more = Array.from({ length: 13 }, (_, at) => ({ op: 'addLayer' as const, name: at === 0 ? 'Da\u202eta' : `Level ${at}` }))
+      useDoc.setState((s) => ({ doc: applyOps(s.doc, more).doc }))
+      const theirs = useDoc.getState().doc.layers.slice(1)
+      hideLayersAsPerson(theirs.map((one) => one.id))
+      const [told] = await applyAndTell([{ type: 'showAll' }])
+      expect(told.did).toBe(`done; ${named(theirs.map((one) => quoted(one.name)))} are back: the person had hidden them`)
+      expect(told.did).toContain('"Level 9" and 3 more are back')
+      expect(told.did).toContain('\\u202e')
+    })
+
+    it('does not say that a layer stays hidden which the same action brought back', async () => {
+      hideLayersAsPerson([layer('Data')])
+      const [told] = await applyAndTell([{ type: 'focusLayers', hide: [layer('Archive')], show: [layer('Data')] }])
+      expect(told.did).toBe(`done; ${BACK}`)
+      expect(useUI.getState().asideLayerIds).toEqual([layer('Archive')])
+    })
+
+    it('says the same where a shape that is picked brings its layer back, with a verb and with the pick alone; a layer that an agent hid comes back with nothing more said', async () => {
+      useUI.setState({ appMode: 'factory' })
+      hideLayersAsPerson([layer('Data')])
+      const [paused] = await applyAndTell([{ type: 'playback', do: 'pause', pick: shape('Orders DB') }])
+      expect(paused).toEqual({ understood: true, did: `done; ${BACK}` })
+      expect([useUI.getState().asideLayerIds, hiddenByPerson(useUI.getState()), useUI.getState().selection.nodeIds]).toEqual([[], [], [shape('Orders DB')]])
+      // The pick alone names no verb: the answer says so as it did, and says whose layer came back all the same.
+      hideLayersAsPerson([layer('Data')])
+      const [alone] = await applyAndTell([{ type: 'playback', pick: 'Orders DB' }])
+      expect(alone).toEqual({ understood: false, did: `not understood; ${BACK}` })
+      expect(useUI.getState().asideLayerIds).toEqual([])
+      // A layer that an agent hid, and a layer that nobody hid: the answer is the one word that it was.
+      setLayersAside([layer('Data')])
+      expect((await applyAndTell([{ type: 'playback', do: 'pause', pick: shape('Jobs') }]))[0]).toEqual({ understood: true, did: DID.done })
+      expect(useUI.getState().asideLayerIds).toEqual([])
+      expect((await applyAndTell([{ type: 'playback', pick: shape('Jobs') }]))[0]).toEqual({ understood: false, did: 'not understood' })
+    })
+
+    it('takes down the message that said layers were hidden here when one of them is back, and tells whoever still shows it', async () => {
+      const heard: string[] = []
+      const hear = (message: string) => void heard.push(message)
+      takenBackHearers.add(hear)
+      await applyUiActions([{ type: 'focusLayers', hide: [layer('Data'), layer('Archive')] }])
+      const said = asideSaid(['Data', 'Archive'])
+      expect(useUI.getState().toasts.map((toast) => toast.message)).toEqual([said])
+      await applyUiActions([{ type: 'focusLayers', show: [layer('Data')] }])
+      takenBackHearers.delete(hear)
+      expect(useUI.getState().toasts).toEqual([])
+      expect(heard).toEqual([said])
+      expect(useUI.getState().asideLayerIds).toEqual([layer('Archive')])
+    })
+
+    it('takes that message down by every way back, and leaves the message of a layer that is still hidden', async () => {
+      registerCommands(viewCommands())
+      const ways: Array<() => unknown> = [() => bringLayerBack(layer('Data')), () => applyUiActions([{ type: 'showAll' }]), () => runCommand('view.showAll')]
+      for (const back of ways) {
+        await applyUiActions([{ type: 'focusLayers', hide: [layer('Data')] }])
+        expect(useUI.getState().toasts).toHaveLength(1)
+        await back()
+        expect(useUI.getState().toasts).toEqual([])
+      }
+      await applyUiActions([{ type: 'focusLayers', hide: [layer('Data')] }, { type: 'focusLayers', hide: [layer('Data'), layer('Archive')] }])
+      bringLayerBack(layer('Data'))
+      expect(useUI.getState().toasts.map((toast) => toast.message)).toEqual([asideSaid(['Archive'])])
     })
 
     it('hides first and brings back afterwards in one action, and sets the focus where layers are given', async () => {

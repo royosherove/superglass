@@ -1,6 +1,7 @@
 import { quoted } from '../api/labelSaid'
 import { asideSaid, NAMED_IN_WINDOW, SETTLE_MS } from '../api/view'
 import type { UiPan, UiZoom, ViewCamera, ViewState, ViewpointSaid } from '../api/view'
+import { untoast } from '../commands/context'
 import { PAN_STEP, ZOOM_STEP } from '../commands/defs/view'
 import { nodeCenter } from '../model/geometry'
 import { homeLoopsOf, ringOf } from '../model/homeLoop'
@@ -116,11 +117,11 @@ function leaveLayers(doc: ArchDocument, went: readonly ID[]): void {
 /**
  * An agent sets these layers aside on this page, in place of what agents set aside before (an empty list brings
  * those back), and the page says so where layers went. A layer that the person hid themselves stays hidden and
- * stays the person's, named here or not: the names of those layers are what this returns.
+ * stays the person's, named here or not (`hiddenByPersonNamed` names those).
  * What was selected on a layer that goes is let go before this returns, and the layer in hand is one that is
  * seen (`leaveLayers`); a layer that was aside already, and one that comes back, change neither.
  */
-export function setLayersAside(ids: readonly ID[]): string[] {
+export function setLayersAside(ids: readonly ID[]): void {
   const ui = useUI.getState()
   const { doc } = useDoc.getState()
   const byPerson = hiddenByPerson(ui)
@@ -135,9 +136,19 @@ export function setLayersAside(ids: readonly ID[]): string[] {
       doc,
       newly.map((layer) => layer.id),
     )
-    ui.toast(asideSaid(newly.map((layer) => layer.name)))
+    const message = asideSaid(newly.map((layer) => layer.name))
+    ui.toast(message)
+    saidHidden.push({ message, ids: newly.map((layer) => layer.id) })
   }
-  return aside.filter((layer) => byPerson.includes(layer.id)).map((layer) => layer.name)
+}
+
+/** The names of the layers that the person hid on this page themselves, in the layers' own order: of every layer, or of these alone. */
+export function hiddenByPersonNamed(among?: readonly ID[]): string[] {
+  const theirs = hiddenByPerson(useUI.getState())
+  return useDoc
+    .getState()
+    .doc.layers.filter((layer) => theirs.includes(layer.id) && (among === undefined || among.includes(layer.id)))
+    .map((layer) => layer.name)
 }
 
 /**
@@ -176,6 +187,20 @@ export function bringLayersBack(ids: readonly ID[]): string[] {
   for (const layer of named) bringLayerBack(layer.id)
   return named.filter((layer) => !layer.visible).map((layer) => layer.name)
 }
+
+/** The messages that say layers are hidden here and are not taken down yet, each with the layers that it names. */
+const saidHidden: Array<{ message: string; ids: readonly ID[] }> = []
+
+// A message that says a layer is hidden here does not outlive the hiding: when one of its layers is back, by
+// whatever way, it is taken down whole. The list on the stage says which layers are still hidden.
+useUI.subscribe((state, prev) => {
+  if (state.asideLayerIds === prev.asideLayerIds) return
+  const over = saidHidden.filter((said) => said.ids.some((id) => !state.asideLayerIds.includes(id)))
+  for (const said of over) {
+    saidHidden.splice(saidHidden.indexOf(said), 1)
+    untoast(said.message)
+  }
+})
 
 // Layers set aside are those of the diagram on the stage: another document, or a diagram inside a shape, has its
 // own layers (often with the same ids), so nothing stays aside when the stage is given to another diagram.

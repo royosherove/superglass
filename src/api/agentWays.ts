@@ -251,6 +251,8 @@ const WAYS: AgentWayTable['ways'] = {
   'layer.showAll': { op: 'updateLayer' },
   // The cut writes nothing in the drawing: it is a way of looking.
   'layer.cut': { view: 'focusLayers' },
+  // Hiding a layer in one window writes nothing in the drawing either: an agent hides layers on the page with the same action.
+  'layer.hideHere': { view: 'focusLayers' },
   'layer.showOnlyTicked': { op: 'updateLayer' },
   'layer.showTicked': { op: 'updateLayer' },
   'layer.hideTicked': { op: 'updateLayer' },

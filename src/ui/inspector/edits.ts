@@ -22,7 +22,7 @@ import { isLayerCutAway, isLayerSetAside, unrevealedLayerIds } from '../../scene
 import { cleanLabel } from '../../scene/overlay/labelCommit'
 import { useDoc } from '../../store/docStore'
 import type { SettingsPatch } from '../../store/docStore'
-import { useUI } from '../../store/uiStore'
+import { hiddenByPerson, useUI } from '../../store/uiStore'
 import { showsBends } from '../connectors/handling/shownBends'
 import { bendsKeptRightAngled } from '../connectors/look/kindOfLine'
 import { clampTo, EXTENT_LIMIT, POSITION_LIMIT, withinLabelLimit } from './limits'
@@ -203,9 +203,9 @@ export function moveToLayer(ids: readonly ID[], layerId: ID): void {
   if (ui.activeLayerId !== layerId) ui.setActiveLayer(layerId)
   const shown = wasHidden ? ' It was hidden, so it is shown again.' : ''
   // Zooming does not bring back a layer the cut took away (scene/layerDive.ts): say what does.
-  // Set aside by an agent, taken away by the cut, or not revealed yet: each with the way that brings it back.
+  // Hidden here, taken away by the cut, or not revealed yet: each with the way that brings it back.
   const waiting = isLayerSetAside(layerId)
-    ? ` ${asideSaid([layer.name])}`
+    ? ` ${asideSaid([layer.name], hiddenByPerson(useUI.getState()).includes(layerId))}`
     : isLayerCutAway(layerId)
       ? ' That layer is not showing: “Show all layers” brings it back.'
       : unrevealedLayerIds().includes(layerId)

@@ -290,6 +290,10 @@ export const THE_RECORD = 'The record'
  * the drawing has nothing left to let go it closes the panel under the drawing, then the page at the right. The
  * classic UI's own two sentences (adding to the selection; "show only") are said where they always were; these
  * five forms are the simple UI's. A selection, a drag and a shape in the hand say nothing.
+ *
+ * "Showing every layer again." is said only where it is so. Where a layer that the person hid in this window
+ * stays hidden, the sentence says what came back, and after it which layer stays and the way back
+ * (src/ui/chrome/statusText.ts, `staysHiddenSays`).
  */
 
 /** A tool other than Select was let go; `selectTool`: the Select tool's own title. One sentence for every tool. */
@@ -298,6 +302,9 @@ export const backTo = (selectTool: string): string => `Back to the ${selectTool}
 export const outOf = (shape: string): string => `Out of ${shape}.`
 /** The layers an agent set aside, or the layers above a pinned cut, stand again. */
 export const EVERY_LAYER_AGAIN = 'Showing every layer again.'
+/** The same two where a layer that the person hid themselves stays hidden: what came back, said before the layer that stays. */
+export const AGENTS_LAYERS_AGAIN = 'Showing what an agent hid again.'
+export const LAYERS_ABOVE_AGAIN = 'Showing the layers above again.'
 /** The panel under the drawing, or the page at the right, was closed; `what`: its name as a sentence says it. */
 export const closedIt = (what: string): string => `Closed ${what}.`
 /**

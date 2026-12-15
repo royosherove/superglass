@@ -18,7 +18,7 @@ import { staysArmed, useDotsWords } from '../../scene/interaction'
 import { cutIn } from '../../scene/stage/sheets/layerCut'
 import { useDoc } from '../../store/docStore'
 import { useLeanInUse } from '../../store/shellChoice'
-import { useUI } from '../../store/uiStore'
+import { hiddenByPerson, useUI } from '../../store/uiStore'
 import { playheadWords } from '../factory/readout'
 import { isFileShape } from '../fileShape/fileShape'
 import { useGestures } from '../settings/choices'
@@ -108,7 +108,10 @@ export function usePlayhead(): string | null {
   return factory ? words : null
 }
 
-/** The names of the layers an agent set aside on this page (`useUI.asideLayerIds`), in the layers' order; empty while none is. */
+/** True where the person hid one of the layers that are hidden on this page themselves: what says that layers are hidden then does not say who hid them. */
+export const asideByPerson = (ui: Parameters<typeof hiddenByPerson>[0]): boolean => hiddenByPerson(ui).length > 0
+
+/** The names of the layers that are hidden on this page (`useUI.asideLayerIds`), in the layers' order; empty while none is. */
 export function useAsideNames(): string[] {
   const asideLayerIds = useUI((s) => s.asideLayerIds)
   const layers = useDoc((s) => s.doc.layers)
@@ -190,8 +193,9 @@ function useHintContext(): HintContext {
   const layerCutHeldId = useUI((s) => s.layerCutHeldId)
   const layers = useDoc((s) => s.doc.layers)
   const cut = useMemo(() => cutIn({ layerCutId, layerCutHeldId }, { layers }), [layerCutId, layerCutHeldId, layers])
-  // Layers an agent set aside on this page, by name: the bar's sentence says so while nothing is selected (its corner says it always).
+  // Layers hidden on this page, by name: the bar's sentence says so while nothing is selected (its corner says it always).
   const aside = useAsideNames()
+  const asidePerson = useUI(asideByPerson)
 
   // The picked loop by the names of its two shapes: the bar says it as it says a selection.
   const pickedHomeLoopId = useUI((s) => s.pickedHomeLoopId)
@@ -241,6 +245,7 @@ function useHintContext(): HintContext {
     inside,
     showing: shown === null ? null : { shown, total: there ?? total },
     aside,
+    asideByPerson: asidePerson,
     cut,
     handle,
     frameCorner: corner,

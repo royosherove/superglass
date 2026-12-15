@@ -426,6 +426,11 @@ describe('contextHint', () => {
       expect(contextHint(ctx({ aside: [] }))).toBe(contextHint(ctx({})))
     })
 
+    it('a layer that the person hid themselves is said without naming who hid it, and so are layers of both kinds in one sentence', () => {
+      expect(contextHint(ctx({ aside: ['People and surfaces'], asideByPerson: true }))).toBe('People and surfaces is hidden here. Show everything brings it back.')
+      expect(contextHint(ctx({ aside: ['Data', 'Archive'], asideByPerson: true }))).toBe('Data, Archive are hidden here. Show everything brings them back.')
+    })
+
     it('comes before "where you are" inside a shape, because Esc brings the shapes back first', () => {
       expect(contextHint(ctx({ showing, inside: 'Checkout' }))).toContain('Showing only 12 of 41 shapes')
     })

@@ -55,6 +55,7 @@ import {
   unregisterCommands,
 } from '../registry'
 import { onStorySelectionTaken, selectionIsTheStorys } from '../storySelection'
+import { SHOW_INTERFACE } from './reasons'
 
 /**
  * The AI factory interface (docs/design/ai-factory-core.md, 7.1): the two interfaces and AI factory's views, what
@@ -583,8 +584,6 @@ function noWholeRun(): string | undefined {
 function scenarioIsBuiltIn(): boolean {
   return isBuiltInScenario(currentDoc(), openScenario().id)
 }
-
-const SHOW_INTERFACE = 'Show the interface first'
 
 /** Why the strip cannot be asked for something: it is hidden with the rest of the interface, or a mode has it off the screen. */
 export function stripHidden(): string | undefined {

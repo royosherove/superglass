@@ -12,7 +12,7 @@ import type { ArchDocument, DiagramContent, EdgeEnd, EdgeItem, ID, NodeItem, Vec
 import { knownNodeStyle } from '../../model/validate'
 import { getDoc, useDoc } from '../../store/docStore'
 import { shapesShownIn } from '../../store/selectors'
-import { useUI } from '../../store/uiStore'
+import { hiddenByPerson, useUI } from '../../store/uiStore'
 import type { PlacingSpec } from '../../store/uiStore'
 import { homeLoopRefusalSays } from '../../ui/chrome/hints'
 import { isLayerCutAway, isLayerSetAside, layerCut, unrevealedLayerIds } from '../layerDive'
@@ -70,9 +70,9 @@ function refuse(layerId: ID): boolean {
   // A layer the cut took away (layerDive.ts) is not drawn either, and no zoom brings it: say what does.
   if (isLayerCutAway(layerId)) {
     const name = (id: ID | null) => getDoc().layers.find((layer) => layer.id === id)?.name.trim()
-    // Set aside by an agent, not by the cut: "Show everything" is what brings it back.
+    // Hidden here, not by the cut: "Show everything" is what brings it back.
     if (isLayerSetAside(layerId)) {
-      say(asideSaid([name(layerId) || 'This layer']), 'error')
+      say(asideSaid([name(layerId) || 'This layer'], hiddenByPerson(useUI.getState()).includes(layerId)), 'error')
       return true
     }
     const key = shortcutLabel('layer.showAll')

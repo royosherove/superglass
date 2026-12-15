@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asideLabel, countsLabel, DIMMED_SAYS, downAgainSays, focusLabel, layerLabel, PLAYHEAD_SAYS, plural, raisedLabel, raisedOf, raisedSays } from './statusText'
+import { asideLabel, countsLabel, DIMMED_SAYS, downAgainSays, focusLabel, layerLabel, PLAYHEAD_SAYS, plural, raisedLabel, raisedOf, raisedSays, staysHiddenSays } from './statusText'
 
 describe('plural', () => {
   it('uses the singular only for exactly one', () => {
@@ -86,6 +86,24 @@ describe('the layers that are raised', () => {
   it('are said to be down again by name', () => {
     expect(downAgainSays({ name: 'Services' })).toBe('Services is down again')
     expect(downAgainSays({ name: '' })).toBe('Unnamed layer is down again')
+  })
+})
+
+describe('staysHiddenSays', () => {
+  it('names one layer and two, counts more, and says the way back with its key where it has one', () => {
+    expect(staysHiddenSays([{ name: 'Data' }], ' (Alt+Shift+Q)')).toBe('The layer Data, which you hid here, stays hidden: Show everything (Alt+Shift+Q) brings it back.')
+    expect(staysHiddenSays([{ name: 'Data' }, { name: '' }])).toBe('The layers Data and Unnamed layer, which you hid here, stay hidden: Show everything brings them back.')
+    expect(staysHiddenSays([{ name: 'Data' }, { name: 'Archive' }, { name: 'Logs' }])).toBe('3 layers, which you hid here, stay hidden: Show everything brings them back.')
+  })
+
+  it('says a name in its room, with a mark that is not seen written out by its number: the sentence has a bound whatever the names', () => {
+    const long = staysHiddenSays([{ name: 'A very long name of a layer that goes on and on' }])
+    expect(long).toBe('The layer A very long name of a l…, which you hid here, stays hidden: Show everything brings it back.')
+    const turned = staysHiddenSays([{ name: `Da${String.fromCodePoint(0x202e)}ta` }])
+    expect(turned).toBe('The layer Da\\u202eta, which you hid here, stays hidden: Show everything brings it back.')
+    const most = staysHiddenSays([{ name: String.fromCodePoint(0x202e).repeat(5000) }, { name: 'x'.repeat(5000) }])
+    expect(most.length).toBeLessThan(400)
+    expect(most).not.toContain(String.fromCodePoint(0x202e))
   })
 })
 

@@ -76,8 +76,10 @@ export interface HintContext {
    * diagram has. Null or absent while everything is shown.
    */
   showing?: { shown: number; total: number } | null
-  /** The names of the layers an agent set aside on this page (`useUI.asideLayerIds`); empty or absent while none is. */
+  /** The names of the layers that are hidden on this page (`useUI.asideLayerIds`); empty or absent while none is. */
   aside?: readonly string[]
+  /** The person hid one of those layers themselves: the sentence then does not say who hid them. */
+  asideByPerson?: boolean
   /**
    * The cut stands (scene/stage/sheets/layerCut.ts): only one layer and the layers beneath it are on the stage,
    * for as long as that layer is held or because the cut is pinned. Null or absent while there is none.
@@ -391,7 +393,7 @@ function showingHint(showing: { shown: number; total: number }, showAll: string 
 function placeHint(ctx: HintContext): string | null {
   if (ctx.selection.nodes > 0 || ctx.selection.edges > 0) return null
   if (ctx.showing) return showingHint(ctx.showing, ctx.commandKeys?.showAll)
-  if (ctx.aside && ctx.aside.length > 0) return asideSaid(ctx.aside)
+  if (ctx.aside && ctx.aside.length > 0) return asideSaid(ctx.aside, ctx.asideByPerson)
   if (ctx.cut) return cutSentence(ctx.cut)
   if (ctx.inside !== null && ctx.inside !== undefined) return insideHint(ctx.inside, ctx.empty)
   return null

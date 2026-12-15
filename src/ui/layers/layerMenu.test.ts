@@ -3,7 +3,9 @@ import { createDocument, createLayer, createNode } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { startStoreSync } from '../../store/sync'
-import { useUI } from '../../store/uiStore'
+import { HIDE_LAYER_HERE, layerHideCommands } from '../../commands/defs/layerHide'
+import { liveChord, registerCommands, unregisterCommands } from '../../commands/registry'
+import { hiddenByPerson, useUI } from '../../store/uiStore'
 import type { MenuActionItem, MenuItem } from '../kit'
 import { FOCUS_ON_TICKED } from './focusWords'
 import { layerMenuItems } from './layerMenu'
@@ -86,7 +88,45 @@ describe('the focus items of a layer menu', () => {
   it('keeps the focus items between the solo item and the delete item', () => {
     ui().setFocusLayers(['base', 'mid'])
     const ids = actions(layerMenuItems('mid')).map((entry) => entry.id)
-    expect(ids).toEqual(['rename', 'duplicate', 'merge-down', 'select-all', 'solo', 'cut', 'sheet-solid', 'sheet-outline', 'focus', 'focus-toggle', 'delete'])
+    expect(ids).toEqual(['rename', 'duplicate', 'merge-down', 'select-all', 'solo', 'cut', 'hide-here', 'sheet-solid', 'sheet-outline', 'focus', 'focus-toggle', 'delete'])
+  })
+
+  it('hides a layer in this window alone with “Hide here”; while it is hidden here the same row reads “Bring back” and brings that layer back alone', () => {
+    const row = (id: string) => item(id, 'hide-here')!
+    expect([row('mid').label, row('mid').description]).toEqual(['Hide here', 'In this window only. Nothing is saved'])
+    const before = useDoc.getState().doc
+    row('mid').onSelect?.()
+    row('top').onSelect?.()
+    expect([ui().asideLayerIds, hiddenByPerson(ui())]).toEqual([['mid', 'top'], ['mid', 'top']])
+    expect([row('mid').label, row('mid').description, row('mid').shortcut]).toEqual(['Bring back', undefined, undefined])
+    row('mid').onSelect?.()
+    expect(ui().asideLayerIds).toEqual(['top'])
+    expect(useDoc.getState().doc).toBe(before)
+    expect(actions(layerMenuItems('top')).filter((entry) => entry.id === 'hide-here')).toHaveLength(1)
+  })
+
+  it('greys “Hide here” with what to do first where the list on the stage could not show the way back, as with the interface hidden, where the menu of a name tag still opens; “Bring back” stays live', () => {
+    const row = (id: string) => item(id, 'hide-here')!
+    expect(row('mid').disabled).toBeFalsy()
+    useUI.setState({ showUI: false })
+    expect([row('mid').label, row('mid').disabled]).toEqual(['Hide here', true])
+    expect(row('mid').description).toMatch(/^Show the interface first( \(.+\))?$/)
+    useUI.setState({ showUI: true })
+    expect([row('mid').disabled, row('mid').description]).toEqual([false, 'In this window only. Nothing is saved'])
+    row('mid').onSelect?.()
+    useUI.setState({ showUI: false })
+    expect([row('mid').label, row('mid').disabled, row('mid').description]).toEqual(['Bring back', false, undefined])
+    row('mid').onSelect?.()
+    expect(ui().asideLayerIds).toEqual([])
+    useUI.setState({ showUI: true })
+  })
+
+  it('shows the key of “Hide layer here” only on the row of the layer in hand, as the row of the cut does', () => {
+    registerCommands(layerHideCommands())
+    const keys = (id: string) => item(id, 'hide-here')!.shortcut
+    expect([keys(ui().activeLayerId), keys('top')]).toEqual([liveChord(HIDE_LAYER_HERE), undefined])
+    expect(keys(ui().activeLayerId)).toBeTruthy()
+    unregisterCommands([HIDE_LAYER_HERE])
   })
 
   it('offers the sheet solid or see-through, whichever applies, and both for a sheet in between; the outline wherever the sheet has a surface', () => {

@@ -4,6 +4,7 @@ import type { KeyboardEvent } from 'react'
 import { keyWord, liveChord, onCommandsChanged, runCommand } from '../../commands/registry'
 import { ADD_A_LAYER_ABOVE, HIDE, LAYER, LAYER_ALONE, LAYER_IN_HAND_SAYS, LAYER_LIST, layerListKeys, LOCK, lockSays, SHOW, UNLOCK } from '../../factory/words/leanLines'
 import type { Layer } from '../../model/types'
+import { bringLayerBack } from '../../remote/viewReach'
 import { cutIn, nameOf } from '../../scene/stage/sheets/layerCut'
 import { useDoc } from '../../store/docStore'
 import { useActiveLayer } from '../../store/selectors'
@@ -13,6 +14,7 @@ import { Button, Popover, Tooltip } from '../kit'
 import { soloedLayerId } from '../layers/layerMath'
 import { activateLayer, toggleLayerLocked } from '../layers/layerOps'
 import { eyeLabel, toggleFromTag } from '../layers/tagMenu'
+import { BRING_BACK, bringBackSays } from '../layersHidden/words'
 import { labelInParts, layerRows } from './layerRows'
 import type { LayerRow } from './layerRows'
 
@@ -74,15 +76,19 @@ function LastRow({ command, says, close }: { command: string; says?: string; clo
 /**
  * A row's two small buttons, in words. The first is the layer's eye BY THE NAME TAG'S OWN FUNCTION, so that a
  * layer hidden while it is in hand hands the work to the layer beneath and the app says so; on the layer that
- * is shown alone it reads the layers pane's own words, and the same function brings the others back. The
- * second is the pane's lock. The list stays open: the next layer is one press away.
+ * is shown alone it reads the layers pane's own words, and the same function brings the others back. On a
+ * layer that is hidden in this window it brings that layer back and leaves the eye as it is. The second is the
+ * pane's lock. The list stays open: the next layer is one press away.
  */
 function EyeAndLock({ row, layer }: { row: LayerRow; layer: Layer }) {
+  const first = row.hiddenHere
+    ? { tip: bringBackSays(row.name), says: BRING_BACK, press: () => bringLayerBack(row.id) }
+    : { tip: row.alone ? null : eyeLabel(layer, false), says: row.alone ? eyeLabel(layer, true) : row.hidden ? SHOW : HIDE, press: () => toggleFromTag(row.id) }
   return (
     <>
-      <Tooltip content={row.alone ? null : eyeLabel(layer, false)}>
-        <Button size="sm" className="lean-layers__eye" onClick={() => toggleFromTag(row.id)}>
-          {row.alone ? eyeLabel(layer, true) : row.hidden ? SHOW : HIDE}
+      <Tooltip content={first.tip}>
+        <Button size="sm" className="lean-layers__eye" onClick={first.press}>
+          {first.says}
         </Button>
       </Tooltip>
       <Tooltip content={lockSays(nameOf(layer.name), row.locked)}>
@@ -104,7 +110,7 @@ function Rows({ close }: { close: () => void }) {
   const soloRestore = useUI((s) => s.soloRestore)
   const rows = useMemo(() => {
     const aboveCut = cutIn({ layerCutId, layerCutHeldId }, { layers })?.above ?? []
-    return layerRows({ layers, nodes, inHand, notShown: new Set([...aside, ...aboveCut]), alone: soloedLayerId(layers, soloRestore) })
+    return layerRows({ layers, nodes, inHand, notShown: new Set([...aside, ...aboveCut]), hiddenHere: aside, alone: soloedLayerId(layers, soloRestore) })
   }, [layers, nodes, inHand, aside, layerCutId, layerCutHeldId, soloRestore])
   const byId = useMemo(() => new Map(layers.map((layer) => [layer.id, layer])), [layers])
   return (

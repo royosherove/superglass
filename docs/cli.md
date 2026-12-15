@@ -192,8 +192,8 @@ echo '[{"op":"saveView","name":"Overview","start":true}]' | superglass apply che
 | `superglass view <diagram> show-only <shape>… [--keep-view]` | show only these shapes and the connectors between them, and frame them. With no shape, `show-only --family Agents` shows the shapes that match a rule and prints their ids: `--concept`, `--kind`, `--family` and `--does`, each of which may be repeated |
 | `superglass view <diagram> show-all` | show everything again, a layer taken off the screen with `hide` too |
 | `superglass view <diagram> focus [<layer>…]` | put these layers in focus, the others dimmed (none: focus off) |
-| `superglass view <diagram> hide [<layer>…]` | take these layers off the screen of every tab that has the diagram open, with nothing saved (none, `show-all` or a reload: they are back). For good: `superglass apply` with `{ "op": "updateLayer", "layer": "…", "visible": false }` |
-| `superglass view <diagram> show <layer>…` | bring these layers back on the screen and leave the others hidden; the view stays where it is. `show-all` brings back every layer |
+| `superglass view <diagram> hide [<layer>…]` | take these layers off the screen of every tab that has the diagram open, with nothing saved (none, `show-all` or a reload: they are back). A layer that the person hid themselves stays hidden, and the answer names it. For good: `superglass apply` with `{ "op": "updateLayer", "layer": "…", "visible": false }` |
+| `superglass view <diagram> show <layer>…` | bring these layers back on the screen and leave the others hidden; the view stays where it is. `show-all` brings back every layer. Where the person had hidden a layer themselves, the answer says so |
 | `superglass view <diagram> zoom in \| out \| <percent>` | one step closer or further out, as the person's key, or to a percent as the status bar shows it (5 to 800) |
 | `superglass view <diagram> pan left \| right \| up \| down` | one step sideways, as the person's arrow key |
 | `superglass view <diagram> 2d \| 3d [--viewpoint iso\|top\|front\|side] [--frame all\|selection\|a,b]` | switch view, and optionally look from somewhere and frame something |

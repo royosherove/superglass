@@ -15,14 +15,15 @@ const MID = createLayer('Agents', 1, 'mid')
 const TOP = createLayer('  ', 2, 'top')
 const on = (layerId: string) => ({ layerId })
 const NODES = { a: on('base'), b: on('base'), c: on('base'), m: on('mid') }
-const rows = (layers: Layer[], notShown: string[] = [], inHand = 'mid', alone: string | null = null) => layerRows({ layers, nodes: NODES, inHand, notShown: new Set(notShown), alone })
+const rows = (layers: Layer[], notShown: string[] = [], inHand = 'mid', alone: string | null = null, hiddenHere: string[] = []) =>
+  layerRows({ layers, nodes: NODES, inHand, notShown: new Set(notShown), hiddenHere, alone })
 
 describe('the rows of the list of layers', () => {
   it('makes every layer a row, the top one first, with its name, its colour, the count of its shapes in words and whether it is in hand', () => {
     expect(rows([BASE, MID, TOP])).toEqual([
-      { id: 'top', name: 'Unnamed layer', color: TOP.color, inHand: false, says: 'no shapes', hidden: false, locked: false, alone: false },
-      { id: 'mid', name: 'Agents', color: MID.color, inHand: true, says: '1 shape', hidden: false, locked: false, alone: false },
-      { id: 'base', name: 'Delivery', color: BASE.color, inHand: false, says: '3 shapes', hidden: false, locked: false, alone: false },
+      { id: 'top', name: 'Unnamed layer', color: TOP.color, inHand: false, says: 'no shapes', hidden: false, hiddenHere: false, locked: false, alone: false },
+      { id: 'mid', name: 'Agents', color: MID.color, inHand: true, says: '1 shape', hidden: false, hiddenHere: false, locked: false, alone: false },
+      { id: 'base', name: 'Delivery', color: BASE.color, inHand: false, says: '3 shapes', hidden: false, hiddenHere: false, locked: false, alone: false },
     ])
   })
 
@@ -40,6 +41,19 @@ describe('the rows of the list of layers', () => {
     expect(said([BASE, MID, TOP], ['top', 'mid'])).toEqual([`no shapes ${LAYER_NOT_SHOWN}`, `1 shape ${LAYER_NOT_SHOWN}`, '3 shapes'])
     expect(said([{ ...BASE, visible: false }, { ...MID, locked: true }, TOP])).toEqual(['no shapes', '1 shape (locked)', '3 shapes (hidden)'])
     expect(said([{ ...BASE, locked: true }, { ...MID, visible: false }], ['base', 'mid'])).toEqual(['1 shape (hidden)', `3 shapes ${LAYER_NOT_SHOWN}`])
+  })
+})
+
+describe('a row of a layer that is hidden here', () => {
+  it('can be brought back where its eye is open and it is not the layer shown alone; a layer above a pinned cut cannot, and a closed eye is a closed eye', () => {
+    const read = (layers: Layer[], alone: string | null = null) => rows(layers, ['top', 'mid'], 'base', alone, ['mid']).map((row) => [row.id, row.hiddenHere, row.says])
+    expect(read([BASE, MID, TOP])).toEqual([
+      ['top', false, `no shapes ${LAYER_NOT_SHOWN}`],
+      ['mid', true, `1 shape ${LAYER_NOT_SHOWN}`],
+      ['base', false, '3 shapes'],
+    ])
+    expect(read([BASE, { ...MID, visible: false }, TOP])[1]).toEqual(['mid', false, '1 shape (hidden)'])
+    expect(read([BASE, MID, TOP], 'mid')[1]).toEqual(['mid', false, `1 shape ${LAYER_SHOWN_ALONE}`])
   })
 })
 

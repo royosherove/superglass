@@ -1,3 +1,4 @@
+import { nameOnOneLine } from '../../api/labelSaid'
 import type { ID, Layer } from '../../model/types'
 import { shortName } from '../phases/words'
 
@@ -49,6 +50,22 @@ export function asideLabel(layersAside: number): string {
 /** What a layer is called in a fact: its name, or the words for one that has none. */
 function nameOf(layer: Pick<Layer, 'name'>): string {
   return layer.name.trim() || 'Unnamed layer'
+}
+
+/** The most letters of a layer's name in the sentence of the layers that stay hidden, which may say two. */
+const STAYS_NAME_ROOM = 24
+
+/**
+ * Said where something came back to the stage and layers that the person hid in this window themselves stay
+ * hidden: which they are, one and two by their names and more by their number, and the way back. A name is
+ * said on one line, cut to its room, a mark that is not seen written out. `key`: the key of "Show everything"
+ * as a hint says one (" (Alt+Shift+Q)"); nothing where it has none.
+ */
+export function staysHiddenSays(layers: readonly Pick<Layer, 'name'>[], key = ''): string {
+  const one = layers.length === 1
+  const said = (layer: Pick<Layer, 'name'>): string => nameOnOneLine(shortName(nameOf(layer), STAYS_NAME_ROOM))
+  const which = one ? `The layer ${said(layers[0])}` : layers.length === 2 ? `The layers ${said(layers[0])} and ${said(layers[1])}` : `${layers.length} layers`
+  return `${which}, which you hid here, ${one ? 'stays' : 'stay'} hidden: Show everything${key} brings ${one ? 'it' : 'them'} back.`
 }
 
 /** A layer that stands higher in the 3D view by room of its own under it: its name and that room, in units of the drawing. */

@@ -4,7 +4,7 @@ import { closeDiagram } from '../../scene/diagramTransition'
 import { cancelActiveGesture } from '../../scene/interaction'
 import { clearCut } from '../../scene/stage/sheets/layerCut'
 import { hasSelection } from '../../store/selectors'
-import { useUI } from '../../store/uiStore'
+import { hiddenByPerson, useUI } from '../../store/uiStore'
 import type { Tool } from '../../store/uiStore'
 import { toLeave } from '../../tutorials/running'
 import { escCloses, escLetGo } from '../../ui/chrome/leanPlace'
@@ -13,7 +13,7 @@ import { currentDoc, toast } from '../context'
 import { isHoldingSelection, releaseSelection } from '../hold'
 import type { CommandDef } from '../meta'
 import { letGoToDropAlone } from '../place'
-import { showEverything } from './view'
+import { showEverything, showEverythingButHiddenByHand } from './view'
 
 function tool(id: string, title: string, target: Tool, key: string, keywords: string, hint: string, names?: readonly string[]): CommandDef {
   return {
@@ -98,12 +98,19 @@ function cancel(): LetGo | undefined | Promise<LetGo | undefined> {
     ui.clearSelection()
     return 'selection'
   }
+  // A layer that the person hid themselves stays through this rung and the next: Escape lets go of one thing,
+  // and they hid the layer to work under it. "Show everything" and the list on the stage bring it back.
   if (ui.shownNodeIds !== null && ui.shownBy === 'person') {
-    showEverything()
+    showEverythingButHiddenByHand()
     return 'shown'
   }
   // A layer an agent set aside on this page (src/remote/viewReach.ts) comes back as what "show only" hid does.
-  if (ui.asideLayerIds.length > 0) {
+  const byPerson = hiddenByPerson(ui)
+  if (ui.asideLayerIds.length > byPerson.length) {
+    if (byPerson.length > 0) {
+      ui.setLayersAside(byPerson, byPerson)
+      return 'aside'
+    }
     showEverything()
     // Where a story held the shown set, "show everything" let go of that too and said so itself.
     return ui.shownNodeIds === null ? 'aside' : 'shown'

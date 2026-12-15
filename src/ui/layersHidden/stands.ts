@@ -20,8 +20,12 @@ import type { Raised } from '../chrome/statusText'
 
 type Shown = Pick<UIState, 'showUI' | 'presenting' | 'exporting'>
 
-/** Nothing of this corner is drawn with the interface off, while someone presents, or while a picture or a film of the stage is made. */
-function cornerDrawn(ui: Shown): boolean {
+/**
+ * Nothing of this corner is drawn with the interface off, while someone presents, or while a picture or a film
+ * of the stage is made. The command that hides the layer in hand in this window asks it too
+ * (src/commands/defs/layerHide.ts): it hides a layer only where the list can stand and show the way back.
+ */
+export function cornerDrawn(ui: Shown): boolean {
   return ui.showUI && !ui.presenting && !ui.exporting
 }
 

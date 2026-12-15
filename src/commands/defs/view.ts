@@ -3,9 +3,10 @@ import type { ID } from '../../model/types'
 import { bridge } from '../../scene/bridge'
 import { CANVAS_COLOUR } from '../../scene/overlay/showProperties'
 import { useDoc } from '../../store/docStore'
-import { useUI } from '../../store/uiStore'
+import { hiddenByPerson, useUI } from '../../store/uiStore'
 import type { ViewPreset } from '../../store/uiStore'
 import { shownSideTab } from '../../ui/agent/sideTabs'
+import { staysHiddenSays } from '../../ui/chrome/statusText'
 import { phaseOnStage, phaseShowsAll } from '../../ui/phases/hold'
 import { everythingOf, NAME_ROOM_ALONE, shortName } from '../../ui/phases/words'
 import { goToView, nextViewName } from '../../ui/inspector/views'
@@ -528,13 +529,35 @@ function shapeCount(count: number): string {
   return `${count} ${count === 1 ? 'shape' : 'shapes'}`
 }
 
+/** Said in the place of "Showing everything again" where a layer that the person hid in this window stays hidden: not everything shows. */
+const SHOW_ONLY_OFF = 'Show only is off.'
+
 /** Brings back everything "show only" took off the stage (ARCHITECTURE.md section 4.17). */
 export function showEverything(): void {
+  bringBackBut([])
+}
+
+/**
+ * Escape's way out of "show only": as `showEverything`, but the layers that the person hid in this window
+ * themselves stay hidden and stay theirs. They hid a layer to work under it, and Escape lets go of one thing.
+ * What is said then names what stays and the way back, and not a count of shapes that are not all there.
+ */
+export function showEverythingButHiddenByHand(): void {
+  bringBackBut(hiddenByPerson(useUI.getState()))
+}
+
+/** What "show only" hid and what an agent hid on this page come back; the layers of `stay` stay hidden, as the person's own. */
+function bringBackBut(stay: readonly ID[]): void {
   const ui = useUI.getState()
   // A layer an agent set aside on this page is part of "everything" (src/remote/viewReach.ts).
-  ui.setLayersAside([])
+  if (ui.asideLayerIds.length > stay.length) ui.setLayersAside(stay, stay)
   if (!showingOnly()) return
   ui.showOnly(null)
+  const staying = currentDoc().layers.filter((layer) => stay.includes(layer.id))
+  if (staying.length > 0) {
+    toast(`${SHOW_ONLY_OFF} ${staysHiddenSays(staying, keyHint('view.showAll'))}`)
+    return
+  }
   // While a phase holds the stage, "everything" is everything of that phase: the set goes back to the phase.
   const phase = phaseOnStage()
   toast(phase ? everythingOf(shortName(phase.name, NAME_ROOM_ALONE)) : `Showing everything again: all ${shapeCount(Object.keys(currentDoc().nodes).length)}.`)

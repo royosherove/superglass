@@ -2203,10 +2203,16 @@ A person, by a command or through the agent, shows only the shapes they want to 
 - Layers hidden here: while a layer is hidden in this window with nothing saved (`useUI.asideLayerIds`;
   `hiddenByPerson` of that store says which of them the person hid, and every other is an agent's),
   `LayersHiddenList` (`src/ui/layersHidden`) lists those layers at the top right of the stage, under the view
-  cube in the 3D view. Each row is a button that brings its layer back by `bringLayerBack`. Whether the list
+  cube in the 3D view. Each row is a button that brings its layer back by `bringLayerBack`. A person hides
+  the active layer with `layer.hideHere` (`src/commands/defs/layerHide.ts`) and any layer with the row "Hide
+  here" of its menu (`layerMenuItems`), which reads "Bring back" while that layer is hidden here; both go
+  through `hideLayersAsPerson`. Escape leaves a layer that the person hid and brings back what an agent hid;
+  "Show everything" brings back every layer. Whether the list
   stands is answered in one place, `layersListed`: a layer of the drawing is hidden here, the interface is
   shown, nobody presents and no picture is being made. The list, the status bar and the chip of the simple UI
-  read that answer, so while the list stands it alone says which layers are hidden here. A layer that comes
+  read that answer, so while the list stands it alone says which layers are hidden here. `layer.hideHere`
+  asks the same three (`cornerDrawn`): where the list cannot stand the command is grey and says what to do
+  first, so a person hides no layer where nothing shows the way back. A layer that comes
   back glides down from over the top edge of the 3D view, its sheet and its shapes on one course of
   `src/scene/layerMotion/motion.ts`. `follow.ts` in that folder hears the return and begins the course, and
   when a person brought the layer back it asks the camera for its least move that shows the layer. While no
@@ -4323,6 +4329,7 @@ no shape in the hand: the three of `edit.text` stand before it) · `layer.colour
 `layer.raise` Alt+Shift+] · `layer.letDown` Alt+Shift+[ (in the 3D view the active layer goes up by one step with
 the layers above it, and comes down again: a way of looking, §4.9) · `layer.putAllBack` (no key: every raised
 layer comes down and every layer hidden in this window comes back) ·
+`layer.hideHere` Alt+Shift+U (the active layer goes from this window alone, with nothing saved: a way of looking) ·
 `layer.mergeDown` Alt+M (the active layer into the one below it, which stays and keeps its name; with nothing
 ticked, and not on the bottom layer or with a locked one) · `layer.cut` Alt+B ("Show this layer and those
 beneath": pins the cut at the active layer, and takes it away when it is already there. With a cut at a layer,

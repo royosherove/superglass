@@ -1,9 +1,12 @@
+import { HIDE_LAYER_HERE, HIDE_LAYER_HERE_HINT, listCannotStand } from '../../commands/defs/layerHide'
 import { layerById, nodesOnLayer } from '../../model/layers'
 import type { ID, Layer } from '../../model/types'
+import { bringLayerBack, hideLayersAsPerson } from '../../remote/viewReach'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { pinCut, toggleCut } from '../../scene/stage/sheets/layerCut'
 import type { MenuItem } from '../kit'
+import { BRING_BACK, HIDE_HERE } from '../layersHidden/words'
 import { chordOf, runOr } from '../rail/run'
 import { keyNamedInMenu } from './keyTakes'
 import { DIM_OTHER_LAYERS, FOCUS_ON_LAYER, FOCUS_ON_TICKED } from './focusWords'
@@ -103,6 +106,10 @@ export function layerMenuItems(id: ID): MenuItem[] {
   const mergeDownWhy = mergeDownRefusal(doc.layers, id, ticked.length)
   /** The cut is pinned at this row: its item takes the cut away. */
   const cutHere = ui.layerCutId === id
+  /** This layer is hidden in this window: its item brings it back. */
+  const hiddenHere = ui.asideLayerIds.includes(id)
+  /** Why the layer cannot be hidden here now: the list on the stage, which shows the way back, cannot stand. Bringing a layer back waits for nothing. */
+  const noWayBack = hiddenHere ? undefined : listCannotStand()
 
   const items: MenuItem[] = [
     { id: 'rename', label: 'Rename', shortcut: chordOf('layer.rename'), onSelect: () => renameLayer(id) },
@@ -173,6 +180,17 @@ export function layerMenuItems(id: ID): MenuItem[] {
           activateLayer(id)
         }
       },
+    },
+    {
+      // Out of this window alone, with nothing saved; while the layer is hidden here the same row brings it back.
+      id: 'hide-here',
+      label: hiddenHere ? BRING_BACK : HIDE_HERE,
+      // Greyed out with what to do first under it, as the command is, where nothing would show the way back.
+      description: hiddenHere ? undefined : (noWayBack ?? HIDE_LAYER_HERE_HINT),
+      // The hotkey hides the layer in hand, as the key of the cut does.
+      shortcut: !hiddenHere && ui.activeLayerId === id ? chordOf(HIDE_LAYER_HERE) : undefined,
+      disabled: noWayBack !== undefined,
+      onSelect: () => (hiddenHere ? bringLayerBack(id) : hideLayersAsPerson([id])),
     },
     // Its sheet in the 3D view, or the ticked layers' sheets where it is ticked among others (the items then say how many).
     ...sheetItems(doc.layers, sheetIds),

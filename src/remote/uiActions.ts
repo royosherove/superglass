@@ -1,6 +1,6 @@
 import { show } from '../api/fields'
 import { quoted } from '../api/labelSaid'
-import { DID, FACTORY_VIEW_NAMES, FLOW_VERBS, HELD_PRESENTING, HELD_WHILE_PRESENTING, MAX_TOAST, PAN_WAYS, readFollow, readSlide, readSlides, refusedBecause, slideInHandSaid, wayToDiagram, workToFollow } from '../api/view'
+import { DID, FACTORY_VIEW_NAMES, FLOW_VERBS, HELD_PRESENTING, HELD_WHILE_PRESENTING, MAX_TOAST, named, PAN_WAYS, readFollow, readSlide, readSlides, refusedBecause, slideInHandSaid, wayToDiagram, workToFollow } from '../api/view'
 import type { SlidesSaid, UiFactoryLens, UiFactoryView, UiFollow, UiSlide, UiViewMode, UiViewpoint, ViewState } from '../api/view'
 import { duringAScriptsPick } from '../commands/presentPointer'
 import { runCommand } from '../commands/registry'
@@ -24,7 +24,7 @@ import { BASIC_ONLY, flowAtRest, linesWhileFlowing, sourcesToShow, useSim, whyNo
 import { programBegins } from './byProgram'
 import { FREE_HAND, handBusySaid, waitsForHand, whenHandFree } from './hand'
 import type { HandAnswer } from './hand'
-import { bringLayerBack, bringLayersBack, panView, setLayersAside, shapesNotAside, shapesOfArea, viewSeen, zoomView } from './viewReach'
+import { bringLayerBack, bringLayersBack, hiddenByPersonNamed, panView, setLayersAside, shapesNotAside, shapesOfArea, viewSeen, zoomView } from './viewReach'
 import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { FACTORY_LENSES, FACTORY_VIEWS, isAddedView, isBuiltInView, useUI } from '../store/uiStore'
@@ -396,13 +396,16 @@ function shapeNamed(nodes: Record<ID, NodeItem>, reference: string): NodeItem | 
  * the hold is down until that step, so that the frame stands (`holdAtNextStep`). By its id, as the server sends it; what is
  * written on it is accepted too, for whoever sends actions by hand. A shape that is not in the document is
  * ignored.
+ *
+ * Answers the name of the shape's layer where the person had hidden that layer on this page themselves and the
+ * pick brought it back, and no name otherwise: whoever picked is told so (`backSaid`).
  */
-async function pickShape(reference: string): Promise<void> {
+async function pickShape(reference: string): Promise<string[]> {
   // Presenting holds the editor with nothing selected: the shape is this pick's own for as long as the pick lasts.
-  await duringAScriptsPick(() => selectAndFrame(reference))
+  return duringAScriptsPick(() => selectAndFrame(reference))
 }
 
-async function selectAndFrame(reference: string): Promise<void> {
+async function selectAndFrame(reference: string): Promise<string[]> {
   const open = useDoc.getState().doc
   const here = open.openDiagramId ?? null
   let where: { diagram: ID | null; id: ID } | null = null
@@ -419,13 +422,15 @@ async function selectAndFrame(reference: string): Promise<void> {
       }
     }
   }
-  if (!where || !(await showDiagram(where.diagram))) return
+  if (!where || !(await showDiagram(where.diagram))) return []
   const docStore = useDoc.getState()
   const node = docStore.doc.nodes[where.id]
-  if (!node) return
+  if (!node) return []
   const layer = docStore.doc.layers.find((one) => one.id === node.layerId)
   if (layer && !layer.visible) docStore.updateLayer(layer.id, { visible: true })
-  // And a layer an agent set aside on this page comes back for the shape that is picked on it.
+  // And a layer hidden on this page comes back for the shape that is picked on it, whoever hid it: one that the
+  // person had hidden themselves is named to whoever picked.
+  const theirs = hiddenByPersonNamed([node.layerId])
   bringLayerBack(node.layerId)
   const ui = useUI.getState()
   if (ui.shownNodeIds !== null && !ui.shownNodeIds.includes(node.id)) ui.showOnly([...ui.shownNodeIds, node.id], ui.shownBy ?? undefined)
@@ -471,6 +476,7 @@ async function selectAndFrame(reference: string): Promise<void> {
     // Letting the selection go ended what the pick had lit: it is lit again, for what is on screen now.
     if (lights) lightWaitsFor(node.id)
   }
+  return theirs
 }
 
 /**
@@ -562,10 +568,17 @@ export interface Applied {
   did: string
 }
 
-/** What one action came to, read as words: a branch that has something to say of its own says it. */
+/** What a page says of an action that it did not understand. */
+const NOT_UNDERSTOOD = 'not understood'
+
+/**
+ * What one action came to, read as words: a branch that has something to say of its own says it. A sentence
+ * that begins with the words for an action that was not understood is of such an action, and of what it did
+ * all the same.
+ */
 function told(result: boolean | string, waited: boolean): Applied {
-  if (typeof result === 'string') return { understood: true, did: result }
-  if (!result) return { understood: false, did: 'not understood' }
+  if (typeof result === 'string') return { understood: !result.startsWith(NOT_UNDERSTOOD), did: result }
+  if (!result) return { understood: false, did: NOT_UNDERSTOOD }
   return { understood: true, did: waited ? DID.waited : DID.done }
 }
 
@@ -658,6 +671,12 @@ function doneBut(leftOut: readonly string[]): true | string {
 /** What a branch answers that has more to say than whether it changed anything since `was`: that, then each thing said. */
 function didAnd(was: string, more: readonly string[]): true | string {
   return more.length > 0 ? [stateNow() === was ? DID.nothing : DID.done, ...more].join('; ') : true
+}
+
+/** What an agent is told of layers that it brought back and that the person had hidden themselves: one sentence, or none where no layer was theirs. */
+function backSaid(names: readonly string[]): string[] {
+  const one = names.length === 1
+  return names.length === 0 ? [] : [`${named(names.map((name) => quoted(name)))} ${one ? 'is' : 'are'} back: the person had hidden ${one ? 'it' : 'them'}`]
 }
 
 /** Takes the camera of this tab where a `view` action says: the 2D or the 3D view, a saved view, a viewpoint, a framing, a zoom and a pan, in that order. */
@@ -785,7 +804,8 @@ const MAKES_A_RUN: readonly unknown[] = ['play', 'step', 'back']
 /**
  * Plays a `playback` action on the run of this tab: the piece of work to follow, the step or the moment, the verb
  * and, last, the shape picked. False for a verb that is not one. On a picture, where the action would make the
- * first run (../factory/picture.ts), it makes none and answers the sentence that says so.
+ * first run (../factory/picture.ts), it makes none and answers the sentence that says so. Where the pick brought
+ * back a layer that the person had hidden themselves, the answer says so after its word, as `show` says it.
  */
 async function applyPlayback(a: Record<string, unknown>): Promise<boolean | string> {
   // Playback belongs to the AI factory interface: in Basic there is no run to play.
@@ -836,8 +856,8 @@ async function applyPlayback(a: Record<string, unknown>): Promise<boolean | stri
       understood = false
   }
   // Last, so that the row Observe picks for the shape is what stays in hand.
-  if (pick !== null) await pickShape(pick)
-  return understood
+  const back = pick === null ? [] : backSaid(await pickShape(pick))
+  return back.length === 0 ? understood : [understood ? DID.done : NOT_UNDERSTOOD, ...back].join('; ')
 }
 
 /**
@@ -876,19 +896,26 @@ async function applyOne(action: unknown): Promise<boolean | string> {
       ui.showOnly(ids(a.shapes).filter((id) => doc.nodes[id]))
       return true
     }
-    case 'showAll':
+    case 'showAll': {
+      const was = stateNow()
+      const theirs = hiddenByPersonNamed()
       ui.showOnly(null)
       // Everything: a layer set aside on this page comes back too, whoever hid it.
       ui.setLayersAside([])
-      return true
+      return didAnd(was, backSaid(theirs))
+    }
     case 'focusLayers': {
       const was = stateNow()
       // With `hide` or `show` alone the focus is left as it is.
       if ((a.hide === undefined && a.show === undefined) || a.layers !== undefined) ui.setFocusLayers(ids(a.layers).filter((id) => doc.layers.some((l) => l.id === id)))
-      const stay = a.hide === undefined ? [] : setLayersAside(ids(a.hide))
+      const theirs = hiddenByPersonNamed(ids(a.show))
+      if (a.hide !== undefined) setLayersAside(ids(a.hide))
       const closed = bringLayersBack(ids(a.show))
+      // Read after the layers of `show` are back: a layer that this action brought back does not stay hidden.
+      const stay = a.hide === undefined ? [] : hiddenByPersonNamed()
       return didAnd(was, [
         ...stay.map((name) => `${quoted(name)} stays hidden here: the person hid it`),
+        ...backSaid(theirs),
         ...closed.map((name) => `${quoted(name)} is hidden in the diagram itself: the operation updateLayer with "visible": true shows it`),
       ])
     }

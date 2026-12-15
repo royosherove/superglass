@@ -34,7 +34,7 @@ let wheelAt = Number.NEGATIVE_INFINITY
 function onStage(target: EventTarget | null): boolean {
   // A stage that is not up (or a stand-in for one) has no element: nothing is on it.
   const canvas = bridge.root?.gl?.domElement
-  return canvas !== undefined && target instanceof Node && canvas.contains(target)
+  return canvas instanceof Node && target instanceof Node && canvas.contains(target)
 }
 
 function pointerDown(event: Event): void {

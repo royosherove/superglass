@@ -1079,9 +1079,13 @@ export interface ViewReport {
   note?: string
 }
 
-/** What a page says of layers an agent set aside on it: what went, by whom, and the way back. In a message when they go, and in the status bar while they are away. */
-export function asideSaid(names: readonly string[]): string {
-  return `${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} hidden here by an agent. Show everything brings ${names.length === 1 ? 'it' : 'them'} back.`
+/**
+ * What a page says of layers that are hidden on it: what went, by whom, and the way back. In a message when an
+ * agent hides them, and in the status bar while they are away. `byPerson`: the person hid one of them
+ * themselves, so the sentence does not say who hid them.
+ */
+export function asideSaid(names: readonly string[], byPerson = false): string {
+  return `${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} hidden here${byPerson ? '' : ' by an agent'}. Show everything brings ${names.length === 1 ? 'it' : 'them'} back.`
 }
 
 /**

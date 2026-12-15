@@ -15,9 +15,10 @@ import type { CommandDef } from '../meta'
  * someone has read its `enabled`, never a wrong one. reasons.test.ts holds each sentence against the state of the
  * app in some two dozen selections.
  */
-/** Two sentences that commands with a reason of their own say as well: each is declared here, once. */
+/** Three sentences that commands with a reason of their own say as well: each is declared here, once. The third is said with the key that shows the interface after it. */
 export const ONE_LAYER = 'The diagram has only one layer'
 export const SWITCH_TO_3D = 'Switch to the 3D view first'
+export const SHOW_INTERFACE = 'Show the interface first'
 
 const REASONS: Array<[pattern: RegExp, reason: string]> = [
   [/^edit\.undo$/, 'There is nothing to undo yet'],

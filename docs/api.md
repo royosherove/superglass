@@ -3651,6 +3651,10 @@ Each tab says "People and surfaces is hidden here by an agent. Show everything b
 `{ "type": "focusLayers", "show": ["People and surfaces"] }` brings that one layer back and leaves every other
 hidden layer hidden: the view stays where it is, and a layer that is hidden for good stays hidden, which the
 answer says.
+A person hides a layer in their own window themselves too, with "Hide layer here" or with "Hide here" in the
+menu of a layer: an agent's `hide` leaves that layer hidden, and the answer names it. `show` and `showAll`
+bring it back, and the answer says that the person had hidden it: `"Data" is back: the person had hidden it`.
+A `playback` action with `pick` of a shape on that layer brings the layer back too, and its answer says the same.
 For good, saved in the diagram, seen in every export and taken back with one undo, it is the operation
 [`updateLayer`](#updatelayer) with `"visible": false`.
 

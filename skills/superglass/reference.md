@@ -130,7 +130,7 @@ A failure prints `{ "error": "…", "exit": 4, "opIndex": 1 }` on standard error
 | `select` | `id`, `shapes?`, `connectors?`, `frame?`, `diagram?` | selects them in the app (nothing: clears) |
 | `show_only` | `id`, `shapes` or `where` (`concept`, `kind`, `family`, `does`), `frame?`, `diagram?` | only these shapes are shown, until `show_all`; `where: { "family": "Agents" }` shows the agents |
 | `show_all` | `id`, `layers?`, `frame?` | everything shown again |
-| `focus_layers` | `id`, `layers` (empty: off), `hide`, `show`, `diagram?` | these layers bright, the others dimmed; `hide` takes layers off the person's screen with nothing saved; `show` brings the layers named back and leaves the others hidden |
+| `focus_layers` | `id`, `layers` (empty: off), `hide`, `show`, `diagram?` | these layers bright, the others dimmed; `hide` takes layers off the person's screen with nothing saved; `show` brings the layers named back and leaves the others hidden, and says where the person had hidden one themselves |
 | `set_view` | `id`, `mode?` (`2d`, `3d`), `viewpoint?` (`iso`, `top`, `front`, `side`), `frame?` (`all`, `selection`, shapes), `flow?` (`play`, `pause`, `stop`), `flowOnly?` (shapes), `diagram?` | moves their camera; in Basic, `flow` plays, pauses or stops the data flow and `flowOnly` shows only the data that those shapes send (`[]`: every colour again) |
 | `open_inner_diagram` | `id`, `shape` | opens the diagram inside a shape |
 | `close_inner_diagram` | `id` | goes back one level |

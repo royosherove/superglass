@@ -159,6 +159,8 @@ describe('the words of the simple UI’s two lines', () => {
       backTo: expect.any(Function),
       outOf: expect.any(Function),
       EVERY_LAYER_AGAIN: 'Showing every layer again.',
+      AGENTS_LAYERS_AGAIN: 'Showing what an agent hid again.',
+      LAYERS_ABOVE_AGAIN: 'Showing the layers above again.',
       closedIt: expect.any(Function),
       closedPanel: expect.any(Function),
       PANEL_NAMES: {

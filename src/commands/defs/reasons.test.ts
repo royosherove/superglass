@@ -344,6 +344,9 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^“.+” rests on “.+”\. Let that layer down$/, () => roomUnder(ui().activeLayerId) === 0 && layersNow().slice(0, Math.max(0, activeAt())).some((layer) => roomUnder(layer.id) > 0)],
   // layer.putAllBack: a layer of the drawing that is raised, or hidden in this window.
   [/^No layer is raised or hidden here$/, () => layersNow().every((layer) => roomUnder(layer.id) === 0 && !ui().asideLayerIds.includes(layer.id))],
+  // layer.hideHere: the layer in hand is hidden in this window; and while someone presents the list on the stage, which is the way back, is not drawn.
+  [/^This layer is hidden here already$/, () => ui().asideLayerIds.includes(ui().activeLayerId)],
+  [/^Stop presenting( \(.+\))? first$/, () => ui().presenting],
   // layer.sheetsSeeThrough: no layer's sheet is solid in any measure (`Layer.solid`).
   [/^Every sheet is see-through already$/, () => doc().layers.every((l) => !((l.solid ?? 0) > 0))],
   [/^No diagram inside a shape is open$/, () => (doc().trail?.length ?? 0) === 0],
@@ -370,7 +373,8 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^This is the slowest a scenario plays$/, () => inFactory() && useRun.getState().speed === RUN_SPEEDS[0]],
   [/^There is no run yet\. Play the scenario first( \(.+\))?$/, () => inFactory() && useRun.getState().run === null],
   [/^The run is still being worked out$/, () => inFactory() && useRun.getState().status === 'working'],
-  [/^Show the interface first( \(.+\))?$/, () => inFactory() && !ui().showUI],
+  // In both interfaces: layer.hideHere says it too, where the list on the stage is hidden with the rest.
+  [/^Show the interface first( \(.+\))?$/, () => !ui().showUI],
   // A view that has put nothing in the dock has no dock (src/ui/factory/slots.ts); the sentence names the open view.
   [
     /^(Build|Story|Simulate|Observe) has no panel under the drawing$/,

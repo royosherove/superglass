@@ -12,6 +12,7 @@ import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { ariaKeyShortcut } from '../kit'
 import { toggleSolo } from '../layers/layerOps'
 import { eyeLabel } from '../layers/tagMenu'
+import { BRING_BACK } from '../layersHidden/words'
 import { LayerList } from './LayerList'
 
 /*
@@ -147,6 +148,20 @@ describe('the list of layers', () => {
     press(button())
     key('Escape')
     expect([list(), document.activeElement]).toEqual([null, button()])
+  })
+
+  it('reads [Bring back] on the row of a layer that is hidden here: a press brings that layer back alone and leaves its eye in the drawing as it is, and the list stays open; a closed eye is [Show] all the same', () => {
+    draw()
+    press(button())
+    act(() => useUI.getState().setLayersAside(['mid', 'top']))
+    expect([0, 1, 2].map((row) => eye(row).textContent)).toEqual([BRING_BACK, BRING_BACK, HIDE])
+    expect(said()[0]).toMatch(new RegExp(`${LAYER_NOT_SHOWN.replace(/[()]/g, '\\$&')}$`))
+    const before = useDoc.getState().doc
+    press(eye(0))
+    expect([useUI.getState().asideLayerIds, eye(0).textContent, eye(1).textContent, list() !== null]).toEqual([['mid'], HIDE, BRING_BACK, true])
+    expect(useDoc.getState().doc).toBe(before)
+    act(() => useDoc.getState().updateLayer('mid', { visible: false }))
+    expect(eye(1).textContent).toBe(SHOW)
   })
 
   it('gives every row [Hide] and [Lock] in words; [Hide] on a row that is not the layer in hand hides that layer and no other: the row then reads “(hidden)” and [Show], the list stays open and the layer in hand is what it was; [Show] shows it again; at a rest each says the name tag’s own words', () => {

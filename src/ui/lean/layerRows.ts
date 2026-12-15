@@ -21,6 +21,8 @@ export interface LayerRow {
   says: string
   /** Its eye is closed, and it is locked: what the row's two buttons would undo. */
   hidden: boolean
+  /** Its eye is open and it is hidden in this window: the row's first button brings it back, and leaves the eye as it is. */
+  hiddenHere: boolean
   locked: boolean
   /** It is the one layer that is shown alone: its eye is then the way back to the others. */
   alone: boolean
@@ -33,6 +35,8 @@ export interface LayersNow {
   inHand: ID
   /** The layers that are on no stage though their eye is open: set aside by an agent, or above a pinned cut. */
   notShown: ReadonlySet<ID>
+  /** Of those, the layers that are hidden in this window: each can be brought back alone. */
+  hiddenHere: readonly ID[]
   /** The layer that is shown alone, where one is. */
   alone: ID | null
 }
@@ -50,13 +54,14 @@ function saidOf(layer: Layer, state: string, { notShown, alone }: Pick<LayersNow
 }
 
 /** Every layer as a row, the top one first, as the layers' pane has them. */
-export function layerRows({ layers, nodes, inHand, notShown, alone }: LayersNow): LayerRow[] {
+export function layerRows({ layers, nodes, inHand, notShown, hiddenHere, alone }: LayersNow): LayerRow[] {
   const held = new Map<ID, number>()
   for (const node of Object.values(nodes)) held.set(node.layerId, (held.get(node.layerId) ?? 0) + 1)
   return [...layers].reverse().map((layer) => {
     const { name, state } = nameAndState(layer)
     const says = `${shapesOn(held.get(layer.id) ?? 0)}${saidOf(layer, state, { notShown, alone })}`
-    return { id: layer.id, name, color: layer.color, inHand: layer.id === inHand, says, hidden: !layer.visible, locked: layer.locked, alone: layer.id === alone }
+    const back = layer.visible && layer.id !== alone && hiddenHere.includes(layer.id)
+    return { id: layer.id, name, color: layer.color, inHand: layer.id === inHand, says, hidden: !layer.visible, hiddenHere: back, locked: layer.locked, alone: layer.id === alone }
   })
 }
 

@@ -17,6 +17,7 @@ import { helpCommands } from './help'
 import { homeLoopCommands } from './homeLoop'
 import { customCommands } from './custom'
 import { insertCommands } from './insert'
+import { layerHideCommands } from './layerHide'
 import { layerRaiseCommands } from './layerRaise'
 import { layerCommands } from './layers'
 import { loopCommands } from './loop'
@@ -132,6 +133,7 @@ export function commandDefs(): CommandDef[] {
     ...loopCommands(),
     ...layerCommands(),
     ...layerRaiseCommands(),
+    ...layerHideCommands(),
     ...viewCommands(),
     // The canvas's own: the view a drawing opens with.
     ...canvasCommands(),

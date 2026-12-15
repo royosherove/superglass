@@ -66,10 +66,10 @@ let scriptPicks = 0
  * the selection itself at its end: taken back at once, as every other selection is here, the view would be
  * asked about nothing.
  */
-export async function duringAScriptsPick(pick: () => Promise<void>): Promise<void> {
+export async function duringAScriptsPick<T>(pick: () => Promise<T>): Promise<T> {
   scriptPicks += 1
   try {
-    await pick()
+    return await pick()
   } finally {
     scriptPicks -= 1
   }

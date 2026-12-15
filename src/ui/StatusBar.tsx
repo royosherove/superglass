@@ -12,7 +12,7 @@ import { asideLabel, countsLabel, DIMMED_SAYS, focusLabel, layerLabel, PLAYHEAD_
 import { TextSizePair } from './chrome/TextSizePair'
 import { useCommand } from './chrome/useCommand'
 import { openListFromButton, usePaletteChord } from './chrome/usePaletteChord'
-import { useAsideNames, useCounts, useFocusCount, usePlayhead, useRaised, useStatusHint } from './chrome/useStatus'
+import { asideByPerson, useAsideNames, useCounts, useFocusCount, usePlayhead, useRaised, useStatusHint } from './chrome/useStatus'
 import { Button, Kbd, Tooltip } from './kit'
 import { useListStands } from './layersHidden/stands'
 import { ModeStatus } from './modes/ModeStatus'
@@ -41,6 +41,7 @@ export function StatusBar() {
   const layer = useActiveLayer()
   const focused = useFocusCount()
   const aside = useAsideNames()
+  const asidePerson = useUI(asideByPerson)
   // While the list "Layers hidden here" stands on the stage it says those layers, and the bar does not say them a second time.
   const listed = useListStands()
   const raised = useRaised()
@@ -81,7 +82,7 @@ export function StatusBar() {
           </Tooltip>
         )}
         {aside.length > 0 && !listed && (
-          <Tooltip content={asideSaid(aside)}>
+          <Tooltip content={asideSaid(aside, asidePerson)}>
             <span className="chrome-status__fact chrome-status__aside">{asideLabel(aside.length)}</span>
           </Tooltip>
         )}

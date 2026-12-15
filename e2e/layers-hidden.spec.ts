@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { HEADING } from '../src/ui/layersHidden/words.ts'
+import { BRING_BACK, HEADING, HIDE_HERE } from '../src/ui/layersHidden/words.ts'
 import { openApp, settled, ui, viewAtRest } from './helpers.ts'
-import { pressChord } from './keys.ts'
+import { pressChord, tellPlatform } from './keys.ts'
 
 /**
  * The list "Layers hidden here": while a layer is hidden in this window with nothing saved, the stage lists it
@@ -216,3 +216,72 @@ test('an agent brings back one of the layers that it hid: that layer is on the s
   expect(await kept(page)).toEqual(before)
   expect(errors).toEqual([])
 })
+
+/** The key of "Hide layer here" is pressed once as each platform types it: as Windows in the one interface, as a Mac in the other. */
+const KEY_AS = { 'the advanced UI': 'windows', 'the simple UI': 'mac' } as const
+
+for (const { name, query } of INTERFACES) {
+  test(`a person hides the layer in hand by its key: the layer is gone from the stage and has a row in the list Layers hidden here, the drawing, the steps of Undo and what the browser keeps are as they were; the menu of a layer hides another, and Bring back in that menu and in the list of layers brings each back alone (${name})`, async ({ page }) => {
+    await tellPlatform(page, KEY_AS[name])
+    const errors = await openApp(page, query)
+    await viewAtRest(page)
+    const rows = page.locator('.layers-hidden').getByRole('button')
+    const inHand = () => page.evaluate(() => window.__app.useUI.getState().activeLayerId as string)
+    const nameOf = (id: string) => page.evaluate((layer) => (window.__app.useDoc.getState().doc.layers as Array<{ id: string; name: string }>).find((l) => l.id === layer)!.name, id)
+    const eyeOpen = (id: string) => page.evaluate((layer) => (window.__app.useDoc.getState().doc.layers as Array<{ id: string; visible: boolean }>).find((l) => l.id === layer)!.visible, id)
+    const messages = () => page.evaluate(() => (window.__app.useUI.getState().toasts as unknown[]).length)
+    const before = await kept(page)
+    const first = await inHand()
+
+    // The key hides the layer in hand, in this window alone, and says nothing: another layer is in hand.
+    await pressChord(page, await keyOf(page, 'layer.hideHere'), KEY_AS[name])
+    await expect.poll(() => hiddenHere(page)).toEqual([first])
+    await viewAtRest(page)
+    await expect(rows).toHaveText([await nameOf(first)])
+    expect(await messages()).toBe(0)
+    expect(await inHand()).not.toBe(first)
+    expect(await kept(page)).toEqual(before)
+
+    if (name === 'the advanced UI') {
+      // The options of another row of Layers: "Hide here" hides that layer too, and the same row brings it back alone.
+      const people = await layerId(page, PEOPLE)
+      expect(people).not.toBe(first)
+      const options = page.locator(`[data-layer-row="${people}"]`).getByRole('button', { name: 'Layer options' })
+      await options.click()
+      await page.getByRole('menuitem', { name: HIDE_HERE }).click()
+      await expect.poll(async () => (await hiddenHere(page)).sort()).toEqual([first, people].sort())
+      await viewAtRest(page)
+      await options.click()
+      await expect(page.getByRole('menuitem', { name: HIDE_HERE })).toHaveCount(0)
+      await page.getByRole('menuitem', { name: BRING_BACK }).click()
+      await expect.poll(() => hiddenHere(page)).toEqual([first])
+      await viewAtRest(page)
+    } else {
+      // The list of layers: the first button of the hidden layer's row brings it back and leaves its eye as it is.
+      await page.locator('[data-testid="lean-layer"]').click()
+      const row = page.locator('.lean-layers__row').filter({ hasText: await nameOf(first) })
+      await expect(row.locator('.lean-layers__eye')).toHaveText(BRING_BACK)
+      expect(await eyeOpen(first)).toBe(true)
+      await row.locator('.lean-layers__eye').click()
+      await expect.poll(() => hiddenHere(page)).toEqual([])
+      await expect(row.locator('.lean-layers__eye')).not.toHaveText(BRING_BACK)
+      expect(await eyeOpen(first)).toBe(true)
+      await page.keyboard.press('Escape')
+      await viewAtRest(page)
+      // Hidden by hand once more, for the agent that follows.
+      await page.evaluate((layer) => window.__app.useUI.getState().setActiveLayer(layer), first)
+      await pressChord(page, await keyOf(page, 'layer.hideHere'), KEY_AS[name])
+      await expect.poll(() => hiddenHere(page)).toEqual([first])
+      await viewAtRest(page)
+    }
+
+    // An agent shows the layer that the person hid: it is back, and the answer says whose hide it was.
+    const told = await page.evaluate((layer) => window.__app.remote.applyAndTell([{ type: 'focusLayers', show: [layer] }]) as Promise<Array<{ did: string }>>, first)
+    expect(told[0].did).toContain('is back: the person had hidden it')
+    await expect.poll(() => hiddenHere(page)).toEqual([])
+    await viewAtRest(page)
+    await expect(page.locator('.layers-hidden')).toHaveCount(0)
+    expect(await kept(page)).toEqual(before)
+    expect(errors).toEqual([])
+  })
+}

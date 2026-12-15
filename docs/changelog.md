@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Hide a layer in your own window without changing the drawing: take the layer in hand and press Alt+Shift+U
+  (Option+Shift+U on a Mac), or choose Hide here in the menu of the layer. Nothing is saved, and the list Layers
+  hidden here brings the layer back; so do Bring back in that menu and Show everything. Escape leaves a layer
+  that you hid yourself. The layer comes back by itself when the stage goes to another diagram: into the diagram
+  inside a shape or out of it (by Escape too), or to another drawing. With the drawing open in one window, an
+  agent that shows the layer again is told that you had hidden it.
 - In the simple UI, the line at the top left of Story and of Phases says how a run stands once you play or step
   it: playing, paused or at the end. In Phases it also says what Space does next.
 - Make a whole drawing dark or neon: press Ctrl+K (Cmd+K on a Mac), type neon and choose Drawing look: Dark, Neon
