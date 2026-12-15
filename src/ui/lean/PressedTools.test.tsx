@@ -13,6 +13,7 @@ import { useDoc } from '../../store/docStore'
 import { chooseShell, startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { BREAKPOINT } from '../breakpoints/ids'
 import { layRewording, setClassicBars } from '../chrome/leanPlace'
 import { asWhereNoFolderCame, folderHasCome, pressedWordsFailed } from '../chrome/leanStands'
 import { registerInspectorSections } from '../factory/slots'
@@ -210,7 +211,7 @@ describe('the words of what is pressed and the bar over the selection, in the si
     expect([stands(), opens()]).toEqual([BAR, [[], true]])
   })
 
-  it('several shapes: Put in… leads, by its command’s own title, then What it does, Look, Delete and More; no Rename and no Add next; a press on Put in… runs its command, which opens its menu; the head of More says how many are pressed; on a plain diagram, where Put in… is no command, the words begin with Look; where a run is read More alone', () => {
+  it('several shapes: Put in… leads, by its command’s own title, then What it does, Look, Delete and More; no Rename and no Add next; a press on Put in… runs its command, which opens its menu; the head of More says how many are pressed; on a plain diagram, where Put in… is no command, the words begin with Look; where a run is read the button of a breakpoint, by its command’s own title for them, and More', () => {
     draw()
     select(TWO)
     const title = (id: string) => getCommand(id)!.title
@@ -228,7 +229,7 @@ describe('the words of what is pressed and the bar over the selection, in the si
     act(() => useUI.setState({ appMode: 'basic' }))
     expect([getCommand(PUT_IN), said()]).toEqual([undefined, [LOOK, title('edit.delete'), MORE]])
     act(() => useUI.setState({ appMode: 'factory', factoryView: 'observe' }))
-    expect([getCommand(PUT_IN) !== undefined, said()]).toEqual([true, [MORE]])
+    expect([getCommand(PUT_IN) !== undefined, said()]).toEqual([true, [title(BREAKPOINT), MORE]])
   })
 
   it('Look of several shapes opens the part of their colours for all of them: a choice takes for each at once and the panel stays; What it does is handed every pressed shape; one of them pressed alone closes the panel', () => {
@@ -427,7 +428,7 @@ describe('the words of what is pressed and the bar over the selection, in the si
     act(() => useUI.setState({ dialog: null, appMode: 'basic' }))
     expect(held().map((word) => word.textContent)).not.toContain(WHAT_IT_DOES)
     act(() => useUI.setState({ appMode: 'factory', factoryView: 'observe' }))
-    expect(held().map((word) => word.textContent)).toEqual([MORE])
+    expect(held().map((word) => word.textContent)).toEqual([getCommand(BREAKPOINT)!.title, MORE])
     takeBack()
   })
 

@@ -605,7 +605,13 @@ described, with their answers, under [Factories and scenarios](#factories-and-sc
 Puts the diagram back as it was before the last change made through the server (operations, a `PUT`, an edit
 saved from the app); again for the one before. The last 50 states are kept, in `.history/<id>/` inside the
 workspace folder. Answers like `ops` does, with `remaining` (how many more steps back are kept), or `400` when
-there is nothing to undo. Undoing is itself not kept: there is no redo. The runs kept in the diagram
+there is nothing to undo. An undo that would leave the drawing longer than a drawing file may be (the runs kept
+in it stay) is refused the same way as a whole document (`400`), and the earlier state stays kept. Where the
+earlier state cannot be removed once the diagram is put back (a `.history` folder that cannot be written to),
+the undo is done all the same and its answer carries `note`, a sentence that says so. The undo after it stores
+nothing: where it can remove that state by then, it answers the diagram as it is, with `unchanged: true` and a
+`note`; while it cannot, it answers `400`. Undoing is
+itself not kept: there is no redo. The runs kept in the diagram
 (`keep` of [a run](#post-apidiagramsidruns)) are records of what was seen, not changes: keeping one is not a
 step to undo, and an undo leaves every kept run as it is, also one that was kept after the change it takes back.
 
@@ -2478,7 +2484,9 @@ Escaped: 1 (was 1)
 ```
 
 With `keep`, the run's summary (`RunSummary`: its totals, each shape's totals, its expectations) is added to the
-document's kept runs and comes back as `kept`; the diagram is at a new revision. A kept run is a record of
+document's kept runs and comes back as `kept`; the diagram is at a new revision. A run that would make the
+drawing longer than a drawing file may be is not kept: the answer is `400` with the message of a whole
+document. A kept run is a record of
 what was seen, not design: `undo` does not take it back, whether it was kept before or after the change that is
 undone. One kept under the same name is replaced, and past twenty the oldest goes. A later run names it in
 `compare`, and the text then ends with `Compared with the kept run "baseline":` and a row for each measure:

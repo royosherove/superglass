@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { chmodSync, existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -363,6 +363,28 @@ describe('what a first-time agent user ran into', () => {
     const undone = await call('undo_change', { id: 'crossing' })
     expect(undone.text).toMatch(/Took back the last change\. "crossing" is now at revision 3: 1 layer, 2 shapes, 1 connector\./)
     expect((await call('check_diagram', { id: 'crossing' })).text).toMatch(/^Nothing to fix/)
+  })
+
+  // Where the one who runs the rows may remove from any folder, or the system has no such folders, there is nothing to try.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('undo_change says that an earlier state could not be removed, and the next one that nothing was changed', async () => {
+    await call('create_diagram', { name: 'Stays', ops: [{ op: 'addShape', kind: 'roundedBox', label: 'A', position: { x: 0, z: 0 } }] })
+    await call('add_shapes', { id: 'stays', shapes: [{ kind: 'roundedBox', label: 'B', position: { x: 600, z: 0 } }] })
+    const states = path.join(dir, '.history', 'stays')
+    chmodSync(states, 0o555)
+    try {
+      const undone = await call('undo_change', { id: 'stays' })
+      expect(undone.text).toBe(
+        'Took back the last change. "stays" is now at revision 3: 1 layer, 1 shape, 0 connectors. 1 more step back is kept. Its earlier state could not be removed (EACCES), so another undo goes no further back until it can be removed.',
+      )
+      const refused = await call('undo_change', { id: 'stays' })
+      expect(refused.isError).toBe(true)
+      expect(refused.text).toContain('There is nothing to undo for "stays": it is already as its newest earlier state, and that state could not be removed (EACCES), so an undo goes no further back until it can be removed.')
+    } finally {
+      chmodSync(states, 0o755)
+    }
+    const again = await call('undo_change', { id: 'stays' })
+    expect(again.text).toBe('Nothing was changed: the drawing was already as its newest earlier state, which is now removed. "stays" is at revision 3: 1 layer, 1 shape, 0 connectors. 0 more steps back are kept.')
+    await call('delete_diagram', { id: 'stays' })
   })
 
   it('layout_diagram leaves a tidy diagram alone, tries without changing, and arranges when forced', async () => {

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { describeFactory } from '../api/factoryText'
+import { shapesNamed, shapesUnderTheBound } from '../api/testing/large'
 import { CLASSIC_THEME } from '../art/registry'
 import { fileCommands } from '../commands/defs/file'
 import { engine, factoryGraph, openScenario, useRun } from '../factory'
@@ -12,7 +13,7 @@ import type { Storyboard, StoryFrame } from '../factory/story'
 import { constraintOf } from '../factory/waits'
 import { createDocument, createNode } from '../model/defaults'
 import { flattenToRoot, newSubDiagram } from '../model/diagrams'
-import { parseDocument } from '../model/validate'
+import { LIMITS, mostFileBytes, parseDocument } from '../model/validate'
 import type { ArchDocument, FactoryRun } from '../model/types'
 import { loadSample } from '../samples'
 import { useDoc } from '../store/docStore'
@@ -36,6 +37,7 @@ import {
   namesScenario,
   notExportedAs,
   quickExport,
+  saveExport,
   shownShapes,
   showsStage,
   stepsInWords,
@@ -149,6 +151,41 @@ describe('exportDiagram', () => {
     const { blob, filename } = await exportDiagram('json')
     return { filename, text: await blob.text() }
   }
+
+  it('does not export as JSON a drawing whose file would be longer than a drawing file may be: it says how long, and nothing is downloaded', async () => {
+    const said =
+      /^This drawing is too long to be exported as one file: its file would be more than [\d,]+ characters long, and a drawing file holds 104,857,600 at the most, so nothing was exported\. Use shorter texts, fewer shapes or story steps, or put part of it into another drawing\.$/
+    useDoc.getState().setDocument(shapesNamed(shapesUnderTheBound() + 2))
+    await expect(exportDiagram('json')).rejects.toThrow(said)
+
+    const handed = vi.spyOn(URL, 'createObjectURL')
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const before = useUI.getState().toasts.length
+    expect(await saveExport('json')).toBe('failed')
+    expect(useUI.getState().toasts.slice(before)).toEqual([expect.objectContaining({ message: expect.stringMatching(said), tone: 'error' })])
+    expect(handed).not.toHaveBeenCalled()
+    handed.mockRestore()
+    logged.mockRestore()
+  })
+
+  it('exports as JSON a drawing of letters of three bytes that fills the bound of characters: a file of more bytes than characters, which is read again', async () => {
+    const bound = (most: number): void => {
+      ;(LIMITS as { text: number }).text = most
+    }
+    const real = LIMITS.text
+    // Letters of three bytes each, written from their number: the file is more bytes than characters.
+    const name = String.fromCodePoint(0x4e2d).repeat(40)
+    useDoc.getState().setDocument(shapesNamed(3, name))
+    const characters = (await (await exportDiagram('json')).blob.text()).length
+    try {
+      bound(characters)
+      const { blob } = await exportDiagram('json')
+      expect([blob.size, blob.size > LIMITS.text, blob.size <= mostFileBytes(LIMITS.text)]).toEqual([characters + 2 * 3 * name.length, true, true])
+      expect(Object.values(parseDocument(await blob.text()).doc.nodes).map((node) => node.label)).toEqual([name, name, name])
+    } finally {
+      bound(real)
+    }
+  })
 
   it('writes the whole document as JSON with the root open, whichever diagram is on the stage', async () => {
     const { doc, checkout } = shop()

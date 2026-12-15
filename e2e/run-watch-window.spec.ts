@@ -5,6 +5,9 @@ import { PLAY_KEY } from './keys.ts'
 import { aRest, asGrouped, cornerAndWidth, dragBy, drawingAsText, GROUPS, hover, KEY, lieOn, messageInside, ontoMark, PAUSES, playToTheStop, reviewAgent, rowsOfList, runIsReady, said, stageBox, stopMark, toNextStop, toTheStop, toTheStopInside, typed, watchThisStop, win, winBox } from './run-watch-road.ts'
 import { openUnder } from './shape-menu.ts'
 
+/** The title of the command that puts the run at the next breakpoint without playing, as the list of commands shows it. */
+const NEXT_TITLE = 'Jump to the next breakpoint'
+
 /**
  * The watch window of a paused breakpoint: once a run is paused at a breakpoint, a window like a debugger's
  * "watch" window shows what the shape it stopped at holds. By real keys and a real
@@ -418,7 +421,7 @@ test('“debug” AND Enter BRING THE WATCH WINDOW, AND THE BREAKPOINT STANDS: i
   await typed(page, 'debug')
   await expect(rowsOfList(page).first().locator('.palette__title')).toHaveText('Watch this stop')
   await expect(rowsOfList(page).first()).not.toHaveAttribute('aria-disabled', 'true')
-  await expect(rowsOfList(page).nth(1).locator('.palette__title')).toHaveText('Go on to the next breakpoint')
+  await expect(rowsOfList(page).nth(1).locator('.palette__title')).toHaveText(NEXT_TITLE)
   await page.keyboard.press('Enter')
   await expect(win(page)).toBeVisible()
   await expect(win(page).locator('.k-window__held')).toHaveText(PAUSES[1].piece)
@@ -427,7 +430,7 @@ test('“debug” AND Enter BRING THE WATCH WINDOW, AND THE BREAKPOINT STANDS: i
   expect(await drawingAsText(page), 'the drawing as text and Undo’s steps').toBe(drawn)
   // With the window in sight the same word goes on to the next breakpoint, and still clears nothing.
   await typed(page, 'debug')
-  await expect(rowsOfList(page).first().locator('.palette__title')).toHaveText('Go on to the next breakpoint')
+  await expect(rowsOfList(page).first().locator('.palette__title')).toHaveText(NEXT_TITLE)
   await page.keyboard.press('Escape')
   await expect(rowsOfList(page)).toHaveCount(0)
   expect(await stopMark(page), 'the stop’s sign, after the list was closed').not.toBeNull()
@@ -450,7 +453,7 @@ test('A DEBUGGER’S WORDS AT THE STOP: “inspect”, “variables”, “local
   }
   // The thing's name asks for no removal: on the paused shape “breakpoint” goes on to the next one, and its clear is no first row.
   await typed(page, 'breakpoint')
-  await expect(first.locator('.palette__title')).toHaveText('Go on to the next breakpoint')
+  await expect(first.locator('.palette__title')).toHaveText(NEXT_TITLE)
   await closed()
   await typed(page, 'step over')
   await expect(first.locator('.palette__title')).toHaveText('Step over')
@@ -460,4 +463,32 @@ test('A DEBUGGER’S WORDS AT THE STOP: “inspect”, “variables”, “local
   await expect(win(page)).toBeVisible()
   expect(await stopMark(page), 'the stop’s sign with the window in sight').not.toBeNull()
   expect(errors).toEqual([])
+})
+
+test('the list of commands finds the jump to the next breakpoint by leap, by jump and by next breakpoint under its one name; the simple UI calls it by the same name', async ({ page }) => {
+  const errors = await toTheStop(page, '2d')
+  const first = rowsOfList(page).first()
+  const closed = async () => {
+    await page.keyboard.press('Escape')
+    await expect(rowsOfList(page)).toHaveCount(0)
+  }
+  await typed(page, 'leap')
+  await expect(first.locator('.palette__title')).toHaveText(NEXT_TITLE)
+  await expect(first).not.toHaveAttribute('aria-disabled', 'true')
+  await closed()
+  await typed(page, 'next breakpoint')
+  await expect(first.locator('.palette__title')).toHaveText(NEXT_TITLE)
+  await closed()
+  await typed(page, 'jump')
+  await expect(rowsOfList(page).locator('.palette__title').getByText(NEXT_TITLE, { exact: true })).toHaveCount(1)
+  await closed()
+  expect(errors).toEqual([])
+  // The simple UI in a tab of its own, which has no run and no breakpoint: the same name, greyed.
+  const simple = await page.context().newPage()
+  await simple.setViewportSize({ width: 1280, height: 720 })
+  const simpleErrors = await openApp(simple, 'shell=lean&sample=ai-software-factory&mode=2d')
+  await typed(simple, 'leap')
+  await expect(rowsOfList(simple).first().locator('.palette__title')).toHaveText(NEXT_TITLE)
+  await expect(rowsOfList(simple).first()).toHaveAttribute('aria-disabled', 'true')
+  expect(simpleErrors).toEqual([])
 })

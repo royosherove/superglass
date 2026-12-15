@@ -277,7 +277,8 @@ function AtStop({ again }: { again: Again }) {
  * until its x puts it away; between two stops, while the run plays, it is not on the page. Never in Basic, with
  * the interface hidden, before a room or in a picture. Its first place is the top left corner of its frame; it
  * never moves by itself for a shape, and nothing on the stage steps for it (`watch-window` of
- * src/stageRoom/ranks.ts). Whether it is wanted and where a person put it is kept in this browser
+ * src/stageRoom/ranks.ts) but a card in a corner of the stage, which stands clear of it
+ * (`inCornersOnScreen` of ../whatIs/onStage.ts). Whether it is wanted and where a person put it is kept in this browser
  * (./windowKept.ts). The hover at the stop's sign (./WatchHover.tsx) comes with the window up too.
  *
  * IT FOLDS, BY A PERSON'S PRESS AND NEVER BY ITSELF: where the stopped shape stands in

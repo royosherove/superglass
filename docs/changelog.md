@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Save tells you when a drawing is too long to be saved as one file, and what to do. The drawing stays open and
+  no file is written. Export to JSON says the same.
+- At a paused breakpoint with the watch window open, the card of a shape that you rest the pointer on stands clear
+  of the window: under it, or in the next corner of the diagram.
+- In the simple UI, select a shape in Observe, Story, Simulate, Bottleneck, Phases or Movie and Set a breakpoint
+  stands beside More at the right of the tool line; Alt+P (Option+P on a Mac) does the same. Press it and the run
+  pauses when work arrives at that shape; press it again to clear the breakpoint. In Build and on a plain diagram
+  it is a row of More.
+- Go on to the next breakpoint is now called Jump to the next breakpoint: in the list of commands, in the menu
+  Factory under Breakpoints and on the sheet Keyboard shortcuts. It puts the run at the next breakpoint without
+  playing, and its key stays Alt+J (Option+J on a Mac). In the list of commands (Ctrl+K, Cmd+K on a Mac) jump,
+  leap and next breakpoint find it, and so does the name it had.
 - The definition file now also holds what a drawing says beyond its slots: its standing checks (a shape with
   the fact check) and the binding-change gate. To save it, open the list of commands and run "Save the
   definition as a file".

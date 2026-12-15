@@ -7,5 +7,5 @@
 export const BREAKPOINT = 'debug.breakpoint'
 /** "Clear all breakpoints". */
 export const CLEAR_ALL = 'debug.breakpoints.clearAll'
-/** "Go on to the next breakpoint". */
+/** "Jump to the next breakpoint". */
 export const TO_BREAKPOINT = 'debug.toBreakpoint'

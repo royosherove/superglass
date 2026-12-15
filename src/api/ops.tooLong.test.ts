@@ -4,7 +4,7 @@ import type { ArchDocument } from '../model/types'
 import { LIMITS, writtenCounts } from '../model/validate'
 import { loadSample, SAMPLES } from '../samples'
 import { applyOps, createFromOps } from './ops'
-import { batchTooLong, drawingTooLong } from './tooLongSaid'
+import { batchTooLong, drawingTooLong, fileTooLong } from './tooLongSaid'
 
 /** What is said of a drawing that would be written longer than a drawing file may be, and that no drawing that comes with the app is said so. */
 
@@ -26,10 +26,21 @@ describe('what is said of a drawing that would be written longer than a drawing 
     expect(drawingTooLong({ characters: 200_000_000, moreThan: true })).toContain('would be more than 200,000,000 characters long as its file is written,')
   })
 
+  it('says in the app of a drawing that is not saved or not exported how long its file would be, and the same advice', () => {
+    expect(fileTooLong({ characters: 106_485_905, moreThan: false }, 'saved')).toBe(
+      'This drawing is too long to be saved as one file: its file would be 106,485,905 characters long, and a drawing file holds 104,857,600 at the most, so nothing was saved. Use shorter texts, fewer shapes or story steps, or put part of it into another drawing.',
+    )
+    expect(fileTooLong({ characters: 200_000_000, moreThan: true }, 'exported')).toBe(
+      'This drawing is too long to be exported as one file: its file would be more than 200,000,000 characters long, and a drawing file holds 104,857,600 at the most, so nothing was exported. Use shorter texts, fewer shapes or story steps, or put part of it into another drawing.',
+    )
+  })
+
   it('keeps each sentence to 300 letters at the largest figure', () => {
     const largest = { characters: Number.MAX_SAFE_INTEGER, moreThan: true }
     expect(batchTooLong(largest).length).toBeLessThanOrEqual(300)
     expect(drawingTooLong(largest).length).toBeLessThanOrEqual(300)
+    expect(fileTooLong(largest, 'saved').length).toBeLessThanOrEqual(300)
+    expect(fileTooLong(largest, 'exported').length).toBeLessThanOrEqual(300)
   })
 })
 

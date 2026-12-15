@@ -614,7 +614,7 @@ describe('the breakpoints a run in time never stops at (said in Simulate and Obs
   })
 })
 
-describe('“Go on to the next breakpoint” puts the run at the next arrival, playing nothing', () => {
+describe('the jump to the next breakpoint puts the run at the next arrival, playing nothing', () => {
   it('in time, also with less motion asked, where nothing plays by itself', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }))
     open('simulate', 's_three')

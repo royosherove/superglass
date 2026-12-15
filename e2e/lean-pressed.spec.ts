@@ -2,13 +2,16 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { deletedSays } from '../src/factory/words/deleted.ts'
 import { CLASSIC_BARS_HERE, classicBarsAre, CONNECT, LINE_LOOK_HOLDS, LOOK_HOLDS, MORE, moreOf, PLAY, SHAPE, TEXT, WHAT_IT_DOES, WHAT_IT_IS } from '../src/factory/words/leanLines.ts'
+import { BREAKPOINT } from '../src/ui/breakpoints/ids.ts'
 import { PART, PART_TITLE } from '../src/ui/inspector/partNames.ts'
 import { edgeCount, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /*
  * A PRESSED SHAPE IN THE SIMPLE UI (UI-v2): a press on one shape lays the bar of tools over it, as in the
  * advanced UI, and the shape's first words stand at the right end of the tool line, in a holder of their own: "Rename",
- * "Look", "Delete" and "More" in Build and on a plain diagram, "More" alone where a run is read; in Build "What
+ * "Look", "Delete" and "More" in Build and on a plain diagram, the button that sets or clears a breakpoint and
+ * "More" where a run is read; in Build "What
  * it does" too, for a shape that has rows of a run. "What it does" and "Look" each open a part of what the page
  * Properties holds for the shape, in a panel above the line. The line's own buttons do not
  * move when the words come. "More" opens a list under the shape's name; with "Advanced bars here" the bar
@@ -52,6 +55,8 @@ const RENAME = 'edit.text'
 const DELETE = 'edit.delete'
 const OPTIONS = 'edit.options'
 const CLASSIC_BARS = 'view.shell.bars'
+/** The chip of the place line that says where a run stopped. */
+const STOP_CHIP = '[data-testid="lean-place"] [data-testid="lean-chip-stop"]'
 
 const box = async (locator: Locator): Promise<number[]> => {
   const { x, y, width, height } = (await locator.boundingBox())!
@@ -174,7 +179,7 @@ test('a press on a shape brings the bar over it and its words to the right end o
   expect(errors).toEqual([])
 })
 
-test('in Observe a pressed shape brings More alone beside the bar; a right click on it opens today’s menu, whole inside the window; with Advanced bars here the bar stands alone in Build and the line holds no word of the shape', async ({ page }) => {
+test('in Observe a pressed shape brings Set a breakpoint and More beside the bar; a right click on it opens today’s menu, whole inside the window; with Advanced bars here the bar stands alone in Build and the line holds no word of the shape', async ({ page }) => {
   /** The shape pressed and then right-clicked: the rows of the menu that opens, by their words, and its box; the menu is put away again. */
   const menuOfPressed = async (id: string) => {
     await pressShape(page, id)
@@ -200,14 +205,15 @@ test('in Observe a pressed shape brings More alone beside the bar; a right click
   const [rename, remove] = [await titleOf(page, RENAME), await titleOf(page, DELETE)]
   const shape = await shapeCalled(page, PRESSED_SHAPE)
   await pressShape(page, shape)
-  await wordsAre(page, [MORE])
+  const breakpoint = await titleOf(page, BREAKPOINT)
+  await wordsAre(page, [breakpoint, MORE])
   await expect(page.locator(BAR)).toHaveCount(1)
 
   // A right click on the pressed shape: the same menu, row for row, whole inside the window; the bar stays.
   const { rows, box: [x, y, width, height] } = await menuOfPressed(shape)
   expect(rows).toEqual(today.rows)
   expect([x >= 0, y >= 0, x + width <= 1280, y + height <= 720], `the menu ${JSON.stringify([x, y, width, height])} is whole inside the window`).toEqual([true, true, true, true])
-  await wordsAre(page, [MORE])
+  await wordsAre(page, [breakpoint, MORE])
   await expect(page.locator(BAR)).toHaveCount(1)
 
   // Build: the shape's words; with "Advanced bars here" of the shape's own "More" the bar stands alone, and the words leave with their list.
@@ -228,7 +234,7 @@ test('in Observe a pressed shape brings More alone beside the bar; a right click
   await press(page, place(page, 'Observe'))
   await inView(page, 'observe')
   await pressShape(page, shape)
-  await wordsAre(page, [MORE])
+  await wordsAre(page, [breakpoint, MORE])
   await expect(page.locator(BAR)).toHaveCount(1)
   expect(errors).toEqual([])
 })
@@ -363,7 +369,7 @@ test('a press on an agent, What it does, 3, Return: it works on 3 at once, as th
   expect(errors).toEqual([])
 })
 
-test('a text and a zone that takes no part bring no What it does; in Observe a pressed agent brings More alone', async ({ page }) => {
+test('a text and a zone that takes no part bring no What it does; in Observe a pressed agent brings Set a breakpoint and More', async ({ page }) => {
   const errors = await opened(page, LEAN)
   const [rename, remove] = [await titleOf(page, RENAME), await titleOf(page, DELETE)]
   const agent = await shapeCalled(page, AGENT)
@@ -392,12 +398,12 @@ test('a text and a zone that takes no part bring no What it does; in Observe a p
   expect(await page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].kind as string, text)).toBe('text')
   await wordsAre(page, [rename, LOOK, remove, MORE])
 
-  // Where a run is read the agent brings “More” alone.
+  // Where a run is read the agent brings the button of a breakpoint and “More”.
   await press(page, place(page, 'Observe'))
   await inView(page, 'observe')
   await runReady(page)
   await pressShape(page, agent)
-  await wordsAre(page, [MORE])
+  await wordsAre(page, [await titleOf(page, BREAKPOINT), MORE])
   expect(errors).toEqual([])
 })
 
@@ -533,12 +539,12 @@ test('Background and text colours… in the list of commands opens Look for the 
   await expect(panel).toHaveAttribute('aria-label', LOOK)
   await page.keyboard.press('Escape')
 
-  // Where a run is read the line holds “More” alone, and the command opens the page Properties, as before.
+  // Where a run is read the line holds no “Look”, and the command opens the page Properties.
   await press(page, place(page, 'Observe'))
   await inView(page, 'observe')
   await runReady(page)
   await pressShape(page, agent)
-  await wordsAre(page, [MORE])
+  await wordsAre(page, [await titleOf(page, BREAKPOINT), MORE])
   expect(await pageAtRight(page)).toBe(false)
   await byTheList()
   await expect.poll(() => pageAtRight(page)).toBe(true)
@@ -801,5 +807,97 @@ test('shapes and connectors caught by one Cmd-drag: Delete and More', async ({ p
   await expect(page.locator(PRESSED)).toHaveCount(0)
   await press(page, page.locator(UNDO))
   await expect.poll(async () => [await nodeCount(page), await edgeCount(page)]).toEqual([shapes, connectors])
+  expect(errors).toEqual([])
+})
+
+/** The signs of breakpoints that the stage draws: "break:0", "break:1" … for the plain ones, "break:stopped" for the one a run stands at. */
+const signs = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const names: string[] = []
+    window.__app.bridge.root.scene.traverse((object: { name: string; visible: boolean }) => {
+      if (/^break:/.test(object.name) && object.visible) names.push(object.name)
+    })
+    return names.sort()
+  })
+
+test('in Observe a pressed shape brings Set a breakpoint beside More: a press sets it, the sign stands over the shape and the word reads Clear the breakpoint; Play stops the run there and the chip says so; a second press clears it; over a zone the word is grey and says why; in Build and on a plain diagram it is a row of More', async ({ page }) => {
+  test.slow()
+  const errors = await opened(page, `${LEAN}&view=observe`)
+  await runReady(page)
+  const shape = await shapeCalled(page, PRESSED_SHAPE)
+  await pressShape(page, shape)
+  const toSet = await titleOf(page, BREAKPOINT)
+  await wordsAre(page, [toSet, MORE])
+  await expect(page.locator(BAR)).toHaveCount(1)
+
+  // At a rest of the pointer: the title, the second line, and the caps of the command's first key that is no function key.
+  const keys = await page.evaluate((id) => window.__app.allCommands().find((one: { id: string }) => one.id === id).keys as string[], BREAKPOINT)
+  const onNoFunctionKey = keys.find((chord) => !/^F\d+$/.test(chord.split('+').at(-1)!))!.split('+')
+  const rest = await middle(word(page, toSet))
+  await page.mouse.move(rest.x, rest.y, { steps: 4 })
+  const tip = page.getByRole('tooltip')
+  await expect(tip).toBeVisible()
+  const tipSays = await tip.evaluate((one) => one.firstElementChild?.textContent ?? '')
+  expect([tipSays.startsWith(`${toSet}. `), /\S\.$/.test(tipSays.slice(toSet.length + 2))], `the tip “${tipSays}”: the title, then a second sentence`).toEqual([true, true])
+  const caps = await tip.locator('kbd kbd').allTextContents()
+  expect([caps.length, caps.at(-1), caps.filter((cap) => /^F\d+$/.test(cap))], `the caps ${JSON.stringify(caps)} of ${onNoFunctionKey.join('+')}`).toEqual([onNoFunctionKey.length, onNoFunctionKey.at(-1), []])
+
+  // A press: the sign stands over the shape and says it, no message does; the shape is still pressed, and the word says what the next press does.
+  await press(page, word(page, toSet))
+  await expect.poll(() => signs(page)).toEqual(['break:0'])
+  const toClear = await titleOf(page, BREAKPOINT)
+  expect(toClear).not.toBe(toSet)
+  await wordsAre(page, [toClear, MORE])
+  expect([await ui(page, 'toasts'), await selected(page)]).toEqual([[], [shape]])
+
+  // Play: the run stops at the shape, and the chip of the place line says so.
+  await page.keyboard.press(PLAY_KEY)
+  await expect(page.locator(`${STOP_CHIP} .lean-chip__words`)).toContainText(PRESSED_SHAPE, { timeout: 100_000 })
+  await expect.poll(() => signs(page)).toEqual(['break:stopped'])
+  await wordsAre(page, [toClear, MORE])
+
+  // A second press clears it: no sign, the place line says so, and the word reads its first title.
+  await press(page, word(page, toClear))
+  await expect.poll(() => signs(page)).toEqual([])
+  await expect(page.locator(SAID)).toHaveText(/\S/)
+  const clearSays = await page.locator(SAID).innerText()
+  expect((await ui<Array<{ message: string }>>(page, 'toasts')).map((one) => one.message), 'what the command said of the clear').toContain(clearSays)
+  await wordsAre(page, [toSet, MORE])
+
+  // A zone takes no breakpoint: the word is grey, and a press says the command's own reason and sets nothing.
+  const zone = await shapeCalled(page, ZONE)
+  await viewAtRest(page)
+  await pressAt(page, await cornerOf(page, zone))
+  await expect.poll(() => selected(page)).toEqual([zone])
+  const overZone = word(page, await titleOf(page, BREAKPOINT))
+  await expect(overZone).toHaveAttribute('aria-disabled', 'true')
+  await press(page, overZone)
+  await expect(page.locator(SAID)).not.toHaveText(clearSays)
+  const why = await page.locator(SAID).innerText()
+  expect(await signs(page)).toEqual([])
+  // The reason is the command's: the tip of the grey word ends in it.
+  const grey = await middle(overZone)
+  await page.mouse.move(grey.x - 60, grey.y - 40, { steps: 2 })
+  await page.mouse.move(grey.x, grey.y, { steps: 4 })
+  await expect(tip).toBeVisible()
+  expect((await tip.evaluate((one) => one.firstElementChild?.textContent ?? '')).endsWith(why), `the tip ends in “${why}”`).toBe(true)
+
+  // Build: the line holds the words of drawing, and the same command is a row of “More” of the pressed shape, with its key.
+  await press(page, place(page, 'Build'))
+  await inView(page, 'build')
+  await pressShape(page, shape)
+  await expect(word(page, await titleOf(page, BREAKPOINT))).toHaveCount(0)
+  await press(page, word(page, MORE))
+  await expect(rowOf(page, BREAKPOINT).locator('.k-menu__label')).toHaveText(await titleOf(page, BREAKPOINT))
+  const rowCaps = await rowOf(page, BREAKPOINT).locator('kbd kbd').allTextContents()
+  expect([rowCaps.length, rowCaps.at(-1)], `the caps ${JSON.stringify(rowCaps)} of the row`).toEqual([onNoFunctionKey.length, onNoFunctionKey.at(-1)])
+  await press(page, rowOf(page, BREAKPOINT))
+  await expect.poll(async () => (await signs(page)).length).toBe(1)
+
+  // A plain diagram: the row is there too.
+  errors.push(...(await openApp(page, `${LEAN}&app=basic`)))
+  await pressShape(page, await shapeCalled(page, PRESSED_SHAPE))
+  await press(page, word(page, MORE))
+  await expect(rowOf(page, BREAKPOINT).locator('.k-menu__label')).toHaveText(await titleOf(page, BREAKPOINT))
   expect(errors).toEqual([])
 })

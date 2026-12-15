@@ -88,7 +88,7 @@ function aBreakpoint(): void {
 
 /**
  * A RUN AT A STOP, made in this one place for every test that asks the list there, with no mock: Observe, the breakpoint, and the run put at the next arrival there
- * (“Go on to the next breakpoint”). The watch window is away, as in a fresh tab: “Watch this stop” can run.
+ * (“Jump to the next breakpoint”). The watch window is away, as in a fresh tab: “Watch this stop” can run.
  */
 function atAStop(): void {
   openView('observe', 'lead')

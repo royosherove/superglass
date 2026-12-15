@@ -72,12 +72,12 @@ describe('a debugger’s words where a breakpoint stands on the selected shape',
     }
   })
 
-  it('with no run at a stop “debug” leads with “Go on to the next breakpoint”, which can run', () => {
+  it('with no run at a stop “debug” leads with the jump to the next breakpoint, which can run', () => {
     enter('SET')
     expect(first('debug')).toMatchObject({ command: { id: TO_BREAKPOINT }, enabled: true })
   })
 
-  it('in Basic too: the first row is “Go on to the next breakpoint”, greyed, and Enter clears nothing', () => {
+  it('in Basic too: the first row is the jump to the next breakpoint, greyed, and Enter clears nothing', () => {
     enter('SET_BASIC')
     for (const typed of ['debug', 'debugger']) expect(first(typed), typed).toMatchObject({ command: { id: TO_BREAKPOINT }, enabled: false })
   })

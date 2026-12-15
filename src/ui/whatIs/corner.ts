@@ -94,7 +94,7 @@ export function cornerPlace(ask: CornerAsk): InCorner | null {
  * The corner of ONE card for as long as it shows, asked whenever its place is chosen (`steadyPlace` of
  * ./place.ts): among what is seen, for the shape with its connection dots, or for the point where the pointer
  * rested where the card is for no shape (a connector's). It stands against the bars and cards of the stage and
- * never on what the small 3D model keeps. Null where no corner has room, and for a shape the camera does not see.
+ * the watch window, never on what the small 3D model keeps. Null where no corner has room, and for a shape the camera does not see.
  */
 export function cornerOfOneCard(): (pointer: Box | null, size: { width: number; height: number }, seen: Seen) => Corner | null {
   let inCorner: StageCorner | null = null

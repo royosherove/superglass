@@ -15,7 +15,7 @@ import { keptNamed, LIMITS, parseDocument, serializeDocument } from '../src/mode
 import type { KeptNamed } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
 import { DIAGRAM_FILE_BYTES } from './diagramBytes'
-import { depth, forget, recall, remember } from './history'
+import { depth, forget, remember, saidOfAStep, stepBack } from './history'
 
 /**
  * The workspace: a folder of files, one diagram each: its id, then the ending of a drawing's file.
@@ -632,19 +632,33 @@ export class Workspace {
    * it again goes one more step back. Undoing is itself not kept, so there is no redo. The runs kept in the
    * diagram stay as they are now (see `keepRun`): an earlier state that was saved before a run was kept would
    * otherwise take that run away with it.
+   *
+   * Where the earlier state cannot be removed once the diagram is stored, the undo is done and `note` says so.
+   * The undo after it finds the diagram already as its newest earlier state and stores nothing: where it can
+   * remove that state now, it answers the diagram as it is with `unchanged` and a `note`; where it cannot, it
+   * is refused.
    * @throws WorkspaceError `not-found`, `conflict`, or `invalid` when there is nothing to undo
    */
-  undo(id: string, options: WriteOptions = {}): Promise<StoredDiagram & { remaining: number }> {
+  undo(id: string, options: WriteOptions = {}): Promise<StoredDiagram & { remaining: number; note?: string; unchanged?: true }> {
     return this.queue(id, async () => {
       const current = await this.load(id)
       Workspace.check(id, current, options)
-      const text = await recall(this.dir, id)
-      if (text === null) {
+      // The earlier state is forgotten only once the diagram is stored: an undo that is refused can be asked again.
+      const stepped = await stepBack(this.dir, id, async (earlier) => {
+        const back = withKeptRunsOf(earlier, current.doc)
+        // A diagram that already is as that state (one that could not be removed after its undo) is not stored again.
+        if (serializeDocument(flattenToRoot(back)) === serializeDocument(flattenToRoot(current.doc))) return null
+        return this.store(id, back, current.revision + 1, [])
+      })
+      if (stepped === null) {
         throw new WorkspaceError('invalid', `There is nothing to undo for ${showId(id)}: no earlier state of it is kept (the last 50 changes made through ${NAME.display} are).`)
       }
-      const entry = await this.store(id, withKeptRunsOf(parseDocument(text).doc, current.doc), current.revision + 1, [])
-      this.emit({ id, kind: 'updated', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
-      return { ...Workspace.stored(id, entry), remaining: await depth(this.dir, id) }
+      const { nothingToUndo, ...said } = saidOfAStep(stepped)
+      if (nothingToUndo !== undefined) throw new WorkspaceError('invalid', `There is nothing to undo for ${showId(id)}: ${nothingToUndo}`)
+      const entry = stepped.written ?? current
+      // Told to who listens only where the diagram was stored: one that is as it was is at the revision it had.
+      if (stepped.written !== null) this.emit({ id, kind: 'updated', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
+      return { ...Workspace.stored(id, entry), remaining: await depth(this.dir, id), ...said }
     })
   }
 

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { resetApp } from '../../commands/defs/testkit'
 import { commandHint, commandUnavailable } from '../../commands/meta'
-import { formatChord, getCommand, isFunctionKey, onCommandRan, registerCommands, runCommand } from '../../commands/registry'
+import { formatChord, getCommand, isFunctionKey, liveChord, onCommandRan, registerCommands, runCommand } from '../../commands/registry'
 import { openScenario, useRun } from '../../factory'
 import { factoryDoc } from '../../factory/engine/testkit'
 import { takeRunOff } from '../../factory/runStore'
@@ -15,10 +15,12 @@ import { asSentence, kindName } from '../../model/shapeWords'
 import { LESS_MOTION_HOLDS_LOOPS } from '../../factory/words/nothingPlays'
 import { somethingPlays } from '../../sim/pulse'
 import { useDoc } from '../../store/docStore'
+import { breakpointsNow } from '../../store/runDebug'
 import { chooseShell, startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { Boundary } from '../Boundary'
+import { BREAKPOINT } from '../breakpoints/ids'
 import { setRunsAsFactory } from '../factory/picture/actions'
 import { PLAY_STARTS_NO_RUN } from '../factory/picture/words'
 import { useShell } from '../factory/shell'
@@ -592,9 +594,9 @@ describe('the words of what is pressed on the tool line of the simple UI', () =>
     expect(held().map((word) => word.textContent)).toEqual([titleOf(RENAME), WHAT_IT_DOES, PART_TITLE.colours, titleOf(DELETE), MORE])
     expect(held().map((word) => [word.classList.contains('lean-pressed__button'), word.classList.contains('lean-tools__button')])).toEqual([[true, false], [true, false], [true, false], [true, false], [true, false]])
     expect(lineReads()).toEqual(withNothingPressed)
-    // Where a run is read the line has no “Play”, and the holder follows the three with “More” alone.
+    // Where a run is read the line has no “Play”, and the holder follows the three with the button of a breakpoint and “More”.
     act(() => useUI.setState({ factoryView: 'observe' }))
-    expect([held().map((word) => word.textContent), words(), line()!.lastElementChild === holder()]).toEqual([[MORE], [SHAPE, CONNECT, TEXT], true])
+    expect([held().map((word) => word.textContent), words(), line()!.lastElementChild === holder()]).toEqual([[titleOf(BREAKPOINT), MORE], [SHAPE, CONNECT, TEXT], true])
   })
 
   it('Rename and Delete are the buttons of their commands: each says its command’s title on it and, at a rest, the title, the second line and the key; a press runs the command and leaves the keyboard on the drawing', () => {
@@ -616,6 +618,58 @@ describe('the words of what is pressed on the tool line of the simple UI', () =>
     // The words stand through the typed name, and “Delete” then deletes the shape whose name is open.
     press(wordOf(DELETE))
     expect([ran, useDoc.getState().doc.nodes[id], holder()]).toEqual([[RENAME, DELETE], undefined, null])
+  })
+
+  it('at a rest the button of a command shows the key that the registry shows for it: a command that leads with a function key shows its first key on no function key; a command that leads with another key shows that one', () => {
+    const rename = getCommand(RENAME)!
+    const [said, leads] = [tip(RENAME), rename.keys![0]]
+    // The same keys, a function key first: every key still runs the command.
+    act(() => registerCommands([{ ...rename, keys: ['F2', ...rename.keys!.filter((key) => key !== 'F2')] }]))
+    expect([getCommand(RENAME)!.keys![0], liveChord(RENAME)]).toEqual(['F2', leads])
+    act(() => page.root.render(<ToolLine />))
+    pressOne()
+    expect([atRest(wordOf(RENAME)), atRest(wordOf(DELETE))]).toEqual([said, tip(DELETE)])
+  })
+
+  it('where a run is read the button of the breakpoint’s command stands directly before More for a pressed shape: its title on it and, at a rest, the title, the second line and the key that the registry shows, which is on no function key; a press sets the breakpoint, says nothing, and the word reads the command’s other title; a second press clears it and says so; over a text it is greyed for a person by `aria-disabled`, its tip ends in the command’s own reason, and a press says that reason, once however often it is pressed, and sets nothing', () => {
+    const doc = createDocument('A run is read')
+    doc.nodes.a = createNode({ id: 'a', layerId: doc.layers[0].id, kind: 'box', label: 'Alpha' })
+    doc.nodes.words = createNode({ id: 'words', layerId: doc.layers[0].id, kind: 'text', x: 600, label: 'A title' })
+    act(() => useDoc.getState().setDocument(doc))
+    act(() => useUI.setState({ factoryView: 'observe' }))
+    act(() => page.root.render(<ToolLine />))
+    const pressed = (id: string) => act(() => useUI.getState().select({ nodeIds: [id], edgeIds: [] }))
+    const breakpoint = () => wordOf(BREAKPOINT)
+    const set = () => [...breakpointsNow(useDoc.getState().doc)]
+    /** What the word says at a rest, as the command says it at that moment: its title, its second line, and the caps of the key that the registry shows. */
+    const atItsRest = () => `${titleOf(BREAKPOINT)}. ${commandHint(BREAKPOINT)}. | ${formatChord(liveChord(BREAKPOINT)!).replaceAll('+', '')}`
+    pressed('a')
+    const toSet = titleOf(BREAKPOINT)
+    expect(held().map((word) => [word.textContent, word.getAttribute('data-command'), word.classList.contains('lean-pressed__button')])).toEqual([[toSet, BREAKPOINT, true], [MORE, null, true]])
+    expect([breakpoint().querySelector('.k-btn__label')?.textContent, breakpoint().getAttribute('aria-disabled'), breakpoint().disabled, breakpoint().getAttribute('aria-pressed')]).toEqual([toSet, null, false, null])
+    // The command leads with a function key, which a Mac's keyboard reaches only with fn held: the tip shows its other key.
+    const shown = liveChord(BREAKPOINT)!
+    expect([isFunctionKey(getCommand(BREAKPOINT)!.keys![0]), isFunctionKey(shown), getCommand(BREAKPOINT)!.keys!.includes(shown)]).toEqual([true, false, true])
+    expect(atRest(breakpoint())).toBe(atItsRest())
+    // A press sets it: the sign on the stage says so, and no message; the word now says what the next press does.
+    press(breakpoint())
+    const toClear = titleOf(BREAKPOINT)
+    expect([set(), ran, said(), toClear === toSet, breakpoint().textContent, atRest(breakpoint())]).toEqual([['a'], [BREAKPOINT], [], false, toClear, atItsRest()])
+    expect(useUI.getState().selection.nodeIds).toEqual(['a'])
+    // A second press clears it and says what a clear says; the word reads its first title again.
+    press(breakpoint())
+    expect([set(), ran, said().length, breakpoint().textContent]).toEqual([[], [BREAKPOINT, BREAKPOINT], 1, toSet])
+    // A text takes no breakpoint: the word is grey, the pointer and the keyboard still reach it, and it says why.
+    act(() => useUI.setState({ toasts: [] }))
+    pressed('words')
+    const why = asSentence(commandUnavailable(BREAKPOINT) ?? '')
+    expect(why).not.toBe('')
+    expect([breakpoint().getAttribute('aria-disabled'), breakpoint().disabled, atRest(breakpoint())]).toEqual(['true', false, atItsRest().replace(' | ', ` ${why} | `)])
+    act(() => breakpoint().focus())
+    expect(document.activeElement).toBe(breakpoint())
+    press(breakpoint())
+    press(breakpoint())
+    expect([said(), ran, set()]).toEqual([[why], [BREAKPOINT, BREAKPOINT], []])
   })
 
   it('Put in… is the button of its command over shapes of one layer: live, at a rest its title, its second line and its key, and a press opens its menu; over shapes of two layers, where the command cannot run, it is greyed for a person by `aria-disabled` and not disabled for the browser: the keyboard reaches it, its tip ends in the command’s own reason, and a press says that reason, once however often it is pressed, and runs nothing', () => {

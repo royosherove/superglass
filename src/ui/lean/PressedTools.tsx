@@ -1,6 +1,6 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { commandUnavailable } from '../../commands/meta'
-import { runCommand } from '../../commands/registry'
+import { liveChord, onCommandsChanged, runCommand } from '../../commands/registry'
 import { LINE_LOOK_HOLDS, LOOK_HOLDS, MORE, WHAT_IT_DOES, WHAT_IT_IS } from '../../factory/words/leanLines'
 import { asSentence } from '../../model/shapeWords'
 import type { EdgeItem, NodeItem } from '../../model/types'
@@ -9,6 +9,7 @@ import { useDoc } from '../../store/docStore'
 import { useSelectedEdges, useSelectedNodes } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { placeOf } from '../chrome/leanPlace'
+import { BREAKPOINT } from '../breakpoints/ids'
 import { useCommand } from '../chrome/useCommand'
 import { CONNECTOR_PART } from '../inspector/connectorParts'
 import type { ConnectorSelection } from '../inspector/connectorParts'
@@ -63,8 +64,8 @@ import { saysOf } from './saysOf'
  * interfaces.
  */
 
-/** The commands of the three words that are buttons. */
-const COMMAND_OF = { putIn: 'shape.putIn', rename: 'edit.text', delete: 'edit.delete' } as const satisfies Partial<Record<PressedWord, string>>
+/** The commands of the four words that are buttons. */
+const COMMAND_OF = { putIn: 'shape.putIn', rename: 'edit.text', delete: 'edit.delete', breakpoint: BREAKPOINT } as const satisfies Partial<Record<PressedWord, string>>
 /** The row “At once” of the rows of a run, by the name that the Build view gives a row: its run property, then the kind of its field. */
 const AT_ONCE = '[data-build-row^="workers:"]'
 const isCommand = (word: PressedWord): word is keyof typeof COMMAND_OF => word in COMMAND_OF
@@ -106,13 +107,15 @@ function pressedName(shapes: readonly NodeItem[], connectors: readonly EdgeItem[
 
 /**
  * A word that is the button of its command and nothing else: the command's own title on it, its tip, its key,
- * its grey and its reason. Where the command cannot run and says why (“Put in…” over shapes of two layers), the
+ * its grey and its reason. The key is the one that the registry shows for the command: of its keys that work
+ * now, the first on no function key. Where the command cannot run and says why (“Put in…” over shapes of two layers), the
  * word is greyed for a person and not disabled for the browser, as “Play” is (./ToolLine.tsx): the pointer and
  * the keyboard still reach it, its tip ends in the reason, and a press says the reason and runs nothing. A
  * press of the pointer leaves the keyboard on the drawing.
  */
 function CommandWord({ command }: { command: string }) {
-  const { title, chord, enabled } = useCommand(command)
+  const { title, enabled } = useCommand(command)
+  const chord = useSyncExternalStore(onCommandsChanged, () => liveChord(command))
   const says = saysOf(command, title)
   const reason = enabled ? undefined : commandUnavailable(command)
   const why = reason ? asSentence(reason) : undefined

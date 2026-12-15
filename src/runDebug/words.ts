@@ -11,10 +11,11 @@ import type { Does } from './arrivals'
  * What the list of commands finds each of the three by, beside its title. "stop here" and "pause here" find
  * the first by "stop" and "pause" and by its second line, which says "here". The word is no keyword: as one
  * it tied with a shape whose own line says it, and "here" and Enter set a breakpoint where they armed that shape.
+ * "leap" finds the third: a person's other word for a jump that plays nothing.
  */
 export const BREAKPOINT_KEYWORDS = 'breakpoint break debug debugger stop pause set clear toggle remove'
 export const CLEAR_ALL_KEYWORDS = 'breakpoints break debug debugger remove every'
-export const NEXT_KEYWORDS = 'break debug debugger jump continue run to stop pause'
+export const NEXT_KEYWORDS = 'break debug debugger leap continue run to stop pause'
 /** The words that ARE "Set a breakpoint" to whoever types one whole: the command leads the list then. */
 export const BREAKPOINT_NAMES: readonly string[] = ['breakpoint', 'break']
 
@@ -85,12 +86,12 @@ export function setOn(set: number, selected: number): string {
   return set === 1 ? '1 breakpoint set' : `${set} breakpoints set`
 }
 
-export const NEXT_TITLE = 'Go on to the next breakpoint'
+export const NEXT_TITLE = 'Jump to the next breakpoint'
 export const NEXT_HINT = 'The run stands at the next arrival, without playing'
 export const SET_ONE_FIRST = 'Set a breakpoint first: right click a shape'
 export const NONE_AHEAD = 'No work arrives at a breakpoint after this moment.'
 /**
- * Why "Go on to the next breakpoint" is greyed in Basic: its data flow keeps no record to look ahead in, so it
+ * Why "Jump to the next breakpoint" is greyed in Basic: its data flow keeps no record to look ahead in, so it
  * is played to the next one. `key`: the key that plays it, as a key is written ("Space"); undefined while it has
  * none (single-key shortcuts are off), where a sentence that names a key would send a person to a dead one.
  */

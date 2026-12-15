@@ -1,15 +1,16 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { appendFile, mkdtemp, open, truncate, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, mkdtemp, open, readdir, readFile, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_MAX_BODY } from '../server'
+import { shapesNamed, shapesUnderTheBound } from '../src/api/testing/large'
 import { createDocument } from '../src/model/defaults'
 import { FILE_LIMITS } from '../src/files/limits'
 import { LIMITS, serializeDocument } from '../src/model/validate'
 import { EXIT } from './errors'
-import { bytesOf, readDiagramFile, readSource, textOf } from './files'
+import { bytesOf, readDiagramFile, readSource, textOf, writeDiagramFile } from './files'
 import type { Io } from './io'
 import { textUpTo } from './io'
 import { run } from './run'
@@ -264,6 +265,34 @@ describe('a diagram\'s file', () => {
 
   it('says that there is none where there is none', async () => {
     await expect(readDiagramFile(path.join(root, 'nothing.superglass.json'))).rejects.toMatchObject({ message: `There is no file at ${path.join(root, 'nothing.superglass.json')}.`, exit: EXIT.notFound })
+  })
+})
+
+describe('a drawing that is written to a file by its path', () => {
+  it('is written whole where its file is as long as a drawing file may be, or shorter', async () => {
+    const file = path.join(root, 'made', 'written.superglass.json')
+    await writeDiagramFile(file, createDocument('Written'))
+    expect((await readDiagramFile(file)).document.name).toBe('Written')
+    expect(await readdir(path.dirname(file))).toEqual(['written.superglass.json'])
+  })
+
+  it('is refused where its file would be longer: a file that stands is what it was, and no folder and no other file is made', async () => {
+    const folder = path.join(root, 'long')
+    const stands = path.join(folder, 'stands.superglass.json')
+    await mkdir(folder)
+    await writeFile(stands, 'what the file held')
+    const tooLong = shapesNamed(shapesUnderTheBound() + 2)
+    const refusal = {
+      message: expect.stringMatching(/^This drawing would be more than [\d,]+ characters long as its file is written, and a drawing file holds 104,857,600 at the most, so it was not saved\. Use shorter texts, /),
+      exit: EXIT.refused,
+    }
+
+    await expect(writeDiagramFile(stands, tooLong)).rejects.toMatchObject(refusal)
+    await expect(writeDiagramFile(path.join(folder, 'new.superglass.json'), tooLong)).rejects.toMatchObject(refusal)
+    await expect(writeDiagramFile(path.join(folder, 'deeper', 'new.superglass.json'), tooLong)).rejects.toMatchObject(refusal)
+
+    expect(await readdir(folder)).toEqual(['stands.superglass.json'])
+    expect(await readFile(stands, 'utf8')).toBe('what the file held')
   })
 })
 

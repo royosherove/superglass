@@ -26,6 +26,7 @@ import { opensItsLink } from '../../model/linkedDiagram'
 import { useDoc } from '../../store/docStore'
 import { selectedEdges, selectedNodes } from '../../store/selectors'
 import { sideViewTab } from '../agent/sideTabs'
+import { BREAKPOINT } from '../breakpoints/ids'
 import { itemsOf } from '../chrome/AppMenus'
 import { BASIC_PLACE, placeNow } from '../chrome/leanPlace'
 import type { Place } from '../chrome/leanPlace'
@@ -39,6 +40,7 @@ import type { MenuItem } from '../kit'
 import { ROADMAP_BUTTON } from '../roadmap/words'
 import type { SheetPage } from '../sidePanel/away'
 import { titled, worded } from './nameList'
+import { breakpointOnLine } from './pressed'
 
 /*
  * THE ONE TABLE OF THE ROWS OF "MORE", the list that ends the simple UI's (UI-v2's) place line: for each place
@@ -328,8 +330,9 @@ function connectorRows(): CommandRow[] {
   return [{ command: 'view.panel.inspector', words: MORE_ROWS.properties, says: placeNow() === BASIC_PLACE ? MORE_OF_PRESSED_SAYS.connectorsInBasic : MORE_OF_PRESSED_SAYS.connectors }, { command: 'edit.options' }]
 }
 
-/** The rows of pressed shapes, in their order: the page Properties, which says under its word what it holds for them, and six commands under their own titles; the way into a diagram only for one shape that has one; Group and Ungroup each only while it can run. */
+/** The rows of pressed shapes, in their order: the page Properties, which says under its word what it holds for them, and the commands under their own titles; the way into a diagram only for one shape that has one; Group and Ungroup each only while it can run; and last, where a drawing is made, the command that sets or clears a breakpoint: where a run is read its button stands on the tool line (./pressed.ts). */
 function shapeRows(): CommandRow[] {
+  const shapes = { nodeIds: selectedNodes().map((shape) => shape.id) }
   return [
     { command: 'view.panel.inspector', words: MORE_ROWS.properties, says: propertiesHoldsForShapes() },
     { command: 'edit.options' },
@@ -341,6 +344,7 @@ function shapeRows(): CommandRow[] {
     { command: 'arrange.liftUp' },
     { command: 'arrange.liftDown' },
     { command: 'file.copyImage.selection' },
+    ...(breakpointOnLine(placeNow(), shapes) ? [] : [{ command: BREAKPOINT }]),
   ]
 }
 

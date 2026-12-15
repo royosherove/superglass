@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerShapeTheme } from '../art/registry'
-import { LIMITS, parseDocument, serializeDocument } from '../model/validate'
+import { LIMITS, mostFileBytes, parseDocument, serializeDocument } from '../model/validate'
 import { TECH } from '../name.mjs'
 import { useDoc } from '../store/docStore'
 import { boxWithALine, savedBefore, STOOD_AFTER_A_QUARTER } from '../testing/savedBefore'
@@ -536,7 +536,7 @@ describe('opening a file', () => {
 
   it('refuses a file too large to be a diagram without reading it', async () => {
     const huge = jsonFile('huge.json', '{}')
-    Object.defineProperty(huge, 'size', { value: LIMITS.text + 1 })
+    Object.defineProperty(huge, 'size', { value: mostFileBytes(LIMITS.text) + 1 })
     const read = vi.spyOn(huge, 'text')
     expect(await openDocumentFromFile(huge)).toBe(false)
     expect(read).not.toHaveBeenCalled()

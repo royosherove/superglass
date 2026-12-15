@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { openApp, shapeOnPage, toSettingsTab, viewAtRest } from './helpers.ts'
+import { dragBy, playToTheStop, watchThisStop, winBox } from './run-watch-road.ts'
 
 /**
  * A shape's card in the corner of the stage (src/ui/whatIs/corner.ts), in both interfaces, by a real pointer and
@@ -357,3 +358,51 @@ test('the card of a shape is headed by the name of the shape, with its kind unde
   await expect(card.locator('.whatis__sentence')).not.toBeEmpty()
   expect(errors).toEqual([])
 })
+
+/** In each interface, a shape beside the watch window at its first place: the window does not lie on it. */
+const BY_THE_WINDOW: Record<string, string> = { advanced: 'n_developer', simple: 'n_schedule' }
+
+/**
+ * The hand brings the pointer to rest on a shape and its card comes, headed by the name of the shape. Where a
+ * corner leaves a card little room the card folds its small map, by which `restOn` knows a card.
+ */
+async function restsOnNamed(page: Page, id: string): Promise<{ x: number; y: number }> {
+  await viewAtRest(page)
+  const at = await shapeOnPage(page, id)
+  const name = await page.evaluate((nodeId) => String(window.__app.useDoc.getState().doc.nodes[nodeId].label), id)
+  await page.mouse.move(at.x - 40, at.y - 30)
+  await page.mouse.move(at.x, at.y, { steps: 6 })
+  await expect(page.locator('.whatis .whatis__name')).toHaveText(name)
+  return at
+}
+
+/** The card that stands for the shape at `shape` meets no part of the watch window, is whole on the stage and does not lie on its shape. */
+async function standsClearOfTheWindow(page: Page, shape: { x: number; y: number }, where: string): Promise<void> {
+  const [stage, card, watch] = [await stageBox(page), await cardBox(page), await winBox(page)]
+  expect(meets(card, watch), `the card does not meet the watch window ${where}`).toBe(false)
+  expect([card.x >= stage.x, card.y >= stage.y, card.x + card.width <= stage.x + stage.width, card.y + card.height <= stage.y + stage.height], 'the card is whole on the stage').toEqual([true, true, true, true])
+  expect(meets(card, { x: shape.x - 20, y: shape.y - 20, width: 40, height: 40 }), 'the card does not lie on its shape').toBe(false)
+}
+
+for (const [name, query] of Object.entries(INTERFACES)) {
+  test.describe(`in the ${name} interface`, () => {
+    test('the card of a shape stands clear of the watch window: at a paused breakpoint with the window at its first place the card of a shape near it does not meet it; with the window dragged away the card stands clear of it there too', async ({ page }) => {
+      test.slow()
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await keepsNothing(page)
+      const errors = await openApp(page, `${query}&view=observe`)
+      await playToTheStop(page, 2)
+      await watchThisStop(page)
+      const at = await restsOnNamed(page, BY_THE_WINDOW[name])
+      const [stage, watch] = [await stageBox(page), await winBox(page)]
+      expect(meets(watch, { x: at.x - 20, y: at.y - 20, width: 40, height: 40 }), 'the watch window does not lie on the shape').toBe(false)
+      await standsClearOfTheWindow(page, at, 'at its first place')
+
+      // The window is dragged by its head to the corner of the stage across from the shape: the hand left the shape for it.
+      await dragBy(page, at.x < stage.x + stage.width / 2 ? stage.x + stage.width - (watch.x + watch.width) : stage.x - watch.x, at.y < stage.y + stage.height / 2 ? stage.y + stage.height - (watch.y + watch.height) : stage.y - watch.y)
+      await expect(page.locator('.whatis')).toHaveCount(0)
+      await standsClearOfTheWindow(page, await restsOnNamed(page, BY_THE_WINDOW[name]), 'where it was dragged to')
+      expect(errors).toEqual([])
+    })
+  })
+}

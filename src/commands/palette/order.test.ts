@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { USE_CLASSIC, USE_CLASSIC_NAMES, USE_SIMPLE, USE_SIMPLE_NAMES } from '../../factory/words/shellSwitch'
+import { NEXT_TITLE } from '../../runDebug/words'
 import { useUI } from '../../store/uiStore'
 import { RUN_AGAIN_TITLE } from '../../ui/factory/shellWords'
 import { splitDefs } from '../meta'
@@ -1715,7 +1716,7 @@ describe('a debugger’s words lead with the first command of their row that can
   // The app's own ids: the table of ./alsoSaid.ts names them, and the watch window's two are a family that stands behind (./stepsAside.ts).
   const watch = command('debug.watch', 'Watch this stop', { group: 'Factory', keywords: 'inspect values debug window', enabled: () => stands && !inSight })
   const away = command('debug.watchAway', 'Put the watch window away', { group: 'Factory', keywords: 'hide close values debug window', enabled: () => inSight })
-  const goes = command('debug.toBreakpoint', 'Go on to the next breakpoint', { group: 'Factory', keywords: 'break debug debugger jump continue', enabled: () => set })
+  const goes = command('debug.toBreakpoint', NEXT_TITLE, { group: 'Factory', keywords: 'break debug debugger jump continue', enabled: () => set })
   const clearAll = command('debug.breakpoints.clearAll', 'Clear all breakpoints', { group: 'Factory', keywords: 'breakpoints break debug debugger remove every', enabled: () => set })
   /** The breakpoint's command as its title follows the selection: it clears while one stands. */
   const breakpoint = () => command('debug.breakpoint', set ? 'Clear the breakpoint' : 'Set a breakpoint', { group: 'Factory', keywords: 'breakpoint break debug debugger stop pause set clear toggle remove', meta: { names: ['breakpoint', 'break'] } })

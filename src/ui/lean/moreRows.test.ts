@@ -3,15 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { resetApp } from '../../commands/defs/testkit'
 import { commandUnavailable } from '../../commands/meta'
-import { getCommand, runCommand } from '../../commands/registry'
+import { getCommand, isFunctionKey, liveChord, runCommand } from '../../commands/registry'
 import { CLASSIC_BARS_HERE, CLASSIC_BARS_SAYS, howItIsTold, keepHere, MORE_OF_PRESSED_SAYS, MORE_ROWS, MORE_SAYS, moreOf, SAID_EARLIER, thePanel } from '../../factory/words/leanLines'
 import { PANEL_UNDER_DRAWING } from '../../factory/words/shellNames'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
 import { LINKED_DIAGRAM_CONCEPT } from '../../model/linkedDiagram'
 import type { ArchDocument } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { breakpointsNow, clearAllBreakpoints } from '../../store/runDebug'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
+import { BREAKPOINT } from '../breakpoints/ids'
 import { BASIC_PLACE } from '../chrome/leanPlace'
 import type { Place } from '../chrome/leanPlace'
 import { asWhereNoFolderCame } from '../chrome/leanStands'
@@ -241,8 +243,10 @@ describe('the list “More” of what is pressed', () => {
   const pressable = (items: readonly MenuItem[]) => items.flatMap((item) => (item.type === 'separator' || item.type === 'label' ? [] : [item]))
   const OPEN = 'diagram.open'
   const LOWER = 'arrange.liftDown'
-  /** The list as it is ordered: under `says` Properties' quiet line, and `inside` the row of the diagram inside where the shape has one. */
-  const rows = (name: string, says: string, inside: readonly string[] = []): string[] => [
+  /** The row that sets or clears a breakpoint, by its command's title at this moment, where a drawing is made; where a run is read the tool line holds its button and the list no such row. */
+  const breakpointRow = (drawn: boolean): string[] => (drawn ? [title(BREAKPOINT)] : [])
+  /** The list as it is ordered: under `says` Properties' quiet line, `inside` the row of the diagram inside where the shape has one, and last of the shape's rows that of a breakpoint where a drawing is made (`drawn`). */
+  const rows = (name: string, says: string, inside: readonly string[] = [], drawn = true): string[] => [
     `[${moreOf(name)}]`,
     `${MORE_ROWS.properties} | ${says}`,
     title('edit.options'),
@@ -253,6 +257,7 @@ describe('the list “More” of what is pressed', () => {
     // A shape that stands on its layer cannot be lowered: the row is grey and says its command's own reason.
     `${title(LOWER)} (grey) | ${commandUnavailable(LOWER)}`,
     title('file.copyImage.selection'),
+    ...breakpointRow(drawn),
     '-',
     `${CLASSIC_BARS_HERE} | ${CLASSIC_BARS_SAYS}`,
   ]
@@ -272,7 +277,7 @@ describe('the list “More” of what is pressed', () => {
     asWhereNoFolderCame()
   })
 
-  it('More of a pressed shape: under its head by the shape’s name, Properties with its quiet line, Options..., Lock, Change shape..., Lift up, Lower, and last Advanced bars here; Open the diagram inside only where the shape has one; no dead row, in Build, in Observe and on a plain diagram', () => {
+  it('More of a pressed shape: under its head by the shape’s name, Properties with its quiet line, Options..., Lock, Change shape..., Lift up, Lower, Copy selection as image, in Build and on a plain diagram Set a breakpoint, and last Advanced bars here; Open the diagram inside only where the shape has one; no dead row, in Build, in Observe and on a plain diagram', () => {
     const IN_FACTORY = MORE_OF_PRESSED_SAYS.properties
     press('a')
     expect(read(pressedMoreList('Alpha'))).toEqual(rows('Alpha', IN_FACTORY))
@@ -290,18 +295,18 @@ describe('the list “More” of what is pressed', () => {
     useDoc.getState().updateNodes(['a'], { locked: true })
     expect(lock()).toBe(true)
     useDoc.getState().updateNodes(['a'], { locked: false })
-    // In a place where a run is read the rows are the same; on a plain diagram Properties says what its page holds there.
+    // In a place where a run is read the rows are the same but that of a breakpoint, whose button stands on the tool line there; on a plain diagram Properties says what its page holds there.
     const places = [
-      { state: { appMode: 'factory', factoryView: 'build' }, says: IN_FACTORY },
-      { state: { appMode: 'factory', factoryView: 'observe' }, says: IN_FACTORY },
-      { state: { appMode: 'basic', factoryView: 'build' }, says: MORE_OF_PRESSED_SAYS.propertiesInBasic },
+      { state: { appMode: 'factory', factoryView: 'build' }, says: IN_FACTORY, drawn: true },
+      { state: { appMode: 'factory', factoryView: 'observe' }, says: IN_FACTORY, drawn: false },
+      { state: { appMode: 'basic', factoryView: 'build' }, says: MORE_OF_PRESSED_SAYS.propertiesInBasic, drawn: true },
     ] as const
-    for (const { state, says } of places) {
+    for (const { state, says, drawn } of places) {
       useUI.setState(state)
       for (const [id, name, inside] of [['a', 'Alpha', []], ['b', 'Beta', [title(OPEN)]]] as const) {
         press(id)
         const list = pressedMoreList(name)
-        expect(read(list), JSON.stringify(state)).toEqual(rows(name, says, inside))
+        expect(read(list), JSON.stringify(state)).toEqual(rows(name, says, inside, drawn))
         // No dead row: each is a registered command, and runs or says why.
         for (const item of pressable(list)) {
           expect(getCommand(item.command ?? ''), item.label).toBeDefined()
@@ -337,10 +342,10 @@ describe('the list “More” of what is pressed', () => {
       }
     }
   })
-  it('More of several shapes, and of shapes with connectors: the rows of one shape without Open the diagram inside, though a pressed shape has a diagram; Properties says what its page holds for several shapes, and has no second line for shapes with connectors; no dead row, in Build, in Observe and on a plain diagram', () => {
+  it('More of several shapes, and of shapes with connectors: the rows of one shape without Open the diagram inside, though a pressed shape has a diagram; Properties says what its page holds for several shapes, and has no second line for shapes with connectors; the row of a breakpoint by its command’s title for them, in Build and on a plain diagram; no dead row, in Build, in Observe and on a plain diagram', () => {
     const select = (nodeIds: string[], edgeIds: string[] = []) => useUI.getState().select({ nodeIds, edgeIds })
-    /** The list as it is ordered; `says`: Properties' quiet line, where it has one; `group`: whether Group can run, which is its row. */
-    const ofSeveral = (name: string, says?: string, group = true): string[] => [
+    /** The list as it is ordered; `says`: Properties' quiet line, where it has one; `group`: whether Group can run, which is its row; `drawn`: whether a drawing is made in the place, where the row of a breakpoint stands. */
+    const ofSeveral = (name: string, drawn: boolean, says?: string, group = true): string[] => [
       `[${moreOf(name)}]`,
       says === undefined ? MORE_ROWS.properties : `${MORE_ROWS.properties} | ${says}`,
       title('edit.options'),
@@ -350,27 +355,28 @@ describe('the list “More” of what is pressed', () => {
       title('arrange.liftUp'),
       `${title(LOWER)} (grey) | ${commandUnavailable(LOWER)}`,
       title('file.copyImage.selection'),
+      ...breakpointRow(drawn),
       '-',
       `${CLASSIC_BARS_HERE} | ${CLASSIC_BARS_SAYS}`,
     ]
     // The first pressed shape has a diagram inside, and one is a Diagram shape: the row of the diagram inside is for one shape alone.
     useDoc.getState().createSubDiagram('b')
     const places = [
-      { state: { appMode: 'factory', factoryView: 'build' }, says: MORE_OF_PRESSED_SAYS.shapes },
-      { state: { appMode: 'factory', factoryView: 'observe' }, says: MORE_OF_PRESSED_SAYS.shapes },
-      { state: { appMode: 'basic', factoryView: 'build' }, says: MORE_OF_PRESSED_SAYS.shapesInBasic },
+      { state: { appMode: 'factory', factoryView: 'build' }, says: MORE_OF_PRESSED_SAYS.shapes, drawn: true },
+      { state: { appMode: 'factory', factoryView: 'observe' }, says: MORE_OF_PRESSED_SAYS.shapes, drawn: false },
+      { state: { appMode: 'basic', factoryView: 'build' }, says: MORE_OF_PRESSED_SAYS.shapesInBasic, drawn: true },
     ] as const
-    for (const { state, says } of places) {
+    for (const { state, says, drawn } of places) {
       useUI.setState(state)
       select(['b', 'a', 'd'])
       const ofShapes = pressedMoreList('3 shapes')
-      expect(read(ofShapes), JSON.stringify(state)).toEqual(ofSeveral('3 shapes', says))
+      expect(read(ofShapes), JSON.stringify(state)).toEqual(ofSeveral('3 shapes', drawn, says))
       select(['b', 'a'], ['ab'])
       const ofMix = pressedMoreList('2 shapes and 1 connector')
-      expect(read(ofMix), JSON.stringify(state)).toEqual(ofSeveral('2 shapes and 1 connector'))
+      expect(read(ofMix), JSON.stringify(state)).toEqual(ofSeveral('2 shapes and 1 connector', drawn))
       // One shape with a connector is no shape alone: it has no row of the diagram inside either.
       select(['b'], ['ab'])
-      expect(read(pressedMoreList('1 shape and 1 connector')), JSON.stringify(state)).toEqual(ofSeveral('1 shape and 1 connector', undefined, false))
+      expect(read(pressedMoreList('1 shape and 1 connector')), JSON.stringify(state)).toEqual(ofSeveral('1 shape and 1 connector', drawn, undefined, false))
       // No dead row: each is a registered command, and runs or says why.
       for (const item of [...pressable(ofShapes), ...pressable(ofMix)]) {
         expect(getCommand(item.command ?? ''), item.label).toBeDefined()
@@ -378,6 +384,37 @@ describe('the list “More” of what is pressed', () => {
       }
     }
   })
+  it('in Build and on a plain diagram the last row of a pressed shape sets or clears a breakpoint: its command’s own title, which turns once the breakpoint is set, and the key that the registry shows, on no function key; over a text it is grey and says the command’s own reason; where a run is read, and for connectors alone, no such row', () => {
+    const row = () => pressable(pressedMoreList('Alpha')).find((item) => item.command === BREAKPOINT)
+    const lastOfTheShape = () => read(pressedMoreList('Alpha')).at(-3)
+    const set = () => [...breakpointsNow(useDoc.getState().doc)]
+    useDoc.getState().addNode({ id: 'words', layerId: useDoc.getState().doc.layers[0].id, kind: 'text', x: 900, label: 'A title' })
+    for (const state of [{ appMode: 'factory', factoryView: 'build' }, { appMode: 'basic', factoryView: 'build' }] as const) {
+      useUI.setState(state)
+      press('a')
+      const toSet = title(BREAKPOINT)
+      expect([lastOfTheShape(), row()?.disabled ?? false, row()?.shortcut, isFunctionKey(row()?.shortcut ?? 'F1')], JSON.stringify(state)).toEqual([toSet, false, liveChord(BREAKPOINT), false])
+      // The row is the command: run, the breakpoint stands and the row says what the next press does.
+      void runCommand(BREAKPOINT)
+      expect([set(), title(BREAKPOINT) === toSet, lastOfTheShape()], JSON.stringify(state)).toEqual([['a'], false, title(BREAKPOINT)])
+      void runCommand(BREAKPOINT)
+      expect([set(), lastOfTheShape()], JSON.stringify(state)).toEqual([[], toSet])
+      // A text takes none: grey, under the reason of the command.
+      press('words')
+      expect(lastOfTheShape(), JSON.stringify(state)).toBe(`${title(BREAKPOINT)} (grey) | ${commandUnavailable(BREAKPOINT)}`)
+    }
+    // Where a run is read the button stands on the tool line, and the list holds no second way to the same press; connectors have no such row anywhere.
+    useUI.setState({ appMode: 'factory', factoryView: 'observe' })
+    press('a')
+    expect(row()).toBeUndefined()
+    for (const state of [{ appMode: 'factory', factoryView: 'build' }, { appMode: 'factory', factoryView: 'observe' }, { appMode: 'basic', factoryView: 'build' }] as const) {
+      useUI.setState(state)
+      useUI.getState().select({ nodeIds: [], edgeIds: ['ab'] })
+      expect(row(), JSON.stringify(state)).toBeUndefined()
+    }
+    clearAllBreakpoints(useDoc.getState().doc)
+  })
+
   it('More of several shapes has Group only while it can run, and Ungroup only while a pressed shape is in a group', () => {
     const select = (nodeIds: string[]) => useUI.getState().select({ nodeIds, edgeIds: [] })
     const rowOf = (name: string, command: string) => pressable(pressedMoreList(name)).find((item) => item.command === command)

@@ -1,7 +1,7 @@
 import { saidAlone } from '../drop/words'
 import { fileEndsRead } from '../model/fileEnds'
 import type { FactoryRun } from '../model/types'
-import { parseRun, RUN_LIMITS, RunError, serializeRun } from '../model/validate'
+import { mostFileBytes, parseRun, RUN_LIMITS, RunError, serializeRun } from '../model/validate'
 import { NAME } from '../name.mjs'
 import { RUN_FILE_EXTENSION, runFileNameFor } from './fileName'
 import { downloadSaid, pickFile, placeText } from './files'
@@ -123,7 +123,8 @@ export async function openRunFromFile(file?: File): Promise<FactoryRun | null> {
 
   const { name } = picked.file
   try {
-    if (picked.file.size > RUN_LIMITS.text) throw new RunError(`This is too large to be a run of ${NAME.withArticle} diagram.`, 'too-large')
+    // Asked before the file is read: a run file is three bytes a character at the most, as a drawing file is (`showPicked`).
+    if (picked.file.size > mostFileBytes(RUN_LIMITS.text)) throw new RunError(`This is too large to be a run of ${NAME.withArticle} diagram.`, 'too-large')
     return parseRun(await picked.file.text())
   } catch (error) {
     if (error instanceof RunError) console.warn(`${NAME.display} could not open ${name}: ${reason(error)}`)

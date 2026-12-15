@@ -25,7 +25,7 @@
  *   PHW_IN   a drawing with phases IN THE VIEW “Phases”, its window in sight, nothing selected        PHW_AWAY   the same, the window put away (its chip stays)
  *   BOX    a message box to talk into (the document is one the server stores): the microphone's command can run, and is not ticked      MIC   the same, the microphone on
  *   SET    A BREAKPOINT ON THE SELECTED SHAPE: set by its command on “Reviewer agent”, a shape the piece of work arrives at; in Build, no run at a stop         SET_BASIC   the same in Basic
- *   STOP   the same in Observe, and THE RUN STANDS AT ITS STOP there (“Go on to the next breakpoint”), the watch window away
+ *   STOP   the same in Observe, and THE RUN STANDS AT ITS STOP there (“Jump to the next breakpoint”), the watch window away
  *   STOP_SEEN   the same, the watch window in sight (“Watch this stop”)                 PLAYS   as STOP, the run playing
  *   CLEARED   as STOP, and then every breakpoint cleared by “Clear all breakpoints”: what it took can be put back (“Put the cleared breakpoints back”)
  *   IN_WAY inside a diagram that has a way out: one made in the shape the connector “passed” leaves, with one shape in it that the connector says it leaves
@@ -1466,6 +1466,7 @@ const THE_HANDOFFS: FirstRows[] = [
 ]
 
 /** The rule of ./order.ts for a debugger's words (`A_DEBUGGERS_WORDS` of ./alsoSaid.ts), wherever a row holds it. */
+const ITS_OWN_WORD = 'a word that only one command says leads with it'
 const A_DEBUGGERS_WORD = 'a debugger’s word leads with the first command of its row that can run and takes nothing away'
 
 /**
@@ -2227,6 +2228,11 @@ const THE_DEBUGGERS_WORDS: FirstRows[] = [
   { typed: 'watch', state: 'STOP', first: ['debug.watch', 'insert.concept.watchdog'], rule: AS_IT_WAS },
   { typed: 'values', state: 'STOP', first: THE_WINDOWS_TWO, greyed: ['debug.watchAway'], whole: true, rule: AS_IT_WAS },
   { typed: 'continue', state: 'STOP', first: ['debug.toBreakpoint'], rule: AS_IT_WAS },
+  ...['jump t', 'jump to'].flatMap((typed) => inStates(['SET', 'STOP'], typed, ['select.byName', 'debug.toBreakpoint'], 'steps aside while the other can run, from “jump t” up to “jump to”')),
+  // “leap” is the command's own word and finds nothing else; “next” steps the run on and lists the jump under it.
+  { typed: 'leap', state: 'STOP', first: ['debug.toBreakpoint'], whole: true, rule: ITS_OWN_WORD },
+  { typed: 'next', state: 'STOP', first: ['run.stepForward'], listed: ['debug.toBreakpoint'], rule: AS_IT_WAS },
+  ...inStates(['B0', 'BASIC'], 'leap', ['debug.toBreakpoint'], A_GREYED_ROW_STAYS, { greyed: ['debug.toBreakpoint'], whole: true }),
   // THE WINDOW IN SIGHT: Enter goes on to the next breakpoint; the window's nouns are its switch, as “watch” is, and put it away.
   { typed: 'debug', state: 'STOP_SEEN', first: ['debug.toBreakpoint', 'debug.breakpoints.clearAll', 'debug.breakpoint'], listed: THE_WINDOWS_TWO, rule: A_DEBUGGERS_WORD },
   ...['variables', 'locals', 'values'].map((typed): FirstRows => ({ typed, state: 'STOP_SEEN', first: ['debug.watchAway', 'debug.watch'], greyed: ['debug.watch'], whole: true, rule: typed === 'values' ? AS_IT_WAS : A_DEBUGGERS_WORD })),

@@ -1,14 +1,14 @@
 import { rm } from 'node:fs/promises'
 import path from 'node:path'
 import { diagramFile, refuseLyingTwice, slugify, Workspace } from '../server'
-import { recall, remember } from '../server/history'
+import { remember, saidOfAStep, stepBack } from '../server/history'
 import type { ExportedFile, ExportRequestOptions } from '../server'
 import { applyOps, checkReport, factoryReport, isPictureAnswer, runScenario, scenarioList, summarize, withKeptRun, withKeptRunsOf, withLucks } from '../src/api'
 import type { CheckAsked, CheckReport, DocumentSummary, FactoryAsked, FactoryPart, OpResult, RunAnswer, RunRequest, ScenarioInfo } from '../src/api'
 import { showId } from '../src/api/fields'
 import { variableSet, variableValue, variableWritten } from '../src/api/variables.mjs'
 import { fileNameParts } from '../src/model/fileEnds'
-import { parseDocument, serializeDocument } from '../src/model/validate'
+import { serializeDocument } from '../src/model/validate'
 import type { KeptNamed } from '../src/model/validate'
 import { NAME, TECH } from '../src/name.mjs'
 import type { ArchDocument } from '../src/model/types'
@@ -162,8 +162,12 @@ export interface DiagramHandle {
   scenarios: () => Promise<{ scenarios: ScenarioInfo[]; text: string }>
   /** Works a scenario out (no browser needed) and says what it came to. A run that is kept is written to the diagram. Of a picture asked for no part no run is worked out and nothing is written. */
   run: (request: RunRequest) => Promise<RunAnswer>
-  /** Takes back the last change made through Superglass. Returns how many more steps back are kept. */
-  undo: () => Promise<{ summary: DocumentSummary; revision: number | null; remaining: number }>
+  /**
+   * Takes back the last change made through Superglass. Returns how many more steps back are kept. `note`: a
+   * sentence to say with the answer, where the earlier state could not be removed or nothing was changed;
+   * `unchanged`: the diagram already was as its newest earlier state, and nothing was written.
+   */
+  undo: () => Promise<{ summary: DocumentSummary; revision: number | null; remaining: number; note?: string; unchanged?: true }>
   export: (format: string, options?: ExportRequestOptions) => Promise<ExportedFile>
   remove: (ifRevision?: number) => Promise<void>
   /** Address of the app showing the diagram; null when no server is serving it. */
@@ -285,8 +289,8 @@ function folderHandle(workspace: Workspace, written: string, cwd: string): Diagr
       return withLucks(report, request.lucks)
     }),
     undo: () => id.run(async (name) => {
-      const undone = await workspace.undo(name, { by: 'cli' })
-      return { summary: summarize(undone.document), revision: null, remaining: undone.remaining }
+      const { document, remaining, note, unchanged } = await workspace.undo(name, { by: 'cli' })
+      return { summary: summarize(document), revision: null, remaining, ...(note === undefined ? {} : { note }), ...(unchanged ? { unchanged } : {}) }
     }),
     export: (format, options) => id.run(async (name) => exportLocally((await workspace.get(name)).document, format, options)),
     remove: async (ifRevision) => {
@@ -365,12 +369,19 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
       // Reading it first makes sure the file is a diagram before anything is written over it.
       const { document } = await readDiagramFile(file)
       refuseTwin(file)
-      const text = await recall(path.dirname(file), historyName(file))
-      if (text === null) throw new CliError(`There is nothing to undo for ${shown(file, cwd)}: no earlier state of it is kept (the last 50 changes made through ${NAME.display} are).`, EXIT.refused)
-      // The runs kept in the file stay: an earlier state from before one was kept must not take it away.
-      const doc = withKeptRunsOf(parseDocument(text).doc, document)
-      await writeDiagramFile(file, doc)
-      return { summary: summarize(doc), revision: null, remaining: 0 }
+      // The earlier state is forgotten only once the file is written: an undo that is refused can be asked again.
+      const stepped = await stepBack(path.dirname(file), historyName(file), async (earlier) => {
+        // The runs kept in the file stay: an earlier state from before one was kept must not take it away.
+        const back = withKeptRunsOf(earlier, document)
+        // A file that already is as that state (one that could not be removed after its undo) is not written again.
+        if (serializeDocument(back) === serializeDocument(document)) return null
+        await writeDiagramFile(file, back)
+        return back
+      })
+      if (stepped === null) throw new CliError(`There is nothing to undo for ${shown(file, cwd)}: no earlier state of it is kept (the last 50 changes made through ${NAME.display} are).`, EXIT.refused)
+      const { nothingToUndo, ...said } = saidOfAStep(stepped)
+      if (nothingToUndo !== undefined) throw new CliError(`There is nothing to undo for ${shown(file, cwd)}: ${nothingToUndo}`, EXIT.refused)
+      return { summary: summarize(stepped.written ?? document), revision: null, remaining: 0, ...said }
     },
     export: async (format, options) => exportLocally((await readDiagramFile(file)).document, format, options),
     remove: async (ifRevision) => {

@@ -1371,7 +1371,10 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     async ({ id }) =>
       onDiagram(id, async (client, name) => {
         const undone = await client.undo(name)
-        return say(`Took back the last change. ${showId(undone.id)} is now at revision ${undone.revision}: ${counts(undone.summary)}. ${undone.remaining} more ${undone.remaining === 1 ? 'step' : 'steps'} back ${undone.remaining === 1 ? 'is' : 'are'} kept.`)
+        // An undo that stored nothing says so in its note, and not that it took a change back.
+        const took = undone.unchanged ? `${undone.note ?? 'Nothing was changed.'} ${showId(undone.id)} is at` : `Took back the last change. ${showId(undone.id)} is now at`
+        const kept = `${undone.remaining} more ${undone.remaining === 1 ? 'step' : 'steps'} back ${undone.remaining === 1 ? 'is' : 'are'} kept.`
+        return say(`${took} revision ${undone.revision}: ${counts(undone.summary)}. ${kept}${undone.unchanged || undone.note === undefined ? '' : ` ${undone.note}`}`)
       }),
   )
 

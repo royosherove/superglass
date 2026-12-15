@@ -223,7 +223,7 @@ describe('“Set a breakpoint”, on the selected shapes and on nothing else', (
     expect(found('break')[0]).toBe(BREAKPOINT)
   })
 
-  it('“Go on to the next breakpoint” is AI factory’s alone: in Basic it is greyed and says how the data flow gets there, with the key that plays it', () => {
+  it('the jump to the next breakpoint is AI factory’s alone: in Basic it is greyed and says how the data flow gets there, with the key that plays it', () => {
     ui().setAppMode('basic')
     select(['b'])
     runCommand(BREAKPOINT)
@@ -382,7 +382,7 @@ describe('“Clear all breakpoints” puts back what it cleared, until a breakpo
   })
 })
 
-describe('“Go on to the next breakpoint”', () => {
+describe('the jump to the next breakpoint', () => {
   it('is greyed while none is set, and says how to set one', () => {
     expect(command(TO_BREAKPOINT).title).toBe(NEXT_TITLE)
     expect(enabled(TO_BREAKPOINT)).toBe(false)
@@ -464,6 +464,13 @@ describe('the list of commands finds them by the words a person would type', () 
     expect(found('clear breakpoints')[0]).toBe(CLEAR_ALL)
     expect(found('clear all breakpoints')[0]).toBe(CLEAR_ALL)
     expect(found('next breakpoint')[0]).toBe(TO_BREAKPOINT)
+  })
+
+  it('“leap” gives the jump to the next breakpoint first, where a breakpoint is set', () => {
+    select(['b'])
+    runCommand(BREAKPOINT)
+    select([])
+    expect(found('leap')[0]).toBe(TO_BREAKPOINT)
   })
 
   it('“debug” finds all three', () => {

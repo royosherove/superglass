@@ -6,9 +6,10 @@ import path from 'node:path'
 import { isatty } from 'node:tty'
 import { DEFAULT_MAX_BODY } from '../server'
 import { DIAGRAM_FILE_BYTES } from '../server/workspace'
+import { drawingTooLong } from '../src/api/tooLongSaid'
 import { flattenToRoot } from '../src/model/diagrams'
 import type { ArchDocument } from '../src/model/types'
-import { keptNamed, parseDocument, serializeDocument } from '../src/model/validate'
+import { keptNamed, parseDocument, serializeDocument, writtenTooLong } from '../src/model/validate'
 import type { KeptNamed } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
 import { parserSaid } from './args'
@@ -124,8 +125,13 @@ export async function readDiagramFile(file: string): Promise<{ document: ArchDoc
   }
 }
 
-/** Writes the document in its file form (root diagram open), creating the folder when needed. */
+/**
+ * Writes the document in its file form (root diagram open), creating the folder when needed. A drawing whose file
+ * would be longer than a drawing file may be is refused before a folder or a file is made: it would not be read again.
+ */
 export async function writeDiagramFile(file: string, document: ArchDocument): Promise<void> {
+  const tooLong = writtenTooLong(document)
+  if (tooLong) throw new CliError(drawingTooLong(tooLong), EXIT.refused)
   const dir = path.dirname(file)
   await mkdir(dir, { recursive: true })
   const temporary = path.join(dir, `.${path.basename(file)}.${randomBytes(6).toString('hex')}.tmp`)

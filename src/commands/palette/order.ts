@@ -626,7 +626,7 @@ export function steppedAside<Row extends Listed>(found: Found<Row>[], typed: str
 /**
  * A DEBUGGER'S WORD LEADS WITH THE FIRST COMMAND OF ITS ROW THAT CAN RUN AND TAKES NOTHING AWAY (`A_DEBUGGERS_WORDS` of ./alsoSaid.ts): where
  * what was typed is, whole, a wording of the table, that command goes first, and no other row moves. “debug” at a run paused at a breakpoint is “Watch this stop”;
- * with the watch window in sight it is “Go on to the next breakpoint”. Where no command of the row can run the list is what it was: its rows stand greyed as their
+ * with the watch window in sight it is “Jump to the next breakpoint”. Where no command of the row can run the list is what it was: its rows stand greyed as their
  * names put them. In AI factory alone, as the table.
  *
  * READ AFTER THE PAIRS (`searchRows` of ./model.ts): the watch window's two are a family that stands behind what leads, so the one that can run is not at the head

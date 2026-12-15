@@ -71,13 +71,13 @@ export function aroundOnScreen(ends: readonly ID[]): Around {
   return { ends: ends.map(shapeOnScreen).filter((box) => box !== null) }
 }
 
-/** The cards of the page that stand in a corner of the stage and are no bar of it: the list of the layers hidden here, the cards at the top right (a newer release, an extension's offer) and the card of a new pack. */
-const CARDS_IN_CORNERS = '.layers-hidden, .xt-corner, .pack-card'
+/** The cards of the page that stand in a corner of the stage and are no bar of it: the list of the layers hidden here, the cards at the top right (a newer release, an extension's offer) and the card of a new pack; with them the watch window of a paused run, where it stands now: whole or folded, wherever a person dragged it. */
+const CARDS_IN_CORNERS = '.layers-hidden, .xt-corner, .pack-card, .watch-window'
 
 /**
  * What stands in the corners of `stage` beside its bars, for a card that stands in a corner (./corner.ts): the
- * view cube, which the scene draws, and the cards of the page there. Boxes of the window, read as the card's
- * place is asked for.
+ * view cube, which the scene draws, the cards of the page there and the watch window. Boxes of the browser's
+ * window, read as the card's place is asked for.
  */
 export function inCornersOnScreen(stage: Box): Box[] {
   const cube = cubeCornerOf(stage)

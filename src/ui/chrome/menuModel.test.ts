@@ -6,6 +6,7 @@ import { NO_LOAD_TO_PLAY, PLAY_ALL_TITLE } from '../../factory/words/loadTitles'
 import type { MenuActionItem, MenuItem } from '../kit'
 import { BACKGROUNDS, CONCEPT_GROUPS, CONCEPTS, createDocument } from '../../model/defaults'
 import type { ArchDocument, CameraPose } from '../../model/types'
+import { NEXT_TITLE } from '../../runDebug/words'
 import { FACTORY_LENSES, FACTORY_VIEWS } from '../../store/uiStore'
 import { COMPARE_AS_DRAWN_TITLE, DOCK_TITLE, FOLLOW_TITLE, RUN_AGAIN_TITLE, SHAPES_SHOW, WAITS_TITLE } from '../factory/shellWords'
 import { FACTORY_VIEW_INFO } from '../factory/views'
@@ -1541,7 +1542,7 @@ describe('the AI factory interface: the Factory menu where Flow is', () => {
     const three = (): Command[] => [
       command('debug.breakpoint', { title: 'Clear the breakpoint', group: 'Factory', keys: ['F9', 'Alt+P'] }),
       command('debug.breakpoints.clearAll', { title: 'Clear all breakpoints', group: 'Factory', keys: ['Shift+Mod+F9'] }),
-      command('debug.toBreakpoint', { title: 'Go on to the next breakpoint', group: 'Factory', keys: ['Shift+F9', 'Alt+J'] }),
+      command('debug.toBreakpoint', { title: NEXT_TITLE, group: 'Factory', keys: ['Shift+F9', 'Alt+J'] }),
     ]
 
     it('stand under one row, "Breakpoints", after "This run": each says its command’s own title, as it stands, and the key it shows (a Mac reaches it without fn)', () => {
@@ -1551,7 +1552,7 @@ describe('the AI factory interface: the Factory menu where Flow is', () => {
       expect(findSubmenu(rows, 'Breakpoints').rows.map((r) => (r.type === 'command' ? [r.title, r.chord] : r.type))).toEqual([
         ['Clear the breakpoint', 'Alt+P'],
         ['Clear all breakpoints', 'Shift+Mod+F9'],
-        ['Go on to the next breakpoint', 'Alt+J'],
+        [NEXT_TITLE, 'Alt+J'],
       ])
     })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { breakpointHint, breakpointTitle, cleared, clearedAll, flowStopSentence, flowWillNotPause, inBasicPlay, PUT_BACK_KEYWORDS, PUT_BACK_TITLE, putBack, setOn, shapeInSentence, stopSentence, tooMany, willNotStop, workInSentence } from './words'
+import { breakpointHint, breakpointTitle, cleared, clearedAll, flowStopSentence, flowWillNotPause, inBasicPlay, NEXT_HINT, NEXT_KEYWORDS, NEXT_TITLE, PUT_BACK_KEYWORDS, PUT_BACK_TITLE, putBack, setOn, shapeInSentence, stopSentence, tooMany, willNotStop, workInSentence } from './words'
 
 /** The words of a breakpoint (the brief's rules 7 and 8), each sentence as the owner will read it. */
 
@@ -95,6 +95,14 @@ describe('the commands’ words', () => {
     expect(words).toEqual(expect.arrayContaining(['restore', 'undo', 'bring']))
     for (const taking of ['clear', 'remove', 'delete', 'reset', 'take', 'erase', 'discard', 'trash', 'forget', 'empty', 'unset', 'unlink', 'detach', 'unmark', 'every']) expect(words, taking).not.toContain(taking)
     for (const said of [PUT_BACK_TITLE, PUT_BACK_KEYWORDS, clearedAll(3, undefined), clearedAll(1, undefined), putBack(3), putBack(1)]) expect(said).not.toMatch(/\bF\d/)
+  })
+
+  it('calls the command that puts a run at the next breakpoint a jump, finds it by “leap” and by none of the three words its title says already, and teaches no function key', () => {
+    expect(NEXT_TITLE).toBe('Jump to the next breakpoint')
+    const words = NEXT_KEYWORDS.split(' ')
+    expect(words).toContain('leap')
+    for (const titled of ['jump', 'next', 'breakpoint']) expect(words, titled).not.toContain(titled)
+    for (const said of [NEXT_TITLE, NEXT_KEYWORDS, NEXT_HINT]) expect(said).not.toMatch(/\bF\d/)
   })
 
   it('finds the command that puts them back by the thing’s own name too, as the clear was found: “all breakpoints”', () => {

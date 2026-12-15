@@ -3506,8 +3506,9 @@ window" says which file holds what.
   second answer of the same file: `pressedOnLine` (the same facts, the words of what is pressed not failed, and
   something pressed, whatever it is). While it says so the tool line
   holds the shape's words at its right end, in a boundary of their own (`src/ui/lean/PressedTools.tsx`;
-  `pressed.ts` says which: "Rename", "Delete" and "More" in Build and on a plain diagram, "More" alone where a
-  run is read; the list of "More" is the second list of `moreRows.ts`). PRESSED CONNECTORS HAVE
+  `pressed.ts` says which: "Rename", "Delete" and "More" in Build and on a plain diagram; where a run is read
+  "More" and, before it over shapes, the button of "Set a breakpoint", which is a row of "More" where a drawing
+  is made; the list of "More" is the second list of `moreRows.ts`). PRESSED CONNECTORS HAVE
   THEIR WORDS THERE TOO: "What it is" in Build, "Look", "Delete" and "More", and no "Rename"; the two panels are
   the parts `run` and `line` of the list of a connector's parts (`src/ui/inspector/connectorParts.tsx`), which
   `PartWord.tsx` mounts by `ConnectorPartBody`, and their "More" holds Properties, "Options…" and "Advanced bars
@@ -3527,7 +3528,7 @@ window" says which file holds what.
   its tip says what the panel holds, the holder of the words keeps which panel is open (`openPart.ts`: one at
   the most, so opening one closes the other), and "Background and text colours…" opens it, by the door that the
   words lay for the classic bar's chip (`src/ui/shapeColours/door.ts`; where a run is read and the line holds
-  "More" alone, that door opens the page Properties).
+  no "Look", that door opens the page Properties).
 - **In the simple UI the top of the window is two lines of words, in the classic parts' own cells**: the
   top line in the top bar's (`src/ui/lean/TopLine.tsx`: "Menu", the drawing's name with its list, the places,
   "Present", "Agent") and the place line in the strip's (`PlaceLine.tsx`: what the open place is for, in Build,
@@ -3785,8 +3786,9 @@ shows an explanation or a decision names it.
   drawing changes under them, and the card asks it through `lookAgainUnderPointer` of `hands.ts`. **The rule a
   maintainer keeps: ask the scene, and write no second guess of what lies under the pointer.**
 - **Where it stands**: as the app opens, in the corner of the stage nearest to its shape or connector
-  (`corner.ts`: `cornerPlace` alone chooses the corner; the card stands against the bars, the view cube and the
-  cards of that corner, never on its item, and takes the next nearest corner where one has no room). Where no
+  (`corner.ts`: `cornerPlace` alone chooses the corner; the card stands against the bars, the view cube, the
+  cards of that corner and the watch window of a paused run, never on its item, and takes the next nearest corner
+  where one has no room). Where no
   corner has room, and for a person who chose "Beside the shape" in Settings
   (`src/ui/settings/cardAppearsChoices.ts`), it stands by `place.ts`: beside the pointer, or under the shape a
   walk arrived at; turned to another side where the stage ends, and off what the shape it explains shows of its

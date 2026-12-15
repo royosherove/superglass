@@ -116,6 +116,8 @@ export const OLD_TITLES: Readonly<Record<string, readonly string[]>> = {
   'file.export.json': EARLIER.map(({ display }) => `Export as ${display} file (JSON)`),
   // A service that AWS renamed: the row that adds it is found by the name the service had.
   ...Object.fromEntries(AWS_NAMED_BEFORE.map(([id, name]) => [`insert.concept.${id}`, [name]])),
+  // The command puts the run at the next breakpoint and plays nothing: “Go on” read as playing on.
+  'debug.toBreakpoint': ['Go on to the next breakpoint'],
 }
 
 /** The titles the command had, oldest first; none for a command that was never renamed. */

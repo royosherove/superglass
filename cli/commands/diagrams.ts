@@ -564,9 +564,13 @@ Examples
   run: async (ctx, args) => {
     const handle = await openDiagram(args.positionals[0], ctx.globals, ctx.io)
     const undone = await handle.undo()
+    const { note, unchanged } = undone
+    const now = `${handle.describe()}: ${counts(undone.summary)}${undone.revision === null ? '' : ` (revision ${undone.revision})`}`
+    // An undo that wrote nothing does not say that it took a change back; a note is said after the diagram as it is now.
+    const took = unchanged ? now : `Took back the last change to ${now}`
     return {
-      json: { ...identity(handle), revision: undone.revision, summary: undone.summary, remaining: undone.remaining },
-      text: `Took back the last change to ${handle.describe()}: ${counts(undone.summary)}${undone.revision === null ? '' : ` (revision ${undone.revision})`}`,
+      json: { ...identity(handle), revision: undone.revision, summary: undone.summary, remaining: undone.remaining, ...(note === undefined ? {} : { note }), ...(unchanged ? { unchanged } : {}) },
+      text: note === undefined ? took : `${took}. ${note}`,
     }
   },
 }

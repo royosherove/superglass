@@ -169,6 +169,13 @@ export const LIMITS = {
 } as const
 
 /**
+ * The most bytes of a file whose text is held to so many characters (`LIMITS.text`, `RUN_LIMITS.text`). A
+ * character is three bytes of a file at the most, so every text within the characters is a file within these
+ * bytes, and a file of more bytes holds no text that is taken: it is refused by its size, before it is read.
+ */
+export const mostFileBytes = (characters: number): number => 3 * characters
+
+/**
  * Furthest a coordinate (or a rotation, in degrees) may be from zero: far beyond any real diagram, small enough to
  * stay exact in 3D. Exported, like `EXTENT` and `LIMITS`, so that an editor can refuse what a file may not hold.
  */

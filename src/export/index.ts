@@ -1,4 +1,5 @@
 import { describeFactory } from '../api/factoryText'
+import { fileTooLong } from '../api/tooLongSaid'
 import { officialArtReady } from '../art'
 import { hearingWhatIsLeftOut } from '../art/drawn'
 import { saidAlone } from '../drop/words'
@@ -19,7 +20,7 @@ import { fileEndWritten } from '../model/fileEnds'
 import { withLinkLines } from '../model/linkedDiagram'
 import { phasesOf } from '../model/phases'
 import { asDrawn } from '../model/stageGaps'
-import { serializeDocument } from '../model/validate'
+import { serializeDocument, writtenTooLong } from '../model/validate'
 import type { ArchDocument, FactoryRun, ID, Scenario, WhatIf } from '../model/types'
 import { NAME } from '../name.mjs'
 import { withoutCut } from '../scene/layerDive'
@@ -412,9 +413,13 @@ async function produceDiagram(
         ...shownShapes(),
       })
     }
-    case 'json':
+    case 'json': {
+      // Asked before the text is made: a file longer than a drawing file may be is not opened again.
+      const tooLong = writtenTooLong(doc)
+      if (tooLong) throw new Error(fileTooLong(tooLong, 'exported'))
       // The whole document in the form files are written in: the root diagram open, every sub-diagram stored.
       return new Blob([serializeDocument(flattenToRoot(doc))], { type: mime })
+    }
     case 'md':
       // Refused before it gets here; said again so that no path writes a diagram as text.
       throw new Error(notExportedAs('diagram', format))

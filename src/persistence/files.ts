@@ -1,8 +1,9 @@
+import { fileTooLong } from '../api/tooLongSaid'
 import { saidAlone } from '../drop/words'
 import { HEAD } from '../factory/traces'
 import { fileEndsRead } from '../model/fileEnds'
 import type { ArchDocument } from '../model/types'
-import { DocumentError, LIMITS, parseDocument, serializeDocument } from '../model/validate'
+import { DocumentError, LIMITS, mostFileBytes, parseDocument, serializeDocument, writtenTooLong } from '../model/validate'
 import { NAME } from '../name.mjs'
 import { useDoc } from '../store/docStore'
 import { noteSetAsideDownloaded } from './aside'
@@ -171,6 +172,12 @@ function finishSave(doc: ArchDocument, message: string, tone: 'success' | 'info'
  */
 export async function saveDocumentToFile(options: { as?: boolean } = {}): Promise<SaveOutcome> {
   const { doc } = useDoc.getState()
+  // Asked before the text is made and before anything is asked of the browser: a file longer than this is not opened again.
+  const tooLong = writtenTooLong(doc)
+  if (tooLong) {
+    notify(fileTooLong(tooLong, 'saved'), 'error')
+    return 'cancelled'
+  }
   const text = serializeDocument(doc)
   const fileName = fileNameFor(doc.name, options.as ? null : (useKeeping.getState().fileName ?? fileNoted(doc.id) ?? fileNotedByOtherWords(doc.id)))
 
@@ -286,7 +293,9 @@ export async function showPicked(picked: PickedFile): Promise<boolean> {
   // The first characters of the file's text: what tells the toast of a file that is no diagram that it is a trace.
   let head = ''
   try {
-    if (picked.file.size > LIMITS.text) throw new DocumentError(`This is too large to be ${NAME.withArticle} diagram.`, 'too-large')
+    // Asked before the file is read. A drawing is held to its characters, and Save writes three bytes a character at the
+    // most: every file that Save wrote is read, and one of more bytes holds more characters than a drawing may.
+    if (picked.file.size > mostFileBytes(LIMITS.text)) throw new DocumentError(`This is too large to be ${NAME.withArticle} diagram.`, 'too-large')
     const text = await picked.file.text()
     head = text.slice(0, HEAD)
     const parsed = parseDocument(text)

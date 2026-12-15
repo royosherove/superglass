@@ -20,8 +20,8 @@ import type { PartSelection } from '../inspector/shapeParts'
  * or of what a connector has, stands where the pressed thing has that part to show.
  */
 
-/** A word of what is pressed: the button of “Put in…”, the button of “Rename”, the word that opens what shapes do in a run, the word that opens what slots need, the word that opens what a connector is in a run, the word that opens the look of either, the button of “Delete”, and the list “More”. */
-export type PressedWord = 'putIn' | 'rename' | 'does' | 'needs' | 'is' | 'look' | 'delete' | 'more'
+/** A word of what is pressed: the button of “Put in…”, the button of “Rename”, the word that opens what shapes do in a run, the word that opens what slots need, the word that opens what a connector is in a run, the word that opens the look of either, the button of “Delete”, the button that sets or clears a breakpoint, and the list “More”. */
+export type PressedWord = 'putIn' | 'rename' | 'does' | 'needs' | 'is' | 'look' | 'delete' | 'breakpoint' | 'more'
 
 /** Where what a shape does in a run, and what a connector is in one, is set: Build. */
 const RUN_IS_SET_IN: Place = 'build'
@@ -108,10 +108,20 @@ function wordsOfConnectors(place: Place, ids: readonly ID[]): PressedWord[] {
   return words
 }
 
-/** The words for `selection` in `place`, in the line's order: the last stands at the line's right end. None where the line does not hold the tools of what is pressed. */
+/**
+ * Whether the button that sets or clears a breakpoint stands on the line for `selection` in `place`: where a
+ * run is read, over one shape at the least, with connectors beside the shapes too: its command acts on the
+ * shapes. Where a drawing is made the same command is a row of “More” of the pressed shapes (./moreRows.ts),
+ * which asks here: no sight holds both.
+ */
+export function breakpointOnLine(place: Place, selection: Pick<Selection, 'nodeIds'>): boolean {
+  return !DRAWN_IN.includes(place) && selection.nodeIds.length > 0
+}
+
+/** The words for `selection` in `place`, in the line's order: the last stands at the line's right end; where a run is read, “More”, and before it the button of a breakpoint over shapes. None where the line does not hold the tools of what is pressed. */
 export function pressedWords(place: Place, selection: Selection): readonly PressedWord[] {
   if (!pressedOnLine(selection)) return []
-  if (!DRAWN_IN.includes(place)) return ['more']
+  if (!DRAWN_IN.includes(place)) return breakpointOnLine(place, selection) ? ['breakpoint', 'more'] : ['more']
   const { nodeIds, edgeIds } = selection
   const words = nodeIds.length > 0 ? wordsOfShapes(place, nodeIds, edgeIds.length > 0) : wordsOfConnectors(place, edgeIds)
   return [...words, 'delete', 'more']

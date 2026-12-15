@@ -193,6 +193,10 @@ export interface UndoneDiagram {
   summary: DocumentSummary
   /** How many more steps back are kept. */
   remaining: number
+  /** A sentence to say with the answer: the earlier state could not be removed, or nothing was changed. */
+  note?: string
+  /** The diagram already was as its newest earlier state: nothing was stored, and the revision is the one it had. */
+  unchanged?: true
 }
 
 /** What `GET /api/diagrams/:id/ui` answers: what a person has in front of them in the app. */

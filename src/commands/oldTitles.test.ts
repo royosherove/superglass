@@ -327,6 +327,7 @@ const LEARNED: ReadonlyArray<readonly [id: string, title: string]> = [
   // The export's title says the product's name: one pair for each name that the product had before.
   ...EARLIER.map(({ display }) => ['file.export.json', `Export as ${display} file (JSON)`] as const),
   ['insert.concept.aws-security-agent', 'AWS Security Agent'],
+  ['debug.toBreakpoint', 'Go on to the next breakpoint'],
 ]
 
 /** Every row of the table as a pair: the command, one title it had. */

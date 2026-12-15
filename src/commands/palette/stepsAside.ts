@@ -876,6 +876,14 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: 'The command that adds files to a message of the chat is titled "Add files to the message", and a title that begins with the typed words leads. Before it came "add file" led with "Add a drawing of your own" and then "Add a file of shapes", and "files" with the shape "Shared filesystem": Enter armed a shape or opened a chooser for a drawing. They lead as they did, in both interfaces, and the command stands right under them. "add files" typed whole leads with the command.',
   },
   {
+    aside: 'debug.toBreakpoint',
+    for: 'select.byName',
+    when: 'while the other can run',
+    from: 'jump t',
+    upTo: ['jump to'],
+    why: 'With a breakpoint set the command that puts a run at the next breakpoint can run, and its title begins with "jump to": it led "jump t" and "jump to", where the command that goes to a shape by its name led. A person who types "jump to" is on the way to a name, so the command that goes by a name leads as it led and the jump stands right under it. "jump" alone and "jump to the" lead where their names put them.',
+  },
+  {
     aside: 'debug.watchAway',
     for: 'debug.watch',
     when: 'while the other can run',
@@ -1221,6 +1229,12 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     words: ['watch'],
     alsoWhileItCannotRun: true,
     why: 'The two commands of the watch window of a paused breakpoint: "Watch this stop" brings the window and can run while a run stands at a stop, "Put the watch window away" can run while the window is in sight. Their titles and keywords say everyday words: "window", "stop", "debug" (a watch window is like a debug window), "values", "show", "open", "hide", "close", "put away". Each of those led with something before the two came ("window" with "Put the window back as it opens", "stop" with the agent’s) and leads with it still, but "debug", a debugger’s word, which leads with what its row of ./alsoSaid.ts names first: the two stand behind until their own word "watch" is typed. And the one that cannot run stands behind whatever is typed: at a stop "watch" leads with the one that will do something ("Watch this stop", or with the window in sight "Put the watch window away": its title begins with no "watch", so by its name alone the greyed one would lead), and with no run at a stop "watch" leads with what it led with before (the shape "Watchdog"), the two last, greyed, each saying why.',
+  },
+  {
+    commands: ['debug.toBreakpoint'],
+    words: ['leap', 'next', 'breakpoint', 'breakpoints', 'break', 'debug', 'debugger', 'debugging', 'continue'],
+    whileItCannotRun: true,
+    why: 'The title of the command that puts a run at the next breakpoint begins with "jump" and says "to the". While no breakpoint is set it cannot run, and greyed it led "ju", "jum", "jump to" and "jump to the", where the command that goes to a shape by its name led and, in Story, the last step; in Story it also took the first row of "jump" from the last step. A title takes no leading row from a typing that led before it: while the command cannot run it stands behind until a word of its own is typed whole (a word of a breakpoint or of a debugger, "leap", "next", "continue"), where it leads greyed and says why. With a breakpoint set it stands where its name puts it.',
   },
   {
     commands: ['view.shell.bars', 'view.shell.keepSide', 'view.shell.keepUnder'],

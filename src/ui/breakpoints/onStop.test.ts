@@ -33,8 +33,8 @@ vi.mock('../../scene/interaction', async () => (await import('../../commands/def
 
 /**
  * What happens when a run stops at a breakpoint (the brief's rule 5), on the commands' small document (a, b and
- * c in a row; work starts at a): the stop is written as the clock writes it, here by "Go on to the next
- * breakpoint", which plays nothing.
+ * c in a row; work starts at a): the stop is written as the clock writes it, here by the jump to the next
+ * breakpoint, which plays nothing.
  */
 
 const run = () => useRun.getState()

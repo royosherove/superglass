@@ -115,6 +115,17 @@ describe('where a card stands for a person who has it in the nearest corner', ()
     expect(stands()).toEqual({ left: TOP_RIGHT.left, top: 98 })
   })
 
+  it('it stands under the watch window that stands in its corner, 8 px from it', ({ onTestFinished }) => {
+    const watch = document.createElement('div')
+    watch.className = 'watch-window'
+    watch.getBoundingClientRect = () => new DOMRect(0, 0, 340, 90)
+    document.body.append(watch)
+    onTestFinished(() => watch.remove())
+    restOnShape({ left: 100, top: 250, width: 80, height: 60 })
+
+    expect(stands()).toEqual({ left: TOP_LEFT.left, top: 98 })
+  })
+
   it('it is never wider than the stage less 8 px on each side', () => {
     restOnShape({ left: 100, top: 150, width: 80, height: 60 })
 
