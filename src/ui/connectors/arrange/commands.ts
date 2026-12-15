@@ -14,7 +14,7 @@ import { useUI } from '../../../store/uiStore'
 import { NAME_ROOM_ALONE, shortName } from '../../phases/words'
 import { keepsBends } from '../handling/shownBends'
 import { planArrangement } from './arrangeShapes'
-import type { ArrangePlan } from './arrangeShapes'
+import type { ArrangePlan, ArrangeRefusal } from './arrangeShapes'
 import {
   ARRANGE_ALREADY,
   ARRANGE_DOWN_TITLE,
@@ -26,6 +26,7 @@ import {
   ARRANGE_LAYER_RIGHT_TITLE,
   ARRANGE_NEEDS_TWO,
   ARRANGE_NONE_FREE,
+  ARRANGE_ZONES_TOO_DEEP,
   ARRANGE_NO_SHAPES,
   ARRANGE_RIGHT_TITLE,
   ARRANGE_SELECTION_LOCKED,
@@ -36,6 +37,7 @@ import {
   inTheWay,
   leftConnectors,
   noRoom,
+  pastTheDrawing,
   TIDY_ALREADY,
   TIDY_HINT,
   TIDY_LOOPS_STAY,
@@ -203,8 +205,9 @@ export function arrangeShapes(direction: LayoutDirection): void {
   // Where a shape that stays stands in the way of everything, the refusal's way out is to arrange a selection.
   // Somebody who then pressed "Select all" has taken it: those shapes are arranged among themselves, clear of
   // what stays, as any selection is, and the camera is left alone. (So too where everything is refused for
-  // its zones: the selection moves no zone.)
-  if (whole && holdsAll && plan.refusal) {
+  // its zones, or for zones that stand too deep inside one another: the selection moves no zone.) Not where the arrangement is one that a drawing file cannot hold:
+  // the selection would set the same shapes down as far out.
+  if (whole && holdsAll && plan.refusal && plan.refusal.kind !== 'outside') {
     whole = false
     plan = planArrangement(doc, { direction, selection: selected, movable, reach })
   }
@@ -212,6 +215,22 @@ export function arrangeShapes(direction: LayoutDirection): void {
   const moved = carryOut(plan, (shapes) => (shownOnly ? arrangedShownToast(free, direction, undo) : arrangedToast(shapes, plan.layers, direction, undo)))
   // The arranged drawing may be far larger than the old one: when everything moved, show all of it.
   if (moved && whole) runCommand('view.fit')
+}
+
+/** Why nothing was arranged, and what to do. */
+function refusalSays(refusal: ArrangeRefusal): string {
+  switch (refusal.kind) {
+    case 'in-the-way':
+      return inTheWay(refusal.shapes, heldBy(refusal.ids))
+    case 'too-long':
+      return tooLong(refusal.shapes)
+    case 'outside':
+      return pastTheDrawing(refusal.shapes, refusal.zones, refusal.large)
+    case 'too-deep':
+      return ARRANGE_ZONES_TOO_DEEP
+    case 'no-room':
+      return noRoom(refusal.shapes, refusal.apart)
+  }
 }
 
 /**
@@ -222,7 +241,7 @@ export function arrangeShapes(direction: LayoutDirection): void {
 function carryOut(plan: ArrangePlan, done: (shapes: number) => string): boolean {
   if (plan.refusal) {
     const { refusal } = plan
-    toast(refusal.kind === 'in-the-way' ? inTheWay(refusal.shapes, heldBy(refusal.ids)) : refusal.kind === 'too-long' ? tooLong(refusal.shapes) : noRoom(refusal.shapes, refusal.apart))
+    toast(refusalSays(refusal))
     return false
   }
   const moved = Object.values(plan.nodes)

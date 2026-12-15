@@ -159,6 +159,24 @@ async function fileWithAGroupApart(page: Page) {
   return { name: 'Group apart.superglass.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(drawing)) }
 }
 
+/** How many long shapes `fileOfLongShapes` holds. */
+const LONG = 24
+/** What the app says of an arrangement that would set four of them outside the drawing. */
+const OUTSIDE = 'Arranging would put 4 shapes outside the drawing. Nothing moved. Make the largest shapes smaller.'
+
+/**
+ * A drawing as a file: the page's own drawing with its shapes replaced by two dozen boxes on one spot, each 600
+ * wide and as deep as a shape may be. Set one in a row they are longer than a drawing.
+ */
+async function fileOfLongShapes(page: Page) {
+  const own = await page.evaluate(() => JSON.parse(JSON.stringify(window.__app.useDoc.getState().doc)) as Record<string, unknown> & { nodes: Record<string, { size: object }> })
+  const [box] = Object.values(own.nodes)
+  const nodes = Object.fromEntries(Array.from({ length: LONG }, (_, at) => [`long${at}`, { ...box, id: `long${at}`, label: `long${at}`, position: { x: 0, z: 0 }, size: { ...box.size, width: 600, depth: 100_000 } }]))
+  const { format, version, settings, layers, groundLayerId } = own
+  const drawing = { format, version, id: 'd_long_shapes', name: 'Long shapes', settings, layers, groundLayerId, nodes, edges: {}, views: [] }
+  return { name: 'Long shapes.superglass.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(drawing)) }
+}
+
 /** Pairs of shapes of the open drawing whose footprints lie on each other. */
 const lyingOnEachOther = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
@@ -321,6 +339,35 @@ for (const [name, shell] of [
     expect(await undoSteps(page)).toBe(steps + 1)
     await pressChord(page, UNDO, 'windows')
     await expect.poll(() => movedSince(page, shapes, start)).toEqual([])
+    expect(await undoSteps(page)).toBe(steps)
+    expect(errors).toEqual([])
+  })
+
+  test(`${name} interface, flat view: Arrange the shapes leaves a drawing whose arrangement a file cannot hold as it is: one message says what to do, no shape moves and Undo gets no step`, async ({ page }) => {
+    const errors = await openApp(page, `sample=tiny&mode=2d${shell}`)
+    const chooser = page.waitForEvent('filechooser')
+    await viewAtRest(page)
+    await page.keyboard.press('ControlOrMeta+o')
+    await (await chooser).setFiles(await fileOfLongShapes(page))
+    await expect.poll(() => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).length)).toBe(LONG)
+    await viewAtRest(page)
+    const shapes = await shapesOf(page)
+    const start = await placesOf(page, shapes)
+    const steps = await undoSteps(page)
+    const messagesUp = () => page.evaluate(() => (window.__app.useUI.getState() as unknown as { toasts: unknown[] }).toasts.length)
+    // What opening the file said has gone: the app does not say a thing twice while it is still up.
+    await expect.poll(messagesUp, { timeout: 15_000 }).toBe(0)
+    await listenForMessages(page)
+
+    await press(page, name, shapes, 'Left to right', 'Arrange the shapes left to right')
+    await expect.poll(() => said(page)).toEqual([OUTSIDE])
+    expect(await movedSince(page, shapes, start)).toEqual([])
+    expect(await undoSteps(page)).toBe(steps)
+
+    await expect.poll(messagesUp, { timeout: 15_000 }).toBe(0)
+    await press(page, name, shapes, 'This layer, left to right', 'Arrange this layer left to right')
+    await expect.poll(() => said(page)).toEqual([OUTSIDE, OUTSIDE])
+    expect(await movedSince(page, shapes, start)).toEqual([])
     expect(await undoSteps(page)).toBe(steps)
     expect(errors).toEqual([])
   })

@@ -8,9 +8,12 @@ import { paletteRows } from '../../../commands/palette/model'
 import type { PaletteItem } from '../../../commands/palette/model'
 import { allCommands, chordConflicts, getCommand, installHotkeys, isEnabled, runCommand, shortcutLabel } from '../../../commands/registry'
 import { checkContent } from '../../../api/check'
+import { acrossAnEdge, atTheEdge, deepOnOneSpot, furthest, nested, zoneOfTwoLarge } from '../../../api/testing/pastAFile'
 import { wideOverSmall } from '../../../api/testing/yard'
 import { createDocument, createEdge, createNode } from '../../../model/defaults'
 import { footprintCorners } from '../../../model/geometry'
+import type { ArchDocument } from '../../../model/types'
+import { EXTENT, WORLD } from '../../../model/validate'
 import { agentPlatform } from '../../../samples/factory/agentPlatform'
 import { landedInView } from '../../../scene/layerMotion/landing'
 import type { StageSeen } from '../../../scene/layerMotion/landing'
@@ -25,6 +28,7 @@ import {
   arrangedToast,
   inTheWay,
   noRoom,
+  pastTheDrawing,
   tooLong,
   ARRANGE_ALREADY,
   ARRANGE_HINT,
@@ -32,6 +36,7 @@ import {
   ARRANGE_LAYER_NO_SHAPES,
   ARRANGE_LAYER_NONE_FREE,
   ARRANGE_NEEDS_TWO,
+  ARRANGE_ZONES_TOO_DEEP,
   leftConnectors,
   tidiedFacts,
   tidiedToast,
@@ -511,6 +516,96 @@ describe('the commands "Arrange the shapes"', () => {
     expect(runCommand(RIGHT)).toBe(true)
     expect(toasts()).toEqual([tooLong(900)])
     expect([steps(), doc()]).toEqual([before, was])
+  })
+
+  describe('an arrangement that a drawing file cannot hold', () => {
+    const RIGHT_BOTH = [RIGHT, 'arrange.layer.right']
+    const DOWN_BOTH = [DOWN, 'arrange.layer.down']
+    /** Each press says the one message; the document, the steps of Undo and the view are those of before the press. */
+    function leftAsItIs(commands: readonly string[], drawing: () => ArchDocument, said: string, first: () => void = () => {}): void {
+      for (const command of commands) {
+        const lens = resetApp(drawing())
+        ui().showOnly(null)
+        first()
+        const was = structuredClone(doc())
+        const before = steps()
+        expect(runCommand(command)).toBe(true)
+        expect([command, toasts()]).toEqual([command, [said]])
+        expect([steps(), doc()]).toEqual([before, was])
+        expect(lens.calls.filter(([name]) => name === 'fit')).toEqual([])
+      }
+    }
+    const ids = (drawing: () => ArchDocument): string[] => Object.keys(drawing().nodes)
+
+    it('long shapes on one spot, each way, the shapes and this layer: one message says what to do, no shape moves and Undo gets no step', () => {
+      leftAsItIs(RIGHT_BOTH, () => deepOnOneSpot('depth'), pastTheDrawing(4, 0, true))
+      leftAsItIs(DOWN_BOTH, () => deepOnOneSpot('width'), pastTheDrawing(4, 0, true))
+    })
+
+    it('a zone of two large shapes, each way, the shapes and this layer: one message says what to do, no shape moves and Undo gets no step', () => {
+      leftAsItIs([...RIGHT_BOTH, ...DOWN_BOTH], zoneOfTwoLarge, pastTheDrawing(0, 1, false))
+    })
+
+    it('shapes on one spot at the edge of the drawing: one message says what to do, no shape moves and Undo gets no step', () => {
+      leftAsItIs(RIGHT_BOTH, atTheEdge, pastTheDrawing(2, 0, false))
+    })
+
+    it('a selection of every shape, a selection of some and what "Show only" shows: the same message, no shape moves and Undo gets no step', () => {
+      leftAsItIs([RIGHT], deepOnOneSpot, pastTheDrawing(4, 0, true), () => select(ids(deepOnOneSpot)))
+      leftAsItIs(RIGHT_BOTH, deepOnOneSpot, pastTheDrawing(4, 0, true), () => ui().showOnly(ids(deepOnOneSpot)))
+      leftAsItIs([RIGHT], atTheEdge, pastTheDrawing(1, 0, false), () => select(['s0', 's1']))
+      leftAsItIs(RIGHT_BOTH, atTheEdge, pastTheDrawing(2, 0, false), () => ui().showOnly(ids(atTheEdge)))
+    })
+
+    it('zones 101 deep inside one another, each way, the shapes and this layer: one message names two ways out, nothing is written and nothing is logged', () => {
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+      leftAsItIs([...RIGHT_BOTH, ...DOWN_BOTH], () => nested(101), ARRANGE_ZONES_TOO_DEEP)
+      expect(logged).not.toHaveBeenCalled()
+      logged.mockRestore()
+      expect(ARRANGE_ZONES_TOO_DEEP).not.toContain('failed')
+    })
+
+    it('zones too deep: a selection is arranged, and so is everything once a zone is taken out; zones 100 deep are arranged as they are', () => {
+      resetApp(nested(101))
+      select(['s0', 's1', 's2'])
+      expect(runCommand(RIGHT)).toBe(true)
+      // The three are set in a row; the middle one stands where it stood.
+      expect(toasts()).toEqual([arrangedToast(2, 1, 'right', undo)])
+
+      resetApp(nested(101))
+      useDoc.getState().apply((draft) => {
+        draft.nodes.z100.position = { x: 300_000, z: 0 }
+      })
+      expect(runCommand(RIGHT)).toBe(true)
+      expect(toasts()[0]).toBe(arrangedToast(104, 1, 'right', undo))
+
+      resetApp(nested(100))
+      expect(runCommand(RIGHT)).toBe(true)
+      expect(toasts()[0]).toBe(arrangedToast(103, 1, 'right', undo))
+    })
+
+    it('is carried out once the way out that the message names is taken: no shape outside the drawing, none across the edge of its zone', () => {
+      /** The drawing changed as the message says, then "Arrange the shapes left to right". */
+      const after = (drawing: ArchDocument, change: (nodes: ArchDocument['nodes']) => void): string[] => {
+        resetApp(drawing)
+        useDoc.getState().apply((draft) => {
+          change(draft.nodes)
+        })
+        expect(runCommand(RIGHT)).toBe(true)
+        expect([furthest(doc()) <= WORLD, acrossAnEdge(doc())]).toEqual([true, []])
+        return toasts()
+      }
+      // The largest shapes made smaller.
+      expect(after(deepOnOneSpot(), (nodes) => Object.values(nodes).forEach((node) => (node.size.depth = 1000)))).toEqual([arrangedToast(24, 1, 'right', undo)])
+      // Far shapes moved nearer the middle.
+      expect(after(atTheEdge(), (nodes) => Object.values(nodes).forEach((node) => (node.position.x = 0)))).toEqual([arrangedToast(4, 1, 'right', undo)])
+      // The shapes of the zone made smaller.
+      expect(after(zoneOfTwoLarge(), (nodes) => ['s0', 's1'].forEach((id) => (nodes[id].size = { ...nodes[id].size, width: 20_000, depth: 20_000 })))).toEqual([arrangedToast(3, 1, 'right', undo)])
+      expect(Math.max(doc().nodes.zone.size.width, doc().nodes.zone.size.depth)).toBeLessThanOrEqual(EXTENT)
+      // One shape taken out of the zone.
+      expect(after(zoneOfTwoLarge(), (nodes) => (nodes.s1.position = { x: 300_000, z: 0 }))).toEqual([arrangedToast(3, 1, 'right', undo)])
+      expect(Math.max(doc().nodes.zone.size.width, doc().nodes.zone.size.depth)).toBeLessThanOrEqual(EXTENT)
+    })
   })
 
   it.each(['factory', 'basic'] as const)('in %s a selection of every shape that can move is arranged as everything is: zones carried, the view fitted', (appMode) => {

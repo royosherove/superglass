@@ -3,6 +3,7 @@ import { keyWord } from '../../../commands/registry'
 import { NAME_ROOM_ALONE } from '../../phases/words'
 import {
   ARRANGE_HINT,
+  ARRANGE_ZONES_TOO_DEEP,
   ARRANGE_LAYER_DOWN_TITLE,
   ARRANGE_LAYER_HINT,
   ARRANGE_LAYER_NO_SHAPES,
@@ -15,6 +16,7 @@ import {
   inTheWay,
   leftConnectors,
   noRoom,
+  pastTheDrawing,
   tooLong,
   tidiedFacts,
   tidiedToast,
@@ -80,6 +82,21 @@ describe('what an arrangement says', () => {
   it('and where the search for room of a selection ended at its bound of work: what to do, in 120 letters at the most', () => {
     expect(tooLong(5)).toBe('Finding room for these 5 shapes would take too long in this drawing. Arrange fewer of them at a time.')
     expect(tooLong(20_000).length).toBeLessThanOrEqual(120)
+  })
+
+  it('and where the zones stand too deep inside one another: two ways out, in 120 letters at the most', () => {
+    expect(ARRANGE_ZONES_TOO_DEEP).toBe('These zones stand too deep inside one another to arrange. Take some out of one another, or arrange a selection.')
+    expect(ARRANGE_ZONES_TOO_DEEP.length).toBeLessThanOrEqual(120)
+  })
+
+  it('and where it would set shapes outside the drawing or make a zone too large: how many and what to do, in 120 letters at the most', () => {
+    expect(pastTheDrawing(4, 0, true)).toBe('Arranging would put 4 shapes outside the drawing. Nothing moved. Make the largest shapes smaller.')
+    expect(pastTheDrawing(1, 0, false)).toBe('Arranging would put 1 shape outside the drawing. Nothing moved. Move far shapes nearer the middle of the drawing.')
+    expect(pastTheDrawing(0, 1, false)).toBe('Arranging would make 1 zone too large. Nothing moved. Make the shapes in it smaller, or take some out.')
+    expect(pastTheDrawing(0, 3, true)).toBe('Arranging would make 3 zones too large. Nothing moved. Make the shapes in them smaller, or take some out.')
+    // Where both are so, the shapes are said.
+    expect(pastTheDrawing(4, 2, true)).toBe(pastTheDrawing(4, 0, true))
+    for (const large of [true, false]) for (const [shapes, zones] of [[20_000, 0], [0, 20_000]]) expect(pastTheDrawing(shapes, zones, large).length).toBeLessThanOrEqual(120)
   })
 
   it('counts every connector that runs through a shape since the press, in the sentence it had', () => {

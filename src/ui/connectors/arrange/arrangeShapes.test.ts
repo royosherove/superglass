@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { checkContent } from '../../../api/check'
 import { layoutDiagram } from '../../../api/layout'
+import { atTheEdge, deepOnOneSpot, nested, zoneOfTwoLarge } from '../../../api/testing/pastAFile'
 import { readFactory, simulate } from '../../../factory/engine'
 import { factoryDoc, scenario, story } from '../../../factory/engine/testkit'
 import { createDocument, createEdge, createLayer, createNode } from '../../../model/defaults'
@@ -824,5 +825,40 @@ describe('a drawing that holds a connector from a shape to itself', () => {
     const plan = planArrangement(doc, request(doc, direction, ['n_a', 'n_b', 'n_c']))
     expect(plan.refusal).toBeUndefined()
     expect(places(plan)).toHaveLength(3)
+  })
+})
+
+describe('an arrangement that a drawing file cannot hold', () => {
+  it('is not planned: the refusal counts the shapes outside the drawing and the zones too large, for everything, one layer and a selection', () => {
+    const deep = deepOnOneSpot()
+    const outside = { kind: 'outside', shapes: 4, zones: 0, large: true }
+    for (const asked of [request(deep, 'right'), { ...request(deep, 'right'), layer: deep.layers[0].id }, request(deep, 'right', Object.keys(deep.nodes))]) {
+      const plan = planArrangement(deep, asked)
+      expect([plan.refusal, plan.nodes, plan.edges]).toEqual([outside, {}, {}])
+    }
+    const zone = zoneOfTwoLarge()
+    expect(planArrangement(zone, request(zone, 'down')).refusal).toEqual({ kind: 'outside', shapes: 0, zones: 1, large: false })
+    const edge = atTheEdge()
+    expect(planArrangement(edge, request(edge, 'right')).refusal).toEqual({ kind: 'outside', shapes: 2, zones: 0, large: false })
+  })
+
+  it('is planned where the furthest shape comes to stand at the edge itself', () => {
+    const edge = atTheEdge()
+    const plan = planArrangement(edge, request(edge, 'down'))
+    expect(plan.refusal).toBeUndefined()
+    expect(Object.keys(plan.nodes).length).toBeGreaterThan(0)
+  })
+})
+
+describe('zones that stand too deep inside one another', () => {
+  it('are not arranged: nothing is planned for everything or for the layer, and a selection of the shapes is planned', () => {
+    const deep = nested(101)
+    for (const asked of [request(deep, 'right'), { ...request(deep, 'down'), layer: deep.layers[0].id }]) {
+      const plan = planArrangement(deep, asked)
+      expect([plan.refusal, plan.nodes, plan.edges]).toEqual([{ kind: 'too-deep' }, {}, {}])
+    }
+    // The three are set in a row; the middle one stands where it stood.
+    expect(Object.keys(planArrangement(deep, request(deep, 'right', ['s0', 's1', 's2'])).nodes).sort()).toEqual(['s0', 's2'])
+    expect(planArrangement(nested(100), request(nested(100), 'right')).refusal).toBeUndefined()
   })
 })

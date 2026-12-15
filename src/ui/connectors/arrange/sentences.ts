@@ -23,6 +23,8 @@ export const ARRANGE_NO_SHAPES = 'The diagram has no shapes yet'
 export const ARRANGE_NONE_FREE = 'Every shape is hidden, locked or dimmed'
 export const ARRANGE_SELECTION_LOCKED = 'The selected shapes are locked, or on a hidden or locked layer'
 export const ARRANGE_ALREADY = 'These shapes are arranged already.'
+/** Where the zones stand deeper inside one another than an arrangement carries: nothing moved, and two ways out. */
+export const ARRANGE_ZONES_TOO_DEEP = 'These zones stand too deep inside one another to arrange. Take some out of one another, or arrange a selection.'
 
 export const ARRANGE_LAYER_RIGHT_TITLE = 'Arrange this layer left to right'
 export const ARRANGE_LAYER_DOWN_TITLE = 'Arrange this layer top to bottom'
@@ -174,6 +176,17 @@ export function inTheWay(staying: number, held: HeldBy = 'lock'): string {
   const stands = staying === 1 ? '1 shape that stays where it is stands in the way.' : `${staying} shapes that stay where they are stand in the way.`
   if (held === 'other') return `${stands} Arrange a selection instead.`
   return `${stands} ${staying === 1 ? 'Unlock it' : 'Unlock them'}, or arrange a selection.`
+}
+
+/**
+ * The arrangement would set shapes outside the drawing, or fit a zone to a side longer than a zone may have:
+ * nothing moved. How many, and one way out that works: where the shapes alone are wider than a drawing
+ * (`large`), smaller shapes; else shapes nearer the middle. Where both are so, the shapes are said.
+ */
+export function pastTheDrawing(shapes: number, zones: number, large: boolean): string {
+  if (shapes === 0) return `Arranging would make ${count(zones, 'zone', 'zones')} too large. Nothing moved. Make the shapes in ${zones === 1 ? 'it' : 'them'} smaller, or take some out.`
+  const wayOut = large ? 'Make the largest shapes smaller.' : 'Move far shapes nearer the middle of the drawing.'
+  return `Arranging would put ${count(shapes, 'shape', 'shapes')} outside the drawing. Nothing moved. ${wayOut}`
 }
 
 /**

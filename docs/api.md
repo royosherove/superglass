@@ -375,7 +375,8 @@ Body: `{ "name"?, "id"?, "document"?, "ops"? }`, all optional.
   connectors as sides of the stage, so the contents of a file saved by a copy of Superglass from before
   13 December 2026 (0.3.0 or earlier) are opened by the app or the command line first, which tie each
   connector to the side where it stood, and then posted: `superglass show old.superglass.json --json` answers
-  such a file as `document`;
+  such a file as `document`. A document that would be written longer than a drawing file may be is refused the
+  same way (`400`);
 - `ops`: [operations](#operations) applied to a new diagram, or to `document` when both are given.
 
 A new diagram starts with one empty layer, "Layer 1" (its id is `l1`). When your ops add layers of their own
@@ -440,7 +441,8 @@ Replaces the diagram with the document in the body (the document itself, or `{ "
 document is read as it says, the sides of its connectors as sides of the stage, so the contents of a file saved
 by a copy of Superglass from before 13 December 2026 (0.3.0 or earlier) are opened by the app or the command
 line first, which tie each connector to the side where it stood, and then put: `superglass show
-old.superglass.json --json` answers such a file as `document`.
+old.superglass.json --json` answers such a file as `document`. A document that would be written longer than a
+drawing file may be is refused the same way (`400`).
 
 ```bash
 curl -X PUT http://127.0.0.1:4317/api/diagrams/agent-flow \
@@ -520,7 +522,9 @@ their count and nothing else of them; undo brings them back.
 With `?dryRun=1` (or `"dryRun": true` in the body) the operations are tried and answered the same way, with
 `"dryRun": true`, and nothing is changed: the revision in the answer is the one the diagram still has, and the
 files that a warning says left the drawing are still in it. A batch
-that changes nothing (a `layout` that left a tidy diagram alone) is not a new revision either. When an op cannot be applied the answer is `400`, nothing is changed, and the
+that changes nothing (a `layout` that left a tidy diagram alone) is not a new revision either. A batch that would
+leave the drawing longer than a drawing file may be (104,857,600 characters as it is written) is refused whole and
+changes nothing: the message says how long the drawing would be and what to do. When an op cannot be applied the answer is `400`, nothing is changed, and the
 message names the op by its position in the list:
 
 ```json
@@ -1470,7 +1474,7 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   cannot be given with `layer`, and needs no `force`.
 - One batch can only do so much arranging. A layout past that refuses the whole batch ("this batch asks for more
   arranging than one batch may do. Send the operations before this one as one batch, and the rest after it."). A
-  batch with one layout always runs.
+  batch with one layout is never refused for that.
 - A layout that would set a shape outside what a position may be (-1000000 to 1000000), or make a zone larger
   than a side may be, is refused and changes nothing; so is a layout of zones more than 100 deep inside one
   another.

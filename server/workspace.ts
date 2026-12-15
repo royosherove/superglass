@@ -7,10 +7,11 @@ import { PastBound, textUpTo } from '../cli/io'
 import { applyOps, checkReport, createFromOps, summarize, withKeptRun, withKeptRunsOf } from '../src/api'
 import type { CheckAsked, CheckReport, OpResult } from '../src/api'
 import { isPlainId, LONGEST_FOUND_ID, LONGEST_ID, show, showId, showLines } from '../src/api/fields'
+import { drawingTooLong } from '../src/api/tooLongSaid'
 import { flattenToRoot } from '../src/model/diagrams'
 import { fileNameParts, fileNameWritten, fileNamesRead } from '../src/model/fileEnds'
 import type { ArchDocument, RunSummary } from '../src/model/types'
-import { keptNamed, parseDocument, serializeDocument } from '../src/model/validate'
+import { keptNamed, LIMITS, parseDocument, serializeDocument } from '../src/model/validate'
 import type { KeptNamed } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
 import { DIAGRAM_FILE_BYTES } from './diagramBytes'
@@ -419,8 +420,10 @@ export class Workspace {
     await mkdir(this.dir, { recursive: true })
     // Asked before anything is kept: an id that lies twice is refused with its earlier states as they were.
     const file = this.fileOf(id)
-    if (replacing) await remember(this.dir, id, serializeDocument(flattenToRoot(replacing)))
     const text = serializeDocument(flattenToRoot(doc))
+    // Asked before anything is kept or written: a file longer than this is not read again.
+    if (text.length > LIMITS.text) throw new WorkspaceError('invalid', drawingTooLong({ characters: text.length, moreThan: false }))
+    if (replacing) await remember(this.dir, id, serializeDocument(flattenToRoot(replacing)))
     const temporary = path.join(this.dir, `.${id}.${randomBytes(6).toString('hex')}.tmp`)
     try {
       await writeFile(temporary, text, 'utf8')

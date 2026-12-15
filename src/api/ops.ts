@@ -70,7 +70,7 @@ import { changeMark } from '../workMark/marked'
 import type { MarkChange } from '../workMark/marked'
 import { TEXT_SIZE_BOUNDS } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
-import { cleanText, FACTORY_LIMITS, isFactName, isOutcomeName, isUsableId as fileKeepsId, LIMITS } from '../model/validate'
+import { cleanText, FACTORY_LIMITS, isFactName, isOutcomeName, isUsableId as fileKeepsId, LIMITS, writtenTooLong } from '../model/validate'
 import { connectorTest, matchShapes, nameKey as normal, SHAPE_KINDS, shapeTest } from '../model/shapeFilter'
 import type { ColorInput, ConnectorFilter, LayerRef, ShapeFilter, ShapeRef, StrictLookups } from '../model/shapeFilter'
 import type { Rect2 } from '../model/geometry'
@@ -139,7 +139,7 @@ import type { ConnectorNoted } from './connectorRead'
 import { oneLine, quoted, saidApart, sayShape, withShapesSaid } from './labelSaid'
 import type { Fail, Roads } from './fields'
 import { readConnectorFilter, readShapeFilter } from './filterRead'
-import { layoutDiagram, ZONE_PADDING, ZONE_TITLE, ZonesTooDeep } from './layout'
+import { layoutDiagram, pastAFile, ZONE_PADDING, ZONE_TITLE, ZonesTooDeep } from './layout'
 import { noRoom, placeShapes, ROOM_WORK_AT_MOST, tooLong } from './layoutShapes'
 import type { Count } from './layoutShapes'
 import { DEFAULT_LAYOUT_STRATEGY, LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } from './layoutStrategies'
@@ -150,6 +150,7 @@ import { SIDES_WORK_AT_MOST, sidesNotChosen } from './reroute'
 import { layOneAtATime, looksOf, looksWentSaid, readOneAtATime, startsAgainOf, startsAgainRefused, startsAgainSaid, withNamesToSay } from './steps'
 import { STARTS_AGAIN_FOR_AGENT, STARTS_AGAIN_MEANS } from './stepWords'
 import type { StepRef } from './steps'
+import { batchTooLong } from './tooLongSaid'
 import { marksOnGoneSteps, moviesOfGoneScenario, removeMovie as removeMovieBy, setMovie as setMovieBy } from './movies'
 import type { MovieDoor } from './movies'
 import type { MovieMode, MovieShape } from '../model/movie'
@@ -4314,19 +4315,25 @@ function arrangeNamed(c: Context, scope: Scope, written: unknown, options: Omit<
 
 /**
  * What a layout says in place of arranging, where it worked out a place or a zone's side that a drawing file
- * cannot hold (`WORLD`, `EXTENT`); null where a file holds them all. Asked of the shapes that the arrangement
- * moved, whichever strategy and scope made it.
+ * cannot hold; null where a file holds them all. The arranger counts them (`pastAFile`, ./layout.ts), for the
+ * shapes that the arrangement moved, whichever strategy and scope made it. It ends with one way out, by the
+ * cause: smaller shapes where the shapes alone are wider than a drawing, else shapes nearer the middle; for a
+ * zone alone, what stands in it.
  */
 function pastWhatAFileHolds(content: DiagramContent, moved: readonly ID[]): string | null {
-  const nodes = moved.map((id) => content.nodes[id])
-  const shapes = nodes.filter((node) => Math.abs(node.position.x) > WORLD || Math.abs(node.position.z) > WORLD).length
-  const zones = nodes.filter((node) => node.kind === 'zone' && (node.size.width > EXTENT || node.size.depth > EXTENT)).length
+  const { shapes, zones, large } = pastAFile(moved.map((id) => content.nodes[id]))
   if (shapes + zones === 0) return null
+  const wayOut =
+    shapes === 0
+      ? `Make the shapes in ${zones === 1 ? 'that zone' : 'those zones'} smaller, or take some out of ${zones === 1 ? 'it' : 'them'}, first.`
+      : large
+        ? 'Make the largest shapes smaller first.'
+        : 'Move the shapes that stand far from the middle of the drawing nearer to it first.'
   const would = [
     ...(shapes > 0 ? [`set ${shapes} ${shapes === 1 ? 'shape' : 'shapes'} outside what a position may be (${-WORLD} to ${WORLD})`] : []),
     ...(zones > 0 ? [`make ${zones} ${zones === 1 ? 'zone' : 'zones'} larger than a side may be (${EXTENT})`] : []),
   ]
-  return `this arrangement would ${would.join(' and would ')}, so nothing is arranged. Arrange fewer shapes at a time with "shapes" or "layer", or move shapes that stand far apart nearer first.`
+  return `this arrangement would ${would.join(' and would ')}, so nothing is arranged. ${wayOut}`
 }
 
 const layout: Handler = (c, f, scope) => {
@@ -4376,11 +4383,14 @@ const layout: Handler = (c, f, scope) => {
     return checkContent(c.doc, scope.content, scope.diagramId).filter(arrangingCures).length === 0
   }
   if (!named && !force && !draft && Object.keys(scope.content.nodes).length > 0 && nothingToFix()) {
-    const trial = arrangedIn(structuredClone(scope.content))
+    const tried = structuredClone(scope.content)
+    const trial = arrangedIn(tried)
     if (trial.moved.length > 0) {
+      // "force" is advised only where the layout with it would be carried out.
+      const withForce = pastWhatAFileHolds(tried, trial.moved) ? '' : ' Add "force": true to arrange it anyway.'
       c.warn(
         `left the arrangement as it is: the check finds nothing to fix in it (no overlaps, no connector through a shape or along another), ` +
-          `and arranging it would have moved ${trial.moved.length} ${trial.moved.length === 1 ? 'shape' : 'shapes'}. Add "force": true to arrange it anyway.`,
+          `and arranging it would have moved ${trial.moved.length} ${trial.moved.length === 1 ? 'shape' : 'shapes'}.${withForce}`,
       )
       warnOfLoops(c, scope.diagramId)
       return { ...answer, ids: [], layers: layers.map((l) => l.id), kept: true, findings: 0 }
@@ -5971,7 +5981,11 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   // Nor does a file keep more loops than so many: a batch may not leave more than stood before it.
   if (leftTooManyLoops(start, left)) throw new OpError(0, 'batch', NO_MORE_LOOPS_FIT)
   // And a decision keeps the name that each thing it is about has now, as it does after every edit on the page.
-  return { doc: followDecisions(start, left), results: copiesThatStand(left, results), warnings }
+  const after = followDecisions(start, left)
+  // Nor is a file read that is longer than so many characters: a batch may not leave a drawing that is written longer.
+  const tooLong = writtenTooLong(after)
+  if (tooLong) throw new OpError(0, 'batch', batchTooLong(tooLong))
+  return { doc: after, results: copiesThatStand(left, results), warnings }
 }
 
 /**

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Arrange the shapes and Arrange this layer leave the drawing as it is, and say what to do, where the
+  arrangement would put a shape outside the drawing or make a zone too large.
+- A batch of operations that would make a drawing too long for its file is refused and changes nothing. The
+  message says how long the drawing would be, how long a drawing may be, and what to do.
 - Hide a layer in your own window without changing the drawing: take the layer in hand and press Alt+Shift+U
   (Option+Shift+U on a Mac), or choose Hide here in the menu of the layer. Nothing is saved, and the list Layers
   hidden here brings the layer back; so do Bring back in that menu and Show everything. Escape leaves a layer

@@ -2,6 +2,7 @@ import { footprintBounds, pointInFootprint } from '../model/geometry'
 import { groupsOf } from '../model/group'
 import type { Rect2 } from '../model/geometry'
 import type { DiagramContent, EdgeItem, ID, NodeItem, Vec2 } from '../model/types'
+import { EXTENT, WORLD } from '../model/validate'
 import { DEFAULT_LAYOUT_STRATEGY } from './layoutStrategies'
 import type { LayoutDirection, LayoutStrategy } from './layoutStrategies'
 
@@ -103,8 +104,8 @@ const WRAP_ROW = 6
 const ONE_ROW_UP_TO = 12
 /**
  * How many zones may stand inside one another in a drawing that is arranged: a zone inside this many others is
- * one too deep. A zone with what stands in it is made one unit by a call one deeper each time (`unitsOf`), and
- * the count is kept there. Measured: the command line still arranges zones 1,999 deep, twenty times this, and
+ * one too deep. A zone with what stands in it is made one unit by a call one deeper each time (`unitsOf`), which
+ * counts how deep its zones stand before it makes a unit. Measured: the command line still arranges zones 1,999 deep, twenty times this, and
  * no drawing of a person comes near it.
  */
 const ZONES_DEEP_AT_MOST = 100
@@ -114,6 +115,31 @@ export class ZonesTooDeep extends Error {
   constructor() {
     super(`this drawing has zones more than ${ZONES_DEEP_AT_MOST} deep inside one another, which is more than a layout arranges.`)
   }
+}
+
+/** What of an arrangement a drawing file cannot hold. */
+export interface PastAFile {
+  /** Shapes that stand further from the middle of the drawing than a place may be. */
+  shapes: number
+  /** Zones that were fitted to a side longer than a side may be. */
+  zones: number
+  /**
+   * The shapes alone are wider than a drawing: their columns, or their rows, set side by side with no room
+   * between. Moving shapes nearer the middle does not make such an arrangement fit; smaller shapes do.
+   */
+  large: boolean
+}
+
+/** Asked of the shapes that an arrangement moved, as they stand afterwards, whichever strategy and scope made it. */
+export function pastAFile(moved: readonly NodeItem[]): PastAFile {
+  const shapes = moved.filter((node) => Math.abs(node.position.x) > WORLD || Math.abs(node.position.z) > WORLD).length
+  const zones = moved.filter((node) => node.kind === 'zone' && (node.size.width > EXTENT || node.size.depth > EXTENT)).length
+  const alone = moved.filter((node) => node.kind !== 'zone')
+  const sideBySide = (place: (node: NodeItem) => number, side: (node: NodeItem) => number): number =>
+    new Set(alone.map(place)).size * alone.reduce((longest, node) => Math.max(longest, side(node)), 0)
+  const columns = sideBySide((node) => node.position.x, (node) => node.size.width)
+  const rows = sideBySide((node) => node.position.z, (node) => node.size.depth)
+  return { shapes, zones, large: Math.max(columns, rows) > 2 * WORLD }
 }
 
 // The "+ 0" turns a negative zero into a plain one, so it never reaches a document.
@@ -655,21 +681,34 @@ function group(zone: NodeItem, kids: readonly Unit[], edges: readonly EdgeItem[]
 /**
  * The units of a layer: every shape on its own, except that a zone with shapes inside it is one unit with
  * them, and so is a group of shapes that stand in one zone, or all in none. The smallest zone around a shape
- * holds it, and a zone can only sit inside a larger one. Zones deeper inside one another than
- * `ZONES_DEEP_AT_MOST` end it with `ZonesTooDeep`.
+ * holds it, and a zone can only sit inside a larger one. The zones are walked first, alone: zones deeper inside
+ * one another than `ZONES_DEEP_AT_MOST` end it with `ZonesTooDeep` before a shape is held against a zone.
  */
 function unitsOf(free: readonly NodeItem[], edges: readonly EdgeItem[], s: Settings, ax: Axes): Unit[] {
   const area = (node: NodeItem): number => node.size.width * node.size.depth
   const order = new Map(free.map((node, i) => [node.id, i]))
   const before = (a: NodeItem, b: NodeItem): number => area(a) - area(b) || (order.get(a.id) as number) - (order.get(b.id) as number)
-  const zones = free.filter((node) => node.kind === 'zone')
-  const kidsOf = new Map<ID, NodeItem[]>()
+  // Smallest first: the smallest zone around a shape is the first of this row that holds its middle, and a zone
+  // looks among the zones after it alone.
+  const zones = free.filter((node) => node.kind === 'zone').sort(before)
+  const firstAround = (node: NodeItem, from: number): NodeItem | undefined => {
+    for (let at = from; at < zones.length; at++) if (pointInFootprint(zones[at], node.position)) return zones[at]
+    return undefined
+  }
+  // The zones alone, the largest first, so that the zone around each has its count already.
   const holderOf = new Map<ID, NodeItem | undefined>()
+  const zonesAround = new Map<ID, number>()
+  for (let at = zones.length - 1; at >= 0; at--) {
+    const holder = firstAround(zones[at], at + 1)
+    const around = holder ? (zonesAround.get(holder.id) as number) + 1 : 0
+    if (around >= ZONES_DEEP_AT_MOST) throw new ZonesTooDeep()
+    holderOf.set(zones[at].id, holder)
+    zonesAround.set(zones[at].id, around)
+  }
+  const kidsOf = new Map<ID, NodeItem[]>()
   const top: NodeItem[] = []
   for (const node of free) {
-    const holder = zones
-      .filter((zone) => zone !== node && pointInFootprint(zone, node.position) && (node.kind !== 'zone' || before(node, zone) < 0))
-      .sort(before)[0]
+    const holder = node.kind === 'zone' ? holderOf.get(node.id) : firstAround(node, 0)
     holderOf.set(node.id, holder)
     if (holder) kidsOf.set(holder.id, [...(kidsOf.get(holder.id) ?? []), node])
     else top.push(node)
@@ -687,25 +726,23 @@ function unitsOf(free: readonly NodeItem[], edges: readonly EdgeItem[], s: Setti
     }
     return whole.get(ids) as NodeItem[] | null
   }
-  // `around`: how many zones the shape stands inside.
-  const build = (node: NodeItem, around: number): Unit => {
-    if (node.kind === 'zone' && around >= ZONES_DEEP_AT_MOST) throw new ZonesTooDeep()
+  const build = (node: NodeItem): Unit => {
     const kids = kidsOf.get(node.id)
-    return kids ? group(node, among(kids, around + 1), edges, s, ax) : single(node)
+    return kids ? group(node, among(kids), edges, s, ax) : single(node)
   }
   // A group stands where its first shape stands in the order of the drawing.
-  const among = (siblings: readonly NodeItem[], around: number): Unit[] => {
+  const among = (siblings: readonly NodeItem[]): Unit[] => {
     const units: Unit[] = []
     const done = new Set<readonly NodeItem[]>()
     for (const node of siblings) {
       const shapes = groupOf(node)
-      if (!shapes) units.push(build(node, around))
+      if (!shapes) units.push(build(node))
       else if (!done.has(shapes)) units.push(carried(shapes, s))
       if (shapes) done.add(shapes)
     }
     return units
   }
-  return among(top, 0)
+  return among(top)
 }
 
 /**

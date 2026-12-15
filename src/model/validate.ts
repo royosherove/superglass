@@ -75,6 +75,7 @@ import { keepFirstStartView, startViewOf } from './startView'
 import { STEP_SHAPE_LISTS, type StepShapeList } from './stepFields'
 import { asTextSizeField, TEXT_SIZE_BOUNDS, TEXT_SIZE_FIELD } from './textSize'
 import type { AnchorSide, ArchDocument, AutoColor, CameraPose, Color, DiagramContent, DocSettings, EdgeEnd, EdgeFactory, EdgeFlow, EdgeItem, EdgeRef, EdgeStyle, Explanation, FactoryDoc, FactoryRun, HomeLoop, ID, InsidePlace, KindChoice, LaterShape, Layer, NodeFactory, NodeItem, NodeRef, NodeSim, NodeStyle, Phase, RecordedFacts, RunItem, RunMark, RunSpan, RunSummary, RunTotals, SavedView, Scenario, ScenarioChange, ScenarioCheck, ScenarioClock, ScenarioStart, ScenarioStep, ShapeKind, SimSettings, Size3, StationTotals, StepHop, StepLook, SubDiagram, TimeSplit, Vec2, WhatIf, WorkKind, WorkMark } from './types'
+import { laidOutCounts, type WrittenCounts } from './writtenLength'
 
 /**
  * Reading and writing documents safely.
@@ -4619,6 +4620,34 @@ export interface SerializeOptions {
 export function serializeDocument(doc: ArchDocument, options: SerializeOptions = {}): string {
   const canonical = orderedDocument(mainDiagramOnTop(doc))
   return options.compact ? JSON.stringify(canonical) : `${layOut(canonical, '')}\n`
+}
+
+/** Two counts of the file that `serializeDocument` writes of this drawing, made by one walk and with no text made (`laidOutCounts`). */
+export function writtenCounts(doc: ArchDocument): WrittenCounts {
+  const { least, most } = laidOutCounts(orderedDocument(mainDiagramOnTop(doc)), INLINE_ENTRIES)
+  // A file ends with a line feed.
+  return { least: least + 1, most: most + 1 }
+}
+
+/** A drawing whose file would be longer than the reader of a drawing file takes (`LIMITS.text`). */
+export interface WrittenTooLong {
+  /** The characters of its file; where `moreThan`, a count that its file is longer than. */
+  characters: number
+  /** The drawing was not written out to be measured: whatever its texts hold, its file is longer than `characters`. */
+  moreThan: boolean
+}
+
+/**
+ * How long the file of this drawing would be, where that is longer than `fromText` reads; nothing where it fits.
+ * The two counts answer for a drawing that is far from the bound, which is nearly every drawing. Only a drawing
+ * between the two is written out, once, to be measured.
+ */
+export function writtenTooLong(doc: ArchDocument): WrittenTooLong | undefined {
+  const { least, most } = writtenCounts(doc)
+  if (most <= LIMITS.text) return undefined
+  if (least > LIMITS.text) return { characters: least - 1, moreThan: true }
+  const characters = serializeDocument(doc).length
+  return characters > LIMITS.text ? { characters, moreThan: false } : undefined
 }
 
 /**

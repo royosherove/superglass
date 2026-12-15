@@ -1,6 +1,6 @@
 import { leftToFixIn } from '../../../api/arrangedLeaves'
-import { layoutDiagram } from '../../../api/layout'
-import type { LayoutDirection, LeftToFix } from '../../../api/layout'
+import { layoutDiagram, pastAFile, ZonesTooDeep } from '../../../api/layout'
+import type { LayoutDirection, LeftToFix, PastAFile } from '../../../api/layout'
 import { liesOn, placeShapes, shownShapes } from '../../../api/layoutShapes'
 import { tidy as toThreeDecimals } from '../../../commands/arrange'
 import { zoneOfNode } from '../../../model/factory'
@@ -30,6 +30,8 @@ import { connectorsThrough, planTidy, tidied } from './tidy'
  * old arrangement) and tidied as a selection is (./tidy.ts). Connectors between shapes that did not move keep
  * every hand-made thing, also where a moved shape now stands on their line: the plan counts every connector of
  * the drawing that runs through a shape afterwards and did not before, so that the press can say so.
+ * Nothing is planned where a shape would stand outside the drawing or a zone would be fitted too large
+ * (`pastAFile`, api/layout.ts): a drawing file holds neither.
  */
 
 export interface ArrangeRequest {
@@ -63,6 +65,10 @@ export type ArrangeRefusal =
   | { kind: 'no-room'; shapes: number; apart: boolean }
   /** The search for room of a selection ended at its bound of work: whether there is room is not known. */
   | { kind: 'too-long'; shapes: number }
+  /** The arrangement, of everything, of one layer or of a selection, is one that a drawing file cannot hold. */
+  | ({ kind: 'outside' } & PastAFile)
+  /** The zones stand deeper inside one another than the arranger carries. */
+  | { kind: 'too-deep' }
 
 export interface ArrangePlan {
   /** The shapes that change, as they will be: where they stand and, for a zone, its size and turn. */
@@ -112,10 +118,15 @@ function loopsCarried(doc: ArchDocument, nodes: Record<ID, NodeItem>, touched: r
   return carried
 }
 
-/** The connectors of moved shapes, given up and tidied in the document as it will be; a loop is carried instead. */
+/**
+ * The connectors of moved shapes, given up and tidied in the document as it will be; a loop is carried instead.
+ * Every arrangement comes through here with its shapes as they will stand: one that a file cannot hold ends here.
+ */
 function withConnectors(doc: ArchDocument, nodes: Record<ID, NodeItem>, request: ArrangeRequest, stayed: number, held = 0): ArrangePlan {
   const moved = Object.keys(nodes)
   if (moved.length === 0) return nothing(stayed, undefined, held)
+  const past = pastAFile(Object.values(nodes))
+  if (past.shapes + past.zones > 0) return nothing(stayed, { kind: 'outside', ...past }, held)
   const touched = Object.values(doc.edges)
     .filter((edge) => request.reach.has(edge.id) && (!!nodes[edge.source.nodeId] || !!nodes[edge.target.nodeId]))
     .map((edge) => edge.id)
@@ -220,5 +231,11 @@ function arrangeSelection(doc: ArchDocument, selection: readonly ID[], request: 
 export function planArrangement(doc: ArchDocument, request: ArrangeRequest): ArrangePlan {
   // Counted on copies alone: what each arrangement of a following layer would leave to fix by hand.
   const leftToFix = leftToFixIn(doc, doc.openDiagramId ?? null)
-  return request.selection ? arrangeSelection(doc, request.selection, request, leftToFix) : arrangeEverything(doc, request, leftToFix)
+  try {
+    return request.selection ? arrangeSelection(doc, request.selection, request, leftToFix) : arrangeEverything(doc, request, leftToFix)
+  } catch (error) {
+    // The arranger says so in a form of its own: here it is a refusal like every other.
+    if (error instanceof ZonesTooDeep) return nothing(0, { kind: 'too-deep' })
+    throw error
+  }
 }
