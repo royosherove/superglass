@@ -47,11 +47,12 @@ function cameraChanged(camera: THREE.Camera, seen: Float64Array): boolean {
  *   one whole group  one frame with four corner handles that make its shapes larger or smaller together, and what several shapes have
  *   one connector    a handle on each end (drag it along its shape's edge, to the middle of the shape, or onto
  *                    another shape) and on each bend
- *   the picked loop  a handle on each of its two ends (drag it onto another shape)
+ *   the picked loop  a handle on each of its two ends (drag it onto another shape); in the flat view a square
+ *                    outside each arch (drag it for the width)
  *
  * Handles keep a constant size on screen, are drawn over everything and are picked before everything.
- * Which of them appear is decided in targets.ts; what dragging them does, in nodeDrags.ts, edgeDrags.ts and loopDrags.ts;
- * the drag bookkeeping they share (undo step, camera, Escape) in drag.ts.
+ * Which of them appear is decided in targets.ts; what dragging them does, in nodeDrags.ts, edgeDrags.ts,
+ * loopDrags.ts and loopWidth.ts; the drag bookkeeping they share (undo step, camera, Escape) in drag.ts.
  *
  * Handles work in world coordinates, which are the diagram's own only while the stage content stands still.
  * While a shape explodes into its diagram or a diagram collapses back, that content is scaled as one

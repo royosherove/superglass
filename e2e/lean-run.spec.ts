@@ -137,7 +137,7 @@ test('in Build of the simple UI the sentence at the top left says how the run st
   await pressChord(page, await keyOf(page, BACK_TO_THE_START), 'windows')
   await stands(page, 'atStart')
   await holds(PLACE_SAYS.build, 'after “Back to the start”')
-  expect([await page.locator(RUN_BAR).count(), await page.locator(CARD).count()], 'after “Back to the start”: the run bar stays, the stepping card has gone').toEqual([1, 0])
+  expect([await page.locator(RUN_BAR).count(), await page.locator(CARD).count()], 'after “Back to the start”: no run bar and no stepping card').toEqual([0, 0])
   expect(errors).toEqual([])
 })
 

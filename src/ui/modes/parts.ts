@@ -60,15 +60,15 @@ function modeLeaves(part: Part, flags: Flags): boolean {
 }
 
 /**
- * Whether “Play” of the simple UI's tool line stands in for the run bar at rest: that button is in the page, and
- * no run is on the stage. The button hands the fact in (src/ui/lean/ToolLine.tsx): this file is one that every
- * part of the window imports, and it loads nothing that listens as it loads, which the run's store does. No
- * until it is handed in: the bar stands while the simple UI's folder is on its way, and wherever its tool line
+ * Whether “Play” of the simple UI's tool line stands in for the run bar: that button is in the page, and no run
+ * is on the stage or none is in hand. The button hands the fact in (src/ui/lean/ToolLine.tsx): this file is one
+ * that every part of the window imports, and it loads nothing that listens as it loads, which the run's store
+ * does. No until it is handed in: the bar stands while the simple UI's folder is on its way, and wherever its tool line
  * is not in the page.
  */
 const usePlayStandsIn = create<{ standsIn: boolean }>()(() => ({ standsIn: false }))
 
-/** Says whether “Play” stands in for the run bar at rest: told by that button as it comes, as a run comes onto the stage or leaves it, and as the button leaves the page. */
+/** Says whether “Play” stands in for the run bar: told by that button as it comes, as a run is taken in hand, goes back to its start or leaves the stage, and as the button leaves the page. */
 export function notePlayStandsIn(standsIn: boolean): void {
   if (usePlayStandsIn.getState().standsIn !== standsIn) usePlayStandsIn.setState({ standsIn })
 }
@@ -77,8 +77,8 @@ export function notePlayStandsIn(standsIn: boolean): void {
  * True while it is the simple UI (UI-v2) that has the part off the drawing. It takes three, and none where the
  * open place has its classic bars: the view bar, whose deeds stand in the foot line and on their keys; the
  * legend while the open view's shapes show nothing; and Build's run bar while “Play” of the line of tools stands
- * in for it, which is until a run is on the stage: the bar comes with the run. In a classic page the answer is
- * no before a store is read.
+ * in for it, which is while no run is on the stage or none is in hand: the bar comes as a run is played or
+ * stepped, and leaves again at “Back to the start”. In a classic page the answer is no before a store is read.
  */
 export function leanTakes(part: Part, where: Where = useUI.getState()): boolean {
   if (!leanInUse() || (part !== 'viewBar' && part !== 'legend' && part !== 'playbackBar') || classicBarsHere(placeOf(where))) return false

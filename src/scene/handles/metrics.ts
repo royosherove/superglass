@@ -97,6 +97,8 @@ export const END_SIZE = 12
  */
 export const END_REACH = 3
 export const END_HALO = 13
+/** A square that sets the width of a picked loop stands this far outside the line at the middle of its arch: clear of the arrowhead, which lies about that middle. */
+export const LOOP_SQUARE_OUT = 12
 export const WAYPOINT_SIZE = 9
 export const MID_SIZE = 7
 /** The bend point in hand (Delete removes it): a larger dot, with a ring of the selection's colour round it. */

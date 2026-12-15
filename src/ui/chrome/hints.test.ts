@@ -208,6 +208,13 @@ describe('contextHint', () => {
     expect(idle).toContain('Hold Alt while dragging to move the zone alone')
   })
 
+  it('says while a square of a picked loop is dragged which way is thinner and which rounder, in both keyboards alike and in 120 letters at the most', () => {
+    const said = contextHint(ctx({ gesture: 'resize', loopWidth: true, selection: { nodes: 0, edges: 0 } }))
+    expect(said).toBe('Drag towards the middle for a thinner loop, away from it for a rounder one. Esc cancels.')
+    expect(said.length).toBeLessThanOrEqual(120)
+    expect(contextHint(ctx({ gesture: 'resize', loopWidth: true, keys: keyNames(false), selection: { nodes: 0, edges: 0 } }))).toBe(said)
+  })
+
   it('names the modifiers of the handles, which differ between the views, for pictures and for artwork', () => {
     expect(contextHint(ctx({ gesture: 'resize', selection: { nodes: 1, edges: 0, onlyKind: 'box' } }))).toBe(
       'Hold Shift to keep its proportions, Option to resize from the centre, Cmd to ignore the grid.',

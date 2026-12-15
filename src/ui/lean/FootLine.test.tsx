@@ -26,6 +26,7 @@ import { DIMMED_SAYS, PLAYHEAD_SAYS } from '../chrome/statusText'
 import { leanGivesDocksBack } from '../factory/leanDocks'
 import { HOVER_DELAY } from '../kit/Tooltip'
 import { MODES } from '../modes/words'
+import { cardComesWithAStep } from '../runDebug/shown'
 import { chooseGesture, resetGestures } from '../settings/choices'
 import { leanGivesSidePanelBack } from '../sidePanel/away'
 import { FootLine } from './FootLine'
@@ -345,7 +346,7 @@ describe('the foot line of the simple UI', () => {
     expect([ran, useDoc.getState().doc.settings.showLayerPlanes]).toEqual([['view.sheets'], true])
   })
 
-  it('says how far a run has played only of a run that is on the stage: in Build before a first Play, where the run bar is not on the drawing, the foot holds no fact of a run, nor of a record in which nothing started on a drawing in which no shape takes part; that record says nothing in the distraction-free build either, and a run on the stage says its place there', () => {
+  it('says how far a run has played only of a run that is on the stage and in hand: in Build before a first Play, where the run bar is not on the drawing, the foot holds no fact of a run, nor of a record in which nothing started on a drawing in which no shape takes part; that record says nothing in the distraction-free build either, nor does a run on the stage that nobody played, and a run in hand says its place there', () => {
     status.playhead = 'No steps'
     draw()
     const playhead = () => foot().querySelector('.lean-foot__gives .chrome-status__playhead')?.textContent ?? null
@@ -359,6 +360,8 @@ describe('the foot line of the simple UI', () => {
     act(() => useUI.setState({ buildOnly: true }))
     expect(playhead()).toBeNull()
     act(() => useRun.setState({ run: aRun(1) }))
+    expect(playhead()).toBeNull()
+    act(() => cardComesWithAStep())
     expect(playhead()).toBe('No steps')
     // Out of the mode the run is on Build's stage and the bar with it: the bar says the run's place.
     act(() => useUI.setState({ buildOnly: false }))
@@ -373,8 +376,9 @@ describe('the foot line of the simple UI', () => {
     const layer = () => foot().querySelector('button.lean-foot__layer')
     expect([layer()?.querySelector('.lean-foot__layer-word')?.textContent, layer()?.querySelector('.lean-foot__layer-name')?.textContent, gives().querySelector('.lean-foot__dimmed'), gives().querySelector('.lean-foot__layer')]).toEqual([LAYER, 'Base', null, null])
     expect(foot().querySelectorAll('.chrome-status__counts, .chrome-status__aside, .chrome-status__palette').length).toBe(0)
-    // A run is on the stage, and the bar on the drawing says its place: the foot line does not say it a second time.
+    // A run is on the stage and in hand, and the bar on the drawing says its place: the foot line does not say it a second time.
     act(() => useRun.setState({ run: aRun(1) }))
+    act(() => cardComesWithAStep())
     expect(gives().querySelector('.chrome-status__playhead')).toBeNull()
     act(() => useUI.setState({ buildOnly: true }))
     expect(gives().querySelector('.chrome-status__playhead')?.textContent).toBe('Step 4 of 14')

@@ -23,6 +23,7 @@ import { useFocusCount, usePlayhead, useStatusHint } from '../chrome/useStatus'
 import { Button, Tooltip } from '../kit'
 import { ModeStatus } from '../modes/ModeStatus'
 import { usePartsShown } from '../modes/parts'
+import { useRunInHand } from '../runDebug/shown'
 import { useGestures } from '../settings/choices'
 import { LayerList } from './LayerList'
 import { FOOT_FORMS, useLineFit } from './lineFit'
@@ -95,21 +96,23 @@ function Sentence() {
   )
 }
 
-/** The facts of a state, which may give way: live events, the chip of AWS, how far a run on the stage has played where no bar on the drawing says it, and the dimmed layers. */
+/** The facts of a state, which may give way: live events, the chip of AWS, how far a run in hand has played where no bar on the drawing says it, and the dimmed layers. */
 function Facts() {
   const focused = useFocusCount()
   const playhead = usePlayhead()
   const shown = usePartsShown()
   // The foot says of a run what the bar would, where the bar is away: nothing until a run is on the stage, as the
-  // bar counts it. So Build, whose bar comes with the run, has no fact of a run in its foot before one.
+  // bar counts it, and in hand. So Build, whose bar is on the drawing while a run is in hand, has no fact of a
+  // run in its foot.
   const runIsOnStage = useRunOnStage()
+  const runInHand = useRunInHand()
   const play = useCommand(PLAY)
   const dim = useCommand(DIM)
   return (
     <span className="lean-foot__gives">
       <LiveFact />
       <AwsChip />
-      {playhead !== null && runIsOnStage && !shown('playbackBar') && (
+      {playhead !== null && runIsOnStage && runInHand && !shown('playbackBar') && (
         <Tooltip content={footInSimpleWords(PLAYHEAD_SAYS)} shortcut={play.chord}>
           <span className="chrome-status__fact chrome-status__playhead">{playhead}</span>
         </Tooltip>

@@ -10,6 +10,7 @@ import { homeLoopsOf } from '../../model/homeLoop'
 import { roomThatShows } from '../../model/layerRoom'
 import type { ArchDocument, ID } from '../../model/types'
 import { frameCorner, handleFamily, useHandleState } from '../../scene/handles/handleStore'
+import { LOOP_WIDTH } from '../../scene/handles/loopWidth'
 import { dropBarSentence, useDropInto } from '../../scene/dropInto/offer'
 import { useVisuals } from '../../scene/interaction/visuals'
 import { carryBarSentence, useLayerCarry } from '../../scene/layerCarry/carry'
@@ -172,6 +173,8 @@ function useHintContext(): HintContext {
   const handle = useHandleState((s) => connectorHandle(s.pressed))
   // A corner of the frame of a group in hand, and whether its shapes have stopped at their least size.
   const corner = useHandleState(frameCorner)
+  // A square of a picked loop in hand: it reports a resize, as the handles of a shape do.
+  const loopWidth = useHandleState((s) => handleFamily(s.pressed) === LOOP_WIDTH)
   const layerCarry = useLayerCarry(carryBarSentence)
   const dropInto = useDropInto(dropBarSentence)
   // A zone cannot be connected to itself: where a connection starts from one, the Connect tool's hint promises no such connector.
@@ -241,6 +244,7 @@ function useHintContext(): HintContext {
     cut,
     handle,
     frameCorner: corner,
+    loopWidth,
     layerCarry,
     dropInto,
     firstTakesLoop,

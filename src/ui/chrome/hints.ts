@@ -97,6 +97,11 @@ export interface HintContext {
    */
   frameCorner?: 'held' | 'least' | null
   /**
+   * True while a square that sets the width of a picked loop is dragged (scene/handles/loopWidth.ts). It reports
+   * a resize too, and the keys of a shape's resize do nothing for a loop.
+   */
+  loopWidth?: boolean
+  /**
    * What letting go would do while a shape is carried to another layer in the 3D view (scene/layerCarry). A carry
    * reports its drag as a move too, and what Shift means in a move is not true of it. Null or absent at rest.
    */
@@ -234,6 +239,7 @@ function gestureHint(gesture: GestureKind, ctx: HintContext, keys: KeyNames): st
       return `Release to make the loop to ${loopShapeSays(end)}. Esc cancels.`
     }
     case 'resize':
+      if (ctx.loopWidth) return 'Drag towards the middle for a thinner loop, away from it for a rounder one. Esc cancels.'
       // A corner of the frame of a group: all its shapes by one factor, off the grid, in both views.
       if (ctx.frameCorner === 'least') return GROUP_AT_LEAST
       if (ctx.frameCorner === 'held') return cornerHeldSays(group?.kind === 'whole' ? group.shapes : nodes, keys.alt)

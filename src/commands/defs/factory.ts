@@ -26,12 +26,13 @@ import { isBuiltInScenario, openScenarioPicker, renameScenarioInHand } from '../
 import { NO_LOAD_TO_PLAY, PLAY_ALL_TITLE } from '../../factory/words/loadTitles'
 import { LESS_MOTION_HOLDS_LOOPS } from '../../factory/words/nothingPlays'
 import { PANEL_UNDER_DRAWING } from '../../factory/words/shellNames'
+import { stopWords } from '../../factory/words/stops'
 import { ALL_THE_WORK, ARRIVING_FOR_A_DAY, ARRIVING_FOR_A_WEEK, COMPARE_AS_DRAWN_TITLE, DOCK_TITLE, FOLLOW_TITLE, FROM_PATH_TITLE, FROM_SELECTION_TITLE, inSentence, KEEP_PATH_TITLE, newScenarioTitle, RUN_AGAIN_TITLE, shapesShow, WAITS_TITLE } from '../../ui/factory/shellWords'
 import { factoryViewParts, onFactoryViewsChanged } from '../../ui/factory/slots'
 import { allViews, onViewRowsChanged, viewCommandId, viewRow } from '../../ui/factory/viewList'
 import { FACTORY_VIEW_INFO, viewHasTab, viewName } from '../../ui/factory/views'
 import { whatIfActions } from '../../ui/factory/whatIfActions'
-import { partAwayBecause, partShown } from '../../ui/modes/parts'
+import { leanTakes, partAwayBecause, partShown } from '../../ui/modes/parts'
 import { walksPhases } from '../../ui/phases/walk'
 import { NAME_ROOM_ALONE, shortName } from '../../ui/phases/words'
 import { currentDoc, keyHint, toast } from '../context'
@@ -372,6 +373,34 @@ function toggleFollow(): void {
   if (pointed !== null && pointed !== run.followCase) run.follow(pointed)
   else if (run.followCase !== null) run.follow(null)
   else run.follow(leadWork()?.case ?? firstWork())
+  sayFollowed(run.followCase)
+}
+
+/**
+ * Says something of the run that the run bar would show, where the simple UI's Build has that bar off the
+ * drawing: with the bar in sight, and in the classic UI, the bar says it.
+ */
+function sayWhereBarIsAway(message: string): void {
+  if (leanTakes('playbackBar')) say(message)
+}
+
+/** What following did to the run, where `before` was followed: its steps are now those of one piece of work, or of all of it again. */
+function sayFollowed(before: number | null): void {
+  const { run, followCase, beats } = useRun.getState()
+  if (!run || followCase === before) return
+  const stop = stopWords(run.scenario)
+  const steps = `${beats} ${beats === 1 ? stop.one : stop.many}`
+  sayWhereBarIsAway(followCase === null ? `Stopped following: ${steps}.` : `Following one piece of work: ${steps}.`)
+}
+
+/**
+ * Sends one piece of work now, and says so where Build's bar is away: the run is old from that moment, and
+ * where it could not be sent the run's store has said why.
+ */
+function sendOne(): void {
+  const told = useUI.getState().toasts.length
+  useRun.getState().sendOne()
+  if (useRun.getState().status === 'old' && useUI.getState().toasts.length === told) sayWhereBarIsAway('One piece of work was sent.')
 }
 
 /** Whether `run.follow` is on: a piece of work is followed, or, where the key only holds the camera, the camera is held. */
@@ -1589,7 +1618,7 @@ function runCommands(): CommandDef[] {
       group: 'Factory',
       keys: ['E'],
       keywords: 'emit fire inject add request task enter start another scenario run',
-      run: unlessFirstRunOfPicture(() => useRun.getState().sendOne()),
+      run: unlessFirstRunOfPicture(sendOne),
       enabled: () => handedSays('send') === undefined,
       meta: { hint: 'From the selected source, or from the first one', unavailable: () => handedSays('send') },
     },

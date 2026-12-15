@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- In the 2D view, select a loop and drag a small square beside it: towards the middle makes the loop thinner,
+  away from it rounder, up to a full circle. Double-click a square to give the loop its plain width again. A
+  side that passes a shape has no square.
+- In the simple UI, Shift+P (Back to the start) also takes the play bar off the drawing in Build. Press Play or
+  Space, or step, and it is back. While the bar is away, a message says when E sends a piece of work or 8
+  follows one.
 - In the simple UI, the line at the top left of Basic says how the data flow stands while you play it: playing or
   paused, each with what Space does next. Shift+P stops and resets it.
 - In the icon set Icon tiles, four shapes of the pack Network show signs drawn for them: a box with lights on

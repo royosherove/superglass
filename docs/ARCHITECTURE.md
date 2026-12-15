@@ -352,7 +352,7 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
 | nodes | `src/scene/NodesView.tsx`, `src/scene/nodes/*`, `src/geometry/shapes3d.ts` | node meshes, outlines, labels |
 | edges | `src/geometry/routing.ts`, `src/geometry/path.ts`, `src/scene/EdgesView.tsx`, `src/scene/edges/*` | router, connector meshes, arrowheads, edge labels |
 | interaction | `src/scene/interaction/*` (incl. `InteractionOverlay.tsx`), `src/scene/InteractionLayer.tsx` | pointer behaviour: select, move, marquee, connect, place, snapping + guides, connection dots, placement ghost, cursors |
-| handles | `src/scene/handles/*` | `<Handles />`: resize / rotate / lift / height handles, axis gizmo, connector end + bend handles, the handles on the two ends of a picked loop |
+| handles | `src/scene/handles/*` | `<Handles />`: resize / rotate / lift / height handles, axis gizmo, connector end + bend handles, the handles on the two ends of a picked loop and the squares that set its width |
 | overlay | `src/scene/SceneOverlay.tsx`, `src/scene/overlay/*` | inline label editor, context menu (in AI factory it leads with other entries, §4.20), dropping image / document files on the stage, first-run hints, the show-only bar (§4.17) |
 | chrome | `src/ui/TopBar.tsx`, `src/ui/StatusBar.tsx`, `src/ui/ViewBar.tsx`, `src/ui/Toasts.tsx`, `src/ui/chrome/*` | menu bar, document title, view controls, status bar, toasts |
 | rail-layers | `src/ui/ToolRail.tsx`, `src/ui/LayersPanel.tsx`, `src/ui/rail/*`, `src/ui/layers/*` | tool rail + shape / concept library, layers panel |
@@ -626,6 +626,7 @@ for no frame itself.
 | Drop or paste an image file | Adds it as an image shape. An SVG file becomes an artwork shape (Alt while dropping: a flat picture). A dropped file that no shape is drawn from, up to 32 MB (2 MB where no server is), becomes a file shape that holds it (§4.8). A dropped picture steps aside to the nearest free spot, so it never covers a shape that is already drawn or the name under one. |
 | Drag the handle on a selected connector's end | Moves that end: to the middle of a shape (attaches automatically) or to a point on its edge, on another shape or on the same one, and onto a zone in the same way; the zone that the shape at its other end stands in counts as empty space (§4.14). |
 | Drag the handle on an end of a picked loop | Moves that end of the loop to another shape or zone: the same loop, in one undo step. Let go anywhere else, the loop stays as it was and a message says why (`src/scene/handles/loopDrags.ts`). |
+| Drag a square beside a picked loop (2D view) | Makes the loop thinner (towards its middle) or rounder (away from it), from two lines 24 apart to a full circle; a plate says the width. Esc puts it back, a drag is one undo step, a double click gives the plain width again (`src/scene/handles/loopWidth.ts`). |
 | Click or drag, while presenting | Changes nothing in the drawing: the press moves nothing, selects nothing and draws no box (`src/commands/presentPointer.ts`). A right-click goes to the next slide, and the menu comes back when presenting ends. |
 
 **Ghost lines, the connectors.** A connector with one end shown has a pointer target of the second rank
@@ -3461,8 +3462,10 @@ window" says which file holds what.
   AND IT IS NO MODE: `leanTakes(part)` takes the view bar off the drawing (its deeds stand in the foot
   line and on their keys; `src/ui/ViewBar.tsx` then draws the breadcrumb alone), the legend while the open
   view's shapes show nothing, and Build's run bar while "Play" of the tool line stands in for it, which is
-  until a run is on the stage (the button hands that fact in, `notePlayStandsIn`: this file loads nothing that
-  listens as it loads; the bar comes with the run), and none of them where the open place has its CLASSIC BARS
+  while no run is on the stage or none is in hand (the button hands that fact in, `notePlayStandsIn`: this file
+  loads nothing that listens as it loads; whether a run is in hand is the one fact of
+  `src/ui/runDebug/shown.ts`: the bar comes as a run is played or stepped, and leaves again at "Back to the
+  start"), and none of them where the open place has its CLASSIC BARS
   (`classicBarsHere` of
   `src/ui/chrome/leanPlace.ts`; there the tool line holds no words of what is pressed: `pressedOnLine`, below).
   `partShown` answers for it and `takenByMode` never does, so the mode's

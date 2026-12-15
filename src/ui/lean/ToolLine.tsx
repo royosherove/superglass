@@ -11,6 +11,7 @@ import { ScenarioPicker } from '../factory/ScenarioPicker'
 import { openScenarioPicker } from '../factory/shell'
 import { Button, Tooltip } from '../kit'
 import { notePlayStandsIn } from '../modes/parts'
+import { useRunInHand } from '../runDebug/shown'
 import { useNothingToPlay } from './playable'
 import { PressedTools } from './PressedTools'
 import { useRunOnStage } from './runOnStage'
@@ -72,17 +73,19 @@ function Tool({ command, children }: { command: string; children: string }) {
  * (`aria-disabled`; the look is in ./lean.css), so that the pointer and the keyboard still reach it and what
  * it says. A run that plays can always be paused. A press of the pointer leaves the keyboard on the drawing.
  *
- * While it is in the page and no run is on the stage it stands in for the run bar at rest, and says so to the
- * window's parts (../modes/parts.ts): Build's bar is then off the drawing, and comes with the run.
+ * While it is in the page and no run is on the stage, or none is in hand (../runDebug/shown.ts), it stands in
+ * for the run bar, and says so to the window's parts (../modes/parts.ts): Build's bar is then off the drawing.
+ * It comes as a run is played or stepped, and leaves again at “Back to the start”.
  */
 function Play() {
   const play = useCommand(PLAY_OR_PAUSE)
   const why = useNothingToPlay()
   const runIsOnStage = useRunOnStage()
+  const runInHand = useRunInHand()
   useLayoutEffect(() => {
-    notePlayStandsIn(!runIsOnStage)
+    notePlayStandsIn(!runIsOnStage || !runInHand)
     return () => notePlayStandsIn(false)
-  }, [runIsOnStage])
+  }, [runIsOnStage, runInHand])
   const playing = play.checked === true
   const grey = why !== null && !playing
   const says = saysOf(PLAY_OR_PAUSE, play.title)

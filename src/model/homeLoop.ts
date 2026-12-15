@@ -228,6 +228,20 @@ export function homeLoopResponds(doc: Pick<ArchDocument, 'nodes' | 'layers'>, lo
   return !inert(home.id) && !inert(end.id) && (!home.locked || !end.locked)
 }
 
+/** True where two records hold the very same value under every key but one. */
+function sameBut(one: Readonly<Record<string, unknown>>, other: Readonly<Record<string, unknown>>, but: string): boolean {
+  return [...new Set([...Object.keys(one), ...Object.keys(other)])].every((key) => key === but || one[key] === other[key])
+}
+
+/**
+ * True where a drawing differs from another in nothing but one loop: every other part of it, and every other
+ * loop, is the very object it was. A hand that lets a loop go as it took it asks this before it puts the
+ * drawing of its press back: what another hand wrote meanwhile must stay.
+ */
+export function differsByHomeLoopAlone(doc: ArchDocument, from: ArchDocument, loopId: ID): boolean {
+  return sameBut(doc as unknown as Record<string, unknown>, from as unknown as Record<string, unknown>, 'loops') && sameBut(doc.loops ?? {}, from.loops ?? {}, loopId)
+}
+
 /**
  * Adds the loop to the diagram it is handed, after the loops that are there. The diagram itself is changed.
  * `counts` is told of a new loop; a put under the id of a loop that is there changes that loop, and is not told.

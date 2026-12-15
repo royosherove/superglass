@@ -1804,7 +1804,7 @@ const freeDrawing = (page: Page) =>
     return Math.round((free / all) * 1000) / 10
   })
 
-test('the census of controls holds (a guard): each place as it opens in the simple UI, and Basic, has no more controls in sight than the look’s bar names, and Build no more once something was said, and with a run in hand no more than were found there; the stage has the room’s width and height in every one; in Build and in Observe the drawing is free in no less of the window, and the example stands at no smaller a zoom, than the bar names', async ({ page }) => {
+test('the census of controls holds (a guard): each place as it opens in the simple UI, and Basic, has no more controls in sight than the look’s bar names, and Build no more once something was said and after “Back to the start”, and with a run in hand no more than were found there; the stage has the room’s width and height in every one; in Build and in Observe the drawing is free in no less of the window, and the example stands at no smaller a zoom, than the bar names', async ({ page }) => {
   test.slow()
   // Each bar of the controls counts what the census found once the rail had left the simple UI, and one more; Simulate
   // reads one more on some loads, and its bar counts that reading and one. The drawing's free share and the example's
@@ -1850,6 +1850,13 @@ test('the census of controls holds (a guard): each place as it opens in the simp
     const inHand = await controlsInSight(page)
     figures.push(`Build with a run in hand: ${inHand} controls`)
     expect(inHand, 'Build with a run in hand').toBeLessThanOrEqual(45) // found 44
+    // After "Back to the start", by its key as the registry says it: the run bar and the stepping card have left the drawing again.
+    await page.keyboard.press(await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; keys?: string[] }>).find((command) => command.id === 'run.restart')?.keys?.[0] ?? ''))
+    await page.waitForFunction(() => !window.__app.factory.useRun.getState().playing && window.__app.factory.useRun.getState().beat < 0)
+    await viewAtRest(page)
+    const atStart = await controlsInSight(page)
+    figures.push(`Build after “Back to the start”: ${atStart} controls`)
+    expect(atStart, 'Build after “Back to the start”').toBeLessThanOrEqual(most)
   }
   test.info().annotations.push({ type: 'the figures read', description: figures.join(' | ') })
   expect(errors).toEqual([])

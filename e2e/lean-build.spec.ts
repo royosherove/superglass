@@ -5,7 +5,8 @@ import { saidName } from '../src/drop/words.ts'
 import { BASIC, CLASSIC_BARS_HERE, CONNECT, EXAMPLE_IN_FRONT, landsConnected, landsInTheMiddle, MORE_ROWS, NOTHING_TO_PLAY, nothingToPlayFrom, PLACE_SAYS, PLAY, scenarioIs, SHAPE, TEXT, TOOLS } from '../src/factory/words/leanLines.ts'
 import { TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { ALONE_KEY, byCategory, drag, edgeCount, ENTER_WORD, lastNodeIds, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
-import { PLAY_KEY } from './keys.ts'
+import { STEP_CARD } from '../src/ui/runDebug/ids.ts'
+import { PLAY_KEY, pressChord } from './keys.ts'
 
 /*
  * THE TOOL LINE OF THE SIMPLE UI (UI-v2; the owner's request 122, step 6 of its design): one line of worded
@@ -16,7 +17,7 @@ import { PLAY_KEY } from './keys.ts'
  * held on its own; a row carried onto the drawing lands where it is let go. Beside it stand "Connect" and "Text",
  * each lit while its tool is in the hand and put down by a second press. In Build a fourth stands apart from the
  * three, "Play", grey until a piece of work can be played; with it there, Build's run bar is not on the drawing
- * until a run is on the stage. Where the line stands, the sentences
+ * while no run is in hand. Where the line stands, the sentences
  * and the two cards of an empty drawing that named the shapes on the left name "Shape…". The simple UI has no rail
  * of tools and shapes at the left: the drawing has the window's width, and is 40 px less high than it was. The
  * classic UI has no such line and is what it was. By real keys and a real pointer, at 1280 x 720. What is
@@ -929,8 +930,8 @@ test('the classic UI is what it was (a guard): no tool line, the class never on 
 /*
  * "PLAY" ON THE TOOL LINE, AND BUILD's RUN BAR. In Build the line's fourth button plays one piece of work, by the
  * command of the key Space: grey, and saying why, until a connector that work travels along leads on from the shape
- * at which the work would start. With it there the classic run bar is not on Build's drawing until a run is on
- * the stage; where Build has its classic bars, and in the classic UI, the bar stands at rest as it did.
+ * at which the work would start. With it there the classic run bar is not on Build's drawing while no run is in
+ * hand: before the first Play and again after "Back to the start"; where Build has its classic bars, and in the classic UI, the bar stands at rest as it did.
  */
 
 const RUN_BAR = '[data-testid="playback-bar"]'
@@ -1063,6 +1064,104 @@ test('no run bar lies on Build’s drawing before the first Play, on the example
   const cut = await page.locator(`${PLAY_BUTTON} .k-btn__label`).evaluate((word) => word.scrollWidth > word.clientWidth)
   expect([fourth[0] >= text[0] + text[2], fourth[0] + fourth[2] <= 1024, fourth[1] >= LINE_BOX[1], fourth[1] + fourth[3] <= LINE_BOX[1] + LINE_BOX[3], cut], `at 150 per cent at 1,024 px “Play” ends at ${Math.round(fourth[0] + fourth[2])} px`).toEqual([true, true, true, true, false])
   await expect(page.locator(RUN_BAR), 'after the reload: no run, no run bar').toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+const STEP_CARD_ON_STAGE = '[data-testid="run-debug-card"]'
+const BACK_TO_THE_START = 'run.restart'
+const NEXT_STEP = 'run.stepForward'
+/** The key of a command, as the registry of the page says it. */
+const keyOf = (page: Page, id: string): Promise<string> => page.evaluate((wanted) => (window.__app.allCommands() as Array<{ id: string; keys?: string[] }>).find((command) => command.id === wanted)?.keys?.[0] ?? '', id)
+
+test('after Back to the start no run bar lies on Build’s drawing: Play stands on the tool line and the foot says nothing of the run; Play, Space or a step brings the bar back, and a pause keeps it; a look at another place brings none; in Story, with Build’s classic bars and in the classic UI the bar stands as it did', async ({ page }) => {
+  const errors = await opened(page, LEAN)
+  const play = page.locator(PLAY_BUTTON)
+  const [bar, card, playhead] = [page.locator(RUN_BAR), page.locator(STEP_CARD_ON_STAGE), page.locator(`${FOOT} .chrome-status__playhead`)]
+  const playing = (is: boolean) => page.waitForFunction((wanted) => window.__app.factory.useRun.getState().playing === wanted, is)
+  /** The run rests on the stage before its first step, or on its first. */
+  const restsOnStep = (step: number) => page.waitForFunction((wanted) => window.__app.factory.useRun.getState().run !== null && !window.__app.factory.useRun.getState().playing && window.__app.factory.useRun.getState().beat === wanted, step)
+  const key = async (command: string) => pressChord(page, await keyOf(page, command), 'windows')
+  const here = async (where: string) => {
+    await expect(bar, `${where}: the run bar`).toBeVisible()
+    await expect(card, `${where}: the stepping card`).toBeVisible()
+  }
+  const away = async (where: string) => {
+    await expect(bar, `${where}: no run bar`).toHaveCount(0)
+    await expect(card, `${where}: no stepping card`).toHaveCount(0)
+    expect([await playIsGrey(page), await play.getAttribute('aria-pressed'), await playhead.count()], `${where}: “Play” is on the line, live and not lit, and the foot says nothing of the run`).toEqual([false, 'false', 0])
+  }
+  const backToTheStart = async (where: string) => {
+    await key(BACK_TO_THE_START)
+    await restsOnStep(-1)
+    await away(where)
+  }
+
+  // Played and paused: a pause keeps the bar and the card.
+  await press(page, play)
+  await playing(true)
+  await page.keyboard.press(PLAY_KEY)
+  await playing(false)
+  await here('paused')
+  await backToTheStart('after the key of “Back to the start”')
+
+  // Space brings both back. Then the bar's own first button, by the pointer: the keyboard is the drawing's, and the next Space plays.
+  await page.keyboard.press(PLAY_KEY)
+  await playing(true)
+  await here('Space plays')
+  await page.keyboard.press(PLAY_KEY)
+  await playing(false)
+  await press(page, bar.locator(`button[data-command="${BACK_TO_THE_START}"]`))
+  await restsOnStep(-1)
+  await away('after a press on the bar’s “Back to the start”')
+  await page.keyboard.press(PLAY_KEY)
+  await playing(true)
+  await here('Space plays after that press')
+  await page.keyboard.press(PLAY_KEY)
+  await playing(false)
+
+  // A step brings both back, and so does the command of the stepping card.
+  await backToTheStart('before “Next step”')
+  await key(NEXT_STEP)
+  await restsOnStep(0)
+  await here('after “Next step”, on the first step')
+  await backToTheStart('before the stepping card’s command')
+  await key(STEP_CARD)
+  await here('after the stepping card’s command')
+  await backToTheStart('before Build’s classic bars')
+
+  // Build's classic bars: the bar stands at the run's start and says where the run stands; without them it is gone again.
+  await press(page, page.locator(MORE_BUTTON))
+  await press(page, moreRow(page, CLASSIC_BARS_HERE))
+  await expect(bar).toBeVisible()
+  await expect(bar.locator('[data-testid="playback-readout"]'), 'the bar says where the run stands').not.toBeEmpty()
+  await expect(playhead, 'the foot does not say it too').toHaveCount(0)
+  await press(page, page.locator(MORE_BUTTON))
+  await press(page, moreRow(page, CLASSIC_BARS_HERE))
+  await away('without Build’s classic bars')
+
+  // A page opened afresh, and nobody plays: a look at Observe leaves a run on the stage, and Build has no bar.
+  errors.push(...(await opened(page, LEAN)))
+  await press(page, place(page, 'Observe'))
+  await page.waitForFunction(() => window.__app.factory.useRun.getState().run !== null && !window.__app.factory.useRun.getState().playing && window.__app.factory.useRun.getState().status === 'ready')
+  await viewAtRest(page)
+  await press(page, place(page, 'Build'))
+  await restsOnStep(-1)
+  await viewAtRest(page)
+  await away('back in Build from Observe, nobody played')
+  await press(page, place(page, 'Story'))
+  await viewAtRest(page)
+  await expect(bar, 'in Story the run bar stands').toBeVisible()
+  await press(page, place(page, 'Build'))
+  await viewAtRest(page)
+  await away('back in Build from Story')
+
+  // The classic UI has its bar at the run's start, with the button that goes back to it; the simple UI again has none.
+  await press(page, page.locator(SWITCH))
+  await expect(bar, 'in the classic UI the run bar stands').toBeVisible()
+  expect(await runBarHolds(page), 'the classic UI’s run bar at the start of a run').toEqual(expect.arrayContaining([BACK_TO_THE_START, 'run.toggle']))
+  await press(page, page.locator(SWITCH))
+  await expect(page.locator(FOOT)).toBeVisible()
+  await away('in the simple UI again')
   expect(errors).toEqual([])
 })
 

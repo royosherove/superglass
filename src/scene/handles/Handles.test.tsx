@@ -146,22 +146,44 @@ describe('the handles of the picked loop', () => {
     frame()
   }
   const onStage = (): string[] => visibleHandles().map(({ entry }) => entry.id).sort()
+  /** The handles of a picked loop in the flat view: the round one on each end and the square outside each arch. */
+  const OF_A_LOOP = ['loopEnd:end', 'loopEnd:home', 'loopWidth:back', 'loopWidth:out']
 
-  afterEach(() => useUI.setState({ pickedHomeLoopId: null, presenting: false }))
+  afterEach(() => useUI.setState({ pickedHomeLoopId: null, presenting: false, viewMode: '2d' }))
 
   it('a picked loop has a handle on each of its two ends, and they go with the pick', () => {
     openLoop()
-    expect(onStage()).toEqual(['loopEnd:end', 'loopEnd:home'])
+    expect(onStage()).toEqual(OF_A_LOOP)
     act(() => useUI.getState().pickHomeLoop(null))
     frame()
     expect(onStage()).toEqual([])
+  })
+
+  it('a loop that passes a shape on one trip has the square of its other side alone, and one that passes a shape on each trip has none', () => {
+    const passes = (out: string[], back: string[]) => (doc: ReturnType<typeof createDocument>) => {
+      doc.nodes.m = createNode({ id: 'm', layerId: doc.layers[0].id, kind: 'box', x: -110, z: -150, size: { width: 20, depth: 20 } })
+      doc.nodes.s = createNode({ id: 's', layerId: doc.layers[0].id, kind: 'box', x: 110, z: 150, size: { width: 20, depth: 20 } })
+      putHomeLoop(doc, { id: 'h1', home: 'a', end: 'b', color: '#41e0ff', out, ...(back.length > 0 && { back }) })
+    }
+    openLoop(passes(['m'], []))
+    expect(onStage()).toEqual(['loopEnd:end', 'loopEnd:home', 'loopWidth:back'])
+    act(() => useUI.getState().pickHomeLoop(null))
+    openLoop(passes(['m'], ['s']))
+    expect(onStage()).toEqual(['loopEnd:end', 'loopEnd:home'])
+  })
+
+  it('in the 3D view it has its two round handles and no square', () => {
+    openLoop()
+    act(() => useUI.setState({ viewMode: '3d' }))
+    frame()
+    expect(onStage()).toEqual(['loopEnd:end', 'loopEnd:home'])
   })
 
   it('a selected shape has its own handles and none of a loop', () => {
     openLoop()
     act(() => useUI.getState().select({ nodeIds: ['a'] }))
     frame()
-    expect(onStage().filter((id) => id.startsWith('loopEnd'))).toEqual([])
+    expect(onStage().filter((id) => id.startsWith('loop'))).toEqual([])
     expect(onStage().length).toBeGreaterThan(0)
   })
 
@@ -172,14 +194,14 @@ describe('the handles of the picked loop', () => {
     expect(onStage()).toEqual([])
     act(() => useUI.setState({ presenting: false }))
     frame()
-    expect(onStage()).toEqual(['loopEnd:end', 'loopEnd:home'])
+    expect(onStage()).toEqual(OF_A_LOOP)
 
     act(() => useDoc.getState().updateLayer(useDoc.getState().doc.layers[0].id, { locked: true }))
     frame()
     expect(onStage()).toEqual([])
     act(() => useDoc.getState().updateLayer(useDoc.getState().doc.layers[0].id, { locked: false }))
     frame()
-    expect(onStage()).toEqual(['loopEnd:end', 'loopEnd:home'])
+    expect(onStage()).toEqual(OF_A_LOOP)
 
     act(() => useDoc.getState().updateNode('b', { position: { x: -200, z: 0 } }))
     frame()

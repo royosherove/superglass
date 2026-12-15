@@ -522,7 +522,7 @@ describe('“Play” on the tool line of the simple UI', () => {
     expect([run().playing, isLit(), grey(), allWords()[3], ran]).toEqual([false, false, false, PLAY, [PLAY_OR_PAUSE, PLAY_OR_PAUSE]])
   })
 
-  it('stands in for the run bar at rest: while it is in the page and no run is on the stage the bar’s part is away; with a run on the stage the bar’s part is there; in another place, where the line holds no “Play”, and once the line has left the page, it is there too', () => {
+  it('stands in for the run bar at rest: while it is in the page and no run is on the stage the bar’s part is away; with a run that was played the bar’s part is there; in another place, where the line holds no “Play”, and once the line has left the page, it is there too', () => {
     const bar = () => partShown('playbackBar')
     expect(bar()).toBe(true)
     act(() => page.root.render(<ToolLine />))

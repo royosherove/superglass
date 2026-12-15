@@ -5,7 +5,7 @@ import { HOME_LOOP_RULES, crowdedHomeLoops, homeLoopPlainHalfWidth, layoutHomeLo
 import type { LaidHomeLoop } from './homeLoopLayout'
 import { HOME_LOOP_SNAP_PIXELS, homeLoopWidthByHand } from './homeLoopShape'
 import type { HomeLoopWidthByHand } from './homeLoopShape'
-import { drawingOf } from './testing/homeLoops'
+import { drawingOf, sameNumbers } from './testing/homeLoops'
 import type { Placed } from './testing/homeLoops'
 
 /** What a hand that makes a loop wider or thinner is answered. Every call of the layout is counted, and is the real one. */
@@ -26,10 +26,10 @@ const INSIDE: Placed = { id: 'i', x: 250, z: 60 }
 const BESIDE: Placed = { id: 'n', x: 380, z: -200 }
 const TAKEN_IN: Placed = { id: 'n', x: 200, z: -200 }
 
-/** The same drawing, its shapes the very objects, with the loop `h>e` this wide; null gives it the usual width again. */
-function written(doc: ArchDocument, wide: number | null): ArchDocument {
+/** The same drawing, its shapes the very objects, with the loop `h>e` (or the one named) this wide; null gives it the usual width again. */
+function written(doc: ArchDocument, wide: number | null, id = 'h>e'): ArchDocument {
   const after = { ...doc }
-  putHomeLoop(after, patchedHomeLoop(doc, 'h>e', { wide }) as HomeLoop)
+  putHomeLoop(after, patchedHomeLoop(doc, id, { wide }) as HomeLoop)
   return after
 }
 
@@ -109,6 +109,21 @@ describe('the plain width of a loop and its snap', () => {
     expect(taken(asked(loopOf(232), PLAIN)).wide).toBeNull()
     expect(taken(asked(loopOf(232), PLAIN + 0.001)).wide).toBeCloseTo((PLAIN + 0.001) / 232, 12)
   })
+
+  it.each([
+    ['a loop beside it at its home', BESIDE],
+    ['a loop beside it that it would take in', TAKEN_IN],
+  ])('a loop that %s holds thinner than its plain width does not snap: every ask near the plain width says the neighbour and writes the width that lies', (_, neighbour) => {
+    const doc = loopOf(232, [neighbour])
+    const lies = laid(doc).ry
+    expect(lies).toBeLessThan(PLAIN - 50)
+    for (let halfWidth = 126; halfWidth <= 142; halfWidth++) {
+      const answer = taken(asked(doc, halfWidth, REACH))
+      expect([halfWidth, answer.stopped]).toEqual([halfWidth, 'neighbour'])
+      expect(answer.laid.ry).toBeCloseTo(lies, 1)
+      expect((answer.wide as number) * 232).toBeCloseTo(answer.laid.ry, 9)
+    }
+  })
 })
 
 describe('a hand that would make a loop wider or thinner stops at a neighbour', () => {
@@ -174,6 +189,63 @@ describe('a hand that would make a loop wider or thinner stops at a neighbour', 
     expect(free.stopped).toBeNull()
     expect(free.laid.ry).toBeCloseTo(60, 9)
     expect(homeLoopWidthByHand(doc, 'h>e', 60, everyShape(doc), 0, new Set())).toEqual({ why: null, laid: laid(doc), wide: null, stopped: 'neighbour' })
+  })
+})
+
+describe('a hand that asks for more on a loop that its neighbours hold', () => {
+  /** A shorter loop that lies inside `h>e` while that loop is plain, and a loop beside the two that holds `h>e` thin. */
+  const WITHIN: Placed = { id: 'm', x: 300, z: 120 }
+  const HOLDS: Placed = { id: 'f', x: 400, z: 400 }
+
+  it('a plain loop that would lie thinner with the width asked for is answered as it stands, and says the neighbour', () => {
+    const doc = loopOf(232, [WITHIN, HOLDS])
+    const lies = laid(doc)
+    expect(lies.ry).toBeLessThan(lies.natural - 50)
+    // With a width of its own the loop no longer takes the shorter one in: that one stands beside it and holds it far thinner.
+    expect(laid(written(doc, (lies.ry + 5) / 232)).ry).toBeLessThan(lies.ry - 20)
+    for (const more of [5, 20, 60]) expect([more, asked(doc, lies.ry + more, HOME_LOOP_SNAP_PIXELS)]).toEqual([more, { why: null, laid: lies, wide: null, stopped: 'neighbour' }])
+    const thinner = taken(asked(doc, lies.ry - 30))
+    expect([thinner.stopped, thinner.laid.ry]).toEqual([null, lies.ry - 30])
+  })
+
+  /** Two to six plain loops of one home whose ends stand a tenth to half a radian apart, 260 to 760 from it. */
+  function fan(next: () => number): ArchDocument {
+    const ends = 2 + Math.floor(next() * 5)
+    const [first, step] = [next() * 2 * Math.PI, 0.1 + next() * 0.45]
+    const shapes = Array.from({ length: ends }, (_, at): Placed => {
+      const far = 260 + next() * 500
+      return { id: `e${at}`, x: Math.cos(first + at * step) * far, z: Math.sin(first + at * step) * far }
+    })
+    return drawingOf([HOME, ...shapes], shapes.map((shape) => ['h', shape.id] as const))
+  }
+
+  it('over 150 fans of plain loops no pull outward lays a loop thinner than it lay at the press by half a unit, move after move, and a pull inward never lays it wider and lays most of them thinner', () => {
+    const next = sameNumbers(20261215)
+    let [loops, held, thinner] = [0, 0, 0]
+    for (let made = 0; made < 150; made++) {
+      const doc = fan(next)
+      const shown = everyShape(doc)
+      const atPress = layoutHomeLoops(doc)
+      const crowded = crowdedHomeLoops(atPress)
+      for (const { id } of homeLoopsOf(doc)) {
+        const lay = atPress.get(id) as LaidHomeLoop
+        const ask = (drawing: ArchDocument, travel: number): HomeLoopWidthByHand => homeLoopWidthByHand(drawing, id, lay.ry + travel, shown, HOME_LOOP_SNAP_PIXELS, crowded)
+        if (ask(doc, 0).why !== null) continue
+        loops++
+        if (lay.ry < lay.natural) held++
+        // As a drag asks: every ask is the width at the press and the travel, on the drawing as the last move left it.
+        let moved = doc
+        for (const outward of [5, 6, 20, 60, 160, 5]) {
+          moved = written(moved, taken(ask(moved, outward)).wide, id)
+          expect([made, id, outward, laid(moved, id).ry >= lay.ry - 0.5]).toEqual([made, id, outward, true])
+        }
+        const inward = taken(ask(doc, -5)).laid.ry
+        expect([made, id, inward <= lay.ry]).toEqual([made, id, true])
+        if (inward < lay.ry - 0.5) thinner++
+      }
+    }
+    expect(held).toBeGreaterThan(300)
+    expect(thinner).toBeGreaterThan(loops / 2)
   })
 })
 
