@@ -126,7 +126,7 @@ A failure prints `{ "error": "…", "exit": 4, "opIndex": 1 }` on standard error
 | `screenshot_diagram` | `id`, `view?` (`3d`, `2d`), `camera?`, `width?`, `height?`, `diagram?` | the picture, as an image you can see |
 | `delete_diagram` | `id` | |
 | `open_in_browser` | `id`, `view?`, `launch?` | the address of the app showing it (and opens the browser unless `launch: false` or the open app already has the diagram) |
-| `get_view` | `id` | what the person has on screen: 2D / 3D, the open inner diagram, the selection, what is shown, layers in focus; in Basic, whether the data flow is playing, paused or stopped and which shapes' data is shown alone; at a breakpoint, where the run paused, which breakpoint it is of how many, and the rows of the watch window |
+| `get_view` | `id` | what the person has on screen: 2D / 3D, the open inner diagram, the selection, what is shown, layers in focus; in Basic, whether the data flow is playing, paused or stopped and which shapes' data is shown alone; at a breakpoint, where the run paused, which breakpoint it is of how many, and the rows of the watch window, with the id of the shape where it paused; which shapes have a breakpoint |
 | `select` | `id`, `shapes?`, `connectors?`, `frame?`, `diagram?` | selects them in the app (nothing: clears) |
 | `show_only` | `id`, `shapes` or `where` (`concept`, `kind`, `family`, `does`), `frame?`, `diagram?` | only these shapes are shown, until `show_all`; `where: { "family": "Agents" }` shows the agents |
 | `show_all` | `id`, `layers?`, `frame?` | everything shown again |

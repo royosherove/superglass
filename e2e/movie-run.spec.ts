@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { ADD_VIEW, EXPORT, GO_TO_STORY, MAKE_RUN_MOVIE, NO_MOVIE, PLAY, runMovieName } from '../src/ui/factory/movie/buttons.ts'
 import { openApp, ui, viewAtRest } from './helpers.ts'
 
@@ -10,6 +10,12 @@ import { openApp, ui, viewAtRest } from './helpers.ts'
  * opens the export dialog on the movie, and a picture of the film is made in its first stop and in its last half second. At 1280 x 800: in the
  * advanced UI by real keys alone (the view from the list of commands, then the key that presses the button the
  * keyboard is on), in the simple UI by a real pointer. The words are read from their file.
+ *
+ * THE KEYBOARD: opened by a key, the view has the keyboard on the card's main button; Tab walks the card in the
+ * order in which it is read, Shift+Tab walks back and on to the scrubber of the bar under the drawing, where an
+ * arrow goes to the next stop with the movie's camera. Opened by the pointer in the simple UI, the view leaves
+ * the keys with the drawing: Space plays the movie where it stands and Space again rests it, and an Undo that
+ * takes the movie away leaves them there.
  */
 
 test.use({ viewport: { width: 1280, height: 800 } })
@@ -26,6 +32,8 @@ const IN_FIRST_STOP = 7
 interface MovieHandle {
   inHand: () => { name: string; plays: Record<string, unknown> } | null
   lasts: () => number | null
+  seconds: () => number | null
+  playing: () => boolean
 }
 
 const card = (page: Page) => page.locator('.movie-card')
@@ -34,6 +42,20 @@ const buttons = (page: Page) => card(page).getByRole('button')
 const button = (page: Page, name: string) => card(page).getByRole('button', { name, exact: true })
 const movies = (page: Page) => page.evaluate(() => (window.__app.useDoc.getState().doc.factory?.movies ?? []).length)
 const inHand = (page: Page) => page.evaluate(() => (window.__app as unknown as { movie: MovieHandle }).movie.inHand())
+/** The second of the film that the page is at. */
+const second = (page: Page) => page.evaluate(() => (window.__app as unknown as { movie: MovieHandle }).movie.seconds() ?? 0)
+/** Whether the film moves. */
+const playing = (page: Page) => page.evaluate(() => (window.__app as unknown as { movie: MovieHandle }).movie.playing())
+/** The tab of the view on the row of places of the simple UI. */
+const movieTab = (page: Page) => page.locator('.lean-top__places [role="tab"]', { hasText: /^Movie$/ })
+/** The time line of the film: the scrubber of the bar under the drawing. */
+const scrubber = (page: Page) => page.getByRole('slider', { name: /^(Step of|Time in) the scenario$/ })
+/** Whether a control has the keyboard. */
+const hasKeyboard = (control: Locator) => control.evaluate((one) => one === document.activeElement)
+/** Whether a control shows that the keyboard is on it. */
+const showsRing = (control: Locator) => control.evaluate((one) => one.matches(':focus-visible'))
+/** Whether the keyboard is on no control: the keys are the drawing's. */
+const keysWithDrawing = (page: Page) => page.evaluate(() => document.activeElement === document.body)
 /**
  * What is on the stage: the scenario in hand, the view mode, the view of the factory and the movie in hand. The
  * drawing has no scenario of its own, so the one in hand is the one every drawing has, by whichever id the page keeps.
@@ -77,13 +99,16 @@ async function press(page: Page, name: string, keys: boolean): Promise<void> {
 }
 
 for (const shell of SHELLS) {
-  test(`on a drawing with a run and no story the Movie card makes a movie of the run in one press, says it and plays it with a turning camera, and the card exports its film; one Undo takes the movie away (${shell.name})`, async ({ page }) => {
+  test(`on a drawing with a run and no story the Movie card makes a movie of the run in one press, says it and plays it with a turning camera, and the card exports its film; one Undo takes the movie away; opened by a key the view has the keyboard on the card and Tab walks it and reaches the scrubber, opened by the pointer the keys stay with the drawing and Space plays the movie (${shell.name})`, async ({ page }) => {
     // The film is made to its last half second for one picture: a thousand frames, where a case has a few.
     test.slow()
     const errors = await openApp(page, shell.query)
     if (shell.keys) await byTheList(page, 'Go to Movie')
-    else await page.locator('.lean-top__places [role="tab"]', { hasText: /^Movie$/ }).click()
+    else await movieTab(page).click()
     await viewAtRest(page)
+    // Opened by a key, the view has the keyboard on the card's main button; in the simple UI, opened by the pointer, the keys are the drawing's.
+    if (shell.keys) expect(await showsRing(button(page, MAKE_RUN_MOVIE))).toBe(true)
+    else await expect.poll(() => keysWithDrawing(page)).toBe(true)
     await expect(line(page)).toHaveText(NO_MOVIE)
     await expect(buttons(page)).toHaveText([MAKE_RUN_MOVIE, GO_TO_STORY])
 
@@ -110,16 +135,33 @@ for (const shell of SHELLS) {
     await viewAtRest(page)
     await expect.poll(() => cameraPlace(page)).toBe(theirs)
     await expect(buttons(page)).toHaveText([PLAY, ADD_VIEW, EXPORT])
+    if (shell.keys) {
+      // The card that comes back has the keyboard on "Play", and Tab walks the card in the order in which it is read.
+      await expect(button(page, PLAY)).toBeFocused()
+      expect(await showsRing(button(page, PLAY))).toBe(true)
+      await page.keyboard.press('Tab')
+      await expect(button(page, ADD_VIEW)).toBeFocused()
+      expect(await showsRing(button(page, ADD_VIEW))).toBe(true)
+      await page.keyboard.press('Tab')
+    }
 
-    // Export, by the pointer: the export dialog opens on the movie and says its stops as the card does; it can be made.
+    // Export: the export dialog opens on the movie and says its stops as the card does; it can be made.
     const stops = /: (\d+ stops), about /.exec((await line(page).textContent()) ?? '')?.[1]
     expect(stops).toBeTruthy()
-    await button(page, EXPORT).click()
+    if (shell.keys) expect(await showsRing(button(page, EXPORT))).toBe(true)
+    await press(page, EXPORT, shell.keys)
     const dialog = page.getByRole('dialog', { name: 'Export' })
     await expect(dialog.locator('[data-movie-about]')).toHaveText(new RegExp(`^${stops}, about `))
     await expect(dialog.getByRole('button', { name: /^Export/ }).last()).toBeEnabled()
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
+    if (shell.keys) {
+      // The keyboard is on "Export" again, and Shift+Tab walks back to "Play".
+      await expect(button(page, EXPORT)).toBeFocused()
+      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Shift+Tab')
+      await expect(button(page, PLAY)).toBeFocused()
+    }
 
     // One picture of the film, as the film's file has it: a PNG, and the stage is afterwards what it was.
     const found = await stage(page)
@@ -136,11 +178,36 @@ for (const shell of SHELLS) {
     await expect.poll(() => stage(page)).toBe(found)
     await expect.poll(() => cameraPlace(page)).toBe(theirs)
 
+    if (shell.keys) {
+      // The time line is the scrubber of the bar under the drawing: Shift+Tab alone reaches it from "Play", and an
+      // arrow goes to the next stop with the movie's camera.
+      const controls = await page.getByRole('button').count()
+      for (let walked = 0; walked < controls && !(await hasKeyboard(scrubber(page))); walked++) await page.keyboard.press('Shift+Tab')
+      await expect(scrubber(page)).toBeFocused()
+      expect(await showsRing(scrubber(page))).toBe(true)
+      const before = await second(page)
+      await page.keyboard.press('ArrowRight')
+      await expect.poll(() => second(page)).toBeGreaterThan(before)
+      await viewAtRest(page)
+      expect(await cameraPlace(page)).not.toBe(theirs)
+    } else {
+      // The keys are the drawing's: Space plays the movie where it stands, the interface there, and Space again rests it.
+      await movieTab(page).click()
+      await expect.poll(() => keysWithDrawing(page)).toBe(true)
+      await page.keyboard.press('Space')
+      await expect.poll(() => playing(page)).toBe(true)
+      expect(await ui<boolean>(page, 'showUI')).toBe(true)
+      await page.keyboard.press('Space')
+      await expect.poll(() => playing(page)).toBe(false)
+    }
+
     // One Undo: no movie, and the card of the beginning.
     await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => movies(page)).toBe(0)
     await expect(line(page)).toHaveText(NO_MOVIE)
     await expect(buttons(page)).toHaveText([MAKE_RUN_MOVIE, GO_TO_STORY])
+    // The card that the Undo turned took no key from the drawing.
+    if (!shell.keys) expect(await keysWithDrawing(page)).toBe(true)
     expect(errors).toEqual([])
   })
 }

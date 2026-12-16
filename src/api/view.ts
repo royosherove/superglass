@@ -3,12 +3,13 @@ import { LENSES } from '../factory/lenses'
 import { formatClock, formatCount, formatSpan, nameNow } from '../factory/words'
 import { isExtensionId } from '../extend/id'
 import { known, knownById } from '../extend/known'
-import { flattenToRoot } from '../model/diagrams'
+import { allNodes, flattenToRoot } from '../model/diagrams'
 import { hasLoad, isTour, scenarioIdFromOutside, scenariosOf } from '../model/factory'
 import type { ArchDocument, DiagramContent, ID, NodeItem, Scenario, Seconds } from '../model/types'
 import { partWhileMarked } from '../factory/picture'
 import { AT_THIS_STOP } from '../factory/words/watch'
 import { NAME } from '../name.mjs'
+import { stopCount } from '../runDebug/words'
 import { shapeTest } from '../model/shapeFilter'
 import { isUsableId } from '../model/validate'
 import { closest, Fields, isRecord, show } from './fields'
@@ -349,10 +350,20 @@ const SHAPE_IS_SAID = `${SHAPE_IS_FIELDS.slice(0, -1)
 const RULE_LIKE = '{ "family": "Agents" }'
 
 /** What a tab says a person is looking at. Ids are of the diagram that is on the stage. */
-/** The longest words of a stop, the most rows of one and the longest row, counted as a tab sends them. */
+/**
+ * The longest line of the words of a stop and of one of its rows, as the text of the view prints them (with what
+ * begins the line and with each mark that is not seen written out), and the most rows of a stop.
+ */
 export const LONGEST_STOP_WORDS = 400
 export const MOST_STOP_ROWS = 24
 export const LONGEST_STOP_ROW = 400
+/** What the line of the words of a stop begins with in the text of the view, and the line of a row. */
+const STOP_BEGINS = 'At a breakpoint: '
+const STOP_ROW_BEGINS = '  '
+/** The most shapes with a breakpoint that a report of a tab names: as many as a drawing takes. */
+export const MOST_BREAKPOINTS_SAID = 24
+/** The largest number that a report of a tab says of a stop: which one it is, and of how many. */
+export const MOST_STOPS_SAID = 1_000_000
 
 /**
  * What a tab says of the stop at a breakpoint that it is paused at, in the words of its screen: where the run
@@ -362,6 +373,21 @@ export const LONGEST_STOP_ROW = 400
 export interface StopSaid {
   words: string
   rows: string[]
+  /** The shape where it paused, by its id. Absent from a tab of a build before it. */
+  shape?: ID
+  /**
+   * Which stop it is and of how many, as numbers: those of the count that ends `words`. `of` is absent while the
+   * record of the run is still being worked out; both are absent where the stop has no count, of the data flow
+   * of Basic, and from a tab of a build before them.
+   */
+  which?: number
+  of?: number
+}
+
+/** What a tab says of the breakpoints of its drawing: how many shapes have one and which, by their ids, in whichever of its diagrams they are. */
+export interface BreakpointsSaid {
+  count: number
+  shapes: ID[]
 }
 
 export interface ViewState {
@@ -428,6 +454,8 @@ export interface ViewState {
   slides?: SlidesSaid
   /** The stop at a breakpoint that the run, or the data flow of Basic, is paused at. Absent with no such stop and from a tab of a build before it. */
   stop?: StopSaid
+  /** The shapes of the drawing that have a breakpoint on this tab. Absent with none and from a tab of a build before it. */
+  breakpoints?: BreakpointsSaid
 }
 
 /** A camera as a page reports it and as `saveView` takes it: where it stands, what it looks at, its lens and zoom. */
@@ -975,12 +1003,68 @@ export function readSlides(input: unknown): SlidesSaid | undefined {
   return { word, at: Math.min(input.at, input.count), count: input.count, ...(name === null ? {} : { name }), ...(input.closing === true ? { closing: true } : {}) }
 }
 
-/** What a tab says of a stop, cleaned: each text on one line and cut at its bound, the first `mostRows` rows. Undefined for anything without words. */
-function readStop(input: unknown, mostRows: number): StopSaid | undefined {
+/** The count that ends the words of a stop, with the blank before it, as `stopCount` words one. */
+const COUNT_ENDS = new RegExp(` (?:${[stopCount(0, 0), stopCount(0, null)].map((said) => said.replaceAll('.', '\\.').replaceAll('0', `\\d{1,${String(MOST_STOPS_SAID).length}}`)).join('|')})$`)
+
+/** The first marks of a text that take `most` units at the most once those that are not seen are written out (`textSaid`): no mark is parted. */
+function headSaid(text: string, most: number): string {
+  let head = ''
+  let room = most
+  for (const mark of headOf(text, Math.max(0, most))) {
+    room -= textSaid(mark).length
+    if (room < 0) break
+    head += mark
+  }
+  return head
+}
+
+/**
+ * A text of a stop as its line of the view has room for it: on one line and, with each mark that is not seen
+ * written out, `room` units at the most. What does not fit is cut and the cut said by "…"; the count that ends
+ * the words of a stop stays, and the sentence before it gives way. Null for anything with no words.
+ */
+function stopText(value: unknown, room: number): string | null {
+  const whole = line(value, Number.POSITIVE_INFINITY)
+  if (whole === null || (whole.length <= room && textSaid(whole).length <= room)) return whole
+  const count = COUNT_ENDS.exec(whole)?.[0] ?? ''
+  return `${headSaid(whole.slice(0, whole.length - count.length), room - count.length - 1)}…${count}`
+}
+
+/** What ends the line of the words of a stop: the id of the shape where it paused. Nothing where the tab named none. */
+const stopShapeSaid = (shape: ID | undefined): string => (shape === undefined ? '' : ` (shape ${idSaid(shape)})`)
+
+/** A number that a tab says of a stop, where it is a whole one from 1 to `MOST_STOPS_SAID`. */
+const stopNumber = (value: unknown): number | undefined => (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MOST_STOPS_SAID ? value : undefined)
+
+/**
+ * What a tab says of a stop, cleaned: each text as its line has room for it (`stopText`), the id of its shape
+ * where it is one that a drawing may have, and of a run (`ofRun`) the first rows that say something and which
+ * stop it is of how many, never one past how many there are. Undefined for anything without words.
+ */
+function readStop(input: unknown, ofRun: boolean): StopSaid | undefined {
   if (!isRecord(input)) return undefined
-  const words = line(input.words, LONGEST_STOP_WORDS)
+  const shape = typeof input.shape === 'string' && isUsableId(input.shape) ? input.shape : undefined
+  const words = stopText(input.words, LONGEST_STOP_WORDS - STOP_BEGINS.length - stopShapeSaid(shape).length)
   if (words === null) return undefined
-  return { words, rows: (Array.isArray(input.rows) ? input.rows.slice(0, mostRows) : []).flatMap((row) => line(row, LONGEST_STOP_ROW) ?? []) }
+  const rows: string[] = []
+  for (const row of ofRun && Array.isArray(input.rows) ? input.rows : []) {
+    if (rows.length >= MOST_STOP_ROWS) break
+    const said = stopText(row, LONGEST_STOP_ROW - STOP_ROW_BEGINS.length)
+    if (said !== null) rows.push(said)
+  }
+  const [which, of] = ofRun ? [stopNumber(input.which), stopNumber(input.of)] : []
+  const counted = which === undefined || (of !== undefined && which > of) ? {} : { which, ...(of === undefined ? {} : { of }) }
+  return { words, rows, ...(shape === undefined ? {} : { shape }), ...counted }
+}
+
+/**
+ * The shapes with a breakpoint that a tab names, cleaned: ids that a drawing may have, each once,
+ * `MOST_BREAKPOINTS_SAID` at the most, and how many they are, counted here. Undefined with none.
+ */
+function readBreakpoints(input: unknown): BreakpointsSaid | undefined {
+  const sent = isRecord(input) && Array.isArray(input.shapes) ? input.shapes.slice(0, MAX_IDS) : []
+  const shapes = [...new Set(sent.filter((id): id is ID => typeof id === 'string' && isUsableId(id)))].slice(0, MOST_BREAKPOINTS_SAID)
+  return shapes.length === 0 ? undefined : { count: shapes.length, shapes }
 }
 
 /** The view state a tab sent, cleaned: anything that is not as expected becomes its empty value. Never throws. */
@@ -1004,7 +1088,8 @@ export function readViewState(input: unknown): ViewState {
   const flowState = FLOW_STATES.find((id) => id === flowSaid.state)
   const flowOnly = (Array.isArray(flowSaid.only) ? flowSaid.only : []).flatMap((name) => line(name, 120) ?? []).slice(0, MAX_FLOW_ONLY)
   const slides = raw.presenting === true ? readSlides(raw.slides) : undefined
-  const stop = readStop(raw.stop, raw.appMode === 'factory' ? MOST_STOP_ROWS : 0)
+  const stop = readStop(raw.stop, raw.appMode === 'factory')
+  const breakpoints = readBreakpoints(raw.breakpoints)
   // Said only by a tab that says them: an older tab's report reads as it did.
   const reach: Partial<ViewState> = {
     ...(zoom === undefined ? {} : { zoom }),
@@ -1017,6 +1102,7 @@ export function readViewState(input: unknown): ViewState {
     ...(flowState === undefined ? {} : { flow: { state: flowState, only: flowOnly } }),
     ...(slides === undefined ? {} : { slides }),
     ...(stop === undefined ? {} : { stop }),
+    ...(breakpoints === undefined ? {} : { breakpoints }),
   }
   return {
     ...reach,
@@ -1244,10 +1330,26 @@ function slidesClause(slides: SlidesSaid | undefined): string {
   return slides.word === 'view' ? '; no saved view yet, so no slide' : '; no slide is counted'
 }
 
-/** The lines of a stop at a breakpoint: its words, then its rows under the head of the watch window, each on a line of its own. None with no stop. */
+/**
+ * The line of the breakpoints: how many shapes have one, then each by its id and its label as an answer says a
+ * name (`quoted`), in whichever diagram of the drawing it is; an id that the drawing has no shape for as `idSaid`.
+ */
+function breakpointsLine({ count, shapes }: BreakpointsSaid, document: ArchDocument | undefined): string {
+  const labels = new Map((document ? allNodes(document) : []).map(({ node }) => [node.id, node.label]))
+  const shapeSaid = (id: ID): string => {
+    const label = labels.get(id)
+    return label === undefined ? idSaid(id) : `${id} ${quoted(label)}`
+  }
+  return `Breakpoints: on ${count === 1 ? '1 shape' : `${count} shapes`}: ${named(shapes.map(shapeSaid))}`
+}
+
+/**
+ * The lines of a stop at a breakpoint: its words and the id of its shape, then its rows under the head of the
+ * watch window, each on a line of its own. None with no stop.
+ */
 function stopLines(stop: StopSaid | undefined): string[] {
   if (!stop) return []
-  return [`At a breakpoint: ${stop.words}`, ...(stop.rows.length > 0 ? [`${AT_THIS_STOP}:`, ...stop.rows.map((row) => `  ${row}`)] : [])]
+  return [`${STOP_BEGINS}${stop.words}${stopShapeSaid(stop.shape)}`, ...(stop.rows.length > 0 ? [`${AT_THIS_STOP}:`, ...stop.rows.map((row) => `${STOP_ROW_BEGINS}${row}`)] : [])]
 }
 
 /** How the line of the interface ends: nothing at rest, and while the tab presents that it does and the slide in hand. */
@@ -1261,8 +1363,8 @@ const presentingSaid = (view: ViewState): string => (view.presenting ? `${PRESEN
  * factory interface the view that is open, the scenario in hand and the part of it on the stage, the what-if,
  * the lens, the run and where the playhead is, the piece of work that is followed, what is picked, the
  * bottleneck of the load and what work waits for at the playhead (ai-factory-toc.md, T8.2), and how much there
- * is to fix, each in the words the screen says it in (12.3); and while the run, or the data flow of Basic, is
- * paused at a breakpoint, the stop as the screen says it.
+ * is to fix, each in the words the screen says it in (12.3); which shapes have a breakpoint; and while the run,
+ * or the data flow of Basic, is paused at a breakpoint, the stop as the screen says it, with the id of its shape.
  */
 export function describeView(view: ViewState | null, document?: ArchDocument): string {
   if (!view) return 'No tab has this diagram open, so there is no view to report.'
@@ -1291,6 +1393,7 @@ export function describeView(view: ViewState | null, document?: ArchDocument): s
   if (view.focusLayers.length > 0) lines.push(`Layers in focus: ${named(view.focusLayers.map(layerName))}`)
   if (view.activeLayer) lines.push(`Active layer (new shapes go here): ${layerName(view.activeLayer)}`)
   lines.push(...reachLines(view, shapeName, layerName))
+  if (view.breakpoints) lines.push(breakpointsLine(view.breakpoints, document))
   if (view.appMode === 'factory') {
     const inView = isAddedViewId(view.factoryView) ? `the view ${addedViewSaid(view.factoryView)}, which was added to the app` : `the ${FACTORY_VIEW_NAMES[view.factoryView]} view`
     lines.push(`Interface: AI factory, ${inView}${presentingSaid(view)}`)

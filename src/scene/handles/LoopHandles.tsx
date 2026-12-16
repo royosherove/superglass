@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react'
 import type { HomeLoopTrip } from '../../model/homeLoop'
 import { laidHomeLoops } from '../../sim/loopsPlay'
 import type { ID, Vec2 } from '../../model/types'
+import type { RoomBox } from '../../stageRoom/types'
 import { useDoc } from '../../store/docStore'
 import { useShapesShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
@@ -15,7 +16,7 @@ import { Grip } from './Grip'
 import { HOME_LOOP_ENDS, loopEndHandle, loopEndPlaces, startLoopEndDrag } from './loopDrags'
 import { useHandleState } from './handleStore'
 import { loopPlateStand } from './loopPlate'
-import type { OnPage, PageBox, PlateStand } from './loopPlate'
+import type { AroundPlate, OnPage, PageBox, PlateStand } from './loopPlate'
 import { loopLinesDrawn, loopTextPlates, loopWidthAtRest, loopWidthHandle, loopWidthSquares, plainWidthByDoubleClick, startLoopWidthDrag, useLoopWidthInHand } from './loopWidth'
 import { END_REACH, END_SIZE, HIT_PAD, LOOP_SQUARE_OUT, MIN_SIDE_FOR_SIDE_HANDLE, PRIORITY, SIDE_SIZE } from './metrics'
 import { offsetPoint, pixelScale } from './pointer'
@@ -24,15 +25,22 @@ import { loopWidthText } from './readoutText'
 import { cursorForScreenDirection, screenLength } from './screenSpace'
 
 /**
- * The room that the bars leave of the stage, in pixels of the page from where it draws the origin of the plan at
- * this height; null where there is no stage, or one of no size.
+ * The room that the bars leave of the stage, and the bars and cards in sight that stand fixed on it and that the
+ * names of shapes keep off, in pixels of the page from where it draws the origin of the plan at this height; no
+ * room and no bar where there is no stage, or one of no size.
  */
-function roomRoundThePlan(floor: number): PageBox | null {
+function roomRoundThePlan(floor: number): Pick<AroundPlate, 'room' | 'bars'> {
   const [stage, origin] = [stageOnPage(), worldToScreen({ x: 0, y: floor, z: 0 })]
-  if (!stage || !origin || !(stage.width > 0 && stage.height > 0)) return null
-  const free = pageNow()?.free ?? { x: 0, y: 0, width: stage.width, height: stage.height }
-  const { x, y } = stage.toPage(free.x, free.y)
-  return { left: x - origin.x, top: y - origin.y, right: x - origin.x + free.width, bottom: y - origin.y + free.height }
+  if (!stage || !origin || !(stage.width > 0 && stage.height > 0)) return { room: null }
+  const page = pageNow()
+  const roundThePlan = ({ x, y, width, height }: RoomBox): PageBox => {
+    const corner = stage.toPage(x, y)
+    return { left: corner.x - origin.x, top: corner.y - origin.y, right: corner.x - origin.x + width, bottom: corner.y - origin.y + height }
+  }
+  return {
+    room: roundThePlan(page?.free ?? { x: 0, y: 0, width: stage.width, height: stage.height }),
+    bars: page?.fixed.filter((one) => one.inSight && one.names === 'keepOff').map((one) => roundThePlan(one.box)),
+  }
 }
 
 export interface LoopHandlesProps {
@@ -99,9 +107,10 @@ export function LoopHandles({ loopId }: LoopHandlesProps) {
       : loopPlateStand(
           squaresOnPage[speaks],
           squares[speaks].outward,
-          (says[squares[speaks].trip] as string).length,
-          { lines: loopLinesDrawn(doc, loopsLaid).map((line) => line.map(onPage)), squares: squaresOnPage, room: roomRoundThePlan(floor) },
+          says[squares[speaks].trip] as string,
+          { lines: loopLinesDrawn(doc, loopsLaid).map((line) => line.map(onPage)), squares: squaresOnPage, ...roomRoundThePlan(floor) },
           inHand ? stood : null,
+          inHand !== null,
         )
   const keeps = inHand ? stand : null
   if (keeps?.place !== stood?.place || keeps?.out !== stood?.out) setStood(keeps)

@@ -2024,6 +2024,11 @@ that are not served from this machine. On top of that:
 - **"Try again"** under a message that could not be sent stays there after you send another one, while the
   agent is not working: it sends the message again as your newest message, with its files; a message that went
   with pictures says to paste them again instead.
+- **"The agent is still working on an earlier message in this chat. …"**: the agent has not finished an
+  earlier message of this chat, so the server did not take yours. Your message is back in the message box
+  with its files and pictures, in front of anything you typed or added meanwhile; where a message has no room
+  for all of them, the line above the box says how many were not added. Send it again once the agent is
+  done, or stop the agent first.
 - **"… is not installed on this machine"**: install the harness (the sentence says how) or pick another. To
   add an agent of your own, edit `agent.json`: [Adding a harness](#adding-a-harness) (the chat names the file
   under that sentence and links to `docs/agent.md` as plain text).

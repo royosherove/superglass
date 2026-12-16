@@ -777,6 +777,26 @@ function loopWays(parts: GraphParts): LoopWays {
 }
 
 /**
+ * Which of some shapes is the first as the drawing is read (3.2 e): the one with the lowest place in the reading
+ * order of its diagram. A shape and one inside it, or two copies of a diagram inside, can have the same place, and
+ * the order may not be known: of those, the first as the graph holds them. The order of the graph is read once,
+ * and only where two of the shapes asked about have the same place.
+ */
+function firstAsRead(parts: GraphParts): (ids: readonly StationId[]) => StationId {
+  const rankOf = (id: StationId): number => parts.rank.get(id) ?? Infinity
+  let places: Map<StationId, number> | null = null
+  const placeOf = (id: StationId): number => {
+    if (places === null) {
+      places = new Map()
+      for (const each of parts.stations.keys()) places.set(each, places.size)
+    }
+    return places.get(id) as number
+  }
+  const isBefore = (a: StationId, b: StationId): boolean => rankOf(a) < rankOf(b) || (rankOf(a) === rankOf(b) && placeOf(a) < placeOf(b))
+  return (ids) => ids.reduce((first, id) => (isBefore(id, first) ? id : first))
+}
+
+/**
  * The loops of hand-offs that no shape on them limits: for each, the shape the work comes back to (the first of
  * the loop in reading order, 3.2 e: the same shape every time) and the shapes of the loop. Tarjan's strongly
  * connected components, without recursion.
@@ -789,6 +809,7 @@ function loopsWithoutLimit(parts: GraphParts, ways: LoopWays): Array<{ at: Stati
   const onStack = new Set<StationId>()
   const stack: StationId[] = []
   const found: Array<{ at: StationId; among: Set<StationId> }> = []
+  const first = firstAsRead(parts)
   let counter = 0
   for (const start of stations.keys()) {
     if (index.has(start)) continue
@@ -830,18 +851,7 @@ function loopsWithoutLimit(parts: GraphParts, ways: LoopWays): Array<{ at: Stati
       // I15: a shape with a diagram inside and a number of laps of its own counts every arrival, also one along a
       // hand-off that says where it goes in: it limits the loop that goes in through it, as it does in a run.
       if (members.some((id) => ways(id).some((way) => among.has(way.to) && (stations.get(way.through ?? '')?.laps ?? 0) > 0))) continue
-      // The first of the loop as the drawing is read; where the order is not known, as the shapes are in the diagram.
-      let first: StationId | null = null
-      let place = Infinity
-      for (const id of stations.keys()) {
-        if (!among.has(id)) continue
-        const rank = parts.rank.get(id) ?? Infinity
-        if (first === null || rank < place) {
-          first = id
-          place = rank
-        }
-      }
-      if (first !== null) found.push({ at: first, among })
+      found.push({ at: first(members), among })
     }
   }
   return found

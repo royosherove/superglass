@@ -37,6 +37,7 @@ import type { TriedRun } from '../factory/waits'
 import { lineAtReviewer } from '../factory/waits/testkit'
 import { isHeldByWorkspace } from '../persistence/replace'
 import { previewHeld, useDoc } from '../store/docStore'
+import { setBreakpoints } from '../store/runDebug'
 import { useUI } from '../store/uiStore'
 import { keeping } from '../ui/chrome/keeping'
 import { keepingFacts } from '../ui/chrome/useKeeping'
@@ -1025,6 +1026,25 @@ describe('what a linked tab says it is looking at', () => {
     useUI.getState().setLens('people')
     await vi.advanceTimersByTimeAsync(500)
     expect(told.length).toBe(count)
+  })
+
+  it('tells a breakpoint that is set or cleared with nothing else changed, once for each', async () => {
+    fakeServer(workspaceDiagram())
+    const told = reports()
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    await vi.advanceTimersByTimeAsync(500)
+    const before = told.length
+    const [shape] = Object.keys(useDoc.getState().doc.nodes)
+
+    setBreakpoints(useDoc.getState().doc, [shape], true)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(told.length).toBe(before + 1)
+    expect(told[told.length - 1].breakpoints).toEqual({ count: 1, shapes: [shape] })
+
+    setBreakpoints(useDoc.getState().doc, [shape], false)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(told.length).toBe(before + 2)
+    expect('breakpoints' in told[told.length - 1]).toBe(false)
   })
 })
 

@@ -1,6 +1,6 @@
 import { revealNodes, untoast } from '../../commands/context'
 import { inFactory } from '../../commands/interface'
-import type { StopSaid } from '../../api/view'
+import type { BreakpointsSaid, StopSaid } from '../../api/view'
 import { factoryGraph, runReader, stageScope, useRun } from '../../factory'
 import { breakNumber, breaksOutOfFlow, breaksOutOfRun, breaksOutOfTelling, notePlayBegins, runStandsAtStop } from '../../factory/breakStop'
 import { shapeWords } from '../../factory/observe/say'
@@ -186,6 +186,25 @@ export function stopSaidNow(): StopSaid | null {
   if (words === null) return null
   const facts = inFactory() ? stopFacts() : null
   return { words, rows: facts === null ? [] : watchRows(facts).rows.map((row) => row.words) }
+}
+
+/**
+ * What an agent that reads the view is told of the breakpoints, now: which shapes of the drawing have one
+ * (`breakpointsNow`) and, unless the run on the stage is a recorded one, the stop that stands (`stopSaidNow`)
+ * with the id of its shape and, where the clock counts the stop (`breakNumber`), which one it is of how many:
+ * the numbers that its words end with. Each is absent where there is none.
+ */
+export function breakpointsSaidNow(recorded: boolean): { breakpoints?: BreakpointsSaid; stop?: StopSaid } {
+  const shapes = [...breakpointsNow(useDoc.getState().doc)]
+  const stop = recorded ? null : stopSaidNow()
+  const { stopped, flowStopped } = useRunDebug.getState()
+  const shape = (inFactory() ? stopped : flowStopped)?.shape
+  const number = inFactory() ? breakNumber() : null
+  const counted = number === null ? {} : { which: number.which, ...(number.of === null ? {} : { of: number.of }) }
+  return {
+    ...(shapes.length === 0 ? {} : { breakpoints: { count: shapes.length, shapes } }),
+    ...(stop === null ? {} : { stop: { ...stop, ...(shape === undefined ? {} : { shape }), ...counted } }),
+  }
 }
 
 /**

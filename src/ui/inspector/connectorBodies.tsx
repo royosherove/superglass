@@ -1,7 +1,7 @@
 import { ArrowLeftRight, Eraser, Route } from 'lucide-react'
 import { useEffect } from 'react'
 import { REVERSE_TITLE } from '../../commands/reverseConnectors'
-import { resolveEdgeColor } from '../../model/colors'
+import { edgeTextColors, resolveEdgeColor } from '../../model/colors'
 import { LINE_COLORS, PALETTE, resolveEdgeFlow } from '../../model/defaults'
 import { isLoop, LOOP_LOGIC_KINDS, LOOP_LOGICS, LOOP_WORD, loopLogicOf, NOTHING_SAID } from '../../model/loopLogic'
 import type { LoopLogic } from '../../model/loopLogic'
@@ -32,6 +32,7 @@ import type { EndName } from './edits'
 import { chordOf, colorProps, oneUndoStep } from './bind'
 import { FractionSlider, LABEL_KEYS_CLOSING, LabelField, Tip } from './fields'
 import { DashGlyph, HeadGlyph, RoutingGlyph } from './glyphs'
+import { layTextColour } from './lineTextColours'
 import { common, commonNumber, isMixed, unmix } from './mixed'
 import {
   ANCHOR_SIDES,
@@ -92,6 +93,17 @@ const NO_CHOICE = ''
 
 /** The button that gives a connector with a text size of its own the size of its drawing again. */
 export const DRAWINGS_TEXT_SIZE = 'Use the drawing’s text size'
+
+/** The row of the two colours of a connector's text, and what its two fields are called. */
+export const TEXT_COLOURS = 'Text colours'
+export const TEXT_COLOUR = 'Text colour'
+export const TEXT_BACKGROUND = 'Text background'
+
+/** The two fields of that row: the property each lays, its swatches, and which answer of `edgeTextColors` it shows for Auto. */
+const TEXT_COLOUR_FIELDS = [
+  { label: TEXT_COLOUR, property: 'textColor', swatches: LINE_COLORS, shown: 'text' },
+  { label: TEXT_BACKGROUND, property: 'textBackground', swatches: PALETTE, shown: 'plate' },
+] as const
 
 const ROUTING_OPTIONS: Array<SegmentedOption<EdgeRouting | typeof NO_CHOICE>> = EDGE_ROUTINGS.map(({ value, label, tip }) => ({
   value,
@@ -254,6 +266,23 @@ export function LineLook({ edges, ids, factory = false, essentials = false }: Gr
             {DRAWINGS_TEXT_SIZE}
           </Button>
         </Row>
+      )}
+      {/* Two chips, each named by its tip: two codes do not fit the row. Auto shows what the text and its background take once the connector gives that colour back, so never the colour that is set. */}
+      {!essentials && (
+        <Field label={TEXT_COLOURS}>
+          {TEXT_COLOUR_FIELDS.map(({ label, property, swatches, shown }) => (
+            <ColorField
+              key={property}
+              label={label}
+              {...colorProps(common(edges, (e) => e.style[property]?.toLowerCase() ?? 'auto'))}
+              swatches={swatches}
+              allowAuto
+              autoPreview={edgeTextColors({ ...first, style: { ...first.style, [property]: undefined } }, background)[shown]}
+              onChange={(next) => layTextColour(ids, property, next)}
+              {...oneUndoStep}
+            />
+          ))}
+        </Field>
       )}
       <Field label="Opacity">
         <FractionSlider

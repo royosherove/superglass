@@ -238,6 +238,29 @@ describe('the words of a message that the app wrote into the box', () => {
     expect(named()).toEqual([[QUESTION], [QUESTION]])
   })
 
+  it('stay the app\'s in a message that a busy server did not take and that comes back in front of words typed since, and so do the app\'s words among those', async () => {
+    const { agent, fake, state, send, named } = await chatting()
+    const second = 'What if the work doubles?'
+    fake.startAnswer = () => {
+      throw new AgentApiError('busy', 'A turn is already running in this chat.', 409)
+    }
+    let refuse: () => void = () => undefined
+    fake.slow = new Promise<void>((resolve) => {
+      refuse = resolve
+    })
+    agent.setDraft(QUESTION, QUESTION)
+    const sending = send()
+    agent.setDraft(second, second)
+    refuse()
+    await sending
+    expect(state().drafts.checkout).toBe(`${QUESTION}\n${second}`)
+    fake.startAnswer = null
+    fake.slow = null
+    await send()
+    expect(fake.turns.map((turn) => turn.request.message)).toEqual([QUESTION, `${QUESTION}\n${second}`])
+    expect(named()).toEqual([[QUESTION], [QUESTION, second]])
+  })
+
   it('are named again when the message is asked again', async () => {
     const { agent, fake, chat, named } = await chatting()
     agent.setDraft(`${QUESTION} and say why`, QUESTION)

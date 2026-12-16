@@ -20,6 +20,7 @@ import { useRun } from '../factory/runStore'
 import { playbackIsAnimating } from '../factory/stage'
 import { beforeGesture, HISTORY_LIMIT, historyStep, keptNow, useDoc } from '../store/docStore'
 import { noteOutsideChange } from '../store/flags'
+import { useRunDebug } from '../store/runDebug'
 import { useUI } from '../store/uiStore'
 import { agentsNews, agentsNewsLost } from '../ui/agentSign/news'
 import { workspaceBehind } from '../ui/docTabs/behind'
@@ -846,6 +847,11 @@ class Session {
         ) {
           this.reportView()
         }
+      }),
+      // The breakpoints, and the stop at one, are kept apart from the run: a breakpoint that is set or cleared
+      // turns what the report says of them, and of a stop that stands, while nothing else changes.
+      useRunDebug.subscribe((state, previous) => {
+        if (state.kept !== previous.kept || state.stopped !== previous.stopped || state.flowStopped !== previous.flowStopped) this.reportView()
       }),
     )
 

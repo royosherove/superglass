@@ -1,5 +1,5 @@
 import { Download, Play as PlayIcon, Plus } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { openMovieExport } from '../../../export/dialog/movieChosen'
 import { filmStops } from '../../../export/movie'
@@ -27,7 +27,9 @@ const SMOOTH = 24
  * scenario in hand (its sentence, "Play", "Add this view", "Export" by the export's own door, and what the
  * camera is doing). Where the view has no stop to play, the button of the run is greyed and
  * the card's line says the state as the chip of the run does.
- * The card's main button takes the keyboard when the card comes: Enter makes the movie, Enter again plays it.
+ * The card's main button takes the keyboard when the card comes and no control has it: Enter makes the movie,
+ * Enter again plays it, and Tab walks the buttons in the order in which they are read. A state that comes later
+ * takes the keyboard only from the card's own buttons.
  */
 export function Card() {
   const doc = useDoc((s) => s.doc)
@@ -39,10 +41,20 @@ export function Card() {
   const story = openScenario()
   const state = movie ? 'movie' : stories.length === 0 ? 'no-story' : 'no-movie'
   const main = useRef<HTMLButtonElement>(null)
+  // The state that the card shows, with whether the card had the keyboard as that state came: read while the
+  // buttons of the state before it still stand.
+  const [shown, setShown] = useState({ state, held: false })
+  if (shown.state !== state) setShown({ state, held: document.activeElement?.closest('.movie-card') != null })
+  // As the card comes it takes the keyboard where no control has it: a field a person types in keeps it, and so
+  // does the strip of views.
   useEffect(() => {
-    // Only where the keyboard is nowhere, or on this card already: a field a person types in keeps it, and so does the strip of views.
-    if (document.activeElement === document.body || document.activeElement?.closest('.factory-card')) main.current?.focus()
-  }, [state])
+    if (document.activeElement === document.body) main.current?.focus()
+  }, [])
+  // A state that comes later takes it only from the card's own buttons: where the keys are the drawing's, a movie
+  // that comes or goes leaves them there.
+  useEffect(() => {
+    if (shown.held) main.current?.focus()
+  }, [shown])
 
   if (movie) return <MovieInHand movie={movie} main={main} />
   const told = stories.length > 0

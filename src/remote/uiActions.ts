@@ -30,7 +30,7 @@ import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { FACTORY_LENSES, FACTORY_VIEWS, isAddedView, isBuiltInView, useUI } from '../store/uiStore'
 import type { AddedView, AppMode, FactoryLens, FactoryView, UIState, ViewMode, ViewPreset } from '../store/uiStore'
-import { stopSaidNow } from '../ui/breakpoints/onStop'
+import { breakpointsSaidNow } from '../ui/breakpoints/onStop'
 import { playStartsNoRunHere } from '../ui/factory/picture/actions'
 import { goToView } from '../ui/inspector/views'
 import { presentingKeys } from '../ui/modes/words'
@@ -208,7 +208,6 @@ export function currentViewState(): ViewState {
   const waiting = recorded ? null : waitingWords()
   const flow = flowWords()
   const slides = ui.presenting ? slidesWords() : undefined
-  const stop = recorded ? null : stopSaidNow()
   return {
     selection: { shapes: [...ui.selection.nodeIds], connectors: [...ui.selection.edgeIds] },
     shown: ui.shownNodeIds ? [...ui.shownNodeIds] : null,
@@ -237,7 +236,7 @@ export function currentViewState(): ViewState {
     ...(waiting === null ? {} : { waiting }),
     ...(flow === null ? {} : { flow }),
     ...(slides === undefined ? {} : { slides }),
-    ...(stop === null ? {} : { stop }),
+    ...breakpointsSaidNow(recorded),
     ...viewSeen(),
   }
 }

@@ -19,6 +19,7 @@ import { Inspector } from '../Inspector'
 import { keepListedPacks } from '../myShapes/packsListed'
 import { TURN_INTO, turnIntoCommands } from '../turnInto/commands'
 import { TITLE } from '../turnInto/words'
+import { TEXT_COLOURS } from './connectorBodies'
 import { DASHES, PATH } from './options'
 
 /**
@@ -523,7 +524,7 @@ describe('Inspector', () => {
 
     it('calls a connector’s path and its dashes by the names the bar and the commands say, with the three paths in the order the key goes round', () => {
       select({ edgeIds: ['ab'] })
-      expect(labels()).toEqual(['Text', PATH, 'Line', DASHES, 'Start head', 'End head', 'Text size', 'Opacity', 'Starts at', 'Side', 'Ends at', 'Side', 'Carries data', 'Speed', 'Weight', 'Packet colour', 'Packet size'])
+      expect(labels()).toEqual(['Text', PATH, 'Line', DASHES, 'Start head', 'End head', 'Text size', TEXT_COLOURS, 'Opacity', 'Starts at', 'Side', 'Ends at', 'Side', 'Carries data', 'Speed', 'Weight', 'Packet colour', 'Packet size'])
       expect(kinds().map((el) => el.getAttribute('aria-label'))).toEqual([
         'Right-angled',
         'Straight',

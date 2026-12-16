@@ -53,6 +53,8 @@ interface StandIn {
   refusalCode: string | null
   /** What a search waits for before it answers; null: it answers at once. */
   held: Promise<void> | null
+  /** What a posted turn waits for before it is answered as by a server that still works on an earlier message; null: it is answered at once. */
+  stillWorking: Promise<void> | null
   /** The folder that each search was asked for, in the order they came. */
   searchedIn: string[]
   /** What the server answers when it is asked for the computer's folder dialog: no dialog on this computer, until a case says otherwise. */
@@ -65,7 +67,7 @@ interface StandIn {
 async function standInServer(page: Page, pictures = false): Promise<StandIn> {
   const diagrams = new Map<string, { document: unknown; revision: number }>()
   const chats = new Map<string, { chatId: string; diagram: string; turns: { turn: number; message: string; fileNames?: string[] }[] }>()
-  const server: StandIn = { posted: [], places: {}, searches: [], refuses: null, refusalCode: null, held: null, searchedIn: [], dialog: { dialog: 'none' }, dialogsAsked: 0 }
+  const server: StandIn = { posted: [], places: {}, searches: [], refuses: null, refusalCode: null, held: null, stillWorking: null, searchedIn: [], dialog: { dialog: 'none' }, dialogsAsked: 0 }
   const answerTo = (message: string): string => `The stand-in answers “${message}”.`
 
   const diagramAsked = (route: Route, id: string, rest: string): Promise<void> | void => {
@@ -88,6 +90,7 @@ async function standInServer(page: Page, pictures = false): Promise<StandIn> {
     if (rest === '/turns' && method === 'POST') {
       const { message, diagram, folder, files, web, pictures } = route.request().postDataJSON() as Omit<Posted, 'pictures'> & { diagram: string; pictures?: unknown[] }
       server.posted.push({ message, ...(folder === undefined ? {} : { folder }), ...(files === undefined ? {} : { files }), ...(web === undefined ? {} : { web }), ...(pictures === undefined ? {} : { pictures: pictures.length }) })
+      if (server.stillWorking !== null) return server.stillWorking.then(() => route.fulfill({ status: 409, json: { error: 'The agent is still working on the last message in this chat.' } }))
       if (server.refuses !== null) return route.fulfill({ status: 403, json: { error: server.refuses, ...(server.refusalCode === null ? {} : { code: server.refusalCode }) } })
       const kept = chat ?? { chatId, diagram, turns: [] }
       // The record names the files of a message and never where they lie, as the server's does.
@@ -787,6 +790,44 @@ test('"Try again" stays under a message that could not be sent after the next me
   await expect(asked).toHaveText(['Draw the first', 'Draw the second', 'Draw the first'])
   await expect(turns.first()).toHaveAttribute('data-agent-turn', 'failed')
   await expect(messageBox(page)).toBeFocused()
+  expect(errors).toEqual([])
+})
+
+test('a message with a file that the server does not take because it is still working comes back to the message box in front of the words typed meanwhile, with its file above the box in front of a file added meanwhile; Send then sends all of it once', async ({ page }) => {
+  const { server, errors } = await openChat(page)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  server.places = { 'notes.md': 'docs/notes.md', 'plan.md': 'docs/plan.md' }
+  expect(await tellOfFiles(page, ['notes.md'], await overTheBox(page), ['drop'])).toEqual([true])
+  await expect(chipNames(page)).toHaveText(['notes.md'])
+  let letGo: () => void = () => undefined
+  server.stillWorking = new Promise<void>((resolve) => (letGo = resolve))
+  await messageBox(page).click()
+  await page.keyboard.type('Draw these notes')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => server.posted.length).toBe(1)
+
+  // While the server holds its answer: other words in the box and a second file above it.
+  await expect(messageBox(page)).toHaveValue('')
+  await page.keyboard.type('and the plan')
+  expect(await tellOfFiles(page, ['plan.md'], await overTheBox(page), ['drop'])).toEqual([true])
+  await expect(chipNames(page)).toHaveText(['plan.md'])
+  letGo()
+
+  await expect(messageBox(page)).toHaveValue('Draw these notes\nand the plan')
+  await expect(chipNames(page)).toHaveText(['notes.md', 'plan.md'])
+  await expect(page.locator('.agent__turn .agent__said-text')).toHaveCount(0)
+  await expect(said(page, 'Your message is back in the message box.')).toBeVisible()
+  expect(server.posted).toHaveLength(1)
+  const { box, hint, send } = await foot(page)
+  for (const [, top, , height] of [box, hint, send]) expect([top >= 0, top + height <= 800]).toEqual([true, true])
+
+  server.stillWorking = null
+  await messageBox(page).focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => server.posted.length).toBe(2)
+  expect([server.posted[1].message, server.posted[1].files]).toEqual(['Draw these notes\nand the plan', [`${FOLDER}/docs/notes.md`, `${FOLDER}/docs/plan.md`]])
+  await expect(page.locator('.agent__turn .agent__said-text')).toHaveText(['Draw these notes\nand the plan'])
+  expect(server.posted).toHaveLength(2)
   expect(errors).toEqual([])
 })
 

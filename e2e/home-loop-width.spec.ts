@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { handle, homeLoopPlaces, homeLoopPoint, homeLoopReach, openApp, settled, ui, viewAtRest } from './helpers.ts'
 import type { OnPage } from './helpers.ts'
+import { plateDrawn } from '../src/scene/handles/metrics.ts'
 
 /**
  * The squares of a picked loop in the 2D view, on the example of a home with three loops, in both interfaces: the
@@ -220,3 +221,61 @@ for (const [name, shell] of Object.entries({ advanced: '', simple: '&shell=lean'
     expect(errors).toEqual([])
   })
 }
+
+/**
+ * Squares whose plate finds room when it is placed by the size it is drawn at: the drawing, the loop, its square,
+ * and how far the square is dragged towards the other square of its loop, one move after another in one press
+ * (under nought: away from it), before the plate is read.
+ */
+const FINDS_ROOM: [query: string, loop: string, square: string, dragged: number[]][] = [
+  ['sample=loops-nested&mode=2d', 'h_ci', 'loopWidth:out', [12, -40]],
+  ['sample=loops-nested&mode=2d', 'h_ticket', 'loopWidth:out', [12]],
+  ['sample=loops-nested&mode=2d&shell=lean', 'h_ci', 'loopWidth:out', [12, -40]],
+]
+
+test('the plate of a square is no smaller on the page than it is reckoned, and lies on no line of a loop where it found room', async ({ page }) => {
+  test.slow()
+  let found = 0
+  for (const query of ['sample=loops-nested&mode=2d', 'sample=loops-nested&mode=2d&shell=lean', 'sample=loops&mode=2d', 'sample=loops&mode=2d&shell=lean']) {
+    const errors = await openApp(page, query)
+    await viewAtRest(page)
+    const pick = async (loop: string): Promise<void> => {
+      await page.evaluate((id) => window.__app.useUI.getState().pickHomeLoop(id), loop)
+      await expect.poll(() => handle(page, 'loopEnd:home')).not.toBeNull()
+    }
+    // Every square at rest: the page draws its plate no larger than it is reckoned for its words, and smaller by two pixels at the most.
+    for (const loop of Object.keys(await homeLoopPlaces(page))) {
+      await pick(loop)
+      for (const id of ['loopWidth:out', 'loopWidth:back']) {
+        const square = await handle(page, id)
+        if (!square) continue
+        await page.mouse.move(square.x, square.y)
+        await expect(plate(page)).toHaveText(/^Width \d+\. /)
+        const spare = async (): Promise<number[]> => {
+          const [box, reckoned] = [await plate(page).boundingBox(), plateDrawn((await plate(page).textContent()) ?? '')]
+          // To a tenth of a pixel: the page says a box that stands between two pixels a hair wider than it is.
+          return box ? [reckoned.wide - box.width, reckoned.tall - box.height].map((pixels) => Math.round(pixels * 10) / 10) : []
+        }
+        await expect.poll(async () => (await spare()).map((pixels) => pixels >= 0 && pixels <= 2), { message: `${query} ${loop} ${id}` }).toEqual([true, true])
+      }
+    }
+    for (const [, loop, id, dragged] of FINDS_ROOM.filter(([where]) => where === query)) {
+      await pick(loop)
+      const [square, across] = [await at(page, id), await at(page, id === 'loopWidth:out' ? 'loopWidth:back' : 'loopWidth:out')]
+      await page.mouse.move(square.x, square.y)
+      await expect(plate(page)).toHaveText(/^Width \d+\. /)
+      await page.mouse.down()
+      for (const pixels of dragged) {
+        const to = towards(square, across, pixels)
+        await page.mouse.move(to.x, to.y, { steps: 5 })
+        await expect(plate(page)).toHaveText(/^Width \d+(,|$)/)
+      }
+      await expect.poll(() => plateLiesOn(page), { message: `${query} ${loop} ${id} ${dragged.join(' ')}` }).toEqual({ loops: [], onStage: true })
+      await page.keyboard.press('Escape')
+      await page.mouse.up()
+      found++
+    }
+    expect(errors).toEqual([])
+  }
+  expect(found).toBe(FINDS_ROOM.length)
+})

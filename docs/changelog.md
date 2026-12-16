@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- In the 2D view, the plate that says the width of a selected loop finds room in more drawings: it is placed by
+  the size it is drawn at.
+- A connector gets a row Text colours under Text size, in the right bar and in its options: pick a colour for
+  the text and one for the background behind it. Auto takes your colour away again. In the simple interface,
+  press Look.
+- Your agent sees a breakpoint as soon as you set or clear it, not only after the next change of the view.
+- Your agent can now read which shapes have a breakpoint. At a stop it also reads the id of the shape where the
+  run paused, and which stop it is of how many as numbers.
+- At a breakpoint on a shape with a very long name, your agent still reads which stop it is of how many: the
+  name is cut short with "…" and the count stays.
+- In the Movie view, when you are working on the drawing and an undo takes a movie away, the keys stay with
+  the drawing: Tab still selects the next shape and Space still plays. When you open Movie from the list of
+  commands, the keyboard is on the card: Enter makes or plays the movie, Tab goes to Add this view and
+  Export, and Shift+Tab goes back to the scrubber under the drawing.
+- A message that the agent could not take because it is still working comes back to the message box with
+  its files and pictures, in front of anything you typed or added meanwhile.
 - In the simple UI, when a message is too long for its place in the line, "Said earlier" appears beside it.
   Press it to read the whole message.
 - In the simple UI, More has one row, Breakpoints, in every place of AI factory once a breakpoint is set. It

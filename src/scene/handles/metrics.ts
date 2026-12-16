@@ -78,6 +78,42 @@ export const PLATE_LETTERS = 20
 export const plateTall = (letters: number): number => Math.ceil(letters / PLATE_LETTERS) * PLATE_LINE + PLATE_EDGES
 export const plateWide = (letters: number): number => Math.min(1, letters / PLATE_LETTERS) * PLATE_WRAP + 2 * PLATE_EDGES
 /**
+ * How wide the page draws each printable ASCII letter of a plate, in thousandths of the size of its type: index 0
+ * is the space (code 32), the last entry is `~`, and a digit is as wide as every other digit. Read from the `hmtx`
+ * table of the label font at weight 600, in which Readout.tsx draws a plate; read them anew if the font changes.
+ */
+const PLATE_ADVANCES = [
+  200, 302, 315, 642, 501, 802, 635, 153, 298, 298, 380, 465, 232, 364, 242, 417, 507, 507, 507,
+  507, 507, 507, 507, 507, 507, 507, 304, 266, 465, 465, 465, 456, 789, 552, 542, 533, 545, 513,
+  489, 537, 557, 243, 512, 549, 493, 627, 588, 544, 526, 521, 537, 513, 516, 557, 540, 771, 538,
+  528, 480, 366, 417, 366, 439, 457, 213, 478, 498, 477, 498, 484, 333, 490, 491, 235, 231, 478,
+  219, 747, 491, 490, 502, 502, 342, 446, 328, 489, 460, 677, 466, 446, 412, 334, 180, 334, 501,
+]
+const PLATE_WIDEST = Math.max(...PLATE_ADVANCES)
+/** The type of a plate as Readout.tsx sets it at the usual text size: its size, the room after each letter, and what its padding adds to its words and to its lines. */
+const PLATE_TYPE = 12
+const PLATE_SPACING = 0.01 * PLATE_TYPE
+const PLATE_PAD_WORDS = 14
+const PLATE_PAD_LINES = 6
+const wordsWide = (words: string): number =>
+  [...words].reduce((wide, letter) => wide + ((PLATE_ADVANCES[letter.charCodeAt(0) - 32] ?? PLATE_WIDEST) * PLATE_TYPE) / 1000 + PLATE_SPACING, 0)
+/**
+ * How wide and how tall the page draws a plate for its words at the usual text size, never smaller and larger by
+ * two pixels at the most: a sentence breaks after a space or a hyphen where the next word has no room on its line.
+ * `plateTall` and `plateWide` reckon by a count of letters and rather a line too many, which suits a card that
+ * only has to be whole on the stage; a plate that looks for room between lines is reckoned by its words.
+ */
+export function plateDrawn(words: string): { wide: number; tall: number } {
+  const room = PLATE_WRAP - PLATE_PAD_WORDS
+  let [lines, line] = [1, '']
+  for (const piece of words.split(/(?<=[ -])/)) {
+    // A space at the end of a line takes no room.
+    if (line !== '' && wordsWide((line + piece).trimEnd()) > room) [lines, line] = [lines + 1, '']
+    line += piece
+  }
+  return { wide: lines > 1 ? PLATE_WRAP : Math.min(PLATE_WRAP, Math.ceil(wordsWide(words) + PLATE_PAD_WORDS)), tall: lines * PLATE_LINE + PLATE_PAD_LINES }
+}
+/**
  * The move controls of a shape (the gizmo's arrows and square, the lift arrow) stand this far
  * outside a corner of the room the shape takes up (the south-west one as the 3D view opens: west and south of
  * it), level with its top: never on the shape, whose face is where it is grabbed to move it and where its name

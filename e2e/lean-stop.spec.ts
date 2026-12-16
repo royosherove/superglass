@@ -608,7 +608,7 @@ test('at a breakpoint the page reports the stop that its line says, with the sam
   await expect.poll(() => page.evaluate(() => window.__app.sim.useSim.getState().playing as boolean)).toBe(true)
   await page.waitForFunction(() => !window.__app.sim.useSim.getState().playing, null, { timeout: 75_000 })
   await expect(page.locator(STOP_WORDS)).toHaveText(/^Paused at Analytics: .+\.$/)
-  expect(await reportedStop(page)).toEqual({ words: await page.locator(STOP_WORDS).innerText(), rows: [] })
+  expect(await reportedStop(page)).toMatchObject({ words: await page.locator(STOP_WORDS).innerText(), rows: [] })
 
   expect(errors).toEqual([])
 })

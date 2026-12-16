@@ -10,10 +10,11 @@ import { NOTHING_TO_RUN } from '../../../factory/words/headline'
 import { createDocument } from '../../../model/defaults'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
-import { makeMovie } from './actions'
+import { makeMovie, makeRunMovie } from './actions'
 import { Card } from './Card'
+import { useMovie } from './store'
 import { stageAway, stageWithRun, stageWithStory } from './testkit'
-import { ADD_VIEW, EXPORT, GO_TO_STORY, MAKE_MOVIE, MAKE_RUN_MOVIE, NO_MOVIE, PLAY } from './words'
+import { ADD_VIEW, BACK_TO_PATH, EXPORT, GO_TO_STORY, MAKE_MOVIE, MAKE_RUN_MOVIE, NO_MOVIE, PLAY } from './words'
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -34,6 +35,37 @@ describe('the Movie view\'s card', () => {
   afterEach(() => {
     act(() => root.unmount())
     stageAway()
+    useMovie.setState({ taken: false })
+  })
+
+  describe.each([
+    { of: 'a story', stage: stageWithStory, make: makeMovie },
+    { of: 'a run', stage: stageWithRun, make: makeRunMovie },
+  ])('with a movie of $of in hand', ({ stage, make }) => {
+    beforeEach(() => {
+      stage()
+      make()
+    })
+
+    it('stands its buttons in the page in the order in which the card is read, so that Tab walks them in that order: Play, Add this view, Export, then Back to the path once the camera is turned by hand', () => {
+      show()
+      expect(buttons()).toEqual([PLAY, ADD_VIEW, EXPORT])
+      act(() => useMovie.setState({ taken: true }))
+      expect(buttons()).toEqual([PLAY, ADD_VIEW, EXPORT, BACK_TO_PATH])
+      // The order of Tab is the order of the page: no button names a place of its own in it, and none is left out of it.
+      expect(all().map((one) => [one.getAttribute('tabindex'), one.disabled])).toEqual(all().map(() => [null, false]))
+    })
+
+    it('leaves the keyboard on a control outside the card, as the tab of the strip that opened the view is, and takes it where the page has it', () => {
+      const tab = document.body.appendChild(document.createElement('button'))
+      tab.focus()
+      show()
+      expect(document.activeElement).toBe(tab)
+      act(() => root.unmount())
+      tab.remove()
+      show()
+      expect(document.activeElement).toBe(button(PLAY))
+    })
   })
 
   describe('on a drawing with a story', () => {
@@ -69,6 +101,21 @@ describe('the Movie view\'s card', () => {
       expect(line()).toMatch(/^A working day, run movie: \d+ stops, about .+, 2 camera marks$/)
       expect(buttons()).toEqual([PLAY, ADD_VIEW, EXPORT])
       expect(document.activeElement).toBe(button(PLAY))
+    })
+
+    it('leaves the keys with the drawing where a movie comes or goes while no control has the keyboard, as after one Undo', () => {
+      // The view is opened by the pointer: the tab that was pressed has the keyboard as the card comes, and lets it go.
+      const tab = document.body.appendChild(document.createElement('button'))
+      tab.focus()
+      show()
+      tab.remove()
+      expect(document.activeElement).toBe(document.body)
+      act(() => makeRunMovie())
+      expect(state()).toBe('movie')
+      expect(document.activeElement).toBe(document.body)
+      act(() => useDoc.getState().undo())
+      expect(state()).toBe('no-story')
+      expect(document.activeElement).toBe(document.body)
     })
 
     it('greys the button where nothing runs, its words unturned, and its line says why as the chip of the run does', () => {

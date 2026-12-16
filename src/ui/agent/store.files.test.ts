@@ -134,7 +134,7 @@ describe('a message that goes with files', () => {
     expect([fake.turns.length, state().files.checkout, state().fileTrouble.checkout]).toEqual([0, [PAGE], FILES_NEED_FOLDER])
   })
 
-  it('a busy server puts the words back in the box and the files back above it, unless files wait there already', async () => {
+  it('a busy server puts the words back in the box and the files back above it, in front of files laid since, with no path twice', async () => {
     const { agent, fake, state } = await taking()
     fake.startAnswer = () => {
       throw new AgentApiError('busy', 'The agent is still working on the last message.', 409)
@@ -148,10 +148,34 @@ describe('a message that goes with files', () => {
       refuse = resolve
     })
     const sending = agent.send('Draw this')
-    agent.layFiles('checkout', [PHOTO], null)
+    agent.layFiles('checkout', [PHOTO, PAGE], null)
     refuse()
     await sending
-    expect(state().files.checkout).toEqual([PHOTO])
+    expect([state().files.checkout, state().fileTrouble.checkout]).toEqual([[PAGE, PHOTO], undefined])
+  })
+
+  it('a busy server puts the files of a message back in front of more files than a message takes: those laid since, waiting for their folder since or found later are not added, and the line above the box says how many', async () => {
+    const { agent, fake, state } = await taking()
+    fake.startAnswer = () => {
+      throw new AgentApiError('busy', 'The agent is still working on the last message.', 409)
+    }
+    const sent = Array.from({ length: FILES_A_MESSAGE - 1 }, (_, at) => `${FOLDER}/sent-${at}.md`)
+    const waits = (name: string) => ({ name, size: 10, modified: 1_700_000_000_000, whole: null })
+    agent.layFiles('checkout', sent, null)
+    let refuse: () => void = () => undefined
+    fake.slow = new Promise<void>((resolve) => {
+      refuse = resolve
+    })
+    const sending = agent.send('Draw this')
+    agent.layFiles('checkout', [PAGE, PHOTO], null)
+    agent.layWaiting('checkout', [waits('report.html')])
+    refuse()
+    await sending
+    expect([state().files.checkout, state().waitingFiles.checkout, state().fileTrouble.checkout]).toEqual([[...sent, PAGE], undefined, tooManyFiles(2)])
+
+    // A file that the server was still looking for when the message came back finds no room either.
+    agent.layFiles('checkout', [`${FOLDER}/found-late.md`], null)
+    expect([state().files.checkout, state().fileTrouble.checkout]).toEqual([[...sent, PAGE], tooManyFiles(1)])
   })
 
   /** What the server answers to a message one of whose files is not in the folder of the chat: its code and its sentence. */

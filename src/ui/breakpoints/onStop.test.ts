@@ -21,7 +21,7 @@ import { messageLife } from '../../store/uiStore'
 import { asWhereNoFolderCame, folderHasCome, placeLineStands } from '../chrome/leanStands'
 import { StageStatus } from '../chrome/StageStatus'
 import * as onStop from './onStop'
-import { installBreakStops, sentenceOf, stopCountNow } from './onStop'
+import { breakpointsSaidNow, installBreakStops, sentenceOf, stopCountNow } from './onStop'
 import { stopFacts } from '../runWatch/facts'
 import { watchRows } from '../runWatch/rows'
 
@@ -648,5 +648,33 @@ describe('what is said of the stop to an agent that reads the view', () => {
     bridge.store = null
     useRunDebug.setState({ flowStopped: { shape: 'b', time: flowEngine.stats.time } })
     expect(stopSaidNow()).toEqual({ words: flowStopSentence(shapeInSentence(doc().nodes.b.label)), rows: [] })
+  })
+})
+
+describe('what is said of the breakpoints to an agent that reads the view', () => {
+  beforeEach(() => open('simulate'))
+
+  afterEach(() => {
+    startShell(null)
+    asWhereNoFolderCame()
+    ui().setShowUI(true)
+  })
+
+  it('is nothing with no breakpoint, and with one the shapes that have one and how many they are', () => {
+    expect(breakpointsSaidNow(false)).toEqual({})
+    setBreakpoints(doc(), ['b'], true)
+    expect(breakpointsSaidNow(false)).toEqual({ breakpoints: { count: 1, shapes: ['b'] } })
+  })
+
+  it('at a stop is also what is said of the stop, with the id of its shape and the two numbers that its words end with', () => {
+    setBreakpoints(doc(), ['b'], true)
+    playToStop()
+    expect(breakpointsSaidNow(false).stop).toEqual({ ...stopSaidNow(), shape: 'b', which: 1, of: STOPS })
+  })
+
+  it('of a recorded run is the breakpoints alone', () => {
+    setBreakpoints(doc(), ['b'], true)
+    playToStop()
+    expect(breakpointsSaidNow(true)).toEqual({ breakpoints: { count: 1, shapes: ['b'] } })
   })
 })

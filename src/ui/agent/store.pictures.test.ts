@@ -127,7 +127,7 @@ describe('a message sent with pictures', () => {
     expect(Object.keys(chat().turns[0])).not.toContain('pictures')
   })
 
-  it('a busy server puts the words back in the box and the pictures back above it, unless something waits there already', async () => {
+  it('a busy server puts the words back in the box and the pictures back above it, in front of a picture pasted since', async () => {
     const { agent, fake, state } = await taking()
     fake.startAnswer = () => {
       throw new AgentApiError('busy', 'The agent is still working on the last message.', 409)
@@ -136,7 +136,7 @@ describe('a message sent with pictures', () => {
     await agent.send('Build this')
     expect([state().drafts.checkout, waiting(state)]).toEqual(['Build this', [made('one').data]])
 
-    // Something pasted while the message was on its way stays, and the refused message's pictures do not come on top of it.
+    // Something pasted while the message was on its way stays, behind the pictures of the message.
     let refuse: () => void = () => undefined
     fake.slow = new Promise<void>((resolve) => {
       refuse = resolve
@@ -145,10 +145,27 @@ describe('a message sent with pictures', () => {
     await agent.addPictures([file('later')])
     refuse()
     await sending
-    expect(waiting(state)).toEqual([made('later').data])
+    expect([waiting(state), state().pictureTrouble.checkout]).toEqual([[made('one').data, made('later').data], undefined])
   })
 
-  it('a busy server does not put the pictures back while a picture pasted since is still being read: three at the most ever wait', async () => {
+  it('a busy server puts the pictures of a message back in front of more pictures pasted since than a message takes: the last of those are not added, and the line above the box says how many', async () => {
+    const { agent, fake, state } = await taking()
+    fake.startAnswer = () => {
+      throw new AgentApiError('busy', 'The agent is still working on the last message.', 409)
+    }
+    await agent.addPictures([file('one'), file('two')])
+    let refuse: () => void = () => undefined
+    fake.slow = new Promise<void>((resolve) => {
+      refuse = resolve
+    })
+    const sending = agent.send('Build this')
+    await agent.addPictures([file('later'), file('last')])
+    refuse()
+    await sending
+    expect([waiting(state), state().pictureTrouble.checkout]).toEqual([[made('one').data, made('two').data, made('later').data], tooManyPictures(1)])
+  })
+
+  it('a busy server puts three pictures back while a picture pasted since is still being read: that one is not added once it is read, the line above the box says so, and three at the most ever wait', async () => {
     let read: () => void = () => undefined
     const later = new Promise<void>((resolve) => {
       read = resolve
@@ -169,9 +186,10 @@ describe('a message sent with pictures', () => {
     const adding = agent.addPictures([file('later')])
     refuse()
     await sending
+    expect(waiting(state)).toEqual([made('one').data, made('two').data, made('three').data])
     read()
     await adding
-    expect(waiting(state)).toEqual([made('later').data])
+    expect([waiting(state), state().pictureTrouble.checkout, state().readingPictures.checkout]).toEqual([[made('one').data, made('two').data, made('three').data], tooManyPictures(1), 0])
   })
 
   it('"Try again" posts the last message\'s pictures again; a message whose pictures the page holds no bytes of is not sent again', async () => {

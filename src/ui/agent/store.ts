@@ -20,7 +20,7 @@ import { forgetRecentFolder, rememberFolder } from './recentFolders'
 import { backInChat, newChatSays, retoldAfterReload, THE_AGENT, whatIsLeft } from './history/words'
 import type { Taken, WaitingPicture } from './pictures'
 import { webAsked } from './webReach'
-import { chatCouldNotStart, fileRemoved, FILES_NEED_FOLDER, outsideFolderSays, FILES_NOT_HELD, FILES_WENT_NEED_FOLDER, filesAdded, folderChosen, NO_FILES_HERE, NO_FOLDER_CHOSEN, NO_PICTURES_HERE, NO_PICTURES_IN_TUTORIAL, PICTURE_TOO_HEAVY, PICTURE_TOO_LARGE, pictureRemoved, picturesAdded, savedToWorkspace, SERVE_COMMAND, serverSaid, STOPPED_LOOKING, tooManyPictures } from './words'
+import { chatCouldNotStart, fileRemoved, FILES_NEED_FOLDER, outsideFolderSays, FILES_NOT_HELD, FILES_WENT_NEED_FOLDER, filesAdded, folderChosen, NO_FILES_HERE, NO_FOLDER_CHOSEN, NO_PICTURES_HERE, NO_PICTURES_IN_TUTORIAL, PICTURE_TOO_HEAVY, PICTURE_TOO_LARGE, pictureRemoved, picturesAdded, savedToWorkspace, SERVE_COMMAND, serverSaid, STOPPED_LOOKING, tooManyFiles, tooManyPictures } from './words'
 
 /**
  * The agent chat's state and what drives it (docs/ARCHITECTURE.md §4.16): whether the local server and its
@@ -944,11 +944,16 @@ export function createAgent(deps: AgentDeps): Agent {
         const sentence = error instanceof Error && error.message ? serverSaid(error.message) : null
         // In a chat that was left meanwhile there is no turn to show in its place and no box to put the message back into.
         if (reason === 'busy' && get().chats[diagram]?.chatId !== chatId) return false
-        /** The message leaves the conversation; one that was typed in the box goes back there, unless the box holds words by then, with what went above it. */
+        /** The message leaves the conversation; one that was typed in the box goes back there, on lines of its own in front of the words that stand there by then, with what went above it. */
         const backToBox = (): void => {
           update(diagram, chatId, (c) => turnDropped(c, key))
           if (!fromBox) return
-          set((s) => (s.drafts[diagram] ? s : { drafts: { ...s.drafts, [diagram]: said }, suggested: withWords(s.suggested, diagram, { standing: suggested, changed: false }) }))
+          set((s) => {
+            const since = s.drafts[diagram]
+            const text = since ? `${said}\n${since}` : said
+            const back: AppsWords = { standing: suggested, changed: false }
+            return { drafts: { ...s.drafts, [diagram]: text }, suggested: withWords(s.suggested, diagram, since ? joined(text, back, s.suggested[diagram] ?? NONE_OF_THE_APPS) : back) }
+          })
           backAbove()
         }
         if (reason === 'busy') {
@@ -1207,9 +1212,26 @@ export function createAgent(deps: AgentDeps): Agent {
       if (notTaken(waiting) || (key !== null && (get().lookingForFiles[key] !== undefined || get().waitingFiles[key] !== undefined))) return
       // Files that wait for a folder the field no longer holds are not dropped without a word: the sentence says the two ways out.
       if (key !== null && files.length > 0 && (!get().takesFiles || folderInUse(get(), key) === null)) return set((s) => ({ fileTrouble: { ...s.fileTrouble, [key]: FILES_NEED_FOLDER } }))
-      // A busy server puts them back above the box where the words go back, unless something waits there by then, or is being read for there.
-      const picturesBack = (s: AgentState): Partial<AgentState> => (key === null || (s.pictures[key]?.length ?? 0) > 0 || (s.readingPictures[key] ?? 0) > 0 ? {} : { pictures: { ...s.pictures, [key]: [...waiting] } })
-      const filesBack = (s: AgentState): Partial<AgentState> => (key === null || files.length === 0 || (s.files[key]?.length ?? 0) > 0 ? {} : { files: { ...s.files, [key]: files } })
+      // A busy server puts them back above the box where the words go back, in front of what came there since. Never
+      // more than a message takes: what finds no room is of what came since, and the line above the box says how many.
+      const picturesBack = (s: AgentState): Partial<AgentState> => {
+        if (key === null || waiting.length === 0) return {}
+        const { kept, left } = inFront(waiting, s.pictures[key] ?? [], PICTURES_A_MESSAGE)
+        return { pictures: { ...s.pictures, [key]: kept }, ...(left > 0 ? { pictureTrouble: { ...s.pictureTrouble, [key]: tooManyPictures(left) } } : {}) }
+      }
+      const filesBack = (s: AgentState): Partial<AgentState> => {
+        if (key === null || files.length === 0) return {}
+        const { kept, left } = inFront(files, (s.files[key] ?? []).filter((path) => !files.includes(path)), FILES_A_MESSAGE)
+        // The files that wait for their folder count as well, and give way after those that have their place.
+        const waits = s.waitingFiles[key] ?? []
+        const room = FILES_A_MESSAGE - kept.length
+        const notAdded = left + Math.max(0, waits.length - room)
+        return {
+          files: { ...s.files, [key]: kept },
+          ...(waits.length > room ? { waitingFiles: room > 0 ? { ...s.waitingFiles, [key]: waits.slice(0, room) } : without(s.waitingFiles, key) } : {}),
+          ...(notAdded > 0 ? { fileTrouble: { ...s.fileTrouble, [key]: tooManyFiles(notAdded) } } : {}),
+        }
+      }
       const backAbove = (): void => set((s) => ({ ...picturesBack(s), ...filesBack(s) }))
       await post(message, true, waiting, backAbove, key === null ? [] : namedBy(get().suggested[key] ?? NONE_OF_THE_APPS, message), files)
     },
@@ -1222,9 +1244,10 @@ export function createAgent(deps: AgentDeps): Agent {
       if (key === TUTORIAL_CHAT) return agent.refusePaste(NO_PICTURES_IN_TUTORIAL)
       const room = PICTURES_A_MESSAGE - (get().pictures[key]?.length ?? 0) - (get().readingPictures[key] ?? 0)
       const taken = files.slice(0, Math.max(0, room))
+      let left = files.length - taken.length
       // One sentence at the most: a picture that comes in takes the last one away, and what found no room says so.
       set((s) => ({
-        pictureTrouble: files.length > taken.length ? { ...s.pictureTrouble, [key]: tooManyPictures(files.length - taken.length) } : without(s.pictureTrouble, key),
+        pictureTrouble: left > 0 ? { ...s.pictureTrouble, [key]: tooManyPictures(left) } : without(s.pictureTrouble, key),
         readingPictures: { ...s.readingPictures, [key]: (s.readingPictures[key] ?? 0) + taken.length },
       }))
       let added = 0
@@ -1232,12 +1255,17 @@ export function createAgent(deps: AgentDeps): Agent {
       // made in: a picture the door finishes after another diagram took the stage is still its own chat's.
       for (const file of taken) {
         const made = await read(file)
+        // A message that the server did not take came back above the box while this one was read: where as many
+        // wait by now as a message takes, it is not added, and the sentence counts it.
+        const noRoom = !('trouble' in made) && (get().pictures[key]?.length ?? 0) >= PICTURES_A_MESSAGE
+        if (noRoom) left += 1
         set((s) => {
           const readingPictures = { ...s.readingPictures, [key]: (s.readingPictures[key] ?? 1) - 1 }
           if ('trouble' in made) return { readingPictures, pictureTrouble: { ...s.pictureTrouble, [key]: WHY_NOT_ADDED[made.trouble] } }
+          if (noRoom) return { readingPictures, pictureTrouble: { ...s.pictureTrouble, [key]: tooManyPictures(left) } }
           return { readingPictures, pictures: { ...s.pictures, [key]: [...(s.pictures[key] ?? []), { ...made, key: `picture-${++picturesNamed}` }] } }
         })
-        if (!('trouble' in made)) added += 1
+        if (!('trouble' in made) && !noRoom) added += 1
       }
       if (added > 0) announce(picturesAdded(added))
     },
@@ -1270,8 +1298,11 @@ export function createAgent(deps: AgentDeps): Agent {
 
     layFiles(chat, paths, said) {
       const before = get().files[chat] ?? []
-      const files = [...new Set([...before, ...paths])].slice(0, FILES_A_MESSAGE)
-      set((s) => ({ files: files.length > 0 ? { ...s.files, [chat]: files } : s.files, fileTrouble: said === null ? without(s.fileTrouble, chat) : { ...s.fileTrouble, [chat]: said } }))
+      const all = [...new Set([...before, ...paths])]
+      const files = all.slice(0, FILES_A_MESSAGE)
+      // What finds no room above the box by now (a message that the server did not take came back there while these were looked for) is said, where nothing else is.
+      const why = said ?? (all.length > files.length ? tooManyFiles(all.length - files.length) : null)
+      set((s) => ({ files: files.length > 0 ? { ...s.files, [chat]: files } : s.files, fileTrouble: why === null ? without(s.fileTrouble, chat) : { ...s.fileTrouble, [chat]: why } }))
       if (files.length > before.length) announce(filesAdded(files.length - before.length))
     },
 
@@ -1619,6 +1650,12 @@ const FOLDER_AT_FAULT: ReadonlySet<string> = new Set(['bad-folder', 'folder-not-
 
 /** The server's word for a message it did not take because one of its files is not in the folder of the chat (server/agent/file.ts). */
 const FILE_OUTSIDE_FOLDER = 'file-outside-folder'
+
+/** `first` in front of `since`, as many as `most`: what is kept, and how many of the last found no room. */
+function inFront<T>(first: readonly T[], since: readonly T[], most: number): { kept: T[]; left: number } {
+  const all = [...first, ...since]
+  return { kept: all.slice(0, most), left: Math.max(0, all.length - most) }
+}
 
 /**
  * True where the box of a chat stands as a message that went from it left it: no words in it, no file and no

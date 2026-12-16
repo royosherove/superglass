@@ -176,6 +176,24 @@ describe('a conversation', () => {
     expect(missing.chat().turns[0].error).toBe('Codex CLI is not installed on this machine.')
   })
 
+  it('a busy server puts a message back in the box in front of the words typed since, a line break between, and sends nothing by itself', async () => {
+    const { agent, fake, chat, state } = setup()
+    await agent.check()
+    fake.startAnswer = () => {
+      throw new AgentApiError('busy', 'A turn is already running in this chat.', 409)
+    }
+    let refuse: () => void = () => undefined
+    fake.slow = new Promise<void>((resolve) => {
+      refuse = resolve
+    })
+    const sending = agent.send('Explain this diagram')
+    agent.setDraft('and name its layers')
+    refuse()
+    await sending
+    expect([state().drafts.checkout, chat().turns, fake.turns.length]).toEqual(['Explain this diagram\nand name its layers', [], 1])
+    expect(fake.said).toEqual([expect.stringMatching(/still working on an earlier message.*back in the message box/)])
+  })
+
   it('does not show text twice when the stream reconnects in the middle of a turn', async () => {
     const { agent, fake, chat } = setup()
     await agent.check()
