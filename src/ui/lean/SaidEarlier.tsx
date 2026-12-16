@@ -14,8 +14,9 @@ import type { Row } from './lineSays'
 /*
  * "SAID EARLIER": the list of every saying of this page, each once and whole, with its moment and "Copy". Its
  * button is mounted in the simple UI's (UI-v2's) place line from the first saying of the page on, after what
- * was last said, AND SHOWN THERE ONLY WHILE SOMETHING WAS NOT READ, OR WHILE THE LIST IS OPEN: at every other
- * time the list is a row of "More" (./moreRows.ts), and the button, unseen, is what the list hangs under.
+ * was last said, AND SHOWN THERE ONLY WHILE SOMETHING WAS NOT READ, WHILE THE SAYING THAT STANDS IS CUT (one
+ * press then shows it whole, in the first row), OR WHILE THE LIST IS OPEN: at every other time the list is a
+ * row of "More" (./moreRows.ts), and the button, unseen, is what the list hangs under.
  * What a person could not have read leads, and the button wears its number. The rows are the model's
  * (./lineSays.ts); the classic UI's command "Show recent messages" opens this same list where the line speaks,
  * through a door laid in the first download (../chrome/leanStands.ts).
@@ -45,6 +46,7 @@ function SaidRow({ row }: { row: Row }) {
 export function SaidEarlier() {
   const said = useSaid((s) => s.said)
   const open = useSaid((s) => s.open)
+  const cut = useSaid((s) => s.cut)
   const title = useCommand(RECALL).title
   // The door of "Show recent messages": laid for as long as this button stands.
   useLayoutEffect(() => {
@@ -62,7 +64,7 @@ export function SaidEarlier() {
       align="end"
       className="lean-said-list"
       trigger={
-        <Button size="sm" className={unread.length > 0 || open ? 'lean-said-earlier' : 'lean-said-earlier lean-said-earlier--away'} data-testid="lean-said-earlier" data-unread={unread.length > 0 ? (error ? 'error' : 'plain') : undefined} title={unread.length > 0 ? notReadYet(unread.length) : title} icon={error ? <ToneIcon tone="error" /> : undefined}>
+        <Button size="sm" className={unread.length > 0 || cut || open ? 'lean-said-earlier' : 'lean-said-earlier lean-said-earlier--away'} data-testid="lean-said-earlier" data-unread={unread.length > 0 ? (error ? 'error' : 'plain') : undefined} title={unread.length > 0 ? notReadYet(unread.length) : title} icon={error ? <ToneIcon tone="error" /> : undefined}>
           {SAID_EARLIER}
           {unread.length > 0 && <span className="lean-said-earlier__number"> {unread.length}</span>}
         </Button>

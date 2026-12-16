@@ -12,6 +12,9 @@ import type { LineNews, Speaker } from './player'
  * these voices reads (`voicesOfThisMachine` lists them): the choice is looked for among them alone, anew at
  * every line. A browser may throw at whatever it is asked: that is answered here as no voice, and nothing is
  * thrown out of this file.
+ *
+ * At each asking every field of every voice is read once, into a plain record (`VoiceRecord`), and every answer
+ * is made on those records alone (`voicesOn`): what a voice would answer at a second reading is never asked.
  */
 
 /** The part of a page that speaks. A test hands in a stand-in (./testing/standInVoice.ts). */
@@ -50,54 +53,57 @@ function asked<T>(ask: () => T, otherwise: T): T {
   }
 }
 
-/** One voice to read with: the browser's object for a line, and what was read of it, each field once. */
-interface Read {
-  voice: SpeechSynthesisVoice
-  key: string
-  name: string
-  lang: string
+/**
+ * What was read of one voice of the browser's list, each field once: texts and true or false, and nothing of
+ * the browser. A field that threw as it was read is null, and so is a name, a language or an address that is
+ * no text.
+ */
+export interface VoiceRecord {
+  name: string | null
+  /** Its language, as the browser writes it. */
+  lang: string | null
+  /** The address of its service: what tells it from the other voices. */
+  address: string | null
+  /** Whether the browser's mark was `true` itself: false too where the mark threw. */
+  madeHere: boolean
   /** Whether the browser marks it as its default. */
-  browsersDefault: boolean
+  browsersDefault: boolean | null
+}
+
+/** A record of a voice made on this machine of which every field could be read. */
+type ReadWhole = VoiceRecord & { name: string; lang: string; address: string; browsersDefault: boolean }
+
+const readWhole = (one: VoiceRecord): one is ReadWhole => one.madeHere && one.name !== null && one.lang !== null && one.address !== null && one.browsersDefault !== null
+
+/** The text that a field answers: null where it throws as it is read and where it answers no text. */
+function textOf(field: () => unknown): string | null {
+  const read = asked(field, null)
+  return typeof read === 'string' ? read : null
 }
 
 /**
- * The voices to read with, which is the one question that the list and the speaker both ask, and beside them
- * the voices made on this machine that are not offered for their name: one walk of the list answers both. A
- * voice is made on this machine only where its mark is `true` itself both as the voice is read and again once
- * the whole list is read, and not where its mark throws as it is read; an answer that is no list holds none,
- * and a thing of the list that is no voice is passed over, as is a voice of this machine of which a field
- * throws. A browser may find the voice of a line by its name: a voice of this machine whose name a voice that
- * is not made here also bears, in whatever language, is therefore no voice to read with, wherever the two
- * stand in the list. Where the name of a voice that is not made here throws as it is read, it may be the name
- * of any voice: then there is no voice to read with, and none that is not offered.
+ * One reading of the browser's list: the record of each voice in the order of the list, and beside each record
+ * the browser's object, which is kept for one use, to be handed to a line. The list is copied once and each
+ * field of each voice is read once; an answer that is no list holds none, and a thing of the list that is no
+ * object, or that the list holds a second time, is passed over.
  */
-function voicesHere(listed: unknown): { toReadWith: Read[]; notOffered: Read[] } {
-  /** The names of the voices that are not made here, in whatever language. */
-  const elsewhere = new Set<string>()
-  /** Whether the name of a voice that is not made here could be read: it is then one of those names. */
-  const named = (name: () => string): boolean => {
-    const read = asked((): { is: string } | null => ({ is: name() }), null)
-    if (read !== null) elsewhere.add(read.is)
-    return read !== null
+function readingOf(listed: unknown): Map<VoiceRecord, SpeechSynthesisVoice> {
+  const read = new Map<VoiceRecord, SpeechSynthesisVoice>()
+  const met = new Set<object>()
+  for (const thing of asked((): unknown[] => (Array.isArray(listed) ? [...listed] : []), [])) {
+    if (typeof thing !== 'object' || thing === null || met.has(thing)) continue
+    met.add(thing)
+    const one = thing as SpeechSynthesisVoice
+    const record: VoiceRecord = {
+      madeHere: asked(() => one.localService === true, false),
+      name: textOf(() => one.name),
+      lang: textOf(() => one.lang),
+      address: textOf(() => one.voiceURI),
+      browsersDefault: asked((): boolean | null => Boolean(one.default), null),
+    }
+    read.set(record, one)
   }
-  const madeHere = (one: SpeechSynthesisVoice): boolean => asked(() => one.localService === true, false)
-  /** The voices whose mark was `true` itself as they were read, each with its fields: null where one of them threw. */
-  const marked: Array<{ one: SpeechSynthesisVoice; read: Read | null }> = []
-  for (const voice of asked((): unknown[] => (Array.isArray(listed) ? [...listed] : []), [])) {
-    if (typeof voice !== 'object' || voice === null) continue
-    const one = voice as SpeechSynthesisVoice
-    if (madeHere(one)) marked.push({ one, read: asked((): Read | null => ({ voice: one, key: one.voiceURI, name: one.name, lang: one.lang, browsersDefault: one.default }), null) })
-    else if (!named(() => one.name)) return { toReadWith: [], notOffered: [] }
-  }
-  // The mark of each of them is read again once the whole list is read: a voice is made here where it is `true` itself both times.
-  const here: Read[] = []
-  for (const { one, read } of marked) {
-    if (!madeHere(one)) {
-      if (!named(() => (read === null ? one.name : read.name))) return { toReadWith: [], notOffered: [] }
-    } else if (read !== null) here.push(read)
-  }
-  const shared = ({ name }: Read): boolean => elsewhere.has(name)
-  return { toReadWith: here.filter((one) => !shared(one)), notOffered: here.filter(shared) }
+  return read
 }
 
 /**
@@ -105,7 +111,31 @@ function voicesHere(listed: unknown): { toReadWith: Read[]; notOffered: Read[] }
  * it is one of them, else the first; null where there is none. A choice that names none of them, a remote voice
  * of that name too, is passed over: what was chosen is only ever compared.
  */
-const readerOf = (here: readonly Read[], chosen: string | null): Read | null => here.find((one) => one.key === chosen) ?? here.find((one) => one.browsersDefault) ?? here[0] ?? null
+const readerOf = (offered: readonly ReadWhole[], chosen: string | null): ReadWhole | null => offered.find((one) => one.address === chosen) ?? offered.find((one) => one.browsersDefault) ?? offered[0] ?? null
+
+/**
+ * Every answer about the voices, made on the records of one reading and on what a person chose, and on nothing
+ * of the browser: the rows of the voices that are offered, the voices that are not offered for their name, and
+ * the record of the voice that reads. A voice is offered where it is made on this machine, every field of it
+ * could be read, and no voice that is not made here bears its name: a browser may find the voice of a line by
+ * its name, in whatever language and wherever the two stand in the list. Where the name of a voice that is not
+ * made here could not be read, it may be the name of any voice: then no voice is offered, and none is named as
+ * not offered. Of two offered voices under one key the first has the row.
+ */
+export function voicesOn(records: readonly VoiceRecord[], chosen: string | null): { voices: VoiceHere[]; notOffered: VoiceNotOffered[]; reads: ReadWhole | null } {
+  const elsewhere = records.filter((one) => !one.madeHere)
+  if (elsewhere.some((one) => one.name === null)) return { voices: [], notOffered: [], reads: null }
+  const names = new Set(elsewhere.map((one) => one.name))
+  const here = records.filter(readWhole)
+  const offered = here.filter((one) => !names.has(one.name))
+  const [usual, reads] = [readerOf(offered, null), readerOf(offered, chosen)]
+  const keys = new Set<string>()
+  return {
+    voices: offered.filter(({ address }) => keys.size < keys.add(address).size).map((one) => ({ key: one.address, name: one.name, lang: one.lang, isDefault: one === usual, reads: one === reads })),
+    notOffered: here.filter((one) => names.has(one.name)).map(({ address, name }) => ({ key: address, name })),
+    reads,
+  }
+}
 
 /** The page's speech and its maker of utterances: null in a page that cannot speak. */
 function speechOf(page: SpeakingPage): { synth: NonNullable<SpeakingPage['speechSynthesis']>; Utterance: NonNullable<SpeakingPage['SpeechSynthesisUtterance']> } | null {
@@ -116,21 +146,21 @@ function speechOf(page: SpeakingPage): { synth: NonNullable<SpeakingPage['speech
 /** What the browser lists now: nothing in a page that cannot speak, and nothing where the browser throws as it is asked. */
 const listOf = (page: SpeakingPage): unknown => asked(() => speechOf(page)?.synth.getVoices(), undefined)
 
-/** The voices to read with as the browser lists them now, each once, with the one that reads given what a person chose. */
-export function voicesOfThisMachine(page: SpeakingPage = globalThis, chosen: string | null = null): VoiceHere[] {
-  const here = voicesHere(listOf(page)).toReadWith
-  const [usual, reads] = [readerOf(here, null), readerOf(here, chosen)]
-  /** The keys met so far: of two voices under one key the first has the row. */
-  const keys = new Set<string>()
-  return here
-    .filter(({ key }) => keys.size < keys.add(key).size)
-    .map((one) => ({ key: one.key, name: one.name, lang: one.lang, isDefault: one === usual, reads: one === reads }))
+/**
+ * The voices to read with as the browser lists them now, each once, with the one that reads given what a
+ * person chose, and the voices made on this machine that are not offered for their name: one reading of the
+ * list answers both.
+ */
+export function voicesAsked(page: SpeakingPage = globalThis, chosen: string | null = null): { voices: VoiceHere[]; notOffered: VoiceNotOffered[] } {
+  const { voices, notOffered } = voicesOn([...readingOf(listOf(page)).keys()], chosen)
+  return { voices, notOffered }
 }
 
+/** The voices to read with as the browser lists them now, each once, with the one that reads given what a person chose. */
+export const voicesOfThisMachine = (page: SpeakingPage = globalThis, chosen: string | null = null): VoiceHere[] => voicesAsked(page, chosen).voices
+
 /** The voices made on this machine that are not offered for their name, as the browser lists them now. */
-export function voicesNotOffered(page: SpeakingPage = globalThis): VoiceNotOffered[] {
-  return voicesHere(listOf(page)).notOffered.map(({ key, name }) => ({ key, name }))
-}
+export const voicesNotOffered = (page: SpeakingPage = globalThis): VoiceNotOffered[] => voicesAsked(page).notOffered
 
 /** How a line that the app itself silenced ends: no fault. */
 const SILENCED: readonly SpeechSynthesisErrorCode[] = ['canceled', 'interrupted']
@@ -139,7 +169,13 @@ const newsOf = (error: SpeechSynthesisErrorCode): LineNews => (SILENCED.includes
 
 /** The speaker is told which voice a person chose by its caller, at every line: null where they chose none. */
 export function browsersOwnVoice(page: SpeakingPage = globalThis, chosen: () => string | null = () => null): Speaker {
-  const reader = (): Read | null => readerOf(voicesHere(listOf(page)).toReadWith, chosen())
+  /** The voice that reads now, by one reading of the list: the browser's object for the line, and the language of its record. */
+  const reader = (): { voice: SpeechSynthesisVoice; lang: string } | null => {
+    const read = readingOf(listOf(page))
+    const { reads } = voicesOn([...read.keys()], chosen())
+    const voice = reads && read.get(reads)
+    return reads && voice ? { voice, lang: reads.lang } : null
+  }
   // Asked once as the page loads: a list that comes later has begun to come before the first answer.
   reader()
   const silence = (): void => asked(() => page.speechSynthesis?.cancel(), undefined)

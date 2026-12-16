@@ -176,7 +176,7 @@ export function factoryReport(document: ArchDocument, asked: FactoryAsked = {}):
   const graph = readFactory(doc)
   const scenario = asked.scenario === undefined ? undefined : scenarioNamed(doc, asked.scenario)
   if (asked.only === 'movies') return { problems: [], ...moviesTold(document, beatsOfScenario, scenario) }
-  const told = { text: describeFactory(doc, { only: asked.only, scenario }) + (asked.only === undefined && !scenario ? moviesNamed(document, beatsOfScenario) : ''), ...(scenario || asked.only === 'scenarios' ? { scenarios: (scenario ? [scenario] : scenariosOf(doc)).map((one) => scenarioInfo(doc, graph, one)) } : {}), ...(notMeantToRun(doc) ? { marked: MARKED_LINE } : {}) }
+  const told = { text: describeFactory(doc, { only: asked.only, scenario }, graph) + (asked.only === undefined && !scenario ? moviesNamed(document, beatsOfScenario) : ''), ...(scenario || asked.only === 'scenarios' ? { scenarios: (scenario ? [scenario] : scenariosOf(doc)).map((one) => scenarioInfo(doc, graph, one)) } : {}), ...(notMeantToRun(doc) ? { marked: MARKED_LINE } : {}) }
   if (asked.only === 'scenarios') return { problems: scenario ? scenarioFindings(doc, graph, scenario).map((finding) => problemInfo(finding, doc, graph)) : [], ...told }
   const problems = factoryProblems(doc, graph, scenario ? [scenario] : undefined).map((finding) => problemInfo(finding, doc, graph))
   if (asked.only === 'findings') return { problems, ...told }
@@ -281,7 +281,7 @@ function scenarioInfo(doc: ArchDocument, graph: FactoryGraph, scenario: Scenario
     ...(JSON.parse(JSON.stringify(scenario)) as Scenario),
     builtIn: BUILT_IN_SCENARIOS.some((builtIn) => builtIn.id === scenario.id),
     problems: scenarioFindings(doc, graph, scenario).map((finding) => finding.say),
-    text: describeScenario(doc, scenario),
+    text: describeScenario(doc, scenario, graph),
   }
 }
 

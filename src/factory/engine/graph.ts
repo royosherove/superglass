@@ -2,10 +2,11 @@ import { conceptById, KINDS } from '../../model/defaults'
 import { flattenToRoot, subDiagramsOf } from '../../model/diagrams'
 import { AUTO_SOURCE, callKind, factoryOf, kindsOf, readyWhenUsed, resolveEdgeFactory, resolveNodeFactory, zoneOfNode } from '../../model/factory'
 import type { ArchDocument, DiagramContent, ID, LinkId, NodeItem, Scenario, ScenarioChange, ScenarioStep, StationId, WorkKind, WorkKindId } from '../../model/types'
+import { opensInside } from './placed'
 import { graphProblems, nameOf, outOf, problemList, saysNo, scenarioRef, stepName } from './problems'
 import type { InsideFault } from './problems'
 import { inReadingOrder } from './readingOrder'
-import { ENGINE_LIMITS, tellStory } from './simulate'
+import { tellStory } from './simulate'
 import { ENGINE_VERSION } from './types'
 import type { FactoryGraph, FactoryProblem, Link, Station } from './types'
 
@@ -313,7 +314,7 @@ export function readFactory(doc: ArchDocument, opts?: { root?: ID | null }): Fac
     for (const node of nodes) {
       const target = node.explodesTo ? diagrams[node.explodesTo] : undefined
       const station = stations.get(prefix + node.id) as Building
-      if (!target || station.role === 'none' || path.length > ENGINE_LIMITS.depth || path.includes(target.id)) continue
+      if (!opensInside(station.role, target, path)) continue
       const inside = place(target, target.id, station.id, [...path, target.id])
       opened.add(station.id)
       if (!inside.takesPart) continue

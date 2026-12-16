@@ -1760,6 +1760,49 @@ test('a saying longer than its cell is read whole on a second line, at 1280 x 72
   expect(errors).toEqual([])
 })
 
+test('a saying that two lines of its cell do not hold has “Said earlier” beside it, at 1280 x 720 and at 1024 x 640: the button takes the keyboard, one press opens the list with the saying whole in its first row, and Esc closes it; the line and the stage stand where they stood, a next short saying takes the button away, and an error that is cut has it too', async ({ page }) => {
+  const LONG = `${Array.from({ length: 40 }, (_, n) => `word ${n + 1} of forty`).join(', ')}.`
+  const whole = (cell: Element) => cell.scrollWidth <= cell.clientWidth + 1 && cell.scrollHeight <= cell.clientHeight + 1
+  const errors = await opened(page, LEAN)
+  for (const [width, height] of [[1280, 720], [1024, 640]] as const) {
+    await page.setViewportSize({ width, height })
+    await say(page, 'Saved.')
+    await expect(page.locator(WORDS)).toHaveText('Saved.')
+    await expect(page.locator(EARLIER)).toBeHidden()
+    await settled(page)
+    const before = { line: await box(page.locator(PLACE)), stage: await box(page.locator(STAGE)) }
+    await say(page, LONG)
+    await expect(page.locator(WORDS)).toHaveText(LONG)
+    await expect(page.locator(EARLIER)).toBeVisible()
+    await settled(page)
+    const words = { lines: await page.locator(WORDS).evaluate((cell) => Math.round(cell.clientHeight / parseFloat(getComputedStyle(cell).lineHeight))), whole: await page.locator(WORDS).evaluate(whole) }
+    const [left, , wide] = await box(page.locator(EARLIER))
+    // The row with the button in it is no wider than the line, and the button stands inside the window.
+    const rowFits = await page.locator(PLACE).evaluate((line) => line.firstElementChild!.getBoundingClientRect().width <= line.getBoundingClientRect().width + 1)
+    expect([words, await page.locator(EARLIER).innerText(), rowFits, left + wide <= width, await box(page.locator(PLACE)), await box(page.locator(STAGE))], `at ${width} x ${height}`).toEqual([{ lines: 2, whole: false }, SAID_EARLIER, true, true, before.line, before.stage])
+    // By the keyboard: the button is a stop of Tab, and Enter on it opens the list.
+    expect(await page.locator(EARLIER).evaluate((button: HTMLButtonElement) => button.tabIndex)).toBe(0)
+    await page.locator(EARLIER).focus()
+    await page.keyboard.press('Enter')
+    await expect(page.locator(LIST)).toBeVisible()
+    await expect(page.locator(`${ROWS} .lean-said-list__words`).first()).toHaveText(LONG)
+    expect(await page.locator(`${ROWS} .lean-said-list__words`).first().evaluate(whole), `the first row at ${width} x ${height}`).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(page.locator(LIST)).toHaveCount(0)
+    await expect(page.locator(EARLIER)).toBeVisible()
+    await say(page, 'Copied.')
+    await expect(page.locator(WORDS)).toHaveText('Copied.')
+    await expect(page.locator(EARLIER)).toBeHidden()
+    await settled(page)
+    expect([await box(page.locator(PLACE)), await box(page.locator(STAGE))], `after it, at ${width} x ${height}`).toEqual([before.line, before.stage])
+  }
+  await say(page, `Not done: ${LONG}`, 'error')
+  await expect(page.locator(WORDS)).toHaveText(`Not done: ${LONG}`)
+  await expect(page.locator(EARLIER)).toBeVisible()
+  await expect(page.locator(EARLIER)).toHaveText(SAID_EARLIER)
+  expect(errors).toEqual([])
+})
+
 /**
  * The controls a person has in sight, as this census counts them: every button, tab, link, field and row
  * of a list that has more than 4 x 4 px inside the window, is not hidden, and is the page's top thing (itself, a

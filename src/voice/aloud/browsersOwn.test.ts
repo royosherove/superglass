@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { browsersOwnVoice, voicesNotOffered, voicesOfThisMachine } from './browsersOwn'
-import type { SpeakingPage } from './browsersOwn'
+import { browsersOwnVoice, voicesAsked, voicesNotOffered, voicesOfThisMachine, voicesOn } from './browsersOwn'
+import type { SpeakingPage, VoiceRecord } from './browsersOwn'
 import { createPlayer } from './player'
 import type { LineNews } from './player'
 import { OF_THIS_MACHINE, REMOTE_DEFAULT, standInVoice } from './testing/standInVoice'
@@ -32,20 +32,111 @@ const throwing = (voice: ListedVoice, field: keyof ListedVoice, thrown: unknown 
     },
   })
 
-/** A copy of `voice` whose mark answers in turn, round and round: the word `throws` is a reading that throws. */
-const turning = (voice: ListedVoice, marks: ReadonlyArray<boolean | 'throws'>): ListedVoice => {
-  let readings = 0
-  return Object.defineProperty({ ...voice }, 'localService', {
-    get: () => {
-      const mark = marks[readings++ % marks.length]
-      if (mark === 'throws') throw new Error('refused')
-      return mark
-    },
+const FIELDS = ['localService', 'name', 'lang', 'voiceURI', 'default'] as const
+type Field = (typeof FIELDS)[number]
+
+/** A reading that throws, among the answers of a voice that notes its readings. */
+const THROWS = Symbol('throws')
+
+/** A voice that notes every reading of its five fields: `read` holds what each field answered, oldest first. */
+interface Noting {
+  voice: ListedVoice
+  read: Record<Field, unknown[]>
+}
+
+/** A voice whose field answers what `answer` gives for that reading, counted from nought: `THROWS` is a reading that throws. */
+const noting = (answer: (field: Field, reading: number) => unknown): Noting => {
+  const read: Record<Field, unknown[]> = { localService: [], name: [], lang: [], voiceURI: [], default: [] }
+  const voice = {}
+  for (const field of FIELDS)
+    Object.defineProperty(voice, field, {
+      get: () => {
+        const answered = answer(field, read[field].length)
+        read[field].push(answered)
+        if (answered === THROWS) throw new Error('refused')
+        return answered
+      },
+    })
+  return { voice: voice as ListedVoice, read }
+}
+
+/** A noting voice that answers as `voice` does, but for the fields of `turns`: those answer their answers in turn, round and round. */
+const notingLike = (voice: ListedVoice, turns: Partial<Record<Field, readonly unknown[]>> = {}): Noting =>
+  noting((field, reading) => {
+    const answers = turns[field] ?? [voice[field]]
+    return answers[reading % answers.length]
+  })
+
+/** What one asking read of a thing: the one answer of each field. */
+type ReadOnce = Record<Field, unknown>
+
+const isText = (value: unknown): value is string => typeof value === 'string'
+
+/** The one rule, written apart from the app, over what one reading of each field of each thing answered. */
+const ruled = (things: ReadOnce[], chosen: string | null): { offered: ReadOnce[]; notOffered: ReadOnce[]; reader: ReadOnce | null } => {
+  const elsewhere = things.filter((one) => one.localService !== true)
+  if (elsewhere.some((one) => !isText(one.name))) return { offered: [], notOffered: [], reader: null }
+  const names = elsewhere.map((one) => one.name)
+  const here = things.filter((one) => one.localService === true && isText(one.name) && isText(one.lang) && isText(one.voiceURI) && one.default !== THROWS)
+  const offered = here.filter((one) => !names.includes(one.name))
+  const reader = offered.find((one) => one.voiceURI === chosen) ?? offered.find((one) => one.default) ?? offered[0] ?? null
+  return { offered, notOffered: here.filter((one) => names.includes(one.name)), reader }
+}
+
+/** What `asking` read of `voices`, having read each field of each of them exactly once. */
+const readOnceBy = (voices: Noting[], asking: () => void): ReadOnce[] => {
+  const before = voices.map(({ read }) => FIELDS.map((field) => read[field].length))
+  asking()
+  return voices.map(({ read }, at) => {
+    const during = FIELDS.map((field, nth) => read[field].slice(before[at][nth]))
+    expect(during.map((answers) => answers.length)).toEqual([1, 1, 1, 1, 1])
+    return Object.fromEntries(FIELDS.map((field, nth) => [field, during[nth][0]])) as ReadOnce
   })
 }
 
-/** A copy of `voice` whose `field` does `turn` each time it is read, and then answers as `voice` does. */
-const turningAnother = (voice: ListedVoice, field: keyof ListedVoice, turn: () => void): ListedVoice => Object.defineProperty({ ...voice }, field, { get: () => (turn(), voice[field]) })
+/**
+ * Holds, at each asking of each kind and three times over: every field of every voice was read once; the
+ * answer is the one rule over what those readings answered; a line went with the object and the language of
+ * the record that was chosen; and nothing was read between the askings.
+ */
+const holdsOnOneReading = (voices: Noting[], chosen: string | null, { page, voice }: ReturnType<typeof standInVoice> = standInVoice(voices.map((one) => one.voice))): void => {
+  const langs: string[] = []
+  const synth = page.speechSynthesis!
+  const speak = synth.speak.bind(synth)
+  synth.speak = (utterance) => {
+    langs.push(utterance.lang)
+    speak(utterance)
+  }
+  const own = browsersOwnVoice(page, () => chosen)
+  const rowsOf = ({ offered, reader }: ReturnType<typeof ruled>): unknown[] => offered.filter((one) => one === offered.find((first) => first.voiceURI === one.voiceURI)).map((one) => [one.voiceURI, one.name, one.lang, one === reader])
+  const twinsOf = ({ notOffered }: ReturnType<typeof ruled>): unknown[] => notOffered.map((one) => ({ key: one.voiceURI, name: one.name }))
+  for (const line of ['One.', 'Two.', 'Three.']) {
+    let has: unknown
+    expect(ruled(readOnceBy(voices, () => (has = own.hasVoice())), chosen).reader !== null).toBe(has)
+
+    const [lines, said] = [voice.asked.length, { handed: false }]
+    const read = readOnceBy(voices, () => (said.handed = own.speak(line, () => {})))
+    const { reader } = ruled(read, chosen)
+    expect(said.handed).toBe(reader !== null)
+    expect(voice.asked.slice(lines).map((one) => voices.findIndex((noted) => noted.voice === one.voice))).toEqual(reader === null ? [] : [read.indexOf(reader)])
+    expect(langs.slice(lines)).toEqual(reader === null ? [] : [reader.lang])
+
+    let rows: unknown[] = []
+    expect(rowsOf(ruled(readOnceBy(voices, () => (rows = voicesOfThisMachine(page, chosen).map((one) => [one.key, one.name, one.lang, one.reads]))), chosen))).toEqual(rows)
+
+    let twins: unknown[] = []
+    expect(twinsOf(ruled(readOnceBy(voices, () => (twins = voicesNotOffered(page))), chosen))).toEqual(twins)
+
+    let both: { voices: unknown[]; notOffered: unknown[] } = { voices: [], notOffered: [] }
+    const rule = ruled(readOnceBy(voices, () => {
+      const answer = voicesAsked(page, chosen)
+      both = { voices: answer.voices.map((one) => [one.key, one.name, one.lang, one.reads]), notOffered: answer.notOffered }
+    }), chosen)
+    expect([rowsOf(rule), twinsOf(rule)]).toEqual([both.voices, both.notOffered])
+  }
+  // One reading as the speaker is made, then five askings a line.
+  for (const { read } of voices) expect(FIELDS.map((field) => read[field].length)).toEqual([16, 16, 16, 16, 16])
+}
 
 /** A stand-in of the browser's voice whose list is made anew by `list` each time it is asked. */
 const listedAnew = (list: () => ListedVoice[]): ReturnType<typeof standInVoice> => {
@@ -494,20 +585,11 @@ describe('the browser’s own voice', () => {
     it.each([
       ['`true`, then `false`', [true, false]],
       ['`false`, then `true`', [false, true]],
-      ['`true`, then throws', [true, 'throws']],
-      ['throws, then `true`', ['throws', true]],
-    ] as const)('is not made here where its mark answers %s, round and round: the mark is read again once the whole list is read; it is in no row, no line is handed with it, and its name takes its twins away', (_what, marks) => {
-      const { page, voice } = standInVoice([turning(OF_THIS_MACHINE, marks)])
-      const own = browsersOwnVoice(page)
-      for (const line of ['One.', 'Two.', 'Three.', 'Four.']) expect([own.hasVoice(), own.speak(line, () => {}), voicesOfThisMachine(page)]).toEqual([false, false, []])
-      expect(voice.asked).toEqual([])
-      voice.voices = [turning({ ...SECOND, name: 'Machine' }, marks), OF_THIS_MACHINE, SECOND]
-      for (const line of ['Five.', 'Six.', 'Seven.']) {
-        expect(voicesOfThisMachine(page).map((one) => one.key)).toEqual(['second'])
-        expect(voicesNotOffered(page)).toEqual([{ key: 'machine', name: 'Machine' }])
-        expect(own.speak(line, () => {})).toBe(true)
-      }
-      expect(voice.asked.map((line) => line.voice)).toEqual([SECOND, SECOND, SECOND])
+      ['`true`, then throws', [true, THROWS]],
+      ['throws, then `true`', [THROWS, true]],
+    ] as const)('is judged on the one reading of its mark where the mark answers %s, round and round: alone, and beside a voice of its name', (_what, marks) => {
+      holdsOnOneReading([notingLike(OF_THIS_MACHINE, { localService: marks })], null)
+      holdsOnOneReading([notingLike({ ...SECOND, name: 'Machine' }, { localService: marks }), notingLike(OF_THIS_MACHINE), notingLike(SECOND)], 'machine')
     })
 
     it.each(THROWN)('leaves no voice at all where it is not made here and its name throws %s as it is read: no row, no line, and none is said to share its name; the voices are heard again once it has left', (_what, thrown) => {
@@ -534,26 +616,11 @@ describe('the browser’s own voice', () => {
       }
     })
 
-    it('leaves no voice at all where its mark is `true` at its first reading alone and its name throws as it is read', () => {
-      const shifting = Object.defineProperty(turning(SECOND, [true, false]), 'name', {
-        get: () => {
-          throw new Error('refused')
-        },
-      })
-      const { page, voice } = standInVoice([OF_THIS_MACHINE, shifting])
-      const own = browsersOwnVoice(page)
-      for (const line of ['One.', 'Two.', 'Three.']) expect([own.hasVoice(), own.speak(line, () => {}), voicesOfThisMachine(page), voicesNotOffered(page)]).toEqual([false, false, [], []])
-      expect(voice.asked).toEqual([])
+    it('is judged on the one reading of its mark where its name throws as it is read: no voice at all at an asking that reads its mark as not `true`, and passed over at one that reads `true`', () => {
+      holdsOnOneReading([notingLike(OF_THIS_MACHINE), notingLike(SECOND, { localService: [true, false], name: [THROWS] })], null)
     })
 
     describe('whose mark another thing of the list turns as that thing is read', () => {
-      /** Lays the mark of `voice`: `true`, `false`, or a reading that throws. */
-      const mark = (voice: ListedVoice, to: boolean | { thrown: unknown }): void => {
-        const throws = (): never => {
-          throw (to as { thrown: unknown }).thrown
-        }
-        Object.defineProperty(voice, 'localService', typeof to === 'boolean' ? { value: to, configurable: true } : { get: throws, configurable: true })
-      }
       /** The other thing: a voice, and the field of it whose reading turns the mark of the first voice. */
       const OTHERS = [
         ['the mark of a voice that is not made here', REMOTE_DEFAULT, 'localService'],
@@ -561,40 +628,126 @@ describe('the browser’s own voice', () => {
         ['the mark of a voice of this machine', SECOND, 'localService'],
         ['the key of a voice of this machine', SECOND, 'voiceURI'],
       ] as const
-      const TURNS: Array<[string, boolean | { thrown: unknown }]> = [['`false`', false], ...THROWN.map(([what, thrown]): [string, { thrown: unknown }] => [`a reading that throws ${what}`, { thrown }])]
+      const TURNS = [
+        ['`false`', false],
+        ['a reading that throws', THROWS],
+      ] as const
 
       it.each(OTHERS.flatMap(([what, other, field]) => TURNS.map(([how, to]) => [what, how, other, field, to] as const)))(
-        'is not made here where the reading of %s turns its mark to %s, wherever the two stand in the list: its mark is read again once the whole list is read; it is in no row and no line is handed with it',
+        'is judged on the one reading of its mark where the reading of %s turns its mark to %s, wherever the two stand in the list, and beside a voice of its name',
         (_what, _how, other, field, to) => {
-          for (const order of [(first: ListedVoice, later: ListedVoice) => [first, later], (first: ListedVoice, later: ListedVoice) => [later, first]]) {
-            const turned = { ...OF_THIS_MACHINE }
-            const another = turningAnother(other, field, () => mark(turned, to))
+          for (const order of [(first: Noting, later: Noting, twin: Noting) => [first, later, twin], (first: Noting, later: Noting, twin: Noting) => [twin, later, first]]) {
+            let mark: unknown = true
+            const turned = noting((asked) => (asked === 'localService' ? mark : OF_THIS_MACHINE[asked]))
+            const another = noting((asked) => {
+              if (asked === field) mark = to
+              return other[asked]
+            })
+            const voices = order(turned, another, notingLike({ ...SECOND, name: 'Machine', voiceURI: 'twin' }))
             // The browser lists the first voice as made here at every asking; the other thing turns it as the list is read.
-            const { page, voice } = listedAnew(() => (mark(turned, true), order(turned, another)))
-            const own = browsersOwnVoice(page, () => 'machine')
-            // The other voice reads where it is of this machine; else there is none.
-            const reads = other.localService
-            for (const line of ['One.', 'Two.', 'Three.']) {
-              expect(voicesOfThisMachine(page, 'machine').map((one) => [one.key, one.reads])).toEqual(reads ? [['second', true]] : [])
-              expect(voicesNotOffered(page)).toEqual([])
-              expect([own.hasVoice(), own.speak(line, () => {})]).toEqual([reads, reads])
-            }
-            expect(voice.asked.map((line) => line.voice === another)).toEqual(reads ? [true, true, true] : [])
+            holdsOnOneReading(
+              voices,
+              'machine',
+              listedAnew(() => ((mark = true), voices.map((one) => one.voice))),
+            )
           }
         },
       )
+    })
 
-      it('gives its name to the names of the voices that are not made here: a voice of this machine of the same name is not offered, and the list says so', () => {
-        const turned = { ...OF_THIS_MACHINE }
-        const twin = { ...SECOND, name: 'Machine' }
-        const another = turningAnother(REMOTE_DEFAULT, 'name', () => mark(turned, false))
-        const { page, voice } = listedAnew(() => (mark(turned, true), [turned, twin, another]))
-        const own = browsersOwnVoice(page, () => 'second')
-        for (const line of ['One.', 'Two.']) {
-          expect([own.hasVoice(), own.speak(line, () => {}), voicesOfThisMachine(page, 'second')]).toEqual([false, false, []])
-          expect(voicesNotOffered(page)).toEqual([{ key: 'second', name: 'Machine' }])
-        }
-        expect(voice.asked).toEqual([])
+    /** How often a thing that is no text was asked for its text. */
+    let texts = 0
+
+    it.each([
+      ['a number', () => 7],
+      ['null', () => null],
+      ['nothing', () => undefined],
+      ['a thing whose text answers otherwise each time', () => ({ toString: () => `Voice ${texts++}` })],
+    ])('takes a name, a language or an address that is %s as a field that cannot be read: a voice made here is passed over, and a voice that is not made here leaves no voice at all by its name alone', (_what, value) => {
+      for (const field of ['name', 'lang', 'voiceURI'] as const) {
+        const noText = (like: ListedVoice): ListedVoice => ({ ...like, [field]: value() as unknown as string })
+        const here = standInVoice([noText(OF_THIS_MACHINE), SECOND])
+        expect(voicesOfThisMachine(here.page, 'machine').map((one) => [one.key, one.reads])).toEqual([['second', true]])
+        expect(browsersOwnVoice(here.page, () => 'machine').speak('One.', () => {})).toBe(true)
+        expect(here.voice.asked.map((line) => line.voice)).toEqual([SECOND])
+        expect(browsersOwnVoice(standInVoice([noText(OF_THIS_MACHINE)]).page).hasVoice()).toBe(false)
+
+        const far = standInVoice([OF_THIS_MACHINE, noText(REMOTE_DEFAULT), SECOND])
+        const unnamed = field === 'name'
+        expect(voicesOfThisMachine(far.page, 'machine').map((one) => [one.key, one.reads])).toEqual(unnamed ? [] : [['machine', true], ['second', false]])
+        expect([browsersOwnVoice(far.page).hasVoice(), voicesNotOffered(far.page)]).toEqual([!unnamed, []])
+      }
+    })
+
+    it.each(['whether there is a voice', 'a line', 'the list', 'the voices that are not offered', 'the rows of Settings'] as const)('reads each of the five fields of each thing of the list exactly once at one asking of %s: of a voice made here and of one that is not', (asking) => {
+      const voices = [notingLike(OF_THIS_MACHINE), notingLike(REMOTE_DEFAULT), notingLike(SECOND), notingLike(remoteLike(SECOND))]
+      const { page } = standInVoice(voices.map((one) => one.voice))
+      const own = browsersOwnVoice(page, () => 'machine')
+      readOnceBy(voices, () => {
+        if (asking === 'whether there is a voice') own.hasVoice()
+        else if (asking === 'a line') own.speak('One.', () => {})
+        else if (asking === 'the list') voicesOfThisMachine(page, 'machine')
+        else if (asking === 'the voices that are not offered') voicesNotOffered(page)
+        else voicesAsked(page, 'machine')
+      })
+    })
+
+    it('reads a thing that the list holds twice once, as one voice', () => {
+      const twice = notingLike(OF_THIS_MACHINE)
+      const voices = [twice, notingLike(SECOND)]
+      const { page } = standInVoice([twice.voice, twice.voice, voices[1].voice])
+      readOnceBy(voices, () => voicesOfThisMachine(page, 'machine'))
+      expect(voicesOfThisMachine(page, 'machine').map((one) => one.key)).toEqual(['machine', 'second'])
+    })
+
+    it('answers the rows and the voices that are not offered of Settings from one reading: no voice is both in a row and named as not offered, in a list that the browser makes anew at each reading', () => {
+      let readings = 0
+      const { page } = listedAnew(() => (readings++ % 2 === 0 ? [OF_THIS_MACHINE, SECOND] : [OF_THIS_MACHINE, remoteLike(OF_THIS_MACHINE), SECOND]))
+      for (let asking = 0; asking < 4; asking++) {
+        const { voices, notOffered } = voicesAsked(page, 'machine')
+        expect([voices.map((one) => one.key), notOffered.map((one) => one.key)]).toEqual(asking % 2 === 0 ? [['machine', 'second'], []] : [['second'], ['machine']])
+      }
+      expect(readings).toBe(4)
+    })
+
+    describe('is answered on plain records alone, with nothing of the browser', () => {
+      const record = (over: Partial<VoiceRecord> = {}): VoiceRecord => ({ name: 'A', lang: 'en-GB', address: 'a', madeHere: true, browsersDefault: false, ...over })
+      const B = record({ name: 'B', address: 'b', lang: 'pt-BR' })
+
+      it('offers the records made here whose name no record that is not made here bears, each key once, and names the others as not offered', () => {
+        const [twin, far] = [record({ address: 'twin' }), record({ madeHere: false, address: 'far', lang: 'cy-GB' })]
+        expect(voicesOn([record(), B, record({ lang: 'en-AU' })], null)).toEqual({
+          voices: [
+            { key: 'a', name: 'A', lang: 'en-GB', isDefault: true, reads: true },
+            { key: 'b', name: 'B', lang: 'pt-BR', isDefault: false, reads: false },
+          ],
+          notOffered: [],
+          reads: record(),
+        })
+        expect(voicesOn([record(), twin, B, far], 'a')).toEqual({ voices: [{ key: 'b', name: 'B', lang: 'pt-BR', isDefault: true, reads: true }], notOffered: [{ key: 'a', name: 'A' }, { key: 'twin', name: 'A' }], reads: B })
+      })
+
+      it('reads with the kept choice where it is offered, else with the default of the offered, else with the first of them: the very record, and none where none is offered', () => {
+        const [first, usual] = [record(), record({ name: 'C', address: 'c', browsersDefault: true })]
+        const records = [first, B, usual, record({ madeHere: false, name: 'Far', address: 'b', browsersDefault: true })]
+        expect(['b', 'c', 'far', null].map((chosen) => voicesOn(records, chosen).reads)).toEqual([B, usual, usual, usual])
+        expect(voicesOn(records, 'b').reads).toBe(B)
+        expect(voicesOn([first, B], 'none of them').reads).toBe(first)
+        expect(voicesOn(records, 'b').voices.map((one) => [one.key, one.isDefault, one.reads])).toEqual([['a', false, false], ['b', false, true], ['c', true, false]])
+        expect(voicesOn([record({ madeHere: false })], 'a')).toEqual({ voices: [], notOffered: [], reads: null })
+        expect(voicesOn([], null)).toEqual({ voices: [], notOffered: [], reads: null })
+      })
+
+      it('answers no voice at all where a record that is not made here has no name; another field of it that could not be read changes nothing', () => {
+        const far = { madeHere: false, name: 'Far', lang: null, address: null, browsersDefault: null }
+        expect(voicesOn([record(), far, B], 'b').voices.map((one) => one.key)).toEqual(['a', 'b'])
+        expect(voicesOn([record(), { ...far, name: null }, B, record({ madeHere: false })], 'b')).toEqual({ voices: [], notOffered: [], reads: null })
+      })
+
+      it.each(['name', 'lang', 'address', 'browsersDefault'] as const)('passes over a record made here whose `%s` could not be read: it is in no row, never reads and is not named as not offered', (field) => {
+        const unread = record({ [field]: null })
+        expect(voicesOn([unread, B], 'a')).toEqual({ voices: [{ key: 'b', name: 'B', lang: 'pt-BR', isDefault: true, reads: true }], notOffered: [], reads: B })
+        expect(voicesOn([unread, record({ madeHere: false, name: 'A' }), unread], 'a')).toEqual({ voices: [], notOffered: [], reads: null })
       })
     })
 

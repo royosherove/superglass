@@ -30,8 +30,8 @@ import { inSimpleWords } from './simpleWords'
 /** The undo's command, whose key a sentence names where it has a step to take back (src/commands/defs/edit.ts). */
 const UNDO = 'edit.undo'
 
-/** The line's small store: the model's state, whether the list "Said earlier" stands open, and up to which hearing the line's regions were told. */
-export const useSaid = create<{ said: Said; open: boolean; delivered: number }>()(() => ({ said: NOTHING_SAID, open: false, delivered: 0 }))
+/** The line's small store: the model's state, whether the list "Said earlier" stands open, up to which hearing the line's regions were told, and whether the cell of the saying that stands cuts its words. */
+export const useSaid = create<{ said: Said; open: boolean; delivered: number; cut: boolean }>()(() => ({ said: NOTHING_SAID, open: false, delivered: 0, cut: false }))
 
 /** The count of turns: moved on by a microtask after each turn that heard something or changed the drawing. */
 let turn = 0
@@ -109,6 +109,11 @@ export function showSaidEarlier(open: boolean): void {
   if (useSaid.getState().open === open) return
   useSaid.setState({ open })
   if (!open) act(wasRead(now()))
+}
+
+/** The words of the saying that stands were measured in the page: whether their cell cuts them (./LastSaid.tsx). */
+export function wordsAreCut(cut: boolean): void {
+  if (useSaid.getState().cut !== cut) useSaid.setState({ cut })
 }
 
 /** The line's regions were told every hearing up to this one. */

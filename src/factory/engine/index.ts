@@ -16,6 +16,7 @@ export { checkRun, compareTotals, measure, MEASURES, stationsOf, summarize, tota
 export { budgetAt, gathersAt, hoursAt, lenderOf, officeOpenAt, openCost, openSeconds, opensAt, shiftsOf, workersAt } from './measures'
 export type { Shift } from './measures'
 export { spanName, TRACE_NAMES } from './names'
+export { countPlaced } from './placed'
 export { PROBLEM_TITLES } from './problems'
 export { readRun } from './reader'
 export { ENGINE_LIMITS, simulate, SINGLE_LAPS, startSimulation } from './simulate'

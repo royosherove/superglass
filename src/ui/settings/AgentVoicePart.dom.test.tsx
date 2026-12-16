@@ -454,6 +454,23 @@ describe('the part "The agent’s voice" of Settings', () => {
       expect([reads(), instead(), marked()]).toEqual(['Bruno', null, ['Bruno']])
     })
 
+    it('answers the rows, the voice that reads and the voice that is not offered from one reading of the browser’s list: where the browser names its voices anew at each reading, the line under the heading and the name beside it are of one reading', () => {
+      let readings = 0
+      Object.defineProperty(aloud, 'voices', {
+        get: () => {
+          const bruno = { ...BRUNO, name: `Bruno ${++readings}` }
+          return [{ ...ALBA, name: `Alba ${readings}` }, bruno, remoteLike(bruno)]
+        },
+      })
+      chooseVoice('bruno')
+      openOnAgent()
+      for (const asking of [() => {}, openRows, () => press(button(HEAR_IT))]) {
+        asking()
+        const reading = reads()!.replace('Alba ', '')
+        expect([reads(), instead()]).toEqual([`Alba ${reading}`, readsInstead(`Bruno ${reading}`, `Alba ${reading}`).join('')])
+      }
+    })
+
     it('the line of a chosen voice that is not offered is gone at once when another voice is picked, and what is kept is that voice', () => {
       chooseVoice('bruno')
       aloud.voices = [ALBA, BRUNO, remoteLike(BRUNO), CHIARA]

@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 import { commandUnavailable } from '../../commands/meta'
-import { voicesNotOffered, voicesOfThisMachine } from '../../voice/aloud/browsersOwn'
+import { voicesAsked } from '../../voice/aloud/browsersOwn'
 import type { VoiceHere, VoiceNotOffered } from '../../voice/aloud/browsersOwn'
 import { Button, Switch, TextField } from '../kit'
 import { aloudWay, setAloud } from '../voice/aloudWay'
@@ -22,7 +22,7 @@ import type { SettingsPart } from './part'
 const listed = createStore<{ voices: readonly VoiceHere[]; notOffered: readonly VoiceNotOffered[] }>()(() => ({ voices: [], notOffered: [] }))
 
 /** Asks the browser anew: as Settings opens, as the rows come into sight, at each pick and at each press of "Hear it". */
-const ask = (): void => listed.setState({ voices: voicesOfThisMachine(globalThis, voiceChoice.getState().key), notOffered: voicesNotOffered() })
+const ask = (): void => listed.setState(voicesAsked(globalThis, voiceChoice.getState().key))
 
 /** The sentence of "Hear it" while it is with the voice: the part silences that line alone, never an answer of the agent. */
 let said: object | null = null

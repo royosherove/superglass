@@ -65,6 +65,29 @@ describe('the measured fit of a line', () => {
     host.remove()
   })
 
+  it('is fitted again when a class changes inside its row: a button that comes into the row by its class makes the row wider with no node changed', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    let line: HTMLDivElement | null = null
+    let widths: Record<string, number> = { whole: 1200, 'no-waits': 950 }
+    function Line() {
+      const ref = useRef<HTMLDivElement>(null)
+      useLineFit(ref, PLACE_FORMS)
+      return createElement('div', { ref: (element: HTMLDivElement | null) => { ref.current = element; line = element; if (element) measured(element, () => widths) } }, createElement('div', null, createElement('button', { id: 'comes', className: 'away' }, 'Said earlier')))
+    }
+    const root = createRoot(host)
+    act(() => root.render(createElement(Line)))
+    expect(line!.getAttribute('data-form')).toBe('no-waits')
+    widths = { whole: 1300, 'no-waits': 1200, 'no-counts': 1100, 'short-scenario': 1050, 'no-more': 1020, held: 980, 'short-place': 950, least: 900 }
+    await act(async () => {
+      document.getElementById('comes')!.className = ''
+      await Promise.resolve()
+    })
+    expect(line!.getAttribute('data-form')).toBe('held')
+    act(() => root.unmount())
+    host.remove()
+  })
+
   it('lays the foot line in the first of its forms that holds its row: where the sentence’s first clause has no room beside the layer’s name the button reads its word alone, where it still has none the figure after “Fit” leaves, and the line is in its last form only where none of them holds the row', () => {
     const room = document.createElement('div')
     room.append(document.createElement('div'))

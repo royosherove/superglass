@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- In the simple UI, when a message is too long for its place in the line, "Said earlier" appears beside it.
+  Press it to read the whole message.
 - In the simple UI, More has one row, Breakpoints, in every place of AI factory once a breakpoint is set. It
   opens a small list: Jump to the next breakpoint, Clear all breakpoints, Watch this stop and Back to the
   breakpoint. Each is there only while it can run.

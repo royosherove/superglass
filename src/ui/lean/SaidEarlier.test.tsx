@@ -64,6 +64,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   act(() => useSaid.setState({ open: false }))
   takeOutOfPage(page)
   startShell(null)
@@ -133,6 +135,58 @@ describe('“Said earlier”, at the end of the place line', () => {
     })
     await turn()
     expect([earlier()?.textContent, earlier()?.getAttribute('data-unread'), earlier()?.querySelector('svg')]).toEqual([`${SAID_EARLIER} 1`, 'plain', null])
+  })
+
+  it('stands in the line without a number while the saying that stands is cut, by the measure of its words and not by their length, measured again when the cell of the words changes its size; a press opens the list with that saying whole in its first row, and the button leaves with a next saying that is not cut', async () => {
+    // A page without layout measures nothing, so the measure is handed in: what the words need and what their cell has, in px.
+    let cell = { needs: 31, has: 31 }
+    const ofTheWords = (what: 'needs' | 'has') =>
+      function (this: HTMLElement) {
+        return this.classList.contains('lean-said__words') ? cell[what] : 0
+      }
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(ofTheWords('needs'))
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(ofTheWords('has'))
+    const watching = new Set<() => void>()
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        measure: () => void
+        constructor(measure: () => void) {
+          this.measure = measure
+        }
+        observe() {
+          watching.add(this.measure)
+        }
+        disconnect() {
+          watching.delete(this.measure)
+        }
+      },
+    )
+    const resized = () => act(() => watching.forEach((measure) => measure()))
+    const button = () => [!earlier()!.classList.contains('lean-said-earlier--away'), earlier()!.textContent, earlier()!.getAttribute('data-unread'), earlier()!.getAttribute('title')]
+    const AWAY = [false, SAID_EARLIER, null, 'Show recent messages']
+    const BESIDE = [true, SAID_EARLIER, null, 'Show recent messages']
+    // Two hundred letters that their cell holds.
+    await say('Every shape of the drawing stands where it stood when it was saved. '.repeat(3).trim())
+    expect(button()).toEqual(AWAY)
+    // Six letters that their cell does not hold.
+    cell = { needs: 62, has: 31 }
+    await say('Saved.')
+    expect(button()).toEqual(BESIDE)
+    // The cell grows wider and holds them, then narrower again.
+    cell = { needs: 31, has: 31 }
+    resized()
+    expect(button()).toEqual(AWAY)
+    cell = { needs: 47, has: 31 }
+    resized()
+    expect(button()).toEqual(BESIDE)
+    press(earlier()!)
+    expect(rowsOf(list())[0]).toBe('just now | info | Saved.')
+    press(earlier()!)
+    expect([list(), button()]).toEqual([null, BESIDE])
+    cell = { needs: 31, has: 31 }
+    await say('Copied 1 shapes.')
+    expect(button()).toEqual(AWAY)
   })
 
   it('keeps the picture’s cell between the moment and the words in a row of each tone: empty in a plain row, the tick in the row of a deed done, the triangle in an error’s', async () => {

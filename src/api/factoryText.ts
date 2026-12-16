@@ -555,10 +555,12 @@ function findingsPart(doc: ArchDocument, graph: FactoryGraph, scenario: Scenario
  *
  * `told`: the findings alone or the scenarios alone ("only"), and one scenario told whole with the findings of
  * the others left out ("scenario"); with neither, the whole text as it always was.
+ *
+ * `read`: this document read as a factory, where the caller holds that reading already; it is read here otherwise.
  */
-export function describeFactory(document: ArchDocument, told: FactoryTold = {}): string {
+export function describeFactory(document: ArchDocument, told: FactoryTold = {}, read?: FactoryGraph): string {
   const doc = flattenToRoot(document)
-  const graph = readFactory(doc)
+  const graph = read ?? readFactory(doc)
   // A drawing that is marked as not meant to run says so first, in the whole answer and before its findings, and
   // nothing after it reads the drawing as a factory: not how it runs, and no scenario with a load that nobody set.
   const picture = notMeantToRun(doc)
@@ -767,10 +769,11 @@ function isBuiltIn(scenario: Scenario): boolean {
  * A scenario as it now is (docs/design/ai-factory-spec.md, 12.2): its name and what it is about, its lead, its
  * load in words, its steps numbered (a step that is told with the one before it indented), its own changes and
  * each what-if in words, what it expects, and every step that cannot happen on the drawing, with its fixes.
+ * `read`: as `describeFactory` takes it.
  */
-export function describeScenario(document: ArchDocument, scenario: Scenario): string {
+export function describeScenario(document: ArchDocument, scenario: Scenario, read?: FactoryGraph): string {
   const doc = flattenToRoot(document)
-  return textSaid(`${toldWhole(doc, readFactory(doc), scenario).join('\n')}\n`)
+  return textSaid(`${toldWhole(doc, read ?? readFactory(doc), scenario).join('\n')}\n`)
 }
 
 /** The lines of a scenario told whole (`describeScenario`), on a document that is flat already. */

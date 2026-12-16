@@ -36,7 +36,8 @@ const TEXT_SIZE = 'data-text-size'
 /**
  * Keeps a line fitted: as the house's rule does, when the room's width or the font changes; and whenever the
  * words inside the row change, by a watch of the row's own nodes (the classic run chip changes its words by
- * itself), and when the size of the interface's text changes. A form changes no node, so this cannot loop.
+ * itself) and of their classes ("Said earlier" comes into the row and leaves it by a class), and when the size
+ * of the interface's text changes. A form changes no node and no class, so this cannot loop.
  */
 export function useLineFit(room: RefObject<HTMLElement | null>, forms: readonly string[]): void {
   useFreeRoom(room, forms)
@@ -47,7 +48,7 @@ export function useLineFit(room: RefObject<HTMLElement | null>, forms: readonly 
     if (!element || !row || typeof MutationObserver === 'undefined') return
     const fit = (): void => fitFreeRoom(element, forms)
     const words = new MutationObserver(fit)
-    words.observe(row, { childList: true, characterData: true, subtree: true })
+    words.observe(row, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] })
     const text = new MutationObserver(fit)
     text.observe(document.documentElement, { attributes: true, attributeFilter: [TEXT_SIZE] })
     return () => {

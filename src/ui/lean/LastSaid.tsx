@@ -9,7 +9,7 @@ import { useCommand } from '../chrome/useCommand'
 import { useWhereKept } from '../chrome/useKeeping'
 import { Tooltip } from '../kit'
 import { ToneIcon } from '../Toasts'
-import { toldUpTo, useSaid } from './hearer'
+import { toldUpTo, useSaid, wordsAreCut } from './hearer'
 import { withoutWayBack } from './lineSays'
 
 /*
@@ -18,7 +18,8 @@ import { withoutWayBack } from './lineSays'
  * its reading time it is a small plate, then quiet words; an error keeps its plate. It stays until the next
  * thing is said. What stands is the model's (./lineSays.ts); the one timer of the plate is this component's
  * own. The saying is read whole there: beside the button it leaves off the sentence that only names the way
- * back, and where it is longer than its cell it goes onto a second line (./lean.css).
+ * back, and where it is longer than its cell it goes onto a second line (./lean.css). Where two lines do not
+ * hold it, the line is told that its words are cut, and "Said earlier" stands beside them (./SaidEarlier.tsx).
  */
 
 /** The undo's command: the one button a saying can carry. */
@@ -32,6 +33,34 @@ const claimOf = (words: string): string => (words.length > CLAIM ? `${words.slic
 
 /** The moment a saying was said, as a person says it. */
 const when = (at: number): string => whenSaid(new Date(at).toISOString())
+
+/**
+ * The words of the saying, whole at a rest of the pointer. Whether their cell cuts them only the browser knows:
+ * it is asked as the words are laid and whenever the cell changes its size, and no letter is counted.
+ */
+function Words({ words, whole }: { words: string; whole: string }) {
+  const cell = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const laid = cell.current
+    if (!laid) return
+    const measure = (): void => wordsAreCut(laid.scrollWidth > laid.clientWidth + 1 || laid.scrollHeight > laid.clientHeight + 1)
+    measure()
+    // Nothing to watch in a page without layout.
+    if (typeof ResizeObserver === 'undefined') return
+    const resized = new ResizeObserver(measure)
+    resized.observe(laid)
+    return () => resized.disconnect()
+  }, [words])
+  // Words that left the line are not cut.
+  useLayoutEffect(() => () => wordsAreCut(false), [])
+  return (
+    <Tooltip content={whole} side="bottom">
+      <span ref={cell} className="lean-said__words">
+        {words}
+      </span>
+    </Tooltip>
+  )
+}
 
 export function LastSaid() {
   const standing = useSaid((s) => s.said.standing)
@@ -65,9 +94,7 @@ export function LastSaid() {
   return (
     <span className="lean-said" data-testid="lean-said" data-tone={row.tone} data-new={settled === order ? undefined : ''} data-claim={claimOf(words)}>
       <ToneIcon tone={row.tone} />
-      <Tooltip content={`${row.shown} (${when(row.at)})`} side="bottom">
-        <span className="lean-said__words">{words}</span>
-      </Tooltip>
+      <Words words={words} whole={`${row.shown} (${when(row.at)})`} />
       {withUndo && (
         // After the press the keyboard is on the drawing, as after the key.
         <CommandButton command={UNDO} label={undo.title ?? ''} size="sm" tooltipSide="bottom" afterRun={() => (document.activeElement as HTMLElement | null)?.blur()}>

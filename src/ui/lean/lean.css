@@ -427,7 +427,7 @@
   font-weight: 600;
 }
 
-/* With nothing left to read and its list closed the button is not in the line: the list is a row of "More", and hangs under where the button stands. */
+/* With nothing left to read, the saying whole and its list closed the button is not in the line: the list is a row of "More", and hangs under where the button stands. */
 .lean-said-earlier--away {
   display: none;
 }
@@ -550,7 +550,8 @@
  * count for nothing when the row is measured, so the cell is as wide as the claim, to the letter, at every size
  * of the text. A SAYING LONGER THAN ITS CELL GOES ONTO A SECOND LINE of that cell, so that it is read whole with
  * no press and nothing else of the line moves; its lines are set close, so that both stand inside the line's
- * own height, and the plate grows with them. Only where two lines do not hold it do the words end in "…".
+ * own height, and the plate grows with them. Only where two lines do not hold it do the words end in "…", and
+ * "Said earlier" then stands beside them (./LastSaid.tsx measures the words).
  */
 .lean-place[data-form='held'] .lean-said,
 .lean-place[data-form='short-place'] .lean-said,
