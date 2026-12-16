@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - When another drawing opens while you hold a handle of the selection, carry an arrow at the edge of a diagram
   inside a shape, or drag a shape out of the left bar, that ends there too. Letting go adds nothing to the drawing
