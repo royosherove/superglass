@@ -345,6 +345,17 @@ export class Fields {
     )
   }
 
+  /**
+   * A colour written as # and three or six hex digits and nothing else: no name of a colour and no "auto". It is
+   * laid without the blanks around it and in small letters. The refusal shows nothing of what was sent.
+   */
+  hexColor(key: string): Color | undefined {
+    const value = this.peek(key)
+    if (value === undefined) return undefined
+    if (isHexColor(value)) return value.trim().toLowerCase()
+    return this.fail(`${this.name(key)} must be a colour written as # and three or six hex digits, like "#3d6dff", or null for the usual colour.`)
+  }
+
   /** A nested object, or undefined when the field is absent. */
   object(key: string): Fields | undefined {
     const value = this.peek(key)

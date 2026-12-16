@@ -95,12 +95,12 @@
    (--so-backing, set by LabelEditor): a connector's label sits on a plate in the page colour, a floating
    label on a tag in its shape's fill. */
 .so-editor[data-backed] {
-  background: var(--so-backing);
+  background-color: var(--so-backing);
 }
 
 /* Zoomed far out, the label is too small to type into: the editor becomes a small field of its own. */
 .so-editor[data-cramped] {
-  background: var(--so-backing);
+  background-color: var(--so-backing);
   outline-color: var(--so-select);
   box-shadow: var(--shadow-pop);
 }
@@ -108,7 +108,7 @@
 /* A shape's name that stands up floats on a tag in the shape's own colour, in the ink for that (--so-tag and
    --so-tag-ink, set by LabelEditor), also when lying down it is a caption read against the sheet. */
 .so-editor[data-tag] {
-  background: var(--so-tag, var(--so-backing));
+  background-color: var(--so-tag, var(--so-backing));
   color: var(--so-tag-ink, inherit);
 }
 

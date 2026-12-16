@@ -36,7 +36,7 @@ const SHAPE_LOOK: Record<string, unknown> = {
   iconMode: 'mono',
   opacity: 0.5,
 }
-const CONNECTOR_LOOK: Record<string, unknown> = { color: '#123456', width: 7, dash: 'dashed', arrowStart: 'dot', arrowEnd: 'bar', opacity: 0.4, fontSize: 21 }
+const CONNECTOR_LOOK: Record<string, unknown> = { color: '#123456', width: 7, dash: 'dashed', arrowStart: 'dot', arrowEnd: 'bar', opacity: 0.4, fontSize: 21, textColor: '#aabbcc', textBackground: '#113355' }
 
 /** The looks whose line says something other than the word of the list, each with what the line says. */
 const WORDED_OTHERWISE: Record<string, string> = {
@@ -117,10 +117,10 @@ describe('the field of each look that the outline says', () => {
   const ofShape = saidBy(lines.shapes, SHAPE_STYLE_WORDS)
   const ofConnector = saidBy(lines.connector, CONNECTOR_STYLE_WORDS)
 
-  it('an outline says ten looks of a shape and four of a connector in the words of the lists of what changed', () => {
+  it('an outline says ten looks of a shape and six of a connector in the words of the lists of what changed', () => {
     const every = [...SHAPE_STYLE_WORDS, ...CONNECTOR_STYLE_WORDS].map(([field]) => field as string)
     expect(every.filter((field) => !(field in SHAPE_LOOK) && !(field in CONNECTOR_LOOK))).toEqual([])
-    expect([ofShape.length, ofConnector.length]).toEqual([10, 4])
+    expect([ofShape.length, ofConnector.length]).toEqual([10, 6])
     const said = new Set([...ofShape, ...ofConnector].map(([field]) => field))
     expect(every.filter((field) => !said.has(field))).toEqual(Object.keys(WORDED_OTHERWISE))
   })
@@ -171,7 +171,7 @@ describe('the field of each look that the outline says', () => {
   it('the description of the tool that reads a diagram names the field of each word that is not its own field', () => {
     const description = read('mcp/server.ts').split("'get_diagram',")[1].split('inputSchema')[0]
     const other = [...ofShape, ...ofConnector].filter(([field, word]) => field !== word)
-    expect(other).toHaveLength(7)
+    expect(other).toHaveLength(9)
     expect(other.filter(([field, word]) => !description.includes(`${word} is ${field}`))).toEqual([])
     const own = [...new Set([...ofShape, ...ofConnector].filter(([field, word]) => field === word).map(([, word]) => word))]
     expect(description).toContain(`(${own.join(', ')})`)

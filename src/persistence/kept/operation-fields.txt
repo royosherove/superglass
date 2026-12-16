@@ -137,6 +137,8 @@ connect style.color: refused
 connect style.dash: refused
 connect style.fontSize: refused
 connect style.opacity: refused
+connect style.textBackground: refused
+connect style.textColor: refused
 connect style.width: refused
 connect style: refused
 connect to: refused
@@ -635,6 +637,8 @@ updateConnector style.color: refused
 updateConnector style.dash: refused
 updateConnector style.fontSize: refused
 updateConnector style.opacity: refused
+updateConnector style.textBackground: refused
+updateConnector style.textColor: refused
 updateConnector style.width: refused
 updateConnector style: refused
 updateConnector to: refused

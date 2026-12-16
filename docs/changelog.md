@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Your agent can set the colour of the text on a connector and of the plate under it: `style.textColor` and
+  `style.textBackground` of `connect`, `updateConnector` and `updateWhere` take a colour like `#3d6dff`, and
+  `null` goes back to the usual colour. The outline says both.
 - In Settings, on the tab Agent, the list of voices shows up to 200 voices and says how many more there are:
   type in Search voices to find any of them. A long voice name is cut and shown whole when you point at it.
 - An agent that reads a movie of a run is told its stops and its length, as the Movie card says them.

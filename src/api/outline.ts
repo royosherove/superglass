@@ -194,8 +194,9 @@ function shapeLooks(doc: ArchDocument, style: NodeStyle, usual: NodeStyle): stri
 }
 
 /**
- * The colour, the width, the opacity and the text size of a connector where they are not the usual ones, then how
- * many bend points it has and the place of its label where one was set. A width is usual where the app gives it
+ * The colour, the width, the opacity and the text size of a connector where they are not the usual ones, the
+ * colour of its text and of the plate under it where it says them, then how many bend points it has and the
+ * place of its label where one was set. A width is usual where the app gives it
  * to a connector of that role when it makes one.
  */
 function connectorLooks(content: DiagramContent, edge: EdgeItem): string[] {
@@ -206,6 +207,8 @@ function connectorLooks(content: DiagramContent, edge: EdgeItem): string[] {
     width: style.width === made ? null : amountSet(style.width, DEFAULT_EDGE_STYLE.width),
     opacity: amountSet(style.opacity, DEFAULT_EDGE_STYLE.opacity),
     fontSize: style.fontSize === undefined ? null : amount(style.fontSize),
+    textColor: style.textColor === undefined ? null : colour(style.textColor),
+    textBackground: style.textBackground === undefined ? null : colour(style.textBackground),
   })
   if (Array.isArray(waypoints) && waypoints.length > 0) looks.push(plural(waypoints.length, 'bend'))
   if (edge.labelAlong !== undefined) looks.push(`label at ${amount(edge.labelAlong)} along`)

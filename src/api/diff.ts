@@ -367,21 +367,30 @@ export const CONNECTOR_STYLE_WORDS: Array<[keyof EdgeStyle, string]> = [
   ['arrowEnd', 'end arrowhead'],
   ['opacity', 'opacity'],
   ['fontSize', 'text size'],
+  ['textColor', 'text colour'],
+  ['textBackground', 'text background'],
 ]
+
+/** The colours that the text of a connector may say: its own and that of the plate under it. Each has a usual colour to go back to. */
+export const CONNECTOR_TEXT_COLOURS = ['textColor', 'textBackground'] as const satisfies ReadonlyArray<keyof EdgeStyle>
 
 function value(v: unknown): string {
   // A field that was taken away is said in the operation's own word for taking it away.
   return typeof v === 'number' ? number(v) : v === undefined ? 'none' : String(v)
 }
 
-/** "changed the fill of n3 "Billing" to #ff0000" for a few, "changed the fill of 12 shapes (to #ff0000)" for many. */
-function styleLines<T>(changed: Array<{ item: T; to: unknown }>, word: string, name: (item: T) => string, noun: string): string[] {
+/**
+ * "changed the fill of n3 "Billing" to #ff0000" for a few, "changed the fill of 12 shapes (to #ff0000)" for many.
+ * `away`: what the line ends with where the look was taken away, for a look that "to none" would say wrongly.
+ */
+function styleLines<T>(changed: Array<{ item: T; to: unknown }>, word: string, name: (item: T) => string, noun: string, away = 'to none'): string[] {
+  const went = (to: unknown): string => (to === undefined ? away : `to ${value(to)}`)
   return listed(
     changed,
-    (c) => `changed the ${word} of ${name(c.item)} to ${value(c.to)}`,
+    (c) => `changed the ${word} of ${name(c.item)} ${went(c.to)}`,
     (all) => {
       const alike = all.every((c) => same(c.to, all[0].to))
-      return `changed the ${word} of ${all.length} ${noun}s${alike ? ` to ${value(all[0].to)}` : ''}`
+      return `changed the ${word} of ${all.length} ${noun}s${alike ? ` ${went(all[0].to)}` : ''}`
     },
   )
 }
@@ -630,7 +639,9 @@ function connectorLines(before: DiagramContent, after: DiagramContent, doc?: Arc
   )
   for (const [key, word] of CONNECTOR_STYLE_WORDS) {
     const changed = kept.filter((p) => !same(p.old.style[key], p.now.style[key])).map((p) => ({ item: p.now, to: p.now.style[key] }))
-    lines.push(...styleLines(changed, word, (e) => `connector ${e.id}`, 'connector'))
+    // A colour of the text that is taken away is not gone: the text and its plate are drawn in their usual colours.
+    const away = (CONNECTOR_TEXT_COLOURS as readonly string[]).includes(key) ? 'back to the usual colour' : undefined
+    lines.push(...styleLines(changed, word, (e) => `connector ${e.id}`, 'connector', away))
   }
   lines.push(
     ...listed(

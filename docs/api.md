@@ -988,7 +988,7 @@ operation's `say` counts them: `1 connector no longer says where it goes in.` So
 (`auto`, `n`, `s`, `e`, `w`, `up`, `down`: north is the top of the page, up is towards the layer above),
 `style` (`color`, `width`, `dash` `solid | dashed | dotted`, `arrowStart`, `arrowEnd` `none | arrow | dot | bar`
 (a `bar` is a short line across the end, lying against the shape),
-`opacity`, `fontSize` (the size of the label, 1 to 1000; `null` goes back to the size of the drawing)), `flow` (`enabled`, `speed`, `weight`, `color`, `size`), `waypoints` (bend points, `[{ "x", "z" }]`),
+`opacity`, `fontSize` (the size of the label, 1 to 1000; `null` goes back to the size of the drawing), `textColor` and `textBackground` (the colour of the label and of the plate under it, written as `#` and three or six hex digits, like `#3d6dff`; `null` goes back to the usual colour)), `flow` (`enabled`, `speed`, `weight`, `color`, `size`), `waypoints` (bend points, `[{ "x", "z" }]`),
 `explanation` (the words the connector's card shows, as in [`addShape`](#addshape)), `fromInside`, `toInside`
 (below), `phase`, `until` (the phase the connector comes in with and the phase it is gone from, as in
 [`addShape`](#addshape)), `id`. The two shapes may be on different layers. Result: `id`. Where the connector
@@ -2785,7 +2785,7 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
   layer, then in brackets the connector id, its label, and what is unusual about it (`dashed`, `curved`,
   `no arrowheads`, `arrows both ways` where both ends are arrows, any other end that is not the usual one
   (nothing at the start, an arrow at the end) by its name: `dot at its end`, `bar at its start`,
-  `none at its end`, `bar at both ends`; a `colour`, `width`, `opacity` or `text size` that was set; how many
+  `none at its end`, `bar at both ends`; a `colour`, `width`, `opacity`, `text size`, `text colour` or `text background` that was set; how many
   bend points it has (`2 bends`: where they lie, and which sides its ends attach to, is in the connector in the
   JSON of the drawing); `label at 0.3 along` where the label was placed; `no data flow`).
 - After them, one line per loop that starts at the shape: `loop to <end> and back (<loop id>)`. Where it
@@ -2832,7 +2832,7 @@ brackets after it.
 | Line of | Word (field) | Sent in |
 | --- | --- | --- |
 | a shape | `fill`, `outline colour` (`stroke`), `outline width` (`strokeWidth`), `text colour` (`textColor`), `mark colour` (`markColor`), `text size` (`fontSize`), `bold`, `italic`, `font`, `opacity` | `style` of `addShape` and `updateShape` |
-| a connector | `colour` (`color`), `width`, `opacity`, `text size` (`fontSize`) | `style` of `connect` and `updateConnector` |
+| a connector | `colour` (`color`), `width`, `opacity`, `text size` (`fontSize`), `text colour` (`textColor`), `text background` (`textBackground`) | `style` of `connect` and `updateConnector` |
 | a connector | `2 bends` (`waypoints`), `label at 0.3 along` (`labelAlong`) | `connect` and `updateConnector` |
 | a layer | `colour` (`color`) | `addLayer` and `updateLayer` |
 | a loop | `colour` (`color`) | `addLoop` and `updateLoop` |

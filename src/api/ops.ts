@@ -134,6 +134,7 @@ import { arrangingCures, checkContent, checkWork, columnsWidth, loopsLeft, summa
 import type { LoopsKept } from './check'
 import { findConcept } from './conceptNamed'
 import { removeDecisionNamed, setDecision as setDecisionBy } from './decisions'
+import { CONNECTOR_TEXT_COLOURS } from './diff'
 import type { DecisionDoor } from './decisions'
 import { explanationField, heldByHandAlone } from './explanationField'
 import { didYouMean, distance, Fields, insideCurlyMarks, isRecord, isUsableId, LONGEST_SHOWN, MOST_IDS_SHOWN, OpError, show, showLines, showWhole } from './fields'
@@ -245,6 +246,10 @@ export interface ConnectorStyleInput {
   opacity?: number
   /** The size of the connector's text, 1 to 1000; null gives the connector back the size of its drawing. */
   fontSize?: number | null
+  /** The colour of the connector's text, as # and three or six hex digits; null gives the text back its usual colour. */
+  textColor?: string | null
+  /** The colour of the plate under the connector's text, as # and three or six hex digits; null gives the plate back its usual colour. */
+  textBackground?: string | null
 }
 
 /**
@@ -1762,6 +1767,14 @@ function readConnectorStyle(f: Fields | undefined): Partial<EdgeStyle> | undefin
   else {
     const fontSize = f.number('fontSize', TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most)
     if (fontSize !== undefined) style.fontSize = fontSize
+  }
+  // null gives the text or its plate back the usual colour: the field is taken away.
+  for (const key of CONNECTOR_TEXT_COLOURS) {
+    if (f.isNull(key)) style[key] = undefined
+    else {
+      const colour = f.hexColor(key)
+      if (colour !== undefined) style[key] = colour
+    }
   }
   f.finish()
   return style
@@ -3291,8 +3304,8 @@ const connect: Handler = (c, f, scope) => {
   if (sourceOffset !== undefined && !isCompass(sourceSide)) c.fail(offsetNeedsSide('fromOffset', 'fromSide', sourceSide ?? 'auto'))
   if (targetOffset !== undefined && !isCompass(targetSide)) c.fail(offsetNeedsSide('toOffset', 'toSide', targetSide ?? 'auto'))
   const written = readConnectorStyle(f.object('style'))
-  // A new connector has no size of its own to give back: null says nothing there.
-  if (written && written.fontSize === undefined) delete written.fontSize
+  // A new connector has no size and no colour of its text to give back: null says nothing there.
+  if (written) for (const key of ['fontSize', ...CONNECTOR_TEXT_COLOURS] as const) if (written[key] === undefined) delete written[key]
   const flow = readConnectorFlow(f.object('flow'))
   const factoryFields = f.object('factory')
   const factory = readEdgeFactory(c, factoryFields)
