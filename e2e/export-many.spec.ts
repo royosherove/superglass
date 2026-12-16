@@ -45,7 +45,8 @@ test('two formats ticked by keys alone are exported by one press, each as its ow
   expect(downloads.map((download) => download.suggestedFilename())).toEqual(names)
   for (const [at, format] of (['png', 'svg'] as const).entries()) expect(readFileSync(await downloads[at].path(), 'latin1').slice(0, 16)).toMatch(BEGINS[format])
   await expect(dialog).toBeHidden()
-  for (const name of names) await expect(page.getByText(`Exported “${name}”`)).toBeVisible()
+  await expect(page.getByText('Exported 2 files: PNG and SVG', { exact: true })).toBeVisible()
+  await expect(page.locator('.chrome-toast__text').filter({ hasText: /^Exported/ })).toHaveCount(1)
 
   // The window opens again with what was ticked; Space on the row in hand takes its tick off, and the button names the one that is left.
   await pressChord(page, 'Mod+E', 'windows')

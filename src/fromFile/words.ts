@@ -81,11 +81,20 @@ export const seemsSecretSays = (file: string, seems: Seems, agent: string): stri
 /** How the one sentence of a chat's file ends, by where it is said: where the message is sent, and where the file is added to it. */
 const STOPPED = { send: 'so nothing was sent', add: 'so it was not added to the message' }
 
+/** Said after the sentence of a message that is stopped once: the same message goes when it is sent again. */
+const SEND_AGAIN = 'Send the message again to send it all the same.'
+
+/** How many more files of a message seem to hold a secret, beside the one that the sentence names. */
+const moreSeem = (more: number): string => `${count(more)} more ${more === 1 ? 'file seems' : 'files seem'} to hold one`
+
 /**
  * THE ONE SENTENCE of a file of a chat's message that seems to hold a secret, for every kind: it names the file
- * by its name alone, offers nothing and names no agent. `ofLink`: see `seemsWhere`.
+ * by its name alone and names no agent. `ofLink`: see `seemsWhere`. `again`: the message goes when it is sent
+ * again, which a second sentence says, and `more` of its other files seem to hold a secret too; without it the
+ * sentence offers nothing.
  */
-export const seemsSecretStops = (file: string, seems: Seems, at: keyof typeof STOPPED, ofLink = false): string => `${seemsToHold(file, seems, ofLink)}, ${STOPPED[at]}.`
+export const seemsSecretStops = (file: string, seems: Seems, at: keyof typeof STOPPED, ofLink = false, again?: { more: number }): string =>
+  `${seemsToHold(file, seems, ofLink)}${again !== undefined && again.more > 0 ? `, and ${moreSeem(again.more)}` : ''}, ${STOPPED[at]}.${again === undefined ? '' : ` ${SEND_AGAIN}`}`
 
 /** THE ONE SENTENCE of a text that was cut: on the plate, in the fence's head and on the drawing's note. */
 export function cutSays(cut: Cut): string {

@@ -135,19 +135,19 @@ describe('a file under the folder of the turn', () => {
     const taken = (await filesTaken(written, folder.is, ask)) as MessageFile[]
     expect(taken.map((file) => file.name)).toEqual(['notes.md', 'page.html'])
     expect(places(taken)).toEqual([
-      { real: written[0], under: 'notes.md', is: await is(written[0]), size: 4 },
-      { real: written[1], under: path.join('docs', 'two  blanks', 'page.html'), is: await is(written[1]), size: 13 },
+      { real: written[0], under: 'notes.md', is: await is(written[0]), size: 4, plainText: true },
+      { real: written[1], under: path.join('docs', 'two  blanks', 'page.html'), is: await is(written[1]), size: 13, plainText: false },
     ])
   })
 
   it('a file named through a link to the folder is the file under the folder', async () => {
     const taken = (await filesTaken([path.join(root, 'shop-link', 'notes.md')], folder.is, ask)) as MessageFile[]
-    expect(places(taken)).toEqual([{ real: path.join(shop, 'notes.md'), under: 'notes.md', is: await is(path.join(shop, 'notes.md')), size: 4 }])
+    expect(places(taken)).toEqual([{ real: path.join(shop, 'notes.md'), under: 'notes.md', is: await is(path.join(shop, 'notes.md')), size: 4, plainText: true }])
   })
 
   it('a link in the folder that leads to a file in the folder is that file, named as it was sent', async () => {
     const taken = (await filesTaken([path.join(shop, 'docs', 'leads-in.md')], folder.is, ask)) as MessageFile[]
-    expect(taken).toEqual([{ name: 'leads-in.md', place: { real: path.join(shop, 'notes.md'), under: 'notes.md', is: await is(path.join(shop, 'notes.md')), size: 4 } }])
+    expect(taken).toEqual([{ name: 'leads-in.md', place: { real: path.join(shop, 'notes.md'), under: 'notes.md', is: await is(path.join(shop, 'notes.md')), size: 4, plainText: true } }])
   })
 
   it('a file outside the folder, and a link in the folder that leads out of it, are refused, the path said cut as the path of a folder is', async () => {

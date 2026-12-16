@@ -13,7 +13,7 @@ import { paletteRows } from '../../commands/palette/model'
 import type { PaletteItem } from '../../commands/palette/model'
 import { PICK_ON_ITS_OWN_CHORD, shapeOfRow } from '../../commands/palette/pickLands'
 import { allCommands, formatChord, keyWord, runCommand } from '../../commands/registry'
-import { landsConnected, landsInTheMiddle, landsWhereThePointerIs, layerTakesNone } from '../../factory/words/leanLines'
+import { landsConnected, landsInTheMiddle, landsWhereThePointerIs, layerTakesNone, typeItsName } from '../../factory/words/leanLines'
 import { CONCEPT_GROUPS, conceptById, CONCEPTS, KINDS, layCopiedConcepts, SHIPPED_PACKS } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
 import type { Layer } from '../../model/types'
@@ -304,6 +304,13 @@ describe('a row carried off the list of shapes', () => {
     expect(hand()).toEqual(['select', null])
     takeInHand(rowOf(AGENT, 'agent'))
     expect([...hand(), shapes(), steps(), ui().selection.nodeIds, ui().editing]).toEqual(['place', { concept: 'agent' }, before.shapes, before.steps, ['c'], null])
+  })
+})
+
+describe('the foot line’s sentence of an Enter that was passed over in a new shape’s name', () => {
+  it('is 120 letters at the most with the longer word of the key, for the longest name that a shape of the catalogue comes with', () => {
+    const longest = CONCEPTS.map((concept) => concept.label).reduce((a, b) => (b.length > a.length ? b : a))
+    expect(typeItsName('Return', longest).length).toBeLessThanOrEqual(120)
   })
 })
 

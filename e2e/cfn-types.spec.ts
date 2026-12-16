@@ -64,9 +64,12 @@ for (const [place, query] of PLACES) {
     await page.keyboard.insertText(TYPE)
     await expect(lit).toHaveAttribute('data-command', COMMAND)
     await page.keyboard.press('Enter')
-    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().placing?.concept)).toBe(TYPE)
-    const centre = await stageCentre(page)
-    await page.mouse.click(centre.x + 260, centre.y + 220)
+    // In the simple UI that Return has put the shape on the drawing: nothing waits in the hand for a press.
+    if (!query.includes('shell=lean')) {
+      await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().placing?.concept)).toBe(TYPE)
+      const centre = await stageCentre(page)
+      await page.mouse.click(centre.x + 260, centre.y + 220)
+    }
     await expect.poll(() => nodeCount(page)).toBe(before + 1)
     const [id] = await lastNodeIds(page, 1)
     const shape = await page.evaluate((nodeId) => {

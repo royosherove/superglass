@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { drag, edgeCount, lastNodeIds, nodeCount, openApp, shapeOnPage, stageCentre } from './helpers.ts'
+import { drag, edgeCount, inSimpleInterface, lastNodeIds, nodeCount, openApp, shapeOnPage, stageCentre, viewAtRest } from './helpers.ts'
+import { pressOrRun } from './keys.ts'
 
 /**
  * A pack of icons in "My shapes…": a person brings in icons and shapes of their own by copying files into
@@ -114,18 +115,28 @@ async function letGo(page: Page): Promise<void> {
   }
 }
 
-/** Lays a copied shape by "/", its words, a press on its row and a press on the drawing; answers the new shape's id once its name stands open. */
+/**
+ * A press on the row of a copied shape, and the shape laid: one shape more. In the classic interface the press puts
+ * the shape in the hand once its file is read, and a press on the drawing lays it at the place. In the simple
+ * interface the press on the row lands the shape by itself, where the app finds room.
+ */
+async function pressRowAndLay(page: Page, concept: string, at: { x: number; y: number }): Promise<void> {
+  const before = await nodeCount(page)
+  await page.locator(`[role="option"][data-command="insert.concept.${concept}"]`).click()
+  if (!(await inSimpleInterface(page))) {
+    await expect.poll(async () => (await atHand(page)).tool).toBe('place')
+    await page.mouse.click(at.x, at.y)
+  }
+  await expect.poll(() => nodeCount(page)).toBe(before + 1)
+}
+
+/** Lays a copied shape by "/", its words and a press on its row, and in the classic interface a press on the drawing; answers the new shape's id once its name stands open. */
 async function layCopied(page: Page, typed: string, concept: string, at: { x: number; y: number }): Promise<string> {
   await letGo(page)
   await page.keyboard.press('/')
   await page.keyboard.type(typed)
-  const row = page.locator(`[role="option"][data-command="insert.concept.${concept}"]`)
-  await expect(row).toBeVisible()
-  await row.click()
-  await expect.poll(async () => (await atHand(page)).tool).toBe('place')
-  const before = await nodeCount(page)
-  await page.mouse.click(at.x, at.y)
-  await expect.poll(() => nodeCount(page)).toBe(before + 1)
+  await expect(page.locator(`[role="option"][data-command="insert.concept.${concept}"]`)).toBeVisible()
+  await pressRowAndLay(page, concept, at)
   // The new shape's name opens a moment after the shape lands: it is waited for, so that the next Esc ends it.
   await expect.poll(async () => (await atHand(page)).naming).toBe(true)
   const [id] = await lastNodeIds(page, 1)
@@ -364,7 +375,7 @@ for (const { where, query } of INTERFACES) {
       expect(errors).toEqual([])
     })
 
-    test('a copied pack\'s shape is a row after “/”, behind the list\'s own; a press on its row and a press on the drawing lay it as its file says, its picture as the importer rebuilt it', async ({ page }) => {
+    test(`a copied pack's shape is a row after “/”, behind the list's own; ${where === 'the simple interface' ? 'a press on its row lays it' : 'a press on its row and a press on the drawing lay it'} as its file says, its picture as the importer rebuilt it`, async ({ page }) => {
       await markedForPacks(page)
       const asked = await packRoutes(page, [{ ...HELLO, shapes: ['router', 'crate', 'lambda'] }])
       const errors = await openApp(page, query)
@@ -387,17 +398,13 @@ for (const { where, query } of INTERFACES) {
       await expect(page.locator('[role="option"][data-command="insert.concept.x-hello.lambda"]')).toContainText('AWS Lambda · Hello pack')
       await expect(page.locator('[role="option"]').first()).not.toHaveAttribute('data-command', /x-hello/)
 
-      // A press on its row arms it, and a press on a free place of the drawing lays it.
+      // A press on its row arms it, and a press on a free place of the drawing lays it; in the simple interface the press on its row lays it.
       await page.keyboard.press('ControlOrMeta+a')
       await page.keyboard.type('router hello')
-      await page.locator('[role="option"][data-command="insert.concept.x-hello.router"]').click()
-      // The pick asks for the router's one file and reads its picture; then the router is in the hand.
-      await expect.poll(async () => (await atHand(page)).tool).toBe('place')
-      expect(asked.slice(2)).toEqual(['/api/packs/hello/shapes?name=router&svg=1'])
-      const before = await nodeCount(page)
       const centre = await stageCentre(page)
-      await page.mouse.click(centre.x - 140, centre.y + 190)
-      await expect.poll(() => nodeCount(page)).toBe(before + 1)
+      await pressRowAndLay(page, 'x-hello.router', { x: centre.x - 140, y: centre.y + 190 })
+      // The pick asked for the router's one file and read its picture.
+      expect(asked.slice(2)).toEqual(['/api/packs/hello/shapes?name=router&svg=1'])
       const router = await shapeOfConcept(page, 'x-hello.router')
       expect(router).toMatchObject({ label: 'Router', size: { width: 120, depth: 90, height: 24 }, picture: true })
       // The picture in the drawing is what the importer wrote: nothing of the hostile file's script, handler or link.
@@ -536,12 +543,8 @@ for (const { where, query } of INTERFACES) {
       fill = RED
       await page.keyboard.press('/')
       await page.keyboard.type('part 20 parts')
-      await page.locator('[role="option"][data-command="insert.concept.x-parts.part-20"]').click()
-      await expect.poll(async () => (await atHand(page)).tool).toBe('place')
-      const before = await nodeCount(page)
       const centre = await stageCentre(page)
-      await page.mouse.click(centre.x - 140, centre.y + 190)
-      await expect.poll(() => nodeCount(page)).toBe(before + 1)
+      await pressRowAndLay(page, 'x-parts.part-20', { x: centre.x - 140, y: centre.y + 190 })
       const part = await shapeOfConcept(page, 'x-parts.part-20')
       expect(part).toMatchObject({ label: 'Part 20', picture: true })
       expect(part.artSvg.toLowerCase()).toContain(RED)
@@ -601,10 +604,13 @@ for (const { where, query } of INTERFACES) {
       const router = await layCopied(page, 'router hello', 'x-hello.router', { x: centre.x - 140, y: centre.y + 190 })
       const crate = await layCopied(page, 'crate hello', 'x-hello.crate', { x: centre.x + 140, y: centre.y + 190 })
       await letGo(page)
+      // In the simple interface the crate lands where the app finds room, out of sight at first: the view glides to
+      // show it, and the two places are read once it rests.
+      if (await inSimpleInterface(page)) await viewAtRest(page)
       const before = await edgeCount(page)
 
       // The Connect tool: a press on the crate, a drag onto the router.
-      await page.keyboard.press('c')
+      await pressOrRun(page, 'tool.connect')
       await drag(page, await shapeOnPage(page, crate), await shapeOnPage(page, router))
       await expect.poll(() => edgeCount(page)).toBe(before + 1)
       expect(await joined(page)).toContain(`${crate}>${router}`)
@@ -675,11 +681,9 @@ for (const { where, query } of INTERFACES) {
       await expect.poll(() => laidShapes(page)).toEqual(['x-hello.crate'])
       await page.keyboard.press('/')
       await page.keyboard.type('crate hello')
-      await page.locator('[role="option"][data-command="insert.concept.x-hello.crate"]').click()
-      // The pick asks for the crate's file; then the crate is in the hand.
-      await expect.poll(async () => (await atHand(page)).tool).toBe('place')
+      // The pick asks for the crate's file; then the crate is laid.
       const centre = await stageCentre(page)
-      await page.mouse.click(centre.x - 140, centre.y + 190)
+      await pressRowAndLay(page, 'x-hello.crate', { x: centre.x - 140, y: centre.y + 190 })
       await expect.poll(() => shapeOfConcept(page, 'x-hello.crate').catch(() => null)).toMatchObject({ kind: 'box' })
       const laid = await shapeOfConcept(page, 'x-hello.crate')
       await page.keyboard.press('Escape')

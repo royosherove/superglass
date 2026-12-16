@@ -1,12 +1,11 @@
 import { pointerOnStage } from '../../commands/context'
-import { shapeOnItsWay } from '../../commands/defs/packs'
 import { withCfnTypes } from '../../commands/palette/cfnTypeRows'
 import { paletteRows } from '../../commands/palette/model'
 import type { PaletteItem, PaletteRow } from '../../commands/palette/model'
 import { whatRowIs } from '../../commands/palette/order'
-import { PICK_ON_ITS_OWN_CHORD, runRow, shapeOfRow } from '../../commands/palette/pickLands'
+import { PICK_ON_ITS_OWN_CHORD, putOnTheDrawing, shapeOfRow } from '../../commands/palette/pickLands'
 import type { Chosen } from '../../commands/palette/pickLands'
-import { isArmed, shapeAPickJoins, shapeJoinedByPicking } from '../../commands/place'
+import { shapeAPickJoins, shapeJoinedByPicking } from '../../commands/place'
 import { formatChord, keyWord, runCommand } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
 import { landsConnected, landsInTheMiddle, landsWhereThePointerIs, layerTakesNone } from '../../factory/words/leanLines'
@@ -41,10 +40,6 @@ import { shapeName } from '../wrap/words'
  * that is carried off the list goes the road of a tile carried off the rail: the stage drops it where the
  * press ends.
  */
-
-/** The house's commands that end a press on a row: Enter's drop of the shape in the hand, and the tool that empties the hand. */
-const DROP_THE_SHAPE_IN_HAND = 'edit.drop'
-const SELECT = 'tool.select'
 
 /** True for a row of the list of commands that puts a kind of shape in the hand: a shape of the catalogue, an outline, a service of AWS. */
 const isKind = (row: PaletteRow): row is PaletteItem => row.type === 'command' && whatRowIs(row.command.id).kind !== 'command'
@@ -89,12 +84,6 @@ export function landsSays(layer: Layer | undefined, from: NodeItem | null): stri
   return pointerOnStage() ? landsWhereThePointerIs(keyWord('Enter')) : landsInTheMiddle(keyWord('Enter'))
 }
 
-/** What is still in the hand lands in the middle of what is in sight; where the layer in hand took no shape, the hand is emptied. */
-function putDown(): void {
-  if (isArmed()) runCommand(DROP_THE_SHAPE_IN_HAND)
-  if (isArmed()) runCommand(SELECT)
-}
-
 /**
  * A press on a row, or Return on the lit one: the kind is picked as the list of commands picks it, which lands
  * it at the right of the one selected shape, connected from it, in one step of Undo; a kind that joined nothing
@@ -104,11 +93,7 @@ function putDown(): void {
  * cannot run does nothing.
  */
 export function landKind(row: PaletteItem, chosen: Chosen = { connected: true }): void {
-  if (!row.enabled) return
-  runRow(row, chosen)
-  const onItsWay = shapeOnItsWay(row.command.id)
-  if (onItsWay) void onItsWay.then((inHand) => inHand && putDown())
-  else putDown()
+  if (row.enabled) putOnTheDrawing(row, chosen)
 }
 
 /**

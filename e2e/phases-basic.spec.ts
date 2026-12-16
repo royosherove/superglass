@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { MORE_ROWS } from '../src/factory/words/leanLines.ts'
 import { lastNodeIds, nodeCount, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
-import { pressChord } from './keys.ts'
+import { pressChord, pressOrRun } from './keys.ts'
 
 /**
  * Phases in the Basic interface: a drawing with phases has the window "Phases" at the top of the stage there as
@@ -108,7 +108,7 @@ for (const [ui, shell] of INTERFACES) {
 
     // A shape drawn with Pilot in hand: gone as of Today, back as of Pilot.
     const review = await shapeOnPage(page, 'n_review')
-    await page.keyboard.press('r')
+    await pressOrRun(page, 'insert.roundedBox')
     await page.mouse.click(review.x, review.y + 90)
     await page.waitForTimeout(250)
     await page.keyboard.type('Audit')

@@ -414,3 +414,5 @@ export const noShapeFound = (typed: string, door: string): string => `No shape i
 export const FAMILIES = 'Families'
 /** The list's keys, which the foot line says while the keyboard is in the list, with the word of the Enter key as it is handed. */
 export const shapeListKeys = (enter: string): string => `Arrows move. ${enter} puts the shape on the drawing, its name open. Esc closes the list.`
+/** The foot line once a second Enter was passed over in the open name of a shape that a list's Enter has just put on the drawing: `enter` is the word of the Enter key as it is handed, `name` the name the shape came with. */
+export const typeItsName = (enter: string, name: string): string => `Type its name. ${enter} again keeps “${name}”.`

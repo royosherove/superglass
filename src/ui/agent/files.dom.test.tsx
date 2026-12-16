@@ -6,7 +6,7 @@ import { agent, useAgent } from './agent'
 import { applyEvent, beginTurn, chatForgotten, emptyChat, turnAccepted, turnRefused } from './chat'
 import type { Chat, TurnPicture } from './chat'
 import { Conversation } from './Conversation'
-import { box, composer, eachCaseOnAPageOfItsOwn, hint, host, JPEG, posted, press, pressReturn, root, showComposer, type } from './testing/picturesPage'
+import { arrived, box, composer, eachCaseOnAPageOfItsOwn, hint, host, JPEG, posted, press, pressReturn, root, showComposer, type } from './testing/picturesPage'
 import { CHAT_WORKS_THERE, chooseFolderOf, chooseTheirFolder, ESC_STOPS_LOOKING, FILES_WAIT, folderFirstOrOff, LOOKING_FOR_FILES, notInFolder, pasteToAskAgain, removeFile, STOP_LOOKING, tooManyFiles, WAITS_FOR_FOLDER } from './words'
 
 /** The files that wait above the message box (./FilesAbove.tsx), in the page: the chips, their x, the one sentence, and Enter. */
@@ -166,6 +166,33 @@ describe('the files that wait above the message box', () => {
     await vi.waitFor(() => expect(said()).toBe(sentence))
     expect([box().value, names(), posted.mock.calls.length]).toEqual(['Draw this page', ['index.html'], 1])
     expect([...strip()!.querySelectorAll('.agent__files-said button')].map((one) => one.textContent)).toEqual(['Put away'])
+  })
+
+  it('Enter with a file that the server stops once because it seems to hold a secret: the words are in the box again with the keyboard, the chips above it, and the sentence of the server above the box as a question; Enter less than a second after that posts nothing and leaves the box as it is; Enter a second after it posts the message with what the server said of the file', async () => {
+    showComposer()
+    waiting([PAGE, `${FOLDER}/ci-db.yml`])
+    const sentence = '"ci-db.yml" seems to hold a secret (line 13: a password set to a plain value), so nothing was sent. Send the message again to send it all the same.'
+    const mark = { file: 1, bytes: 2048, hash: 'a'.repeat(64) }
+    posted.mockRejectedValueOnce(new AgentApiError('refused', sentence, 422, 'file-seems-secret', false, { file: 1, judged: [mark] }))
+    act(() => box().focus())
+    type('Draw these')
+    // The server stops the message between these two moments of the clock of the page, which a case sets.
+    const pressed = Date.now()
+    await pressReturn()
+    await vi.waitFor(() => expect(said()).toBe(sentence))
+    const seen = Date.now()
+    const asItIs = () => [box().value, document.activeElement === box(), names(), said(), posted.mock.calls.length]
+    expect(asItIs()).toEqual(['Draw these', true, ['index.html', 'ci-db.yml'], sentence, 1])
+    expect(host.querySelector('.agent__files-said')?.className).not.toContain('danger')
+    vi.setSystemTime(pressed + 999)
+    await pressReturn()
+    await arrived()
+    expect(asItIs()).toEqual(['Draw these', true, ['index.html', 'ci-db.yml'], sentence, 1])
+    vi.setSystemTime(seen + 1_000)
+    await pressReturn()
+    await vi.waitFor(() => expect(posted.mock.calls.length).toBe(2))
+    expect(posted.mock.calls[1][1]).toMatchObject({ message: 'Draw these', files: [PAGE, `${FOLDER}/ci-db.yml`], told: [mark] })
+    expect([said(), names(), host.innerHTML.includes(mark.hash)]).toEqual([null, [], false])
   })
 
   it('a sentence of the server with markup, a line break and 100,000 letters stands above the box as one line of text: its first 400 letters and an ellipsis, and no node of its own', async () => {

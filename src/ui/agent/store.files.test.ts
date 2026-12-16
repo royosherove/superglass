@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { FILES_A_MESSAGE } from '../../api/chatFiles'
 import { AgentApiError } from '../../remote/agent'
-import type { AgentHarnessList } from '../../remote/agent'
+import type { AgentHarnessList, FileMark } from '../../remote/agent'
 import { setup, TAKING_FOLDERS } from './testing/fakeAgent'
 import { DEFAULT_WEB_STAND, useWebReach } from './webReach'
 import { answerCopyText, chatFromRecord } from './chat'
@@ -262,14 +262,14 @@ describe('a message that goes with files', () => {
   })
 
   /** A message with the page above it, on its way to a server that refuses it so: `refused()` lets the refusal arrive. */
-  async function onItsWay() {
+  async function onItsWay(answer: () => never = outside, files: string[] = [PAGE]) {
     const world = await taking()
-    world.fake.startAnswer = outside
+    world.fake.startAnswer = answer
     let arrive: () => void = () => undefined
     world.fake.slow = new Promise<void>((resolve) => {
       arrive = resolve
     })
-    world.agent.layFiles('checkout', [PAGE], null)
+    world.agent.layFiles('checkout', files, null)
     const sending = world.agent.send('Draw this')
     const refused = async (): Promise<void> => {
       world.fake.slow = null
@@ -366,6 +366,283 @@ describe('a message that goes with files', () => {
     }
     await agent.send('Draw this')
     expect([chat().turns[0].error, answerCopyText(chat().turns[0])]).toEqual([ON_ONE_LINE, ON_ONE_LINE])
+  })
+
+  describe('stopped for a file that seems to hold a secret', () => {
+    const CI = `${FOLDER}/ci-db.yml`
+    const SETTINGS = `${FOLDER}/deploy/settings.yml`
+    const KEY = `${FOLDER}/id_rsa`
+    const ONCE = '"ci-db.yml" seems to hold a secret (line 13: a password set to a plain value), so nothing was sent. Send the message again to send it all the same.'
+    const NEVER = '"id_rsa" seems to hold a secret (its name: a private key), so nothing was sent.'
+    /** What the server says of a file that it stops once: a made-up size and a mark of one letter. */
+    const saidOf = (letter: string) => ({ bytes: 2048, hash: letter.repeat(64) })
+    const stoppedOnce = (...judged: FileMark[]) => (): never => {
+      throw new AgentApiError('refused', ONCE, 422, 'file-seems-secret', false, { file: judged[0].file, judged })
+    }
+    const neverSent = (file: number | null) => (): never => {
+      throw new AgentApiError('refused', NEVER, 422, 'file-seems-secret', false, { file, judged: [] })
+    }
+    const requests = (fake: { turns: Array<{ request: { message: string; files?: string[]; told?: FileMark[] } }> }) => fake.turns.map(({ request }) => [request.message, request.files, request.told])
+    /** As long after the server stopped a message as a send from its box is not taken for, in thousandths of a second. */
+    const A_SECOND = 1_000
+    /** A message with two files that the server stopped once for the second, at this moment of the clock of the rows. */
+    async function stoppedNow() {
+      const world = await taking()
+      world.fake.startAnswer = stoppedOnce({ file: 1, ...saidOf('a') })
+      world.agent.layFiles('checkout', [PAGE, CI], null)
+      await world.agent.send('Draw these')
+      world.fake.startAnswer = null
+      return world
+    }
+    /** The same a second later: its box takes a send. */
+    async function stopped() {
+      const world = await stoppedNow()
+      await world.time.advance(A_SECOND)
+      return world
+    }
+
+    it('comes back to the box with its files and the sentence of the server above it, as a question: no turn stays in the conversation, a screen reader is told the sentence once after "Message sent", no toast says it, one request went, and the state holds nothing that the server said of the file', async () => {
+      const { agent, fake, chat, state } = await taking()
+      fake.startAnswer = stoppedOnce({ file: 1, ...saidOf('a') })
+      agent.layFiles('checkout', [PAGE, CI], null)
+      const heard = state().announcement.n
+      await agent.send('Draw these')
+      expect([chat().turns, state().drafts.checkout, state().files.checkout, state().fileTrouble.checkout, state().fileAsks.checkout]).toEqual([[], 'Draw these', [PAGE, CI], ONCE, ONCE])
+      expect([state().announcement.text, state().announcement.n - heard, fake.said, requests(fake)]).toEqual([ONCE, 2, [], [['Draw these', [PAGE, CI], undefined]]])
+      expect(JSON.stringify(state())).not.toContain(saidOf('a').hash)
+    })
+
+    it('sent again with other words, carries what the server said of that file at its place and is taken; the state holds nothing of it, and the next message with the same file carries nothing', async () => {
+      const { agent, fake, chat, state } = await stopped()
+      await agent.send('Draw these, please')
+      expect(requests(fake)[1]).toEqual(['Draw these, please', [PAGE, CI], [{ file: 1, ...saidOf('a') }]])
+      expect([chat().turns.map((turn) => turn.status), state().files.checkout, state().fileTrouble.checkout, state().fileAsks.checkout]).toEqual([['working'], undefined, undefined, undefined])
+      expect(JSON.stringify(state())).not.toContain(saidOf('a').hash)
+      fake.emit(chat().chatId, { type: 'done', turn: '1', ok: true, stopped: false })
+      agent.layFiles('checkout', [CI], null)
+      await agent.send('And this one')
+      expect(requests(fake)[2]).toEqual(['And this one', [CI], undefined])
+    })
+
+    /** A message with three files that the server stopped once for the second, which its sentence names, and for the third, a second ago. */
+    async function stoppedForTwo() {
+      const world = await taking()
+      world.fake.startAnswer = stoppedOnce({ file: 1, ...saidOf('a') }, { file: 2, ...saidOf('b') })
+      world.agent.layFiles('checkout', [PAGE, CI, SETTINGS], null)
+      await world.agent.send('Draw these')
+      world.fake.startAnswer = null
+      await world.time.advance(A_SECOND)
+      return world
+    }
+
+    it('with three files, two of which the server said something of, sent again as it stands, carries what the server said of both at their places', async () => {
+      const { agent, fake } = await stoppedForTwo()
+      await agent.send('Draw these')
+      expect(requests(fake)[1]).toEqual(['Draw these', [PAGE, CI, SETTINGS], [{ file: 1, ...saidOf('a') }, { file: 2, ...saidOf('b') }]])
+    })
+
+    it('a file that the server said something of, taken off in between, takes all that the server said at that box with it: the next send carries nothing for the file that stays nor for one added in between, and the send after the server stops it anew carries what the server said then', async () => {
+      const { agent, fake, time } = await stoppedForTwo()
+      agent.removeFile(CI)
+      agent.layFiles('checkout', [PHOTO], null)
+      fake.startAnswer = stoppedOnce({ file: 1, ...saidOf('c') })
+      await agent.send('Draw these')
+      fake.startAnswer = null
+      await time.advance(A_SECOND)
+      await agent.send('Draw these')
+      expect(requests(fake).slice(1)).toEqual([['Draw these', [PAGE, SETTINGS, PHOTO], undefined], ['Draw these', [PAGE, SETTINGS, PHOTO], [{ file: 1, ...saidOf('c') }]]])
+    })
+
+    it('the other file that the server said something of, taken off in between, does the same: the next send carries nothing', async () => {
+      const { agent, fake } = await stoppedForTwo()
+      agent.removeFile(SETTINGS)
+      await agent.send('Draw these')
+      expect(requests(fake)[1]).toEqual(['Draw these', [PAGE, CI], undefined])
+    })
+
+    it('such a file taken off and laid on again carries nothing, and neither does the other', async () => {
+      const { agent, fake } = await stoppedForTwo()
+      agent.removeFile(CI)
+      agent.layFiles('checkout', [CI], null)
+      await agent.send('Draw these')
+      expect(requests(fake)[1]).toEqual(['Draw these', [PAGE, SETTINGS, CI], undefined])
+    })
+
+    it('such a file that leaves the list above the box by another road than its x takes the same with it', async () => {
+      const { agent, fake } = await stoppedForTwo()
+      agent.store.setState((s) => ({ files: { ...s.files, checkout: [PAGE, SETTINGS] } }))
+      await agent.send('Draw these')
+      expect(requests(fake)[1]).toEqual(['Draw these', [PAGE, SETTINGS], undefined])
+    })
+
+    it('a file that the server said nothing of, taken off in between, turns nothing: the two others carry theirs at their new places', async () => {
+      const { agent, fake } = await stoppedForTwo()
+      agent.removeFile(PAGE)
+      await agent.send('Draw these')
+      expect(requests(fake)[1]).toEqual(['Draw these', [CI, SETTINGS], [{ file: 0, ...saidOf('a') }, { file: 1, ...saidOf('b') }]])
+    })
+
+    it('a file added in between turns nothing: it carries nothing, and the others carry theirs', async () => {
+      const { agent, fake } = await stoppedForTwo()
+      agent.layFiles('checkout', [PHOTO], null)
+      await agent.send('Draw these')
+      expect(requests(fake)[1]).toEqual(['Draw these', [PAGE, CI, SETTINGS, PHOTO], [{ file: 1, ...saidOf('a') }, { file: 2, ...saidOf('b') }]])
+    })
+
+    it('stopped a second time for one of its files, carries what the server said last of that file and what it said before of the other', async () => {
+      const { agent, fake, time } = await taking()
+      fake.startAnswer = stoppedOnce({ file: 0, ...saidOf('a') }, { file: 1, ...saidOf('b') })
+      agent.layFiles('checkout', [CI, SETTINGS], null)
+      await agent.send('Draw these')
+      fake.startAnswer = stoppedOnce({ file: 0, ...saidOf('c') })
+      await time.advance(A_SECOND)
+      await agent.send('Draw these')
+      fake.startAnswer = null
+      await time.advance(A_SECOND)
+      await agent.send('Draw these')
+      expect(requests(fake).map(([, , told]) => told)).toEqual([undefined, [{ file: 0, ...saidOf('a') }, { file: 1, ...saidOf('b') }], [{ file: 0, ...saidOf('c') }, { file: 1, ...saidOf('b') }]])
+    })
+
+    for (const after of [0, 150, 999]) {
+      it(`a send from its box ${after} thousandths of a second after the server stopped it posts nothing and leaves the box as it was: the words, the files and the sentence stay, no turn is in the conversation and nothing new is heard`, async () => {
+        const { agent, fake, chat, state, time } = await stoppedNow()
+        const box = () => [chat().turns, state().drafts.checkout, state().files.checkout, state().fileTrouble.checkout, state().fileAsks.checkout, state().announcement]
+        const before = box()
+        await time.advance(after)
+        await agent.send('Draw these')
+        expect([requests(fake).length, box()]).toEqual([1, before])
+        expect(before.slice(1, 5)).toEqual(['Draw these', [PAGE, CI], ONCE, ONCE])
+      })
+    }
+
+    it('a send from its box 1,000 thousandths of a second after the server stopped it, after one at 999 that posted nothing, posts the message with what the server said of the file', async () => {
+      const { agent, fake, time } = await stoppedNow()
+      await time.advance(999)
+      await agent.send('Draw these')
+      await time.advance(1)
+      await agent.send('Draw these')
+      expect(requests(fake).slice(1)).toEqual([['Draw these', [PAGE, CI], [{ file: 1, ...saidOf('a') }]]])
+    })
+
+    it('stopped a second time, its box takes no send for a second from that moment, and then one that carries what the server said last', async () => {
+      const { agent, fake, time } = await stopped()
+      fake.startAnswer = stoppedOnce({ file: 1, ...saidOf('c') })
+      await agent.send('Draw these')
+      fake.startAnswer = null
+      await time.advance(999)
+      await agent.send('Draw these')
+      expect(requests(fake).length).toBe(2)
+      await time.advance(1)
+      await agent.send('Draw these')
+      expect(requests(fake).slice(1).map(([, , told]) => told)).toEqual([[{ file: 1, ...saidOf('a') }], [{ file: 1, ...saidOf('c') }]])
+    })
+
+    it('answered next by a server that still works on an earlier message, its box takes the send after that at once, with what the server said of the file', async () => {
+      const { agent, fake } = await stopped()
+      fake.startAnswer = () => {
+        throw new AgentApiError('busy', 'The agent is still working on the last message.', 409)
+      }
+      await agent.send('Draw these')
+      fake.startAnswer = null
+      await agent.send('Draw these')
+      expect(requests(fake).slice(1).map(([, , told]) => told)).toEqual([[{ file: 1, ...saidOf('a') }], [{ file: 1, ...saidOf('a') }]])
+    })
+
+    it('with the file that the server said something of taken off within that second, its box takes the next send at once, and it carries nothing', async () => {
+      const { agent, fake } = await stoppedNow()
+      agent.removeFile(CI)
+      await agent.send('Draw these')
+      expect(requests(fake)[1]).toEqual(['Draw these', [PAGE], undefined])
+    })
+
+    it('where the clock of the computer was set back by more than a second meanwhile, its box takes the next send', async () => {
+      const { agent, fake, time } = await stoppedNow()
+      await time.advance(-5 * A_SECOND)
+      await agent.send('Draw these')
+      expect(requests(fake)[1]).toEqual(['Draw these', [PAGE, CI], [{ file: 1, ...saidOf('a') }]])
+    })
+
+    it('"Try again" under such a message that stayed in the conversation is taken at the moment the server stopped it', async () => {
+      const world = await onItsWay(stoppedOnce({ file: 0, ...saidOf('a') }), [CI])
+      const { agent, fake, chat } = world
+      agent.setDraft('a')
+      await world.refused()
+      fake.startAnswer = null
+      await agent.retry(chat().turns[0].key)
+      expect(requests(fake)[1]).toEqual(['Draw this', [CI], [{ file: 0, ...saidOf('a') }]])
+    })
+
+    it('an answer that names a place the message did not have is remembered for no file: the files are back, and the next send carries nothing', async () => {
+      const { agent, fake, state } = await taking()
+      fake.startAnswer = stoppedOnce({ file: 2, ...saidOf('a') })
+      agent.layFiles('checkout', [PAGE, CI], null)
+      await agent.send('Draw these')
+      expect([state().files.checkout, state().fileTrouble.checkout]).toEqual([[PAGE, CI], ONCE])
+      fake.startAnswer = null
+      await agent.send('Draw these')
+      expect(requests(fake)[1]).toEqual(['Draw these', [PAGE, CI], undefined])
+    })
+
+    it('a new chat, and the chat of another diagram, send nothing that the server said of the file', async () => {
+      const { agent, fake, world } = await stopped()
+      world.diagram = 'billing'
+      await agent.openChat('billing')
+      agent.chooseFolder(FOLDER)
+      agent.layFiles('billing', [PAGE, CI], null)
+      await agent.send('Draw these')
+      world.diagram = 'checkout'
+      agent.newChat()
+      agent.layFiles('checkout', [PAGE, CI], null)
+      await agent.send('Draw these')
+      expect(requests(fake).slice(1)).toEqual([['Draw these', [PAGE, CI], undefined], ['Draw these', [PAGE, CI], undefined]])
+    })
+
+    it('for a file that is never sent, comes back to the box without that file: the words and the other file are back, the sentence stands as it does for a fault, and the next send goes with the one file', async () => {
+      const { agent, fake, chat, state } = await taking()
+      fake.startAnswer = neverSent(1)
+      agent.layFiles('checkout', [PAGE, KEY], null)
+      await agent.send('Draw these')
+      expect([chat().turns, state().drafts.checkout, state().files.checkout, state().fileTrouble.checkout, state().fileAsks.checkout]).toEqual([[], 'Draw these', [PAGE], NEVER, undefined])
+      fake.startAnswer = null
+      await agent.send('Draw these')
+      expect(requests(fake)[1]).toEqual(['Draw these', [PAGE], undefined])
+    })
+
+    it('for a file that is never sent at a place the message did not have, comes back with every file', async () => {
+      for (const place of [2, null]) {
+        const { agent, fake, state } = await taking()
+        fake.startAnswer = neverSent(place)
+        agent.layFiles('checkout', [PAGE, KEY], null)
+        await agent.send('Draw these')
+        expect([state().drafts.checkout, state().files.checkout, state().fileTrouble.checkout]).toEqual(['Draw these', [PAGE, KEY], NEVER])
+      }
+    })
+
+    it('after one letter was typed meanwhile, stays a failed message with the sentence under it and the letter stays in the box; a new message with the same file carries nothing, and "Try again" sends the files with what the server said and is taken', async () => {
+      const world = await onItsWay(stoppedOnce({ file: 0, ...saidOf('a') }), [CI])
+      const { agent, fake, chat, state } = world
+      agent.setDraft('a')
+      await world.refused()
+      expect(inConversation(world)).toEqual([['Draw this', ['ci-db.yml'], 'failed', ONCE]])
+      expect([state().drafts.checkout, state().files.checkout, state().fileTrouble.checkout]).toEqual(['a', undefined, undefined])
+      fake.startAnswer = null
+      agent.layFiles('checkout', [CI], null)
+      await agent.send('a')
+      fake.emit(chat().chatId, { type: 'done', turn: '1', ok: true, stopped: false })
+      await agent.retry(chat().turns[0].key)
+      expect(requests(fake).slice(1)).toEqual([['a', [CI], undefined], ['Draw this', [CI], [{ file: 0, ...saidOf('a') }]]])
+      expect(chat().turns.map((turn) => turn.status)).toEqual(['failed', 'done', 'working'])
+    })
+
+    it('for a file that is never sent, after one letter was typed meanwhile, stays a failed message with its file, and "Try again" sends what the message sent', async () => {
+      const world = await onItsWay(neverSent(0), [KEY])
+      const { agent, fake, chat } = world
+      agent.setDraft('a')
+      await world.refused()
+      expect(inConversation(world)).toEqual([['Draw this', ['id_rsa'], 'failed', NEVER]])
+      await agent.retry(chat().turns[0].key)
+      expect(requests(fake)).toEqual([['Draw this', [KEY], undefined], ['Draw this', [KEY], undefined]])
+    })
   })
 
   it('"Try again" that is refused for a file that is not in the folder stays a failed message with the sentence under it', async () => {

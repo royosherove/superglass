@@ -206,6 +206,7 @@ describe('the words of the simple UI’s two lines', () => {
       noShapeFound: expect.any(Function),
       FAMILIES: 'Families',
       shapeListKeys: expect.any(Function),
+      typeItsName: expect.any(Function),
     })
   })
 
@@ -268,6 +269,10 @@ describe('the words of the simple UI’s two lines', () => {
 
   it('says the line under the field of the list of shapes while the pointer rests on the drawing, to the letter, with the word of the Enter key of either keyboard', () => {
     expect(ENTER_WORDS.map(words.landsWhereThePointerIs)).toEqual(['Enter lands it where the pointer is. Drag a row to put it anywhere.', 'Return lands it where the pointer is. Drag a row to put it anywhere.'])
+  })
+
+  it('says in the foot line that a second Enter was passed over in the name of a shape just put on the drawing, to the letter: the key as it is handed and the name the shape came with, in the product’s quotes', () => {
+    expect(ENTER_WORDS.map((enter) => words.typeItsName(enter, 'AI agent'))).toEqual(['Type its name. Enter again keeps “AI agent”.', 'Type its name. Return again keeps “AI agent”.'])
   })
 
   it('names the Enter key in the sentences of the three lists and in the line under the field of the list of shapes by the word that is handed, to the letter: “Enter” as Windows and Linux say it, “Return” as a Mac does', () => {

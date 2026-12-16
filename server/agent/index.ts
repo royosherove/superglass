@@ -73,7 +73,7 @@ import type { WebGiven } from './web'
  * of a tutorial, a message, at the most three pictures that go with it, each told by its first bytes and held
  * to a size (./pictures.ts), and paths in two fields alone: the folder the agent is started in, which ./folder.ts
  * checks before anything is started and which is never part of a command, and files under that folder that the
- * message is about, which ./file.ts checks and of which this server reads no byte), programs start from argument arrays
+ * message is about, which ./file.ts checks and of which this server reads the beginning once and keeps nothing), programs start from argument arrays
  * without a shell, the agent gets the Superglass tools and, in such a folder, what its recipe says it reads with,
  * and every turn has limits and can be stopped, tree and all.
  */
@@ -1173,8 +1173,12 @@ export function createAgentService(context: AgentContext): AgentService {
     const folder = await startFolder(body.folder, { tutorial: subject.sort === 'tutorial', thisComputerOnly: context.thisComputerOnly === true, recipe, homes: homeFolders() })
     if ('status' in folder) return context.send(res, folder.status, { error: folder.error, code: folder.code })
     // Each file is checked whole, and must lie under that folder: one that is refused and the message is not taken.
-    const messageFiles = await filesTaken(asked, folder.folder === null ? null : folder.is, { homes: homeFolders() })
-    if ('status' in messageFiles) return context.send(res, messageFiles.status, { error: messageFiles.error, code: messageFiles.code, ...('file' in messageFiles ? { file: messageFiles.file } : {}) })
+    // "told" says back the marks of files that stopped this message once (./fileSecret.ts).
+    const messageFiles = await filesTaken(asked, folder.folder === null ? null : folder.is, { homes: homeFolders() }, body.told)
+    if ('status' in messageFiles) {
+      const { status, error, code } = messageFiles
+      return context.send(res, status, { error, code, ...('file' in messageFiles ? { file: messageFiles.file } : {}), ...('judged' in messageFiles ? { judged: messageFiles.judged } : {}) })
+    }
     // The diagram must be there. Its name is what a list calls it while this turn works: the turn's end reads it again.
     const named = subject.sort === 'diagram' ? namedAs(subject.id, (await workspace.get(subject.id)).document) : null
     const status = await statusOf(recipe, settings.harnesses)

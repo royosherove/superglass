@@ -25,6 +25,7 @@ import {
   PLACE_SAYS,
   SAID_EARLIER,
   scenarioIs,
+  SHAPE,
   SHEET_NAMES,
   staysOpen,
   THE_RECORD,
@@ -1233,13 +1234,15 @@ test('Escape, rung by rung: in Observe with a shape pressed, the record and Prop
     await nothingAtRight(page)
     await expect(page.locator(SAID)).toHaveText(closedPanel(SHEET_NAMES.properties, await keyOf(page, 'view.panel.inspector')))
   }
-  // A shape armed to be placed, by the key / and its row, is the stage's to put down too: with nothing placed, the same sentence.
+  // A shape armed to be placed, by Shift held at a press on its row of the list of shapes, is the stage's to put down too: with nothing placed, the same sentence.
   await propertiesClosedAnew()
   const shapes = (): Promise<number> => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).length)
   const shapesBefore = await shapes()
-  await page.keyboard.press('/')
+  await page.locator('[data-testid="lean-tools"]').getByRole('button', { name: SHAPE, exact: true }).click()
   await page.keyboard.type('ai agent', { delay: 20 })
-  await page.keyboard.press('Enter')
+  const row = page.locator('.lean-shapes [role="option"]').first()
+  await expect(row).toHaveAttribute('aria-selected', 'true')
+  await row.click({ modifiers: ['Shift'] })
   await toolIs(page, 'place')
   await page.keyboard.press('Escape')
   await toolIs(page, 'select')

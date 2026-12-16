@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { saidName } from '../src/drop/words.ts'
-import { BASIC, CLASSIC_BARS_HERE, CONNECT, EXAMPLE_IN_FRONT, landsConnected, landsInTheMiddle, MORE_ROWS, NOTHING_TO_PLAY, nothingToPlayFrom, PLACE_SAYS, PLAY, scenarioIs, SHAPE, TEXT, TOOLS } from '../src/factory/words/leanLines.ts'
+import { BASIC, CLASSIC_BARS_HERE, CONNECT, EXAMPLE_IN_FRONT, landsConnected, landsInTheMiddle, MORE_ROWS, NOTHING_TO_PLAY, nothingToPlayFrom, PLACE_SAYS, PLAY, scenarioIs, SHAPE, TEXT, TOOLS, typeItsName } from '../src/factory/words/leanLines.ts'
 import { TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { shippedPacks } from '../src/testing/packFolders.ts'
 import { ALONE_KEY, byCategory, drag, edgeCount, ENTER_WORD, gridStep, lastNodeIds, nodeCount, nodePosition, onDrawing, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
@@ -1421,6 +1421,44 @@ test('a row carried in 3D lands on the layer in hand', async ({ page }) => {
   const [landed] = await lastNodeIds(page, 1)
   await expect(page.locator(NAME)).toBeFocused()
   expect([await ui<string>(page, 'viewMode'), await page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].layerId as string, landed), await handAndMenus(page)], 'in 3D, on the layer in hand, and nothing is left in the hand').toEqual(['3d', layer, ['select', null, null, 0]])
+  expect(errors).toEqual([])
+})
+
+test('the slash, ai agent and one Return put an AI agent on the drawing with its name open; a second Return is passed over once and the foot says so; a name typed and Return name it: one shape', async ({ page }) => {
+  const errors = await opened(page, LEAN)
+  await emptied(page)
+  await page.keyboard.press('/')
+  await commandsAreOpen(page, true)
+  await page.keyboard.type('ai agent')
+  await expect(page.locator('.palette__rows [role="option"][aria-selected="true"]')).toHaveAttribute('data-command', 'insert.concept.agent')
+  await expect(page.locator('.palette__foot .palette__legend').nth(1)).toContainText('Put it on the drawing')
+
+  // One Return: the shape stands on the drawing, its name open, and nothing is in the hand.
+  await page.keyboard.press('Enter')
+  await expect.poll(() => nodeCount(page)).toBe(1)
+  await expect(page.locator(NAME)).toBeFocused()
+  expect([await inHand(page), await placing(page)]).toEqual(['select', null])
+  const [id] = await lastNodeIds(page, 1)
+  const cameWith = await label(page, id)
+  // The region of the foot line that a screen reader hears: empty until a Return is passed over.
+  const heard = page.locator(`${FOOT} [data-testid="lean-foot-passed"]`)
+  await expect(heard).toHaveText('')
+
+  // A second Return, by habit: it is passed over once, and the foot line says what the next one does, to the eye and to a screen reader.
+  await page.keyboard.press('Enter')
+  await expect(page.locator(SENTENCE)).toHaveText(typeItsName(ENTER_WORD, cameWith))
+  await expect(heard).toHaveText(typeItsName(ENTER_WORD, cameWith))
+  await expect(page.locator(NAME)).toBeFocused()
+  expect([await nodeCount(page), await label(page, id)]).toEqual([1, cameWith])
+
+  // A name typed and Return: the shape is named, and the foot line says its sentence no more.
+  await page.keyboard.type('Planner')
+  await page.keyboard.press('Enter')
+  await expect(page.locator(NAME)).toHaveCount(0)
+  await expect.poll(() => label(page, id)).toBe('Planner')
+  await expect(page.locator(SENTENCE)).not.toHaveText(typeItsName(ENTER_WORD, cameWith))
+  await expect(heard).toHaveText('')
+  expect(await nodeCount(page)).toBe(1)
   expect(errors).toEqual([])
 })
 

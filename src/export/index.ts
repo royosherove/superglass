@@ -2,7 +2,6 @@ import { describeFactory } from '../api/factoryText'
 import { fileTooLong } from '../api/tooLongSaid'
 import { officialArtReady } from '../art'
 import { hearingWhatIsLeftOut } from '../art/drawn'
-import { saidAlone } from '../drop/words'
 import type { Hears } from '../art/drawn'
 import { engine, factoryGraph, groundOf, openScenario, runReader, useRun } from '../factory'
 import type { TriedRun } from '../factory'
@@ -39,6 +38,8 @@ import type { CapturedImage, ImageFormat } from './image'
 import { stageHoldsModels } from './modelsInHand'
 import { captureStory, stageFor } from './story/capture'
 import { filmName, filmOf, filmSize } from './movie'
+import { runEndSaid } from './runEnd'
+import type { FormatEnd } from './runEnd'
 import { aTurnOfThePage } from './turn'
 import { recordVideo } from './video'
 import type { VideoFormat, VideoMotion, VideoQuality } from './video'
@@ -981,9 +982,10 @@ export async function saveExport(format: ExportFormat, options: ExportOptions = 
 
 /**
  * Exports several formats in one run, one at a time (they share the renderer), in the order given. Each file is
- * saved and confirmed the moment it is made. A format that fails does not stop the next one. Cancel stops the
- * format that is being made and every one that waits; what was saved before stays. Answers what became of each
- * format, in the order given. Never rejects.
+ * saved the moment it is made. A format that fails does not stop the next one. Cancel stops the format that is
+ * being made and every one that waits; what was saved before stays. The end of the run is said once, by
+ * `runEndSaid`: which formats were exported and which were not. Answers what became of each format, in the
+ * order given. Never rejects.
  */
 export async function saveExports(jobs: ExportJob[]): Promise<Array<'saved' | 'cancelled' | 'failed'> | 'busy'> {
   const ui = useUI.getState()
@@ -993,44 +995,41 @@ export async function saveExports(jobs: ExportJob[]): Promise<Array<'saved' | 'c
   }
   if (jobs.length === 0) return []
   const whatOf = (job: ExportJob) => (isExportWhat(job.options?.what) ? job.options.what : 'diagram')
-  const signal = useExportRun.getState().start(jobs[0].format, whatOf(jobs[0]))
-  const failures: string[] = []
-  const outcomes: Array<'saved' | 'cancelled' | 'failed'> = []
+  const signal = useExportRun.getState().start(jobs[0].format, whatOf(jobs[0]), jobs.length)
+  const ends: FormatEnd[] = []
   for (const job of jobs) {
     const { format } = job
+    const { name } = EXPORT_FORMATS[format]
     if (signal.aborted) {
-      outcomes.push('cancelled')
+      ends.push({ name, became: 'stopped' })
       continue
     }
     if (job !== jobs[0]) useExportRun.getState().next(format, whatOf(job))
     try {
       const { blob, filename } = await exportDiagram(format, { ...job.options, signal }, useExportRun.getState().report)
       downloadBlob(blob, filename)
-      // "Exported", not "Saved": the top bar keeps "saved" for File > Save, the one action that makes the diagram a file of its own.
-      ui.toast(`Exported ${saidAlone(filename, 'a file')}`, 'success')
-      outcomes.push('saved')
+      ends.push({ name, became: 'exported', filename })
     } catch (error) {
       if (isAbort(error)) {
-        outcomes.push('cancelled')
+        ends.push({ name, became: 'stopped' })
         continue
       }
       console.error(`Exporting ${format} failed`, error)
-      // Among several, a failure says which format it is of.
-      failures.push(jobs.length > 1 ? `${EXPORT_FORMATS[format].name} was not exported: ${describe(error, format)}` : describe(error, format))
-      outcomes.push('failed')
+      ends.push({ name, became: 'failed', reason: describe(error, format) })
     }
   }
-  const cancelled = outcomes.includes('cancelled')
-  if (failures.length > 0 && useUI.getState().dialog === 'export') {
-    useExportRun.getState().fail(failures.join(' '))
+  const said = runEndSaid(ends)
+  if (said.exported !== null) ui.toast(said.exported, 'success')
+  if (said.failure !== null && useUI.getState().dialog === 'export') {
+    useExportRun.getState().fail(said.failure)
   } else {
     useExportRun.getState().finish()
-    for (const failure of failures) ui.toast(failure, 'error')
-    if (failures.length === 0 && !cancelled && useUI.getState().dialog === 'export') ui.openDialog(null)
+    if (said.failure !== null) ui.toast(said.failure, 'error')
+    if (said.exported !== null && useUI.getState().dialog === 'export') ui.openDialog(null)
   }
   // Said out loud: a dialog that simply shows its options again leaves one wondering where the file went.
-  if (cancelled) ui.toast('Export cancelled', 'info')
-  return outcomes
+  if (said.cancelled !== null) ui.toast(said.cancelled, 'info')
+  return ends.map((end) => (end.became === 'exported' ? 'saved' : end.became === 'stopped' ? 'cancelled' : 'failed'))
 }
 
 /**

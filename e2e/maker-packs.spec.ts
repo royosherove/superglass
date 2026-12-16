@@ -86,14 +86,17 @@ async function typeAfterSlash(page: Page, typed: string): Promise<void> {
 
 for (const { name, query, PACK, SHAPES, FIRST, STILL_LIT } of CASES) {
   for (const { name: ui, shell } of SHELLS) {
-    test(`${name}, ${ui}: each shape of ${PACK.name} is taken in hand by its whole name typed after the slash, and one that is laid is its own shape under the service's name; the everyday words still light the rows that they lit`, async ({ page }) => {
+    test(`${name}, ${ui}: each shape of ${PACK.name} ${shell === 'lean' ? 'is put on the drawing' : 'is taken in hand'} by its whole name typed after the slash, and one that is laid is its own shape under the service's name; the everyday words still light the rows that they lit`, async ({ page }) => {
       const errors = await openApp(page, `${query}&shell=${shell}`)
 
       for (const { id, name: whole } of SHAPES) {
         await typeAfterSlash(page, whole.toLowerCase())
         await expect(litRow(page), whole).toContainText(whole)
+        const shapes = await nodeCount(page)
         await page.keyboard.press('Enter')
-        await expect.poll(() => inHand(page), whole).toBe(id)
+        // In the simple UI the same Return puts the shape on the drawing, as a shape of its own.
+        if (shell === 'lean') await expect.poll(async () => [await nodeCount(page), await page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as { concept?: string }[]).at(-1)?.concept)], whole).toEqual([shapes + 1, id])
+        else await expect.poll(() => inHand(page), whole).toBe(id)
         if (id === FIRST.id) continue
         // Escape lets the shape go again.
         await page.keyboard.press('Escape')
@@ -101,11 +104,13 @@ for (const { name, query, PACK, SHAPES, FIRST, STILL_LIT } of CASES) {
       }
 
       await typeAfterSlash(page, FIRST.name.toLowerCase())
-      await page.keyboard.press('Enter')
-      await expect.poll(() => inHand(page)).toBe(FIRST.id)
       const before = await nodeCount(page)
-      const centre = await stageCentre(page)
-      await page.mouse.click(centre.x + 260, centre.y + 220)
+      await page.keyboard.press('Enter')
+      if (shell === 'full') {
+        await expect.poll(() => inHand(page)).toBe(FIRST.id)
+        const centre = await stageCentre(page)
+        await page.mouse.click(centre.x + 260, centre.y + 220)
+      }
       await expect.poll(() => nodeCount(page)).toBe(before + 1)
       const [laid] = await lastNodeIds(page, 1)
       // The new shape's name is being edited: leave it as it is.

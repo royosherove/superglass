@@ -8,6 +8,7 @@ import { connectorsFrom, doc, node, resetApp, select, toasts, ui } from '../comm
 import { shortcutLabel } from '../commands/registry'
 import { askWhichShape, waitingPull } from '../scene/interaction/pullWaits'
 import { useDoc } from '../store/docStore'
+import { startShell } from '../store/shellChoice'
 import { useUI } from '../store/uiStore'
 import { CommandPalette } from './CommandPalette'
 import { connectedToast } from './connectTo/words'
@@ -423,5 +424,34 @@ describe('the list that a new connector opens when it is let go on empty space',
     listFor('select all')
     expect(litRow()?.dataset.command).toBe('select.all')
     expect(document.querySelector('.palette')?.classList.contains('palette--beside')).toBe(false)
+  })
+
+  it.each(['full', 'lean'] as const)('says in its foot that Enter adds the lit shape where the connector was let go, in both interfaces: %s', (shell) => {
+    startShell(shell)
+    letGo()
+    expect(enterDoesSays()).toBe('Add it here')
+    startShell('full')
+  })
+})
+
+/** What the list's foot says beside the key cap of Enter. */
+const enterDoesSays = () => [...document.querySelectorAll('.palette__foot .palette__legend')][1]?.lastChild?.textContent
+
+describe('what the foot of the list says Enter does on the lit row', () => {
+  afterEach(() => startShell('full'))
+
+  it('in the simple UI: it puts a shape on the drawing, and runs a command', () => {
+    startShell('lean')
+    listFor('database')
+    expect([litRow()?.dataset.command, enterDoesSays()]).toEqual(['insert.concept.database', 'Put it on the drawing'])
+    listFor('select all')
+    expect([litRow()?.dataset.command, enterDoesSays()]).toEqual(['select.all', 'Run'])
+  })
+
+  it('in the classic UI: it runs the row, a shape’s and a command’s alike', () => {
+    listFor('database')
+    expect([litRow()?.dataset.command, enterDoesSays()]).toEqual(['insert.concept.database', 'Run'])
+    listFor('select all')
+    expect([litRow()?.dataset.command, enterDoesSays()]).toEqual(['select.all', 'Run'])
   })
 })

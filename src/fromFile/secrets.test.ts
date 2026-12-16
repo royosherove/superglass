@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { FILE_LIMITS } from '../files/limits'
 import { cutAtBound, HANDED_MOST, plainLines } from './bounds'
 import { fixtureText } from './fixtures/read'
-import { keyFurtherOn, seemsSecret, stateFurtherOn } from './secrets'
+import { keyFurtherOn, neverSent, seemsSecret, stateFurtherOn } from './secrets'
 import type { Seems } from './secrets'
 import { timesAsked, unitsAsked } from './testing/asked'
 import { HARMLESS, WITH_A_SECRET } from './testing/madeFiles'
@@ -481,5 +481,46 @@ describe('a name of the table under another spelling', () => {
   it('lets a name through that only holds an ending of the table: a second ending after the one more, a longer word, a harmless neighbour', () => {
     const passing = ['key.pem.txt.md', 'keynote.pemx', 'server.key.backup-of-may', 'notes.md', 'index.html', 'report.pdf ']
     expect(passing.map((name) => seemsSecret(name, ''))).toEqual(passing.map(() => null))
+  })
+})
+
+describe('what is never sent with a message of a chat', () => {
+  const never = (line: number | null, looks: string): Seems => ({ line, looks, mayBeSent: false })
+  const SOFTER = 'password: made-up-not-real'
+
+  it('answers for a name of a private key, of a key file and of a Terraform state, and for no other name of the table', () => {
+    expect(neverSent('id_rsa')).toEqual(never(null, 'a private key'))
+    expect(neverSent('server.pem')).toEqual(never(null, 'a key file'))
+    expect(neverSent('prod.tfstate.backup')).toEqual(never(null, STATE))
+    const others = ['.env', 'prod.tfvars', 'credentials.json', '.npmrc', 'kubeconfig', 'notes.md']
+    expect(others.map((name) => neverSent(name))).toEqual(others.map(() => null))
+  })
+
+  it('answers the private key of a name that the rule answers as a file of settings', () => {
+    expect(seemsSecret('id_rsa.env', '')).toEqual({ line: null, looks: 'a file of settings for a program', mayBeSent: true })
+    expect(neverSent('id_rsa.env')).toEqual(never(null, 'a private key'))
+  })
+
+  it('reads a name by the spellings of the rule: its last units, and without a mark of no width', () => {
+    expect(neverSent(`${'n'.repeat(251)}.pem`)).toEqual(never(null, 'a key file'))
+    expect(neverSent(`prod.tfstate${String.fromCodePoint(0x200b)}`)).toEqual(never(null, STATE))
+  })
+
+  it('answers the line of a private key and the line of a Terraform state by its form, whatever an earlier line holds', () => {
+    expect(neverSent('notes.md', [SOFTER, 'made up', KEY_LINE].join('\n'))).toEqual(never(3, 'a private key'))
+    const state = ['{', '  "password": "made-up",', '  "terraform_version": "1.9.0"', '}'].join('\n')
+    expect(seemsSecret('layout.json', state)).toEqual({ line: 2, looks: 'a password set to a plain value', mayBeSent: false })
+    expect(neverSent('layout.json', state)).toEqual(never(3, STATE))
+    expect(neverSent('prod.tfstate', [KEY_LINE, state].join('\n'))).toEqual(never(1, 'a private key'))
+  })
+
+  it('answers null for a text with a password alone', () => {
+    expect(neverSent('notes.md', `${SOFTER}\n`)).toBeNull()
+  })
+
+  it('asks its one pattern of each unit of the text once, and reads no more than the bound', () => {
+    expect(unitsAsked(() => neverSent('', 'a'.repeat(HANDED_MOST)))).toBe(HANDED_MOST)
+    expect(unitsAsked(() => neverSent('', `${'a'.repeat(HANDED_MOST)}\n${KEY_LINE}`))).toBe(HANDED_MOST)
+    expect(neverSent('', `${'a'.repeat(HANDED_MOST)}\n${KEY_LINE}`)).toBeNull()
   })
 })

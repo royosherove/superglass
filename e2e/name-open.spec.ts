@@ -340,7 +340,8 @@ for (const { where, shell, app } of ROADS) {
     await page.keyboard.type('labs')
     await expect(page.locator(LIT_ROW)).toContainText('Strands Labs')
     await page.keyboard.press('Enter')
-    await pressAt(page, await emptyPlace(page))
+    // In the simple UI that Return has put the shape on the drawing; in the classic UI it waits in the hand for this press.
+    if (shell === 'classic') await pressAt(page, await emptyPlace(page))
     await expect(page.locator(NAME_FIELD)).toBeFocused()
     await expect(page.locator(NAME_FIELD)).toHaveValue('Strands Labs')
     await expect.poll(() => page.locator(NAME_FIELD).evaluate((field: HTMLTextAreaElement) => field.selectionEnd - field.selectionStart)).toBe('Strands Labs'.length)

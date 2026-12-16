@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { nodeCount, openApp, shapeOnPage, stageKnowsOfPointer, viewAtRest } from './helpers.ts'
+import { drag, gridStep, lastNodeIds, nodeCount, nodePosition, onPage, openApp, shapeOnPage, stageKnowsOfPointer, viewAtRest } from './helpers.ts'
 import { PLAY_KEY } from './keys.ts'
 
 /*
@@ -290,12 +290,40 @@ async function park(page: Page): Promise<void> {
   await page.mouse.move(at!.x, at!.y, { steps: 4 })
 }
 
+/** How wide a shape is, in the drawing's own units. */
+const widthOf = (page: Page, id: string): Promise<number> => page.evaluate((nodeId) => window.__app.useDoc.getState().doc.nodes[nodeId].size.width as number, id)
+
 /**
- * A new diagram with these shapes, each dropped by "/" and Return twice while the pointer lies on the stage (they
- * stand close together), seen in 3D by the key 3 where asked, the wheel until the zoom reads 55 per cent or less,
- * the pointer parked. Answers the stage at rest with nothing chosen.
+ * The place of the second or the third shape of a close row, in the drawing's own units: beside the row's first
+ * shape, one step of the grid clear of it, on the grid, the second to its left and the third to its right. It is
+ * where a shape dropped under a resting pointer comes to stand in the classic interface.
  */
-async function shapesDropped(page: Page, shell: 'classic' | 'simple', picks: readonly Pick[], in3d = false): Promise<Seen> {
+async function besideFirst(page: Page, first: string, id: string, index: number): Promise<{ x: number; z: number }> {
+  const [at, step] = [await nodePosition(page, first), await gridStep(page)]
+  const reach = Math.ceil(((await widthOf(page, first)) + (await widthOf(page, id))) / 2 / step + 1) * step
+  return { x: at.x + (index === 1 ? -reach : reach), z: at.z }
+}
+
+/** A shape dragged to a place of the drawing: the place is reckoned onto the page as the view stands now, and the shape is left unselected. */
+async function draggedTo(page: Page, id: string, place: { x: number; z: number }): Promise<void> {
+  await viewAtRest(page)
+  await drag(page, await shapeOnPage(page, id), await onPage(page, place))
+  await viewAtRest(page)
+  const stands = await nodePosition(page, id)
+  expect(Math.hypot(stands.x - place.x, stands.z - place.z), 'how far the shape stands from its place').toBe(0)
+  await handsOff(page)
+}
+
+/**
+ * A new diagram with these shapes, each picked by "/" and Return, seen in 3D by the key 3 where asked, the wheel
+ * until the zoom reads 55 per cent or less, the pointer parked. Answers the stage at rest with nothing chosen.
+ *
+ * In the classic interface the shape is then in the hand, and a second Return drops it under the pointer, which
+ * lies on the stage: the shapes stand close together. In the simple interface the one Return lands the shape
+ * where the app finds room, with its name open; `closeRow` has the second and the third dragged from there to
+ * their places beside the first, so that the row is the classic one.
+ */
+async function shapesDropped(page: Page, shell: 'classic' | 'simple', picks: readonly Pick[], in3d = false, inRow = false): Promise<Seen> {
   await openApp(page, 'mode=2d')
   if (shell === 'simple') {
     await page.locator(SWITCH).click()
@@ -311,9 +339,13 @@ async function shapesDropped(page: Page, shell: 'classic' | 'simple', picks: rea
     await listAfterSlash(page, words)
     await page.keyboard.press('Enter')
     await expect(page.locator('[role="option"]').first()).toBeHidden()
-    await stageKnowsOfPointer(page)
-    await page.keyboard.press('Enter')
+    if (shell === 'classic') {
+      await stageKnowsOfPointer(page)
+      await page.keyboard.press('Enter')
+    }
     await expect.poll(() => nodeCount(page)).toBe(index + 1)
+    // In the simple interface the name is open as the shape lands: it is waited for, so that it is ended before the next key.
+    if (shell === 'simple') await expect.poll(typing).toBe(true)
     if (name !== null) {
       // Its name is in the editor as it lands: another is typed over it, or it is typed away.
       await expect.poll(typing).toBe(true)
@@ -324,6 +356,10 @@ async function shapesDropped(page: Page, shell: 'classic' | 'simple', picks: rea
       await expect.poll(typing).toBe(false)
     }
     await handsOff(page)
+    if (shell === 'simple' && inRow && index > 0) {
+      const [first, ...rest] = await lastNodeIds(page, index + 1)
+      await draggedTo(page, rest.at(-1)!, await besideFirst(page, first, rest.at(-1)!, index))
+    }
   }
   if (in3d) {
     await page.keyboard.press('3')
@@ -344,7 +380,7 @@ async function shapesDropped(page: Page, shell: 'classic' | 'simple', picks: rea
 
 /** The readers' steps: three shapes in one row, close together, each readable name under its shape (`shapesDropped`). */
 async function closeRow(page: Page, shell: 'classic' | 'simple', in3d = false): Promise<Seen> {
-  const nothing = await shapesDropped(page, shell, SHAPES, in3d)
+  const nothing = await shapesDropped(page, shell, SHAPES, in3d, true)
   // What that moment needs: the names are the readable ones (drawn small), each under its shape, and the shapes stand close.
   expect(Object.keys(nothing.names).sort()).toEqual(['Agent', 'Person', 'Step in code'])
   for (const at of Object.values(nothing.names)) expect(at).toMatch(/^under@/)

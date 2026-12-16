@@ -5,6 +5,7 @@ import type { AgentKind, ConnectFacts } from '../src/api/connect.ts'
 import { TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { DIALOG_TITLE } from '../src/ui/connect/words.ts'
 import { layerCount, openApp, viewAtRest } from './helpers.ts'
+import { pressOrRun } from './keys.ts'
 import { standInServer } from './voice/standIn.ts'
 
 /*
@@ -317,9 +318,9 @@ for (const shell of SHELLS) {
         // It opened nothing and moved no keyboard into the chat.
         await expect(page.locator(BOX)).toHaveCount(0)
       } else if (way === 'an edit of the drawing') {
-        // A layer more, by its key.
+        // A layer more, by its command.
         const layers = await layerCount(page)
-        await page.keyboard.press('l')
+        await pressOrRun(page, 'layer.addAbove')
         await expect.poll(() => layerCount(page)).toBe(layers + 1)
       } else {
         await page.keyboard.press('Alt+ControlOrMeta+n')

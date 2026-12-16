@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test'
 import { TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { ASK_TO_DRAW } from '../src/ui/factory/build/buildWords.ts'
 import { layerCount, nodeCount, openApp, savedToTheWorkspace, sideTab, ui, viewAtRest } from './helpers.ts'
+import { pressOrRun } from './keys.ts'
 import { standInServer } from './voice/standIn.ts'
 
 /*
@@ -185,9 +186,9 @@ for (const shell of SHELLS) {
 test('simple UI: the foot line turns from "Kept in this browser" to "Saved to the workspace" at the save, and a drawing that was changed is not said to be a copy', async ({ page }) => {
   await standInServer(page, { list: { folders: true } })
   const errors = await open(page, 'simple', 'mode=2d&theme=dark')
-  // A change of the person's own: a layer added by its key. The example is theirs from here, and the browser keeps it.
+  // A change of the person's own: a layer added by its command. The example is theirs from here, and the browser keeps it.
   const layers = await layerCount(page)
-  await page.keyboard.press('l')
+  await pressOrRun(page, 'layer.addAbove')
   await expect.poll(() => layerCount(page)).toBe(layers + 1)
   await expect(page.locator(KEPT)).toHaveText('Kept in this browser')
 

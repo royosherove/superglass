@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cutAtBound, HANDED_MOST, plainLines } from './bounds'
+import { cutAtBound, cutLine, HANDED_MOST, plainLines } from './bounds'
 import { unitsAsked } from './testing/asked'
 import { cutSays } from './words'
 
@@ -29,6 +29,24 @@ describe('a text is cut at the bound', () => {
     expect(text).toBe(`x${'é'.repeat(29_999)}`)
     expect(cut).toEqual({ read: 59_999, of: 80_001, line: null })
     expect(cutSays(cut!)).toBe('Read the first 59,999 of 80,001 bytes.')
+  })
+})
+
+describe('the line that the bound cuts', () => {
+  const said = (all: Uint8Array): string => new TextDecoder().decode(cutLine(head(all), cutAtBound(head(all), all.length).cut))
+
+  it('is the bytes behind the last line end within the bound, up to the bound on the edge of a character', () => {
+    // "é" is two bytes: the bound falls inside one, which is left out whole.
+    const all = bytes(`on\n${'é'.repeat(40_000)}`)
+    expect(cutAtBound(head(all), all.length)).toEqual({ text: 'on\n', cut: { read: 3, of: 80_003, line: 1 } })
+    expect(said(all)).toBe('é'.repeat(29_998))
+    expect(said(bytes(`on\n${'x'.repeat(70_000)}`))).toBe('x'.repeat(59_997))
+  })
+
+  it('holds no byte of a text within the bound, of one long line, and of a text whose last line ends at the bound', () => {
+    expect(said(bytes('name: CI\non: push\n'))).toBe('')
+    expect(said(bytes('x'.repeat(70_000)))).toBe('')
+    expect(said(bytes(`${'x'.repeat(99)}\n`.repeat(700)))).toBe('')
   })
 })
 

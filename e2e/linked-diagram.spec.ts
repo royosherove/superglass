@@ -163,15 +163,17 @@ for (const { where, shell } of INTERFACES) {
       const errors = await openApp(page, `doc=${home.id}&mode=2d${shell}`)
       await expect.poll(() => onStage(page)).toBe(home.name)
 
-      // The shape: "/" finds it by "diagram", and it lands with a click.
+      // The shape: "/" finds it by "diagram", and it lands with a click; in the simple interface, at the list's Return.
       await page.keyboard.press('/')
       await page.keyboard.type('diagram')
       await expect(lit(page)).toContainText('Diagram')
-      await page.keyboard.press('Enter')
-      await expect.poll(() => inHand(page)).toBe(CONCEPT)
       const before = await nodeCount(page)
-      const centre = await stageCentre(page)
-      await page.mouse.click(centre.x, centre.y)
+      await page.keyboard.press('Enter')
+      if (shell === '') {
+        await expect.poll(() => inHand(page)).toBe(CONCEPT)
+        const centre = await stageCentre(page)
+        await page.mouse.click(centre.x, centre.y)
+      }
       await expect.poll(() => nodeCount(page)).toBe(before + 1)
       const [id] = await lastNodeIds(page, 1)
       // The new shape's name is being edited: leave it as it is.

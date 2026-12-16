@@ -223,11 +223,11 @@ function List({ close }: { close: () => void }) {
   }, [shown, areaRolls])
 
   /** A press on a row, or Return on the lit one: the list closes, the keyboard is the drawing's, and the kind lands with its name open; with Option held at Return (`alone`) it lands on its own though a shape is selected; with Shift held at the press (`keep`) it stays in the hand instead. A row that cannot run stays, with the list. */
-  const land = (row: PaletteItem | undefined, { keep = false, alone = false } = {}): void => {
+  const land = (row: PaletteItem | undefined, { keep = false, alone = false, byEnter = false } = {}): void => {
     if (!row?.enabled) return
     close()
     if (keep) takeInHand(row)
-    else landKind(row, { connected: !alone })
+    else landKind(row, { connected: !alone, byEnter })
   }
 
   /** A press went down on a row: it is followed, and where it leaves the list's box the row's kind goes with it. */
@@ -264,7 +264,7 @@ function List({ close }: { close: () => void }) {
     } else if (e.key === 'Enter') {
       e.preventDefault()
       // Option held: the list of commands' key for a pick on its own (PICK_ON_ITS_OWN_CHORD), read as that list reads it.
-      land(kinds[at], { alone: e.altKey })
+      land(kinds[at], { alone: e.altKey, byEnter: true })
     }
   }
 

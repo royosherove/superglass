@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDoc } from '../../store/docStore'
+import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { registerAllCommands } from '../defs'
 import { FIND_A_COMMAND } from '../defs/help'
@@ -14,12 +15,19 @@ import { paletteRows } from './model'
 import type { PaletteItem } from './model'
 import { isItemRow, listsThemHere, withItems } from './onDrawing'
 import type { DrawingItemRow, DrawingRow } from './onDrawing'
-import { chordConnects, chordConnectsSays, connectsFrom, connectsSays, LANDS_ON_ITS_OWN, runRow } from './pickLands'
+import { chordConnects, chordConnectsSays, connectsFrom, connectsSays, enterPutsOnTheDrawing, LANDS_ON_ITS_OWN, PUT_IT_ON_THE_DRAWING, runRow } from './pickLands'
 import { listed } from './testkit'
 
 vi.mock('../../export', async () => (await import('../defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../defs/standIns')).persistenceStandIn())
 vi.mock('../../scene/interaction', async () => (await import('../defs/standIns')).interactionStandIn())
+
+/** A pick that is still on its way into the hand, where a row lays one: the list is told so in the place of the packs' own answer. */
+const onItsWay = vi.hoisted(() => ({ pick: null as Promise<boolean> | null }))
+vi.mock('../defs/packs', async (original) => {
+  const packs = await original<typeof import('../defs/packs')>()
+  return { ...packs, shapeOnItsWay: (command: string) => onItsWay.pick ?? packs.shapeOnItsWay(command) }
+})
 
 /**
  * "A shape picked in the list lands connected": what the list's pick does, and says first, on the commands' small
@@ -138,6 +146,117 @@ describe('where a pick would not connect, the list says nothing and its pick is 
     const selectAll = row('select all', 'select.all')
     expect(connectsFrom(selectAll)).toBeNull()
     expect(after(() => runRow(selectAll, { connected: true }))).toMatchObject({ shapes: 0, connectors: 0, inHand: null, editing: null })
+  })
+})
+
+describe.each(INTERFACES)('in the simple UI a shape picked in the list stands on the drawing at once, in $name', ({ appMode }) => {
+  beforeEach(() => {
+    startShell('lean')
+    useUI.setState({ appMode })
+  })
+  afterEach(() => {
+    startShell('full')
+    onItsWay.pick = null
+  })
+
+  /** What a pick left where one shape landed by itself: selected, its name open, the tool Select, in one undo step. */
+  const landedAlone = (left: ReturnType<typeof after>) => {
+    const [added] = left.selected
+    expect(left).toEqual({ shapes: 1, connectors: 0, steps: 1, inHand: null, selected: [added], editing: { type: 'node', id: added } })
+    expect(ui().tool).toBe('select')
+    return added
+  }
+
+  it('with nothing selected: one shape more, selected, its name open, the tool Select, nothing in the hand, in one undo step', () => {
+    landedAlone(after(() => runRow(database(), { connected: true })))
+  })
+
+  it('with one shape selected: at that shape’s right, connected from it, its name open, in one undo step', () => {
+    select(['c'])
+    const left = after(() => runRow(database(), { connected: true }))
+    const [added] = left.selected
+    expect(left).toEqual({ shapes: 1, connectors: 1, steps: 1, inHand: null, selected: [added], editing: { type: 'node', id: added } })
+    expect(connectorsFrom('c', added)).toHaveLength(1)
+    expect(node(added).position.x).toBeGreaterThan(node('c').position.x)
+  })
+
+  it('with one shape selected and the connection taken off: on its own, connected to nothing', () => {
+    select(['c'])
+    const added = landedAlone(after(() => runRow(database(), { connected: false })))
+    expect(connectorsFrom('c', added)).toHaveLength(0)
+  })
+
+  it('with two shapes selected: on its own', () => {
+    select(['b', 'c'])
+    landedAlone(after(() => runRow(database(), { connected: true })))
+  })
+
+  it('while the layer in hand is locked: nothing lands and the hand is empty', () => {
+    useUI.setState({ activeLayerId: 'mid' })
+    useDoc.getState().updateLayer('mid', { locked: true })
+    expect(after(() => runRow(database(), { connected: true }))).toMatchObject({ shapes: 0, connectors: 0, steps: 0, inHand: null, editing: null })
+    expect(ui().tool).toBe('select')
+  })
+
+  it('for a row that is no shape while a shape from the rail waits in the hand: the row’s command runs, and the shape stays in the hand', () => {
+    ui().startPlacing({ concept: 'queue' })
+    expect(after(() => runRow(row('zoom to fit', 'view.fit'), { connected: true }))).toEqual({ shapes: 0, connectors: 0, steps: 0, inHand: { concept: 'queue' }, selected: [], editing: null })
+  })
+
+  describe('a shape that is still on its way into the hand', () => {
+    /** Picks the row while its shape is on its way, and hands the deed by which it comes, or does not. */
+    function pickedOnItsWay(chosen = { connected: true }) {
+      let come: (inHand: boolean) => void = () => {}
+      onItsWay.pick = new Promise<boolean>((resolve) => (come = resolve))
+      const before = { shapes: shapes(), connectors: connectors() }
+      runRow(database(), chosen)
+      expect({ shapes: shapes(), connectors: connectors() }).toEqual(before)
+      return async (inHand: boolean) => {
+        come(inHand)
+        await onItsWay.pick
+        return { shapes: shapes() - before.shapes, connectors: connectors() - before.connectors, inHand: ui().tool === 'place' }
+      }
+    }
+
+    it('lands once when it has come, joined to the shape that the list named', async () => {
+      select(['c'])
+      const comes = pickedOnItsWay()
+      expect(await comes(true)).toEqual({ shapes: 1, connectors: 1, inHand: false })
+      expect(connectorsFrom('c', ui().selection.nodeIds[0])).toHaveLength(1)
+    })
+
+    it('lands on its own where another shape is selected by then: it is joined to no other', async () => {
+      select(['c'])
+      const comes = pickedOnItsWay()
+      select(['a'])
+      expect(await comes(true)).toEqual({ shapes: 1, connectors: 0, inHand: false })
+    })
+
+    it('lands on its own with nothing selected', async () => {
+      const comes = pickedOnItsWay()
+      expect(await comes(true)).toEqual({ shapes: 1, connectors: 0, inHand: false })
+    })
+
+    it('lands nothing where it did not come, and nothing is in the hand that was not there before', async () => {
+      select(['c'])
+      const comes = pickedOnItsWay()
+      ui().setTool('select')
+      expect(await comes(false)).toEqual({ shapes: 0, connectors: 0, inHand: false })
+    })
+  })
+})
+
+describe('what the list’s foot says Enter does on the lit row', () => {
+  afterEach(() => startShell('full'))
+
+  it('in the simple UI: the row of a shape that can run puts it on the drawing; a row that cannot run, a command’s row, a row of the drawing and no row do not', () => {
+    startShell('lean')
+    expect(PUT_IT_ON_THE_DRAWING).toBe('Put it on the drawing')
+    expect([database(), row('zone', 'insert.zone'), { ...database(), enabled: false }, row('select all', 'select.all'), drawnRow('client', 'a'), undefined].map(enterPutsOnTheDrawing)).toEqual([true, true, false, false, false, false])
+  })
+
+  it('in the classic UI: no row does', () => {
+    expect([database(), row('select all', 'select.all'), undefined].map(enterPutsOnTheDrawing)).toEqual([false, false, false])
   })
 })
 

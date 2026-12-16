@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { deletedSays } from '../src/factory/words/deleted.ts'
-import { BASIC_SAYS, CONTINUE, EXAMPLE_IN_FRONT, FIND, FIT, LAYER_SHEETS, NOT_READ_YET, notShown, PLACE_SAYS, SAID_EARLIER, SEE_ALL } from '../src/factory/words/leanLines.ts'
+import { BASIC_SAYS, CONTINUE, EXAMPLE_IN_FRONT, FIND, FIT, LAYER_SHEETS, NOT_READ_YET, notShown, PLACE_SAYS, SAID_EARLIER, SEE_ALL, typeItsName } from '../src/factory/words/leanLines.ts'
 import { SIGN_SAYS } from '../src/ui/agentSign/words.ts'
 import { NOW_CLASSIC, NOW_SIMPLE, NOW_SIMPLE_AGAIN, TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
-import { openApp, settled, shapeOnPage, viewAtRest } from './helpers.ts'
+import { ENTER_WORD, openApp, settled, shapeOnPage, viewAtRest } from './helpers.ts'
 import { PLAY_KEY } from './keys.ts'
 import { madeMicrophone, openOnWorkspaceDiagram, standInServer } from './voice/standIn.ts'
 
@@ -975,7 +975,7 @@ test('the foot line, control by control: “Fit” says the zoom, keeps its box 
   await expect(page.locator(`${TOP} .chrome-keeping`)).toHaveCount(0)
   expect(await box(build), '“Build” stands where it stood').toEqual(buildStood)
 
-  // "Find": the list of commands; a shape's row is picked with Enter, and Enter again lands the shape on the stage.
+  // "Find": the list of commands; a shape's row is picked with Enter, which lands the shape on the stage with its name open; Enter again is passed over once, and the foot line says so.
   const before = await shapes(page)
   await press(page, page.locator(`${FOOT} .lean-foot__find`))
   await expect(page.locator(`${FOOT} .lean-foot__find .k-btn__label`)).toHaveText(FIND)
@@ -984,8 +984,10 @@ test('the foot line, control by control: “Fit” says the zoom, keeps its box 
   await expect(page.locator('.palette__rows [role="option"]').first()).toContainText('Diamond')
   await page.keyboard.press('Enter')
   await expect(page.locator('.palette__field')).toHaveCount(0)
-  await page.keyboard.press('Enter')
   await expect.poll(() => shapes(page)).toBe(before + 1)
+  await page.keyboard.press('Enter')
+  await expect(page.locator(HINT)).toHaveText(typeItsName(ENTER_WORD, 'Decision'))
+  expect(await shapes(page)).toBe(before + 1)
   await page.keyboard.press('Escape')
 
   // With shapes not shown a chip of the place line says so, and the foot's sentence is the keys alone.

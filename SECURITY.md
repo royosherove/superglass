@@ -127,7 +127,8 @@ server that other computers can reach refuses every folder. This road is not tri
 With a message, the server also takes the paths of files in that folder, from the app's own page alone. Each
 file passes the same checks as the folder, and is checked again just before the agent starts. The agent is
 told where each file is in the folder and how large it is, and it can read everything in that folder, not
-only those files; the server opens no file, and the chat keeps only the names of the files.
+only those files; the server opens each file once to check the beginning of its text for a secret, and keeps
+nothing of it, and the chat keeps only the names of the files.
 
 The app's own page can also ask the server where a file is in one folder, by the file's name, size and date.
 The folder passes the same checks first. The server reads names, not files: it stays on the folder's own

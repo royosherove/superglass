@@ -47,26 +47,44 @@ const laid = (page: Page, id: string): Promise<Laid> =>
     return { concept: node.concept, label: node.label, kind: node.kind, art: node.art, fill: node.style.fill }
   }, id)
 
-/** Clicks the shape in hand onto the stage and answers the id of what landed. */
+/** Clicks the shape in hand onto the stage and answers the id of what landed; in the simple UI, the id of the shape that the list has just put on the drawing. */
 async function layAt(page: Page, dx: number, dy: number): Promise<string> {
-  const before = await nodeCount(page)
-  const centre = await stageCentre(page)
-  await page.mouse.click(centre.x + dx, centre.y + dy)
-  await expect.poll(() => nodeCount(page)).toBe(before + 1)
+  // In the simple UI the list's Return has put the shape on the drawing already: nothing is in the hand to click down.
+  if (!(await simple(page))) {
+    const before = await nodeCount(page)
+    const centre = await stageCentre(page)
+    await page.mouse.click(centre.x + dx, centre.y + dy)
+    await expect.poll(() => nodeCount(page)).toBe(before + 1)
+  }
   const [id] = await lastNodeIds(page, 1)
   // The new shape's name is being edited: leave it as it is.
   await page.keyboard.press('Escape')
   return id
 }
 
-/** Takes a shape in hand by what is typed after "/". With a shape selected AI factory would lay it at once, joined to it. */
+/** Whether the page is in the simple UI, where the list's Return puts a shape on the drawing. */
+const simple = (page: Page): Promise<boolean> => page.evaluate(() => document.querySelector('.app--lean') !== null)
+
+/**
+ * Takes a shape by what is typed after "/". In the classic UI it waits in the hand (with a shape selected AI factory
+ * would lay it at once, joined to it). In the simple UI the same Return puts it on the drawing as a shape of its own,
+ * its name open.
+ */
 async function takeByTyping(page: Page, typed: string, title: string, concept: string): Promise<void> {
   await page.evaluate(() => window.__app.useUI.getState().clearSelection())
+  const before = await nodeCount(page)
   await page.keyboard.press('/')
   await page.keyboard.type(typed)
   await expect(lit(page), typed).toContainText(title)
   await page.keyboard.press('Enter')
-  await expect.poll(() => inHand(page), typed).toBe(concept)
+  if (!(await simple(page))) {
+    await expect.poll(() => inHand(page), typed).toBe(concept)
+    return
+  }
+  await expect.poll(() => nodeCount(page), typed).toBe(before + 1)
+  await expect(page.locator('[data-testid="label-editor"] textarea'), typed).toBeFocused()
+  const [id] = await lastNodeIds(page, 1)
+  expect(await page.evaluate((nodeId) => window.__app.useDoc.getState().doc.nodes[nodeId].concept, id), typed).toBe(concept)
 }
 
 for (const { name, query } of INTERFACES) {

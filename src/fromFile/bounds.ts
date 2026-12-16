@@ -31,6 +31,13 @@ export const plainLines = (text: string): string => text.replaceAll('\r\n', '\n'
 /** A byte that goes on a character begun before it: a text is never cut in front of one. */
 const goesOn = (byte: number | undefined): boolean => byte !== undefined && (byte & 0xc0) === 0x80
 
+/** The last edge of a character at byte `at` of the bytes or before it. */
+function edgeAt(head: Uint8Array, at: number): number {
+  let end = at
+  while (end > 0 && goesOn(head[end])) end -= 1
+  return end
+}
+
 /** How many lines end in the bytes. */
 export function linesIn(bytes: Uint8Array): number {
   let lines = 0
@@ -51,7 +58,17 @@ export function cutAtBound(head: Uint8Array, size: number): Handed {
     const read = head.subarray(0, lineEnd + 1)
     return { text: text(read), cut: { read: read.length, of: size, line: linesIn(read) } }
   }
-  let end = HANDED_MOST
-  while (end > 0 && goesOn(head[end])) end -= 1
+  const end = edgeAt(head, HANDED_MOST)
   return { text: text(head.subarray(0, end)), cut: { read: end, of: size, line: null } }
+}
+
+/**
+ * The beginning of the line that the bound cuts, where a text was cut at a line's end (`cut`, as `cutAtBound`
+ * says it of the same bytes): the bytes behind that end, up to the bound on a character's edge. They are
+ * checked for a secret with the lines above them and are not handed over. No byte where the text was not cut
+ * at a line's end.
+ */
+export function cutLine(head: Uint8Array, cut: Cut | null): Uint8Array {
+  if (cut === null || cut.line === null) return head.subarray(0, 0)
+  return head.subarray(cut.read, Math.max(cut.read, edgeAt(head, Math.min(head.length, HANDED_MOST))))
 }

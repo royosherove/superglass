@@ -800,9 +800,9 @@ const LARGE_FILE_BYTES = 200 * 1024
  * The lines on the files a turn's message is about, or none: an empty line, a head that says once whose words
  * the names and the texts of the files are (src/fromFile/question.ts), and one line a file with
  * its path under the folder the agent stands in, written as the folder's own is (in quotes, on one line and to
- * the letter), and its size. No whole path is told: the line on the folder names the folder. The server reads
- * no byte of a file and so does not know which is text: every file over the bound is told as large, and the
- * sentence says the condition itself.
+ * the letter), and its size. No whole path is told: the line on the folder names the folder. The lines do
+ * not say which file is text: every file over the bound is told as large, and the sentence says the condition
+ * itself.
  */
 function filesLines(context: TurnContext): string[] {
   const files = context.messageFiles ?? []

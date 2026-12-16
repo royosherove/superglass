@@ -117,6 +117,9 @@ export async function stageKnowsOfPointer(page: Page): Promise<void> {
   await page.waitForFunction(() => window.__app.bridge.pointer.overStage)
 }
 
+/** Whether the page is in the simple interface. There a shape picked in the list after "/" lands on the drawing at once; in the classic one it waits in the hand. */
+export const inSimpleInterface = (page: Page): Promise<boolean> => page.evaluate(() => document.querySelector('.app--lean') !== null)
+
 /** Where the page says where the drawing is kept: the badge of the classic top bar, the foot line's words in the simple UI. */
 const WHERE_KEPT = '.chrome-keeping:visible, .lean-foot__kept:visible'
 
@@ -404,6 +407,16 @@ export const onDrawing = (page: Page, spot: { x: number; y: number }): Promise<{
     const reach = -from.y / along.y
     return { x: from.x + along.x * reach, z: from.z + along.z * reach }
   }, spot)
+
+/** Where a place of the drawing's ground is on the page right now: the way back from `onDrawing`. */
+export const onPage = (page: Page, ground: { x: number; z: number }): Promise<{ x: number; y: number }> =>
+  page.evaluate(({ x, z }) => {
+    const camera = window.__app.bridge.root!.camera
+    camera.updateMatrixWorld()
+    const rect = window.__app.bridge.root!.gl.domElement.getBoundingClientRect()
+    const at = camera.position.clone().set(x, 0, z).project(camera)
+    return { x: rect.left + ((at.x + 1) / 2) * rect.width, y: rect.top + ((1 - at.y) / 2) * rect.height }
+  }, ground)
 
 /**
  * Whether a shape's body is whole on the stage as the camera shows it now: every corner of its box inside the

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- When you export several formats at once, one message at the end names the formats that were exported and the
+  ones that were not. While they are made, the Export window shows which format it is on, such as PDF, 2 of 3.
+- In the simple UI, a shape picked in the list of commands, Ctrl+K (Cmd+K on a Mac), lands on the drawing at once
+  with its name open, as a shape picked from “Shape…” does. If you press Enter (Return on a Mac) a second time
+  out of habit, the name stays open for typing and the line at the foot says so; Enter again keeps the name.
+- When the chat stops a message because a file seems to hold a secret, your words and your files are back in
+  the message box with the reason above it: press Enter again to send it all the same. A key file, a private
+  key or a Terraform state is taken off the message.
+- When you send a message with files, the server reads the beginning of each file for a password, a key or a
+  token. A private key or a Terraform state is never sent. Anything else stops the message once and the chat
+  names the file and the line: send the message again and it goes.
 - `superglass export <diagram> --what open-factory --out <folder>` now says which files of a diagram file it
   leaves out and why, and names the folder that the files stand in where a link above `<folder>` leads
   elsewhere. An empty `--out` is refused: give `--out .` for the folder that you are in.

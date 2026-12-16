@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { lastNodeIds, nodeCount, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
-import { PLAY_KEY } from './keys.ts'
+import { PLAY_KEY, pressOrRun } from './keys.ts'
 
 /**
  * Phases where a person works in AI factory: on a drawing with phases the window "Phases" stands over the stage
@@ -150,7 +150,7 @@ for (const [ui, shell] of INTERFACES) {
 
     // A shape drawn with Pilot in hand: gone as of Today, back as of Pilot.
     const review = await shapeOnPage(page, 'n_review')
-    await page.keyboard.press('r')
+    await pressOrRun(page, 'insert.roundedBox')
     await page.mouse.click(review.x, review.y + 90)
     await page.waitForTimeout(250)
     await page.keyboard.type('Audit')

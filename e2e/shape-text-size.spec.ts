@@ -199,14 +199,20 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       }
       const inHand = () => page.evaluate(() => window.__app.useUI.getState().placing?.kind ?? null)
       const sizeOf = async (id: string) => (await drawing(page)).nodes[id]?.style.fontSize
-      /** Takes a box in hand by "/" and its name, with nothing selected. */
-      const takeBox = async () => {
+      /** Takes a box by "/" and its name, with nothing selected: in the classic interface it waits in the hand; in the simple one the list's Return has put it on the drawing, and it is answered. */
+      const takeBox = async (): Promise<string | null> => {
         await page.evaluate(() => window.__app.useUI.getState().clearSelection())
+        const before = await nodeCount(page)
         await page.keyboard.press('/')
         await page.keyboard.type('box')
         await expect(page.locator('[role="dialog"] [role="option"][aria-selected="true"]')).toContainText('Box')
         await page.keyboard.press('Enter')
-        await expect.poll(inHand).toBe('box')
+        if (name === 'classic') {
+          await expect.poll(inHand).toBe('box')
+          return null
+        }
+        await expect.poll(() => nodeCount(page)).toBe(before + 1)
+        return (await lastNodeIds(page, 1))[0]
       }
       /** The shape that a drop adds, once the drawing holds it. */
       const dropped = async (drop: () => Promise<void>): Promise<string> => {
@@ -219,12 +225,10 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await typeInSettings(LARGER)
       const centre = await stageCentre(page)
       // A box taken by "/" and its name and dropped by a press on an empty spot; its open name is left as it is.
-      await takeBox()
-      const pressed = await dropped(() => page.mouse.click(centre.x - 320, centre.y - 150))
+      const pressed = (await takeBox()) ?? (await dropped(() => page.mouse.click(centre.x - 320, centre.y - 150)))
       await page.keyboard.press('Escape')
-      // The same box taken again and dropped by Enter, with nothing selected.
-      await takeBox()
-      const entered = await dropped(() => page.keyboard.press('Enter'))
+      // The same box taken again and dropped by Enter, with nothing selected. In the simple interface the list's Return drops both.
+      const entered = (await takeBox()) ?? (await dropped(() => page.keyboard.press('Enter')))
       await page.keyboard.press('Escape')
       // A free text taken by its command and dropped by a press.
       await page.evaluate(() => window.__app.useUI.getState().clearSelection())

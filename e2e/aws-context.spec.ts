@@ -77,11 +77,13 @@ for (const [name, shell] of SHELLS) {
       if (typed === 'aws context') await page.keyboard.press('Escape')
     }
 
-    // Return arms the shape, a click on the drawing places it.
+    // Return arms the shape, a click on the drawing places it; in the simple UI the same Return puts it on the drawing.
     await page.keyboard.press('Enter')
-    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().placing?.concept)).toBe('aws-context')
-    const centre = await stageCentre(page)
-    await page.mouse.click(centre.x + 150, centre.y + 110)
+    if (shell === 'full') {
+      await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().placing?.concept)).toBe('aws-context')
+      const centre = await stageCentre(page)
+      await page.mouse.click(centre.x + 150, centre.y + 110)
+    }
     await expect.poll(() => awsContext(page)).not.toBeNull()
 
     const placed = (await awsContext(page))!

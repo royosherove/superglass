@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { FILES_A_MESSAGE } from '../api/chatFiles'
 import { MOST_FOLDER } from '../ui/agent/folderMemory'
 import { AgentApiError, createAgentClient, parseAgentEvent, parseChatList, parseChatRecord, parseFilePlaces, parseFolderDialog, parseHarnessList } from './agent'
 import type { AgentEvent, AgentStreamSignal, EventSourceLike } from './agent'
@@ -236,6 +237,53 @@ describe('the agent client', () => {
     })
     const failure = (await missing.startTurn('c1', { diagram: 'd', message: 'm', harness: 'codex' }).catch((e: unknown) => e)) as AgentApiError
     expect([failure.reason, failure.message]).toEqual(['not-installed', 'Codex CLI is not installed on this machine.'])
+  })
+
+  describe('a message that the server stops for a file that seems to hold a secret', () => {
+    const SAYS = '"ci-db.yml" seems to hold a secret (line 13: a password set to a plain value), so nothing was sent. Send the message again to send it all the same.'
+    const HASH = 'a'.repeat(64)
+    const turn = { diagram: 'd', message: 'm', folder: '/code/shop', files: ['/code/shop/readme.md', '/code/shop/ci-db.yml'] }
+    const stoppedWith = async (body: Record<string, unknown>) => {
+      const refusing = createAgentClient({ fetch: fakeServer({ 'POST /api/agent/chats/c1/turns': () => ({ status: 422, body: { error: SAYS, ...body } }) }).fetch })
+      return (await refusing.startTurn('c1', turn).catch((e: unknown) => e)) as AgentApiError
+    }
+    const judgedAs = async (judged: unknown) => (await stoppedWith({ code: 'file-seems-secret', file: 1, judged })).stopped
+
+    it('is an error with the sentence, the code, the place of the file and what the server said of each stopped file', async () => {
+      const failure = await stoppedWith({ code: 'file-seems-secret', file: 1, judged: [{ file: 1, bytes: 2048, hash: HASH }] })
+      expect(failure).toMatchObject({ reason: 'refused', message: SAYS, status: 422, code: 'file-seems-secret', stopped: { file: 1, judged: [{ file: 1, bytes: 2048, hash: HASH }] } })
+    })
+
+    it('for a file that is never sent, carries the place of the file and nothing said of a file', async () => {
+      expect((await stoppedWith({ code: 'file-seems-secret', file: 0 })).stopped).toEqual({ file: 0, judged: [] })
+    })
+
+    it('reads what the server said entry by entry: one of another form, a second one for one place and every one after as many as a message has files are left out', async () => {
+      const good = { file: 1, bytes: 0, hash: HASH }
+      const others = [null, 'x', [], { file: '1', bytes: 1, hash: HASH }, { file: -1, bytes: 1, hash: HASH }, { file: 1.5, bytes: 1, hash: HASH }, { file: FILES_A_MESSAGE, bytes: 1, hash: HASH }, { file: 0, bytes: -1, hash: HASH }, { file: 0, bytes: 1.5, hash: HASH }, { file: 0, bytes: 1, hash: HASH.slice(1) }, { file: 0, bytes: 1, hash: HASH.toUpperCase() }, { file: 0, bytes: 1, hash: 'a'.repeat(10_000) }, { file: 0, bytes: 1 }]
+      for (const other of others) expect(await judgedAs([other, good])).toEqual({ file: 1, judged: [good] })
+      expect(await judgedAs([good, { ...good, bytes: 7 }])).toEqual({ file: 1, judged: [good] })
+      const many = Array.from({ length: 10_000 }, (_, at) => ({ file: at % FILES_A_MESSAGE, bytes: at, hash: HASH }))
+      expect((await judgedAs(many))?.judged).toEqual(many.slice(0, FILES_A_MESSAGE))
+      for (const noList of [undefined, null, 'x', 7, { 0: good }]) expect(await judgedAs(noList)).toEqual({ file: 1, judged: [] })
+      // What was said of a file keeps its three keys and no other.
+      expect(await judgedAs([{ ...good, more: true }])).toEqual({ file: 1, judged: [good] })
+      for (const place of [undefined, '1', -1, 1.5, FILES_A_MESSAGE]) expect((await stoppedWith({ code: 'file-seems-secret', file: place })).stopped).toEqual({ file: null, judged: [] })
+    })
+
+    it('an answer of another code carries nothing of a file, whatever keys it has', async () => {
+      const failure = await stoppedWith({ code: 'file-outside-folder', file: 1, judged: [{ file: 1, bytes: 2048, hash: HASH }] })
+      expect([failure.code, failure.stopped]).toEqual(['file-outside-folder', null])
+      expect((await stoppedWith({ file: 1, judged: [{ file: 1, bytes: 2048, hash: HASH }] })).stopped).toBeNull()
+    })
+
+    it('a turn that says back what the server said of its files is posted with it as it is, and a turn that says nothing back has no such key', async () => {
+      const server = fakeServer({ 'POST /api/agent/chats/c1/turns': () => ({ status: 202, body: { chatId: 'c1', turn: 1 } }) })
+      const told = [{ file: 1, bytes: 2048, hash: HASH }]
+      await createAgentClient({ fetch: server.fetch }).startTurn('c1', { ...turn, told })
+      await createAgentClient({ fetch: server.fetch }).startTurn('c1', turn)
+      expect(server.calls.map((call) => call.body)).toEqual([{ ...turn, told }, turn])
+    })
   })
 
   it('stops a turn, and does not mind when none is running', async () => {

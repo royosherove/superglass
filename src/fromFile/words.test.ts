@@ -85,6 +85,18 @@ describe('what the sentences of "Draw from a file" say of a name that a stranger
     expect(words.seemsSecretStops('prod.env', named('a file of settings for a program'), 'add')).toBe('"prod.env" seems to hold a secret (its name: a file of settings for a program), so it was not added to the message.')
   })
 
+  it('says after it that the message goes when it is sent again, and how many more of its files seem to hold a secret', () => {
+    const AGAIN = 'so nothing was sent. Send the message again to send it all the same.'
+    const password: Seems = { line: 13, looks: 'a password set to a plain value', mayBeSent: true }
+    const stops = (more: number): string => words.seemsSecretStops('ci-db.yml', password, 'send', false, { more })
+    expect(stops(0)).toBe(`"ci-db.yml" seems to hold a secret (line 13: a password set to a plain value), ${AGAIN}`)
+    expect(stops(1)).toBe(`"ci-db.yml" seems to hold a secret (line 13: a password set to a plain value), and 1 more file seems to hold one, ${AGAIN}`)
+    expect(stops(7)).toBe(`"ci-db.yml" seems to hold a secret (line 13: a password set to a plain value), and 7 more files seem to hold one, ${AGAIN}`)
+    expect(words.seemsSecretStops('.env', { line: null, looks: 'a file of settings for a program', mayBeSent: true }, 'send', false, { more: 0 })).toBe(
+      `".env" seems to hold a secret (its name: a file of settings for a program), ${AGAIN}`,
+    )
+  })
+
   it("keeps the words of the app's own command between the app's own marks", () => {
     expect(words.SELECT_FIRST).toBe("Select a file's shape first: “Any file from your computer…” brings one in")
   })

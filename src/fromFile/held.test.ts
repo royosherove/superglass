@@ -5,6 +5,7 @@ import { held } from './held'
 import type { Held } from './held'
 import { seemsSecret } from './secrets'
 import type { Seems } from './secrets'
+import { HONEST_LONG_LINE, KEYS_READ_WHOLE, LONG_LINES, longLine } from './testing/longLines'
 import { HARMLESS, WITH_A_SECRET } from './testing/madeFiles'
 import type { MadeFile } from './testing/madeFiles'
 
@@ -183,10 +184,76 @@ describe('a text longer than what an agent is handed', () => {
   })
 })
 
+describe('a text whose last line within the bound does not end there', () => {
+  const LENGTHS = ['cut', 'under', 'ended'] as const
+  const found = ({ line, looks, mayBeSent }: (typeof LONG_LINES)[number]): Seems => onLine(line, looks, mayBeSent)
+
+  /** The rule asked of the text of every byte that is read: up to the bound, on the edge of a character. */
+  const ruleOfAllRead = (name: string, bytes: Uint8Array): Seems | null => {
+    let end = Math.min(bytes.length, HANDED_MOST)
+    while (end > 0 && end < bytes.length && (bytes[end] & 0xc0) === 0x80) end -= 1
+    return seemsSecret(name, plainLines(new TextDecoder().decode(bytes.subarray(0, end))))
+  }
+
+  it.each(LONG_LINES)('is judged up to the bound, that line included, and is handed up to the last whole line: $name', (form) => {
+    const bytes = bytesOf(longLine(form, 'cut'))
+    const answer = ask(form.name, bytes)
+    expect(answer.seems).toEqual(found(form))
+    expect(answer.never).toEqual(form.mayBeSent ? undefined : found(form))
+    const { text, cut } = cutAtBound(bytes.subarray(0, HANDED_MOST + 1), bytes.length)
+    expect(cut).toEqual({ read: text.length, of: 70_000, line: form.line - 1 })
+    expect(answer.can).toBe('offer')
+    expect(answer.handed).toEqual({ text, cut })
+  })
+
+  it.each(LONG_LINES)('is judged as it was where it is under the bound, and where that line ends within the bound: $name', (form) => {
+    for (const length of ['under', 'ended'] as const) expect(ask(form.name, longLine(form, length)).seems).toEqual(found(form))
+  })
+
+  it('answers what the rule answers for the text of every byte that is read, for each of these texts in each length', () => {
+    const texts = [...[...LONG_LINES, HONEST_LONG_LINE].flatMap((form) => LENGTHS.map((length) => ({ name: form.name, text: longLine(form, length) }))), ...KEYS_READ_WHOLE]
+    expect(texts.length).toBe(28)
+    for (const { name, text } of texts) expect(ask(name, text).seems, name).toEqual(ruleOfAllRead(name, bytesOf(text)))
+  })
+
+  it('a long line with no find is taken, and the text is handed up to the line above it', () => {
+    expect(ask(HONEST_LONG_LINE.name, longLine(HONEST_LONG_LINE, 'cut'))).toEqual({ seems: null, can: 'offer', handed: { text: '/*! made-up bundle */\n', cut: { read: 22, of: 70_000, line: 1 } } })
+  })
+
+  it('is judged the same under the ending of a picture, where no text is handed', () => {
+    const [bundle] = LONG_LINES
+    expect(ask('sketch.png', longLine(bundle, 'cut'))).toEqual({ seems: found(bundle), never: found(bundle), can: 'none', handed: null })
+  })
+
+  it('a zero byte on that line leaves the lines above it judged, under the ending of a picture', () => {
+    const text = `${KEY_LINE}\n${'a'.repeat(10)}${String.fromCodePoint(0)}${'a'.repeat(70_000)}`
+    expect(ask('sketch.png', text).seems).toEqual(onLine(1, 'a private key', false))
+  })
+
+  it('a mark of byte order at the start of that line and a letter of two bytes across the bound change nothing of the answer', () => {
+    const bytes = bytesOf(`note\n${String.fromCodePoint(0xfeff)}var password="made-up";${String.fromCodePoint(0xe9).repeat(40_000)}`)
+    expect(bytes[HANDED_MOST] & 0xc0).toBe(0x80)
+    expect(ask('notes.txt', bytes).seems).toEqual(onLine(2, A_PASSWORD))
+    expect(ask('notes.txt', bytes).seems).toEqual(ruleOfAllRead('notes.txt', bytes))
+  })
+})
+
 describe('a name alone', () => {
   it('is answered by the table of names, and nothing is said of the text', () => {
     expect(held('id_rsa')).toEqual({ seems: byName('a private key'), can: null, handed: null })
     expect(held('prod.tfstate')).toEqual({ seems: byName(STATE, false), can: null, handed: null })
     expect(held('notes.yml')).toEqual({ seems: null, can: null, handed: null })
+  })
+})
+
+describe('a line of the text with no way on', () => {
+  it('says beside it what takes the way on away: the private key or the Terraform state, with its line', () => {
+    const state = lines('{', '  "password": "made-up",', '  "terraform_version": "1.9.0"', '}')
+    expect(ask('layout.json', state)).toMatchObject({ seems: onLine(2, A_PASSWORD, false), never: onLine(3, STATE, false) })
+    expect(ask('deploy', lines(PASSWORD_LINE, KEY_LINE)).never).toEqual(onLine(2, 'a private key', false))
+  })
+
+  it('is left out where a way on exists, where the name alone says it and where nothing is found', () => {
+    for (const answer of [ask('notes.yml', lines(PASSWORD_LINE)), ask('prod.tfstate', NOTHING), held('prod.tfstate'), ask('notes.md', 'four')]) expect('never' in answer).toBe(false)
   })
 })

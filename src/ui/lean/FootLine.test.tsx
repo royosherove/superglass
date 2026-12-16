@@ -4,15 +4,17 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { resetApp } from '../../commands/defs/testkit'
-import { allCommands, chordTokens, getCommand, IS_MAC, registerCommands, shortcutLabel, unregisterCommands } from '../../commands/registry'
+import { enterOpenedTheName, passesOverEnter } from '../../commands/palette/enterPassed'
+import { allCommands, chordTokens, getCommand, IS_MAC, keyWord, registerCommands, shortcutLabel, unregisterCommands } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
 import { useRun } from '../../factory'
 import { lineToFinishDoc } from '../../factory/advice/testkit'
-import { EXAMPLE_IN_FRONT, FIND, FIT, LAYER, LAYER_SHEETS, saidEarlierKeys } from '../../factory/words/leanLines'
+import { EXAMPLE_IN_FRONT, FIND, FIT, LAYER, LAYER_SHEETS, saidEarlierKeys, typeItsName } from '../../factory/words/leanLines'
 import { TO_CLASSIC } from '../../factory/words/shellSwitch'
 import { createDocument } from '../../model/defaults'
 import type { FactoryRun } from '../../model/types'
 import { DRAG_A_DOT } from '../../pointer/words'
+import { NOTHING_TYPED, useNameTyped } from '../../scene/nodes/nameTyped'
 import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
@@ -173,6 +175,28 @@ describe('the foot line of the simple UI', () => {
     status.hint = AT_REST
     draw()
     expect(says()).toBe(AT_REST_BY_TOOL_LINE)
+  })
+
+  it('says, once an Enter was passed over in the open name of a new shape, what the next Enter does, in the place of the state’s hint and once more in a region that a screen reader hears; the region is empty before, and both leave when the name is typed in', () => {
+    draw()
+    const heard = () => foot().querySelector('[role="status"]')?.textContent
+    const name = { type: 'node', id: 'agent' } as const
+    const atRest = says()
+    expect(heard()).toBe('')
+    act(() => {
+      useUI.getState().setEditing(name)
+      useNameTyped.setState({ id: name.id, words: 'Agent' })
+      enterOpenedTheName(name.id)
+      expect(passesOverEnter(name, 'Agent', false)).toBe(true)
+    })
+    const sentence = typeItsName(keyWord('Enter'), 'Agent')
+    expect([says(), heard()]).toEqual([sentence, sentence])
+    act(() => useNameTyped.setState({ id: name.id, words: 'Ag' }))
+    expect([says(), heard()]).toEqual([atRest, ''])
+    act(() => {
+      useUI.getState().setEditing(null)
+      useNameTyped.setState(NOTHING_TYPED)
+    })
   })
 
   it('names, where the hint is Build’s sentence of rest and the drawing holds a shape, the drag that selects several and then the drag that moves the view, by the person’s own arrangement of the pointer; any other sentence stands there as it stood', () => {

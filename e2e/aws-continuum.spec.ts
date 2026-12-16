@@ -39,22 +39,48 @@ const laid = (page: Page, id: string) =>
     return { concept: node.concept, label: node.label, kind: node.kind, official: art.isOfficialArt(node.art), square: (node.art ? art.packArtwork(node.art)?.bodyFill : null) ?? null }
   }, id)
 
-/** Takes a shape in hand by what is typed after “/”. With a shape selected AI factory would lay it at once, joined to it. */
+/** Whether the page is in the simple UI, where the list's Return puts a shape on the drawing. */
+const simple = (page: Page): Promise<boolean> => page.evaluate(() => document.querySelector('.app--lean') !== null)
+
+/**
+ * Takes a shape by what is typed after “/”. In the classic UI it waits in the hand (with a shape selected AI factory
+ * would lay it at once, joined to it). In the simple UI the same Return puts it on the drawing as a shape of its own,
+ * its name open.
+ */
 async function takeByTyping(page: Page, typed: string, title: string, concept: string): Promise<void> {
   await page.evaluate(() => window.__app.useUI.getState().clearSelection())
+  const before = await nodeCount(page)
   await page.keyboard.press('/')
   await page.keyboard.type(typed)
   await expect(lit(page), typed).toContainText(title)
   await page.keyboard.press('Enter')
-  await expect.poll(() => inHand(page), typed).toBe(concept)
+  if (!(await simple(page))) {
+    await expect.poll(() => inHand(page), typed).toBe(concept)
+    return
+  }
+  await expect.poll(() => nodeCount(page), typed).toBe(before + 1)
+  await expect(page.locator('[data-testid="label-editor"] textarea'), typed).toBeFocused()
+  const [id] = await lastNodeIds(page, 1)
+  expect(await page.evaluate((nodeId) => window.__app.useDoc.getState().doc.nodes[nodeId].concept, id), typed).toBe(concept)
+}
+
+/** In the simple UI the shape that the list has just put on the drawing is taken back by one Undo, so that the drawing holds what it held and no name on it leads the list. */
+async function takenBack(page: Page): Promise<void> {
+  if (!(await simple(page))) return
+  const before = await nodeCount(page)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(() => nodeCount(page)).toBe(before - 1)
 }
 
 /** Clicks the shape in hand onto the stage and answers the id of what landed. */
 async function layAt(page: Page, dx: number, dy: number): Promise<string> {
-  const before = await nodeCount(page)
-  const centre = await stageCentre(page)
-  await page.mouse.click(centre.x + dx, centre.y + dy)
-  await expect.poll(() => nodeCount(page)).toBe(before + 1)
+  // In the simple UI the list's Return has put the shape on the drawing already: nothing is in the hand to click down.
+  if (!(await simple(page))) {
+    const before = await nodeCount(page)
+    const centre = await stageCentre(page)
+    await page.mouse.click(centre.x + dx, centre.y + dy)
+    await expect.poll(() => nodeCount(page)).toBe(before + 1)
+  }
   const [id] = await lastNodeIds(page, 1)
   // The new shape's name is being edited: leave it as it is.
   await page.keyboard.press('Escape')
@@ -62,7 +88,7 @@ async function layAt(page: Page, dx: number, dy: number): Promise<string> {
 }
 
 for (const [name, shell] of SHELLS) {
-  test(`each part of AWS Continuum is taken in hand by its name typed after the slash, and one lands as its own shape with the icon of AWS; the name that one of them had still leads to it; AWS services lists the six together (${name})`, async ({ page }) => {
+  test(`each part of AWS Continuum ${shell === 'lean' ? 'is put on the drawing' : 'is taken in hand'} by its name typed after the slash, and one lands as its own shape with the icon of AWS; the name that one of them had still leads to it; AWS services lists the six together (${name})`, async ({ page }) => {
     const errors = await openApp(page, `sample=tiny&mode=2d&shell=${shell}`)
     await page.evaluate(() => window.__app.useDoc.getState().setShapeTheme('tiles'))
     const names = await namesToday(page)
@@ -74,11 +100,13 @@ for (const [name, shell] of SHELLS) {
       // Escape lets the shape go again.
       await page.keyboard.press('Escape')
       await expect.poll(() => inHand(page), id).toBeNull()
+      await takenBack(page)
     }
     // The name the service had, typed whole: the row says its name of today and Enter takes the same shape in hand.
     await takeByTyping(page, NAME_BEFORE.toLowerCase(), nameOf(RENAMED), RENAMED)
     await page.keyboard.press('Escape')
     await expect.poll(() => inHand(page)).toBeNull()
+    await takenBack(page)
 
     await takeByTyping(page, nameOf(THREATS).toLowerCase(), nameOf(THREATS), THREATS)
     const id = await layAt(page, 260, 220)

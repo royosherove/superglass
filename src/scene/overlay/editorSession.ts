@@ -1,3 +1,4 @@
+import { passesOverEnter } from '../../commands/palette/enterPassed'
 import { chordFromEvent, commandsForChord, isEnabled, typedWithAltGr } from '../../commands/registry'
 import { getRoutes } from '../../geometry/routing'
 import { connectorTextSize } from '../../model/textSize'
@@ -38,7 +39,9 @@ import { findCanvasHost, isPressHeld } from './stageDom'
  * The name of a shape that was only just laid opens by itself: nobody asked to change it. While it is as it
  * opened (nothing typed, the whole of it still selected) the key that opens the list of commands is no letter of
  * it: the name stays and the list opens, so that shape after shape is added with no key between. Once something
- * is typed or the caret is moved that key is a letter, as in every other name.
+ * is typed or the caret is moved that key is a letter, as in every other name. In the simple UI the first plain
+ * Enter in such a name, where a list's Enter laid the shape, is passed over once: the name stays open and the foot
+ * line says so (`passesOverEnter` of src/commands/palette/enterPassed.ts).
  *
  * A free-text shape that was only just dropped and whose first edit is walked away from with nothing typed
  * (Enter, Escape, Tab, or a press on the stage) is taken back, together with the step that created it: nobody
@@ -242,6 +245,12 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
       return
     }
     const plainEnter = e.key === 'Enter' && !e.shiftKey && !e.altKey
+    if (plainEnter && justLaid && untouched() && passesOverEnter(target, input.value, e.repeat)) {
+      // Kept from the field and from the app: the name stays open, whole selected, and nothing is written.
+      e.preventDefault()
+      e.stopPropagation()
+      return
+    }
     if (e.key === 'Escape' || e.key === 'Tab' || plainEnter) {
       // Stopped here, at the field: the same Enter must not reach "Options…" and open the dialog, nor Escape
       // clear the selection, nor Tab walk the focus into a panel.

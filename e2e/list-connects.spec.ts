@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { typeItsName } from '../src/factory/words/leanLines.ts'
+import { ENTER_WORD, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 
 /**
  * A shape picked in the list of commands lands connected: after "/" and a choice of a shape, the shape that
@@ -151,13 +152,18 @@ for (const shell of ['classic', 'simple'] as const) {
       await expect.poll(async () => [(await drawn(page)).shapes, (await drawn(page)).connectors]).toEqual([before.shapes, before.connectors])
     })
 
-    test('the next Return keeps the name the shape came with and closes it: the list’s key then opens the list again, and no letter of it goes into the name', async ({ page }) => {
+    test(`${shell === 'classic' ? 'the next Return keeps the name the shape came with and closes it' : 'the next Return is passed over once and the foot line says so, and the Return after it keeps the name the shape came with and closes it'}: the list’s key then opens the list again, and no letter of it goes into the name`, async ({ page }) => {
       await open(page, shell)
       const before = await productPressed(page)
       await listFor(page, 'queue')
       await page.keyboard.press('Enter')
       await expect.poll(async () => (await drawn(page)).nameOpenOn).toBe('Queue')
       await page.keyboard.press('Enter')
+      if (shell === 'simple') {
+        await expect(page.locator('.app__status .chrome-status__hint')).toHaveText(typeItsName(ENTER_WORD, 'Queue'))
+        expect((await drawn(page)).nameOpenOn).toBe('Queue')
+        await page.keyboard.press('Enter')
+      }
       await expect.poll(async () => (await drawn(page)).nameOpenOn).toBeNull()
 
       await page.keyboard.press('/')
@@ -166,7 +172,7 @@ for (const shell of ['classic', 'simple'] as const) {
       expect(await drawn(page)).toEqual({ ...before, shapes: before.shapes + 1, connectors: before.connectors + 1, selected: ['Queue'], fromProduct: [...before.fromProduct, 'Queue'].sort() })
     })
 
-    test('the × takes the connection off: the line reads “Lands on its own”, Return puts the database in the hand with Product let go, and the next Return lands it connected to nothing', async ({ page }) => {
+    test(`the × takes the connection off: the line reads “Lands on its own”, ${shell === 'classic' ? 'Return puts the database in the hand with Product let go, and the next Return lands it connected to nothing' : 'and Return lands the database at once, connected to nothing, its name open'}`, async ({ page }) => {
       await open(page, shell)
       const before = await productPressed(page)
       await listFor(page, 'database')
@@ -177,8 +183,10 @@ for (const shell of ['classic', 'simple'] as const) {
       await expect(page.locator(FIELD)).toBeFocused()
 
       await page.keyboard.press('Enter')
-      await expect.poll(() => drawn(page)).toEqual({ ...before, selected: [], inHand: 'database' })
-      await page.keyboard.press('Enter')
+      if (shell === 'classic') {
+        await expect.poll(() => drawn(page)).toEqual({ ...before, selected: [], inHand: 'database' })
+        await page.keyboard.press('Enter')
+      }
       await expect.poll(() => drawn(page)).toEqual({ ...before, shapes: before.shapes + 1, selected: ['Database'], nameOpenOn: 'Database' })
     })
 
@@ -203,12 +211,12 @@ for (const shell of ['classic', 'simple'] as const) {
         .toEqual({ ...before, shapes: before.shapes + 1, connectors: before.connectors + 1, selected: ['Database'], nameOpenOn: 'Database', fromProduct: [...before.fromProduct, 'Database'].sort() })
     })
 
-    test('Option+Return picks without the connection, once: the database is in the hand and Product is let go', async ({ page }) => {
+    test(`Option+Return picks without the connection, once: ${shell === 'classic' ? 'the database is in the hand and Product is let go' : 'the database lands at once, connected to nothing, its name open'}`, async ({ page }) => {
       await open(page, shell)
       const before = await productPressed(page)
       await listFor(page, 'database')
       await page.keyboard.press('Alt+Enter')
-      await expect.poll(() => drawn(page)).toEqual({ ...before, selected: [], inHand: 'database' })
+      await expect.poll(() => drawn(page)).toEqual(shell === 'classic' ? { ...before, selected: [], inHand: 'database' } : { ...before, shapes: before.shapes + 1, selected: ['Database'], nameOpenOn: 'Database' })
     })
 
     test('a press on the row does what Return does: the database lands connected from Product, its name open', async ({ page }) => {
@@ -321,10 +329,8 @@ test.describe('the beginning of a shape’s name after “/”, on a new diagram
     await listFor(page, 'data')
     expect(await lit(page)).toBe('insert.concept.database')
     await page.keyboard.press('Enter')
-    await expect.poll(async () => (await drawn(page)).inHand).toBe('database')
-    await pressAt(page, { x: 640, y: 320 })
     await expect.poll(async () => (await drawn(page)).shapes).toBe(1)
-    expect(await flowPlays(page)).toBe(false)
+    expect([(await drawn(page)).nameOpenOn, await flowPlays(page)]).toEqual(['Database', false])
     await page.keyboard.press('Escape')
 
     // Any other door: the list is for anything, and “data” may mean the flow.

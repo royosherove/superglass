@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { runAnnouncement, useExportRun } from './run'
+import { barLabel, runAnnouncement, useExportRun } from './run'
 
 describe('runAnnouncement', () => {
   it('says that the export started, then each quarter of the way, and nothing in between', () => {
@@ -27,7 +27,42 @@ describe('runAnnouncement', () => {
   })
 })
 
+describe('while several formats are made', () => {
+  it('tells a screen reader the format that is being made and its place, then each quarter of the way', () => {
+    expect(runAnnouncement('PDF', 0, false, 2, 3)).toBe('Exporting PDF, 2 of 3')
+    expect(runAnnouncement('PDF', 0.5, false, 2, 3)).toBe('Exporting PDF, 2 of 3, 50% done')
+    expect(runAnnouncement('PDF', 0.5, true, 2, 3)).toBe('Cancelling the export')
+  })
+
+  it('says the format and its place on the line over the bar, before the words of the format alone', () => {
+    expect(barLabel('Getting ready', 'PDF', 2, 3)).toBe('PDF, 2 of 3: Getting ready')
+    expect(barLabel('Rendering frame 30 of 245, about 6 s left', 'GIF', 2, 2)).toBe('GIF, 2 of 2: Rendering frame 30 of 245, about 6 s left')
+    expect(barLabel('', 'PNG', 1, 2)).toBe('PNG, 1 of 2: Exporting')
+  })
+
+  it('says one format alone as it always was, on the bar and to a screen reader', () => {
+    expect(barLabel('Getting ready', 'PDF', 1, 1)).toBe('Getting ready')
+    expect(barLabel('', 'PDF', 1, 1)).toBe('Exporting')
+    expect(runAnnouncement('PDF', 0.5, false, 1, 1)).toBe(runAnnouncement('PDF', 0.5, false))
+  })
+})
+
 describe('a run of several formats', () => {
+  it('says which format of how many is being made: a run started with no count is a run of one', () => {
+    const run = useExportRun.getState()
+    expect(useExportRun.getState()).toMatchObject({ at: 0, of: 0 })
+    run.start('png', 'diagram', 3)
+    expect(useExportRun.getState()).toMatchObject({ format: 'png', at: 1, of: 3 })
+    run.next('pdf')
+    run.next('glb')
+    expect(useExportRun.getState()).toMatchObject({ format: 'glb', at: 3, of: 3 })
+    run.finish()
+    expect(useExportRun.getState()).toMatchObject({ at: 0, of: 0 })
+    run.start('png')
+    expect(useExportRun.getState()).toMatchObject({ at: 1, of: 1 })
+    run.finish()
+  })
+
   it('goes on to its next format without ever being idle: the same signal, the bar from the start', () => {
     const run = useExportRun.getState()
     const signal = run.start('png')

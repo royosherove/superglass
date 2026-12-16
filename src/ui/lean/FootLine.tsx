@@ -1,7 +1,8 @@
 import { TriangleAlert } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { IS_MAC, liveChord, onCommandsChanged, runCommand } from '../../commands/registry'
-import { EXAMPLE_IN_FRONT, FIND, FIT, LAYER_SHEETS, SAVES_A_FILE } from '../../factory/words/leanLines'
+import { nameKeptOpen, onEnterPassedOver } from '../../commands/palette/enterPassed'
+import { IS_MAC, keyWord, liveChord, onCommandsChanged, runCommand } from '../../commands/registry'
+import { EXAMPLE_IN_FRONT, FIND, FIT, LAYER_SHEETS, SAVES_A_FILE, typeItsName } from '../../factory/words/leanLines'
 import { LiveFact } from '../../sim/bar/LiveFact'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -63,11 +64,18 @@ const SHEETS = 'view.sheets'
  * sentence stays.
  */
 function useSentence(): string {
+  const enterPassed = useEnterPassedOver()
   const hint = useStatusHint()
   const gestures = useGestures()
   const holdsAShape = useDoc((s) => Object.keys(s.doc.nodes).length > 0)
   const buildRests = holdsAShape && hint === startsDrawing(paletteKeyLabel())
-  return buildRests ? dragsInSimpleWords(gestures, keyNames(IS_MAC).mod) : footInSimpleWords(hint)
+  return enterPassed ?? (buildRests ? dragsInSimpleWords(gestures, keyNames(IS_MAC).mod) : footInSimpleWords(hint))
+}
+
+/** What the line says from the moment an Enter was passed over in a new shape's open name until that name is typed in, closed or left (src/commands/palette/enterPassed.ts); null at every other time. */
+function useEnterPassedOver(): string | null {
+  const name = useSyncExternalStore(onEnterPassedOver, nameKeptOpen)
+  return name === null ? null : typeItsName(keyWord('Enter'), name)
 }
 
 /**
@@ -86,13 +94,20 @@ const endsEarly = (sentence: HTMLElement): boolean => [sentence, ...sentence.chi
  */
 function Sentence() {
   const says = useSentence()
+  const enterPassed = useEnterPassedOver()
   const [cut, setCut] = useState(false)
   return (
-    <Tooltip content={cut ? says : null}>
-      <p className="chrome-status__hint lean-foot__says" data-claim={claimOf(says)} onPointerEnter={(e) => setCut(endsEarly(e.currentTarget))}>
-        <span className="lean-foot__words">{says}</span>
-      </p>
-    </Tooltip>
+    <>
+      <Tooltip content={cut ? says : null}>
+        <p className="chrome-status__hint lean-foot__says" data-claim={claimOf(says)} onPointerEnter={(e) => setCut(endsEarly(e.currentTarget))}>
+          <span className="lean-foot__words">{says}</span>
+        </p>
+      </Tooltip>
+      {/* Empty until an Enter is passed over: a screen reader hears that sentence once, as it comes. */}
+      <span className="chrome-sr-only" role="status" data-testid="lean-foot-passed">
+        {enterPassed}
+      </span>
+    </>
   )
 }
 

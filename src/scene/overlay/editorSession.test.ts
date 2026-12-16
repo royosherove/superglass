@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { editCommands } from '../../commands/defs/edit'
 import { FIND_A_COMMAND, helpCommands } from '../../commands/defs/help'
+import { insertCommands } from '../../commands/defs/insert'
+import { toolCommands } from '../../commands/defs/tools'
 import { splitDefs } from '../../commands/meta'
 import { openedToAddAShape } from '../../commands/palette/openedFor'
-import { IS_MAC, installHotkeys, registerCommands, setSingleKeysEnabled, unregisterCommands } from '../../commands/registry'
+import { nameKeptOpen } from '../../commands/palette/enterPassed'
+import { runRow } from '../../commands/palette/pickLands'
+import { listed } from '../../commands/palette/testkit'
+import { allCommands, IS_MAC, installHotkeys, registerCommands, setSingleKeysEnabled, unregisterCommands } from '../../commands/registry'
 import { KINDS } from '../../model/defaults'
 import { useDoc } from '../../store/docStore'
+import { startShell } from '../../store/shellChoice'
 import { startStoreSync } from '../../store/sync'
 import { useUI } from '../../store/uiStore'
 import type { EditingTarget } from '../../store/uiStore'
@@ -505,6 +512,88 @@ describe('the first Enter on the untouched name of a shape that the list’s Ent
     expect(ui().editing).toBeNull()
     expect(store().doc.nodes[queue].label).toBe('Queue')
     expect(ui().toasts).toEqual([])
+  })
+})
+
+describe('Enter in the untouched name of a shape that a list has just put on the drawing', () => {
+  beforeEach(() => {
+    const defs = splitDefs([...insertCommands(), ...editCommands(), ...toolCommands()])
+    registerCommands(defs)
+    teardown.push(
+      () => unregisterCommands(defs.map((command) => command.id)),
+      () => startShell('full'),
+    )
+  })
+
+  /** A database as a list lands it, its row chosen by Enter or by a press: the shape, and the field of its name as it opens. */
+  function landed(byEnter: boolean): { id: string; input: HTMLTextAreaElement } {
+    const row = listed(allCommands(), 'database').find((one) => one.command.id === 'insert.concept.database')!
+    runRow(row, { connected: true, byEnter })
+    const { id } = ui().editing!
+    return { id, input: edit({ type: 'node', id }) }
+  }
+  const name = (id: string) => store().doc.nodes[id].label
+
+  it('in the simple UI, after the list’s Enter: the first Enter is passed over, the field stays open, nothing is written, no step is left and the foot line is handed the name to say; the second closes the field and keeps the name', () => {
+    startShell('lean')
+    const { id, input } = landed(true)
+    const steps = store().past.length
+    press(input, 'Enter')
+    expect([ui().editing, name(id), store().past.length, nameKeptOpen()]).toEqual([{ type: 'node', id }, 'Database', steps, 'Database'])
+    press(input, 'Enter')
+    expect([ui().editing, name(id), nameKeptOpen()]).toEqual([null, 'Database', null])
+  })
+
+  it('in the simple UI a letter typed after the pass takes the foot line’s sentence away, and the Enter after it closes with what was typed', () => {
+    startShell('lean')
+    const { id, input } = landed(true)
+    press(input, 'Enter')
+    type(input, 'Ledger')
+    expect(nameKeptOpen()).toBeNull()
+    press(input, 'Enter')
+    expect([ui().editing, name(id)]).toEqual([null, 'Ledger'])
+  })
+
+  it('in the simple UI a letter typed before any Enter is the name: the first Enter closes with it and nothing is passed over', () => {
+    startShell('lean')
+    const { id, input } = landed(true)
+    type(input, 'Ledger')
+    press(input, 'Enter')
+    expect([ui().editing, name(id), nameKeptOpen()]).toEqual([null, 'Ledger', null])
+  })
+
+  it('in the simple UI the pass is once: where the name is opened again after the two, the first Enter closes it', () => {
+    startShell('lean')
+    const { id, input } = landed(true)
+    press(input, 'Enter')
+    press(input, 'Enter')
+    press(edit({ type: 'node', id }), 'Enter')
+    expect([ui().editing, nameKeptOpen()]).toEqual([null, null])
+  })
+
+  it('in the simple UI a name that was closed by Escape and is opened again is a name like any other: the first Enter closes it', () => {
+    startShell('lean')
+    const { id, input } = landed(true)
+    press(input, 'Escape')
+    expect(ui().editing).toBeNull()
+    press(edit({ type: 'node', id }), 'Enter')
+    expect([ui().editing, nameKeptOpen()]).toEqual([null, null])
+  })
+
+  it('in the simple UI, after a press on the list’s row: the first Enter closes the field, and nothing is said', () => {
+    startShell('lean')
+    const { id, input } = landed(false)
+    press(input, 'Enter')
+    expect([ui().editing, name(id), nameKeptOpen()]).toEqual([null, 'Database', null])
+  })
+
+  it('in the classic UI, after the list’s Enter beside a selected shape: the first Enter closes the field, and nothing is said', () => {
+    const queue = store().addNode({ layerId: layer, label: 'Queue' })
+    useUI.setState({ selection: { nodeIds: [queue], edgeIds: [] } })
+    const { id, input } = landed(true)
+    expect(id).not.toBe(queue)
+    press(input, 'Enter')
+    expect([ui().editing, name(id), nameKeptOpen()]).toEqual([null, 'Database', null])
   })
 })
 

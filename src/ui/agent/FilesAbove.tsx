@@ -31,6 +31,8 @@ export function FilesAbove({ diagram }: { diagram: string }) {
   const noPlace = useAgent((s) => s.waitingFiles[diagram] ?? NONE_WAIT)
   const folder = useAgent((s) => folderInUse(s, diagram))
   const trouble = useAgent((s) => s.fileTrouble[diagram] ?? null)
+  // A message that goes when it is sent again was stopped by a question, not by a fault.
+  const asks = useAgent((s) => s.fileTrouble[diagram] !== undefined && s.fileAsks[diagram] === s.fileTrouble[diagram])
   const looking = useAgent((s) => s.lookingForFiles[diagram] !== undefined)
   // While the foot of a chat stands, a folder that the chat gets is looked through for the files that wait.
   useEffect(() => hearFolders(), [])
@@ -101,7 +103,7 @@ export function FilesAbove({ diagram }: { diagram: string }) {
         </ul>
       )}
       {trouble !== null ? (
-        <StatusLine tone="danger" className="agent__files-said" action={<PutAway toBox onPutAway={agent.putFileTroubleAway} />}>
+        <StatusLine tone={asks ? 'muted' : 'danger'} className="agent__files-said" action={<PutAway toBox onPutAway={agent.putFileTroubleAway} />}>
           {trouble}
         </StatusLine>
       ) : (

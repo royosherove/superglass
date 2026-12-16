@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { lastNodeIds, nodeCount, openApp, settled, stageCentre } from './helpers.ts'
+import { SHAPE } from '../src/factory/words/leanLines.ts'
+import { lastNodeIds, nodeCount, openApp, settled, shapeOnPage, stageCentre, viewAtRest } from './helpers.ts'
 
 /**
- * AWS account is a zone among the shapes of AWS: its name typed after “/” takes it in hand, it lands as a region under its name and holds a shape
+ * AWS account is a zone among the shapes of AWS: its name typed after “/” finds it, it lands as a region under its name and holds a shape
  * dropped into it, and the Library and AWS services lead to it by the same words.
  */
 
@@ -41,22 +42,54 @@ const holds = (page: Page, zone: string, shape: string): Promise<boolean> =>
     [zone, shape],
   )
 
-/** Takes a shape in hand by what is typed after “/”. With a shape selected AI factory would lay it at once, joined to it. */
-async function takeByTyping(page: Page, typed: string, title: string, concept: string): Promise<void> {
+/**
+ * Lays a shape by what is typed after “/” and answers its id. With a shape selected AI factory would lay it at once, joined to it.
+ * In the classic UI the shape waits in the hand and a click lays it on the middle of the stage. In the simple UI the list's
+ * Return puts it on the drawing, where the app finds room, and nothing waits in the hand.
+ */
+async function layByTyping(page: Page, typed: string, title: string, concept: string, simple: boolean): Promise<string> {
   await page.evaluate(() => window.__app.useUI.getState().clearSelection())
+  const before = await nodeCount(page)
   await page.keyboard.press('/')
   await page.keyboard.type(typed)
   await expect(lit(page), typed).toContainText(title)
   await page.keyboard.press('Enter')
-  await expect.poll(() => inHand(page), typed).toBe(concept)
+  if (!simple) {
+    await expect.poll(() => inHand(page), typed).toBe(concept)
+    const centre = await stageCentre(page)
+    await page.mouse.click(centre.x, centre.y)
+  }
+  await expect.poll(() => nodeCount(page), typed).toBe(before + 1)
+  const [id] = await lastNodeIds(page, 1)
+  // The new shape's name is being edited: leave it as it is.
+  await page.keyboard.press('Escape')
+  return id
 }
 
-/** Clicks the shape in hand onto the middle of the stage and answers the id of what landed. */
-async function layInTheMiddle(page: Page): Promise<string> {
+/** The simple UI's list of shapes, which a press on “Shape…” in the tool line opens: its button, its field and its rows. */
+const SHAPE_BUTTON = `[data-testid="lean-tools"] button:has(.k-btn__label:text-is("${SHAPE}"))`
+const LIST_FIELD = '.lean-shapes input'
+const LIST_ROWS = '.lean-shapes [role="option"]'
+
+/** In the simple UI: the row of a shape in the list “Shape…” is carried onto the middle of a shape of the drawing and let go there. Answers the id of what landed. */
+async function carryOnto(page: Page, typed: string, concept: string, onto: string): Promise<string> {
+  await page.evaluate(() => window.__app.useUI.getState().clearSelection())
+  await viewAtRest(page)
   const before = await nodeCount(page)
-  const centre = await stageCentre(page)
-  await page.mouse.click(centre.x, centre.y)
-  await expect.poll(() => nodeCount(page)).toBe(before + 1)
+  await page.locator(SHAPE_BUTTON).click()
+  await expect(page.locator(LIST_FIELD)).toBeFocused()
+  await page.keyboard.type(typed)
+  const row = page.locator(`${LIST_ROWS}[data-command="insert.concept.${concept}"]`)
+  await expect(row, typed).toHaveAttribute('aria-selected', 'true')
+  const [from, clear, to] = [(await row.boundingBox())!, await stageCentre(page), await shapeOnPage(page, onto)]
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2, { steps: 4 })
+  await page.mouse.down()
+  // The list may cover the shape. It closes once its row is carried off it, onto the middle of the stage: from there the row goes on to the shape.
+  await page.mouse.move(clear.x, clear.y, { steps: 12 })
+  await expect(page.locator(LIST_FIELD)).toHaveCount(0)
+  await page.mouse.move(to.x, to.y, { steps: 12 })
+  await page.mouse.up()
+  await expect.poll(() => nodeCount(page), typed).toBe(before + 1)
   const [id] = await lastNodeIds(page, 1)
   // The new shape's name is being edited: leave it as it is.
   await page.keyboard.press('Escape')
@@ -64,18 +97,18 @@ async function layInTheMiddle(page: Page): Promise<string> {
 }
 
 for (const [name, shell] of SHELLS) {
-  test(`aws account typed after the slash takes the zone AWS account in hand; laid, it is a zone that holds a shape dropped into it; the Library and AWS services lead to it by the same words (${name})`, async ({ page }) => {
+  test(`aws account typed after the slash finds the zone AWS account; laid, it is a zone that holds a shape dropped into it; the Library and AWS services lead to it by the same words (${name})`, async ({ page }) => {
     const errors = await openApp(page, `mode=2d&shell=${shell}`)
     const [zoneTitle, serviceTitle] = await titles(page)
     expect([zoneTitle, serviceTitle].filter((title) => title === '')).toEqual([])
 
-    await takeByTyping(page, zoneTitle.toLowerCase(), zoneTitle, ZONE)
-    const zone = await layInTheMiddle(page)
+    const simple = shell === 'lean'
+    const zone = await layByTyping(page, zoneTitle.toLowerCase(), zoneTitle, ZONE, simple)
     await expect.poll(() => shapesOf(page, ZONE)).toEqual([{ kind: 'zone', label: zoneTitle }])
 
-    // A service of AWS dropped onto the middle of the zone stands inside it.
-    await takeByTyping(page, serviceTitle.toLowerCase(), serviceTitle, SERVICE)
-    const service = await layInTheMiddle(page)
+    // A service of AWS dropped onto the middle of the zone stands inside it: in the classic UI the one in the hand, by a
+    // click. In the simple UI the list after “/” leaves nothing in the hand: a row of the list “Shape…” is carried there.
+    const service = simple ? await carryOnto(page, serviceTitle.toLowerCase(), SERVICE, zone) : await layByTyping(page, serviceTitle.toLowerCase(), serviceTitle, SERVICE, false)
     await expect.poll(() => holds(page, zone, service)).toBe(true)
     await expect.poll(() => shapesOf(page, ZONE)).toHaveLength(1)
 

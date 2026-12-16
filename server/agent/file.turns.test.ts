@@ -1,9 +1,13 @@
+import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises'
+import { link, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { HANDED_MOST } from '../../src/fromFile/bounds'
+import { fixture } from '../../src/fromFile/fixtures/read'
+import { HONEST_LONG_LINE, LONG_LINES, longLine } from '../../src/fromFile/testing/longLines'
 import { startServer } from '../app'
 import type { RunningServer } from '../app'
 import { fileOf } from './kept'
@@ -24,6 +28,20 @@ vi.mock('./folder', async (importOriginal) => {
     return answer
   }
   return { ...real, folderAtStart }
+})
+
+/** How many files of messages were read, how many bytes of them were handed back, and what a case does between the check of a file and its read. */
+const heads = vi.hoisted(() => ({ read: 0, bytes: 0, before: null as (() => Promise<void>) | null }))
+vi.mock('./fileHead', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./fileHead')>()
+  const fileHead: typeof real.fileHead = async (...asked) => {
+    await heads.before?.()
+    const read = await real.fileHead(...asked)
+    heads.read += 1
+    heads.bytes += read?.head.length ?? 0
+    return read
+  }
+  return { ...real, fileHead }
 })
 
 /** One stand-in is given the web, as a built-in agent may be: a recipe of a config file never is. */
@@ -456,14 +474,14 @@ describe('a file whose name reads as that of a file of secrets', () => {
   })
 
   it.each([
-    ['id_rsa', 'a private key'],
-    ['prod.tfstate', STATE],
-    ['.env', 'a file of settings for a program'],
-  ])('a message that names a file called %s is answered 422 with the place of that file, and nothing is made of it', async (name, looks) => {
+    ['id_rsa', 'a private key', ''],
+    ['prod.tfstate', STATE, ''],
+    ['.env', 'a file of settings for a program', ' Send the message again to send it all the same.'],
+  ])('a message that names a file called %s is answered 422 with the place of that file, and nothing is made of it', async (name, looks, again) => {
     const before = await added()
     const answer = await ask('named', [await plain(name)])
-    expect(answer).toEqual(refusedAt(0, byName(name, looks)))
-    expect(Object.keys(answer.body)).toEqual(['error', 'code', 'file'])
+    expect(answer).toMatchObject(refusedAt(0, `${byName(name, looks)}${again}`))
+    expect(Object.keys(answer.body)).toEqual(again === '' ? ['error', 'code', 'file'] : ['error', 'code', 'file', 'judged'])
     await nothingWasMade('named')
     expect(await added()).toBe(before)
   })
@@ -544,7 +562,7 @@ describe('a file whose name reads as that of a file of secrets', () => {
       expect(answer).toMatchObject({ status: 422, body: { code: 'file-seems-secret', file: 0 } })
       sentences.push(answer.body.error as string)
     }
-    expect(sentences[0]).toBe(`${JSON.stringify(markup)} seems to hold a secret (its name: a file of settings for a program), so nothing was sent.`)
+    expect(sentences[0]).toBe(`${JSON.stringify(markup)} seems to hold a secret (its name: a file of settings for a program), so nothing was sent. Send the message again to send it all the same.`)
     expect(sentences[1]).toBe(`"${'n'.repeat(60)}…" seems to hold a secret (its name: a key file), so nothing was sent.`)
     for (const sentence of sentences) {
       expect(sentence.length).toBeLessThan(400)
@@ -552,5 +570,194 @@ describe('a file whose name reads as that of a file of secrets', () => {
       expect(sentence).not.toMatch(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2028\u2029/]/)
       expect(sentence).not.toContain(path.basename(root))
     }
+  })
+})
+
+describe('a file whose text reads as that of a secret', () => {
+  // Every value below is made up for these rows and is nobody's. The first line of a key is put together from
+  // halves, so that no line of this file holds a whole one.
+  const KEY_LINE = `${'-----BEGIN RSA PRIVATE'} ${'KEY-----'}`
+  const KEY_BODY = 'TUFERS1VUA=='
+  const KEY_TEXT = ['# notes', 'made up', KEY_LINE, KEY_BODY, ''].join('\n')
+  const WORKFLOW = fixture('ci-db.yml')
+  const AGAIN = 'so nothing was sent. Send the message again to send it all the same.'
+  const password = (name: string, more = ''): string => `"${name}" seems to hold a secret (line 13: a password set to a plain value)${more}, ${AGAIN}`
+  const texts = (): string => path.join(shop, 'texts')
+  /** What the server wrote to its log while these rows ran. */
+  const logged: string[] = []
+  const spies: { mockRestore: () => void }[] = []
+  /** Every mark that an answer of these rows carried. */
+  const marks: string[] = []
+
+  async function put(name: string, bytes: string | Uint8Array): Promise<string> {
+    await writeFile(path.join(texts(), name), bytes)
+    return path.join(texts(), name)
+  }
+  /** The mark of a file as the server makes it: the place, the size, and SHA-256 over the name, one zero byte and the bytes that are read. */
+  function markOf(place: number, name: string, bytes: Uint8Array): { file: number; bytes: number; hash: string } {
+    const read = bytes.subarray(0, HANDED_MOST + 1)
+    return { file: place, bytes: bytes.length, hash: createHash('sha256').update(name).update(new Uint8Array(1)).update(read).digest('hex') }
+  }
+  async function ask(chatId: string, files: string[], told?: unknown): Promise<Answer> {
+    const answer = await send(chatId, { message: 'fake:add', folder: shop, files, ...(told === undefined ? {} : { told }) })
+    for (const mark of answer.body.judged ?? []) marks.push(mark.hash)
+    return answer
+  }
+  /** The files that the stand-in is told of a message that is taken. */
+  const toldOf = async (chatId: string, files: string[], told: unknown): Promise<string[]> => pathsOf(blockOf(textOf(await turn(chatId, { message: 'fake:echo', folder: shop, files, told }))))
+
+  beforeAll(async () => {
+    await mkdir(texts())
+    for (const way of ['log', 'warn', 'error'] as const) spies.push(vi.spyOn(console, way).mockImplementation((...said: unknown[]) => void logged.push(said.map(String).join(' '))))
+  })
+
+  afterAll(() => {
+    for (const spy of spies) spy.mockRestore()
+  })
+
+  it('a file with the first line of a private key is answered 422 with three keys, and sending it again is answered the same', async () => {
+    const before = await added()
+    const key = await put('notes-of-ops.md', KEY_TEXT)
+    const copy = await put('copy.txt', KEY_TEXT)
+    const hard = path.join(texts(), 'hard.md')
+    await link(key, hard)
+    for (const file of [key, copy, hard]) {
+      const name = path.basename(file)
+      const answer = await ask('text-key', [file])
+      expect(answer).toEqual({ status: 422, body: { error: `"${name}" seems to hold a secret (line 3: a private key), so nothing was sent.`, code: 'file-seems-secret', file: 0 } })
+      expect(Object.keys(answer.body)).toEqual(['error', 'code', 'file'])
+      expect(await ask('text-key', [file], [markOf(0, name, new TextEncoder().encode(KEY_TEXT))])).toEqual(answer)
+    }
+    await nothingWasMade('text-key')
+    expect(await added()).toBe(before)
+  })
+
+  it('a workflow with a password is stopped once, and the same message with the mark of the answer is taken', async () => {
+    const before = await added()
+    const file = await put('ci-db.yml', WORKFLOW)
+    const stopped = await ask('text-once', [file])
+    expect(stopped).toEqual({ status: 422, body: { error: password('ci-db.yml'), code: 'file-seems-secret', file: 0, judged: [markOf(0, 'ci-db.yml', WORKFLOW)] } })
+    expect(Object.keys(stopped.body)).toEqual(['error', 'code', 'file', 'judged'])
+    expect(Object.keys(stopped.body.judged[0])).toEqual(['file', 'bytes', 'hash'])
+    expect(await ask('text-once', [file])).toEqual(stopped)
+    await nothingWasMade('text-once')
+    expect(await added()).toBe(before)
+
+    expect(await toldOf('text-once', [file], stopped.body.judged)).toEqual([path.join('texts', 'ci-db.yml')])
+  })
+
+  it('a mark of other bytes, of another file or of another form is answered as a message without it', async () => {
+    const file = await put('ci-mark.yml', WORKFLOW)
+    const other = await put('ci-other.yml', new Uint8Array([...WORKFLOW, 10]))
+    const [mark] = (await ask('text-mark', [file])).body.judged
+    const ofOther = (await ask('text-mark', [other])).body.judged[0]
+    const asWithout = async (files: string[], told: unknown): Promise<void> => expect(await ask('text-mark', files, told)).toEqual(await ask('text-mark', files))
+    await asWithout([file, other], [{ ...ofOther, file: 0 }])
+    await asWithout([file], [{ ...mark, hash: 'a'.repeat(64) }])
+    await asWithout([file], [{ ...mark, more: true }])
+    await asWithout([file], [{ ...mark, file: '0' }])
+    await asWithout([file], 'told')
+    await asWithout([file], [...Array.from({ length: 8 }, () => ({ ...mark, file: 7 })), mark])
+    // One byte of the file turns at the same size: the mark of the bytes as they were is no mark of the file.
+    const turned = Uint8Array.from(WORKFLOW)
+    turned[0] = turned[0] === 35 ? 59 : 35
+    await writeFile(file, turned)
+    const after = await ask('text-mark', [file], [mark])
+    expect(after.body.judged).toEqual([markOf(0, 'ci-mark.yml', turned)])
+    expect(after.body.judged[0].bytes).toBe(mark.bytes)
+    expect(after.body.judged[0].hash).not.toBe(mark.hash)
+    await nothingWasMade('text-mark')
+
+    // A mark for a file with no find changes nothing: the message is taken as it is without one.
+    expect(await toldOf('text-mark-none', [notes], [markOf(0, 'notes.md', new TextEncoder().encode('four'))])).toEqual(['notes.md'])
+  })
+
+  it('two files that each seem to hold a secret are stopped once, together, and the message with both marks is taken', async () => {
+    const first = await put('ci-one.yml', WORKFLOW)
+    const second = await put('two.env', 'plain')
+    const both = [markOf(0, 'ci-one.yml', WORKFLOW), markOf(1, 'two.env', new TextEncoder().encode('plain'))]
+    expect(await ask('text-two', [first, second])).toEqual({ status: 422, body: { error: password('ci-one.yml', ', and 1 more file seems to hold one'), code: 'file-seems-secret', file: 0, judged: both } })
+    expect(await ask('text-two', [first, second], [both[0]])).toEqual({
+      status: 422,
+      body: { error: `"two.env" seems to hold a secret (its name: a file of settings for a program), ${AGAIN}`, code: 'file-seems-secret', file: 1, judged: [both[1]] },
+    })
+    await nothingWasMade('text-two')
+
+    // A file that is never sent answers alone, whatever else the message holds and says back.
+    const key = await put('key-beside.md', KEY_TEXT)
+    const never = await ask('text-two', [first, key, second], both)
+    expect(never).toEqual({ status: 422, body: { error: '"key-beside.md" seems to hold a secret (line 3: a private key), so nothing was sent.', code: 'file-seems-secret', file: 1 } })
+
+    expect(await toldOf('text-two', [first, second], both)).toEqual([path.join('texts', 'ci-one.yml'), path.join('texts', 'two.env')])
+  })
+
+  it('a private key and a Terraform state on a line that is longer than is read are answered 422 with three keys, also with the mark of the file', async () => {
+    const before = await added()
+    const never = LONG_LINES.filter(({ mayBeSent }) => !mayBeSent)
+    expect(never.length).toBe(4)
+    for (const form of never) {
+      const bytes = new TextEncoder().encode(longLine(form, 'cut'))
+      const file = await put(form.name, bytes)
+      const answer = await ask('text-long', [file])
+      expect(answer).toEqual({ status: 422, body: { error: `"${form.name}" seems to hold a secret (line ${form.line}: ${form.looks}), so nothing was sent.`, code: 'file-seems-secret', file: 0 } })
+      expect(Object.keys(answer.body)).toEqual(['error', 'code', 'file'])
+      expect(await ask('text-long', [file], [markOf(0, form.name, bytes)])).toEqual(answer)
+    }
+    await nothingWasMade('text-long')
+    expect(await added()).toBe(before)
+  })
+
+  it('a password and an access key on such a line are stopped once, and the same message with the mark of the answer is taken', async () => {
+    const once = LONG_LINES.filter(({ mayBeSent }) => mayBeSent)
+    expect(once.length).toBe(2)
+    for (const [at, form] of once.entries()) {
+      const bytes = new TextEncoder().encode(longLine(form, 'cut'))
+      const file = await put(form.name, bytes)
+      const stopped = await ask(`text-long-once-${at}`, [file])
+      expect(stopped).toEqual({ status: 422, body: { error: `"${form.name}" seems to hold a secret (line ${form.line}: ${form.looks}), ${AGAIN}`, code: 'file-seems-secret', file: 0, judged: [markOf(0, form.name, bytes)] } })
+      await nothingWasMade(`text-long-once-${at}`)
+      expect(await toldOf(`text-long-once-${at}`, [file], stopped.body.judged)).toEqual([path.join('texts', form.name)])
+    }
+  })
+
+  it('a long line with no find is taken', async () => {
+    const file = await put(HONEST_LONG_LINE.name, longLine(HONEST_LONG_LINE, 'cut'))
+    expect(await toldOf('text-long-honest', [file], undefined)).toEqual([path.join('texts', HONEST_LONG_LINE.name)])
+  })
+
+  it('eight files, each a text longer than is read and with no find, are taken: eight files are read, 60,001 bytes of each', async () => {
+    const eight = await Promise.all(Array.from({ length: 8 }, (_, at) => put(`long-${at + 1}.md`, 'step: one\n'.repeat(7_000))))
+    heads.read = 0
+    heads.bytes = 0
+    expect(await toldOf('text-eight', eight, undefined)).toEqual(eight.map((file) => path.relative(shop, file)))
+    expect(heads.read).toBe(8)
+    expect(heads.bytes).toBe(8 * (HANDED_MOST + 1))
+    expect(heads.bytes).toBe(480_008)
+  })
+
+  it('a file that is another file by the time it is read is answered 422 in the sentence of a file that changed', async () => {
+    const file = await put('in-place.md', 'four')
+    const other = await put('other.md', 'five')
+    heads.before = async () => {
+      heads.before = null
+      await rename(other, file)
+    }
+    expect(await ask('text-in-place', [file])).toEqual({ status: 422, body: { code: 'file-not-found', error: 'The file "in-place.md" changed after you sent the message. Send the message again.' } })
+    await nothingWasMade('text-in-place')
+  })
+
+  it('the answers, the kept chats, the folders of the workspace and the log hold no value, no line and no mark of a file', async () => {
+    const line13 = new TextDecoder().decode(WORKFLOW).split('\n')[12].trim()
+    const made = [KEY_LINE, KEY_BODY, line13, line13.slice(line13.indexOf(':') + 1).trim(), ...marks]
+    expect(marks.length).toBeGreaterThan(4)
+    expect(line13).toContain('PASSWORD')
+    await keptLines('text-once', 1)
+    await keptLines('text-two', 1)
+    const kept: string[] = [JSON.stringify((await call('GET', '/api/agent/chats/text-once')).body), JSON.stringify((await call('GET', '/api/agent/chats/text-two')).body), ...logged]
+    for (const entry of await readdir(path.join(root, 'diagrams'), { recursive: true, withFileTypes: true })) {
+      if (entry.isFile()) kept.push(await readFile(path.join(entry.parentPath, entry.name), 'latin1'))
+    }
+    expect(kept.length).toBeGreaterThan(4)
+    for (const text of kept) for (const value of made) expect(text.includes(value), value.slice(0, 12)).toBe(false)
   })
 })

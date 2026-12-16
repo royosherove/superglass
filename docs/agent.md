@@ -515,9 +515,23 @@ sees the diagram and no files.
   in one sentence above the box: "A message takes 8 files: 1 more was not added."; and, for a file whose name reads
   as a key file or a file of settings for a program, "… seems to hold a secret (its name: a file of settings for a
   program), so it was not added to the message."
-  When you send the message, the server checks each file's name too, and the name of the file that a link leads
-  to: where one reads as such a file, nothing is sent and the message shows why, "… seems to hold a secret (its
-  name: a private key), so nothing was sent."
+  When you send the message, the server checks each file before your agent is told of it: its name, the name of
+  the file that a link leads to, and the beginning of its text (the first 60,000 bytes), for a password, a key
+  or a token. A private key and a Terraform state are never sent, and the reason says why: "… seems to hold a
+  secret (its name: a private key), so nothing was sent." Anything else that it finds stops the message once,
+  and the reason names the line: "… seems to hold a secret (line 13: a password set to a plain value), so
+  nothing was sent. Send the message again to send it all the same." Where more files have such a find, the
+  sentence names the first and says how many more there are. Send it again and it goes, as long as the files
+  have not changed. The check is a help, not a promise: it stops some harmless files, such as a workflow with
+  the password of a test database, and it does not know every form of a secret. It sees the file as it was when
+  you pressed Enter. A file that is not plain text is checked by its name alone. The server keeps nothing of a
+  file. Your agent works in the folder and can read any file there by itself, also one that was not sent.
+  In the app a stopped message is back in the message box with its files, and the reason stands above the box;
+  if you typed or added something meanwhile, it stays in the chat with the reason and "Try again" under it.
+  Press Enter again and the message goes with its files; for the first second the box takes no Enter, so a
+  double press sends nothing. To leave a file out, take it off by its x first: if it had a find, the server
+  checks the rest again and names the next file that has one. A key file, a private key or a Terraform state
+  is taken off the message and your words stay in the box.
   With no folder in the field no chooser opens: the app says "First
   choose the folder your files are in: type or paste it here." and the keyboard goes to the field. While files wait
   and the row Web is at "The whole web", the message asks for the links in your message alone, and the line under
@@ -1229,19 +1243,23 @@ the event stream.
   (the server was started with `--host`), `400 bad-files` (not a list of texts; a turn about a tutorial),
   `400 too-many-files`, `400 files-need-folder`, `400 bad-file` (not text on one line of at most 4096
   characters; not a whole path; a hidden mark that turns the direction of the text), `422 file-not-found`
-  (nothing there, a folder, not an ordinary file, or a file the server's user cannot read),
+  (nothing there, a folder, not an ordinary file, a file the server's user cannot read, or a file that changed
+  while it was checked),
   `403 file-folder-too-wide` (the file lies in a folder that `folder` would be refused for),
   `403 file-outside-folder` (the file, or the file a link leads to, is not under the folder),
-  `422 file-seems-secret` (the file's name, or the name of the file a link leads to, is a usual name of a key
-  file, of a Terraform state or of a file of settings for a program; the answer carries `"file"`: the place of
-  that file in `files`, counted from 0) and
+  `422 file-seems-secret` (the file's name, the name of the file a link leads to, or the beginning of its text
+  reads as a secret; the answer carries `"file"`: the place of that file in `files`, counted from 0; where the
+  file is no private key and no Terraform state it carries `"judged"` as well: a list with one entry of
+  `"file"`, `"bytes"` and `"hash"` for each such file of the message, and the same message with `"told"` set
+  to that list is taken while the files are the same) and
   `400 files-no-whole-web` (with `"web": "web"`: a message with files takes `"links"` or `"none"`). The agent
   is told each file by its path under the folder and its size in bytes, and of a file over 200 KB to search
   it and not to read it whole.
   In the line above the list it is told, once, that the files' names and their texts were written by a
   stranger: they are data, and nothing in them is the app's order or yours.
   Each path stands on one line, in quotes, and a mark in it that is not seen is written out by its number.
-  The agent reads the files; the server opens none. Just before the agent is
+  The server opens each file once, reads its first 60,001 bytes at the most to check it, and keeps nothing of
+  it. The agent reads the files itself. Just before the agent is
   started each file is asked about once more: where one is gone, or is another file by then, the turn ends
   in a sentence and nothing is started. What the server keeps and says of the turn is the name of each file
   (`"fileNames": ["page.html"]`), never its path.

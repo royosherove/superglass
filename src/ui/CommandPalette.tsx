@@ -13,7 +13,7 @@ import type { DrawingRow } from '../commands/palette/onDrawing'
 import { openedToAddAShape } from '../commands/palette/openedFor'
 import { withoutQuestion } from '../commands/palette/order'
 import type { PaletteItem } from '../commands/palette/model'
-import { chordConnects, chordConnectsSays, connectsFrom, connectsSays, LANDS_ON_ITS_OWN, PICK_ON_ITS_OWN_CHORD, PUT_THE_CONNECTION_BACK, runRow, TAKE_THE_CONNECTION_OFF } from '../commands/palette/pickLands'
+import { chordConnects, chordConnectsSays, connectsFrom, connectsSays, enterPutsOnTheDrawing, LANDS_ON_ITS_OWN, PICK_ON_ITS_OWN_CHORD, PUT_IT_ON_THE_DRAWING, PUT_THE_CONNECTION_BACK, runRow, TAKE_THE_CONNECTION_OFF } from '../commands/palette/pickLands'
 import type { Connection } from '../commands/palette/pickLands'
 import { besideThePull, CHOOSE_A_SHAPE, landAtPull, rowsForPull, SAME_SHAPE_AGAIN, shapesToLeadTo, TYPE_A_SHAPE } from '../commands/palette/pullLands'
 import { noteRecentCommand, recentCommandIds } from '../commands/palette/recent'
@@ -213,7 +213,7 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
     flushSync(() => useUI.getState().openDialog(null))
     // The same shape again is a row of this list alone, and no command to find among the recent ones.
     if (row.command.id !== SAME_SHAPE_AGAIN) noteRecentCommand(row.command.id)
-    const start = (): void => (pull ? landAtPull(row, pull) : runRow(row, { connected: connect }))
+    const start = (): void => (pull ? landAtPull(row, pull) : runRow(row, { connected: connect, byEnter: by === 'key' }))
     if (by === 'key') start()
     else window.setTimeout(start, 0)
   }
@@ -496,7 +496,7 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
         </span>
         <span className="palette__legend">
           <Kbd chord="Enter" />
-          {blocked ? 'Not available right now' : activeRow?.type === 'drawing' ? enterDoes(activeRow) : pull ? 'Add it here' : 'Run'}
+          {blocked ? 'Not available right now' : activeRow?.type === 'drawing' ? enterDoes(activeRow) : pull ? 'Add it here' : enterPutsOnTheDrawing(activeRow) ? PUT_IT_ON_THE_DRAWING : 'Run'}
         </span>
         <span className="palette__legend">
           <Kbd chord="Escape" />

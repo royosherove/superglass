@@ -66,12 +66,12 @@ for (const { where, shell } of INTERFACES) {
       await expect.poll(() => nodeCount(page)).toBe(0)
       await viewAtRest(page)
 
-      // A Diagram shape from the list, laid by a click; Escape leaves its name as it came.
+      // A Diagram shape from the list, laid by a click, or in the simple interface by the list's Return; Escape leaves its name as it came.
       const centre = await stageCentre(page)
       await page.keyboard.press('/')
       await page.keyboard.type('diagram')
       await page.keyboard.press('Enter')
-      await page.mouse.click(centre.x, centre.y)
+      if (shell === '') await page.mouse.click(centre.x, centre.y)
       await expect.poll(() => nodeCount(page)).toBe(1)
       await page.keyboard.press('Escape')
       const [id] = await lastNodeIds(page, 1)

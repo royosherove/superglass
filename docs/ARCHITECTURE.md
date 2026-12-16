@@ -861,7 +861,9 @@ Exports in the AI factory interface (§4.20):
   movie where the document has one, Phases the diagram; a view that was added has none and opens on the
   diagram). Export makes the formats that are ticked in the list: `formatsToExport` in
   `src/export/dialog/settings.ts` answers which, in the order of the list with the clips last, and several
-  are one run, one format at a time (`saveExports` in `src/export/index.ts`; one format is a run of one).
+  are one run, one format at a time (`saveExports` in `src/export/index.ts`; one format is a run of one;
+  `runEndSaid` in `src/export/runEnd.ts` makes everything that is said at the end of a run from what became
+  of each format, and the run, `useExportRun`, says which format of how many is being made).
   A story's board and the texts are made from the engine with
   no stage (`storyBoard(steps?)` and `exportText(what, steps?)` in `src/export/index.ts`). A story as slides
   and as pages is a picture of the stage for each step (`captureStory` in `src/export/story/capture.ts`,
@@ -2358,15 +2360,21 @@ of its tool line shows the same families (4.28), and "Advanced bars here" brings
   row alike: by "Drop the shape in hand" where `shapeToJoin()` holds, and in Basic, where Enter joins nothing, by
   its own call of `addPickedShape`, after which the repeats of that Enter are passed over as after Enter's own
   drop. While the lit row is such a shape the list says "Connects from <name>" between its field and its rows
-  (`connectsFrom`); the line's × takes the connection off for that opening and Alt+Enter for that pick: the
+  (`connectsFrom`); the line's × takes the connection off for that opening and Alt+Enter for that pick: in the classic UI the
   shape then stays in the hand, and in AI factory the selected shape is let go (`letGoToDropAlone`), while in Basic
   the selected shape stays selected; on the row of a shape that is already on the open drawing the line shows the
   caps of Alt+Enter (Option+Return on a Mac) and "connects <name> to <name>" wherever "Connect this shape to…"
   would offer that shape (`chordConnects`), and that key draws the connector while Enter still goes to the shape.
   Nothing is remembered: the next opening
-  connects again. The simple UI's list of shapes (4.28) hears the same key and ends its own way: there the
-  shape is dropped at once, on its own, and nothing stays in the hand. A shape taken from the rail or by its single key waits in the hand for Enter. A shape that the list's Enter has landed stands with its name open, and the next Enter closes the name
-  at once, as it does after a press on the row. Opened by "/", the key that adds a shape by its name, the list
+  connects again. In the simple UI nothing stays in the hand: `runRow` goes on to Enter's own drop where `leanInUse` holds, so a
+  shape that joined nothing, or whose connection was taken off, stands on the drawing by itself at that one Enter
+  or press, and the list's foot says "Put it on the drawing" beside Enter's key cap on such a row
+  (`enterPutsOnTheDrawing`). The simple UI's list of shapes (4.28) lands its rows by the same function
+  (`putOnTheDrawing`). A shape taken from the rail or by its single key waits in the hand for Enter. A shape that the list's Enter has landed stands with its name open, and the next Enter closes the name
+  at once, as it does after a press on the row; in the simple UI that next Enter is passed over once while the
+  name is as it opened, the foot line says so (`typeItsName`), and the Enter after it closes the name
+  (`passesOverEnter` of `src/commands/palette/enterPassed.ts`, told by the landing and asked by
+  `src/scene/overlay/editorSession.ts`). Opened by "/", the key that adds a shape by its name, the list
   leads with the shape that is typed, also where the drawing holds a shape of that name; opened any other way, a
   name on the drawing may lead (`openedToAddAShape` of `src/commands/palette/openedFor.ts`, said by the command
   that opens the list, which asks `chordThatRuns` of `src/commands/registry.ts`). A list of another kind that
@@ -3714,7 +3722,8 @@ window" says which file holds what.
   of the five parts that the folder's door hands over). THE TOOL LINE holds "Shape…", whose press opens the list of
   shapes upward (`ShapeList.tsx`): a field with the keyboard in it, and under typed letters the kinds of shape
   that the list of commands gives for them, by that list's own functions (`shapeRows.ts`); Enter or a press
-  lands the lit kind as a pick of that list lands, and then by Enter's own drop; Enter with Alt held, that
+  lands the lit kind as a pick of that list lands in this interface (`putOnTheDrawing` of
+  `src/commands/palette/pickLands.ts`: the pick, then Enter's own drop); Enter with Alt held, that
   list's key for a pick on its own (`PICK_ON_ITS_OWN_CHORD`), takes the connection off, so the same drop lands
   the kind alone though a shape is selected, and the line under the field names that key while one is
   (`landsConnected`, short enough for one line); with nothing joined the line says where that drop lands,

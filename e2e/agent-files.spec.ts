@@ -30,6 +30,13 @@ const SHELLS = ['classic', 'simple'] as const
 /** How many files a message takes (src/api/chatFiles.ts, whose module a browser file cannot load). */
 const FILES_A_MESSAGE = 8
 
+/** What the server says of a file that it stops a message for once: the place of the file in the list of the message, its size and the mark of what was read. */
+interface SaidOfFile {
+  file: number
+  bytes: number
+  hash: string
+}
+
 /** What a posted turn held. */
 interface Posted {
   message: string
@@ -38,6 +45,8 @@ interface Posted {
   web?: string
   /** How many pictures the turn held. */
   pictures?: number
+  /** What the turn said back of files that the server stopped once. */
+  told?: SaidOfFile[]
 }
 
 interface StandIn {
@@ -51,6 +60,8 @@ interface StandIn {
   refuses: string | null
   /** The server's own word for that refusal, where it has one. */
   refusalCode: string | null
+  /** What a refusal says of the file that it stops the turn for (it is answered 422 then): the place of the file and, where the same message sent again goes, what the server says of each such file. A turn that says those back is taken. Null: a refusal says nothing of a file. */
+  stoppedFor: { file: number; judged?: SaidOfFile[] } | null
   /** What a search waits for before it answers; null: it answers at once. */
   held: Promise<void> | null
   /** What a posted turn waits for before it is answered as by a server that still works on an earlier message; null: it is answered at once. */
@@ -67,7 +78,7 @@ interface StandIn {
 async function standInServer(page: Page, pictures = false): Promise<StandIn> {
   const diagrams = new Map<string, { document: unknown; revision: number }>()
   const chats = new Map<string, { chatId: string; diagram: string; turns: { turn: number; message: string; fileNames?: string[] }[] }>()
-  const server: StandIn = { posted: [], places: {}, searches: [], refuses: null, refusalCode: null, held: null, stillWorking: null, searchedIn: [], dialog: { dialog: 'none' }, dialogsAsked: 0 }
+  const server: StandIn = { posted: [], places: {}, searches: [], refuses: null, refusalCode: null, stoppedFor: null, held: null, stillWorking: null, searchedIn: [], dialog: { dialog: 'none' }, dialogsAsked: 0 }
   const answerTo = (message: string): string => `The stand-in answers “${message}”.`
 
   const diagramAsked = (route: Route, id: string, rest: string): Promise<void> | void => {
@@ -88,10 +99,11 @@ async function standInServer(page: Page, pictures = false): Promise<StandIn> {
     const method = route.request().method()
     const chat = chats.get(chatId)
     if (rest === '/turns' && method === 'POST') {
-      const { message, diagram, folder, files, web, pictures } = route.request().postDataJSON() as Omit<Posted, 'pictures'> & { diagram: string; pictures?: unknown[] }
-      server.posted.push({ message, ...(folder === undefined ? {} : { folder }), ...(files === undefined ? {} : { files }), ...(web === undefined ? {} : { web }), ...(pictures === undefined ? {} : { pictures: pictures.length }) })
+      const { message, diagram, folder, files, web, pictures, told } = route.request().postDataJSON() as Omit<Posted, 'pictures'> & { diagram: string; pictures?: unknown[] }
+      server.posted.push({ message, ...(folder === undefined ? {} : { folder }), ...(files === undefined ? {} : { files }), ...(web === undefined ? {} : { web }), ...(pictures === undefined ? {} : { pictures: pictures.length }), ...(told === undefined ? {} : { told }) })
       if (server.stillWorking !== null) return server.stillWorking.then(() => route.fulfill({ status: 409, json: { error: 'The agent is still working on the last message in this chat.' } }))
-      if (server.refuses !== null) return route.fulfill({ status: 403, json: { error: server.refuses, ...(server.refusalCode === null ? {} : { code: server.refusalCode }) } })
+      const saidBack = server.stoppedFor?.judged !== undefined && JSON.stringify(told) === JSON.stringify(server.stoppedFor.judged)
+      if (server.refuses !== null && !saidBack) return route.fulfill({ status: server.stoppedFor === null ? 403 : 422, json: { error: server.refuses, ...(server.refusalCode === null ? {} : { code: server.refusalCode }), ...server.stoppedFor } })
       const kept = chat ?? { chatId, diagram, turns: [] }
       // The record names the files of a message and never where they lie, as the server's does.
       kept.turns.push({ turn: kept.turns.length + 1, message, ...(files === undefined ? {} : { fileNames: files.map((path) => path.split('/').at(-1)!) }) })
@@ -759,6 +771,97 @@ test('a message whose file is not in the folder of the chat comes back to the me
   await page.keyboard.press('Enter')
   await expect.poll(() => server.posted.length).toBe(2)
   expect([server.posted[1].message, server.posted[1].folder, server.posted[1].files]).toEqual(['Draw these notes', elsewhere, undefined])
+  expect(errors).toEqual([])
+})
+
+/** The sentence of a server that stops a message once for its second file, and what it says of that file. */
+const STOPPED_ONCE = '"ci-db.yml" seems to hold a secret (line 13: a password set to a plain value), so nothing was sent. Send the message again to send it all the same.'
+const SAID_OF_SECOND: SaidOfFile[] = [{ file: 1, bytes: 2048, hash: 'a'.repeat(64) }]
+const TWO_FILES = { 'index.html': 'site/index.html', 'ci-db.yml': 'ci-db.yml' }
+
+for (const shell of SHELLS) {
+  test(`in the ${shell} interface: a message that is stopped for a file that seems to hold a secret is back in the message box with its files and the reason above it; Enter right after sends nothing and the box stays as it is; Enter a second later sends it again and it goes; a file that is never sent is taken off the message`, async ({ page }) => {
+    const { server, errors } = await openChat(page, shell)
+    const both = [`${FOLDER}/site/index.html`, `${FOLDER}/ci-db.yml`]
+    const never = '"notes.txt" seems to hold a secret (line 1: a private key), so nothing was sent.'
+    server.places = { ...TWO_FILES, 'notes.txt': 'notes.txt' }
+
+    await choose(page, () => addFilesByKeys(page), ['index.html', 'ci-db.yml'])
+    await expect(chipNames(page)).toHaveText(['index.html', 'ci-db.yml'])
+    server.refuses = STOPPED_ONCE
+    server.refusalCode = 'file-seems-secret'
+    server.stoppedFor = { file: 1, judged: SAID_OF_SECOND }
+    await page.keyboard.type('Draw what these show')
+    await page.keyboard.press('Enter')
+    await expect(page.locator(SAID_ABOVE)).toHaveText(STOPPED_ONCE)
+    // A second Enter that follows the first: for a second after the server stopped the message the box takes no send.
+    await page.keyboard.press('Enter')
+    await expect(messageBox(page)).toHaveValue('Draw what these show')
+    await expect(messageBox(page)).toBeFocused()
+    await expect(chipNames(page)).toHaveText(['index.html', 'ci-db.yml'])
+    await expect(page.locator(SAID_ABOVE)).toHaveText(STOPPED_ONCE)
+    await expect(page.locator('.agent__said')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
+    expect(server.posted).toEqual([{ message: 'Draw what these show', folder: FOLDER, files: both, web: 'links' }])
+
+    // That second (READ_BEFORE_SEND_MS of src/ui/agent/store.ts, whose module a browser file cannot load) is over.
+    await page.waitForTimeout(1_000)
+    expect(server.posted).toHaveLength(1)
+    await page.keyboard.press('Enter')
+    await expect.poll(() => server.posted[1]).toEqual({ message: 'Draw what these show', folder: FOLDER, files: both, web: 'links', told: SAID_OF_SECOND })
+    await expect(page.locator(CHIP)).toHaveCount(0)
+    await expect(page.locator(SAID_ABOVE)).toHaveCount(0)
+    await expect(page.getByText('The stand-in answers “Draw what these show”.', { exact: true })).toBeVisible()
+
+    // A file that is never sent: the answer says where it stands in the message and nothing that sends it.
+    await choose(page, () => addFilesByKeys(page), ['notes.txt'])
+    await expect(chipNames(page)).toHaveText(['notes.txt'])
+    server.refuses = never
+    server.stoppedFor = { file: 0 }
+    await page.keyboard.type('And these notes')
+    await page.keyboard.press('Enter')
+    await expect(page.locator(SAID_ABOVE)).toHaveText(never)
+    await expect(messageBox(page)).toHaveValue('And these notes')
+    await expect(messageBox(page)).toBeFocused()
+    await expect(page.locator(CHIP)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
+    server.refuses = null
+    server.stoppedFor = null
+    await page.keyboard.press('Enter')
+    await expect.poll(() => server.posted.length).toBe(4)
+    expect(server.posted.slice(2).map(({ message, files, told }) => [message, files, told])).toEqual([['And these notes', [`${FOLDER}/notes.txt`], undefined], ['And these notes', undefined, undefined]])
+    expect(errors).toEqual([])
+  })
+}
+
+test('the reason of a message that is stopped for a file, with the side panel at its narrowest and the text at its largest, stands inside the tab, nothing scrolls sideways, and the box and Send stand inside the panel', async ({ page }) => {
+  // The text size is the browser's to keep: it stands there before the page loads.
+  await page.addInitScript((step) => window.localStorage.setItem('superglass.textSize', JSON.stringify({ step })), TEXT_STEPS.at(-1)!.step)
+  const { server, errors } = await openChat(page)
+  // A window high enough for the header of the chat and its foot at this text size.
+  await page.setViewportSize({ width: 1280, height: 1000 })
+  await page.evaluate(() => document.fonts.ready)
+  const tab = (await page.locator('[data-agent-panel]').boundingBox())!
+  expect(tab.width).toBeLessThanOrEqual(296)
+  const sideways = await scrollingSideways(page)
+  server.places = TWO_FILES
+  expect(await tellOfFiles(page, ['index.html', 'ci-db.yml'], await overTheBox(page), ['drop'])).toEqual([true])
+  await expect(chipNames(page)).toHaveText(['index.html', 'ci-db.yml'])
+  server.refuses = STOPPED_ONCE
+  server.refusalCode = 'file-seems-secret'
+  server.stoppedFor = { file: 1, judged: SAID_OF_SECOND }
+  await page.keyboard.type('Draw what these show')
+  await page.keyboard.press('Enter')
+  await expect(page.locator(SAID_ABOVE)).toHaveText(STOPPED_ONCE)
+
+  const line = page.locator('.agent__files-said')
+  for (const one of [line, page.locator(SAID_ABOVE), line.getByRole('button', { name: 'Put away' }), messageBox(page), page.locator('[data-agent-send]')]) {
+    const box = (await one.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(tab.x)
+    expect(box.x + box.width).toBeLessThanOrEqual(tab.x + tab.width)
+    await expect(one).toBeInViewport({ ratio: 1 })
+  }
+  expect(await scrollingSideways(page)).toEqual(sideways)
   expect(errors).toEqual([])
 })
 

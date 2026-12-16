@@ -10,7 +10,7 @@
 import { STYLE_ADDRESS } from '../api/agentStyle'
 import { chatBeganOf } from '../api/chatBegan'
 import type { ChatBegan } from '../api/chatBegan'
-import { fileNamesRead } from '../api/chatFiles'
+import { fileNamesRead, FILES_A_MESSAGE } from '../api/chatFiles'
 import { picturesRead } from '../api/chatPictures.mjs'
 import type { PictureCard } from '../api/chatPictures.mjs'
 import { UNSEEN } from '../api/factoryText'
@@ -154,6 +154,28 @@ export type AgentTurnRequest = AgentTurnSubject & {
   pictures?: string[]
   /** The files the message is about, each a whole path under `folder`: only with `folder`, and only to a server whose list says `files`. */
   files?: string[]
+  /** What an answer of the server said of files of this message that it stopped once (`StoppedFile`), each at its place in `files`: the message is taken with them. */
+  told?: FileMark[]
+}
+
+/** The server's word for a message that it did not take because one of its files seems to hold a secret (server/agent/file.ts). */
+export const FILE_SEEMS_SECRET = 'file-seems-secret'
+
+/** What the server says of a file that stops a message once: the place of the file in the list of the message, counted from 0, its size and the mark of what was read of it. */
+export interface FileMark {
+  file: number
+  bytes: number
+  hash: string
+}
+
+/**
+ * What an answer says of the file that a message was stopped for: `file` is the place of that file in the list
+ * as it was sent, or null where the answer names none that a message can have. `judged`: the marks of the files
+ * that the message is taken with once they are said back; empty where the file is never sent.
+ */
+export interface StoppedFile {
+  file: number | null
+  judged: readonly FileMark[]
 }
 
 /** One thing the agent's turn produced, as it happens. `seq` counts the events of a turn when the server numbers them. */
@@ -284,14 +306,17 @@ export class AgentApiError extends Error {
    * 'no-server' then, and nothing says that no server is there (`ServerAnswer`).
    */
   readonly waited: boolean
+  /** What the answer says of the file that the message was stopped for; null where it was stopped for nothing of a file. */
+  readonly stopped: StoppedFile | null
 
-  constructor(reason: AgentFailure, message: string, status = 0, code: string | null = null, waited = false) {
+  constructor(reason: AgentFailure, message: string, status = 0, code: string | null = null, waited = false, stopped: StoppedFile | null = null) {
     super(message)
     this.name = 'AgentApiError'
     this.reason = reason
     this.status = status
     this.code = code
     this.waited = waited
+    this.stopped = stopped
   }
 }
 
@@ -750,6 +775,28 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
+const MARK_HASH = /^[0-9a-f]{64}$/
+const wholeFromNought = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0
+/** A place in the list of files of a message, or null. */
+const placeOf = (value: unknown): number | null => (wholeFromNought(value) && value < FILES_A_MESSAGE ? value : null)
+
+/**
+ * What an answer with the code `FILE_SEEMS_SECRET` says of the stopped file. It is read as the words of a
+ * stranger: of `judged` the first entries, as many as a message has files; an entry of another form and a
+ * second entry for one place are left out.
+ */
+function stoppedFileOf(body: Record<string, unknown>): StoppedFile {
+  const judged: FileMark[] = []
+  for (const entry of Array.isArray(body.judged) ? body.judged.slice(0, FILES_A_MESSAGE) : []) {
+    if (!isRecord(entry)) continue
+    const { bytes, hash } = entry
+    const file = placeOf(entry.file)
+    if (file === null || !wholeFromNought(bytes) || typeof hash !== 'string' || !MARK_HASH.test(hash) || judged.some((mark) => mark.file === file)) continue
+    judged.push({ file, bytes, hash })
+  }
+  return { file: placeOf(body.file), judged }
+}
+
 /** Turns an answer that is not a success into the error to throw. */
 function failureOf(response: Response, body: unknown): AgentApiError {
   const said = isRecord(body) ? text(body.error) : undefined
@@ -760,7 +807,7 @@ function failureOf(response: Response, body: unknown): AgentApiError {
   // A page that is not served by a Superglass server answers 404 to everything under /api, without our JSON.
   if (response.status === 404) return new AgentApiError(said ? 'not-found' : 'no-server', said ?? WORDS['no-server'], 404)
   if (response.status >= 502 && response.status <= 504 && !said) return new AgentApiError('no-server', WORDS['no-server'], response.status)
-  return new AgentApiError('refused', said ?? `The server answered ${response.status}.`, response.status, code ?? null)
+  return new AgentApiError('refused', said ?? `The server answered ${response.status}.`, response.status, code ?? null, false, isRecord(body) && code === FILE_SEEMS_SECRET ? stoppedFileOf(body) : null)
 }
 
 export function createAgentClient(options: AgentClientOptions = {}): AgentClient & Required<Pick<AgentClient, 'serverAnswers'>> & AgentPictures & AgentFolderDialog & AgentFilePlaces & AgentStyle {

@@ -8,7 +8,7 @@ import { formatEntry, neighbourFormat, WHAT_ORDER, whatName } from './dialog/for
 import { useExportContext, useMovieRefused, useUnavailableFormats } from './dialog/hooks'
 import { entryWithMovie } from './dialog/movieChosen'
 import { OptionsPanel } from './dialog/OptionsPanel'
-import { runAnnouncement, useExportRun } from './dialog/run'
+import { barLabel, runAnnouncement, useExportRun } from './dialog/run'
 import { entryListed, entryOnOpen, exportOptions, formatOf, formatsToExport, outputFileName, outputSummary, restsBecause, useExportSettings, whatOf } from './dialog/settings'
 import { saveExports } from './index'
 import type { ExportFormat } from './index'
@@ -68,6 +68,8 @@ function OpenExportDialog() {
   const phase = useExportRun((s) => s.phase)
   const runFormat = useExportRun((s) => s.format)
   const runWhat = useExportRun((s) => s.what)
+  const runAt = useExportRun((s) => s.at)
+  const runOf = useExportRun((s) => s.of)
   const progress = useExportRun((s) => s.progress)
   const message = useExportRun((s) => s.message)
   const error = useExportRun((s) => s.error)
@@ -214,9 +216,11 @@ function OpenExportDialog() {
 
   // For an entry other than the diagram, what will be made is said at the head of the options, not here as well.
   const summary = what === 'diagram' && making.length === 1 ? outputSummary(withInHand(making[0]), context) : ''
+  /** The format that is being made, named as its row in the list. */
+  const runName = formatEntry(runFormat ?? format, what).name
   const footer = running ? (
     <>
-      <Progress className="xd__progress" value={progress} label={message || 'Exporting'} />
+      <Progress className="xd__progress" value={progress} label={barLabel(message, runName, runAt, runOf)} />
       <Button
         ref={cancelButton}
         shortcut="Escape"
@@ -270,7 +274,7 @@ function OpenExportDialog() {
       </div>
       {/* Always there, so that what it comes to say is announced; outside the part that is inert while running. */}
       <p className="xd__status" role="status">
-        {running ? runAnnouncement(formatEntry(runFormat ?? format, what).name, progress, cancelling) : ''}
+        {running ? runAnnouncement(runName, progress, cancelling, runAt, runOf) : ''}
       </p>
     </Dialog>
   )

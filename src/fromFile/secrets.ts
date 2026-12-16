@@ -60,12 +60,13 @@ const COPY_ENDINGS = ['bak', 'backup', 'bkp', 'bk', 'back', 'old', 'orig', 'prev
 const ONE_MORE = `(\\.(${COPY_ENDINGS.join('|')})\\d{0,4}|\\.\\d{1,10})?~?$`
 const STATE_NAME = new RegExp(`\\.tfstate(\\.backup)?${ONE_MORE}`, 'i')
 
-const NAMES: readonly { name: RegExp; looks: string }[] = [
-  { name: STATE_NAME, looks: STATE },
+/** `never`: a file of such a name is never sent with a message of a chat (`neverSent`). */
+const NAMES: readonly { name: RegExp; looks: string; never?: true }[] = [
+  { name: STATE_NAME, looks: STATE, never: true },
   { name: new RegExp(`\\.tfvars(\\.json)?${ONE_MORE}`, 'i'), looks: 'a file of Terraform variables' },
   { name: /(^|[.\-_])env($|\.)/i, looks: 'a file of settings for a program' },
-  { name: new RegExp(`\\.(pem|key|p12|pfx)${ONE_MORE}`, 'i'), looks: 'a key file' },
-  { name: /^id_(rsa|dsa|ecdsa|ed25519)/i, looks: 'a private key' },
+  { name: new RegExp(`\\.(pem|key|p12|pfx)${ONE_MORE}`, 'i'), looks: 'a key file', never: true },
+  { name: /^id_(rsa|dsa|ecdsa|ed25519)/i, looks: 'a private key', never: true },
   { name: /credentials/i, looks: 'a file of credentials' },
   { name: /^\.npmrc$/i, looks: 'a file that holds the token of a package registry' },
   { name: /kubeconfig/i, looks: 'the settings of a cluster with its keys' },
@@ -307,4 +308,23 @@ export function seemsSecret(name: string, text: string, valueUnderName = true): 
   const found = key ?? first ?? byForm ?? byName()
   if (found === null) return null
   return { ...found, mayBeSent: !(key !== null || byForm !== null || called.some((spelling) => STATE_NAME.test(spelling))) }
+}
+
+/**
+ * What of a file is never sent with a message of a chat, whatever else the file holds: a private key on a line
+ * that is read, else a Terraform state by its form, else a name of the table that is a private key's, a key
+ * file's or a state's. Null where the file is none of these. The line and the kind, as `seemsSecret` says them;
+ * the command line, which has a flag for a key file under its own name, asks `seemsSecret` alone.
+ */
+export function neverSent(name: string, text = ''): Seems | null {
+  const read = text.slice(0, HANDED_MOST)
+  const lines = read.split('\n')
+  const state = stateLine(read, lines)
+  const byName = (): Found | null => {
+    const called = spellings(name)
+    const known = NAMES.find((one) => one.never === true && called.some((spelling) => one.name.test(spelling)))
+    return known ? { line: null, looks: known.looks } : null
+  }
+  const found = keyUnder(lines, 0) ?? (state < 0 ? null : { line: state + 1, looks: STATE }) ?? byName()
+  return found === null ? null : { ...found, mayBeSent: false }
 }
