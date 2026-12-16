@@ -33,6 +33,8 @@ export interface Pack {
   /** Its folder's name: what its icons are asked by. */
   id: string
   name: string
+  /** Its own sentence, as it came; left out where the server says none. */
+  about?: string
   /** The server says nothing of where the pack came from (`from: null`): a person copied its folder in, it was installed from a folder of this computer, or its files are no longer the ones that were installed. */
   byHand: boolean
   /** Its icons' names, each its file's. */
@@ -92,7 +94,8 @@ export const sentences = (value: unknown): string[] => texts(value).slice(0, SEN
 function readPack(value: unknown): Pack | null {
   if (!isRaw(value) || typeof value.id !== 'string' || typeof value.name !== 'string') return null
   const mark = typeof value.mark === 'string' ? value.mark : ''
-  return { id: value.id, name: value.name, byHand: value.from === null, icons: texts(value.icons).slice(0, PACK_LIMITS.icons), shapes: texts(value.shapes).slice(0, PACK_LIMITS.shapes), mark, left: sentences(value.left), faults: sentences(value.faults) }
+  const about = typeof value.about === 'string' && value.about !== '' ? { about: value.about } : {}
+  return { id: value.id, name: value.name, ...about, byHand: value.from === null, icons: texts(value.icons).slice(0, PACK_LIMITS.icons), shapes: texts(value.shapes).slice(0, PACK_LIMITS.shapes), mark, left: sentences(value.left), faults: sentences(value.faults) }
 }
 
 /** A folder's path where the server says one; nothing for anything else. */

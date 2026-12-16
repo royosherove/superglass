@@ -87,6 +87,8 @@ async function typeAfterSlash(page: Page, typed: string): Promise<void> {
 for (const { name, query, PACK, SHAPES, FIRST, STILL_LIT } of CASES) {
   for (const { name: ui, shell } of SHELLS) {
     test(`${name}, ${ui}: each shape of ${PACK.name} ${shell === 'lean' ? 'is put on the drawing' : 'is taken in hand'} by its whole name typed after the slash, and one that is laid is its own shape under the service's name; the everyday words still light the rows that they lit`, async ({ page }) => {
+      // Every name of the pack is typed whole: a pack of forty names takes longer than a case's usual time on a busy machine.
+      test.slow()
       const errors = await openApp(page, `${query}&shell=${shell}`)
 
       for (const { id, name: whole } of SHAPES) {

@@ -2466,7 +2466,9 @@ of its tool line shows the same families (4.28), and "Advanced bars here" brings
   line and the words Your packs (`installedPackGroups` of `packGroups.ts`, read from
   `src/ui/myShapes/packsLaid.ts` as the Library opens). Such a section is told by its folder and not by its
   name, which is a stranger's (`installedSection`): a pack named AWS or Recently used takes nothing of the
-  section of the app that is named so. A typed word finds their shapes after everything of the app, and lights
+  section of the app that is named so. The section says the sentence of its pack in quotation marks and opens
+  the page of its pack, both found by that folder, and the page is made of what was laid as the Library opened.
+  A typed word finds their shapes after everything of the app, and lights
   one only where the app has no match (`withInstalled` of `library.ts`).
   By pack a pack's name is a search
   word too, the weakest one. Where the list by category finds a shape, both lists highlight the same row; a

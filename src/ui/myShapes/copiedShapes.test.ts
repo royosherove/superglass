@@ -543,6 +543,17 @@ describe('what a laying keeps for the Library', () => {
     expect(laidPacks()).toEqual([])
   })
 
+  it('is the sentence of the pack too, as one line of what a person sees; a pack that says none, or one of which nothing shows, has no sentence', async () => {
+    const sentenced = pack({ id: 'first', name: 'First', shapes: ['router'], about: 'A first\u200b pack\nto copy.' })
+    await layCopiedShapes(list(sentenced, pack({ id: 'quiet', name: 'Quiet', shapes: ['router'] }), pack({ id: 'blank', name: 'Blank', shapes: ['router'], about: '\u200b ' })), standIns({ router: ROUTER }).roads)
+    expect(laidPacks().map((laid) => [laid.folder, 'about' in laid ? laid.about : 'left out'])).toEqual([
+      ['first', 'A first pack to copy.'],
+      ['quiet', 'left out'],
+      ['blank', 'left out'],
+    ])
+    await layCopiedShapes(list(), standIns({}).roads)
+  })
+
   it('says the name that a pack has now: its folder after it once another pack of the same name is listed', async () => {
     const { roads } = standIns({ router: ROUTER })
     await layCopiedShapes(list(pack({ shapes: ['router'] })), roads)

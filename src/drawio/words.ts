@@ -22,7 +22,7 @@ const LEFT_OUT: Record<LeftOutKind, { one: string; several: (n: string) => strin
 }
 
 /** One kind that was left out, as a message counts it. */
-const leftOutSays = ({ kind, count: n }: LeftOut): string => (n === 1 ? LEFT_OUT[kind].one : LEFT_OUT[kind].several(count(n)))
+export const leftOutSays = ({ kind, count: n }: LeftOut): string => (n === 1 ? LEFT_OUT[kind].one : LEFT_OUT[kind].several(count(n)))
 
 /** THE ONE SENTENCE of a file that was opened as a new diagram: which page of how many, what was left out, and that the file stays. */
 export function openedSays(fileName: string, pages: number, leftOut: readonly LeftOut[]): string {
@@ -68,3 +68,29 @@ function why(refused: Refused): string {
 
 /** THE ONE SENTENCE of a file that is not read into a diagram. */
 export const refusedSays = (fileName: string, refused: Refused, nothing: keyof typeof NOTHING): string => `${saidAlone(fileName, 'This file')} ${why(refused)}, ${NOTHING[nothing]}.`
+
+/** So many of one thing, as a line counts them: "1 shape", "41 shapes". */
+const some = (n: number, one: string): string => `${count(n)} ${one}${n === 1 ? '' : 's'}`
+
+/**
+ * THE FIRST LINE of a command's answer about a file: how many shapes and connectors were made of it. Of a file of
+ * several pages the first is read, and the line says how many were not.
+ */
+export function readSays(fileName: string, { pages, shapes, connectors }: { pages: number; shapes: number; connectors: number }): string {
+  const file = saidAlone(fileName, `a ${FORMAT} file`)
+  const made = `${some(shapes, 'shape')}, ${some(connectors, 'connector')}`
+  if (pages <= 1) return `Read ${file}: 1 page, ${made}.`
+  return `Read page 1 of ${count(pages)} of ${file}: ${made}. The other ${pages > 2 ? `${count(pages - 1)} pages were` : 'page was'} not read.`
+}
+
+/** One kind that was left out, in a line of its own of a command's answer. */
+export const leftOutLine = (one: LeftOut): string => `Left out: ${leftOutSays(one)}.`
+
+/** THE LAST LINE of a command's answer about a file of which a diagram was made. */
+export const notChangedSays = (fileName: string): string => `${saidAlone(fileName, `The ${FORMAT} file`)} was not changed.`
+
+/** THE LAST LINE of a command's answer about a file that was only looked at. */
+export const DRY_RUN_MADE_NOTHING = 'Nothing was made: --dry-run reads the file and writes nothing.'
+
+/** Said where the file that a diagram is to be written to is the file that it is made of. */
+export const WRITES_THE_FILE_READ = `--file names the ${FORMAT} file itself. A ${FORMAT} file is read and never written: give another path.`

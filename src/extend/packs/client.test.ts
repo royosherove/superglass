@@ -57,8 +57,15 @@ describe('the list of packs', () => {
   it('is asked once on a page with the mark, and holds of each pack what the list shows', async () => {
     markThePage()
     const asked = serverAnswers({ folder: '/w/packs', packs: [HELLO], left: ['2 pictures lie loose in "packs".'] })
-    expect(await askPacks()).toEqual({ folder: '/w/packs', packs: [{ id: 'hello', name: 'Hello pack', byHand: true, icons: ['router', 'queue'], shapes: [], mark: 'm1', left: [], faults: [] }], left: ['2 pictures lie loose in "packs".'], unread: null })
+    expect(await askPacks()).toEqual({ folder: '/w/packs', packs: [{ id: 'hello', name: 'Hello pack', about: 'Three icons.', byHand: true, icons: ['router', 'queue'], shapes: [], mark: 'm1', left: [], faults: [] }], left: ['2 pictures lie loose in "packs".'], unread: null })
     expect(asked).toEqual([PACKS_ADDRESS])
+  })
+
+  it('holds the sentence of a pack as it came where it is a text that is not empty, and leaves it out for anything else', async () => {
+    markThePage()
+    const saying = (about: unknown) => ({ ...HELLO, about })
+    serverAnswers({ folder: '/w/packs', packs: [saying('A first pack.'), saying(''), saying(7), saying(['A list.']), saying(null)] })
+    expect((await askPacks())?.packs.map((pack) => ('about' in pack ? pack.about : 'left out'))).toEqual(['A first pack.', 'left out', 'left out', 'left out', 'left out'])
   })
 
   it('is asked once on a page with the mark of today\'s word', async () => {

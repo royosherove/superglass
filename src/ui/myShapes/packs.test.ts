@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { EXTENSION_LIMITS } from '../../extend/format'
 import { ICONS_A_REQUEST } from '../../extend/packs/client'
 import type { Pack } from '../../extend/packs/client'
-import { iconCount, NO_TILES, noPackYet, packBrings, packNameOf, packsAreReadFrom, packSays, packTitle, readWaiting, tilesSay, withMoreIcons } from './packs'
+import { iconCount, NO_TILES, noPackYet, ownSentenceShown, packBrings, packNameOf, packsAreReadFrom, packSays, packTitle, readWaiting, tilesSay, withMoreIcons } from './packs'
 import type { IconRoads } from './packs'
 
 const pack = (over: Partial<Pack> = {}): Pack => ({ id: 'hello', name: 'Hello pack', byHand: true, icons: [], shapes: [], mark: 'm1', left: [], faults: [], ...over })
@@ -430,5 +431,23 @@ describe('the pictures that wait for their reading', () => {
       now: () => clock,
     })
     expect([imported, waiting]).toEqual([['a', 'b', 'c'], []])
+  })
+})
+
+describe('the sentence of a pack as it is shown', () => {
+  const MOST = EXTENSION_LIMITS.about
+
+  it('is one line of what a person sees: no line break, no letter that nobody sees and no mark that turns the words after it', () => {
+    expect(ownSentenceShown('A first\u200b pack\nto \u202ecopy.')).toBe('A first pack to copy.')
+  })
+
+  it('is as long as the server takes one at the most, whatever a server sends: a longer one is cut and says so by its last character', () => {
+    expect(ownSentenceShown('s'.repeat(MOST))).toBe('s'.repeat(MOST))
+    const cut = ownSentenceShown('s'.repeat(100_000))
+    expect([cut.length, cut]).toEqual([MOST, `${'s'.repeat(MOST - 1)}\u2026`])
+  })
+
+  it('is none where nothing of it shows, and where what came is no text', () => {
+    for (const nothing of ['', '   ', '\u200b\u2060', '\u2800', 7, null, undefined, ['A list.'], { about: 'A record.' }]) expect(ownSentenceShown(nothing), JSON.stringify(nothing)).toBe('')
   })
 })

@@ -1,3 +1,4 @@
+import { inLookOf } from '../look/inLookOf'
 import { PART_NAMES, aboutReader, decisionsOf, sameItem, tagOf } from '../model/decisions'
 import type { AboutNow, Decision, DecisionAbout } from '../model/decisions'
 import { flattenToRoot, subDiagramsOf } from '../model/diagrams'
@@ -448,10 +449,15 @@ function decisionsChanged(a: ArchDocument, b: ArchDocument, places: ReadonlyMap<
   )
 }
 
-/** The drawing's own change: its name, its look (`SETTINGS_LOOK`), and everything else of it that is no item. */
-function drawingChanged(a: ArchDocument, b: ArchDocument): Changed[] {
+/**
+ * The drawing's own change: its name, its look (`SETTINGS_LOOK`), a turn of the whole drawing to a look or back
+ * (`restyled`), and everything else of it that is no item. `a`: the older version in the look of the newer
+ * one; `lookWas`: the look that it said as it stood.
+ */
+function drawingChanged(a: ArchDocument, b: ArchDocument, lookWas: unknown): Changed[] {
   const which: Which[] = []
   if (a.name !== b.name) which.push('renamed')
+  if (lookWas !== b.settings.palette) which.push('restyled')
   const look = (doc: ArchDocument): unknown => SETTINGS_LOOK.map((part) => (part === 'shapeTheme' ? shapeThemeOf(doc) : doc.settings[part]))
   if (!alike(look(a), look(b))) which.push('look')
   // The order of the scenarios both versions have: one that is new or gone is told as that scenario.
@@ -474,14 +480,18 @@ function drawingChanged(a: ArchDocument, b: ArchDocument): Changed[] {
  * connectors, its loops and what a story or a loop that stays lost with it are none. A diagram inside that is new or gone is one change, of the
  * shape that holds it, whatever the diagram holds (as a scenario that is new or gone is). A switch of the shape
  * theme is the drawing's look and restyles no shape, and the number that the drawing says for the text on its
- * shapes is the drawing's and resizes none. Two versions of different drawings have nothing in common
+ * shapes is the drawing's and resizes none. A turn of the whole drawing to a look, or back to as it was drawn,
+ * is one change of the drawing: what the look wrote restyles no shape and no connector (../look/inLookOf.ts).
+ * Two versions of different drawings have nothing in common
  * to tell: no changes.
  */
 export function whatChanged(before: ArchDocument, after: ArchDocument): Changed[] {
   let a = flattenToRoot(before)
   const b = flattenToRoot(after)
   if (a.id !== b.id) return []
-  const drawing = drawingChanged(a, b)
+  const lookWas = a.settings.palette
+  a = inLookOf(a, b)
+  const drawing = drawingChanged(a, b, lookWas)
   if (shapeThemeOf(a) !== shapeThemeOf(b)) a = applyShapeTheme(a, shapeThemeOf(b))
   a = withShapeTextSize(a, shapeTextSize(b.settings))
   const version = (doc: ArchDocument, content: DiagramContent): Version => ({ content, explanations: doc.explanations ?? {} })

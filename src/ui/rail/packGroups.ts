@@ -69,11 +69,13 @@ export const installedSection = (folder: string): string => `packs/${folder}`
 export interface InstalledGroup extends Family {
   /** The section's key (`installedSection`). */
   section: string
+  /** The pack's own sentence, left out where it says none. A stranger's words: not named `about`, so that nothing takes them for a sentence of the app. */
+  sentence?: string
 }
 
 /** The packs of the workspace that brought shapes, each under the name it is called by, from A to Z by that name, with its shapes as they were laid. */
 export function installedPackGroups(): InstalledGroup[] {
-  return fromAToZ(laidPacks()).map((pack) => ({ group: pack.name, section: installedSection(pack.folder), concepts: [...pack.shapes] }))
+  return fromAToZ(laidPacks()).map((pack) => ({ group: pack.name, section: installedSection(pack.folder), concepts: [...pack.shapes], ...(pack.about ? { sentence: pack.about } : {}) }))
 }
 
 /** The name of the pack a shape ships in, or null when no pack has it (or it is not a shape at all). */

@@ -637,10 +637,12 @@ export function notListedSaid(why: NotListed, folder: string): string {
 
 /** What the command line says where its options do not go together. */
 export const USAGE = {
-  dryRunAlone: '--dry-run goes with --from-open-factory <folder>: it says what a factory folder holds and makes nothing.',
+  dryRunAlone: '--dry-run goes with --from-open-factory <folder> or --from-drawio <file>: it says what was read and makes nothing.',
   leaveOutAlone: '--leave-out goes with --from-open-factory <folder>: it names a file of the factory folder to leave unread.',
-  twoSources: 'Give either --from-ops or --from-open-factory, not both.',
+  /** `one`, `other`: the two options that were given, each of which names what a new diagram is made from. */
+  twoSources: (one: string, other: string): string => `Give either ${one} or ${other}, not both.`,
   noFolder: `--from-open-factory needs a folder: the one that holds ${FACTORY_FILE}.`,
+  noDrawioFile: '--from-drawio needs a file: a draw.io file.',
   factoryFileLeftOut: `${FACTORY_FILE} cannot be left out: nothing of a factory folder is read without it.`,
   /** `what`: what asks for a diagram to be made or named, such as --file or "A diagram's name". */
   makesNothing: (what: string): string => `${what} does not go with --dry-run: it makes nothing.`,

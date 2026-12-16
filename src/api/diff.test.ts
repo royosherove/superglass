@@ -179,6 +179,38 @@ describe('describeChanges', () => {
     expect(lines).toEqual([`shape theme is now ${to.settings.shapeTheme}`])
   })
 
+  describe('a drawing that was turned to a look', () => {
+    /** Plain shapes, a zone and a connector, which a look writes, one of the shapes with a plain shape in a diagram inside it. */
+    const drawn = applyOps(blank(), [
+      { op: 'addShape', id: 'deploy', kind: 'box', label: 'Deploy', position: { x: 0, z: 600 } },
+      { op: 'addShape', id: 'audit', kind: 'box', label: 'Audit', position: { x: 400, z: 600 } },
+      { op: 'addShape', id: 'ship', kind: 'box', label: 'Ship', position: { x: 800, z: 600 } },
+      { op: 'addShape', id: 'area', kind: 'zone', label: 'Area', position: { x: 200, z: 1000 } },
+      { op: 'connect', from: 'deploy', to: 'audit' },
+      { op: 'createSubDiagram', shape: 'deploy', name: 'Inside Deploy' },
+      { op: 'addShape', id: 'step', kind: 'box', label: 'Step', diagram: 'g1' },
+    ]).doc
+    const dark = applyOps(drawn, [{ op: 'setSettings', palette: 'dark' }]).doc
+    const said = (from: ArchDocument, ops: Op[]): string[] => describeChanges(from, applyOps(from, ops).doc)
+
+    it.each([
+      ['to Dark', drawn, 'dark', 'the drawing is now in the dark look'],
+      ['to Neon', drawn, 'neon', 'the drawing is now in the neon look'],
+      ['from Dark to Neon', dark, 'neon', 'the drawing is now in the neon look'],
+      ['back to as drawn', dark, 'none', 'the drawing is in no look now'],
+    ] as const)('says a drawing turned %s in one line: no shape, no connector and nothing inside', (_how, from, palette, line) => {
+      expect(said(from, [{ op: 'setSettings', palette }])).toEqual([line])
+    })
+
+    it('still says a shape that was moved and a fill that a hand set in the same change', () => {
+      expect(said(drawn, [{ op: 'setSettings', palette: 'dark' }, { op: 'updateShape', shape: 'audit', position: { x: 900, z: 900 } }, { op: 'updateShape', shape: 'ship', style: { fill: '#123456' } }])).toEqual(['the drawing is now in the dark look', 'moved audit "Audit" to 900,900', 'changed the fill of ship "Ship" to #123456'])
+    })
+
+    it('says a look laid with a canvas colour of its own in its one line and the line of the background, and no shape', () => {
+      expect(said(drawn, [{ op: 'setSettings', palette: 'dark', background: '#102030' }])).toEqual(['the drawing is now in the dark look', 'background is now #102030'])
+    })
+  })
+
   it('reports settings and the document name', () => {
     expect(changes([{ op: 'rename', name: 'Checkout' }, { op: 'setSettings', background: '#101010', layerSpacing: 300 }])).toEqual([
       'renamed the document to "Checkout"',

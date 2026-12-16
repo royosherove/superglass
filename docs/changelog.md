@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- In the Library, a pack that you installed now says what it is: rest the pointer on its name under Your packs,
+  or click its title to open its page with what each of its shapes means.
+- Convert a draw.io file from a terminal: `superglass new --from-drawio plan.drawio` makes a new diagram from
+  it and says what was left out. Add `--dry-run` to look first. Your draw.io file is not changed.
+- When somebody else turns your drawing to Dark, to Neon or back to As drawn, the drawing gets one red flag for
+  it, not one on every shape, and your agent reads it as one change.
+- Cloudflare services has four more shapes: Client-Side Security (which was Page Shield), WARP, Browser
+  Isolation and Email Security. Type "/" and a name such as Cloudflare WARP, or open the Library and go to
+  Cloudflare services.
 - A double click on a loop opens its text again when the first of the two clicks landed somewhere else: on
   another loop, on a shape or on empty ground. It adds a point only when both clicks land on the line of the
   picked loop.
@@ -16,7 +25,8 @@
 - With a later phase shown, Align, Space evenly and the X and Y fields in the options of a shape move a shape
   from that phase on, as a drag does. Earlier phases keep it where it was, and Undo takes it back.
 - In Settings, Ctrl+Comma (Cmd+Comma on a Mac), under Mouse, the small picture now also shows what scrolling
-  does. Point at Scrolling on the diagram, or go to it with Tab: the picture zooms or pans as you chose.
+  does. Point at Scrolling on the diagram, or go to it with Tab: the picture zooms or pans as you chose. Open
+  Card of a shape for a second picture: it shows where the card of a shape appears and how long it stays.
 - A connector no longer runs straight through a very long shape on a layer that has only a few shapes. It goes
   round the shape, as it does on a layer of many shapes.
 - Open a draw.io file with File, Open diagram, Ctrl+O (Cmd+O on a Mac). It opens as a new diagram in its own

@@ -18,8 +18,9 @@ const twice = after(decided, [{ op: 'setDecision', title: 'Nothing is merged whi
 const looped = after(base, [{ op: 'addLoop', home: 'Coding agent', end: 'CI' }])
 const loopedInside = after(wrapped, [{ op: 'addShape', kind: 'box', label: 'Format', diagram: 'g1' }])
 const turn = (change: object): ArchDocument => after(looped, [{ op: 'updateLoop', loop: 'h1', ...change }])
+const dark = after(wrapped, [{ op: 'setSettings', palette: 'dark' }])
 
-/** Forty-one pairs: what an agent or a file does to a drawing, one sort each, and eight that change nothing. */
+/** Forty-seven pairs: what an agent or a file does to a drawing, one sort each, and nine that change nothing. */
 const PAIRS: ReadonlyArray<readonly [what: string, before: ArchDocument, now: ArchDocument, changes: boolean]> = [
   ['the same file read again', base, asRead(base), false],
   ['a decision given the title it has', decided, after(decided, [{ op: 'setDecision', decision: 'D1', title: 'A person reviews every merge' }]), false],
@@ -62,11 +63,17 @@ const PAIRS: ReadonlyArray<readonly [what: string, before: ArchDocument, now: Ar
   ['a loop that hides a trip', looped, turn({ hidden: 'back' }), true],
   ['a shape removed with its loop', looped, after(looped, [{ op: 'removeShape', shapes: ['CI'] }]), true],
   ['a loop of a diagram inside added', loopedInside, after(loopedInside, [{ op: 'addLoop', home: 'Lint', end: 'Format', diagram: 'g1' }]), true],
+  ['a drawing turned to a look', wrapped, dark, true],
+  ['a drawing turned from one look to the other', dark, after(dark, [{ op: 'setSettings', palette: 'neon' }]), true],
+  ['a drawing turned back to as it was drawn', dark, after(dark, [{ op: 'setSettings', palette: 'none' }]), true],
+  ['a drawing turned to a look with a shape moved and a fill set by hand', wrapped, after(dark, [{ op: 'updateShape', shape: 'CI', position: { x: 900, z: 400 } }, { op: 'updateShape', shape: 'Lint', diagram: 'g1', style: { fill: '#123456' } }]), true],
+  ['a look laid with a canvas colour of its own', wrapped, after(wrapped, [{ op: 'setSettings', palette: 'dark', background: '#102030' }]), true],
+  ['a drawing in a look given the look it has', dark, after(dark, [{ op: 'setSettings', palette: 'dark' }]), false],
 ]
 
 describe('the flags’ comparison and the one that says changes in lines', () => {
-  it('holds forty-one pairs', () => {
-    expect(PAIRS).toHaveLength(41)
+  it('holds forty-seven pairs', () => {
+    expect(PAIRS).toHaveLength(47)
   })
 
   it.each(PAIRS)('agree on %s', (_what, before, now, changes) => {

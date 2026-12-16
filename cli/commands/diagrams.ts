@@ -36,6 +36,7 @@ import { LONGEST_PATH, pathSaid } from '../pathSaid'
 import { toCopy } from '../toCopy'
 import { describeWhere, expandHome, fileStem, openDiagram, resolveWhere, shown } from '../where'
 import type { DiagramHandle, Where } from '../where'
+import { drawnOf, lookedAt, madeOf, NAMES_A_FILE, readDrawioFileOf, refuseWhatMakes } from './newFromDrawio'
 
 /** The commands that deal in whole diagrams: list, new, show, outline, delete, open, status. */
 
@@ -128,12 +129,9 @@ interface FolderRead {
  * that names or places a diagram goes with it.
  */
 function readFactoryFolderOf(ctx: Context, args: Parsed, written: string): FolderRead {
-  if (text(args, 'from-ops') !== undefined) throw new UsageError(USAGE.twoSources, 'new')
+  if (text(args, 'from-ops') !== undefined) throw new UsageError(USAGE.twoSources('--from-ops', '--from-open-factory'), 'new')
   if (written.trim() === '') throw new UsageError(USAGE.noFolder, 'new')
-  if (flag(args, 'dry-run')) {
-    for (const option of ['file', 'force', 'id', 'name']) if (args.values[option] !== undefined) throw new UsageError(USAGE.makesNothing(`--${option}`), 'new')
-    if (args.positionals.length > 0) throw new UsageError(USAGE.makesNothing("A diagram's name"), 'new')
-  }
+  if (flag(args, 'dry-run')) refuseWhatMakes(args)
   // A file as the answer names one: from the folder's top, with "/" between its parts.
   const leaveOut = list(args, 'leave-out').map((typed) => typed.split(path.sep).join('/').replace(/^\.\//, ''))
   if (leaveOut.includes(FACTORY_FILE)) throw new UsageError(USAGE.factoryFileLeftOut, 'new')
@@ -168,7 +166,7 @@ const newCommand: Command = {
   name: 'new',
   group: 'Diagrams',
   summary: 'create a diagram: empty, or built from operations',
-  usage: `${NAME.command} new <name> [--from-ops <file|->] [--id <id>] [--file <path>] [options]\n       ${NAME.command} new [<name>] --from-open-factory <folder> [--dry-run] [--leave-out <path>] [options]`,
+  usage: `${NAME.command} new <name> [--from-ops <file|->] [--id <id>] [--file <path>] [options]\n       ${NAME.command} new [<name>] --from-open-factory <folder> [--dry-run] [--leave-out <path>] [options]\n       ${NAME.command} new [<name>] --from-drawio <file> [--dry-run] [options]`,
   help: `Creates a diagram in the workspace (on the running server, or in the workspace folder), or as a file of
 its own with --file. A new diagram has one layer, "Layer 1"; when the operations add layers of their own and
 leave it unused, it is dropped.
@@ -192,10 +190,15 @@ Options
                          you give a name
   --dry-run              with --from-open-factory: make nothing, and say what the folder holds,
                          what is not read, and what version 0.1 of the spec refuses in the
-                         keys of its files
+                         keys of its files. With --from-drawio: make nothing, and say what the file
+                         holds and what would be left out
   --leave-out <path>     with --from-open-factory: do not read this file of the folder, named
                          from the folder's top (workers/reviewer/worker.md); may be given more
                          than once
+  --from-drawio <file>   convert a draw.io file into a new diagram: its shapes, the connectors
+                         between them and their labels. The answer says what was left out.
+                         The draw.io file is not changed. The diagram is named after the file
+                         unless you give a name
 
 ${GLOBAL_HELP}
 
@@ -205,7 +208,9 @@ Examples
   ${NAME.command} new "Agent flow" --file ./docs/agent-flow${TECH.drawing.written}
   echo '[{"op":"addShape","concept":"developer"}]' | ${NAME.command} new Sketch --from-ops -
   ${NAME.command} new --from-open-factory ./my-factory
-  ${NAME.command} new --from-open-factory ./my-factory --dry-run`,
+  ${NAME.command} new --from-open-factory ./my-factory --dry-run
+  ${NAME.command} new --from-drawio ./plan.drawio
+  ${NAME.command} new --from-drawio ./plan.drawio --dry-run`,
   options: {
     'from-ops': { type: 'string' },
     id: { type: 'string' },
@@ -215,10 +220,15 @@ Examples
     'from-open-factory': { type: 'string' },
     'dry-run': { type: 'boolean' },
     'leave-out': { type: 'string', multiple: true },
+    'from-drawio': { type: 'string' },
   },
   positionals: [1, 1],
-  fewerWith: ['from-open-factory'],
+  fewerWith: ['from-open-factory', 'from-drawio'],
   run: async (ctx, args) => {
+    // A draw.io file is judged before anything else is read or made: where it is refused, the command ends here.
+    const drawioFile = text(args, 'from-drawio')
+    const drawio = drawioFile === undefined ? undefined : await readDrawioFileOf(ctx, args, drawioFile)
+    if (drawio !== undefined && flag(args, 'dry-run')) return lookedAt(drawio)
     const factoryFolder = text(args, 'from-open-factory')
     const folder = factoryFolder === undefined ? undefined : readFactoryFolderOf(ctx, args, factoryFolder)
     if (folder === undefined) {
@@ -229,9 +239,10 @@ Examples
     const drawing = folder === undefined ? undefined : factoryDrawing(folder.factory)
     if (drawing !== undefined && 'tooLarge' in drawing) throw new CliError(tooLargeSaid(drawing.shapes, drawing.lines), EXIT.refused)
     // A factory folder gives its diagram the factory's name where none is typed: a word of a file, cleaned as every word of it that is drawn.
-    const written = args.positionals[0] ?? (folder === undefined ? '' : wordDrawn(folder.factory.name ?? '', 'name') || FACTORY_WITH_NO_NAME)
+    // A draw.io file gives its diagram the name that its reader made of the file's name.
+    const written = args.positionals[0] ?? (folder === undefined ? (drawio?.doc.name ?? '') : wordDrawn(folder.factory.name ?? '', 'name') || FACTORY_WITH_NO_NAME)
     // Only a name that was typed as the argument can be a file. A factory's name is a name and no more: whatever it ends in, it names a diagram of the workspace.
-    const writtenIsFile = args.positionals[0] !== undefined && /\.json$/i.test(written)
+    const writtenIsFile = args.positionals[0] !== undefined && NAMES_A_FILE.test(written)
     const fileOption = text(args, 'file')
     if (writtenIsFile && fileOption !== undefined) throw new UsageError('Give the file once: as the argument or with --file.', 'new')
     const file = fileOption ?? (writtenIsFile ? written : undefined)
@@ -240,8 +251,10 @@ Examples
     const id = text(args, 'id')
     const source = text(args, 'from-ops')
     const ops = drawing?.ops ?? (source === undefined ? undefined : await readSource(ctx.io, source).then((read) => readOps(read.text, read.label)))
-    // A factory folder is drawn here, so that the drawing keeps the files that were read: each door below is handed the whole drawing.
-    const kept = folder === undefined || drawing === undefined ? undefined : drawnKeepingItsFolder(cutTo(cleanText(name, 'name'), LIMITS.name), drawing, folder.factory)
+    // The name is held as a workspace holds one, cleaned and cut as a file's reader would: the file keeps what is read from it.
+    const nameHeld = cutTo(cleanText(name, 'name'), LIMITS.name)
+    // A factory folder is drawn here, so that the drawing keeps the files that were read: each door below is handed the whole drawing, and so it is of a draw.io file.
+    const kept = drawio !== undefined ? drawnOf(drawio, nameHeld) : folder === undefined || drawing === undefined ? undefined : drawnKeepingItsFolder(nameHeld, drawing, folder.factory)
     const document = kept === undefined ? undefined : (JSON.parse(serializeDocument(kept.doc, { compact: true })) as unknown)
 
     let made: Made
@@ -253,9 +266,8 @@ Examples
       }
       // Asked before anything is written: a file that would be a diagram's second one in its folder.
       refuseSecondFile(path.dirname(target), target, 'new')
-      // Even with no operations, so that the first layer has the id operations promise (l1). The name is held as a
-      // workspace holds one, cleaned and cut as a file's reader would: the file keeps what is read from it.
-      const built = kept ?? createFromOps(cutTo(cleanText(name, 'name'), LIMITS.name), ops ?? [])
+      // Even with no operations, so that the first layer has the id operations promise (l1).
+      const built = kept ?? createFromOps(nameHeld, ops ?? [])
       await writeDiagramFile(target, built.doc)
       const said = shown(target, ctx.io.cwd)
       made = {
@@ -293,6 +305,7 @@ Examples
     }
     const said = [`Created ${made.where} (${counts(made.summary)})`, made.hint]
     const json = { ...made.json, results: made.results ?? [], warnings: made.warnings, summary: made.summary }
+    if (drawio !== undefined) return madeOf(drawio, { json, said, warnings: made.warnings })
     if (folder === undefined || drawing === undefined) return { json, text: said.join('\n'), warnings: made.warnings }
     // A file that was read and whose name no drawing keeps is said, never left out unsaid.
     const unkept = notKept(folder.factory)

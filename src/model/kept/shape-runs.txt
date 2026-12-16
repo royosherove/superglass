@@ -313,6 +313,10 @@ cloudflare-network-firewall {"outcomes":{"allowed":0.99,"denied":0.01}}
 cloudflare-workflows {"takes":5,"varies":0.2}
 cloudflare-workers-ai {"by":"system","workers":8,"takes":6,"varies":0.5,"cost":0.03,"tokens":4000}
 cloudflare-ai-gateway {"by":"system","takes":0.05,"varies":0.5}
+cloudflare-client-side-security {"outcomes":{"allowed":0.99,"denied":0.01}}
+cloudflare-warp {"takes":0.2,"varies":0.3}
+cloudflare-browser-isolation {"outcomes":{"allowed":0.99,"denied":0.01}}
+cloudflare-email-security {"outcomes":{"allowed":0.99,"denied":0.01}}
 azure-app-service {"takes":0.2,"varies":0.3}
 azure-functions {"takes":0.2,"varies":0.3}
 azure-kubernetes-service {"takes":0.2,"varies":0.3}

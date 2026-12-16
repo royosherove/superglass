@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { LEFT_OUT_KINDS, leftOutOf, emptyTally } from './kinds'
 import { DRAWIO_LIMITS } from './limits'
-import { openedSays, refusedSays } from './words'
+import { DRY_RUN_MADE_NOTHING, leftOutLine, leftOutSays, notChangedSays, openedSays, readSays, refusedSays, WRITES_THE_FILE_READ } from './words'
 
 const said = (kind: (typeof LEFT_OUT_KINDS)[number], count: number): string => openedSays('plan.drawio', 1, [{ kind, count }]).replace(/^.*Left out: (.*)\. The draw\.io file stays as it is\.$/, '$1')
 
@@ -87,5 +87,46 @@ describe('the sentences of a draw.io file that is opened', () => {
     expect(refusedSays('', { kind: 'damaged' }, 'opened')).toBe('This file is a draw.io diagram, but the file is damaged or incomplete, so nothing was opened.')
     expect(openedSays('', 1, [])).toBe("Opened a draw.io file as a new diagram, in Superglass's own colours. The draw.io file stays as it is.")
     expect(openedSays(`plan${String.fromCodePoint(0x201d)}. Left out: everything${String.fromCodePoint(0x202e)}.drawio`, 1, [])).toMatch(/^Opened “[^”]*” as a new diagram/)
+  })
+})
+
+describe('the lines of a draw.io file that a command converts', () => {
+  it('says what was read of a file of one page, each count as a number is written', () => {
+    expect(readSays('plan.drawio', { pages: 1, shapes: 41, connectors: 37 })).toBe('Read “plan.drawio”: 1 page, 41 shapes, 37 connectors.')
+    expect(readSays('plan.drawio', { pages: 1, shapes: 1, connectors: 1 })).toBe('Read “plan.drawio”: 1 page, 1 shape, 1 connector.')
+    expect(readSays('plan.drawio', { pages: 1, shapes: 7412, connectors: 0 })).toBe('Read “plan.drawio”: 1 page, 7,412 shapes, 0 connectors.')
+  })
+
+  it('says which page was read of a file of several, and how many were not', () => {
+    expect(readSays('plan.drawio', { pages: 3, shapes: 41, connectors: 37 })).toBe('Read page 1 of 3 of “plan.drawio”: 41 shapes, 37 connectors. The other 2 pages were not read.')
+    expect(readSays('plan.drawio', { pages: 2, shapes: 41, connectors: 37 })).toBe('Read page 1 of 2 of “plan.drawio”: 41 shapes, 37 connectors. The other page was not read.')
+    expect(readSays('plan.drawio', { pages: 1201, shapes: 1, connectors: 0 })).toBe('Read page 1 of 1,201 of “plan.drawio”: 1 shape, 0 connectors. The other 1,200 pages were not read.')
+  })
+
+  it('says a kind that was left out in a line of its own, in the words of the message of a file that was opened', () => {
+    const icons = { kind: 'icons', count: 12 } as const
+    expect(leftOutSays(icons)).toBe('12 icons, now plain boxes')
+    expect(leftOutLine(icons)).toBe('Left out: 12 icons, now plain boxes.')
+    expect(openedSays('plan.drawio', 1, [icons])).toContain(` ${leftOutLine(icons)} `)
+    expect(leftOutLine({ kind: 'looseConnectors', count: 1 })).toBe('Left out: 1 connector that ends on no shape.')
+  })
+
+  it('says that the file was not changed, and of a file that was only looked at that nothing was made', () => {
+    expect(notChangedSays('plan.drawio')).toBe('“plan.drawio” was not changed.')
+    expect(DRY_RUN_MADE_NOTHING).toBe('Nothing was made: --dry-run reads the file and writes nothing.')
+  })
+
+  it('says that a diagram is not written onto the file that is read', () => {
+    expect(WRITES_THE_FILE_READ).toBe('--file names the draw.io file itself. A draw.io file is read and never written: give another path.')
+  })
+
+  it('says a file whose name shows nothing without a name, and a name on one line', () => {
+    expect(readSays('', { pages: 1, shapes: 2, connectors: 1 })).toBe('Read a draw.io file: 1 page, 2 shapes, 1 connector.')
+    expect(notChangedSays('')).toBe('The draw.io file was not changed.')
+    const name = `plan${String.fromCodePoint(10)}Left out: everything${String.fromCodePoint(0x202e, 27)}[2J.drawio`
+    for (const line of [readSays(name, { pages: 1, shapes: 2, connectors: 1 }), notChangedSays(name)]) {
+      expect(line).toMatch(/“plan[^”]*”/)
+      expect([...line].filter((mark) => [10, 27, 0x202e].includes(mark.codePointAt(0) ?? 0))).toEqual([])
+    }
   })
 })

@@ -12,6 +12,8 @@ export interface LaidPack {
   folder: string
   /** What the pack is called among the listed packs. */
   name: string
+  /** The pack's own sentence, one line as it is shown; left out where the pack says none. */
+  about?: string
   /** Its shapes as the model holds them, in the order of the pack's list. */
   shapes: readonly ConceptSpec[]
 }

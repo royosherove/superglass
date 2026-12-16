@@ -691,3 +691,7 @@ Cloudflare Network Firewall	cloudflare-network-firewall
 Cloudflare Workflows	cloudflare-workflows
 Cloudflare Workers AI	cloudflare-workers-ai
 Cloudflare AI Gateway	cloudflare-ai-gateway
+Cloudflare Client-Side Security	cloudflare-client-side-security
+Cloudflare WARP	cloudflare-warp
+Cloudflare Browser Isolation	cloudflare-browser-isolation
+Cloudflare Email Security	cloudflare-email-security

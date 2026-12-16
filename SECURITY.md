@@ -535,6 +535,10 @@ and sent nowhere. Nothing in it is run, no address that it names is asked, and t
   to 32 characters. A shape stands within 1,000,000 units of the middle, with sides from 1 to 100,000, under
   at most 32 parents. The diagram's name is cut at 200 characters.
 
+From a terminal, `superglass new --from-drawio` reads the file on this computer with the same reader, within
+the same bounds. The diagram that is made is written into the workspace or into the file that you named, or
+sent to the Superglass server that the command talks to; the draw.io file itself is sent nowhere.
+
 ## What Superglass reads from a pack from somebody else
 
 A pack is data: nothing in it is run. Superglass takes three things from a pack's folder:

@@ -157,6 +157,17 @@ const STILL_LEADS: Record<string, string> = {
   wait: c('wait'),
   calls: c('tool-call'),
   answers: c('ci-fixer-agent'),
+  browser: c('client'),
+  email: c('email'),
+  mail: c('email'),
+  inbox: c('inbox'),
+  security: c('security-scan'),
+  client: c('client'),
+  side: 'view.side',
+  device: c('voice'),
+  isolation: c('unit-tests'),
+  page: 'file.export.pdf',
+  site: c('net-site'),
 }
 /**
  * The same for the words that lead with another row in a list of Basic than in the other lists: in the classic UI's list (`fullBasic`) and, where it
@@ -173,6 +184,7 @@ const STILL_LEADS_BY_LIST: Record<string, { fullBasic: string | null; leanBasic?
   google: { fullBasic: null, elsewhere: c('gemini-cli') },
   run: { fullBasic: c('manual-run'), leanBasic: c('manual-run'), elsewhere: 'run.toggle' },
   pubsub: { fullBasic: null, elsewhere: c('queue') },
+  traffic: { fullBasic: 'flow.toggle', leanBasic: 'flow.toggle', elsewhere: c('aws-elastic-load-balancing') },
 }
 
 describe('the list of commands with the shapes of a cloud maker’s services', () => {
@@ -264,6 +276,18 @@ const STILL_LEADS_IN_THE_LIBRARY: Record<string, string> = {
   wait: 'wait',
   calls: 'tool-call',
   answers: 'ci-fixer-agent',
+  shield: 'cloudflare-api-shield',
+  browser: 'client',
+  email: 'email',
+  mail: 'email',
+  inbox: 'inbox',
+  security: 'security-scan',
+  client: 'client',
+  device: 'voice',
+  isolation: 'agent-runtime',
+  page: 'on-call',
+  site: 'net-site',
+  traffic: 'net-router',
 }
 
 describe('the Library with the shapes of a cloud maker’s services', () => {
@@ -282,7 +306,7 @@ describe('the Library with the shapes of a cloud maker’s services', () => {
 /*
  * AMONG THE SHAPES OF THE MAKERS' PACKS a begun name moves from an earlier shape to a later one: every name of Cloudflare services begins with the maker's
  * word, and “cloud” begins it too. The shapes came in sets: the first twelve of Cloudflare services, its later set (the shapes of the table of twins from
- * Cloudflare Containers on), then one pack after another, then its third set (from Cloudflare Registrar on) and its fourth (from Cloudflare Workflows on). Each typing that led to a shape of a maker's pack and leads to a shape of a later set is named
+ * Cloudflare Containers on), then one pack after another, then its third set (from Cloudflare Registrar on), its fourth (from Cloudflare Workflows on) and its fifth (from Cloudflare Client-Side Security on). Each typing that led to a shape of a maker's pack and leads to a shape of a later set is named
  * here, under the shape that led: in the list of commands, the same in all four lists and by both doors, and in the Library, where the shape of the
  * earlier section leads among those that are found alike.
  */
@@ -297,10 +321,14 @@ const LATER_SET: ReadonlySet<string> = new Set(
 const THIRD_SET: ReadonlySet<string> = new Set(
   MAKER_SHAPES.slice(from('cloudflare-registrar'), from('cloudflare-workflows')).map((shape) => shape.id).filter(OF_CLOUDFLARE),
 )
-/** Its fourth set: the shapes of steps and of AI, which came last. */
-const FOURTH_SET: ReadonlySet<string> = new Set(MAKER_SHAPES.slice(from('cloudflare-workflows')).map((shape) => shape.id).filter(OF_CLOUDFLARE))
-/** The sets that came after the first twelve shapes, in the order in which they came: the later set, then the shapes of each later pack by the beginning of their ids, then the third set and the fourth. One more pack joins by one word. */
-const LATER_SETS: readonly ReadonlySet<string>[] = [LATER_SET, ...['azure-', 'gcp-'].map((maker) => new Set(MAKER_SHAPES.map((shape) => shape.id).filter((id) => id.startsWith(maker)))), THIRD_SET, FOURTH_SET]
+/** Its fourth set: the shapes of steps and of AI. */
+const FOURTH_SET: ReadonlySet<string> = new Set(
+  MAKER_SHAPES.slice(from('cloudflare-workflows'), from('cloudflare-client-side-security')).map((shape) => shape.id).filter(OF_CLOUDFLARE),
+)
+/** Its fifth set: the four that came last. */
+const FIFTH_SET: ReadonlySet<string> = new Set(MAKER_SHAPES.slice(from('cloudflare-client-side-security')).map((shape) => shape.id).filter(OF_CLOUDFLARE))
+/** The sets that came after the first twelve shapes, in the order in which they came: the later set, then the shapes of each later pack by the beginning of their ids, then the third set, the fourth and the fifth. One more pack joins by one word. */
+const LATER_SETS: readonly ReadonlySet<string>[] = [LATER_SET, ...['azure-', 'gcp-'].map((maker) => new Set(MAKER_SHAPES.map((shape) => shape.id).filter((id) => id.startsWith(maker)))), THIRD_SET, FOURTH_SET, FIFTH_SET]
 /** Whether a shape came after the set at this place: such a shape is left out of what stood before that set came. */
 const cameAfterSet = (at: number) => (shape: string): boolean => LATER_SETS.slice(at + 1).some((set) => set.has(shape))
 const shapeOf = (command: Command): string => command.id.replace('insert.concept.', '')
@@ -308,7 +336,8 @@ const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary', Reco
   // Every typing that begins with “cloud ” is on the way to a shape of Google Cloud services, which came later.
   inTheLists: {
     'cloudflare-pages': ['cloudflare ag', 'cloudflare age', 'cloudflare g'],
-    'cloudflare-r2': ['cloudflare ar', 'cloudflare con', 'cloudflare re', 'cloudflare st'],
+    // “cloudflare cl” and “cloudflare e” are on the way to Cloudflare Client-Side Security and Cloudflare Email Security, names of the fifth set.
+    'cloudflare-r2': ['cloudflare ar', 'cloudflare cl', 'cloudflare con', 'cloudflare e', 'cloudflare re', 'cloudflare st'],
     'cloudflare-kv': ['cloudflare a', 'cloudflare v'],
     'cloudflare-durable-objects': ['cloudflare co'],
     'cloudflare-d1': ['cloud sq', 'cloud sql'],
@@ -328,6 +357,8 @@ const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary', Reco
     'cloudflare-ddos-protection': ['cloudflare sp'],
     // On the way to “cloudflare ai gateway”, a name of the fourth set.
     'cloudflare-containers': ['cloudflare ai'],
+    // On the way to “cloudflare email security”, a name of the fifth set, where Cloudflare Bot Management led, found by scattered letters.
+    'cloudflare-bot-management': ['cloudflare em'],
     // Cloudflare Network Interconnect led for these once it had come, where Cloudflare DNS and Cloudflare Tunnel led before it: Cloudflare Network Firewall leads.
     'cloudflare-network-interconnect': [
       ...['cloudflare n', 'cloudflare ne', 'cloudflare net', 'cloudflare netw', 'cloudflare netwo', 'cloudflare networ', 'cloudflare network'],
@@ -349,7 +380,7 @@ const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary', Reco
     'cloudflare-load-balancing': ['cloudflare ac', 'cloudflare b', 'cloudflare sp'],
     'cloudflare-waf': [
       ...['cloud fir', 'cloud fire', 'cloudf', 'cloudfl', 'cloudfla', 'cloudflar', 'cloudflare', 'cloudflare a', 'cloudflare acc', 'cloudflare acce'],
-      ...['cloudflare acces', 'cloudflare access', 'cloudflare ap', 'cloudflare c', 'cloudflare h', 'cloudflare re', 'cloudflare w'],
+      ...['cloudflare acces', 'cloudflare access', 'cloudflare ap', 'cloudflare c', 'cloudflare cl', 'cloudflare h', 'cloudflare re', 'cloudflare w'],
     ],
     'cloudflare-tunnel': [
       ...['cloudflare net', 'cloudflare netw', 'cloudflare netwo', 'cloudflare networ', 'cloudflare network'],
@@ -365,7 +396,13 @@ const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary', Reco
     // The shapes of the fourth set stand in the families Workflows and Models, whose sections come before those of the older shapes of the pack: for
     // the begun maker's word and the begun names above (“cloudf”, “cloudflare wo”, “cloudflare g”) the shape of the earlier section leads among those
     // that are found alike, until a whole name is typed. Cloudflare API Shield led for “cloudflare a” once it had come.
-    'cloudflare-api-shield': ['cloudflare a'],
+    'cloudflare-api-shield': ['cloudflare a', 'cloudflare e'],
+    // The fifth set: “cloudflare cl” above and “cloudflare e” are on the way to Cloudflare Client-Side Security and Cloudflare Email Security. Cloudflare Durable
+    // Objects, then Cloudflare API Shield, then Cloudflare Workflows led for “cloudflare e” as each came. “cloudflare i” lights Cloudflare Browser Isolation, by
+    // the begun second word of its label, until “cloudflare im” is typed.
+    'cloudflare-durable-objects': ['cloudflare e'],
+    'cloudflare-workflows': ['cloudflare e'],
+    'cloudflare-images': ['cloudflare i'],
     // On the way to “management”, a word of the label Bot Management: the shape of the earlier section leads among those that are found alike.
     'azure-api-management': ['managem', 'manageme', 'managemen', 'management'],
     // On the way to “cloud firestore”: Cloudflare Network Firewall, of the earlier section, is found by the same two begun words.

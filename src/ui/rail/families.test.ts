@@ -145,7 +145,10 @@ describe('the two families of the AI factory (the core, section 6)', () => {
       'budget',
       'cloudflare-api-shield',
       'cloudflare-bot-management',
+      'cloudflare-browser-isolation',
+      'cloudflare-client-side-security',
       'cloudflare-ddos-protection',
+      'cloudflare-email-security',
       'cloudflare-gateway',
       'cloudflare-network-firewall',
       'cloudflare-ssl-tls',
@@ -168,7 +171,7 @@ describe('the two families of the AI factory (the core, section 6)', () => {
       'Workflows. Click to add Agent step. Hold, right-click or press Right for all 7',
     )
     expect(familyTooltip(access, signatureConcept(access))).toBe(
-      'Access and safety. Click to add Access policy. Hold, right-click or press Right for all 17',
+      'Access and safety. Click to add Access policy. Hold, right-click or press Right for all 20',
     )
     // What was used last from the family is what the button shows next, as everywhere on the rail.
     expect(signatureConcept(workflows, 'join').id).toBe('join')

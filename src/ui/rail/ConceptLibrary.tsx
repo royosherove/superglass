@@ -15,6 +15,7 @@ import { AWS_SECTION, awsAbout, awsForLibrary, awsListed, awsPick, awsTypesFound
 import { openAwsDoor } from './awsDoorOpen'
 import { familyOfConcept } from './families'
 import { FlyoutSurface } from './FlyoutSurface'
+import { aboutInstalledPack, installedPackSays, installedPackSaysWithCount } from './installedPackSays'
 import {
   gridColumn,
   gridRowStep,
@@ -182,19 +183,32 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
   /** The list as shown. A search does not repeat the recent picks: they are in the catalogue anyway. */
   const shown = useMemo(() => sections(found.entries, searching ? [] : recent), [found, recent, searching])
   const rows = useMemo(() => shown.flatMap((section) => section.rows.map((row) => row.entry)), [shown])
-  /** What a pack says of itself to a pointer at rest on its name or on its title, by the pack's name. A category says nothing. */
-  const says = useMemo(() => new Map(grouping === 'pack' ? packGroups().map((pack) => [pack.group, packSentenceWithCount(pack)]) : []), [grouping])
+  /**
+   * What a pack says of itself to a pointer at rest on its name or on its title, by the key of its section: a pack
+   * of the app by its name, an installed pack by its folder, whatever it is called. A category says nothing.
+   */
+  const says = useMemo(
+    () =>
+      new Map<string, string | undefined>(
+        grouping === 'pack' ? [...packGroups().map((pack) => [pack.group, packSentenceWithCount(pack)] as const), ...installed.map((pack) => [pack.section, installedPackSaysWithCount(pack)] as const)] : [],
+      ),
+    [grouping, installed],
+  )
   const picks = useMemo(
     () =>
-      shown.map((section) => ({
-        title: section.title ?? section.group,
-        key: section.group,
-        about: says.get(section.group),
-        rows: section.rows.map(({ entry, index }) => ({ entry: toPick(entry), index })),
-        // The types that were found and are not drawn are told under the section they stand in.
-        ...(found.moreTypes > 0 && section.group === AWS_SECTION ? { more: moreTypesLine(found.moreTypes) } : {}),
-      })),
-    [shown, found, says],
+      shown.map((section) => {
+        const theirName = theirNames.get(section.group)
+        return {
+          title: section.title ?? section.group,
+          key: section.group,
+          about: says.get(section.group),
+          ...(theirName === undefined ? {} : { buttonName: aboutInstalledPack(theirName) }),
+          rows: section.rows.map(({ entry, index }) => ({ entry: toPick(entry), index })),
+          // The types that were found and are not drawn are told under the section they stand in.
+          ...(found.moreTypes > 0 && section.group === AWS_SECTION ? { more: moreTypesLine(found.moreTypes) } : {}),
+        }
+      }),
+    [shown, found, says, theirNames],
   )
   /**
    * The index ends with one area: "AWS", with the door's count until something is typed (the row opens the door) and
@@ -225,8 +239,8 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
     if (canBeTaken(entry.id)) armConcept(entry.id, keep)
   }, close)
   /**
-   * What stands in place of the shapes, by pack alone: the page of the pack `page` (a press on its title, the
-   * Right arrow on its name in the index) or, with no pack named, the packs for the left bar ("Show on left
+   * What stands in place of the shapes, by pack alone: the page of the pack whose section has the key `page` (a
+   * press on its title, the Right arrow on its name in the index) or, with no pack named, the packs for the left bar ("Show on left
    * bar…"). Only one stands, the one asked for last. After a key the keys go on in it, after the pointer they
    * stay in the search field. `rolled`: how far the list of shapes was rolled when a page took its place.
    */
@@ -241,12 +255,16 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
   const openPage = (pack: string, byKeys: boolean) => setInstead({ byKeys, page: pack, rolled: list.current?.scrollTop ?? instead?.rolled })
   // By category there is neither: it gives way to the shapes in the same drawing.
   if (instead && grouping !== 'pack') setInstead(null)
-  /** The pack whose page stands, as its own files say it, with its shapes as the Library draws them. */
+  /**
+   * The pack whose page stands, with its shapes as the Library draws them: a pack of the app as its own files say
+   * it; an installed pack, found by its folder, by what was laid of it as the Library opened.
+   */
   const pageOf = instead?.page
   const page = useMemo(() => {
-    const facts = pageOf === undefined ? undefined : packFacts().find((pack) => pack.name === pageOf)
-    return facts && { facts, shapes: (sections(all).find((section) => section.group === facts.name)?.rows ?? []).map(({ entry }) => toPick(entry)) }
-  }, [pageOf, all])
+    const theirs = installed.find((pack) => pack.section === pageOf)
+    const facts = theirs ? { id: theirs.section, name: theirs.group, about: installedPackSays(theirs) } : packFacts().find((pack) => pack.name === pageOf)
+    return facts && { facts, shapes: (sections(all).find((section) => section.group === pageOf)?.rows ?? []).map(({ entry }) => toPick(entry)) }
+  }, [pageOf, all, installed])
   /** The section of the installed pack that this opening was asked to show, if it was asked from outside. */
   const [opensAt] = useState(() => {
     const folder = libraryOpensAt()

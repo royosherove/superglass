@@ -1,5 +1,7 @@
 import { decisionParts, homeLoopsCompared } from '../flags/whatChanged'
 import type { DecisionPart } from '../flags/whatChanged'
+import { inLookOf } from '../look/inLookOf'
+import { DRAWING_LOOKS } from '../model/choices'
 import { decisionsOf, tagOf } from '../model/decisions'
 import type { Decision } from '../model/decisions'
 import { conceptById } from '../model/defaults'
@@ -18,6 +20,7 @@ import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, Layer, NodeItem, NodeStyle, EdgeStyle, Phase, Scenario, WhatIf } from '../model/types'
 import { markSaid } from '../workMark/words'
 import { decisionOutline } from './decisions'
+import { show } from './fields'
 import { homeLoopChangedLine, homeLoopListedChange, homeLoopsCounted } from './homeLoopSaid'
 import { quotedWhole, sayShapeInside } from './labelSaid'
 import { farEndSaid } from './loopSaid'
@@ -298,11 +301,19 @@ function factoryDocLines(before: ArchDocument, after: ArchDocument): { design: s
   }
 }
 
-function settingsLines(before: ArchDocument, after: ArchDocument): string[] {
+/** The line of a drawing that was turned to a look, or back to as it was drawn, after the words that the operation answers (../look/words.ts). */
+function lookLine(look: unknown): string {
+  if (look === undefined) return 'the drawing is in no look now'
+  return `the drawing is now in the ${DRAWING_LOOKS.some((one) => one === look) ? look : show(look)} look`
+}
+
+/** `before`: the older version in the look of the newer one; `lookWas`: the look that it said as it stood. */
+function settingsLines(before: ArchDocument, after: ArchDocument, lookWas: unknown): string[] {
   const lines: string[] = []
   const a = before.settings
   const b = after.settings
   if (shapeThemeOf(before) !== shapeThemeOf(after)) lines.push(`shape theme is now ${shapeThemeOf(after)}`)
+  if (lookWas !== b.palette) lines.push(lookLine(b.palette))
   if (!same(a.background, b.background)) lines.push(`background is now ${b.background}`)
   if (!same(a.layerSpacing, b.layerSpacing)) lines.push(`layer spacing is now ${number(b.layerSpacing)}`)
   if (!same(a.gridSize, b.gridSize)) lines.push(`grid size is now ${number(b.gridSize)}`)
@@ -894,7 +905,10 @@ export function describeChanges(before: ArchDocument, after: ArchDocument, optio
 
   const lines: string[] = []
   if (a.name !== b.name) lines.push(`renamed the document to ${quotedWhole(b.name)}`)
-  lines.push(...settingsLines(a, b), ...decisionLines(a, b))
+  // A turn of the look restyles the whole drawing: say it once, among the settings, and compare the rest in the newer look.
+  const lookWas = a.settings.palette
+  a = inLookOf(a, b)
+  lines.push(...settingsLines(a, b, lookWas), ...decisionLines(a, b))
   const factory = factoryDocLines(a, b)
   lines.push(...factory.design, ...factory.kept)
   lines.push(...phaseLines(a, b))

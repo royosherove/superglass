@@ -62,3 +62,16 @@ it('leaves a title as it was in a list that hands no `onTitle`: read only, hidde
     '<div class="picks__title" aria-hidden="true"><span>C4 model</span></div>',
   ])
 })
+
+it('says the key of a section where it has one, not its title, so that two sections of one title are told apart; the button is named as the section says, and “About <title>” where it says nothing', () => {
+  const onTitle = vi.fn()
+  const row = (id: string, index: number) => ({ entry: { id, name: id, hint: '', kind: 'box' as const }, index })
+  const sections: PickSection[] = [
+    { title: 'Kiro', key: 'Kiro', about: 'A pack of the app.', rows: [row('a', 0)] },
+    { title: 'Kiro', key: 'packs/mine', about: 'One of your packs.', buttonName: 'About your pack Kiro', rows: [row('b', 1)] },
+  ]
+  const buttons = titles({ sections, onTitle }).map((title) => title.querySelector('button'))
+  expect(buttons.map((button) => [button?.getAttribute('aria-label'), button?.textContent])).toEqual([['About Kiro', 'Kiro'], ['About your pack Kiro', 'Kiro']])
+  for (const button of buttons) act(() => button?.click())
+  expect(onTitle.mock.calls).toEqual([['Kiro', true], ['packs/mine', true]])
+})

@@ -103,7 +103,7 @@ export function smallDrawing(middle: Spot = MIDDLE, turn = TURN, grown = 1): { f
 }
 
 /** The outline of a shape on the picture: the outermost corners of its faces, in their order round it. */
-function outline(faces: readonly Face[]): Spot[] {
+export function outline(faces: readonly Face[]): Spot[] {
   const corners = faces.flatMap((face) => face.corners).sort((a, b) => a[0] - b[0] || a[1] - b[1])
   const bends = (from: Spot, by: Spot, to: Spot): number => (by[0] - from[0]) * (to[1] - from[1]) - (by[1] - from[1]) * (to[0] - from[0])
   /** The one side of the outline, from its first corner to the one before its last. */

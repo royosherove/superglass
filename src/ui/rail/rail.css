@@ -706,6 +706,17 @@
 }
 
 /*
+ * A pack's name, and what it says of itself, may be one word that is longer than its line (a pack that a person
+ * installed says whatever it likes): on the page and in the title of its section it breaks where it must, and
+ * nothing of it is cut or pushes the arrow of the title out of sight.
+ */
+.rail-pack__name,
+.rail-pack__body > p,
+.picks__title {
+  overflow-wrap: anywhere;
+}
+
+/*
  * A row's picture stands under the first letters of the sentences above it. The keys that Tab brings to the rows
  * leave the page at its head: what the browser brings into sight with the rows reaches up to the page's top.
  */

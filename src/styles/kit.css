@@ -331,6 +331,8 @@ label.k-iconbtn:hover {
   align-items: center;
   gap: 8px;
   max-width: 280px;
+  /* A word that is longer than the box (a pack that a person installed says whatever it likes) breaks inside it. */
+  overflow-wrap: anywhere;
   padding: 4px 8px;
   border-radius: var(--radius-sm);
   background: var(--text);

@@ -43,10 +43,11 @@ export interface PickListProps extends Omit<HTMLAttributes<HTMLDivElement>, 'id'
   /** A row was chosen with a click; `keep` as for a press. */
   onPick: (entry: PickEntry, keep: boolean) => void
   /**
-   * The title of a section that says what it is was pressed, to ask for more of it; `byKey`: no pointer made the
-   * press. Leave out for a list whose titles are only read.
+   * The title of a section that says what it is was pressed, to ask for more of it: of the section `section`, by
+   * its key, or by its title where it has no key; `byKey`: no pointer made the press. Leave out for a list whose
+   * titles are only read.
    */
-  onTitle?: (title: string, byKey: boolean) => void
+  onTitle?: (section: string, byKey: boolean) => void
   ref?: Ref<HTMLDivElement>
 }
 
@@ -103,7 +104,7 @@ export function PickList({
           className="picks__group"
           data-section={section.key ?? section.title}
         >
-          {section.title && <SectionTitle title={section.title} about={section.about} onTitle={onTitle} />}
+          {section.title && <SectionTitle title={section.title} section={section.key ?? section.title} about={section.about} buttonName={section.buttonName} onTitle={onTitle} />}
           <div className="picks__rows">
             {section.rows.map(({ entry, index }) => (
               <Pick
@@ -133,9 +134,10 @@ export function PickList({
   )
 }
 
-interface SectionTitleProps extends Pick<PickListProps, 'onTitle'> {
+interface SectionTitleProps extends Pick<PickListProps, 'onTitle'>, Pick<PickSection, 'about' | 'buttonName'> {
   title: string
-  about?: string
+  /** What `onTitle` is told the section by. */
+  section: string
 }
 
 /**
@@ -143,7 +145,7 @@ interface SectionTitleProps extends Pick<PickListProps, 'onTitle'> {
  * A section that says what it is tells it to a pointer at rest on the heading's words; where the list hands
  * `onTitle` too, those words are a button that asks for more, with a chevron after them.
  */
-function SectionTitle({ title, about, onTitle }: SectionTitleProps) {
+function SectionTitle({ title, section, about, buttonName, onTitle }: SectionTitleProps) {
   if (!about) {
     return (
       <div className="picks__title" aria-hidden="true">
@@ -157,7 +159,7 @@ function SectionTitle({ title, about, onTitle }: SectionTitleProps) {
       <Tooltip content={about} side="right">
         {onTitle ? (
           // No stop of the Tab key: whoever owns the keyboard drives the list, and gives the button's way by keys.
-          <button type="button" tabIndex={-1} className="picks__about" aria-label={`About ${title}`} onClick={(e) => onTitle(title, e.detail === 0)}>
+          <button type="button" tabIndex={-1} className="picks__about" aria-label={buttonName ?? `About ${title}`} onClick={(e) => onTitle(section, e.detail === 0)}>
             <span>{title}</span>
             <ChevronRight aria-hidden="true" />
           </button>

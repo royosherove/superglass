@@ -312,6 +312,10 @@ cloudflare-network-firewall a067ce91c59d0e65
 cloudflare-workflows 972020e1acfcd355
 cloudflare-workers-ai dafa526268af7746
 cloudflare-ai-gateway 603cbba05eeeac3c
+cloudflare-client-side-security 746e6c557affdc99
+cloudflare-warp a7be3e358f0680f9
+cloudflare-browser-isolation fc5eb58b7e7f6f77
+cloudflare-email-security a6490ad675dfb3fa
 azure-app-service aa6d252973b7d115
 azure-functions 463788ab404419ef
 azure-kubernetes-service 84c38bebce2b8c97

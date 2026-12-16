@@ -312,6 +312,10 @@ cloudflare-network-firewall
 cloudflare-workflows
 cloudflare-workers-ai
 cloudflare-ai-gateway
+cloudflare-client-side-security
+cloudflare-warp
+cloudflare-browser-isolation
+cloudflare-email-security
 azure-app-service
 azure-functions
 azure-kubernetes-service

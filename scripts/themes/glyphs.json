@@ -305,6 +305,10 @@
   "cloudflare-workflows": { "glyph": "iteration-cw", "why": "a step that is tried again until it passes" },
   "cloudflare-workers-ai": { "glyph": "microchip", "why": "a model runs on the chips of the network" },
   "cloudflare-ai-gateway": { "glyph": "glasses", "why": "every call to a model is watched" },
+  "cloudflare-client-side-security": { "glyph": "diff", "why": "a script that changed is seen" },
+  "cloudflare-warp": { "glyph": "wifi", "why": "a device connects from wherever it is" },
+  "cloudflare-browser-isolation": { "glyph": "presentation", "why": "only the picture of a site reaches the screen" },
+  "cloudflare-email-security": { "glyph": "at-sign", "why": "mail is checked before it is handed on" },
 
   "azure-app-service": { "glyph": "layout-dashboard", "why": "the screen of a web app" },
   "azure-functions": { "glyph": "message-square-code", "why": "code that answers a call" },

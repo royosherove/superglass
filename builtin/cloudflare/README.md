@@ -7,7 +7,7 @@ Cloudflare's services as shapes drawn by Superglass: code, AI, stores, media, th
 **How the shapes go together.** A request comes by DNS, through the CDN and the WAF, to a Worker, or through a Tunnel to an origin. A Worker reads and writes
 R2, D1, KV and Queues, and calls Workers AI through AI Gateway.
 
-- Pack `cloudflare`: 35 shapes, in the categories Workflows (`superglass catalogue --group Workflows`), Models (`--group Models`), Access and safety
+- Pack `cloudflare`: 39 shapes, in the categories Workflows (`superglass catalogue --group Workflows`), Models (`--group Models`), Access and safety
   (`--group "Access and safety"`) and Architecture (`--group Architecture`).
 - In the app: the Library, under Cloudflare services.
 - From a terminal: `superglass catalogue --pack cloudflare` prints this page.
@@ -97,10 +97,19 @@ R2, D1, KV and Queues, and calls Workers AI through AI Gateway.
   - Outline: rounded box. Category: Models. Label: Workers AI.
 - **Cloudflare AI Gateway** (`cloudflare-ai-gateway`): One way in for an app's calls to AI models: counts them, keeps answers and limits the rate.
   - Outline: hexagon. Category: Models. Label: AI Gateway.
+- **Cloudflare Client-Side Security** (`cloudflare-client-side-security`): Watches the scripts that run in visitors' browsers and warns when one changes.
+  - Outline: hexagon. Category: Access and safety. Label: Client-Side Security. Ends as allowed or denied when a diagram runs. Also found in the app by: page
+    shield.
+- **Cloudflare WARP** (`cloudflare-warp`): An app on a person's device that sends its traffic through Cloudflare's network.
+  - Outline: rounded box. Category: Architecture. Label: WARP.
+- **Cloudflare Browser Isolation** (`cloudflare-browser-isolation`): Opens websites in a browser on Cloudflare's network, so their code runs off the device.
+  - Outline: hexagon. Category: Access and safety. Label: Browser Isolation. Ends as allowed or denied when a diagram runs.
+- **Cloudflare Email Security** (`cloudflare-email-security`): Checks incoming email for phishing and malware before it reaches an inbox.
+  - Outline: hexagon. Category: Access and safety. Label: Email Security. Ends as allowed or denied when a diagram runs.
 
 Cloudflare®, Cloudflare Workers®, Cloudflare Pages™, Durable Objects™, Cloudflare Tunnel™, Cloudflare Access™, Cloudflare Gateway™, Cloudflare Stream™,
-Hyperdrive®, Argo Smart Routing™, Cloudflare WAN®, Cloudflare Registrar™, Cloudflare Spectrum™, API Shield®, Magic Transit®, Cloudflare Network Firewall® and
-Workers AI® are trademarks and/or registered trademarks of Cloudflare, Inc. in the United States and other jurisdictions. The shapes in this pack are
-Superglass's own drawings, not Cloudflare's icons. Superglass is not affiliated with Cloudflare or endorsed by it.
+Hyperdrive®, Argo Smart Routing™, Cloudflare WAN®, Cloudflare Registrar™, Cloudflare Spectrum™, API Shield®, Magic Transit®, Cloudflare Network Firewall®,
+Workers AI®, WARP® and Page Shield® are trademarks and/or registered trademarks of Cloudflare, Inc. in the United States and other jurisdictions. The shapes in
+this pack are Superglass's own drawings, not Cloudflare's icons. Superglass is not affiliated with Cloudflare or endorsed by it.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

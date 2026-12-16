@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { nodeCount, openApp, stageCentre } from './helpers.ts'
+import { nodeCount, openApp, packSentence, stageCentre } from './helpers.ts'
 
 /**
  * The packs that a person installed, in the Library: by pack each is a section after the sections of the app,
@@ -25,7 +25,7 @@ const SHAPE_FILES: Record<string, string> = {
   queue: JSON.stringify({ name: 'Queue', hint: 'Where my own work waits', group: 'Tools', kind: 'box' }),
 }
 
-const pack = (id: string, name: string, icons: string[], shapes: string[] = []) => ({ id, name, about: '', release: '1.0.0', from: null, mark: '1', icons, shapes, left: [], faults: [] })
+const pack = (id: string, name: string, icons: string[], shapes: string[] = [], about = '') => ({ id, name, about, release: '1.0.0', from: null, mark: '1', icons, shapes, left: [], faults: [] })
 const MARKUP = '<b>Second</b> pack'
 const SECOND = pack('second', MARKUP, [], ['router', 'gate'])
 const NAMED_AWS = pack('mine', 'AWS', [], ['queue'])
@@ -212,6 +212,96 @@ test.describe('The packs of the workspace in the Library', () => {
     await card.locator('.pack-card__show').click()
     await expect(page.getByRole('dialog', { name: 'My shapes' })).toBeVisible()
     await expect(library(page)).toHaveCount(0)
+    expect(errors).toEqual([])
+  })
+
+  test('a pack of the workspace says what it is in the Library: a pointer at rest on its name or on its title is told that it is one of your packs, with the sentence of the pack in quotation marks and its count; a click on the title opens the page of that pack, a pack named as a pack of the app opens its own, and nothing is asked of the server', async ({ page }) => {
+    // Three packs: one whose sentence reads as markup, one named as a pack of the app, one that says nothing of itself.
+    const FIRST = pack('first', 'First pack', [], ['router', 'gate'], `A ${MARKUP} to copy.`)
+    const NAMED_KIRO = pack('mykiro', 'Kiro', [], ['queue'], 'My own Kiro shapes.')
+    const QUIET = pack('quiet', 'Quiet pack', [], ['gate'])
+    const inMarks = (sentence: string): string => `One of your packs. It says: “${sentence}”`
+    const saysFirst = inMarks(`A ${MARKUP} to copy.`)
+    await markedForPacks(page)
+    const asked = await packRoutes(page, { packs: [FIRST, NAMED_KIRO, QUIET] })
+    const errors = await openApp(page)
+    await expect.poll(() => asked).toEqual(['/api/packs', '/api/packs/first/shapes?name=router&name=gate', '/api/packs/mykiro/shapes?name=queue', '/api/packs/quiet/shapes?name=gate'])
+    const told = page.getByRole('tooltip')
+    const title = (section: string): Locator => library(page).locator(`[data-section="${section}"] .picks__title span`)
+    const aboutTheirs = (name: string): Locator => library(page).getByRole('button', { name: `About your pack ${name}`, exact: true })
+    const packPage = library(page).locator('[data-pack-page]')
+    const list = library(page).locator('.rail-flyout__list')
+    /** How far the list of shapes is rolled, once it stands still. */
+    const rolled = async (): Promise<number> => {
+      let last = -1
+      await expect
+        .poll(async () => {
+          const was = last
+          last = await list.evaluate((shapes) => shapes.scrollTop)
+          return last === was
+        })
+        .toBe(true)
+      return last
+    }
+
+    // A pointer at rest on the name of a pack in the index, and then on its title over its shapes.
+    await openLibrary(page)
+    await nameOf(page, 'packs/first').hover()
+    await expect(told).toHaveText(`${saysFirst} 2 shapes.`)
+    await title('packs/first').hover()
+    await expect(told).toHaveText(`${saysFirst} 2 shapes.`)
+    // The sentence is the letters that it is.
+    await expect(page.locator('[role="tooltip"] b, .rail-library b')).toHaveCount(0)
+    // A pack that says nothing of itself, with its one shape.
+    await nameOf(page, 'packs/quiet').hover()
+    await expect(told).toHaveText('One of your packs. 1 shape.')
+
+    // A click on the title: the page of the pack stands in place of the list.
+    await aboutTheirs('First pack').click()
+    await expect(packPage.getByRole('heading', { level: 3 })).toHaveText('First pack')
+    await expect(packPage.locator('p')).toHaveText([saysFirst])
+    await expect(packPage.getByRole('heading', { level: 4 })).toHaveText(['2 shapes'])
+    await expect(packPage.locator('.pick__name')).toHaveText(['Router · First pack', 'Gate · First pack'])
+    await expect(packPage.locator('.pick__hint')).toHaveText(['Sends each request to the agent that can answer it', 'Lets work through when it is ready'])
+    await expect(packPage.locator('b')).toHaveCount(0)
+    await expect(list).toHaveCount(0)
+    await expect(nameOf(page, 'packs/first')).toHaveAttribute('aria-current', 'true')
+    // A press on a row takes that shape in hand.
+    await packPage.locator('[data-pick="x-first.gate"]').click()
+    await expect.poll(() => inHand(page)).toBe('x-first.gate')
+    await expect(library(page)).toHaveCount(0)
+    await page.keyboard.press('Escape')
+
+    // The Library again, the page again: "Back to all shapes" brings the list back where it stood.
+    await openLibrary(page)
+    await nameOf(page, 'packs/first').click()
+    const stood = await rolled()
+    expect(stood).toBeGreaterThan(0)
+    await aboutTheirs('First pack').click()
+    await expect(packPage).toBeVisible()
+    await packPage.getByRole('button', { name: 'Back to all shapes' }).click()
+    await expect(packPage).toHaveCount(0)
+    expect(await rolled()).toBe(stood)
+
+    // The Right arrow on the name of the pack that is named as a pack of the app: its own page, with its own sentence and its one shape.
+    await nameOf(page, 'packs/mykiro').focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(packPage.getByRole('heading', { level: 3 })).toHaveText('Kiro')
+    await expect(packPage.locator('p')).toHaveText([inMarks('My own Kiro shapes.')])
+    await expect(packPage.locator('[data-pick]')).toHaveCount(1)
+    await expect(packPage.locator('[data-pick="x-mykiro.queue"]')).toHaveCount(1)
+    await expect(nameOf(page, 'packs/mykiro')).toHaveAttribute('aria-current', 'true')
+    await page.keyboard.press('Escape')
+    await expect(packPage).toHaveCount(0)
+    // The pack of the app of that name says and opens what it did.
+    await library(page).getByRole('button', { name: 'About Kiro', exact: true }).click()
+    await expect(packPage.getByRole('heading', { level: 3 })).toHaveText('Kiro')
+    await expect(packPage.locator('p').first()).toHaveText(packSentence('kiro'))
+    await expect(packPage.locator('[data-pick="x-mykiro.queue"]')).toHaveCount(0)
+    await expect(nameOf(page, 'Kiro')).toHaveAttribute('aria-current', 'true')
+
+    // From the opening of the Library on, the server was asked nothing.
+    expect(asked).toHaveLength(4)
     expect(errors).toEqual([])
   })
 })

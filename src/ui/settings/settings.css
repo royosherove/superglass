@@ -173,7 +173,7 @@
   font-size: var(--text-lg);
 }
 
-/* The rows of the mouse that the picture plays, with the picture between them: they stand in the part as if nothing were round them. */
+/* The rows that a picture plays, of the mouse and of a shape's card: they stand in their part as if nothing were round them. */
 .settings__played {
   display: contents;
 }
@@ -188,6 +188,13 @@
 /* The picture keeps its size at every text size; the line takes the rest of the strip. */
 .settings__gesture {
   flex: none;
+  border-radius: var(--radius-sm);
+}
+
+/* The picture of a shape's card stands under its two rows, at the left, as large as the picture of the mouse at every text size. */
+.settings__card-sketch {
+  flex: none;
+  align-self: flex-start;
   border-radius: var(--radius-sm);
 }
 

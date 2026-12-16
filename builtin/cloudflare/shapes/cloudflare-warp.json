@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare WARP",
+  "label": "WARP",
+  "hint": "An app on a person's device that sends its traffic through Cloudflare's network",
+  "like": "service",
+  "glyph": "wifi",
+  "style": { "fill": "#b15507" },
+  "order": 3760
+}

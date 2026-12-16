@@ -28,6 +28,8 @@ export interface PickSection {
   key?: string
   /** What the section is, told to a pointer at rest on the words of its heading; leave out for a section that says nothing of itself. */
   about?: string
+  /** What the button of the heading is called for a screen reader; leave out for "About" and the heading. */
+  buttonName?: string
   /** Each row with its position in the flat list: the arrow keys walk the flat order. */
   rows: Array<{ entry: PickEntry; index: number }>
   /** One line under the rows, for what the section holds and does not show. */

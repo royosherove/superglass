@@ -1,0 +1,10 @@
+{
+  "name": "Cloudflare Client-Side Security",
+  "label": "Client-Side Security",
+  "hint": "Watches the scripts that run in visitors' browsers and warns when one changes",
+  "like": "egress-gateway",
+  "glyph": "diff",
+  "style": { "fill": "#b15507" },
+  "words": "page shield",
+  "order": 3750
+}

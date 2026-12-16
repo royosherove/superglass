@@ -32,7 +32,7 @@ import { readCopiedShape } from '../../packs/copied'
 import { canNameShapes, copiedShapeId, packOfCopiedShape } from '../../packs/id'
 import { useDoc } from '../../store/docStore'
 import { MY_SHAPES } from './kept'
-import { artworkOf, packNameAmong } from './packs'
+import { artworkOf, ownSentenceShown, packNameAmong } from './packs'
 import { keepLaidPacks } from './packsLaid'
 import { keepListedPacks, listedPack } from './packsListed'
 import type { ListedPack } from './packsListed'
@@ -65,6 +65,8 @@ const NAMED_MOST = 3
 interface ReadPack {
   mark: string
   name: string
+  /** The pack's own sentence as it is shown; empty where it says none. */
+  about: string
   shapes: Laid[]
 }
 
@@ -296,7 +298,7 @@ async function lay(list: PackList, roads: ShapeRoads): Promise<void> {
     // A pack whose folder's name can make no id brings no shape: nothing is asked of it.
     const shapes = pack.shapes.length === 0 || !canNameShapes(pack.id) ? [] : await shapesOf(pack, name, roads)
     if (shapes === null) continue
-    read.set(pack.id, { mark: pack.mark, name, shapes })
+    read.set(pack.id, { mark: pack.mark, name, about: ownSentenceShown(pack.about), shapes })
     changed = true
   }
   if (changed) {
@@ -306,7 +308,7 @@ async function lay(list: PackList, roads: ShapeRoads): Promise<void> {
     layCopiedConcepts(shapes.map((shape) => shape.concept))
     layCopiedRuns(new Map(shapes.flatMap((shape) => (shape.run ? [[shape.concept.id, shape.run] as const] : []))))
     layCopiedShapeCommands(shapes)
-    keepLaidPacks([...read].map(([folder, pack]) => ({ folder, name: pack.name, shapes: pack.shapes.map((shape) => shape.concept) })))
+    keepLaidPacks([...read].map(([folder, pack]) => ({ folder, name: pack.name, shapes: pack.shapes.map((shape) => shape.concept), ...(pack.about ? { about: pack.about } : {}) })))
     // The open drawing was read with the shapes as they were: its graph and its run are looked at again.
     readDrawingAnew()
   }

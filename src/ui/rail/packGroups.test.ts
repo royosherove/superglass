@@ -8,6 +8,7 @@ import { keepLaidPacks } from '../myShapes/packsLaid'
 import { AWS_SECTION } from './aws'
 import { BASIC_SHAPES, factoryFamilies } from './families'
 import { RECENT_SECTION } from './library'
+import { packSentence, packSentenceWithCount } from './packSays'
 import { barPacks, CLOUD_AREA, cloudMakerPacks, heardAsDoor, installedPackGroups, installedSection, isGeneralPack, makerAlone, OPENS, packGroups, packOfConcept, shownBeforeUse } from './packGroups'
 
 /** The packs that ship shapes, as the Library lists them: each under its name, from A to Z. */
@@ -71,7 +72,7 @@ describe('the packs as the Library groups them', () => {
       const own = new Set(pack.concepts.map((concept) => concept.id))
       expect(pack.concepts, pack.group).toEqual(CONCEPTS.filter((concept) => own.has(concept.id)))
     }
-    expect(packs.map((pack) => pack.concepts.length)).toEqual([14, 8, 13, 20, 13, 12, 10, 15, 20, 7, 35, 11, 6, 8, 9, 8, 12, 13, 9, 9, 11, 12, 9, 9, 12, 6, 18, 14, 6])
+    expect(packs.map((pack) => pack.concepts.length)).toEqual([14, 8, 13, 20, 13, 12, 10, 15, 20, 7, 39, 11, 6, 8, 9, 8, 12, 13, 9, 9, 11, 12, 9, 9, 12, 6, 18, 14, 6])
   })
 
   it('have names that begin with the letters of their folders, or with the words that a folder’s short name stands for, and none that another section of the Library has', () => {
@@ -285,6 +286,13 @@ describe('the packs that a person installed, as groups of the Library', () => {
       ['“Beta”', 'packs/b', ['x-b.one']],
       ['zeta', 'packs/zeta', ['x-zeta.one']],
     ])
+  })
+
+  it('hand on the sentence of a pack that says one, under a name that no sentence of the app goes by: what says the sentence of a pack of the app says nothing of an installed pack', () => {
+    keepLaidPacks([{ ...laid('a', 'alpha'), about: 'A first pack to copy.' }, laid('b', 'beta')])
+    const [alpha, beta] = installedPackGroups()
+    expect([alpha.sentence, 'sentence' in beta]).toEqual(['A first pack to copy.', false])
+    expect([packSentence(alpha), packSentenceWithCount(alpha)]).toEqual([undefined, undefined])
   })
 
   it('leave the packs of the app as they were: the Library’s, the left bar’s and the cloud makers’ name no installed pack, whatever it is called', () => {

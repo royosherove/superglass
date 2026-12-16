@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Email Security",
+  "label": "Email Security",
+  "hint": "Checks incoming email for phishing and malware before it reaches an inbox",
+  "like": "egress-gateway",
+  "glyph": "at-sign",
+  "style": { "fill": "#b15507" },
+  "order": 3780
+}

@@ -9,6 +9,7 @@ import { chooseGesture, gesturesInUse, useGestures } from './choices'
 import { Fold } from './Fold'
 import { GesturePicture } from './GesturePicture'
 import type { MouseRow } from './gestureSketch'
+import { useRowInHand } from './picturePlay'
 import { useScroll } from './scrollChoices'
 import { ScrollRow } from './ScrollRow'
 
@@ -41,25 +42,13 @@ export function PointerPart() {
     const moved = chooseGesture(action, gesture)
     setLast({ moved, made: gesturesInUse() })
   }
-  /**
-   * The row that the picture shows: "Pan the view" as Settings opens, then the row that a person last pointed at
-   * or let the key Tab go on. The dialog's own first focus lets no key go, so it is no coming.
-   */
-  const [inHand, setInHand] = useState<{ row: MouseRow; pointed: boolean; comings: number }>({ row: ACTIONS[0], pointed: false, comings: 0 })
-  /** A person comes to a row; a pointer that moves on within the row it is on is no new coming. */
-  const comeTo = (row: MouseRow | undefined, pointed: boolean): void => {
-    if (row) setInHand((was) => (pointed && was.pointed && was.row === row ? was : { row, pointed, comings: was.comings + 1 }))
-  }
+  /** The row that the picture shows: "Pan the view" as Settings opens. */
+  const { inHand, hears } = useRowInHand<MouseRow>(ACTIONS[0], rowOf)
   const shown = inHand.row === 'scroll' ? { action: inHand.row, gesture: scroll } : { action: inHand.row, gesture: gestures[inHand.row] }
   return (
     <>
       {/* The rows that the picture plays hear the pointer and the key Tab in one place, which takes no room of its own. */}
-      <div
-        className="settings__played"
-        onPointerOver={(e) => comeTo(rowOf(e.target), true)}
-        onPointerOut={(e) => rowOf(e.target) !== rowOf(e.relatedTarget) && setInHand((was) => ({ ...was, pointed: false }))}
-        onKeyUp={(e) => e.key === 'Tab' && comeTo(rowOf(e.target), false)}
-      >
+      <div className="settings__played" {...hears}>
         <div className="settings__rows">
           {ACTIONS.map((action) => (
             <Field key={action} label={ACTION_NAMES[action]} className="settings__row">

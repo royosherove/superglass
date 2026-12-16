@@ -79,6 +79,44 @@ describe('what others changed, item by item', () => {
     expect(themed).toEqual(['drawing changed Ticket line look'])
   })
 
+  describe('a turn of the whole drawing to a look', () => {
+    /** Plain shapes, a zone and a connector, which a look writes, one of the shapes with a plain shape in a diagram inside it. */
+    const drawn = after(base, [
+      { op: 'addShape', id: 'deploy', kind: 'box', label: 'Deploy', position: { x: 0, z: 600 } },
+      { op: 'addShape', id: 'audit', kind: 'box', label: 'Audit', position: { x: 400, z: 600 } },
+      { op: 'addShape', id: 'ship', kind: 'box', label: 'Ship', position: { x: 800, z: 600 } },
+      { op: 'addShape', id: 'area', kind: 'zone', label: 'Area', position: { x: 200, z: 1000 } },
+      { op: 'connect', from: 'deploy', to: 'audit' },
+      { op: 'createSubDiagram', shape: 'deploy', name: 'Inside Deploy' },
+      { op: 'addShape', id: 'step', kind: 'box', label: 'Step', diagram: 'g1' },
+    ])
+    const dark = after(drawn, [{ op: 'setSettings', palette: 'dark' }])
+    const ONE = ['drawing changed Ticket line restyled']
+
+    it('the look writes shapes of the drawing and the shape inside', () => {
+      const written = (was: ArchDocument['nodes'], now: ArchDocument['nodes']): number => Object.values(now).filter((node) => JSON.stringify(node.style) !== JSON.stringify(was[node.id].style)).length
+      expect(written(drawn.nodes, dark.nodes)).toBeGreaterThanOrEqual(4)
+      expect(written(drawn.diagrams!.g1.nodes, dark.diagrams!.g1.nodes)).toBe(1)
+    })
+
+    it.each([
+      ['to Dark', drawn, 'dark'],
+      ['to Neon', drawn, 'neon'],
+      ['from Dark to Neon', dark, 'neon'],
+      ['back to as drawn', dark, 'none'],
+    ])('tells a drawing turned %s as one change of the drawing: no shape, no connector and nothing inside', (_how, from, palette) => {
+      expect(told(from, [{ op: 'setSettings', palette }])).toEqual(ONE)
+    })
+
+    it('still tells a shape that was moved and a shape whose fill a hand set in the same change', () => {
+      expect(told(drawn, [{ op: 'setSettings', palette: 'dark' }, { op: 'updateShape', shape: 'audit', position: { x: 900, z: 900 } }, { op: 'updateShape', shape: 'ship', style: { fill: '#123456' } }]).sort()).toEqual([...ONE, 'shape changed Audit moved', 'shape changed Ship restyled'])
+    })
+
+    it('tells a look laid with a canvas colour of its own as several changes of the drawing, and no shape', () => {
+      expect(told(drawn, [{ op: 'setSettings', palette: 'dark', background: '#102030' }])).toEqual(['drawing changed Ticket line restyled other'])
+    })
+  })
+
   it('tells the text size on the shapes of the drawing as a change of the drawing and flags no shape', () => {
     expect(told(base, [{ op: 'setSettings', shapeFontSize: 20 }])).toEqual(['drawing changed Ticket line other'])
   })

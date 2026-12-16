@@ -8,6 +8,7 @@
  */
 import { importSvgArtwork } from '../../art/importSvg'
 import { shapeNameOf } from '../../drop/words'
+import { EXTENSION_LIMITS } from '../../extend/format'
 import { askIcons, ICONS_A_REQUEST } from '../../extend/packs/client'
 import type { Pack } from '../../extend/packs/client'
 import { seenLine } from '../../extend/packs/manifest'
@@ -34,13 +35,26 @@ const SHOWS_NOTHING = /^[\p{Default_Ignorable_Code_Point}\p{White_Space}\u2800\u
 const shown = (text: string): string => (SHOWS_NOTHING.test(text) ? '' : text)
 
 /**
- * A pack's own name as one line of what a person sees, `NAME_MOST` characters at the most: a longer one is cut
- * and says so by its last character. None where nothing shows of the name before that mark.
+ * A text of a pack as one line of what a person sees, `most` characters at the most: a longer one is cut and
+ * says so by its last character. None where nothing shows of the text before that mark.
  */
-export function ownNameShown(name: string): string {
-  const line = seenLine(name)
-  const within = boundedTo(line, NAME_MOST)
+function lineShown(text: string, most: number): string {
+  const line = seenLine(text)
+  const within = boundedTo(line, most)
   return shown(within === line ? line : within.slice(0, -1)) && within
+}
+
+/** A pack's own name as it is shown: one line of `NAME_MOST` characters at the most. */
+export function ownNameShown(name: string): string {
+  return lineShown(name, NAME_MOST)
+}
+
+/**
+ * A pack's own sentence as it is shown: one line, as long as the server takes a sentence at the most, whatever
+ * a server sends. None where what came is no text.
+ */
+export function ownSentenceShown(about: unknown): string {
+  return typeof about === 'string' ? lineShown(about, EXTENSION_LIMITS.about) : ''
 }
 
 /**

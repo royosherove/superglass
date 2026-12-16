@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Browser Isolation",
+  "label": "Browser Isolation",
+  "hint": "Opens websites in a browser on Cloudflare's network, so their code runs off the device",
+  "like": "egress-gateway",
+  "glyph": "presentation",
+  "style": { "fill": "#b15507" },
+  "order": 3770
+}

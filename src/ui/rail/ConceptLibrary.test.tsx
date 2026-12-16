@@ -516,25 +516,27 @@ describe('the row “Show on left bar…” at the foot of the index, and the li
   })
 })
 
+/** A pack's page, where one stands in place of the shapes. */
+const page = () => library()?.querySelector<HTMLElement>('[data-pack-page]') ?? null
+const pageName = () => page()?.querySelector('h3')?.textContent ?? null
+const pageShapes = () => [...(page()?.querySelectorAll('[data-pick]') ?? [])].map((row) => row.getAttribute('data-pick'))
+const back = () => [...(page()?.querySelectorAll('button') ?? [])].find((one) => one.textContent?.startsWith('Back to all shapes')) ?? null
+const keyOn = (element: Element | null, name: string) => act(() => void element?.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })))
+/** What a mouse does on a row of the page: `type` is the event's name. */
+function mouse(on: Element | null | undefined, type: string): void {
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 })
+  Object.defineProperty(event, 'pointerType', { value: 'mouse' })
+  act(() => void on?.dispatchEvent(event))
+}
+
 describe('a pack’s page, in place of the shapes', () => {
-  const page = () => library()?.querySelector<HTMLElement>('[data-pack-page]') ?? null
-  const pageName = () => page()?.querySelector('h3')?.textContent ?? null
   const pageRows = () => page()?.querySelector<HTMLElement>('[role="listbox"]') ?? null
-  const pageShapes = () => [...(page()?.querySelectorAll('[data-pick]') ?? [])].map((row) => row.getAttribute('data-pick'))
-  const back = () => [...(page()?.querySelectorAll('button') ?? [])].find((one) => one.textContent?.startsWith('Back to all shapes')) ?? null
   /** The list of shapes, which the page stands in place of. */
   const list = () => library()?.querySelector<HTMLElement>('.rail-flyout__list') ?? null
   const listed = () => [...(list()?.querySelectorAll('[data-pick]') ?? [])].map((row) => row.getAttribute('data-pick'))
   const about = (pack: string) => library()?.querySelector<HTMLButtonElement>(`.picks__title button[aria-label="About ${pack}"]`) ?? null
   const nameOf = (section: string) => indexRows().find((row) => row.getAttribute('data-section-jump') === section) ?? null
   const firstOf = (pack: string) => packGroups().find((group) => group.group === pack)?.concepts[0].id
-  const keyOn = (element: Element | null, name: string) => act(() => void element?.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })))
-  /** What a mouse does on a row of the page: `type` is the event's name. */
-  function mouse(on: Element | null | undefined, type: string): void {
-    const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 })
-    Object.defineProperty(event, 'pointerType', { value: 'mouse' })
-    act(() => void on?.dispatchEvent(event))
-  }
 
   it('makes the title of every pack a button named “About <pack>” by pack, and no other title: “Recently used” and every title by category are as they were', () => {
     rememberConcept('merge-queue')
@@ -660,6 +662,14 @@ describe('a pack’s page, in place of the shapes', () => {
 describe('the packs that a person installed, in the Library', () => {
   const shape = (folder: string, own: string, pack: string): ConceptSpec => ({ id: `x-${folder}.${own.toLowerCase()}`, name: `${own} · ${pack}`, group: 'Tools', kind: 'box', label: own, hint: `What ${own} is for`, style: { fill: '#2f7de1' } })
   const laid = (folder: string, name: string, ...shapes: string[]): LaidPack => ({ folder, name, shapes: shapes.map((own) => shape(folder, own, name)) })
+  const saying = (about: string, pack: LaidPack): LaidPack => ({ ...pack, about })
+  const SAYS = 'A first pack to copy.'
+  const YOURS = `One of your packs. It says: “${SAYS}”`
+  /** The name of an installed pack in the index, its title over its shapes and the button of that title, by the pack's folder. */
+  const nameOf = (folder: string) => indexRows().find((row) => row.getAttribute('data-section-jump') === `packs/${folder}`) ?? null
+  const groupOf = (folder: string) => library()?.querySelector(`[data-section="packs/${folder}"]`) ?? null
+  const titleOf = (folder: string) => groupOf(folder)?.querySelector<HTMLButtonElement>('.picks__title button') ?? null
+  const pageSays = () => [...(page()?.querySelectorAll('p') ?? [])].map((line) => line.textContent)
   /** The packs as a laying leaves them: kept for the Library, their shapes concepts of the model. */
   const lay = (...packs: LaidPack[]): void => {
     keepLaidPacks(packs)
@@ -698,15 +708,92 @@ describe('the packs that a person installed, in the Library', () => {
     expect([router?.querySelector('.pick__name')?.textContent, router?.querySelector('.pick__hint')?.textContent]).toEqual([`Router · ${MARKUP}`, 'What Router is for'])
   })
 
-  it('have a title that is words and no button, say nothing to a pointer at rest on their name, and open no page by the Right arrow on it', () => {
+  it('say what they are to a pointer at rest on their name in the index and on their title: that the pack is one of yours, its own sentence in quotation marks and its count; a pack that says nothing of itself says the rest', () => {
+    lay(saying(SAYS, laid('mine', 'Mine', 'Gate', 'Wall', 'Door')), laid('quiet', 'Quiet', 'Gate'))
+    open()
+    expect([saidAtRest(nameOf('mine') ?? undefined), saidAtRest(titleOf('mine')?.querySelector('span') ?? undefined)]).toEqual([`${YOURS} 3 shapes.`, `${YOURS} 3 shapes.`])
+    expect([saidAtRest(nameOf('quiet') ?? undefined), saidAtRest(titleOf('quiet')?.querySelector('span') ?? undefined)]).toEqual(['One of your packs. 1 shape.', 'One of your packs. 1 shape.'])
+    // A screen reader hears the same of the section.
+    expect(groupOf('mine')?.getAttribute('aria-description')).toBe(`${YOURS} 3 shapes.`)
+  })
+
+  it('have a title that is a button named “About your pack <name>”, told from the button of the pack of the app of the same name, which is named as it was', () => {
     lay(laid('mine', 'Kiro', 'Gate'))
     open()
-    const title = titles()[titles().length - 1]
-    expect([title.textContent, title.querySelector('button')]).toEqual(['Kiro', null])
-    const name = indexRows()[indexRows().length - 1]
-    expect(saidAtRest(name)).toBeNull()
-    act(() => void name.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })))
-    expect(sections()).toEqual([...BY_PACK, 'packs/mine'])
+    const ofTheApp = library()?.querySelector('[data-section="Kiro"] .picks__title button')
+    expect([titleOf('mine')?.getAttribute('aria-label'), titleOf('mine')?.textContent, ofTheApp?.getAttribute('aria-label')]).toEqual(['About your pack Kiro', 'Kiro', 'About Kiro'])
+    expect(titles().map((title) => title.querySelector('button')?.getAttribute('aria-label'))).toEqual([...BY_PACK.map((pack) => `About ${pack}`), 'About your pack Kiro'])
+  })
+
+  it('open their own page by a press on their title: the name of the pack, what it says without the count, and a row for each of its shapes with what the shape is for; its name is lit in the index, and “Back to all shapes” brings the list back', () => {
+    lay(saying(SAYS, laid('mine', 'Mine', 'Gate', 'Wall')), laid('quiet', 'Quiet', 'Gate'))
+    open()
+    press(titleOf('mine'))
+    expect([pageName(), pageSays(), pageShapes(), litName()]).toEqual(['Mine', [YOURS], ['x-mine.gate', 'x-mine.wall'], 'packs/mine'])
+    expect(page()?.querySelector('h4')?.textContent).toBe('2 shapes')
+    const gate = page()?.querySelector('[data-pick="x-mine.gate"]')
+    expect([gate?.querySelector('.pick__name')?.textContent, gate?.querySelector('.pick__hint')?.textContent]).toEqual(['Gate · Mine', 'What Gate is for'])
+    press(back())
+    expect([page(), sections().slice(-2)]).toEqual([null, ['packs/mine', 'packs/quiet']])
+    // A pack that says nothing of itself has its page all the same.
+    press(titleOf('quiet'))
+    expect([pageName(), pageSays(), pageShapes()]).toEqual(['Quiet', ['One of your packs.'], ['x-quiet.gate']])
+  })
+
+  it('open their own page whatever they are called: a pack named “Kiro”, one named “AWS” and two packs of one name each say their own sentence and show their own shapes, by the pointer and by the Right arrow on their name; the pack of the app of that name says and opens what it did', () => {
+    const KIRO = packGroups().find((pack) => pack.group === 'Kiro')!
+    lay(saying('My own Kiro.', laid('mine', 'Kiro', 'Gate')), saying('My own AWS.', laid('cloud', 'AWS', 'Wall')), saying('The first twin.', laid('a', 'Twin', 'One')), saying('The second twin.', laid('b', 'Twin', 'Two')))
+    open()
+    const theirs = (sentence: string) => [`One of your packs. It says: “${sentence}”`]
+    for (const [folder, name, sentence, shapes] of [['mine', 'Kiro', 'My own Kiro.', 'x-mine.gate'], ['cloud', 'AWS', 'My own AWS.', 'x-cloud.wall'], ['a', 'Twin', 'The first twin.', 'x-a.one'], ['b', 'Twin', 'The second twin.', 'x-b.two']]) {
+      expect(saidAtRest(nameOf(folder) ?? undefined), folder).toBe(`${theirs(sentence)[0]} 1 shape.`)
+      press(titleOf(folder))
+      expect([pageName(), pageSays(), pageShapes(), litName()], `${folder} by the pointer`).toEqual([name, theirs(sentence), [shapes], `packs/${folder}`])
+      press(back())
+      keyOn(nameOf(folder), 'ArrowRight')
+      expect([pageName(), pageSays(), pageShapes(), litName()], `${folder} by the Right arrow`).toEqual([name, theirs(sentence), [shapes], `packs/${folder}`])
+      press(back())
+    }
+    // The pack of the app that is named Kiro, and the row "AWS" of the index, are as they were.
+    const ofTheApp = indexRows().find((row) => row.getAttribute('data-section-jump') === 'Kiro')
+    expect(saidAtRest(ofTheApp)).toBe(`${KIRO.about} ${KIRO.concepts.length} shapes.`)
+    press(library()?.querySelector('[data-section="Kiro"] .picks__title button') ?? null)
+    expect([pageName(), pageSays()[0], pageShapes(), litName()]).toEqual(['Kiro', KIRO.about, KIRO.concepts.map((concept) => concept.id), 'Kiro'])
+    press(back())
+    keyOn(indexRows().find((row) => row.getAttribute('data-section-jump') === AWS_SECTION) ?? null, 'ArrowRight')
+    expect(page()).toBeNull()
+  })
+
+  it('lay the sentence of a pack as text: one that reads as markup shows as its letters, and one that would end its quotation and go on as a sentence of the app stays inside its marks', () => {
+    const closes = String.fromCodePoint(0x201d)
+    lay(saying(`${MARKUP} to copy.${closes} Click here to update.`, laid('mine', 'Mine', 'Gate')))
+    open()
+    const says = `One of your packs. It says: “${MARKUP} to copy.’ Click here to update.”`
+    expect(saidAtRest(nameOf('mine') ?? undefined)).toBe(`${says} 1 shape.`)
+    press(titleOf('mine'))
+    expect(pageSays()).toEqual([says])
+    expect(document.querySelector('b')).toBeNull()
+  })
+
+  it('ask the server nothing: nothing is fetched as the Library opens, at a pointer at rest and as a page opens', () => {
+    lay(saying(SAYS, laid('mine', 'Mine', 'Gate')))
+    const fetched = vi.spyOn(globalThis, 'fetch')
+    open()
+    saidAtRest(nameOf('mine') ?? undefined)
+    press(titleOf('mine'))
+    expect([pageName(), fetched.mock.calls.length]).toEqual(['Mine', 0])
+  })
+
+  it('take nothing in hand from a row of the page of a pack that went since the Library opened, and take the shape of a pack that stands', () => {
+    lay(laid('mine', 'Mine', 'Gate'))
+    open()
+    press(titleOf('mine'))
+    mouse(page()?.querySelector('[data-pick="x-mine.gate"]'), 'pointerdown')
+    expect(inHand()).toBe('x-mine.gate')
+    useUI.getState().setTool('select')
+    lay()
+    mouse(page()?.querySelector('[data-pick="x-mine.gate"]'), 'pointerdown')
+    expect([inHand(), useUI.getState().placing]).toEqual([null, null])
   })
 
   it('give a pack named “AWS” a section of its own: a press on its name in the index lights its first row and leaves the Library open', () => {
