@@ -18,11 +18,11 @@ import { FONT_NAME_HOLDS, fontName } from '../src/model/deckFont'
 import { diagramAsDocument, flattenToRoot } from '../src/model/diagrams'
 import { fileEndWritten } from '../src/model/fileEnds'
 import { hasLoad, isTour } from '../src/model/factory'
-import type { ArchDocument, CameraPose, FactoryRun, Projection, Scenario, WhatIf } from '../src/model/types'
+import type { ArchDocument, CameraPose, FactoryRun, Projection, SavedView, Scenario, WhatIf } from '../src/model/types'
 import { serializeDocument, writtenTooLong } from '../src/model/validate'
 import { withStoredPictures } from './files'
 import { withoutKeys } from './agent/harnesses'
-import { isLabelsAsked, isProjection, layerNamesForPage, namesForPage, projectionForPage, withLabelsAsked } from './pictureNames'
+import { cameraDrawsFile, isFlatView, isLabelsAsked, isProjection, layerNamesForPage, namesForPage, PROJECTION_NEEDS_A_CAMERA, projectionForPage, withLabelsAsked } from './pictureNames'
 import type { LabelsAsked } from './pictureNames'
 import { DOCUMENT_VISITS_AT_MOST, documentRefused, OUTGREW } from '../src/api/document/asks'
 import { designDocument } from '../src/api/document/build'
@@ -619,6 +619,19 @@ function besideDocument(options: ExportRequestOptions, ofARun: (typeof RUN_OPTIO
 }
 
 /**
+ * Refuses a projection that is no word of the two, or that this file cannot take: asked before anything is made,
+ * a text too. Nothing of what was sent is said back.
+ */
+function projectionChecked(options: ExportRequestOptions, what: ExportWhat, format: ExportFormat, views: readonly SavedView[]): void {
+  if (options.projection === undefined) return
+  if (!isProjection(options.projection)) throw new ExportError('"options.projection" must be "perspective" or "orthographic".')
+  // No field is named: the view is "mode" over the API, --view on the command line and "view" in the MCP tools.
+  if (options.projection === 'perspective' && isFlatView({ mode: options.mode, camera: options.view, views })) throw new ExportError('The flat view has no perspective: leave the projection out, or ask for the 3D view.')
+  // A story and a movie bring cameras of their own, and a text, a flat drawing and a 3D model have none.
+  if (!cameraDrawsFile(what, format, options.includeView)) throw new ExportError(PROJECTION_NEEDS_A_CAMERA)
+}
+
+/**
  * The design document of a drawing as text, made now (src/api/document: the one maker and its writer of
  * Markdown). It tells the whole drawing, every scenario (eight at the most) as the document runs it, so no option
  * has a place beside it: one that was given is refused. The document is made in this process, in one turn: a
@@ -912,6 +925,7 @@ export class Exporter {
     if (what !== 'diagram' && options.diagram !== undefined) throw new ExportError(`${isOrAre(what)} of the main diagram and the run on it: leave "options.diagram" out.`)
     if (what !== 'diagram' && format === 'md') {
       const scenario = what === 'factory' ? null : scenarioOf(doc, options.scenario)
+      projectionChecked(options, what, format, doc.views)
       return asText(factoryText(doc, what, scenario, options), exportFileName(entryName(what, doc, scenario), 'md'))
     }
     // A deck is written with the name of its font as it is given: a value that is no font name is refused before anything is made.
@@ -924,11 +938,7 @@ export class Exporter {
       doc = withLabelsAsked(doc, options.labelMode)
     }
     if (options.layerNames !== undefined && typeof options.layerNames !== 'boolean') throw new ExportError('"options.layerNames" must be true or false.')
-    if (options.projection !== undefined && !isProjection(options.projection)) throw new ExportError('"options.projection" must be "perspective" or "orthographic".')
-    // No field is named: the view is "mode" over the API, --view on the command line and "view" in the MCP tools.
-    if (options.projection === 'perspective' && options.mode === '2d') throw new ExportError('The flat view has no perspective: leave the projection out, or ask for the 3D view.')
-    // The steps of a story and the marks of a movie bring cameras of their own: such a file would follow the projection in one part and not in another.
-    if (options.projection !== undefined && what !== 'diagram') throw new ExportError('Only a picture or a clip of the diagram takes a projection: leave it out for a story, the results or a movie.')
+    projectionChecked(options, what, format, doc.views)
     const { extension, mime } = EXPORT_FORMATS[format]
     const filename = exportFileName(what === 'diagram' ? doc.name : filmed ? filmed.movie.name : entryName(what, doc, told), extension)
 
@@ -1112,7 +1122,7 @@ export class Exporter {
         settle: typeof settle === 'number' && settle >= 0 ? Math.min(settle, 10_000) : 700,
         ...namesForPage(options.labelMode, mode, doc),
         ...layerNamesForPage(options.layerNames, mode),
-        ...projectionForPage(options.projection, mode),
+        ...projectionForPage(options.projection, { mode, camera: view, views: doc.views }),
       }
       let timer: ReturnType<typeof setTimeout> | undefined
       const expired = new Promise<never>((_, reject) => {

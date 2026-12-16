@@ -10,11 +10,11 @@ import { createDocument, createEdge, createNode } from '../../model/defaults'
 import { LINKED_DIAGRAM_CONCEPT } from '../../model/linkedDiagram'
 import type { ArchDocument } from '../../model/types'
 import { useDoc } from '../../store/docStore'
-import { NO_WAY_BACK } from '../../runDebug/words'
+import { CLEAR_ALL_TITLE, NEXT_TITLE, NO_WAY_BACK, PUT_BACK_TITLE } from '../../runDebug/words'
 import { breakpointsNow, clearAllBreakpoints } from '../../store/runDebug'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
-import { BACK_TO_BREAKPOINT, BREAKPOINT } from '../breakpoints/ids'
+import { BACK_TO_BREAKPOINT, BREAKPOINT, CLEAR_ALL, TO_BREAKPOINT } from '../breakpoints/ids'
 import { BASIC_PLACE } from '../chrome/leanPlace'
 import type { Place } from '../chrome/leanPlace'
 import { asWhereNoFolderCame } from '../chrome/leanStands'
@@ -53,6 +53,8 @@ const ADDED: Place = 'x-costs'
 const isCommand = (row: MoreRow): row is CommandRow => 'command' in row
 /** The way back to a breakpoint that a run left, as `written` writes it: the last own row of every place of AI factory, there while it can run. */
 const BACK = `<${BACK_TO_BREAKPOINT}>?`
+/** The jump to the next breakpoint and the clearing of all, as `written` writes them: each there only while it can run. */
+const JUMP_AND_CLEAR_ALL = [`<${TO_BREAKPOINT}>?`, `<${CLEAR_ALL}>?`]
 /** A row in one line: its words, or its command where it says that command's title; `?` where it is there only while it can run; its second line; its note; a small list's rows after `>`; a list of the menus' in brackets. */
 function written(row: MoreRow): string {
   if ('rows' in row) return `${row.words} > ${row.rows.map(written).join(', ')}`
@@ -114,7 +116,7 @@ describe('the one table of the rows of “More”', () => {
       BACK,
     ])
     expect(written(moreRows('observe').pages[2])).toBe('Observe: worth a look | With the run and what happened at a shape')
-    expect(own('observe')).toEqual(['The record? (under the drawing)', 'Keep the record open here?', 'Open a recorded run…', 'Keep this run > <run.keep>, <run.save>', 'A scenario from this path', 'Live events and AWS…', '<debug.watch>?', '<debug.watchAway>?', BACK])
+    expect(own('observe')).toEqual(['The record? (under the drawing)', 'Keep the record open here?', 'Open a recorded run…', 'Keep this run > <run.keep>, <run.save>', 'A scenario from this path', 'Live events and AWS…', ...JUMP_AND_CLEAR_ALL, '<debug.watch>?', '<debug.watchAway>?', BACK])
     // Story's row says the heading of its page's fold, read from the Story view's own words.
     // (The heading's own words are spelled by the Story tab's test file alone: here they are read, by the rule of one test file a word.)
     expect(written(moreRows('story').pages[2]).toLowerCase()).toContain(HOW_IT_IS_TOLD.toLowerCase())
@@ -198,11 +200,11 @@ describe('the one table of the rows of “More”', () => {
     }
   })
 
-  it('lets no list have more than fourteen rows at its top, nor eleven as its place opens, but Observe’s, which is known at seventeen and twelve, and Build’s, at fifteen and twelve; and no small list more than seven rows of its own beside a list of the menus’ (a guard)', () => {
-    /** The rows that are there only at a stop, once something was said, or while the place's panel stands: not as a place opens. */
-    const LATER = new Set(['debug.watch', 'debug.watchAway', BACK_TO_BREAKPOINT, 'help.messages', 'view.shell.keepUnder'])
+  it('lets no list have more than fourteen rows at its top, nor eleven as its place opens, but Observe’s, which is known at nineteen and twelve, and Build’s, at fifteen and twelve; and no small list more than seven rows of its own beside a list of the menus’ (a guard)', () => {
+    /** The rows that are there only once a breakpoint is set, at a stop, once something was said, or while the place's panel stands: not as a place opens. */
+    const LATER = new Set([TO_BREAKPOINT, CLEAR_ALL, 'debug.watch', 'debug.watchAway', BACK_TO_BREAKPOINT, 'help.messages', 'view.shell.keepUnder'])
     /** Observe's list with the row that keeps the record under the record's: a known exception to the eleven and fourteen that read at a glance; every list is a row longer since "Icon set" stands in each. */
-    const OBSERVE = { most: 17, opens: 12 }
+    const OBSERVE = { most: 19, opens: 12 }
     /** Build's list with the row of the scenario, which left Build's place line and stands here: the second known exception, a row longer as it opens. */
     const BUILD = { most: 15, opens: 12 }
     const KNOWN: Partial<Record<Place, { most: number; opens: number }>> = { observe: OBSERVE, build: BUILD }
@@ -237,6 +239,14 @@ describe('the one table of the rows of “More”', () => {
     clock.why = 'otherSteps'
     for (const place of [...factory, ADDED]) expect(written(moreRows(place).own.at(-1)!), place).toBe(`<${BACK_TO_BREAKPOINT}>`)
     expect(commandsIn(moreRows(BASIC_PLACE).own)).not.toContain(BACK_TO_BREAKPOINT)
+  })
+
+  it('Observe has the jump to the next breakpoint and, after it, the clearing of all, directly before the rows of the watch window: each under its command’s own title and there only while it can run; no other place has either, and Basic has none', () => {
+    const own = moreRows('observe').own.map(written)
+    expect(own.slice(own.indexOf(JUMP_AND_CLEAR_ALL[0]))).toEqual([...JUMP_AND_CLEAR_ALL, '<debug.watch>?', '<debug.watchAway>?', BACK])
+    for (const place of [...EIGHT, ADDED]) {
+      if (place !== 'observe') expect(commandsIn(all(place)).filter((id) => id === TO_BREAKPOINT || id === CLEAR_ALL), place).toEqual([])
+    }
   })
 
   it('names no command whose button stands in sight on the classic run bar: those rows wait for the step that takes the bar’s buttons (a guard)', () => {
@@ -486,6 +496,34 @@ describe('the list “More” of what is pressed', () => {
     expect(row()).toMatchObject({ label: title(BACK_TO_BREAKPOINT) })
     expect(row()?.disabled ?? false).toBe(false)
     expect(row()?.description).toBeUndefined()
+  })
+
+  it('the list of Observe has the jump to the next breakpoint and the clearing of all once a breakpoint is set, each under its command’s title with a key that is no function key; after the clearing the one row says that it puts them back, and run again it does; with none set and none to put back the list has neither; no row of the two is ever grey', () => {
+    const OF_A_STOP = [TO_BREAKPOINT, CLEAR_ALL, 'debug.watch', 'debug.watchAway', BACK_TO_BREAKPOINT]
+    const list = () => pressable(moreList('observe'))
+    const ofAStop = () => list().filter((item) => OF_A_STOP.includes(item.command ?? ''))
+    /** The rows of a breakpoint and of a stop that stand, in their order: each by its command and its words, "(grey)" where it cannot run. */
+    const said = () => ofAStop().map((item) => `${item.command}: ${item.label}${item.disabled ? ' (grey)' : ''}`)
+    const BOTH = [`${TO_BREAKPOINT}: ${NEXT_TITLE}`, `${CLEAR_ALL}: ${CLEAR_ALL_TITLE}`]
+    const set = () => [...breakpointsNow(useDoc.getState().doc)]
+    useUI.setState({ appMode: 'factory', factoryView: 'observe' })
+    expect(said()).toEqual([])
+    // One set: both rows, the clearing directly under the jump, each with the key that the registry shows.
+    press('a')
+    void runCommand(BREAKPOINT)
+    expect([set(), said()]).toEqual([['a'], BOTH])
+    const at = list().findIndex((item) => item.command === TO_BREAKPOINT)
+    expect(list()[at + 1].command).toBe(CLEAR_ALL)
+    for (const item of ofAStop()) expect([item.label, item.shortcut, isFunctionKey(item.shortcut ?? 'F1')], item.command).toEqual([title(item.command!), liveChord(item.command!), false])
+    // The row is the command: every breakpoint is cleared, the jump has nothing to go to and the one row says what the next press does.
+    ofAStop()[1].onSelect?.()
+    expect([set(), said()]).toEqual([[], [`${CLEAR_ALL}: ${PUT_BACK_TITLE}`]])
+    expect(ofAStop()[0].shortcut).toBe(liveChord(CLEAR_ALL))
+    ofAStop()[0].onSelect?.()
+    expect([set(), said()]).toEqual([['a'], BOTH])
+    // Cleared by the shape's own command, none stands and none can be put back.
+    void runCommand(BREAKPOINT)
+    expect([set(), said()]).toEqual([[], []])
   })
 
   it('More of several shapes has Group only while it can run, and Ungroup only while a pressed shape is in a group', () => {

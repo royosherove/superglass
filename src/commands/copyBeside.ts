@@ -25,7 +25,6 @@ export function copyOffset(nodes: readonly NodeItem[]): Vec2 {
     doc,
     nodes,
     seenFrom(nodes, (other) => !copied.has(other.id)),
-    doc.settings.gridSize,
   )
 }
 
@@ -48,7 +47,7 @@ export function pasteOffset(nodes: readonly NodeItem[], pointed: Vec2 | null, la
   const there = seenFrom(nodes, () => true)
   const at = (by: Vec2): NodeItem[] => nodes.map((node) => ({ ...node, position: { x: node.position.x + by.x, z: node.position.z + by.z } }))
   const from = (by: Vec2, turns?: (other: NodeItem) => boolean): Vec2 => {
-    const further = copyOffsetAmong(doc, at(by), there, doc.settings.gridSize, { turns })
+    const further = copyOffsetAmong(doc, at(by), there, { turns })
     return { x: by.x + further.x, z: by.z + further.z }
   }
   const copied = new Set(nodes.map((node) => node.id))

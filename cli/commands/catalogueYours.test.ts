@@ -22,7 +22,7 @@ import { findPack } from './catalogue'
 
 const HELLO = path.resolve(__dirname, '../../examples/packs/hello')
 const SMALL = 'superglass-pack.json'
-const HELLO_LINE = '- "hello": "Hello pack", release "1.0.0", 2 shapes and 3 pictures. "Three pictures and two shapes to try a pack with: copy this folder into packs/ in your workspace."'
+const HELLO_LINE = '- "hello": "Hello pack", release "1.0.0", 2 shapes and 3 pictures. "Three icons and two shapes to try a pack with."'
 const READ_ONE = `The page of one: ${commandName()} catalogue --pack <id>`
 const [ESCAPE, BELL, TURN, CURLED, ANGLED] = [0x1b, 0x07, 0x202e, 0x201d, 0xbb].map((code) => String.fromCharCode(code))
 /** A control that is no line break, or a mark that turns the direction of a line. */

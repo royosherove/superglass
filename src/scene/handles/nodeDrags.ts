@@ -12,6 +12,7 @@ import { screenToVertical, worldToScreen } from '../bridge'
 import { shapesMoved } from '../shapesMoved'
 import { closestOnAxis, heightsFromDrag, liftTravel, snappedTravel } from './axisMath'
 import { releaseBesideMoved, sameWaypoints } from './bendRemoval'
+import { copiesOnOriginals } from './copiesOnOriginals'
 import { beginHandleDrag } from './drag'
 import type { DragInput, DragOutcome } from './drag'
 import { FRAME, useHandleState } from './handleStore'
@@ -268,7 +269,8 @@ function planMovers(nodeIds: readonly ID[], carry = true): PlanMovers | null {
  * What Option means on the gizmo, which is what it means when the shapes themselves are dragged (ARCHITECTURE.md
  * 4.4): a zone on its own moves without what is in it; anything else is duplicated and the copies are what
  * moves. Option may go down at any point of the drag: the drag then starts over as a copy, from where the
- * shapes were. Letting go of it does not take the copy back.
+ * shapes were. Letting go of it does not take the copy back. A drag that is let go with every copy where its
+ * original stands made nothing: it ends as one that was cancelled.
  */
 function optionOnGizmo(nodeIds: readonly ID[]) {
   const first = useDoc.getState().doc.nodes[nodeIds[0]]
@@ -304,6 +306,8 @@ function optionOnGizmo(nodeIds: readonly ID[]) {
     },
     /** Whether what is inside a zone goes with it: Option leaves it behind, for a zone on its own. */
     carry: (alt: boolean) => !(alt && loneZone),
+    /** Whether the drag has become a copy. */
+    copied: () => copy !== null,
     /** After the drag: a copy that was cancelled is gone, and the shapes it was made from are selected again. */
     done(): void {
       if (copy && !copy.ids.some((id) => useDoc.getState().doc.nodes[id])) useUI.getState().select(copy.restore)
@@ -345,11 +349,13 @@ function applyPlanMove(movers: PlanMovers, delta: Vec2, carry: boolean): void {
 /**
  * The release of a move by an arrow or by the square. A bend point beside a shape that moved alone is given back
  * where the line would loop, as after a drag of the shape: asked of the routes once the drag has ended. A move
- * from the phase in hand on then leaves the file as a file is read (`settleDragged`).
+ * from the phase in hand on then leaves the file as a file is read (`settleDragged`). A drag whose copies all
+ * stand on their originals is cancelled instead: nothing is given back, said or settled.
  */
 function releasePlanMove(option: ReturnType<typeof optionOnGizmo>, input: DragInput): DragOutcome {
   shapesMoved.end()
   const movers = option.movers(false)
+  if (movers && option.copied() && copiesOnOriginals(movers.base, movers.fromPhaseOn)) return 'cancel'
   const outcome = releaseBesideMoved(movers, option.carry(input.alt))
   if (movers) settleDragged(movers.fromPhaseOn, movers.base)
   return outcome

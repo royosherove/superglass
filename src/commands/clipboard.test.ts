@@ -7,6 +7,7 @@ import robot from '../art/testing/robot.svg?raw'
 import { roomOf } from '../factory/advice/place'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import type { EdgeItem } from '../model/types'
+import { duplicateOf } from '../docTabs/duplicate'
 import { bridge, stagePoint } from '../scene/bridge'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
@@ -367,6 +368,46 @@ describe('paste', () => {
     ui().setActiveLayer('top')
     fire('paste', clipboardWith(text))
     expect(ui().selection.nodeIds.map(node)).toMatchObject([{ layerId: 'top', position: byDuplicate[0] }])
+  })
+
+  it('lays two copied shapes as one block where one of them was removed since: they keep their places to each other and lie on no shape', () => {
+    select(['a', 'b'])
+    const text = fire('copy').transfer.getData('text/plain')
+    useDoc.getState().removeItems(['a'], [])
+    fire('paste', clipboardWith(text))
+    const [first, second] = ui().selection.nodeIds.map(position)
+    expect({ x: second.x - first.x, z: second.z - first.z }).toEqual({ x: 240, z: 0 })
+    expect(second).not.toEqual(position('b'))
+    expect(piled()).toEqual([])
+  })
+
+  it('in a duplicated tab stands beside the shape that wears the id of its original, where Duplicate lays it there, and a second paste takes a free place of its own', () => {
+    select(['c'])
+    const text = fire('copy').transfer.getData('text/plain')
+    useDoc.getState().setDocument(duplicateOf(doc(), []))
+    const byDuplicate = whereDuplicateLays(['c'])
+    fire('paste', clipboardWith(text))
+    const first = ui().selection.nodeIds.map(position)
+    expect(first).toEqual(byDuplicate)
+    fire('paste', clipboardWith(text))
+    expect(ui().selection.nodeIds.map(position)).not.toEqual(first)
+    expect(piled()).toEqual([])
+  })
+
+  it('in the 3D view of Basic, pasted with another layer in hand, stands at the place of its original where that is free there, and beside the shape of that layer that has it', () => {
+    useUI.setState({ appMode: 'basic', viewMode: '3d' })
+    select(['c'])
+    const store = fire('copy').transfer.getData('text/plain')
+    ui().setActiveLayer('mid')
+    fire('paste', clipboardWith(store))
+    expect(node(ui().selection.nodeIds[0])).toMatchObject({ layerId: 'mid', position: position('c') })
+    // The client of the base layer stands where the cache of the middle layer does.
+    const byDuplicate = whereDuplicateLays(['m'])
+    select(['a'])
+    const client = fire('copy').transfer.getData('text/plain')
+    fire('paste', clipboardWith(client))
+    expect(ui().selection.nodeIds.map(node)).toMatchObject([{ layerId: 'mid', position: byDuplicate[0] }])
+    expect(byDuplicate[0]).not.toEqual(position('m'))
   })
 
   it('centres the pasted shapes under the pointer when it is over the stage', () => {

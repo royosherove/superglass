@@ -3,6 +3,7 @@ import { applyOps } from '../src/api'
 import { createDocument, createNode } from '../src/model/defaults'
 import type { ArchDocument, CameraPose, Projection } from '../src/model/types'
 import { aiSoftwareFactory } from '../src/samples/softwareFactory'
+import { PROJECTION_NEEDS_A_CAMERA } from './pictureNames'
 import { Exporter } from './render'
 import type { ExportRequestOptions } from './render'
 
@@ -124,10 +125,51 @@ describe.each<[Projection]>([['orthographic'], ['perspective']])('a 3D picture a
   })
 
   it.each(['story', 'results', 'movie'])('is refused for "what": "%s" in one sentence, before a page is opened', async (what) => {
-    await expect(exported({ projection: word, what } as ExportRequestOptions, what === 'results' ? 'png' : 'mp4', factory())).rejects.toThrow(
-      /^Only a picture or a clip of the diagram takes a projection: leave it out for a story, the results or a movie\.$/,
-    )
+    await expect(exported({ projection: word, what } as ExportRequestOptions, what === 'results' ? 'png' : 'mp4', factory())).rejects.toMatchObject({ message: PROJECTION_NEEDS_A_CAMERA })
     expect(page.opened).toBe(0)
+  })
+
+  it.each<[string, string, ExportRequestOptions]>([
+    ['a drawing as SVG', 'svg', {}],
+    ['the file of the drawing', 'json', {}],
+    ['a 3D model', 'glb', {}],
+    ['a deck that leaves the picture of the view out', 'pptx', { includeView: false }],
+    ['a PDF that leaves the picture of the view out', 'pdf', { includeView: false }],
+    ['the text of a story', 'md', { what: 'story' }],
+    ['the text of the results', 'md', { what: 'results' }],
+  ])('is refused for %s, which no camera draws, in the same sentence, before anything is made', async (_file, format, options) => {
+    await expect(exported({ projection: word, ...options }, format, factory())).rejects.toMatchObject({ message: PROJECTION_NEEDS_A_CAMERA })
+    expect(page.opened).toBe(0)
+  })
+
+  it.each<[string, string, ExportRequestOptions]>([
+    ['a PDF as it comes', 'pdf', {}],
+    ['a deck that opens with a picture of the view', 'pptx', { includeView: true }],
+  ])('%s takes the word: the job says it', async (_file, format, options) => {
+    await exported({ projection: word, ...options }, format)
+    expect(page.jobs[0].projection).toBe(word)
+  })
+
+  it('a deck with nothing said of its first picture is made as it is without the word: no page is opened', async () => {
+    await exported({ projection: word }, 'pptx')
+    expect(page.opened).toBe(0)
+  })
+})
+
+describe.each<[Projection]>([['orthographic'], ['perspective']])('the 2D view asked with a camera is a picture of the 3D view, and takes "projection": "%s"', (word) => {
+  const LAID = ['getPose', `setPose(${word}, zoom 0)`]
+
+  it('with a preset camera: the job says the word, and it is laid after the preset with the drawing fitted again', async () => {
+    await exported({ mode: '2d', view: 'front', projection: word })
+    expect(Object.keys(page.jobs[0]).sort()).toEqual([...PLAIN_JOB, 'projection'].sort())
+    expect(page.jobs[0].projection).toBe(word)
+    expect(afterTheDocument()).toEqual(['setView(front)', 'fit(all)', ...LAID, 'fit(all)', 'picture'])
+  })
+
+  it('with a saved view whose own projection is the other one: the word is laid over the view, which keeps its own frame', async () => {
+    await exported({ mode: '2d', view: word === 'orthographic' ? 'Lens' : 'Deck', projection: word })
+    expect(page.jobs[0].projection).toBe(word)
+    expect(afterTheDocument()).toEqual([`setPose(${other(word)}, zoom ${word === 'orthographic' ? 1 : 30})`, ...LAID, 'picture'])
   })
 })
 
@@ -158,7 +200,24 @@ describe('a picture asked with no word on the projection', () => {
   })
 })
 
+describe('the 2D view asked with a camera and no word on the projection', () => {
+  it.each<[string, string[]]>([
+    ['front', ['setView(front)', 'fit(all)', 'picture']],
+    ['Lens', ['setPose(perspective, zoom 1)', 'picture']],
+  ])('%s: the plain job, and the camera is asked nothing new', async (view, calls) => {
+    await exported({ mode: '2d', view })
+    expect(Object.keys(page.jobs[0]).sort()).toEqual(PLAIN_JOB)
+    expect(afterTheDocument()).toEqual(calls)
+  })
+})
+
 describe('"options.projection" is one of two words', () => {
+  it('a long text beside the text of a story is refused in the same sentence, before the text is written', async () => {
+    const long = 'flat\n'.repeat(200_000)
+    await expect(exported({ projection: long as Projection, what: 'story' }, 'md', factory())).rejects.toThrow(/^"options\.projection" must be "perspective" or "orthographic"\.$/)
+    expect(page.opened).toBe(0)
+  })
+
   it.each<[string, string, unknown]>([
     ['another text', 'png', 'flat'],
     ['a number', 'png', 1],
@@ -176,6 +235,24 @@ describe('the flat view has no perspective to choose', () => {
   it('"perspective" is refused in one sentence, before a page is opened', async () => {
     await expect(exported({ mode: '2d', projection: 'perspective' })).rejects.toThrow(/^The flat view has no perspective: leave the projection out, or ask for the 3D view\.$/)
     expect(page.opened).toBe(0)
+  })
+
+  /** A drawing with one more saved view, which looks straight down without perspective: the 2D view stays flat for it. */
+  function withPlan(): ArchDocument {
+    const doc = drawing()
+    doc.views.push({ id: 'v_plan', name: 'Plan', pose: { position: [3, 40, 5], target: [3, 0, 5], projection: 'orthographic', zoom: 2 } })
+    return doc
+  }
+
+  it('a saved view that looks straight down without perspective is the flat view too: "perspective" is refused in that sentence', async () => {
+    await expect(exported({ mode: '2d', view: 'Plan', projection: 'perspective' }, 'png', withPlan())).rejects.toThrow(/^The flat view has no perspective: leave the projection out, or ask for the 3D view\.$/)
+    expect(page.opened).toBe(0)
+  })
+
+  it('with that saved view "orthographic" changes nothing: the plain job, and the camera takes the view alone', async () => {
+    await exported({ mode: '2d', view: 'Plan', projection: 'orthographic' }, 'png', withPlan())
+    expect(Object.keys(page.jobs[0]).sort()).toEqual(PLAIN_JOB)
+    expect(afterTheDocument()).toEqual(['setPose(orthographic, zoom 2)', 'picture'])
   })
 
   it('"orthographic" is taken and changes nothing: the plain job, and the camera is asked nothing', async () => {

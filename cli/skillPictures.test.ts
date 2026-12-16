@@ -2,6 +2,8 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createFromOps } from '../src/api'
+import { PROJECTIONS } from '../src/model/choices'
+import { exportOptions } from './commands/output'
 import { skillDir } from './paths'
 
 type Op = Record<string, unknown>
@@ -30,13 +32,19 @@ describe('what the skill page shows of a layout and of a picture', () => {
     }
   })
 
-  it('shows an operation for a view without perspective that applies as it is written', async () => {
-    const views = operationsInSentences(await page()).filter((op) => op.op === 'saveView' && op.projection === 'orthographic')
-    expect(views.length).toBeGreaterThan(0)
-    for (const view of views) {
+  it('asks for a picture without perspective by the option that the command line reads, and applies every saved view it still writes', async () => {
+    const text = await page()
+    const asked = [...text.matchAll(/--option (projection=\w+)/g)].map((written) => written[1])
+    expect(asked.length).toBeGreaterThan(0)
+    for (const option of asked) {
+      const { projection } = exportOptions({ values: { option: [option] }, positionals: [] }, 'export')
+      expect(projection).toBe('orthographic')
+      expect(PROJECTIONS).toContain(projection)
+    }
+    for (const view of operationsInSentences(text).filter((op) => op.op === 'saveView')) {
       const made = createFromOps('Example', [view])
       expect(made.warnings).toEqual([])
-      expect(made.doc.views.map(({ name, pose }) => ({ name, projection: pose.projection }))).toEqual([{ name: view.name, projection: 'orthographic' }])
+      expect(made.doc.views.map(({ name }) => name)).toEqual([view.name])
     }
   })
 })

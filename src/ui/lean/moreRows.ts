@@ -27,7 +27,7 @@ import { opensItsLink } from '../../model/linkedDiagram'
 import { useDoc } from '../../store/docStore'
 import { selectedEdges, selectedNodes } from '../../store/selectors'
 import { sideViewTab } from '../agent/sideTabs'
-import { BACK_TO_BREAKPOINT, BREAKPOINT } from '../breakpoints/ids'
+import { BACK_TO_BREAKPOINT, BREAKPOINT, CLEAR_ALL, TO_BREAKPOINT } from '../breakpoints/ids'
 import { itemsOf } from '../chrome/AppMenus'
 import { BASIC_PLACE, placeNow } from '../chrome/leanPlace'
 import type { Place } from '../chrome/leanPlace'
@@ -127,6 +127,15 @@ const phasesWindow: ListRow = {
 }
 
 /**
+ * The jump to the next breakpoint, then the clearing of all: rows of the list itself, each under its command's own title and there only while it can run. So
+ * neither stands before a breakpoint is set, and after a clearing the one row is the command that puts them back, under the title that it has then.
+ */
+const breakpointRows: readonly CommandRow[] = [
+  { command: TO_BREAKPOINT, whileItCanRun: true },
+  { command: CLEAR_ALL, whileItCanRun: true },
+]
+
+/**
  * The scenario in hand, by the name its picker lists it by, over the command that chooses one. Build's place
  * line draws no picker: asked for by this row, by that command or by its key, the picker stands in the line of
  * tools until Build is left (./scenarioAsked.ts).
@@ -155,6 +164,7 @@ export const MORE_OF: Readonly<Partial<Record<Place, PlaceRows>>> = {
       keepThisRun,
       fromThisPath,
       { command: 'agent.liveEvents', words: MORE_ROWS.live },
+      ...breakpointRows,
       { command: 'debug.watch', whileItCanRun: true },
       { command: 'debug.watchAway', whileItCanRun: true },
     ],

@@ -519,7 +519,7 @@ function check(ctx: Context, args: Parsed, typed: string | undefined): Outcome {
   // A page is made of one pack that the app takes. What is not taken is answered as without the option: its card says why.
   if (args.values.page === true && taken) {
     if (cards.length > 1) throw new CliError(SAYS.onePage(cards.length))
-    const page = copiedPackPage(cards[0], pageOf(packs[0]).shapes, { ...(holdsExample(several ? path.join(folder, cards[0].id) : folder) && { example: EXAMPLE }) })
+    const page = copiedPackPage(cards[0], pageOf(packs[0]).shapes, { icons: packs[0].row.icons, ...(holdsExample(several ? path.join(folder, cards[0].id) : folder) && { example: EXAMPLE }) })
     // The page ends with a line break, as a file does; the terminal's own ends the last line that is printed.
     return { json: { ...json, page }, text: page.trimEnd(), warnings: [...cards[0].notes, ...cards[0].left.map((sentence) => `Left out: ${sentence}`), ...said], exit: EXIT.ok }
   }

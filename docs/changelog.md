@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- In the simple UI, once a breakpoint is set, More in Observe has Jump to the next breakpoint and Clear all
+  breakpoints, each with its key. After a clear, the same row puts the breakpoints back.
+- Your agent sets the text size on the shapes of a drawing: `shapeFontSize` in `setSettings`, from 6 to 200;
+  `null` goes back to 15. Every text on every shape gets larger or smaller by the same share, as with Text size
+  on shapes in this drawing in Settings.
+- While you drag a shape, hold Alt (Option on a Mac) to copy it; let go where the drag began and no copy is
+  made.
+- The page that `superglass pack check <folder> --page` prints names the icons of the pack and says how to install
+  it. The README.md of the example pack in `examples/packs/hello` is that page.
 - Forget the copy of the linked diagram, in the list of commands, Ctrl+K (Cmd+K on a Mac), or in the menu of a
   Diagram shape, removes the copy that the workspace keeps of a linked diagram; going inside the shape then asks
   before it downloads again.
@@ -59,7 +68,8 @@
   or duplicate keeps the size it had.
 - A picture from the command line, the API or an agent can be drawn without perspective with no view saved in
   the drawing: add `--option projection=orthographic`, or `"projection": "orthographic"` in the export options
-  and on `screenshot_diagram`.
+  and on `screenshot_diagram`. The skill for agents and `superglass export --help` show it. It also works with
+  `--view 2d` and a camera.
 - In the simple UI, select an agent in Build or on a plain diagram and open More at the right of the tool line:
   Add what goes with this shape… is in the list. It opens what usually goes with the shape (Memory, Sandbox,
   Trigger, Model, Tools and more); pick a row and it is added, connected. Alt+R (Option+R on a Mac) opens the

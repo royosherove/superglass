@@ -576,9 +576,9 @@ ends with exit code 3. `--json` prints the same as JSON. Nothing is installed an
     superglass pack check examples/packs/hello
 
 `--page` prints the pack's page in place of its card: a README in Markdown, made from the pack's own files, so
-you do not write it by hand. It has the pack's name, what it is about, a table of its shapes and, where the
-folder holds `example.superglass.json`, how to open that drawing. A pack with a fault gets no page: its card
-says the fault.
+you do not write it by hand. It has the pack's name, what it is about, how to install it, a table of its
+shapes, the names of its icons and, where the folder holds `example.superglass.json`, how to open that drawing.
+A pack with a fault gets no page: its card says the fault.
 
     superglass pack check examples/packs/hello --page > examples/packs/hello/README.md
 

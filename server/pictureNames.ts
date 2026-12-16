@@ -48,9 +48,50 @@ export function isProjection(value: unknown): value is Projection {
   return PROJECTIONS.some((one) => one === value)
 }
 
-/** What the job handed to the page says of the projection: the one that was asked of a 3D picture, or nothing, and the camera keeps its own. The flat view has none to choose. */
-export function projectionForPage(asked: Projection | undefined, mode: unknown): { projection?: Projection } {
-  return asked !== undefined && mode !== '2d' ? { projection: asked } : {}
+/** The view and the camera that a picture was asked with, and the saved views of the diagram it is of. */
+type Pictured = { mode: unknown; camera?: unknown; views: readonly SavedView[] }
+
+/** The saved view of the diagram that a camera names, by its id or its name. */
+function savedViewAsked(camera: unknown, views: readonly SavedView[]): SavedView | undefined {
+  const wanted = typeof camera === 'string' ? camera.trim().toLowerCase() : null
+  return views.find((view) => view.id === camera || view.name.trim().toLowerCase() === wanted)
+}
+
+/** Whether a saved view looks straight down without perspective: its position is right above its target. A page in the 2D view stays flat for such a view alone: `setPose` of src/scene/stage/Rig.ts, which the server may not import. */
+function looksStraightDown({ pose }: SavedView): boolean {
+  const [across, up, towards] = pose.position.map((at, axis) => at - pose.target[axis])
+  return pose.projection === 'orthographic' && up > 0 && Math.hypot(across, towards) < Math.hypot(across, up, towards) * 1e-6
+}
+
+/** Whether this picture is the flat view: the 2D view with no camera asked, or with a saved view that looks straight down without perspective. Any other camera takes the page into the 3D view. */
+export function isFlatView({ mode, camera, views }: Pictured): boolean {
+  if (mode !== '2d') return false
+  if (camera === undefined) return true
+  const saved = savedViewAsked(camera, views)
+  return saved !== undefined && looksStraightDown(saved)
+}
+
+/** What the job handed to the page says of the projection: the one that was asked of a picture of the 3D view, or nothing, and the camera keeps its own. The flat view has none to choose. */
+export function projectionForPage(asked: Projection | undefined, picture: Pictured): { projection?: Projection } {
+  return asked !== undefined && !isFlatView(picture) ? { projection: asked } : {}
+}
+
+/** Whether a picture of the 3D view has no perspective: "orthographic" was asked, or nothing was asked and the camera is a saved view of the diagram that has none. */
+export function drawnWithoutPerspective(asked: Projection | undefined, { mode, camera, views }: Pictured): boolean {
+  return mode !== '2d' && (asked ?? savedViewAsked(camera, views)?.pose.projection) === 'orthographic'
+}
+
+/** The files that no camera of the page draws: the texts and drawings made without a page, and the 3D model. */
+const NO_CAMERA_DRAWS = ['svg', 'json', 'md', 'glb']
+
+/**
+ * Whether a camera of the page draws this file or a page of it: a picture or a clip of the diagram itself, a PDF
+ * and a deck. Whether a PDF or a deck opens with a picture of the view is the page's to decide: only one that says
+ * it leaves that picture out is known to have none.
+ */
+export function cameraDrawsFile(what: unknown, format: string, includeView: unknown): boolean {
+  if (what !== 'diagram' || NO_CAMERA_DRAWS.includes(format)) return false
+  return !((format === 'pdf' || format === 'pptx') && includeView === false)
 }
 
 /** The cameras every picture has that look along the sheets. */
@@ -61,9 +102,8 @@ const LOW_CAMERA_DEGREES = 20
 /** Whether this camera of a 3D picture stands every name up, whatever is asked of labels: "front", "side", or a saved view of the diagram that looks down by less than 20 degrees. */
 export function cameraStandsNamesUp(camera: string | undefined, views: readonly SavedView[]): boolean {
   if (camera === undefined) return false
-  const wanted = camera.trim().toLowerCase()
-  if (LEVEL_CAMERAS.includes(wanted)) return true
-  const saved = views.find((view) => view.id === camera || view.name.trim().toLowerCase() === wanted)
+  if (LEVEL_CAMERAS.includes(camera.trim().toLowerCase())) return true
+  const saved = savedViewAsked(camera, views)
   if (!saved) return false
   const [across, up, towards] = saved.pose.position.map((at, axis) => at - saved.pose.target[axis])
   return (Math.atan2(up, Math.hypot(across, towards)) * 180) / Math.PI < LOW_CAMERA_DEGREES
@@ -88,6 +128,10 @@ export const LAYER_NAMES_WAY = '3D pictures of a diagram whose layer sheets are 
 
 /** What "projection" does to a picture: said by both doors. */
 export const PROJECTION_WAY = '3D pictures: "orthographic" draws the view without perspective, "perspective" with it, whatever the camera or the saved view says. Default: a preset camera has perspective, a saved view its own.'
+
+/** Said where a projection is asked of a file that no camera draws. It names no field and says nothing back. */
+export const PROJECTION_NEEDS_A_CAMERA =
+  'Only a picture or a clip of the diagram itself takes a projection, or a PDF or a deck that does not leave out the picture of the view: leave the projection out for a story, the results, a movie, a text and every other file.'
 
 /** What no value of "labels" changes. */
 export const LABELS_NEVER_REACH = 'A connector\'s label always faces the camera in 3D, a layer\'s name always faces the camera, and a camera lower than 20 degrees ("front", "side") stands every name up, whatever is asked.'

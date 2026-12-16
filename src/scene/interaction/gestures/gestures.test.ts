@@ -694,6 +694,80 @@ describe('Alt-drag', () => {
     expect(Object.keys(doc().nodes)).toHaveLength(5)
     expect(selected()).toHaveLength(1)
   })
+
+  describe('let go where it began', () => {
+    /** What a drag that made nothing leaves: the drawing as it read before the press, no step of Undo, and this selection. */
+    const madeNothing = (before: ArchDocument, nodeIds: ID[], edgeIds: ID[] = []): void => {
+      expect(doc()).toEqual(before)
+      expect([Object.keys(doc().nodes).length, Object.keys(doc().edges).length]).toEqual([3, 1])
+      expect(useUI.getState().selection).toEqual({ nodeIds, edgeIds })
+      expect(history()).toBe(0)
+    }
+
+    it('makes no copy: the shape dragged out and brought back leaves no step of Undo and is selected again', () => {
+      const before = doc()
+      const g = createMoveGesture(press(0, 0), 'a', null)
+      g.move(at(0, 200, { alt: true }))
+      expect(Object.keys(doc().nodes)).toHaveLength(4)
+      g.move(at(0, 0, { alt: true }))
+      g.release(at(0, 0, { alt: true }))
+      madeNothing(before, ['a'])
+    })
+
+    it('makes no copy where the grid takes the few pixels of the drag back', () => {
+      const before = doc()
+      const g = createMoveGesture(press(0, 0), 'a', null)
+      g.move(at(6, 4, { alt: true }))
+      expect(Object.keys(doc().nodes)).toHaveLength(4)
+      g.release(at(6, 4, { alt: true }))
+      madeNothing(before, ['a'])
+    })
+
+    it('makes no copy where the key went down once the drag was under way, and the shape is back where it stood', () => {
+      const before = doc()
+      const g = createMoveGesture(press(0, 0), 'a', null)
+      g.move(at(0, 200))
+      g.modifiers?.(at(0, 200, { alt: true }))
+      expect(Object.keys(doc().nodes)).toHaveLength(4)
+      g.move(at(0, 0, { alt: true }))
+      // The key is let go before the button.
+      g.release(at(0, 0))
+      madeNothing(before, ['a'])
+    })
+
+    it('makes no copy of two shapes and none of the connector between them', () => {
+      select(['a', 'b'], ['ab'])
+      const before = doc()
+      const g = createMoveGesture(press(0, 0), 'a', null)
+      g.move(at(0, 200, { alt: true }))
+      expect([Object.keys(doc().nodes).length, Object.keys(doc().edges).length]).toEqual([5, 2])
+      g.move(at(0, 0, { alt: true }))
+      g.release(at(0, 0, { alt: true }))
+      madeNothing(before, ['a', 'b'], ['ab'])
+    })
+
+    it('makes no copy where the pointer is lost with the copy still on its shape', () => {
+      const before = doc()
+      const g = createMoveGesture(press(0, 0), 'a', null)
+      g.move(at(6, 4, { alt: true }))
+      expect(Object.keys(doc().nodes)).toHaveLength(4)
+      g.interrupt()
+      madeNothing(before, ['a'])
+    })
+
+    it('one step of the grid away keeps the copy, as one step of Undo', () => {
+      const g = createMoveGesture(press(0, 0), 'a', null)
+      g.move(at(20, 0, { alt: true }))
+      g.release(at(20, 0, { alt: true }))
+      const [copy] = selected()
+      expect(copy).not.toBe('a')
+      expect([pos('a'), pos(copy)]).toEqual([{ x: 0, z: 0 }, { x: 20, z: 0 }])
+      expect([Object.keys(doc().nodes).length, Object.keys(doc().edges).length]).toEqual([4, 1])
+      expect(history()).toBe(1)
+      useDoc.getState().undo()
+      expect(Object.keys(doc().nodes)).toHaveLength(3)
+    })
+  })
 })
 
 describe('dragging zones', () => {
@@ -2221,6 +2295,23 @@ describe('dragging a shape that the stage draws at a place that it says of a lat
     expect(copy.later).toBeUndefined()
     expect(doc().nodes[REVIEW]).toBe(original)
     expect(said()).not.toContain(REFUSED)
+  })
+
+  it('with the key that copies held, brought back to where that phase draws it and let go, makes no copy', () => {
+    hold(FIXTURE_PHASES.pilot)
+    useDoc.getState().setPhaseForNew(FIXTURE_PHASES.pilot)
+    const before = doc()
+    const { x, z } = FIXTURE_MOVED.later[0].position
+    const g = createMoveGesture(press(x, z, { alt: true }), REVIEW, null)
+    g.move(at(x + 80, z + 40, { alt: true }))
+    expect(Object.keys(doc().nodes)).toHaveLength(Object.keys(before.nodes).length + 1)
+    g.move(at(x, z, { alt: true }))
+    g.release(at(x, z, { alt: true }))
+    expect(doc()).toEqual(before)
+    expect([Object.keys(doc().nodes).length, Object.keys(doc().edges).length]).toEqual([Object.keys(before.nodes).length, Object.keys(before.edges).length])
+    expect(selected()).toEqual([REVIEW])
+    expect(history()).toBe(0)
+    expect(said()).toEqual([])
   })
 })
 

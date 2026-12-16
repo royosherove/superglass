@@ -18,6 +18,7 @@ import { showLines } from './fields'
  * and no web address in it becomes a link (a mail address keeps a backslash before its sign, and GitHub still
  * links it to that same address). What the pack says about itself stands as a quotation, and what it says of
  * its author, version and license stands in quotation marks, so that none of it reads as the app's own words.
+ * The names of its icons are file names that a stranger chose: they stand alone in a quotation of their own.
  *
  * Pure: it reads no folder and no clock. The same pack gives the same page, byte for byte.
  */
@@ -33,7 +34,12 @@ export interface PageShape extends CardShape {
 export interface PageExtra {
   /** The name of the file of the example drawing, where the pack's folder holds one. */
   example?: string
+  /** The names of the pack's icons, in any order. */
+  icons?: readonly string[]
 }
+
+/** How many icons a page names at the most: a pack may bring thousands, and a person reads the page. */
+export const PAGE_ICONS_MOST = 300
 
 /** The signs that Markdown or HTML reads as more than a letter, wherever they stand in a line. */
 const READ_AS_MORE = /[\\`*_[\]<>|&#~]/g
@@ -53,14 +59,28 @@ const quoted = (words: string): string => `> ${plain(words)}`
 
 const section = (title: string, words: string | undefined): string[] => (words ? [`## ${title}`, quoted(words)] : [])
 
-/** What the pack says of itself and how much it brings, on one line; what it does not say is left out. */
+/** The author, the version and the license of the pack, a short sentence each on one line, and how much it brings; what it does not say is left out. */
 function facts(card: PackCard): string[] {
   const says = [
-    ...(card.author ? [`its author is ${plain(inMarks(card.author))}`] : []),
-    ...(card.release ? [`its version is ${plain(inMarks(card.release))}`] : []),
-    ...(card.license ? [`its license is ${plain(inMarks(card.license))}`] : []),
+    ...(card.author ? [`Author: ${plain(inMarks(card.author))}.`] : []),
+    ...(card.release ? [`Version: ${plain(inMarks(card.release))}.`] : []),
+    ...(card.license ? [`License: ${plain(inMarks(card.license))}.`] : []),
   ]
-  return [...(says.length > 0 ? [`The pack says ${says.join(', ')}.`] : []), `${counted(card.shapes, 'shape')}${card.icons > 0 ? ` and ${counted(card.icons, 'picture')}` : ''}.`]
+  return [...(says.length > 0 ? [says.join(' ')] : []), `${counted(card.shapes, 'shape')}${card.icons > 0 ? ` and ${counted(card.icons, 'icon')}` : ''}.`]
+}
+
+/** How a person installs the pack. The same on every page: it holds no text of the pack, and the page does not know where the folder lies. */
+const INSTALL = [
+  '## Install',
+  `To install this pack, type \`${NAME.command} pack install\` and then the path of this folder in a terminal. Start the path with ./, / or ~. For a pack on GitHub, type its address in place of the path: owner/repo/folder.`,
+]
+
+/** The icons of the pack by their names, in the order of the code of their letters, so that every disk gives the same page. */
+function icons(names: readonly string[]): string[] {
+  if (names.length === 0) return []
+  const first = names.toSorted().slice(0, PAGE_ICONS_MOST)
+  const ofHowMany = names.length > first.length ? ` The first ${first.length} of ${counted(names.length, 'icon')}:` : ''
+  return ['## Icons', `Place an icon on a diagram with Insert > My shapes.${ofHowMany}`, `> ${first.map(plain).join(', ')}`]
 }
 
 const row = (cells: readonly string[]): string => `| ${cells.join(' | ')} |`
@@ -82,7 +102,9 @@ export function copiedPackPage(card: PackCard, shapes: readonly PageShape[], ext
     ...section('When to use it', card.use),
     ...section('How the shapes go together', card.together),
     ...facts(card),
+    ...INSTALL,
     ...(shapes.length > 0 ? ['## Shapes', table(shapes)] : []),
+    ...icons(extra.icons ?? []),
     ...(extra.example ? ['## Example', `This folder holds ${plain(extra.example)}. Open it in ${NAME.display} with File > Open diagram.`] : []),
   ]
   return `${parts.join('\n\n')}\n`

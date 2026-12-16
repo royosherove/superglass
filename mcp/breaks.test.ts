@@ -355,6 +355,25 @@ describe('the words under a picture and what a picture asks the server for (held
     expect(linesOf(document, { shapes: ['n2', 'CI'], camera: 'top' })).toEqual([`"ticket-line" in the 3D view (top), closed in on 2 shapes, 1600 x 1000. ${KEEP}`, NOTHING_WRONG])
   })
 
+  it('says in the first line that a picture of the 3D view is without perspective: where "orthographic" was asked, or nothing was asked and the saved view has none', async () => {
+    const document = await documentIn(await freshWorkspace([{ op: 'saveView', name: 'Deck', look: 'iso', projection: 'orthographic' }]))
+    const first = (asked: Parameters<typeof pictureLines>[1]): string => linesOf(document, asked)[0]
+    expect(first({ projection: 'orthographic' })).toBe(`"ticket-line" in the 3D view, without perspective, 1600 x 1000. ${KEEP}`)
+    expect(first({ projection: 'orthographic', camera: 'top' })).toBe(`"ticket-line" in the 3D view (top), without perspective, 1600 x 1000. ${KEEP}`)
+    expect(first({ projection: 'orthographic', shapes: ['n2'] })).toBe(`"ticket-line" in the 3D view, without perspective, closed in on 1 shape, 1600 x 1000. ${KEEP}`)
+    expect(first({ camera: 'Deck' })).toBe(`"ticket-line" in the 3D view (Deck), without perspective, 1600 x 1000. ${KEEP}`)
+  })
+
+  it('says the first line as it is where the picture has perspective, and in the 2D view whatever was asked', async () => {
+    const document = await documentIn(await freshWorkspace([{ op: 'saveView', name: 'Deck', look: 'iso', projection: 'orthographic' }]))
+    const first = (asked: Parameters<typeof pictureLines>[1]): string => linesOf(document, asked)[0]
+    expect(first({ projection: 'perspective', camera: 'Deck' })).toBe(`"ticket-line" in the 3D view (Deck), 1600 x 1000. ${KEEP}`)
+    expect(first({ projection: 'perspective' })).toBe(`"ticket-line" in the 3D view, 1600 x 1000. ${KEEP}`)
+    expect(first({ camera: 'top' })).toBe(`"ticket-line" in the 3D view (top), 1600 x 1000. ${KEEP}`)
+    expect(first({ view: '2d', camera: 'top', projection: 'orthographic' })).toBe(`"ticket-line" in the 2D view, from above, 1600 x 1000. ${KEEP}`)
+    expect(first({ view: '2d', camera: 'Deck' })).toBe(`"ticket-line" in the 2D view, from above, 1600 x 1000. ${KEEP}`)
+  })
+
   it('says that labels are small in a diagram wider than a picture shows readably, where no layer and no shapes were named', async () => {
     const document = await documentIn(await freshWorkspace())
     document.nodes.n1.position.x -= 5000

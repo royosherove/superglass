@@ -70,7 +70,8 @@ import type { StepShapeList } from '../model/stepFields'
 import { readingOrder } from '../commands/navigate'
 import { changeMark } from '../workMark/marked'
 import type { MarkChange } from '../workMark/marked'
-import { TEXT_SIZE_BOUNDS } from '../model/textSize'
+import { asTextSizeField, boundMetBy, SHAPE_TEXT_SIZE, shapeTextSize, TEXT_SIZE_BOUNDS, TEXT_SIZE_FIELD, withShapeTextSize } from '../model/textSize'
+import type { TextSizeBound } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import { cleanText, FACTORY_LIMITS, isFactName, isOutcomeName, isUsableId as fileKeepsId, LIMITS, writtenTooLong } from '../model/validate'
 import { connectorTest, matchShapes, nameKey as normal, SHAPE_KINDS, shapeTest } from '../model/shapeFilter'
@@ -593,6 +594,8 @@ export interface SetSettingsOp {
   dimLevel?: number | 'auto'
   /** The size of the text on every connector that says none of its own, 1 to 1000; null says nothing again, which is the usual size. */
   connectorFontSize?: number | null
+  /** The size of the text on the shapes of the drawing, 6 to 200, as the size of the name on a plain box: every text on every shape gets larger or smaller by the same share; null goes back to the usual size. */
+  shapeFontSize?: number | null
   sim?: { speed?: number; maxPackets?: number; seed?: number; showCounters?: boolean }
 }
 
@@ -3614,6 +3617,22 @@ function dimLevelAsked(c: Context, f: Fields): number | typeof DIM_AUTO | undefi
   )
 }
 
+/**
+ * The size asked for the text on the shapes of the drawing: brought to the decimals of its field first, as a
+ * file is read, and then held to the bounds of the field. Null asks for the usual size.
+ */
+function shapeFontSizeAsked(f: Fields): number | null | undefined {
+  if (f.isNull('shapeFontSize')) return null
+  const asked = f.number('shapeFontSize', -Infinity, Infinity)
+  return asked === undefined ? undefined : (asTextSizeField(asked) ?? f.number('shapeFontSize', TEXT_SIZE_FIELD.least, TEXT_SIZE_FIELD.most))
+}
+
+/** Why the drawing keeps its number for the text on its shapes: what a text would come to, the number that stands, and which way to go. */
+function shapeTextStays(asked: number | null, size: number, met: TextSizeBound, stands: number): string {
+  const small = met === 'least'
+  return `"shapeFontSize" ${asked === null ? `null goes back to ${size}, which` : size} would make some text on a shape too ${small ? 'small' : 'large'} to keep its proportions. Nothing was changed: the drawing stays at ${stands}. Send a number ${small ? 'larger' : 'smaller'} than ${size}.`
+}
+
 const setSettings: Handler = (c, f, scope) => {
   if (scope.diagramId !== null) c.fail('settings belong to the whole document, not to one sub-diagram: remove "diagram".')
   const settings = c.doc.settings
@@ -3636,6 +3655,7 @@ const setSettings: Handler = (c, f, scope) => {
   const palette = f.oneOf('palette', LOOKS_ASKED)
   const dimLevel = dimLevelAsked(c, f)
   const connectorFontSize = f.isNull('connectorFontSize') ? null : f.number('connectorFontSize', TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most)
+  const shapeFontSize = shapeFontSizeAsked(f)
   const sim = f.object('sim')
   const speed = sim?.number('speed', 0.01, 100)
   const maxPackets = sim?.integer('maxPackets', 0, 100_000)
@@ -3671,6 +3691,17 @@ const setSettings: Handler = (c, f, scope) => {
     settings.shapeTheme = themed.settings.shapeTheme
     c.doc.nodes = themed.nodes
     if (themed.diagrams) c.doc.diagrams = themed.diagrams
+  }
+  if (shapeFontSize !== undefined) {
+    // As the field in Settings: nothing is written where a text would come to the least or the most a size may be.
+    const size = shapeFontSize ?? SHAPE_TEXT_SIZE
+    const met = boundMetBy(c.doc, size)
+    if (met) c.fail(shapeTextStays(shapeFontSize, size, met, shapeTextSize(settings)))
+    const sized = withShapeTextSize(c.doc, size)
+    if (sized.settings.shapeFontSize === undefined) delete settings.shapeFontSize
+    else settings.shapeFontSize = sized.settings.shapeFontSize
+    c.doc.nodes = sized.nodes
+    if (sized.diagrams) c.doc.diagrams = sized.diagrams
   }
   if (speed !== undefined) settings.sim.speed = speed
   if (maxPackets !== undefined) settings.sim.maxPackets = maxPackets
@@ -4044,7 +4075,7 @@ const copyShapes: Handler = (c, f, scope) => {
     const shown = new Set(scope.content.layers.filter((layer) => layer.visible).map((layer) => layer.id))
     const inSight = Object.values(scope.content.nodes).filter((node) => !among.has(node.id) && shown.has(node.layerId))
     // Of the diagram as it stands: the model remembers the zones of a diagram by its list of shapes, which a batch changes in place.
-    offset = copyOffsetAmong(asItStands(scope.content), originals, inSight, c.doc.settings.gridSize)
+    offset = copyOffsetAmong(asItStands(scope.content), originals, inSight)
   }
   const lands = [...originals.map((node) => node.position), ...between.flatMap((edge) => edge.waypoints ?? [])].map((at) => ({ x: at.x + offset.x, z: at.z + offset.z }))
   const outside = lands.find((at) => Math.abs(at.x) > WORLD || Math.abs(at.z) > WORLD)

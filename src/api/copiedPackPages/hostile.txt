@@ -4,6 +4,10 @@
 
 1 shape.
 
+## Install
+
+To install this pack, type `superglass pack install` and then the path of this folder in a terminal. Start the path with ./, / or ~. For a pack on GitHub, type its address in place of the path: owner/repo/folder.
+
 ## Shapes
 
 | Shape | Id | What it is for | Drawn as |

@@ -470,10 +470,8 @@ export interface Asked {
  * Only what stands near is asked for its room: a copy of a few shapes costs what stands round them, and of the
  * rest of a large drawing one look at each shape and connector. Where the drawing is packed so that the copy
  * goes to the end of its row or column, the shapes of that row and column are asked too, each once.
- *
- * @param _gridSize not read: a copy keeps its gap to the unit, whatever the grid
  */
-export function copyOffsetAmong(doc: DiagramContent, nodes: readonly NodeItem[], inSight: readonly NodeItem[], _gridSize?: number, asked?: Asked): Vec2 {
+export function copyOffsetAmong(doc: DiagramContent, nodes: readonly NodeItem[], inSight: readonly NodeItem[], asked?: Asked): Vec2 {
   const stands = new Map<ID, NodeItem>(nodes.map((node) => [node.id, node]))
   const copies = new Map(stands)
   const isOriginal = (other: NodeItem): boolean => {

@@ -9,6 +9,7 @@ import { isNodeShown } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
 import { closestOnAxis } from '../../handles/axisMath'
 import { giveBackBesideMoved, movedShapeSays } from '../../handles/bendRemoval'
+import { copiesOnOriginals } from '../../handles/copiesOnOriginals'
 import { moveStartsIn, movesFromPhaseOn, placeRefused, settleDragged } from '../../handles/laterShape'
 import { activeGrid, sayEdgeOnMove } from '../create'
 import { standingHeight } from '../footprint'
@@ -119,6 +120,8 @@ interface Drag {
  * a copy (or, for a zone on its own, without what is in it). In the 3D view that is the only way to duplicate
  * by dragging: a press with Option already held orbits the view there (see controller.ts). Letting go of
  * Option does not take the copy back, so it does not matter which is released first, the key or the button.
+ * A drag that copies and ends with every copy where its original stands makes nothing: it ends as a drag that
+ * was called off.
  *
  * A finger leaves the camera listening until it starts to drag (`ownsCamera`): it may be the first finger of
  * a pinch, and the camera can only make a pinch of fingers it has seen land.
@@ -276,6 +279,21 @@ export function createMoveGesture(
     return false
   }
 
+  /** Ends a drag as called off: what it wrote is gone, its copies with it, and what was selected before it is selected again. */
+  const callOff = (held: Drag): void => {
+    shapesMoved.end()
+    useDoc.getState().cancel()
+    if (held.restore) useUI.getState().select(held.restore)
+    clearGuides()
+  }
+
+  /** Whether the drag made copies that all stand on their originals at its end: it is then called off, and true is answered. */
+  const madeNothing = (held: Drag): boolean => {
+    if (!held.restore || !copiesOnOriginals(held.starts, held.fromPhaseOn)) return false
+    callOff(held)
+    return true
+  }
+
   const update = (p: PointerSample): void => {
     if (!drag || !stepIsOpen()) return
     if (p.mods.alt && !drag.alt) {
@@ -361,6 +379,7 @@ export function createMoveGesture(
       if (marquee) return marquee.release(p)
       if (drag) update(p)
       if (drag) {
+        if (madeNothing(drag)) return 'done'
         shapesMoved.end()
         // A bend point beside a shape that moved alone is given back where the line would loop back on itself,
         // in this drag's own undo step, and one toast says how many went.
@@ -385,10 +404,7 @@ export function createMoveGesture(
       if (marquee) {
         marquee.cancel()
       } else if (drag) {
-        shapesMoved.end()
-        useDoc.getState().cancel()
-        if (drag.restore) useUI.getState().select(drag.restore)
-        clearGuides()
+        callOff(drag)
       } else if (!dragging && !wasSelected) {
         // Called off while it was still only a press (a second finger made it a pinch, something else claimed
         // it): the press never happened, so it has not selected anything either.
@@ -401,7 +417,7 @@ export function createMoveGesture(
     interrupt() {
       if (marquee) {
         marquee.interrupt()
-      } else if (drag && stepIsOpen()) {
+      } else if (drag && stepIsOpen() && !madeNothing(drag)) {
         // The shapes stay where they were last seen, as one undo step.
         shapesMoved.end()
         settleDragged(drag.fromPhaseOn, drag.starts)

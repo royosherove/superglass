@@ -5,6 +5,7 @@ import { factoryOf, withoutRefs } from '../model/factory'
 import { hiddenHomeLoopTrip, HOME_LOOP_TRIPS, homeLoopLabel, homeLoopsOf, homeLoopWide, patchedHomeLoop, putHomeLoop, trueHomeLoop } from '../model/homeLoop'
 import type { HomeLoopTrip } from '../model/homeLoop'
 import { phasesOf } from '../model/phases'
+import { shapeTextSize, withShapeTextSize } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import type { ArchDocument, DiagramContent, EdgeItem, Explanation, HomeLoop, ID, Layer, NodeItem, Scenario, ScenarioStep, WhatIf } from '../model/types'
 
@@ -472,7 +473,8 @@ function drawingChanged(a: ArchDocument, b: ArchDocument): Changed[] {
  * one change: its connectors, whose paths are worked out, are none. A shape that was removed is one change: its
  * connectors, its loops and what a story or a loop that stays lost with it are none. A diagram inside that is new or gone is one change, of the
  * shape that holds it, whatever the diagram holds (as a scenario that is new or gone is). A switch of the shape
- * theme is the drawing's look and restyles no shape. Two versions of different drawings have nothing in common
+ * theme is the drawing's look and restyles no shape, and the number that the drawing says for the text on its
+ * shapes is the drawing's and resizes none. Two versions of different drawings have nothing in common
  * to tell: no changes.
  */
 export function whatChanged(before: ArchDocument, after: ArchDocument): Changed[] {
@@ -481,6 +483,7 @@ export function whatChanged(before: ArchDocument, after: ArchDocument): Changed[
   if (a.id !== b.id) return []
   const drawing = drawingChanged(a, b)
   if (shapeThemeOf(a) !== shapeThemeOf(b)) a = applyShapeTheme(a, shapeThemeOf(b))
+  a = withShapeTextSize(a, shapeTextSize(b.settings))
   const version = (doc: ArchDocument, content: DiagramContent): Version => ({ content, explanations: doc.explanations ?? {} })
   const placesWas = placesInside(a)
   const placesIs = placesInside(b)

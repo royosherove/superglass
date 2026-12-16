@@ -578,6 +578,7 @@ setSettings labelMode: refused
 setSettings layerSpacing: refused
 setSettings op: refused
 setSettings palette: refused
+setSettings shapeFontSize: refused
 setSettings shapeTheme: refused
 setSettings showGrid: refused
 setSettings showLayerPlanes: refused

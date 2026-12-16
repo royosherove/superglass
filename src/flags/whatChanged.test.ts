@@ -79,6 +79,10 @@ describe('what others changed, item by item', () => {
     expect(themed).toEqual(['drawing changed Ticket line look'])
   })
 
+  it('tells the text size on the shapes of the drawing as a change of the drawing and flags no shape', () => {
+    expect(told(base, [{ op: 'setSettings', shapeFontSize: 20 }])).toEqual(['drawing changed Ticket line other'])
+  })
+
   it('tells the drawing’s own name and settings as a change of the drawing', () => {
     expect(told(base, [{ op: 'rename', name: 'The line' }])).toEqual(['drawing changed The line renamed'])
     expect(told(base, [{ op: 'setSettings', showGrid: false }])).toEqual(['drawing changed Ticket line other'])

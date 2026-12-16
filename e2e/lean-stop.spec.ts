@@ -414,3 +414,82 @@ test('after two steps back the row Back to the breakpoint of More puts the run b
 
   expect(errors).toEqual([])
 })
+
+/** The jump to the next breakpoint and the clearing of all, and the two commands of the watch window. */
+const TO_NEXT = 'debug.toBreakpoint'
+const CLEAR_ALL = 'debug.breakpoints.clearAll'
+const WATCH = ['debug.watch', 'debug.watchAway']
+/** Whether the page's own registry says that the command can run now. */
+const canRun = (page: Page, id: string): Promise<boolean> =>
+  page.evaluate((command) => (window.__app.allCommands() as Array<{ id: string; enabled?: () => boolean }>).find((one) => one.id === command)!.enabled?.() ?? true, id)
+/** The rows of the open list in their order: each by its words and by what its key cap says. */
+const rowsOpen = (page: Page): Promise<Array<{ words: string; key: string }>> =>
+  page
+    .locator(LIST)
+    .first()
+    .locator('.k-menu__item')
+    .evaluateAll((rows) => rows.map((row) => ({ words: row.querySelector('.k-menu__label')?.textContent ?? '', key: row.querySelector('.k-menu__kbd')?.textContent ?? '' })))
+
+test('in Observe More holds the jump and the clearing of all once a breakpoint is set, each under the title of its command with its key; a press on the jump stands the run at the next stop; after the clearing the one row puts the breakpoints back; with none set More has neither row', async ({ page }) => {
+  const errors = await openApp(page, `${OBSERVE}&shell=lean`)
+  await viewsHaveSaid(page)
+  await viewAtRest(page)
+  await expect(page.locator(PLACE)).toBeVisible()
+  await runIsReady(page)
+  await watchRegion(page)
+  const title = async (id: string) => (await registered(page, id)).title
+  const toJump = await title(TO_NEXT)
+  const toClear = await title(CLEAR_ALL)
+  const ofTheWatch = await Promise.all(WATCH.map(title))
+  /** "More" holds the two rows, the clearing directly under the jump and both before any row of the watch window, each with a key that is no function key. */
+  const holdsBoth = async () => {
+    const jump = await moreRow(page, toJump)
+    await expect(jump).toHaveCount(1)
+    const rows = await rowsOpen(page)
+    const words = rows.map((row) => row.words)
+    const at = words.indexOf(toJump)
+    expect(words[at + 1]).toBe(toClear)
+    for (const later of ofTheWatch.filter((one) => words.includes(one))) expect(words.indexOf(later), later).toBeGreaterThan(at + 1)
+    for (const { words: row, key } of rows.slice(at, at + 2)) expect(key, row).toMatch(/^(?!.*F\d).+$/)
+    return jump
+  }
+
+  // No breakpoint: the list has neither row.
+  await expect(await moreRow(page, toJump)).toHaveCount(0)
+  expect((await rowsOpen(page)).map((row) => row.words)).not.toContain(toClear)
+  await closeList(page)
+
+  // One set: both rows. The run plays to its first stop; there a press on the jump stands it at the next one without playing, and the chip says so.
+  await breakpointOn(page, 'Review agent')
+  await holdsBoth()
+  await closeList(page)
+  await toNextStop(page, () => play(page))
+  const jump = await holdsBoth()
+  await toNextStop(page, () => press(page, jump))
+  await expect(page.locator(LIST)).toHaveCount(0)
+  await expect(page.locator(`${CHIP} .lean-chip__says`)).toHaveText(/^Paused at Review agent: /)
+  expect(await plays(page)).toBe(false)
+
+  // The clearing: no breakpoint stands, and the command says under another title what its next press does.
+  const clear = await moreRow(page, toClear)
+  await expect(clear).toHaveCount(1)
+  await press(page, clear)
+  await expect(page.locator(LIST)).toHaveCount(0)
+  await expect.poll(() => canRun(page, TO_NEXT)).toBe(false)
+  await expect.poll(() => title(CLEAR_ALL)).not.toBe(toClear)
+  const toPutBack = await title(CLEAR_ALL)
+
+  // The jump has nothing to go to and its row is gone; the one row puts the breakpoint back, and the two rows stand again.
+  const putBack = await moreRow(page, toPutBack)
+  await expect(putBack).toHaveCount(1)
+  const words = (await rowsOpen(page)).map((row) => row.words)
+  expect([words.includes(toJump), words.includes(toClear)]).toEqual([false, false])
+  await press(page, putBack)
+  await expect(page.locator(LIST)).toHaveCount(0)
+  await expect.poll(() => canRun(page, TO_NEXT)).toBe(true)
+  await expect.poll(() => title(CLEAR_ALL)).toBe(toClear)
+  await holdsBoth()
+  await closeList(page)
+
+  expect(errors).toEqual([])
+})

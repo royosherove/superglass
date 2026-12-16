@@ -280,6 +280,7 @@ ${RUN_HELP}
   --option <key=value>   any other export option of docs/api.md, repeatable: --option quality=0.9
                          --option pageSize=a4 --option embedFont=false --option viewport.width=1200
                          --option fontFace=Calibri (pptx: the font of all text)
+                         --option projection=orthographic (a 3D picture without perspective)
 
 ${GLOBAL_HELP}
                          (with --json: { out, format, bytes, mime, renderer })

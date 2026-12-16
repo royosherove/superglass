@@ -13,6 +13,7 @@ import { notMeantToRun } from '../model/notMeantToRun'
 import { phasesOf } from '../model/phases'
 import type { Phased } from '../model/phases'
 import { reversedEdge } from '../model/reverse'
+import { shapeTextSize, withShapeTextSize } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, Layer, NodeItem, NodeStyle, EdgeStyle, Phase, Scenario, WhatIf } from '../model/types'
 import { markSaid } from '../workMark/words'
@@ -306,6 +307,7 @@ function settingsLines(before: ArchDocument, after: ArchDocument): string[] {
   if (!same(a.layerSpacing, b.layerSpacing)) lines.push(`layer spacing is now ${number(b.layerSpacing)}`)
   if (!same(a.gridSize, b.gridSize)) lines.push(`grid size is now ${number(b.gridSize)}`)
   if (!same(a.connectorFontSize, b.connectorFontSize)) lines.push(b.connectorFontSize === undefined ? 'the text on connectors is at its usual size again' : `the text size on connectors is now ${number(b.connectorFontSize)}`)
+  if (!same(a.shapeFontSize, b.shapeFontSize)) lines.push(b.shapeFontSize === undefined ? 'the text on shapes is at its usual size again' : `the text size on shapes is now ${number(b.shapeFontSize)}`)
   if (a.labelMode !== b.labelMode) lines.push(b.labelMode === 'billboard' ? 'names now float above the shapes and face the viewer' : 'names now lie flat on the shapes')
   if (a.showShadows !== b.showShadows) lines.push(`shadows are now ${onOff(b.showShadows)}`)
   if (a.showGrid !== b.showGrid) lines.push(`the grid is now ${b.showGrid ? 'shown' : 'hidden'}`)
@@ -887,6 +889,8 @@ export function describeChanges(before: ArchDocument, after: ArchDocument, optio
   lines.push(...phaseLines(a, b))
   // A theme switch restyles every concept shape: say it once (above) and compare the rest in the new theme.
   if (shapeThemeOf(a) !== shapeThemeOf(b)) a = applyShapeTheme(a, shapeThemeOf(b))
+  // So does the number that a drawing says for the text on its shapes: every shape is resized, and it is said once.
+  a = withShapeTextSize(a, shapeTextSize(b.settings))
   lines.push(...contentLines(a, b, b), ...startViewLines(a, b))
 
   const subsBefore = a.diagrams ?? {}

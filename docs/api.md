@@ -1238,7 +1238,9 @@ same operation. Where a shape, a list or `reverse` was sent, the result says the
 Document settings (no `diagram`): `background` (a colour, or `blueprint`, `paper`, `graphite`, `white`,
 `black`), `layerSpacing` (0 to 2000; 0 flattens the stack), `showLayerPlanes`, `showGrid`, `showShadows`,
 `gridSize` (1 to 200), `snapToGrid`, `labelMode` (`flat`, `billboard`), `shapeTheme`, `palette` (`"dark"`, `"neon"`, `"none"`), `dimLevel` (`"auto"`, or
-0.1 to 0.9), `connectorFontSize` (the size of the label of every connector that says none of its own, 1 to 1000; `null` goes back to 13), `sim` (`speed`, `maxPackets`, `seed`, `showCounters`).
+0.1 to 0.9), `connectorFontSize` (the size of the label of every connector that says none of its own, 1 to 1000; `null` goes back to 13),
+`shapeFontSize` (the size of the text on the shapes of the drawing, 6 to 200, as the size of the name on a plain box;
+every text on every shape gets larger or smaller by the same share; `null` goes back to 15), `sim` (`speed`, `maxPackets`, `seed`, `showCounters`).
 
 `dimLevel` says how far the rest of the drawing steps back while a step of a scenario is lit (in Story, at a
 finding in Build, in a picture made with `scenario` and `beat`): `"auto"`, the default, reckons it from the
@@ -2838,7 +2840,7 @@ The settings on the line `Settings:`, and what to send to `setSettings` for each
 | `names float above the shapes` | `"labelMode": "billboard"` |
 | `while a step is lit the rest stays at 0.25` | `"dimLevel": 0.25` |
 | `text size on connectors 16` | `"connectorFontSize": 16` |
-| `text size on shapes 18` | set in the app alone: Settings, "Text size on shapes in this drawing" |
+| `text size on shapes 18` | `"shapeFontSize": 18` |
 | `data flow speed 1.5` | `"sim": { "speed": 1.5 }` |
 | `packets at most 800` | `"sim": { "maxPackets": 800 }` |
 | `seed 7` | `"sim": { "seed": 7 }` |
@@ -2964,7 +2966,7 @@ How it went: done in 1.2 h, $1.80, one person, once.
 | `settle` | `700` | milliseconds to wait before rendering |
 | `timeout` | 2 minutes (15 for video) | milliseconds before giving up (`504`) |
 | `layerNames` | `true` | `false`: a 3D picture of a diagram whose layer sheets are hidden has no layer names and closes in on the shapes |
-| `projection` | as the camera has it | `"orthographic"`: a 3D picture or clip of the diagram without perspective, from any camera, with no view saved in the diagram. `"perspective"`: with perspective, also from a saved view that has none |
+| `projection` | as the camera has it | `"orthographic"`: a 3D picture or clip of the diagram without perspective, from any camera, with no view saved in the diagram. `"perspective"`: with perspective, also from a saved view that has none. Only a picture or a clip of the diagram takes it, or a PDF or a deck that does not leave out the picture of the view |
 
 **Pictures** (`png`, `jpeg`, `webp`): `width`, `height` in pixels, or `scale` (a multiple of the viewport,
 default 2, so 3200 × 2000); `quality` 0 to 1 (JPEG, WebP); `framing`: `"fit"` (default over the API: the whole

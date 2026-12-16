@@ -214,6 +214,45 @@ describe('many shapes moved by the 3D gizmo take the routes between them along',
     expect(bends()).toEqual(before.edges.e_ab.waypoints)
     cancelHandleDrag()
   })
+
+  for (const [by, start] of starts) {
+    const PAIR = ['n_a', 'n_b']
+    /** The pair pulled 40 to the right by the handle with Option pressed on the way: two copies stand there, with the connector between them. */
+    const copied = (): ArchDocument => {
+      open(slidTiny(40))
+      useUI.getState().select({ nodeIds: PAIR, edgeIds: [] })
+      const before = doc()
+      start(PAIR)
+      fire('pointermove', 40, 0)
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', altKey: true }))
+      expect([Object.keys(doc().nodes).length, Object.keys(doc().edges).length]).toEqual([Object.keys(before.nodes).length + 2, Object.keys(before.edges).length + 1])
+      return before
+    }
+
+    it(`${by}: copies brought back to where the drag began and let go make nothing: no copy, no step of Undo, nothing said, and the shapes are selected again`, () => {
+      const before = copied()
+      fire('pointermove', 0, 0)
+      fire('pointerup', 0, 0)
+      expect(doc()).toEqual(before)
+      expect([Object.keys(doc().nodes).length, Object.keys(doc().edges).length]).toEqual([Object.keys(before.nodes).length, Object.keys(before.edges).length])
+      expect(useUI.getState().selection).toEqual({ nodeIds: PAIR, edgeIds: [] })
+      expect(past()).toBe(0)
+      expect(toasts()).toEqual([])
+    })
+
+    it(`${by}: copies let go one step of the grid from where the drag began stay, as one step of Undo`, () => {
+      const before = copied()
+      const step = before.settings.gridSize
+      fire('pointermove', step, 0)
+      fire('pointerup', step, 0)
+      const copies = useUI.getState().selection.nodeIds
+      expect(copies.map((id) => doc().nodes[id].position)).toEqual(PAIR.map((id) => ({ x: before.nodes[id].position.x + step, z: before.nodes[id].position.z })))
+      expect([Object.keys(doc().nodes).length, Object.keys(doc().edges).length]).toEqual([Object.keys(before.nodes).length + 2, Object.keys(before.edges).length + 1])
+      expect(past()).toBe(1)
+      useDoc.getState().undo()
+      expect(doc()).toEqual(before)
+    })
+  }
 })
 
 describe("an end's drag asks rule D where the end is held, and says so at its release", () => {

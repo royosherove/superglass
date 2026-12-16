@@ -24,7 +24,7 @@ import { EXPORT_FORMATS, EXPORT_WHATS, refuseSecondFile } from '../server'
 import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
 import { isOwnFolder } from '../server/agent/scratch'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
-import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, LYING_NAMES_ARE_SMALL, PROJECTION_WAY, namesShownLying } from '../server/pictureNames'
+import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, LYING_NAMES_ARE_SMALL, PROJECTION_WAY, drawnWithoutPerspective, namesShownLying } from '../server/pictureNames'
 import { PROJECTIONS } from '../src/model/choices'
 import { fileEndsRead } from '../src/model/fileEnds'
 import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
@@ -200,15 +200,16 @@ export function pictureOptions(asked: PictureAsked, size: PictureSize, staged: b
  * shapes that a step lights.
  */
 export function pictureLines(name: string, asked: PictureAsked, size: PictureSize, staged: boolean, exportOptions: Pick<ExportRequestOptions, 'labelMode'>, checked: Pick<CheckedDiagram, 'findings' | 'checked' | 'notChecked'>, fetched: Pick<FetchedDiagram, 'document'>): string[] {
-  const { view, camera, layer, shapes, labels, diagram, scenario, beat, time, part, whatIf, lens, work } = asked
+  const { view, camera, layer, shapes, labels, projection, diagram, scenario, beat, time, part, whatIf, lens, work } = asked
   const running = staged ? workOfPictureText({ scenario, time, beat, part, whatIf, lens, work }) : ''
   const closeUp = layer !== undefined ? `, layer ${show(layer)} alone` : shapes !== undefined ? `, closed in on ${shapes.length} ${shapes.length === 1 ? 'shape' : 'shapes'}` : ''
   const shown = diagram === undefined ? undefined : [...checked.checked, ...checked.notChecked].find((row) => row.diagram === diagram || row.name === diagram)
+  const inside = shown?.diagram ? (fetched.document.diagrams?.[shown.diagram] ?? fetched.document) : fetched.document
+  const noPerspective = drawnWithoutPerspective(projection, { mode: view, camera, views: inside.views }) ? ', without perspective' : ''
   const lines = [
-    `${pictureOfText(name, shown)} in the ${view === '2d' ? '2D view, from above' : `3D view${camera ? ` (${camera})` : ''}`}${closeUp}${running}, ${size.width} x ${size.height}. To keep a picture as a file, use export_diagram.`,
+    `${pictureOfText(name, shown)} in the ${view === '2d' ? '2D view, from above' : `3D view${camera ? ` (${camera})` : ''}`}${noPerspective}${closeUp}${running}, ${size.width} x ${size.height}. To keep a picture as a file, use export_diagram.`,
   ]
   if (staged) lines.push(...leadSaid(fetched.document, part))
-  const inside = shown?.diagram ? (fetched.document.diagrams?.[shown.diagram] ?? fetched.document) : fetched.document
   const xs = Object.values(inside.nodes).flatMap((node) => [node.position.x - node.size.width / 2, node.position.x + node.size.width / 2])
   if (layer === undefined && shapes === undefined && xs.length > 0 && Math.max(...xs) - Math.min(...xs) > READABLE_SPAN) {
     lines.push('This diagram is wide, so labels are small here: look closer with "layer" (one layer at a time) or "shapes".')

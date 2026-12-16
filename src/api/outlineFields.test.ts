@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { createDocument } from '../model/defaults'
-import { SHAPE_TEXT_SIZE_TITLE } from '../ui/settings/ShapeTextSizePart'
 import { CONNECTOR_STYLE_WORDS, SHAPE_STYLE_WORDS } from './diff'
 import { applyOps } from './ops'
 import { describeDocument, SETTING_WORDS } from './outline'
@@ -160,15 +159,13 @@ describe('the field of each look that the outline says', () => {
     expect(rows).toHaveLength(usual.length + words.length)
     expect(missed(words)).toEqual([])
     expect(missed([...words, joined])).toEqual([joined])
-    // What a row sends is in code. Sent alone to a new drawing it brings the words of its row, and no other word of the line moves.
+    // What every row sends is in code. Sent alone to a new drawing it brings the words of its row, and no other word of the line moves.
     const taken = rows.filter((row) => row.sent.startsWith('`'))
     const fields = (row: { sent: string }): string => row.sent.replace(/^`|`$/g, '')
+    expect(taken).toEqual(rows)
     for (const row of taken) expect([row.says, settingsAfter([fields(row)]).filter((said) => !usual.includes(said))]).toEqual([row.says, [row.says]])
     // All of them sent bring the whole line as the rows say it, in their order.
     expect(settingsAfter(taken.map(fields))).toEqual(taken.map((row) => row.says))
-    // The one setting that no operation takes says where a person sets it.
-    const inTheApp = SETTING_WORDS.find(([field]) => field === 'shapeFontSize')![1]
-    expect(rows.filter((row) => !taken.includes(row)).map((row) => [row.says.startsWith(`${inTheApp} `), row.sent.includes(`"${SHAPE_TEXT_SIZE_TITLE}"`)])).toEqual([[true, true]])
   })
 
   it('the description of the tool that reads a diagram names the field of each word that is not its own field', () => {
