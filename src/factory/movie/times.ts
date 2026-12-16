@@ -1,9 +1,14 @@
+import { flattenToRoot } from '../../model/diagrams'
+import { scenariosOf } from '../../model/factory'
 import type { MarkAt, Movie } from '../../model/movie'
 import { clamp } from '../../model/geometry'
 import type { ArchDocument, FactoryRun, ID, Scenario } from '../../model/types'
+import { readFactory, readRun, simulate } from '../engine'
 import type { Beat, FactoryGraph, RunReader } from '../engine/types'
-import { captionFor } from '../story/captions'
+import { captionFor, startCaption } from '../story/captions'
 import { restOn, STORY_PACE } from '../story/storyboard'
+import { stopWords } from '../words/stops'
+import type { StopWords } from '../words/stops'
 
 /**
  * The time line of a movie (the movie's brief, rule 2): derived, never stored, and counted in BEATS, the stops a
@@ -115,6 +120,44 @@ export function filmTimes(beats: readonly Beat[], movie: Pick<Movie, 'plays' | '
   }
   const ending = span(movie.ending)
   return { before, beats: told, ending, seconds: at + ending }
+}
+
+/** The film of a movie as a drawing gives it, before anything is on a stage. */
+export interface FilmOfDrawing {
+  /** The scenario that the movie plays; absent where it was removed. */
+  scenario?: Scenario
+  /** The stops of that scenario, each with the words the stage shows at it. */
+  beats: readonly Beat[]
+  times: FilmTimes
+  /** The run outgrew the engine's limits: it is worked out in less detail, and these stops are not all of it. */
+  tooLarge: boolean
+}
+
+/**
+ * The time line of the film of a movie on a drawing, reckoned from the document: the one place that says it
+ * before a film is made, to the export dialog, to the server and to an agent. The scenario of the movie (its
+ * story, or its run) is worked out as the stage works it out, and its stops are laid out with the words that
+ * the stage shows before the first stop and at every stop. The page lays the same stops out from its own stage.
+ */
+export function filmOfDrawing(doc: ArchDocument, movie: Pick<Movie, 'plays' | 'opening' | 'ending'>): FilmOfDrawing {
+  const { plays } = movie
+  const played = 'story' in plays ? plays.story : plays.run
+  const scenario = scenariosOf(doc).find((one) => one.id === played)
+  if (!scenario) return { beats: [], times: filmTimes([], movie, ''), tooLarge: false }
+  const graph = readFactory(flattenToRoot(doc))
+  const run = simulate(graph, scenario, { part: 'lead' })
+  const reader = readRun(run, graph)
+  const beats = stopsAsShown({ doc, graph, run, reader, scenario }, reader.beats())
+  return { scenario, beats, times: filmTimes(beats, movie, startCaption(scenario, beats.length, true).text), tooLarge: run.stopped === 'tooBig' }
+}
+
+/**
+ * The stops of a film as they are counted and called, wherever its length is said: the steps that the film
+ * tells where its scenario is told, else the stops of the run.
+ */
+export function filmStops(times: Pick<FilmTimes, 'beats'>): { count: number; stop: StopWords } {
+  const steps = times.beats.flatMap((beat) => beat.steps)
+  return { count: steps.length || times.beats.length, stop: stopWords({ steps }) }
 }
 
 /**

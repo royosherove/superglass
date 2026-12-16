@@ -9,6 +9,7 @@ import { groupWordByShape } from '../model/group'
 import { HOME_LOOP_COLORS, homeLoopsOf } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { sheetMark } from '../model/layerSheet'
+import { shapeIn } from '../model/neighbours'
 import { keptFilesOf } from '../model/factoryFolder'
 import { phasesOf } from '../model/phases'
 import type { Phased } from '../model/phases'
@@ -348,7 +349,7 @@ function outsideWays(doc: ArchDocument, content: DiagramContent): Map<ID, string
         const said = insideShape(doc, above, edge[end])
         // The shape said is of the diagram its end's shape opens: this one, where it is this diagram's own shape.
         if (!said || content.nodes[said.id] !== said) continue
-        const other = above.nodes[edge[otherEnd].nodeId]
+        const other = shapeIn(above.nodes, edge[otherEnd].nodeId)
         const leads = end === 'target' ? `led to from outside by ${edge.id} from` : `leads outside by ${edge.id} to`
         const line = `${leads} ${other ? shapeName(other) : edge[otherEnd].nodeId} (through ${shapeName(above.nodes[edge[end].nodeId])})`
         ways.set(said.id, [...(ways.get(said.id) ?? []), line])
@@ -359,7 +360,7 @@ function outsideWays(doc: ArchDocument, content: DiagramContent): Map<ID, string
 }
 
 function connectorLine(doc: ArchDocument, content: DiagramContent, edge: EdgeItem, from: NodeItem): string {
-  const to = content.nodes[edge.target.nodeId]
+  const to = shapeIn(content.nodes, edge.target.nodeId)
   const target = farEndSaid(edge, to ? shapeName(to) : edge.target.nodeId)
   const elsewhere = to && to.layerId !== from.layerId ? ` on ${quotedWhole(content.layers.find((l) => l.id === to.layerId)?.name ?? to.layerId)}` : ''
   const notes = [edge.label.trim() ? `${edge.id} ${quotedWhole(edge.label)}` : edge.id]

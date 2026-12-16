@@ -217,7 +217,7 @@ test('by the keyboard alone: "choose folder" goes to the field, the folder trave
   await expect(messageBox(page)).toBeFocused()
   await expect(field(page)).toHaveValue('~/code/shop')
   // What leaves the computer is said before the first message, and nothing is said of the folder in the conversation yet.
-  await expect(page.locator('[data-agent-folder-note] .k-status')).toHaveText(note('~/code/shop'))
+  await expect(page.locator('[data-agent-folder-note] .agent__sr')).toHaveText(note('~/code/shop'))
   await expect(page.locator('[data-agent-app-line]')).toHaveCount(0)
 
   await page.keyboard.type('Document this codebase')
@@ -317,7 +317,7 @@ test('in the empty chat a thing to ask is clicked straight after the field was w
   const pressed = await clickSayingTheHeader(page, idea)
 
   await expect(messageBox(page)).toHaveValue(words)
-  await expect(page.locator('[data-agent-folder-note] .k-status')).toHaveText(note('~/code/shop'))
+  await expect(page.locator('[data-agent-folder-note] .agent__sr')).toHaveText(note('~/code/shop'))
   expect(words).not.toBe('')
   expect(pressed).toBe(before)
   expect(errors).toEqual([])
@@ -441,7 +441,7 @@ test('the note never stands over the conversation: at 1280 x 720 with the panel 
 
   // A folder set: the note is in the header, and the empty chat begins under it.
   await setFolder(page, '~/code/shop')
-  await expect(folderNote.locator('.k-status')).toHaveText(note('~/code/shop'))
+  await expect(folderNote.locator('.agent__sr')).toHaveText(note('~/code/shop'))
   const head = (await header(page).boundingBox())!
   const noteBox = (await folderNote.boundingBox())!
   expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(head.y + head.height)
@@ -460,7 +460,7 @@ test('the note never stands over the conversation: at 1280 x 720 with the panel 
   // It comes again with another folder. That one the server refuses: its sentence and "Try again" are in view,
   // and the note says nothing of starting any more.
   await setFolder(page, '~/code/shpo')
-  await expect(folderNote.locator('.k-status')).toHaveText(note('~/code/shpo'))
+  await expect(folderNote.locator('.agent__sr')).toHaveText(note('~/code/shpo'))
   server.refusal = { status: 422, code: 'folder-not-found', error: NO_SUCH_FOLDER }
   await ask(page, 'And this one?', 'failed')
   await expect(folderNote).toHaveCount(0)
@@ -547,8 +547,9 @@ test('a path of two hundred letters, with the side panel at its narrowest: the n
   await expect(field(page)).toHaveValue(long)
   // The note stands in the header, whole: the path cut in its middle for the eyes, no word cut, nothing scrolling.
   const folderNote = page.locator('[data-agent-folder-note]')
+  await folderNote.locator('button[aria-expanded]').click()
   await expect(folderNote).toHaveAttribute('title', `${note(long)} ${GIVEN_IN_A_FOLDER}`)
-  await expect(folderNote.locator('.k-status__text > [aria-hidden="true"]')).toHaveText(`${note(`${long.slice(0, 20)}…${long.slice(-19)}`)} ${GIVEN_IN_A_FOLDER}`)
+  await expect(folderNote.locator('.k-status__text [aria-hidden="true"]')).toHaveText(`${note(`${long.slice(0, 20)}…${long.slice(-19)}`)} ${GIVEN_IN_A_FOLDER}`)
   await expect(folderNote).toBeInViewport({ ratio: 1 })
   // And the foot keeps its place under it: the message box and "Send" are whole in the window, and the foot ends
   // where the panel ends, over nothing of the status bar. The header and the foot are taller than the panel
@@ -658,6 +659,7 @@ test('choosing moves nothing: with a folder set and with none, the conversation 
 
   // With a folder, the note put away: the same places as with none, and they stay through a choice.
   await setFolder(page, '~/code/shop')
+  await page.locator('[data-agent-folder-note] button[aria-expanded]').click()
   await page.locator('[data-agent-folder-note]').getByRole('button', { name: 'Put away' }).click()
   await expect(page.locator('[data-agent-folder-note]')).toHaveCount(0)
   expect(await places()).toEqual(none)

@@ -93,9 +93,9 @@ function madeOf(scenario: Scenario, asStory: boolean, given: MovieGiven, door: M
   return { ...movieOfStory(scenario, beats.slice(first - 1, last), given), ...(plays ? { plays } : {}) }
 }
 
-/** What the film of a movie is told in, as an operation reckons it: a story too large to step through is refused. */
+/** What the film of a movie is told in, as an operation reckons it. */
 function toldBy(movie: Movie, door: MovieDoor): Telling {
-  return tellingOf(movie, door.doc, (story) => beatsOf(story, door))
+  return tellingOf(movie, door.doc)
 }
 
 /**
@@ -119,8 +119,7 @@ function scenarioPlayed(reference: string, asStory: boolean, door: MovieDoor): S
 
 /** What a movie holds, in the words of an answer: with its steps and its length where it follows a story. */
 function factsOf(movie: Movie, door: MovieDoor): string {
-  const { story, times } = toldBy(movie, door)
-  return movieFacts(movie.marks.length, story ? { steps: story.steps.length, seconds: times.seconds } : undefined)
+  return movieFacts(movie.marks.length, toldBy(movie, door).told)
 }
 
 /** How a camera mark is come to and what the camera does after it, as an operation says them: "glide" and "stand" take the word back. */

@@ -15,7 +15,7 @@ import { putOwnAgentAway } from './ownAgentRows'
 import { useWorkingChord } from './run'
 import { canAnswer, harnessInUse } from './store'
 import { putInMessageBox, useViewSuggestions } from './suggestions'
-import { AGENT_DOCS, cannotAnswerLine, folderInBrief, folderNoteWords, NAME_A_FOLDER, NO_SERVER, SERVE_COMMAND, SUGGESTIONS, WAITING_FOR_SERVER, waitingHint } from './words'
+import { AGENT_DOCS, cannotAnswerLine, folderInBrief, folderNoteLine, folderNoteWords, NAME_A_FOLDER, NO_SERVER, SERVE_COMMAND, SUGGESTIONS, WAITING_FOR_SERVER, waitingHint } from './words'
 
 /* ------------------------------------------------------------ what hangs over the conversation */
 
@@ -506,26 +506,50 @@ export function PutAway({ onPutAway, toBox = false }: { onPutAway: () => void; t
  * narrowest panel, and said whole to a resting pointer and a screen reader. Put away, or gone by itself when
  * the server took a message with the folder, it comes again when another folder is set, or an agent is in use
  * whose sentence was not on it (the browser's memory keeps which: ./folderMemory.ts).
+ *
+ * `low`: the tab is low (./tabLow.ts). The note is then one line, a button that says who is sent what: a press
+ * opens the note whole, with "Put away" under it, and the same press closes it to its line. The button is one
+ * element open and closed, so the keyboard stays on it. Nothing of open or closed is kept: a note is drawn closed.
  */
-export function FolderNote({ folder, given, onPutAway }: { folder: string; given: string | null; onPutAway: () => void }) {
+export function FolderNote({ folder, given, low, onPutAway }: { folder: string; given: string | null; low: boolean; onPutAway: () => void }) {
+  const [open, setOpen] = useState(false)
   const about = (path: string): string => (given === null ? folderNoteWords(path) : `${folderNoteWords(path)} ${given}`)
   const whole = about(folder)
   const shown = about(folderInBrief(folder))
+  const sentence =
+    shown === whole ? (
+      whole
+    ) : (
+      <>
+        <span aria-hidden="true">{shown}</span>
+        <span className="agent__sr" data-agent-folder-note-whole="">
+          {whole}
+        </span>
+      </>
+    )
+  if (!low)
+    return (
+      <div className="agent__next-note" data-agent-folder-note="" title={shown === whole ? undefined : whole}>
+        <StatusLine icon={<FolderOpen />}>{sentence}</StatusLine>
+        <PutAway onPutAway={onPutAway} />
+      </div>
+    )
   return (
-    <div className="agent__next-note" data-agent-folder-note="" title={shown === whole ? undefined : whole}>
+    <div className="agent__next-note agent__next-note--low" data-agent-folder-note="" title={shown === whole ? undefined : whole}>
       <StatusLine icon={<FolderOpen />}>
-        {shown === whole ? (
-          whole
-        ) : (
-          <>
-            <span aria-hidden="true">{shown}</span>
-            <span className="agent__sr" data-agent-folder-note-whole="">
-              {whole}
-            </span>
-          </>
-        )}
+        <button type="button" className="agent__note-line" aria-expanded={open} title={whole} onClick={() => setOpen(!open)}>
+          {open ? (
+            sentence
+          ) : (
+            <>
+              <span className="agent__note-words">{folderNoteLine(folderInBrief(folder))}</span>
+              <span className="agent__sr">{whole}</span>
+            </>
+          )}
+          <span className="agent__note-turn" />
+        </button>
       </StatusLine>
-      <PutAway onPutAway={onPutAway} />
+      {open && <PutAway onPutAway={onPutAway} />}
     </div>
   )
 }

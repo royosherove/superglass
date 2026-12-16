@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { everyCodePoint } from '../testing/marks'
 import { showLines, showWhole } from './fields'
+import { describeView, readViewState } from './view'
 
 /**
  * The marks that a message writes out are listed in the code, so that every engine writes out the same ones.
@@ -24,5 +25,29 @@ describe('the marks that a message writes out, held against the classes of Unico
 
   it('showLines keeps the tab and the line break beside those four, and writes out every other', () => {
     expect(marks.filter((mark) => showLines(mark) === mark)).toEqual(['\t', '\n', ...PASS])
+  })
+})
+
+describe('the mark that a copied page leaves where a picture stood (U+FFFC)', () => {
+  const OBJECT = String.fromCodePoint(0xfffc)
+  /** The blank of braille: honest braille is written with it, so it passes beside the four. */
+  const BRAILLE_BLANK = String.fromCodePoint(0x2800)
+
+  it('is written out by showWhole and by showLines', () => {
+    expect(showWhole(`a${OBJECT}b`)).toBe('"a\\ufffcb"')
+    expect(showLines(`a${OBJECT}b`)).toBe('a\\ufffcb')
+  })
+
+  it('is written out in the words and the rows of a stop that the text of the view says', () => {
+    const report = { appMode: 'factory', factoryView: 'observe', viewMode: '2d', run: { status: 'ready', headline: '11 of 13 done' }, time: 2400 }
+    const text = describeView(readViewState({ ...report, stop: { words: `Paused at Review${OBJECT}agent.`, rows: [`First${OBJECT}visit here.`] } }))
+    expect(text).not.toContain(OBJECT)
+    expect(text).toContain('Paused at Review\\ufffcagent.')
+    expect(text).toContain('First\\ufffcvisit here.')
+  })
+
+  it.each([...PASS, BRAILLE_BLANK].map((passes) => [`U+${passes.codePointAt(0)?.toString(16).toUpperCase()}`, passes]))('leaves %s as it is: a joiner, a selector of an emoji or the blank of braille', (_number, passes) => {
+    expect(showWhole(`a${passes}b`)).toBe(`"a${passes}b"`)
+    expect(showLines(`a${passes}b`)).toBe(`a${passes}b`)
   })
 })

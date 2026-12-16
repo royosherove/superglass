@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { AGENT_VOICE_PART_ID, AGENT_VOICE_TITLE, BROWSER_DEFAULT, HEAR_IT, HEARD_SENTENCE, readsInstead, SEARCH_VOICES, VOICES_LIST } from '../src/ui/settings/agentVoiceWords.ts'
+import { AGENT_VOICE_PART_ID, AGENT_VOICE_TITLE, BROWSER_DEFAULT, HEAR_IT, HEARD_SENTENCE, moreVoices, readsInstead, SEARCH_VOICES, VOICE_ROWS_MOST, VOICES_LIST } from '../src/ui/settings/agentVoiceWords.ts'
 import { openApp, openSettingsHeading, toSettingsTab } from './helpers.ts'
 import { ALBA, BRUNO, CHIARA, REMOTE, speechThatThrows, standInVoice, voiceAsked } from './voice/standInVoice.ts'
 import type { ListedVoice } from './voice/standInVoice.ts'
@@ -179,5 +179,73 @@ test('a page whose speech throws loads, and Settings, Agent says that there is n
   await openSettingsHeading(page, AGENT_VOICE_TITLE)
   await expect(part(page).getByRole('status')).toHaveText([why])
   await expect(list(page)).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('with 5,000 voices the list holds 200 rows and says how many more there are, letters typed find a voice that had no row, the chosen voice has its row, and a long name is cut on one line and shown whole at the pointer', async ({ page }) => {
+  // The voices are made from a count, the long name from code points: 300 letters, the second voice of the list.
+  const long = String.fromCodePoint(86).concat(String.fromCodePoint(111).repeat(299))
+  const voices: ListedVoice[] = Array.from({ length: 5000 }, (_, at) => ({ name: at === 1 ? long : `Voice ${at + 1}`, lang: 'en-GB', localService: true, default: at === 0, voiceURI: `voice-${at + 1}` }))
+  const far = voices[4320]
+  const more = part(page).getByText(moreVoices(voices.length - VOICE_ROWS_MOST), { exact: true })
+  await standInVoice(page, voices)
+  await page.addInitScript(([key, voice]) => window.localStorage.setItem(key, voice), [CHOSEN, far.voiceURI])
+  const errors = await openApp(page, INTERFACES.classic)
+  await openOnAgent(page)
+  await openSettingsHeading(page, AGENT_VOICE_TITLE)
+
+  // The browser's default, then 200 voices: the chosen one, far down the list, has the last row and is marked.
+  await expect(rows(page)).toHaveCount(VOICE_ROWS_MOST + 1)
+  await expect(rows(page).last()).toHaveText(`${far.name}${far.lang}`)
+  await expect(rows(page).last()).toHaveAttribute('aria-selected', 'true')
+  await expect(more).toBeVisible()
+  await expect(more).toHaveRole('status')
+
+  // Letters that only a voice with no row bears: its row comes and the line goes.
+  await tabTo(page, part(page).getByRole('textbox', { name: SEARCH_VOICES }))
+  await page.keyboard.type('voice 3210')
+  await expect(rows(page)).toHaveText(['Voice 3210en-GB'])
+  await expect(more).toHaveCount(0)
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.press('Backspace')
+  await expect(rows(page)).toHaveCount(VOICE_ROWS_MOST + 1)
+  await expect(more).toBeVisible()
+
+  // The long name is cut inside its row, its language is in sight, and its row is as high as the row of a short name.
+  await rows(page).nth(2).scrollIntoViewIfNeeded()
+  const boxes = await list(page).evaluate(async (voicesList) => {
+    const read = () =>
+      [voicesList.children[1], voicesList.children[2]].map((row) => {
+        const [name, lang] = [...row.children].map((one) => one.getBoundingClientRect())
+        const box = row.getBoundingClientRect()
+        const room = voicesList.getBoundingClientRect()
+        return { high: box.height, nameInRow: name.left >= box.left && name.right <= box.right, langInSight: lang.width > 0 && lang.right <= box.right && box.right <= room.right, cut: row.children[0].scrollWidth > row.children[0].clientWidth }
+      })
+    // Read once the rows stand still for two frames.
+    let last = ''
+    for (let still = 0; still < 2; ) {
+      await new Promise((frame) => requestAnimationFrame(frame))
+      const now = JSON.stringify(read())
+      still = now === last ? still + 1 : 0
+      last = now
+    }
+    return read()
+  })
+  expect(boxes[1]).toEqual({ ...boxes[0], cut: true })
+  expect(boxes[0]).toEqual({ high: boxes[0].high, nameInRow: true, langInSight: true, cut: false })
+
+  // The pointer at rest on the cut name: the bubble holds the name to the letter and stands whole in the page.
+  await rows(page).nth(2).locator('bdi').hover()
+  const bubble = page.getByRole('tooltip')
+  await expect(bubble).toHaveText(long)
+  const box = (await bubble.boundingBox())!
+  expect([box.x >= 0, box.y >= 0, box.x + box.width <= 1280, box.y + box.height <= 720]).toEqual([true, true, true, true])
+  // No attribute of the part or of the bubble holds the name.
+  const holding = await page.evaluate(
+    ([id, name]) => [document.querySelector(`[data-settings-part="${id}"]`)!, document.querySelector('[role="tooltip"]')!].flatMap((root) => [root, ...root.querySelectorAll('*')]).filter((one) => one.getAttributeNames().some((attribute) => one.getAttribute(attribute)!.includes(name.slice(0, 4)))).length,
+    [AGENT_VOICE_PART_ID, long],
+  )
+  expect(holding).toBe(0)
+
   expect(errors).toEqual([])
 })

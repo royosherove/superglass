@@ -1,5 +1,5 @@
 import { Copy, Ellipsis, FolderOpen, History, Paperclip, ScrollText, SlidersHorizontal, SquarePen, TriangleAlert } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { TAB_REQUEST } from '../../api/describeRepo'
 import { runCommand } from '../../commands/registry'
@@ -25,6 +25,7 @@ import type { RecentFolders } from './recentFolders'
 import { FolderNote, HeadNote } from './States'
 import { canAnswer, effortInUse, folderInUse, folderRefused, harnessInUse, modelInUse, refusalWaits } from './store'
 import { putInMessageBox } from './suggestions'
+import { useTabIsLow } from './tabLow'
 import { aboutTutorial } from './aboutTutorial'
 import { WebRow } from './WebRow'
 import { ADD_FILES_ROW, answeredBy, AS_SET_UP, cannotAnswerWords, CHOOSE_A_FOLDER, DESCRIBE_REPO, describeRepoDoes, FOLDER, FOLDER_DESCRIPTION, FOLDER_FIELD, FOLDER_ROW, folderSetWords } from './words'
@@ -347,6 +348,9 @@ export function AgentHeader({ diagram, started, tutorial = null }: AgentHeaderPr
   const waits = useAgent((s) => refusalWaits(s, diagram))
   // The folder whose note is due, held as it was while a pointer is down: the header is as high at a release as at its press.
   const noteOf = useHeldWhilePressed(hasFolder && folder !== null && !folderNoted && !refused && !waits ? folder : null, hasFolder)
+  // In a low tab the note is one line that a press opens: the message box keeps its room.
+  const head = useRef<HTMLElement>(null)
+  const low = useTabIsLow(head)
   // What will answer, in words. An agent that is not on this computer, or that nobody is signed in to, answers
   // nothing, and the words say that; why is said once, where the way out is (the notice, or the note below).
   const words = inUse === null ? null : answers ? answeredBy(inUse.name, model?.name ?? null, effort?.name ?? null) : cannotAnswerWords(inUse.name)
@@ -356,7 +360,7 @@ export function AgentHeader({ diagram, started, tutorial = null }: AgentHeaderPr
   const why = inUse === null ? '' : (['model', 'effort'] as const).filter((which) => !offers[which]).map((which) => noChoiceWords(inUse.name, which, answers)).join(' ')
 
   return (
-    <header className="agent__head">
+    <header className="agent__head" ref={head}>
       <div className="agent__who-row">
         <div className="agent__who" role="group" aria-label="What answers">
           <div className="agent__pick" data-agent-setting="agent" title={inUse?.name}>
@@ -427,7 +431,8 @@ export function AgentHeader({ diagram, started, tutorial = null }: AgentHeaderPr
       {configError && <StatusLine icon={<TriangleAlert />}>{configError}</StatusLine>}
       {noteOf !== null ? (
         // "Put away" puts away the note that is shown: one held under the press that handed another folder over is not that folder's.
-        <FolderNote folder={noteOf} given={given} onPutAway={() => noteOf === folder && agent.putFolderNoteAway(given)} />
+        // Another folder's note is another note: one that was opened in a low tab is closed again.
+        <FolderNote key={noteOf} folder={noteOf} given={given} low={low} onPutAway={() => noteOf === folder && agent.putFolderNoteAway(given)} />
       ) : (
         inUse && note !== null && <HeadNote note={note} onPutAway={() => setPutAway(inUse.id)} />
       )}

@@ -249,6 +249,67 @@
 }
 
 /*
+ * In a low tab the note is one line, so that the message box keeps its room: the sign, then a button with a
+ * short sentence that is cut at the end of the line, and a mark that says that a press opens it. Open, the
+ * button holds the note whole on as many lines as it needs, the mark is turned, and "Put away" stands under it.
+ */
+.agent__next-note--low > .k-status {
+  display: flex;
+}
+
+.agent__next-note--low > .k-status > .k-status__mark {
+  margin: 1.5px 0 0;
+}
+
+.agent__note-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.agent__note-line:hover {
+  color: var(--text);
+}
+
+.agent__note-line:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.agent__note-line[aria-expanded="false"] > .agent__note-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent__note-turn {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 3px 3px 0 auto;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+.agent__note-line[aria-expanded="true"] > .agent__note-turn {
+  margin-top: 7px;
+  transform: rotate(-135deg);
+}
+
+/*
  * In an empty chat while the agent in use cannot answer: that it cannot, and where another is chosen. Quiet,
  * and the last thing of the empty chat: it comes and goes under everything else, so a choice moves nothing above
  * it. It is as high as its words; an agent's name that makes it longer than three lines is cut there, the whole

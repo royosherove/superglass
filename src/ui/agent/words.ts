@@ -131,6 +131,11 @@ export function folderNoteWords(folder: string): string {
   return `Your next message asks to start the agent in ${folder}, if it is there and may be used. What it reads there is sent to its provider, as your messages are, and may be quoted in its answers, kept with this chat.`
 }
 
+/** The note as the one line of a low tab: who is sent what, before anything else. It says nothing that the note does not say. */
+export function folderNoteLine(folder: string): string {
+  return `The agent's provider gets what the agent reads in ${folder}.`
+}
+
 /** The most of a path that the note and the app's own line show: a longer one is cut in its middle, where a path says least. */
 const MOST_OF_A_PATH = 40
 

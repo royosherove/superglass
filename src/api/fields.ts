@@ -37,15 +37,17 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
  * What JSON leaves as it is and a message must not hand on as it came: what a terminal or a reader of lines
  * obeys (DEL and the controls after it, the separators of lines and of paragraphs), what turns the order of a
  * line (the marks of direction), and what hides a text from a person: the soft hyphen, the marks of no width,
- * the fillers, the marks of a note between lines, the tags and the selectors of a letter's variant, in which a
- * whole text can be written that no person sees.
+ * the fillers, the marks of a note between lines, the mark that a copied page leaves where a picture stood
+ * (U+FFFC), the tags and the selectors of a letter's variant, in which a whole text can be written that no
+ * person sees.
  *
  * The two joiners (U+200C, U+200D) and the two selectors of an emoji (U+FE0E, U+FE0F) are not among them:
- * Persian, Hindi, Sinhala and an emoji of several parts are written with them. The marks are listed here, not
- * asked of the engine's tables, so that every engine writes out the same ones.
+ * Persian, Hindi, Sinhala and an emoji of several parts are written with them. Nor is the blank of braille
+ * (U+2800): a text of braille is written with it. The marks are listed here, not asked of the engine's tables,
+ * so that every engine writes out the same ones.
  */
 // oxlint-disable-next-line no-misleading-character-class -- each mark is written by its number and stands alone in the class
-export const OBEYED = /[\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\u3164\ufe00-\ufe0d\ufeff\uffa0\ufff0-\ufffb\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0000}-\u{e0fff}]/gu
+export const OBEYED = /[\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\u3164\ufe00-\ufe0d\ufeff\uffa0\ufff0-\ufffc\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0000}-\u{e0fff}]/gu
 
 /** The controls that JSON writes out, but for the tab and the line break; and a half of a mark that stands alone. */
 // oxlint-disable-next-line no-control-regex -- control characters are exactly what is written out

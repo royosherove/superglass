@@ -541,7 +541,8 @@ sees the diagram and no files.
   provider, as your messages are, and may be quoted in its answers, kept with this chat.", with the agent's
   own sentence where the server has one. The note stands in the header, and the conversation begins under it;
   a long path is cut in its middle there and in the app's own line (a resting pointer and a screen reader have
-  it whole, and so has the field). It goes by itself
+  it whole, and so has the field). In a low window the note is one line: press it, or press Enter on
+  it, to read it whole. It goes by itself
   when the server has taken a message with that folder, and says nothing once the server has refused that
   very text; it comes again when another folder is set, and when an agent is chosen whose own sentence was
   not on the note you put away. No note comes while a message the server refused for its folder is still the

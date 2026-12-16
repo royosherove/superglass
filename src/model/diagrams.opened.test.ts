@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createNode } from './defaults'
-import { newSubDiagram, openedDiagrams } from './diagrams'
+import { diagramAsDocument, newSubDiagram, openedDiagrams } from './diagrams'
 import type { ArchDocument } from './types'
 
 /** A drawing whose shape a opens the diagram g_a, whose shape in opens g_b; g_lost is kept and no shape opens it. */
@@ -42,5 +42,23 @@ describe('the diagrams a person can reach', () => {
     const doc = drawing()
     doc.nodes.a.explodesTo = 'g_nowhere'
     expect(openedDiagrams(doc).size).toBe(0)
+  })
+})
+
+describe('a diagram inside a shape as a document of its own', () => {
+  it('is made of the diagram that the drawing holds under the id, and is none for an id that it does not hold', () => {
+    expect(diagramAsDocument(drawing(), 'g_a')).toMatchObject({ id: 'g_a', name: 'Inside a', nodes: { in: { id: 'in' } } })
+    expect(diagramAsDocument(drawing(), 'nope')).toBeNull()
+  })
+
+  it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf'])('is none for %s, as for any id that the drawing does not hold', (word) => {
+    expect(diagramAsDocument(drawing(), word)).toBeNull()
+  })
+
+  it('is made of the diagram that the drawing holds under such a word as a key of its own', () => {
+    const doc = drawing()
+    const own: string = 'constructor'
+    doc.diagrams = { ...doc.diagrams, [own]: newSubDiagram('Own', own) }
+    expect(diagramAsDocument(doc, own)).toMatchObject({ id: own, name: 'Own' })
   })
 })

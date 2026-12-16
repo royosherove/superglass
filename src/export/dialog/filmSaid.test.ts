@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { movieOfRun, movieOfStory } from '../../factory/movie/auto'
-import { toldStory } from '../../factory/movie/testkit'
+import { nothingRuns, storyOfNoStep, toldStory } from '../../factory/movie/testkit'
 import { scenariosOf } from '../../model/factory'
 import type { Movie } from '../../model/movie'
 import type { ArchDocument } from '../../model/types'
@@ -48,5 +48,17 @@ describe('what the export dialog says of a film before it is made', () => {
     expect(filmSaid(holding(told.doc, [run]), run.id, 'gif', null)).toEqual({ refused: expect.stringMatching(/^This movie is longer than a GIF can be \(1 minute\)\. Steps 1 to \d+ fit\. Export it as MP4 or WebM\.$/) })
     const gone: Movie = { ...run, plays: { run: 'sc_no_longer_there' } }
     expect(filmSaid(holding(told.doc, [gone]), gone.id, 'mp4', null)).toEqual({ refused: 'The scenario of this movie was removed: the movie is kept and is not played.' })
+  })
+
+  it('says of a movie of a run in a drawing in which nothing runs that there is nothing to film, where it would count no stop', () => {
+    const { doc, movie } = nothingRuns('Run film')
+    for (const format of ['mp4', 'webm', 'gif'] as const) {
+      expect(filmSaid(doc, movie.id, format, null)).toEqual({ refused: 'Nothing of this drawing runs yet: there is nothing to film for the movie "Run film".' })
+    }
+  })
+
+  it('says of a movie of a story that has no step that there is nothing to film', () => {
+    const { doc, movie } = storyOfNoStep(told.doc, 'Launch film')
+    expect(filmSaid(doc, movie.id, 'mp4', null)).toEqual({ refused: 'The story of the movie "Launch film" has no steps yet: there is nothing to film.' })
   })
 })

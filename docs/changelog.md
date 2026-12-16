@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- In Settings, on the tab Agent, the list of voices shows up to 200 voices and says how many more there are:
+  type in Search voices to find any of them. A long voice name is cut and shown whole when you point at it.
+- An agent that reads a movie of a run is told its stops and its length, as the Movie card says them.
+  superglass export --what movie and export_diagram say at once why a film cannot be made: it is longer than
+  its format holds, or nothing of the drawing runs.
+- In a low window the Agent tab shows the note about the folder as one line. Press the line to read the whole
+  note.
 - In the 2D view, the plate that says the width of a selected loop finds room in more drawings: it is placed by
   the size it is drawn at.
 - A connector gets a row Text colours under Text size, in the right bar and in its options: pick a colour for

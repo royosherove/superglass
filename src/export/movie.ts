@@ -1,14 +1,9 @@
 import { show } from '../api/fields'
-import { readFactory, readRun, simulate } from '../factory/engine'
 import { homeless } from '../factory/movie/edit'
-import { filmTimes, stopsAsShown } from '../factory/movie/times'
+import { filmOfDrawing, filmStops } from '../factory/movie/times'
 import type { FilmTimes } from '../factory/movie/times'
 import { homelessWords } from '../factory/movie/words'
-import { startCaption } from '../factory/story/captions'
-import { stopWords } from '../factory/words/stops'
 import type { StopWords } from '../factory/words/stops'
-import { flattenToRoot } from '../model/diagrams'
-import { scenariosOf } from '../model/factory'
 import { MOVIE_DEFAULTS } from '../model/movie'
 import type { Movie, MovieMode, MovieShape } from '../model/movie'
 import type { ArchDocument, ID } from '../model/types'
@@ -81,28 +76,11 @@ export function playsRun(movie: Pick<Movie, 'plays'>): boolean {
 }
 
 /**
- * The time line of a film before it is made, for whoever says its length then: the scenario of the film (its
- * story, or its run) worked out as the API works one out, with the words a capture shows before the first stop
- * and at every stop.
- * The recorder asks `filmTimes` of the playback's own stops once the scenario is on the stage.
+ * The time line of a film before it is made, for whoever says its length then (`filmOfDrawing`). The recorder
+ * asks `filmTimes` of the playback's own stops once the scenario is on the stage.
  */
 export function filmTimesOf(doc: ArchDocument, film: Film): FilmTimes {
-  const scenario = scenariosOf(doc).find((one) => one.id === film.scenario)
-  if (!scenario) return filmTimes([], film.movie, '')
-  const graph = readFactory(flattenToRoot(doc))
-  const run = simulate(graph, scenario, { part: 'lead' })
-  const reader = readRun(run, graph)
-  const beats = reader.beats()
-  return filmTimes(stopsAsShown({ doc, graph, run, reader, scenario }, beats), film.movie, startCaption(scenario, beats.length, true).text)
-}
-
-/**
- * The stops of a film as they are counted and called, on the Movie view's card and in the export dialog: the
- * steps that the film tells where its scenario is told, else the stops of the run.
- */
-export function filmStops(times: Pick<FilmTimes, 'beats'>): { count: number; stop: StopWords } {
-  const steps = times.beats.flatMap((beat) => beat.steps)
-  return { count: steps.length || times.beats.length, stop: stopWords({ steps }) }
+  return filmOfDrawing(doc, film.movie).times
 }
 
 /** The name of the movie a film would be of, as its file is named after it; null where there is no such film. */
@@ -123,6 +101,75 @@ export function stopsThatFit(times: FilmTimes, limit: number): { first: number; 
     if (beat.ends + times.ending <= limit + 1e-9) last = beat.index + 1
   }
   return { first, last }
+}
+
+/**
+ * A story is told at its own pace and never sped up to fit (docs/design/ai-factory-spec.md, 9.9): as MP4 or WebM
+ * it may run to ten minutes, which at 30 frames a second is 18,000 frames; as a GIF to one minute, within the
+ * frames of every other clip. A story that is longer is recorded as a range of its stops.
+ */
+export const STORY_LIMITS = { seconds: 600, gifSeconds: 60, frames: 18_000 } as const
+
+/** The longest a story may be as a clip of this format, in seconds: ten minutes, one for a GIF. */
+export function storyLimit(format: VideoFormat): number {
+  return format === 'gif' ? STORY_LIMITS.gifSeconds : STORY_LIMITS.seconds
+}
+
+/** A format as a sentence names it. */
+export const FORMAT_NAME: Record<VideoFormat, string> = { mp4: 'MP4', webm: 'WebM', gif: 'GIF' }
+
+/**
+ * What to say of a story that does not fit one clip of this format (9.9: a story is never sped up and never cut
+ * silently): how long such a clip may be, the stops that do fit when they are known, and what to do. Pure.
+ */
+export function storyTooLong(format: VideoFormat, fits?: { first: number; last: number }, said: TooLongWords = A_STORY_TOO_LONG): string {
+  const limit = storyLimit(format) / 60
+  const stop = said.stop ?? A_STORY_TOO_LONG.stop
+  const range = !fits ? '' : fits.first === fits.last ? ` ${capital(stop.one)} ${fits.first} fits.` : ` ${capital(stop.many)} ${fits.first} to ${fits.last} fit.`
+  const clip = format === 'mp4' ? 'an MP4' : `a ${FORMAT_NAME[format]}`
+  return `${said.what} than ${clip} can be (${limit} ${limit === 1 ? 'minute' : 'minutes'}).${range} ${said.toDo}`
+}
+
+/** What is too long for a clip and what its person can do about it: a story's words, unless a movie says its own. */
+interface TooLongWords {
+  what: string
+  toDo: string
+  /** What the stops that fit are called; absent: steps, as a story's are. */
+  stop?: StopWords
+}
+const A_STORY_TOO_LONG = { what: 'This story takes longer to tell', toDo: 'Choose a range of its steps.', stop: { one: 'step', many: 'steps' } } satisfies TooLongWords
+
+const capital = (word: string): string => `${word.charAt(0).toUpperCase()}${word.slice(1)}`
+
+/**
+ * `storyTooLong` for a movie's film. The dialog offers no range of steps for a movie, so nobody is told to choose
+ * one: a GIF, which holds a minute, names the formats that hold ten. A movie of a run plays every stop of its
+ * run, so nobody is told to make it shorter. `stop`: what the film's stops are called (`filmStops`).
+ */
+export function filmTooLong(format: VideoFormat, fits: { first: number; last: number }, film: Pick<Film, 'run'> = {}, stop?: StopWords): string {
+  const shorter = film.run ? 'A movie of a run plays every stop, so this one cannot be exported.' : 'Make a shorter movie.'
+  const toDo = format !== 'gif' ? shorter : film.run ? 'Export it as MP4 or WebM.' : 'Export it as MP4 or WebM, or make a shorter movie.'
+  return storyTooLong(format, fits, { what: 'This movie is longer', toDo, ...(stop ? { stop } : {}) })
+}
+
+/** What is said of a movie that has nothing to film: a run in a drawing in which nothing runs, a story with no step. */
+export function nothingToFilm(film: Pick<Film, 'movie' | 'run'>): string {
+  const name = show(film.movie.name)
+  return film.run ? `Nothing of this drawing runs yet: there is nothing to film for the movie ${name}.` : `The story of the movie ${name} has no steps yet: there is nothing to film.`
+}
+
+/**
+ * Why the film of a movie cannot be made in this format, in the one sentence that the export dialog, the server
+ * and the recorder say of it; null where it can be made. It has nothing to film where its run has no stop or
+ * its story tells no step, and it is too long where its time line is longer than the format holds. `times`: the
+ * film's time line, of the document (`filmTimesOf`) or of the stops on the stage.
+ */
+export function filmRefusal(film: Film, times: FilmTimes, format: VideoFormat): string | null {
+  const { stop } = filmStops(times)
+  const told = film.run ? times.beats.length > 0 : times.beats.some((beat) => beat.steps.length > 0)
+  if (!told) return nothingToFilm(film)
+  const fits = stopsThatFit(times, storyLimit(format))
+  return fits ? filmTooLong(format, fits, film, stop) : null
 }
 
 /** The smaller sizes a film of a shape is offered in beside its picture's own. */

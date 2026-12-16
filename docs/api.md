@@ -1907,10 +1907,11 @@ not played. A camera mark whose way in ends after its own second says when the c
 view before. A camera mark that is a camera says what it has in the picture NOW (`which shows "RAG DB" and "LLM
 gateway" now`, or `which has no shape in its picture now`): a camera keeps looking where it looked, so after the
 shapes were moved or arranged, say its view again. The JSON holds the same as `movies`: `[{ id, name, plays,
-scenario, mode, shape, opening, ending, captions, steps, seconds, marks: [{ number, id, at, second, arrives, says,
-played, tooFast }] }]`. With `&scenario=<id or name>`: the movies that play that scenario. The whole answer names each
-movie in one line, which ends with what there is to look for in it where there is any:
-`; 2 ways in too fast; 1 camera mark not played`. A movie of a run is told with its camera marks and no seconds.
+scenario, mode, shape, opening, ending, captions, steps, stops, seconds, marks: [{ number, id, at, second, arrives,
+says, played, tooFast }] }]`. With `&scenario=<id or name>`: the movies that play that scenario. The whole answer
+names each movie in one line, which ends with what there is to look for in it where there is any:
+`; 2 ways in too fast; 1 camera mark not played`. A movie of a run is told in the stops of its run
+(`5 stops, about 35 s, 2 camera marks`); its data has `stops` in the place of `steps`.
 
 **One picture of the film, and the film.** `POST /api/diagrams/:id/export` with
 `{ "format": "png", "options": { "what": "movie", "movie": "Launch film", "second": 12 } }` is ONE frame of the
@@ -1923,8 +1924,8 @@ first. Both are made by the app in headless Chromium, frame by frame as the Movi
 as long as it lasts, a picture as long as the film up to its second. `width` or `height` scales the film's own
 picture (1920 x 1080 for 16:9). Refused with `400` before a browser is started: a diagram with no movie, a movie
 that is not there, a run's option (`scenario`, `beat`, `time`, `part`, `whatIf`, `lens`, `work`)
-beside a movie, a `second` beside a film, and a picture with no `second` or one past the film's end (the
-sentence says the film's length).
+beside a movie, a film that is longer than its format holds, a movie with nothing to film, a `second` beside a
+film, and a picture with no `second` or one past the film's end (the sentence says the film's length).
 
 ### removeMovie
 

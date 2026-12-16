@@ -15,6 +15,12 @@ export const VOICES_LIST = 'Voices of this computer'
 /** The first row of the list: the voice that the browser gives, and the way back to it. */
 export const BROWSER_DEFAULT = 'Browser default'
 
+/** The most rows of voices that the list draws: the browser's default stands before them and is not counted. */
+export const VOICE_ROWS_MOST = 200
+
+/** Said under the list while voices have no row: how many, and how a person reaches one of them. */
+export const moreVoices = (more: number): string => `${more.toLocaleString('en-US')} more ${more === 1 ? 'voice' : 'voices'}. Type in ${SEARCH_VOICES} to find one.`
+
 /** Said in place of the list where no row holds the letters typed. */
 export const NO_VOICE_MATCHES = 'No voice matches.'
 

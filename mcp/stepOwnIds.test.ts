@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { applyOps } from '../src/api/ops'
 import { createDocument } from '../src/model/defaults'
 import type { ScenarioStep } from '../src/model/types'
-import { stepCloseIn } from './server'
+import { pictureLines, stepCloseIn } from './server'
 
 /**
  * The words under a picture of a step ask the drawing for the connector of the step's hop and for the shape that
@@ -45,5 +45,23 @@ describe.each([
   it.each(EVERY_OBJECT_ANSWERS)('answer a step at the shape %s as a step at any shape that the drawing does not hold', (word) => {
     expect(standingAt('nope')).toBe(NOTHING_LIT)
     expect(standingAt(word)).toBe(NOTHING_LIT)
+  })
+})
+
+describe('the lines under a picture of a diagram inside a shape', () => {
+  /** The lines under a picture of the diagram "Inside", where the row of the check that shows it names `diagram` as its id. */
+  const linesFor = (diagram: string): string[] => {
+    const document = applyOps(createDocument('Nested'), [
+      { op: 'addShape', id: 'n1', position: { x: 0, z: 0 } },
+      { op: 'createSubDiagram', shape: 'n1', name: 'Inside' },
+    ]).doc
+    expect(Object.keys(document.diagrams ?? {})).toEqual(['g1'])
+    const row = { diagram, name: 'Inside', shapes: 0, connectors: 0, findings: 0 }
+    return pictureLines('Nested', { view: '3d', diagram: 'Inside' }, { width: 1600, height: 1000 }, false, { labelMode: 'billboard' }, { findings: [], checked: [row], notChecked: [] }, { document })
+  }
+
+  it.each(EVERY_OBJECT_ANSWERS)('are, for a row that names %s, the lines for a row that names a diagram that the drawing does not hold', (word) => {
+    expect(linesFor('nope')[0]).toContain('in the 3D view')
+    expect(linesFor(word)).toEqual(linesFor('nope').map((line) => line.replaceAll('nope', word)))
   })
 })

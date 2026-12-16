@@ -5,13 +5,13 @@ import { createStore } from 'zustand/vanilla'
 import { commandUnavailable } from '../../commands/meta'
 import { voicesAsked } from '../../voice/aloud/browsersOwn'
 import type { VoiceHere, VoiceNotOffered } from '../../voice/aloud/browsersOwn'
-import { Button, Switch, TextField } from '../kit'
+import { Button, Switch, TextField, Tooltip } from '../kit'
 import { aloudWay, setAloud } from '../voice/aloudWay'
 import { ALOUD } from '../voice/commands'
 import { canReadAloud, previewPlayer, whyNoVoice } from '../voice/voice'
 import { chooseVoice, voiceChoice } from '../voice/voiceChoice'
 import { ALOUD_HINT, ALOUD_TITLE } from '../voice/words'
-import { AGENT_VOICE_PART_ID, AGENT_VOICE_TITLE, BROWSER_DEFAULT, HEAR_IT, HEARD_SENTENCE, NO_VOICE_MATCHES, NOT_HEARD, readsInstead, SEARCH_VOICES, VOICES_LIST } from './agentVoiceWords'
+import { AGENT_VOICE_PART_ID, AGENT_VOICE_TITLE, BROWSER_DEFAULT, HEAR_IT, HEARD_SENTENCE, moreVoices, NO_VOICE_MATCHES, NOT_HEARD, readsInstead, SEARCH_VOICES, VOICE_ROWS_MOST, VOICES_LIST } from './agentVoiceWords'
 import { useInSight } from './inSight'
 import type { SettingsPart } from './part'
 
@@ -62,10 +62,37 @@ const rowsOf = (voices: readonly VoiceHere[]): Row[] => [{ key: null, name: BROW
 /** Whether a row holds the letters typed, in its name or in what stands after it, small and capital letters alike. */
 const holds = (row: Row, typed: string): boolean => `${row.name}\n${row.hint}`.toLowerCase().includes(typed.trim().toLowerCase())
 
+/**
+ * The rows that the list draws of those that hold the letters typed: the browser's default, then the first
+ * voices up to the bound, in their order. The marked row is always one of them: a voice further down takes the
+ * last place.
+ */
+function drawnOf(rows: readonly Row[], marked: string | null): readonly Row[] {
+  const most = VOICE_ROWS_MOST + (rows[0]?.key === null ? 1 : 0)
+  if (rows.length <= most) return rows
+  const at = rows.findIndex((row) => row.key === marked)
+  return at < most ? rows.slice(0, most) : [...rows.slice(0, most - 1), rows[at]]
+}
+
 /** Where a key takes the choice from the row at `at` in a list of `rows`: the arrows by one row, Home and End to the ends. */
 function rowAfter(key: string, at: number, rows: number): number | null {
   const to: Record<string, number> = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows - 1 }
   return key in to ? Math.max(0, Math.min(rows - 1, to[key])) : null
+}
+
+/**
+ * The name of a voice on one line, cut at its end where it is short of room (./settings.css). Cut, it is whole
+ * at a rest of the pointer: the bubble draws it as text, and no attribute of the page holds a name.
+ */
+function VoiceName({ className, children }: { className: string; children: string | undefined }) {
+  const [cut, setCut] = useState(false)
+  return (
+    <Tooltip content={cut ? <bdi className="settings__voice-whole">{children}</bdi> : null}>
+      <bdi className={className} onPointerEnter={(e) => setCut(e.currentTarget.scrollWidth > e.currentTarget.clientWidth)}>
+        {children}
+      </bdi>
+    </Tooltip>
+  )
 }
 
 /**
@@ -84,11 +111,18 @@ function AgentVoiceBeside() {
   useEffect(ask, [])
   return (
     <>
-      <span className="settings__voice-reads">{reads?.name}</span>
+      <VoiceName className="settings__voice-reads">{reads?.name}</VoiceName>
       <Switch checked={on} onChange={setAloud} disabled={!canReadAloud()} title={commandUnavailable(ALOUD)} aria-label={ALOUD_TITLE} />
       {reads !== undefined && reads.key !== chosen && notOffered !== undefined && (
         <p className="settings__flag-whose settings__voice-instead" role="status">
-          {readsInstead(<bdi key="chosen">{notOffered}</bdi>, <bdi key="reads">{reads.name}</bdi>)}
+          {readsInstead(
+            <VoiceName key="chosen" className="settings__voice-name">
+              {notOffered}
+            </VoiceName>,
+            <VoiceName key="reads" className="settings__voice-name">
+              {reads.name}
+            </VoiceName>,
+          )}
         </p>
       )}
     </>
@@ -97,8 +131,9 @@ function AgentVoiceBeside() {
 
 /**
  * The rows of the part "The agent's voice" of Settings, behind its heading: what the switch does, a field that
- * narrows the list, the voices of this computer with the browser's default first, and "Hear it". The list is
- * one stop of the Tab key and the arrow keys move the choice in it; a choice holds at once, is kept in this
+ * narrows the list, the voices of this computer with the browser's default first, and "Hear it". The list draws
+ * a bounded count of voices and one line under it says how many more there are: the field looks through all of
+ * them. The list is one stop of the Tab key and the arrow keys move the choice among the rows drawn; a choice holds at once, is kept in this
  * browser, and says nothing. "Hear it" says one sentence of the app in the voice that reads now, with the
  * switch on or off, through the page's one player. That sentence is silent at once when another voice is
  * chosen, when the rows go out of sight (closed, or another tab shows), when Settings closes and when the page
@@ -130,7 +165,9 @@ function AgentVoicePart() {
 
   /** The row that is marked: the chosen voice where the list has it, else the browser's default. */
   const marked = voices.some((voice) => voice.key === chosen) ? chosen : null
-  const shown = rowsOf(voices).filter((row) => holds(row, typed))
+  const matching = rowsOf(voices).filter((row) => holds(row, typed))
+  const shown = drawnOf(matching, marked)
+  const more = matching.length - shown.length
   const markedAt = shown.findIndex((row) => row.key === marked)
   // The marked row stays in sight inside the list, as the rows open and as the keys move it.
   useEffect(() => {
@@ -168,11 +205,16 @@ function AgentVoicePart() {
             <ul ref={list} className="settings__voices" role="listbox" aria-label={VOICES_LIST} tabIndex={0} aria-activedescendant={markedAt < 0 ? undefined : `${option}-${markedAt}`} onKeyDown={move}>
               {shown.map((row, at) => (
                 <li key={row.key === null ? 'default' : `voice ${row.key}`} id={`${option}-${at}`} role="option" aria-selected={row.key === marked} onClick={() => pick(row.key)}>
-                  <span>{row.name}</span>
-                  <span>{row.hint}</span>
+                  {row.key === null ? <span>{row.name}</span> : <VoiceName className="settings__voice-name">{row.name}</VoiceName>}
+                  {row.key === null ? <VoiceName className="settings__voice-name">{row.hint}</VoiceName> : <span>{row.hint}</span>}
                 </li>
               ))}
             </ul>
+          )}
+          {more > 0 && (
+            <p className="settings__flag-whose" role="status">
+              {moreVoices(more)}
+            </p>
           )}
           <div className="settings__part-end">
             <p className="settings__flag-whose" role="status">

@@ -858,3 +858,46 @@ describe('the line "Settings:" of the outline', () => {
     expect(settingsLine(drawingWith({ sim }))).toBe(USUAL)
   })
 })
+
+describe('the outline of a drawing whose connector names, as an end, a word that every object answers', () => {
+  const EVERY_OBJECT_ANSWERS = ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']
+  /** Two shapes and a connector between them, made in memory, whose connector then names `id` as that end. */
+  const TWO = applyOps(createDocument('Ends'), [
+    { op: 'addShape', id: 'api', concept: 'service', label: 'API' },
+    { op: 'addShape', id: 'db', concept: 'database', label: 'Orders DB' },
+    { op: 'connect', id: 'e1', from: 'api', to: 'db' },
+  ]).doc
+  /** A connector from outside to a shape inside a box. */
+  const INTO_A_BOX = applyOps(createDocument('Ends'), [
+    { op: 'addShape', id: 'api', label: 'API' },
+    { op: 'addShape', id: 'box', label: 'Box' },
+    { op: 'createSubDiagram', shape: 'box', name: 'Inside' },
+    { op: 'addShape', id: 'in1', label: 'Inner', diagram: 'g1' },
+    { op: 'connect', id: 'e9', from: 'api', to: 'box', toInside: 'in1' },
+  ]).doc
+  /** The outline of a copy of `made` whose connector `edge` then names `id` as that end. */
+  const outlineWith = (end: 'source' | 'target', id: string, made = TWO, edge = 'e1'): string => {
+    const doc = structuredClone(made)
+    doc.edges[edge][end].nodeId = id
+    return describeDocument(doc)
+  }
+
+  it.each(EVERY_OBJECT_ANSWERS)('says %s as it says an end that the drawing does not hold', (word) => {
+    expect(outlineWith('target', 'nope')).toContain('    -> nope (e1')
+    for (const end of ['source', 'target'] as const) expect(outlineWith(end, word), end).toBe(outlineWith(end, 'nope').replaceAll('nope', word))
+  })
+
+  it.each(EVERY_OBJECT_ANSWERS)('says %s as the far end of a connector that goes in at a shape inside as it says an end that the drawing does not hold', (word) => {
+    const outlineFrom = (id: string): string => outlineWith('source', id, INTO_A_BOX, 'e9')
+    expect(outlineFrom('nope')).toContain('      led to from outside by e9 from nope (through box "Box")')
+    expect(outlineFrom(word)).toBe(outlineFrom('nope').replaceAll('nope', word))
+  })
+
+  it('says the end by its shape where the drawing holds one under such a word as a key of its own', () => {
+    const doc = structuredClone(TWO)
+    const own: string = 'constructor'
+    doc.nodes[own] = { ...doc.nodes.api, id: own, label: 'Own' }
+    doc.edges.e1.target.nodeId = own
+    expect(describeDocument(doc)).toContain('    -> constructor "Own" (e1')
+  })
+})

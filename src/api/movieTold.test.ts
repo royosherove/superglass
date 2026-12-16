@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { filmOfDrawing, filmStops, filmTimes } from '../factory/movie/times'
+import { startCaption } from '../factory/story/captions'
+import { scenariosOf } from '../model/factory'
 import type { ArchDocument } from '../model/types'
+import { lineToFinish } from '../samples/factory/lineToFinish'
 import { aiSoftwareFactory } from '../samples/softwareFactory'
 import { readFactoryAsked } from './asked'
 import { beatsOfScenario, factoryReport } from './factory'
@@ -15,7 +19,9 @@ function filmed(...asked: Record<string, unknown>[]): ArchDocument {
   return applyOps(aiSoftwareFactory(), [MAKE, ...asked.map((one) => ({ op: 'setMovie', movie: 'Launch film', ...one }))]).doc
 }
 
-const told = (doc: ArchDocument) => moviesTold(doc, beatsOfScenario)
+const told = (doc: ArchDocument) => moviesTold(doc)
+/** An example with the one-press movie of the run of one of its scenarios. */
+const runFilmed = (doc: ArchDocument, run: string): ArchDocument => applyOps(doc, [{ op: 'setMovie', movie: 'Run film', run, make: 'auto' }]).doc
 const linesOf = (doc: ArchDocument): string[] => told(doc).text.split('\n')
 /** The line of the camera mark with this id. */
 const lineOf = (doc: ArchDocument, mark: string): string => linesOf(doc).find((line) => new RegExp(`^    \\d+\\. ${mark},`).test(line)) ?? ''
@@ -108,13 +114,63 @@ describe('a document’s movies read back in words', () => {
     expect(typeof (gone.at as { step: unknown }).step).toBe('string')
   })
 
-  it('tells a movie of a run with its camera marks and no seconds: a run’s film has no time line here', () => {
-    const doc = applyOps(aiSoftwareFactory(), [{ op: 'setMovie', movie: 'Run film', run: STORY, make: 'auto' }]).doc
+  it('tells a movie of a run in the stops of its run: how many, how long the film is, and each camera mark with its second', () => {
+    const doc = runFilmed(lineToFinish(), 'A working day')
     const lines = linesOf(doc)
-    expect(lines[1]).toMatch(/^ {2}"Run film" \(\S+\) plays a run of "A chat message becomes a release" \(a run's film has no time line here: its camera marks have no second\): 2 camera marks; /)
-    expect(lines[2]).toBe('    1. mark-1, at the start: the whole diagram; then it turns round what it shows at 6 degrees a second')
-    expect(told(doc).movies[0]).toMatchObject({ plays: 'run', scenario: STORY })
+    expect(lines[1]).toBe('  "Run film" (m1) plays a run of "A working day": 5 stops, about 35 s, 2 camera marks; 3D, 16:9, opening 0 s, ending 3 s, captions on')
+    expect(lines[2]).toBe('    1. mark-1, at the start (0 s): the whole diagram; then it turns round what it shows at 6 degrees a second')
+    expect(lines[3]).toBe('    2. mark-2, at the end (34.6 s): the whole diagram')
+    expect(moviesNamed(doc)).toContain('\n  "Run film" (m1): 5 stops, about 35 s, 2 camera marks\n')
+    const [movie] = told(doc).movies
+    expect(movie).toMatchObject({ plays: 'run', scenario: 'A working day', stops: 5, seconds: 34.6 })
+    expect(movie).not.toHaveProperty('steps')
+    expect(movie.marks.map((mark) => mark.second)).toEqual([0, 34.6])
+  })
+
+  it('counts a movie of a run of a told scenario in the steps of that scenario', () => {
+    const doc = runFilmed(aiSoftwareFactory(), STORY)
+    expect(linesOf(doc)[1]).toBe('  "Run film" (m1) plays a run of "A chat message becomes a release": 16 steps, about 1 min 24 s, 2 camera marks; 3D, 16:9, opening 0 s, ending 3 s, captions on')
+    expect(told(doc).movies[0]).toMatchObject({ plays: 'run', stops: 16 })
+  })
+
+  it('says the stops and the length of the time line that the film is laid out on, for a run that nobody told and for a run of a told scenario', () => {
+    for (const doc of [runFilmed(lineToFinish(), 'A working day'), runFilmed(aiSoftwareFactory(), STORY)]) {
+      const [movie] = doc.factory?.movies ?? []
+      const { times } = filmOfDrawing(doc, movie)
+      expect(told(doc).movies[0]).toMatchObject({ stops: filmStops(times).count, seconds: Math.round(times.seconds * 10) / 10 })
+    }
+  })
+
+  it('names a camera mark of a run that stands on a step by the number of its step, with its second', () => {
+    const doc = runFilmed(aiSoftwareFactory(), STORY)
+    const [movie] = doc.factory?.movies ?? []
+    const third = scenariosOf(doc).find((one) => one.name === STORY)?.steps[2].id ?? ''
+    movie.marks.splice(1, 0, { ...movie.marks[0], id: 'mark-on-step', at: { step: third } })
+    expect(lineOf(doc, 'mark-on-step')).toMatch(/^ {4}2\. mark-on-step, at step 3 \(\d+(\.\d)? s\): the whole diagram/)
+    expect(told(doc).movies[0].marks[1]).toMatchObject({ at: { step: 3 }, played: true })
+  })
+
+  it('says of a movie of a run whose scenario was removed that its scenario was removed', () => {
+    const doc = runFilmed(aiSoftwareFactory(), STORY)
+    const [movie] = doc.factory?.movies ?? []
+    movie.plays = { run: 'sc_no_longer_there' }
+    const lines = linesOf(doc)
+    expect(lines[1]).toMatch(/^ {2}"Run film" \(m1\) played a scenario that was removed: 2 camera marks; /)
+    expect(lines).toContain('    The scenario of this movie was removed: the movie is kept and is not played.')
     expect(told(doc).movies[0]).not.toHaveProperty('seconds')
+  })
+
+  it('tells a story whose first step has no words of its own in the length that the Movie card says', () => {
+    const doc = filmed()
+    const story = doc.factory?.scenarios?.find((one) => one.name === STORY)
+    if (!story) throw new Error('the example has lost its story')
+    story.steps[0].say = ''
+    const [movie] = doc.factory?.movies ?? []
+    const record = beatsOfScenario(doc, story) ?? []
+    const byTheRecord = filmTimes(record, movie, startCaption(story, record.length, true).text).seconds
+    const onTheCard = filmOfDrawing(doc, movie).times.seconds
+    expect(onTheCard).not.toBe(byTheRecord)
+    expect(told(doc).movies[0].seconds).toBe(Math.round(onTheCard * 10) / 10)
   })
 
   it('says how a movie is made where the document has none', () => {
@@ -137,16 +193,16 @@ describe('the movies in the factory’s answer, as the three doors ask it', () =
   it('the whole answer names each movie in one line and says how it is read whole; a document with no movie says nothing of movies', () => {
     const doc = filmed()
     expect(factoryReport(doc).text).toMatch(/\nMovies\n {2}"Launch film" \(\S+\): \d+ steps, about 1 min \d+ s, \d+ camera marks\n {2}For each movie told whole \(its camera marks, what is too fast, what is not played\): "only": "movies"\.\n$/)
-    expect(moviesNamed(aiSoftwareFactory(), beatsOfScenario)).toBe('')
+    expect(moviesNamed(aiSoftwareFactory())).toBe('')
   })
 
   it('the whole answer’s line of a movie says that it has ways in too fast or camera marks not played, so that an agent knows there is something to look for', () => {
     const hurried = filmed({ addMark: { at: { step: 6, part: 0.5 }, view: { frame: ['Coding agent'], viewpoint: 'top' }, seconds: 0.2 } })
     const fast = told(hurried).movies[0].marks.filter((mark) => mark.tooFast).length
     expect(fast).toBeGreaterThan(0)
-    expect(moviesNamed(hurried, beatsOfScenario)).toContain(` camera marks; ${fast} way${fast === 1 ? '' : 's'} in too fast\n`)
+    expect(moviesNamed(hurried)).toContain(` camera marks; ${fast} way${fast === 1 ? '' : 's'} in too fast\n`)
     const lost = applyOps(filmed(), [{ op: 'setScenario', scenario: STORY, removeSteps: [3] }]).doc
-    expect(moviesNamed(lost, beatsOfScenario)).toContain(' camera marks; 1 camera mark not played\n')
+    expect(moviesNamed(lost)).toContain(' camera marks; 1 camera mark not played\n')
     expect(factoryReport(aiSoftwareFactory()).text).not.toContain('\nMovies\n')
   })
 

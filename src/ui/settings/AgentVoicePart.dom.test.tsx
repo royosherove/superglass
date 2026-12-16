@@ -15,7 +15,7 @@ import { voice } from '../voice/voice'
 import { chooseVoice } from '../voice/voiceChoice'
 import { ALOUD_HINT, ALOUD_TITLE, EVERY_VOICE_SHARES_ITS_NAME, NO_VOICE_HERE } from '../voice/words'
 import { AGENT_STYLE_PART_ID } from './agentStyleWords'
-import { AGENT_VOICE_PART_ID, AGENT_VOICE_TITLE, BROWSER_DEFAULT, HEAR_IT, HEARD_SENTENCE, NO_VOICE_MATCHES, NOT_HEARD, readsInstead, SEARCH_VOICES, VOICES_LIST } from './agentVoiceWords'
+import { AGENT_VOICE_PART_ID, AGENT_VOICE_TITLE, BROWSER_DEFAULT, HEAR_IT, HEARD_SENTENCE, moreVoices, NO_VOICE_MATCHES, NOT_HEARD, readsInstead, SEARCH_VOICES, VOICE_ROWS_MOST, VOICES_LIST } from './agentVoiceWords'
 import { CONNECTIONS_PART_ID } from './connectionsWords'
 import { SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
@@ -500,6 +500,120 @@ describe('the part "The agent’s voice" of Settings', () => {
       press(button(HEAR_IT))
       expect(aloud.asked).toEqual([{ text: HEARD_SENTENCE, voice: ALBA }])
       expect([reads(), marked()]).toEqual(['Alba', [BROWSER_DEFAULT]])
+    })
+  })
+})
+
+describe('the list of voices of the part "The agent’s voice" of Settings', () => {
+  /** `count` voices of this computer, the first of them the browser's default. */
+  const many = (count: number): ListedVoice[] => Array.from({ length: count }, (_, at) => ({ name: `Voice ${at + 1}`, lang: at % 2 === 0 ? 'en-GB' : 'pt-BR', localService: true, default: at === 0, voiceURI: `voice ${at + 1}` }))
+  /** The names of the rows of voices, without the browser's default. */
+  const names = () => said().flatMap(([name]) => (name === BROWSER_DEFAULT ? [] : [name]))
+
+  function openWith(voices: ListedVoice[]): void {
+    lay(voices)
+    openOnAgent()
+    openRows()
+  }
+
+  it('says how many more voices there are in one sentence, with the figure as the app writes a number, for one voice too', () => {
+    expect([moreVoices(4800), moreVoices(1)]).toEqual(['4,800 more voices. Type in Search voices to find one.', '1 more voice. Type in Search voices to find one.'])
+    expect(moreVoices(4800)).toContain(SEARCH_VOICES)
+  })
+
+  it.each([
+    [180, 180, []],
+    [VOICE_ROWS_MOST, VOICE_ROWS_MOST, []],
+    [VOICE_ROWS_MOST + 1, VOICE_ROWS_MOST, [moreVoices(1)]],
+    [500, VOICE_ROWS_MOST, [moreVoices(500 - VOICE_ROWS_MOST)]],
+    [5000, VOICE_ROWS_MOST, [moreVoices(5000 - VOICE_ROWS_MOST)]],
+  ])('of %i voices draws %i rows after the browser’s default, in their order, and says under the list how many more there are only where voices have no row', (count, drawn, line) => {
+    openWith(many(count))
+    expect(said()[0]).toEqual([BROWSER_DEFAULT, 'Voice 1'])
+    expect(names()).toEqual(many(drawn).map((voice) => voice.name))
+    expect(sayings()).toEqual(line)
+  })
+
+  it('the field looks through every voice: letters that leave fewer voices than the bound draw them all and say no line, letters that leave more say how many of those have no row', () => {
+    const voices = many(5000)
+    openWith(voices)
+    type('voice 4321')
+    expect([said(), sayings()]).toEqual([[['Voice 4321', 'en-GB']], []])
+    type('Voice 49')
+    expect([names().length, names().at(-1), sayings()]).toEqual([111, 'Voice 4999', []])
+    type('pt-br')
+    expect([options().length, names()[0], sayings()]).toEqual([VOICE_ROWS_MOST, 'Voice 2', [moreVoices(2500 - VOICE_ROWS_MOST)]])
+    type('')
+    expect([options().length, sayings()]).toEqual([VOICE_ROWS_MOST + 1, [moreVoices(5000 - VOICE_ROWS_MOST)]])
+  })
+
+  it('a chosen voice far down the list has its row, marked, and the rows of voices are still as many as the bound', () => {
+    chooseVoice('voice 4321')
+    openWith(many(5000))
+    expect([names().length, names().at(-2), names().at(-1), marked(), reads()]).toEqual([VOICE_ROWS_MOST, `Voice ${VOICE_ROWS_MOST - 1}`, 'Voice 4321', ['Voice 4321'], 'Voice 4321'])
+    expect(list()?.getAttribute('aria-activedescendant')).toBe(options().at(-1)!.id)
+    expect(sayings()).toEqual([moreVoices(5000 - VOICE_ROWS_MOST)])
+  })
+
+  it('Down, Up, Home and End move the choice among the rows that are drawn: End takes the last voice with a row, Down stays there, and Up from a voice far down takes the row before it', () => {
+    chooseVoice('voice 450')
+    openWith(many(500))
+    key('ArrowUp')
+    expect([marked(), names().at(-1)]).toEqual([[`Voice ${VOICE_ROWS_MOST - 1}`], `Voice ${VOICE_ROWS_MOST}`])
+    key('End')
+    expect([marked(), kept.getItem(CHOSEN)]).toEqual([[`Voice ${VOICE_ROWS_MOST}`], `voice ${VOICE_ROWS_MOST}`])
+    key('ArrowDown')
+    expect([marked(), options().length]).toEqual([[`Voice ${VOICE_ROWS_MOST}`], VOICE_ROWS_MOST + 1])
+    key('Home')
+    expect([marked(), kept.getItem(CHOSEN)]).toEqual([[BROWSER_DEFAULT], null])
+  })
+
+  describe('with a name of a voice that is markup, that holds marks of direction or that is 300 letters long', () => {
+    /** Made from code points: markup with a quote that would end an attribute; marks of direction; 300 letters. */
+    const MARKUP = String.fromCodePoint(34, 62, 60, 105, 109, 103, 32, 115, 114, 99, 61, 120, 32, 111, 110, 101, 114, 114, 111, 114, 61, 34, 120, 34, 62)
+    const TURNED = String.fromCodePoint(0x202e, 65, 98, 108, 97, 0x2066, 0x200f)
+    const LONG = String.fromCodePoint(86).concat(String.fromCodePoint(111).repeat(299))
+    const named = (voiceNames: string[]): ListedVoice[] => voiceNames.map((name, at) => ({ name, lang: 'en-GB', localService: true, default: at === 0, voiceURI: `voice ${at}` }))
+    const bubbles = () => [...document.querySelectorAll('[role="tooltip"]')]
+    /** Every element of the part and of the bubbles: its kind with the names of its attributes, and what its attributes say. */
+    const elements = () => [part(), ...bubbles()].flatMap((root) => [root, ...root.querySelectorAll('*')])
+    const kinds = () => elements().map((one) => [one.tagName, ...one.getAttributeNames()].join(' '))
+    const attributesSay = () => elements().flatMap((one) => one.getAttributeNames().map((name) => one.getAttribute(name)!))
+
+    /** The pointer rests on a name that is cut, until its bubble is up. */
+    function rest(name: Element): void {
+      const enter = new MouseEvent('pointerover', { bubbles: true })
+      Object.defineProperty(enter, 'pointerType', { value: 'mouse' })
+      act(() => void name.dispatchEvent(enter))
+      act(() => void vi.advanceTimersByTime(500))
+    }
+
+    afterEach(() => void vi.useRealTimers())
+
+    it('the name is the text of its element and of its bubble to the letter, stands in no attribute, and makes the same elements with the same attributes as a plain name: beside the heading, after "Browser default", in a row and in the line of a voice that is not offered', () => {
+      const plain = named(['Alba', 'Bruno', 'Chiara', 'Dora'])
+      const hostile = named([MARKUP, TURNED, LONG, TURNED.concat(MARKUP)])
+      const twins = (voices: ListedVoice[]): ListedVoice[] => [...voices, remoteLike(voices[3])]
+      chooseVoice('voice 3')
+      openWith(twins(plain))
+      vi.useFakeTimers()
+      vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(1)
+      const cut = () => [...part().querySelectorAll('.settings__voice-reads, .settings__voice-name')]
+      cut().forEach(rest)
+      const wholeOf = (voices: ListedVoice[]) => [voices[0], voices[3], voices[0], voices[0], voices[0], voices[1], voices[2]].map((voice) => voice.name)
+      expect(bubbles().map((one) => one.textContent)).toEqual(wholeOf(plain))
+      const [plainKinds, plainSay] = [kinds(), attributesSay().length]
+
+      // The browser names its voices anew, and the part asks again: the same places, their bubbles still up.
+      aloud.voices = twins(hostile)
+      press(button(HEAR_IT))
+      expect(bubbles().map((one) => one.textContent)).toEqual(wholeOf(hostile))
+      expect(said()).toEqual([[BROWSER_DEFAULT, MARKUP], [MARKUP, 'en-GB'], [TURNED, 'en-GB'], [LONG, 'en-GB']])
+      expect([reads(), instead()]).toEqual([MARKUP, readsInstead(hostile[3].name, MARKUP).join('')])
+      expect(options().map((row) => row.children.length)).toEqual([2, 2, 2, 2])
+      expect([kinds(), attributesSay().length]).toEqual([plainKinds, plainSay])
+      for (const name of [MARKUP, TURNED, LONG]) expect(attributesSay().filter((value) => value.includes(name.slice(0, 4)))).toEqual([])
+      expect(document.querySelector('img')).toBeNull()
     })
   })
 })

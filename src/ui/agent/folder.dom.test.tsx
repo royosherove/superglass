@@ -18,9 +18,10 @@ import type { AgentHeaderProps } from './AgentHeader'
 import { FOLDER_KEY } from './folderMemory'
 import { recentFolders, rememberFolder } from './recentFolders'
 import { Suggestions } from './States'
+import { LOW_TAB_UNDER, tabIsLow } from './tabLow'
 import { CLAUDE_FOLDER_NOTE } from './testing/fakeAgent'
 import { countWhatIsInThePageAsOnScreen, nothingOnScreenYet, placeInPage, takeOutOfPage } from './testing/panelDom'
-import { ADD_FILES_ROW } from './words'
+import { ADD_FILES_ROW, folderNoteLine } from './words'
 
 /**
  * The folder the agent works in, in the chat's header (docs/agent.md, "The folder the agent works in"), in a DOM
@@ -42,6 +43,11 @@ const NOTE =
 
 let host: HTMLDivElement
 let root: Root
+
+/** The rules of the header's stylesheet, without its comments. */
+const settingsCss = () => readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'settings.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+/** What one rule declares, by its whole selector. */
+const ruleOf = (css: string, selector: string) => css.split('}').find((block) => block.split('{')[0].trim() === selector)?.split('{')[1] ?? ''
 
 const row = () => host.querySelector<HTMLElement>('[data-agent-setting="folder"]')
 const field = () => row()?.querySelector<HTMLInputElement>('input') ?? null
@@ -812,6 +818,160 @@ describe('the note about the folder', () => {
   })
 })
 
+describe('the note about the folder in a low tab', () => {
+  const LINE = "The agent's provider gets what the agent reads in ~/code/shop."
+  const note = () => host.querySelector<HTMLElement>('[data-agent-folder-note]')
+  const line = () => note()?.querySelector<HTMLButtonElement>('button[aria-expanded]') ?? null
+  const buttons = () => [...(note()?.querySelectorAll('button') ?? [])].map((button) => button.textContent)
+  /** How high the page says the Agent tab is: a page of a row lays nothing out. */
+  let height = 0
+  /** What each observer of a size was handed: called as a browser calls it when the tab changes its height. */
+  let heard: Array<() => void> = []
+  const resize = (to: number) => {
+    height = to
+    act(() => heard.forEach((tell) => tell()))
+  }
+
+  beforeEach(() => {
+    height = 0
+    heard = []
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function (this: Element) {
+      return this.matches('[data-agent-panel]') ? height : 0
+    })
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(tell: () => void) {
+          heard.push(tell)
+        }
+        observe(): void {}
+        disconnect(): void {}
+      },
+    )
+    agent.store.setState({ harnessChoice: 'mine' })
+    agent.chooseFolder('~/code/shop')
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('a tab is low under one height, typed once; one that is 0 px high is not low', () => {
+    expect([0, 1, LOW_TAB_UNDER - 1, LOW_TAB_UNDER].map(tabIsLow)).toEqual([false, true, true, false])
+    // A window of 1280 by 720 is low in both interfaces, one of 1280 by 800 in neither.
+    expect([548, 511, 628, 591].map(tabIsLow)).toEqual([true, true, false, false])
+    const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'tabLow.ts'), 'utf8')
+    expect(source.match(new RegExp(`\\b${LOW_TAB_UNDER}\\b`, 'g'))).toHaveLength(1)
+  })
+
+  it('in a tab with room, and in one whose height is not known, the note is whole with "Put away" as its only button', () => {
+    for (const tab of [0, LOW_TAB_UNDER, 628]) {
+      height = tab
+      show()
+      expect(note()?.querySelector('.k-status')?.textContent).toBe(NOTE)
+      expect(buttons()).toEqual(['Put away'])
+      expect(note()?.hasAttribute('title')).toBe(false)
+      act(() => root.render(null))
+    }
+  })
+
+  it('in a low tab the note is one button that is not open, from its first drawing: a short sentence to read, the whole note for a resting pointer and a screen reader, and no "Put away"', () => {
+    height = 548
+    show()
+    expect(folderNoteLine('~/code/shop')).toBe(LINE)
+    expect(buttons()).toHaveLength(1)
+    expect(line()?.getAttribute('aria-expanded')).toBe('false')
+    expect(line()?.querySelector('.agent__note-words')?.textContent).toBe(LINE)
+    expect(line()?.getAttribute('title')).toBe(NOTE)
+    expect(line()?.querySelector('.agent__sr')?.textContent).toBe(NOTE)
+    expect(note()?.parentElement).toBe(host.querySelector('.agent__head'))
+    expect(note()?.nextElementSibling).toBeNull()
+    expect(hanging()).toEqual([])
+  })
+
+  it('a long path is cut in its middle on the line, and whole for a resting pointer and a screen reader', () => {
+    const long = `/Users/ada/code/${'a'.repeat(200)}/shop`
+    agent.chooseFolder(long)
+    height = 548
+    show()
+    expect(line()?.querySelector('.agent__note-words')?.textContent).toBe(LINE.replace('~/code/shop', '/Users/ada/code/aaaa…aaaaaaaaaaaaaa/shop'))
+    expect(line()?.getAttribute('title')).toBe(NOTE.replace('~/code/shop', long))
+    expect(line()?.querySelector('.agent__sr')?.textContent).toBe(NOTE.replace('~/code/shop', long))
+  })
+
+  it('a path and a sentence of the agent with marks of markup and of direction are text on the line, in its title and for a screen reader, and make no element', () => {
+    // "<img src=x>" and a mark that turns the direction of what follows it, each made from its numbers.
+    const marks = String.fromCodePoint(60, 105, 109, 103, 32, 115, 114, 99, 61, 120, 62, 0x202e)
+    agent.store.setState({ harnesses: [{ ...MINE, folderNote: `Given ${marks}there.` }] })
+    agent.chooseFolder(`~/code/${marks}shop`)
+    const set = state().folders.checkout?.folder ?? ''
+    expect(set).toContain(marks)
+    height = 548
+    show()
+    const whole = `${NOTE.replace('~/code/shop', set)} Given ${marks}there.`
+    expect(line()?.getAttribute('title')).toBe(whole)
+    expect(line()?.querySelector('.agent__sr')?.textContent).toBe(whole)
+    expect(line()?.querySelector('.agent__note-words')?.textContent).toBe(LINE.replace('~/code/shop', set))
+    expect([...(line()?.querySelectorAll('*') ?? [])].map((part) => part.tagName)).toEqual(['SPAN', 'SPAN', 'SPAN'])
+    act(() => line()?.click())
+    expect(note()?.querySelector('.k-status')?.textContent).toBe(whole)
+    expect(note()?.querySelectorAll('img')).toHaveLength(0)
+  })
+
+  it('a press opens the note whole with "Put away" under it, the same press closes it to its line, and nothing more is kept in the browser', () => {
+    height = 548
+    show()
+    const kept = window.localStorage.length
+    const pressed = line()
+    act(() => pressed?.click())
+    expect(line()).toBe(pressed)
+    expect(pressed?.getAttribute('aria-expanded')).toBe('true')
+    expect(note()?.querySelector('.k-status')?.textContent).toBe(NOTE)
+    expect(buttons()).toEqual([NOTE, 'Put away'])
+    act(() => pressed?.click())
+    expect(line()).toBe(pressed)
+    expect(pressed?.getAttribute('aria-expanded')).toBe('false')
+    expect(buttons()).toHaveLength(1)
+    expect(window.localStorage.length).toBe(kept)
+    expect(state().folders).toEqual({ checkout: { folder: '~/code/shop' } })
+  })
+
+  it('"Put away" in the open note puts it away as in a tab with room', () => {
+    height = 548
+    show()
+    act(() => line()?.click())
+    expect(line()?.getAttribute('aria-expanded')).toBe('true')
+    act(() => [...(note()?.querySelectorAll('button') ?? [])].at(-1)?.click())
+    expect(note()).toBeNull()
+    expect(state().folders).toEqual({ checkout: { folder: '~/code/shop', noted: true } })
+  })
+
+  it('another folder set while the note is open: the note of that folder is a line that is not open', () => {
+    height = 548
+    show()
+    act(() => line()?.click())
+    act(() => agent.chooseFolder('~/code/other'))
+    expect(line()?.getAttribute('aria-expanded')).toBe('false')
+    expect(line()?.querySelector('.agent__note-words')?.textContent).toBe(folderNoteLine('~/code/other'))
+  })
+
+  it('a tab that is made lower or higher turns the note at once, with nothing loaded again', () => {
+    height = 628
+    show()
+    expect(line()).toBeNull()
+    resize(548)
+    expect(line()?.getAttribute('aria-expanded')).toBe('false')
+    resize(628)
+    expect(line()).toBeNull()
+    expect(buttons()).toEqual(['Put away'])
+  })
+
+  it('the stylesheet keeps the line that is not open on one line and cuts it at its end', () => {
+    const words = ruleOf(settingsCss(), '.agent__note-line[aria-expanded="false"] > .agent__note-words')
+    expect(words).toMatch(/white-space:\s*nowrap/)
+    expect(words).toMatch(/text-overflow:\s*ellipsis/)
+    expect(words).toMatch(/overflow:\s*hidden/)
+  })
+})
+
 describe('the empty chat', () => {
   const hint = () => host.querySelector('.agent__start-hint')?.textContent?.replace(/\s+/g, ' ').trim()
   const TODAY = 'The agent sees the diagram, what you have selected and what you change as you go, and you can keep working while it does.'
@@ -828,8 +988,8 @@ describe('the empty chat', () => {
 
 describe('the stylesheet', () => {
   it('lays the row out in one rule that lets nothing wrap, and changes no rule of the three selects or the doors', () => {
-    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'settings.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-    const rule = (selector: string) => css.split('}').find((block) => block.split('{')[0].trim() === selector)?.split('{')[1] ?? ''
+    const css = settingsCss()
+    const rule = (selector: string) => ruleOf(css, selector)
     expect(rule('.agent__folder')).toMatch(/white-space:\s*nowrap/)
     expect(rule('.agent__folder')).toMatch(/grid-template-columns:\s*auto minmax\(0, 1fr\)/)
     expect(rule('.agent__folder')).not.toMatch(/height/)

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { openScenario, runBeats, stageScope, useRun } from '../../factory'
+import { filmStops } from '../../factory/movie/times'
 import { isDark } from '../../model/colors'
 import { openDiagramName } from '../../model/diagrams'
 import { scenariosOf } from '../../model/factory'
@@ -11,8 +12,8 @@ import { maxTextureSize, stageSize } from '../capture'
 import type { PixelSize } from '../capture'
 import { exportText, handedRunName, isSlowFormat, storyBoard } from '../index'
 import type { ExportFormat, ExportWhat } from '../index'
-import { filmOf, filmSize, filmStops, filmTimesOf, filmWeight, sizeWords, stopsThatFit } from '../movie'
-import { canRecord, cannotRecordMessage, documentCanDive, documentHasFlow, filmTooLong, playbackFactsOf, storyLimit } from '../video'
+import { filmOf, filmRefusal, filmSize, filmTimesOf, filmWeight, sizeWords } from '../movie'
+import { canRecord, cannotRecordMessage, documentCanDive, documentHasFlow, playbackFactsOf } from '../video'
 import type { VideoFormat } from '../video'
 import { movieOnDialog, useMovieChosen, useMovieOnDialog } from './movieChosen'
 import { clipLength, countDiagramsInside, storyFacts, useExportSettings } from './settings'
@@ -237,8 +238,8 @@ export function useUnavailableFormats(): Partial<Record<ExportFormat, string>> {
 
 /**
  * What the dialog says of a movie's film before it is made ("16 steps, about 1 min 24 s, 1920 × 1080, about 28
- * MB"; "5 stops, …" of a run that nobody told), or why it cannot be made in this format; null in a document with
- * no movie. Pure. (Exported for its tests.)
+ * MB"; "5 stops, …" of a run that nobody told), or why it cannot be made in this format (`filmRefusal`); null in
+ * a document with no movie. Pure. (Exported for its tests.)
  */
 export function filmSaid(doc: ArchDocument, movieId: ID | null, format: VideoFormat, chosen: PixelSize | null): { made: string } | { refused: string } | null {
   const movie = movieOnDialog(doc, movieId)
@@ -246,9 +247,9 @@ export function filmSaid(doc: ArchDocument, movieId: ID | null, format: VideoFor
   const film = filmOf(doc, movie.id)
   if ('refused' in film) return film
   const times = filmTimesOf(doc, film)
-  const fits = stopsThatFit(times, storyLimit(format))
+  const refused = filmRefusal(film, times, format)
+  if (refused !== null) return { refused }
   const { count, stop } = filmStops(times)
-  if (fits) return { refused: filmTooLong(format, fits, film, stop) }
   const size = filmSize(movie.shape, format, chosen)
   return { made: `${count} ${count === 1 ? stop.one : stop.many}, about ${clipLength(times.seconds)}, ${sizeWords(size)}, about ${filmWeight(times, size, format)} MB` }
 }

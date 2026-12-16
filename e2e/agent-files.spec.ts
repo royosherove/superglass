@@ -920,3 +920,120 @@ for (const shell of SHELLS) {
     expect(errors).toEqual([])
   })
 }
+
+/** The note about the folder in the head of the chat, and its sentences as the app says them (src/ui/agent/words.ts, whose module a browser file cannot load). */
+const FOLDER_NOTE = '[data-agent-folder-note]'
+const NOTE_WHOLE = `Your next message asks to start the agent in ${FOLDER}, if it is there and may be used. What it reads there is sent to its provider, as your messages are, and may be quoted in its answers, kept with this chat.`
+const NOTE_LINE = `The agent's provider gets what the agent reads in ${FOLDER}.`
+
+for (const shell of SHELLS) {
+  test(`in the ${shell} interface, in a low window the note about the folder is one line that a press opens, and the message box and Send stay inside the tab`, async ({ page }) => {
+    const { server, errors } = await openChat(page, shell)
+    if (shell === 'simple') await page.getByRole('button', { name: 'Agent chat' }).click()
+    await expect(messageBox(page)).toBeVisible()
+    const note = page.locator(FOLDER_NOTE)
+    const line = note.locator('button[aria-expanded]')
+    const putAway = note.getByRole('button', { name: 'Put away' })
+    const headHeight = () => page.locator('.agent__head').evaluate((head) => Math.round(head.getBoundingClientRect().height))
+    const inside = ({ panel, box, hint, send }: Awaited<ReturnType<typeof footAtRest>>) => box[0] >= panel[0] && Math.max(box[1], hint[1], send[1]) <= panel[1]
+
+    // In a window with room the note is whole with "Put away", and no part of it is a button that opens.
+    await page.setViewportSize({ width: 1280, height: 1000 })
+    await footAtRest(page)
+    await expect(note.locator('.k-status')).toHaveText(NOTE_WHOLE)
+    await expect(putAway).toBeInViewport({ ratio: 1 })
+    await expect(line).toHaveCount(0)
+    const withRoom = await headHeight()
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await footAtRest(page)
+    await expect(line).toHaveCount(0)
+    await expect(putAway).toBeInViewport({ ratio: 1 })
+    expect(await headHeight()).toBe(withRoom)
+
+    // The window made low, with nothing loaded again: one line that is not open, with the whole note for a resting pointer and a screen reader.
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await expect(line).toHaveAttribute('aria-expanded', 'false')
+    await expect(line.locator('.agent__note-words')).toHaveText(NOTE_LINE)
+    await expect(line).toHaveAttribute('title', NOTE_WHOLE)
+    await expect(line.locator('.agent__sr')).toHaveText(NOTE_WHOLE)
+    await expect(putAway).toHaveCount(0)
+    expect(await line.evaluate((button) => button.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(button).lineHeight))).toBeLessThan(1.2)
+    const plain = await footAtRest(page)
+    expect(inside(plain), JSON.stringify(plain)).toBe(true)
+
+    // With a reason of the server above the box.
+    const place = 'reports-of-the-whole-year/quarterly-figures-of-the-shop/drafts-for-the-meeting/note.md'
+    server.places = { 'note.md': place }
+    expect(await tellOfFiles(page, ['note.md'], await overTheBox(page), ['drop'])).toEqual([true])
+    await expect(chipNames(page)).toHaveText(['note.md'])
+    server.refuses = `"${`${FOLDER}/${place}`.slice(0, 79)}…" is not in the folder of this chat. Choose the folder it is in, or take the file off the message.`
+    server.refusalCode = 'file-outside-folder'
+    await messageBox(page).click()
+    await page.keyboard.type('line 1')
+    await page.keyboard.press('Enter')
+    await expect(page.locator(SAID_ABOVE)).toHaveText(`${server.refuses} The file is "note.md".`)
+    server.refuses = null
+    const reason = await footAtRest(page)
+    expect(inside(reason), JSON.stringify(reason)).toBe(true)
+
+    // With the reason put away and three files that wait, with their line.
+    await page.locator('.agent__files-said').getByRole('button', { name: 'Put away' }).click()
+    await expect(page.locator(SAID_ABOVE)).toHaveCount(0)
+    await tellOfFiles(page, ['one.html', 'two.md', 'three.pdf'], await overTheBox(page), ['drop'])
+    await expect(page.locator(WAITS)).toHaveCount(3)
+    await expect(page.locator(ASK).getByRole('button')).toBeVisible()
+    const waiting = await footAtRest(page)
+    expect(inside(waiting), JSON.stringify(waiting)).toBe(true)
+
+    // With twelve lines in the box.
+    await messageBox(page).click()
+    for (let more = 2; more <= 12; more += 1) {
+      await page.keyboard.press('Shift+Enter')
+      await page.keyboard.type(`line ${more}`)
+    }
+    const typed = await footAtRest(page)
+    expect(inside(typed), JSON.stringify(typed)).toBe(true)
+
+    // Everything taken off again. In a window of 1280 by 600 the classic interface holds the box and Send with nothing above the box.
+    for (let chip = 0; chip < 4; chip += 1) {
+      await page.locator(`${WAITS} button, ${CHIP} button`).first().focus()
+      await page.keyboard.press('Enter')
+    }
+    await expect(page.locator(`${WAITS}, ${CHIP}`)).toHaveCount(0)
+    await messageBox(page).click()
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.press('Backspace')
+    await page.setViewportSize({ width: 1280, height: 600 })
+    const lowest = await footAtRest(page)
+    if (shell === 'classic') expect(inside(lowest), JSON.stringify(lowest)).toBe(true)
+
+    // By keys: Tab from the field of the folder reaches the line, and Enter opens the note in the head, whole, with "Put away"; the conversation begins under the head.
+    await field(page).click()
+    for (let stop = 0; stop < 6 && !(await line.evaluate((button) => button === document.activeElement)); stop += 1) await page.keyboard.press('Tab')
+    await expect(line).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(line).toHaveAttribute('aria-expanded', 'true')
+    await expect(line).toBeFocused()
+    await expect(note.locator('.k-status')).toHaveText(NOTE_WHOLE)
+    await expect(putAway).toBeInViewport({ ratio: 1 })
+    const open = await page.evaluate((selector) => {
+      const head = document.querySelector('.agent__head')!
+      return { head: head.getBoundingClientRect().bottom, note: document.querySelector(selector)!.getBoundingClientRect().bottom, next: head.nextElementSibling!.getBoundingClientRect().top }
+    }, FOLDER_NOTE)
+    expect(open.note).toBeLessThanOrEqual(open.head)
+    expect(open.next).toBeGreaterThanOrEqual(open.head - 0.5)
+
+    // Space closes it to its line with the keyboard still on it; a press of the pointer opens it, and "Put away" takes the note for good.
+    await page.keyboard.press('Space')
+    await expect(line).toHaveAttribute('aria-expanded', 'false')
+    await expect(line).toBeFocused()
+    await line.click()
+    await expect(line).toHaveAttribute('aria-expanded', 'true')
+    await putAway.click()
+    await expect(note).toHaveCount(0)
+    await page.setViewportSize({ width: 1280, height: 1000 })
+    await footAtRest(page)
+    await expect(note).toHaveCount(0)
+    expect(errors).toEqual([])
+  })
+}

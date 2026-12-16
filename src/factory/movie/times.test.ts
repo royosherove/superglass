@@ -11,7 +11,7 @@ import { captionFor } from '../story/captions'
 import { STORY_PACE } from '../story/storyboard'
 import { toldStory } from './testkit'
 import type { ToldStory } from './testkit'
-import { filmSecond, filmTimes, secondsOf, stopsAsShown } from './times'
+import { filmOfDrawing, filmSecond, filmTimes, secondsOf, stopsAsShown } from './times'
 
 const STORIES: [string, () => ToldStory][] = [
   ['A chat message becomes a release', () => toldStory(aiSoftwareFactory(), 'A chat message becomes a release')],
@@ -36,6 +36,25 @@ function beat(index: number, steps: string[], say: string): Beat {
 
 /** A story of five steps told in three beats: the second and the third beat each fold a step in. */
 const FOLDED = [beat(0, ['a'], 'One.'), beat(1, ['b', 'c'], 'Two, with a step folded into it.'), beat(2, ['d', 'e'], '')]
+
+describe('the film of a movie as a drawing gives it', () => {
+  it.each(STORIES)('lays out the stops of %s with the words the stage shows at each, for its story and for its run, and says that it is not too large', (_name, tell) => {
+    const story = tell()
+    const { doc, scenario } = story
+    const graph = readFactory(flattenToRoot(doc))
+    const run = simulate(graph, scenario, { part: 'lead' })
+    const shown = stopsAsShown({ doc, graph, run, reader: readRun(run, graph), scenario }, story.beats)
+    for (const movie of [plays(story, { opening: 2, ending: 3 }), { plays: { run: scenario.id }, ending: 3 }]) {
+      expect(filmOfDrawing(doc, movie)).toEqual({ scenario, beats: shown, times: filmTimes(shown, movie, story.title), tooLarge: false })
+    }
+  })
+
+  it('has no stop and no scenario where the scenario of the movie was removed', () => {
+    const story = STORIES[0][1]()
+    const movie = { plays: { run: 'sc_no_longer_there' }, ending: 3 }
+    expect(filmOfDrawing(story.doc, movie)).toEqual({ beats: [], times: filmTimes([], movie, ''), tooLarge: false })
+  })
+})
 
 describe('the time line of a film', () => {
   it.each(STORIES)('with no opening and no ending is to the second the film of today: %s', (_, tell) => {

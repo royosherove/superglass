@@ -2209,6 +2209,29 @@ describe('what the agent is told', () => {
       expect(firstTurn(document, { selection: { shapes: [own], connectors: [] } })).toContain('Selected: shape constructor "Own".')
     })
 
+    it.each(EVERY_OBJECT_ANSWERS)('says a selected connector whose source or target is %s as one whose end the drawing does not hold', (word) => {
+      for (const end of ['source', 'target'] as const) {
+        /** The line "Selected" of a first turn about the drawing whose connector e1 names `id` as that end. */
+        const selected = (id: string): string | undefined => {
+          const document = nested()
+          document.edges.e1[end].nodeId = id
+          return firstTurn(document, { selection: { shapes: [], connectors: ['e1'] } })
+            .split('\n')
+            .find((line) => line.startsWith('Selected: '))
+        }
+        expect(selected('nope'), end).toBe(end === 'source' ? 'Selected: connector e1 (nope to "Orders DB").' : 'Selected: connector e1 ("API" to nope).')
+        expect(selected(word), end).toBe(selected('nope')?.replace('nope', `"${word}"`))
+      }
+    })
+
+    it('says the end of a selected connector by its label where the drawing holds a shape under such a word as a key of its own', () => {
+      const document = nested()
+      const own: string = 'constructor'
+      document.nodes[own] = { ...document.nodes.api, id: own, label: 'Own' }
+      document.edges.e1.target.nodeId = own
+      expect(firstTurn(document, { selection: { shapes: [], connectors: ['e1'] } })).toContain('Selected: connector e1 ("API" to "Own").')
+    })
+
     it.each(EVERY_OBJECT_ANSWERS)('asks the agent on a turn that names %s as a selected shape and as a selected connector', async (word) => {
       const events = await turn(`own-${word}`, { message: 'fake:echo hello', ui: { selection: { shapes: [word], connectors: [word] } } })
       expect(textOf(events)).toContain(`Selected: shape "${word}"; connector "${word}".`)

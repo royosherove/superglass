@@ -1,11 +1,9 @@
 import { flushSync } from '@react-three/fiber'
-import { show } from '../api/fields'
 import { BEAT_SECONDS, beatRest, openScenario, pickScenario, playhead, playheadRested, restorePlayback, RUN_SPEEDS, runBeats, snapshotPlayback, stageScope, useRun, WATCH_SECONDS } from '../factory'
 import type { RunState } from '../factory'
 import { showFilmOf } from '../factory/movie/driving'
 import { filmSecond, filmTimes } from '../factory/movie/times'
 import type { FilmTimes } from '../factory/movie/times'
-import type { StopWords } from '../factory/words/stops'
 import { exactRoutes } from '../geometry/routing'
 import { parseHex } from '../model/colors'
 import { contentBounds, DEG2RAD } from '../model/geometry'
@@ -42,10 +40,13 @@ import {
   withCaptureLock,
 } from './capture'
 import type { CaptureBackground, PixelSize, TurnFraming } from './capture'
-import { filmOf, filmParts, filmStops, stopsThatFit } from './movie'
+import { filmOf, filmParts, filmRefusal, FORMAT_NAME, nothingToFilm, STORY_LIMITS, storyLimit, storyTooLong } from './movie'
 import type { Film } from './movie'
 import { stageInTurn } from './story/capture'
 import { filmPace } from './timeLeft'
+
+/** The limits of a story's clip and the words of one that is too long stand with the film of a movie, which the server reads with no window: every reader of them here reads on. */
+export { filmTooLong, STORY_LIMITS, storyLimit, storyTooLong } from './movie'
 
 /**
  * Video and GIF export.
@@ -273,12 +274,6 @@ export const VIDEO_DEFAULTS = {
 const MIN_DURATION = 0.5
 const MAX_DURATION = 120
 const MAX_FRAMES = 3600
-/**
- * A story is told at its own pace and never sped up to fit (docs/design/ai-factory-spec.md, 9.9): as MP4 or WebM
- * it may run to ten minutes, which at 30 frames a second is 18,000 frames; as a GIF to one minute, within the
- * frames of every other clip. A story that is longer is recorded as a range of its stops.
- */
-export const STORY_LIMITS = { seconds: 600, gifSeconds: 60, frames: 18_000 } as const
 /** GIF delays are whole hundredths of a second, and players show a frame of less than 2 for 10 instead: 50 fps is the ceiling. */
 const MAX_GIF_FPS = 50
 const MIN_SIDE = 16
@@ -295,7 +290,6 @@ const DIVE_SETTLE = 1.2
 const NOT_READY = 'The stage is not ready yet. Try again in a moment.'
 
 const MIME: Record<VideoFormat, string> = { mp4: 'video/mp4', webm: 'video/webm', gif: 'image/gif' }
-const FORMAT_NAME: Record<VideoFormat, string> = { mp4: 'MP4', webm: 'WebM', gif: 'GIF' }
 
 /* ------------------------------------------------------------------ planning (pure) */
 
@@ -397,11 +391,6 @@ export function planPlayback(motion: VideoMotion | undefined, facts: PlaybackFac
   }
 }
 
-/** The longest a story may be as a clip of this format, in seconds: ten minutes, one for a GIF. */
-export function storyLimit(format: VideoFormat): number {
-  return format === 'gif' ? STORY_LIMITS.gifSeconds : STORY_LIMITS.seconds
-}
-
 /** The stops of a story a clip was asked for, counted from 1 and both included, within the stops there are. */
 function storyRange(asked: unknown, stops: number): [number, number] {
   const whole = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : null)
@@ -448,40 +437,6 @@ export function planStory(steps: VideoMotion['steps'], facts: PlaybackFacts, for
     travels: facts.travels === true,
     story: { first, last, title },
   }
-}
-
-/**
- * What to say of a story that does not fit one clip of this format (9.9: a story is never sped up and never cut
- * silently): how long such a clip may be, the stops that do fit when they are known, and what to do. Pure.
- */
-export function storyTooLong(format: VideoFormat, fits?: { first: number; last: number }, said: TooLongWords = A_STORY_TOO_LONG): string {
-  const limit = storyLimit(format) / 60
-  const stop = said.stop ?? A_STORY_TOO_LONG.stop
-  const range = !fits ? '' : fits.first === fits.last ? ` ${capital(stop.one)} ${fits.first} fits.` : ` ${capital(stop.many)} ${fits.first} to ${fits.last} fit.`
-  const clip = format === 'mp4' ? 'an MP4' : `a ${FORMAT_NAME[format]}`
-  return `${said.what} than ${clip} can be (${limit} ${limit === 1 ? 'minute' : 'minutes'}).${range} ${said.toDo}`
-}
-
-/** What is too long for a clip and what its person can do about it: a story's words, unless a movie says its own. */
-interface TooLongWords {
-  what: string
-  toDo: string
-  /** What the stops that fit are called; absent: steps, as a story's are. */
-  stop?: StopWords
-}
-const A_STORY_TOO_LONG = { what: 'This story takes longer to tell', toDo: 'Choose a range of its steps.', stop: { one: 'step', many: 'steps' } } satisfies TooLongWords
-
-const capital = (word: string): string => `${word.charAt(0).toUpperCase()}${word.slice(1)}`
-
-/**
- * `storyTooLong` for a movie's film. The dialog offers no range of steps for a movie, so nobody is told to choose
- * one: a GIF, which holds a minute, names the formats that hold ten. A movie of a run plays every stop of its
- * run, so nobody is told to make it shorter. `stop`: what the film's stops are called (`filmStops`).
- */
-export function filmTooLong(format: VideoFormat, fits: { first: number; last: number }, film: Pick<Film, 'run'> = {}, stop?: StopWords): string {
-  const shorter = film.run ? 'A movie of a run plays every stop, so this one cannot be exported.' : 'Make a shorter movie.'
-  const toDo = format !== 'gif' ? shorter : film.run ? 'Export it as MP4 or WebM.' : 'Export it as MP4 or WebM, or make a shorter movie.'
-  return storyTooLong(format, fits, { what: 'This movie is longer', toDo, ...(stop ? { stop } : {}) })
 }
 
 /**
@@ -1760,18 +1715,16 @@ export interface FilmTold {
 /**
  * The time line of a movie's film from the stops of the story on the stage (`filmTimes`), and the story's plan
  * made as long as the film is: its opening and its ending are counted, and the title is held inside the opening
- * and no longer. A film that is longer than a story may be is refused in a movie's sentence (`filmTooLong`), with the
- * stops that fit, before the stage is touched. `beats`: the story's stops as the playback counts them, with the
+ * and no longer. A film that cannot be made in this format is refused in the sentence that the export dialog
+ * and the server say of it (`filmRefusal`), before the stage is touched. `beats`: the story's stops as the playback counts them, with the
  * words the stage shows at each (`stopsOnStage`); `title`: the words on the stage before the first of them.
  * (Exported for its tests.)
  */
 export function filmOnStage(film: Film, story: PlaybackPlan | null, beats: Parameters<typeof filmTimes>[0], title: string, format: VideoFormat): FilmTold {
-  if (!story?.story) {
-    throw new Error(film.run ? `Nothing of this drawing runs yet: there is nothing to film for the movie ${show(film.movie.name)}.` : `The story of the movie "${film.movie.name}" has no steps yet: there is nothing to film.`)
-  }
+  if (!story?.story) throw new Error(nothingToFilm(film))
   const times = filmTimes(beats, film.movie, title)
-  const fits = stopsThatFit(times, storyLimit(format))
-  if (fits) throw new Error(filmTooLong(format, fits, film, filmStops(times).stop))
+  const refused = filmRefusal(film, times, format)
+  if (refused !== null) throw new Error(refused)
   return { movie: film.movie, times, told: { ...story, seconds: times.seconds, cut: false, story: { ...story.story, title: times.before } } }
 }
 

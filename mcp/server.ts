@@ -206,7 +206,7 @@ export function pictureLines(name: string, asked: PictureAsked, size: PictureSiz
   const running = staged ? workOfPictureText({ scenario, time, beat, part, whatIf, lens, work }) : ''
   const closeUp = layer !== undefined ? `, layer ${show(layer)} alone` : shapes !== undefined ? `, closed in on ${shapes.length} ${shapes.length === 1 ? 'shape' : 'shapes'}` : ''
   const shown = diagram === undefined ? undefined : [...checked.checked, ...checked.notChecked].find((row) => row.diagram === diagram || row.name === diagram)
-  const inside = shown?.diagram ? (fetched.document.diagrams?.[shown.diagram] ?? fetched.document) : fetched.document
+  const inside = (shown?.diagram ? innerDiagram(fetched.document, shown.diagram) : undefined) ?? fetched.document
   const picture = { mode: view, camera, views: inside.views }
   const flat = isFlatView(picture)
   const noPerspective = drawnWithoutPerspective(projection, picture) ? ', without perspective' : ''

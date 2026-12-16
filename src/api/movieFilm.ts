@@ -1,10 +1,8 @@
 import type { Beat } from '../factory/engine/types'
 import { secondsThatDo } from '../factory/movie/pace'
-import { filmTimes } from '../factory/movie/times'
+import { filmOfDrawing, filmStops, filmTimes } from '../factory/movie/times'
 import type { FilmTimes } from '../factory/movie/times'
-import type { HurriedWay } from '../factory/movie/words'
-import { startCaption } from '../factory/story/captions'
-import { scenariosOf } from '../model/factory'
+import type { FilmTold, HurriedWay } from '../factory/movie/words'
 import type { Movie } from '../model/movie'
 import type { ArchDocument, ID, Scenario } from '../model/types'
 import { planPath, seenByCameras, tooFast } from '../scene/movie/path'
@@ -17,24 +15,29 @@ type WayIn = ReturnType<typeof planPath>['ways'][number]
  * The film of a movie as a door reckons it, with no window: what it is told in, the path of its camera, and
  * what of that path is too fast for the eye. The path is the film's own (src/scene/movie, which draws nothing:
  * the two crossings of src/layering.test.ts), planned for the film's own picture, so that what an agent is told
- * is what the page's Play and the file show. It imports nothing of the files that answer a door: the stops of a
- * story are handed in.
+ * is what the page's Play and the file show. It imports nothing of the files that answer a door.
  */
 
-/** What the film of a movie is told in: its story, where it follows one that is there and has steps, the stops that story is played in, and the film's time line. */
+/** What the film of a movie is told in. */
 export interface Telling {
+  /** The story that the movie follows, where it is there and has steps; absent for a movie of a run. */
   story?: Scenario
+  /** The stops that the film is told in, each with the words the stage shows at it; none where it has no time line. */
   beats: readonly Beat[]
   times: FilmTimes
+  /** Its stops and its length as they are said; absent where the film has no time line: its scenario is gone, its story has no step, or it is too large to step through. */
+  told?: FilmTold
+  /** The scenario is too large to step through. */
+  tooLarge: boolean
 }
 
-/** `beatsOf`: the stops a story is played in, as the engine works them out. */
-export function tellingOf(movie: Movie, doc: ArchDocument, beatsOf: (story: Scenario) => readonly Beat[]): Telling {
-  const { plays } = movie
-  const story = 'story' in plays ? scenariosOf(doc).find((one) => one.id === plays.story) : undefined
-  if (!story || story.steps.length === 0) return { beats: [], times: filmTimes([], movie, '') }
-  const beats = beatsOf(story)
-  return { story, beats, times: filmTimes(beats, movie, startCaption(story, beats.length, true).text) }
+/** What the film of a movie on this drawing is told in: the time line that the Movie card and the export say (`filmOfDrawing`). */
+export function tellingOf(movie: Movie, doc: ArchDocument): Telling {
+  const { scenario, beats, times, tooLarge } = filmOfDrawing(doc, movie)
+  const run = !('story' in movie.plays)
+  if (!scenario || tooLarge || (!run && scenario.steps.length === 0)) return { beats: [], times: filmTimes([], movie, ''), tooLarge }
+  const { count, stop } = filmStops(times)
+  return { ...(run ? {} : { story: scenario }), beats, times, told: { steps: count, stop, seconds: times.seconds }, tooLarge }
 }
 
 /** The path of a film's camera and what it is planned on. */

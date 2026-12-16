@@ -1,5 +1,6 @@
 import { MOVIE_LIMITS } from '../../model/movie'
 import type { Movie } from '../../model/movie'
+import type { StopWords } from '../words/stops'
 import type { Homeless } from './edit'
 import { PACE } from './pace'
 import type { Fastest } from './pace'
@@ -34,20 +35,24 @@ function counted(count: number, one: string): string {
   return count === 1 ? `1 ${one}` : `${count} ${one}s`
 }
 
-/** What a story's film is told in: the steps of its story, and the film's seconds. */
+/** What a film is told in: its stops as they are counted and called (`filmStops`), and the film's seconds. */
 export interface FilmTold {
+  /** The stops that the film tells. */
   steps: number
+  /** What they are called where they are no steps: the stops of a run that nobody told. */
+  stop?: StopWords
   seconds: number
 }
 
 /**
  * What a movie holds, as the answer of an agent's operation says it: "16 steps, about 1 min 24 s, 14 camera
- * marks". `told` is left out for a movie of a run, whose length is the run's, and for one whose story is gone
- * or has no step: the camera marks alone.
+ * marks" of a story, "5 stops, about 35 s, 2 camera marks" of a run that nobody told. `told` is left out where
+ * the film has no time line: its scenario is gone, its story has no step, or its run is too large to step
+ * through: the camera marks alone.
  */
 export function movieFacts(marks: number, told?: FilmTold): string {
   const held = counted(marks, 'camera mark')
-  return told ? `${counted(told.steps, 'step')}, about ${filmLength(told.seconds)}, ${held}` : held
+  return told ? `${counted(told.steps, told.stop?.one ?? 'step')}, about ${filmLength(told.seconds)}, ${held}` : held
 }
 
 /** What a movie's one line says there is to look for, after what it holds: the ways in that are too fast and the camera marks that are not played, counted; nothing where there is neither. */

@@ -477,13 +477,30 @@
   grid-column: 1 / -1;
 }
 
-.settings__voice-instead > bdi {
+.settings__voice-instead > .settings__voice-name {
   display: inline-block;
   max-width: 100%;
+  vertical-align: bottom;
+}
+
+/* A name of a voice in a sentence or in a row stands on one line and is cut at its end. */
+.settings__voice-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  vertical-align: bottom;
   white-space: nowrap;
+}
+
+/*
+ * The whole name in the bubble of a name that is cut: an unbroken name breaks inside the bubble, and past ten
+ * lines it ends in an ellipsis.
+ */
+.settings__voice-whole {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 10;
 }
 
 .settings__voice {
@@ -518,10 +535,14 @@
   padding: var(--sp-1) var(--sp-2);
   border-radius: var(--radius-sm);
   cursor: pointer;
-  overflow-wrap: anywhere;
 }
 
-.settings__voices > li > span + span {
+/* In a row the name gives way and what stands beside it keeps its room. */
+.settings__voices > li > span {
+  flex: none;
+}
+
+.settings__voices > li > * + * {
   color: var(--text-muted);
   font-size: var(--text-sm);
 }

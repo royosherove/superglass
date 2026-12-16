@@ -122,7 +122,7 @@ describe('a text that an operation took, in the answer that says what was done',
       { op: 'setScenario', scenario: 'A day', steps: [{ hop: 'ab', say: 'one' }] },
       { op: 'setMovie', movie: 'The "big" film', run: 'A day', make: 'auto' },
     ]).results[1].say
-    expect(honest).toBe('Made the movie "The \\"big\\" film": 2 camera marks.')
+    expect(honest).toBe('Made the movie "The \\"big\\" film": 1 step, about 7 s, 2 camera marks.')
     // The refusal of a movie that is not there names the movies that are, each as a message says a text.
     const filmed = applyOps(drawingWith('A'), [
       { op: 'setScenario', scenario: 'A day', steps: [{ hop: 'ab', say: 'one' }] },

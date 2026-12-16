@@ -117,7 +117,8 @@ export function flattenToRoot(doc: ArchDocument): ArchDocument {
  */
 export function diagramAsDocument(doc: ArchDocument, diagramId: ID): ArchDocument | null {
   const flat = flattenToRoot(doc)
-  const sub = subDiagramsOf(flat)[diagramId]
+  // An id may be any word: the drawing's own entries alone are asked.
+  const sub = Object.hasOwn(subDiagramsOf(flat), diagramId) ? subDiagramsOf(flat)[diagramId] : undefined
   if (!sub) return null
   return { ...asDrawn(flat), ...contentOf(sub), id: sub.id, name: sub.name }
 }

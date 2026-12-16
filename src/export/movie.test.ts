@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { readFactory, readRun, simulate } from '../factory/engine'
 import { movieOfRun, movieOfStory } from '../factory/movie/auto'
-import { toldStory } from '../factory/movie/testkit'
-import { filmTimes, stopsAsShown } from '../factory/movie/times'
+import { nothingRuns, storyOfNoStep, toldStory } from '../factory/movie/testkit'
+import { filmStops, filmTimes, stopsAsShown } from '../factory/movie/times'
 import { homelessWords } from '../factory/movie/words'
 import { flattenToRoot } from '../model/diagrams'
 import { scenariosOf } from '../model/factory'
@@ -11,7 +11,7 @@ import type { ArchDocument } from '../model/types'
 import { ticketToPullRequest } from '../samples/factory/ticketToPullRequest'
 import { aiSoftwareFactory } from '../samples/softwareFactory'
 import { EXPORT_WHAT, exportsAs, exportText } from './index'
-import { filmName, filmOf, filmParts, filmSize, filmSizes, filmStops, filmTimesOf, filmWeight, moviesOf, stopsThatFit } from './movie'
+import { filmName, filmOf, filmParts, filmRefusal, filmSize, filmSizes, filmTimesOf, filmTooLong, filmWeight, moviesOf, stopsThatFit } from './movie'
 import { STORY_LIMITS } from './video'
 
 const told = toldStory(aiSoftwareFactory(), 'A chat message becomes a release')
@@ -82,6 +82,43 @@ function untold(): { doc: ArchDocument; scenario: ReturnType<typeof scenariosOf>
   if (doc.factory) doc.factory.scenarios = []
   return { doc, scenario: scenariosOf(doc)[0] }
 }
+
+/** Why the film of the first movie of a drawing cannot be made in a format, by the time line of the drawing. */
+function refusalOf(doc: ArchDocument, format: 'mp4' | 'webm' | 'gif'): string | null {
+  const film = filmOf(doc)
+  if ('refused' in film) throw new Error(film.refused)
+  return filmRefusal(film, filmTimesOf(doc, film), format)
+}
+
+describe('whether the film of a movie can be made in a format', () => {
+  it('says nothing of a film that its format holds, of a story and of a run', () => {
+    expect(refusalOf(holding([launch]), 'mp4')).toBeNull()
+    expect(refusalOf(holding([movieOfRun(told.scenario, { id: 'mv_3', name: 'A day' })]), 'webm')).toBeNull()
+  })
+
+  it('refuses a film that is longer than its format holds in the sentence of a movie that is too long, with the stops that fit', () => {
+    const doc = holding([launch])
+    const film = filmOf(doc)
+    if ('refused' in film) throw new Error(film.refused)
+    const times = filmTimesOf(doc, film)
+    const fits = stopsThatFit(times, STORY_LIMITS.gifSeconds)
+    if (!fits) throw new Error('The film of the example fits a GIF.')
+    expect(refusalOf(doc, 'gif')).toBe(filmTooLong('gif', fits, film, filmStops(times).stop))
+    expect(refusalOf(doc, 'gif')).toMatch(/^This movie is longer than a GIF can be \(1 minute\)\. Steps 1 to \d+ fit\. Export it as MP4 or WebM, or make a shorter movie\.$/)
+  })
+
+  it('refuses a movie of a run in a drawing in which nothing runs: there is nothing to film', () => {
+    const { doc } = nothingRuns('Run film')
+    expect(refusalOf(doc, 'mp4')).toBe('Nothing of this drawing runs yet: there is nothing to film for the movie "Run film".')
+    expect(refusalOf(doc, 'gif')).toBe(refusalOf(doc, 'mp4'))
+  })
+
+  it('refuses a movie of a story that has no step, and says its name with every mark that no person sees written out', () => {
+    expect(refusalOf(storyOfNoStep(told.doc, 'Launch film').doc, 'mp4')).toBe('The story of the movie "Launch film" has no steps yet: there is nothing to film.')
+    const hidden = `Pay${String.fromCodePoint(0x202e)}ments${String.fromCodePoint(0x200b)}`
+    expect(refusalOf(storyOfNoStep(told.doc, hidden).doc, 'mp4')).toBe('The story of the movie "Pay\\u202ements\\u200b" has no steps yet: there is nothing to film.')
+  })
+})
 
 describe('the stops of a film, as they are counted and called', () => {
   it('are the stops of the run where nobody told the scenario, and the film is as long as the time line of those stops with the words the stage shows at each', () => {

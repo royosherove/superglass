@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { applyOps } from '../src/api'
 import type { ArchDocument } from '../src/model/types'
-import { filmOf, filmTimesOf } from '../src/export/movie'
+import { filmOf, filmRefusal, filmTimesOf } from '../src/export/movie'
+import { nothingRuns, storyOfNoStep } from '../src/factory/movie/testkit'
 import { aiSoftwareFactory } from '../src/samples/softwareFactory'
 import { Exporter, ExportError, EXPORT_WHATS } from './render'
 import type { ExportRequestOptions } from './render'
@@ -43,7 +44,7 @@ describe('a movie’s film by the server’s export', () => {
 
   it('goes on to the app’s own export for a movie of a run as for a movie of a story: the film, and one picture of it', async () => {
     const built = { status: 503, says: expect.stringContaining('is rendered by the web app, which has not been built yet') }
-    expect(await refused(filmedRun(), 'gif', {})).toEqual(built)
+    expect(await refused(filmedRun(), 'webm', {})).toEqual(built)
     expect(await refused(filmedRun(), 'mp4', { movie: 'Run film' })).toEqual(built)
     expect(await refused(filmedRun(), 'png', { movie: 'Run film', second: 12.5 })).toEqual(built)
   })
@@ -73,7 +74,7 @@ describe('a movie’s film by the server’s export', () => {
   it('refuses a run’s option beside a movie: the film is of the movie’s own story, told whole', async () => {
     expect(await refused(filmed(), 'mp4', { scenario: STORY })).toEqual({ status: 400, says: 'A movie\'s film is of its own story, told whole: leave "options.scenario" out.' })
     expect((await refused(filmed(), 'mp4', { beat: 2 })).says).toContain('leave "options.beat" out')
-    expect(await refused(filmed(), 'mp4', { movie: 'Lunch film', scenario: STORY })).toEqual({ status: 400, says: 'A movie\'s film is of its own story, told whole: leave "options.scenario" out.' })
+    expect(await refused(filmed(), 'mp4', { movie: 'Lunch film', scenario: STORY })).toEqual({ status: 400, says: 'There is no movie "Lunch film" in this diagram. Its movie is "Launch film".' })
   })
 
   it('refuses a run’s option beside a movie of a run: the film is of the movie’s own scenario, played whole', async () => {
@@ -88,6 +89,31 @@ describe('a movie’s film by the server’s export', () => {
     expect((await refused(filmed(), 'png', { second: 100_000 })).says).toBe(none.says)
     expect((await refused(filmed(), 'png', { second: -1 })).says).toBe(none.says)
     expect(await refused(filmed(), 'mp4', { second: 3 })).toEqual({ status: 400, says: '"options.second" goes with a picture of the film (png): an mp4 is the whole film.' })
+  })
+
+  it('refuses a film that is longer than its format holds in the sentence that the export dialog says of it, and goes on with the same film in a format that holds it', async () => {
+    const doc = filmed()
+    const film = filmOf(doc)
+    if ('refused' in film) throw new Error(film.refused)
+    const tooLong = filmRefusal(film, filmTimesOf(doc, film), 'gif')
+    expect(tooLong).toMatch(/^This movie is longer than a GIF can be \(1 minute\)\. Steps 1 to \d+ fit\. Export it as MP4 or WebM, or make a shorter movie\.$/)
+    expect(await refused(doc, 'gif', {})).toEqual({ status: 400, says: tooLong })
+    expect((await refused(doc, 'mp4', {})).status).toBe(503)
+  })
+
+  it('refuses a movie of a run in a drawing in which nothing runs, the film and a picture of it alike, and goes on where something runs', async () => {
+    const nothing = { status: 400, says: 'Nothing of this drawing runs yet: there is nothing to film for the movie "Run film".' }
+    const { doc } = nothingRuns('Run film')
+    expect(await refused(doc, 'mp4', {})).toEqual(nothing)
+    expect(await refused(doc, 'png', { second: 1 })).toEqual(nothing)
+    expect(await refused(doc, 'png', {})).toEqual(nothing)
+    expect((await refused(filmedRun(), 'mp4', {})).status).toBe(503)
+  })
+
+  it('refuses a movie of a story that has no step, and goes on where the story has steps', async () => {
+    const { doc } = storyOfNoStep(aiSoftwareFactory(), 'Launch film')
+    expect(await refused(doc, 'webm', {})).toEqual({ status: 400, says: 'The story of the movie "Launch film" has no steps yet: there is nothing to film.' })
+    expect((await refused(filmed(), 'webm', {})).status).toBe(503)
   })
 
   it('says of every other format that the movie is not exported as it', async () => {

@@ -8,6 +8,7 @@ import { DRAWING_IS_NO_INSTRUCTION } from '../../src/api/drawingSays'
 import { EXTENSION_WORDS, kindWord } from '../../src/api/extensions'
 import { factoryProblems } from '../../src/api/factoryText'
 import { showWhole } from '../../src/api/fields'
+import { textSaid } from '../../src/api/labelSaid'
 import { IMPORT_WORDS } from '../../src/api/traces'
 import { MOST_TUTORIAL_LINE, MOST_TUTORIAL_LINES } from '../../src/api/tutorialMark.mjs'
 import { addedViewSaid, FACTORY_VIEW_IDS, FACTORY_VIEW_NAMES, idSaid, innerDiagram, isAddedViewId } from '../../src/api/view'
@@ -281,9 +282,26 @@ function quotedPath(folder: string): string {
   return JSON.stringify(folder).replace(LINE_BREAK_LEFT, (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`)
 }
 
-/** Words out of a document (a name, a label), as the data they are: one line, cut to a length, in quotes. */
+/** Words out of a document or of what a tab says, on one line and cut to a length. */
+function onOneLine(text: string, most: number): string {
+  return cut(text.replace(/\s+/g, ' ').trim(), most)
+}
+
+/**
+ * Words out of a document or of what a tab says (a name, a label, a sentence of the stage), as the data they
+ * are: one line, cut to a length, in quotes, and each mark that no person sees or that turns a line written
+ * out by its number.
+ */
 function quoted(text: string, most = 80): string {
-  return JSON.stringify(cut(text.replace(/\s+/g, ' ').trim(), most))
+  return showWhole(onOneLine(text, most))
+}
+
+/**
+ * A name that the agent hands back to a tool (a scenario, a what-if, a kept run): whole, on one line, in quotes
+ * and to the letter, so that read back as JSON it is the name that the tool takes.
+ */
+function quotedName(name: string): string {
+  return JSON.stringify(onOneLine(name, LIMITS.name))
 }
 
 function named(content: DiagramContent, shapeIds: string[], most = 30): string {
@@ -299,9 +317,9 @@ function connectorsNamed(content: DiagramContent, edgeIds: string[], most = 20):
   const parts = edgeIds.slice(0, most).map((edge) => {
     const item = connectorIn(content.edges, edge)
     if (!item) return idSaid(edge)
-    const from = content.nodes[item.source.nodeId]
-    const to = content.nodes[item.target.nodeId]
-    return `${edge} (${from ? quoted(from.label) : item.source.nodeId} to ${to ? quoted(to.label) : item.target.nodeId})`
+    const from = shapeIn(content.nodes, item.source.nodeId)
+    const to = shapeIn(content.nodes, item.target.nodeId)
+    return `${edge} (${from ? quoted(from.label) : idSaid(item.source.nodeId)} to ${to ? quoted(to.label) : idSaid(item.target.nodeId)})`
   })
   if (edgeIds.length > most) parts.push(`and ${edgeIds.length - most} more`)
   return parts.join(', ')
@@ -309,7 +327,7 @@ function connectorsNamed(content: DiagramContent, edgeIds: string[], most = 20):
 
 /** A scenario by its whole name and its id: the agent names a scenario to its tools by name, so the name is never cut short. */
 function scenarioNamed(scenario: Scenario): string {
-  return `${quoted(scenario.name, LIMITS.name)} (${scenario.id})`
+  return `${quotedName(scenario.name)} (${scenario.id})`
 }
 
 function things(amount: number, one: string, many = `${one}s`): string {
@@ -329,7 +347,7 @@ function whatIfsLine(scenario: Scenario): string | null {
   // One line whatever a name holds: JSON writes a line break as two characters, and the two separators it leaves are spaces here.
   const written = JSON.stringify(held).replace(/[\u2028\u2029]/g, ' ')
   if (written.length <= MOST_WHAT_IFS) return `What-ifs of the scenario in hand, as set_scenario takes them ("whatIfs"): ${written}`
-  const names = held.slice(0, MOST_SCENARIOS).map((whatIf) => quoted(typeof whatIf?.name === 'string' ? whatIf.name : '', LIMITS.name))
+  const names = held.slice(0, MOST_SCENARIOS).map((whatIf) => quotedName(typeof whatIf?.name === 'string' ? whatIf.name : ''))
   if (held.length > MOST_SCENARIOS) names.push(`and ${held.length - MOST_SCENARIOS} more`)
   return `The scenario in hand has ${things(held.length, 'what-if')}: ${names.join(', ')}. They are too long to repeat here: read them in the document (get_diagram with "format": "json", under "factory", "scenarios").`
 }
@@ -416,7 +434,8 @@ function runOnStageSaid(ui: FactoryUi | null, inFactory: boolean): string {
   let run = ''
   if (ui && inFactory) {
     const said = ui.run.headline.replace(/[.…\s]+$/, '')
-    const headline = said ? `: ${said}.` : '.'
+    // The headline is a sentence of the tab's, said with no quotation marks: each mark of it that is not seen is written out by its number.
+    const headline = said ? `: ${textSaid(said)}.` : '.'
     // A recorded run is somebody's real system: the tab says that one is there and nothing of it (docs/traces.md),
     // and the agent is told as much, in place of a headline.
     if (said === IMPORT_WORDS.headline) run = IMPORT_WORDS.onStage
@@ -501,7 +520,7 @@ function factoryLines(document: ArchDocument, ui: FactoryUi | null): string[] {
     // (get_factory names them too, and not how many places are left). A run the agent keeps past the last place
     // takes the oldest away.
     const held = factoryOf(doc).kept.slice(-FACTORY_LIMITS.kept)
-    const kept = held.length > 0 ? `Runs kept in this diagram (${held.length} of ${FACTORY_LIMITS.kept} at most): ${held.map((entry) => quoted(entry.name, LIMITS.name)).join(', ')}.` : ''
+    const kept = held.length > 0 ? `Runs kept in this diagram (${held.length} of ${FACTORY_LIMITS.kept} at most): ${held.map((entry) => quotedName(entry.name)).join(', ')}.` : ''
     const run = runOnStageSaid(ui, inFactory)
     const last = [run, kept, finds].filter(Boolean).join(' ')
     if (last) lines.push(last)

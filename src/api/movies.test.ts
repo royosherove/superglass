@@ -70,10 +70,10 @@ describe('setMovie', () => {
     expect(door.doc.factory?.movies?.[0].opening).toBe(6)
   })
 
-  it('makes a movie of a run: the whole in a slow orbit, and the answer names its camera marks alone', () => {
+  it('makes a movie of a run: the whole in a slow orbit, and the answer names its stops, its length and its camera marks', () => {
     const door = doorOn()
     const done = set(door, { movie: 'A day', run: STORY, make: 'auto', mode: '2d' })
-    expect(done.say).toBe('Made the movie "A day": 2 camera marks.')
+    expect(done.say).toBe('Made the movie "A day": 16 steps, about 1 min 24 s, 2 camera marks.')
     expect(door.doc.factory?.movies?.[0]).toMatchObject({ plays: { run: toldStory(door.doc, STORY).scenario.id }, mode: '2d' })
   })
 
@@ -322,7 +322,7 @@ describe('what is too fast, said by the operation that made it', () => {
     expect(made).toMatch(/^Made the movie "Tour": [^.]*, 10 camera marks\.$/)
   })
 
-  it('says nothing of the pace of a movie of a run, whose film has no time line here', () => {
+  it('says nothing of the pace of a movie of a run, whose path is not planned here', () => {
     const [made, added] = saidBy(film(aiSoftwareFactory(), { movie: 'Run film', run: STORY, make: 'auto' }, { movie: 'Run film', addMark: { at: { time: 1 }, view: { frame: ['Coding agent'] }, seconds: 0.2 } }))
     expect(`${made} ${added}`).not.toContain('too fast')
   })

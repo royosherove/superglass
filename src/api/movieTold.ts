@@ -1,4 +1,3 @@
-import type { Beat } from '../factory/engine/types'
 import { homeless } from '../factory/movie/edit'
 import { secondsOf } from '../factory/movie/times'
 import { homelessWords, movieFacts, tenths, toLookForWords, tooFastWords } from '../factory/movie/words'
@@ -16,9 +15,6 @@ import type { FilmPath, Telling } from './movieFilm'
  * second of it, what it shows, how the camera comes to it and what it does there; then what is too fast for the
  * eye and what is not played. The same as data. It writes nothing.
  */
-
-/** The stops a scenario is played in, as the file that answers for the factory works them out; null where it is too large to step through. */
-export type BeatsOf = (doc: ArchDocument, scenario: Scenario) => readonly Beat[] | null
 
 export interface MarkTold {
   /** Its number in the film's order, from 1: what "setMark" and "removeMarks" take. */
@@ -48,8 +44,11 @@ export interface MovieTold {
   opening: number
   ending: number
   captions: boolean
-  /** The steps of its story and the film's seconds; absent for a run, and where the story is gone or has no step. */
+  /** The steps that the film of a story tells; absent for a run, and where the film has no time line. */
   steps?: number
+  /** The stops that the film of a run plays: the steps of its scenario where it is told; absent for a story, and where the film has no time line. */
+  stops?: number
+  /** The film's seconds; absent where it has no time line: its scenario is gone, its story has no step, or it is too large to step through. */
   seconds?: number
   marks: MarkTold[]
 }
@@ -63,6 +62,9 @@ export interface MoviesTold {
 /** How an agent makes a movie, said wherever a document has none: by the read-back, and by the server's refusal of a film (server/render.ts). */
 export const MAKE_A_MOVIE = 'To make one: { "op": "setMovie", "movie": <a name>, "story": <the name of a story>, "make": "auto" }.'
 const CHANGE_ONE = 'To change a camera mark: { "op": "setMovie", "movie": <the movie\'s name>, "setMark": { "mark": <its number>, … } }; "addMark" and "removeMarks" add and remove.'
+
+/** What the head line of a movie says where its run is too large to step through: why no stop, no length and no second is told. */
+const RUN_TOO_LARGE = 'the run is too large to step through, so its film has no time line here'
 
 /** Where a camera mark that frames shapes looks from, after the shapes' names. */
 const FROM: Record<MovieViewpoint, string> = { iso: '', top: ' from the top', front: ' from the front', side: ' from the side' }
@@ -86,11 +88,11 @@ function listed(names: readonly string[]): string {
   return shown.length < 2 ? shown.join('') : `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`
 }
 
-/** A camera mark's moment as an operation takes it, and in words. */
-function momentOf(at: MarkAt, story: Scenario | undefined): { at: MarkTold['at']; words: string } {
+/** A camera mark's moment as an operation takes it, and in words. `told`: the scenario that the movie plays, whose steps a moment is counted in. */
+function momentOf(at: MarkAt, told: Scenario | undefined): { at: MarkTold['at']; words: string } {
   if (at === 'start' || at === 'end') return { at, words: `the ${at}` }
   if ('time' in at) return { at, words: `${at.time} s of the film` }
-  const number = (story?.steps.findIndex((step) => step.id === at.step) ?? -1) + 1
+  const number = (told?.steps.findIndex((step) => step.id === at.step) ?? -1) + 1
   const part = at.part ? { part: at.part } : {}
   if (number === 0) return { at: { step: at.step, ...part }, words: 'a step that was removed' }
   return { at: { step: number, ...part }, words: `step ${number}${at.part ? `, ${Math.round(at.part * 100)} % through it` : ''}` }
@@ -147,20 +149,21 @@ function thenWords({ then, orbit }: CameraMark, names: ReadonlyMap<ID, string>):
 }
 
 /** One movie as data, and its lines of the text. */
-function movieTold(movie: Movie, doc: ArchDocument, beatsOf: BeatsOf, names: ReadonlyMap<ID, string>): { told: MovieTold; lines: string[] } {
+function movieTold(movie: Movie, doc: ArchDocument, names: ReadonlyMap<ID, string>): { told: MovieTold; lines: string[] } {
   const { plays } = movie
+  const run = !('story' in plays)
   const scenario = scenariosOf(doc).find((one) => one.id === ('story' in plays ? plays.story : plays.run))
-  const telling = tellingOf(movie, doc, (story) => beatsOf(doc, story) ?? [])
+  const telling = tellingOf(movie, doc)
   const { story, times } = telling
-  // The path is reckoned where the film has a time line: a story's. A run's film is as long as its run, which no door knows.
+  // The path is planned for the film of a story.
   const film = story ? filmPath(movie, telling, doc) : null
   const lost = new Set(homeless(movie, doc).marks)
   const fast = new Set(film?.hurried.map((way) => way.mark))
   const unplayed = new Set(film?.leftOut)
 
   const marks = movie.marks.map((mark, index): MarkTold & { line: string } => {
-    const { at, words } = momentOf(mark.at, story)
-    const second = story ? secondsOf(times, mark.at) : null
+    const { at, words } = momentOf(mark.at, scenario)
+    const second = telling.told ? secondsOf(times, mark.at) : null
     const played = !unplayed.has(mark.id)
     const arrives = second === null || !played ? null : arrivalOf(mark, film, second)
     const late = arrives !== null && second !== null && arrives > toTenth(second) ? arrives : undefined
@@ -182,10 +185,10 @@ function movieTold(movie: Movie, doc: ArchDocument, beatsOf: BeatsOf, names: Rea
   const mode = movie.mode ?? MOVIE_DEFAULTS.mode
   const shape = movie.shape ?? MOVIE_DEFAULTS.shape
   const [opening, ending] = [movie.opening ?? 0, movie.ending ?? 0]
-  const what = !scenario ? 'played a scenario that was removed' : 'story' in plays ? `plays the story ${quoted(scenario.name)}` : `plays a run of ${quoted(scenario.name)} (a run's film has no time line here: its camera marks have no second)`
-  const facts = movieFacts(movie.marks.length, story ? { steps: story.steps.length, seconds: times.seconds } : undefined)
+  const what = !scenario ? 'played a scenario that was removed' : run ? `plays a run of ${quoted(scenario.name)}${telling.tooLarge ? ` (${RUN_TOO_LARGE})` : ''}` : `plays the story ${quoted(scenario.name)}`
+  const facts = movieFacts(movie.marks.length, telling.told)
   const head = `  ${quoted(movie.name)} (${movie.id}) ${what}: ${facts}; ${mode === '3d' ? '3D' : 'flat'}, ${shape}, opening ${opening} s, ending ${ending} s, captions ${movie.captions === false ? 'off' : 'on'}`
-  const after = [tooFastWords(film?.hurried ?? []), homelessWords(homeless(movie, doc))].filter((sentence) => sentence !== '').map((sentence) => `    ${sentence}`)
+  const after = [tooFastWords(film?.hurried ?? []), homelessWords(homeless(movie, doc), run)].filter((sentence) => sentence !== '').map((sentence) => `    ${sentence}`)
   const told: MovieTold = {
     id: movie.id,
     name: movie.name,
@@ -196,17 +199,17 @@ function movieTold(movie: Movie, doc: ArchDocument, beatsOf: BeatsOf, names: Rea
     opening,
     ending,
     captions: movie.captions !== false,
-    ...(story ? { steps: story.steps.length, seconds: toTenth(times.seconds) } : {}),
+    ...(telling.told ? { [run ? 'stops' : 'steps']: telling.told.steps, seconds: toTenth(times.seconds) } : {}),
     marks: marks.map(({ line: _line, ...mark }) => mark),
   }
   return { told, lines: [head, ...marks.map((mark) => mark.line), ...after] }
 }
 
 /** The movies of a document, or those that play one `scenario`, each told whole. */
-export function moviesTold(doc: ArchDocument, beatsOf: BeatsOf, scenario?: Scenario): MoviesTold {
+export function moviesTold(doc: ArchDocument, scenario?: Scenario): MoviesTold {
   const names = shapeNames(doc)
   const all = (doc.factory?.movies ?? []).filter((movie) => !scenario || ('story' in movie.plays ? movie.plays.story : movie.plays.run) === scenario.id)
-  const told = all.map((movie) => movieTold(movie, doc, beatsOf, names))
+  const told = all.map((movie) => movieTold(movie, doc, names))
   const title = scenario ? `Movies of ${quoted(scenario.name)}` : 'Movies'
   const lines = told.length === 0 ? [title, `  none. ${MAKE_A_MOVIE}`] : [title, ...told.flatMap((one) => one.lines), `  ${CHANGE_ONE}`]
   return { text: `${lines.join('\n')}\n`, movies: told.map((one) => one.told) }
@@ -220,13 +223,12 @@ function toLookFor(movie: Movie, telling: Telling, doc: ArchDocument): string {
 }
 
 /** What the whole answer says of the movies: one line each, and how each is read whole; nothing where the document has none. */
-export function moviesNamed(doc: ArchDocument, beatsOf: BeatsOf): string {
+export function moviesNamed(doc: ArchDocument): string {
   const movies = doc.factory?.movies ?? []
   if (movies.length === 0) return ''
   const line = (movie: Movie): string => {
-    const telling = tellingOf(movie, doc, (one) => beatsOf(doc, one) ?? [])
-    const { story, times } = telling
-    return `  ${quoted(movie.name)} (${movie.id}): ${movieFacts(movie.marks.length, story ? { steps: story.steps.length, seconds: times.seconds } : undefined)}${toLookFor(movie, telling, doc)}`
+    const telling = tellingOf(movie, doc)
+    return `  ${quoted(movie.name)} (${movie.id}): ${movieFacts(movie.marks.length, telling.told)}${toLookFor(movie, telling, doc)}`
   }
   return `\nMovies\n${movies.map(line).join('\n')}\n  For each movie told whole (its camera marks, what is too fast, what is not played): "only": "movies".\n`
 }
