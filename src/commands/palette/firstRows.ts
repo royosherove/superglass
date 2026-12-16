@@ -2458,6 +2458,26 @@ const A_LOOP_TURNED_FROM_THE_LIST: FirstRows[] = [
   { typed: 'turn round', state: 'HL1', first: ['style.shape.roundedBox', 'style.reverse'], greyed: ['style.shape.roundedBox', 'style.reverse'], listed: ['edit.homeLoop.reverse'], rule: AS_IT_WAS },
 ]
 
+/*
+ * “LOOP COLOUR: …”, six commands, can run where a loop is picked. “colour”, “color” and the names of the six are their words. On a picked loop their title
+ * begun, in either spelling, leads with the six, the shorter names first, as the list orders rows that match alike; “colour” alone leads with the canvas, as
+ * it did, and the six stand under the greyed row that led with it. On the way to the word, and for the first word of their title alone, the list is what it
+ * was. With no loop picked they stand greyed behind whatever is typed (`STANDS_BEHIND`): their title finds them alone, and each says why it waits.
+ */
+const SIX_COLOURS = ['cyan', 'mint', 'rose', 'lilac', 'peach', 'azure'].map((colour) => `edit.homeLoop.colour.${colour}`)
+/** The title of the six begun, in both spellings. */
+const TITLE_OF_THE_SIX = ['colour', 'color'].map((spelled) => ['loop', spelled].join(' '))
+const THE_TITLE_LEADS_WITH_THE_SIX = 'the title of the commands that colour the loop that runs from one shape out to another and back leads with the six where one is picked'
+const THE_SIX_UNDER_WHAT_LED = 'the canvas and the greyed row that led keep their rows: the six colours stand right under them'
+const A_LOOP_COLOURED_FROM_THE_LIST: FirstRows[] = [
+  ...inStates(['HL1'], TITLE_OF_THE_SIX[0], SIX_COLOURS, THE_TITLE_LEADS_WITH_THE_SIX, { whole: true }),
+  ...inStates(['HL1'], TITLE_OF_THE_SIX[1], SIX_COLOURS, THE_TITLE_LEADS_WITH_THE_SIX, { whole: true }),
+  ...inStates(['B0'], TITLE_OF_THE_SIX[0], SIX_COLOURS, 'six greyed rows: Enter does nothing', { greyed: SIX_COLOURS, whole: true }),
+  ...(['colour', 'color'] as const).flatMap((typed) => inStates(['HL1'], typed, ['view.background.custom', 'edit.mark', SIX_COLOURS[0]], THE_SIX_UNDER_WHAT_LED, { greyed: ['edit.mark'] })),
+  ...(['col', 'colou'] as const).flatMap((typed) => inStates(['HL1'], typed, ['style.line.ink', 'shape.coloursAsDrawn'], AS_IT_WAS, { greyed: ['style.line.ink', 'shape.coloursAsDrawn'] })),
+  { typed: 'loop', state: 'HL1', first: [c('agent-loop'), c('human-in-the-loop'), c('self-learning-loop')], listed: SIX_COLOURS, rule: AS_IT_WAS },
+]
+
 /**
  * The command that opens Settings at its part “Connections” (`settings.connections`, of both interfaces). Its title is the part's heading, a shorter one
  * than the connector tool's that begins with “conn”, and its second line says “what answers”: it STANDS BEHIND (a family of ./stepsAside.ts) until the
@@ -2733,6 +2753,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...A_LOOP_ADDED_FROM_THE_LIST,
   ...A_LOOP_PUT_BACK_FROM_THE_LIST,
   ...A_LOOP_TURNED_FROM_THE_LIST,
+  ...A_LOOP_COLOURED_FROM_THE_LIST,
   ...A_NEWCOMERS_WORDS,
   ...A_PERSONS_PACKS,
   ...A_PERSONS_SETTINGS,

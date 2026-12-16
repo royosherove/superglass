@@ -482,3 +482,77 @@ describe('the folder of a drawing as the drawing says it now', () => {
     expect(said).not.toContain('\u001b')
   })
 })
+
+describe('what is said of a factory folder that was written', () => {
+  const nothing = { made: [], replaced: [], unchanged: [], programs: [], stays: [] }
+  const twelve = Array.from({ length: 12 }, (_, at) => `runners/r${at}.yaml`)
+
+  it('names the new files, the first eight and the count of the rest, then the files written over, those that stood, what stays and the programs', () => {
+    expect(KEPT_FOLDER.wrote('out/mill', { made: twelve, replaced: ['factory.yaml'], unchanged: ['skills/reply/SKILL.md'], programs: ['skills/reply/scripts/draft'], stays: ['workers/reviewer'] }).split('\n')).toEqual([
+      `Wrote 12 files to out/mill: ${twelve.slice(0, 8).join(', ')} and 4 more.`,
+      'Written over: factory.yaml.',
+      'Already there with the same bytes: 1 file.',
+      'Still there under its old name: workers/reviewer. Nothing is deleted: remove it yourself if the factory should not have both.',
+      'Made so that it can be run: skills/reply/scripts/draft.',
+    ])
+  })
+
+  it('says of one new file that it is one, names the folder where files were only written over, and says of two old names that they are two', () => {
+    expect(KEPT_FOLDER.wrote('mill', { ...nothing, made: ['factory.yaml'] })).toBe('Wrote 1 file to mill: factory.yaml.')
+    expect(KEPT_FOLDER.wrote('mill', { ...nothing, replaced: ['factory.yaml'], stays: ['workers/a', 'runners/b.yaml'] }).split('\n')).toEqual([
+      'Written over in mill: factory.yaml.',
+      'Still there under their old names: workers/a, runners/b.yaml. Nothing is deleted: remove them yourself if the factory should not have both.',
+    ])
+  })
+
+  it('says in one sentence that nothing needed writing where every file stood', () => {
+    expect(KEPT_FOLDER.wrote('out/mill', { ...nothing, unchanged: twelve })).toBe('Nothing needed writing: every file is already in out/mill with the same bytes.')
+  })
+
+  it('says why nothing was written, and what to do', () => {
+    const refused = (refusal: Parameters<typeof KEPT_FOLDER.refused>[1]): string => KEPT_FOLDER.refused('out/mill', refusal)
+    expect(refused({ refused: 'differ', differ: ['factory.yaml', 'workers/reviewer/worker.md'] })).toBe('Nothing was written: 2 files in out/mill differ from what would be written: factory.yaml, workers/reviewer/worker.md. Add --replace to write over them.')
+    expect(refused({ refused: 'folder', why: 'link' })).toBe('Nothing was written: out/mill is a link, and a factory folder is not written through a link. Give the folder itself.')
+    expect(refused({ refused: 'folder', why: 'notAFolder' })).toBe('Nothing was written: out/mill is not a folder. --out names the folder that the files are written into.')
+    expect(refused({ refused: 'folder', why: 'otherThings' })).toBe('Nothing was written: out/mill holds other things and no factory.yaml. Give a new or an empty folder, or the folder of this factory; or add --replace to write into it as it is.')
+    expect(refused({ refused: 'folder', why: 'changed' })).toBe('Nothing was written: out/mill changed while it was looked at. Try again when nothing else is changing the folder.')
+    expect(refused({ refused: 'folder', why: 'unseen:noPermission' })).toBe('Nothing was written: out/mill could not be looked at: you have no permission there.')
+    expect(refused({ refused: 'folder', why: 'unlisted' })).toBe('Nothing was written: out/mill could not be listed.')
+    expect(refused({ refused: 'inTheWay', inTheWay: [{ path: 'workers', is: 'link' }] })).toBe('Nothing was written: workers in out/mill is a link, and no link is followed or written over. Move it away, or give another folder.')
+    expect(refused({ refused: 'inTheWay', inTheWay: [{ path: 'factory.yaml', is: 'folder' }, { path: 'workers', is: 'notAFolder' }, { path: 'runners/a.yaml', is: 'notAFile' }] })).toBe('Nothing was written: factory.yaml in out/mill is a folder where a file belongs; so it is with 2 other names there. Move it away, or give another folder.')
+    expect(refused({ refused: 'inTheWay', inTheWay: [{ path: 'workers', is: 'notAFolder' }] })).toContain('workers in out/mill is not a folder, and a folder belongs there.')
+    expect(refused({ refused: 'inTheWay', inTheWay: [{ path: 'runners/a.yaml', is: 'notAFile' }] })).toContain('runners/a.yaml in out/mill is not a plain file.')
+    expect(refused({ refused: 'inTheWay', inTheWay: [{ path: 'runners/a.yaml', is: 'unread' }] })).toContain('runners/a.yaml in out/mill could not be read.')
+  })
+
+  it('names the first three files that cannot be written to every disk, each with its reason, and counts the rest', () => {
+    const unwritable = [
+      { path: 'runners/nul.yaml', why: 'device' },
+      { path: 'skills/reply/notes.', why: 'ending' },
+      { path: 'workers/checker/worker.md', why: 'oneOnADisk', at: 'workers/checker', with: 'workers/Checker' },
+      { path: 'skills/reply/what?.md', why: 'signs' },
+    ] as const
+    expect(KEPT_FOLDER.refused('out/mill', { refused: 'names', unwritable: [...unwritable] })).toBe(
+      'Nothing was written: runners/nul.yaml (a name that Windows keeps for a device), skills/reply/notes. (a name that ends with a dot or a blank), workers/checker/worker.md (one name with workers/Checker on a disk that tells no capitals apart) and 1 more cannot be written to every disk. Give the shape another name in the drawing.',
+    )
+    const reasons = (['signs', 'long', 'unseen', 'twice', 'notKept'] as const).map((why) => KEPT_FOLDER.refused('mill', { refused: 'names', unwritable: [{ path: 'runners/a.yaml', why }] }).split(/[()]/)[1])
+    expect(reasons).toEqual(['a sign that Windows takes in no name', 'a name that is longer than the app writes', 'a mark that is not seen', 'its path stands twice', 'not a path of a factory folder'])
+  })
+
+  it('says of a write that ended on the way where it ended and why, what was written before, how many files were not, and what to do', () => {
+    expect(KEPT_FOLDER.stopped('out/mill', { at: 'workers/checker/worker.md', written: ['factory.yaml', 'runners/small.yaml'], left: 3 }, 'EACCES: permission denied')).toBe(
+      'Stopped at workers/checker/worker.md: EACCES: permission denied. Written before it: factory.yaml, runners/small.yaml. Not written: 3 files. The same command again writes the rest.',
+    )
+    expect(KEPT_FOLDER.stopped('out/mill', { at: 'factory.yaml', changed: true, written: [], left: 1, leftBehind: '.factory.yaml.0a1b2c3d4e5f.tmp' })).toBe(
+      'Stopped at factory.yaml: out/mill changed while it was written. Written before it: nothing. Not written: 1 file. Left in the folder: .factory.yaml.0a1b2c3d4e5f.tmp, a file of this command that could not be taken away. Remove it yourself. Run the same command again when nothing else is changing the folder.',
+    )
+    expect(KEPT_FOLDER.stopped('out/mill', { at: '', written: [], left: 5 }, 'EACCES: permission denied')).toBe('The folder out/mill could not be made: EACCES: permission denied. Nothing was written.')
+  })
+
+  it('says a path that holds a mark that a terminal obeys with the mark written out', () => {
+    const path = `runners/a${String.fromCodePoint(27)}[2J.yaml`
+    for (const said of [KEPT_FOLDER.wrote('mill', { ...nothing, made: [path], replaced: [path], programs: [path], stays: [path] }), KEPT_FOLDER.refused('mill', { refused: 'differ', differ: [path] }), KEPT_FOLDER.refused('mill', { refused: 'inTheWay', inTheWay: [{ path, is: 'link' }] }), KEPT_FOLDER.stopped('mill', { at: path, written: [path], left: 1, leftBehind: path }, 'no room')]) {
+      expect(said).not.toContain(String.fromCodePoint(27))
+    }
+  })
+})

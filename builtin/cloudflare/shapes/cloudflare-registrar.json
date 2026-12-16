@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Registrar",
+  "label": "Registrar",
+  "hint": "Where a domain name is registered and renewed",
+  "like": "gateway",
+  "glyph": "store",
+  "style": { "fill": "#b15507" },
+  "order": 3640
+}

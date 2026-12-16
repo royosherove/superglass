@@ -680,3 +680,11 @@ VLAN	net-vlan
 Ollama	ollama
 Docker Sandboxes	docker-sandboxes
 AWS account	aws-account
+Cloudflare Registrar	cloudflare-registrar
+Cloudflare Spectrum	cloudflare-spectrum
+Cloudflare Bot Management	cloudflare-bot-management
+Cloudflare API Shield	cloudflare-api-shield
+Cloudflare Turnstile	cloudflare-turnstile
+Cloudflare SSL/TLS	cloudflare-ssl-tls
+Cloudflare Magic Transit	cloudflare-magic-transit
+Cloudflare Network Firewall	cloudflare-network-firewall

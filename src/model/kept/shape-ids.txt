@@ -301,6 +301,14 @@ cloudflare-ddos-protection
 cloudflare-argo-smart-routing
 cloudflare-wan
 cloudflare-network-interconnect
+cloudflare-registrar
+cloudflare-spectrum
+cloudflare-bot-management
+cloudflare-api-shield
+cloudflare-turnstile
+cloudflare-ssl-tls
+cloudflare-magic-transit
+cloudflare-network-firewall
 azure-app-service
 azure-functions
 azure-kubernetes-service

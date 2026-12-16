@@ -348,6 +348,19 @@ describe('what SECURITY.md says of a factory folder from somebody else', () => {
     expect(part).toContain(said)
   })
 
+  it.each([
+    '`superglass export <diagram> --what open-factory --out <folder>` writes the kept files, as the drawing says them now, into the folder that you name and nowhere else.',
+    'Every path is one that the spec names.',
+    'No link is followed or written through: not the folder itself, not a folder inside it and not a file.',
+    'A file that is there with other bytes is written over only with `--replace`; without it nothing is written and the files are named.',
+    'No other file is touched and nothing is deleted.',
+    'A file gets its name once it is whole.',
+    'A name that not every disk can hold, such as `nul` or one that ends with a dot, is not written.',
+    'Where a write fails on the way, the answer names what was written and how many files were not.',
+  ])('says what the writing of a factory folder does and never does: "%s"', (said) => {
+    expect(part).toContain(said)
+  })
+
   // The check for a secret is a help: each page says what it looks at and what it does not find, and promises no more.
   it.each(['../SECURITY.md', '../docs/open-factory.md'])('%s says what the check for a secret looks at, what it does not find, and that it is a help', (path) => {
     const page = pageAt(path).replace(/\s+/g, ' ')

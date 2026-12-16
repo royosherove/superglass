@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Network Firewall",
+  "label": "Network Firewall",
+  "hint": "Filters the packets that go to and from your networks by rules, in Cloudflare's network",
+  "like": "egress-gateway",
+  "glyph": "octagon-alert",
+  "style": { "fill": "#b15507" },
+  "order": 3710
+}

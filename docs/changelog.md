@@ -2,9 +2,15 @@
 
 ## Unreleased
 
-- Turn a loop round: right-click the loop and choose Reverse, which makes the loop run from its other shape.
-  It is in the list of commands too: click the loop, press Ctrl+K (Cmd+K on a Mac) and type reverse. One Undo
-  takes it back.
+- `superglass export <diagram> --what open-factory --out <folder>` writes the factory folder of a drawing to
+  your disk, with the facts and names that you changed. It writes over a file that differs only with
+  `--replace`, and deletes nothing.
+- Cloudflare services has eight more shapes: Registrar, Spectrum, Bot Management, API Shield, Turnstile, SSL/TLS,
+  Magic Transit and Network Firewall. Type "/" and a name such as Cloudflare Turnstile, or open the Library and
+  go to Cloudflare services.
+- Give a loop another colour or turn it round: right-click the loop and choose Colour and one of the six
+  colours, or Reverse, which makes the loop run from its other shape. Both are in the list of commands too:
+  click the loop, press Ctrl+K (Cmd+K on a Mac) and type loop colour or reverse. One Undo takes either back.
 - A large drawing that is zoomed out now shows the names of up to 240 shapes at once, wherever a name has
   room. It showed 60, so the other shapes had no name until you zoomed in on them. A drawing with more than 400
   named shapes in view still shows 60, so that it stays quick.

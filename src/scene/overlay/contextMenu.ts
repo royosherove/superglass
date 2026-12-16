@@ -1,7 +1,7 @@
 import { ADD_HOME_LOOP, HIDE_LOOP_PART, twoShapesAlone } from '../../commands/defs/homeLoop'
-import { REVERSE_LOOP } from '../../commands/defs/homeLoopChange'
+import { LOOP_COLOURS, REVERSE_LOOP } from '../../commands/defs/homeLoopChange'
 import { PLAIN_SHAPE } from '../../commands/defs/homeLoopShape'
-import { HIDE_ROW, LOOP_MENU, PLAIN_ROW, REVERSE_ROW } from '../../commands/defs/homeLoopWords'
+import { COLOUR_ROW, HIDE_ROW, LOOP_MENU, PLAIN_ROW, REVERSE_ROW } from '../../commands/defs/homeLoopWords'
 import type { LoopPart } from '../../commands/defs/homeLoopWords'
 import { inputHeld } from '../../commands/registry'
 import { EDIT_LABEL } from '../../commands/renameWords'
@@ -34,7 +34,7 @@ import { EDIT_OPTIONS } from '../../ui/shapeOptions/commands'
 import { TURN_INTO } from '../../ui/turnInto/commands'
 import { screenToPlane } from '../bridge'
 import { newTextLook } from '../interaction/newText'
-import { canvasRows } from './canvasRows'
+import { canvasRows, withSample } from './canvasRows'
 import { diagramPlace, quoteName } from './diagramPlace'
 import { connectorsOf, LINK_ROLES, roleInForce, writeRole } from './linkRole'
 import { chordOf, choices, command, grouped, inFactory, ofRegistry, pointAt, present, SEPARATOR, submenu, titled } from './menuRows'
@@ -423,13 +423,15 @@ function stageMenu(at: Point): MenuItem[] {
 }
 
 /**
- * The menu of a picked loop: Reverse, which turns it round; under a line its arch or its shadow hidden; under a
- * line the row that puts it back to its plain shape; under a line Delete. Each row is its command: ticked as it
- * is, and greyed with its reason. Nothing else.
+ * The menu of a picked loop: Colour, which opens the six colours of loops, each under its name with a sample of
+ * it, and Reverse, which turns the loop round; under a line its arch or its shadow hidden; under a line the row
+ * that puts it back to its plain shape; under a line Delete. Each row is its command: ticked as it is, and greyed
+ * with its reason. Nothing else.
  */
 function loopMenu(at: Point): MenuItem[] {
   const hide = (part: LoopPart) => ofRegistry(HIDE_LOOP_PART[part], at, { label: HIDE_ROW[part] })
-  const change = present([ofRegistry(REVERSE_LOOP, at, { label: REVERSE_ROW })])
+  const colours = present(LOOP_COLOURS.map(({ id, name, color }) => withSample(ofRegistry(id, at, { label: name }), color)))
+  const change = present([colours.length > 0 ? submenu('loopColour', COLOUR_ROW, colours) : undefined, ofRegistry(REVERSE_LOOP, at, { label: REVERSE_ROW })])
   return grouped([change, present([hide('arch'), hide('shadow')]), present([ofRegistry(PLAIN_SHAPE, at, { label: PLAIN_ROW })]), present([ofRegistry('edit.delete', at)])])
 }
 

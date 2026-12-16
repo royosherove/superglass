@@ -48,7 +48,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
 - [CI/CD](ci-cd/README.md) (`ci-cd`, 20 shapes): A change's road from build to release: pipelines, the systems that run them, their steps, a registry and
   monitoring.
 - [Cloud](cloud/README.md) (`cloud`, 7 shapes): The frames of a cloud drawing as zones, from an account and a region down to a subnet and a security group.
-- [Cloudflare services](cloudflare/README.md) (`cloudflare`, 24 shapes): Cloudflare's services as shapes drawn by Superglass: code, stores, media, the edge in
+- [Cloudflare services](cloudflare/README.md) (`cloudflare`, 32 shapes): Cloudflare's services as shapes drawn by Superglass: code, stores, media, the edge in
   front of an origin and networks.
 - [Context](context/README.md) (`context`, 11 shapes): What an agent knows and remembers: memory, a knowledge base, specs and notes in files, and the files that
   agents share.
@@ -98,8 +98,9 @@ Microsoft, Azure and the names of the Azure services are trademarks of the Micro
 not Microsoft's icons. Superglass is not affiliated with Microsoft or endorsed by it.
 
 Cloudflare®, Cloudflare Workers®, Cloudflare Pages™, Durable Objects™, Cloudflare Tunnel™, Cloudflare Access™, Cloudflare Gateway™, Cloudflare Stream™,
-Hyperdrive®, Argo Smart Routing™ and Cloudflare WAN® are trademarks and/or registered trademarks of Cloudflare, Inc. in the United States and other
-jurisdictions. The shapes in this pack are Superglass's own drawings, not Cloudflare's icons. Superglass is not affiliated with Cloudflare or endorsed by it.
+Hyperdrive®, Argo Smart Routing™, Cloudflare WAN®, Cloudflare Registrar™, Cloudflare Spectrum™, API Shield®, Magic Transit® and Cloudflare Network Firewall® are
+trademarks and/or registered trademarks of Cloudflare, Inc. in the United States and other jurisdictions. The shapes in this pack are Superglass's own drawings,
+not Cloudflare's icons. Superglass is not affiliated with Cloudflare or endorsed by it.
 
 Google Cloud and the names of its services are trademarks of Google. The shapes in this pack are Superglass's own drawings, not Google's icons. Superglass is
 not affiliated with Google or endorsed by it.

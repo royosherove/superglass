@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Turnstile",
+  "label": "Turnstile",
+  "hint": "Checks that a visitor is a person and not a bot, without a puzzle to solve",
+  "like": "egress-gateway",
+  "glyph": "user-round",
+  "style": { "fill": "#b15507" },
+  "order": 3680
+}

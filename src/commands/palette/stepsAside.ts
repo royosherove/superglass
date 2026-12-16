@@ -1321,6 +1321,12 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     why: 'The command that turns round the loop that runs from one shape out to another and back has keywords of everyday words ("turn", "round", "flip", "swap", "direction", "other", "way") and rests unless such a one is picked. It stands behind until "reverse" is typed whole and, while it cannot run, behind whatever is typed: with a connector selected and with nothing picked, "reverse" and every other word for a connector turned round lead with what they led with before it came, row for row. A picked loop leaves no connector selected: there "reverse" typed whole leads with it.',
   },
   {
+    commands: ['edit.homeLoop.colour.cyan', 'edit.homeLoop.colour.mint', 'edit.homeLoop.colour.lilac', 'edit.homeLoop.colour.rose', 'edit.homeLoop.colour.peach', 'edit.homeLoop.colour.azure'],
+    words: ['colour', 'color', 'cyan', 'mint', 'lilac', 'rose', 'peach', 'azure'],
+    alsoWhileItCannotRun: true,
+    why: 'The six commands that give a colour to the loop that runs from one shape out to another and back have a title that begins with everyday words and rest unless such a one is picked. They stand behind until "colour", "color" or the name of one of the six is typed whole and, while they cannot run, behind whatever is typed: with a shape or a connector selected and with nothing picked, every word for a colour leads with what it led with before they came, row for row, and so do "col" and "colou" on their way to the word. Where they can run, "colour" leads with the canvas, as it did, and the six stand under the greyed row that led with it.',
+  },
+  {
     commands: ['edit.homeLoop.plainShape'],
     words: ['plain'],
     alsoWhileItCannotRun: true,

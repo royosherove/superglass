@@ -1,5 +1,10 @@
+import { nameLeft, onADisk } from '../extend/packs/packPath'
 import { isKeptPath, mayBeProgram } from './keptPath'
 import type { Factory, OpenedFile } from './model'
+import type { NotListed } from './tree'
+
+/** A file as it is handed out: with the mark of a program only where one may stand. */
+const handedOut = ({ path, bytes, program }: OpenedFile): OpenedFile => (program === true && mayBeProgram(path) ? { path, bytes, program } : { path, bytes })
 
 /**
  * The files of a factory as its folder holds them: each file that was read comes back with the bytes that were
@@ -7,5 +12,104 @@ import type { Factory, OpenedFile } from './model'
  * of a program only where one may stand: whatever made the factory.
  */
 export function writeFactory(factory: Factory): OpenedFile[] {
-  return factory.files.filter((file) => isKeptPath(file.path)).map(({ path, bytes, program }) => (program === true && mayBeProgram(path) ? { path, bytes, program } : { path, bytes }))
+  return factory.files.filter((file) => isKeptPath(file.path)).map(handedOut)
+}
+
+/** What `nameLeft` says of one part of a path: the other reasons that it knows are of a whole path of a pack. */
+type NameLeft = 'long' | 'unseen' | 'signs' | 'ending' | 'device'
+
+/**
+ * A file that is not written to a disk, and why: its path is not one that a factory folder may have; it stands
+ * twice, or where another path has a folder; a part of it is a name that not every disk can hold; or a disk
+ * that tells no capitals apart holds it, or a folder of it, as one with another.
+ */
+export interface Unwritable {
+  path: string
+  why: 'notKept' | 'twice' | 'oneOnADisk' | NameLeft
+  /** With 'oneOnADisk': the file or the folder of this path that such a disk holds as one with `with`. */
+  at?: string
+  with?: string
+}
+
+/** A file or a folder of the paths asked so far, as it was written first. */
+interface Held {
+  path: string
+  isFile: boolean
+}
+
+/** Why the file at `path` is not written beside those that `held` knows, by what a disk holds each as; null where it is, and `held` then knows it. */
+function whyUnwritable(path: string, held: Map<string, Held>): Omit<Unwritable, 'path'> | null {
+  if (!isKeptPath(path)) return { why: 'notKept' }
+  const parts = path.split('/')
+  for (const part of parts) {
+    const left = nameLeft(part) as NameLeft | null
+    if (left !== null) return { why: left }
+  }
+  for (let depth = 1; depth <= parts.length; depth += 1) {
+    const at = parts.slice(0, depth).join('/')
+    const isFile = depth === parts.length
+    const stands = held.get(onADisk(at))
+    if (stands === undefined) held.set(onADisk(at), { path: at, isFile })
+    else if (stands.path !== at) return { why: 'oneOnADisk', at, with: stands.path }
+    else if (isFile || stands.isFile) return { why: 'twice' }
+  }
+  return null
+}
+
+/**
+ * The files of a factory folder as they may be written to a disk, in their order, each with the mark of a
+ * program only where one may stand; or every file that may not be, where there is one: then none is written.
+ * It asks no disk and trusts no caller: each path is asked as a kept path once more, each part of it must be a
+ * name that every disk can hold (the rule of the packs: not one that Windows keeps for a device, not one that
+ * ends with a dot or a blank), and no two files and no two folders may be one on a disk that tells no capitals
+ * apart.
+ */
+export function filesForADisk(files: readonly OpenedFile[]): { files: OpenedFile[] } | { unwritable: Unwritable[] } {
+  const held = new Map<string, Held>()
+  const unwritable = files.flatMap(({ path }): Unwritable[] => {
+    const why = whyUnwritable(path, held)
+    return why === null ? [] : [{ path, ...why }]
+  })
+  return unwritable.length > 0 ? { unwritable } : { files: files.map(handedOut) }
+}
+
+/** What stands where a file or a folder of a factory belongs and is neither written over nor stepped into. */
+export type InTheWay = 'link' | 'folder' | 'notAFile' | 'notAFolder' | 'unread'
+
+/** What a write did, by the paths of the files in the order in which they were handed. */
+export interface FolderWritten {
+  /** The files that were not there and are now. */
+  made: string[]
+  /** The files that stood with other bytes and were written over. */
+  replaced: string[]
+  /** The files that stood with the same bytes: none was opened for writing. */
+  unchanged: string[]
+  /** The files of `made` and `replaced` that may be run as programs. */
+  programs: string[]
+  /** The folders and the files that moved and still stand under their old names. */
+  stays: string[]
+}
+
+/** Why nothing at all was written: no folder was made and no file was opened for writing. */
+export type FolderRefused =
+  | { refused: 'names'; unwritable: Unwritable[] }
+  | { refused: 'folder'; why: Exclude<NotListed, 'missing'> | 'otherThings' }
+  | { refused: 'inTheWay'; inTheWay: Array<{ path: string; is: InTheWay }> }
+  | { refused: 'differ'; differ: string[] }
+
+/** A write that ended on the way: every file of `written` is whole, and no other file was written. */
+export interface WriteStopped {
+  stopped: {
+    /** The file at which it ended; '' where the folder that was named could not be made. */
+    at: string
+    /** What the system refused with. */
+    error?: unknown
+    /** Set where the write ended because the folder was no longer as it was looked at. */
+    changed?: true
+    written: string[]
+    /** How many files were not written, the one at which it ended among them. */
+    left: number
+    /** A file under a name of the writer that could not be taken away, by its path from the top. */
+    leftBehind?: string
+  }
 }

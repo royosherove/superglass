@@ -302,6 +302,14 @@ cloudflare-ddos-protection {"outcomes":{"allowed":0.99,"denied":0.01}}
 cloudflare-argo-smart-routing {"takes":0.2,"varies":0.3}
 cloudflare-wan {"takes":0.2,"varies":0.3}
 cloudflare-network-interconnect {"takes":0.2,"varies":0.3}
+cloudflare-registrar {"takes":0.2,"varies":0.3}
+cloudflare-spectrum {"takes":0.2,"varies":0.3}
+cloudflare-bot-management {"outcomes":{"allowed":0.99,"denied":0.01}}
+cloudflare-api-shield {"outcomes":{"allowed":0.99,"denied":0.01}}
+cloudflare-turnstile {"outcomes":{"allowed":0.99,"denied":0.01}}
+cloudflare-ssl-tls {"by":"system"}
+cloudflare-magic-transit {"takes":0.2,"varies":0.3}
+cloudflare-network-firewall {"outcomes":{"allowed":0.99,"denied":0.01}}
 azure-app-service {"takes":0.2,"varies":0.3}
 azure-functions {"takes":0.2,"varies":0.3}
 azure-kubernetes-service {"takes":0.2,"varies":0.3}

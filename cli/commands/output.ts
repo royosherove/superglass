@@ -7,7 +7,7 @@ import { show } from '../../src/api/fields'
 import { withoutUnseen } from '../../src/api/unseen'
 import { CAPTION_LIMIT } from '../../src/factory/story/captionFit'
 import { fileEndsRead } from '../../src/model/fileEnds'
-import { folderOfDrawing, KEPT_FOLDER } from '../../src/openFactory'
+import { folderNamed, folderOfDrawing, KEPT_FOLDER } from '../../src/openFactory'
 import { NAME, TECH } from '../../src/name.mjs'
 import { compact, flag, keyValues, list, names, number, oneOf, text } from '../args'
 import type { Parsed } from '../args'
@@ -15,8 +15,9 @@ import { ServerError } from '../client'
 import { DIAGRAM_ARGUMENT, GLOBAL_HELP, identity } from '../command'
 import type { Command, Context, Outcome } from '../command'
 import { CliError, EXIT, UsageError } from '../errors'
+import { writeFactoryFolder } from '../factoryFolder'
 import { writeOutput } from '../files'
-import { isPath, LONGEST_PATH, pathInMarks, pathSaid } from '../pathSaid'
+import { failureSaid, isPath, LONGEST_PATH, pathInMarks, pathSaid } from '../pathSaid'
 import { isReadAsInstructions } from '../readAsInstructions'
 import { noSuchStep, bytes as size, wrapped } from '../format'
 import { commandName } from '../host/installed'
@@ -230,7 +231,7 @@ const exportCommand: Command = {
   name: 'export',
   group: 'Output',
   summary: 'export to svg, pptx, pdf, png, jpeg, webp, gif, mp4, webm, glb, json or md',
-  usage: `${NAME.command} export <diagram> --format <format> --out <file> [--what diagram|story|results|trace|factory|bottleneck|movie|document] [--scenario <name>] [options]`,
+  usage: `${NAME.command} export <diagram> --format <format> --out <file> [--what diagram|story|results|trace|factory|bottleneck|movie|document|open-factory] [--scenario <name>] [options]`,
   help: `Renders the diagram to a file; or, with --what, the story of a scenario, the results of its run, the trace
 of a piece of work, the factory as text, the bottleneck of its load, or the design document as text.
 
@@ -254,6 +255,10 @@ of a piece of work, the factory as text, the bottleneck of its load, or the desi
   --what open-factory --dry-run    the factory folder that the drawing was made from: which files a changed
                                    fact or a renamed shape changes and which folder or file moves (--json:
                                    each path with its size); nothing is written, no --format or --out
+  --what open-factory --out <folder>
+                                   writes that folder into <folder>, with the facts and the names that you
+                                   changed, and says what it wrote; a file there that differs is written
+                                   over only with --replace, and nothing is deleted
   --what document                  the design document of the whole drawing, its text alone: every scenario
                                    (eight at the most), each run as the document runs it; no other
                                    option goes with it: md
@@ -268,7 +273,9 @@ Options
 ${RUN_HELP}
   -o, --out <file>       where to write it, replacing a file that is there (default: a new file
                          with the diagram's name in the current folder);
-                         - writes it to standard output
+                         - writes it to standard output; with --what open-factory, the folder
+                         that the files are written into
+  --replace              with --what open-factory --out: write over the files there that differ
   --view <2d|3d>         pictures and video: the flat view from above, or the 3D view (default 3d)
   --camera <name>        pictures and video: iso (default), top, front, side, or a saved view's name or id
 ${CAMERA_IS_OF_THE_3D_VIEW}
@@ -314,6 +321,7 @@ Examples
     format: { type: 'string', short: 'f' },
     what: { type: 'string' },
     'dry-run': { type: 'boolean' },
+    replace: { type: 'boolean' },
     'include-inside': { type: 'boolean' },
     'include-view': { type: 'boolean' },
     'per-layer': { type: 'boolean' },
@@ -324,6 +332,7 @@ Examples
   run: (ctx, args) => {
     if (text(args, 'what') === KEPT_FOLDER.what) return keptFolderListed(ctx, args)
     if (flag(args, 'dry-run') !== undefined) throw new UsageError(KEPT_FOLDER.dryRunAlone, 'export')
+    if (flag(args, 'replace') !== undefined) throw new UsageError(KEPT_FOLDER.replaceAlone, 'export')
     const out = text(args, 'out')
     const written = text(args, 'format')?.toLowerCase()
     const format = written === 'jpg' ? 'jpeg' : (written ?? (out === undefined || out === '-' ? undefined : formatFromFile(out)))
@@ -343,20 +352,41 @@ Examples
 }
 
 /**
- * `export <diagram> --what open-factory --dry-run`: the factory folder that the drawing was made from as the
- * drawing says it now: its files by path and size, which of them a changed fact or a new name changes, which
- * folder or file moves with a renamed shape, and what is not written. It writes nothing, so no format and no
- * file goes with it.
+ * `export <diagram> --what open-factory`: the factory folder that the drawing was made from as the drawing says
+ * it now: its files by path and size, which of them a changed fact or a new name changes, which folder or file
+ * moves with a renamed shape, and what is not written. With --dry-run it writes nothing, so no format and no
+ * file goes with it. With --out <folder> the files are written into that folder, read as every export reads a
+ * path, and the lines of the writing follow: the folder is written where the command runs, whoever holds the
+ * drawing.
  */
 async function keptFolderListed(ctx: Context, args: Parsed): Promise<Outcome> {
-  if (!flag(args, 'dry-run')) throw new UsageError(KEPT_FOLDER.dryRunOnly, 'export')
-  for (const option of ['format', 'out']) if (args.values[option] !== undefined) throw new UsageError(KEPT_FOLDER.nothingElse(`--${option}`), 'export')
+  const out = text(args, 'out')
+  const replace = flag(args, 'replace') === true
+  if (flag(args, 'dry-run')) {
+    for (const option of ['format', 'out']) if (args.values[option] !== undefined) throw new UsageError(KEPT_FOLDER.nothingElse(`--${option}`), 'export')
+    if (replace) throw new UsageError(KEPT_FOLDER.replaceAlone, 'export')
+  } else {
+    if (out === undefined) throw new UsageError(KEPT_FOLDER.dryRunOnly, 'export')
+    if (args.values.format !== undefined) throw new UsageError(KEPT_FOLDER.noFormat, 'export')
+    if (out === '-' || out.toLowerCase().endsWith('.zip') || !isPath(out)) throw new UsageError(KEPT_FOLDER.outIsAFolder, 'export')
+  }
   const { document } = await (await openDiagram(args.positionals[0], ctx.globals, ctx.io)).read()
   const folder = folderOfDrawing(document)
   const files = folder.files.map(({ path: at, bytes, program }) => ({ path: at, bytes: bytes.length, ...(program === true ? { program } : {}) }))
   if (files.length === 0) throw new CliError(KEPT_FOLDER.none(commandName()), EXIT.refused)
   const { changed, moved, notWritten, differs } = folder
-  return { json: { factory: folder.name ?? null, files, bytes: files.reduce((sum, file) => sum + file.bytes, 0), written: false, changed, moved, notWritten, differs }, text: KEPT_FOLDER.now(folder) }
+  const listed = (written: boolean) => ({ factory: folder.name ?? null, files, bytes: files.reduce((sum, file) => sum + file.bytes, 0), written, changed, moved, notWritten, differs })
+  if (out === undefined) return { json: listed(false), text: KEPT_FOLDER.now(folder) }
+
+  const where = path.resolve(ctx.io.cwd, expandHome(out, ctx.io.home))
+  const named = folderNamed(out, LONGEST_PATH)
+  const answer = writeFactoryFolder(where, folder.files, { replace, moved })
+  if ('refused' in answer) throw new CliError(KEPT_FOLDER.refused(named, answer), EXIT.refused, { out: where, ...answer })
+  if ('stopped' in answer) {
+    const { error, ...stopped } = answer.stopped
+    throw new CliError(KEPT_FOLDER.stopped(named, stopped, error === undefined ? undefined : failureSaid(error)), stopped.changed === true ? EXIT.refused : EXIT.failed, { out: where, ...stopped })
+  }
+  return { json: { ...listed(true), out: where, ...answer }, text: `${KEPT_FOLDER.now(folder)}\n${KEPT_FOLDER.wrote(named, answer)}` }
 }
 
 /** A picture meant for looking at rather than for print: the size of the stage, not twice it. */

@@ -127,6 +127,13 @@ const WAYS: AgentWayTable['ways'] = {
   'edit.homeLoop.plainShape': { op: 'updateLoop' },
   // A loop turned round is the same loop for an agent, sent with "reverse".
   'edit.homeLoop.reverse': { op: 'updateLoop' },
+  // A colour of a loop is a field of the loop for an agent: "color".
+  'edit.homeLoop.colour.cyan': { op: 'updateLoop' },
+  'edit.homeLoop.colour.mint': { op: 'updateLoop' },
+  'edit.homeLoop.colour.lilac': { op: 'updateLoop' },
+  'edit.homeLoop.colour.rose': { op: 'updateLoop' },
+  'edit.homeLoop.colour.peach': { op: 'updateLoop' },
+  'edit.homeLoop.colour.azure': { op: 'updateLoop' },
   'insert.file': { op: 'addShape' },
   'insert.asPicture': { op: 'addShape' },
   // The shapes that a person keeps are kept by their browser alone.

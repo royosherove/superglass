@@ -71,7 +71,7 @@ describe('the packs as the Library groups them', () => {
       const own = new Set(pack.concepts.map((concept) => concept.id))
       expect(pack.concepts, pack.group).toEqual(CONCEPTS.filter((concept) => own.has(concept.id)))
     }
-    expect(packs.map((pack) => pack.concepts.length)).toEqual([14, 8, 13, 20, 13, 12, 10, 15, 20, 7, 24, 11, 6, 8, 9, 8, 12, 13, 9, 9, 11, 12, 9, 9, 12, 6, 18, 14, 6])
+    expect(packs.map((pack) => pack.concepts.length)).toEqual([14, 8, 13, 20, 13, 12, 10, 15, 20, 7, 32, 11, 6, 8, 9, 8, 12, 13, 9, 9, 11, 12, 9, 9, 12, 6, 18, 14, 6])
   })
 
   it('have names that begin with the letters of their folders, or with the words that a folder’s short name stands for, and none that another section of the Library has', () => {

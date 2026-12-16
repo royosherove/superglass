@@ -1,4 +1,5 @@
 import { BACKGROUNDS } from '../../model/defaults'
+import type { Color } from '../../model/types'
 import { moveCanvasColour } from '../../ui/canvas/colourPanel'
 import { Chip } from '../../ui/kit'
 import type { MenuActionItem } from '../../ui/kit'
@@ -20,14 +21,14 @@ import { CANVAS_COLOUR } from './showProperties'
 /** The canvas's switches, as the ids of their commands, in the order the menu lists them. */
 const CANVAS_SWITCHES = ['view.grid', 'view.snap', 'view.sheets', 'view.shadows']
 
+/** A row with a sample of a colour before its words: how every menu of the stage shows a colour to choose. A row that is left out stays out. */
+export function withSample(row: MenuActionItem | undefined, color: Color): MenuActionItem | undefined {
+  return row && { ...row, icon: <Chip color={color} auto={false} /> }
+}
+
 /** The preset colours, each under its own name beside a sample of it. */
 function colourRows(at: Point): MenuActionItem[] {
-  return present(
-    BACKGROUNDS.map((preset) => {
-      const row = ofRegistry(`view.background.${preset.id}`, at, { label: preset.name })
-      return row && { ...row, icon: <Chip color={preset.color} auto={false} /> }
-    }),
-  )
+  return present(BACKGROUNDS.map((preset) => withSample(ofRegistry(`view.background.${preset.id}`, at, { label: preset.name }), preset.color)))
 }
 
 /**

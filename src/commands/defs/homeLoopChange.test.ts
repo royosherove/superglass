@@ -3,18 +3,19 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { applyOps } from '../../api/ops'
 import { layoutHomeLoops } from '../../geometry/homeLoopLayout'
 import type { LaidHomeLoop } from '../../geometry/homeLoopLayout'
-import { differsByHomeLoopAlone, homeLoopsOf } from '../../model/homeLoop'
+import { LINE_COLORS } from '../../model/defaults'
+import { differsByHomeLoopAlone, HOME_LOOP_COLORS, homeLoopsOf } from '../../model/homeLoop'
 import type { HomeLoop } from '../../model/types'
 import { loadSample } from '../../samples'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { homeLoopRefusalSays } from '../../ui/chrome/hints'
-import { commandUnavailable } from '../meta'
+import { commandMeta, commandUnavailable } from '../meta'
 import { paletteRows } from '../palette/model'
 import { allCommands, getCommand, isEnabled, runCommand } from '../registry'
 import { ADD_HOME_LOOP, addHomeLoopBetween } from './homeLoop'
-import { REVERSE_LOOP } from './homeLoopChange'
-import { PICK_LOOP_FIRST, REVERSE_TITLE } from './homeLoopWords'
+import { LOOP_COLOURS, REVERSE_LOOP } from './homeLoopChange'
+import { colourTitle, LOOP_COLOUR_NAMES, PICK_LOOP_FIRST, REVERSE_TITLE } from './homeLoopWords'
 import { registerAllCommands } from './index'
 import { doc, resetApp, ui } from './testkit'
 
@@ -126,5 +127,90 @@ describe('"Reverse the loop"', () => {
     expect(grey(REVERSE_LOOP)).toBeNull()
     runCommand(REVERSE_LOOP)
     expect(theLoop().home).toBe('b')
+  })
+})
+
+describe('"Loop colour: …"', () => {
+  const [CYAN, MINT, , ROSE] = LOOP_COLOURS
+  /** The names of the colours whose commands are ticked now. */
+  const ticked = (): string[] => LOOP_COLOURS.filter(({ id }) => getCommand(id)!.checked?.() === true).map(({ name }) => name)
+  const paint = (color: string) => useDoc.getState().updateHomeLoop(theLoop().id, { color })
+
+  it('is one command for each of the six colours of loops, in their order, each titled by its name, in Edit, with no key and with its sample; no name and no colour is one of a line', () => {
+    expect(LOOP_COLOURS.map(({ color }) => color)).toEqual(HOME_LOOP_COLORS)
+    expect(LOOP_COLOURS.map(({ name }) => name)).toEqual([...LOOP_COLOUR_NAMES])
+    expect([...LOOP_COLOUR_NAMES]).toEqual(['Cyan', 'Mint', 'Lilac', 'Rose', 'Peach', 'Azure'])
+    expect([getCommand(CYAN.id)!.title, colourTitle('Cyan')]).toEqual(['Loop colour: Cyan', 'Loop colour: Cyan'])
+    for (const { id, name, color } of LOOP_COLOURS) {
+      const command = getCommand(id)!
+      expect([id, command.title, command.group, command.keys ?? [], commandMeta(id)?.swatch]).toEqual([`edit.homeLoop.colour.${name.toLowerCase()}`, colourTitle(name), 'Edit', [], color])
+    }
+    expect(LINE_COLORS.filter((line) => LOOP_COLOURS.some(({ name, color }) => name === line.name || color === line.color))).toEqual([])
+  })
+
+  it('the tick stands on the colour that the picked loop has, whatever the case of its letters; a loop of another colour has no tick, and none is ticked with no loop picked', () => {
+    expect(ticked()).toEqual([])
+    withLoop()
+    expect([theLoop().color, ticked()]).toEqual([CYAN.color, ['Cyan']])
+    paint(ROSE.color.toUpperCase())
+    expect(ticked()).toEqual(['Rose'])
+    paint('#123456')
+    expect(ticked()).toEqual([])
+  })
+
+  it('gives the picked loop its colour in one step and leaves it picked, also a loop of a colour that is none of the six; Undo gives the very loop back and Redo the colour again', () => {
+    const id = withLoop()
+    paint('#123456')
+    const was = theLoop()
+    const before = steps()
+    runCommand(MINT.id)
+    expect([steps(), theLoop().color, ticked(), ui().pickedHomeLoopId]).toEqual([before + 1, MINT.color, ['Mint'], id])
+    useDoc.getState().undo()
+    expect(theLoop()).toBe(was)
+    expect(ui().pickedHomeLoopId).toBe(id)
+    useDoc.getState().redo()
+    expect([theLoop().color, ui().pickedHomeLoopId]).toEqual([MINT.color, id])
+  })
+
+  it('changes that loop alone, and of it the colour alone', () => {
+    const id = withTellingLoop()
+    const was = doc()
+    const { color, ...rest } = theLoop()
+    runCommand(MINT.id)
+    expect(differsByHomeLoopAlone(doc(), was, id)).toBe(true)
+    expect([color, theLoop()]).toEqual([ROSE.color, { ...rest, color: MINT.color }])
+  })
+
+  it('lays no step on the colour that the loop has: where the letters are the same, and where only their case differs, where the colour stays as it is written', () => {
+    withLoop()
+    const before = steps()
+    runCommand(CYAN.id)
+    expect(steps()).toBe(before)
+    paint(ROSE.color.toUpperCase())
+    const shouted = steps()
+    runCommand(ROSE.id)
+    expect([steps(), theLoop().color]).toEqual([shouted, ROSE.color.toUpperCase()])
+  })
+
+  it('each is grey with the reason of the other commands of a loop: with no loop picked, and while presenting', () => {
+    expect(LOOP_COLOURS.map(({ id }) => grey(id))).toEqual(LOOP_COLOURS.map(() => PICK_LOOP_FIRST))
+    withLoop()
+    expect(LOOP_COLOURS.map(({ id }) => grey(id))).toEqual(LOOP_COLOURS.map(() => null))
+    useUI.setState({ presenting: true })
+    expect(LOOP_COLOURS.map(({ id }) => grey(id))).toEqual(LOOP_COLOURS.map(() => commandUnavailable(ADD_HOME_LOOP)))
+    expect(grey(CYAN.id)).toMatch(/^Stop presenting/)
+  })
+
+  it('asks neither the view nor the tool: it runs in the 3D view with the Connect tool in hand', () => {
+    withLoop()
+    useUI.setState({ viewMode: '3d', tool: 'connect' })
+    runCommand(ROSE.id)
+    expect(theLoop().color).toBe(ROSE.color)
+  })
+
+  it('the list of commands finds the six by their title on a picked loop, and one by its name', () => {
+    withLoop()
+    expect(listed(colourTitle('').trim()).slice(0, 6).toSorted()).toEqual(LOOP_COLOURS.map(({ id }) => id).toSorted())
+    expect(listed('rose')[0]).toBe(ROSE.id)
   })
 })

@@ -1,20 +1,23 @@
 // @vitest-environment jsdom
+import { isValidElement } from 'react'
+import type { ReactElement } from 'react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { addHomeLoopBetween, HIDE_LOOP_PART } from '../../commands/defs/homeLoop'
-import { REVERSE_LOOP } from '../../commands/defs/homeLoopChange'
+import { LOOP_COLOURS, REVERSE_LOOP } from '../../commands/defs/homeLoopChange'
 import { PLAIN_SHAPE } from '../../commands/defs/homeLoopShape'
-import { HIDE_ROW, PLAIN_ROW, REVERSE_ROW } from '../../commands/defs/homeLoopWords'
+import { COLOUR_ROW, HIDE_ROW, PLAIN_ROW, REVERSE_ROW } from '../../commands/defs/homeLoopWords'
 import { doc, resetApp, ui } from '../../commands/defs/testkit'
 import { getCommand } from '../../commands/registry'
 import { homeLoopsOf, homeLoopWide } from '../../model/homeLoop'
 import { homeLoopRefusalSays } from '../../ui/chrome/hints'
 import { useDoc } from '../../store/docStore'
 import { buildContextMenu, menuLabel } from './contextMenu'
+import { Chip } from '../../ui/kit'
 import type { MenuActionItem, MenuItem } from '../../ui/kit'
 import { actions, entry } from './menuTestkit'
 
-/** The menu of a loop: the row that turns it round, two rows that hide its arch or its shadow, ticked and greyed as their commands are, the row that puts it back to its plain shape, and Delete. */
+/** The menu of a loop: the row that opens its six colours, the row that turns it round, two rows that hide its arch or its shadow, ticked and greyed as their commands are, the row that puts it back to its plain shape, and Delete. */
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -37,10 +40,11 @@ const DELETE = () => getCommand('edit.delete')!.title
 const steps = () => useDoc.getState().past.length
 
 describe('the menu of a loop', () => {
-  it('has Reverse, under a line Hide the arch and Hide the shadow, under a line Put back to its plain shape, grey with its reason on a loop that says no width, and, under a line, Delete as the command has it: nothing else', () => {
-    expect(menu().map((item) => ('id' in item ? item.id : '-'))).toEqual([REVERSE_LOOP, '-', HIDE_LOOP_PART.arch, HIDE_LOOP_PART.shadow, '-', PLAIN_SHAPE, '-', 'edit.delete'])
-    expect([REVERSE_ROW, HIDE_ROW.arch, HIDE_ROW.shadow, PLAIN_ROW]).toEqual(['Reverse', 'Hide the arch', 'Hide the shadow', 'Put back to its plain shape'])
+  it('has six rows: Colour and Reverse, under a line Hide the arch and Hide the shadow, under a line Put back to its plain shape, grey with its reason on a loop that says no width, and, under a line, Delete as the command has it: nothing else', () => {
+    expect(menu().map((item) => ('id' in item ? item.id : '-'))).toEqual(['loopColour', REVERSE_LOOP, '-', HIDE_LOOP_PART.arch, HIDE_LOOP_PART.shadow, '-', PLAIN_SHAPE, '-', 'edit.delete'])
+    expect([COLOUR_ROW, REVERSE_ROW, HIDE_ROW.arch, HIDE_ROW.shadow, PLAIN_ROW]).toEqual(['Colour', 'Reverse', 'Hide the arch', 'Hide the shadow', 'Put back to its plain shape'])
     expect(said()).toEqual([
+      { label: 'Colour', checked: undefined, disabled: false, description: undefined },
       { label: 'Reverse', checked: undefined, disabled: false, description: undefined },
       { label: 'Hide the arch', checked: false, disabled: false, description: undefined },
       { label: 'Hide the shadow', checked: false, disabled: false, description: undefined },
@@ -69,6 +73,19 @@ describe('the menu of a loop', () => {
     row(PLAIN_ROW).onSelect?.()
     expect([steps(), homeLoopWide(homeLoopsOf(doc())[0]), ui().pickedHomeLoopId]).toEqual([before + 1, undefined, loop])
     expect(row(PLAIN_ROW).disabled).toBe(true)
+  })
+
+  it('Colour opens the six colours of loops, each a command under its name alone with a sample of its colour, the colour of the loop ticked; a press gives the loop that colour in one step and ticks its row', () => {
+    const colours = () => actions(row(COLOUR_ROW).submenu ?? [])
+    const sample = ({ icon }: MenuActionItem) => (isValidElement(icon) && icon.type === Chip ? (icon as ReactElement<{ color: string }>).props.color : undefined)
+    const shown = () => colours().map((colour) => ({ id: colour.id, label: colour.label, sample: sample(colour), checked: colour.checked, disabled: colour.disabled }))
+    const [first, , , rose] = LOOP_COLOURS
+    expect(shown()).toEqual(LOOP_COLOURS.map(({ id, name, color }) => ({ id, label: name, sample: color, checked: color === first.color, disabled: false })))
+    const loop = ui().pickedHomeLoopId as string
+    const before = steps()
+    colours()[3].onSelect?.()
+    expect([steps(), homeLoopsOf(doc())[0].color, ui().pickedHomeLoopId]).toEqual([before + 1, rose.color, loop])
+    expect(shown().filter(({ checked }) => checked).map(({ label }) => label)).toEqual([rose.name])
   })
 
   it('a press on Reverse turns the loop round in one step and leaves it picked; where a loop runs the other way already the row is grey and says so', () => {

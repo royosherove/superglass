@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Magic Transit",
+  "label": "Magic Transit",
+  "hint": "Takes in the traffic meant for your network, drops attacks and passes the rest on",
+  "like": "service",
+  "glyph": "life-buoy",
+  "style": { "fill": "#b15507" },
+  "order": 3700
+}

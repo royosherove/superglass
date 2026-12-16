@@ -39,8 +39,8 @@ const ROWS = [...FAMILY_ROWS, ...BASIC_ROWS]
 const named = (rows: readonly Offered[]): string[] => rows.map((row) => row.title)
 
 describe('what a button that adds a shape says of it', () => {
-  it('is asked for the 220 rows of 17 groups and for 15 basic shapes', () => {
-    expect([FAMILIES.length, FAMILY_ROWS.length, BASIC_ROWS.length]).toEqual([17, 220, 15])
+  it('is asked for the 225 rows of 17 groups and for 15 basic shapes', () => {
+    expect([FAMILIES.length, FAMILY_ROWS.length, BASIC_ROWS.length]).toEqual([17, 225, 15])
   })
 
   it.each(ROWS)('names $title and says the catalogue\'s line of it as one sentence', ({ made, line }) => {

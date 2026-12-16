@@ -13,6 +13,7 @@ import type { LooksSecret } from './secrets'
 import { FACTORY_FILE, factoryHolds, notWhole, placeOf } from './tree'
 import type { Because, FactoryHolds, FactoryTree, LeftGroup, Missed, MissedWhy, NotListed, Place, TreeRefused } from './tree'
 import type { FolderNow, NotWritten } from './undraw'
+import type { FolderRefused, FolderWritten, InTheWay, Unwritable, WriteStopped } from './write'
 
 /**
  * Every sentence about a factory folder (Open Factory Spec). A folder may be a stranger's and so may every name
@@ -411,7 +412,78 @@ function differsSaid({ newShapes, goneShapes, changedLines }: FolderNow['differs
   return [`Not written: ${parts.length === 0 ? last : `${parts.join(', ')} and ${last}`}. Make those changes in the folder.`]
 }
 
-/** What a drawing keeps of the factory folder that it was made from, for the dry run of writing the folder again. */
+/** Paths one by one, the first `MOST_SAID` of them, then how many more there are. */
+const pathsSaid = (paths: readonly string[]): string => several(paths.slice(0, MOST_SAID), paths.length)
+
+/** Why a file cannot be written to every disk, as the words after its path. */
+function unwritableSaid(one: Unwritable): string {
+  switch (one.why) {
+    case 'device':
+      return 'a name that Windows keeps for a device'
+    case 'ending':
+      return 'a name that ends with a dot or a blank'
+    case 'signs':
+      return 'a sign that Windows takes in no name'
+    case 'long':
+      return 'a name that is longer than the app writes'
+    case 'unseen':
+      return 'a mark that is not seen'
+    case 'oneOnADisk':
+      return `one name with ${nameSaid(one.with ?? '')} on a disk that tells no capitals apart`
+    case 'twice':
+      return 'its path stands twice'
+    case 'notKept':
+      return 'not a path of a factory folder'
+  }
+}
+
+/** What stands in the way of a file or a folder, as the words after its path. */
+const IN_THE_WAY: Record<InTheWay, string> = {
+  link: 'is a link, and no link is followed or written over',
+  folder: 'is a folder where a file belongs',
+  notAFolder: 'is not a folder, and a folder belongs there',
+  notAFile: 'is not a plain file',
+  unread: 'could not be read',
+}
+
+/** The most files that cannot be written to every disk that a refusal names: each comes with its reason. */
+const MOST_UNWRITABLE = 3
+
+/** Why nothing was written, without the words that lead every refusal. `folder`: the folder as a sentence names it. */
+function whyNothingWritten(folder: string, refusal: FolderRefused): string {
+  switch (refusal.refused) {
+    case 'names':
+      return `${andMore(refusal.unwritable.slice(0, MOST_UNWRITABLE).map((one) => `${nameSaid(one.path)} (${unwritableSaid(one)})`), refusal.unwritable.length)} cannot be written to every disk. Give the shape another name in the drawing.`
+    case 'differ':
+      return refusal.differ.length === 1
+        ? `1 file in ${folder} differs from what would be written: ${pathsSaid(refusal.differ)}. Add --replace to write over it.`
+        : `${formatCount(refusal.differ.length)} files in ${folder} differ from what would be written: ${pathsSaid(refusal.differ)}. Add --replace to write over them.`
+    case 'inTheWay': {
+      const [first] = refusal.inTheWay
+      const others = refusal.inTheWay.length - 1
+      return `${nameSaid(first.path)} in ${folder} ${IN_THE_WAY[first.is]}${others === 0 ? '' : `; so it is with ${counted(others, 'other name')} there`}. Move it away, or give another folder.`
+    }
+    case 'folder': {
+      const [what, because] = refusal.why.split(':') as [Exclude<typeof refusal.why, `${string}:${string}`>, Because | undefined]
+      switch (what) {
+        case 'link':
+          return `${folder} is a link, and a factory folder is not written through a link. Give the folder itself.`
+        case 'notAFolder':
+          return `${folder} is not a folder. --out names the folder that the files are written into.`
+        case 'otherThings':
+          return `${folder} holds other things and no ${FACTORY_FILE}. Give a new or an empty folder, or the folder of this factory; or add --replace to write into it as it is.`
+        case 'unseen':
+          return `${folder} could not be looked at${becauseSaid(because)}.`
+        case 'unlisted':
+          return `${folder} could not be listed${becauseSaid(because)}.`
+        case 'changed':
+          return `${folder} changed while it was looked at. Try again when nothing else is changing the folder.`
+      }
+    }
+  }
+}
+
+/** What a drawing keeps of the factory folder that it was made from: the dry run of writing the folder again, and the writing. */
 export const KEPT_FOLDER = {
   /** The option that asks for it. */
   what: 'open-factory',
@@ -436,9 +508,42 @@ export const KEPT_FOLDER = {
       ...differsSaid(differs),
     ].join('\n'),
   none: (command: string): string => `This drawing holds no factory folder. Draw one with: ${command} new --from-open-factory <folder>`,
-  dryRunOnly: '--what open-factory lists the files that a drawing keeps and writes nothing: add --dry-run.',
+  /**
+   * The lines of a write, under what `now` says: the files that are new, those that were written over, how many
+   * stood already, what still stands under an old name, and the programs. `folder`: the folder as a sentence
+   * names it. Where nothing needed writing, one sentence says so in the place of the first three.
+   */
+  wrote: (folder: string, { made, replaced, unchanged, programs, stays }: FolderWritten): string =>
+    [
+      ...(made.length + replaced.length === 0 ? [`Nothing needed writing: every file is already in ${folder} with the same bytes.`] : []),
+      ...(made.length === 0 ? [] : [`Wrote ${counted(made.length, 'file')} to ${folder}: ${pathsSaid(made)}.`]),
+      ...(replaced.length === 0 ? [] : [`Written over${made.length === 0 ? ` in ${folder}` : ''}: ${pathsSaid(replaced)}.`]),
+      ...(unchanged.length === 0 || made.length + replaced.length === 0 ? [] : [`Already there with the same bytes: ${counted(unchanged.length, 'file')}.`]),
+      ...(stays.length === 0 ? [] : [`Still there under ${stays.length === 1 ? 'its old name' : 'their old names'}: ${pathsSaid(stays)}. Nothing is deleted: remove ${stays.length === 1 ? 'it' : 'them'} yourself if the factory should not have both.`]),
+      ...(programs.length === 0 ? [] : [`Made so that it can be run: ${pathsSaid(programs)}.`]),
+    ].join('\n'),
+  /** Why nothing at all was written. `folder`: the folder as a sentence names it. */
+  refused: (folder: string, refusal: FolderRefused): string => `Nothing was written: ${whyNothingWritten(folder, refusal)}`,
+  /**
+   * A write that ended on the way: the file at which it ended and why, what was written before it, how many
+   * files were not, and what to do. `reason`: what the system said, where it refused the write.
+   */
+  stopped: (folder: string, { at, written, left, leftBehind }: Omit<WriteStopped['stopped'], 'error'>, reason?: string): string => {
+    if (at === '') return `The folder ${folder} could not be made: ${reason}. Nothing was written.`
+    return [
+      `Stopped at ${nameSaid(at)}: ${reason ?? `${folder} changed while it was written`}.`,
+      `Written before it: ${written.length === 0 ? 'nothing' : pathsSaid(written)}.`,
+      `Not written: ${counted(left, 'file')}.`,
+      ...(leftBehind === undefined ? [] : [`Left in the folder: ${nameSaid(leftBehind)}, a file of this command that could not be taken away. Remove it yourself.`]),
+      reason === undefined ? 'Run the same command again when nothing else is changing the folder.' : 'The same command again writes the rest.',
+    ].join(' ')
+  },
+  dryRunOnly: '--what open-factory needs --dry-run, which lists the files and writes nothing, or --out <folder>, which writes them.',
   dryRunAlone: '--dry-run goes with --what open-factory.',
   nothingElse: (option: string): string => `${option} does not go with --what open-factory --dry-run: nothing is written.`,
+  replaceAlone: '--replace goes with --what open-factory --out <folder>: it writes over the files there that differ.',
+  noFormat: '--format does not go with --what open-factory: each file of the folder is written as the drawing keeps it.',
+  outIsAFolder: '--out names a folder here: the files of the factory folder are written into it.',
 } as const
 
 /** Why a listing is not looked at. `folder`: the folder as a sentence names it. */

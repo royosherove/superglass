@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare API Shield",
+  "label": "API Shield",
+  "hint": "Checks each call to an API against its schema and stops what does not fit",
+  "like": "egress-gateway",
+  "glyph": "circle-check",
+  "style": { "fill": "#b15507" },
+  "order": 3670
+}

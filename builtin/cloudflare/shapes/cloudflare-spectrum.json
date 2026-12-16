@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Spectrum",
+  "label": "Spectrum",
+  "hint": "Puts an app that speaks TCP or UDP, such as a game or SSH, behind Cloudflare's network",
+  "like": "gateway",
+  "glyph": "binary",
+  "style": { "fill": "#b15507" },
+  "order": 3650
+}

@@ -21,6 +21,7 @@ import { presentCommands } from '../present'
 import { heardWhilePresenting } from '../presentKeys'
 import { allCommands, canonicalChord, chordConflicts, COMMAND_GROUPS, commandsForChord, getCommand, isEnabled, keysOn } from '../registry'
 import { VIEW_CHORDS, viewOfCommand } from './factory'
+import { LOOP_COLOUR_NAMES } from './homeLoopWords'
 import { registerAllCommands } from './index'
 
 vi.mock('../../export', () => ({ quickExport: vi.fn(async () => {}), copyImageToClipboard: vi.fn(async () => {}) }))
@@ -323,6 +324,7 @@ describe('the command set', () => {
       const names = [
         ...PALETTE.map((s) => s.name),
         ...LINE_COLORS.map((s) => s.name),
+        ...LOOP_COLOUR_NAMES,
         ...BACKGROUNDS.map((b) => b.name),
         ...CONCEPTS.flatMap((c) => c.name.split(/\s+/)),
         // AWS's services are named as AWS writes them ("AWS Bedrock AgentCore Runtime").

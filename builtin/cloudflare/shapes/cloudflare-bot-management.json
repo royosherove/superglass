@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Bot Management",
+  "label": "Bot Management",
+  "hint": "Tells people from bots and stops the bots that do harm",
+  "like": "egress-gateway",
+  "glyph": "bug",
+  "style": { "fill": "#b15507" },
+  "order": 3660
+}

@@ -1,13 +1,16 @@
+import { HOME_LOOP_COLORS } from '../../model/homeLoop'
+import type { Color } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { homeLoopRefusalSays } from '../../ui/chrome/hints'
 import { currentDoc } from '../context'
 import type { CommandDef } from '../meta'
 import { endTakenFrom, pickedLoop, whyNotText } from './homeLoop'
-import { REVERSE_KEYWORDS, REVERSE_TITLE } from './homeLoopWords'
+import { COLOUR_KEYWORDS, colourTitle, LOOP_COLOUR_NAMES, REVERSE_KEYWORDS, REVERSE_TITLE } from './homeLoopWords'
 
 /**
  * What a person changes of a picked loop from its menu and from the list of commands: "Reverse the loop" makes it
- * run from its other shape. In the 2D view and in the 3D view alike, in one undo step, and the loop stays picked.
+ * run from its other shape, and "Loop colour: …" draws it in one of the six colours of loops. In the 2D view and
+ * in the 3D view alike, in one undo step, and the loop stays picked.
  */
 
 export const REVERSE_LOOP = 'edit.homeLoop.reverse'
@@ -31,6 +34,41 @@ function reverse(): void {
   if (loop) useDoc.getState().updateHomeLoop(loop.id, { home: loop.end, end: loop.home })
 }
 
+/** One of the six colours of loops as a person chooses it: the colour, its name, and the command that gives it to the picked loop. */
+export interface LoopColour {
+  color: Color
+  name: string
+  id: string
+}
+
+/** The six colours of loops, in the order of the model's list. */
+export const LOOP_COLOURS: readonly LoopColour[] = HOME_LOOP_COLORS.map((color, at) => {
+  const name = LOOP_COLOUR_NAMES[at]
+  return { color, name, id: `edit.homeLoop.colour.${name.toLowerCase()}` }
+})
+
+/** Whether the picked loop has this colour, whatever the case of its letters: what the tick says, and where a press changes nothing. */
+function wears(color: Color): boolean {
+  return pickedLoop()?.color.toLowerCase() === color.toLowerCase()
+}
+
+/** Draws the picked loop in this colour, in one undo step; in none where it has the colour already. */
+function recolour(color: Color): void {
+  const loop = pickedLoop()
+  if (loop && !wears(color)) useDoc.getState().updateHomeLoop(loop.id, { color })
+}
+
+const colourCommand = ({ color, name, id }: LoopColour): CommandDef => ({
+  id,
+  title: colourTitle(name),
+  group: 'Edit',
+  keywords: COLOUR_KEYWORDS,
+  enabled: () => whyNotText() === null,
+  checked: () => wears(color),
+  run: () => recolour(color),
+  meta: { swatch: color, unavailable: () => whyNotText() ?? undefined },
+})
+
 /** The commands that change a picked loop, for the app's list (`commandDefs`). */
 export function homeLoopChangeCommands(): CommandDef[] {
   return [
@@ -43,5 +81,6 @@ export function homeLoopChangeCommands(): CommandDef[] {
       run: reverse,
       meta: { unavailable: () => whyNotReverse() ?? undefined },
     },
+    ...LOOP_COLOURS.map(colourCommand),
   ]
 }

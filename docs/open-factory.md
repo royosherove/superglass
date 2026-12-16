@@ -156,6 +156,23 @@ Moved: workers/reviewer -> workers/checker.
 `--json` lists each file as `{ path, bytes }`. Nothing is written. A drawing that keeps no folder answers
 "This drawing holds no factory folder." and how to draw one, with exit code 4.
 
+To write the folder to your disk, give `--out` a folder in place of `--dry-run`. The folder is made if it is
+not there:
+
+```bash
+$ superglass export ticket-line --what open-factory --out out/ticket-line
+The factory folder of "ticket-line": 11 files, 9 as they were read.
+Changed: factory.yaml (1 value), workers/checker/worker.md (1 value).
+Moved: workers/reviewer -> workers/checker.
+Wrote 11 files to out/ticket-line: factory.yaml, "automations/New ticket/automation.md", automations/nightly-sweep/automation.md, runners/linux-small.yaml, "scorers/Reply quality/scorer.md", skills/ticket-reply/SKILL.md, skills/ticket-reply/scripts/draft-reply, webhooks/helpdesk.yaml and 3 more.
+Made so that it can be run: skills/ticket-reply/scripts/draft-reply.
+```
+
+A file that is there with the same bytes is left as it is. Where a file there differs, nothing is written and
+the files are named, with exit code 4. Add `--replace` to write over them. A folder that holds other things
+and no `factory.yaml` gets no file without `--replace` either. Nothing is deleted: the folder of a renamed
+worker stays under its old name beside the new one, and the answer names it.
+
 ## What is read
 
 - `factory.yaml` at the top of the folder

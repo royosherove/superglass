@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare SSL/TLS",
+  "label": "SSL/TLS",
+  "hint": "Turns on HTTPS for a domain and keeps it on by itself",
+  "like": "credential-vault",
+  "glyph": "pen-tool",
+  "style": { "fill": "#b15507" },
+  "order": 3690
+}

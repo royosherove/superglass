@@ -117,3 +117,14 @@ export const PLAIN_ALREADY = 'This loop has its plain shape already'
 export const REVERSE_TITLE = 'Reverse the loop'
 export const REVERSE_ROW = 'Reverse'
 export const REVERSE_KEYWORDS = 'turn round flip swap direction other way arrowheads'
+
+/**
+ * The colour of a picked loop: one command for each of the six colours of loops (`HOME_LOOP_COLORS` of
+ * src/model/homeLoop.ts), and the same six as the rows of "Colour" in the menu of a loop, each under its name
+ * alone. The names stand in the order of that list. None is the name of a colour of a line: the colours of loops
+ * are their own.
+ */
+export const COLOUR_ROW = 'Colour'
+export const LOOP_COLOUR_NAMES = ['Cyan', 'Mint', 'Lilac', 'Rose', 'Peach', 'Azure'] as const
+export const colourTitle = (name: string): string => `Loop colour: ${name}`
+export const COLOUR_KEYWORDS = 'color recolour recolor paint'

@@ -301,6 +301,14 @@ cloudflare-ddos-protection 9432b6c2a83ca606
 cloudflare-argo-smart-routing 481e914e85cbc36a
 cloudflare-wan dd25a661d07eaff5
 cloudflare-network-interconnect e0555100f602e7d4
+cloudflare-registrar 7da267ab5f2879ef
+cloudflare-spectrum 4301b96ca766d1b8
+cloudflare-bot-management f7944cf13baaaf75
+cloudflare-api-shield 48e918fae6b8fede
+cloudflare-turnstile 06e5db0e5871fea2
+cloudflare-ssl-tls 59b9f90031237234
+cloudflare-magic-transit 5af11bdcb74bdc30
+cloudflare-network-firewall a067ce91c59d0e65
 azure-app-service aa6d252973b7d115
 azure-functions 463788ab404419ef
 azure-kubernetes-service 84c38bebce2b8c97
