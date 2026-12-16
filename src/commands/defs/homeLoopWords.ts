@@ -1,5 +1,6 @@
 import type { HomeLoopRoomRefused } from '../../geometry/homeLoopRoom'
 import type { HomeLoopTrip } from '../../model/homeLoop'
+import { LIMITS } from '../../model/validate'
 import { loopShapeSays, shapesSay } from '../../ui/chrome/hints'
 import type { Barred } from '../../ui/connectTo/words'
 
@@ -108,6 +109,9 @@ export const PLAIN_TITLE = 'Put the loop back to its plain shape'
 export const PLAIN_ROW = 'Put back to its plain shape'
 export const PLAIN_KEYWORDS = 'width wider rounder narrower circle reset'
 export const PLAIN_ALREADY = 'This loop has its plain shape already'
+
+/** Said where one point more is asked of a side of a loop than a side holds. */
+export const SIDE_FULL = `A side of a loop holds ${LIMITS.loopBends} points at most.`
 
 /**
  * Turning a picked loop round, so that it runs from its other shape: the command in the list of commands and the

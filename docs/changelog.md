@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Bend a loop by hand in the 2D view. Click a loop to pick it, then drag its line: a point appears under the
+  pointer and that side bends softly through it. Drag a point's dot to move it, drag it back onto the line to
+  remove it, or double-click the dot. A double-click on the line of a picked loop adds a point too; the text
+  of a loop still opens by Enter, by a double-click on the text, or by a double-click on a loop that is not
+  picked. Each change is one step of Undo.
+- In the simple UI, with the list of shapes open, a letter that you type while the keyboard is on one of the
+  list's buttons (after Tab) goes into its field. If you type with an input method (Japanese, Chinese, Korean),
+  Enter (Return on a Mac) that accepts a candidate only accepts it; the next Enter puts the shape on the drawing.
 - `superglass export <diagram> --what open-factory --out <folder>` now names a leftover `.tmp` name that a
   write that was cut left beside a whole file, and leaves it for you to remove. It writes nothing for a drawing
   that keeps no `factory.yaml`, and an `--out` of blanks alone is refused.
@@ -26,9 +34,10 @@
   why. The card of a run says it under More, and your agent reads the whole sentence first in its answers. A
   long shape name is shortened in that sentence.
 - A drawing's file can bend a side of a loop: `outBends` and `backBends` on a loop each list up to six points,
-  with `at` (how far along that side, from 0.15 to 0.85) and `by` (how far out the line lies there: 1 leaves
+  with `at` (how far along that side, from 0.1464 to 0.8536) and `by` (how far out the line lies there: 1 leaves
   it where it is, 2 is twice as far out). The side is drawn as one soft line through them. Put the loop back
-  to its plain shape takes the points off too.
+  to its plain shape takes the points off too. A copy of the app from before this change leaves the points out
+  when it saves the drawing, and says so when it opens it.
 - `superglass export <diagram> --what open-factory --out <folder>` writes the factory folder of a drawing to
   your disk, with the facts and names that you changed. It writes over a file that differs only with
   `--replace`, and deletes nothing.

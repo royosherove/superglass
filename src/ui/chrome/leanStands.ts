@@ -214,8 +214,8 @@ export interface HandedOver extends Toast {
 interface Doors {
   /** Opens the list "Said earlier". */
   saidEarlier?: () => void
-  /** Opens what the tool line's "Shape…" opens: laid only while that line is in the page. */
-  shapes?: () => void
+  /** Opens what the tool line's "Shape…" opens, with a first text in its field where one is given: laid only while that line is in the page. */
+  shapes?: (text?: string) => void
   /** Takes what stood as a pop-up at the moment the line speaks. */
   handedOver?: (popups: readonly HandedOver[]) => void
   /** Takes the key of a pop-up that a person pressed away. */
@@ -235,9 +235,9 @@ export function openSaidEarlier(): boolean {
   return doors.saidEarlier !== undefined
 }
 
-/** Opens what the tool line's "Shape…" opens where that line has laid its door, and answers whether it was: where it was not, the asker opens a list of its own. */
-export function openShapes(): boolean {
-  doors.shapes?.()
+/** Opens what the tool line's "Shape…" opens where that line has laid its door, and answers whether it was: where it was not, the asker opens a list of its own. With a `text` the list opens with it in its field, the first kind that it finds lit: the list is then in the page, with the keyboard in that field, when this returns. */
+export function openShapes(text?: string): boolean {
+  doors.shapes?.(text)
   return doors.shapes !== undefined
 }
 

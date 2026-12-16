@@ -23,7 +23,7 @@ import type { Landing } from './dropTarget'
 import { useHandleState } from './handleStore'
 import type { BendInHand } from './handleStore'
 import { bendsAsideOf, pullRefusedSays } from './laterShape'
-import { PLANE_BLIND_SINE } from './metrics'
+import { GIVE_BACK_PX, PLANE_BLIND_SINE } from './metrics'
 import { heldAt, HOME_PX, pixelScale, planePoint, rayAt, snapStep } from './pointer'
 import { sightLine } from './screenSpace'
 import {
@@ -263,9 +263,6 @@ export function startEndDrag(e: ThreeEvent<PointerEvent>, edgeId: ID, end: 'sour
 
 /* ------------------------------------------------------------------- bends */
 
-/** Within this many pixels of the line the connector would take without them, what a drag is placing is given back. */
-const GIVE_BACK_PX = 6
-
 function copyOf(waypoints: readonly Vec2[]): Vec2[] {
   return waypoints.map((w) => ({ x: w.x, z: w.z }))
 }
@@ -435,7 +432,7 @@ function dragBend(e: ThreeEvent<PointerEvent>, edgeId: ID, handleAt: Vec3, drag:
 }
 
 /** A press that does nothing but say, once it travels, why nothing can be done there. It writes nothing. */
-function sayOnDrag(e: ThreeEvent<PointerEvent>, sentence: string): boolean {
+export function sayOnDrag(e: ThreeEvent<PointerEvent>, sentence: string): boolean {
   let said = false
   return beginHandleDrag(e, {
     handleId: 'line',

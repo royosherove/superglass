@@ -40,7 +40,7 @@ test('click a loop, Backspace removes it and keeps its shapes, undo brings it ba
     await clickLine(page, 'h_east')
     await picked(page, 'h_east')
     expect(await selected(page)).toBe(0)
-    await expect(page.locator('.chrome-status__hint')).toHaveText(`Loop from "Home" to "East". Press ${deleteKey} to remove it.`)
+    await expect(page.locator('.chrome-status__hint')).toHaveText(`Loop from "Home" to "East". Drag its line to bend it. Press ${deleteKey} to remove it.`)
   })
 
   await test.step('Backspace removes the picked loop and keeps its shapes; Undo brings it back, not picked', async () => {

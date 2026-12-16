@@ -171,6 +171,8 @@ test('in the 2D view a text typed on each half of a loop stands before the arrow
       await page.keyboard.type(WORDS[trip])
       await page.keyboard.press('Enter')
       await expect(field(page)).toBeHidden()
+      // Two clicks on the line of a loop that is picked bend it: the loop is let go, so that the next two open the text of the other half.
+      await page.keyboard.press('Escape')
     }
     await expect.poll(() => textsAtRest(page, id)).toEqual([`out ${WORDS.out}`, `back ${WORDS.back}`])
   })

@@ -56,6 +56,8 @@ import {
   takePress,
 } from './controller'
 import type { StageClick } from './controller'
+import { layLoopPoint, loopLinePullAt, startLoopLinePull } from '../handles/loopPoints'
+import type { LoopLinePull } from '../handles/loopPoints'
 import { REST_MS } from './roomGlide'
 import { useVisuals } from './visuals'
 
@@ -84,6 +86,9 @@ vi.mock('../../ui/settings/choices', () => ({ gesturesInUse: () => kept.gestures
  * the pull on its line takes no press unless a test says so (then the press is this module's to hold, as it was
  * before a line could be pulled). What a pull would do where the pointer is, is whatever a test says.
  */
+/** The points of a picked loop are the handles module's own: what its line offers under the pointer is whatever a test says, and nothing where none says. */
+vi.mock('../handles/loopPoints', () => ({ loopLinePullAt: vi.fn(() => null), startLoopLinePull: vi.fn(() => false), layLoopPoint: vi.fn() }))
+
 vi.mock('../handles/edgeDrags', () => ({
   startEndDrag: vi.fn(() => true),
   startLinePull: vi.fn(() => false),
@@ -4185,5 +4190,91 @@ describe('another drawing opens while something is in hand', () => {
       letGo()
       expect(ui().selection).toEqual({ nodeIds: [], edgeIds: [] })
     })
+  })
+})
+
+describe('the line of the picked loop in the flat view under a hand that bends it', () => {
+  const LINE: Vec3[] = [
+    { x: 100, y: 4, z: 500 },
+    { x: 600, y: 4, z: 500 },
+  ]
+  const probe = vi.fn((x: number, y: number) => (x >= 100 && x <= 600 && Math.abs(y - 500) <= 7 ? { id: 'h1', piece: LINE, trip: 'out' as const } : null))
+  /** What the line offers at the place of the pointer, as a test says it. */
+  const offer = (why: null | 'full' | 'none') => vi.mocked(loopLinePullAt).mockReturnValue({ why } as LoopLinePull)
+  const pullCursor = () => useVisuals.getState().pullCursor
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    useUI.setState({ pickedHomeLoopId: null, presenting: false, viewMode: '2d' })
+    setHomeLoopProbe(probe)
+    for (const mock of [probe, vi.mocked(loopLinePullAt), vi.mocked(startLoopLinePull), vi.mocked(layLoopPoint)]) mock.mockClear()
+    offer(null)
+    vi.mocked(startLoopLinePull).mockReturnValue(true)
+  })
+  afterEach(() => {
+    setHomeLoopProbe(null)
+    useUI.setState({ pickedHomeLoopId: null, presenting: false, viewMode: '3d', editing: null })
+    vi.mocked(loopLinePullAt).mockReturnValue(null)
+    vi.mocked(startLoopLinePull).mockReturnValue(false)
+    vi.useRealTimers()
+  })
+
+  it('a press on a loop that is not picked, in the 3D view, or off every loop asks nothing of its points: it does what it did', () => {
+    click(300, 503)
+    expect(ui().pickedHomeLoopId).toBe('h1')
+    useUI.setState({ viewMode: '3d' })
+    pressAndDrag(300, 503, 360, 560)
+    fire('pointerup', 360, 560)
+    useUI.setState({ viewMode: '2d' })
+    pressAndDrag(300, 700, 360, 760)
+    fire('pointerup', 360, 760)
+    expect([vi.mocked(loopLinePullAt).mock.calls.length, vi.mocked(startLoopLinePull).mock.calls.length, vi.mocked(layLoopPoint).mock.calls.length]).toEqual([0, 0, 0])
+  })
+
+  it('a press on the line of the picked loop is handed to the pull, which takes it where a point can be laid; where it takes none the press is the stage’s', () => {
+    click(300, 503)
+    fire('pointerdown', 300, 503)
+    expect(vi.mocked(loopLinePullAt)).toHaveBeenLastCalledWith('h1', 'out', 300, 503)
+    expect([vi.mocked(startLoopLinePull).mock.calls.length, ui().gesture]).toEqual([1, null])
+    fire('pointerup', 300, 503)
+    vi.mocked(startLoopLinePull).mockReturnValue(false)
+    pressAndDrag(300, 503, 360, 560, MOD)
+    expect(ui().gesture).toBe('marquee')
+    fire('pointerup', 360, 560, MOD)
+    // With Shift or Option held, and for a finger, the line is not asked.
+    vi.mocked(loopLinePullAt).mockClear()
+    click(300, 503)
+    vi.mocked(loopLinePullAt).mockClear()
+    for (const init of [{ shiftKey: true }, { altKey: true }, { pointerType: 'touch' }]) click(300, 503, init)
+    expect(vi.mocked(loopLinePullAt)).not.toHaveBeenCalled()
+  })
+
+  it('the pointer says at a rest on the line of the picked loop that a pull lays a point there, never at a move, and not where the side is full', () => {
+    click(300, 503)
+    vi.mocked(loopLinePullAt).mockClear()
+    fire('pointermove', 320, 503, { buttons: 0 })
+    fire('pointermove', 340, 503, { buttons: 0 })
+    expect([vi.mocked(loopLinePullAt).mock.calls.length, pullCursor()]).toEqual([0, null])
+    vi.advanceTimersByTime(REST_MS)
+    expect([vi.mocked(loopLinePullAt).mock.calls.length, pullCursor(), useVisuals.getState().litHomeLoopId]).toEqual([1, 'move', 'h1'])
+    fire('pointermove', 400, 700, { buttons: 0 })
+    expect(pullCursor()).toBeNull()
+    offer('full')
+    fire('pointermove', 340, 503, { buttons: 0 })
+    vi.advanceTimersByTime(REST_MS)
+    expect([pullCursor(), useVisuals.getState().litHomeLoopId]).toEqual([null, 'h1'])
+  })
+
+  it('two clicks on the line of a loop that was picked before them lay a point and open no text; on a loop that was not picked they open its text', () => {
+    vi.mocked(startLoopLinePull).mockReturnValue(false)
+    doubleClick(300, 503)
+    expect([vi.mocked(layLoopPoint).mock.calls.length, ui().editing]).toEqual([0, { type: 'loop', id: 'h1', trip: 'out' }])
+    useUI.setState({ editing: null })
+    doubleClick(300, 503)
+    expect([vi.mocked(layLoopPoint).mock.calls.map(([id]) => id), ui().editing]).toEqual([['h1'], null])
+    // On a text of the loop the line offers nothing, and the two clicks open the text as before.
+    vi.mocked(loopLinePullAt).mockReturnValue(null)
+    doubleClick(300, 503)
+    expect([vi.mocked(layLoopPoint).mock.calls.length, ui().editing]).toEqual([1, { type: 'loop', id: 'h1', trip: 'out' }])
   })
 })

@@ -8,7 +8,7 @@ import type { ID, Vec3 } from '../../model/types'
  *
  * Handle ids are `family` or `family:part`: `resize:ne`, `rotate`, `height`, `lift`, `axis:x`, `axis:z`,
  * `axis:plane`, `end:source`, `end:target`, `waypoint:2`, `mid:0`, `loopEnd:home`, `loopEnd:end`, `loopWidth:out`,
- * `loopWidth:back`, `frame:se`.
+ * `loopWidth:back`, `loopPoint:out:0`, `frame:se`.
  */
 export interface HandleState {
   /** Handle under the pointer. */
@@ -28,7 +28,8 @@ export interface HandleState {
   inHand: BendInHand | null
   /**
    * While what a drag is placing would lie on the line anyway and is not written: where the hollow handle
-   * stands (under the pointer, on the line), with "Let go to remove it" beside it.
+   * stands (under the pointer, on the line), with "Let go to remove it" beside it. A bend point of a connector
+   * and a point of a side of a loop are given back alike.
    */
   givenBack: Vec3 | null
   /** While a corner of the frame of a group is dragged: its shapes have stopped at the least size of one of them. */

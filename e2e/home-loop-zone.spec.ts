@@ -61,7 +61,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     expect(await ui<string | null>(page, 'pickedHomeLoopId')).not.toBeNull()
     expect(await selected(page)).toBe(0)
     expect(await nodeCount(page)).toBe(shapes)
-    await expect(statusLine(page)).toHaveText(`Loop from "Client" to "Team". Press ${deleteKey} to remove it.`)
+    await expect(statusLine(page)).toHaveText(`Loop from "Client" to "Team". Drag its line to bend it. Press ${deleteKey} to remove it.`)
 
     await page.keyboard.press('ControlOrMeta+z')
     await drawn(page, 0)

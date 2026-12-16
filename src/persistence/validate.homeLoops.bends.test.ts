@@ -74,9 +74,9 @@ describe('the points of a loop, in a file', () => {
     ['`at` as a text of no number', { at: 'half', by: 2 }, 'its "at" was "half", not a usable number'],
     ['no `by`', { at: 0.4 }, 'its "by" was empty, not a number'],
     ['`by` beyond every number', (JSON.parse('[{"at":0.4,"by":1e999}]') as unknown[])[0], 'its "by" was Infinity, not a usable number'],
-    ['`at` of 0', { at: 0, by: 2 }, 'its "at" was 0, not from 0.15 to 0.85'],
-    ['`at` below 0', { at: -0.5, by: 2 }, 'its "at" was -0.5, not from 0.15 to 0.85'],
-    ['`at` past the side', { at: 0.9, by: 2 }, 'its "at" was 0.9, not from 0.15 to 0.85'],
+    ['`at` of 0', { at: 0, by: 2 }, 'its "at" was 0, not from 0.1464 to 0.8536'],
+    ['`at` below 0', { at: -0.5, by: 2 }, 'its "at" was -0.5, not from 0.1464 to 0.8536'],
+    ['`at` past the side', { at: 0.9, by: 2 }, 'its "at" was 0.9, not from 0.1464 to 0.8536'],
     ['`by` of 0', { at: 0.4, by: 0 }, 'its "by" was 0, not above 0'],
     ['`by` below 0', { at: 0.4, by: -2 }, 'its "by" was -2, not above 0'],
     ['its numbers on its prototype alone', JSON.parse(`{"${PROTO}":{"at":0.4,"by":2}}`), 'its "at" was empty, not a number'],
@@ -100,8 +100,24 @@ describe('the points of a loop, in a file', () => {
     expect(({} as { by?: number }).by).toBeUndefined()
   })
 
+  it('what memory holds in the place of a list is written as the points of the rule alone, and the file is read again with nothing to say', () => {
+    const { doc } = expectSound(file({ outBends: [{ at: 0.3, by: 2 }] }))
+    const holding = (held: unknown) => ({ ...doc, loops: { h1: { ...homeLoopsOf(doc)[0], outBends: held, backBends: held } } }) as typeof doc
+    const cases: [unknown, unknown][] = [
+      ['points', undefined],
+      [['x', 5, null, { at: 0.5 }], undefined],
+      [[{ at: 0.6, by: 2, more: 'kept?' }, { at: 0.3, by: 1.5 }, { at: 0.31, by: 9 }], [{ at: 0.3, by: 1.5 }, { at: 0.6, by: 2 }]],
+    ]
+    for (const [held, kept] of cases) {
+      const text = serializeDocument(holding(held))
+      expect([bendsIn(text, 'out'), bendsIn(text, 'back')]).toEqual([kept, kept])
+      const again = parseDocument(JSON.parse(text))
+      expect([again.warnings, again.repairs, serializeDocument(again.doc)]).toEqual([[], 0, text])
+    }
+  })
+
   it('a list of which nothing stands leaves no key, and the loop is kept', () => {
-    expect(read(['x', { at: 2, by: 1 }])).toEqual({ says: [gone(1, 'it was "x", not a point'), gone(2, 'its "at" was 2, not from 0.15 to 0.85')], kept: undefined })
+    expect(read(['x', { at: 2, by: 1 }])).toEqual({ says: [gone(1, 'it was "x", not a point'), gone(2, 'its "at" was 2, not from 0.1464 to 0.8536')], kept: undefined })
   })
 
   it('a list that claims 10,000 points is cut before anything is made of it: six entries are read and one sentence says so', () => {

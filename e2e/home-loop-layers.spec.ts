@@ -75,7 +75,7 @@ test('a loop between two shapes of two layers that stand apart is made, drawn an
     await addALoop(page)
     await drawn(page, 1)
     expect(await picked(page)).not.toBeNull()
-    await expect(statusLine(page)).toHaveText(`Loop from "Diamond" to "Directly above". Press ${deleteKey} to remove it.`)
+    await expect(statusLine(page)).toHaveText(`Loop from "Diamond" to "Directly above". Drag its line to bend it. Press ${deleteKey} to remove it.`)
   })
 
   await test.step('with the layer Upper hidden no loop is drawn and none is picked; shown again, the loop is back', async () => {

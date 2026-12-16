@@ -853,6 +853,13 @@ export function ringRun(laid: Ring, a: number, run: Vec2 = { x: 0, z: 0 }): Vec2
   return run
 }
 
+/**
+ * How many times as wide as its `ry` a point holds a ring where it asks for `by`: never under the least width of a
+ * loop and never further out than `bendReach` times half its length. The one bound of `by`: the layout lays a point
+ * at it, and a hand writes it, so that a file says what is seen.
+ */
+export const bendWidthHeld = (ring: Pick<LaidHomeLoop, 'rx' | 'ry'>, by: number): number => clamp(by, HOME_LOOP_RULES.minHalfWidth / ring.ry, (HOME_LOOP_RULES.bendReach * ring.rx) / ring.ry)
+
 /** A half of a ring as its knots say it, and the points of its trip that are laid. */
 interface HalfBent {
   knots: BendKnot[]
@@ -869,7 +876,7 @@ interface HalfBent {
  * `HOME_LOOP_BENDS.apart` to a knot that the passed shapes give is not laid: it bends nothing.
  */
 function knotsOfHalf(ring: Frame & Pick<LaidHomeLoop, 'ry'>, trip: HomeLoopTrip, passed: readonly NodeItem[], bends: readonly HomeLoopBendPoint[]): HalfBent {
-  const { bendEase, bendReach, minHalfWidth } = HOME_LOOP_RULES
+  const { bendEase, bendReach } = HOME_LOOP_RULES
   const half = trip === 'out' ? WAY_OUT : WAY_BACK
   const edge = Math.cos(bendEase)
   const own: BendKnot[] = []
@@ -892,7 +899,7 @@ function knotsOfHalf(ring: Frame & Pick<LaidHomeLoop, 'ry'>, trip: HomeLoopTrip,
     const a = half + homeLoopBendAngle(at)
     if (ofShapes.some((knot) => Math.abs(knot.a - a) < HOME_LOOP_BENDS.apart)) return
     points.push({ trip, place, a })
-    ofPoints.push({ a, width: clamp(by, minHalfWidth / ring.ry, (bendReach * ring.rx) / ring.ry) })
+    ofPoints.push({ a, width: bendWidthHeld(ring, by) })
   })
   const between = ofPoints.length === 0 ? ofShapes : [...ofShapes, ...ofPoints].sort((one, other) => one.a - other.a)
   return { knots: [{ a: half, width: 1 }, ...between], points }

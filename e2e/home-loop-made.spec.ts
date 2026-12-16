@@ -183,7 +183,7 @@ test('a drag from a dot with the key held makes a loop between two shapes; back 
     await drawn(page, 1)
     expect(await picked(page)).not.toBeNull()
     expect(await selected(page)).toBe(0)
-    await expect(statusLine(page)).toHaveText(`Loop from "Client" to "Route". Press ${deleteKey} to remove it.`)
+    await expect(statusLine(page)).toHaveText(`Loop from "Client" to "Route". Drag its line to bend it. Press ${deleteKey} to remove it.`)
 
     await page.keyboard.press('Backspace')
     await drawn(page, 0)

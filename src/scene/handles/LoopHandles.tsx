@@ -16,12 +16,14 @@ import { pointUnderFloor } from '../stage/sheets/floorView'
 import { pageNow } from '../stageRoom/fixedOnPage'
 import { readsPage } from '../stageRoom/room'
 import { Grip } from './Grip'
+import { HANDLING_SAYS } from './edgeDrags'
 import { HOME_LOOP_ENDS, loopEndHandle, loopEndPlaces, startLoopEndDrag } from './loopDrags'
-import { useHandleState } from './handleStore'
+import { handleFamily, useHandleState } from './handleStore'
+import { LOOP_POINT, loopPointDots, loopPointHandle, removeLoopPoint, startLoopPointDrag } from './loopPoints'
 import { loopPlateStand } from './loopPlate'
 import type { AroundPlate, OnPage, PageBox, PlateStand } from './loopPlate'
 import { loopLinesDrawn, loopTextPlates, loopWidthAtRest, loopWidthHandle, loopWidthSquares, plainWidthByDoubleClick, startLoopWidthDrag, useLoopWidthInHand } from './loopWidth'
-import { END_REACH, END_SIZE, HIT_PAD, LOOP_SQUARE_OUT, MIN_SIDE_FOR_SIDE_HANDLE, PRIORITY, SIDE_SIZE } from './metrics'
+import { END_REACH, END_SIZE, HIT_PAD, LOOP_SQUARE_OUT, MIN_SIDE_FOR_SIDE_HANDLE, PRIORITY, SIDE_SIZE, WAYPOINT_SIZE } from './metrics'
 import { offsetPoint, pixelScale } from './pointer'
 import { Readout } from './Readout'
 import { loopWidthText } from './readoutText'
@@ -71,6 +73,10 @@ export interface LoopHandlesProps {
  * In the flat view the loop also wears a small hollow square outside the middle of each arch: drag one towards
  * the middle of the loop and it gets thinner, away from it and it gets rounder (loopWidth.ts). A loop that is
  * too short on the screen for them has none, and none stands while an end is carried.
+ *
+ * Where the squares stand, each point that bends a side wears a solid round dot on the line, the dot of a bend
+ * point of a connector: drag it and the side bends through it; pulled back onto the line, a hollow handle says
+ * that letting go removes it; a double click takes the point off (loopPoints.ts).
  */
 export function LoopHandles({ loopId }: LoopHandlesProps) {
   const doc = useDoc((s) => s.doc)
@@ -83,6 +89,8 @@ export function LoopHandles({ loopId }: LoopHandlesProps) {
 
   const shownNodeIds = useUI((s) => s.shownNodeIds)
   const inHand = useLoopWidthInHand((s) => (s.said?.loopId === loopId ? s.said : null))
+  /** Where the hollow handle stands while a dragged point of this loop would go back to the line. */
+  const givenBack = useHandleState((s) => (s.dragging && handleFamily(s.pressed) === LOOP_POINT ? s.givenBack : null))
   /** The handle under a pointer that presses nothing. */
   const restsOn = useHandleState((s) => (s.pressed === null ? s.hovered : null))
 
@@ -100,6 +108,7 @@ export function LoopHandles({ loopId }: LoopHandlesProps) {
   const unitsAPixel = pixelScale(tips[0])
   const room = (SIDE_SIZE / 2 + HIT_PAD) * unitsAPixel
   const squares = arched || carried?.at ? [] : loopWidthSquares(doc, laid, loopTextPlates(doc, shownNodeIds, loopId), room)
+  const dots = arched || carried?.at ? [] : loopPointDots(doc, laid)
   /** What the plate of each square says: of the one in hand what the drag met, of the one under a pointer at rest what it does. */
   const says: Partial<Record<HomeLoopTrip, string>> = inHand
     ? { [inHand.trip]: loopWidthText(inHand.width, inHand.says) }
@@ -149,6 +158,30 @@ export function LoopHandles({ loopId }: LoopHandlesProps) {
           />
         )
       })}
+      {dots.map(({ trip: side, place, at: { x, z } }) => {
+        const at = { x, y: floor, z }
+        return (
+          <Grip
+            key={loopPointHandle(side, place)}
+            id={loopPointHandle(side, place)}
+            at={at}
+            shape="circle"
+            size={WAYPOINT_SIZE}
+            tone="solid"
+            priority={PRIORITY.point}
+            cursor="move"
+            usable={(view) => !pointUnderFloor(view.camera, at.x, at.y, at.z, doc)}
+            onPress={(e) => startLoopPointDrag(e, loopId, side, at, place)}
+            onDoubleClick={(e) => removeLoopPoint(e, loopId, side, place)}
+          />
+        )
+      })}
+      {givenBack && (
+        <>
+          <Grip id="back" at={givenBack} shape="circle" size={WAYPOINT_SIZE} priority={PRIORITY.ghost} cursor="move" onPress={() => {}} />
+          <Readout at={givenBack} text={HANDLING_SAYS.givenBack} />
+        </>
+      )}
       {squares.length > 0 && <PageRead />}
       {squares.map((square) => {
         const { trip: side, onLine, outward, beyond } = square

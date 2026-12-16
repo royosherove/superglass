@@ -167,3 +167,37 @@ describe('the points of a loop through a change of the loop', () => {
     expect('backBends' in after).toBe(false)
   })
 })
+
+describe('a patch that gives a side of a loop its points', () => {
+  it('lays the list in the place of the points of that side, held to the one rule, and keeps the other side', () => {
+    const doc = holding({ outBends: OUT, backBends: BACK })
+    const loop = patched(doc, { outBends: [{ at: 0.7, by: 3 }, { at: 0.2, by: 1 }, { at: 0.21, by: 5 }, { at: 0.99, by: 1 }] })
+    expect([homeLoopBends(loop, 'out'), homeLoopBends(loop, 'back')]).toEqual([[{ at: 0.2, by: 1 }, { at: 0.7, by: 3 }], BACK])
+    expect(loop.backBends).toBe(read(doc).backBends)
+    const seven = [46, 63, 80, 97, 114, 131, 148].map((degrees) => ({ at: (1 - Math.cos((degrees * Math.PI) / 180)) / 2, by: 1 }))
+    expect(homeLoopBends(patched(doc, { backBends: seven }), 'back')).toHaveLength(LIMITS.loopBends)
+  })
+
+  it('a list that says the points that stand hands back the very loop, an empty list leaves the side plain, and null still takes the points away', () => {
+    const doc = holding({ outBends: OUT })
+    expect(patched(doc, { outBends: OUT.map((point) => ({ ...point })) })).toBe(read(doc))
+    expect(patched(doc, { backBends: [] })).toBe(read(doc))
+    expect(Object.hasOwn(patched(doc, { outBends: [] }), 'outBends')).toBe(false)
+    expect(Object.hasOwn(patched(doc, { outBends: null }), 'outBends')).toBe(false)
+  })
+
+  it('a list is of the trip as the patched loop has it, and goes where the home or the end becomes another shape', () => {
+    const doc = holding({ outBends: OUT })
+    const { home, end } = read(doc)
+    const turned = patched(doc, { home: end, end: home, outBends: BACK })
+    expect([homeLoopBends(turned, 'out'), homeLoopBends(turned, 'back')]).toEqual([BACK, OUT])
+    const other = Object.keys(doc.nodes).find((id) => id !== home && id !== end) as string
+    const moved = patched(doc, { end: other, outBends: BACK })
+    expect([homeLoopBends(moved, 'out'), homeLoopBends(moved, 'back')]).toEqual([[], []])
+  })
+
+  it('what is no list of points gives the side no point, and nothing throws', () => {
+    const doc = holding({ outBends: OUT })
+    for (const held of ['points', 5, {}, [null, 'x', { at: 0.5 }]]) expect(homeLoopBends(patched(doc, { outBends: held as never }), 'out')).toEqual([])
+  })
+})

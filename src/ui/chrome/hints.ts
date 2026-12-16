@@ -103,6 +103,10 @@ export interface HintContext {
    * a resize too, and the keys of a shape's resize do nothing for a loop.
    */
   loopWidth?: boolean
+  /** True where the picked loop is one that a hand can bend, in the 2D view (scene/handles/loopPoints.ts): the line of the loop says how. */
+  loopBends?: boolean
+  /** True while a point that bends a side of a picked loop is dragged (scene/handles/loopPoints.ts). It reports a move, as the handles of a connector do. */
+  loopPoint?: boolean
   /**
    * What letting go would do while a shape is carried to another layer in the 3D view (scene/layerCarry). A carry
    * reports its drag as a move too, and what Shift means in a move is not true of it. Null or absent at rest.
@@ -190,6 +194,7 @@ function gestureHint(gesture: GestureKind, ctx: HintContext, keys: KeyNames): st
     case 'move':
       // The handle on an end of a picked loop reports its drag as a move, as the handle on the end of a connector does.
       if (ctx.homeLoopDraft?.carried) return carriedLoopEndHint(ctx.homeLoopDraft, ctx.homeLoopDraft.carried)
+      if (ctx.loopPoint) return LOOP_POINT_DRAGGED
       if (ctx.layerCarry) return ctx.layerCarry
       if (ctx.dropInto) return ctx.dropInto
       // The handles of a connector (its ends and bends) report their drags as moves too. A shape is only ever
@@ -275,6 +280,12 @@ const JOINED_NAME_LIMIT = 24
 /** The longest name of a shape the hint spells out in full where it names the two shapes of a loop. */
 const LOOP_NAME_LIMIT = 24
 
+/** The same where the line of a picked loop also says how to bend it: the whole line stays within 120 letters. */
+const BENT_LOOP_NAME_LIMIT = 22
+
+/** Said of a picked loop that a hand can bend, between its two shapes and the key that removes it. */
+const LOOP_BENDS_BY_ITS_LINE = 'Drag its line to bend it.'
+
 /** A name on one line, cut to `limit` characters with "…" as its last when it is longer. */
 function shortened(name: string, limit: number): string {
   const flat = name.replace(/\s+/g, ' ').trim()
@@ -282,8 +293,8 @@ function shortened(name: string, limit: number): string {
 }
 
 /** A shape of a loop as a sentence names it: its name in marks, cut where it is long; "a shape" where it has none. */
-export function loopShapeSays(name: string): string {
-  const short = shortened(name, LOOP_NAME_LIMIT)
+export function loopShapeSays(name: string, limit = LOOP_NAME_LIMIT): string {
+  const short = shortened(name, limit)
   return short === '' ? 'a shape' : `"${short}"`
 }
 
@@ -317,17 +328,22 @@ export function homeLoopRefusalSays(why: HomeLoopRefused | HomeLoopEndRefused, h
   }
 }
 
+/** Said while a point that bends a side of a picked loop is dragged. */
+const LOOP_POINT_DRAGGED = 'Drag the point to bend this side. Back on the line, it is removed. Esc cancels.'
+
 /** So many shapes, as a sentence counts them. */
 export const shapesSay = (count: number): string => (count === 1 ? '1 shape' : `${count} shapes`)
 
 /**
  * The picked loop, said by its two shapes, with the key that removes it where Delete has one: `Loop from "Home"
- * to "East". Press ⌫ to remove it.` A shape without a name is "a shape". Null while no loop is picked. For the
+ * to "East". Press ⌫ to remove it.` A shape without a name is "a shape". Where a hand can bend the loop, one
+ * sentence between the two says how, and the names are cut a little shorter. Null while no loop is picked. For the
  * line a picked loop is a selection: what speaks only with nothing selected is silent under it.
  */
 function pickedLoopHint(ctx: HintContext): string | null {
   if (!ctx.homeLoop) return null
-  const what = `Loop from ${loopShapeSays(ctx.homeLoop.home)} to ${loopShapeSays(ctx.homeLoop.end)}.`
+  const limit = ctx.loopBends ? BENT_LOOP_NAME_LIMIT : LOOP_NAME_LIMIT
+  const what = `Loop from ${loopShapeSays(ctx.homeLoop.home, limit)} to ${loopShapeSays(ctx.homeLoop.end, limit)}.${ctx.loopBends ? ` ${LOOP_BENDS_BY_ITS_LINE}` : ''}`
   return ctx.commandKeys?.delete ? `${what} Press ${ctx.commandKeys.delete} to remove it.` : what
 }
 

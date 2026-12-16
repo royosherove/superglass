@@ -147,6 +147,8 @@ export const END_HALO = 13
 /** A square that sets the width of a picked loop stands this far outside the line at the middle of its arch: clear of the arrowhead, which lies about that middle. */
 export const LOOP_SQUARE_OUT = 12
 export const WAYPOINT_SIZE = 9
+/** Within this many pixels of the line that a connector or a side of a loop would take without it, what a drag is placing is given back to the line. */
+export const GIVE_BACK_PX = 6
 export const MID_SIZE = 7
 /** The bend point in hand (Delete removes it): a larger dot, with a ring of the selection's colour round it. */
 export const IN_HAND_SIZE = 11

@@ -10,13 +10,17 @@ import { homeLoopsOf } from '../../model/homeLoop'
 import { roomThatShows } from '../../model/layerRoom'
 import type { ArchDocument, ID } from '../../model/types'
 import { frameCorner, handleFamily, useHandleState } from '../../scene/handles/handleStore'
+import { homeLoopShapedByHand } from '../../geometry/homeLoopShape'
+import { LOOP_POINT } from '../../scene/handles/loopPoints'
 import { LOOP_WIDTH } from '../../scene/handles/loopWidth'
 import { dropBarSentence, useDropInto } from '../../scene/dropInto/offer'
 import { useVisuals } from '../../scene/interaction/visuals'
 import { carryBarSentence, useLayerCarry } from '../../scene/layerCarry/carry'
 import { staysArmed, useDotsWords } from '../../scene/interaction'
 import { cutIn } from '../../scene/stage/sheets/layerCut'
+import { laidHomeLoops } from '../../sim/loopsPlay'
 import { useDoc } from '../../store/docStore'
+import { useShapesShown } from '../../store/selectors'
 import { useLeanInUse } from '../../store/shellChoice'
 import { hiddenByPerson, useUI } from '../../store/uiStore'
 import { playheadWords } from '../factory/readout'
@@ -178,6 +182,8 @@ function useHintContext(): HintContext {
   const corner = useHandleState(frameCorner)
   // A square of a picked loop in hand: it reports a resize, as the handles of a shape do.
   const loopWidth = useHandleState((s) => handleFamily(s.pressed) === LOOP_WIDTH)
+  // A point of a picked loop in hand: it reports a move, as the handles of a connector do.
+  const loopPoint = useHandleState((s) => handleFamily(s.pressed) === LOOP_POINT)
   const layerCarry = useLayerCarry(carryBarSentence)
   const dropInto = useDropInto(dropBarSentence)
   // A zone cannot be connected to itself: where a connection starts from one, the Connect tool's hint promises no such connector.
@@ -200,6 +206,12 @@ function useHintContext(): HintContext {
   // The picked loop by the names of its two shapes: the bar says it as it says a selection.
   const pickedHomeLoopId = useUI((s) => s.pickedHomeLoopId)
   const homeLoop = useDoc(useShallow((s) => pickedLoopNames(s.doc, pickedHomeLoopId)))
+  // The picked loop is one that a hand can bend: in the 2D view, where it takes a width by hand.
+  const shapesShown = useShapesShown()
+  const loopBends = useDoc((s) => {
+    const laid = viewMode === '2d' && pickedHomeLoopId ? laidHomeLoops(s.doc, shapesShown).get(pickedHomeLoopId) : undefined
+    return laid !== undefined && homeLoopShapedByHand(s.doc, laid)
+  })
   // The loop that is being drawn out of a shape: the bar says what a release would do where the pointer is.
   const draftHomeId = useVisuals((s) => s.homeLoopDraft?.homeId)
   const draftOver = useVisuals(useShallow((s) => s.homeLoopDraft?.over ?? null))
@@ -250,6 +262,8 @@ function useHintContext(): HintContext {
     handle,
     frameCorner: corner,
     loopWidth,
+    loopPoint,
+    loopBends,
     layerCarry,
     dropInto,
     firstTakesLoop,

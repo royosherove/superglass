@@ -59,7 +59,7 @@ import { pictureAllowance, readExplanation } from './explanationRead'
 import { DEFAULT_FACTORY_DOC, WORK_KINDS } from './factory'
 import { isMark, marksPattern, markWritten } from './formatMarks'
 import { dropLooseWords } from './group'
-import { HOME_LOOP_BENDS, HOME_LOOP_TRIPS, HOME_LOOP_WIDE, homeLoopBendsKey, homeLoopsOf, isHomeLoopWide, tallyHomeLoops, trueHomeLoop, trueHomeLoopBends } from './homeLoop'
+import { HOME_LOOP_BENDS, HOME_LOOP_TRIPS, HOME_LOOP_WIDE, homeLoopBends, homeLoopBendsKey, homeLoopsOf, isHomeLoopWide, tallyHomeLoops, trueHomeLoop, trueHomeLoopBends } from './homeLoop'
 import type { HomeLoopTrip, LostMember, NoHomeLoop } from './homeLoop'
 import { newId } from './ids'
 import { keepSheet } from './layerSheet'
@@ -1925,8 +1925,8 @@ const loopWide: Coerce<number> = (value) => {
 /** A number of a point as a file says it: any finite number, and one written as a text is read as the number. */
 const bendNumber = number(Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY)
 
-/** A bound of `at` as a sentence says it. */
-const atSaid = (bound: number): string => bound.toFixed(2)
+/** A bound of `at` as a sentence says it: to four places, which is the bound to the letter of what a file may say. */
+const atSaid = (bound: number): string => bound.toFixed(4)
 
 /**
  * The points that bend one side of a loop, as a file says them (`outBends`, `backBends`), held to the one rule of
@@ -4541,8 +4541,15 @@ function orderContent(out: DiagramContent): void {
   // Written only where a loop exists, and only the loops whose two shapes are there, each with only the shapes it
   // may pass: a drawing without loops is the file it always was, and nothing is handed to the reader to remove.
   const loops = isRecord(out.nodes) && isRecord(out.loops) ? homeLoopsOf(out) : []
-  if (loops.length > 0) out.loops = Object.fromEntries(loops.map((loop) => [loop.id, orderedKeeping(loop, HOME_LOOP_KEYS)]))
+  if (loops.length > 0) out.loops = Object.fromEntries(loops.map((loop) => [loop.id, orderedKeeping(withPointsOfTheRule(loop), HOME_LOOP_KEYS)]))
   else delete out.loops
+}
+
+/** A loop as a file says it: on each side the points that the one rule of the points keeps, and no key for a side of which none stands. */
+function withPointsOfTheRule(loop: HomeLoop): HomeLoop {
+  const { outBends: _out, backBends: _back, ...rest } = loop
+  const sides = HOME_LOOP_TRIPS.map((trip) => [homeLoopBendsKey(trip), homeLoopBends(loop, trip)] as const).filter(([, points]) => points.length > 0)
+  return { ...rest, ...Object.fromEntries(sides) }
 }
 
 function orderedDiagram(diagram: SubDiagram): SubDiagram {

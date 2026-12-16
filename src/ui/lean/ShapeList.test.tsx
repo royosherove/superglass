@@ -164,6 +164,27 @@ describe('“Shape…” and the list of shapes it opens', () => {
     expect([list(), shapes(), node(ui().selection.nodeIds[0]).concept]).toEqual([null, before + 2, kind])
   })
 
+  it('leaves the keys of the field to an input method while it puts a word together: Return accepts a candidate and an arrow walks the candidates, so neither is cancelled, the list stays open, the light stays, no shape lands, no name opens and nothing is in the hand; the next plain Return lands the lit kind with its name open', () => {
+    draw()
+    press(button())
+    type('agent')
+    const before = shapes()
+    /** A key of an input method at the field: whether the list cancelled it. */
+    const cancelled = (name: string, composing: KeyboardEventInit): boolean => {
+      const pressed = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...composing })
+      act(() => void field().dispatchEvent(pressed))
+      return pressed.defaultPrevented
+    }
+    // A browser says that the key composes; Safari marks the key that ends a composition with key code 229 instead.
+    for (const composing of [{ isComposing: true }, { keyCode: 229 }]) {
+      expect([cancelled('Enter', composing), cancelled('ArrowDown', composing)]).toEqual([false, false])
+      expect([list() !== null, lit(), shapes(), ui().editing, ui().tool]).toEqual([true, 0, before, null, 'select'])
+    }
+    key('Enter')
+    const [added] = ui().selection.nodeIds
+    expect([list(), shapes(), node(added).concept, ui().editing]).toEqual([null, before + 1, 'agent', { type: 'node', id: added }])
+  })
+
   it('says under the field, before the press, which of the two it will be: at the right of the one selected shape, connected to it, by that shape’s name; and in the middle again once the light is on a zone', () => {
     act(() => select(['c']))
     draw()
@@ -233,6 +254,30 @@ describe('“Shape…” and the list of shapes it opens', () => {
     expect([opened, document.activeElement === field(), useUI.getState().dialog]).toEqual([true, true, null])
     act(() => page.root.render(null))
     expect([openShapes(), list()]).toEqual([false, null])
+  })
+
+  it('opens through its door with a first text, drawn before the door answers: the field is in the page, holds the text and has the keyboard, the caret after the text; the kinds are those that the text finds, the first lit, and the line under the field says where Return lands it; emptied again, the list is what it is when it opens with no text', () => {
+    draw()
+    const shows = () => [field().value, rowIds(), lit(), litName(), lands()]
+    press(button())
+    const withNoText = shows()
+    type('agent')
+    const withAgentTyped = shows()
+    key('Escape')
+    expect(list()).toBeNull()
+    // Outside `act`: what the door draws, it draws before it answers.
+    expect([openShapes('agent'), document.activeElement === field(), field().selectionStart, field().selectionEnd]).toEqual([true, true, 5, 5])
+    expect(shows()).toEqual(withAgentTyped)
+    expect(lit()).toBe(0)
+    type('')
+    expect(shows()).toEqual(withNoText)
+    key('Escape')
+    // A letter of another alphabet is a first text too; and with no text the door opens the list as the button does.
+    const other = String.fromCodePoint(0x44f)
+    expect([openShapes(other), field().value, document.activeElement === field()]).toEqual([true, other, true])
+    key('Escape')
+    act(() => void openShapes())
+    expect(shows()).toEqual(withNoText)
   })
 
   it('lets a row be carried off the list: the press alone takes nothing; once it has left the list with the button held the list is closed and the row’s kind is in the hand, for the stage to drop where the press ends, while the selected shape stays selected; a press that then ends off the drawing lands nothing and leaves nothing in the hand', () => {
@@ -382,6 +427,30 @@ describe('the families in the list of shapes', () => {
     press(button())
     press(door())
     expect([ran, list()]).toEqual([[AWS_DOOR], null])
+  })
+
+  it('puts a character typed while the keyboard is on a name or on AWS’s door into the field, once, after what stood there: the press is cancelled, the keyboard is in the field with the caret after the character and the first kind that the word finds is lit; Space, a correction, a chord and a key of an input method stay the button’s, and a key typed in the field is the field’s', () => {
+    draw()
+    press(button())
+    /** A key pressed with the keyboard on an element of the list: whether the list cancelled it. */
+    const typedOn = (on: HTMLElement, name: string, held: KeyboardEventInit = {}): boolean => {
+      act(() => on.focus())
+      const pressed = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...held })
+      act(() => void on.dispatchEvent(pressed))
+      return pressed.defaultPrevented
+    }
+    const caret = () => [field().selectionStart, field().selectionEnd]
+    const begun = litName()
+    for (const [name, held] of [[' ', {}], ['Backspace', {}], ['Enter', {}], ['ArrowDown', {}], ['s', { metaKey: true }], ['s', { ctrlKey: true }], ['s', { altKey: true }], ['s', { isComposing: true }], ['s', { keyCode: 229 }]] as const) {
+      expect([name, held, typedOn(names()[1], name, held), field().value, document.activeElement === names()[1], litName()]).toEqual([name, held, false, '', true, begun])
+    }
+    expect([typedOn(names()[1], 's'), field().value, document.activeElement === field(), caret(), lit(), litName()]).toEqual([true, 's', true, [1, 1], 0, undefined])
+    expect(rowIds()).toEqual(typedKinds(allCommands(), 's').map((row) => row.command.id))
+    expect([typedOn(door(), '3'), field().value, document.activeElement === field(), caret(), lit()]).toEqual([true, 's3', true, [2, 2], 0])
+    // A capital, a letter of another alphabet and a sign are characters of a word too.
+    const other = String.fromCodePoint(0x44f)
+    expect([typedOn(names()[0], 'A', { shiftKey: true }), typedOn(door(), other), typedOn(names()[0], '-'), field().value, caret()]).toEqual([true, true, true, `s3A${other}-`, [5, 5]])
+    expect([typedOn(field(), 'x'), field().value]).toEqual([false, `s3A${other}-`])
   })
 })
 

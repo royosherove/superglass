@@ -70,7 +70,7 @@ test('keys alone: one shape, the list of commands, loop, Enter, a name, Enter: t
     await drawn(page, 1)
     expect(await picked(page)).not.toBeNull()
     expect(await selected(page)).toEqual([])
-    await expect(statusLine(page)).toHaveText(`Loop from "Client" to "Database". Press ${deleteKey} to remove it.`)
+    await expect(statusLine(page)).toHaveText(`Loop from "Client" to "Database". Drag its line to bend it. Press ${deleteKey} to remove it.`)
   })
 
   await test.step('Backspace, with no click before it, takes the loop back and keeps the shapes', async () => {
@@ -89,7 +89,7 @@ test('two shapes: from the first selected to the second, and a second time it sa
     await addALoop(page)
     await drawn(page, 1)
     expect(await picked(page)).not.toBeNull()
-    await expect(statusLine(page)).toHaveText(`Loop from "Route" to "Database". Press ${deleteKey} to remove it.`)
+    await expect(statusLine(page)).toHaveText(`Loop from "Route" to "Database". Drag its line to bend it. Press ${deleteKey} to remove it.`)
   })
 
   await test.step('the same two again: no second loop, and one sentence says why', async () => {
@@ -134,7 +134,7 @@ test('two shapes selected with Shift and a click, a right click on one of them, 
     await drawn(page, 1)
     expect(await picked(page)).not.toBeNull()
     expect(await selected(page)).toEqual([])
-    await expect(statusLine(page)).toHaveText(`Loop from "Route" to "Database". Press ${deleteKey} to remove it.`)
+    await expect(statusLine(page)).toHaveText(`Loop from "Route" to "Database". Drag its line to bend it. Press ${deleteKey} to remove it.`)
   })
 
   await test.step('a right click on Client, which is not selected, selects it alone, and its menu has no such row', async () => {

@@ -435,8 +435,8 @@ export interface HomeLoop {
   hidden?: 'out' | 'back'
 }
 
-/** What can be changed of a loop that is there. `hidden: 'none'` draws both trips again. A text that is null, empty or blanks alone takes the text of that trip away. A width that is null gives the usual width again. The points of a side that are null are taken away: that side is plain again. */
-export type HomeLoopPatch = Partial<Pick<HomeLoop, 'home' | 'end' | 'color'>> & { hidden?: NonNullable<HomeLoop['hidden']> | 'none'; outLabel?: string | null; backLabel?: string | null; wide?: number | null; outBends?: null; backBends?: null }
+/** What can be changed of a loop that is there. `hidden: 'none'` draws both trips again. A text that is null, empty or blanks alone takes the text of that trip away. A width that is null gives the usual width again. The points of a side that are null are taken away: that side is plain again; a list stands in the place of the points of that side, held to the one rule of the points of a loop. */
+export type HomeLoopPatch = Partial<Pick<HomeLoop, 'home' | 'end' | 'color'>> & { hidden?: NonNullable<HomeLoop['hidden']> | 'none'; outLabel?: string | null; backLabel?: string | null; wide?: number | null; outBends?: readonly HomeLoopBendPoint[] | null; backBends?: readonly HomeLoopBendPoint[] | null }
 
 /** The content of one diagram: its layers, shapes, connectors, loops and saved views. */
 export interface DiagramContent {

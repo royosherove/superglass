@@ -46,6 +46,17 @@ describe('a picked loop in the status line', () => {
     expect(contextHint(ctx({ commandKeys: keys, inside: 'Inside' }))).not.toContain('Loop')
   })
 
+  it('says of a picked loop that a hand can bend how to bend it, between its two sentences, in 120 letters at the most with two long names and the key written out', () => {
+    expect(contextHint(ctx({ homeLoop: loop, loopBends: true, commandKeys: keys }))).toBe('Loop from "Home" to "East". Drag its line to bend it. Press ⌫ to remove it.')
+    const long = { home: 'A shape with a name of forty letters or so', end: 'Another shape with a name about as long' }
+    const said = contextHint(ctx({ homeLoop: long, loopBends: true, commandKeys: { delete: 'Backspace' } }))
+    expect(said).toBe('Loop from "A shape with a name o…" to "Another shape with a…". Drag its line to bend it. Press Backspace to remove it.')
+    // Two names of one long word each fill what the line leaves them.
+    expect(contextHint(ctx({ homeLoop: { home: 'A'.repeat(40), end: 'B'.repeat(40) }, loopBends: true, commandKeys: { delete: 'Backspace' } }))).toHaveLength(119)
+    // A loop that takes no point, and every loop in the 3D view, is said as before, its names as long as they were.
+    expect(contextHint(ctx({ homeLoop: long, commandKeys: { delete: 'Backspace' } }))).toBe('Loop from "A shape with a name of…" to "Another shape with a na…". Press Backspace to remove it.')
+  })
+
   it('names the key of Delete as the registry prints it, and says no key where the command has none', () => {
     expect(contextHint(ctx({ homeLoop: loop, commandKeys: { delete: 'Backspace' } }))).toBe('Loop from "Home" to "East". Press Backspace to remove it.')
     expect(contextHint(ctx({ homeLoop: loop }))).toBe('Loop from "Home" to "East".')
@@ -213,6 +224,13 @@ describe('contextHint', () => {
     expect(said).toBe('Drag towards the middle for a thinner loop, away from it for a rounder one. Esc cancels.')
     expect(said.length).toBeLessThanOrEqual(120)
     expect(contextHint(ctx({ gesture: 'resize', loopWidth: true, keys: keyNames(false), selection: { nodes: 0, edges: 0 } }))).toBe(said)
+  })
+
+  it('says while a point of a picked loop is dragged what the drag does, in both keyboards alike and in 120 letters at the most', () => {
+    const said = contextHint(ctx({ gesture: 'move', loopPoint: true, homeLoop: { home: 'Home', end: 'East' }, selection: { nodes: 0, edges: 0 } }))
+    expect(said).toBe('Drag the point to bend this side. Back on the line, it is removed. Esc cancels.')
+    expect(said.length).toBeLessThanOrEqual(120)
+    expect(contextHint(ctx({ gesture: 'move', loopPoint: true, keys: keyNames(false), selection: { nodes: 0, edges: 0 } }))).toBe(said)
   })
 
   it('names the modifiers of the handles, which differ between the views, for pictures and for artwork', () => {

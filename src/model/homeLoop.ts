@@ -180,6 +180,9 @@ export function homeLoopBends(loop: HomeLoop, trip: HomeLoopTrip): readonly Home
   return Object.hasOwn(loop, key) && loop[key] !== undefined ? trueHomeLoopBends(loop[key]) : NO_BENDS
 }
 
+/** Whether two lists say the same points in the same order. */
+export const sameBendPoints = (one: readonly HomeLoopBendPoint[], other: readonly HomeLoopBendPoint[]): boolean => one.length === other.length && one.every((point, place) => point.at === other[place].at && point.by === other[place].by)
+
 /** The points of the two sides as a loop keeps them: each list held to the one rule, and a side of which no point stands has no key. */
 function bendsKept(out: unknown, back: unknown): Pick<HomeLoop, 'outBends' | 'backBends'> {
   const [outBends, backBends] = [trueHomeLoopBends(out), trueHomeLoopBends(back)] as HomeLoopBendPoint[][]
@@ -517,7 +520,9 @@ export function createHomeLoop(content: Loops, loop: Pick<HomeLoop, 'id' | 'home
  * a text that the patch gives is laid on the trip of the patched loop. Its one width stays, but for a patch that
  * gives another or, with null, takes it away. The points that bend its two sides stay, and change places with
  * the lists where it is turned round, so that each stays on its side; they go where its home or its end becomes
- * another shape, and where the patch takes them away, with null, from the trip as the patched loop has it.
+ * another shape, and where the patch takes them away, with null, from the trip as the patched loop has it. A list
+ * that the patch gives is of the trip as the patched loop has it too, and stands in the place of the points of
+ * that side, held to their one rule; one that says the points that stand there changes nothing.
  */
 export function patchedHomeLoop(content: Loops, id: ID, patch: HomeLoopPatch): HomeLoop | null {
   const was = homeLoopsOf(content).find((loop) => loop.id === id)
@@ -532,7 +537,11 @@ export function patchedHomeLoop(content: Loops, id: ID, patch: HomeLoopPatch): H
   const { outLabel, backLabel } = labelsKept(patch.outLabel === undefined ? (turned ? was.backLabel : was.outLabel) : patch.outLabel, patch.backLabel === undefined ? (turned ? was.outLabel : was.backLabel) : patch.backLabel)
   // The points lie on the straight way between the two shapes of before: with another shape at an end they would bend a line that nobody drew.
   const sameEnds = turned || (home === was.home && end === was.end)
-  const bendsOf = (trip: HomeLoopTrip) => (patch[BENDS_OF[trip]] === null || !sameEnds ? undefined : was[BENDS_OF[turned ? otherTrip(trip) : trip]])
+  const bendsOf = (trip: HomeLoopTrip): HomeLoopBendPoint[] | undefined => {
+    const [given, stood] = [patch[BENDS_OF[trip]], was[BENDS_OF[turned ? otherTrip(trip) : trip]]]
+    if (given === null || !sameEnds) return undefined
+    return given === undefined || sameBendPoints(trueHomeLoopBends(given), trueHomeLoopBends(stood)) ? stood : (given as HomeLoopBendPoint[])
+  }
   const [outBends, backBends] = [bendsOf('out'), bendsOf('back')]
   if (home === was.home && end === was.end && color === was.color && wide === was.wide && hidden === was.hidden && outLabel === was.outLabel && backLabel === was.backLabel && outBends === was.outBends && backBends === was.backBends) return was
   return trueHomeLoop(content.nodes, withMembers({ ...was, home, end, color, wide, outBends, backBends, outLabel, backLabel, hidden }, (turned ? was.back : was.out) ?? [], (turned ? was.out : was.back) ?? []))

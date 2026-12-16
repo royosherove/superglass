@@ -238,6 +238,12 @@ describe('who has the voice in the simple UI', () => {
     expect([openShapes(), opened]).toEqual([false, 1])
   })
 
+  it('hands the door of the list of shapes the first text that the asker gives, and none where it gives none', () => {
+    const texts: (string | undefined)[] = []
+    layDoors({ shapes: (text) => void texts.push(text) })
+    expect([openShapes('ag'), openShapes(), texts]).toEqual([true, true, ['ag', undefined]])
+  })
+
   it('the line holds the tools of whatever is pressed in the simple UI, one shape, several, connectors, shapes with connectors: not in the classic UI, not with classic bars here, not where the tool line or the words failed, and not for nothing', () => {
     const ONE = { nodeIds: ['a'], edgeIds: [] }
     const CONNECTORS = [{ nodeIds: [], edgeIds: ['ab'] }, { nodeIds: [], edgeIds: ['ab', 'bc'] }]

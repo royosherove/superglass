@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
-import { homeLoopsOf, patchedHomeLoop, putHomeLoop } from '../model/homeLoop'
-import type { ArchDocument, HomeLoop } from '../model/types'
-import { HOME_LOOP_RULES, crowdedHomeLoops, homeLoopPlainHalfWidth, layoutHomeLoops } from './homeLoopLayout'
+import { HOME_LOOP_BENDS, homeLoopBendAngle, homeLoopBends, homeLoopsOf, patchedHomeLoop, putHomeLoop, trueHomeLoopBends } from '../model/homeLoop'
+import type { HomeLoopTrip } from '../model/homeLoop'
+import type { ArchDocument, HomeLoop, HomeLoopBendPoint, HomeLoopPatch, Vec2 } from '../model/types'
+import { LIMITS } from '../model/validate'
+import { HOME_LOOP_RULES, crowdedHomeLoops, homeLoopPlainHalfWidth, layoutHomeLoops, ringPoint } from './homeLoopLayout'
 import type { LaidHomeLoop } from './homeLoopLayout'
-import { HOME_LOOP_SNAP_PIXELS, homeLoopWidthByHand } from './homeLoopShape'
-import type { HomeLoopWidthByHand } from './homeLoopShape'
-import { drawingOf, sameNumbers } from './testing/homeLoops'
+import { HOME_LOOP_SNAP_PIXELS, homeLoopPointByHand, homeLoopSideByHand, homeLoopWidthByHand, nearestOnSide } from './homeLoopShape'
+import type { HomeLoopPointByHand, HomeLoopSideByHand, HomeLoopWidthByHand } from './homeLoopShape'
+import { drawingOf, passing, sameNumbers } from './testing/homeLoops'
 import type { Placed } from './testing/homeLoops'
 
 /** What a hand that makes a loop wider or thinner is answered. Every call of the layout is counted, and is the real one. */
@@ -318,5 +320,131 @@ describe('an answer about the width of a loop changes nothing and is bounded', (
     const most = 2 + HOME_LOOP_RULES.halvings
     expect(layouts(loopOf(232, [INSIDE]), 30)).toBe(most)
     for (const doc of DRAWINGS) for (const halfWidth of ASKS) expect(layouts(doc, halfWidth, HOME_LOOP_SNAP_PIXELS)).toBeLessThanOrEqual(most)
+  })
+})
+
+describe('a point that a hand puts on a side of a loop', () => {
+  const TIP: Record<HomeLoopTrip, number> = { out: Math.PI, back: 2 * Math.PI }
+  const TRIPS: HomeLoopTrip[] = ['out', 'back']
+  const keyOf = (trip: HomeLoopTrip) => (trip === 'out' ? 'outBends' : 'backBends')
+  /** The drawing with its loop changed so. */
+  function changed(doc: ArchDocument, patch: HomeLoopPatch, id = 'h>e'): ArchDocument {
+    const after = { ...doc }
+    putHomeLoop(after, patchedHomeLoop(doc, id, patch) as HomeLoop)
+    return after
+  }
+  const pointsOf = (doc: ArchDocument, trip: HomeLoopTrip, id = 'h>e') => homeLoopBends(homeLoopsOf(doc).find((loop) => loop.id === id) as HomeLoop, trip)
+  /** The side of the loop as a hand finds it. */
+  function side(doc: ArchDocument, trip: HomeLoopTrip, moved?: number, id = 'h>e'): HomeLoopSideByHand {
+    const answer = homeLoopSideByHand(doc, id, trip, everyShape(doc), moved)
+    if (answer.why !== null) throw new Error(`The side takes no point: ${answer.why}.`)
+    return answer
+  }
+  const whyNoSide = (doc: ArchDocument, trip: HomeLoopTrip, moved?: number, id = 'h>e') => homeLoopSideByHand(doc, id, trip, everyShape(doc), moved).why
+  function put(answer: HomeLoopPointByHand): Extract<HomeLoopPointByHand, { why: null }> {
+    if (answer.why !== null) throw new Error(`No point stands there: ${answer.why}.`)
+    return answer
+  }
+  /** Where the line of a trip lies at this share of the straight way between the tips, and that place this far further out. */
+  function lineAt(doc: ArchDocument, trip: HomeLoopTrip, at: number, out = 0, id = 'h>e'): Vec2 {
+    const lies = laid(doc, id)
+    const on = ringPoint(lies, TIP[trip] + homeLoopBendAngle(at))
+    const way = trip === 'out' ? -1 : 1
+    return { x: on.x + way * lies.across.x * out, z: on.z + way * lies.across.z * out }
+  }
+  const apartOf = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.z - b.z)
+  const sixOn = (trip: HomeLoopTrip): HomeLoopPatch => ({ [keyOf(trip)]: [46, 63, 80, 97, 114, 131].map((degrees) => ({ at: (1 - Math.cos((degrees * Math.PI) / 180)) / 2, by: 1.2 })) })
+
+  it.each(TRIPS)('a place on the plain line of the way %s gives `by` 1 at the share of the way where it lies, and the loop lies where it lay', (trip) => {
+    const doc = loopOf(232)
+    const { point, place, bends } = put(homeLoopPointByHand(side(doc, trip), lineAt(doc, trip, 0.4)))
+    expect([point.at, point.by, place, bends]).toEqual([expect.closeTo(0.4, 9), expect.closeTo(1, 9), 0, [point]])
+    const [before, after] = [laid(doc), laid(changed(doc, { [keyOf(trip)]: bends }))]
+    for (let step = 0; step <= 48; step++) expect(apartOf(ringPoint(after, Math.PI + (step * Math.PI) / 24), ringPoint(before, Math.PI + (step * Math.PI) / 24))).toBeLessThan(1e-6)
+  })
+
+  it.each(TRIPS)('the answer of the way %s, laid, stands at the place that was asked, also on a loop that runs the other way and on one that points bend already', (trip) => {
+    const west = drawingOf([{ id: 'e', x: 536, z: 80 }, HOME], [['e', 'h']])
+    for (const [doc, id] of [[loopOf(232), 'h>e'], [west, 'e>h'], [changed(loopOf(232), { [keyOf(trip)]: [{ at: 0.25, by: 2 }, { at: 0.8, by: 0.6 }] }), 'h>e']] as const) {
+      const asked = lineAt(doc, trip, 0.52, 37, id)
+      const { bends, place } = put(homeLoopPointByHand(side(doc, trip, undefined, id), asked))
+      const lies = laid(changed(doc, { [keyOf(trip)]: bends }, id), id)
+      const dot = lies.bend?.points?.filter((one) => one.trip === trip)[place]
+      expect(apartOf(ringPoint(lies, dot?.a ?? 0), asked)).toBeLessThan(1e-6)
+    }
+  })
+
+  it('says why a loop or a side takes no point: no such loop, one that takes no width, a hidden trip, no such point to move', () => {
+    const doc = loopOf(232)
+    expect(homeLoopSideByHand(doc, 'none', 'out', everyShape(doc)).why).toBe('noLoop')
+    const round = drawingOf([HOME, { id: 'e', x: 130, z: 0, layer: 'upper' }], [['h', 'e']])
+    const unseen = drawingOf([HOME, { id: 'e', x: 30, z: 0 }], [['h', 'e']])
+    const crowded = drawingOf([HOME, { id: 'e', x: 400, z: 0 }, { id: 'b', x: 398.5, z: 34.9 }], [['h', 'e'], ['h', 'b']])
+    expect([round, unseen, crowded].map((drawing) => whyNoSide(drawing, 'out'))).toEqual(['round', 'unseen', 'crowded'])
+    const hidden = changed(doc, { hidden: 'back' })
+    expect([whyNoSide(hidden, 'back'), whyNoSide(hidden, 'out'), whyNoSide(doc, 'out', 0)]).toEqual(['hidden', null, 'noPlace'])
+  })
+
+  it('says why no point stands at a place: off the side, too near what holds the line, a full side, a place that is no number', () => {
+    const doc = changed(loopOf(232), { outBends: [{ at: 0.5, by: 1.4 }] })
+    const out = side(doc, 'out')
+    const { least, last } = HOME_LOOP_BENDS
+    expect([least - 1e-6, last + 1e-6, 0.02, 0.98].map((at) => homeLoopPointByHand(out, lineAt(doc, 'out', at)).why)).toEqual(['offSide', 'offSide', 'offSide', 'offSide'])
+    expect([least + 1e-6, last - 1e-6].map((at) => homeLoopPointByHand(out, lineAt(doc, 'out', at)).why)).toEqual([null, null])
+    // A twelfth of a half turn on each side of the point at the middle takes none.
+    const beside = (turn: number) => (1 - Math.cos(Math.PI / 2 + turn)) / 2
+    expect([-0.26, 0.26, -0.27, 0.27].map((turn) => homeLoopPointByHand(out, lineAt(doc, 'out', beside(turn))).why)).toEqual(['near', 'near', null, null])
+    for (const place of [{ x: Number.NaN, z: 0 }, { x: 0, z: Number.POSITIVE_INFINITY }]) expect(homeLoopPointByHand(out, place).why).toBe('noPlace')
+    const full = changed(loopOf(232), sixOn('back'))
+    expect(side(full, 'back').others).toHaveLength(LIMITS.loopBends)
+    expect([homeLoopPointByHand(side(full, 'back'), lineAt(full, 'back', 0.4)).why, homeLoopPointByHand(side(full, 'out'), lineAt(full, 'out', 0.4)).why]).toEqual(['full', null])
+  })
+
+  it('a point that is moved stops at the two ends of its side and a twelfth of a half turn short of its neighbours, and keeps its place', () => {
+    const three = [{ at: 0.3, by: 1.5 }, { at: 0.5, by: 2 }, { at: 0.7, by: 1 }]
+    const doc = changed(loopOf(232), { outBends: three })
+    const middle = side(doc, 'out', 1)
+    expect([middle.others, middle.held.length, middle.from]).toEqual([[three[0], three[2]], 2, homeLoopBendAngle(0.5)])
+    const { apart, least, last } = HOME_LOOP_BENDS
+    for (const [at, neighbour, way] of [[0.16, 0.3, 1], [0.84, 0.7, -1]] as const) {
+      const { point, place, bends } = put(homeLoopPointByHand(middle, lineAt(doc, 'out', at, 400)))
+      expect(homeLoopBendAngle(point.at)).toBeCloseTo(homeLoopBendAngle(neighbour) + way * apart, 6)
+      expect([place, bends.length, trueHomeLoopBends(bends)]).toEqual([1, 3, bends])
+    }
+    const alone = changed(loopOf(232), { outBends: [three[1]] })
+    const far = (along: number): Vec2 => ({ x: laid(alone).centre.x + along * 5000, z: -300 })
+    expect([put(homeLoopPointByHand(side(alone, 'out', 0), far(-1))).point.at, put(homeLoopPointByHand(side(alone, 'out', 0), far(1))).point.at]).toEqual([least, last])
+  })
+
+  it('`by` is held as the layout holds it: a place on the far side of the straight way gives the least, a place far out the most, and what is written is read again as it stands', () => {
+    const doc = changed(loopOf(232), { outBends: [{ at: 0.5, by: 2 }] })
+    const lies = laid(doc)
+    const moved = side(doc, 'out', 0)
+    const [inside, outside] = [lineAt(doc, 'out', 0.5, -3 * lies.ry), lineAt(doc, 'out', 0.5, 1e7)].map((place) => put(homeLoopPointByHand(moved, place)))
+    expect([inside.point.by, outside.point.by]).toEqual([LEAST / lies.ry, (HOME_LOOP_RULES.bendReach * lies.rx) / lies.ry])
+    for (const { bends } of [inside, outside]) expect(pointsOf(changed(doc, { outBends: bends }), 'out')).toEqual(bends)
+  })
+
+  it('a point of the file that a passed shape leaves no room for is not among the points that the hand writes', () => {
+    const shapes = [HOME, { id: 'e', x: 536, z: 0 }, { id: 'm', x: 268, z: -140, width: 20, depth: 20 }]
+    const doc = changed(passing(drawingOf(shapes, [['h', 'e']]), 'h>e', 'h', ['m']), { outBends: [{ at: 0.5, by: 2 }] })
+    expect(laid(doc).bend?.points).toBeUndefined()
+    const out = side(doc, 'out')
+    expect([out.others, out.held.length]).toEqual([[], 3])
+    expect(homeLoopPointByHand(out, lineAt(doc, 'out', 0.5)).why).toBe('near')
+    const answered = homeLoopPointByHand(out, lineAt(doc, 'out', 0.3, 10))
+    expect(answered.why === null && answered.bends).toHaveLength(1)
+  })
+
+  it('lays the loops once for a side and never for a place, and the nearest place of the line is on the line', () => {
+    const doc = changed(loopOf(232), { outBends: [{ at: 0.4, by: 2 }] })
+    const places = Array.from({ length: 20 }, (_, step) => lineAt(doc, 'out', 0.3 + step * 0.02, step * 5))
+    const [asked, onLine] = [lineAt(loopOf(232), 'out', 0.37, 3), lineAt(loopOf(232), 'out', 0.37)]
+    vi.mocked(layoutHomeLoops).mockClear()
+    const moved = side(doc, 'out', 0)
+    expect(vi.mocked(layoutHomeLoops)).toHaveBeenCalledTimes(1)
+    const points: HomeLoopBendPoint[] = places.map((place) => put(homeLoopPointByHand(moved, place)).point)
+    expect(apartOf(nearestOnSide(moved, asked), onLine)).toBeLessThan(0.5)
+    expect([points.length, vi.mocked(layoutHomeLoops).mock.calls.length]).toEqual([20, 1])
   })
 })
