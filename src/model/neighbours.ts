@@ -1,5 +1,6 @@
 import { trailOf } from './diagrams'
 import { resolveEdgeFactory } from './factory'
+import { ownEntry } from './ownEntry'
 import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, ID, NodeItem } from './types'
 
 /**
@@ -26,10 +27,10 @@ export interface Neighbour extends Joined {
 const FAR_END = { source: 'target', target: 'source' } as const
 
 /** A shape of a diagram by its id. An id may be any word: the diagram's own entries alone are asked. */
-export const shapeIn = (nodes: Readonly<Record<ID, NodeItem>>, id: ID): NodeItem | undefined => (Object.hasOwn(nodes, id) ? nodes[id] : undefined)
+export const shapeIn = (nodes: Readonly<Record<ID, NodeItem>>, id: ID): NodeItem | undefined => ownEntry(nodes, id)
 
 /** A connector of a drawing by its id, asked as a shape is (`shapeIn`): an id may be any word, so the drawing's own entries alone are asked. */
-export const connectorIn = (edges: Readonly<Record<ID, EdgeItem>>, id: ID): EdgeItem | undefined => (Object.hasOwn(edges, id) ? edges[id] : undefined)
+export const connectorIn = (edges: Readonly<Record<ID, EdgeItem>>, id: ID): EdgeItem | undefined => ownEntry(edges, id)
 
 /** A connector of a drawing with the two shapes it joins. */
 export interface Joins {

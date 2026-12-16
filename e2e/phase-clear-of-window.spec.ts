@@ -6,8 +6,9 @@ import { win } from './phasesWindow.ts'
 
 /*
  * Outside the view "Phases" the phases' window stands over a drawing that is framed once. Another phase that is
- * shown there stands clear of the window: the drawing slides only where a shape would lie under it, and a view
- * that the person placed stays where it is until "Zoom to fit".
+ * shown there stands clear of the window: the drawing slides only where a shape would lie under it. A view that
+ * the person placed moves only for what a phase adds, and never comes closer; from "Zoom to fit" on every shape
+ * stands clear again.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -104,7 +105,7 @@ async function press(page: Page, button: string, phase: string | null): Promise<
 }
 
 for (const { ui, query } of STARTS) {
-  test(`in the ${ui} interface every phase of an example opened from the examples stands clear of the window Phases: the drawing moves only where a shape would lie under it, and not at all once the person has placed the view`, async ({ page }) => {
+  test(`in the ${ui} interface every phase of an example opened from the examples stands clear of the window Phases: the drawing moves only where a shape would lie under it, and once the person has placed the view only for what a phase adds`, async ({ page }) => {
     const errors = await openApp(page, query)
     await openExample(page, PHASED)
     expect(await inHand(page)).toBe('Today')
@@ -144,7 +145,10 @@ for (const { ui, query } of STARTS) {
     expect(await notClear(page), 'the person has put a shape under the window').toContain(carried.id)
     const placed = await pose(page)
     for (const [button, phase] of [['Next phase', 'Pilot'], ['Next phase', 'Scale'], ['Previous phase', 'Pilot'], ['Previous phase', 'Today']] as const) {
-      expect((await press(page, button, phase)).after, `“${phase}” leaves a view that the person placed where it is`).toBe(placed)
+      const was = new Set((await shapesOnPage(page)).filter((shape) => shape.shown).map((shape) => shape.id))
+      const { before, after } = await press(page, button, phase)
+      expect(zoomOf(after), `“${phase}” never brings a view that the person placed closer`).toBeLessThanOrEqual(zoomOf(before))
+      expect((await notClear(page)).filter((id) => !was.has(id)), `what “${phase}” adds stands clear in a view that the person placed`).toEqual([])
     }
 
     // "Zoom to fit" frames the drawing again: from then the view follows.

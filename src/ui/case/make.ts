@@ -1,11 +1,12 @@
 import { runFor } from '../../api/document/runs'
-import { factoryGraph, useRun } from '../../factory'
+import { factoryGraph, openScenario, useRun } from '../../factory'
 import { caseMissing, casePage } from '../../factory/case'
 import type { CaseAnswer } from '../../factory/case'
 import type { FactoryGraph } from '../../factory/engine'
 import { coverOf } from '../../model/cover'
-import { factoryOf, hasLoad, scenariosOf } from '../../model/factory'
+import { factoryOf, hasLoad } from '../../model/factory'
 import { notMeantToRun } from '../../model/notMeantToRun'
+import { scenariosListed } from '../../model/scenarioNamed'
 import { tidyToday } from '../../model/today'
 import type { Today } from '../../model/today'
 import type { ArchDocument, FactoryRun, Scenario } from '../../model/types'
@@ -45,6 +46,6 @@ export function caseOf(doc: ArchDocument, ran: Ran, made: string): CaseAnswer {
 
 /** The scenarios a page can be made of, those whose work keeps arriving or is sent in numbers first. */
 export function scenariosFor(doc: ArchDocument): Scenario[] {
-  const all = scenariosOf(doc)
+  const all = scenariosListed(doc, openScenario().id)
   return [...all.filter(hasLoad), ...all.filter((scenario) => !hasLoad(scenario))]
 }

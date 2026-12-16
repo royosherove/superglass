@@ -88,7 +88,7 @@ const WINDOW_NOUNS = 'window bar'
 /** The grip's name in the window's head: what a pull at the head does (the kit says how after it). */
 export const MOVE_WINDOW = 'Move the phases’ window'
 export const WINDOW = {
-  hide: { title: 'Hide the phases’ window', hint: 'Leaves a small chip at the top of the drawing', cannot: 'The phases’ window is not in sight: show it first', keywords: `hide close put away x ${WINDOW_NOUNS}` },
+  hide: { title: 'Hide the phases’ window', hint: 'Leaves a small chip in a corner of the drawing', cannot: 'The phases’ window is not in sight: show it first', keywords: `hide close put away x ${WINDOW_NOUNS}` },
   show: { title: 'Show the phases’ window', hint: 'Shows it again; where every phase is drawn it opens Phases first', cannot: 'The phases’ window is in sight already', keywords: `show open bring back chip ${WINDOW_NOUNS}` },
   move: { title: `${MOVE_WINDOW} with the arrow keys`, hint: 'Or drag the window by its top', keywords: `move drag carry grip arrows ${WINDOW_NOUNS}` },
   home: { title: 'Return the phases’ window to its place', hint: 'At the top of the drawing, where it first stood', cannot: 'The phases’ window is in its place already', keywords: `home reset first top place ${WINDOW_NOUNS}` },

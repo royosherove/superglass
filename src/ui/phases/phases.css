@@ -409,12 +409,15 @@
   pointer-events: none;
 }
 
-/* WHAT STAYS IN THE WINDOW'S SEAT WHILE IT IS PUT AWAY, outside the view Phases (`Away` of ./PhaseBar.tsx): the
-   chip, framed as a card of the stage. */
+/* WHAT STAYS WHILE THE WINDOW IS PUT AWAY (./ChipSeat.tsx): the chip, framed as a card of the stage, in a corner
+   of the stage. The seat says its distance from the two edges of its corner once the stage is measured; until
+   then it stands in the first corner. It is no band: nothing at the top of the stage starts lower for it. */
 .ph-away {
-  grid-column: 2;
-  justify-self: center;
-  max-width: 100%;
+  position: absolute;
+  right: var(--sp-3);
+  bottom: var(--sp-3);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--sp-3));
   padding: var(--sp-1) var(--sp-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);

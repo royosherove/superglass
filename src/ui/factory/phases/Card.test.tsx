@@ -15,6 +15,7 @@ import { KEYBOARD_ENTRY } from '../../kit'
 import { usePhaseBar } from '../../phases/store'
 import { putWindowAway, showWindow, usePhasesWindow } from '../../phases/windowKept'
 import { Card } from './Card'
+import { Chip } from './Chip'
 
 vi.mock('../../../export', async () => (await import('../../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../../persistence', async () => (await import('../../../commands/defs/standIns')).persistenceStandIn())
@@ -35,12 +36,24 @@ beforeAll(() => {
   registerAllCommands()
 })
 
-async function draw(drawing = phasesFixture()): Promise<void> {
+/** The view's card, and beside it the chip as the phases' host seats it while the window is put away. */
+function InView() {
+  const phases = useDoc((s) => phasesOf(s.doc))
+  const away = usePhasesWindow((s) => s.away)
+  return (
+    <>
+      <Card />
+      {away && phases.length > 0 && <Chip phases={phases} />}
+    </>
+  )
+}
+
+async function draw(drawing = phasesFixture(), drawn = <InView />): Promise<void> {
   resetApp(drawing)
   useUI.setState({ appMode: 'factory', factoryView: 'phases', phaseAt: null, toasts: [] })
   usePhaseBar.setState({ card: null, renaming: null, removing: null, keyboard: null })
   showWindow()
-  await act(async () => root.render(<Card />))
+  await act(async () => root.render(drawn))
 }
 
 beforeEach(() => {
@@ -103,7 +116,14 @@ describe('what the view “Phases” stands in its card’s place on a drawing w
     expect(host.querySelector('.phv-card, button')).toBeNull()
   })
 
-  it('is the chip while the window is put away: “Show phases” in sight, named “Show the phases’ window”, beside the phase in hand with its place', async () => {
+  it('draws nothing a person sees while the window is put away either: the chip is not the card’s', async () => {
+    await draw(phasesFixture(), <Card />)
+    act(() => putWindowAway())
+    expect(host.textContent).toBe('')
+    expect(host.querySelector('.phv-card, button')).toBeNull()
+  })
+
+  it('the chip while the window is put away: “Show phases” in sight, named “Show the phases’ window”, beside the phase in hand with its place', async () => {
     await draw()
     act(() => putWindowAway())
     const show = chip()!.querySelector<HTMLElement>('[data-testid="phases-show"]')!

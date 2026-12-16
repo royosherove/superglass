@@ -18,7 +18,8 @@ import { bringIntoView } from '../../phases/arrive'
  * it follows asks: the phase that is in hand as it starts to follow is framed by the stage itself. The phase in
  * hand is what is followed, and the stage is asked only where it shows that phase: presenting takes the phase
  * off the stage and gives it back with the phase in hand unchanged, so nothing is asked as it begins or ends.
- * A view a person placed is theirs: nothing is asked until the drawing is framed anew.
+ * A view a person placed is not asked here: what another phase adds is brought into it by the phases' own rule
+ * (`followPhase` of src/ui/phases/arrive.ts), and every shape is asked for again once the drawing is framed anew.
  */
 export function usePhaseClearOfWindow(follows: boolean): void {
   const inHand = useUI((s) => s.phaseAt)

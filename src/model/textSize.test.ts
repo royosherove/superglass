@@ -14,8 +14,6 @@ const { least, most } = TEXT_SIZE_BOUNDS
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 /** Every source file under `src` that is no test, with its text. */
 const SOURCES: ReadonlyArray<readonly [file: string, text: string]> = sourcesOf('src').map((file) => [file, readFileSync(resolve(ROOT, file), 'utf8')])
-/** The 3D model draws the text of a connector at the usual size: the one file that still reads it from the stage's table. */
-const THE_3D_MODEL = 'src/export/glb.ts'
 
 describe('the size of the text on a connector', () => {
   it('is the connector’s own where it says one, else the one its drawing says for every connector, else the usual one', () => {
@@ -449,8 +447,8 @@ describe('the sources and the size of the text on the shapes of a drawing', () =
 })
 
 describe('the sources and the size of the text on a connector', () => {
-  it('no file but the 3D model’s reads the size from the stage’s table of a label: each asks the one function', () => {
-    expect(SOURCES.filter(([, text]) => text.includes('EDGE_LABEL.fontSize')).map(([file]) => file)).toEqual([THE_3D_MODEL])
+  it('no file reads the size of a text from the stage’s table of a label: each asks the one function', () => {
+    expect(SOURCES.filter(([, text]) => text.includes('EDGE_LABEL.fontSize')).map(([file]) => file)).toEqual([])
   })
 
   it('no table of a connector’s label types a size: the usual one stands once, beside the one function', () => {

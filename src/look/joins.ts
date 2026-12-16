@@ -1,6 +1,6 @@
-import type { NodeItem } from '../model/types'
-import { shapeIntoLook } from './palette'
-import type { LookOf } from './palette'
+import type { EdgeItem, ID, NodeItem, SubDiagram } from '../model/types'
+import { connectorTurned, lookGround, shapeIntoLook, shapeTurned } from './palette'
+import type { LookAsked, LookOf } from './palette'
 
 /**
  * A new shape comes in the look of its drawing. Whatever makes a new shape (a press, a key, an operation, a wrap,
@@ -8,10 +8,41 @@ import type { LookOf } from './palette'
  * shape then is what the look laid on the whole drawing leaves of it, and "As drawn" gives it back as it was made.
  * A colour that it was made in and that a look writes is kept beside itself: it comes back as it was given.
  *
- * A copy does not pass here: it is as its original, with what is kept beside it.
+ * A copy does not pass here: a paste hands it to `copyTurned`, and a copy laid in the drawing that it was made in
+ * is as its original, with what is kept beside it.
  *
  * @returns the very shape where the drawing is in no look
  */
 export function joinsLook(node: NodeItem, drawing: LookOf): NodeItem {
   return drawing.palette === undefined ? node : shapeIntoLook(node, drawing)
+}
+
+/** What a paste holds of a copy: the look that it says, its shapes, its connectors and the diagrams that came along. */
+export interface CopyInLook {
+  palette?: LookAsked
+  nodes: NodeItem[]
+  edges: EdgeItem[]
+  diagrams?: Record<ID, SubDiagram>
+}
+
+const eachOf = <T>(items: Record<ID, T>, turn: (item: T) => T): Record<ID, T> => Object.fromEntries(Object.entries(items).map(([id, item]) => [id, turn(item)]))
+
+/**
+ * A copy comes in the look of the drawing that it is pasted into: each shape and each connector of it, and of
+ * the diagrams that came along, goes once through the turn from the look that the copy says to the look of the
+ * drawing, as the whole drawing it was copied from would. The canvas of the look that a copy says is the ground
+ * of that look.
+ *
+ * @returns the very copy where it does not say a look, or says the look of the drawing: the same look laid
+ *   again would take in a colour that a person gave while it stood
+ */
+export function copyTurned<T extends CopyInLook>(copy: T, drawing: LookOf): T {
+  const said = copy.palette
+  if (said === undefined || said === (drawing.palette ?? 'none')) return copy
+  const from: LookOf = said === 'none' ? { background: drawing.background } : { palette: said, background: lookGround(said) }
+  const shape = (node: NodeItem): NodeItem => shapeTurned(node, from, drawing)
+  const connector = (edge: EdgeItem): EdgeItem => connectorTurned(edge, from, drawing)
+  const turned: T = { ...copy, nodes: copy.nodes.map(shape), edges: copy.edges.map(connector) }
+  if (copy.diagrams) turned.diagrams = eachOf(copy.diagrams, (diagram) => ({ ...diagram, nodes: eachOf(diagram.nodes, shape), edges: eachOf(diagram.edges, connector) }))
+  return turned
 }

@@ -10,8 +10,8 @@ import { showWindow } from '../../phases/windowKept'
 import { SHOW_PHASES, WINDOW } from '../../phases/words'
 
 /**
- * WHAT STAYS WHILE THE PHASES' WINDOW IS PUT AWAY, in the view's card's place at the top left of the stage, and
- * in another view where a phase holds the stage in the window's own seat at the stage's top (./index.ts): one
+ * WHAT STAYS WHILE THE PHASES' WINDOW IS PUT AWAY, in a corner of the stage in every view where a phase holds
+ * it (the phases' host seats it there: ./index.ts hands it over): one
  * button whose words say what it does, "Show phases", and the phases' own compact picker ("‹ Pilot, 2 of 3 ›"),
  * so the phases are still stepped with the window away. The keyboard asked onto the phases lands on the picker
  * here ("Next phase" from the list of commands), and its arrows go on from there. The x pressed by a key leaves

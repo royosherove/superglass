@@ -1,5 +1,6 @@
 import { artworkShapeFromFile } from '../art/importSvg'
 import { saidName } from '../drop/words'
+import { copyTurned } from '../look/joins'
 import { shiftOnto } from '../model/copy'
 import { KINDS } from '../model/defaults'
 import { keepExplanations } from '../model/explanation'
@@ -172,13 +173,15 @@ function addLayers(looks: ReadonlyArray<LayerLook | null>, where: 'above' | 'bel
  * one, the missing ones are added, named and coloured like the layers the shapes came from. Shapes that
  * explode into a diagram bring it along when the document does not have it. Shapes and connectors that show an
  * explanation bring it along too, each kept in the very step that brings an item that shows it: an explanation
- * that nothing shows does not outlive a step. All of it is one undo step, and a toast says what was added,
+ * that nothing shows does not outlive a step. Shapes that were copied while their drawing was in another look, or
+ * in none, come in the look of this drawing. All of it is one undo step, and a toast says what was added,
  * since none of it shows in the flat view, and how many explanations did not come along whole.
  */
 export function pasteFragment(copied: ClipboardFragment, sourceText: string): boolean {
   const layer = layerForNewShapes()
   if (!layer) return false
-  const fragment = withArrivingExplanations(copied, currentDoc())
+  // The copy comes in the look of this drawing before anything of it is planned or laid.
+  const fragment = withArrivingExplanations(copyTurned(copied, currentDoc().settings), currentDoc())
   const plan = planPaste(fragment, currentDoc(), layer.id)
   const outcome = transact(() => {
     const layers = [...addLayers(plan.layersBelow, 'below'), ...addLayers(plan.layersAbove, 'above')]

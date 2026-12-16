@@ -2,9 +2,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { keepShown } from '../../commands/context'
 import { resetApp, select, toasts, ui } from '../../commands/defs/testkit'
+import type { FakeCamera } from '../../commands/defs/testkit'
 import { graphOfRun } from '../../factory/runStore'
 import { phasesOf } from '../../model/phases'
 import { FIXTURE_INSIDE, FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
+import { bridge } from '../../scene/bridge'
 import { useDoc } from '../../store/docStore'
 import { isEdgeShown, isNodeShown } from '../../store/selectors'
 import { FACTORY_VIEWS, useUI } from '../../store/uiStore'
@@ -446,3 +448,141 @@ describe('a pick of a thing that is not there', () => {
     expect(ui().phaseAt).toBe(PILOT)
   })
 })
+
+describe('a move to another phase brings what the phase adds into view, in Build with a view that a person placed', () => {
+  /** What the camera was asked since the phase before was shown: each ask of a fit with its shapes, sorted, and its options. */
+  const asks = () => (bridge.camera as FakeCamera).calls.filter(([name]) => name === 'fit').map(([, ids, options]) => [[...(ids as string[])].sort(), options])
+  const FOR_ARRIVALS = { least: true, arriving: true, into: undefined }
+  /** The phase that is on the stage as a case begins; nothing has been asked of the camera for it. */
+  function from(phase: string | null, where: Partial<ReturnType<typeof ui>> = {}): void {
+    useUI.setState({ factoryView: 'build', ...where })
+    ui().showPhase(phase)
+    ;(bridge.camera as FakeCamera).calls.length = 0
+  }
+
+  /** Whether the framing on the stage is the automatic one: no person has placed the view. */
+  const rig = { automatic: false }
+
+  beforeEach(() => {
+    rig.automatic = false
+    ;(bridge.camera as FakeCamera).framingIsAutomatic = () => rig.automatic
+  })
+
+  it('one phase on: asks once, in the turn of the press, for the shape that comes and for both ends of each connector that comes, as shapes that are being drawn in', () => {
+    from(TODAY)
+    ui().showPhase(PILOT)
+    expect(asks()).toEqual([[['n_build', 'n_review', 'n_reviewer_agent'], FOR_ARRIVALS]])
+    expect(ui().shownNodeIds).toContain('n_reviewer_agent')
+    expect(((bridge.camera as FakeCamera).calls[0][1] as string[])[0], 'the shape that comes is named first').toBe('n_reviewer_agent')
+  })
+
+  it('two phases on in one step brings what both bring', () => {
+    from(TODAY)
+    ui().showPhase(SCALE)
+    expect(asks()).toEqual([[['n_build', 'n_deploy_pipeline', 'n_production', 'n_review', 'n_reviewer_agent'], FOR_ARRIVALS]])
+  })
+
+  it('a phase back brings what it gives back: the two ends of a connector that the later phase took away between two shapes that stood', () => {
+    from(PILOT)
+    ui().showPhase(TODAY)
+    expect(asks()).toEqual([[['n_build', 'n_review'], FOR_ARRIVALS]])
+  })
+
+  it('a phase that only takes things away asks nothing', () => {
+    from(null)
+    ui().showPhase(TODAY)
+    expect(asks()).toEqual([])
+  })
+
+  it('all phases at once brings what it adds to the phase that was shown', () => {
+    from(TODAY)
+    ui().showPhase(null)
+    expect(asks()).toEqual([[['n_build', 'n_deploy_pipeline', 'n_production', 'n_review', 'n_reviewer_agent'], FOR_ARRIVALS]])
+  })
+
+  it('names nothing of a diagram that is not open, and opens none: what “Scale” adds inside the reviewer agent is not asked for', () => {
+    from(PILOT)
+    ui().showPhase(SCALE)
+    const named = asks().flatMap(([ids]) => ids as string[])
+    expect(named).toContain('n_deploy_pipeline')
+    expect(named.filter((id) => id.startsWith('n_reviewer_agent_'))).toEqual([])
+    expect(doc().openDiagramId ?? null).toBeNull()
+  })
+
+  it('the same phase pressed again asks nothing more', () => {
+    from(TODAY)
+    ui().showPhase(PILOT)
+    ui().showPhase(PILOT)
+    expect(asks()).toHaveLength(1)
+  })
+
+  it('five phases pressed in one turn: one ask for each move, none twice, and no timer is left running', () => {
+    vi.useFakeTimers()
+    from(TODAY)
+    for (const phase of [PILOT, SCALE, PILOT, TODAY, PILOT]) ui().showPhase(phase)
+    expect(asks()).toHaveLength(5)
+    expect(vi.getTimerCount()).toBe(0)
+    vi.useRealTimers()
+  })
+
+  it('asks nothing while a button is held on the stage', () => {
+    from(TODAY, { gesture: 'pan' })
+    ui().showPhase(PILOT)
+    expect(asks()).toEqual([])
+    useUI.setState({ gesture: null })
+  })
+
+  it('asks nothing while presenting', () => {
+    from(TODAY, { presenting: true })
+    ui().showPhase(PILOT)
+    expect(asks()).toEqual([])
+    useUI.setState({ presenting: false })
+  })
+
+  it('asks nothing while a picture is exported', () => {
+    from(TODAY, { exporting: true })
+    ui().showPhase(PILOT)
+    expect(asks()).toEqual([])
+    useUI.setState({ exporting: false })
+  })
+
+  it('asks nothing in the view Movie, where no phase holds the stage', () => {
+    from(TODAY, { factoryView: 'movie' })
+    ui().showPhase(PILOT)
+    expect(asks()).toEqual([])
+  })
+
+  it('stands back in the view Phases while the framing is the automatic one, where each phase is fitted whole; asks there too once a person placed the view', () => {
+    rig.automatic = true
+    from(TODAY, { factoryView: 'phases' })
+    ui().showPhase(PILOT)
+    expect(asks()).toEqual([])
+    rig.automatic = false
+    ui().showPhase(SCALE)
+    expect(asks()).toHaveLength(1)
+  })
+
+  it('asks in Basic as in Build, and with the automatic framing too', () => {
+    rig.automatic = true
+    from(TODAY, { appMode: 'basic' })
+    ui().showPhase(PILOT)
+    expect(asks()).toEqual([[['n_build', 'n_review', 'n_reviewer_agent'], FOR_ARRIVALS]])
+  })
+
+  it('is no part of the drawing: the document and the steps of Undo are the same before and after a move', () => {
+    from(TODAY)
+    const before = { doc: doc(), steps: useDoc.getState().past.length }
+    ui().showPhase(PILOT)
+    expect(asks()).toHaveLength(1)
+    expect(doc()).toBe(before.doc)
+    expect(useDoc.getState().past.length).toBe(before.steps)
+  })
+
+  it('a shape that is drawn while the phase stays is no move between phases: the camera is not asked as for a phase', () => {
+    from(PILOT)
+    const id = useDoc.getState().addNode({ kind: 'box', label: 'Drawn while Pilot stays', layerId: 'l_line' })
+    expect(ui().shownNodeIds).toContain(id)
+    expect(asks()).toEqual([])
+  })
+})
+

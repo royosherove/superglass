@@ -158,7 +158,7 @@ describe('the phases’ bar, said to the stage’s room', () => {
     putWindowAway()
     await act(async () => root.render(<BarInRoom fitsEachPhase />))
     const stage = { width: 932, height: 414 }
-    // The chip is a bar at the top to the free part: 40 px of the stage's top are not free.
+    // Something else stands at the stage's top: 40 px of it are not free.
     const free = { x: 0, y: 40, width: 932, height: 324 }
     expect(roomFit(stage, free, declared, null)).toEqual({ x: 0, y: 40, width: 932, height: 324 - TOOLS_BAND })
     expect(roomFit(stage, free, [], null)).toEqual(free)

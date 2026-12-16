@@ -1,5 +1,5 @@
-import { BUILT_IN_SCENARIOS, scenarioIdFromOutside } from './factory'
-import type { Scenario } from './types'
+import { BUILT_IN_SCENARIOS, factoryOf, scenarioIdFromOutside, scenariosOf } from './factory'
+import type { ArchDocument, ID, Scenario } from './types'
 
 /**
  * Which scenario an id or a name means, among the scenarios of a drawing (`scenariosOf`): the ONE rule for
@@ -58,4 +58,18 @@ export function scenarioMeant(all: readonly Scenario[], reference: string | unde
       `"scenario" ${words.show(reference)} is not the id or the name of a scenario of this diagram.${near.length > 0 ? ` Did you mean ${near.map((name) => JSON.stringify(name)).join(' or ')}?` : ''} ` +
       `Scenarios: ${all.map((scenario) => `"${scenario.name}" (${scenario.id})`).join(', ')}.`,
   }
+}
+
+/**
+ * The scenarios a list shows, in the order of `scenariosOf`: the drawing's own, then the built-in ones. A
+ * built-in scenario is left out where a scenario of the drawing carries its id or bears its name (the drawing
+ * then holds its copy, and a list would show one name twice), but never while it is the scenario in hand. Read
+ * from the drawing alone: nothing remembers which scenario was copied.
+ */
+export function scenariosListed(doc: ArchDocument, inHand: ID | undefined): readonly Scenario[] {
+  const own = factoryOf(doc).scenarios
+  const ids = new Set(own.map((scenario) => scenario.id))
+  const names = new Set(own.map((scenario) => plain(scenario.name)))
+  const stands = (builtIn: Scenario): boolean => !ids.has(builtIn.id) && (builtIn.id === inHand || !names.has(plain(builtIn.name)))
+  return scenariosOf(doc).filter((scenario, at) => at < own.length || stands(scenario))
 }

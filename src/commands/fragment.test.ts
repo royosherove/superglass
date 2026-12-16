@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { parseArtwork, registerShapeTheme, serializeArtwork } from '../art'
 import robot from '../art/testing/robot.svg?raw'
+import { LOOKS_ASKED } from '../look/kept'
 import { CONCEPTS, createDocument, createEdge, createLayer, createNode, KINDS } from '../model/defaults'
 import { newSubDiagram } from '../model/diagrams'
 import { marksRead, markWritten } from '../model/formatMarks'
@@ -64,6 +65,46 @@ describe('serializeFragment and parseFragment', () => {
     const text = serializeFragment(fragment)
     expect(JSON.parse(text)).toMatchObject({ superglass: 'fragment', version: 1 })
     expect(parseFragment(text)).toEqual(fragment)
+  })
+
+  /** The text of a copy with another value where it says the look of its drawing; with none given, a text that does not say it. */
+  const sayingLook = (text: string, ...value: unknown[]): string => {
+    const { palette: _said, ...rest } = JSON.parse(text)
+    return JSON.stringify(value.length > 0 ? { ...rest, palette: value[0] } : rest)
+  }
+
+  it.each(LOOKS_ASKED)('says the look of the drawing that it was copied from (%s), in memory as in its text, and writes the text it read to the same bytes', (look) => {
+    const doc = sample()
+    if (look !== 'none') doc.settings.palette = look
+    const fragment = buildFragment(doc, ['a', 'b', 'c'], 'base')!
+    const text = serializeFragment(fragment)
+    expect([fragment.palette, JSON.parse(text).palette]).toEqual([look, look])
+    expect(parseFragment(text)).toEqual(fragment)
+    expect(serializeFragment(parseFragment(text)!)).toBe(text)
+  })
+
+  it('reads a text that does not say the look of its drawing as a copy that does not say it, with everything else of it', () => {
+    const fragment = buildFragment(sample(), ['a', 'b', 'c'], 'base')!
+    const { palette: _said, ...rest } = fragment
+    const read = parseFragment(sayingLook(serializeFragment(fragment)))!
+    expect(read).toEqual(rest)
+    expect('palette' in read).toBe(false)
+  })
+
+  it.each([
+    ['a list', ['dark']],
+    ['a number', 7],
+    ['a record', { look: 'dark' }],
+    ['nothing', null],
+    ['a look in capitals', 'DARK'],
+    ['a word of 10,000 letters', String.fromCodePoint(100).repeat(10_000)],
+    // Names that every object has, by their code points.
+    ['the name of the prototype', String.fromCodePoint(95, 95, 112, 114, 111, 116, 111, 95, 95)],
+    ['the name of the constructor', String.fromCodePoint(99, 111, 110, 115, 116, 114, 117, 99, 116, 111, 114)],
+    ['the name of a method', String.fromCodePoint(116, 111, 83, 116, 114, 105, 110, 103)],
+  ])('reads %s where the look is said as a text that does not say it', (_what, value) => {
+    const text = serializeFragment(buildFragment(sample(), ['a', 'b', 'c'], 'base')!)
+    expect(parseFragment(sayingLook(text, value))).toEqual(parseFragment(sayingLook(text)))
   })
 
   it('says no to text that is not a fragment', () => {

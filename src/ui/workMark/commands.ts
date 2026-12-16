@@ -1,7 +1,7 @@
 import { toast } from '../../commands/context'
 import type { CommandDef } from '../../commands/meta'
-import { stageScope } from '../../factory'
-import { scenariosOf } from '../../model/factory'
+import { openScenario, stageScope } from '../../factory'
+import { scenariosListed } from '../../model/scenarioNamed'
 import { showPropertiesRow } from '../../scene/overlay/showProperties'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -43,13 +43,12 @@ import { sources, unmarkedSources } from './sources'
  */
 
 /**
- * How many scenarios the sources are those of, counted as the picker lists them (a scenario of the drawing that
- * carries a built-in one's id stands in for it): every one on AI factory's main diagram; one where there is
- * none to choose (Basic, a diagram inside a shape).
+ * How many scenarios the sources are those of, counted as the picker lists them (`scenariosListed`): every one
+ * on AI factory's main diagram; one where there is none to choose (Basic, a diagram inside a shape).
  */
 function scenariosCovered(): number {
   if (useUI.getState().appMode !== 'factory' || stageScope() !== '') return 1
-  return new Set(scenariosOf(useDoc.getState().doc).map((scenario) => scenario.id)).size
+  return scenariosListed(useDoc.getState().doc, openScenario().id).length
 }
 
 /**

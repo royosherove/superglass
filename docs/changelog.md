@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- Shapes that you copy while a drawing is in Dark or Neon paste as you drew them: into a drawing in no look
+  they come as drawn, and into a drawing in the other look they come in that look. Shapes that you paste into
+  a drawing in Dark or Neon come in its look.
+- With reduced motion switched on in your system and a breakpoint set, the message that Play gives in
+  Observe, Simulate and Bottleneck also names the way on: Jump to the next breakpoint (Alt+J, Option+J on a
+  Mac).
+- A 3D model that you export (GLB) shows the text on lines at the size you set: for one line in its options,
+  or for every line of the drawing in Settings, Look.
+- When you move to another phase, the view now slides, or steps back where it must, so that what the phase adds
+  is on the screen while it is drawn. It never zooms in, and it stays where it is when everything new is already
+  in view.
+- In the example "Abstract factories with phases" (File, Browse examples, Factory specs), the phase "One
+  cloud" draws Kiro in its own shapes: Kiro IDE in the spec store and Kiro CLI as the coding agent.
+- With the phases' window hidden, "Show phases" and the arrows that step the phases now stand in the bottom
+  right corner of the drawing, not over its top.
+- In the advanced UI, after you click the Observe tab, the keys stay with the drawing, as after a click on any
+  other tab: Tab selects the next shape. To walk the list of work by keys, press Shift+Q, or open Observe with
+  Shift+4: the list then has the keyboard and shows it.
+- When an operation of your agent changes the built-in scenario and so copies it into the diagram, a movie of
+  that scenario plays the copy.
+- After your first edit of the scenario A working day, the list of scenarios shows it once: the copy in your
+  diagram. The built-in one is listed again when you rename or delete the copy.
 - An agent can now read which copies of linked diagrams the workspace keeps: superglass list --linked, or
   the tool list_diagrams with linked: true. It shows the host, the time of the download and the size of
   each copy. Only a person can forget a copy.

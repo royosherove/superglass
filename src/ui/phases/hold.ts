@@ -1,9 +1,10 @@
 import { toast } from '../../commands/context'
 import { openScenario } from '../../factory/runStore'
 import { newsOf, phasesOf, thereIn } from '../../model/phases'
-import type { ArchDocument, ID, Phase, Selection } from '../../model/types'
+import type { ArchDocument, EdgeItem, ID, Phase, Selection } from '../../model/types'
 import { sameIds } from '../../scene/interaction/marquee'
-import { bringIntoView } from './arrive'
+import { bridge } from '../../scene/bridge'
+import { bringIntoView, followPhase } from './arrive'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { AnyView, FactoryView, PhaseHolds, UIState } from '../../store/uiStore'
@@ -179,8 +180,16 @@ function followPick(): void {
 
 /* ------------------------------------------------------------------ arriving */
 
-/** What was on the stage, under the phases' rule, when it was last looked at: the open diagram of a drawing, and its shapes. */
-let onStage: { of: string; nodes: object; holds: PhaseHolds | null; ids: ReadonlySet<ID> } | null = null
+/** What is on the stage under the phases' rule: the open diagram of a drawing, the phase that holds it and its shapes. */
+interface Stood {
+  of: string
+  nodes: object
+  holds: PhaseHolds | null
+  ids: ReadonlySet<ID>
+}
+
+/** What was on the stage when it was last looked at. */
+let onStage: Stood | null = null
 
 /** The shapes that are on the stage now and were not at the last look, where it is the same diagram of the same drawing. */
 export function arrived(before: { of: string; ids: ReadonlySet<ID> } | null, of: string, now: Iterable<ID>): ID[] {
@@ -188,12 +197,39 @@ export function arrived(before: { of: string; ids: ReadonlySet<ID> } | null, of:
 }
 
 /**
- * WHAT COMES INTO THE DRAWING IS BROUGHT INTO VIEW, where the bar stands (where a phase holds, on a drawing with
- * phases): a block that came in, a paste, what an undo gave back, an agent's shapes. By the least move, into the
- * room that no bar or card covers (./arrive.ts: nothing moves where they are in view already), so that none
- * of them lies under the bar. NOT when another phase is pressed: that is asked by the window's seat, which knows
- * whether the stage is framed for each phase (src/ui/factory/phases/BarInRoom.tsx). A shape that is dragged
- * changes no set: nothing is asked.
+ * The two ends of every connector that stands on the stage now and did not at the last look, where it is the
+ * same diagram of the same drawing: a connector comes into view by its ends, between two shapes that stood too.
+ */
+function endsOfArrived(doc: ArchDocument, before: Stood | null, now: Stood): ID[] {
+  if (before?.of !== now.of) return []
+  const stands = (edge: EdgeItem, at: Stood): boolean => at.ids.has(edge.source.nodeId) && at.ids.has(edge.target.nodeId) && !at.holds?.gone.includes(edge.id)
+  return Object.values(doc.edges)
+    .filter((edge) => stands(edge, now) && !stands(edge, before))
+    .flatMap((edge) => [edge.source.nodeId, edge.target.nodeId])
+}
+
+/**
+ * Where a move to another phase asks the camera nothing: while presenting and while a picture is exported,
+ * which frame the stage by their own rule; while a button is held on the stage; and in the view "Phases" while
+ * the framing is the automatic one, where each phase gets its own fit of everything
+ * (src/ui/factory/phases/useFitOfPhase.ts).
+ */
+function viewStays(ui: UIState): boolean {
+  return ui.presenting || ui.exporting || ui.gesture !== null || (inViewOfPhases(ui) && bridge.camera?.framingIsAutomatic?.() === true)
+}
+
+/**
+ * WHAT COMES ONTO THE STAGE IS BROUGHT INTO VIEW, where a phase holds, on a drawing with phases, in the turn in
+ * which the stage takes it and before a frame has drawn it.
+ *
+ * While the phase stays: a block that came in, a paste, what an undo gave back, an agent's shapes. By the least
+ * move, into the room that no bar or card covers (./arrive.ts: nothing moves where they are in view already).
+ * A shape that is dragged changes no set: nothing is asked.
+ *
+ * WHEN ANOTHER PHASE IS SHOWN, or all phases at once: what stands on the stage now and did not as of the phase
+ * before, the shapes first and then the ends of the connectors, is brought into view as it is drawn in
+ * (`followPhase`), whichever way the phase was reached and also where a person placed the view. A phase that
+ * only takes things away asks nothing, and nothing is asked where the view stays (`viewStays`).
  */
 function revealArrived(doc: ArchDocument, ui: UIState): void {
   if (!phaseHoldsIn(ui) || phasesOf(doc).length === 0) {
@@ -202,11 +238,16 @@ function revealArrived(doc: ArchDocument, ui: UIState): void {
   }
   const holds = ui.phaseHolds
   if (onStage && onStage.nodes === doc.nodes && onStage.holds === holds) return
-  const of = `${doc.id}/${doc.openDiagramId ?? ''}`
-  const ids = new Set(holds ? holds.shapes : Object.keys(doc.nodes))
-  const came = onStage?.holds?.phase === holds?.phase ? arrived(onStage, of, ids) : []
-  onStage = { of, nodes: doc.nodes, holds, ids }
-  if (came.length > 0) bringIntoView(came)
+  const before = onStage
+  onStage = { of: `${doc.id}/${doc.openDiagramId ?? ''}`, nodes: doc.nodes, holds, ids: new Set(holds ? holds.shapes : Object.keys(doc.nodes)) }
+  const came = arrived(before, onStage.of, onStage.ids)
+  if (before?.holds?.phase === holds?.phase) {
+    if (came.length > 0) bringIntoView(came)
+    return
+  }
+  if (viewStays(ui)) return
+  const brought = [...new Set([...came, ...endsOfArrived(doc, before, onStage)])]
+  if (brought.length > 0) followPhase(brought)
 }
 
 /* ------------------------------------------------------------------ keeping */

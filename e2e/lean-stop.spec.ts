@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { openApp, viewAtRest } from './helpers.ts'
 import { PLAY_KEY, pressChord } from './keys.ts'
+import { lessMotionHoldsPlay } from '../src/factory/words/nothingPlays.ts'
 
 /*
  * A STOP AT A BREAKPOINT IN THE SIMPLE UI. By real keys, at 1280 x 720. What a case expects of a stop it reads
@@ -24,6 +25,11 @@ const STOP_HINT = `${CHIP} .lean-chip__more`
 const COUNT = /^Breakpoint (\d+) of (\d+)\.$/
 const REGION = '[data-testid="stage-status"]'
 const POPUP = '.chrome-toast:not([data-leaving])'
+/** The message that the line of the simple UI says. */
+const SAID = `${PLACE} [data-testid="lean-said"] .lean-said__words`
+/** What Play says where less motion is asked and a breakpoint is set, up to the key of the jump, and that key in its brackets. */
+const PLAY_NAMES_THE_JUMP = lessMotionHoldsPlay({ key: undefined }).slice(0, -1)
+const KEY_IN_BRACKETS = /\(([^)]+)\)\.$/
 const PLAYING = 'Scenario playing'
 const PAUSED = 'Scenario paused'
 const FLOW_PAUSED = 'Data flow paused'
@@ -427,14 +433,24 @@ const smallList = (page: Page) => page.locator(LIST).nth(1)
 /** The rows of an open list in their order, of "More" itself unless another is named: each by its words and by what its key cap says. */
 const rowsOpen = (page: Page, list: Locator = page.locator(LIST).first()): Promise<Array<{ words: string; key: string }>> =>
   list.locator('.k-menu__item').evaluateAll((rows) => rows.map((row) => ({ words: row.querySelector('.k-menu__label')?.textContent ?? '', key: row.querySelector('.k-menu__kbd')?.textContent ?? '' })))
-/** One press on "More" and, where it has the row of breakpoints, one on that row: its small list stands. The row of the open lists that runs this command, and none where neither list holds it. */
+/**
+ * A list has ended opening and stands at its whole size. While it opens, its box and the boxes of its rows are scaled, and
+ * a list that opens beside one of its rows is put beside the scaled box of that row, a few pixels from where it will stand.
+ */
+const standsWhole = (list: Locator) => list.evaluate((panel) => Promise.all(panel.getAnimations().map((one) => one.finished)))
+/**
+ * One press on "More" and, where it has the row of breakpoints, one on that row once "More" has opened, as a hand presses it: its
+ * small list has opened and stands. The row of the open lists that runs this command, and none where neither list holds it.
+ */
 async function breakpointRow(page: Page, id: string): Promise<Locator> {
   await expect(page.locator(LIST)).toHaveCount(0)
   await press(page, page.locator(MORE_BUTTON))
   await expect(page.locator(LIST).first()).toBeVisible()
   if ((await opensSmallList(page).count()) > 0) {
+    await standsWhole(page.locator(LIST).first())
     await press(page, opensSmallList(page))
     await expect(smallList(page)).toBeVisible()
+    await standsWhole(smallList(page))
   }
   return page.locator(`${LIST} .k-menu__item[data-menu-command="${id}"]`)
 }
@@ -500,7 +516,7 @@ test('in Observe the small list of breakpoints of More holds the jump and the cl
   expect(errors).toEqual([])
 })
 
-test('with less motion asked of the system the chip of a stop in Observe offers the jump to the next breakpoint: a press lands on the next stop and says the next number; with the setting given back the button is Continue again and plays on', async ({ page }) => {
+test('with less motion asked of the system the chip of a stop in Observe offers the jump to the next breakpoint: a press lands on the next stop and says the next number; with the setting given back the button is Continue again and plays on; as Observe opens the key of Play says that the jump is a way on, with the key of the jump, and that key lands on the first stop', async ({ page }) => {
   const errors = await openApp(page, `${OBSERVE}&shell=lean`)
   await viewsHaveSaid(page)
   await viewAtRest(page)
@@ -510,7 +526,27 @@ test('with less motion asked of the system the chip of a stop in Observe offers 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await breakpointOn(page, 'Review agent')
 
-  // Observe opens with the run at its end: back to the start by its key, then the jump by its key lands on the first stop.
+  // Observe opens with the run at its end. The key of Play, once: nothing plays, the run stands where it stood,
+  // and the line says one message: the ways on, the jump to the next breakpoint last, with its key in brackets.
+  const end = await time(page)
+  await play(page)
+  const said = page.locator(SAID)
+  await expect(said).toContainText(PLAY_NAMES_THE_JUMP)
+  const message = ((await said.textContent()) ?? '').trim()
+  const key = KEY_IN_BRACKETS.exec(message)?.[1] ?? ''
+  expect(key).not.toBe('')
+  expect(message).toBe(lessMotionHoldsPlay({ key }))
+  expect(await plays(page)).toBe(false)
+  expect(await time(page)).toBe(end)
+
+  // The key that the message names, pressed as it is written there: the run stands at its first stop, earlier,
+  // playing nothing, and the chip says the first of its count once the line has room for it.
+  await toNextStop(page, () => pressChord(page, key, 'windows'))
+  expect(await time(page)).toBeLessThan(end)
+  expect(await plays(page)).toBe(false)
+  await expect.poll(async () => (await counted(page))[0], { timeout: 30_000 }).toBe(1)
+
+  // Back to the start by its key: from there too the jump by its key lands on the first stop.
   await page.keyboard.press((await registered(page, TO_START)).key)
   await page.waitForFunction(() => window.__app.factory.useRun.getState().time === 0)
   await toNextStop(page, () => jump(page))

@@ -1,7 +1,6 @@
 import { edgeTextColors, hoverColor, inkFor, mix, resolveEdgeColor, selectionColor } from '../../model/colors'
 import { DEFAULT_EDGE_STYLE } from '../../model/defaults'
 import { TONE_COLORS } from '../../model/factory'
-import { CONNECTOR_TEXT_SIZE } from '../../model/textSize'
 import type { Color, DashStyle, EdgeItem } from '../../model/types'
 import { tintOn } from './tint'
 
@@ -23,11 +22,9 @@ export const GHOST_IN_3D = 0.4
 /**
  * Connector labels: world units. The one table of the plate under the text of a line (its padding, its corners,
  * its line height), read by the stage, the 3D model and the flat exports (export/flat/build.ts). The size of the
- * text is the connector's own or its drawing's (`connectorTextSize` of model/textSize.ts); the size here is the
- * usual one, for the 3D model alone.
+ * text is the connector's own or its drawing's (`connectorTextSize` of model/textSize.ts).
  */
 export const EDGE_LABEL = {
-  fontSize: CONNECTOR_TEXT_SIZE,
   lineHeight: 1.2,
   /** Room between the text and the edge of its plate. */
   padX: 4,

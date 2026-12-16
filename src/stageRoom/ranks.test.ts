@@ -4,7 +4,7 @@ import { BAR_PASSES_OVER } from './testkit'
 
 /** The table of ranks, rank by rank: what the room does with each thing. */
 const TABLE: ReadonlyArray<{ rank: number; how: string; ids: readonly string[] }> = [
-  { rank: 1, how: 'read', ids: ['view-bar', 'breadcrumb', 'visited-arrows', 'playback-bar', 'side-door', 'flow-bar', 'flow-marks', 'phases-bar', 'phases-window-moved', 'phase-plate', 'showing-count', 'presenting-bar', 'mode-note'] },
+  { rank: 1, how: 'read', ids: ['view-bar', 'breadcrumb', 'visited-arrows', 'playback-bar', 'side-door', 'flow-bar', 'flow-marks', 'phases-bar', 'phases-window-moved', 'phases-chip', 'phase-plate', 'showing-count', 'presenting-bar', 'mode-note'] },
   { rank: 2, how: 'read', ids: ['open-card', 'tutorial-card', 'run-debug-card', 'watch-window', 'view-card', 'legend', 'welcome', 'picture-viewer', 'layers-hidden'] },
   { rank: 3, how: 'input', ids: ['selection-shape', 'name-in-hand', 'here-marker', 'break-marks', 'start-end-flags', 'handles'] },
   { rank: 4, how: 'read', ids: ['rim-plate', 'layer-eyes'] },
@@ -90,7 +90,7 @@ describe("what a link's plate gives way to (rule 3)", () => {
   const givesWayTo = READ_AS_FIXED.filter((row) => givesWayOnDrawing('rim-plate', row.id)).map((row) => row.id)
 
   it("is every read thing before it that the drawing's words keep off, and the layer's eye of its own rank, each by name", () => {
-    expect(givesWayTo).toEqual(['view-bar', 'breadcrumb', 'visited-arrows', 'playback-bar', 'side-door', 'flow-bar', 'flow-marks', 'phases-bar', 'phases-window-moved', 'showing-count', 'open-card', 'tutorial-card', 'run-debug-card', 'view-card', 'legend', 'welcome', 'layers-hidden', 'layer-eyes'])
+    expect(givesWayTo).toEqual(['view-bar', 'breadcrumb', 'visited-arrows', 'playback-bar', 'side-door', 'flow-bar', 'flow-marks', 'phases-bar', 'phases-window-moved', 'phases-chip', 'showing-count', 'open-card', 'tutorial-card', 'run-debug-card', 'view-card', 'legend', 'welcome', 'layers-hidden', 'layer-eyes'])
   })
 
   it('is never itself, nor a thing before it that the drawing passes under: the plate that names a phase, the presenting bar, the note of a mode, the picture viewer', () => {

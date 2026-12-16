@@ -20,11 +20,12 @@ import { cardOnBasic, cubeCornerOf, freeOf, legendCornerOf } from './freeNow'
 import { samePart } from './freePart'
 import { attachInput } from './input'
 import type { InputHost } from './input'
-import { clamp, cloneView, easeOut, isTopDown, poseToView, scaleNoCloser, viewBasis, viewProjector, viewToPose, wrapAngle } from './math'
+import { clamp, cloneView, easeOut, fitRoom, isTopDown, poseToView, scaleNoCloser, viewBasis, viewProjector, viewToPose, wrapAngle } from './math'
 import type { Framing, Placement, StagePart, View, Viewport } from './math'
 import { viewDrawn } from '../interaction/viewAtHand'
 import { withoutCut } from '../layerDive'
 import type { ZoomDirection } from '../layerDive'
+import { ARRIVE_MS } from '../liveChanges'
 import { cleanStart, driveDive, exportBegan, exportEnded, forgetDive, keptViewBegan, keptViewHome, keptViewLetGo, noteZoom } from './rig/dive'
 import { focusUnderPointer, keepFocusOnContent } from './rig/focus'
 import { arrivedNodes, frameContent, shapesOnStage, sizeOnWholeStage, stackChanged, viewHoldsNodes } from './rig/framing'
@@ -33,7 +34,7 @@ import { cameraHand, closestByItself, firstOnStage, followFor, framesForCapture,
 import type { CameraHand, Follow, LeftAsk, Unasked } from './rig/hand'
 import { InputGate } from './rig/InputGate'
 import { Motion } from './rig/Motion'
-import { leastMove, leastMoveInto, roomToKeepIn, sameEye, scaleOnGround, shapesToKeep, takenCorners } from './rig/keep'
+import { inSight, leastMove, leastMoveForArrivals, leastMoveInto, roomToKeepIn, sameEye, scaleOnGround, shapesToKeep, takenCorners } from './rig/keep'
 import { kindFor, RigCamera } from './rig/RigCamera'
 import type { RigParts } from './rig/RigCamera'
 import { homeIsAPlace, mayKeepView, owedAtHome, readoutAtGoal, standsAt, wayHome } from './rig/viewKept'
@@ -324,6 +325,7 @@ export class Rig implements InputHost {
     this.api = {
       setView: (preset, opts) => this.setView(preset, opts?.animate !== false),
       fit: (what = 'all', opts = {}) => this.fit(what, opts),
+      framingIsAutomatic: () => this.automatic(),
       zoomBy: (factor, opts) => this.zoomBy(factor, opts?.animate !== false),
       zoomTo: (percent, opts) => this.zoomTo(percent, opts?.animate !== false),
       panBy: (dx, dy, opts) => this.panBy(dx, dy, opts?.animate !== false),
@@ -866,13 +868,14 @@ export class Rig implements InputHost {
    * the move is the rig's own. For a camera a person placed only the shapes asked for are, and nothing else is
    * fitted. While the playback follows a piece of work nothing moves; on the step in hand the move is made at
    * once and the hold goes on from where it ends (6.7). `into`: the part of the stage to keep them in, where
-   * the caller names one (`leastMoveFor`). True when the view was sent somewhere.
+   * the caller names one (`leastMoveFor`). `arriving`: the shapes are being drawn in (`FitOptions.arriving`): the
+   * move is fast at first and lasts as long as a shape takes to arrive. True when the view was sent somewhere.
    */
-  private keepInView(what: 'all' | readonly ID[], animate: boolean, into?: StagePart): boolean {
+  private keepInView(what: 'all' | readonly ID[], animate: boolean, into?: StagePart, arriving = false): boolean {
     const hand = this.hand()
     if (hand === 'work') return false
     const to = this.motion.goal()
-    const framing = this.leastMoveFor(what, to, into)
+    const framing = this.leastMoveFor(what, to, into, arriving)
     if (!framing) return false
     if (into && this.autoFit) this.madeRoom = true
     // The read-out moves by exactly the factor the camera backs off by; a slide leaves it alone (`shownScale`).
@@ -883,7 +886,8 @@ export class Rig implements InputHost {
     this.glide.cancel()
     // Said before the camera moves: whoever watches it for a move of the person's knows this one is the rig's.
     noteFraming()
-    this.framingGoes(to, animate && hand !== 'step' ? DURATION.fit : 0)
+    const lasts = arriving ? ARRIVE_MS / 1000 : DURATION.fit
+    this.framingGoes(to, animate && hand !== 'step' ? lasts : 0, arriving ? easeOut : undefined)
     return true
   }
 
@@ -892,14 +896,15 @@ export class Rig implements InputHost {
    * part of the stage a fit goes into: what nothing of the interface floats over, less the bars' strip, and in
    * the 3D view clear of the view buttons' corner. `into`: the part of the stage the caller names in the free
    * part's place (what a dialog that hangs over the stage leaves of it): there nothing moves while the view
-   * holds the shapes named (`leastMoveInto`).
+   * holds the shapes named (`leastMoveInto`). `arriving`: the shapes named are being drawn in, and what stood in
+   * sight is kept after them (`leastMoveForArrivals`).
    *
    * For a view a person placed, where the shapes named are kept and no other, they are kept out of the legend's
    * corner and of the view cube's too (`legendCornerOf`, `cubeCornerOf`). While the framing is the automatic
    * one neither counts, as in the fit of everything that such a framing is: a drawing that moved for the legend
    * would move at a press of 9 or of Play, and one that moved off the cube would be fitted back under it.
    */
-  private leastMoveFor(what: 'all' | readonly ID[], view: Placement, into?: StagePart): Framing | null {
+  private leastMoveFor(what: 'all' | readonly ID[], view: Placement, into?: StagePart, arriving = false): Framing | null {
     const ui = useUI.getState()
     const doc = withoutCut(getDoc())
     const onStage = shapesOnStage(doc)
@@ -907,14 +912,21 @@ export class Rig implements InputHost {
     const spatial = this.mode === '3d'
     const bars = ui.showUI && !ui.exporting
     const { viewport } = this.camera
+    const part = into ?? this.free()
+    const strip = bars ? BAR_ROOM : 0
     const ask = {
       doc,
       ids: shapesToKeep(named, onStage, this.autoFit),
       view,
       viewport,
       tanHalf: spatial && this.projection === 'perspective' ? FULL_TAN : null,
-      room: roomToKeepIn(viewport, into ?? this.free(), bars ? BAR_ROOM : 0),
+      room: roomToKeepIn(viewport, part, strip),
       takenCorners: takenCorners(viewport, bars && spatial, this.autoFit ? [] : [legendCornerOf(viewport), cubeCornerOf(viewport)]),
+    }
+    if (arriving) {
+      // What stood in sight is asked of the whole part that a fit may fill: a shape in the air at its side was seen.
+      const stood = inSight({ ...ask, ids: onStage, room: fitRoom(viewport, part, strip) })
+      return leastMoveForArrivals(ask, shapesToKeep(named, onStage, false), stood)
     }
     return into ? leastMoveInto(ask, named) : leastMove(ask)
   }
@@ -1378,7 +1390,7 @@ export class Rig implements InputHost {
     if (opts.least && what !== 'selection') {
       // Where the view was left for shapes the hand asked for (one it sent to another layer, out of the window)
       // is where the hand's work left the camera.
-      if (this.keepInView(what, opts.animate !== false, opts.into)) this.keepLeftByHand({ into: opts.into !== undefined })
+      if (this.keepInView(what, opts.animate !== false, opts.into, opts.arriving)) this.keepLeftByHand({ into: opts.into !== undefined })
       return
     }
     const to = this.motion.goal()

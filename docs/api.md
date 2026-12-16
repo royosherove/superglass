@@ -1273,9 +1273,9 @@ would not read there), and `"none"` brings back every colour that the look turne
 answer says in one line what turned, how many colours of your own became automatic, how many shapes keep the
 colours of their shape theme (`"slate"` suits a dark canvas) and how many keep a fill of their own. A
 `background` in the same operation stands in place of the canvas colour of the look. A shape that is added
-while the look stands comes in the look; to take in what was pasted since, set the look again. In the app it
-is "Drawing look: Dark", "Drawing look: Neon" and "Drawing look: As drawn" in the list of commands, which
-Ctrl+K (Cmd+K on a Mac) opens.
+or pasted while the look stands comes in the look; to take in a block, or shapes copied in an older version
+of the app, set the look again. In the app it is "Drawing look: Dark", "Drawing look: Neon" and
+"Drawing look: As drawn" in the list of commands, which Ctrl+K (Cmd+K on a Mac) opens.
 
 ```json
 { "op": "setSettings", "background": "paper", "layerSpacing": 320, "sim": { "speed": 1.5 } }
@@ -1617,7 +1617,8 @@ no shape gives, and comes back as a finding (`outcomeNeverGiven`); the standard 
 Makes a scenario when the document has none with that id or name, else replaces the fields given (a list
 given replaces the whole list). Naming the built-in scenario (`"A working day"`, or its id `builtin:day`)
 copies it into the document first, under the same name; from then on its name and its id mean that copy
-here, so setting it again changes the copy. The id `builtin:one`, of a built-in scenario there was before, is
+here, and a movie of the built-in scenario plays that copy, so setting it again changes the copy. The id
+`builtin:one`, of a built-in scenario there was before, is
 read as `builtin:day` wherever a scenario is named. Result: `id` (`s1`, `s2`…) and `created`, and with
 `addStep`, `setStep`, `removeSteps` or `removeWhatIf` also `say`: what was done (below).
 

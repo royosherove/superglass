@@ -1,5 +1,6 @@
 import { formatCount, openScenario, pickScenario } from '../../factory'
-import { BUILT_IN_SCENARIOS, factoryOf, hasLoad, isTour, lastsWords, loadWords } from '../../model/factory'
+import { factoryOf, hasLoad, isTour, lastsWords, loadWords } from '../../model/factory'
+import { scenariosListed } from '../../model/scenarioNamed'
 import type { ArchDocument, ID, Scenario } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { isBuiltInScenario, renameScenarioInHand } from './shell'
@@ -79,11 +80,10 @@ export function scenarioRows(doc: ArchDocument, inHand: ID): { own: ScenarioRow[
     }
   }
   const own = factoryOf(doc).scenarios
-  const taken = new Set(own.map((scenario) => scenario.id))
   return {
     own: own.map((scenario) => row(scenario, false)),
-    // A document's scenario that carries a built-in one's id stands in for it.
-    builtIn: BUILT_IN_SCENARIOS.filter((scenario) => !taken.has(scenario.id)).map((scenario) => row(scenario, true)),
+    // The built-in ones that a list shows stand after the document's own.
+    builtIn: scenariosListed(doc, inHand).slice(own.length).map((scenario) => row(scenario, true)),
   }
 }
 

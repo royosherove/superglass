@@ -1,7 +1,24 @@
+import { vi } from 'vitest'
 import { factoryDoc } from '../../../factory/engine/testkit'
 import type { ArchDocument } from '../../../model/types'
 
 /** What two or more test files of the Observe view are written with. Nothing of the app reads it. */
+
+/**
+ * Runs a row as a browser answers after a press of the pointer: what takes the keyboard then shows no ring. This
+ * DOM shows a ring on whatever has the keyboard, so for that row alone it is made to say no.
+ */
+export async function afterThePointer(row: () => void | Promise<void>): Promise<void> {
+  const matches = HTMLElement.prototype.matches
+  const spy = vi.spyOn(HTMLElement.prototype, 'matches').mockImplementation(function (this: HTMLElement, selector: string) {
+    return selector === ':focus-visible' ? false : matches.call(this, selector)
+  })
+  try {
+    await row()
+  } finally {
+    spy.mockRestore()
+  }
+}
 
 /**
  * A small factory whose run can be read by eye: tickets every ten minutes; a planner with a diagram inside

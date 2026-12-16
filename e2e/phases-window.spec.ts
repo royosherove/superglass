@@ -219,7 +219,7 @@ test('a press on a shape beside the window, at the stage’s top, selects the sh
   await expect.poll(() => selected(page)).toEqual(['n_ticket'])
 })
 
-test('the x puts the window away and leaves the chip “Show phases” at the top left; Escape does not; the chip’s arrows step the phases and the stage follows; “Show phases” brings the window back where it stood', async ({ page }) => {
+test('the x puts the window away and leaves the chip “Show phases” in the bottom right corner of the stage; Escape does not; the chip’s arrows step the phases and the stage follows; “Show phases” brings the window back where it stood', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   const errors = await openApp(page, EXAMPLE)
   await viewAtRest(page)
@@ -232,10 +232,15 @@ test('the x puts the window away and leaves the chip “Show phases” at the to
   await expect(page.getByRole('tooltip')).toHaveText('Hide the phases’ window')
   await putAway(page)
   await expect(win(page)).toHaveCount(0)
+  // The chip stands in the stage's bottom right corner, over the camera's row and the zoom's buttons; the view's card draws nothing.
   const stage = await stageBox(page)
-  const card = (await page.getByTestId('stage-card').boundingBox())!
-  expect(card.x - stage.x).toBe(12)
-  expect(card.y - stage.y).toBe(12)
+  const seat = (await chip(page).boundingBox())!
+  const fromRight = stage.x + stage.width - (seat.x + seat.width)
+  expect(fromRight).toBeGreaterThanOrEqual(0)
+  expect(fromRight).toBeLessThanOrEqual(24)
+  expect(seat.y).toBeGreaterThan(stage.y + stage.height / 2)
+  expect(seat.y + seat.height).toBeLessThanOrEqual(stage.y + stage.height)
+  await expect(page.locator('.phv-card:not(.phv-chip)')).toHaveCount(0)
   await expect(showPhases(page)).toHaveText('Show phases')
   await expect(chip(page).getByTestId('phase-compact')).toContainText('Today, 1 of 3')
 
@@ -251,11 +256,12 @@ test('the x puts the window away and leaves the chip “Show phases” at the to
   await chip(page).getByRole('button', { name: 'Previous phase' }).click()
   await expect.poll(() => holds(page)).toBe('p_pilot')
   await viewAtRest(page)
-  // The chip lies on no shape after the fit.
-  const chipBox = (await page.getByTestId('stage-card').boundingBox())!
+  // The chip lies on no shape after the fit: the fit ends over the band of a selection's tools, and the chip stands in that band.
+  const chipBox = (await chip(page).boundingBox())!
   for (const id of ['n_ticket', 'n_build', 'n_reviewer_agent']) {
     const shape = await shapeBox(page, id)
-    expect(shape.y, `${id} under the chip`).toBeGreaterThanOrEqual(chipBox.y + chipBox.height)
+    const apart = shape.x + shape.width <= chipBox.x || chipBox.x + chipBox.width <= shape.x || shape.y + shape.height <= chipBox.y || chipBox.y + chipBox.height <= shape.y
+    expect(apart, `${id} under the chip`).toBe(true)
   }
 
   await showPhases(page).click()
@@ -316,7 +322,7 @@ test('put away stays put away: in Build and back, after a reload, and on the dra
   await expect(win(page)).toHaveCount(0)
 })
 
-test('both x pressed: the stage is as tall as Build’s with its dock closed and only the chip stands over its top; the chip still chooses a phase; Y brings the panel back', async ({ page }) => {
+test('both x pressed: the stage is as tall as Build’s with its dock closed and nothing of phases stands over its top, the chip stands in its corner; the chip still chooses a phase; Y brings the panel back', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await openApp(page, IN_BUILD)
   // Build's panel under the drawing is closed (by its key where it is open).

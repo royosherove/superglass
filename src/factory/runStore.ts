@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { StoreApi, UseBoundStore } from 'zustand'
 import { nameOnOneLine } from '../api/labelSaid'
+import { shortcutLabel } from '../commands/registry'
 import { trailOf } from '../model/diagrams'
 import { BUILT_IN_SCENARIOS, DEFAULT_FACTORY_DOC, factoryOf, hasLoad, scenarioIdFromOutside, scenariosOf } from '../model/factory'
 import type { Tone } from '../model/factory'
@@ -12,7 +13,7 @@ import { bridge } from '../scene/bridge'
 import { browserKey, readItem, writeItem } from '../store/browserMemory'
 import { docOnStage } from '../store/docOnStage'
 import { useDoc } from '../store/docStore'
-import { glideSince } from '../store/runDebug'
+import { breakpointsNow, glideSince } from '../store/runDebug'
 import { useUI } from '../store/uiStore'
 import type { Finding } from './advice/types'
 import * as engine from './engine'
@@ -25,6 +26,7 @@ import { changedShape, groundOf, heldLongest, waitingAt } from './waits'
 import type { Constraint, Stop, TriedRun } from './waits'
 import { describeDifference } from './words/delta'
 import type { ChipState } from './words/headline'
+import { lessMotionHoldsPlay } from './words/nothingPlays'
 import { readingSeconds } from './words/reading'
 
 /**
@@ -611,6 +613,9 @@ export function reducedMotion(): boolean {
   if (useUI.getState().exporting || movieDrives()) return false
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 }
+
+/** The command that puts a run at the next breakpoint, by its id in the list of commands: Play names its key. */
+const JUMP_TO_BREAKPOINT = 'debug.toBreakpoint'
 
 /** Says something to the person once: the same words are not stacked on a toast that is still up. */
 function say(message: string, tone: 'info' | 'error' = 'info'): void {
@@ -3475,7 +3480,9 @@ export const useRun: UseBoundStore<StoreApi<RunState>> = create<RunState>()((set
     if (get().playing || !ensureRun()) return
     const { motion } = get()
     if (motion === 'time' && reducedMotion()) {
-      say('Motion is reduced on this computer, so nothing plays by itself. Step through it, or drag the scrubber.')
+      // The jump to the next breakpoint plays nothing: while a breakpoint is set it is a way on, named with its key.
+      const jumpCanRun = useUI.getState().appMode === 'factory' && breakpointsNow(useDoc.getState().doc).size > 0
+      say(lessMotionHoldsPlay(jumpCanRun ? { key: shortcutLabel(JUMP_TO_BREAKPOINT) } : null))
       return
     }
     // Play at the end starts over, as a player does.

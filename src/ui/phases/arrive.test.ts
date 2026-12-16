@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { bringIntoView } from './arrive'
+import { bringIntoView, followPhase } from './arrive'
 
 const { revealNodes, fit } = vi.hoisted(() => ({ revealNodes: vi.fn(), fit: vi.fn() }))
 vi.mock('../../commands/context', () => ({ revealNodes }))
@@ -44,3 +44,21 @@ describe('shapes that arrive are brought into view where the window does not cov
     expect(fit).not.toHaveBeenCalled()
   })
 })
+
+describe('what another phase brings onto the stage is brought into view as it is drawn in', () => {
+  it('with the window at its first place: the camera’s least move for shapes that are being drawn in, into the free part under the window', () => {
+    windowOnPage(200, false)
+    followPhase(SHAPES)
+    expect(fit).toHaveBeenCalledExactlyOnceWith(SHAPES, { least: true, arriving: true, into: { x: 0, y: 132, width: 932, height: 242 } })
+  })
+
+  it('with the window moved or put away: the same least move of the camera into the free part whole, and never the pan that Basic makes for a new shape', () => {
+    windowOnPage(470, true)
+    followPhase(SHAPES)
+    document.body.replaceChildren()
+    followPhase(SHAPES)
+    expect(fit.mock.calls).toEqual([[SHAPES, { least: true, arriving: true, into: undefined }], [SHAPES, { least: true, arriving: true, into: undefined }]])
+    expect(revealNodes).not.toHaveBeenCalled()
+  })
+})
+

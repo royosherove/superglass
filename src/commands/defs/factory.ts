@@ -10,6 +10,7 @@ import { waitingAt } from '../../factory/waits'
 import type { Stop } from '../../factory/waits'
 import { PLAY_KEY } from '../../factory/words/playKey'
 import { factoryOf, hasLoad, isTour, scenariosOf } from '../../model/factory'
+import { scenariosListed } from '../../model/scenarioNamed'
 import type { FactoryRun, ID, Scenario, ScenarioChange, ScenarioStart, ScenarioStep, Selection, StationId } from '../../model/types'
 import { FACTORY_LIMITS, LIMITS } from '../../model/validate'
 import { saveRunToFile } from '../../persistence'
@@ -592,7 +593,7 @@ export function stripHidden(): string | undefined {
 
 /** Takes the scenario after (1) or before (-1) the one in hand: the document's own, then the built-in ones, going round. */
 function stepScenario(direction: 1 | -1): void {
-  const all = scenariosOf(currentDoc())
+  const all = scenariosListed(currentDoc(), openScenario().id)
   const at = all.findIndex((scenario) => scenario.id === openScenario().id)
   const next = all[(Math.max(at, 0) + direction + all.length) % all.length]
   pickScenario(next.id)

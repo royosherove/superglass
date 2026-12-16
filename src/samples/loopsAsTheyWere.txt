@@ -489,10 +489,10 @@ abstract-factory/walked_30 df25f3ea1b633193
 abstract-factory/walked_31 830bbc973e5dccaf
 abstract-factory/walked_32 3b4138f6a93345fd
 abstract-factory/walked_33 2b21fee7fb618546
-abstract-factory/walked_34 10e8db12b0ef67b9
-abstract-factory/walked_35 f1e7fb7d697e9d81
-abstract-factory/walked_36 1bfe6e66ee86c76b
-abstract-factory/walked_37 3535296c565e9be0
+abstract-factory/walked_34 be239f4800fc39d8
+abstract-factory/walked_35 ba8899425e146309
+abstract-factory/walked_36 79fe6103874ed324
+abstract-factory/walked_37 5dc929f63a377be1
 abstract-factory/walked_38 0c7b903d7e74302d
 abstract-factory/walked_39 a84cf4d7c63c6951
 abstract-factory/walked_40 28bc41d8c204491e

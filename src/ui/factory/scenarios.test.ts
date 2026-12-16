@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { openScenario } from '../../factory'
+import { editableScenario, openScenario } from '../../factory'
 import { readFactory, readRun, simulate } from '../../factory/engine'
 import { createDocument } from '../../model/defaults'
 import { BUILT_IN_SCENARIOS, createScenario, factoryOf, loadWords } from '../../model/factory'
@@ -136,6 +136,33 @@ describe('what the picker lists', () => {
     // Nothing joins the two: each has its own place in the row.
     expect(Object.keys(rows.own[0]).sort()).toEqual(['about', 'builtIn', 'holds', 'id', 'inHand', 'name'])
     expect(rows.builtIn.map((row) => row.name)).toEqual(['A working day'])
+  })
+
+  it('lists a scenario of the document that bears the name of the built-in one alone; the built-in one is listed beside it while it is in hand', () => {
+    const copy = useDoc.getState().addScenario({ name: BUILT_IN_SCENARIOS[0].name })
+    const rows = scenarioRows(useDoc.getState().doc, copy)
+    expect(rows.own.map((row) => [row.name, row.inHand, row.builtIn])).toEqual([['A working day', true, false]])
+    expect(rows.builtIn).toEqual([])
+    const both = scenarioRows(useDoc.getState().doc, BUILT_IN_SCENARIOS[0].id)
+    expect(both.own.map((row) => row.inHand)).toEqual([false])
+    expect(both.builtIn.map((row) => [row.name, row.inHand, row.builtIn])).toEqual([['A working day', true, true]])
+  })
+
+  it('after a first edit lists the copy alone; one undo lists the built-in one again, a redo the copy alone, and no undo step is added by listing', () => {
+    const listed = () => {
+      const rows = scenarioRows(useDoc.getState().doc, openScenario().id)
+      return { own: rows.own.length, builtIn: rows.builtIn.length }
+    }
+    const steps = useDoc.getState().past.length
+    expect(listed()).toEqual({ own: 0, builtIn: 1 })
+    editableScenario(BUILT_IN_SCENARIOS[0].id)
+    expect(listed()).toEqual({ own: 1, builtIn: 0 })
+    expect(useDoc.getState().past.length).toBe(steps + 1)
+    useDoc.getState().undo()
+    expect(listed()).toEqual({ own: 0, builtIn: 1 })
+    useDoc.getState().redo()
+    expect(listed()).toEqual({ own: 1, builtIn: 0 })
+    expect(useDoc.getState().past.length).toBe(steps + 1)
   })
 })
 

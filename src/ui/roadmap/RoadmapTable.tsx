@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react'
 import type { Roadmap, RoadmapRow } from '../../api/roadmap'
 import { DONE_MEANS, newsSaid, noNumbersSaid, numberSaid, problemsSaid, roadmapColumns, roadmapHead, WORKING_OUT } from '../../api/roadmapText'
 import type { RoadmapNumber } from '../../api/roadmapText'
-import { scenariosOf } from '../../model/factory'
+import { scenariosListed } from '../../model/scenarioNamed'
 import type { ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -159,7 +159,7 @@ export function RoadmapTable({ inHand, form, keyboard, onKeyboard, onPick, onSho
         </p>
         <label className="roadmap__scenario">
           {SCENARIO_LABEL}
-          <Select aria-label={SCENARIO_LABEL} value={roadmap?.scenario?.id ?? null} options={scenariosOf(doc).map((scenario) => ({ value: scenario.id, label: scenario.name }))} onChange={(id) => useUI.getState().setScenario(id)} />
+          <Select aria-label={SCENARIO_LABEL} value={roadmap?.scenario?.id ?? null} options={scenariosListed(doc, roadmap?.scenario?.id).map((scenario) => ({ value: scenario.id, label: scenario.name }))} onChange={(id) => useUI.getState().setScenario(id)} />
         </label>
       </div>
       {roadmap && ready && (

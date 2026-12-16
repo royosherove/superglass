@@ -356,6 +356,13 @@ describe('"Give every source its own colour"', () => {
     expect(toasts()).toContain(sourcesMarked(2, 1, BY_COLOUR, 'work'))
   })
 
+  it('counts the scenarios as the picker lists them: the built-in one is not counted beside a scenario of the drawing that bears its name', () => {
+    ui().setScenario(useDoc.getState().addScenario({ name: BUILT_IN_SCENARIOS[0].name, starts: [{ at: { node: 'c' }, when: 0 }] }))
+    runCommand(MARK_SOURCES)
+    // One scenario to choose from, so the message names none.
+    expect(toasts()).toContain(sourcesMarked(2, 1, BY_COLOUR, 'work'))
+  })
+
   it('leaves a source that has a mark as it is', () => {
     setMark(['a'], { color: '#123456' })
     expect(enabled(MARK_SOURCES)).toBe(false)

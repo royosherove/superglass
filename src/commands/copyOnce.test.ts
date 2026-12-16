@@ -26,6 +26,15 @@ function opensItself(name: ID): ArchDocument {
   return document
 }
 
+/** One shape on the one layer of a drawing; the id of that layer is `name`. */
+function onLayer(name: ID): ArchDocument {
+  const document = createDocument('On a layer')
+  document.layers = [{ ...document.layers[0], id: name, name: 'Ground floor', color: '#123456' }]
+  document.groundLayerId = name
+  document.nodes = { a: createNode({ id: 'a', layerId: name }) }
+  return document
+}
+
 /** Counts the copies made of the diagram named `name` from here on, and refuses the second: a copy that asked on would never end. */
 function copiesOf(name: ID): () => number {
   const clone = globalThis.structuredClone
@@ -46,6 +55,25 @@ describe('a copy of a shape whose diagram holds a shape that opens the same diag
     const copies = copiesOf(name)
     const copied = JSON.parse(copySelection()!) as { nodes: unknown[] }
     expect(copied.nodes).toHaveLength(1)
+    expect(copies()).toBe(1)
+  })
+})
+
+describe('a copy of a drawing in memory, whatever word its layer or its diagram stands under', () => {
+  it.each(ANSWERED_BY_EVERY_OBJECT)('carries the place and the look of the layer of a copied shape: name %i', (_place, name) => {
+    resetApp(onLayer(name))
+    select(['a'])
+    const copied = JSON.parse(copySelection()!) as { layerOffsets: object; layerLooks: object }
+    expect(Object.entries(copied.layerOffsets)).toEqual([[name, 0]])
+    expect(Object.entries(copied.layerLooks)).toEqual([[name, { name: 'Ground floor', color: '#123456' }]])
+  })
+
+  it.each(ANSWERED_BY_EVERY_OBJECT)('carries the diagram that a copied shape opens, once: name %i', (_place, name) => {
+    resetApp(opensItself(name))
+    select(['a'])
+    const copies = copiesOf(name)
+    const copied = JSON.parse(copySelection()!) as { diagrams?: Record<ID, { name: string }> }
+    expect(Object.entries(copied.diagrams ?? {}).map(([id, diagram]) => [id, diagram.name])).toEqual([[name, 'Inside']])
     expect(copies()).toBe(1)
   })
 })

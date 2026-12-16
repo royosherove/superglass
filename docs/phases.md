@@ -40,8 +40,9 @@ phases has one window at the top of the drawing, named "Phases". The phase in ha
   takes it, and pressing a phase takes it by itself where no other can be meant.
 - **Keys.** While the names have the keyboard, the arrow keys choose a phase and Shift+Enter renames it. "Next
   phase" and "Previous phase" in the list of commands put the keyboard there; Escape gives it back.
-- **The x** hides the window in every view, and "Show phases" at the top of the drawing brings it back. Drag the
-  window by its top to move it; press its top twice to put it back. This browser keeps both, for every drawing.
+- **The x** hides the window in every view, and "Show phases" in the bottom right corner of the drawing brings
+  it back. Drag the window by its top to move it; press its top twice to put it back. This browser keeps both,
+  for every drawing.
 
 In Bottleneck and Movie every phase is drawn and nothing of phases stands over the drawing. In the Basic interface
 the window shows no numbers and no "Roadmap", and Play (Space) sends data only where the phase in hand has a shape

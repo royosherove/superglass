@@ -10,7 +10,7 @@ import type { Corner, Seen } from './place'
  */
 
 /** Each corner of the stage by its two edges, in the order that settles a tie: the top before the foot, the right before the left. */
-const CORNERS = {
+export const CORNERS = {
   topRight: { right: true, foot: false },
   topLeft: { right: false, foot: false },
   bottomRight: { right: true, foot: true },

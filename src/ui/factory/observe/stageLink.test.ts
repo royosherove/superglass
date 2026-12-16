@@ -28,6 +28,7 @@ import { caseInHand, lookContext, startReading, traceInHand } from './reading'
 import { CALLOUTS_MOST, calloutsFor, captionFor, lastEnded, lensSinglesOut, LINE_FITS, litFor, movingPlayhead, placeOnStage, rowCallout, sameLit, startStageLink } from './stageLink'
 import { observeStart } from './start'
 import { useObserve } from './store'
+import { afterThePointer } from './testkit'
 
 /*
  * What the Observe view asks the stage to show (stageLink.ts): its pure parts on rows written by hand and on a
@@ -1157,10 +1158,11 @@ describe('the view, as index.ts registers it', () => {
   })
 
   describe('where the keyboard is as the view opens', () => {
-    /** The rows of the dock as the dock draws them: one element that can take the keyboard as a whole. */
+    /** The rows of the dock as the dock draws them: one control that can take the keyboard as a whole. */
     function rowsInPage(): HTMLElement {
       const rows = document.createElement('div')
       rows.setAttribute('data-observe-rows', '')
+      rows.setAttribute('data-k-control', '')
       rows.tabIndex = 0
       document.body.appendChild(rows)
       return rows
@@ -1198,6 +1200,27 @@ describe('the view, as index.ts registers it', () => {
       const rows = rowsInPage()
       vi.advanceTimersByTime(40)
       expect(document.activeElement).toBe(rows)
+    })
+
+    it('stays with the page after a press of the pointer: the rows keep the keyboard only where they show their ring', async () => {
+      await afterThePointer(() => {
+        rowsInPage()
+        useUI.getState().setDock({ open: true })
+        parts().enter?.()
+        expect(document.activeElement).toBe(document.body)
+      })
+    })
+
+    it('stays with the page after a press of the pointer where the rows are drawn a moment later', async () => {
+      await afterThePointer(() => {
+        useUI.getState().setDock({ open: true })
+        parts().enter?.()
+        const given = vi.spyOn(rowsInPage(), 'focus')
+        // The next asking finds the rows: they are given the keyboard once, and let go of it.
+        vi.runOnlyPendingTimers()
+        expect(given).toHaveBeenCalledTimes(1)
+        expect(document.activeElement).toBe(document.body)
+      })
     })
 
     it('stays where it is when the person closed the dock', () => {

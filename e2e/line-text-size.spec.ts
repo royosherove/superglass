@@ -246,3 +246,97 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     })
   })
 }
+
+/** A 3D model file measures in metres: one centimetre for a unit of the drawing. */
+const METRES = 0.01
+/** The room that the plate of a line keeps above and below its text, in units of the drawing. */
+const PLATE_ROOM = 1.5 * 2
+/** The size of the text of a line where neither the line nor its drawing says one. */
+const USUAL = 13
+/** The picture of a text is painted in whole pixels, four to a unit of the drawing. */
+const ROUNDED = 1 / 4
+
+/** A text in a 3D model file: the name of its node, and how wide, how high and how deep the file says its quad is, in metres. */
+interface Quad {
+  name: string
+  box: number[]
+}
+/** The texts of a 3D model file by what wears them, and the count of its nodes. */
+interface ModelTexts {
+  ofLines: Quad[]
+  ofShapes: Quad[]
+  ofLayers: Quad[]
+  nodes: number
+}
+
+/** The 3D model file of the open drawing as the export answers it, read from the JSON part of the file. */
+function textsOfModel(page: Page): Promise<ModelTexts> {
+  return page.evaluate(async () => {
+    interface Node {
+      name?: string
+      mesh?: number
+      children?: number[]
+    }
+    interface Model {
+      nodes: Node[]
+      meshes: Array<{ primitives: Array<{ attributes: { POSITION: number } }> }>
+      accessors: Array<{ min: number[]; max: number[] }>
+    }
+    const { blob } = await window.__app.exportApi.exportDiagram('glb', {})
+    const bytes: ArrayBuffer = await blob.arrayBuffer()
+    // A binary glTF file: twelve bytes of head, the length and the kind of its JSON part, then that part.
+    const model = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 20, new DataView(bytes).getUint32(12, true)))) as Model
+    const quad = (node: Node) => {
+      const { min, max } = model.accessors[model.meshes[node.mesh!].primitives[0].attributes.POSITION]
+      return { name: node.name!, box: max.map((most, axis) => most - min[axis]) }
+    }
+    const worn = (end: RegExp) => model.nodes.filter((node) => node.mesh !== undefined && end.test(node.name ?? ''))
+    const lines = (model.nodes.find((node) => node.name === 'Connectors')?.children ?? []).map((line) => model.nodes[line])
+    const onLines = new Set(lines.flatMap((line) => line.children ?? []).map((text) => model.nodes[text]))
+    const labels = worn(/ label( \(back\))?$/)
+    return {
+      ofLines: labels.filter((node) => onLines.has(node)).map(quad),
+      ofShapes: labels.filter((node) => !onLines.has(node)).map(quad),
+      ofLayers: worn(/ name$/).map(quad),
+      nodes: model.nodes.length,
+    }
+  })
+}
+
+test('a 3D model file draws the text of one line at its own size and the text of every other line at the size of its drawing, and the names of shapes as before', async ({ page }) => {
+  const errors = await openApp(page, EXAMPLE)
+  const line = Object.values(await lines(page)).find((one) => one.label === LOADS)!
+  const ends = await page.evaluate(([from, to]) => {
+    const { nodes } = window.__app.useDoc.getState().doc
+    return [nodes[from].label as string, nodes[to].label as string]
+  }, [line.source.nodeId, line.target.nodeId])
+  const itsText = `${ends[0]} to ${ends[1]} label`
+
+  // As the drawing opens no line says a size and the drawing says none.
+  const asOpened = await textsOfModel(page)
+  expect(asOpened.ofLines.length).toBeGreaterThan(3)
+  expect(asOpened.ofLines.filter((quad) => quad.name === itsText)).toHaveLength(1)
+  expect([asOpened.ofShapes.length, asOpened.ofLayers.length].every((count) => count > 0)).toBe(true)
+
+  const own = OF_DRAWING * 2
+  await page.evaluate(
+    ([id, size, ofDrawing]) => {
+      const { updateSettings, updateEdge } = window.__app.useDoc.getState()
+      updateSettings({ connectorFontSize: ofDrawing })
+      updateEdge(id, { style: { fontSize: size } })
+    },
+    [line.id, own, OF_DRAWING] as const,
+  )
+  const resized = await textsOfModel(page)
+
+  // A text of a line lies flat and breaks only where it says so: under its plate's room it is as deep as its size makes it.
+  const textDeep = (quad: Quad) => quad.box[2] / METRES - PLATE_ROOM
+  expect(resized.ofLines.map((quad) => quad.name)).toEqual(asOpened.ofLines.map((quad) => quad.name))
+  for (const [at, quad] of resized.ofLines.entries()) {
+    const times = (quad.name === itsText ? own : OF_DRAWING) / USUAL
+    expect(Math.abs(textDeep(quad) - textDeep(asOpened.ofLines[at]) * times), quad.name).toBeLessThanOrEqual(ROUNDED * (1 + times))
+  }
+  // The names of shapes and of layers are the quads of the first file, and the file holds as many nodes.
+  expect([resized.ofShapes, resized.ofLayers, resized.nodes]).toEqual([asOpened.ofShapes, asOpened.ofLayers, asOpened.nodes])
+  expect(errors).toEqual([])
+})

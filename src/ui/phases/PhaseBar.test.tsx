@@ -149,7 +149,7 @@ describe('when the bar is drawn', () => {
     expect(host.innerHTML).toBe('')
   })
 
-  it('in Build draws what is registered as the window’s seat: its word to the stage’s room, and the chip in the window’s band while the window is put away; the view Phases has both in its own card', () => {
+  it('in Build draws what is registered as the window’s seat: its word to the stage’s room; while the window is put away the chip stands in its corner, in no band, there and in the view Phases, whose card says the word to the room', () => {
     const take = registerWindowSeat({ room: () => <i data-testid="seat-room" />, away: (phases) => <b data-testid="seat-away">{phases.length}</b> })
     act(() => useUI.setState({ factoryView: 'build' }))
     expect(find('seat-room')).not.toBeNull()
@@ -157,21 +157,25 @@ describe('when the bar is drawn', () => {
     act(() => putWindowAway())
     expect(find('phase-bar')).toBeNull()
     expect(find('seat-away')?.textContent).toBe('3')
-    expect(find('seat-away')?.closest('.ph-band')).not.toBeNull()
+    expect(find('seat-away')?.closest<HTMLElement>('.ph-away')?.dataset.corner).toBe('bottomRight')
+    expect(host.querySelector('.ph-band, [data-stage-bar]')).toBeNull()
     act(() => useUI.setState({ factoryView: 'phases' }))
-    expect([find('seat-room'), find('seat-away')]).toEqual([null, null])
+    expect(find('seat-room')).toBeNull()
+    expect(find('seat-away')?.closest<HTMLElement>('.ph-away')?.dataset.corner).toBe('bottomRight')
+    expect(host.querySelectorAll('.ph-away')).toHaveLength(1)
     act(() => showWindow())
     take()
   })
 
-  it('in Basic draws the window’s seat as in Build: its word to the stage’s room, and the chip in the window’s band while the window is put away', () => {
+  it('in Basic draws the window’s seat as in Build: its word to the stage’s room, and the chip in its corner, in no band, while the window is put away', () => {
     const take = registerWindowSeat({ room: () => <i data-testid="seat-room" />, away: (phases) => <b data-testid="seat-away">{phases.length}</b> })
     act(() => useUI.setState({ appMode: 'basic' }))
     expect(find('seat-room')).not.toBeNull()
     expect(find('seat-away')).toBeNull()
     act(() => putWindowAway())
     expect(find('phase-bar')).toBeNull()
-    expect(find('seat-away')?.closest('.ph-band')).not.toBeNull()
+    expect(find('seat-away')?.closest<HTMLElement>('.ph-away')?.dataset.corner).toBe('bottomRight')
+    expect(host.querySelector('.ph-band, [data-stage-bar]')).toBeNull()
     act(() => showWindow())
     expect(find('phase-bar')).not.toBeNull()
     take()

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, ui } from './helpers.ts'
+import { openApp, ui, viewAtRest } from './helpers.ts'
 import { PLAY_KEY } from './keys.ts'
 
 /** The run on the stage, as the runtime has it. */
@@ -163,8 +163,29 @@ test.describe('the AI factory interface', () => {
     const dock = page.locator('.app__dock')
     await expect(dock).toContainText('All work')
     await expect(dock).toContainText('pieces of work')
+    // Opened by its chord, the list has the keyboard and shows it.
+    const list = page.locator('[data-observe-rows]')
+    await expect(list).toBeFocused()
+    expect(await list.evaluate((one) => one.matches(':focus-visible'))).toBe(true)
     await page.keyboard.press('Enter')
     await expect(dock).toContainText('Coding agent')
+
+    // After a press of the pointer on the tab the keys stay with the drawing: once the list stands no control has
+    // the keyboard, and Tab selects a shape.
+    const keysWithDrawing = () => page.evaluate(() => document.activeElement === document.body)
+    const selected = async () => (await ui<{ nodeIds: string[] }>(page, 'selection')).nodeIds
+    await page.keyboard.press('Shift+Digit1')
+    await factoryReady(page, true)
+    const before = await selected()
+    await page.locator('.factory-tabs [role="tab"]').filter({ hasText: /^Observe/ }).click()
+    await expect(list).toBeVisible()
+    await viewAtRest(page)
+    await expect.poll(keysWithDrawing).toBe(true)
+    await page.keyboard.press('Tab')
+    await expect.poll(async () => (await selected()).length).toBe(before.length + 1)
+    expect(await keysWithDrawing()).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect.poll(selected).toEqual(before)
 
     await page.keyboard.press('Shift+Digit2')
     await factoryReady(page, true)

@@ -5,6 +5,7 @@ import { TODAY_LIMITS, TODAY_NUMBERS } from '../../model/today'
 import type { TodayNumber } from '../../model/today'
 import { random } from '../../persistence/testing/documents'
 import { FACTORY_ONLY } from '../../commands/interface'
+import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { fileOf, importsOf } from '../../testing/imports'
 import { CASE_OPEN, CASE_SAVE, caseCommands } from './commands'
@@ -194,5 +195,21 @@ describe('the page of the dialog and of the one press (make.ts)', () => {
     const list = scenariosFor(example(SOFTWARE))
     expect(list.map(hasLoad)).toEqual([...list.map(hasLoad)].sort((a, b) => Number(b) - Number(a)))
     expect(list).toHaveLength(scenariosOf(example(SOFTWARE)).length)
+  })
+
+  it('a scenario of the drawing that bears the name of the built-in one is offered alone, and the built-in one beside it while that is in hand', () => {
+    const doc = example(SOFTWARE)
+    const built = scenariosOf(doc).at(-1)!
+    doc.factory!.scenarios.push({ ...structuredClone(built), id: 's_copy' })
+    const sameName = () => scenariosFor(doc).filter((scenario) => scenario.name === built.name).map((scenario) => scenario.id)
+    // The scenario in hand is the store's: the drawing stands there for this row, and what stood before it after.
+    const before = useDoc.getState().doc
+    useDoc.getState().setDocument(doc)
+    useUI.setState({ scenarioId: 's_copy' })
+    expect(sameName()).toEqual(['s_copy'])
+    useUI.setState({ scenarioId: built.id })
+    expect(sameName()).toEqual(['s_copy', built.id])
+    useUI.setState({ scenarioId: null })
+    useDoc.getState().setDocument(before)
   })
 })

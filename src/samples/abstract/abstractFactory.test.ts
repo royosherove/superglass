@@ -178,16 +178,24 @@ describe('abstract factories with phases', () => {
     }
     const filled = (plate: NodeItem): string => SLOTS.find((slot) => slot.position.x === plate.position.x)!.id
     expect(PLATES.map((plate) => [plate.label, filled(plate), plate.concept]).sort()).toEqual(SHOWN.map((product) => [product.name, `n_${product.slot}`, product.shape]).sort())
-    expect([SHOWN.length, IN_A_SHAPE.length, PLAIN.length]).toEqual([28, 16, 12])
+    expect([SHOWN.length, IN_A_SHAPE.length, PLAIN.length]).toEqual([28, 18, 10])
     const twice = SHOWN.map((product) => product.name).filter((name, at, names) => names.indexOf(name) !== at)
     expect(twice).toEqual(['Kiro'])
     expect(PLATES.filter((plate) => plate.label === 'Kiro').map((plate) => plate.id)).toEqual(['n_cloud_spec_store', 'n_cloud_agent'])
   })
 
-  it('names a shape for a product only where the Library has a shape by the very name of the product, among the shapes of the packs and the services of AWS: no other row has such a shape', () => {
-    const byItsName = (name: string): string | undefined => [...CONCEPTS, ...AWS_CONCEPTS].find((shape) => shape.name === name)?.id
-    expect(PRODUCTS.map((product) => [product.name, product.shape])).toEqual(PRODUCTS.map((product) => [product.name, byItsName(product.name)]))
-    expect([PRODUCTS.length, PRODUCTS.filter((product) => product.shape !== undefined).length]).toEqual([31, 19])
+  it('names for a product the shape of the Library by the very name of the product, among the shapes of the packs and the services of AWS; where the Library has none, a row names no shape or the part of the product that fills its slot, a shape named by the name of the product and a word after it: Kiro IDE in the spec store, Kiro CLI as the coding agent', () => {
+    const shapes = [...CONCEPTS, ...AWS_CONCEPTS]
+    const byItsName = (name: string): string | undefined => shapes.find((shape) => shape.name === name)?.id
+    const named = PRODUCTS.filter((product) => byItsName(product.name) !== undefined)
+    expect(named.map((product) => [product.name, product.shape])).toEqual(named.map((product) => [product.name, byItsName(product.name)]))
+    const parts = PRODUCTS.filter((product) => !named.includes(product) && product.shape !== undefined)
+    for (const part of parts) expect(shapes.find((shape) => shape.id === part.shape)?.name.startsWith(`${part.name} `), part.name).toBe(true)
+    expect(parts.map((part) => [part.name, part.slot, part.shape])).toEqual([
+      ['Kiro', 'spec_store', 'kiro-ide'],
+      ['Kiro', 'agent', 'kiro-cli'],
+    ])
+    expect([PRODUCTS.length, PRODUCTS.filter((product) => product.shape !== undefined).length]).toEqual([31, 21])
   })
 
   it('lays a product in its shape as the app makes that shape from the Library, under the name of the product: nothing differs but its place, its id, its phases and its explanation', () => {

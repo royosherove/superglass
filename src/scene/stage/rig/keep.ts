@@ -19,6 +19,7 @@ import type { Framing, Placement, ScreenPoint, StagePart, Viewport } from '../ma
  *   `slideToReveal`). The far edge of what is kept ends on the edge of the room (`roomToKeepIn`).
  * - Only where the room cannot hold them at that zoom the camera backs off, just far enough, and never closes in.
  * - Where even the smallest scale cannot hold them all, the ones named first are held.
+ * - For shapes that are being drawn in, what stood in sight is kept after them (`leastMoveForArrivals`).
  *
  * And the measure by which a framing that the rig makes by itself is held back from closing in on a hand at
  * work: how large the ground is drawn where the camera looks (`scaleOnGround`).
@@ -325,4 +326,36 @@ export function leastMove(ask: Keeping): Framing | null {
  */
 export function leastMoveInto(ask: Keeping, named: readonly ID[]): Framing | null {
   return leastMove({ ...ask, ids: named }) === null ? null : leastMove(ask)
+}
+
+/**
+ * What stands in sight: of the shapes given, the ones that the view draws whole in the room and clear of the
+ * corners that are taken, in the order given. Where it draws none of them whole (a person closed in on one large
+ * shape), the shape that it draws over the middle of the room, if there is one.
+ */
+export function inSight(ask: Keeping): ID[] {
+  const room = boundsOf(ask.room)
+  const shapes = ask.ids.filter((id) => ask.doc.nodes[id]).map((id) => ({ id, corners: shapeCorners(ask.doc, ask.doc.nodes[id]) }))
+  const whole = shapes.filter(({ corners }) => holds([corners], ask.view, ask, room))
+  if (whole.length > 0) return whole.map(({ id }) => id)
+  const project = viewProjector(ask.view, ask.viewport, ask.tanHalf)
+  const middle = { x: (room.left + room.right) / 2, y: (room.top + room.bottom) / 2 }
+  const over = shapes.find(({ corners }) => {
+    const box = drawn(corners, project)
+    return box !== null && box.left <= middle.x && box.right >= middle.x && box.top <= middle.y && box.bottom >= middle.y
+  })
+  return over ? [over.id] : []
+}
+
+/**
+ * The least move for shapes that are being drawn in (`came`). Nothing moves while the view holds them, whatever
+ * else stands outside the room. Where it does not, what stood in sight (`stood`: `inSight` of the shapes on the
+ * stage, asked by the caller of the part of the stage that a person sees, which is wider than the room by the
+ * air at its sides) is kept too, after everything that is kept anyway (`ask.ids`): a slide at the zoom in hand
+ * where that holds all of them, a step back where it does not; and where the smallest scale cannot hold all,
+ * what stood in sight is let go first.
+ */
+export function leastMoveForArrivals(ask: Keeping, came: readonly ID[], stood: readonly ID[]): Framing | null {
+  const kept = new Set(ask.ids)
+  return leastMoveInto({ ...ask, ids: [...ask.ids, ...stood.filter((id) => !kept.has(id))] }, came)
 }

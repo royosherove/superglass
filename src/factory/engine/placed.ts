@@ -1,12 +1,9 @@
 import { flattenToRoot, subDiagramsOf } from '../../model/diagrams'
 import { resolveNodeFactory } from '../../model/factory'
 import { shapeIn } from '../../model/neighbours'
+import { diagramIn } from '../../model/ownEntry'
 import type { ArchDocument, DiagramContent, ID, StationId, StationRole, SubDiagram } from '../../model/types'
 import { ENGINE_LIMITS } from './simulate'
-
-/** A diagram of the drawing by its id. An id may be any word: the drawing's own entries alone are asked. */
-export const diagramIn = (diagrams: Readonly<Record<ID, SubDiagram>>, id: ID | null | undefined): SubDiagram | undefined =>
-  typeof id === 'string' && Object.hasOwn(diagrams, id) ? diagrams[id] : undefined
 
 /** A shape that takes no part opens nothing, whatever it names. */
 function takesPart(role: StationRole): boolean {

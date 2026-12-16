@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { loadSample } from '../samples'
 import { resolveEdgeFactory } from './factory'
+import { ANSWERED_BY_EVERY_OBJECT } from '../testing/answeredByEveryObject'
 import { fromOutside, neighboursOf } from './neighbours'
+import { ownEntry } from './ownEntry'
 import { drawing, wire } from './testing/drawing'
 import type { ArchDocument, EdgeItem, ID } from './types'
 
@@ -146,5 +148,27 @@ describe('the connectors of the diagram above that lead to a shape of the open d
     const doc = insideTheDoor(['entry'], [wire('astray', 'before', 'after')])
 
     expect(fromOutside(doc, 'entry', () => 'entry')).toEqual([])
+  })
+})
+
+describe('what a table of a drawing holds under a name', () => {
+  it.each(ANSWERED_BY_EVERY_OBJECT)('holds nothing in an empty table, and its own entry in a table that has one: name %i', (_place, name) => {
+    expect(ownEntry({}, name)).toBeUndefined()
+    expect(ownEntry(Object.fromEntries([[name, 'held']]), name)).toBe('held')
+  })
+
+  it('holds nothing where the table is not there', () => {
+    expect(ownEntry(undefined, 'a')).toBeUndefined()
+  })
+
+  it.each<[what: string, name: unknown]>([
+    ['a list of one id', ['a']],
+    ['a number', 1],
+    ['an object', { toString: () => 'a' }],
+    ['null', null],
+    ['nothing at all', undefined],
+  ])('takes %s for the name of nothing, though the table holds an entry that such a name would turn into', (_what, name) => {
+    const table = { a: 'held', 1: 'held', null: 'held', undefined: 'held' }
+    expect(ownEntry(table, name as ID)).toBeUndefined()
   })
 })

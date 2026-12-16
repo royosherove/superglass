@@ -6,7 +6,7 @@ import { nameRoom } from '../../nodes/labelLayout'
 import { FIT_PADDING, FULL_TAN, ISO_AZIMUTH, ISO_POLAR, MIN_SCALE } from '../constants'
 import { distanceForScale, orbitOffset, viewBasis, viewProjector } from '../math'
 import type { Framing, Placement, StagePart } from '../math'
-import { largestScale, leastMove, leastMoveInto, roomToKeepIn, sameEye, scaleOnGround, shapesToKeep, takenCorners } from './keep'
+import { inSight, largestScale, leastMove, leastMoveForArrivals, leastMoveInto, roomToKeepIn, sameEye, scaleOnGround, shapesToKeep, takenCorners } from './keep'
 import type { Keeping } from './keep'
 
 const VIEWPORT = { width: 1000, height: 800 }
@@ -475,6 +475,133 @@ describe('a shape that a dialog marks: the least move into the part of the stage
     expect(view.scale).toBe(1)
     expect(drawn(doc, 'under', view, null).right).toBeCloseTo(BESIDE.x + BESIDE.width, 1)
     expect(inRoom('underToo', view)).toBe(false)
+  })
+})
+
+describe('what stands in sight', () => {
+  const doc = docWith([
+    { id: 'a', x: 0, z: 0 },
+    { id: 'b', x: 300, z: 0 },
+    { id: 'cut', x: 480, z: 0 },
+    { id: 'above', x: 0, z: -330 },
+  ])
+  const ALL = ['b', 'a', 'cut', 'above']
+
+  it('is every shape that the view draws whole in the room, in the order given: one that is cut by its edge or stands under a strip at the top is none', () => {
+    expect(inSight(ask(doc, ALL, flat(0, 0)))).toEqual(['b', 'a'])
+  })
+
+  it('where the view draws none whole, is the shape drawn over the middle of the room', () => {
+    expect(inSight(ask(doc, ALL, flat(0, 0, 12)))).toEqual(['a'])
+  })
+
+  it('is nothing where none is whole and the middle of the room is empty paper', () => {
+    expect(inSight(ask(doc, ALL, flat(150, 0, 12)))).toEqual([])
+  })
+})
+
+describe('the least move for shapes that are being drawn in: they first, then what stood in sight', () => {
+  const doc = docWith([
+    { id: 'a', x: 0, z: 0 },
+    { id: 'b', x: 300, z: 0 },
+    { id: 'new', x: 700, z: 0 },
+    { id: 'newToo', x: 1100, z: 0 },
+    { id: 'above', x: 350, z: -280 },
+    { id: 'outOfReach', x: 100_000, z: 0 },
+  ])
+  const ON_STAGE = Object.keys(doc.nodes)
+  const inRoom = (id: ID, view: Placement, room = ROOM, tanHalf: number | null = null) => {
+    const box = drawn(doc, id, view, tanHalf)
+    return box.left >= room.x - 1 && box.right <= room.x + room.width + 1 && box.top >= room.y - 1 && box.bottom <= room.y + room.height + 1
+  }
+  /** The move for shapes that came, for a view a person placed: they are the shapes named and kept. */
+  const moveFor = (came: readonly ID[], view: Placement, more: Partial<Keeping> = {}) => leastMoveForArrivals(ask(doc, came, view, more), came, inSight(ask(doc, ON_STAGE, view, more)))
+
+  it('moves nothing where the view holds everything that comes, whatever else of the drawing stands outside it', () => {
+    const view = flat(350, 0)
+    expect(inRoom('new', view)).toBe(true)
+    expect(inRoom('newToo', view)).toBe(false)
+    expect(moveFor(['new'], view)).toBeNull()
+  })
+
+  it('slides at the zoom in hand where a slide is enough, and what stood in sight is still in sight', () => {
+    const from = flat(150, 0)
+    expect(['a', 'b', 'new'].map((id) => inRoom(id, from))).toEqual([true, true, false])
+    const view = after(from, moveFor(['new'], from))
+    expect(view.scale).toBe(1)
+    expect(['a', 'b', 'new'].map((id) => inRoom(id, view))).toEqual([true, true, true])
+  })
+
+  it('steps back, just far enough, where what comes is larger than the room at the zoom in hand', () => {
+    const from = flat(0, 0, 3)
+    const view = after(from, moveFor(['new', 'newToo'], from))
+    expect(view.scale).toBeLessThan(3)
+    expect(view.scale).toBeGreaterThan(0.6)
+    expect(['new', 'newToo', 'a'].map((id) => inRoom(id, view))).toEqual([true, true, true])
+  })
+
+  it('steps back where what comes is too far for a slide to hold it beside what stood in sight: both are held', () => {
+    const from = flat(0, 0, 2)
+    expect(inSight(ask(doc, ON_STAGE, from))).toEqual(['a'])
+    const view = after(from, moveFor(['new'], from))
+    expect(view.scale).toBeLessThan(2)
+    expect(view.scale).toBeGreaterThan(1)
+    expect(['new', 'a'].map((id) => inRoom(id, view))).toEqual([true, true])
+  })
+
+  it('lets what stood in sight go where the smallest scale cannot hold both: what comes is brought in by a slide at the zoom in hand', () => {
+    const from = flat(0, 0)
+    const view = after(from, moveFor(['outOfReach'], from))
+    expect(view.scale).toBe(1)
+    expect(['outOfReach', 'a'].map((id) => inRoom(id, view))).toEqual([true, false])
+  })
+
+  it('a strip that is taken at the top of the room: a shape under it did not stand in sight, makes no move and is not held by one', () => {
+    const under: StagePart = { x: 0, y: 150, width: 1000, height: 594 }
+    const from = flat(350, 0)
+    expect(inRoom('above', from)).toBe(true)
+    expect(inRoom('above', from, under)).toBe(false)
+    expect(moveFor(['new'], from, { room: under })).toBeNull()
+    const further = flat(150, 0)
+    const view = after(further, moveFor(['new'], further, { room: under }))
+    expect(view.target.z).toBe(0)
+    expect(['a', 'b', 'new'].map((id) => inRoom(id, view, under))).toEqual([true, true, true])
+  })
+
+  it('through a lens slides over the ground: the camera keeps its height and its zoom, and what comes stands in the room', () => {
+    const from = tilted(0, 0)
+    expect(inRoom('new', from, ROOM, FULL_TAN)).toBe(false)
+    const view = after(from, moveFor(['new'], from, { tanHalf: FULL_TAN }))
+    expect(view.scale).toBe(1)
+    expect(eyeHeight(view)).toBeCloseTo(eyeHeight(from), 6)
+    expect(inRoom('new', view, ROOM, FULL_TAN)).toBe(true)
+  })
+
+  it('while the framing is the automatic one keeps the whole drawing that is kept, and moves nothing where what comes is in view', () => {
+    const kept = ['new', 'a', 'b', 'newToo']
+    expect(leastMoveForArrivals(ask(doc, kept, flat(350, 0)), ['new'], ['a'])).toBeNull()
+    const view = after(flat(150, 0), leastMoveForArrivals(ask(doc, kept, flat(150, 0)), ['new'], ['a']))
+    expect(kept.map((id) => inRoom(id, view))).toEqual([true, true, true, true])
+  })
+
+  it('holds what the caller saw in sight in the air beside the room: it is brought into the room with what comes', () => {
+    const narrow: StagePart = { x: 100, y: 56, width: 800, height: 688 }
+    const from = flat(390, 0)
+    expect([inRoom('a', from), inRoom('a', from, narrow)]).toEqual([true, false])
+    const view = after(from, leastMoveForArrivals(ask(doc, ['newToo'], from, { room: narrow }), ['newToo'], inSight(ask(doc, ON_STAGE, from))))
+    expect(['a', 'newToo'].map((id) => inRoom(id, view, narrow))).toEqual([true, true])
+  })
+
+  it('never comes closer: from every zoom the scale after a move is at most the scale before it', () => {
+    for (const scale of [0.05, 0.3, 1, 2, 3, 8, 16]) {
+      for (const came of [['new'], ['new', 'newToo'], ['outOfReach'], ['b']]) {
+        for (const tanHalf of [null, FULL_TAN]) {
+          const from = tanHalf === null ? flat(0, 0, scale) : tilted(0, 0, scale)
+          const framing = moveFor(came, from, { tanHalf })
+          if (framing) expect(framing.scale, `${came.join(' ')} at ${scale}`).toBeLessThanOrEqual(scale)
+        }
+      }
+    }
   })
 })
 

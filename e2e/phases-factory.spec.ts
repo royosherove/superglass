@@ -238,7 +238,7 @@ for (const [ui, shell] of INTERFACES) {
     await page.setViewportSize(SIZES[0])
     await openApp(page, EXAMPLE + shell)
     await phase(page, 'Pilot').click()
-    // The x: the chip stands where the window stood, names the phase in hand, and its arrows step it.
+    // The x: the chip stands in its corner of the stage, names the phase in hand, and its arrows step it.
     await bar(page).getByRole('button', { name: 'Hide the phases’ window' }).click()
     await expect(bar(page)).toHaveCount(0)
     await expect(chip(page)).toContainText('Pilot, 2 of 3')

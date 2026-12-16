@@ -36,4 +36,8 @@ describe('an unwrap of a shape whose diagram the drawing does not hold', () => {
     expect(plain).toContain('has no diagram inside, so there is nothing to unwrap.')
     expect(unwrapSays(oneShape(name))).toBe(plain)
   })
+
+  it('is refused as the unwrap of a shape that opens no diagram where the shape opens a list of one id of a diagram', () => {
+    expect(unwrapSays(oneShape(['g1'] as unknown as ID))).toBe(unwrapSays(oneShape()))
+  })
 })

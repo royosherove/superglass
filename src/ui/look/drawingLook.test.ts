@@ -8,7 +8,8 @@ import { commandHint } from '../../commands/meta'
 import { getCommand, isEnabled, runCommand } from '../../commands/registry'
 import { lookGround } from '../../look/palette'
 import { FOUR_CHOSEN, fourOf, OWN_COLOURS } from '../../look/testing/ownColours'
-import { createDocument } from '../../model/defaults'
+import { createDocument, createEdge, createNode } from '../../model/defaults'
+import { newSubDiagram } from '../../model/diagrams'
 import { SHAPE_DRAWN } from '../../model/drawn'
 import type { ArchDocument } from '../../model/types'
 import { parseDocument, serializeDocument } from '../../model/validate'
@@ -176,41 +177,140 @@ describe('a box that is copied and pasted by the clipboard', () => {
     expect([style(id), style('white')]).toEqual([drawn, drawn])
   })
 
-  it('copied before the look and pasted in it arrives as it was copied, with nothing kept; the same look once more takes it in as one step, and the drawing as drawn has it as copied', () => {
+  it.each([DARK, NEON])('copied before the look (%s) and pasted in it comes in the look at once, as its original stands there with what is kept beside it; the same look once more turns nothing, and the drawing as drawn has it as copied', (look) => {
     const text = copied()
     const drawn = style('white')
-    runCommand(DARK)
+    runCommand(look)
+    const id = paste(text)
+    expect([style(id), kept(id)]).toEqual([style('white'), kept('white')])
+    const before = steps()
+    runCommand(look)
+    expect(steps()).toBe(before)
+    runCommand(AS_DRAWN)
+    expect([style(id), style('white')]).toEqual([drawn, drawn])
+  })
+
+  it.each([DARK, NEON])('copied in a look (%s) and pasted into the drawing as drawn comes as drawn, with nothing kept: the look laid and taken off again leaves it as drawn', (look) => {
+    const drawn = style('white')
+    runCommand(look)
+    const text = copied()
+    runCommand(AS_DRAWN)
     const id = paste(text)
     expect([style(id), kept(id)]).toEqual([drawn, []])
-    const before = steps()
-    runCommand(DARK)
-    expect([steps() - before, style(id)]).toEqual([1, style('white')])
+    runCommand(look)
     runCommand(AS_DRAWN)
-    expect(style(id)).toEqual(drawn)
+    expect([style(id), style('white')]).toEqual([drawn, drawn])
   })
 
-  it('copied in a look and pasted into the drawing as drawn stays in the colours of the look, with nothing kept: the look laid and taken off again leaves it in them', () => {
+  it.each([
+    [NEON, DARK],
+    [DARK, NEON],
+  ])('copied in one look (%s) and pasted in the other (%s) comes in the look of the drawing, as its original stands there with what is kept beside it; the drawing as drawn has both as drawn', (first, second) => {
     const drawn = style('white')
-    runCommand(DARK)
+    runCommand(first)
     const text = copied()
-    const dark = style('white')
-    runCommand(AS_DRAWN)
+    runCommand(second)
     const id = paste(text)
-    expect([style(id), kept(id)]).toEqual([dark, []])
-    runCommand(DARK)
+    expect([style(id), kept(id)]).toEqual([style('white'), kept('white')])
     runCommand(AS_DRAWN)
-    expect([style(id), style('white')]).toEqual([dark, drawn])
+    expect([style(id), style('white')]).toEqual([drawn, drawn])
   })
 
-  it('copied in one look and pasted in the other arrives in the colours of the first, with what that look kept; the drawing as drawn gives back what was kept and leaves the fill of the first look', () => {
-    const drawn = style('white')
-    runCommand(NEON)
-    const text = copied()
-    const neon = style('white')
+  it('a box whose fill a person turned white while the drawing is in Dark, copied and pasted there, stays white', () => {
+    const white = style('white').fill
     runCommand(DARK)
-    const id = paste(text)
-    expect([style(id), kept(id)]).toEqual([neon, [SHAPE_DRAWN.stroke]])
+    useDoc.getState().updateNode('white', { style: { fill: white } })
+    const id = paste(copied())
+    expect([style(id), kept(id)]).toEqual([style('white'), kept('white')])
+    expect(style(id).fill).toBe(white)
+  })
+
+  const TOGETHER = ['white', 'note', 'db', 'zone']
+  const ink = (id: string) => doc().edges[id].style
+  /** Copies the box, the note, the ready-made shape, a zone and the connector between the box and the note. */
+  const copiedTogether = () => {
+    select(TOGETHER)
+    return copySelection()!
+  }
+  /** Pastes the text of a copy: the ids of the shapes and of the connectors that it laid, in the order of their originals. */
+  const pasteAll = (text: string) => {
+    const shapes = Object.keys(doc().nodes)
+    const lines = Object.keys(doc().edges)
+    pasteText(text)
+    return { shapes: Object.keys(doc().nodes).filter((id) => !shapes.includes(id)), lines: Object.keys(doc().edges).filter((id) => !lines.includes(id)) }
+  }
+
+  it.each([
+    [AS_DRAWN, DARK],
+    [AS_DRAWN, NEON],
+    [DARK, AS_DRAWN],
+    [NEON, AS_DRAWN],
+    [NEON, DARK],
+    [DARK, NEON],
+    [DARK, DARK],
+    [AS_DRAWN, AS_DRAWN],
+  ])('a box, a note, a ready-made shape, a zone and a connector copied under %s and pasted under %s come as their originals stand there; the paste is one step of Undo, which takes all of it back, and writes no setting; the drawing as drawn has them as drawn', (first, second) => {
+    resetApp(applyOps(drawing(), [{ op: 'addShape', id: 'zone', kind: 'zone', label: 'A zone' }]).doc)
+    const drawn = [TOGETHER.map(style), ink('line')]
+    runCommand(first)
+    const text = copiedTogether()
+    runCommand(second)
+    const before = doc()
+    const step = steps()
+    const { shapes, lines } = pasteAll(text)
+    expect([shapes.length, lines.length]).toEqual([TOGETHER.length, 1])
+    expect([shapes.map(style), ink(lines[0])]).toEqual([TOGETHER.map(style), ink('line')])
+    expect([steps() - step, doc().settings]).toEqual([1, before.settings])
+    useDoc.getState().undo()
+    expect(doc()).toEqual(before)
+    useDoc.getState().redo()
     runCommand(AS_DRAWN)
-    expect([style(id), style('white')]).toEqual([{ ...drawn, fill: neon.fill }, drawn])
+    expect([shapes.map(style), ink(lines[0])]).toEqual(drawn)
+    expect([TOGETHER.map(style), ink('line')]).toEqual(drawn)
+  })
+
+  /** The text of a copy without the look of its drawing, as every copy made by an earlier version; with a value given, saying that in its place. */
+  const sayingLook = (text: string, ...value: unknown[]): string => {
+    const { palette: _said, ...rest } = JSON.parse(text)
+    return JSON.stringify(value.length > 0 ? { ...rest, palette: value[0] } : rest)
+  }
+
+  describe.each([
+    ['does not say the look of its drawing', []],
+    ['says a look in capitals', [String.fromCodePoint(68, 65, 82, 75)]],
+    ['says a number for the look', [7]],
+  ])('a copy whose text %s', (_what, value) => {
+    it.each([
+      [AS_DRAWN, DARK],
+      [DARK, AS_DRAWN],
+      [NEON, DARK],
+      [DARK, DARK],
+    ])('copied under %s and pasted under %s arrives as it was copied', (first, second) => {
+      runCommand(first)
+      const text = sayingLook(copied(), ...value)
+      const [as, keeps] = [style('white'), kept('white')]
+      runCommand(second)
+      const id = paste(text)
+      expect([style(id), kept(id)]).toEqual([as, keeps])
+    })
+  })
+
+  it('a box that holds a diagram, copied in a look and pasted into another drawing in no look, brings its diagram along as drawn: the shapes and the connector inside it', () => {
+    const base = drawing()
+    const inside = newSubDiagram('Inside', 'inside')
+    for (const id of ['one', 'two']) inside.nodes[id] = createNode({ id, layerId: inside.groundLayerId, kind: 'box', style: { fill: base.nodes.white.style.fill } })
+    inside.edges.within = createEdge({ id: 'within', source: 'one', target: 'two', style: { color: base.nodes.white.style.fill } })
+    resetApp({ ...base, nodes: { ...base.nodes, white: { ...base.nodes.white, explodesTo: inside.id } }, diagrams: { [inside.id]: inside } })
+    const within = (drawing: ArchDocument, id: string) => {
+      const held = drawing.diagrams![drawing.nodes[id].explodesTo!]
+      return [Object.values(held.nodes).map((node) => node.style), Object.values(held.edges).map((edge) => edge.style)]
+    }
+    const drawn = [style('white'), within(doc(), 'white')]
+    runCommand(DARK)
+    const text = copied()
+    expect(within(doc(), 'white')).not.toEqual(drawn[1])
+    resetApp(createDocument('Another drawing'))
+    const id = paste(text)
+    expect([style(id), within(doc(), id)]).toEqual(drawn)
   })
 })

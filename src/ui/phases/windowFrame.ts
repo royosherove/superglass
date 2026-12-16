@@ -39,8 +39,8 @@ export function stageFrame(): WindowFrame | null {
   return { corner, box: shrunk({ ...free, height: foot - free.y }, AIR) }
 }
 
-/** How often the frame of a moved window is looked at again, in ms (the rig looks at its free part the same way). */
-const LOOKED_EVERY = 400
+/** How often the frame of a moved window, and of the chip in its corner, is looked at again, in ms (the rig looks at its free part the same way). */
+export const LOOKED_EVERY = 400
 
 /**
  * `stageFrame` for the kit's window, which asks its frame as it is placed: THE SAME FUNCTION UNTIL THE FRAME IS

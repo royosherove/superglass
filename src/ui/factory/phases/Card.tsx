@@ -3,11 +3,9 @@ import { phasesOf } from '../../../model/phases'
 import { useDoc } from '../../../store/docStore'
 import { CommandButton } from '../../chrome/CommandButton'
 import { useCommand } from '../../chrome/useCommand'
-import { usePhasesWindow } from '../../phases/windowKept'
 import { HINTS } from '../../phases/words'
 import { viewName } from '../views'
 import { BarInRoom } from './BarInRoom'
-import { Chip } from './Chip'
 import { START, startSays, WHAT_PHASES_ARE } from './words'
 import './phasesView.css'
 
@@ -47,23 +45,16 @@ function Before() {
  * ON A DRAWING WITH NO PHASES it is `Before`.
  *
  * ON A DRAWING WITH PHASES everything of phases is in ONE window, drawn by the phases' own host over the stage
- * (src/ui/phases/PhaseBar.tsx): the card draws NOTHING a person sees while the window is in sight, and takes no
- * room (./phasesView.css). While a person has put the window away it is the chip that brings it back (./Chip.tsx).
+ * (src/ui/phases/PhaseBar.tsx): the card draws NOTHING a person sees, and takes no room (./phasesView.css).
+ * While a person has put the window away, the chip that brings it back (./Chip.tsx) stands in a corner of the
+ * stage, drawn by the same host.
  *
- * In every state on a drawing with phases it stays mounted with the two things the stage needs of the view
+ * On a drawing with phases it stays mounted with the two things the stage needs of the view
  * (./BarInRoom.tsx, which asks ./useFitOfPhase.ts): each phase is framed by its
  * own fit, in what the stage's room leaves of it: clear of the window and of a selection's pin
  * while the window is in sight, and of the band of a selection's tools always.
  */
 export function Card() {
   const phases = useDoc((s) => phasesOf(s.doc))
-  const away = usePhasesWindow((s) => s.away)
-
-  if (phases.length === 0) return <Before />
-  return (
-    <>
-      {away && <Chip phases={phases} />}
-      <BarInRoom fitsEachPhase />
-    </>
-  )
+  return phases.length === 0 ? <Before /> : <BarInRoom fitsEachPhase />
 }

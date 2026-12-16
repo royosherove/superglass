@@ -1243,6 +1243,23 @@ describe('scenarios', () => {
     expect(toasts()).toEqual([])
   })
 
+  it('goes round the scenarios that the picker lists: the built-in one is passed over while a scenario of the drawing bears its name, and is left from when it is the one in hand', () => {
+    const a = useDoc.getState().addScenario({ name: 'Ticket to merge' })
+    const copy = useDoc.getState().addScenario({ name: BUILT_IN_SCENARIOS[0].name })
+    expect(openScenario().id).toBe(a)
+    const seen: string[] = []
+    for (const key of ["Shift+'", "Shift+'", 'Shift+;']) {
+      press(key)
+      seen.push(openScenario().id)
+    }
+    expect(seen).toEqual([copy, a, copy])
+    ui().setScenario(BUILT_IN_SCENARIOS[0].id)
+    press('Shift+;')
+    expect(openScenario().id).toBe(copy)
+    press("Shift+'")
+    expect(openScenario().id).toBe(a)
+  })
+
   it('names the scenario it went to when the strip is hidden with the interface', () => {
     ui().setShowUI(false)
     press("Shift+'")

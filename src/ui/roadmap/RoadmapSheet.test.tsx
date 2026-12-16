@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { roadmapHtml, roadmapMarkdown } from '../../api/roadmapText'
+import { BUILT_IN_SCENARIOS } from '../../model/factory'
 import { markNotMeantToRun } from '../../model/notMeantToRun'
 import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import type { ArchDocument } from '../../model/types'
@@ -61,6 +62,18 @@ describe('the sheet “Roadmap”', () => {
     await open()
     expect(one('head').textContent).toBe('Roadmap of Ticket to pull request in three phases: 3 phases. Numbers from “A ticket, from the board to production”, simulated.')
     expect(all('row').map((row) => row.dataset.phase)).toEqual(Object.values(FIXTURE_PHASES))
+  })
+
+  it('offers a scenario of the drawing that bears the name of the built-in one once in its chooser', async () => {
+    const doc = phasesFixture()
+    doc.factory!.scenarios.push({ ...structuredClone(BUILT_IN_SCENARIOS[0]), id: 's_copy' })
+    await open(doc)
+    // The open list brings its chosen row into view, which this test's page cannot do.
+    Element.prototype.scrollIntoView ??= () => {}
+    await act(async () => document.querySelector<HTMLElement>('.roadmap__scenario button')!.click())
+    const options = [...document.querySelectorAll('[role="listbox"] [role="option"]')].map((option) => option.textContent ?? '')
+    expect(options.filter((name) => name.includes(BUILT_IN_SCENARIOS[0].name))).toHaveLength(1)
+    expect(options.length).toBe(doc.factory!.scenarios.length)
   })
 
   it('shows what each phase brings and its four measures, with what each was under it', async () => {

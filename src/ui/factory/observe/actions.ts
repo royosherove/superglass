@@ -10,6 +10,7 @@ import { useDoc } from '../../../store/docStore'
 import { leanInUse } from '../../../store/shellChoice'
 import { useUI } from '../../../store/uiStore'
 import type { FactoryLens } from '../../../store/uiStore'
+import { restoreFocus } from '../../kit/focus'
 import {
   caseInHand,
   findings,
@@ -600,12 +601,13 @@ function whenRowsAreThere(act: (rows: HTMLElement) => void): void {
  * Puts the keyboard on the rows of the dock as a whole (11.3: with the keyboard in the dock the arrows and Enter
  * are the list's). The view does so when it opens. Nothing is picked, nothing is followed and the playhead stays
  * where it is: the first key pressed there picks. A dock that is being drawn gets the keyboard as soon as its
- * rows are in the page; one that the person closed stays closed, and the keyboard stays where it is.
+ * rows are in the page; one that the person closed stays closed, and the keyboard stays where it is. The rows keep
+ * the keyboard only where they then show their ring: after a press of the pointer the keys stay with the drawing.
  */
 export function focusRows(): void {
   whenRowsAreThere((rows) => {
     // A row that has the keyboard already keeps it.
-    if (!rows.contains(document.activeElement)) rows.focus({ preventScroll: true })
+    if (!rows.contains(document.activeElement)) restoreFocus(rows)
   })
 }
 

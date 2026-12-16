@@ -334,6 +334,55 @@ describe('setScenario', () => {
     expect(doc.factory!.scenarios[0]).toMatchObject({ id: 's1', name: 'A working day', load: 'stream', clock: { day: 0, hour: 9, lasts: 3600, seed: 1 } })
   })
 
+  describe('a movie of the built-in scenario goes with the copy that setScenario makes', () => {
+    const DAY = 'builtin:day'
+    const plays = (doc: ArchDocument) => doc.factory?.movies?.map((movie) => movie.plays)
+    /** The line with a movie of the run of the built-in scenario, one of its story, and one of a scenario of the drawing (s1). */
+    const filmed = (): ArchDocument => {
+      const { doc } = applyOps(line(), [{ op: 'setScenario', scenario: 'Mine', steps: ['Ticket -> Coding agent'] }, { op: 'setMovie', movie: 'Of the run', run: DAY, make: 'auto' }])
+      const [ofRun] = doc.factory!.movies!
+      doc.factory!.movies!.push({ ...structuredClone(ofRun), id: 'mv_story', name: 'Of the story', plays: { story: DAY } }, { ...structuredClone(ofRun), id: 'mv_mine', name: 'Of mine', plays: { run: 's1' } })
+      return doc
+    }
+    const ON_THE_BUILT_IN = [{ run: DAY }, { story: DAY }, { run: 's1' }]
+    const withoutPlays = (doc: ArchDocument) => doc.factory!.movies!.map((movie) => ({ ...movie, plays: null }))
+
+    it('a movie of its run or of its story plays the copy and is otherwise as it was, a movie of another scenario is as it was, and the answer says what it said', () => {
+      const from = filmed()
+      expect(plays(from)).toEqual(ON_THE_BUILT_IN)
+      const { doc, results } = applyOps(from, [{ op: 'setScenario', scenario: DAY, about: 'changed' }])
+      expect(results[0]).toEqual({ op: 'setScenario', id: 's2', created: true })
+      expect(plays(doc)).toEqual([{ run: 's2' }, { story: 's2' }, { run: 's1' }])
+      expect(withoutPlays(doc)).toEqual(withoutPlays(from))
+      // The batch works on a copy of the drawing: the drawing it was handed keeps its movies as they were.
+      expect(plays(from)).toEqual(ON_THE_BUILT_IN)
+      // Set again, the built-in scenario means the copy: no movie is turned.
+      const again = applyOps(doc, [{ op: 'setScenario', scenario: DAY, about: 'again' }])
+      expect(again.results[0]).toEqual({ op: 'setScenario', id: 's2', created: false })
+      expect(plays(again.doc)).toEqual(plays(doc))
+    })
+
+    it('a copy that the same operation names anew takes the movies too, and a later copy finds no movie left to follow', () => {
+      const named = applyOps(filmed(), [{ op: 'setScenario', scenario: DAY, name: 'Ours' }]).doc
+      expect(plays(named)).toEqual([{ run: 's2' }, { story: 's2' }, { run: 's1' }])
+      const second = applyOps(named, [{ op: 'setScenario', scenario: DAY, about: 'a second copy' }])
+      expect(second.results[0]).toEqual({ op: 'setScenario', id: 's3', created: true })
+      expect(plays(second.doc)).toEqual([{ run: 's2' }, { story: 's2' }, { run: 's1' }])
+    })
+
+    it('a batch that is refused at a later operation turns no movie', () => {
+      const from = filmed()
+      expect(refusal([{ op: 'setScenario', scenario: DAY, about: 'changed' }, { op: 'removeScenario', scenario: DAY }], from)).toContain('is a built-in scenario')
+      expect(plays(from)).toEqual(ON_THE_BUILT_IN)
+      expect(from.factory!.scenarios.map((scenario) => scenario.id)).toEqual(['s1'])
+    })
+
+    it('a drawing with no movie gets no list of movies', () => {
+      const { doc } = applyOps(line(), [{ op: 'setScenario', scenario: DAY, about: 'changed' }])
+      expect(doc.factory!.movies).toBeUndefined()
+    })
+  })
+
   it('a built-in scenario set a second time, by its id or by its name, changes the copy and makes no other', () => {
     const first = applyOps(line(), [{ op: 'setScenario', scenario: 'builtin:day', steps: ['Ticket -> Coding agent'] }]).doc
     const byId = applyOps(first, [{ op: 'setScenario', scenario: 'builtin:day', about: 'again' }])

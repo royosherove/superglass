@@ -1,6 +1,6 @@
 import { Ellipsis } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { MouseEvent, ReactNode, RefObject } from 'react'
+import type { MouseEvent, RefObject } from 'react'
 import { ALL_PHASES_AT_ONCE } from '../../api/roadmapText'
 import { keyHint } from '../../commands/context'
 import { getCommand, runCommand } from '../../commands/registry'
@@ -15,6 +15,7 @@ import type { MenuItem } from '../kit'
 import { comeInWith, keepFresh, nameIt, removePhase, showPhase, takeBackFresh } from './actions'
 import { namesRow, plannedFromTheFirst, windowWidth } from './barMath'
 import { barParts, onBarPartsChanged, windowSeat } from './barParts'
+import { ChipSeat } from './ChipSeat'
 import { useFactDrawn } from './factDrawn'
 import { inViewOfPhases, phaseHoldsIn } from './hold'
 import { COMES_IN_ID, GONE_FROM_ID, pressedByKey, useKeyboardAsked } from './keyboardAsked'
@@ -34,8 +35,8 @@ import './phases.css'
  *
  * Where a phase holds the stage (./hold.ts), on a drawing that has phases. ITS HEAD: its
  * name, the phase in hand by name with its place and its one number (`PhaseNamed` of ./Plate.tsx, at the app's
- * own sizes: ./phases.css), and the x at its right, which puts the window away (./windowKept.ts: the view's chip
- * "Show phases" stays and brings it back; Escape never puts it away). ITS BODY: the phases by name between their
+ * own sizes: ./phases.css), and the x at its right, which puts the window away (./windowKept.ts: the chip
+ * "Show phases" stays, in a corner of the stage, and brings it back; Escape never puts it away). ITS BODY: the phases by name between their
  * two arrows (./Picker.tsx; press a name: the stage shows the drawing as of it; the window is as wide as its names
  * need whole, up to the stage's room (`windowWidth` of ./barMath.ts); where that room ends a name is cut, and
  * before the names give way to one name the menu gives its words up and stands as its sign: `namesRow` of
@@ -97,7 +98,8 @@ export function PhaseBar({ hidden = false }: { hidden?: boolean }) {
   return (
     <>
       {bar && <Bar phases={phases} renaming={renaming} />}
-      {holds && has && !walked && <Seat phases={phases} chip={drawn && showUI && away} />}
+      {holds && has && !walked && <Seat />}
+      {drawn && showUI && away && <ChipSeat phases={phases} />}
       {drawn && walked && !showUI && presenting && <Plate phases={phases} />}
     </>
   )
@@ -107,30 +109,11 @@ export function PhaseBar({ hidden = false }: { hidden?: boolean }) {
 
 /**
  * WHAT STANDS WITH THE WINDOW OUTSIDE THE VIEW "PHASES", from the slot (./barParts.ts): the window's word to the
- * stage's room, through a capture too, and the chip that brings a window back that a person put away.
+ * stage's room, through a capture too. The view "Phases" says that word from its own card.
  */
-function Seat({ phases, chip }: { phases: readonly Phase[]; chip: boolean }) {
+function Seat() {
   const seat = useSyncExternalStore(onBarPartsChanged, windowSeat, windowSeat)
-  if (!seat) return null
-  return (
-    <>
-      {chip && <Away>{seat.away(phases)}</Away>}
-      {seat.room()}
-    </>
-  )
-}
-
-/** The chip in the window's own seat, the band at the stage's top: it tells the stage its height as the window does, so what stands under the band starts where the chip ends. */
-function Away({ children }: { children: ReactNode }) {
-  const chip = useRef<HTMLDivElement>(null)
-  useHeightTold(chip, true)
-  return (
-    <div className="ph-band">
-      <div ref={chip} className="ph-away" data-stage-bar="">
-        {children}
-      </div>
-    </div>
-  )
+  return seat ? seat.room() : null
 }
 
 /* ------------------------------------------------------- where a phase holds */

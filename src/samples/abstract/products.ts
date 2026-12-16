@@ -3,8 +3,9 @@ import type { ProductClass } from './sharedWords'
 /**
  * The real products that the examples drawn with the pack "Abstract bindings" name, each by its own name as
  * checked on 10 December 2026. A row says which slot the product fills, in which way of filling the slots, its
- * kind of stack and, where the Library has a shape by the very name of the product, that shape. Nothing else is
- * said of a product, and no example names a product that is not a row here.
+ * kind of stack and, where the Library has a shape by the very name of the product or for the part of it that
+ * fills the slot, that shape. Nothing else is said of a product, and no example names a product that is not a row
+ * here.
  *
  * A way need not fill every slot: a slot with no row in a way keeps the product of the way before it. One
  * product may fill two slots of a way, and then has two rows. A service of AWS is named as the Library names it.
@@ -23,7 +24,11 @@ export interface Product {
   way: Way
   name: string
   class: ProductClass
-  /** The id of the shape of the Library whose name is the name of the product, to the letter. A product with none stands on a plain name plate. */
+  /**
+   * The id of the shape of the Library whose name is the name of the product, to the letter. Where the Library has
+   * none and has shapes for the parts of the product, each named by the name of the product and a word after it:
+   * the part that fills the slot. A product with none stands on a plain name plate.
+   */
   shape?: string
 }
 
@@ -38,9 +43,9 @@ export const PRODUCTS: readonly Product[] = [
   { slot: 'code_host', way: 'picked', name: 'GitHub', class: 'developer-platform', shape: 'github' },
   { slot: 'deployer', way: 'picked', name: 'Octopus Deploy', class: 'specialist', shape: 'octopus-deploy' },
   { slot: 'monitoring', way: 'picked', name: 'Datadog', class: 'specialist', shape: 'datadog' },
-  { slot: 'spec_store', way: 'cloud', name: 'Kiro', class: 'hyperscaler' },
+  { slot: 'spec_store', way: 'cloud', name: 'Kiro', class: 'hyperscaler', shape: 'kiro-ide' },
   { slot: 'sandbox', way: 'cloud', name: 'AWS Lambda MicroVMs', class: 'hyperscaler' },
-  { slot: 'agent', way: 'cloud', name: 'Kiro', class: 'hyperscaler' },
+  { slot: 'agent', way: 'cloud', name: 'Kiro', class: 'hyperscaler', shape: 'kiro-cli' },
   { slot: 'model', way: 'cloud', name: 'AWS Bedrock', class: 'hyperscaler', shape: 'bedrock' },
   { slot: 'ci', way: 'cloud', name: 'AWS CodeBuild', class: 'hyperscaler', shape: 'aws-codebuild' },
   { slot: 'code_host', way: 'cloud', name: 'AWS CodeCommit', class: 'hyperscaler', shape: 'aws-codecommit' },

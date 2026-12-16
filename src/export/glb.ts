@@ -18,6 +18,7 @@ import { KINDS } from '../model/defaults'
 import { openDiagramName } from '../model/diagrams'
 import { nodeRotationY } from '../model/geometry'
 import { layerElevation, visibleEdges } from '../model/layers'
+import { connectorTextSize } from '../model/textSize'
 import type { ArchDocument, EdgeItem, ID, Layer, NodeItem } from '../model/types'
 import { layoutEdge } from '../scene/edges/layout'
 import type { HeadPlacement } from '../scene/edges/layout'
@@ -845,7 +846,7 @@ function buildEdge(kit: Kit, edge: EdgeItem, route: RoutedEdge, sheets: readonly
         kit,
         {
           text: edge.label,
-          fontSize: EDGE_LABEL.fontSize,
+          fontSize: connectorTextSize(edge, kit.doc.settings),
           bold: false,
           italic: false,
           color: look.label,

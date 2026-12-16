@@ -40,8 +40,8 @@ ai-software-factory/inside/g_inside_pipeline 21503 255609d0cd14c707
 ai-software-factory/slides 15 615146 6b665a579a15c933
 abstract-one-station/drawing 26548 cdef922677966727
 abstract-one-station/slides 5 67215 4053cf868d72b2b6
-abstract-factory/drawing 112743 39bf4d54e905329a
-abstract-factory/slides 11 454404 736839f0ee677d7b
+abstract-factory/drawing 114713 ca06e81072b7722f
+abstract-factory/slides 5 234264 4b8aff8d6a495dfc
 open-factory-ticket-line/drawing 35351 f804bda96976e3df
 open-factory-ticket-line/slides 6 84697 eff61d3f6b578c3b
 open-factory-page-line/drawing 45670 f22f7a2c02a0998a

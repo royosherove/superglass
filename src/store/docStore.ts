@@ -19,6 +19,7 @@ import { withoutLostInsides } from '../model/insideEnds'
 import { applyLayerMerge, layerIndex, planLayerMerge } from '../model/layers'
 import { dropEmptyLayers, layersLeftEmpty, thingsOnLayers } from '../model/layersLeft'
 import type { Movie } from '../model/movie'
+import { diagramIn, ownEntry } from '../model/ownEntry'
 import { editFromPhase } from '../model/phaseEdit'
 import { earliestOf, layPhases, layRemoval, phaseOfNew, planRemovePhase, planSetPhaseOf, planSetPhases, withoutStrayChanges } from '../model/phases'
 import type { MarksPlanned, MergeInto, PhaseInput, PhasesPlanned, RemovalPlanned } from '../model/phases'
@@ -1018,25 +1019,26 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
 
   updateNode: (id, patch) =>
     get().apply((d) => {
-      const node = d.nodes[id]
+      const node = ownEntry(d.nodes, id)
       if (node) applyNodePatch(node, patch)
     }),
 
   updateNodes: (ids, patch) =>
     get().apply((d) => {
       for (const id of ids) {
-        const node = d.nodes[id]
+        const node = ownEntry(d.nodes, id)
         if (node) applyNodePatch(node, typeof patch === 'function' ? patch(node as NodeItem) : patch)
       }
     }),
 
-  becomeShape: (ids, choice) => {
+  becomeShape: (asked, choice) => {
     const { doc: before, phaseForNew } = get()
+    const ids = asked.filter((id) => ownEntry(before.nodes, id))
     const become = shapesBecome(before, phaseForNew, ids, choice)
     // In a look, with no later phase in hand, a shape becomes that sort as it was drawn and is laid into the look again:
     // "As drawn" then gives what the same change makes with no look.
     const look = before.settings
-    const turning = look.palette === undefined || phaseOfNew(before, undefined, phaseForNew) !== undefined ? [] : ids.filter((id) => before.nodes[id] && !isAlready(before.nodes[id], choice))
+    const turning = look.palette === undefined || phaseOfNew(before, undefined, phaseForNew) !== undefined ? [] : ids.filter((id) => !isAlready(before.nodes[id], choice))
     const inItsLook = (draft: ArchDocument): void => {
       for (const id of turning) draft.nodes[id].style = shapeOutOfLook(before.nodes[id], look).style
       become(draft)
@@ -1053,7 +1055,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
     get().apply((d) => {
       if (!d.layers.some((l) => l.id === layerId)) return
       for (const id of ids) {
-        const node = d.nodes[id]
+        const node = ownEntry(d.nodes, id)
         if (node) node.layerId = layerId
       }
     }),
@@ -1062,7 +1064,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
 
   addEdge: (input) => {
     const { doc } = get()
-    if (!doc.nodes[input.source] || !doc.nodes[input.target]) return null
+    if (!ownEntry(doc.nodes, input.source) || !ownEntry(doc.nodes, input.target)) return null
     const edge = createEdge({ ...input, phase: phaseOfNew(doc, input.phase, get().phaseForNew) })
     get().apply((d) => {
       d.edges[edge.id] = edge
@@ -1075,7 +1077,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
   updateEdges: (ids, patch) =>
     get().apply((d) => {
       for (const id of ids) {
-        const edge = d.edges[id]
+        const edge = ownEntry(d.edges, id)
         if (edge) applyEdgePatch(edge, patch)
       }
     }),
@@ -1087,8 +1089,8 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
   removeItems: (nodeIds, edgeIds) =>
     get().apply((d) => {
       const gone = new Set(nodeIds)
-      for (const id of nodeIds) delete d.nodes[id]
-      for (const id of edgeIds) delete d.edges[id]
+      for (const id of nodeIds) if (ownEntry(d.nodes, id)) delete d.nodes[id]
+      for (const id of edgeIds) if (ownEntry(d.edges, id)) delete d.edges[id]
       if (gone.size === 0) return
       for (const e of Object.values(d.edges)) {
         if (gone.has(e.source.nodeId) || gone.has(e.target.nodeId)) delete d.edges[e.id]
@@ -1104,7 +1106,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
 
   addHomeLoopWithEnd: (node, homeId) => {
     const doc = get().doc
-    if (Object.hasOwn(doc.nodes, node.id)) return null
+    if (ownEntry(doc.nodes, node.id)) return null
     const loop = createHomeLoop({ ...doc, nodes: { ...doc.nodes, [node.id]: node } }, { id: newId('h'), home: homeId, end: node.id }, doc)
     if (loop) {
       get().apply((d) => {
@@ -1333,7 +1335,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
 
   createSubDiagram: (nodeId, name) => {
     const { doc } = get()
-    const node = doc.nodes[nodeId]
+    const node = ownEntry(doc.nodes, nodeId)
     if (!node) return null
     if (node.explodesTo && subDiagramsOf(doc)[node.explodesTo]) return node.explodesTo
     const sub = newSubDiagram(name ?? subDiagramNameFor(node))
@@ -1348,9 +1350,9 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
 
   linkSubDiagram: (nodeIds, diagramId) =>
     get().apply((d) => {
-      if (diagramId !== null && !(typeof diagramId === 'string' && d.diagrams && Object.hasOwn(d.diagrams, diagramId))) return
+      if (diagramId !== null && !diagramIn(d.diagrams, diagramId)) return
       for (const id of nodeIds) {
-        const node = d.nodes[id]
+        const node = ownEntry(d.nodes, id)
         if (!node) continue
         if (diagramId === null) delete node.explodesTo
         else node.explodesTo = diagramId
@@ -1405,7 +1407,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
 
   renameSubDiagram: (diagramId, name) =>
     get().apply((d) => {
-      const sub = d.diagrams?.[diagramId]
+      const sub = ownEntry(d.diagrams, diagramId)
       if (sub && name.trim()) sub.name = name.trim()
     }),
 
@@ -1416,8 +1418,9 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
   enterDiagram: (nodeId) => {
     if (gestureBase) get().cancel()
     const { doc } = get()
-    if (!canEnter(doc, nodeId)) return false
-    const target = doc.nodes[nodeId].explodesTo as ID
+    const shape = ownEntry(doc.nodes, nodeId)
+    if (!shape || !canEnter(doc, nodeId)) return false
+    const target = shape.explodesTo as ID
     const sub = subDiagramsOf(doc)[target]
     const frame: DiagramFrame = { ...contentOf(doc), diagramId: doc.openDiagramId ?? null, viaNodeId: nodeId }
     const next: ArchDocument = { ...doc, ...contentOf(sub), openDiagramId: target, trail: [...trailOf(doc), frame] }
@@ -1453,7 +1456,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
     // Its creation has to be the latest step, with nothing done since: then dropping the step loses nothing.
     if (past[past.length - 1] !== note.base) return false
     const sub = subDiagramsOf(doc)[note.diagramId]
-    if (!sub || doc.nodes[nodeId]?.explodesTo !== note.diagramId) return false
+    if (!sub || ownEntry(doc.nodes, nodeId)?.explodesTo !== note.diagramId) return false
     if ((doc.openDiagramId ?? null) !== (note.base.openDiagramId ?? null)) return false
     if (!isEmptyDiagram(sub) || countLinks(doc, note.diagramId) !== 1) return false
     const next = produce(doc, (d) => {

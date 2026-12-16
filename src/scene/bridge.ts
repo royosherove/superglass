@@ -32,6 +32,12 @@ export interface FitOptions {
    * the stage, and nothing moves while the view holds the named ones there.
    */
   least?: boolean
+  /**
+   * With `least`, for shapes that are being drawn in: nothing moves while the view holds them; else what stood
+   * in view is kept after them, where both can be held; and the move is fast at first and takes as long as a
+   * shape takes to be drawn in, so that the view rests as the first of them stands whole.
+   */
+  arriving?: boolean
 }
 
 /** Imperative camera control, implemented by the camera rig. */
@@ -40,6 +46,8 @@ export interface CameraApi {
   setView: (preset: ViewPreset, opts?: { animate?: boolean }) => void
   /** Frames everything visible, the current selection, or specific nodes. */
   fit: (what?: 'all' | 'selection' | readonly ID[], opts?: FitOptions) => void
+  /** Whether the framing is the automatic one: nobody has placed the camera since everything was last framed. */
+  framingIsAutomatic?: () => boolean
   /** Zooms about the view centre. factor > 1 zooms in. */
   zoomBy: (factor: number, opts?: { animate?: boolean }) => void
   /** Zooms to a per cent of the read-out (`getZoomPercent`), reckoned from where the view comes to rest: asked under a move in flight, it still rests at that per cent. */

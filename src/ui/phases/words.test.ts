@@ -299,9 +299,10 @@ describe('the keywords of the window’s two commands', () => {
     expect(shared).toEqual(['window', 'bar'])
   })
 
-  it('the hint of the one that hides names the chip and holds no verb of showing: “show chip” does not lead to it', () => {
+  it('the hint of the one that hides names the chip and where it stays, a corner, and holds no verb of showing: “show chip” does not lead to it', () => {
     const said = WINDOW.hide.hint.toLowerCase().split(/[^a-z]+/)
     expect(said).toContain('chip')
+    expect(said).toContain('corner')
     expect(said.filter((word) => ['show', 'shows', 'open', 'opens', 'bring', 'brings', 'back'].includes(word))).toEqual([])
   })
 })

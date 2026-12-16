@@ -3,6 +3,8 @@ import { arrivingFile, carriedFiles, withCarried } from '../files/carry'
 import { readShapeFile, withRoom } from '../files/refs'
 import { readFiles } from '../files/table'
 import type { FileTable } from '../files/table'
+import { LOOKS_ASKED } from '../look/kept'
+import type { LookAsked } from '../look/palette'
 import { namesModel } from '../solid/body'
 import { readParts } from '../solid/parts'
 import { ARROW_HEADS, DASHES, ICON_MODES, NODE_ROLES, NODE_ROUTINGS, ROUTINGS, SHAPE_FONTS, SIDES } from '../model/choices'
@@ -18,6 +20,8 @@ import { footprintUnion } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { newId } from '../model/ids'
 import { layerById, layerIndex } from '../model/layers'
+import { connectorIn, shapeIn } from '../model/neighbours'
+import { diagramIn, ownEntry } from '../model/ownEntry'
 import { drawnInHand, readCopiedMarks } from '../model/phases'
 import { TEXT_SIZE_BOUNDS } from '../model/textSize'
 import { restyleNode, shapeThemeOf } from '../model/themes'
@@ -74,6 +78,12 @@ export interface ClipboardFragment extends Fragment {
    */
   theme?: string
   /**
+   * The look that the drawing was in when the shapes were copied, or `none` where it was in no look. A paste
+   * takes the shapes from this look into the look of the drawing that they land in. A copy made by an older
+   * version of the app does not say, and is pasted as it is.
+   */
+  palette?: LookAsked
+  /**
    * The name and colour of every layer the shapes came from. A paste that has to add layers to keep the
    * storeys apart (the document pasted into has fewer) gives them these, so "Agents" stays "Agents".
    */
@@ -125,15 +135,8 @@ export interface LayerLook {
   color: string
 }
 
-/** What a table holds under a name. A name may be any word: the table's own entries alone are asked. */
-const heldUnder = <T>(table: Readonly<Record<string, T>> | undefined, name: string): T | undefined =>
-  table && Object.hasOwn(table, name) ? table[name] : undefined
-
-/** A diagram of a table by its id. */
-const diagramIn: (diagrams: Readonly<Record<ID, SubDiagram>> | undefined, id: ID) => SubDiagram | undefined = heldUnder
-
 /** How many layers from the layer in hand a shape of a fragment lands: none where the fragment says nothing of its layer. */
-const layersAway = (fragment: ClipboardFragment, node: NodeItem): number => heldUnder(fragment.layerOffsets, node.layerId) ?? 0
+const layersAway = (fragment: ClipboardFragment, node: NodeItem): number => ownEntry(fragment.layerOffsets, node.layerId) ?? 0
 
 /** The diagrams these shapes explode into and every diagram inside those, all the way down, as copies. */
 function diagramsInside(doc: ArchDocument, nodes: readonly NodeItem[]): Record<ID, SubDiagram> | undefined {
@@ -141,17 +144,15 @@ function diagramsInside(doc: ArchDocument, nodes: readonly NodeItem[]): Record<I
   if (wanted.length === 0) return undefined
   // The entry of a diagram that is open is out of date until it closes; the flattened form has them all current.
   const all = subDiagramsOf(flattenToRoot(doc))
-  const found: Record<ID, SubDiagram> = {}
-  const taken = new Set<ID>()
+  const found = new Map<ID, SubDiagram>()
   while (wanted.length > 0) {
     const id = wanted.pop()!
     const diagram = diagramIn(all, id)
-    if (!diagram || taken.has(id)) continue
-    taken.add(id)
-    found[id] = structuredClone(diagram)
+    if (!diagram || found.has(id)) continue
+    found.set(id, structuredClone(diagram))
     for (const node of Object.values(diagram.nodes)) if (node.explodesTo) wanted.push(node.explodesTo)
   }
-  return Object.keys(found).length > 0 ? found : undefined
+  return found.size > 0 ? Object.fromEntries(found) : undefined
 }
 
 /**
@@ -184,19 +185,20 @@ export function buildFragment(doc: ArchDocument, nodeIds: readonly ID[], anchorL
       anchor = index
     }
   }
-  const layerOffsets: Record<ID, number> = {}
-  const layerLooks: Record<ID, LayerLook> = {}
-  for (const [id, index] of indices) {
-    layerOffsets[id] = index - anchor
-    const layer = layerById(doc, id)
-    if (layer) layerLooks[id] = { name: layer.name, color: layer.color }
-  }
+  const layerOffsets: Record<ID, number> = Object.fromEntries([...indices].map(([id, index]) => [id, index - anchor]))
+  const layerLooks: Record<ID, LayerLook> = Object.fromEntries(
+    [...indices.keys()].flatMap((id) => {
+      const layer = layerById(doc, id)
+      return layer ? [[id, { name: layer.name, color: layer.color }]] : []
+    }),
+  )
 
   const fragment: ClipboardFragment = {
     nodes: nodes.map((n) => structuredClone(n)),
     edges: edges.map((e) => structuredClone(e)),
     layerOffsets,
     theme: shapeThemeOf(doc),
+    palette: doc.settings.palette ?? 'none',
     layerLooks,
   }
   const diagrams = diagramsInside(doc, nodes)
@@ -216,6 +218,7 @@ export function serializeFragment(fragment: ClipboardFragment): string {
     edges: fragment.edges,
     layerOffsets: fragment.layerOffsets,
     theme: fragment.theme,
+    palette: fragment.palette,
     layerLooks: fragment.layerLooks,
     diagrams: fragment.diagrams,
     explanations: fragment.explanations,
@@ -507,14 +510,16 @@ export function parseFragment(input: string): ClipboardFragment | null {
 
   const rawOffsets = isRecord(raw.layerOffsets) ? raw.layerOffsets : {}
   // A layer is named by any word: made from entries, each name is an entry of the table's own.
-  const layerOffsets: Record<ID, number> = Object.fromEntries(nodes.map((node) => [node.layerId, Math.round(finite(heldUnder(rawOffsets, node.layerId), -100, 100) ?? 0)]))
+  const layerOffsets: Record<ID, number> = Object.fromEntries(nodes.map((node) => [node.layerId, Math.round(finite(ownEntry(rawOffsets, node.layerId), -100, 100) ?? 0)]))
   const fragment: ClipboardFragment = { nodes, edges, layerOffsets }
   if (theme) fragment.theme = theme
+  const palette = oneOf(ownEntry(raw, 'palette'), LOOKS_ASKED)
+  if (palette) fragment.palette = palette
 
   const layerLooks = new Map<ID, LayerLook>()
   const rawLooks = isRecord(raw.layerLooks) ? raw.layerLooks : {}
   for (const node of nodes) {
-    const look = heldUnder(rawLooks, node.layerId)
+    const look = ownEntry(rawLooks, node.layerId)
     if (!isRecord(look) || layerLooks.has(node.layerId)) continue
     const name = text(look.name, MAX_LAYER_NAME_LENGTH)?.trim()
     const tint = color(look.color)
@@ -584,13 +589,13 @@ function readRunProperties(
     return
   }
   for (const node of nodes) {
-    const factory = read.nodes[node.id]?.factory
+    const factory = shapeIn(read.nodes, node.id)?.factory
     if (factory && Object.keys(factory).length > 0) node.factory = factory
-    const mark = read.nodes[node.id]?.mark
+    const mark = shapeIn(read.nodes, node.id)?.mark
     if (mark) node.mark = mark
   }
   for (const edge of edges) {
-    const factory = read.edges[edge.id]?.factory
+    const factory = connectorIn(read.edges, edge.id)?.factory
     if (factory && Object.keys(factory).length > 0) edge.factory = factory
   }
 }
@@ -637,20 +642,19 @@ function parseCarried(
     for (const item of [...nodes, ...edges]) delete item.explainedBy
     return {}
   }
-  for (const node of nodes) nameAsRead(node, Object.hasOwn(read.nodes, node.id) ? read.nodes[node.id] : undefined)
-  for (const edge of edges) nameAsRead(edge, Object.hasOwn(read.edges, edge.id) ? read.edges[edge.id] : undefined)
+  for (const node of nodes) nameAsRead(node, shapeIn(read.nodes, node.id))
+  for (const edge of edges) nameAsRead(edge, connectorIn(read.edges, edge.id))
   const all = subDiagramsOf(read)
-  const kept: Record<ID, SubDiagram> = {}
-  const taken = new Set<ID>()
+  const taken = new Map<ID, SubDiagram>()
   const wanted = nodes.flatMap((node) => (node.explodesTo ? [node.explodesTo] : []))
   while (wanted.length > 0) {
     const id = wanted.pop()!
     const diagram = diagramIn(all, id)
     if (!diagram || taken.has(id)) continue
-    taken.add(id)
-    kept[id] = diagram
+    taken.set(id, diagram)
     for (const node of Object.values(diagram.nodes)) if (node.explodesTo) wanted.push(node.explodesTo)
   }
+  const kept: Record<ID, SubDiagram> = Object.fromEntries(taken)
   const carried: Pick<ClipboardFragment, 'diagrams' | 'explanations'> = {}
   if (Object.keys(kept).length > 0) carried.diagrams = kept
   const explanations = explanationsShown(read, [...nodes, ...edges, ...itemsIn(Object.values(kept))])
@@ -728,7 +732,7 @@ export function planPaste(fragment: ClipboardFragment, doc: ArchDocument, active
     const offset = layersAway(fragment, node)
     highest = Math.max(highest, offset)
     lowest = Math.min(lowest, offset)
-    const look = heldUnder(fragment.layerLooks, node.layerId)
+    const look = ownEntry(fragment.layerLooks, node.layerId)
     if (look && !lookAt.has(offset)) lookAt.set(offset, look)
   }
   const lacking = storeysLacking(active, top, lowest, highest)

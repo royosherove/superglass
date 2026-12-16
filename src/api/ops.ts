@@ -27,6 +27,7 @@ import { checkScenario, MEASURES, readFactory } from '../factory/engine'
 import type { FactoryGraph } from '../factory/engine'
 import { PLAYS } from '../factory/bottleneck'
 import { stepsThatCannot as stepsThatCannotAsRead, storiesWorse } from '../factory/storiesCannot'
+import { playingInstead } from '../factory/movie/edit'
 import { planTurn, shapeOfTurn, turnedSays, whileLaidSays, whileLays, whileLeft, whileLeftSays } from '../factory/build'
 import type { LoopStep } from '../factory/build'
 import { adoptPatches, expand, expandPreset, FACTORY_PRESETS, inForce, offerOf, offersFor } from '../factory/simulate'
@@ -592,8 +593,8 @@ export interface SetSettingsOp {
    * plain shapes in stock colours, the wash of zones, and every line, text and connector colour that would not
    * read there); `"none"` brings back every colour that the look turned and nobody changed since. The answer
    * counts what turned and how many colours of your own became automatic. A `background` in the same operation
-   * stands in place of the canvas colour of the look. A shape that is added while the look stands comes in the
-   * look; to take in what was pasted since, set the look again.
+   * stands in place of the canvas colour of the look. A shape that is added or pasted while the look stands
+   * comes in the look; to take in a block, or shapes copied in an older version of the app, set the look again.
    */
   palette?: LookAsked
   /**
@@ -5473,6 +5474,8 @@ const setScenario: Handler = (c, f, scope) => {
       clock: from ? { ...from.clock } : { day: 0, hour: 9, lasts: 0, seed: 1 },
     }
     own.push(scenario)
+    // A movie of the built-in scenario plays its copy from here on, as after a first edit in the app.
+    if (from && c.doc.factory?.movies) c.doc.factory.movies = playingInstead(c.doc.factory.movies, from.id, scenario.id)
   }
   // A step's words as they stood, by its id: a step this operation writes is warned of where its caption or title will be cut.
   const wordsOf = (step: ScenarioStep): string => `${step.title ?? ''}\n${step.say}`

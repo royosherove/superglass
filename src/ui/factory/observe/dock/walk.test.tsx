@@ -21,6 +21,7 @@ import { ObserveDock } from '../ObserveDock'
 import { caseInHand, listing, reading, rowIsOpen, startReading, traceInHand, traceOfCase } from '../reading'
 import { observeStart } from '../start'
 import { useObserve } from '../store'
+import { afterThePointer } from '../testkit'
 
 /**
  * The Trace dock whole, on a run the product's engine makes of the fixture "A batch with a call into an inbox"
@@ -448,6 +449,17 @@ describe('the keys of the table of 11.3, on a row of a trace', () => {
     // The keyboard is not taken back when the list is drawn again.
     act(() => setOrder('slowest'))
     expect(document.activeElement).toBe(document.body)
+  })
+
+  it('as the view opens after a press of the pointer, neither the list nor the row picked before keeps the keyboard, and what is picked stays picked', async () => {
+    await traceWithKeyboard()
+    await press('ArrowDown')
+    const was = picked()
+    expect(was).not.toBeNull()
+    await press('Escape')
+    await afterThePointer(keyboardOnRows)
+    expect(document.activeElement).toBe(document.body)
+    expect(picked()).toEqual(was)
   })
 
   it.each(['p', '9', "'", 'Delete', 'z'])('%s is not in the table: it goes on to the stage, and nothing is picked, opened or moved here', async (key) => {

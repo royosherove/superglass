@@ -355,9 +355,9 @@ it can be used.
   `tiles`, `notation`, `schematic`, `slate`, `pictograms`, `silhouettes`, `factory-floor`) restyles every concept shape and nothing else. Sizes
   differ between themes: `superglass catalogue --theme <theme>` / `get_catalogue {id}` lists them for one.
   A dark or a neon look of all its colours: `{ "op": "setSettings", "palette": "dark" }` (or `neon`). The answer
-  counts what turned and how many colours of your own became automatic. A shape that is added while the look
-  stands comes in the look; to take in what was pasted since, set it again. `none` brings back every colour
-  that the look turned and nobody changed since.
+  counts what turned and how many colours of your own became automatic. A shape that is added or pasted while
+  the look stands comes in the look; to take in a block, or shapes copied in an older version of the app, set
+  it again. `none` brings back every colour that the look turned and nobody changed since.
 - **A picture of your own** for a shape: `addShape` with `artSvg` (SVG text: a `viewBox` and plain filled shapes).
   To change it, `updateShape` with `artSvg`: the shape keeps its id, its connectors and its steps. Removing it and
   adding another under the same id in ONE batch is refused (an id that a batch removed stays in use until the

@@ -26,8 +26,8 @@ const NARROW_UNDER = 600
 /** A side panel that floats over the stage must leave this much of the stage, or nothing of the diagram is seen and the sign is not drawn. */
 const LEAST_STAGE_LEFT = 88
 
-/** What the sign stands above where it crosses the sign's column: the view bars and the card that steps a piece of work. */
-const UNDER = '.chrome-viewbar__stack, .run-debug__card'
+/** What the sign stands above where it crosses the sign's column: the view bars, the card that steps a piece of work and what stays of the phases' window while it is put away. */
+export const UNDER = '.chrome-viewbar__stack, .run-debug__card, .ph-away'
 /** The card's root says where the card stands (ui/runDebug/RunDebugCard.tsx): the card moves without changing its size. */
 const MOVED_BY = '.run-debug'
 /** The side panel: in a narrow window it floats over the right of the stage (styles/shell.css). */

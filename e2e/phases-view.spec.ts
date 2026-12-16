@@ -500,15 +500,15 @@ const roomNow = (page: Page) =>
     return { fit: last?.fit ?? null, out: out.map(({ id, keeps, gives, sizes }) => ({ id, keeps, gives, tall: sizes.map((size) => size.height) })) }
   })
 
-/** Waits, looking in every frame, until the fit of the room's last pass starts this far under the stage's top, or further. */
-const fitStartsUnder = (page: Page, y: number) =>
-  page.waitForFunction((under) => ((window.__app as unknown as { stageRoom: { fit: Box | null } | null }).stageRoom?.fit?.y ?? -1) >= under, y)
+/** Waits, looking in every frame, until the fit of the room's last pass starts at the stage's top. */
+const fitStartsAtTheTop = (page: Page) => page.waitForFunction(() => (window.__app as unknown as { stageRoom: { fit: Box | null } | null }).stageRoom?.fit?.y === 0)
 
 test('the view says the phases’ window to the stage’s room, once: each phase is framed under the window and over the band of a selection’s tools, a press changes neither the window’s box nor the fit; put away it is the same thing with no height and the fit is taller; Build says the same thing', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 820 })
   await markerOn(page)
   await openApp(page, EXAMPLE)
-  expect((await roomNow(page)).out.map(({ id }) => id), 'in Build').toEqual(['phases-bar'])
+  // The window says its word once it is drawn, and the room hears it at its next pass: read once it has.
+  await expect.poll(async () => (await roomNow(page)).out.map(({ id }) => id), { message: 'in Build' }).toEqual(['phases-bar'])
 
   await toPhases(page)
   await WAYS.bar(page, 'Scale')
@@ -538,18 +538,16 @@ test('the view says the phases’ window to the stage’s room, once: each phase
   expect((await roomNow(page)).fit).toEqual(fit)
   expect(await shapesOnPage(page)).toEqual(before)
 
-  // Put away: the ONE declaration stays, with no height; the fit starts under the chip (a bar at the top to the free part) and is taller.
+  // Put away: the ONE declaration stays, with no height; the chip stands in a corner and keeps no room of a fit,
+  // which starts at the stage's top and is taller.
   await page.keyboard.press('Escape')
   await putAway(page)
-  // The stage learns of the chip by a look (it reads the bars' boxes from the page four times a second), not in the
-  // frame that draws it: the fit is read once the room's own word of it starts under the chip, and the view rests.
-  const chipBox = (await chip(page).boundingBox())!
-  await fitStartsUnder(page, chipBox.y + chipBox.height - stage.y - 0.5)
+  await fitStartsAtTheTop(page)
   await viewAtRest(page)
   const away = await roomNow(page)
   expect(away.out).toEqual([{ id: 'phases-bar', keeps: 'largest', gives: [], tall: [0, 0] }])
-  expect(stage.y + away.fit!.y, 'the fit starts under the chip').toBeGreaterThanOrEqual(chipBox.y + chipBox.height - 0.5)
-  expect(away.fit!.y, 'the fit starts higher than under the window').toBeLessThan(fit.y)
+  expect(away.fit!.y, 'the fit starts at the stage’s top').toBe(0)
+  expect(away.fit!.height, 'the fit is taller than under the window').toBeGreaterThan(fit.height)
   expect(away.fit!.y + away.fit!.height, 'the band of a selection’s tools is kept').toBeLessThanOrEqual(stage.height - TOOLS_BAND)
   for (const shape of await shapesOnPage(page)) {
     expect(shape.y >= stage.y + away.fit!.y - 0.5 && shape.y + shape.height <= stage.y + away.fit!.y + away.fit!.height + 0.5, `${shape.id} is framed in the fit with the window away`).toBe(true)

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { BUILT_IN_SCENARIOS } from './factory'
-import { scenarioMeant } from './scenarioNamed'
-import type { Scenario } from './types'
+import { createDocument } from './defaults'
+import { BUILT_IN_SCENARIOS, DEFAULT_FACTORY_DOC, scenariosOf } from './factory'
+import { scenarioMeant, scenariosListed } from './scenarioNamed'
+import type { ArchDocument, Scenario } from './types'
 
 /*
  * Which scenario an id or a name means, as a pure rule: it answers the scenario or the sentence that refuses,
@@ -35,5 +36,51 @@ describe('which scenario an id or a name means', () => {
         'Scenarios: "Ticket to merged pull request" (s1), "A night of alarms" (s2), "A night of alarms" (s3), "A working day" (builtin:day).',
     })
     expect(scenarioMeant(all, 'zzz', words)).toEqual({ refused: expect.stringContaining('of this diagram. Scenarios: ') })
+  })
+})
+
+describe('which scenarios a list shows', () => {
+  const DAY = BUILT_IN_SCENARIOS[0]
+  const drawing = (...own: Scenario[]): ArchDocument => ({ ...createDocument('Test'), factory: { ...DEFAULT_FACTORY_DOC, scenarios: own } })
+  const copy = scenario('s1', DAY.name)
+  const other = scenario('s2', 'A night of alarms')
+
+  it('is the built-in scenario alone for a drawing with none of its own, whichever is in hand', () => {
+    expect(scenariosListed(drawing(), DAY.id)).toEqual([DAY])
+    expect(scenariosListed(drawing(), undefined)).toEqual([DAY])
+  })
+
+  it('leaves the built-in scenario out while a scenario of the drawing bears its name', () => {
+    expect(scenariosListed(drawing(copy, other), copy.id)).toEqual([copy, other])
+    expect(scenariosListed(drawing(other, copy), other.id)).toEqual([other, copy])
+    expect(scenariosListed(drawing(copy), undefined)).toEqual([copy])
+  })
+
+  it('never leaves out the scenario in hand: the built-in one stands after the copy while it is the one in hand', () => {
+    expect(scenariosListed(drawing(copy, other), DAY.id)).toEqual([copy, other, DAY])
+  })
+
+  it('lists the built-in scenario again once the copy has another name, and once the copy is gone', () => {
+    expect(scenariosListed(drawing(scenario('s1', 'Our day'), other), 's1')).toEqual([scenario('s1', 'Our day'), other, DAY])
+    expect(scenariosListed(drawing(other), other.id)).toEqual([other, DAY])
+  })
+
+  it('reads two names as one whatever their case and their spaces', () => {
+    const spelled = scenario('s1', `  ${DAY.name.toUpperCase().replace(/ /g, '   ')} `)
+    expect(scenariosListed(drawing(spelled), spelled.id)).toEqual([spelled])
+  })
+
+  it('lets a scenario of the drawing that carries the id of the built-in one stand in for it, in hand or not', () => {
+    const standIn = scenario(DAY.id, 'Our day')
+    expect(scenariosListed(drawing(standIn, other), DAY.id)).toEqual([standIn, other])
+    expect(scenariosListed(drawing(standIn, other), other.id)).toEqual([standIn, other])
+  })
+
+  it('keeps the order of the scenarios of the drawing and changes nothing of what an id finds', () => {
+    const doc = drawing(other, copy)
+    const before = [...scenariosOf(doc)]
+    expect(scenariosListed(doc, copy.id)).toEqual(before.slice(0, 2))
+    expect(scenariosOf(doc)).toEqual(before)
+    expect(scenariosOf(doc).at(-1)).toBe(DAY)
   })
 })

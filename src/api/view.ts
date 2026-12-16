@@ -5,6 +5,7 @@ import { isExtensionId } from '../extend/id'
 import { known, knownById } from '../extend/known'
 import { allNodes, flattenToRoot } from '../model/diagrams'
 import { hasLoad, isTour, scenarioIdFromOutside, scenariosOf } from '../model/factory'
+import { diagramIn } from '../model/ownEntry'
 import type { ArchDocument, DiagramContent, ID, NodeItem, Scenario, Seconds } from '../model/types'
 import { partWhileMarked } from '../factory/picture'
 import { AT_THIS_STOP } from '../factory/words/watch'
@@ -1188,7 +1189,7 @@ export function personNowSees(view: ViewState, document?: ArchDocument): string 
  * The diagram inside a shape that the drawing holds under this id as a key of its own: a word that every object
  * answers ("constructor") finds none.
  */
-export const innerDiagram = (doc: ArchDocument | undefined, id: ID) => (doc?.diagrams && Object.hasOwn(doc.diagrams, id) ? doc.diagrams[id] : undefined)
+export const innerDiagram = (doc: ArchDocument | undefined, id: ID) => diagramIn(doc?.diagrams, id)
 
 /**
  * An id that a tab sent, as a sentence to an agent says it: as it is where it is of the plain alphabet of a

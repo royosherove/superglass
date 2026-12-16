@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { placeOn } from './foot'
+import { placeOn, UNDER } from './foot'
 import type { Box } from './foot'
 
 /** A stage of 932 by 620 px whose left edge is 52 px into the window: 1,280 by 720 with the side panel open. */
@@ -16,6 +16,14 @@ describe('where the sign of an agent at work stands', () => {
     expect(placeOn(STAGE, [twoRows], null).foot).toBe(96)
     const card = box(328, 560, 888, 642)
     expect(placeOn(STAGE, [VIEW_BARS, card], null).foot).toBe(148)
+  })
+
+  it('stands above what stays of the phases’ window while it is put away, where that stands in the corner under the sign', () => {
+    expect(UNDER.split(', ')).toContain('.ph-away')
+    const chip = box(736, 604, 972, 642)
+    expect(placeOn(STAGE, [VIEW_BARS, chip], null).foot).toBe(104)
+    // In the corner at the left it crosses no column of the sign.
+    expect(placeOn(STAGE, [box(60, 650, 296, 688)], null).foot).toBe(12)
   })
 
   it('counts a card only where it crosses the 270 px at the stage’s right, and nothing that has no size', () => {

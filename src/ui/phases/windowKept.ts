@@ -6,7 +6,7 @@ import type { Point } from '../kit'
  * THE PHASES' WINDOW AS A PERSON LEFT IT: in sight or put away by its x, and where they moved it. It is the
  * screen's, not the drawing's: ONE answer for every drawing, kept in this browser, so a reload, another view and
  * another drawing find the window as it was left. This file alone reads and writes the key; the host that draws
- * the window (./PhaseBar.tsx), the view's chip that stays while it is away, the view's word to the stage's room
+ * the window (./PhaseBar.tsx), the chip that stays while it is away (./ChipSeat.tsx), the view's word to the stage's room
  * and the commands read the store.
  *
  * The key holds `{ away, at }`. `at` is where a person moved the window: its top left corner from the stage's, in
@@ -41,7 +41,7 @@ function keep(change: Partial<Kept>): void {
   saveJson(KEY, now)
 }
 
-/** The x: the window goes, and the view's chip stays in its card's place. */
+/** The x: the window goes, and the chip stays in a corner of the stage. */
 export function putWindowAway(): void {
   keep({ away: true })
 }

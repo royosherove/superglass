@@ -1826,8 +1826,8 @@ end, which takes it in hand, and a drag.
 - **The size of a label's text.** A connector may say its own (`style.fontSize`), a drawing says one for every
   connector that says none (`settings.connectorFontSize`), and where neither does the size is 13.
   `connectorTextSize` in `src/model/textSize.ts` answers it, and whatever draws, measures, exports or checks a
-  label asks there: the stage, the label's editor, where a pointer finds the label, the flat exports and the
-  check. The bounds of a text size, 1 to 1000, stand beside it. So a connector follows its drawing when it is
+  label asks there: the stage, the label's editor, where a pointer finds the label, the flat exports, the 3D model
+  and the check. The bounds of a text size, 1 to 1000, stand beside it. So a connector follows its drawing when it is
   drawn. Larger text and Smaller text step a selected connector from the size at which it is drawn, by
   `steppedConnectorTextSize` in `src/commands/styleOps.ts`, and write the connector's own size.
   A shape goes on saying its own size (`style.fontSize`): it is resized when the number of its drawing
@@ -4077,16 +4077,21 @@ set: §4.17; `useUI.phaseHolds?.phase` is the one reader of which phase holds th
 `PhaseBar.tsx` the window (the kit's `FloatWindow`; `Picker.tsx` its radios and the chip's
 arrows, `keyboardAsked.ts` where a command puts the keyboard), `windowKept.ts` whether a person put the window
 away and where they moved it (the one reader and writer of the browser's key), `windowFrame.ts` where it may
-stand, `commands.ts` the sixteen commands `phase.*` (the window has four: `phase.window` to show it and
+stand, `ChipSeat.tsx` the one seat of the chip that stays while the window is put away, in every view where a
+phase holds the stage: a corner of that frame, the bottom right, or the next corner round where something
+stands there already (`chipCorner.ts`); the chip ends nothing of the stage's top and takes no room from a fit,
+`commands.ts` the sixteen commands `phase.*` (the window has four: `phase.window` to show it and
 `phase.windowHide` to hide it, each of which can run where the other cannot, `phase.windowMove` and
 `phase.windowHome`), `words.ts` every sentence, and `barParts.ts` the slot other parts mount through
 (`registerBarPart`, `registerPhaseFact`, `registerClosingSlide`). `there.ts` counts what is there, `arrive.ts`
-brings what came into the drawing clear of the window (the window's seat asks the same for another phase that is
-shown outside the view "Phases"), and `statusVoice.ts` is what the status line says of phases.
+brings what came into the drawing clear of the window, and what another phase adds into view while it is drawn
+in: `hold.ts` asks the camera's least move for arriving shapes as the phase on the stage turns, also where a
+person placed the view (the window's seat still asks for every shape of a phase that is shown outside the view
+"Phases" while the framing is the automatic one), and `statusVoice.ts` is what the status line says of phases.
 
 **The view's files**, `src/ui/factory/phases` (`index.ts` registers the view with no `needsRun`, no side tab
-and no maker of slides; `Card.tsx` is the card on a drawing with no phases, the chip (`Chip.tsx`) while the
-window is put away and nothing in sight otherwise, and keeps the view's ONE word to the stage's room mounted
+and no maker of slides; `Card.tsx` is the card on a drawing with no phases and nothing in sight otherwise (`Chip.tsx` is the
+chip, which the window's files seat in a corner while the window is put away), and keeps the view's ONE word to the stage's room mounted
 (`BarInRoom.tsx`: the window at its tallest, with no pin's room under it; put away or moved, the same thing
 with no height, so the fit stays the room's sum; under the floor of `roomFloor.ts`, 20 per cent, judged on all
 phases at once by `fitPercentOfDrawing` of `src/scene/stage/Rig.ts`, the same thing says `room: 'none'`: the

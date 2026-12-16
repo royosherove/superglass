@@ -2,14 +2,15 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { createDocument, createNode } from '../model/defaults'
+import { createDocument, createEdge, createNode } from '../model/defaults'
 import type { NewNodeInput } from '../model/defaults'
+import { newSubDiagram } from '../model/diagrams'
 import type { ArchDocument, DocSettings, NodeItem } from '../model/types'
 import { sourcesOf } from '../testing/imports'
-import { joinsLook } from './joins'
-import { keptOf, withKept } from './kept'
+import { copyTurned, joinsLook } from './joins'
+import { keptOf, LOOKS_ASKED, withKept } from './kept'
 import { applyLook, lookGround, LOOKS, lookWrites, shapeOutOfLook } from './palette'
-import type { Look } from './palette'
+import type { Look, LookAsked } from './palette'
 
 /** An empty drawing in a look, as the look leaves its settings. */
 function drawingIn(look: Look): ArchDocument {
@@ -88,6 +89,48 @@ it('a new shape in a drawing in no look is the very shape that was made', () => 
   expect(joinsLook(fresh, doc.settings)).toBe(fresh)
   const ground: DocSettings = { ...doc.settings, background: lookGround('neon') }
   expect(joinsLook(fresh, ground)).toBe(fresh)
+})
+
+describe('a copy that is pasted into a drawing', () => {
+  /** A drawing in no look: one of each sort of shape, a connector, and a diagram inside the box with a shape and a connector of its own. */
+  function drawn(): ArchDocument {
+    const doc = createDocument('Copied from')
+    const inside = newSubDiagram('Inside', 'inside')
+    for (const kind of ['box', 'note'] as const) inside.nodes[`in-${kind}`] = createNode({ id: `in-${kind}`, layerId: inside.groundLayerId, kind })
+    inside.edges.within = createEdge({ id: 'within', source: 'in-box', target: 'in-note' })
+    SORTS.forEach(([, input], at) => (doc.nodes[`s${at}`] = createNode({ id: `s${at}`, layerId: doc.groundLayerId, ...input })))
+    doc.nodes.s0.explodesTo = inside.id
+    doc.edges.line = createEdge({ id: 'line', source: 's0', target: 's2', style: { color: '#111111' } })
+    return { ...doc, diagrams: { [inside.id]: inside } }
+  }
+  /** The drawing as the commands of the look leave it, from the look that it is in. */
+  function turnedTo(doc: ArchDocument, look: LookAsked): ArchDocument {
+    const turn = applyLook(doc, look, keptOf(doc.settings))
+    return { ...turn.doc, settings: withKept(turn.doc.settings, turn.kept) }
+  }
+  const copyOf = (doc: ArchDocument, palette?: LookAsked) => ({ palette, nodes: Object.values(doc.nodes), edges: Object.values(doc.edges), diagrams: doc.diagrams })
+  const ROADS = LOOKS_ASKED.flatMap((from) => LOOKS_ASKED.filter((to) => to !== from).map((to) => [from, to] as const))
+
+  it.each(ROADS)('made in the look "%s" comes into a drawing in the look "%s" as its drawing would stand there: every shape, every connector and every diagram that came along', (from, to) => {
+    const first = drawn()
+    const stood = turnedTo(first, from)
+    const stands = turnedTo(stood, to)
+    expect(copyTurned(copyOf(stood, from), stands.settings)).toEqual(copyOf(stands, from))
+    expect(copyOf(turnedTo(stands, 'none'))).toEqual(copyOf(first))
+  })
+
+  it.each(LOOKS_ASKED)('made in the look of the drawing that it comes into (%s) is the very copy, and so is a copy that does not say its look', (look) => {
+    const stands = turnedTo(drawn(), look)
+    const same = copyOf(stands, look)
+    expect(copyTurned(same, stands.settings)).toBe(same)
+    const silent = copyOf(drawn())
+    expect(copyTurned(silent, stands.settings)).toBe(silent)
+  })
+
+  it('that says a look which its shapes are not in keeps every colour that is not of that look', () => {
+    const stood = drawn()
+    for (const look of LOOKS) expect(copyTurned(copyOf(stood, look), stood.settings)).toEqual(copyOf(stood, look))
+  })
 })
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))

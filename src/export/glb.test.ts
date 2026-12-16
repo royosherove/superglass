@@ -5,9 +5,10 @@ import ROBOT from '../art/testing/robot.svg?raw'
 import { BASIC_KINDS, createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import { ZONE_WALL, zoneWallStrength } from '../geometry/zoneWall'
 import { chooseZoneWalls, resetZoneWalls } from '../ui/settings/zoneWallChoices'
+import { connectorTextSize } from '../model/textSize'
 import type { ArchDocument } from '../model/types'
 import { buildGlb, buildModel, GLB_SCALE, slicePath, sweepTube } from './glb'
-import type { LabelPainter } from './glb'
+import type { LabelPainter, LabelSpec } from './glb'
 
 /** Two layers, a few kinds, an in-layer connector and a cross-layer one. */
 function sampleDocument(): ArchDocument {
@@ -44,6 +45,28 @@ function named(root: THREE.Object3D, name: string): THREE.Object3D {
   const found = root.getObjectByName(name)
   if (!found) throw new Error(`no object named "${name}"`)
   return found
+}
+
+/** How wide and how deep a mesh is, in metres. */
+function widthAndDepth(mesh: THREE.Object3D): { width: number; depth: number } {
+  const size = new THREE.Box3().setFromBufferAttribute((mesh as THREE.Mesh).geometry.getAttribute('position') as THREE.BufferAttribute).getSize(new THREE.Vector3())
+  return { width: size.x, depth: size.z }
+}
+
+/** The stretch along x around a place that no triangle of a mesh covers, in metres: the gap that a line leaves there. */
+function gapAlongX(mesh: THREE.Object3D, x: number): number {
+  const { geometry } = mesh as THREE.Mesh
+  const position = geometry.getAttribute('position')
+  const index = geometry.getIndex()
+  let before = -Infinity
+  let after = Infinity
+  for (let corner = 0; corner < (index ?? position).count; corner += 3) {
+    const xs = [0, 1, 2].map((next) => position.getX(index ? index.getX(corner + next) : corner + next))
+    if (Math.max(...xs) <= x) before = Math.max(before, ...xs)
+    else if (Math.min(...xs) >= x) after = Math.min(after, ...xs)
+    else return 0
+  }
+  return after - before
 }
 
 function expectSoundGeometry(geometry: THREE.BufferGeometry): void {
@@ -367,6 +390,55 @@ describe('buildModel', () => {
     expect(asked()).toMatchObject({ color: '#16181d', plate: '#ffe066' })
     Object.assign(doc.edges.e_1.style, { textColor: '#e5383b' })
     expect(asked()).toMatchObject({ color: '#e5383b', plate: '#ffe066' })
+  })
+
+  it('asks for the text of a connector at the size the connector says, else at the one its drawing says, else at the usual one, on the same plate, and for every name at its own size', () => {
+    const usual = connectorTextSize(undefined, {})
+    const asked = (own?: number, ofDrawing?: number) => {
+      const doc = sampleDocument()
+      if (own !== undefined) doc.edges.e_1.style.fontSize = own
+      if (ofDrawing !== undefined) doc.settings.connectorFontSize = ofDrawing
+      const specs: LabelSpec[] = []
+      buildModel(doc, {}, (spec) => (specs.push(spec), null)).dispose()
+      const ofConnector = specs.filter((spec) => spec.text === 'calls')
+      expect(ofConnector.map((spec) => spec.fontSize)).toEqual([connectorTextSize(doc.edges.e_1, doc.settings)])
+      return { size: ofConnector[0].fontSize, plate: ofConnector[0].plateShape, names: specs.filter((spec) => spec.text !== 'calls').map((spec) => [spec.text, spec.fontSize]) }
+    }
+    const saysNone = asked()
+    const ofDrawing = asked(undefined, usual * 2)
+    const own = asked(usual * 3, usual * 2)
+    expect([saysNone.size, ofDrawing.size, own.size]).toEqual([usual, usual * 2, usual * 3])
+    expect(saysNone.plate).toBeDefined()
+    expect([ofDrawing.plate, own.plate]).toEqual([saysNone.plate, saysNone.plate])
+    expect(saysNone.names.map(([text]) => text)).toEqual(expect.arrayContaining(['Web app', 'Orders', 'Draft', 'Backend', 'Services', 'Clients']))
+    expect([ofDrawing.names, own.names]).toEqual([saysNone.names, saysNone.names])
+  })
+
+  it('lays the label of a connector as large as the size of its text makes it, and the line leaves a wider gap for the larger label', () => {
+    const usual = connectorTextSize(undefined, {})
+    // A picture four times as wide as it is high, as high as the size of its text.
+    const paint: LabelPainter = (spec) => ({ image: {} as HTMLCanvasElement, width: spec.fontSize * 4, height: spec.fontSize, padX: 0, padY: 0, textHeight: spec.fontSize })
+    const laid = (size?: number) => {
+      const doc = createDocument('Two shapes')
+      const layerId = doc.layers[0].id
+      doc.nodes.a = createNode({ id: 'a', kind: 'box', label: 'Asker', x: 0, z: 0, layerId })
+      doc.nodes.b = createNode({ id: 'b', kind: 'box', label: 'Answerer', x: 900, z: 0, layerId })
+      doc.edges.ab = createEdge({ id: 'ab', source: 'a', target: 'b', label: 'asks', style: size === undefined ? {} : { fontSize: size } })
+      const { root, dispose } = buildModel(doc, {}, paint)
+      const label = named(root, 'Asker to Answerer label')
+      const found = { ...widthAndDepth(label), gap: gapAlongX(named(root, 'Asker to Answerer line'), label.position.x) }
+      dispose()
+      return found
+    }
+    const asUsual = laid()
+    const twice = laid(usual * 2)
+    expect(asUsual.width).toBeCloseTo(usual * 4 * GLB_SCALE, 6)
+    expect(asUsual.depth).toBeCloseTo(usual * GLB_SCALE, 6)
+    expect(twice.width).toBeCloseTo(asUsual.width * 2, 6)
+    expect(twice.depth).toBeCloseTo(asUsual.depth * 2, 6)
+    // The line stops short of the label on both sides, by the same margin at both sizes.
+    expect(asUsual.gap).toBeGreaterThan(asUsual.width)
+    expect(twice.gap - asUsual.gap).toBeCloseTo(twice.width - asUsual.width, 6)
   })
 
   it('paints a label once for everything that reads and looks the same', () => {

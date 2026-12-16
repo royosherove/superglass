@@ -40,7 +40,7 @@
   white-space: nowrap;
 }
 
-/* While the window is in sight the view's card draws nothing a person sees (./Card.tsx): it has no box, so the
+/* On a drawing with phases the view's card draws nothing a person sees (./Card.tsx): it has no box, so the
    stage's room reads no card there and a fit has the card's column. The stand of its declaration is out of the
    flow and stays. */
 .factory-card.factory-card[data-view='phases']:not(:has(.phv-card)) {
