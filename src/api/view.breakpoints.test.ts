@@ -342,7 +342,7 @@ describe('the action of a breakpoint', () => {
 
   it('reaches the breakpoints on a tab by the commands alone: what obeys it imports no writer of the store of the breakpoints and nothing of their clock', () => {
     const taken = (file: string, from: string): string[] => importsOf(file).filter((line) => line.runs && line.from === from).flatMap((line) => line.takes.replace(/[{}]/g, '').split(',').map((name) => name.trim()).filter(Boolean))
-    expect(taken('src/remote/uiActions.ts', '../store/runDebug').toSorted()).toEqual(['MOST_BREAKPOINTS', 'breakpointsNow', 'breakpointsToPutBack', 'useRunDebug'])
+    expect(taken('src/remote/uiActions.ts', '../store/runDebug').toSorted()).toEqual(['MOST_BREAKPOINTS', 'askedByAgent', 'breakpointsNow', 'breakpointsToPutBack', 'useRunDebug'])
     expect(taken('src/remote/uiActions.ts', '../factory/breakStop')).toEqual([])
     expect(importsOf('src/api/view.ts').filter((line) => /store|breakStop/.test(line.from))).toEqual([])
   })

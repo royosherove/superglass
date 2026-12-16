@@ -2,7 +2,8 @@ import { create } from 'zustand'
 import type { ExportFormat, ExportWhat } from '../index'
 
 /**
- * The export that is running right now (there is only ever one: they share the renderer).
+ * The export that is running right now (there is only ever one: they share the renderer). A run may make several
+ * formats, one after another: it stays running between them and names the one that is being made.
  * The export dialog draws its progress bar, status line, Cancel button and error from this,
  * and a quick export started from a shortcut reports here too.
  */
@@ -23,6 +24,8 @@ export interface ExportRunState {
 
   /** Marks an export as running and returns the signal that aborts it. Throws when one is already running. */
   start: (format: ExportFormat, what?: ExportWhat) => AbortSignal
+  /** The run goes on to its next format: the same signal, the bar from the start. Nothing unless one is running. */
+  next: (format: ExportFormat, what?: ExportWhat) => void
   report: (fraction: number, message?: string) => void
   /** Ends the run without an error (finished or cancelled). */
   finish: () => void
@@ -44,6 +47,10 @@ export const useExportRun = create<ExportRunState>()((set, get) => ({
     controller = new AbortController()
     set({ phase: 'running', format, what, progress: 0, message: 'Getting ready', error: null, cancelling: false })
     return controller.signal
+  },
+
+  next: (format, what = 'diagram') => {
+    if (get().phase === 'running') set({ format, what, progress: 0, message: 'Getting ready' })
   },
 
   report: (fraction, message) => {

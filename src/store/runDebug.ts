@@ -16,7 +16,9 @@ import { browserKey, savedTabJson, saveTabJson } from './browserMemory'
  * person that way. An id whose shape is gone stays kept and is passed over by the reader (Redo brings the
  * shape back with its breakpoint); only "clear" and "clear all" drop one. WHAT "CLEAR ALL" TOOK IS HELD, in memory
  * alone, until a breakpoint is next set or cleared: its own command puts them back (`putBackBreakpoints`). No
- * undo step holds a breakpoint.
+ * undo step holds a breakpoint. WHICH OF THEM AN AGENT SET the tab keeps beside them, under a key of its own and
+ * for as long as it keeps them (`askedByAgent`), until the person sets, clears or puts back that breakpoint
+ * themselves: a recorded run pauses only where the person asked (`clearBreakpointsSetByAgent`).
  *
  * It imports nothing of the runtime of a run, so that the runtime reads it without a circle.
  */
@@ -26,6 +28,7 @@ export const MOST_BREAKPOINTS = 24
 /** How many drawings the tab keeps the breakpoints of: the ones they were last set or cleared on. */
 const DRAWINGS_KEPT = 8
 const KEPT_KEY = browserKey('breakpoints')
+const SET_BY_AGENT_KEY = browserKey('breakpointsSetByAgent')
 
 /** A zone, a text and a note take no breakpoint: no work arrives at one. */
 const TAKE_NONE: ReadonlySet<ShapeKind> = new Set<ShapeKind>(['zone', 'text', 'note'])
@@ -37,6 +40,12 @@ export function takesBreakpoint(node: Pick<NodeItem, 'kind'> | undefined): boole
 
 /** The breakpoints of the drawings, by the drawing's id: the one last touched last. */
 type Kept = ReadonlyArray<readonly [drawing: ID, shapes: readonly ID[]]>
+
+const NO_IDS: readonly ID[] = Object.freeze([])
+
+function rowOf(rows: Kept, drawing: ID): readonly ID[] {
+  return rows.find(([id]) => id === drawing)?.[1] ?? NO_IDS
+}
 
 /** Where a run stopped by itself: the arrival it stopped for, and where the playhead stood then. */
 export interface RunStop extends Pick<Arrival, 'station' | 'shape' | 'scope' | 'case' | 'item' | 'does'> {
@@ -65,10 +74,14 @@ interface Taken {
   shapes: readonly ID[]
   /** `kept` as the clear left it. What was taken can be put back while `kept` is this very list: whatever set or cleared a breakpoint since has made another. */
   left: Kept
+  /** Those of `shapes` that an agent had set: a put back that an agent asks for brings them back as set by an agent, and a recorded run that is opened takes them out of `shapes` (`clearBreakpointsSetByAgent`). */
+  setByAgent: readonly ID[]
 }
 
 export interface RunDebugState {
   kept: Kept
+  /** Those of `kept` that an agent set and the person has not set, cleared or put back since. The tab keeps it as it keeps `kept`: ids alone. */
+  setByAgent: Kept
   /** What "clear all" took last, or null. Read through `takenFrom` alone, which lets it go once a breakpoint was set or cleared since. In memory alone: the tab keeps `kept`, so a reload puts nothing back. */
   taken: Taken | null
   /** The last stop. It is never emptied when the run goes on: `standsAtStop` says whether the run still stands there. */
@@ -85,16 +98,26 @@ function isIds(value: unknown): value is ID[] {
   return Array.isArray(value) && value.every((id) => typeof id === 'string')
 }
 
-/** What the tab kept, read as carefully as anything a browser hands back. */
-function keptByTab(): Kept {
-  const saved = savedTabJson(KEPT_KEY)
+/** What the tab kept under a key, read as carefully as anything a browser hands back. */
+function keptByTab(key: string): Kept {
+  const saved = savedTabJson(key)
   if (!Array.isArray(saved)) return []
   return saved.filter((row): row is [ID, ID[]] => Array.isArray(row) && typeof row[0] === 'string' && isIds(row[1])).slice(-DRAWINGS_KEPT)
 }
 
+/** Which of the kept breakpoints the tab says an agent set: a mark that names no kept breakpoint is dropped. */
+function setByAgentByTab(kept: Kept): Kept {
+  return keptByTab(SET_BY_AGENT_KEY)
+    .map(([drawing, shapes]) => [drawing, shapes.filter((id) => rowOf(kept, drawing).includes(id))] as const)
+    .filter(([, shapes]) => shapes.length > 0)
+}
+
 const CARD_AWAY_KEY = browserKey('stepCardAway')
 
-export const useRunDebug: UseBoundStore<StoreApi<RunDebugState>> = create<RunDebugState>()(() => ({ kept: keptByTab(), taken: null, stopped: null, byStop: null, flowStopped: null, cardAway: savedTabJson(CARD_AWAY_KEY) === true }))
+export const useRunDebug: UseBoundStore<StoreApi<RunDebugState>> = create<RunDebugState>()(() => {
+  const kept = keptByTab(KEPT_KEY)
+  return { kept, setByAgent: setByAgentByTab(kept), taken: null, stopped: null, byStop: null, flowStopped: null, cardAway: savedTabJson(CARD_AWAY_KEY) === true }
+})
 
 /** Puts the card that steps a piece of work away, or brings it back: kept by the tab, as the breakpoints are, whatever drawing is on the stage. */
 export function putCardAway(away: boolean): void {
@@ -102,22 +125,55 @@ export function putCardAway(away: boolean): void {
   saveTabJson(CARD_AWAY_KEY, away)
 }
 
-const NO_IDS: readonly ID[] = Object.freeze([])
+/** The rows with these as the drawing's, last: a drawing with none has no row. */
+function withRow(rows: Kept, drawing: ID, shapes: readonly ID[]): Kept {
+  const others = rows.filter(([id]) => id !== drawing)
+  return shapes.length > 0 ? [...others, [drawing, shapes] as const] : others
+}
 
 function keptOf(drawing: ID): readonly ID[] {
-  return useRunDebug.getState().kept.find(([id]) => id === drawing)?.[1] ?? NO_IDS
+  return rowOf(useRunDebug.getState().kept, drawing)
+}
+
+/** Those of a drawing's breakpoints that an agent set and the person has not set, cleared or put back since. */
+function setByAgentOn(drawing: ID): readonly ID[] {
+  const kept = keptOf(drawing)
+  return rowOf(useRunDebug.getState().setByAgent, drawing).filter((id) => kept.includes(id))
+}
+
+/** True for the length of a call that an agent asked for (`askedByAgent`). */
+let agentAsks = false
+
+/**
+ * Runs what an agent asked of the person's own commands. The breakpoints that are set meanwhile are noted as set by an agent, and a put back brings back an
+ * agent's as an agent's; everything outside such a call is the person's.
+ */
+export function askedByAgent<T>(run: () => T): T {
+  agentAsks = true
+  try {
+    return run()
+  } finally {
+    agentAsks = false
+  }
 }
 
 /**
- * Keeps these as the breakpoints of a drawing, in the store and by the tab; a drawing with none is no longer kept. `took`: what this keeping took from the
- * drawing, where it is "clear all": noted with the list it leaves, in the same change of the store, so that who hears `kept` finds both. Every other keeping
- * lets go of what was taken before.
+ * Keeps these as the breakpoints of a drawing, in the store and by the tab; a drawing with none is no longer kept. `byAgent`: those of them that an agent set,
+ * kept beside them; a tab on which no agent set one keeps nothing of it. `took`: what this keeping took from the drawing, where it is "clear all": noted with
+ * the list it leaves, in the same change of the store, so that who hears `kept` finds both. Every other keeping lets go of what was taken before.
  */
-function keep(drawing: ID, shapes: readonly ID[], took: readonly ID[] | null = null): void {
-  const others = useRunDebug.getState().kept.filter(([id]) => id !== drawing)
-  const kept = (shapes.length > 0 ? [...others, [drawing, shapes] as const] : others).slice(-DRAWINGS_KEPT)
-  useRunDebug.setState({ kept, taken: took === null ? null : { drawing, shapes: took, left: kept } })
+function keep(drawing: ID, shapes: readonly ID[], byAgent: readonly ID[], took: readonly ID[] | null = null): void {
+  const state = useRunDebug.getState()
+  const taken = took === null ? null : { drawing, shapes: took, setByAgent: setByAgentOn(drawing) }
+  const kept = withRow(state.kept, drawing, shapes).slice(-DRAWINGS_KEPT)
+  const setByAgent = withRow(
+    state.setByAgent,
+    drawing,
+    byAgent.filter((id) => shapes.includes(id)),
+  ).filter(([id]) => kept.some(([has]) => has === id))
+  useRunDebug.setState({ kept, setByAgent, taken: taken === null ? null : { ...taken, left: kept } })
   saveTabJson(KEPT_KEY, kept)
+  if (setByAgent.length > 0 || state.setByAgent.length > 0) saveTabJson(SET_BY_AGENT_KEY, setByAgent)
 }
 
 const NONE: ReadonlySet<ID> = new Set()
@@ -165,6 +221,7 @@ export function setBreakpoints(doc: ArchDocument, shapes: readonly ID[], on: boo
     keep(
       doc.id,
       before.filter((id) => !shapes.includes(id)),
+      setByAgentOn(doc.id),
     )
     return { refused: false }
   }
@@ -180,7 +237,9 @@ export function setBreakpoints(doc: ArchDocument, shapes: readonly ID[], on: boo
     after.push(id)
     room--
   }
-  if (after.length !== before.length) keep(doc.id, after)
+  // Set by an agent, the new ones are noted as an agent's; set by the person, every shape that was asked for is the person's from here on.
+  const byAgent = agentAsks ? [...setByAgentOn(doc.id), ...after.slice(before.length)] : setByAgentOn(doc.id).filter((id) => !shapes.includes(id))
+  if (after.length !== before.length) keep(doc.id, after, byAgent)
   return { refused }
 }
 
@@ -190,14 +249,14 @@ export function setBreakpoints(doc: ArchDocument, shapes: readonly ID[], on: boo
  */
 export function clearAllBreakpoints(doc: ArchDocument): number {
   const count = breakpointsNow(doc).size
-  keep(doc.id, NO_IDS, keptOf(doc.id))
+  keep(doc.id, NO_IDS, NO_IDS, keptOf(doc.id))
   return count
 }
 
-/** The breakpoints "clear all" took from a drawing that can still be put back: those it took last, while no breakpoint was set or cleared since. */
-function takenFrom(doc: ArchDocument): readonly ID[] {
+/** What "clear all" took from a drawing that can still be put back: what it took last, while no breakpoint was set or cleared since; null where there is none. */
+function takenFrom(doc: ArchDocument): Taken | null {
   const { taken, kept } = useRunDebug.getState()
-  return taken !== null && taken.drawing === doc.id && taken.left === kept ? taken.shapes : NO_IDS
+  return taken !== null && taken.drawing === doc.id && taken.left === kept && taken.shapes.length > 0 ? taken : null
 }
 
 /**
@@ -206,18 +265,38 @@ function takenFrom(doc: ArchDocument): readonly ID[] {
  */
 export function breakpointsToPutBack(doc: ArchDocument): number {
   const taken = takenFrom(doc)
-  return taken.length === 0 ? 0 : standingOn(doc, taken).size
+  return taken === null ? 0 : standingOn(doc, taken.shapes).size
 }
 
 /**
  * Puts back what "clear all" took from a drawing, those of shapes that are gone too (Undo brings such a shape back with its breakpoint). Answers how many of
- * them stand on shapes that are there; nothing is put back, and 0 answered, once a breakpoint was set or cleared since.
+ * them stand on shapes that are there; nothing is put back, and 0 answered, once a breakpoint was set or cleared since. Put back by the person, all of them are
+ * the person's; put back by an agent, those that an agent had set are an agent's again.
  */
 export function putBackBreakpoints(doc: ArchDocument): number {
   const taken = takenFrom(doc)
-  if (taken.length === 0) return 0
-  keep(doc.id, taken)
+  if (taken === null) return 0
+  keep(doc.id, taken.shapes, agentAsks ? taken.setByAgent : NO_IDS)
   return breakpointsNow(doc).size
+}
+
+/**
+ * Clears the breakpoints of a drawing that an agent set and the person has not set, cleared or put back since; the person's stay. What it clears is not held
+ * for a put back, and what the last "clear all" took of an agent's is put back no more either, whoever asked for that clear: a put back from here on brings
+ * back the person's alone. Answers how many of the cleared ones stood on shapes that are there.
+ */
+export function clearBreakpointsSetByAgent(doc: ArchDocument): number {
+  const taken = takenFrom(doc)
+  if (taken !== null && taken.setByAgent.length > 0) useRunDebug.setState({ taken: { ...taken, shapes: taken.shapes.filter((id) => !taken.setByAgent.includes(id)), setByAgent: NO_IDS } })
+  const theirs = setByAgentOn(doc.id)
+  if (theirs.length === 0) return 0
+  const count = standingOn(doc, theirs).size
+  keep(
+    doc.id,
+    keptOf(doc.id).filter((id) => !theirs.includes(id)),
+    NO_IDS,
+  )
+  return count
 }
 
 /**

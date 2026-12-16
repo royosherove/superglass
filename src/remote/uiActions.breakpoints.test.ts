@@ -3,7 +3,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { registerEveryCommand } from '../commands/defs/everyCommand'
 import { doc, resetApp, sampleDocument, select, ui } from '../commands/defs/testkit'
 import type { FakeCamera } from '../commands/defs/testkit'
-import { getCommand, onCommandRan, runCommand } from '../commands/registry'
+import { commandUnavailable } from '../commands/meta'
+import { getCommand, onCommandRan, runCommand, shortcutLabel } from '../commands/registry'
 import { useRun } from '../factory'
 import { breakNumber, goToNextBreak } from '../factory/breakStop'
 import { advancePlayback } from '../factory/playback'
@@ -11,11 +12,11 @@ import { PLAYS_NO_RUN_WHILE_MARKED } from '../factory/picture'
 import { drawing, sample } from '../factory/traces/testkit'
 import { createNode } from '../model/defaults'
 import { nodeCenter } from '../model/geometry'
-import { breakpointTitle, cleared, clearedAll, inBasicPlay, NO_WAY_BACK, NONE_AHEAD, NONE_SET, putBack, SET_ONE_FIRST, stopCount, TAKES_NONE, tooMany } from '../runDebug/words'
+import { breakpointTitle, CLEAR_ALL_TITLE, cleared, clearedAll, inBasicPlay, NO_WAY_BACK, NONE_AHEAD, NONE_SET, PUT_BACK_TITLE, putBack, SET_ONE_FIRST, stopCount, TAKES_NONE, tooMany } from '../runDebug/words'
 import { bridge } from '../scene/bridge'
 import { mountFakeStage } from '../scene/overlay/testing/fakeStage'
 import { flowEngine } from '../sim/simStore'
-import { breakpointsNow, clearAllBreakpoints, MOST_BREAKPOINTS, putBackBreakpoints, setBreakpoints, useRunDebug } from '../store/runDebug'
+import { breakpointsNow, breakpointsToPutBack, clearAllBreakpoints, MOST_BREAKPOINTS, putBackBreakpoints, setBreakpoints, useRunDebug } from '../store/runDebug'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import type { FactoryView } from '../store/uiStore'
@@ -397,6 +398,205 @@ describe('an action of a breakpoint on a tab', () => {
       resetTraces()
       run().unload()
     }
+  })
+
+  /** The reader's small drawing in Observe, or that drawing with more shapes: no breakpoint, nothing to put back, no recorded run. */
+  function smallDrawing(of = drawing()): void {
+    resetApp(of)
+    resetTraces()
+    run().unload()
+    ui().setFactoryView('observe')
+    useRunDebug.setState({ kept: [], taken: null })
+  }
+
+  /** The person opens the made-up recorded run as they open any: the file, then its table answered. */
+  function personOpensRecord(): void {
+    expect(openText(sample(SAMPLE), SAMPLE)).toBe('asked')
+    const asking = useTraces.getState().asking
+    expect(asking === null ? null : finish(asking.file, asking.choices, { keep: false }).outcome).toBe('opened')
+  }
+
+  /** The person's own key with these shapes selected: a breakpoint on each, or theirs cleared where each has one. */
+  function personPresses(shapes: string[]): void {
+    select(shapes)
+    runCommand(BREAKPOINT)
+  }
+
+  /** An agent sets a breakpoint on Support agent and on search_orders, and the person one on Bedrock. */
+  async function twoOfAgentOneOfPerson(): Promise<void> {
+    for (const shape of ['agent', 'search']) expect(await told({ do: 'set', shape })).toBe(DID.done)
+    personPresses(['bedrock'])
+    expect(set()).toEqual(['agent', 'bedrock', 'search'])
+  }
+
+  /** What the page said of breakpoints that an agent set. */
+  const saidOfAgent = (): string[] => ui().toasts.map((toast) => toast.message).filter((message) => message.includes('your agent'))
+  const TWO_CLEARED = '2 breakpoints that your agent set were cleared: while a recorded run is open, breakpoints are yours alone.'
+
+  it('clears the breakpoints that an agent set as the person opens a recorded run: those of the person stand, one sentence says how many went, and none comes back when the recorded run is closed or by the person’s put back', async () => {
+    smallDrawing()
+    try {
+      await twoOfAgentOneOfPerson()
+      expect(saidOfAgent()).toEqual([])
+      personOpensRecord()
+      expect([set(), reported(), saidOfAgent()]).toEqual([['bedrock'], ['bedrock'], [TWO_CLEARED]])
+      closeRecordedRun()
+      expect(set()).toEqual(['bedrock'])
+      // The person's clear all, and the same key again to put back: their own one alone.
+      runCommand(CLEAR_ALL)
+      expect(set()).toEqual([])
+      runCommand(CLEAR_ALL)
+      expect([set(), saidOfAgent()]).toEqual([['bedrock'], [TWO_CLEARED]])
+      // One alone is said as one.
+      smallDrawing()
+      expect(await told({ do: 'set', shape: 'send' })).toBe(DID.done)
+      personOpensRecord()
+      expect([set(), saidOfAgent()]).toEqual([[], ['1 breakpoint that your agent set was cleared: while a recorded run is open, breakpoints are yours alone.']])
+    } finally {
+      resetTraces()
+      run().unload()
+    }
+  })
+
+  it('leaves to the person a breakpoint that an agent set once their own key has set it, pressed off and on again or set together with another shape: it stands when a recorded run is opened, and nothing is said', async () => {
+    smallDrawing()
+    try {
+      for (const shape of ['agent', 'search']) expect(await told({ do: 'set', shape })).toBe(DID.done)
+      personPresses(['agent'])
+      expect(set()).toEqual(['search'])
+      personPresses(['agent'])
+      personPresses(['search', 'send'])
+      expect(set()).toEqual(['agent', 'search', 'send'])
+      personOpensRecord()
+      expect([set(), saidOfAgent()]).toEqual([['agent', 'search', 'send'], []])
+    } finally {
+      resetTraces()
+      run().unload()
+    }
+  })
+
+  it('knows whose a breakpoint is after clear all and put back by each: what an agent puts back of its own goes when a recorded run is opened, what the person puts back stands, and under the recorded run the person puts back none that an agent had set, whoever cleared all', async () => {
+    const agentClearsAll = async (): Promise<void> => expect((await told({ do: 'clearAll' })).startsWith(DID.done)).toBe(true)
+    const agentPutsBack = async (): Promise<void> => expect((await told({ do: 'putBack' })).startsWith(DID.done)).toBe(true)
+    /** The person's key for clear all: pressed again while nothing was set or cleared since, it puts back. */
+    const personClearsAllOrPutsBack = async (): Promise<void> => void runCommand(CLEAR_ALL)
+    const ALL = ['agent', 'bedrock', 'search']
+    const rows: Array<{ name: string; before: Array<() => Promise<void>>; opened: string[]; said: string[]; putBack: string[] | null }> = [
+      { name: 'an agent clears all and puts back', before: [agentClearsAll, agentPutsBack], opened: ['bedrock'], said: [TWO_CLEARED], putBack: null },
+      { name: 'the person clears all and an agent puts back', before: [personClearsAllOrPutsBack, agentPutsBack], opened: ['bedrock'], said: [TWO_CLEARED], putBack: null },
+      { name: 'the person clears all and puts back', before: [personClearsAllOrPutsBack, personClearsAllOrPutsBack], opened: ALL, said: [], putBack: null },
+      { name: 'an agent clears all and the person puts back', before: [agentClearsAll, personClearsAllOrPutsBack], opened: ALL, said: [], putBack: null },
+      { name: 'an agent clears all, and the person puts back under the recorded run', before: [agentClearsAll], opened: [], said: [], putBack: ['bedrock'] },
+      { name: 'the person clears all, and puts back under the recorded run', before: [personClearsAllOrPutsBack], opened: [], said: [], putBack: ['bedrock'] },
+    ]
+    try {
+      for (const row of rows) {
+        smallDrawing()
+        await twoOfAgentOneOfPerson()
+        for (const step of row.before) await step()
+        personOpensRecord()
+        expect([row.name, set(), saidOfAgent()]).toEqual([row.name, row.opened, row.said])
+        if (row.putBack === null) continue
+        await personClearsAllOrPutsBack()
+        expect([row.name, set(), saidOfAgent()]).toEqual([row.name, row.putBack, []])
+      }
+      // Where everything that an agent's clear all took was an agent's, the person's key has nothing left to put back, and its command is called so.
+      smallDrawing()
+      for (const shape of ['agent', 'search']) expect(await told({ do: 'set', shape })).toBe(DID.done)
+      await agentClearsAll()
+      expect(getCommand(CLEAR_ALL)?.title).toBe(PUT_BACK_TITLE)
+      personOpensRecord()
+      expect([getCommand(CLEAR_ALL)?.title, runCommand(CLEAR_ALL), set()]).toEqual([CLEAR_ALL_TITLE, false, []])
+    } finally {
+      resetTraces()
+      run().unload()
+    }
+  })
+
+  /** What the page says now of breakpoints that came back, and of a key or a command that puts cleared ones back. */
+  const saidOfBack = (): string[] => ui().toasts.map((toast) => toast.message).filter((message) => /\bback\b/.test(message))
+
+  /** The small drawing with one shape more, so that five take a breakpoint: the person sets two of them, then an agent three, and the person clears all by their own key. */
+  async function twoOfPersonThreeOfAgentAllClearedByPerson(): Promise<void> {
+    smallDrawing(drawing({ more: [['audit', 'audit_log', 'mcp-server']] }))
+    personPresses(['bedrock'])
+    personPresses(['audit'])
+    for (const shape of ['agent', 'search', 'send']) expect(await told({ do: 'set', shape })).toBe(DID.done)
+    expect([set(), useRunDebug.getState().setByAgent.flatMap(([, shapes]) => shapes)]).toEqual([['agent', 'audit', 'bedrock', 'search', 'send'], ['agent', 'search', 'send']])
+    expect(runCommand(CLEAR_ALL)).toBe(true)
+    expect([set(), breakpointsToPutBack(doc()), getCommand(CLEAR_ALL)?.title, saidOfBack()]).toEqual([[], 5, PUT_BACK_TITLE, [clearedAll(5, shortcutLabel(CLEAR_ALL))]])
+  }
+
+  it('under a recorded run the person puts back their own and none that an agent had set, though the person cleared all: of two of the person and three of an agent two stand again, and the sentence says two', async () => {
+    try {
+      await twoOfPersonThreeOfAgentAllClearedByPerson()
+      personOpensRecord()
+      // Nothing stood, so nothing was cleared and nothing is said of an agent; the command still puts back, the two of the person, and no sentence on the page says more.
+      expect([set(), saidOfAgent(), breakpointsToPutBack(doc()), getCommand(CLEAR_ALL)?.title, getCommand(CLEAR_ALL)?.enabled?.(), saidOfBack()]).toEqual([[], [], 2, PUT_BACK_TITLE, true, []])
+      expect(runCommand(CLEAR_ALL)).toBe(true)
+      expect([set(), reported(), saidOfBack()]).toEqual([['audit', 'bedrock'], ['audit', 'bedrock'], ['2 breakpoints are back.']])
+      expect([putBack(2), saidOfBack().includes(putBack(5))]).toEqual(['2 breakpoints are back.', false])
+      // The two are the person's own, and the three come back by no road of the person: not when the recorded run is closed, not by clear all and put back after it.
+      expect(useRunDebug.getState().setByAgent).toEqual([])
+      closeRecordedRun()
+      expect(set()).toEqual(['audit', 'bedrock'])
+      runCommand(CLEAR_ALL)
+      expect([set(), breakpointsToPutBack(doc())]).toEqual([[], 2])
+      runCommand(CLEAR_ALL)
+      expect(set()).toEqual(['audit', 'bedrock'])
+    } finally {
+      resetTraces()
+      run().unload()
+    }
+  })
+
+  it('with no recorded run open the person puts back all that they cleared, those that an agent had set too, as their own: all five stand again, the sentence says five, and a recorded run that is opened then clears none', async () => {
+    try {
+      await twoOfPersonThreeOfAgentAllClearedByPerson()
+      expect(runCommand(CLEAR_ALL)).toBe(true)
+      expect([set(), saidOfBack(), useRunDebug.getState().setByAgent]).toEqual([['agent', 'audit', 'bedrock', 'search', 'send'], ['5 breakpoints are back.'], []])
+      personOpensRecord()
+      expect([set(), saidOfAgent()]).toEqual([['agent', 'audit', 'bedrock', 'search', 'send'], []])
+    } finally {
+      resetTraces()
+      run().unload()
+    }
+  })
+
+  it('names the command of the person by what a press will do under a recorded run: where all that the person cleared was set by an agent it clears again, is greyed while none is set and says why, and no sentence on the page says that a key puts them back', async () => {
+    smallDrawing()
+    try {
+      for (const shape of ['agent', 'search']) expect(await told({ do: 'set', shape })).toBe(DID.done)
+      expect(runCommand(CLEAR_ALL)).toBe(true)
+      expect([getCommand(CLEAR_ALL)?.title, getCommand(CLEAR_ALL)?.enabled?.(), saidOfBack()]).toEqual([PUT_BACK_TITLE, true, [clearedAll(2, shortcutLabel(CLEAR_ALL))]])
+      personOpensRecord()
+      expect([breakpointsToPutBack(doc()), getCommand(CLEAR_ALL)?.title, getCommand(CLEAR_ALL)?.enabled?.(), commandUnavailable(CLEAR_ALL), saidOfBack()]).toEqual([0, CLEAR_ALL_TITLE, false, NONE_SET, []])
+      expect([runCommand(CLEAR_ALL), set(), saidOfBack(), saidOfAgent()]).toEqual([false, [], [], []])
+      // The key is the person's again for what they set from here on: it clears that, and puts that alone back.
+      personPresses(['bedrock'])
+      expect([getCommand(CLEAR_ALL)?.title, runCommand(CLEAR_ALL), set(), getCommand(CLEAR_ALL)?.title]).toEqual([CLEAR_ALL_TITLE, true, [], PUT_BACK_TITLE])
+      expect([runCommand(CLEAR_ALL), set()]).toEqual([true, ['bedrock']])
+    } finally {
+      resetTraces()
+      run().unload()
+    }
+  })
+
+  it('reports breakpoints that an agent set as it reports the same ones set by the person; the tab keeps the same breakpoints of both and, of an agent’s, their ids once more', async () => {
+    /** What the tab keeps that names a shape with a breakpoint, with the drawing's own id, which is made anew for every drawing, taken out. */
+    const tabKeeps = (): string[] =>
+      Array.from({ length: sessionStorage.length }, (_, at) => sessionStorage.getItem(sessionStorage.key(at) ?? '') ?? '')
+        .filter((kept) => kept.includes('"agent"'))
+        .map((kept) => kept.replaceAll(doc().id, 'this drawing'))
+    smallDrawing()
+    for (const shape of ['agent', 'search']) expect(await told({ do: 'set', shape })).toBe(DID.done)
+    const KEPT = '[["this drawing",["agent","search"]]]'
+    expect([JSON.stringify(currentViewState().breakpoints), tabKeeps()]).toEqual(['{"count":2,"shapes":["agent","search"]}', [KEPT, KEPT]])
+    const reportOfAgent = [JSON.stringify(currentViewState().breakpoints), Object.keys(currentViewState())]
+    // The person's own key on both: the same report, and the tab keeps no mark of an agent any more.
+    personPresses(['agent', 'search'])
+    personPresses(['agent', 'search'])
+    expect([JSON.stringify(currentViewState().breakpoints), Object.keys(currentViewState()), tabKeeps()]).toEqual([...reportOfAgent, [KEPT]])
   })
 
   it('with no recorded run open on the page does each of the six as before, in the same words', async () => {

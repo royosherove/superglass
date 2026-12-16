@@ -33,6 +33,7 @@ const SAID: Record<Sentence, (name: string) => string> = {
   stoppedEarly: (name) => words.stoppedEarly(name),
   leftNoNote: (name) => words.leftNoNote(name),
   seemsSecretSays: (name) => words.seemsSecretSays(name, SEEMS, name),
+  seemsSecretStops: (name) => words.seemsSecretStops(name, SEEMS, 'send'),
   cutSays: () => words.cutSays({ read: 59_970, of: 212_340, line: 412 }),
   drawnSays: (name) => words.drawnSays(name, 3, 2),
   drawnUnread: (name) => words.drawnUnread(name),
@@ -72,6 +73,16 @@ describe('what the sentences of "Draw from a file" say of a name that a stranger
 
   it('names the drawing after the file as it is: data, which is handed over inside JSON and said by whoever prints it', () => {
     expect(words.draftName('ci.yml')).toBe('ci.yml, as it is today')
+  })
+
+  it('says in one sentence that a file whose name reads as a file of secrets stopped the message, or was not added to it', () => {
+    const named = (looks: string): Seems => ({ line: null, looks, mayBeSent: false })
+    expect(words.seemsSecretStops('id_rsa', named('a private key'), 'send')).toBe('"id_rsa" seems to hold a secret (its name: a private key), so nothing was sent.')
+    expect(words.seemsSecretStops('notes.md', named('a Terraform state, which holds every secret of what it built'), 'send', true)).toBe(
+      '"notes.md" seems to hold a secret (the name of the file it leads to: a Terraform state, which holds every secret of what it built), so nothing was sent.',
+    )
+    expect(words.seemsSecretStops('notes.yml', { ...SEEMS, line: 14 }, 'send')).toBe('"notes.yml" seems to hold a secret (line 14: a password set to a plain value), so nothing was sent.')
+    expect(words.seemsSecretStops('prod.env', named('a file of settings for a program'), 'add')).toBe('"prod.env" seems to hold a secret (its name: a file of settings for a program), so it was not added to the message.')
   })
 
   it("keeps the words of the app's own command between the app's own marks", () => {

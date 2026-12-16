@@ -24,6 +24,8 @@ import {
   exportOptions,
   firstLines,
   formatOf,
+  formatsToExport,
+  NONE_TICKED,
   hiddenHereNote,
   includesView,
   kindOf,
@@ -46,6 +48,7 @@ import {
   recordingWords,
   recordKind,
   recordsPlayback,
+  restsBecause,
   showsFlow,
   showsRun,
   speedFits,
@@ -1260,5 +1263,109 @@ describe('what to export: nothing of it in Basic', () => {
   it('lists no Markdown there: the list of the dialog without a switch is the diagram\'s ten', () => {
     expect(FORMAT_LIST.map((entry) => entry.id)).toEqual(['png', 'jpeg', 'svg', 'pptx', 'pdf', 'mp4', 'webm', 'gif', 'glb', 'json'])
     expect(formatList().map((entry) => entry.id)).toEqual(FORMAT_LIST.map((entry) => entry.id))
+  })
+})
+
+describe('the tick boxes: which formats Export makes', () => {
+  const ticked = (formats: ExportSettings['ticked'], more: Partial<ExportSettings> = {}): ExportSettings => settings({ ticked: formats, ...more })
+
+  it('makes the ticked formats in the order of the list, the clips last, however they were ticked', () => {
+    expect(formatsToExport(ticked(['json', 'gif', 'pdf', 'mp4', 'png', 'glb']), context)).toEqual(['png', 'pdf', 'glb', 'json', 'mp4', 'gif'])
+    expect(formatsToExport(ticked(['webm']), context)).toEqual(['webm'])
+  })
+
+  it('makes nothing while no box is ticked, whatever format is in hand', () => {
+    expect(formatsToExport(ticked([], { format: 'pdf' }), context)).toEqual([])
+    expect(DEFAULT_SETTINGS.ticked).toEqual([])
+  })
+
+  it('leaves out a ticked format that the entry does not have', () => {
+    expect(formatsToExport(ticked(['md', 'png']), context)).toEqual(['png'])
+    expect(formatsToExport(ticked(['md', 'png', 'pdf'], { what: 'story' }), telling())).toEqual(formatList('story').map((entry) => entry.id).filter((format) => ['md', 'png', 'pdf'].includes(format)))
+  })
+
+  it('names every file of one press differently: no two formats share an ending', () => {
+    const all = formatList().map((entry) => entry.id)
+    const names = formatsToExport(ticked(all), context).map((format) => outputFileName(settings({ format }), context))
+    expect(names).toHaveLength(all.length)
+    expect(new Set(names).size).toBe(names.length)
+  })
+
+  it('rests Export while no box is ticked, and while a ticked format cannot be made here: one that is not in hand is named', () => {
+    const cannot = { webm: 'This browser cannot record WebM.' }
+    expect(restsBecause([], 'png', {}, 'diagram')).toBe(NONE_TICKED)
+    expect(restsBecause(['png', 'pdf'], 'webm', cannot, 'diagram')).toBeUndefined()
+    expect(restsBecause(['png', 'webm'], 'webm', cannot, 'diagram')).toBe(cannot.webm)
+    expect(restsBecause(['png', 'webm'], 'png', cannot, 'diagram')).toBe(`WebM: ${cannot.webm}`)
+  })
+
+  it('makes each ticked format with the options it has when it is the one in hand', () => {
+    const held = ticked(['png', 'pdf'], { format: 'glb' })
+    for (const format of formatsToExport(held, context)) expect(exportOptions({ ...held, format }, context)).toEqual(exportOptions(settings({ format }), context))
+  })
+})
+
+describe('the tick boxes: the store', () => {
+  const store = () => useExportSettings.getState()
+  const reset = () => useExportSettings.setState({ ...DEFAULT_SETTINGS })
+  afterEach(reset)
+
+  it('opens with the format in hand ticked, and no other', () => {
+    reset()
+    store().openOn('diagram')
+    expect(store().ticked).toEqual([store().format])
+  })
+
+  it('moves the tick with a press on a name while no more than one box is ticked', () => {
+    reset()
+    store().openOn('diagram')
+    store().pickFormat('pdf')
+    expect([store().format, store().ticked]).toEqual(['pdf', ['pdf']])
+    store().turnTick('pdf')
+    expect(store().ticked).toEqual([])
+    store().pickFormat('svg')
+    expect([store().format, store().ticked]).toEqual(['svg', ['svg']])
+  })
+
+  it('turns no box when a format is taken in hand by the keyboard', () => {
+    reset()
+    store().openOn('diagram')
+    const before = store().ticked
+    store().setFormat('glb')
+    expect([store().format, store().ticked]).toEqual(['glb', before])
+  })
+
+  it('turns one box at a time, and a press on a name turns none once two are ticked', () => {
+    reset()
+    store().openOn('diagram')
+    store().turnTick('pdf')
+    store().turnTick('json')
+    expect(formatsToExport(store(), context)).toEqual(['png', 'pdf', 'json'])
+    store().pickFormat('glb')
+    expect([store().format, formatsToExport(store(), context)]).toEqual(['glb', ['png', 'pdf', 'json']])
+    store().turnTick('pdf')
+    expect(formatsToExport(store(), context)).toEqual(['png', 'json'])
+  })
+
+  it('keeps the ticks for the dialog that opens again on the same entry, and ticks the format in hand where none is left', () => {
+    reset()
+    store().openOn('diagram')
+    store().turnTick('svg')
+    store().openOn('diagram')
+    expect(store().ticked).toEqual(['png', 'svg'])
+    store().turnTick('png')
+    store().turnTick('svg')
+    store().openOn('diagram')
+    expect(store().ticked).toEqual([store().format])
+  })
+
+  it('ticks the format in hand alone when another entry is chosen', () => {
+    reset()
+    store().openOn('diagram')
+    store().turnTick('svg')
+    store().setWhat('story')
+    expect(store().ticked).toEqual([store().format])
+    store().openOn('diagram')
+    expect(store().ticked).toEqual([store().format])
   })
 })

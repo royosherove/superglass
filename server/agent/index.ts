@@ -1174,7 +1174,7 @@ export function createAgentService(context: AgentContext): AgentService {
     if ('status' in folder) return context.send(res, folder.status, { error: folder.error, code: folder.code })
     // Each file is checked whole, and must lie under that folder: one that is refused and the message is not taken.
     const messageFiles = await filesTaken(asked, folder.folder === null ? null : folder.is, { homes: homeFolders() })
-    if ('status' in messageFiles) return context.send(res, messageFiles.status, { error: messageFiles.error, code: messageFiles.code })
+    if ('status' in messageFiles) return context.send(res, messageFiles.status, { error: messageFiles.error, code: messageFiles.code, ...('file' in messageFiles ? { file: messageFiles.file } : {}) })
     // The diagram must be there. Its name is what a list calls it while this turn works: the turn's end reads it again.
     const named = subject.sort === 'diagram' ? namedAs(subject.id, (await workspace.get(subject.id)).document) : null
     const status = await statusOf(recipe, settings.harnesses)

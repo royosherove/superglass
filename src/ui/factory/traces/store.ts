@@ -11,6 +11,7 @@ import type { FactoryRun, Seconds, StationId } from '../../../model/types'
 import { recordedInHandBy } from '../../../remote/recordedInHand'
 import { useDoc } from '../../../store/docStore'
 import { isBuiltInView, useUI } from '../../../store/uiStore'
+import { leaveBreakpointsToPerson } from '../../breakpoints/leftToPerson'
 import { FACTORY_VIEW_INFO, viewName } from '../views'
 import { isRowLeftOut, leftOutNow } from './keep'
 
@@ -106,6 +107,10 @@ export const useTraces = create<TracesState>(() => ({ inHand: null, asking: null
 
 // What an agent may do to a breakpoint turns on whether a recorded run is in hand, shown or not: said where it is asked.
 recordedInHandBy(() => useTraces.getState().inHand !== null)
+// As a recorded run comes in hand, it finds the breakpoints of the person alone.
+useTraces.subscribe((now, before) => {
+  if (now.inHand !== null && before.inHand === null) leaveBreakpointsToPerson()
+})
 
 let askings = 0
 

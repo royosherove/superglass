@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { factoryDoc } from '../factory/engine/testkit'
 import type { ArchDocument, FactoryRun } from '../model/types'
 import { useDoc } from './docStore'
-import { breakpointsNow, breakpointsToPutBack, clearAllBreakpoints, glideSince, MOST_BREAKPOINTS, notePlayedOn, putBackBreakpoints, putCardAway, setBreakpoints, standsAtStop, useRunDebug } from './runDebug'
+import { askedByAgent, breakpointsNow, breakpointsToPutBack, clearAllBreakpoints, clearBreakpointsSetByAgent, glideSince, MOST_BREAKPOINTS, notePlayedOn, putBackBreakpoints, putCardAway, setBreakpoints, standsAtStop, useRunDebug } from './runDebug'
 import type { RunStop } from './runDebug'
 import { memoryStorage } from './testkit'
 
@@ -253,6 +253,82 @@ describe('what “clear all” took can be put back, until a breakpoint is next 
     vi.resetModules()
     const reloaded = await import('./runDebug')
     expect(reloaded.breakpointsToPutBack(doc())).toBe(0)
+  })
+})
+
+describe('the breakpoints that an agent set', () => {
+  it('are cleared alone and counted over the shapes that are there: those of the person stand, and none of the cleared is put back', () => {
+    askedByAgent(() => setBreakpoints(doc(), ['a', 'b'], true))
+    setBreakpoints(doc(), ['c'], true)
+    useDoc.getState().removeNodes(['b'])
+    expect(clearBreakpointsSetByAgent(doc())).toBe(1)
+    expect([now(), breakpointsToPutBack(doc())]).toEqual([['c'], 0])
+    // Undo brings the shape back without the breakpoint that an agent had set on it.
+    useDoc.getState().undo()
+    expect([now(), clearBreakpointsSetByAgent(doc())]).toEqual([['c'], 0])
+  })
+
+  it('are those of one drawing: another drawing keeps its own', () => {
+    askedByAgent(() => setBreakpoints(doc(), ['a'], true))
+    const first = doc()
+    useDoc.getState().setDocument(drawing())
+    askedByAgent(() => setBreakpoints(doc(), ['b'], true))
+    expect([clearBreakpointsSetByAgent(doc()), now(), [...breakpointsNow(first)]]).toEqual([1, [], ['a']])
+    expect(clearBreakpointsSetByAgent(first)).toBe(1)
+  })
+
+  it('are left out of what "clear all" holds for a put back once they are cleared for a recorded run, whoever cleared all: the person puts back their own alone', () => {
+    setBreakpoints(doc(), ['c'], true)
+    askedByAgent(() => setBreakpoints(doc(), ['a', 'b'], true))
+    expect([clearAllBreakpoints(doc()), breakpointsToPutBack(doc())]).toEqual([3, 3])
+    expect([clearBreakpointsSetByAgent(doc()), breakpointsToPutBack(doc())]).toEqual([0, 1])
+    expect([putBackBreakpoints(doc()), now(), useRunDebug.getState().setByAgent]).toEqual([1, ['c'], []])
+    // The same where an agent asked for the clear.
+    askedByAgent(() => setBreakpoints(doc(), ['a', 'b'], true))
+    askedByAgent(() => clearAllBreakpoints(doc()))
+    expect([clearBreakpointsSetByAgent(doc()), breakpointsToPutBack(doc()), putBackBreakpoints(doc()), now()]).toEqual([0, 1, 1, ['c']])
+  })
+
+  it('leave nothing to put back where all that the person cleared was an agent’s, once they are cleared for a recorded run', () => {
+    askedByAgent(() => setBreakpoints(doc(), ['a', 'b'], true))
+    expect([clearAllBreakpoints(doc()), breakpointsToPutBack(doc())]).toEqual([2, 2])
+    expect([clearBreakpointsSetByAgent(doc()), breakpointsToPutBack(doc()), putBackBreakpoints(doc()), now()]).toEqual([0, 0, 0, []])
+  })
+
+  it('are the person’s own once the person puts back what they cleared, where nothing cleared them for a recorded run before: all come back and none is cleared then', () => {
+    setBreakpoints(doc(), ['c'], true)
+    askedByAgent(() => setBreakpoints(doc(), ['a', 'b'], true))
+    clearAllBreakpoints(doc())
+    expect([putBackBreakpoints(doc()), clearBreakpointsSetByAgent(doc()), now()]).toEqual([3, 0, ['a', 'b', 'c']])
+  })
+
+  const AGENT_KEY = 'superglass.breakpointsSetByAgent'
+
+  it('are kept by the tab beside the breakpoints, ids alone, and are an agent’s still after a reload; a tab on which no agent set one keeps nothing of it', async () => {
+    setBreakpoints(doc(), ['c'], true)
+    expect([...tab.items.keys()]).toEqual(['superglass.breakpoints'])
+    askedByAgent(() => setBreakpoints(doc(), ['a', 'b'], true))
+    expect(tab.items.get(AGENT_KEY)).toBe(JSON.stringify([[doc().id, ['a', 'b']]]))
+    vi.resetModules()
+    const reloaded = await import('./runDebug')
+    expect([reloaded.clearBreakpointsSetByAgent(doc()), [...reloaded.breakpointsNow(doc())]]).toEqual([2, ['c']])
+    expect(tab.items.get(AGENT_KEY)).toBe('[]')
+  })
+
+  it('are read from the tab with care: a value that is no list, a row of another form and a mark that names no kept breakpoint are read as none', async () => {
+    setBreakpoints(doc(), ['a', 'b'], true)
+    const long = 'x'.repeat(10_000)
+    for (const kept of ['{"a":1}', '"a"', 'not json', JSON.stringify([[doc().id, 'a']]), JSON.stringify([[doc().id, [1, 2]]]), JSON.stringify([[doc().id, [long, 'c']]]), JSON.stringify([['another drawing', ['a']]])]) {
+      tab.items.set(AGENT_KEY, kept)
+      vi.resetModules()
+      const reloaded = await import('./runDebug')
+      expect([kept.slice(0, 40), reloaded.useRunDebug.getState().setByAgent, reloaded.clearBreakpointsSetByAgent(doc()), [...reloaded.breakpointsNow(doc())]]).toEqual([kept.slice(0, 40), [], 0, ['a', 'b']])
+    }
+    // Among marks that name none, the one that names a kept breakpoint is read.
+    tab.items.set(AGENT_KEY, JSON.stringify([[doc().id, [long, 'b', 'c']]]))
+    vi.resetModules()
+    const reloaded = await import('./runDebug')
+    expect([reloaded.useRunDebug.getState().setByAgent, reloaded.clearBreakpointsSetByAgent(doc()), [...reloaded.breakpointsNow(doc())]]).toEqual([[[doc().id, ['b']]], 1, ['a']])
   })
 })
 

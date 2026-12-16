@@ -13,7 +13,7 @@ import { exportFileName } from '../download'
 import { filmSize } from '../movie'
 import { planPlayback, playbackRate } from '../video'
 import type { PlaybackFacts, PlaybackKind, PlaybackPlan, VideoFormat, VideoMotion } from '../video'
-import { DEFAULT_FORMAT, entriesListed, firstFormat, formatEntry } from './formats'
+import { DEFAULT_FORMAT, entriesListed, firstFormat, formatEntry, formatList } from './formats'
 import type { FormatKind } from './formats'
 import { documentHasMovie } from './movieChosen'
 import type { MovieOnDialog } from './movieChosen'
@@ -110,6 +110,8 @@ export interface ExportSettings {
   format: ExportFormat
   /** The format last chosen for each entry, for as long as the app stays open. An entry with none opens on its first. */
   lastFormat: Partial<Record<ExportWhat, ExportFormat>>
+  /** The formats whose boxes are ticked in the list: what Export makes. The format in hand alone as an entry is opened. */
+  ticked: ExportFormat[]
   /** A story as a clip: the stops to record, counted from 1, both included. Null: all of them. */
   steps: [number, number] | null
   /** One choice for every format; formats that cannot honour it fall back to "as shown". */
@@ -214,6 +216,7 @@ export const DEFAULT_SETTINGS: ExportSettings = {
   what: 'diagram',
   format: DEFAULT_FORMAT,
   lastFormat: {},
+  ticked: [],
   steps: null,
   background: 'shown',
   backgroundColor: '#ffffff',
@@ -308,6 +311,49 @@ export function whatOf(settings: Pick<ExportSettings, 'what'>, context: Pick<Exp
 export function formatOf(settings: Pick<ExportSettings, 'what' | 'format'>, context: Pick<ExportContext, 'factory'>): ExportFormat {
   const what = whatOf(settings, context)
   return exportsAs(what, settings.format) ? settings.format : firstFormat(what)
+}
+
+/**
+ * What Export makes now, in the order it makes them: the ticked formats that the entry has, in the order of its
+ * list, the clips last, so that the quick files are saved before a long clip begins.
+ */
+export function formatsToExport(settings: Pick<ExportSettings, 'what' | 'ticked'>, context: Pick<ExportContext, 'factory'>): ExportFormat[] {
+  const ticked = formatList(whatOf(settings, context))
+    .map((entry) => entry.id)
+    .filter((format) => settings.ticked.includes(format))
+  return [...ticked.filter((format) => !isSlowFormat(format)), ...ticked.filter(isSlowFormat)]
+}
+
+/** Why Export rests while no box is ticked. */
+export const NONE_TICKED = 'Tick a format to export.'
+
+/**
+ * Why Export rests, if it does: no box is ticked, or one of the formats it would make cannot be made here
+ * (`cannot`: the reason, by format). The reason of a format that is not the one in hand begins with its name.
+ */
+export function restsBecause(making: ExportFormat[], inHand: ExportFormat, cannot: Partial<Record<ExportFormat, string>>, what: ExportWhat): string | undefined {
+  if (making.length === 0) return NONE_TICKED
+  const stopped = making.find((format) => cannot[format])
+  if (stopped === undefined) return undefined
+  return stopped === inHand ? cannot[stopped] : `${formatEntry(stopped, what).name}: ${cannot[stopped]}`
+}
+
+/** The ticks after a press on the name of a row: while no more than one box is ticked, the tick goes with the hand. */
+export function ticksAfterPick(ticked: ExportFormat[], format: ExportFormat): ExportFormat[] {
+  return ticked.length <= 1 ? [format] : ticked
+}
+
+/** The ticks with the box of one format turned. */
+export function ticksWithTurned(ticked: ExportFormat[], format: ExportFormat): ExportFormat[] {
+  return ticked.includes(format) ? ticked.filter((one) => one !== format) : [...ticked, format]
+}
+
+/**
+ * The ticks an entry is opened with: the ones that stand, while it is the entry they were made in and it has one
+ * of them; else the format in hand alone.
+ */
+export function ticksOnOpen(settings: Pick<ExportSettings, 'what' | 'ticked'>, choice: Pick<ExportSettings, 'what' | 'format'>): ExportFormat[] {
+  return settings.what === choice.what && settings.ticked.some((format) => exportsAs(choice.what, format)) ? settings.ticked : [choice.format]
 }
 
 /** Which set of options the format in hand has, in the entry it is chosen in. */
@@ -1039,7 +1085,12 @@ export interface ExportSettingsState extends ExportSettings {
   /** The dialog opens: on that entry, with the format last chosen there. A range of steps is not carried over. */
   openOn: (what: ExportWhat) => void
   setSteps: (steps: [number, number] | null) => void
+  /** Takes a format in hand: its options show. No box is turned. */
   setFormat: (format: ExportFormat) => void
+  /** A press on the name of a row: the format is in hand, and its box is the ticked one while no more than one is. */
+  pickFormat: (format: ExportFormat) => void
+  /** Turns the box of one format. */
+  turnTick: (format: ExportFormat) => void
   setBackground: (background: BackgroundChoice) => void
   setBackgroundColor: (color: string) => void
   patchPicture: (patch: Partial<PictureSettings>) => void
@@ -1052,10 +1103,12 @@ export interface ExportSettingsState extends ExportSettings {
 
 export const useExportSettings = create<ExportSettingsState>()((set) => ({
   ...DEFAULT_SETTINGS,
-  setWhat: (what) => set((s) => (s.what === what ? s : { ...entryChoice(s, what), steps: null })),
-  openOn: (what) => set((s) => ({ ...entryChoice(s, what), steps: null })),
+  setWhat: (what) => set((s) => (s.what === what ? s : { ...entryChoice(s, what), steps: null, ticked: [entryChoice(s, what).format] })),
+  openOn: (what) => set((s) => ({ ...entryChoice(s, what), steps: null, ticked: ticksOnOpen(s, entryChoice(s, what)) })),
   setSteps: (steps) => set({ steps }),
   setFormat: (format) => set((s) => ({ format, lastFormat: { ...s.lastFormat, [s.what]: format } })),
+  pickFormat: (format) => set((s) => ({ format, lastFormat: { ...s.lastFormat, [s.what]: format }, ticked: ticksAfterPick(s.ticked, format) })),
+  turnTick: (format) => set((s) => ({ ticked: ticksWithTurned(s.ticked, format) })),
   setBackground: (background) => set({ background }),
   setBackgroundColor: (backgroundColor) => set({ backgroundColor }),
   patchPicture: (patch) => set((s) => ({ picture: { ...s.picture, ...patch } })),

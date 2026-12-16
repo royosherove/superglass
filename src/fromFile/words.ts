@@ -63,14 +63,29 @@ export const DRAW_MESSAGE = 'Draw the file that was handed over.'
 /** The name of the drawing made from a file. */
 export const draftName = (file: string): string => `${file}, as it is today`
 
-/** Where and what, never the value: "line 9: a password set to a plain value", "its name: a key file". */
-const seemsWhere = (seems: Seems): string => `${seems.line === null ? 'its name' : `line ${count(seems.line)}`}: ${seems.looks}`
+/**
+ * Where and what, never the value: "line 9: a password set to a plain value", "its name: a key file". `ofLink`:
+ * the name is that of the file which a link leads to, and the words say so without saying that name.
+ */
+const seemsWhere = (seems: Seems, ofLink: boolean): string => `${seems.line === null ? (ofLink ? 'the name of the file it leads to' : 'its name') : `line ${count(seems.line)}`}: ${seems.looks}`
+
+/** The head of every sentence about a file that seems to hold a secret: which file, where and what. */
+const seemsToHold = (file: string, seems: Seems, ofLink = false): string => `${quoted(file)} seems to hold a secret (${seemsWhere(seems, ofLink)})`
 
 /** Said after it of the two kinds for which no way on is offered: the sentence says so and offers nothing. */
 const NEVER_SENT = "A Terraform state and a private key's file are never handed to an agent: there is no way to send this one."
 
 export const seemsSecretSays = (file: string, seems: Seems, agent: string): string =>
-  `${quoted(file)} seems to hold a secret (${seemsWhere(seems)}). Nothing was sent to ${agentNamed(agent)}.${seems.mayBeSent ? '' : ` ${NEVER_SENT}`}`
+  `${seemsToHold(file, seems)}. Nothing was sent to ${agentNamed(agent)}.${seems.mayBeSent ? '' : ` ${NEVER_SENT}`}`
+
+/** How the one sentence of a chat's file ends, by where it is said: where the message is sent, and where the file is added to it. */
+const STOPPED = { send: 'so nothing was sent', add: 'so it was not added to the message' }
+
+/**
+ * THE ONE SENTENCE of a file of a chat's message that seems to hold a secret, for every kind: it names the file
+ * by its name alone, offers nothing and names no agent. `ofLink`: see `seemsWhere`.
+ */
+export const seemsSecretStops = (file: string, seems: Seems, at: keyof typeof STOPPED, ofLink = false): string => `${seemsToHold(file, seems, ofLink)}, ${STOPPED[at]}.`
 
 /** THE ONE SENTENCE of a text that was cut: on the plate, in the fence's head and on the drawing's note. */
 export function cutSays(cut: Cut): string {

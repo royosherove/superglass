@@ -134,6 +134,31 @@
   line-height: 1.35;
 }
 
+/* A list of several formats: each row begins with its tick box, drawn as the kit draws one. */
+.xd__formats--ticks .xd__format {
+  grid-template-columns: 14px 16px minmax(0, 1fr);
+}
+
+.xd__formats--ticks .xd__format-about,
+.xd__formats--ticks .xd__format-note {
+  grid-column: 3;
+}
+
+.xd__format-tick {
+  align-self: start;
+  min-height: 0;
+  margin-top: 2px;
+}
+
+/* The box is easier to press than it is wide: the press is taken a little around it. */
+.xd__format-tick .k-check__input {
+  top: -4px;
+  left: -4px;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+
 /* In a short window every format still fits: the rows sit a little closer rather than the last one being cut. */
 @media (max-height: 760px) {
   .xd__format {

@@ -214,7 +214,7 @@ useDoc.subscribe((state, prev) => {
 useRunDebug.subscribe((state, prev) => {
   // The store lets go of what "clear all" took in the very change that next sets or clears a breakpoint, by any road, or puts them back: the way back ends there.
   if (state.taken !== prev.taken) wayBackIsOver()
-  if (state.kept !== prev.kept) registerAnew()
+  if (state.kept !== prev.kept || state.taken !== prev.taken) registerAnew()
 })
 
 export function breakpointCommands(): CommandDef[] {

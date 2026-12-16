@@ -9,11 +9,13 @@ import { useExportContext, useMovieRefused, useUnavailableFormats } from './dial
 import { entryWithMovie } from './dialog/movieChosen'
 import { OptionsPanel } from './dialog/OptionsPanel'
 import { runAnnouncement, useExportRun } from './dialog/run'
-import { entryListed, entryOnOpen, exportOptions, formatOf, outputFileName, outputSummary, useExportSettings, whatOf } from './dialog/settings'
-import { saveExport } from './index'
+import { entryListed, entryOnOpen, exportOptions, formatOf, formatsToExport, outputFileName, outputSummary, restsBecause, useExportSettings, whatOf } from './dialog/settings'
+import { saveExports } from './index'
+import type { ExportFormat } from './index'
 
 /**
- * The export dialog (`useUI.dialog === 'export'`): pick a format on the left, set it up on the right, export.
+ * The export dialog (`useUI.dialog === 'export'`): tick one format or several on the left, set each up on the
+ * right, export. Every ticked format is made in turn, in one run, and saved as its own file.
  *
  * In the AI factory interface one row comes first, "What to export": the diagram, the story, the results, the
  * trace or the factory as text (docs/design/ai-factory-spec.md, 13). The dialog opens on the entry of the view
@@ -21,9 +23,10 @@ import { saveExport } from './index'
  * results changes under the dialog for as long as it captures. The formats on the left are the entry's. Basic
  * has no such row, and the dialog there is what it always was.
  *
- * Keyboard: the arrow keys move through the formats, Enter exports (⌘/Ctrl+Enter from inside any control),
- * Esc closes, or cancels the export that is running. The switch is one Tab stop, and ← and → move it. The
- * format of each entry and every option are remembered until the app is closed.
+ * Keyboard: the arrow keys move through the formats and show their options, Space ticks or unticks the one in
+ * hand, Enter exports what is ticked (⌘/Ctrl+Enter from inside any control), Esc closes, or cancels the export
+ * that is running. The switch is one Tab stop, and ← and → move it. The format of each entry, the ticks and
+ * every option are remembered until the app is closed.
  *
  * An export is of what the dialog shows when it starts: a number still being typed counts, and a list that is
  * open keeps the keyboard until something is chosen from it (⌘/Ctrl+Enter waits for that).
@@ -42,6 +45,9 @@ export function ExportDialog() {
 
 /** A control in the dialog whose list of choices is open (the kit's select). */
 const OPEN_LIST = '[role="combobox"][aria-expanded="true"]'
+
+/** Said at the foot while several formats are ticked: each is a download of its own, and a browser may ask first. */
+const SEVERAL_DOWNLOADS = 'Your browser may ask to allow several downloads.'
 
 /** Milliseconds after an export starts in which Enter and Space on Cancel are taken for the tail of the key that started it. */
 const CANCEL_KEY_GRACE = 700
@@ -69,8 +75,13 @@ function OpenExportDialog() {
   const running = phase === 'running'
   const what = whatOf(settings, context)
   const format = formatOf(settings, context)
+  const making = formatsToExport(settings, context)
   const refused = useMovieRefused(what, format)
-  const blocked = unavailable[format] ?? refused
+  /** Why a format cannot be made here, by format. */
+  const cannot: Partial<Record<ExportFormat, string>> = refused && !unavailable[format] ? { ...unavailable, [format]: refused } : unavailable
+  const blocked = restsBecause(making, format, cannot, what)
+  /** The settings as they are with another format in hand: what a ticked format is named and made with. */
+  const withInHand = (one: ExportFormat) => ({ ...settings, format: one })
 
   const root = useRef<HTMLDivElement>(null)
   const cancelButton = useRef<HTMLButtonElement>(null)
@@ -79,15 +90,20 @@ function OpenExportDialog() {
 
   const focusFormat = () => root.current?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')?.focus()
 
+  /** Whether the run that is on was started here: its formats are not taken in hand as they are made. */
+  const ownRun = useRef(false)
+
   const start = () => {
     if (useExportRun.getState().phase === 'running' || blocked) return
+    ownRun.current = true
     // A number that is still being typed is handed over when its field loses focus, which it is about to
     // anyway (focus goes to Cancel). Asked for now, so that the export is of the number on the screen.
     const typing = document.activeElement
     if (typing instanceof HTMLInputElement && root.current?.contains(typing)) typing.blur()
     // Read from the store, not from the last render: what was just handed over is in it.
     const now = useExportSettings.getState()
-    void saveExport(formatOf(now, context), exportOptions(now, context))
+    // Each ticked format is made with the options the dialog holds for it, as if it were the one in hand.
+    void saveExports(formatsToExport(now, context).map((one) => ({ format: one, options: exportOptions({ ...now, format: one }, context) })))
   }
 
   const close = () => {
@@ -103,7 +119,7 @@ function OpenExportDialog() {
 
   // A quick export of a video opens this dialog already running: show what is being made, and its format.
   useEffect(() => {
-    if (!running || !runFormat) return
+    if (!running || !runFormat || ownRun.current) return
     if (context.factory && runWhat && runWhat !== what) settings.setWhat(runWhat)
     else if (runFormat !== format) settings.setFormat(runFormat)
   }, [running, runFormat, runWhat, what, format, settings, context.factory])
@@ -111,7 +127,7 @@ function OpenExportDialog() {
   // An error belongs to the attempt it came from: choosing something else clears it.
   useEffect(() => {
     return () => useExportRun.getState().dismissError()
-  }, [format, what])
+  }, [format, what, settings.ticked])
 
   // When a run starts, whatever had focus is locked or gone (a format, an option, the Export button): focus
   // moves to Cancel, the one control left. It starts out false, so a dialog that opens already running (a
@@ -128,7 +144,10 @@ function OpenExportDialog() {
       // opened it closes it, as it does for a person.
       for (const control of root.current?.querySelectorAll<HTMLElement>(OPEN_LIST) ?? []) control.click()
       cancelButton.current?.focus({ preventScroll: true })
-    } else if (wasRunning.current && !running) focusFormat()
+    } else if (wasRunning.current && !running) {
+      ownRun.current = false
+      focusFormat()
+    }
     wasRunning.current = running
   }, [running])
 
@@ -194,7 +213,7 @@ function OpenExportDialog() {
   }, [])
 
   // For an entry other than the diagram, what will be made is said at the head of the options, not here as well.
-  const summary = what === 'diagram' ? outputSummary(settings, context) : ''
+  const summary = what === 'diagram' && making.length === 1 ? outputSummary(withInHand(making[0]), context) : ''
   const footer = running ? (
     <>
       <Progress className="xd__progress" value={progress} label={message || 'Exporting'} />
@@ -219,12 +238,12 @@ function OpenExportDialog() {
   ) : (
     <>
       <div className="xd__file">
-        <span className="xd__file-name">{outputFileName(settings, context)}</span>
-        {summary && <span className="xd__file-about">{summary}</span>}
+        <span className="xd__file-name">{making.map((one) => outputFileName(withInHand(one), context)).join(', ')}</span>
+        {making.length > 1 ? <span className="xd__file-about">{SEVERAL_DOWNLOADS}</span> : summary && <span className="xd__file-about">{summary}</span>}
       </div>
       <Button onClick={close}>Cancel</Button>
       <Button variant="primary" icon={<Download />} shortcut="Enter" disabled={!!blocked} onClick={start}>
-        Export {formatEntry(format, what).name}
+        {making.length > 1 ? `Export ${making.length} files` : making.length === 1 ? `Export ${formatEntry(making[0], what).name}` : 'Export'}
       </Button>
     </>
   )
@@ -246,8 +265,8 @@ function OpenExportDialog() {
         </div>
       )}
       <div className={cx('xd', context.factory && 'xd--switch')} ref={root} inert={running}>
-        <FormatList what={what} value={format} onChange={settings.setFormat} onExport={start} unavailable={unavailable} />
-        <OptionsPanel settings={settings} context={context} error={error} unavailable={blocked} busy={running} />
+        <FormatList what={what} value={format} onChange={settings.setFormat} ticked={making} onPick={settings.pickFormat} onTick={settings.turnTick} onExport={start} unavailable={unavailable} />
+        <OptionsPanel settings={settings} context={context} error={error} unavailable={blocked ?? cannot[format]} busy={running} />
       </div>
       {/* Always there, so that what it comes to say is announced; outside the part that is inert while running. */}
       <p className="xd__status" role="status">

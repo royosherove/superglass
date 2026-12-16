@@ -31,7 +31,7 @@ import { recordedInHand } from './recordedInHand'
 import { bringLayerBack, bringLayersBack, hiddenByPersonNamed, letWindowGo, panView, setLayersAside, shapesNotAside, shapesOfArea, viewSeen, withWindowKept, zoomView } from './viewReach'
 import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { useDoc } from '../store/docStore'
-import { breakpointsNow, breakpointsToPutBack, MOST_BREAKPOINTS, useRunDebug } from '../store/runDebug'
+import { askedByAgent, breakpointsNow, breakpointsToPutBack, MOST_BREAKPOINTS, useRunDebug } from '../store/runDebug'
 import { FACTORY_LENSES, FACTORY_VIEWS, isAddedView, isBuiltInView, useUI } from '../store/uiStore'
 import type { AddedView, AppMode, FactoryLens, FactoryView, UIState, ViewMode, ViewPreset } from '../store/uiStore'
 import { BACK_TO_BREAKPOINT, BREAKPOINT, CLEAR_ALL, TO_BREAKPOINT } from '../ui/breakpoints/ids'
@@ -961,7 +961,8 @@ export const BREAKPOINT_SAID = {
  * other road, so that every bound and every refusal of the person holds here: the breakpoints are read, never
  * written. The answer says what the screen then says, without the key that a sentence of the screen names. For
  * `set` and `clear` the shape comes into view and is selected as a pick brings one (`pickShape`: its diagram on
- * the stage, its layer back), with nothing of the run picked, and stays selected. False for a form that is none.
+ * the stage, its layer back), with nothing of the run picked, and stays selected. The command runs as asked by an
+ * agent (`askedByAgent`): the page knows which breakpoints no person set. False for a form that is none.
  */
 async function applyBreakpoint(a: Record<string, unknown>): Promise<boolean | string> {
   const verb = BREAKPOINT_VERBS.find((one) => one === a.do)
@@ -972,7 +973,7 @@ async function applyBreakpoint(a: Record<string, unknown>): Promise<boolean | st
   const nothing = (sentence: string): string => `${DID.nothing}; ${sentence}`
   /** Runs a command; where it is greyed, the refusal with the reason that the command gives. */
   const press = (id: string): boolean | string => {
-    if (runCommand(id)) return true
+    if (askedByAgent(() => runCommand(id))) return true
     const why = commandUnavailable(id)
     return why === undefined ? false : refusedBecause(why)
   }

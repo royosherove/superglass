@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { runAnnouncement } from './run'
+import { runAnnouncement, useExportRun } from './run'
 
 describe('runAnnouncement', () => {
   it('says that the export started, then each quarter of the way, and nothing in between', () => {
@@ -24,5 +24,24 @@ describe('runAnnouncement', () => {
     expect(runAnnouncement('MP4', 0.6, true)).toBe('Cancelling the export')
     expect(runAnnouncement('PNG', Number.NaN, false)).toBe('Exporting PNG')
     expect(runAnnouncement('PNG', -1, false)).toBe('Exporting PNG')
+  })
+})
+
+describe('a run of several formats', () => {
+  it('goes on to its next format without ever being idle: the same signal, the bar from the start', () => {
+    const run = useExportRun.getState()
+    const signal = run.start('png')
+    run.report(0.8, 'Writing the file')
+    run.next('pdf', 'story')
+    expect(useExportRun.getState()).toMatchObject({ phase: 'running', format: 'pdf', what: 'story', progress: 0, message: 'Getting ready' })
+    expect(signal.aborted).toBe(false)
+    run.cancel()
+    expect(signal.aborted).toBe(true)
+    run.finish()
+  })
+
+  it('names no next format while nothing is running', () => {
+    useExportRun.getState().next('pdf')
+    expect(useExportRun.getState()).toMatchObject({ phase: 'idle', format: null })
   })
 })

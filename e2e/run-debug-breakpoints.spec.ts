@@ -1063,3 +1063,51 @@ test.describe('the breakpoint’s row in the list of commands, and the clears', 
     expect(errors).toEqual([])
   })
 })
+
+test.describe('a breakpoint that an agent set', () => {
+  test('goes when the person opens a recorded run: the one that the person set stands alone, the page says how many went, and without it the recorded run plays to its end', async ({ page }) => {
+    const errors = await openApp(page, `${TICKET}&view=observe`)
+    await runIsReady(page)
+    const ci = (await shapeNamed(page, 'CI pipeline')).id
+    const others = await page.evaluate((last) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; kind: string }>).filter((node) => !['zone', 'text', 'note'].includes(node.kind) && node.id !== last).map((node) => node.id), ci)
+    expect(others.length).toBe(12)
+
+    // An agent sets a breakpoint on every shape, as the server relays its actions: CI pipeline last, which stays selected.
+    const answers = await page.evaluate(async (ids) => ((await window.__app.remote.applyAndTell(ids.map((shape) => ({ type: 'breakpoint', do: 'set', shape })))) as Array<{ did: string }>).map((one) => one.did), [...others, ci])
+    expect(answers).toEqual(Array.from({ length: 13 }, () => 'done'))
+    await expect.poll(async () => (await marks(page)).length).toBe(13)
+    // The person makes that one their own: their key clears it, and sets it again.
+    await page.keyboard.press('Alt+p')
+    await expect.poll(async () => (await marks(page)).length).toBe(12)
+    await page.keyboard.press('Alt+p')
+    await expect.poll(async () => (await marks(page)).length).toBe(13)
+
+    // The person opens the made-up recorded run: their own breakpoint stands alone, and the page says how many went.
+    await page.locator('[data-testid="traces-made-up"]').click()
+    await page.locator('[data-testid="traces-open"]').click()
+    await page.waitForFunction(() => window.__app.factory.useRun.getState().run?.source === 'recorded')
+    await expect.poll(() => marks(page)).toEqual(['break:0'])
+    await expect(page.getByText('12 breakpoints that your agent set were cleared: while a recorded run is open, breakpoints are yours alone.', { exact: true }).first()).toBeVisible()
+    expect(await page.evaluate(() => window.__app.remote.currentViewState().breakpoints)).toEqual({ count: 1, shapes: [ci] })
+
+    // Their own key clears all, which is that one; the recorded run then plays from its start to its end and pauses nowhere before (at its fastest: the play is long).
+    await page.keyboard.press('Alt+Shift+p')
+    await expect.poll(() => marks(page)).toEqual([])
+    await page.evaluate(async () => {
+      window.__app.factory.useRun.getState().setSpeed(Number.MAX_VALUE)
+      await window.__app.remote.applyAndTell([{ type: 'playback', do: 'restart' }, { type: 'playback', do: 'play' }])
+    })
+    const stood = await page.waitForFunction(
+      () => {
+        const run = window.__app.factory.useRun.getState()
+        return !run.playing && run.time > 0 ? { at: run.time as number, end: run.run.ended as number } : false
+      },
+      null,
+      { timeout: 80_000 },
+    )
+    const { at, end } = (await stood.jsonValue()) as { at: number; end: number }
+    expect(Math.round(at)).toBe(Math.round(end))
+    expect(await marks(page)).toEqual([])
+    expect(errors).toEqual([])
+  })
+})

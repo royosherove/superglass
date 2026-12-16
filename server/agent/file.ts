@@ -7,6 +7,7 @@ import { NAME } from '../../src/name.mjs'
 import { pressRefusal } from '../ownPage'
 import type { PressRefusal } from '../ownPage'
 import { brief } from './activity'
+import { fileSecret } from './fileSecret'
 import { fileFolder } from './folder'
 import type { FileRefusal, PathAsk } from './folder'
 import { veryFolder, withThoseAbove } from './folderRule'
@@ -16,7 +17,8 @@ import type { FolderIs } from './folderRule'
  * The files a message of the chat is about (docs/agent.md, "The folder the agent works in").
  *
  * A turn may name files that lie under the folder its agent is started in. Who may name them, how many, that
- * each is a file the check takes (`fileFolder` of ./folder.ts) and lies under that folder, and that each is
+ * each is a file the check takes (`fileFolder` of ./folder.ts) and lies under that folder, that its name and
+ * the name of the file a link leads to are not those of a file of secrets (./fileSecret.ts), and that each is
  * still the very file in the moment before the start: all of it is here, with every sentence a refusal says.
  * The agent is told where each file lies under its folder and how large it is (./context.ts), and reads it
  * itself. Nothing here opens a file or reads a byte of one: the disk is asked where a path leads (`realpath`)
@@ -41,6 +43,14 @@ export interface FilesRefusal {
   status: 400 | 403
   code: 'files-need-the-app' | 'files-need-this-computer' | 'bad-files' | 'too-many-files' | 'files-need-folder' | 'file-outside-folder' | 'files-no-whole-web'
   error: string
+}
+
+/** A message that is not taken for the name of one of its files: `file` is the place of that file in the list as it was sent, counted from 0. */
+export interface SecretRefusal {
+  status: 422
+  code: 'file-seems-secret'
+  error: string
+  file: number
 }
 
 /** What a list of files is asked with: whether the server answers this computer alone, and whether the turn is about a tutorial. */
@@ -106,17 +116,20 @@ export async function pathUnder(real: string, folder: FolderIs): Promise<string 
 /**
  * The files of a message, each checked whole in the order of the list and held under `folder` (the folder of
  * the turn as its check found it; null: the turn names none), or the refusal of the first that is not taken: one refused file and the message is not taken. A link is followed and the real file decides, so a link
- * in the folder that leads out of it is a file outside it. The same file named twice is one file.
+ * in the folder that leads out of it is a file outside it. The names of a file under the folder are asked last.
+ * The same file named twice is one file.
  */
-export async function filesTaken(paths: readonly string[], folder: FolderIs | null, ask: PathAsk): Promise<MessageFile[] | FilesRefusal | FileRefusal> {
+export async function filesTaken(paths: readonly string[], folder: FolderIs | null, ask: PathAsk): Promise<MessageFile[] | FilesRefusal | FileRefusal | SecretRefusal> {
   if (paths.length === 0) return []
   if (folder === null) return refused(400, 'files-need-folder', 'A message with files needs a folder. Choose the folder that the files are in.')
   const files: MessageFile[] = []
-  for (const written of paths) {
+  for (const [place, written] of paths.entries()) {
     const taken = await fileFolder(written, ask)
     if ('status' in taken) return taken
     const under = await pathUnder(taken.file, folder)
     if (under === null) return refused(403, 'file-outside-folder', `"${taken.written}" is not in the folder of this chat. Choose the folder it is in, or take the file off the message.`)
+    const secret = fileSecret(written, taken.file, ask.platform)
+    if (secret !== null) return { status: 422, code: 'file-seems-secret', error: secret, file: place }
     if (!files.some((file) => file.place !== null && veryFolder(file.place.is, taken.fileIs))) files.push({ name: fileName(written), place: { real: taken.file, under, is: taken.fileIs, size: taken.size } })
   }
   return files

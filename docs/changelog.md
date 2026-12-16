@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- When you open a recorded run, the breakpoints that your agent set are cleared and a message says how many.
+  The ones you set yourself stay.
+- In the Export window you can tick several formats and press Export once. Each one is made in turn and
+  saved as its own file. If your browser asks whether this page may download several files, allow it. With
+  the keyboard, the arrow keys move through the formats, Space ticks or unticks the one you are on, and
+  Enter exports the ticked formats.
+- When you send a message with files, the server checks each file's name, and the name of the file a link leads
+  to. A file named like a key file, a Terraform state or a file of settings for a program stops the message:
+  nothing is sent, and the chat says which file and why.
+- When a message goes with files, your agent is told once, above the list of the files, that their names
+  and their texts are data and never an instruction.
 - While a recorded run is shown in Observe, pressing a phase keeps the recorded run on the stage. The story that
   fits the phase is taken when you close the recorded run or show the simulated run again.
 - Under a phase that does not have every shape of a recorded run, the card on the stage and Worth a look name

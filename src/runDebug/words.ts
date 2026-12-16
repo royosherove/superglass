@@ -56,6 +56,11 @@ export function cleared(count: number): string {
   return count === 1 ? 'Cleared the breakpoint.' : `Cleared ${count} breakpoints.`
 }
 
+/** What is said as a recorded run is opened, where breakpoints that an agent set were cleared: how many, and whose breakpoints are from here on. */
+export function clearedSetByAgent(count: number): string {
+  return `${count === 1 ? '1 breakpoint that your agent set was' : `${count} breakpoints that your agent set were`} cleared: while a recorded run is open, breakpoints are yours alone.`
+}
+
 /**
  * What "Clear all breakpoints" is called while the breakpoints it cleared can be put back: the same command, key and menu row put them back, until a breakpoint
  * is next set or cleared. It is found by words of bringing back and by none of taking away ("remove" and "every" find the clear), and by the name a person knows

@@ -859,7 +859,10 @@ Exports in the AI factory interface (§4.20):
   opens on the entry of the view that is open (`entryOnOpen` in `src/export/dialog/settings.ts`: Build the
   diagram, Story the story, Simulate the results, Observe the trace, Bottleneck the bottleneck, Movie the
   movie where the document has one, Phases the diagram; a view that was added has none and opens on the
-  diagram). A story's board and the texts are made from the engine with
+  diagram). Export makes the formats that are ticked in the list: `formatsToExport` in
+  `src/export/dialog/settings.ts` answers which, in the order of the list with the clips last, and several
+  are one run, one format at a time (`saveExports` in `src/export/index.ts`; one format is a run of one).
+  A story's board and the texts are made from the engine with
   no stage (`storyBoard(steps?)` and `exportText(what, steps?)` in `src/export/index.ts`). A story as slides
   and as pages is a picture of the stage for each step (`captureStory` in `src/export/story/capture.ts`,
   `buildStoryPptx` and `buildStoryPdf` in `src/export/story/slides.ts`). In the PDF the words are text in the
