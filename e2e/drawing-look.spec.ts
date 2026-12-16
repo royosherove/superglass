@@ -310,3 +310,59 @@ test('a box and a database added while the drawing is in Neon stand in the look 
   expect([await styleOf(box), await styleOf(database), await styleOf(neighbour)]).toEqual([plainBox, plainDatabase, plainBox])
   expect(errors).toEqual([])
 })
+
+/** The example that comes in a look, by its id and by the name on its card. */
+const NIGHT = { id: 'bike-share-at-night', name: 'A bike share at night' }
+/** What the open drawing is named, the view that it is in, each font that a shape says with the kind of the shape, and each way that a shape says to draw its icon. */
+const shownOf = (page: Page) =>
+  page.evaluate(() => {
+    const doc = window.__app.useDoc.getState().doc as { name: string; nodes: Record<string, { kind: string; style: { font?: string; iconMode?: string } }> }
+    const shapes = Object.values(doc.nodes)
+    return {
+      name: doc.name,
+      view: window.__app.useUI.getState().viewMode as string,
+      fonts: shapes.flatMap((shape) => (shape.style.font === undefined ? [] : [`${shape.kind} ${shape.style.font}`])),
+      iconModes: [...new Set(shapes.flatMap((shape) => (shape.style.iconMode === undefined ? [] : [shape.style.iconMode])))],
+    }
+  })
+
+for (const [name, query] of Object.entries(INTERFACES)) {
+  test(`the example A bike share at night opens in the look Dark with a title in the monospace font and its icons in one colour; As drawn brings the light drawing back in one step of Undo and leaves the title and the icons as they are; Undo gives the dark drawing back to the letter (the ${name} interface)`, async ({ page }) => {
+    const errors = await openApp(page, `sample=${NIGHT.id}&${query}`)
+    // No grid, so that a place of the bare canvas shows the canvas colour alone: laid before a step of Undo is counted and before the opening is read.
+    await page.evaluate(() => window.__app.useDoc.getState().updateSettings({ showGrid: false }))
+    await viewAtRest(page)
+    const opening = await savedText(page)
+    const opened = await drawing(page)
+    const stepsBefore = await steps(page)
+    const place = bareCanvas(opened)
+    const colourThere = async () => (await coloursAt(page, [place]))[0]
+
+    // One title in the monospace font, and every shape that says how its icon is drawn says one colour.
+    const said = { name: NIGHT.name, view: '2d', fonts: ['text mono'], iconModes: ['mono'] }
+    await expect.poll(() => shownOf(page)).toEqual(said)
+    expect(opened.settings.palette).toBe('dark')
+    await expect.poll(async () => apart(await colourThere(), rgb(opened.settings.background))).toBeLessThan(TOLD_APART)
+    const dark = await colourThere()
+
+    await page.keyboard.press('ControlOrMeta+Comma')
+    await expect(settings(page)).toBeVisible()
+    await toSettingsTab(page, 'Look')
+    await expect(lookChosen(page)).toHaveText(await lookName(page, DARK))
+    await page.keyboard.press('Escape')
+    await expect(settings(page)).toHaveCount(0)
+
+    await runByWords(page, WORDS[AS_DRAWN], AS_DRAWN)
+    await expect.poll(() => steps(page)).toBe(stepsBefore + 1)
+    const message = `${await titleOf(page, AS_DRAWN)}. `
+    await expect.poll(async () => (await messages(page)).filter((one) => one.startsWith(message))).toHaveLength(1)
+    await expect.poll(async () => (await drawing(page)).settings.palette).toBeUndefined()
+    await viewAtRest(page)
+    await expect.poll(async () => apart(await colourThere(), dark)).toBeGreaterThan(TOLD_APART)
+    expect(await shownOf(page)).toEqual(said)
+
+    await page.keyboard.press('ControlOrMeta+Z')
+    await expect.poll(() => savedText(page)).toBe(opening)
+    expect(errors).toEqual([])
+  })
+}

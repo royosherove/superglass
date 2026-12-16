@@ -47,17 +47,23 @@ const FILLED = drawingWith({ fill: ORANGE })
 describe('the guard: nothing a person has not recoloured is repainted', () => {
   it('every shape of every example in every shape theme is painted with the artwork it has', () => {
     let pictures = 0
+    /** The shapes of each example that say how their icon is drawn. */
+    const sayIconMode = new Map<string, Set<string>>()
     for (const sample of SAMPLES) {
       for (const theme of shapeThemes()) {
         const doc = loadSample(sample.id, theme.id) as ArchDocument
         for (const node of shapesOf(doc)) {
           expect(node.style.markColor, `${sample.id} in ${theme.id}: ${node.id}`).toBeUndefined()
-          expect(paintedArtwork(node), `${sample.id} in ${theme.id}: ${node.id}`).toBe(artworkFor(node))
+          // A shape that says how its icon is drawn is repainted on purpose: every other shape is painted with the artwork it has.
+          if (node.style.iconMode === undefined) expect(paintedArtwork(node), `${sample.id} in ${theme.id}: ${node.id}`).toBe(artworkFor(node))
+          else sayIconMode.set(sample.id, (sayIconMode.get(sample.id) ?? new Set()).add(node.id))
           if (node.kind === 'art') pictures++
         }
       }
     }
     expect(pictures).toBeGreaterThan(1000)
+    // An example whose shapes say an icon mode is named here, with how many say it.
+    expect([...sayIconMode].map(([id, shapes]) => [id, shapes.size])).toEqual([['bike-share-at-night', 6]])
   })
 
   it('no example gains the field by a switch of shape theme', () => {

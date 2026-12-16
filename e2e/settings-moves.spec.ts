@@ -6,7 +6,8 @@ import { openApp, toSettingsTab } from './helpers.ts'
  * The small picture under the three rows of "Mouse and track pad" in Settings: it plays the gesture of the row
  * that a person points at or comes to with Tab, and what scrolling does for the row "Scrolling on the diagram",
  * and stands still otherwise. Behind the heading "Card of a shape" a second picture plays where the card of a
- * shape appears and how long it stays. A person opens Settings with its key in a window of 1280 x 720, in the
+ * shape appears and how long it stays, and on the tab "Look", behind the heading "Marker on what is selected", a
+ * third shows the marker as it is set: when it appears and how it pulses. A person opens Settings with its key in a window of 1280 x 720, in the
  * classic and in the simple interface, and uses a real pointer and real keys.
  */
 
@@ -14,12 +15,14 @@ test.use({ viewport: { width: 1280, height: 720 } })
 
 const INTERFACES = { classic: 'sample=tiny&mode=2d', simple: 'sample=tiny&mode=2d&shell=lean' }
 const CARD = { heading: 'Card of a shape', stays: 'A shape’s card stays for', appears: 'A shape’s card appears' }
+const MARKER = { heading: 'Marker on what is selected', rows: ['Shape', 'Colour', 'Pulses', 'Size', 'Appears'], kept: 'superglass.marker' }
 const ROWS = { pan: 'Pan the view', orbit: 'Rotate the 3D view', box: 'Select with a box', scroll: 'Scrolling on the diagram' }
 
 const dialog = (page: Page): Locator => page.locator('.k-dialog.settings')
 const picture = (page: Page): Locator => dialog(page).locator('canvas.settings__gesture')
 const choice = (page: Page, row: string): Locator => page.getByRole('combobox', { name: row })
 const cardPicture = (page: Page): Locator => dialog(page).locator('canvas.settings__card-sketch')
+const markerPart = (page: Page): Locator => dialog(page).locator(`section[aria-label="${MARKER.heading}"]`)
 const painted = (page: Page, on = picture(page)): Promise<string> => on.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
 const keptKeys = (page: Page): Promise<string[]> => page.evaluate(() => Object.keys(localStorage).sort())
 
@@ -37,8 +40,40 @@ async function shows(page: Page, action: keyof typeof ROWS, gesture: string, pla
   await expect(picture(page)).toHaveAttribute('data-plays', plays, { timeout: 10_000 })
 }
 
-const pointAt = (page: Page, row: string): Promise<void> => dialog(page).locator(':is(.settings__row, .settings__flag-row) .k-field__label').getByText(row, { exact: true }).hover()
+const pointAt = (page: Page, row: string, within = dialog(page)): Promise<void> => within.locator(':is(.settings__row, .settings__flag-row) .k-field__label').getByText(row, { exact: true }).hover()
 const pointAway = (page: Page): Promise<void> => dialog(page).locator('.k-dialog__title').hover()
+
+/** Whether nothing was ever painted on a picture. */
+const isBare = (on: Locator): Promise<boolean> => on.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL() === Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height }).toDataURL())
+
+/** Whether a picture lies whole inside the panel of its tab. */
+const wholeInPanel = (on: Locator): Promise<boolean> => on.evaluate((canvas) => {
+  const [panel, box] = [canvas.closest('[role="tabpanel"]')!.getBoundingClientRect(), canvas.getBoundingClientRect()]
+  return box.top >= panel.top && box.bottom <= panel.bottom
+})
+
+/** Picks the choice next to the one a list has, by keys: the list opens, an arrow moves, Enter picks. */
+async function pickNext(page: Page, list: Locator, arrow: 'ArrowUp' | 'ArrowDown', offered: string): Promise<void> {
+  await list.focus()
+  for (const key of ['Enter', arrow, 'Enter']) await page.keyboard.press(key)
+  await expect(list).toContainText(offered)
+}
+
+/** Presses Tab until something holds the keyboard. */
+async function tabTo(page: Page, to: Locator): Promise<void> {
+  for (let tabs = 0; tabs < 40 && !(await to.evaluate((el) => el === document.activeElement)); tabs++) await page.keyboard.press('Tab')
+  await expect(to).toBeFocused()
+}
+
+/** The tags of what holds the keyboard as Tab is pressed some times. */
+async function stopsOfTab(page: Page, presses: number): Promise<string[]> {
+  const stops: string[] = []
+  for (let stop = 0; stop < presses; stop++) {
+    await page.keyboard.press('Tab')
+    stops.push(await page.evaluate(() => document.activeElement?.tagName ?? ''))
+  }
+  return stops
+}
 
 /** Gives a row a choice of its list: the Enter key opens the list and a real pointer presses the choice. */
 async function give(page: Page, row: string, offered: string): Promise<void> {
@@ -102,12 +137,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     expect(await painted(page)).toBe(stood)
 
     // Tab once round the tab never stops on the picture.
-    const stops: string[] = []
-    for (let stop = 0; stop < 24; stop++) {
-      await page.keyboard.press('Tab')
-      stops.push(await page.evaluate(() => document.activeElement?.tagName ?? ''))
-    }
-    expect(stops).not.toContain('CANVAS')
+    expect(await stopsOfTab(page, 24)).not.toContain('CANVAS')
     // The picture played for each row that Tab came to; the last of those plays ends.
     await pointAway(page)
     await expect(picture(page)).toHaveAttribute('data-plays', 'no', { timeout: 10_000 })
@@ -173,12 +203,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
 
     // Tab once round the tab never stops on the picture.
     await choice(page, ROWS.pan).focus()
-    const stops: string[] = []
-    for (let stop = 0; stop < 24; stop++) {
-      await page.keyboard.press('Tab')
-      stops.push(await page.evaluate(() => document.activeElement?.tagName ?? ''))
-    }
-    expect(stops).not.toContain('CANVAS')
+    expect(await stopsOfTab(page, 24)).not.toContain('CANVAS')
     await pointAway(page)
     await expect(picture(page)).toHaveAttribute('data-plays', 'no', { timeout: 10_000 })
 
@@ -209,30 +234,20 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await expect(card).toHaveAttribute('data-appears', appears)
       await expect(card).toHaveAttribute('data-plays', plays, { timeout: 15_000 })
     }
-    /** Picks the choice next to the one a row has, by keys: the list opens, an arrow moves, Enter picks. */
-    const pickNext = async (row: string, arrow: 'ArrowUp' | 'ArrowDown', offered: string): Promise<void> => {
-      await list(row).focus()
-      for (const key of ['Enter', arrow, 'Enter']) await page.keyboard.press(key)
-      await expect(list(row)).toContainText(offered)
-    }
-    const isBare = (): Promise<boolean> => card.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL() === Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height }).toDataURL())
 
     // While the heading is closed the picture is not seen and nothing is painted on it.
     await expect(card).toBeHidden()
     expect(await rests(page, card)).toBe(true)
-    expect(await isBare()).toBe(true)
+    expect(await isBare(card)).toBe(true)
 
     // The heading opened by keys: the picture is whole in the panel, says the usual time and the corner, and stands still.
-    for (let tabs = 0; tabs < 40 && !(await heading.evaluate((el) => el === document.activeElement)); tabs++) await page.keyboard.press('Tab')
+    await tabTo(page, heading)
     await page.keyboard.press('Enter')
     await expect(card).toBeVisible()
-    await expect.poll(() => card.evaluate((canvas) => {
-      const [panel, box] = [canvas.closest('[role="tabpanel"]')!.getBoundingClientRect(), canvas.getBoundingClientRect()]
-      return box.top >= panel.top && box.bottom <= panel.bottom
-    })).toBe(true)
+    await expect.poll(() => wholeInPanel(card)).toBe(true)
     await says('one', 'corner', 'no')
     expect(await rests(page, card)).toBe(true)
-    expect(await isBare()).toBe(false)
+    expect(await isBare(card)).toBe(false)
 
     // The pointer on a row plays again and again; when it leaves, the play ends and the picture stands.
     await pointAt(page, CARD.stays)
@@ -243,10 +258,10 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     expect(await rests(page, card)).toBe(true)
 
     // A choice in either row plays once: the other place, then the shortest time.
-    await pickNext(CARD.appears, 'ArrowDown', 'Beside the shape')
+    await pickNext(page, list(CARD.appears), 'ArrowDown', 'Beside the shape')
     await says('one', 'beside', 'yes')
     await says('one', 'beside', 'no')
-    await pickNext(CARD.stays, 'ArrowUp', 'Half a second')
+    await pickNext(page, list(CARD.stays), 'ArrowUp', 'Half a second')
     await says('half', 'beside', 'yes')
     await says('half', 'beside', 'no')
     expect(await keptOfTheCard()).toEqual(['superglass.card', 'superglass.cardAppears'])
@@ -259,12 +274,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
 
     // Tab once round the tab never stops on a picture.
     await choice(page, ROWS.pan).focus()
-    const stops: string[] = []
-    for (let stop = 0; stop < 30; stop++) {
-      await page.keyboard.press('Tab')
-      stops.push(await page.evaluate(() => document.activeElement?.tagName ?? ''))
-    }
-    expect(stops).not.toContain('CANVAS')
+    expect(await stopsOfTab(page, 30)).not.toContain('CANVAS')
     await pointAway(page)
     await says('one', 'corner', 'no')
 
@@ -281,6 +291,95 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await pointAt(page, row)
       await says('one', 'corner', 'no')
       expect(await rests(page, card)).toBe(true)
+    }
+    expect(errors).toEqual([])
+  })
+  test(`in the ${name} interface, in Settings, behind Marker on what is selected, a small picture shows the marker as it is set: it rests while the heading is closed, stands still as the rows open, plays for the row that is pointed at and once for a choice, shows no marker while the switch is off, and stands still where less motion is asked`, async ({ page }) => {
+    // This person has the marker as a new browser has it: shown, with every choice the usual one.
+    await page.addInitScript((key) => window.localStorage.setItem(key, '{}'), MARKER.kept)
+    const errors = await openApp(page, query)
+    await page.keyboard.press('ControlOrMeta+Comma')
+    await toSettingsTab(page, 'Look')
+    const part = markerPart(page)
+    const marker = part.locator('canvas.settings__marker-sketch')
+    const heading = part.getByRole('button', { name: MARKER.heading, exact: true })
+    const shown = part.getByRole('switch', { name: `${MARKER.heading}: shown` })
+    const list = (row: string): Locator => part.locator('.settings__flag-row').filter({ has: page.getByText(row, { exact: true }) }).locator('.k-select')
+    /** What the picture says of itself: how the marker pulses, when it appears, whether it is shown, and whether a play runs. */
+    const says = async (pulses: string, appears: string, isShown: 'always' | 'never', plays: 'yes' | 'no'): Promise<void> => {
+      await expect(marker).toHaveAttribute('data-pulses', pulses)
+      await expect(marker).toHaveAttribute('data-appears', appears)
+      await expect(marker).toHaveAttribute('data-shown', isShown)
+      await expect(marker).toHaveAttribute('data-plays', plays, { timeout: 20_000 })
+    }
+
+    // While the heading is closed the picture is not seen and nothing is painted on it.
+    await expect(marker).toBeHidden()
+    expect(await rests(page, marker)).toBe(true)
+    expect(await isBare(marker)).toBe(true)
+
+    // The heading opened by keys: the picture is whole in the panel, says the choices of a new browser, and stands still.
+    await tabTo(page, heading)
+    await page.keyboard.press('Enter')
+    await expect(marker).toBeVisible()
+    await expect.poll(() => wholeInPanel(marker)).toBe(true)
+    await says('arriving', 'selecting', 'always', 'no')
+    expect(await rests(page, marker)).toBe(true)
+    expect(await isBare(marker)).toBe(false)
+    const still = await painted(page, marker)
+
+    // The pointer on a row plays again and again; when it leaves, the play ends and the picture stands as it stood.
+    await pointAt(page, 'Pulses', part)
+    await says('arriving', 'selecting', 'always', 'yes')
+    await expect.poll(() => rests(page, marker), { timeout: 10_000 }).toBe(false)
+    await pointAway(page)
+    await says('arriving', 'selecting', 'always', 'no')
+    expect(await rests(page, marker)).toBe(true)
+    expect(await painted(page, marker)).toBe(still)
+
+    // A choice by keys plays once: the marker pulses always, then it appears after a going.
+    await pickNext(page, list('Pulses'), 'ArrowDown', 'Always')
+    await says('showing', 'selecting', 'always', 'yes')
+    await says('showing', 'selecting', 'always', 'no')
+    await pickNext(page, list('Appears'), 'ArrowDown', 'After going to an item')
+    await says('showing', 'going', 'always', 'yes')
+    await says('showing', 'going', 'always', 'no')
+    expect(await keptKeys(page)).toContain(MARKER.kept)
+    const going = await painted(page, marker)
+    expect(going).not.toBe(still)
+
+    // The switch beside the heading, turned off by its key: the picture says so and shows no marker; the pointer on a row plays nothing.
+    await shown.press('Space')
+    await says('showing', 'going', 'never', 'no')
+    expect(await painted(page, marker)).not.toBe(going)
+    await pointAt(page, 'Pulses', part)
+    await says('showing', 'going', 'never', 'no')
+    expect(await rests(page, marker)).toBe(true)
+    await pointAway(page)
+    // On again: the marker stands where it stood, and nothing plays for the turn.
+    await shown.press('Space')
+    await says('showing', 'going', 'always', 'no')
+    expect(await rests(page, marker)).toBe(true)
+    expect(await painted(page, marker)).toBe(going)
+
+    // "Reset to defaults" by its key: the choices of the beginning, and the browser keeps nothing of the marker.
+    await dialog(page).getByRole('button', { name: 'Reset to defaults' }).press('Enter')
+    await says('arriving', 'selecting', 'always', 'yes')
+    await says('arriving', 'selecting', 'always', 'no')
+    expect(await painted(page, marker)).toBe(still)
+    expect(await keptKeys(page)).not.toContain(MARKER.kept)
+
+    // Tab once round the tab never stops on a picture.
+    expect(await stopsOfTab(page, 30)).not.toContain('CANVAS')
+    await pointAway(page)
+    await says('arriving', 'selecting', 'always', 'no')
+
+    // Where less motion is asked the pointer on each of the five rows plays nothing: the picture rests.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    for (const row of MARKER.rows) {
+      await pointAt(page, row, part)
+      await says('arriving', 'selecting', 'always', 'no')
+      expect(await rests(page, marker)).toBe(true)
     }
     expect(errors).toEqual([])
   })

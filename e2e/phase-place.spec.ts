@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { chordOf, openApp, viewAtRest } from './helpers.ts'
 import { pressChord } from './keys.ts'
 
@@ -28,6 +29,11 @@ const refused = (act: string): string => `From “Pilot” on this shape stands 
 const NORTH = 120
 const ROUTED_AFRESH = 'From “Pilot” on an end of this connector stands elsewhere. Show an earlier phase to bend it.'
 const TIDY_REFUSED = 'From “Pilot” on an end of a connector stands elsewhere. Show an earlier phase to tidy them.'
+/** The line of the options of "Review" under "About it", and the button beside it. */
+const MOVED_LINE = 'From “Pilot” on: moved.'
+const TAKE_IT_BACK = 'Take it back'
+/** The key of Undo as the page says it, on the keyboard of the machine that the browser runs on. */
+const UNDO_KEY = process.platform === 'darwin' ? '⌘Z' : 'Ctrl+Z'
 
 type Place = { x: number; z: number }
 const phase = (page: Page, name: string) => page.getByTestId('phase-bar').getByRole('radio', { name, exact: true })
@@ -194,6 +200,20 @@ async function show(page: Page, name: string): Promise<void> {
   await phase(page, name).click()
   await expect(phase(page, name)).toBeChecked()
   await viewAtRest(page)
+}
+
+/** A press on a shape where it is drawn, Enter for its options, and the tab "About it". */
+async function openAbout(page: Page, id: string, at: Place): Promise<void> {
+  const body = await onPage(page, at)
+  await page.mouse.click(body.x, body.y)
+  await expect.poll(() => selected(page)).toEqual([id])
+  await page.keyboard.press('Enter')
+  // The window may still find its place when it is first pressed: the press is made until the tab is the one shown.
+  const tab = page.getByRole('dialog').getByRole('tab', { name: 'About it' })
+  await expect(async () => {
+    await tab.click()
+    await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 1_000 })
+  }).toPass()
 }
 
 /**
@@ -600,4 +620,116 @@ for (const [ui, shell] of INTERFACES) {
     await expect.poll(() => drawnAt(page, review)).toEqual(south)
     expect(errors).toEqual([])
   })
+
+  test(`in ${ui} the options of a shape that stands elsewhere from a later phase on say so under About it, with Take it back; a press puts the shape where the phase before draws it, in one step of Undo, and the line goes`, async ({ page }) => {
+    const { errors, review, home, south } = await openTheFile(page, `${EXAMPLE}${shell}`)
+    const opening = await text(page)
+    const options = page.getByRole('dialog')
+    const line = options.locator('.ph-later__line')
+    const button = options.getByRole('button', { name: TAKE_IT_BACK, exact: true })
+    const close = async (): Promise<void> => {
+      await page.keyboard.press('Escape')
+      await expect(options).toHaveCount(0)
+    }
+
+    // "Pilot": one line under the two rows, to the letter, and its button.
+    await show(page, 'Pilot')
+    await expect.poll(() => drawnAt(page, review)).toEqual(south)
+    await openAbout(page, review, south)
+    await expect(line.locator('p')).toHaveText([MOVED_LINE])
+    await expect(button).toBeVisible()
+    expect(await options.locator('.ph-mark-comes-in, .ph-mark-gone-from, .ph-later').evaluateAll((rows) => rows.map((row) => row.className.split(' ').at(-1)))).toEqual(['ph-mark-comes-in', 'ph-mark-gone-from', 'ph-later'])
+    await close()
+    // "Today" draws the shape where the file has it, and its options say the same line.
+    await show(page, 'Today')
+    await openAbout(page, review, home)
+    await expect(line.locator('p')).toHaveText([MOVED_LINE])
+    await close()
+
+    // The button, taken by Tab and pressed by Enter.
+    await show(page, 'Pilot')
+    await openAbout(page, review, south)
+    await saidSince(page)
+    for (let presses = 0; presses < 60 && !(await button.evaluate((el) => el === document.activeElement)); presses++) await page.keyboard.press('Tab')
+    await expect(button).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(line).toHaveCount(0)
+    await expect(button).toHaveCount(0)
+    expect(await options.evaluate((dialog) => document.activeElement !== document.body && dialog.contains(document.activeElement)), 'the keyboard is on a control of the window').toBe(true)
+    expect(await saidSince(page)).toEqual([`Review is the same in every phase again. ${UNDO_KEY} turns it back.`])
+    expect(await stepsOfUndo(page)).toBe(1)
+    await close()
+    await viewAtRest(page)
+    await expect.poll(() => drawnAt(page, review)).toEqual(home)
+    expect(await inFile(page, review)).toEqual(home)
+    await show(page, 'Today')
+    await expect.poll(() => drawnAt(page, review)).toEqual(home)
+    await show(page, 'Pilot')
+    await expect.poll(() => drawnAt(page, review)).toEqual(home)
+
+    // One Undo: "Review" stands south again under "Pilot", the document is the one that was opened, and the line is back.
+    await page.keyboard.press('ControlOrMeta+z')
+    await viewAtRest(page)
+    await expect.poll(() => drawnAt(page, review)).toEqual(south)
+    expect(await text(page)).toBe(opening)
+    await openAbout(page, review, south)
+    await expect(line.locator('p')).toHaveText([MOVED_LINE])
+    await close()
+    expect(errors).toEqual([])
+  })
 }
+
+/** Whether a line and its button stand whole inside a part of the page: boxes read from the page. */
+const lineFits = (part: Locator) =>
+  part.evaluate((within) => {
+    const line = within.querySelector('.ph-later__line')!
+    const [sentence, button] = [line.querySelector('p')!, line.querySelector('button')!]
+    const [room, said, pressed] = [within.getBoundingClientRect(), sentence.getBoundingClientRect(), button.getBoundingClientRect()]
+    const inside = (box: DOMRect): boolean => box.width > 0 && box.left >= room.left - 1 && box.right <= room.right + 1
+    return {
+      sentenceInside: inside(said),
+      buttonInside: inside(pressed),
+      noLetterCut: sentence.scrollWidth <= sentence.clientWidth + 1 && sentence.scrollHeight <= sentence.clientHeight + 1,
+      // The words of the button are not cut sideways, and lie inside it to two pixels: at the largest text the words of every small button are a pixel taller than the button.
+      buttonWhole: button.scrollWidth <= button.clientWidth + 1 && [button.querySelector('.k-btn__label')!.getBoundingClientRect()].every((words) => words.left >= pressed.left - 2 && words.right <= pressed.right + 2 && words.top >= pressed.top - 2 && words.bottom <= pressed.bottom + 2),
+      sentenceClearOfButton: said.right <= pressed.left + 1 || said.bottom <= pressed.top + 1,
+      noSidewaysScroll: within.scrollWidth <= within.clientWidth + 1,
+    }
+  })
+const FITS = { sentenceInside: true, buttonInside: true, noLetterCut: true, buttonWhole: true, sentenceClearOfButton: true, noSidewaysScroll: true }
+
+test('at the largest text the line and its button stand whole in the options, with a long name of a phase', async ({ page }) => {
+  // The largest text, kept before the page loads.
+  await page.addInitScript(([key, step]) => {
+    if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, JSON.stringify({ step }))
+  }, ['superglass.textSize', TEXT_STEPS.at(-1)!.step] as const)
+  const { errors, review, south } = await openTheFile(page, EXAMPLE)
+  await show(page, 'Pilot')
+  const long = 'W'.repeat(40)
+  await page.evaluate((name) => {
+    const store = window.__app.useDoc.getState() as unknown as { doc: { phases: Array<{ id: string; name: string }> }; setPhases(inputs: Array<{ id: string; name: string }>): unknown }
+    store.setPhases([{ id: store.doc.phases.find((one) => one.name === 'Pilot')!.id, name }])
+  }, long)
+  await viewAtRest(page)
+  const said = `From “${long}” on: moved.`
+
+  // In the window of the options, on the tab "About it".
+  await openAbout(page, review, south)
+  const options = page.getByRole('dialog')
+  await expect(options.locator('.ph-later__line p')).toHaveText([said])
+  await options.getByRole('button', { name: TAKE_IT_BACK, exact: true }).scrollIntoViewIfNeeded()
+  expect(await lineFits(options.locator('.k-dialog__body'))).toEqual(FITS)
+  await options.getByRole('button', { name: TAKE_IT_BACK, exact: true }).click({ trial: true })
+  await page.keyboard.press('Escape')
+  await expect(options).toHaveCount(0)
+
+  // In the right bar, under "About it".
+  const bar = page.locator('.side')
+  const fold = bar.locator('[data-build-fold="shape-about"] .bf-fold__toggle')
+  if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click()
+  await expect(bar.locator('.ph-later__line p')).toHaveText([said])
+  await bar.getByRole('button', { name: TAKE_IT_BACK, exact: true }).scrollIntoViewIfNeeded()
+  expect(await lineFits(bar)).toEqual(FITS)
+  await bar.getByRole('button', { name: TAKE_IT_BACK, exact: true }).click({ trial: true })
+  expect(errors).toEqual([])
+})

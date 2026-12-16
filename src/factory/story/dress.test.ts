@@ -255,6 +255,43 @@ describe('dressFor: a caption with nothing moving', () => {
     expect(dress(t, note, { route: true }).spotlight).toEqual(dress(t, beatOf(t, 's8'), { route: true }).spotlight)
   })
 
+  it('a caption whose step names lights: one that points at a shape leaves the lighting to the core; one that points at nothing lights where the work is, with what it names', () => {
+    const lights: ScenarioStep['lights'] = [{ node: 'merge' }, { edge: 'e15' }]
+    const steps: ScenarioStep[] = [
+      ...toldTicketSteps.slice(0, 8),
+      { id: 'note', hops: [], say: 'Meanwhile the last change ships.', lights },
+      { id: 'look', hops: [], say: 'The agent reads the log.', at: { node: 'agent' }, lights },
+      ...toldTicketSteps.slice(8),
+    ]
+    const t = toldTicket(steps)
+    const note = beatOf(t, 'note')
+    expect([note.nodes, note.edges]).toEqual([['merge'], ['e15']])
+    expect(dress(t, note).spotlight).toEqual({ nodes: ['agent', 'merge'], edges: ['e15'] })
+    // The core lights the beat: the shape that the caption points at, then what the step names.
+    const look = beatOf(t, 'look')
+    expect([look.nodes, look.edges]).toEqual([['agent', 'merge'], ['e15']])
+    expect(dress(t, look).spotlight).toBeNull()
+    // Not while another diagram is on the stage; with the switch off nothing is lit, the lights too; the route holds them.
+    expect(dress(t, note, { scope: 'agent' }).spotlight).toBeNull()
+    for (const beat of t.beats) expect(dress(t, beat, { dim: false }).spotlight).toBeNull()
+    expect(dress(t, note, { route: true }).spotlight?.nodes).toContain('merge')
+    expect(dress(t, note, { route: true }).spotlight?.edges).toContain('e15')
+    expect(dress(t, beatOf(t, 's8'), { route: true }).spotlight?.nodes).not.toContain('merge')
+  })
+
+  it('a light moves no work: the caption, the name tag and the plates of every step are those of the same story without lights', () => {
+    const lit = toldTicketSteps.map((step, index) => (index % 3 === 0 ? { ...step, lights: [{ node: 'production' }, { edge: 'e15' }, { node: 'conversation' }] } : step))
+    const [plain, t] = [toldTicket(), toldTicket(lit)]
+    expect(t.beats.some((beat) => beat.lights !== undefined)).toBe(true)
+    t.beats.forEach((beat, index) => {
+      for (const opts of [{}, { arrived: false }, { route: true }] as const) {
+        const [was, now] = [dress(plain, plain.beats[index], opts), dress(t, beat, opts)]
+        expect([now.caption, now.callouts]).toEqual([was.caption, was.callouts])
+      }
+      expect(dress(t, beat).spotlight).toBeNull()
+    })
+  })
+
   it('with "Dim what the step does not touch" off nothing is lit for a caption either: a spotlight would dim the rest', () => {
     const steps: ScenarioStep[] = [{ id: 'open', hops: [], say: 'Before anything happens.' }, ...toldTicketSteps.slice(0, 8), { id: 'note', hops: [], say: 'Back at the agent.' }, ...toldTicketSteps.slice(8)]
     const t = toldTicket(steps)
@@ -883,6 +920,24 @@ describe('dressFor: a tour (2.3, 9.5)', () => {
     ])
     // The core alone would light only the shape the caption points at.
     expect(t.beats.map((beat) => [...beat.nodes])).toEqual(STOPS.map(([, at]) => [at]))
+  })
+
+  it('lights what a step names under lights with them, and a step that names lights and nothing else lights those, not the whole drawing', () => {
+    const lights: ScenarioStep['lights'] = [{ node: 'production' }, { edge: 'e15' }, { node: 'agent' }, { edge: 'e15' }, { node: 'nowhere' }, { node: 'ci', diagram: 'inner' }]
+    const lit = tell(ticketDoc(), { ...tour, steps: [{ ...steps[0], lights }, { id: 'only', hops: [], say: 'Meanwhile a change ships.', lights }, { id: 'whole', hops: [], say: 'The whole line.' }, ...steps.slice(1)] }, 'grouped', 'lead')
+    expect(isTour(lit.scenario)).toBe(true)
+    // The agent and its ticket as before, then the lit shape and the lit connector; the ends of the connector are not lit by it.
+    expect(dress(lit, lit.beats[0]).spotlight).toEqual({ nodes: ['agent', 'ticket', 'production'], edges: ['e1', 'e15'] })
+    expect(dress(lit, lit.beats[1]).spotlight).toEqual({ nodes: ['production', 'agent'], edges: ['e15'] })
+    // A step that names nothing at all is about the whole drawing, as before.
+    expect(dress(lit, lit.beats[2]).spotlight?.nodes).toHaveLength(ticketToPr().shapes.length)
+    // Of that step alone, and not with the switch off.
+    expect(dress(lit, lit.beats[3]).spotlight).toEqual(dress(t, t.beats[1]).spotlight)
+    expect(dress(lit, lit.beats[0], { dim: false }).spotlight).toBeNull()
+    expect(dress(lit, lit.beats[1], { dim: false }).spotlight).toBeNull()
+    // The route so far holds the lights of the steps so far.
+    expect(dress(lit, lit.beats[3], { route: true }).spotlight?.nodes).toEqual(expect.arrayContaining(['agent', 'ticket', 'computers', 'production']))
+    expect(dress(lit, lit.beats[3], { route: true }).spotlight?.edges).toContain('e15')
   })
 
   it('with "Dim what the step does not touch" off nothing steps back; another diagram on the stage is left alone', () => {

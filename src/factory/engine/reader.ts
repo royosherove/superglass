@@ -1,8 +1,10 @@
 import { isTour, leadStart } from '../../model/factory'
+import { lightsOf } from '../../model/stepFields'
 import type { FactoryRun, ID, LinkId, NodeRef, RunItem, RunSpan, RunTotals, ScenarioStep, Seconds, StationId, StationTotals, WorkKindId } from '../../model/types'
 import { budgetAt, caseTimes, changesBudgets, emptyTimeSplit, finalItem, hoursAt, indexTally, officeOpenAt, recordEnd, shiftsOf, tallyRun, unitGivenBack, workersAt } from './measures'
 import type { Shift, TallyIndex } from './measures'
 import { budgetWatches } from './problems'
+import { stationIdOf } from './stationId'
 import type { Beat, CaseSummary, Cursor, FactoryGraph, LinkNow, MovingItem, RestingItem, RunFrame, RunReader, Station, StationNow } from './types'
 
 /**
@@ -1578,6 +1580,40 @@ class Reader implements RunReader {
     return beat
   }
 
+  /**
+   * Lights what steps name under `lights` in the diagram of the beat that tells them, beside what the work
+   * touches there: each thing once, and only what the graph holds in that diagram. A lit connector does not
+   * light its two ends.
+   */
+  private lightBeat(beat: Beat, steps: readonly ScenarioStep[]): void {
+    if (!steps.some((step) => Array.isArray(step.lights) && step.lights.length > 0)) return
+    const diagram = this.diagramOf(beat.scope)
+    if (diagram === undefined) return
+    const named = lightsOf(steps, diagram)
+    const nodes = named.nodes.filter((id) => !beat.nodes.includes(id) && this.graph.stations.has(stationIdOf(id, beat.scope)))
+    const links = named.edges.flatMap((id) => (beat.edges.includes(id) ? [] : (this.graph.links.get(stationIdOf(id, beat.scope)) ?? [])))
+    if (nodes.length === 0 && links.length === 0) return
+    const lit = new Set([...beat.nodes, ...nodes])
+    const ends = new Set<ID>()
+    for (const link of links) {
+      for (const end of [link.from, link.to]) {
+        const shape = this.graph.stations.get(end)
+        if (shape && (shape.parent ?? '') === beat.scope && !lit.has(shape.nodeId)) ends.add(shape.nodeId)
+      }
+    }
+    const edges = links.map((link) => link.edgeId)
+    beat.nodes = [...beat.nodes, ...nodes]
+    beat.edges = [...beat.edges, ...edges]
+    beat.lights = { nodes, edges, ends: [...ends] }
+  }
+
+  /** The id of the diagram that a beat names by its scope: null the main one; undefined where that diagram holds no shape. */
+  private diagramOf(scope: StationId): ID | null | undefined {
+    if (scope === '') return null
+    for (const station of this.graph.stations.values()) if (station.parent === scope) return station.diagram
+    return undefined
+  }
+
   /** Each beat lasts until the next begins; the last one to the end of the run. */
   private closeBeats(beats: Beat[]): readonly Beat[] {
     const end = recordEnd(this.run)
@@ -1636,6 +1672,7 @@ class Reader implements RunReader {
         at: (this.stepMoves.get(step.id)?.length ?? 0) === 0 ? step.at : undefined,
         scope: one.scope,
       })
+      this.lightBeat(beat, one.steps)
       beats.push(beat)
       floor = beat.start
       // A caption that follows shows the factory as this beat left it.

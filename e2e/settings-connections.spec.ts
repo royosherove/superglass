@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page, Route } from '@playwright/test'
 import { CONNECTIONS_WHOSE, copyLineName, LOOK, LOOK_AGAIN, NO_SERVER_HERE, RUN_THESE } from '../src/ui/settings/connectionsWords.ts'
+import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { openApp, sideTab, toSettingsTab } from './helpers.ts'
 
 /*
@@ -292,3 +293,142 @@ test('under an agent that cannot answer, Connections shows the lines to run in a
   await expect(again).toBeFocused()
   expect(errors).toEqual([])
 })
+
+/* The chat's header where the agent in use cannot answer yet: its line of words and the button that ends it. */
+
+/** The word of the button, as the app says it (src/ui/agent/words.ts, whose module a browser file cannot load). */
+const SET_IT_UP = 'Set it up…'
+const BOX = '[data-agent-message]'
+const answersLine = (page: Page): Locator => page.locator('.agent__head > [data-agent-answers]')
+const setUp = (page: Page): Locator => answersLine(page).getByRole('button', { name: SET_IT_UP, exact: true })
+
+interface Place {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+/** Where the header, its line of words and the button of that line stand, and whether the header holds more than its width. */
+const headPlaces = (page: Page): Promise<{ head: Place; line: Place; button: Place | null; sideways: boolean }> =>
+  page.evaluate(() => {
+    const place = (el: Element): Place => {
+      const { left, top, right, bottom } = el.getBoundingClientRect()
+      return { left, top, right, bottom }
+    }
+    const head = document.querySelector('.agent__head')!
+    const button = head.querySelector('[data-agent-answers] button')
+    return { head: place(head), line: place(head.querySelector(':scope > [data-agent-answers]')!), button: button ? place(button) : null, sideways: head.scrollWidth > head.clientWidth }
+  })
+
+/** The places once they stand still: two readings that agree. */
+async function placesAtRest(page: Page): Promise<Awaited<ReturnType<typeof headPlaces>>> {
+  let last = await headPlaces(page)
+  await expect
+    .poll(async () => {
+      const now = await headPlaces(page)
+      const still = JSON.stringify(now) === JSON.stringify(last)
+      last = now
+      return still
+    })
+    .toBe(true)
+  return last
+}
+
+/** Whether the button stands whole inside the header and on the line of the words. */
+const wholeOnTheLine = ({ head, line, button }: Awaited<ReturnType<typeof headPlaces>>): boolean =>
+  button !== null && button.right - button.left > 0 && button.left >= head.left && button.right <= head.right && button.top >= line.top && button.bottom <= line.bottom
+
+/** Chooses an agent in the chat's header with the pointer. */
+async function chooseInHeader(page: Page, name: string): Promise<void> {
+  await page.locator('[data-agent-setting="agent"] [role="combobox"]').click()
+  await page.getByRole('option', { name: new RegExp(`^${name}\\b`) }).click()
+  await expect(inHeader(page, 'agent')).toHaveText(name)
+}
+
+/** Presses Tab until the keyboard is on a control, a few times at the most. */
+async function tabTo(page: Page, control: Locator): Promise<void> {
+  for (let presses = 0; presses < 12 && !(await control.evaluate((el) => el === document.activeElement)); presses++) await page.keyboard.press('Tab')
+  await expect(control).toBeFocused()
+}
+
+for (const shell of ['classic', 'simple'] as const) {
+  /** The chat in front, in the interface of this case. */
+  const openChat = async (page: Page): Promise<void> => {
+    await (shell === 'simple' ? page.getByRole('button', { name: 'Agent chat' }) : sideTab(page, 'Agent')).click()
+  }
+
+  test(`where the agent in use cannot answer yet and the server lists commands to run, the line under the selects of the chat ends with a button that opens Settings at Connections with the commands in sight and asks the server nothing; once Look again finds that the agent answers and Settings is closed, the button is gone and the keyboard is in the message box (the ${shell} interface)`, async ({ page }) => {
+    const { install, login } = FAR.how as { install: string; login: string }
+    const server = await standInServer(page, [FIRST, FAR, AWAY])
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const errors = await openApp(page, shell === 'simple' ? 'sample=tiny&mode=2d&shell=lean' : 'sample=tiny&mode=2d')
+    await openChat(page)
+    await page.getByRole('button', { name: 'Save to the workspace and continue' }).click()
+    await expect(page.locator(BOX)).toBeVisible()
+
+    // An agent that answers: its words, and no button.
+    await expect(answersLine(page)).toContainText('Stand-in agent, as it is set up')
+    await expect(answersLine(page).getByRole('button')).toHaveCount(0)
+    const answering = await placesAtRest(page)
+
+    // One that cannot, with commands to run: the words, then the button, and nothing has moved.
+    await chooseInHeader(page, 'Far agent')
+    await expect(answersLine(page)).toHaveText(`Far agent cannot answer yet${SET_IT_UP}`)
+    const cannot = await placesAtRest(page)
+    expect(cannot.head, 'the header with the button, beside the header of an agent that answers').toEqual(answering.head)
+    expect(cannot.line).toEqual(answering.line)
+    expect(wholeOnTheLine(cannot), `the button whole inside the header and on the line: ${JSON.stringify(cannot)}`).toBe(true)
+
+    // One that cannot and lists no command: no button.
+    await chooseInHeader(page, 'Agent that is away')
+    await expect(answersLine(page)).toHaveText('Agent that is away cannot answer yet')
+    await expect(answersLine(page).getByRole('button')).toHaveCount(0)
+
+    // By keys: Tab reaches the button, Enter opens Settings on its tab "Agent" with both commands whole in the window.
+    await chooseInHeader(page, 'Far agent')
+    const asked = server.asks
+    await page.locator('[data-agent-setting="agent"] [role="combobox"]').focus()
+    await tabTo(page, setUp(page))
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.k-dialog.settings').getByRole('tab', { name: 'Agent', exact: true })).toHaveAttribute('aria-selected', 'true')
+    const commands = part(page).locator('.k-copyline code')
+    await expect.poll(() => commands.allTextContents()).toEqual([install, login])
+    for (const command of await commands.all()) await expect(command).toBeInViewport({ ratio: 1 })
+    expect(server.asks, 'asks for the list of agents after the press, beside those before it').toBe(asked)
+
+    // The person has run the commands: "Look again" by keys, Settings closed by its key.
+    server.agents = [FIRST, { id: FAR.id, name: FAR.name, installed: true }, AWAY]
+    await tabTo(page, part(page).getByRole('button', { name: LOOK_AGAIN }))
+    await page.keyboard.press('Enter')
+    await expect(commands).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.k-dialog')).toHaveCount(0)
+    await expect(answersLine(page)).toContainText('Far agent, as it is set up')
+    await expect(answersLine(page).getByRole('button')).toHaveCount(0)
+    await expect(page.locator(BOX)).toBeFocused()
+
+    // At the largest text, kept before the page loads: the button is whole, on the line of the words, and nothing scrolls sideways.
+    const long = 'A'.repeat(200)
+    server.agents = [FIRST, FAR, AWAY, { ...FAR, id: 'long', name: long }]
+    await page.addInitScript((step) => window.localStorage.setItem('superglass.textSize', JSON.stringify({ step })), TEXT_STEPS.at(-1)!.step)
+    await page.reload()
+    await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
+    expect(await page.evaluate(() => document.documentElement.getAttribute('data-text-size'))).toBe(String(TEXT_STEPS.at(-1)!.step))
+    await openChat(page)
+    await expect(page.locator('.agent__head')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    await chooseInHeader(page, 'Far agent')
+    await expect(setUp(page)).toBeVisible()
+    const largest = await placesAtRest(page)
+    expect(wholeOnTheLine(largest), `the button whole inside the header and on the line at the largest text: ${JSON.stringify(largest)}`).toBe(true)
+    expect(largest.sideways).toBe(false)
+
+    // A name of 200 letters with no blank: the words give way, the button does not.
+    await chooseInHeader(page, long)
+    const longest = await placesAtRest(page)
+    expect(wholeOnTheLine(longest), `the button whole inside the header and on the line after a long name: ${JSON.stringify(longest)}`).toBe(true)
+    expect([longest.sideways, longest.head.right - longest.head.left]).toEqual([false, largest.head.right - largest.head.left])
+    expect(errors).toEqual([])
+  })
+}

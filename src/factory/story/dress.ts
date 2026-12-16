@@ -4,6 +4,7 @@ import type { ArchDocument, FactoryRun, ID, NodeRef, RunItem, RunSpan, Scenario,
 import type { Beat, FactoryGraph, RunReader, Station } from '../engine/types'
 import type { Callout } from '../runStore'
 import { kindName, outcomeWords } from '../words'
+import { workOf } from './beatLights'
 import { beatOfStep, capital, captionFor, caseView, itemOf, kindAt, leadOf, readStep, spanOf, startCaption, withArticle } from './captions'
 import type { BeatHop, StepReading } from './captions'
 import { endLine, factsOf, journeyOf, restingAt, tellsWait, waitInWords, waitsForAnswer } from './facts'
@@ -210,25 +211,28 @@ function routeTo(beats: readonly Beat[], upTo: number, scope: StationId): Dress[
 /**
  * What is lit when the route is not: nothing of Story's, since the core lights what a beat touches by itself.
  * A caption that points at nothing touches nothing, and the core would let the whole diagram step back for
- * it: there the shape the work rests at is lit (3.8: "the shape the step points at, else where the work is").
+ * it: there the shape the work rests at is lit (3.8: "the shape the step points at, else where the work is"),
+ * with what the step lights beside the work.
  * Only while steps dim what they do not touch (`dim`): a spotlight dims the rest whatever that switch says.
  */
 function restingLight(run: FactoryRun, reader: RunReader, graph: FactoryGraph, beat: Beat, work: RunItem | undefined, scope: StationId): Dress['spotlight'] {
-  if (!work || beat.nodes.length > 0 || beat.edges.length > 0 || beat.scope !== scope) return null
+  const touched = workOf(beat)
+  if (!work || touched.nodes.length > 0 || touched.edges.length > 0 || beat.scope !== scope) return null
   const resting = restingAt(run, reader, work.id, beat.start)
   const station = resting ? graph.stations.get(resting.at) : undefined
-  return station && scopeOf(station) === scope ? { nodes: [station.nodeId], edges: [] } : null
+  return station && scopeOf(station) === scope ? { nodes: [...new Set([station.nodeId, ...beat.nodes])], edges: [...beat.edges] } : null
 }
 
 /**
  * What steps of a tour light (9.5, 2.3): of each, the shape its caption points at and the parts it brought in
  * (`shows`), those of the diagram on the stage, each zone among them with what stands in it; and the connectors
- * between all of them. One step: what is lit at its stop (the core lights only the shape a caption points at).
- * The steps so far: the route of a tour. A step that points at nothing and brings nothing in is about the whole
- * drawing: everything on the stage stays lit, where the core would let all of it step back. Null when the steps
- * name shapes and none of them is in the diagram on the stage.
+ * between all of them. Then what the steps light beside them (`lights`), as their beats hold it. One step: what
+ * is lit at its stop (the core lights only the shape a caption points at and the lights).
+ * The steps so far: the route of a tour. A step that points at nothing, brings nothing in and lights nothing is
+ * about the whole drawing: everything on the stage stays lit, where the core would let all of it step back. Null
+ * when the steps name shapes and none of them is in the diagram on the stage.
  */
-function tourLight(graph: FactoryGraph, steps: readonly (ScenarioStep | undefined)[], scope: StationId): Dress['spotlight'] {
+function tourLight(graph: FactoryGraph, scenario: Scenario, told: readonly Beat[], scope: StationId): Dress['spotlight'] {
   const prefix = scope === '' ? '' : `${scope}/`
   const lit = new Set<StationId>()
   const add = (id: StationId): void => {
@@ -236,19 +240,25 @@ function tourLight(graph: FactoryGraph, steps: readonly (ScenarioStep | undefine
     lit.add(id)
     for (const member of graph.zones.get(id) ?? []) add(member)
   }
-  for (const step of steps) {
+  /** What the steps light beside the parts: no zone brings what stands in it, and no connector is lit for standing between two of them. */
+  const beside = { nodes: new Set<ID>(), edges: new Set<ID>() }
+  for (const beat of told) {
+    const step: ScenarioStep | undefined = stepsOf(scenario, beat)[0]
     const named: NodeRef[] = [...(step?.at ? [step.at] : []), ...(Array.isArray(step?.shows) ? step.shows : [])]
+    for (const id of beat.lights?.nodes ?? []) beside.nodes.add(id)
+    for (const id of beat.lights?.edges ?? []) beside.edges.add(id)
     for (const ref of named) {
       const station = graph.stations.get(prefix + ref.node)
       // Node ids are unique within one diagram only: a shape named in another diagram is not this one.
       if (station && (station.diagram ?? undefined) === ref.diagram) add(station.id)
     }
-    if (named.length === 0) for (const station of graph.stations.values()) if (scopeOf(station) === scope) lit.add(station.id)
+    if (named.length === 0 && !beat.lights) for (const station of graph.stations.values()) if (scopeOf(station) === scope) lit.add(station.id)
   }
-  if (lit.size === 0) return null
+  if (lit.size + beside.nodes.size + beside.edges.size === 0) return null
   const edges: ID[] = []
   for (const link of graph.links.values()) if (lit.has(link.from) && lit.has(link.to)) edges.push(link.edgeId)
-  return { nodes: [...lit].map((id) => (graph.stations.get(id) as Station).nodeId), edges }
+  const nodes = [...lit].map((id) => (graph.stations.get(id) as Station).nodeId)
+  return { nodes: [...new Set([...nodes, ...beside.nodes])], edges: [...new Set([...edges, ...beside.edges])] }
 }
 
 /**
@@ -282,7 +292,7 @@ export function dressFor(
     // The route of a tour is every part its steps have pointed at and brought in so far, this step's with them:
     // asking for it never puts out what the step itself lights.
     const told = opts.route === true ? beats.slice(0, beat.index + 1).filter((one) => one.scope === scope) : opts.dim === false || beat.scope !== scope ? [] : [beat]
-    const spotlight = told.length > 0 ? tourLight(graph, told.map((one) => stepsOf(scenario, one)[0]), scope) : null
+    const spotlight = told.length > 0 ? tourLight(graph, scenario, told, scope) : null
     return { caption, callouts: [], spotlight }
   }
   const route = opts.route === true ? routeTo(beats, beat.index, scope) : null

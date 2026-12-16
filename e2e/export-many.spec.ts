@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Download } from '@playwright/test'
-import { openApp } from './helpers.ts'
+import { appIsUp, openApp } from './helpers.ts'
 import { pressChord } from './keys.ts'
 
 /** First bytes every file of a format starts with. */
@@ -131,6 +131,67 @@ test('in AI factory each entry of What to export keeps its own ticks while the w
   await tickedAre('svg')
   await expect(row('svg')).toHaveAttribute('aria-selected', 'true')
   await expect(button).toHaveText(/^Export SVG/)
+
+  expect(downloads).toBe(0)
+  expect(errors).toEqual([])
+})
+
+test('the choices of the Export window are still there after the page is loaded again: the format in hand of each entry and the background', async ({ page }) => {
+  const errors = await openApp(page, 'sample=ai-software-factory&view=build&mode=2d')
+  let downloads = 0
+  page.on('download', () => downloads++)
+  const kept = () => page.evaluate(() => window.localStorage.getItem('superglass.export'))
+
+  const dialog = page.getByRole('dialog', { name: 'Export' })
+  const entry = (name: string) => dialog.getByRole('radiogroup', { name: 'What to export' }).getByRole('radio', { name, exact: true })
+  const row = (format: string) => dialog.locator(`[role="option"][data-format="${format}"]`)
+  const ticked = dialog.locator('[role="option"][aria-checked="true"]')
+  const button = dialog.getByRole('button', { name: /^Export/ })
+  const background = dialog.getByRole('combobox', { name: 'Background' })
+  const inHandAlone = async (format: string) => {
+    await expect(row(format)).toHaveAttribute('aria-selected', 'true')
+    await expect(ticked).toHaveCount(1)
+    await expect(row(format)).toHaveAttribute('aria-checked', 'true')
+  }
+
+  // A browser in which the window was never opened keeps nothing of it.
+  expect(await kept()).toBeNull()
+
+  // The diagram: SVG in hand and ticked beside PNG, on a transparent background.
+  await pressChord(page, 'Mod+E', 'windows')
+  await expect(entry('The diagram')).toHaveAttribute('aria-checked', 'true')
+  await inHandAlone('png')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await expect(row('svg')).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(ticked).toHaveCount(2)
+  await expect(button).toHaveText(/^Export 2 files/)
+  await background.click()
+  await page.getByRole('option', { name: 'Transparent', exact: true }).click()
+  await expect(background).toHaveText('Transparent')
+
+  // The story: PowerPoint by a press on its name.
+  await entry('The story').click()
+  await row('pptx').locator('.xd__format-name').click()
+  await inHandAlone('pptx')
+  await entry('The diagram').click()
+  await expect(ticked).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+
+  // The page is loaded again: the window opens on the diagram with SVG in hand, ticked alone, and the background as it was left.
+  await page.reload()
+  await appIsUp(page)
+  await pressChord(page, 'Mod+E', 'windows')
+  await expect(entry('The diagram')).toHaveAttribute('aria-checked', 'true')
+  await inHandAlone('svg')
+  await expect(button).toHaveText(/^Export SVG/)
+  await expect(background).toHaveText('Transparent')
+
+  // The story is on PowerPoint, as it was left.
+  await entry('The story').click()
+  await inHandAlone('pptx')
 
   expect(downloads).toBe(0)
   expect(errors).toEqual([])

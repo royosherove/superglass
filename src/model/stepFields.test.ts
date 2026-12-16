@@ -15,7 +15,7 @@ import { useUI } from '../store/uiStore'
 import { applyInsert, isRefusal, landedBy, planInsert } from './block'
 import { createDocument, createEdge, createNode } from './defaults'
 import { DEFAULT_FACTORY_DOC, withoutRefs } from './factory'
-import { STEP_EITHER_LISTS, STEP_NO_RUN_READS, STEP_SHAPE_LISTS } from './stepFields'
+import { lightsOf, STEP_EITHER_LISTS, STEP_NO_RUN_READS, STEP_SHAPE_LISTS } from './stepFields'
 import type { StepNoRunReads } from './stepFields'
 import type { ArchDocument, EdgeRef, ID, NodeRef, ScenarioStep } from './types'
 import { applyUnwrap, planUnwrap } from './unwrap'
@@ -275,5 +275,27 @@ describe('the lists of shapes of a step', () => {
       for (const key of STEP_EITHER_LISTS) expect(laid[key], key).toEqual([{ node: landed.source.nodeId, kept: 1 }, { edge: landed.id, kept: 1 }])
       expect(landedBy(plan)).toContain(landed.source.nodeId)
     })
+  })
+})
+
+describe('lightsOf: what steps light beside the work in one diagram', () => {
+  const steps: Pick<ScenarioStep, 'lights'>[] = [
+    { lights: [{ node: 'c' }, { edge: 'cd' }, { node: 'i', diagram: 'inner' }, { node: 'c' }] },
+    {},
+    { lights: [{ edge: 'cd' }, { edge: 'ij', diagram: 'inner' }, { node: 'a' }, { edge: 'ab' }] },
+  ]
+
+  it('names each shape and each connector once, in the order they are first named, and only those of the diagram asked for', () => {
+    expect(lightsOf(steps)).toEqual({ nodes: ['c', 'a'], edges: ['cd', 'ab'] })
+    expect(lightsOf(steps, null)).toEqual(lightsOf(steps))
+    expect(lightsOf(steps, 'inner')).toEqual({ nodes: ['i'], edges: ['ij'] })
+    expect(lightsOf(steps, 'elsewhere')).toEqual({ nodes: [], edges: [] })
+    expect(lightsOf(steps.slice(0, 1), 'inner')).toEqual({ nodes: ['i'], edges: [] })
+  })
+
+  it('names nothing for no steps, a step with no lights and a step whose lights are no list', () => {
+    expect(lightsOf([])).toEqual({ nodes: [], edges: [] })
+    expect(lightsOf([{}, undefined])).toEqual({ nodes: [], edges: [] })
+    expect(lightsOf([{ lights: 'all' as unknown as ScenarioStep['lights'] }])).toEqual({ nodes: [], edges: [] })
   })
 })

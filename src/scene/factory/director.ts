@@ -23,6 +23,7 @@ import {
 } from '../stage/math'
 import type { Framing, Placement, View, Viewport } from '../stage/math'
 import type { Beat, Cursor } from '../../factory/engine/types'
+import { shapesHeld } from '../../factory/story/beatLights'
 
 /**
  * The camera of a story (docs/design/ai-factory-story.md, 4.6): one pose for each step, planned for the whole
@@ -466,6 +467,9 @@ function reckonsFade(opts: Partial<ShotOptions> | undefined): boolean | 'above' 
 
 /* ---------------------------------------------------------------- the plan */
 
+/** Which shapes a camera keeps in the picture for a beat: the path of a film asks it here, of the planner. */
+export { shapesHeld }
+
 /**
  * One shot for each beat, in the order given: `shots[i]` is the camera of `beats[i]`. A beat is framed in the
  * diagram its `scope` names. One with no shapes to show (a caption with nothing moving, shapes that are gone or
@@ -492,7 +496,7 @@ export function planShots(doc: ArchDocument, beats: readonly Beat[], angle: Shot
   for (const beat of beats) {
     const stage = stageFor(beat.scope)
     const before = last.get(beat.scope)
-    const subject = stage ? subjectOf(stage.doc, beat.nodes, beat.edges, sight.spatial) : null
+    const subject = stage ? subjectOf(stage.doc, shapesHeld(beat), beat.edges, sight.spatial) : null
     if (!stage || !subject) {
       if (before) {
         shots.push({ pose: before.pose, scope: beat.scope, held: true })
@@ -539,7 +543,7 @@ export function routeShot(
   for (const beat of beats) {
     if (beat.index > upTo) break
     if (beat.scope !== scope) continue
-    nodes.push(...beat.nodes)
+    nodes.push(...shapesHeld(beat))
     edges.push(...beat.edges)
   }
   const subject = subjectOf(diagram, nodes, edges, sight.spatial)

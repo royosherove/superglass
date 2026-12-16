@@ -3,6 +3,8 @@ import { newsOf, noSuchPhase, planRemovePhase } from '../../model/phases'
 import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixture, phasesFixtureTurned } from '../../model/phasesFixture'
 import type { PhaseNewsList } from '../../model/phases'
 import { expectNameSaidSafely, UNSEEN_NAME, UNSEEN_NAME_SAID } from '../../testing/namesSaid'
+import { changedToast } from '../turnInto/words'
+import { changesFromSays, TAKE_IT_BACK, takenBackSays } from './words'
 import { allOfPhaseShows, atTheEnd, changedInEveryPhaseSays, comesInWith, everythingOf, firstCard, firstCardFromTheFirst, fromPhaseOnSays, fromTheFirstSays, goneFrom, nameOfPhase, showingWhereComes, showingWhereStill, leftAsItWas, mergeInto, movedFromPhaseOnSays, ownColoursSays, sameAgainSays, stillFromSays, movedInEveryPhaseSays, placesGo, NAME_ROOM_ALONE, newsLine, nextName, nowAlways, nowComeInWith, nowGoneFrom, placeLine, plannedOffer, refusalSays, removalSays, saidAsOfPhase, removeTitle, shapeChangesGo, removedSays, shortName, staysBeforeSays, storyDoesNotFit, TITLES, undoBringsBack, undoPutsBack, willBeDeleted, WINDOW } from './words'
 
 const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
@@ -465,5 +467,52 @@ describe('the clause that says which phase a sentence of a run is of', () => {
   it('leaves a sentence with no phase, and no sentence, as they are', () => {
     expect(saidAsOfPhase('Keeps up.', null, 200)).toBe('Keeps up.')
     expect(saidAsOfPhase('', { name: 'Pilot' }, 200)).toBe('')
+  })
+})
+
+describe('the lines of the options of a shape that changes from a later phase on, and what a press on their button says', () => {
+  it('says the phase between its marks and what changes there: a move, another sort of shape, or both', () => {
+    expect(changesFromSays('Pilot', undefined, true)).toBe('From “Pilot” on: moved.')
+    expect(changesFromSays('Pilot', 'Database', false)).toBe('From “Pilot” on: changed to Database.')
+    expect(changesFromSays('Pilot', 'Database', true)).toBe('From “Pilot” on: changed to Database and moved.')
+    expect(TAKE_IT_BACK).toBe('Take it back')
+  })
+
+  it('says a name of a phase as every sentence of the app says a name of a drawing, in a room of forty letters', () => {
+    expectNameSaidSafely((name) => changesFromSays(name, undefined, true))
+    expect(changesFromSays('W'.repeat(40), undefined, true)).toBe(`From “${'W'.repeat(40)}” on: moved.`)
+    expect(changesFromSays('W'.repeat(41), undefined, true)).toBe(`From “${'W'.repeat(39)}…” on: moved.`)
+  })
+
+  it('says after a press that the shape no longer changes from the phase on, or is the same in every phase again, and the key that turns it back', () => {
+    expect(takenBackSays('Review', 'Pilot', 'Ctrl+Z')).toBe('Review no longer changes from “Pilot” on. Ctrl+Z turns it back.')
+    expect(takenBackSays('Review', undefined, 'Ctrl+Z')).toBe('Review is the same in every phase again. Ctrl+Z turns it back.')
+    expect(takenBackSays('Review', 'Pilot', undefined)).toBe('Review no longer changes from “Pilot” on. Undo turns it back.')
+    // One state, one sentence: where Change shape makes a shape the same in every phase again it says these words.
+    expect(takenBackSays('Review', undefined, 'Ctrl+Z')).toBe(changedToast(['Review'], '', 'Ctrl+Z', { how: 'sameAgain' }))
+  })
+
+  it('says each message in 120 letters at the most with its key written out, whatever the two names', () => {
+    const of = (...codes: number[]): string => String.fromCodePoint(...codes)
+    const names = [
+      'W'.repeat(40),
+      'A very long name of a shape '.repeat(20),
+      // A mark that turns the direction of writing, a letter under a column of marks, an emoji of several parts.
+      `${of(0x202e)}weiveR`.repeat(12),
+      `R${of(0x0301).repeat(60)}eview`,
+      of(0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f467, 0x200d, 0x1f466).repeat(30),
+      of(0x201d).repeat(40),
+    ]
+    for (const shape of names) {
+      for (const phase of names) {
+        for (const said of [takenBackSays(shape, phase, 'Ctrl+Shift+Z'), takenBackSays(shape, undefined, 'Ctrl+Shift+Z')]) {
+          expect(said.length).toBeLessThanOrEqual(120)
+          expect(said).not.toContain(of(0x202e))
+          expect(said.endsWith(' Ctrl+Shift+Z turns it back.')).toBe(true)
+        }
+      }
+    }
+    expect(takenBackSays('W'.repeat(40), 'W'.repeat(40), 'Ctrl+Z')).toBe(`${'W'.repeat(35)}… no longer changes from “${'W'.repeat(31)}…” on. Ctrl+Z turns it back.`)
+    expect(takenBackSays('W'.repeat(40), 'W'.repeat(40), 'Ctrl+Z')).toHaveLength(120)
   })
 })

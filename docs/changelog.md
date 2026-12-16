@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- File, Browse examples has a new example under Architecture: "A bike share at night". It shows three things
+  on one drawing: the drawing look Dark, icons in one colour and a title in the monospace font. To see it in
+  its light colours, press Ctrl+K (Cmd+K on a Mac) and choose Drawing look: As drawn.
+- The options of a shape that moves or changes shape in a later phase now say so under About it, one line for
+  each such phase, for example: From "Pilot" on: moved. Press Take it back beside the line and the shape is
+  drawn there as the phase before draws it.
+- When the agent you chose in the Agent tab cannot answer yet, press "Set it up…" at the end of that line:
+  Settings opens at Connections, with the commands to run in a terminal.
+- In Story, a step now lights the shapes and connectors that your agent named under `lights`, together with
+  what the work touches, and the camera keeps them in the picture. Pictures, slides, PDFs and films of the
+  story show the same.
+- In Settings, Ctrl+Comma (Cmd+Comma on a Mac), under Look, open Marker on what is selected: a small picture
+  shows the marker as you set it. Point at a row or change it, and the picture plays when the marker appears
+  and how it pulses.
+- The Export window keeps your choices in this browser. Reload the page or come back another day: the format,
+  the background and the options of pictures, clips, pages and 3D models are as you left them.
 - A draw.io file that you open keeps the line breaks in its labels, and a long label is read whole, up to
   10,000 characters, as long as the labels of the file hold no more than 1,000,000 characters together.
 - An agent can make a diagram from a draw.io file: `create_diagram` of the MCP server takes `fromDrawio` with

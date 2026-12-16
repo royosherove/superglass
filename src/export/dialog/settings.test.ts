@@ -1,7 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import { newSubDiagram } from '../../model/diagrams'
 import type { ArchDocument } from '../../model/types'
+import { blocked } from '../../store/doorTestkit'
+import { memoryStorage } from '../../store/testkit'
 import { NAME } from '../../name.mjs'
 import { registerFactoryView } from '../../ui/factory/slots'
 import {
@@ -62,6 +64,7 @@ import {
   whatOf,
 } from './settings'
 import type { ExportContext, ExportSettings, FactoryContext, StoryFacts } from './settings'
+import { KEPT_FIELDS } from './kept'
 import { entriesListed, firstFormat, FORMAT_GROUPS, FORMAT_LIST, formatEntry, formatGroups, formatList, neighbourFormat, WHAT_ORDER, whatName } from './formats'
 import { EXPORT_FORMATS, EXPORT_WHAT } from '../index'
 import type { ExportFormat, ExportWhat } from '../index'
@@ -1416,5 +1419,111 @@ describe('the tick boxes: the store', () => {
     store().setWhat('story')
     store().setWhat('diagram')
     expect([store().format, store().ticked]).toEqual(['glb', ['png']])
+  })
+})
+
+describe('the choices kept in the browser: the store', () => {
+  const KEY = 'superglass.export'
+  let memory: ReturnType<typeof memoryStorage>
+
+  /** The store as a page that has just loaded has it. */
+  async function loaded() {
+    vi.resetModules()
+    return (await import('./settings')).useExportSettings
+  }
+
+  /** Every kept choice at a value that is not its default. */
+  const CHANGED: ExportSettings = {
+    ...DEFAULT_SETTINGS,
+    what: 'story',
+    format: 'pptx',
+    lastFormat: { diagram: 'svg', story: 'pptx', movie: 'gif' },
+    ticked: ['pptx'],
+    background: 'custom',
+    backgroundColor: '#12ab9f',
+    picture: { shape: 'custom', scale: 3, width: 640, height: 480, quality: 0.6, framing: 'fit' },
+    drawing: { embedFont: false },
+    pages: { includeView: true, perLayer: false, includeSubDiagrams: false, pageSize: 'a4' },
+    video: { size: '4k', gifSize: 'small', duration: 12, fps: 60, gifFps: 10, turn: 90, flow: false, spread: true, dive: true },
+    model: { sheets: true, labels: false, base: false },
+    run: { hidden: true, record: 'still', stretch: 'playhead', speed: 2, clipName: true, pictureName: false },
+  }
+  const LEFT: Record<string, ExportSettings> = {
+    'every choice changed': CHANGED,
+    'two ticks on the entry in hand': { ...CHANGED, what: 'diagram', format: 'svg', ticked: ['png', 'svg'] },
+    'one tick that is not on the format in hand': { ...DEFAULT_SETTINGS, format: 'svg', ticked: ['pdf'] },
+    'no tick': { ...CHANGED, ticked: [] },
+    'another entry in hand': { ...DEFAULT_SETTINGS, what: 'trace', format: 'md', lastFormat: { story: 'gif' }, ticked: ['md'] },
+  }
+
+  beforeEach(() => {
+    memory = memoryStorage()
+    vi.stubGlobal('localStorage', memory)
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each(Object.entries(LEFT))('a window left with %s opens after the page is loaded again as it would have with no load between, on every entry, with the format in hand ticked alone', async (_, left) => {
+    for (const field of KEPT_FIELDS) expect(CHANGED[field], field).not.toEqual(DEFAULT_SETTINGS[field])
+    for (const what of WHAT_ORDER) {
+      memory.items.clear()
+      const page = await loaded()
+      page.getState().openOn(DEFAULT_SETTINGS.what)
+      page.setState(left)
+      const kept = memory.items.get(KEY) ?? ''
+      page.getState().openOn(what)
+      const notLoaded = page.getState()
+
+      memory.items.clear()
+      memory.items.set(KEY, kept)
+      const again = await loaded()
+      again.getState().openOn(what)
+      const state = again.getState()
+      for (const field of KEPT_FIELDS) expect(state[field], `${what}: ${field}`).toEqual(notLoaded[field])
+      expect([state.ticked, state.steps, state.lastTicked], what).toEqual([[state.format], null, {}])
+    }
+  })
+
+  it('neither reads what was kept nor writes anything as the page loads, and reads it once: at the first opening', async () => {
+    memory.items.set(KEY, JSON.stringify({ background: 'white' }))
+    const reads = vi.spyOn(memory, 'getItem')
+    const writes = vi.spyOn(memory, 'setItem')
+    const asked = () => reads.mock.calls.filter(([key]) => key === KEY).length
+
+    const page = await loaded()
+    expect([asked(), writes.mock.calls.length, page.getState().background]).toEqual([0, 0, 'shown'])
+    page.getState().openOn('diagram')
+    expect([asked(), page.getState().background]).toEqual([1, 'white'])
+    page.getState().setBackground('transparent')
+    page.getState().openOn('story')
+    expect([asked(), page.getState().background]).toEqual([1, 'transparent'])
+  })
+
+  it('keeps no key until the window first opens, and from then on the eleven choices whenever one changes', async () => {
+    const page = await loaded()
+    page.getState().setBackground('white')
+    expect(memory.items.size).toBe(0)
+    page.getState().openOn('diagram')
+    page.getState().patchPicture({ scale: 3 })
+    page.getState().turnTick('svg')
+    const kept = JSON.parse(memory.items.get(KEY) ?? 'null') as ExportSettings
+    expect(Object.keys(kept).sort()).toEqual([...KEPT_FIELDS].sort())
+    expect([kept.background, kept.picture.scale]).toEqual(['white', 3])
+  })
+
+  it('takes a kept field only as the window could have laid it, and the fields beside it as they were kept', async () => {
+    memory.items.set(KEY, JSON.stringify({ background: 'custom', backgroundColor: 'red', picture: { width: 1e9, scale: 3 }, ticked: ['png', 'svg', 'pdf'] }))
+    const page = await loaded()
+    page.getState().openOn('diagram')
+    const { background, backgroundColor, picture, ticked } = page.getState()
+    expect([background, backgroundColor, picture.width, picture.scale, ticked]).toEqual(['custom', DEFAULT_SETTINGS.backgroundColor, DEFAULT_SETTINGS.picture.width, 3, ['png']])
+  })
+
+  it('works as before where the browser keeps nothing for the site: the choices last until the page is closed', async () => {
+    blocked('localStorage')
+    const page = await loaded()
+    page.getState().openOn('diagram')
+    page.getState().setBackground('white')
+    page.getState().openOn('diagram')
+    expect(page.getState().background).toBe('white')
   })
 })

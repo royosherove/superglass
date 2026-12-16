@@ -1,0 +1,194 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { memoryStorage } from '../../store/testkit'
+import { EXPORT_WHAT } from '../index'
+import { KEPT_FIELDS, keptChoices } from './kept'
+import type { KeptChoices } from './kept'
+import { DEFAULT_SETTINGS, MAX_CUSTOM_SIDE, MAX_DURATION, MIN_CUSTOM_SIDE, MIN_DURATION } from './settings'
+import type { ExportSettings } from './settings'
+
+/**
+ * The choices of the export dialog as the browser keeps them: which settings are kept, and the one reader of
+ * what was kept, which takes each field only where the dialog could have laid it.
+ */
+
+const KEY = 'superglass.export'
+
+const usual = (): KeptChoices => keptChoices(null)
+
+/** Every kept setting at a value that is not its default, as the dialog can lay it. */
+const CHANGED: KeptChoices = {
+  what: 'story',
+  format: 'pptx',
+  lastFormat: { diagram: 'svg', story: 'pptx', movie: 'gif' },
+  background: 'custom',
+  backgroundColor: '#12ab9F',
+  picture: { shape: 'custom', scale: 3, width: 640, height: 480, quality: 0.6, framing: 'fit' },
+  drawing: { embedFont: false },
+  pages: { includeView: true, perLayer: false, includeSubDiagrams: false, pageSize: 'a4' },
+  video: { size: '4k', gifSize: 'small', duration: 12, fps: 60, gifFps: 10, turn: 90, flow: false, spread: true, dive: true },
+  model: { sheets: true, labels: false, base: false },
+  run: { hidden: true, record: 'still', stretch: 'playhead', speed: 2, clipName: true, pictureName: false },
+}
+
+/** What was kept as the browser hands it back: through its text. */
+const asKept = (value: unknown): Record<string, unknown> => JSON.parse(JSON.stringify(value)) as Record<string, unknown>
+
+/** The choices read from `CHANGED` with one field of one group kept as something else. */
+const withField = (groupName: keyof KeptChoices, field: string, value: unknown): KeptChoices =>
+  keptChoices({ ...CHANGED, [groupName]: { ...(CHANGED[groupName] as object), [field]: value } })
+
+/** A text made from code points, so that no row types a hostile mark. */
+const text = (...points: number[]): string => String.fromCodePoint(...points)
+const QUOTE_AND_BRACKET = text(34, 62, 60, 115, 118, 103, 62)
+
+describe('what the browser keeps of the export dialog', () => {
+  it('is eleven settings: the entry, the format in hand and the last of each entry, the background and its colour, and the options of each kind of format', () => {
+    expect([...KEPT_FIELDS].sort()).toEqual(['background', 'backgroundColor', 'drawing', 'format', 'lastFormat', 'model', 'pages', 'picture', 'run', 'video', 'what'])
+    expect(Object.keys(usual()).sort()).toEqual([...KEPT_FIELDS].sort())
+  })
+
+  it('reads every setting back as the dialog laid it', () => {
+    for (const field of KEPT_FIELDS) expect(CHANGED[field], field).not.toEqual(DEFAULT_SETTINGS[field])
+    expect(keptChoices(asKept(CHANGED))).toEqual(CHANGED)
+  })
+
+  it('reads the defaults where nothing was kept, or a list, or an object of other things', () => {
+    const defaults = Object.fromEntries(KEPT_FIELDS.map((field) => [field, DEFAULT_SETTINGS[field]]))
+    expect(usual()).toEqual(defaults)
+    expect(keptChoices([] as unknown as Record<string, unknown>)).toEqual(defaults)
+    expect(keptChoices({ other: 1, picture: 7, video: 'long', run: null, lastFormat: [] })).toEqual(defaults)
+  })
+
+  it('takes no ticks and no range of steps, however many were kept', () => {
+    const ticks = Array.from({ length: 10_000 }, () => 'png')
+    const read = keptChoices({ ...CHANGED, ticked: ticks, lastTicked: { diagram: ['png', 'png'] }, steps: [1, 2] })
+    expect(read).toEqual(CHANGED)
+  })
+})
+
+describe('a kept field that the dialog could not have laid is its default, and the fields beside it are still taken', () => {
+  it.each([
+    ['a word', 'red'],
+    ['a hex of eight digits', '#12ab9f80'],
+    ['a hex of three digits', '#1af'],
+    ['a text with a quote and an angle bracket', `#12ab9f${QUOTE_AND_BRACKET}`],
+    ['a text of 100,000 letters', `#${'a'.repeat(100_000)}`],
+    ['a colour with a line after it', `#12ab9f${text(10)}`],
+    ['a number', 0xffffff],
+  ])('the colour kept as %s', (_, colour) => {
+    expect(keptChoices({ ...CHANGED, backgroundColor: colour })).toEqual({ ...CHANGED, backgroundColor: DEFAULT_SETTINGS.backgroundColor })
+  })
+
+  it.each([0, -640, 1e9, Infinity, NaN, '640', 640.5, MIN_CUSTOM_SIDE - 1, MAX_CUSTOM_SIDE + 1, null])('a side of a custom picture kept as %s', (side) => {
+    expect(withField('picture', 'width', side).picture).toEqual({ ...CHANGED.picture, width: DEFAULT_SETTINGS.picture.width })
+    expect(withField('picture', 'height', side).picture).toEqual({ ...CHANGED.picture, height: DEFAULT_SETTINGS.picture.height })
+  })
+
+  it('a side at each of its bounds is taken', () => {
+    expect(withField('picture', 'width', MIN_CUSTOM_SIDE).picture.width).toBe(MIN_CUSTOM_SIDE)
+    expect(withField('picture', 'height', MAX_CUSTOM_SIDE).picture.height).toBe(MAX_CUSTOM_SIDE)
+  })
+
+  it.each([MIN_DURATION - 1, MAX_DURATION + 1, 1e9, -Infinity, '12'])('the length of a clip kept as %s', (duration) => {
+    expect(withField('video', 'duration', duration).video).toEqual({ ...CHANGED.video, duration: DEFAULT_SETTINGS.video.duration })
+  })
+
+  it.each([0, 0.49, 1.01, 100, '0.6'])('the quality of a JPEG kept as %s', (quality) => {
+    expect(withField('picture', 'quality', quality).picture).toEqual({ ...CHANGED.picture, quality: DEFAULT_SETTINGS.picture.quality })
+  })
+
+  it.each([
+    ['picture', 'shape', 'round'],
+    ['picture', 'scale', 5],
+    ['picture', 'framing', 'all'],
+    ['pages', 'pageSize', 'a3'],
+    ['video', 'size', '8k'],
+    ['video', 'gifSize', 'hd'],
+    ['video', 'fps', 25],
+    ['video', 'gifFps', 30],
+    ['video', 'turn', 45],
+    ['run', 'record', 'film'],
+    ['run', 'stretch', 'half'],
+    ['run', 'speed', 3],
+  ] as const)('%s.%s kept as a word or a number that its list does not have', (groupName, field, value) => {
+    expect(withField(groupName, field, value)).toEqual({ ...CHANGED, [groupName]: { ...CHANGED[groupName], [field]: DEFAULT_SETTINGS[groupName][field as never] } })
+  })
+
+  it.each([
+    ['drawing', 'embedFont', null],
+    ['pages', 'perLayer', 'true'],
+    ['pages', 'includeView', 1],
+    ['video', 'flow', 'yes'],
+    ['video', 'dive', 0],
+    ['model', 'sheets', 'shown'],
+    ['model', 'labels', null],
+    ['run', 'hidden', 1],
+    ['run', 'clipName', 'always'],
+  ] as const)('the switch %s.%s kept as something that is no switch', (groupName, field, value) => {
+    expect(withField(groupName, field, value)).toEqual({ ...CHANGED, [groupName]: { ...CHANGED[groupName], [field]: DEFAULT_SETTINGS[groupName][field as never] } })
+  })
+
+  it('a switch that may be unset is taken unset', () => {
+    expect(withField('video', 'turn', null).video.turn).toBeNull()
+    expect(withField('pages', 'includeView', null).pages.includeView).toBeNull()
+    expect(withField('run', 'pictureName', null).run.pictureName).toBeNull()
+  })
+
+  it('an entry or a format that is none, and a background that the list does not have', () => {
+    expect(keptChoices({ ...CHANGED, what: 'everything' })).toEqual({ ...CHANGED, what: DEFAULT_SETTINGS.what })
+    expect(keptChoices({ ...CHANGED, format: 'exe' })).toEqual({ ...CHANGED, format: DEFAULT_SETTINGS.format })
+    expect(keptChoices({ ...CHANGED, background: 'black' })).toEqual({ ...CHANGED, background: DEFAULT_SETTINGS.background })
+  })
+
+  it('a last format is taken only for an entry that has it', () => {
+    const read = keptChoices({ ...CHANGED, lastFormat: { diagram: 'md', story: 'gif', trace: 'png', results: 'exe', movie: 7, everything: 'png' } })
+    expect(read.lastFormat).toEqual({ story: 'gif' })
+    for (const [what, format] of Object.entries(read.lastFormat)) expect(EXPORT_WHAT[what as keyof typeof EXPORT_WHAT].formats).toContain(format)
+  })
+
+  it('a name of the prototype chain is no field and no entry', () => {
+    const kept = JSON.parse('{"__proto__":{"background":"white","what":"story"},"constructor":{"format":"svg"},"lastFormat":{"__proto__":{"diagram":"svg"},"toString":"png","constructor":"png"},"picture":{"__proto__":{"scale":4}}}') as Record<string, unknown>
+    expect(keptChoices(kept)).toEqual(usual())
+    expect(Object.keys(keptChoices(kept).lastFormat)).toEqual([])
+  })
+})
+
+describe('when the choices are taken and written', () => {
+  /** The file as a page that loads with `kept` in the browser's memory has it. */
+  async function pageWith(kept: string | null): Promise<typeof import('./kept')> {
+    if (kept !== null) localStorage.setItem(KEY, kept)
+    vi.resetModules()
+    return import('./kept')
+  }
+  const settings = (patch: Partial<ExportSettings> = {}): ExportSettings => ({ ...DEFAULT_SETTINGS, ...patch })
+
+  beforeEach(() => vi.stubGlobal('localStorage', memoryStorage()))
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('takes what was kept once, at the first asking of a page: nothing where nothing was kept, and nothing at a later asking', async () => {
+    expect((await pageWith(null)).keptAtFirstOpening()).toBeNull()
+    const page = await pageWith(JSON.stringify({ background: 'white' }))
+    expect(page.keptAtFirstOpening()).toEqual({ ...usual(), background: 'white' })
+    expect(page.keptAtFirstOpening()).toBeNull()
+  })
+
+  it('takes the defaults where what was kept is no object of fields', async () => {
+    expect((await pageWith('[1,2]')).keptAtFirstOpening()).toEqual(usual())
+    expect((await pageWith('{not json')).keptAtFirstOpening()).toBeNull()
+    expect((await pageWith('7')).keptAtFirstOpening()).toBeNull()
+  })
+
+  it('writes nothing until the choices were taken, and then the eleven settings and no other when one of them changed', async () => {
+    const page = await pageWith(null)
+    page.keepChoices(settings({ background: 'white' }), settings())
+    expect(localStorage.getItem(KEY)).toBeNull()
+
+    page.keptAtFirstOpening()
+    page.keepChoices(settings({ ticked: ['png', 'svg'], steps: [1, 2] }), settings())
+    expect(localStorage.getItem(KEY)).toBeNull()
+    page.keepChoices(settings({ background: 'white', ticked: ['png', 'svg'], lastTicked: { story: ['gif'] }, steps: [1, 2] }), settings())
+    const written = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Record<string, unknown>
+    expect(Object.keys(written).sort()).toEqual([...KEPT_FIELDS].sort())
+    expect(keptChoices(written)).toEqual({ ...usual(), background: 'white' })
+  })
+})

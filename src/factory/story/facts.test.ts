@@ -680,6 +680,30 @@ describe('rowsOf', () => {
     expect(rows[2].band.label).toBe('People and conversation')
   })
 
+  it('what a step lights beside the work moves no band: a caption that points at nothing stays on the band of the step before it, and one that points at a shape is on the band of that shape', () => {
+    const d = startDiagram('Two layers')
+    d.layer('line', { name: 'The line', color: '#2fc55e' })
+    d.layer('people', { name: 'People and conversation', color: '#ff9f43' })
+    d.shape('line', 'ticket', { concept: 'new-ticket', at: [0, 0] })
+    d.shape('line', 'agent', { concept: 'agent', label: 'Coding agent', at: [240, 0] })
+    d.shape('people', 'reviewer', { concept: 'reviewer', at: [480, 0] })
+    d.link('ticket', 'agent', handOff)
+    d.link('agent', 'reviewer', handOff)
+    d.scenario('told', { name: 'Across two layers', about: 'A ticket and a person.', steps: [{ hop: 'ticket_to_agent', say: 'A ticket is assigned to the coding agent.' }] })
+    const doc = d.build()
+    const [first] = scenariosOf(doc)[0].steps
+    const lights: ScenarioStep['lights'] = [{ node: 'n_reviewer' }, { edge: 'e_agent_to_reviewer' }]
+    const steps: ScenarioStep[] = [
+      first,
+      { id: 'note', hops: [], say: 'Meanwhile a person is asked.', lights },
+      { id: 'look', hops: [], say: 'The agent is still at it.', at: { node: 'n_agent' }, lights },
+    ]
+    const story = tell(doc, { ...scenariosOf(doc)[0], steps })
+    expect(story.beats.map((beat) => beat.lights?.nodes)).toEqual([undefined, ['n_reviewer'], ['n_reviewer']])
+    const rows = rowsOf(story.doc, story.graph, story.run, story.reader, story.scenario, story.beats, [])
+    expect(rows.map((row) => row.band.label)).toEqual(['The line', 'The line', 'The line'])
+  })
+
   it('the title of a step with none is the first words of its caption', () => {
     const t = toldTicket()
     const rows = rowsOf(t.doc, t.graph, t.run, t.reader, t.scenario, t.beats, [])

@@ -19,6 +19,7 @@ import { samePart } from '../scene/stage/freePart'
 import { distanceForScale, partFrame } from '../scene/stage/math'
 import type { StagePart } from '../scene/stage/math'
 import { useDoc } from '../store/docStore'
+import { shapesShownIn } from '../store/selectors'
 import { useUI } from '../store/uiStore'
 import type { FactoryLens, UIState } from '../store/uiStore'
 import type { Finding } from './advice/types'
@@ -26,6 +27,7 @@ import { shiftsOf, workersAt } from './engine'
 import type { Beat, Cursor, FactoryGraph, LinkNow, RunFrame, RunReader, Station, StationNow } from './engine'
 import { stationIdOf } from './engine/stationId'
 import { THRESHOLDS } from './findings'
+import { shapesHeld } from './story/beatLights'
 import { lensBadgeOn } from './lenses'
 import { saysNumbersUnderName, setsNumberOfLine } from './picture'
 import { CAUSE_WORD, groundOf, heldLongest, sayLegend, sayPace, sayStop, sayTie, sayWait, sayWorkWaits, signWords, WAIT_WORDS, waitingAt } from './waits'
@@ -772,7 +774,8 @@ function keepWorkInView(camera: CameraApi, delta: number): void {
 /**
  * Where the camera has to go for the step in hand (6.7), or null when it stays: the box of the shapes the beat
  * touches, with the names under them, is inside the inner four fifths of the view already, or the beat touches
- * nothing in the diagram on the stage. Otherwise a pan, at the person's angle and zoom, until the box's centre
+ * nothing in the diagram on the stage. What the step lights beside the work is in that box with the two ends of
+ * each lit connector, while the stage draws it. Otherwise a pan, at the person's angle and zoom, until the box's centre
  * is the view's; and when the box is larger than four fifths of the view at that zoom, as far back as it takes
  * and no farther. Worked out on a copy of the scene's camera, which is moved in thought and never drawn.
  *
@@ -787,7 +790,8 @@ function planStep(camera: CameraApi, ui: UIState): StepMove | null {
   // A beat names shapes of its own diagram: there is nothing of it to frame while another one is on the stage.
   if (!root || !beat || beat.scope !== runInternals.pictureScope(stageScope())) return null
   const { doc } = useDoc.getState()
-  const ids = beat.nodes.filter((id) => doc.nodes[id] !== undefined)
+  let shown: ReadonlySet<ID> | undefined
+  const ids = shapesHeld(beat, (id) => (shown ??= shapesShownIn(doc, ui.shownNodeIds)).has(id)).filter((id) => doc.nodes[id] !== undefined)
   if (ids.length === 0) return null
   const rect = root.gl.domElement.getBoundingClientRect()
   const width = rect.width

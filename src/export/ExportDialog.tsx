@@ -25,8 +25,8 @@ import type { ExportFormat } from './index'
  *
  * Keyboard: the arrow keys move through the formats and show their options, Space ticks or unticks the one in
  * hand, Enter exports what is ticked (⌘/Ctrl+Enter from inside any control), Esc closes, or cancels the export
- * that is running. The switch is one Tab stop, and ← and → move it. The format of each entry, the ticks and
- * every option are remembered until the app is closed.
+ * that is running. The switch is one Tab stop, and ← and → move it. The format of each entry and every option
+ * are kept in this browser; the ticks are remembered until the app is closed.
  *
  * An export is of what the dialog shows when it starts: a number still being typed counts, and a list that is
  * open keeps the keyboard until something is chosen from it (⌘/Ctrl+Enter waits for that).

@@ -73,11 +73,18 @@ export function answeredBy(agent: string, model: string | null, effort: string |
 /**
  * What the header says in place of who will answer, for an agent that cannot answer as things stand (it is not
  * on this computer, or nobody is signed in to it). Why, and what to do about it, is said once, in the sentence
- * that has the way out: the notice above the message box, or the note under these words.
+ * that has the way out: the notice above the message box, or the note under these words; where commands are
+ * left to run for the agent, a button after these words opens them in Settings (`SET_IT_UP`).
  */
 export function cannotAnswerWords(agent: string): string {
   return `${agent} cannot answer yet`
 }
+
+/** The button that ends those words where the server lists commands that are left to run for the agent. */
+export const SET_IT_UP = 'Set it up…'
+
+/** Where that button leads, for a resting pointer and a screen reader. */
+export const SET_IT_UP_DOES = 'Opens Settings at Connections: the commands to run in a terminal, each with a button that copies it.'
 
 /**
  * The quiet line of an empty chat while the agent in use cannot answer: that it cannot, in the header's words,

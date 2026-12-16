@@ -1,0 +1,61 @@
+import { phasesOf, ranksOf, shapeAsOf } from './phases'
+import { differing, laterWritten } from './shapeDiffers'
+import type { ShapeDiffers } from './shapeDiffers'
+import { shapesSettled } from './shapesSettled'
+import type { ArchDocument, ID, NodeItem, Phase } from './types'
+
+/** What a shape changes from one phase on. */
+export interface ChangeFrom {
+  /** The phase from which on the shape is drawn otherwise than in the phase before it. */
+  phase: Phase
+  /** The shape as that phase draws it, where it is another sort of shape than in the phase before. */
+  sort?: NodeItem
+  /** What else it has otherwise than in the phase before, of what an entry of a later phase may say: where it stands. */
+  differs: ShapeDiffers
+}
+
+/**
+ * THE PHASES FROM WHICH ON A SHAPE CHANGES, in the order of the phases, each with what changes there. It
+ * answers what is drawn: there is an answer for a phase exactly where the shape as of that phase (`shapeAsOf`)
+ * is another sort of shape, or has another value of what an entry may say, than the shape as of the phase before
+ * it. None for a shape that says nothing of later phases, for a zone (it is one in every phase), on a drawing
+ * with no phases and for an id that is no shape. Pure and total, whatever memory holds as the entries.
+ */
+export function changesFrom(doc: ArchDocument, shapeId: ID): ChangeFrom[] {
+  const shape = doc.nodes[shapeId]
+  if (shape?.later === undefined) return []
+  const changes: ChangeFrom[] = []
+  let before = shape
+  for (const phase of phasesOf(doc)) {
+    const drawn = shapeAsOf(doc, shape, phase.id)
+    const another = drawn.kind !== before.kind || drawn.concept !== before.concept
+    // Of everything that the two differ in, an entry as a file holds it keeps what a later phase may say.
+    const { from: _from, ...differs } = laterWritten({ from: phase.id, ...differing(before, drawn).differs }) ?? { from: phase.id }
+    if (another || Object.keys(differs).length > 0) changes.push({ phase, ...(another && { sort: drawn }), differs })
+    before = drawn
+  }
+  return changes
+}
+
+/**
+ * The recipe that takes back what these shapes say from one phase on: the whole entry of that phase goes from
+ * each, and each is then held to what a file is held to (`shapesSettled`), so an entry of a later phase that then
+ * says what the shape is already goes with it. From that phase on a shape is drawn as the phase before draws it;
+ * a later phase keeps what its own entry says, and every earlier phase is as it was. It writes nothing for a
+ * shape that says nothing from that phase on, for a zone, for a phase that is not there and for an id that is no shape.
+ */
+export function takenBackFrom(ids: readonly ID[], phaseId: ID): (draft: ArchDocument) => void {
+  return (draft) => {
+    if (!ranksOf(phasesOf(draft)).has(phaseId)) return
+    const taken = ids.filter((id) => {
+      const shape = draft.nodes[id]
+      const later: unknown = shape?.later
+      if (shape === undefined || shape.kind === 'zone' || !Array.isArray(later)) return false
+      const kept = later.filter((entry) => laterWritten(entry)?.from !== phaseId)
+      if (kept.length === later.length) return false
+      shape.later = kept
+      return true
+    })
+    shapesSettled(taken)(draft)
+  }
+}

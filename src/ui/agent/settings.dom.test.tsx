@@ -11,8 +11,10 @@ import { useRemote } from '../../remote/status'
 import { useUI } from '../../store/uiStore'
 import { MessageList } from '../kit'
 import { AGENT_STYLE_PART_ID, STYLE_GUIDE_ROW } from '../settings/agentStyleWords'
+import { CONNECTIONS_PART_ID } from '../settings/connectionsWords'
 import { askedPart, forgetAskedPart } from '../settings/openAt'
 import { SETTINGS_PARTS } from '../settings/parts'
+import { SettingsDialog } from '../settings/SettingsDialog'
 import { chooseAgentSetting } from './actions'
 import { agent } from './agent'
 import { AgentHeader } from './AgentHeader'
@@ -22,6 +24,7 @@ import { Conversation } from './Conversation'
 import { ITS_OWN } from './picks'
 import { HarnessMissing, Suggestions } from './States'
 import { countWhatIsInThePageAsOnScreen, nothingOnScreenYet, placeInPage, takeOutOfPage } from './testing/panelDom'
+import { SET_IT_UP, SET_IT_UP_DOES } from './words'
 
 /**
  * The agent, its model and its effort in the chat (docs/agent.md, "Choosing the agent, the model and the
@@ -869,5 +872,148 @@ describe('what answered, and who will', () => {
     act(() => agent.store.setState({ harnessChoice: 'codex' }))
     expect(answers()).toBe('What will answer: Codex CLI, as it is set up')
     expect(host.querySelector('[data-agent-who]')).toBeNull()
+  })
+})
+
+describe('the button after the words of an agent that cannot answer yet', () => {
+  /** Not on this computer, with a command that installs it and one that signs in. */
+  const FAR: AgentHarness = { id: 'far', name: 'Far agent', installed: false, note: 'Install Far agent, then sign in to it.', terminalLines: { install: 'fetch-agent --get faraway', login: 'faraway hello' } }
+  /** On this computer with nobody signed in, and a command that signs in. */
+  const SIGNED_OUT: AgentHarness = { id: 'signed-out', name: 'Signed-out agent', installed: true, signedOut: true, note: 'Nobody is signed in to it.', terminalLines: { login: 'faraway hello' } }
+  /** Not on this computer, and no command installs it. */
+  const AWAY: AgentHarness = { id: 'away', name: 'Agent that is away', installed: false, terminalLines: { login: 'away hello' } }
+  const button = () => words()?.querySelector<HTMLButtonElement>('button') ?? null
+  const use = (id: string) => act(() => agent.store.setState({ harnessChoice: id }))
+  const box = () => host.querySelector<HTMLElement>('[data-agent-message]')
+  /** The header over the message box, with Settings in the page as the app has it. */
+  const showChat = () =>
+    act(() =>
+      root.render(
+        <>
+          <section data-agent-panel="">
+            <AgentHeader diagram="checkout" started={false} />
+            <Composer diagram="checkout" working={false} blocked={null} />
+          </section>
+          <SettingsDialog />
+        </>,
+      ),
+    )
+
+  beforeEach(() => agent.store.setState({ harnesses: [CLAUDE, FAR, SIGNED_OUT, AWAY], harnessChoice: 'far' }))
+
+  afterEach(() => {
+    act(() => useUI.getState().openDialog(null))
+    forgetAskedPart()
+  })
+
+  it('stands after the words of an agent that is not installed and has a command that installs it, and of one that nobody is signed in to and has a command that signs in', () => {
+    showHeader()
+    for (const name of ['Far agent', 'Signed-out agent']) {
+      use(name === 'Far agent' ? 'far' : 'signed-out')
+      expect(answers()).toBe(`${name} cannot answer yet${SET_IT_UP}`)
+      expect(button()?.textContent).toBe(SET_IT_UP)
+      expect(button()?.type).toBe('button')
+      expect(words()?.lastElementChild).toBe(button())
+    }
+  })
+
+  it('is not there for an agent that can answer, for one that has no command to run, or before the server has listed its agents: the header is what it is without it', () => {
+    showHeader()
+    const head = () => host.querySelector('.agent__head')?.innerHTML
+    use('claude')
+    expect(words()?.outerHTML).toBe('<p class="agent__answers" data-agent-answers="" title="Claude Code, as it is set up"><span class="agent__sr">What will answer: </span>Claude Code, as it is set up</p>')
+    use('away')
+    expect(words()?.outerHTML).toBe('<p class="agent__answers" data-agent-answers="" title="Agent that is away cannot answer yet">Agent that is away cannot answer yet</p>')
+    // The same agent with no line of its own at all: not one element differs.
+    const withALine = head()
+    act(() => agent.store.setState({ harnesses: [CLAUDE, { ...AWAY, terminalLines: undefined }] }))
+    expect(head()).toBe(withALine)
+    act(() => agent.store.setState({ harnesses: [CLAUDE, FAR], harnessChoice: 'far', service: 'checking' }))
+    expect(words()?.outerHTML).toBe('<p class="agent__answers" data-agent-answers="" title="Far agent cannot answer yet">Far agent cannot answer yet</p>')
+  })
+
+  it('a press opens Settings asked for the part Connections, and asks the server nothing', () => {
+    const check = vi.spyOn(agent, 'check')
+    const list = vi.spyOn(agentApi, 'harnesses')
+    showHeader()
+    act(() => button()?.click())
+    expect(useUI.getState().dialog).toBe('settings')
+    expect(askedPart()).toBe(CONNECTIONS_PART_ID)
+    expect([check.mock.calls, list.mock.calls]).toEqual([[], []])
+  })
+
+  it('the line of words is one element, a child of the header, through every choice', () => {
+    showHeader()
+    const line = words()
+    for (const id of ['claude', 'signed-out', 'away', 'far', 'kiro', 'far']) {
+      use(id)
+      expect(words(), id).toBe(line)
+    }
+    expect(line?.parentElement?.className).toBe('agent__head')
+    expect(line?.className).toBe('agent__answers')
+    expect(host.querySelectorAll('[data-agent-answers]')).toHaveLength(1)
+  })
+
+  it('when Settings closes and the agent still cannot answer, the keyboard is back on the button', () => {
+    showChat()
+    button()?.focus()
+    act(() => button()?.click())
+    expect(document.querySelector('.k-dialog')?.contains(document.activeElement)).toBe(true)
+    act(() => useUI.getState().openDialog(null))
+    act(() => void vi.runOnlyPendingTimers())
+    expect(document.activeElement).toBe(button())
+  })
+
+  it('when Settings closes and the agent answers by then, the button is gone and the keyboard is in the message box', () => {
+    showChat()
+    button()?.focus()
+    act(() => button()?.click())
+    act(() => agent.store.setState({ harnesses: [CLAUDE, { id: FAR.id, name: FAR.name, installed: true }] }))
+    expect([button(), answers()]).toEqual([null, 'What will answer: Far agent, as it is set up'])
+    act(() => useUI.getState().openDialog(null))
+    act(() => void vi.runOnlyPendingTimers())
+    expect(box()).not.toBeNull()
+    expect(document.activeElement).toBe(box())
+  })
+
+  it('Settings opened another way leaves the keyboard where it puts it: the message box takes it only after the button was pressed', () => {
+    showChat()
+    act(() => agent.store.setState({ harnessChoice: 'claude' }))
+    act(() => useUI.getState().openDialog('settings'))
+    act(() => useUI.getState().openDialog(null))
+    act(() => void vi.runOnlyPendingTimers())
+    expect(document.activeElement).not.toBe(box())
+  })
+
+  it('a pointer that rests on the button is told where it leads, and nothing else; one that rests on the words is told the words whole', () => {
+    showHeader()
+    const over = new MouseEvent('pointerover', { bubbles: true })
+    Object.defineProperty(over, 'pointerType', { value: 'mouse' })
+    act(() => void button()?.dispatchEvent(over))
+    act(() => void vi.advanceTimersByTime(600))
+    const bubble = document.querySelector('[role="tooltip"]')
+    expect(bubble?.textContent).toBe(SET_IT_UP_DOES)
+    // The sentence is the description of the button for a screen reader.
+    expect(button()?.getAttribute('aria-describedby')).toBe(bubble?.id)
+    expect(button()?.closest('[title]')).toBeNull()
+    const said = words()?.querySelector('[title]')
+    expect([said?.getAttribute('title'), said?.textContent]).toEqual(['Far agent cannot answer yet', 'Far agent cannot answer yet'])
+  })
+
+  it('the stylesheet keeps the button whole and on the line of the words: the words give way with an ellipsis, and the ring of the keyboard is drawn inside the button', () => {
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'settings.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const rule = (selector: string) => css.split('}').find((block) => block.split('{')[0].trim() === selector)?.split('{')[1] ?? ''
+    // The words stand on the line as one box that is never wider than the line less the room of the button.
+    expect(rule('.agent__cannot')).toMatch(/display:\s*inline-block/)
+    expect(rule('.agent__cannot')).toMatch(/max-width:\s*calc\(100% - [\d.]+em\)/)
+    expect(rule('.agent__cannot')).toMatch(/overflow:\s*hidden/)
+    expect(rule('.agent__cannot')).toMatch(/text-overflow:\s*ellipsis/)
+    // The button is a word of the line: no height, no border and no padding above or below make the line higher.
+    expect(rule('.agent__set-up')).not.toMatch(/(?<![-\w])(height|position|display)\s*:/)
+    expect(rule('.agent__set-up')).toMatch(/padding:\s*0 /)
+    expect(rule('.agent__set-up')).toMatch(/border:\s*0/)
+    expect(rule('.agent__set-up')).toMatch(/--focus-ring:\s*inset /)
+    // Two rules, and no other names the button or the words in front of it.
+    expect(css.split('}').filter((block) => /agent__(cannot|set-up)/.test(block.split('{')[0]))).toHaveLength(2)
   })
 })

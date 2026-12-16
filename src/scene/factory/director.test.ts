@@ -728,3 +728,36 @@ describe('takesIn', () => {
     expect(takesIn(down, through, { min: { x: -50, y: 600, z: -50 }, max: { x: 50, y: 700, z: 50 } }, 0)).toBe(false)
   })
 })
+
+describe('the camera holds what a step lights beside the work', () => {
+  const doc = smallFactory()
+  /** A caption that points at a shape. */
+  const work = beat(0, '', ['g0'])
+  /** The same step with a lit shape and a lit connector away from it: the connector's two ends are not lit. */
+  const lit: Beat = { ...beat(0, '', ['g0', 'g1'], ['e6']), lights: { nodes: ['g1'], edges: ['e6'], ends: ['g2', 'g3'] } }
+  const withEnds = beat(0, '', ['g0', 'g1', 'g2', 'g3'], ['e6'])
+  const withoutEnds = beat(0, '', ['g0', 'g1'], ['e6'])
+  const next = beat(1, '', ['g0', 'g1'])
+
+  it('planShots: the shot of a step holds its lit shapes and both ends of a lit connector whole, and stands farther back than the shot of the work alone', () => {
+    const shot = (of: Beat): CameraPose => planShots(doc, [of], ANGLE, LENS, { through: false })[0].pose
+    expect(shot(lit)).toEqual(shot(withEnds))
+    expect(shot(lit)).not.toEqual(shot(withoutEnds))
+    expect(scaleOf(shot(lit), LENS)).toBeLessThan(scaleOf(shot(work), LENS))
+  })
+
+  it('routeShot: the route so far holds the lights of the steps so far, with the ends of their lit connectors', () => {
+    const route = (first: Beat): CameraPose | undefined => routeShot(doc, [first, next], 1, '', ANGLE, LENS)?.pose
+    expect(route(lit)).toBeDefined()
+    expect(route(lit)).toEqual(route(withEnds))
+    expect(route(lit)).not.toEqual(route(withoutEnds))
+  })
+
+  it('a shape on a hidden layer is not held for a light, and neither is a connector with an end on one', () => {
+    const hidden = smallFactory()
+    hidden.layers[1].visible = false
+    const shot = (of: Beat): CameraPose => planShots(hidden, [of], ANGLE, LENS, { through: false })[0].pose
+    const far: Beat = { ...beat(0, '', ['g1', 'g2', 'm9'], ['e5', 'e8']), lights: { nodes: ['m9'], edges: ['e8'], ends: ['m2'] } }
+    expect(shot(far)).toEqual(shot(beat(0, '', ['g1', 'g2'], ['e5'])))
+  })
+})

@@ -874,6 +874,10 @@ Exports in the AI factory interface (§4.20):
   dialog stays open each entry of the switch keeps its own ticks (`lastTicked` in the same file): `ticksOnOpen`
   answers the ticks an entry is come to with, the ones it was left with, else the format in hand alone. A
   dialog that opens anew keeps none of them.
+  The other choices of the dialog (the entry, the format in hand of each entry, the background and the options
+  of each kind of format) are kept in this browser by `src/export/dialog/kept.ts` under the key
+  `superglass.export`: taken when the dialog first opens in a page, each field through its own list or bound,
+  and written when one changes.
   A story's board and the texts are made from the engine with
   no stage (`storyBoard(steps?)` and `exportText(what, steps?)` in `src/export/index.ts`). A story as slides
   and as pages is a picture of the stage for each step (`captureStory` in `src/export/story/capture.ts`,
@@ -934,7 +938,7 @@ Exports in the AI factory interface (§4.20):
   `agentcore-on-aws` and `ticket-in-three-phases` (and, on one grid, `built-the-old-way` and
   `built-the-fast-lane`: `docs/how-superglass-is-built.md`);
   `workflow-3d`, `dev-workflow`, `factory-pack`, `ai-software-factory`, `abstract-one-station`,
-  `abstract-factory`, `open-factory-ticket-line` and `open-factory-page-line` (the four examples of the tab "Factory specs"), `whiteboard-workflow`, `layered-system`, `event-pipeline`, `when-an-event-fails`,
+  `abstract-factory`, `open-factory-ticket-line` and `open-factory-page-line` (the four examples of the tab "Factory specs"), `whiteboard-workflow`, `layered-system`, `bike-share-at-night`, `event-pipeline`, `when-an-event-fails`,
   `release-in-steps`, `threats-and-fixes`, `threats-in-layers`, `c4-three-levels`, `c4-deployment`,
   `c4-in-layers`, `one-server-to-two-regions` and `stations-on-the-network`; `five-loops`, `inner-loop`, `failed-run`, `review-by-risk` and `from-production`, the five examples of the tab "Loop engineering";
   `line-to-finish` ("A line to finish", a drawing with three things left to fix on purpose, which ships with no
@@ -2680,7 +2684,8 @@ paper: a working note that is not published ([CONTRIBUTING.md](../CONTRIBUTING.m
   connectors glow where work has just travelled, and `src/scene/factory` draws the work, what the shapes show
   (`useUI.lens`), the callouts and the caption, in the scene, so that every export has them. While the camera
   is held (`useRun.cameraHeld`), `keepInView` in `src/factory/stage.ts` keeps what is being watched in view,
-  one driver for every view: in steps the shapes a beat touches, when it begins and only then; in time the
+  one driver for every view: in steps the shapes a beat touches and those its steps light beside the work
+  (`lights`: a lit connector by its two ends), when it begins and only then; in time the
   piece of work that is followed; "the view" being the free part of the stage (§4.1). It lets go as soon as
   the person pans, orbits or zooms. Another view mode or projection is none of the three: the hold waits for
   the rig to bring the camera to rest and goes on from there. It does nothing while an export renders. A
@@ -4108,6 +4113,13 @@ hand itself made the shape another. They read the selected shapes as the stage d
 the list opens on the shape that is seen and a pick of the old shape takes the change away. The act ends as a
 move does (`shapesSettled`, src/model/shapesSettled.ts, in the same undo step), and the message says how the
 change counts (`changeCounts`).
+
+What a shape changes in a later phase is read and taken back in one file, src/model/laterSaid.ts.
+`changesFrom(doc, shapeId)` answers the phases from which on a shape is drawn as another sort of shape or at
+another place than in the phase before; the lines under "About it" in the options of a shape ask it
+(`LaterLines`, src/ui/phases/marks.tsx). `takenBackFrom(ids, phaseId)` is the recipe of their button "Take it
+back" (`takeBack`, src/ui/phases/actions.ts): it takes the entry of that phase from each shape and leaves the
+shape as the door of a file would (`shapesSettled`), in one undo step.
 
 `newsOf(doc, phaseId)` is what a phase brings: what comes (there as of this phase and not as of the one before),
 what leaves (the other way round; the first phase takes nothing away) and the phase's own changes, each by the

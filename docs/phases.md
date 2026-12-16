@@ -96,6 +96,9 @@ shape of a recorded run, the Observe panel says how many are missing and what to
   a shape with its handles, show an earlier phase.
 - **A shape has one name, size and look.** A change of one shows in every phase. With a later phase in hand the
   status bar says so the first time: '"Review" changed in every phase: a shape has one name, size and look.'
+- **Take a change of one phase back.** The options of a shape that moves or changes shape in a later phase say
+  so under "About it", one line for each such phase: 'From "Pilot" on: moved.' Press "Take it back" beside the
+  line: from that phase on the shape is drawn as the phase before draws it. Undo puts the change back.
 - **A drawing file can give a shape another place from a later phase on.** In the file, add "position" with an
   "x" and a "z" to an entry of the shape's "later", beside "from", the id of the phase:
   `"later": [{ "from": "p_pilot", "position": { "x": 120, "z": 360 } }]`. With that phase shown, and with every

@@ -5,6 +5,7 @@ import { withMarkAlone, withViewAt } from '../../factory/movie/edit'
 import { toldStory } from '../../factory/movie/testkit'
 import type { ToldStory } from '../../factory/movie/testkit'
 import { filmTimes, MIN_LEG, secondsOf } from '../../factory/movie/times'
+import type { Beat } from '../../factory/engine/types'
 import type { BeatTimes } from '../../factory/movie/times'
 import { nodeCenter } from '../../model/geometry'
 import type { CameraMark, Movie, MovieShape } from '../../model/movie'
@@ -409,6 +410,26 @@ function litInPicture(told: ToldStory, plan: PathPlan, beat: BeatTimes, second: 
 function moments(from: number, to: number): number[] {
   return Array.from({ length: Math.floor((to - from) * 20) }, (_, look) => from + look / 20)
 }
+
+describe('a film follows what a step lights beside the work', () => {
+  it('"then": "follow": the point looked at is the middle of the lit shapes and of the two ends of a lit connector; a step without lights is followed as before', () => {
+    const [first, ...rest] = story.beats
+    const far = Object.values(story.doc.edges).find((edge) => ![edge.source.nodeId, edge.target.nodeId].some((id) => first.nodes.includes(id)))
+    if (!far) throw new Error('the story has no connector away from its first step')
+    const ends = [far.source.nodeId, far.target.nodeId]
+    const lit: Beat = { ...first, edges: [...first.edges, far.id], lights: { nodes: [], edges: [far.id], ends } }
+    const marks: Movie['marks'] = [{ id: 'a', at: 'start', view: 'whole', then: 'follow' }]
+    const made = { ...movieOfStory(story.scenario, story.beats, { id: 'mv_1', name: 'Launch film' }), marks }
+    const plain = filmOf(story, made)
+    const { times, plan } = filmOf({ ...story, beats: [lit, ...rest] }, made)
+    const middle = (ids: readonly string[], axis: 'x' | 'y' | 'z'): number => ids.map((id) => nodeCenter(story.doc, story.doc.nodes[id])[axis]).reduce((sum, at) => sum + at, 0) / ids.length
+    const held = [...first.nodes, ...ends]
+    const view = viewOf(cameraAt(plan, times.beats[0].begins + 0.5))
+    for (const axis of ['x', 'y', 'z'] as const) expect(view.target[axis]).toBeCloseTo(middle(held, axis), 4)
+    expect(middle(held, 'x')).not.toBeCloseTo(middle(first.nodes, 'x'), 4)
+    for (const beat of times.beats.slice(1)) expectSamePose(cameraAt(plan, beat.begins + 0.5), cameraAt(plain.plan, beat.begins + 0.5))
+  })
+})
 
 describe('what a beat shows is seen before the camera leaves', () => {
   /** A view a person set: nothing the app would frame. */

@@ -274,6 +274,36 @@ export function sameAgainSays(one: boolean): string {
   return `${one ? 'is' : 'are'} the same in every phase again.`
 }
 
+/**
+ * A line of the options of a shape that changes from a later phase on: the phase between its marks, then what
+ * changes there: the sort of shape that it is from then on (`to`: the one word that the model has for it), that
+ * it stands elsewhere, or both.
+ */
+export function changesFromSays(phase: string, to: string | undefined, moved: boolean): string {
+  const what = [...(to === undefined ? [] : [`changed to ${nameOnOneLine(to)}`]), ...(moved ? ['moved'] : [])].join(' and ')
+  return `From ${nameInRoom(phase, NAME_ROOM_ALONE)} on: ${what}.`
+}
+
+/** The button beside such a line: a press takes away what the shape says from that phase on. */
+export const TAKE_IT_BACK = 'Take it back'
+
+/** The most letters of the message after that press, with its key written out. */
+const TAKEN_BACK_MOST = 120
+
+/**
+ * Said after "Take it back": the shape by its name with no marks round it, then that it no longer changes from
+ * the phase on or, where nothing of a later phase is left (`phase` undefined), that it is the same in every
+ * phase again; then the key that turns it back (`undoKey`: Undo's key as the page prints it; where it prints
+ * none the command is named). 120 letters at the most whatever the two names.
+ */
+export function takenBackSays(name: string, phase: string | undefined, undoKey: string | undefined): string {
+  const say = (short: string): string => `${nameOnOneLine(short)} ${phase === undefined ? sameAgainSays(true) : `no longer changes from ${nameInRoom(phase)} on.`} ${undoKey ?? 'Undo'} turns it back.`
+  for (let room = Math.max(1, TAKEN_BACK_MOST - say('').length); ; room -= 1) {
+    const said = say(shortName(name, room))
+    if (said.length <= TAKEN_BACK_MOST || room <= 1) return said
+  }
+}
+
 /** A sentence of a message about a thing that was changed for every phase: the later phase that still draws it as something else, and as what. */
 export function stillFromSays(phase: string, what: string): string {
   return `From ${nameInRoom(phase)} on it is still ${what}.`

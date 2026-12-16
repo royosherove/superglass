@@ -486,3 +486,72 @@ describe('what a look costs, with the real lens and a run of the engine behind i
     frames.mockRestore()
   })
 })
+
+describe('a step of a story lights shapes and connectors beside the work (9.5)', () => {
+  const told = (lights?: Scenario['steps'][number]['lights']): Scenario =>
+    scenario({
+      id: 's_one',
+      name: 'One',
+      steps: [
+        { id: 'st1', hops: [{ edge: 'toAgent' }], say: 'A ticket reaches the agent.', ...(lights ? { lights } : null) },
+        { id: 'st2', hops: [{ edge: 'toReviewer' }], say: 'A person reads it.' },
+      ],
+    })
+  const FAR: Scenario['steps'][number]['lights'] = [{ node: 'merged' }, { edge: 'toMerged' }, { node: 'merged' }]
+  const litShapes = (): ID[] => ids().filter((node) => stationLook(node).emphasis === 1)
+  const litConnectors = (): ID[] => edgeIds().filter((edge) => connectorLook(edge).emphasis === 1)
+  const step = (beat: number): void => {
+    run().ensure()
+    watch(0.2)
+    run().seekBeat(beat)
+    watch(2)
+  }
+
+  it('at its step they stand at full strength with what the work touches while the rest steps back, and the step after it does not light them', () => {
+    show(lineWithReviewer(), undefined, [told(FAR)])
+    open('story')
+    step(0)
+    // The ticket, the agent and the model that it asks, as without lights; then the lit shape and the lit connector.
+    expect(litShapes()).toEqual(['tickets', 'agent', 'model', 'merged'])
+    expect(litConnectors()).toEqual(['toAgent', 'askModel', 'toMerged'])
+    // The reviewer is an end of the lit connector: it is not lit by it.
+    expect(stationLook('reviewer').emphasis).toBe(STEPPED_BACK)
+    step(1)
+    expect(litShapes()).toEqual(['agent', 'reviewer'])
+    expect(litConnectors()).toEqual(['toReviewer'])
+    expect(stationLook('merged').emphasis).toBe(STEPPED_BACK)
+    expect(connectorLook('toMerged').emphasis).toBeLessThan(1)
+    // With the steps not lit nothing steps back, the lights too.
+    step(0)
+    useRun.setState({ lightBeats: false })
+    watch(2)
+    expect(litShapes()).toEqual(ids())
+    expect(litConnectors()).toEqual(edgeIds())
+  })
+
+  it('lights that change while a run stands keep the run: the stage lights the new ones at once and puts them out again', () => {
+    show(lineWithReviewer(), undefined, [told()])
+    open('story')
+    step(0)
+    expect(litShapes()).toEqual(['tickets', 'agent', 'model'])
+    const record = run().run
+    const moving = stagePicture()?.moving
+    useDoc.getState().updateScenario('s_one', (draft) => {
+      draft.steps[0].lights = FAR
+    })
+    watch(2)
+    expect(run().run).toBe(record)
+    expect(run().beat).toBe(0)
+    expect(litShapes()).toEqual(['tickets', 'agent', 'model', 'merged'])
+    expect(litConnectors()).toEqual(['toAgent', 'askModel', 'toMerged'])
+    // No tile travels the lit connector: the work is where it was.
+    expect(stagePicture()?.moving).toEqual(moving)
+    useDoc.getState().updateScenario('s_one', (draft) => {
+      delete draft.steps[0].lights
+    })
+    watch(2)
+    expect(run().run).toBe(record)
+    expect(litShapes()).toEqual(['tickets', 'agent', 'model'])
+    expect(litConnectors()).toEqual(['toAgent', 'askModel'])
+  })
+})

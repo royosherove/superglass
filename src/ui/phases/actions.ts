@@ -1,6 +1,7 @@
 import { flushSync } from 'react-dom'
 import { currentDoc, toast } from '../../commands/context'
-import { runCommand } from '../../commands/registry'
+import { runCommand, shortcutLabel } from '../../commands/registry'
+import { changesFrom, takenBackFrom } from '../../model/laterSaid'
 import { phasesOf, planRemovePhase, planSetPhaseOf } from '../../model/phases'
 import type { MergeInto, PhaseInput } from '../../model/phases'
 import type { ID, Phase } from '../../model/types'
@@ -11,12 +12,13 @@ import { useUI } from '../../store/uiStore'
 import { ABOUT_FOLD } from '../aws/standsFor/open'
 import { unfold } from '../factory/build/panel/fieldParts'
 import { FACTORY_VIEW_INFO } from '../factory/views'
+import { shapeName } from '../wrap/words'
 import { chipCornerNow, nextRound } from './chipCorner'
 import { staysHereForPhases, inViewOfPhases, phaseHoldsIn, VIEW_OF_PHASES } from './hold'
 import { askRemoval, freshSettled, keyboardOnBar, MARK_ROW, nameFresh, rename, showFirstCard } from './store'
 import type { Mark } from './store'
 import { placeWindow, seatChip, showWindow, usePhasesWindow } from './windowKept'
-import { AS_IT_WAS, atTheEnd, FIRST_NAMES, leftAsItWas, nextName, nowAlways, nowComeInWith, nowGoneFrom, refusalSays, removedSays } from './words'
+import { AS_IT_WAS, atTheEnd, FIRST_NAMES, leftAsItWas, nextName, nowAlways, nowComeInWith, nowGoneFrom, refusalSays, removedSays, takenBackSays } from './words'
 import type { MarksSaid } from './words'
 
 /**
@@ -294,4 +296,18 @@ export function goneFrom(until: ID | null): void {
 
 export function thereAlways(): void {
   setMarks(selected(), { phase: null, until: null }, nowAlways, () => undefined)
+}
+
+/**
+ * Takes back what one shape says from a phase on: from that phase on it is drawn as the phase before draws it.
+ * One undo step, which writes the file itself whichever phase is shown, and a message that names the phase
+ * while a later phase still says something of the shape.
+ */
+export function takeBack(shapeId: ID, phaseId: ID): void {
+  const before = currentDoc()
+  const phase = phasesOf(before).find((one) => one.id === phaseId)
+  useDoc.getState().apply(takenBackFrom([shapeId], phaseId))
+  const after = currentDoc()
+  if (after === before || phase === undefined) return
+  toast(takenBackSays(shapeName(after.nodes[shapeId]), changesFrom(after, shapeId).length > 0 ? phase.name : undefined, shortcutLabel('edit.undo')))
 }

@@ -191,8 +191,9 @@
   border-radius: var(--radius-sm);
 }
 
-/* The picture of a shape's card stands under its two rows, at the left, as large as the picture of the mouse at every text size. */
-.settings__card-sketch {
+/* A picture under the rows that it plays, of a shape's card and of the marker, stands at the left and keeps its size at every text size. */
+.settings__card-sketch,
+.settings__marker-sketch {
   flex: none;
   align-self: flex-start;
   border-radius: var(--radius-sm);

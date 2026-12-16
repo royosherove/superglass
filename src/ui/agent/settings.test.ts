@@ -4,7 +4,7 @@ import type { AgentChatRecord, AgentClient, AgentEvent, AgentHarnessList, AgentS
 import { applyEvent, beginTurn, chatFromRecord, conversationText, emptyChat, turnAccepted, turnAnsweredBy } from './chat'
 import { answering, canAnswer, createAgent, effortInUse, modelInUse } from './store'
 import type { Agent, AgentDeps } from './store'
-import { answeredBy, cannotAnswerLine, cannotAnswerWords, effortWords } from './words'
+import { answeredBy, cannotAnswerLine, cannotAnswerWords, effortWords, SET_IT_UP, SET_IT_UP_DOES } from './words'
 
 /**
  * The agent, its model and its effort (docs/agent.md, "Choosing the agent, the model and the effort"), without a
@@ -184,6 +184,12 @@ describe('the words for what answers', () => {
     // The line of an empty chat says the same and where another agent is chosen: it names no model and no effort.
     expect(cannotAnswerLine('Kiro CLI')).toBe('Kiro CLI cannot answer yet. Change the agent above.')
     expect(cannotAnswerLine('Claude Code')).toBe('Claude Code cannot answer yet. Change the agent above.')
+  })
+
+  it('the button after those words says "Set it up" with the ellipsis of a command that opens a window, and where it leads in one sentence', () => {
+    expect(SET_IT_UP).toBe('Set it up…')
+    expect(SET_IT_UP_DOES).toBe('Opens Settings at Connections: the commands to run in a terminal, each with a button that copies it.')
+    expect(SET_IT_UP_DOES.length).toBeLessThanOrEqual(120)
   })
 })
 

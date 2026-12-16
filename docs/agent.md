@@ -361,6 +361,9 @@ pushes nothing:
   comes or goes, nothing moves and nothing scrolls by itself. One agent's notice or note exchanged for
   another's is as high as its own words, so its height changes, and nothing else.
 
+Where the server lists commands that are left to run for that agent, the words under the selects end with the
+button "Set it up…", which opens Settings at Connections.
+
 **What each means.**
 
 - **Agent**: the program on this computer that answers, one of the harnesses below.

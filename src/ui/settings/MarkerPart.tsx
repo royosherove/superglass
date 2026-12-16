@@ -6,11 +6,16 @@ import { Button, ColorField, Field, Select } from '../kit'
 import { useLessMotionAsked } from './lessMotion'
 import { chooseMarker, markerInUse, onMarkerChange, resetMarker, useMarker } from './markerChoices'
 import { MarkerPicture } from './MarkerPicture'
+import { MarkerPlayPicture } from './MarkerPlayPicture'
 import type { SettingsPart } from './part'
+import { useRowInHand } from './picturePlay'
 import { ShownSwitch } from './ShownSwitch'
 
 /** How high the picture of a form is drawn in the list of "Shape". */
 const IN_A_LIST = 28
+
+/** The row of the part that something on the page lies in, if it lies in one. */
+const rowOf = (on: EventTarget | null): Element | undefined => (on instanceof Element ? on.closest('.settings__flag-row') : null) ?? undefined
 
 /** What stands beside the part's heading: the switch that shows or hides the marker, turned without opening the part's rows. */
 function MarkerShown() {
@@ -21,7 +26,8 @@ function MarkerShown() {
 /**
  * The rows of the part "Marker on what is selected" of Settings, behind its heading (how the marker looks is a
  * person's own to choose): its form, its colour, when it pulses, how large it is and when it appears. A choice
- * holds at once.
+ * holds at once. Under the rows a small picture shows the marker as it is set and plays, for the row in hand,
+ * when it appears and how it pulses (./MarkerPlayPicture.tsx).
  * While the marker is not shown the rows are greyed and keep their values. The last line says where the marker
  * never shows, and ends in the part's own reset, greyed while every choice is its default.
  */
@@ -29,11 +35,12 @@ export function MarkerPart() {
   const marker = useMarker()
   const canvas = useDoc((s) => s.doc.settings.background)
   const lessMotion = useLessMotionAsked()
+  const { inHand, hears } = useRowInHand<Element | null>(null, rowOf)
   const atDefaults = areDefaults(marker)
   const off = marker.shown === 'never'
   return (
     <>
-      <div className="settings__flag-rows settings__marker-rows">
+      <div className="settings__flag-rows settings__marker-rows" {...hears}>
         <Field label={SHAPE_ROW} className="settings__flag-row">
           <Select
             value={marker.shape}
@@ -64,6 +71,7 @@ export function MarkerPart() {
           <Select value={marker.appears} disabled={off} options={APPEARS.map((appears) => ({ value: appears, label: APPEARS_NAMES[appears] }))} onChange={(appears) => chooseMarker('appears', appears)} />
         </Field>
       </div>
+      <MarkerPlayPicture marker={marker} canvas={canvas} pointed={inHand.pointed} comings={inHand.comings} />
       <div className="settings__part-end">
         <p className="settings__flag-whose">{MARKER_WHOSE}</p>
         {/* Greyed and not switched off, as the dialog's own reset: a button switched off under the hand drops the keyboard to the page. */}

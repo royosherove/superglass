@@ -1,4 +1,4 @@
-import type { EdgeRef, NodeRef, ScenarioStep } from './types'
+import type { EdgeRef, ID, NodeRef, ScenarioStep } from './types'
 
 /**
  * The fields of a step that no run reads: what a person tells the story with (the caption, the title, the notes),
@@ -52,6 +52,26 @@ export type StepRefList = (typeof STEP_REF_LISTS)[number]
 /** Whether an entry of one of those lists names a shape; one that does not names a connector. */
 export function namesShape(ref: ListedRef): ref is NodeRef {
   return 'node' in ref
+}
+
+/**
+ * The shapes and the connectors of one diagram that steps name under `lights`, each once, in the order they are
+ * first named. `diagram` is the id of a diagram inside a shape; null or left out for the main one. A light of
+ * another diagram is not named, and neither is anything of a step whose lights are no list. Whether the drawing
+ * holds what is named is for whoever asks.
+ */
+export function lightsOf(steps: readonly (Pick<ScenarioStep, 'lights'> | undefined)[], diagram: ID | null = null): { nodes: ID[]; edges: ID[] } {
+  const nodes = new Set<ID>()
+  const edges = new Set<ID>()
+  for (const step of steps) {
+    if (!Array.isArray(step?.lights)) continue
+    for (const light of step.lights) {
+      if ((light.diagram ?? null) !== diagram) continue
+      if (namesShape(light)) nodes.add(light.node)
+      else edges.add(light.edge)
+    }
+  }
+  return { nodes: [...nodes], edges: [...edges] }
 }
 
 /** What is done with an entry of one of those lists, by what it names. */

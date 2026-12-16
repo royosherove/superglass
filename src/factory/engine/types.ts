@@ -271,9 +271,15 @@ export interface Beat {
   end: Seconds
   /** The diagram to have on the stage for it: '' the main one, else the station whose diagram it is in. */
   scope: StationId
-  /** What to light: the shapes and connectors it touches, by id in that diagram. */
+  /** What to light: the shapes and connectors it touches, by id in that diagram, then those its steps light beside the work. */
   nodes: readonly ID[]
   edges: readonly ID[]
+  /**
+   * What its steps name under `lights` in that diagram and the work does not touch (`ScenarioStep.lights`): the
+   * last of `nodes` and of `edges`. `ends`: the shapes at the two ends of those connectors that nothing lights: a
+   * camera keeps them in the picture. Absent where the lights of its steps add nothing.
+   */
+  lights?: { nodes: readonly ID[]; edges: readonly ID[]; ends: readonly ID[] }
   /** The move spans that are seen moving in it. */
   moves: readonly number[]
 }

@@ -15,12 +15,14 @@ import { planPlayback, playbackRate } from '../video'
 import type { PlaybackFacts, PlaybackKind, PlaybackPlan, VideoFormat, VideoMotion } from '../video'
 import { DEFAULT_FORMAT, entriesListed, firstFormat, formatEntry, formatList } from './formats'
 import type { FormatKind } from './formats'
+import { keepChoices, keptAtFirstOpening } from './kept'
 import { documentHasMovie } from './movieChosen'
 import type { MovieOnDialog } from './movieChosen'
 
 /**
- * What the export dialog remembers between visits (for as long as the app stays open), and the pure rules
- * that turn those choices into options for `exportDiagram`, a size readout and a preview request.
+ * What the export dialog remembers between visits (kept in this browser by kept.ts; the ticks only for as long
+ * as the app stays open), and the pure rules that turn those choices into options for `exportDiagram`, a size
+ * readout and a preview request.
  */
 
 export type BackgroundChoice = 'shown' | 'transparent' | 'white' | 'custom'
@@ -108,7 +110,7 @@ export interface ExportSettings {
   what: ExportWhat
   /** The format in hand: one of the formats of `what`. */
   format: ExportFormat
-  /** The format last chosen for each entry, for as long as the app stays open. An entry with none opens on its first. */
+  /** The format last chosen for each entry, kept in this browser. An entry with none opens on its first. */
   lastFormat: Partial<Record<ExportWhat, ExportFormat>>
   /** The formats whose boxes are ticked in the list of the entry in hand: what Export makes. */
   ticked: ExportFormat[]
@@ -1092,7 +1094,7 @@ export function entryListed(what: ExportWhat): boolean {
 export interface ExportSettingsState extends ExportSettings {
   /** Chooses an entry of the switch: its format is the one last chosen there, else its first. The ticks of the entry that is left are kept for it. */
   setWhat: (what: ExportWhat) => void
-  /** The dialog opens: on that entry, with the format last chosen there. A range of steps and the ticks kept for the entries that were left are not carried over. */
+  /** The dialog opens: on that entry, with the format last chosen there. A range of steps and the ticks kept for the entries that were left are not carried over. The first opening of a page begins from the choices this browser kept. */
   openOn: (what: ExportWhat) => void
   setSteps: (steps: [number, number] | null) => void
   /** Takes a format in hand: its options show. No box is turned. */
@@ -1114,7 +1116,11 @@ export interface ExportSettingsState extends ExportSettings {
 export const useExportSettings = create<ExportSettingsState>()((set) => ({
   ...DEFAULT_SETTINGS,
   setWhat: (what) => set((s) => (s.what === what ? s : entryComeTo({ ...s, lastTicked: { ...s.lastTicked, [s.what]: s.ticked } }, what))),
-  openOn: (what) => set((s) => entryComeTo({ ...s, lastTicked: {} }, what)),
+  openOn: (what) =>
+    set((s) => {
+      const kept = keptAtFirstOpening()
+      return { ...kept, ...entryComeTo({ ...s, ...kept, lastTicked: {} }, what) }
+    }),
   setSteps: (steps) => set({ steps }),
   setFormat: (format) => set((s) => ({ format, lastFormat: { ...s.lastFormat, [s.what]: format } })),
   pickFormat: (format) => set((s) => ({ format, lastFormat: { ...s.lastFormat, [s.what]: format }, ticked: ticksAfterPick(s.ticked, format) })),
@@ -1128,3 +1134,6 @@ export const useExportSettings = create<ExportSettingsState>()((set) => ({
   patchModel: (patch) => set((s) => ({ model: { ...s.model, ...patch } })),
   patchRun: (patch) => set((s) => ({ run: { ...s.run, ...patch } })),
 }))
+
+// From its first opening on, the browser keeps what is chosen here.
+useExportSettings.subscribe((now, before) => keepChoices(now, before))

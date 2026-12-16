@@ -21,7 +21,7 @@ import { Suggestions } from './States'
 import { LOW_TAB_UNDER, LOWEST_TAB_UNDER, tabIsLow, tabIsLowest } from './tabLow'
 import { CLAUDE_FOLDER_NOTE } from './testing/fakeAgent'
 import { countWhatIsInThePageAsOnScreen, nothingOnScreenYet, placeInPage, takeOutOfPage } from './testing/panelDom'
-import { ADD_FILES_ROW, folderNoteLine } from './words'
+import { ADD_FILES_ROW, folderNoteLine, SET_IT_UP } from './words'
 
 /**
  * The folder the agent works in, in the chat's header (docs/agent.md, "The folder the agent works in"), in a DOM
@@ -1010,6 +1010,15 @@ describe('the note about the folder in a low tab', () => {
       act(() => root.render(null))
       show({ tutorial: 'Build a story' })
       expect(host.querySelector('[data-agent-tutorial]')?.className).toBe('agent__diagram')
+    })
+
+    it('in the lowest tab the line of an agent that cannot answer and has commands to run is drawn with its button', () => {
+      agent.store.setState({ harnesses: [{ ...CODEX, terminalLines: { install: 'fetch-agent --get codex' } }, MINE], harnessChoice: 'codex' })
+      height = 428
+      show()
+      expect(answers()?.textContent).toBe(`Codex CLI cannot answer yet${SET_IT_UP}`)
+      expect(answers()?.querySelector('button')?.textContent).toBe(SET_IT_UP)
+      expect(classes()).toEqual(['agent__answers', 'agent__diagram agent__sr'])
     })
 
     it('in a tab that is not the lowest, and in one whose height is not known, both lines are drawn', () => {

@@ -53,7 +53,8 @@ const KINDS_OF_VALUE: Array<[name: string, doc: ArchDocument]> = [
   ['shapes inside a shape', applyOps(createDocument('Inside'), [box('a'), { op: 'createSubDiagram', shape: 'a', name: 'In' }, { op: 'addShape', id: 'b', kind: 'box', label: 'b', diagram: 'In', style: { stroke: '#333333', textColor: '#d00000' } }]).doc],
 ]
 
-const EXAMPLES = SAMPLES.map((one) => ({ id: one.id, doc: loadSample(one.id, CLASSIC_THEME) as ArchDocument }))
+// Each example as it was drawn: one that comes in a look is turned back first.
+const EXAMPLES = SAMPLES.map((one) => ({ id: one.id, doc: byTheRule(loadSample(one.id, CLASSIC_THEME) as ArchDocument, 'none') }))
 /** The one example with line and text colours of its own that do not read on a dark canvas. */
 const OWN_COLOURED = 'whiteboard-workflow'
 const SEEDS = Array.from({ length: 500 }, (_, index) => 7100 + index)

@@ -109,7 +109,7 @@ describe('the tabs of the examples, as they are today', () => {
       ],
       ['Factory specs', ['abstract-one-station', 'abstract-factory', 'open-factory-ticket-line', 'open-factory-page-line']],
       ['Loop engineering', ['five-loops', 'inner-loop', 'failed-run', 'review-by-risk', 'from-production']],
-      ['Architecture', ['layered-system']],
+      ['Architecture', ['layered-system', 'bike-share-at-night']],
       ['C4', ['c4-three-levels', 'c4-deployment', 'c4-in-layers']],
       ['Cloud', ['one-server-to-two-regions']],
       ['Network', ['stations-on-the-network']],

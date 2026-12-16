@@ -8,6 +8,7 @@ import { WAIT_WORDS, worthTelling } from '../waits'
 import { formatClock, formatMoney, formatSpan } from '../words'
 import { asksAPerson, captionFor, caseView, firstWords, hopsInWords, itemOf, leadOf, readStep, shapeName, spanOf, visitAfter } from './captions'
 import type { BeatHop } from './captions'
+import { workOf } from './beatLights'
 import { stepsOf } from './path'
 
 /**
@@ -378,7 +379,7 @@ export function rowsOf(
       // The layer the step arrives on; a step that did not happen, by the connector it names; a caption, by what it points at.
       const named = steps[0]?.hops?.[0]
       const link = named && named.diagram === undefined ? graph.links.get(named.edge) : undefined
-      const arrives = reading.hop?.to.nodeId ?? (link ? graph.stations.get(named?.back ? link.from : link.to)?.nodeId : undefined) ?? beat.nodes[0]
+      const arrives = reading.hop?.to.nodeId ?? (link ? graph.stations.get(named?.back ? link.from : link.to)?.nodeId : undefined) ?? workOf(beat).nodes[0]
       // A caption that points at nothing stays on the band of the step before it, unless that was inside a shape.
       band = bandOfNode(arrives) ?? (band.inside ? { label: '', color: null, inside: false } : band)
     }

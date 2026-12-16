@@ -12,6 +12,7 @@ import { c4InLayers } from './bikeShare/c4InLayers'
 import { c4Model } from './bikeShare/c4Model'
 import { oneServerToTwoRegions } from './bikeShare/cloud'
 import { stationsOnTheNetwork } from './bikeShare/network'
+import { bikeShareAtNight } from './bikeShare/night'
 import { releaseInSteps } from './bikeShare/release'
 import { threatsAndFixes, threatsInLayers } from './bikeShare/threats'
 import { eventPipeline, whenAnEventFails } from './eventPipeline'
@@ -271,6 +272,15 @@ const REGISTRY: Sample[] = [
     description: 'An online shop on three layers (experience, services and data), set up so you can play its traffic.',
     category: 'architecture',
     build: layeredSystem,
+  },
+  {
+    id: 'bike-share-at-night',
+    name: 'A bike share at night',
+    description: 'The jobs a bike share runs at night, in the drawing look Dark, with icons in one colour and a title in the monospace font.',
+    category: 'architecture',
+    // One sheet: every name can be read in the flat view, so it opens there.
+    opens: { mode: '2d' },
+    build: bikeShareAtNight,
   },
   {
     id: 'event-pipeline',

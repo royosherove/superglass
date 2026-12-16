@@ -451,3 +451,37 @@
 .app__stage:has(.ph-band):has(.so-shown) > .app__overlay:not(:has(.scene-overlay)) {
   top: calc(var(--sp-3) + var(--ph-h, 74px) + var(--sp-2) + 34px);
 }
+
+/*
+ * Under the two rows of a shape's options (./marks.tsx): one line for each later phase from which on the shape
+ * changes, a sentence with its small button beside it. A long name of a phase wraps inside the part; the button
+ * keeps its width and goes under the sentence where the two do not fit side by side.
+ */
+.ph-later {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.ph-later__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+}
+
+.ph-later__line p {
+  flex: 1 1 20ch;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.ph-later__line .k-btn {
+  flex: none;
+}

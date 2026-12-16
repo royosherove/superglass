@@ -6,8 +6,10 @@ import { runCommand } from '../../commands/registry'
 import { openDiagramName } from '../../model/diagrams'
 import type { AgentOption } from '../../remote/agent'
 import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
 import { Button, IconButton, isImeKey, MenuButton, Select, StatusLine, TextField, Tooltip } from '../kit'
 import { AGENT_STYLE_PART_ID, STYLE_GUIDE_ROW } from '../settings/agentStyleWords'
+import { CONNECTIONS_PART_ID } from '../settings/connectionsWords'
 import { openSettingsAt } from '../settings/openAt'
 import { FieldContext } from '../kit/fieldContext'
 import { chooseAgentSetting, focusAgentChat, goToAgentFolder, noChoiceWords } from './actions'
@@ -18,6 +20,7 @@ import { openChatHistory } from './history/open'
 import { CHAT_HISTORY_ROW, COPY, HISTORY, HISTORY_DOES, historyGreyed, NEW_CHAT, newChatDoes, NOTHING_TO_CLEAR, whatIsLeft } from './history/words'
 import { useCommandChord } from './run'
 import { folderText, noteIsAway } from './folderMemory'
+import { linesLeft } from './linesLeft'
 import { agentPick, PICK_WORDS, settingPick } from './picks'
 import { RecentFolderList } from './RecentFolderList'
 import { offeredFolders, recentFolders, recentRowId } from './recentFolders'
@@ -28,7 +31,7 @@ import { putInMessageBox } from './suggestions'
 import { useTabIsLow } from './tabLow'
 import { aboutTutorial } from './aboutTutorial'
 import { WebRow } from './WebRow'
-import { ADD_FILES_ROW, answeredBy, AS_SET_UP, cannotAnswerWords, CHOOSE_A_FOLDER, DESCRIBE_REPO, describeRepoDoes, FOLDER, FOLDER_DESCRIPTION, FOLDER_FIELD, FOLDER_ROW, folderSetWords } from './words'
+import { ADD_FILES_ROW, answeredBy, AS_SET_UP, cannotAnswerWords, CHOOSE_A_FOLDER, DESCRIBE_REPO, describeRepoDoes, FOLDER, FOLDER_DESCRIPTION, FOLDER_FIELD, FOLDER_ROW, folderSetWords, SET_IT_UP, SET_IT_UP_DOES } from './words'
 import './settings.css'
 
 export interface AgentHeaderProps {
@@ -299,13 +302,34 @@ function FolderRow({ folder, refused }: { folder: string | null; refused: boolea
 }
 
 /**
+ * The press of the button that ends the words of an agent that cannot answer yet: Settings opens at Connections,
+ * where the commands to run are. Settings hands the keyboard back to the button as it closes; where the button
+ * is gone by then (the agent answers now) the keyboard would be left on the page, so the message box takes it,
+ * unless something else has it.
+ */
+function useWayToConnections(stands: boolean): () => void {
+  const led = useRef(false)
+  const settingsOpen = useUI((s) => s.dialog === 'settings')
+  useEffect(() => {
+    if (settingsOpen || !led.current) return
+    led.current = false
+    if (!stands && document.activeElement === document.body) focusAgentChat(true)
+  }, [settingsOpen, stands])
+  return () => {
+    led.current = true
+    openSettingsAt(CONNECTIONS_PART_ID)
+  }
+}
+
+/**
  * Above the conversation: what answers (the agent, its model and its effort), in three selects and in words; the
  * folder the agent works in, where the server starts it in one; New chat and History, each a button with its
  * word, and the chat's menu; and which diagram the agent is working on, or which tutorial the chat is about. A
  * greyed button says why to a resting pointer.
  *
  * Choosing moves nothing. The three selects are there for every agent, each one line high whatever name it
- * shows; the words under them are one line; and what there is to know about the agent in use (nobody is signed
+ * shows; the words under them are one line, which ends with a button where commands are left to run before the
+ * agent can answer (it opens them in Settings); and what there is to know about the agent in use (nobody is signed
  * in to it, its recipe was never tried) hangs under the header, over the conversation, and pushes nothing: the
  * conversation keeps room to be read under it (States.tsx, `HeadNote`), and the note can be put away. One note
  * hangs at a time: while a folder is set for the diagram, what leaves the computer with it (`FolderNote`), until
@@ -337,6 +361,9 @@ export function AgentHeader({ diagram, started, tutorial = null }: AgentHeaderPr
   if (putAway !== null && putAway !== inUse?.id) setPutAway(null)
   const note = inUse?.installed && inUse.note && putAway !== inUse.id ? inUse.note : null
   const answers = inUse !== null && canAnswer(inUse)
+  // Commands are left to run before the agent in use can answer, and the server has listed them: Settings shows them.
+  const toRun = useAgent((s) => s.service === 'ready') && inUse !== null && linesLeft(inUse).length > 0
+  const toConnections = useWayToConnections(toRun)
   // The folder's row is there where the server starts an agent in a folder and the chat is about a diagram.
   const hasFolder = useAgent((s) => s.takesFolders) && !practice
   const folder = useAgent((s) => folderInUse(s, diagram))
@@ -419,9 +446,22 @@ export function AgentHeader({ diagram, started, tutorial = null }: AgentHeaderPr
       {!practice && harnesses.some((h) => h.web === true) && <WebRow harness={inUse} folderSet={hasFolder && folder !== null} withFiles={filesWait} />}
       {/* One line and one element for every agent, whether it can answer or not; a pointer that rests on it is told the whole of it. */}
       {words !== null && (
-        <p className={`agent__answers${answers ? leftOut : ''}`} data-agent-answers="" title={words}>
+        <p className={`agent__answers${answers ? leftOut : ''}`} data-agent-answers="" title={toRun ? undefined : words}>
           {answers && <span className="agent__sr">What will answer: </span>}
-          {words}
+          {toRun ? (
+            <>
+              <span className="agent__cannot" title={words}>
+                {words}
+              </span>
+              <Tooltip content={SET_IT_UP_DOES}>
+                <button type="button" className="agent__set-up" data-agent-set-up="" onClick={toConnections}>
+                  {SET_IT_UP}
+                </button>
+              </Tooltip>
+            </>
+          ) : (
+            words
+          )}
         </p>
       )}
       {tutorial !== null ? (
