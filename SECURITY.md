@@ -480,14 +480,18 @@ A factory folder written in the Open Factory Spec may come from somebody else. `
   the same bounds; no part of the path may begin with a dot, and the path holds no backslash, no colon and
   no mark that is not seen. Only a file of a skill may be marked as a program. What fails is left out, and
   one warning counts it.
-- **What is written to a folder.** `superglass export <diagram> --what open-factory --out <folder>` writes
-  the kept files, as the drawing says them now, into the folder that you name and nowhere else. Every path
-  is one that the spec names. No link is followed or written through: not the folder itself, not a folder
-  inside it and not a file. A file that is there with other bytes is written over only with `--replace`;
-  without it nothing is written and the files are named. No other file is touched and nothing is deleted. A
-  file gets its name once it is whole. A name that not every disk can hold, such as `nul` or one that ends
-  with a dot, is not written. Where a write fails on the way, the answer names what was written and how many
-  files were not.
+- **What is written to a folder.** `superglass export <diagram> --what open-factory --out <folder>`
+  writes the kept files, as the drawing says them now, into the folder that you name and nowhere else.
+  Every path is one that the spec names. No link is followed or written through: not the folder itself,
+  not a folder inside it and not a file. A link above the folder that you name is part of your own path
+  and is followed as every command follows it: the answer then names the folder that the files stand in.
+  A file that is there with other bytes is written over only with `--replace`; without it nothing is
+  written and the files are named. No other file is touched and nothing is deleted. A file gets its name
+  once it is whole. Only a file of a skill (under `skills/<name>/` or `workers/<worker>/skills/<name>/`)
+  may be written so that it can be run, under whatever name the drawing gives it, and the answer names
+  each one; no other file of the folder gets that mark. A name that not every disk can hold, such as
+  `nul` or one that ends with a dot, is not written. Where a write fails on the way, the answer names
+  what was written and how many files were not.
 - **A file that looks like it holds a secret.** Superglass looks in the text of each file that would be kept
   for the usual forms of a secret, by the forms it knows. It also stops at a file that is named like a file
   of secrets, such as `credentials` or `server.pem`. Where it finds one the folder is not read, with

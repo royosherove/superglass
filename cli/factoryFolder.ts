@@ -453,6 +453,12 @@ function madeWhole(name: string, { bytes, program }: OpenedFile): void {
   }
 }
 
+/**
+ * A name of the writer's own for a file under way, in the folder of the file: short whatever the file is
+ * called, so that every name that may be written can be, and led by a dot, so that a look passes it over.
+ */
+const ownName = (): string => `.${randomBytes(6).toString('hex')}.tmp`
+
 /** Takes away a file that the writer made under a name of its own. False where it still stands. */
 function takenAway(name: string): boolean {
   try {
@@ -591,7 +597,7 @@ function writtenInto(folder: string, top: BigIntStats, files: readonly OpenedFil
       // The folder that was named is asked by its path before each file: where another stands there by now, the write ends.
       if (!isTheSame(standingAt(folder), top)) throw new Changed()
       goMaking(folders)
-      underway = `.${name}.${randomBytes(6).toString('hex')}.tmp`
+      underway = ownName()
       madeWhole(underway, file)
       if (stood === 'nothing') takeNewName(underway, name)
       else {

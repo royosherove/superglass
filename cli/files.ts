@@ -158,11 +158,12 @@ export function bytesOf(file: string, taken: Taken): Promise<Buffer> {
 }
 
 /** @throws CliError (exit 3) when there is no such file, (exit 4) when it is too large or not a Superglass diagram */
-export async function readDiagramFile(file: string): Promise<{ document: ArchDocument; warnings: string[]; kept: KeptNamed }> {
+export async function readDiagramFile(file: string): Promise<{ document: ArchDocument; warnings: string[]; kept: KeptNamed; written: () => unknown }> {
   const text = await textOf(file, DIAGRAM_FILE)
   try {
     const parsed = parseDocument(text)
-    return { document: parsed.doc, warnings: parsed.warnings, kept: keptNamed(parsed.kept) }
+    // The text was read as JSON a moment ago, without the byte-order mark that an editor may lead it with.
+    return { document: parsed.doc, warnings: parsed.warnings, kept: keptNamed(parsed.kept), written: () => JSON.parse(text.replace(/^\uFEFF/, '')) }
   } catch (error) {
     throw new CliError(`${pathSaid(file)} cannot be opened: ${parserSaid(error)}`, EXIT.refused)
   }

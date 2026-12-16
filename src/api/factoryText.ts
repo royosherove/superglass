@@ -9,7 +9,7 @@ import type { Finding, Fix } from '../factory/advice'
 import { bottleneckText, inLineAt } from '../factory/bottleneck'
 import type { Tried } from '../factory/bottleneck'
 import { officeWords } from '../factory/build'
-import { compareTotals, MEASURES, PROBLEM_TITLES, checkScenario, readFactory, readRun } from '../factory/engine'
+import { compareTotals, insideLeftOut, MEASURES, PROBLEM_TITLES, checkScenario, readFactory, readRun } from '../factory/engine'
 import type { CaseSummary, FactoryGraph, FactoryProblem, Link, RunReader, Station } from '../factory/engine'
 import { findingsOf, sayExpectation } from '../factory/findings'
 import type { RunFinding } from '../factory/findings'
@@ -572,7 +572,9 @@ export function describeFactory(document: ArchDocument, told: FactoryTold = {}, 
   const stations = [...graph.stations.values()]
   const taking = stations.filter((station) => station.role !== 'none')
   const apart = stations.filter((station) => station.role === 'none')
-  const lines: string[] = picture ? marked.slice(0, 1) : readDrawing(doc, graph)
+  // A drawing that is too large to run says so first, in the sentence of its one problem, and nothing of how it runs.
+  const tooLarge = insideLeftOut(graph)
+  const lines: string[] = picture ? marked.slice(0, 1) : tooLarge ? [tooLarge.say] : readDrawing(doc, graph)
 
   lines.push('', 'Parts')
   if (taking.length === 0) lines.push('  none take part')

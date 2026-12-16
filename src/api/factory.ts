@@ -2,7 +2,7 @@ import { GROUP_WORDS } from '../factory/advice'
 import type { Finding } from '../factory/advice'
 import { cardSentence, inLineAt, playsFor, proofAsks, triedRows } from '../factory/bottleneck'
 import type { Offer, PlayContext, Tried } from '../factory/bottleneck'
-import { compareTotals, MEASURES, readFactory, readRun, simulate, summarize as summarizeRun } from '../factory/engine'
+import { compareTotals, insideLeftOut, MEASURES, readFactory, readRun, simulate, summarize as summarizeRun } from '../factory/engine'
 import type { FactoryGraph, SimulateOptions } from '../factory/engine'
 import type { Beat } from '../factory/engine/types'
 import { findingsOf } from '../factory/findings'
@@ -902,6 +902,9 @@ export function runScenario(document: ArchDocument, asked: RunRequest = {}, now:
     const notDone = notDoneWhileMarked(request.keep !== undefined, request.at !== undefined)
     return { picture: true, scenario: told, problems, text: `${NO_RUN_WHILE_MARKED}\n${notDone && `${notDone}\n`}${aboutScenario(findings)}` }
   }
+  // A drawing that is too large to run says so before anything of the scenario: first in the problems, first in the text.
+  const tooLarge = insideLeftOut(graph)
+  if (tooLarge) problems.unshift(textSaid(tooLarge.say))
   const options = simulateOptions(part, whatIf, asDrawn, request.seed)
   const run = simulate(graph, scenario, options)
   // A moment asked for is a moment of this run (ai-factory-toc.md, T8.2): nothing is said of one the record does not hold.
@@ -955,6 +958,7 @@ export function runScenario(document: ArchDocument, asked: RunRequest = {}, now:
     ...(read && wants.prove ? { prove: true } : {}),
   })
   text += aboutScenario(findings)
+  if (tooLarge) text = `${textSaid(tooLarge.say)}\n\n${text}`
   const report: RunReport = {
     scenario: told,
     part,

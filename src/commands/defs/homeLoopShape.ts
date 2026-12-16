@@ -1,4 +1,4 @@
-import { homeLoopWide } from '../../model/homeLoop'
+import { HOME_LOOP_TRIPS, homeLoopBends, homeLoopWide } from '../../model/homeLoop'
 import type { HomeLoop } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import type { CommandDef } from '../meta'
@@ -7,20 +7,20 @@ import { PLAIN_ALREADY, PLAIN_KEYWORDS, PLAIN_TITLE } from './homeLoopWords'
 
 /**
  * "Put the loop back to its plain shape": the picked loop gets the shape again that it has by itself, in the 2D
- * view and in the 3D view alike. The way back from a loop that was made thinner or rounder, for the keyboard and
- * for a loop that shows no square to drag.
+ * view and in the 3D view alike. The way back from a loop that was made thinner or rounder, or whose sides points
+ * bend, for the keyboard and for a loop that shows no square to drag.
  */
 
 export const PLAIN_SHAPE = 'edit.homeLoop.plainShape'
 
-/** Whether this loop was shaped: it says a width of its own. The one question of what the command takes back. */
+/** Whether this loop was shaped: it says a width of its own, or a point that bends one of its sides. The one question of what the command takes back. */
 export function loopIsShaped(loop: HomeLoop): boolean {
-  return homeLoopWide(loop) !== undefined
+  return homeLoopWide(loop) !== undefined || HOME_LOOP_TRIPS.some((trip) => homeLoopBends(loop, trip).length > 0)
 }
 
-/** Puts the loop back to its plain shape, as a double click on its square does: one undo step, and the loop stays picked. */
+/** Puts the loop back to its plain shape: its width and the points of its two sides go together, in one undo step, and the loop stays picked. */
 export function putLoopPlain(loop: HomeLoop): void {
-  useDoc.getState().updateHomeLoop(loop.id, { wide: null })
+  useDoc.getState().updateHomeLoop(loop.id, { wide: null, outBends: null, backBends: null })
 }
 
 /** Why the picked loop cannot be put back now, as a person reads it; null while it can. Neither the view nor the tool is asked. */

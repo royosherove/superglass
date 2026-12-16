@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs'
 import path from 'node:path'
 import { EXPORT_FORMATS, EXPORT_WHATS, isExportFormat, notExportedAs, refuseSecondFile } from '../../server'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../../server'
@@ -6,8 +7,9 @@ import { FACTORY_LENS_IDS, PICTURE_SIZE } from '../../src/api'
 import { show } from '../../src/api/fields'
 import { withoutUnseen } from '../../src/api/unseen'
 import { CAPTION_LIMIT } from '../../src/factory/story/captionFit'
+import { leftOutOfFolder } from '../../src/model/factoryFolder'
 import { fileEndsRead } from '../../src/model/fileEnds'
-import { folderNamed, folderOfDrawing, KEPT_FOLDER } from '../../src/openFactory'
+import { FACTORY_FILE, folderNamed, folderOfDrawing, KEPT_FOLDER, leftOutByReason } from '../../src/openFactory'
 import { NAME, TECH } from '../../src/name.mjs'
 import { compact, flag, keyValues, list, names, number, oneOf, text } from '../args'
 import type { Parsed } from '../args'
@@ -351,13 +353,24 @@ Examples
   },
 }
 
+/** The folder that stands at `where` once each link on the way to it is followed, where that is another path; undefined where it is the same, or where the system does not say. */
+function behindLinks(where: string): string | undefined {
+  try {
+    const real = realpathSync(where)
+    return real === where ? undefined : real
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * `export <diagram> --what open-factory`: the factory folder that the drawing was made from as the drawing says
  * it now: its files by path and size, which of them a changed fact or a new name changes, which folder or file
  * moves with a renamed shape, and what is not written. With --dry-run it writes nothing, so no format and no
  * file goes with it. With --out <folder> the files are written into that folder, read as every export reads a
  * path, and the lines of the writing follow: the folder is written where the command runs, whoever holds the
- * drawing.
+ * drawing. A link above the folder is the person's own path and is followed: the answer then names the folder
+ * that the files stand in, asked of the system once the write has ended.
  */
 async function keptFolderListed(ctx: Context, args: Parsed): Promise<Outcome> {
   const out = text(args, 'out')
@@ -368,25 +381,35 @@ async function keptFolderListed(ctx: Context, args: Parsed): Promise<Outcome> {
   } else {
     if (out === undefined) throw new UsageError(KEPT_FOLDER.dryRunOnly, 'export')
     if (args.values.format !== undefined) throw new UsageError(KEPT_FOLDER.noFormat, 'export')
+    if (out === '') throw new UsageError(KEPT_FOLDER.outIsEmpty, 'export')
     if (out === '-' || out.toLowerCase().endsWith('.zip') || !isPath(out)) throw new UsageError(KEPT_FOLDER.outIsAFolder, 'export')
   }
-  const { document } = await (await openDiagram(args.positionals[0], ctx.globals, ctx.io)).read()
+  const { document, written: asWritten } = await (await openDiagram(args.positionals[0], ctx.globals, ctx.io)).read()
   const folder = folderOfDrawing(document)
   const files = folder.files.map(({ path: at, bytes, program }) => ({ path: at, bytes: bytes.length, ...(program === true ? { program } : {}) }))
+  // What the reading of a diagram file left out of the key is said with the rest: the document knows nothing of it.
+  const left = asWritten === undefined ? [] : leftOutOfFolder(asWritten())
+  const leftOut = leftOutByReason(left)
+  const factoryFileLeft = files.some((file) => file.path === FACTORY_FILE) ? undefined : left.find((one) => one.path === FACTORY_FILE)
+  if (out !== undefined && factoryFileLeft !== undefined) throw new CliError(KEPT_FOLDER.factoryFileLeftOut(factoryFileLeft.why), EXIT.refused, { leftOut })
   if (files.length === 0) throw new CliError(KEPT_FOLDER.none(commandName()), EXIT.refused)
   const { changed, moved, notWritten, differs } = folder
-  const listed = (written: boolean) => ({ factory: folder.name ?? null, files, bytes: files.reduce((sum, file) => sum + file.bytes, 0), written, changed, moved, notWritten, differs })
-  if (out === undefined) return { json: listed(false), text: KEPT_FOLDER.now(folder) }
+  const listed = (written: boolean) => ({ factory: folder.name ?? null, files, bytes: files.reduce((sum, file) => sum + file.bytes, 0), written, changed, moved, notWritten, differs, ...(leftOut.length === 0 ? {} : { leftOut }) })
+  const now = [KEPT_FOLDER.now(folder), ...KEPT_FOLDER.leftOut(leftOut)].join('\n')
+  if (out === undefined) return { json: listed(false), text: now }
 
   const where = path.resolve(ctx.io.cwd, expandHome(out, ctx.io.home))
   const named = folderNamed(out, LONGEST_PATH)
   const answer = writeFactoryFolder(where, folder.files, { replace, moved })
-  if ('refused' in answer) throw new CliError(KEPT_FOLDER.refused(named, answer), EXIT.refused, { out: where, ...answer })
+  const real = behindLinks(where)
+  const at = { out: where, ...(real === undefined ? {} : { realOut: real }) }
+  if ('refused' in answer) throw new CliError(KEPT_FOLDER.refused(named, answer), EXIT.refused, { ...at, ...answer })
   if ('stopped' in answer) {
     const { error, ...stopped } = answer.stopped
-    throw new CliError(KEPT_FOLDER.stopped(named, stopped, error === undefined ? undefined : failureSaid(error)), stopped.changed === true ? EXIT.refused : EXIT.failed, { out: where, ...stopped })
+    throw new CliError(KEPT_FOLDER.stopped(named, stopped, error === undefined ? undefined : failureSaid(error)), stopped.changed === true ? EXIT.refused : EXIT.failed, { ...at, ...stopped })
   }
-  return { json: { ...listed(true), out: where, ...answer }, text: `${KEPT_FOLDER.now(folder)}\n${KEPT_FOLDER.wrote(named, answer)}` }
+  const wroteInto = real === undefined ? named : KEPT_FOLDER.through(named, folderNamed(real, LONGEST_PATH))
+  return { json: { ...listed(true), ...at, ...answer }, text: `${now}\n${KEPT_FOLDER.wrote(wroteInto, answer)}` }
 }
 
 /** A picture meant for looking at rather than for print: the size of the stage, not twice it. */

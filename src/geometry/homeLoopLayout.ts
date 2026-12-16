@@ -1,7 +1,8 @@
 import { rotateLocal, unrotateLocal } from '../model/geometry'
 import { zoneOfNode } from '../model/factory'
-import { homeLoopWide, homeLoopsOf, patchedHomeLoop, putHomeLoop, ringOf, whyNoHomeLoop } from '../model/homeLoop'
-import type { ArchDocument, DiagramContent, HomeLoop, ID, NodeItem, Vec2 } from '../model/types'
+import { HOME_LOOP_BENDS, homeLoopBendAngle, homeLoopBends, homeLoopWide, homeLoopsOf, patchedHomeLoop, putHomeLoop, ringOf, whyNoHomeLoop } from '../model/homeLoop'
+import type { HomeLoopTrip } from '../model/homeLoop'
+import type { ArchDocument, DiagramContent, HomeLoop, HomeLoopBendPoint, ID, NodeItem, Vec2 } from '../model/types'
 import { LIMITS } from '../model/validate'
 import { intoName, nameOnStage } from '../scene/nodes/labelLayout'
 import { nodeFootprint, outlineExit, pointInOutline } from './outline'
@@ -98,11 +99,19 @@ export interface BendKnot {
   width: number
 }
 
+/** A point of a loop that bends its line: on which trip, its place in the list of that trip (`homeLoopBends`, from 0) and the angle of `ringPoint` at which it stands. */
+export interface LaidBendPoint {
+  trip: HomeLoopTrip
+  place: number
+  a: number
+}
+
 /**
- * How the line of a loop goes to the shapes that it passes between its home and its end. Each such shape gives
- * its half one knot: its angle is where the shape stands along the loop, its width where it stands across it at
- * that angle. So the line runs through the middle of the shape, and where every shape stands on the ellipse the
- * line is the ellipse.
+ * How the line of a loop goes to the shapes that it passes between its home and its end, and through the points
+ * that bend its sides. Each such shape gives its half one knot: its angle is where the shape stands along the
+ * loop, its width where it stands across it at that angle. So the line runs through the middle of the shape, and
+ * where every shape stands on the ellipse the line is the ellipse. Each point gives its half one knot more, at
+ * its own angle with its own width: the line moves most there and less further away.
  */
 export interface HomeLoopBend {
   /** The knots of the whole ring by their angles, from PI to 3 PI. Between two of them the width goes evenly from one to the other and changes at neither: the line has no kink. At the three tips it is 1. */
@@ -112,6 +121,8 @@ export interface HomeLoopBend {
   back: readonly NodeItem[]
   /** How many times as long as its ellipse the line is as it lies through its shapes. */
   longer: number
+  /** The points that bend the line, by their angles: only where the loop has one that is laid. A point that stands too near a knot of a passed shape is not laid and not named. */
+  points?: readonly LaidBendPoint[]
 }
 
 /** A loop as it lies. An angle `a` of `ringPoint` runs along it. Every number is finite. */
@@ -140,7 +151,7 @@ export interface LaidHomeLoop {
   crowdedAt: ID | null
   /** True where nothing of it can be drawn: its two shapes stand on one layer with their middles at one place, so it has no direction, or no stretch of it lies outside the two. */
   unseen: boolean
-  /** Where it passes more shapes than its two and one of them is shown: how its line goes to them. A loop that passes none has no such field: its line is its ellipse. */
+  /** Where it passes more shapes than its two and one of them is shown, or a point bends a side of it: how its line goes. Of a loop with points that passes no shape the two lists of shapes are empty. A loop that passes none and has no point has no such field: its line is its ellipse. */
   bend?: HomeLoopBend
 }
 
@@ -368,8 +379,19 @@ interface Kept {
   /** The shapes that it passed on each trip, as objects: one that moved, turned or was renamed is another object. */
   out: readonly NodeItem[]
   back: readonly NodeItem[]
+  /** The points that bent its two sides, by their numbers: the same points in a new list are the same. */
+  bends: Bends
   entry: LaidHomeLoop
 }
+
+/** The points that bend the two sides of a loop, as the model hands them on. */
+type Bends = Readonly<Record<HomeLoopTrip, readonly HomeLoopBendPoint[]>>
+
+/** What a loop without a point has. */
+const NO_BENDS: Bends = { out: [], back: [] }
+
+const samePoints = (a: readonly HomeLoopBendPoint[], b: readonly HomeLoopBendPoint[]) => a === b || (a.length === b.length && a.every((point, at) => point.at === b[at].at && point.by === b[at].by))
+const sameBends = (a: Bends, b: Bends) => a === b || (samePoints(a.out, b.out) && samePoints(a.back, b.back))
 
 /** A home and an end with what is known of the loop between them. */
 interface Pair {
@@ -423,6 +445,13 @@ function frameAsked(pair: Pair, frame: Frame, wide: number | undefined): Frame {
   return wide === undefined || pair.round ? frame : { ...frame, natural: Math.max(HOME_LOOP_RULES.minHalfWidth, wide * frame.rx) }
 }
 
+/** The points that bend the sides of a loop as it is laid: those that the model hands on. A ring round its pair reads none, as it reads no width. */
+function bendsAsked(pair: Pair, loop: HomeLoop): Bends {
+  if (pair.round) return NO_BENDS
+  const [out, back] = [homeLoopBends(loop, 'out'), homeLoopBends(loop, 'back')]
+  return out.length + back.length === 0 ? NO_BENDS : { out, back }
+}
+
 /** A loop on its way through one layout. */
 interface Sized {
   id: ID
@@ -432,6 +461,8 @@ interface Sized {
   /** The shapes that it passes on each trip and that are shown. */
   out: readonly NodeItem[]
   back: readonly NodeItem[]
+  /** The points that bend its two sides: none on a ring round its pair and on a loop that is being drawn out. */
+  bends: Bends
   frame: Frame
   /** The nearest loop beside it at its home, and at its end: the two it may not lean over. */
   beside: [Sector | null, Sector | null]
@@ -578,16 +609,16 @@ function entryOf(loop: Sized): LaidHomeLoop {
   // The longer loops it lies inside from the nearest in length outward: the first that leaves it no room is the one it lies over.
   loop.inside.sort((a, b) => longerFirst(b, a))
   const inside = loop.inside.map((outer) => outer.laid as LaidHomeLoop)
-  const passesTheSame = kept !== null && sameList(kept.out, loop.out) && sameList(kept.back, loop.back)
+  const passesTheSame = kept !== null && sameList(kept.out, loop.out) && sameList(kept.back, loop.back) && sameBends(kept.bends, loop.bends)
   if (kept && passesTheSame && sameList(kept.beside, beside) && sameList(kept.inside, inside)) return kept.entry
   const width = widthOf(loop)
   const ring = { ...loop.frame, ry: width.ry }
   // Whether anything of it shows is asked of its ellipse, as its size is: a shape that it passes hides no loop.
   const unseen = nothingShows(ring, pair)
   const same = kept && passesTheSame && kept.entry.ry === width.ry && kept.entry.crowdedBy === width.crowdedBy && kept.entry.crowdedAt === width.crowdedAt && kept.entry.unseen === unseen
-  const bend = same ? undefined : bendOf(ring, loop.out, loop.back)
+  const bend = same ? undefined : bendOf(ring, loop, loop.bends)
   const entry = same ? kept.entry : { id, home: pair.home.id, end: pair.end.id, ...ring, ...width, unseen, ...(bend && { bend }) }
-  pair.kept = { id, beside, inside, out: loop.out, back: loop.back, entry }
+  pair.kept = { id, beside, inside, out: loop.out, back: loop.back, bends: loop.bends, entry }
   return entry
 }
 
@@ -595,7 +626,7 @@ function entryOf(loop: Sized): LaidHomeLoop {
 function entryOfNone(id: ID, pair: Pair): LaidHomeLoop {
   if (pair.kept?.id === id) return pair.kept.entry
   const entry = { id, home: pair.home.id, end: pair.end.id, ...frameOfNone(pair.home), ry: HOME_LOOP_RULES.minHalfWidth, crowded: false, crowdedBy: null, crowdedAt: null, unseen: true }
-  pair.kept = { id, beside: [], inside: [], out: NONE_PASSED, back: NONE_PASSED, entry }
+  pair.kept = { id, beside: [], inside: [], out: NONE_PASSED, back: NONE_PASSED, bends: NO_BENDS, entry }
   return entry
 }
 
@@ -632,19 +663,22 @@ function draftPair(content: Pick<DiagramContent, 'nodes'>, draft: HomeLoopDraft,
  */
 export function layoutHomeLoops(content: Pick<DiagramContent, 'nodes' | 'loops'>, opts: { shown?: ReadonlySet<ID>; draft?: HomeLoopDraft } = {}): ReadonlyMap<ID, LaidHomeLoop> {
   const { shown, draft } = opts
-  const asked: ({ id: ID; pair: Pair; wide: number | undefined } & Pick<Sized, 'out' | 'back'>)[] = []
+  const asked: ({ id: ID; pair: Pair; wide: number | undefined } & Pick<Sized, 'out' | 'back' | 'bends'>)[] = []
   for (const loop of homeLoopsOf(content).slice(0, MOST_LOOPS)) {
-    if (!shown || (shown.has(loop.home) && shown.has(loop.end))) asked.push({ id: loop.id, pair: pairOf(content.nodes[loop.home], content.nodes[loop.end]), wide: homeLoopWide(loop), ...passedBy(content, loop, shown) })
+    if (!shown || (shown.has(loop.home) && shown.has(loop.end))) {
+      const pair = pairOf(content.nodes[loop.home], content.nodes[loop.end])
+      asked.push({ id: loop.id, pair, wide: homeLoopWide(loop), ...passedBy(content, loop, shown), bends: bendsAsked(pair, loop) })
+    }
   }
   const drafted = draft && draftPair(content, draft, shown)
-  if (drafted) asked.push({ id: HOME_LOOP_DRAFT, pair: drafted, wide: undefined, out: NONE_PASSED, back: NONE_PASSED })
+  if (drafted) asked.push({ id: HOME_LOOP_DRAFT, pair: drafted, wide: undefined, out: NONE_PASSED, back: NONE_PASSED, bends: NO_BENDS })
 
   const sized: Sized[] = []
   const atShape = new Map<Body, Sized[]>()
   const rings = new Map<Body, Sized[]>()
-  asked.forEach(({ id, pair, wide, out, back }, order) => {
+  asked.forEach(({ id, pair, wide, out, back, bends }, order) => {
     if (!pair.frame) return
-    const loop: Sized = { id, order, pair, out, back, frame: frameAsked(pair, pair.frame, wide), beside: [null, null], inside: [], spare: null, laid: null }
+    const loop: Sized = { id, order, pair, out, back, bends, frame: frameAsked(pair, pair.frame, wide), beside: [null, null], inside: [], spare: null, laid: null }
     sized.push(loop)
     // A ring round its pair meets no loop to a third shape: it cannot be thinner than the two outlines, and it takes no room from a loop that leaves them. A second ring round the same pair would be the same ring: it lies over the first.
     if (pair.round) {
@@ -819,9 +853,24 @@ export function ringRun(laid: Ring, a: number, run: Vec2 = { x: 0, z: 0 }): Vec2
   return run
 }
 
-/** The knots of the half of a ring that starts at the tip `half`, for the shapes that its trip passes: the tip, and where it passes any, the first and the last of them once more at `bendEase` from each tip, so that the half is as wide as they say between and goes to its own width at its tips alone. */
-function knotsOfHalf(ring: Frame & Pick<LaidHomeLoop, 'ry'>, half: number, passed: readonly NodeItem[]): BendKnot[] {
-  const { bendEase, bendReach } = HOME_LOOP_RULES
+/** A half of a ring as its knots say it, and the points of its trip that are laid. */
+interface HalfBent {
+  knots: BendKnot[]
+  points: LaidBendPoint[]
+}
+
+/**
+ * The knots of the half of a ring that starts at the tip `half`: the tip, and where its trip passes shapes, one
+ * for each of them, with the first and the last of them once more at `bendEase` from each tip, so that the half is
+ * as wide as they say between and goes to its own width at its tips alone. Each point of the trip is one knot
+ * more, at its own angle, with no knot of ease of its own: the line moves most at the point. Its width is held
+ * between the least width of a loop and `bendReach`, as a passed shape is, so that the line never crosses the
+ * straight way between the tips and every number stays finite. A point that stands nearer than
+ * `HOME_LOOP_BENDS.apart` to a knot that the passed shapes give is not laid: it bends nothing.
+ */
+function knotsOfHalf(ring: Frame & Pick<LaidHomeLoop, 'ry'>, trip: HomeLoopTrip, passed: readonly NodeItem[], bends: readonly HomeLoopBendPoint[]): HalfBent {
+  const { bendEase, bendReach, minHalfWidth } = HOME_LOOP_RULES
+  const half = trip === 'out' ? WAY_OUT : WAY_BACK
   const edge = Math.cos(bendEase)
   const own: BendKnot[] = []
   for (const { position } of passed) {
@@ -835,9 +884,18 @@ function knotsOfHalf(ring: Frame & Pick<LaidHomeLoop, 'ry'>, half: number, passe
     const a = half === WAY_OUT ? WAY_BACK - Math.acos(along) : WAY_BACK + Math.acos(along)
     own.push({ a, width: across / (ring.ry * Math.sin(a)) })
   }
-  if (own.length === 0) return [{ a: half, width: 1 }]
   own.sort((one, other) => one.a - other.a)
-  return [{ a: half, width: 1 }, { a: half + bendEase, width: own[0].width }, ...own, { a: half + Math.PI - bendEase, width: own[own.length - 1].width }]
+  const ofShapes: BendKnot[] = own.length === 0 ? [] : [{ a: half + bendEase, width: own[0].width }, ...own, { a: half + Math.PI - bendEase, width: own[own.length - 1].width }]
+  const points: LaidBendPoint[] = []
+  const ofPoints: BendKnot[] = []
+  bends.forEach(({ at, by }, place) => {
+    const a = half + homeLoopBendAngle(at)
+    if (ofShapes.some((knot) => Math.abs(knot.a - a) < HOME_LOOP_BENDS.apart)) return
+    points.push({ trip, place, a })
+    ofPoints.push({ a, width: clamp(by, minHalfWidth / ring.ry, (bendReach * ring.rx) / ring.ry) })
+  })
+  const between = ofPoints.length === 0 ? ofShapes : [...ofShapes, ...ofPoints].sort((one, other) => one.a - other.a)
+  return { knots: [{ a: half, width: 1 }, ...between], points }
 }
 
 /** The length of a ring from tip to tip and back, along the straight pieces between the points that a loop's outline is held at. */
@@ -852,13 +910,17 @@ function lengthAlong(ring: Ring): number {
   return length
 }
 
-/** How a ring goes to the shapes that its two trips pass, or nothing where they pass none. */
-function bendOf(ring: Frame & Pick<LaidHomeLoop, 'ry'>, out: readonly NodeItem[], back: readonly NodeItem[]): HomeLoopBend | undefined {
-  if (out.length + back.length === 0) return undefined
-  const knots = [...knotsOfHalf(ring, WAY_OUT, out), ...knotsOfHalf(ring, WAY_BACK, back), { a: WAY_BACK + Math.PI, width: 1 }]
+/** How a ring goes to the shapes that its two trips pass and through the points that bend its sides, or nothing where they pass none and it has no point. */
+function bendOf(ring: Frame & Pick<LaidHomeLoop, 'ry'>, { out, back }: Pick<Sized, 'out' | 'back'>, bends: Bends): HomeLoopBend | undefined {
+  if (out.length + back.length + bends.out.length + bends.back.length === 0) return undefined
+  const [wayOut, wayBack] = [knotsOfHalf(ring, 'out', out, bends.out), knotsOfHalf(ring, 'back', back, bends.back)]
+  const points = [...wayOut.points, ...wayBack.points]
+  // Points alone, of which none is laid, bend nothing: the line is the ellipse.
+  if (out.length + back.length + points.length === 0) return undefined
+  const knots = [...wayOut.knots, ...wayBack.knots, { a: WAY_BACK + Math.PI, width: 1 }]
   // Held at the same points, a line that lies on its ellipse is exactly as long as the ellipse.
   const longer = lengthAlong({ ...ring, bend: { knots, out, back, longer: 1 } }) / lengthAlong(ring)
-  return { knots, out, back, longer: Number.isFinite(longer) ? longer : 1 }
+  return { knots, out, back, longer: Number.isFinite(longer) ? longer : 1, ...(points.length > 0 && { points }) }
 }
 
 /** How often an angle is halved to find where the line crosses an outline: to a millionth of a half turn. */

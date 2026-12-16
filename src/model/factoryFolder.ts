@@ -3,6 +3,7 @@ import { isKeptPath, mayBeProgram } from '../openFactory/keptPath'
 import { FACTORY_FOLDER_LIMITS } from '../openFactory/limits'
 import type { FactoryFolderLimits } from '../openFactory/limits'
 import type { OpenedFile } from '../openFactory/model'
+import type { LeftOut, LeftOutWhy } from '../openFactory/write'
 
 /**
  * The files of the factory folder (Open Factory Spec) that a drawing was made from, kept in the drawing byte
@@ -110,21 +111,58 @@ const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$
 
 const own = (raw: object, key: string): unknown => (Object.hasOwn(raw, key) ? (raw as Record<string, unknown>)[key] : undefined)
 
-/** One entry of the key as a kept file with its size in bytes; undefined where it is none that a drawing keeps. */
-function fileRead(raw: unknown, limits: FactoryFolderLimits): { file: KeptFile; bytes: number } | undefined {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined
+/** A kept file with its size in bytes. */
+interface Read {
+  file: KeptFile
+  bytes: number
+}
+
+const isObject = (raw: unknown): raw is object => typeof raw === 'object' && raw !== null && !Array.isArray(raw)
+
+/** One entry of the key as a kept file with its size in bytes; else why it is none that a drawing keeps. */
+function fileRead(raw: unknown, limits: FactoryFolderLimits): Read | LeftOutWhy {
+  if (!isObject(raw)) return 'notKept'
   const [path, program, text, base64] = ['path', 'program', 'text', 'base64'].map((key) => own(raw, key))
-  if (typeof path !== 'string' || !isKeptPath(path, limits.path)) return undefined
-  if (program !== undefined && !(program === true && mayBeProgram(path))) return undefined
+  if (typeof path !== 'string' || !isKeptPath(path, limits.path)) return 'notKept'
+  if (program !== undefined && !(program === true && mayBeProgram(path))) return 'program'
   const at: KeptAt = program === true ? { path, program } : { path }
   if (typeof text === 'string' && base64 === undefined) {
     // No text has fewer bytes than letters: one that is past the bound by its letters is not measured.
     const bytes = text.length > limits.fileBytes ? text.length : encoder.encode(text).length
-    return bytes > limits.fileBytes ? undefined : { file: { ...at, text }, bytes }
+    return bytes > limits.fileBytes ? 'bytes' : { file: { ...at, text }, bytes }
   }
-  if (typeof base64 !== 'string' || text !== undefined || base64.length > 4 * Math.ceil(limits.fileBytes / 3) || !BASE64.test(base64)) return undefined
+  if (typeof base64 !== 'string' || text !== undefined) return 'noBytes'
+  if (base64.length > 4 * Math.ceil(limits.fileBytes / 3)) return 'bytes'
+  if (!BASE64.test(base64)) return 'noBytes'
   const bytes = bytesIn(base64)
-  return bytes > limits.fileBytes ? undefined : { file: { ...at, base64 }, bytes }
+  return bytes > limits.fileBytes ? 'bytes' : { file: { ...at, base64 }, bytes }
+}
+
+/** The entries of a key: those that a drawing keeps, in their order, and those that it leaves out, each with why and with its path where that is a text. */
+function sorted(listed: readonly unknown[], limits: FactoryFolderLimits): { files: KeptFile[]; left: LeftOut[] } {
+  const files: KeptFile[] = []
+  const left: LeftOut[] = []
+  const paths = new Set<string>()
+  let bytes = 0
+  for (const entry of listed) {
+    const read = files.length === limits.files ? 'files' : fileRead(entry, limits)
+    const kept = typeof read === 'string' ? read : paths.has(read.file.path) ? 'twice' : bytes + read.bytes > limits.bytes ? 'bytes' : read
+    if (typeof kept === 'string') {
+      const path = isObject(entry) ? own(entry, 'path') : undefined
+      left.push(typeof path === 'string' ? { why: kept, path } : { why: kept })
+      continue
+    }
+    paths.add(kept.file.path)
+    bytes += kept.bytes
+    files.push(kept.file)
+  }
+  return { files, left }
+}
+
+/** The entries under "files" of whatever stands at the key; undefined where that is no list. */
+function listedIn(raw: unknown): unknown[] | undefined {
+  const listed = isObject(raw) ? own(raw, 'files') : undefined
+  return Array.isArray(listed) ? listed : undefined
 }
 
 /**
@@ -135,23 +173,22 @@ function fileRead(raw: unknown, limits: FactoryFolderLimits): { file: KeptFile; 
  */
 export function readFactoryFolder(raw: unknown, warn: (note: string) => void, limits: FactoryFolderLimits = FACTORY_FOLDER_LIMITS): FactoryFolder | undefined {
   if (raw === undefined || raw === null) return undefined
-  const listed = typeof raw === 'object' && !Array.isArray(raw) ? own(raw, 'files') : undefined
-  if (!Array.isArray(listed)) {
+  const listed = listedIn(raw)
+  if (listed === undefined) {
     warn('Left out "factoryFolder": it is not an object with "files".')
     return undefined
   }
-  const files: KeptFile[] = []
-  const paths = new Set<string>()
-  let bytes = 0
-  for (const entry of listed) {
-    if (files.length === limits.files) break
-    const read = fileRead(entry, limits)
-    if (read === undefined || paths.has(read.file.path) || bytes + read.bytes > limits.bytes) continue
-    paths.add(read.file.path)
-    bytes += read.bytes
-    files.push(read.file)
-  }
-  const left = listed.length - files.length
-  if (left > 0) warn(`Left out ${left} of the ${listed.length} files of "factoryFolder": each needs a path of a factory folder, once, and its bytes as "text" or "base64", within the bounds of a folder.`)
+  const { files, left } = sorted(listed, limits)
+  if (left.length > 0) warn(`Left out ${left.length} of the ${listed.length} files of "factoryFolder": each needs a path of a factory folder, once, and its bytes as "text" or "base64", within the bounds of a folder.`)
   return files.length > 0 ? { about: FACTORY_FOLDER_ABOUT, files } : undefined
+}
+
+/**
+ * The files under the key of a drawing AS IT WAS WRITTEN that `readFactoryFolder` leaves out, each with why:
+ * the document that was read knows nothing of them. `drawing`: whatever the file of a drawing holds. None
+ * where it has no key, or no list of files under it.
+ */
+export function leftOutOfFolder(drawing: unknown, limits: FactoryFolderLimits = FACTORY_FOLDER_LIMITS): LeftOut[] {
+  const listed = listedIn(isObject(drawing) ? own(drawing, 'factoryFolder') : undefined)
+  return listed === undefined ? [] : sorted(listed, limits).left
 }

@@ -122,6 +122,8 @@ export interface ReadDiagram {
   warnings: string[]
   /** The names of the properties the drawing holds that are kept without being known: the first of them, and how many there are. */
   kept: KeptNamed
+  /** Of a diagram file alone: what the file holds as it was written, before the reading left anything out; parsed anew each time it is asked. */
+  written?: () => unknown
 }
 
 export interface AppliedDiagram {

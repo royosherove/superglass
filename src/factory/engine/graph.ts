@@ -1,6 +1,7 @@
 import { conceptById, KINDS } from '../../model/defaults'
 import { flattenToRoot, subDiagramsOf } from '../../model/diagrams'
 import { AUTO_SOURCE, callKind, factoryOf, kindsOf, readyWhenUsed, resolveEdgeFactory, resolveNodeFactory, zoneOfNode } from '../../model/factory'
+import { shortLabel } from '../../model/labelCut'
 import { shapeIn } from '../../model/neighbours'
 import { diagramIn } from '../../model/ownEntry'
 import type { ArchDocument, DiagramContent, ID, LinkId, NodeItem, Scenario, ScenarioChange, ScenarioStep, StationId, WorkKind, WorkKindId } from '../../model/types'
@@ -438,7 +439,7 @@ export function readFactory(doc: ArchDocument, opts?: { root?: ID | null }): Fac
       const target = node.explodesTo ? diagrams[node.explodesTo] : undefined
       if (target?.id === most.diagram && opensInside((stations.get(node.id) as Building).role, target, [rootId])) opening++
     }
-    const found = { at: nodeRefOf({ nodeId: door.id, diagram: door.diagram }), name: nameOf({ label: door.node ? labelOf(door.node) : '' }), copies: most.copies, fromThePage: opening === most.copies, placed: counted.placed, cut: !!counted.cut }
+    const found = { at: nodeRefOf({ nodeId: door.id, diagram: door.diagram }), name: nameOf({ label: door.node ? shortLabel(labelOf(door.node)) : '' }), copies: most.copies, fromThePage: opening === most.copies, placed: counted.placed, cut: !!counted.cut }
     return tooMuchInside(found, ENGINE_LIMITS.placed)
   }
   // Of such a drawing nothing else is said: what the page alone would answer is not what was drawn.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { OpenedFile } from './model'
-import { filesForADisk } from './write'
+import { filesForADisk, leftOutByReason } from './write'
 
 /**
  * Which files of a factory folder may be written to a disk: every path is asked once more, and a name that not
@@ -84,5 +84,28 @@ describe('the files of a factory folder that may stand on a disk', () => {
         { path: 'skills/reply/notes.', why: 'ending' },
       ],
     })
+  })
+})
+
+describe('a file that stands deeper than a look enters', () => {
+  /** A path of a skill with this many folders above its file. */
+  const deep = (folders: number): string => `skills/x/${'d/'.repeat(folders - 2)}a.md`
+
+  it('is written eight folders down and refused nine folders down', () => {
+    expect(unwritable(deep(8))).toEqual([])
+    expect(unwritable(deep(9), 'factory.yaml')).toEqual([{ path: deep(9), why: 'deep' }])
+  })
+})
+
+describe('the files that a drawing leaves out, reason by reason', () => {
+  it('counts each reason in one fixed order and hands the first three paths of it, each no longer than a kept path', () => {
+    const long = 'x'.repeat(300)
+    const left = [{ why: 'program' as const, path: 'factory.yaml' }, { why: 'notKept' as const }, ...['a', long, 'c', 'd'].map((path) => ({ why: 'notKept' as const, path }))]
+    expect(leftOutByReason(left)).toEqual([
+      { why: 'notKept', files: 5, first: ['a', 'x'.repeat(200), 'c'] },
+      { why: 'program', files: 1, first: ['factory.yaml'] },
+    ])
+    expect(leftOutByReason([{ why: 'notKept' }])).toEqual([{ why: 'notKept', files: 1, first: [] }])
+    expect(leftOutByReason([])).toEqual([])
   })
 })

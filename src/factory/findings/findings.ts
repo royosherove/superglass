@@ -1,5 +1,5 @@
 import type { EdgeRef, FactoryRun, LinkId, NodeRef, RunItem, RunSpan, Seconds, StationId, WorkKindId } from '../../model/types'
-import { goesTo, openCost, openSeconds, saysNo, usesOf } from '../engine'
+import { goesTo, insideLeftOut, openCost, openSeconds, saysNo, usesOf } from '../engine'
 import type { CaseSummary, FactoryGraph, RunReader } from '../engine'
 import type { Constraint } from '../waits'
 import { kindName } from '../words'
@@ -243,6 +243,8 @@ function stuckReason(scope: Scope, caseId: number, at: ReadonlySet<StationId>): 
 /** `stopped`: the run stalled or outgrew a limit. True when it said so: `stillOpen` is then not said. */
 function stopped(scope: Scope): boolean {
   const { run, graph } = scope
+  // A drawing that is too large to run was not run: nothing stalled and nothing grew, and its one problem says why.
+  if (insideLeftOut(graph)) return false
   if (scope.growing || (run.stopped !== 'stalled' && run.stopped !== 'tooBig')) return false
   const open = scope.work.filter((work) => work.fate === 'open')
   if (scope.picked && open.length === 0) return false

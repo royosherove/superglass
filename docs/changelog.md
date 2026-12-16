@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- `superglass export <diagram> --what open-factory --out <folder>` now says which files of a diagram file it
+  leaves out and why, and names the folder that the files stand in where a link above `<folder>` leads
+  elsewhere. An empty `--out` is refused: give `--out .` for the folder that you are in.
+- When a drawing is too large to run, the line above the list in Build says so and points at the row that says
+  why. The card of a run says it under More, and your agent reads the whole sentence first in its answers. A
+  long shape name is shortened in that sentence.
+- A drawing's file can bend a side of a loop: `outBends` and `backBends` on a loop each list up to six points,
+  with `at` (how far along that side, from 0.15 to 0.85) and `by` (how far out the line lies there: 1 leaves
+  it where it is, 2 is twice as far out). The side is drawn as one soft line through them. Put the loop back
+  to its plain shape takes the points off too.
 - `superglass export <diagram> --what open-factory --out <folder>` writes the factory folder of a drawing to
   your disk, with the facts and names that you changed. It writes over a file that differs only with
   `--replace`, and deletes nothing.
@@ -12,8 +22,7 @@
   colours, or Reverse, which makes the loop run from its other shape. Both are in the list of commands too:
   click the loop, press Ctrl+K (Cmd+K on a Mac) and type loop colour or reverse. One Undo takes either back.
 - A large drawing that is zoomed out now shows the names of up to 240 shapes at once, wherever a name has
-  room. It showed 60, so the other shapes had no name until you zoomed in on them. A drawing with more than 400
-  named shapes in view still shows 60, so that it stays quick.
+  room. It showed 60, so the other shapes had no name until you zoomed in on them.
 - When you open a recorded run, the breakpoints that your agent set are cleared and a message says how many.
   The ones you set yourself stay.
 - In the Export window you can tick several formats and press Export once. Each one is made in turn and

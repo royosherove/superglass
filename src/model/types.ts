@@ -395,6 +395,17 @@ export interface SavedView {
 }
 
 /**
+ * A point on a side of a loop. `at` is how far along the straight way between the two tips of the loop the point
+ * stands, on the trip of its list: 0 at the tip where that trip begins, 1 at the tip where it ends. `by` is how many
+ * times as far from that straight way the line lies there as the plain side of the loop does: 1 leaves the line
+ * where it is, 2 is twice as far out, a half is half as far.
+ */
+export interface HomeLoopBendPoint {
+  at: number
+  by: number
+}
+
+/**
  * What people call a loop: from its home out to its end and back. A thing of its own: never a connector, and no
  * run reads it. In code it is a HOME LOOP: `loop` alone means a connector from a shape to itself (loopLogic.ts).
  */
@@ -412,6 +423,10 @@ export interface HomeLoop {
   back?: ID[]
   /** How wide it is: half its width over half its length, above 0 and at most 1, which is a full circle. Left out: the usual width for its length. Asked through `homeLoopWide`. */
   wide?: number
+  /** The points that bend its way out, in the order of `at`: six at the most. Left out where that side is plain. Asked through `homeLoopBends`. */
+  outBends?: HomeLoopBendPoint[]
+  /** The points that bend its way back. */
+  backBends?: HomeLoopBendPoint[]
   /** What the loop says on its way out, drawn on that trip. Left out where it says nothing: never an empty text. Asked through `homeLoopLabel`. */
   outLabel?: string
   /** What the loop says on its way back. Left out where it says nothing. */
@@ -420,8 +435,8 @@ export interface HomeLoop {
   hidden?: 'out' | 'back'
 }
 
-/** What can be changed of a loop that is there. `hidden: 'none'` draws both trips again. A text that is null, empty or blanks alone takes the text of that trip away. A width that is null gives the usual width again. */
-export type HomeLoopPatch = Partial<Pick<HomeLoop, 'home' | 'end' | 'color'>> & { hidden?: NonNullable<HomeLoop['hidden']> | 'none'; outLabel?: string | null; backLabel?: string | null; wide?: number | null }
+/** What can be changed of a loop that is there. `hidden: 'none'` draws both trips again. A text that is null, empty or blanks alone takes the text of that trip away. A width that is null gives the usual width again. The points of a side that are null are taken away: that side is plain again. */
+export type HomeLoopPatch = Partial<Pick<HomeLoop, 'home' | 'end' | 'color'>> & { hidden?: NonNullable<HomeLoop['hidden']> | 'none'; outLabel?: string | null; backLabel?: string | null; wide?: number | null; outBends?: null; backBends?: null }
 
 /** The content of one diagram: its layers, shapes, connectors, loops and saved views. */
 export interface DiagramContent {

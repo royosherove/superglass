@@ -1,5 +1,7 @@
 import { nameLeft, onADisk } from '../extend/packs/packPath'
 import { isKeptPath, mayBeProgram } from './keptPath'
+import { FACTORY_FOLDER_LIMITS } from './limits'
+import type { FactoryFolderLimits } from './limits'
 import type { Factory, OpenedFile } from './model'
 import type { NotListed } from './tree'
 
@@ -19,13 +21,14 @@ export function writeFactory(factory: Factory): OpenedFile[] {
 type NameLeft = 'long' | 'unseen' | 'signs' | 'ending' | 'device'
 
 /**
- * A file that is not written to a disk, and why: its path is not one that a factory folder may have; it stands
- * twice, or where another path has a folder; a part of it is a name that not every disk can hold; or a disk
- * that tells no capitals apart holds it, or a folder of it, as one with another.
+ * A file that is not written to a disk, and why: its path is not one that a factory folder may have; it has
+ * more folders than a look enters, so it would never be read again; it stands twice, or where another path has
+ * a folder; a part of it is a name that not every disk can hold; or a disk that tells no capitals apart holds
+ * it, or a folder of it, as one with another.
  */
 export interface Unwritable {
   path: string
-  why: 'notKept' | 'twice' | 'oneOnADisk' | NameLeft
+  why: 'notKept' | 'deep' | 'twice' | 'oneOnADisk' | NameLeft
   /** With 'oneOnADisk': the file or the folder of this path that such a disk holds as one with `with`. */
   at?: string
   with?: string
@@ -41,6 +44,7 @@ interface Held {
 function whyUnwritable(path: string, held: Map<string, Held>): Omit<Unwritable, 'path'> | null {
   if (!isKeptPath(path)) return { why: 'notKept' }
   const parts = path.split('/')
+  if (parts.length - 1 > FACTORY_FOLDER_LIMITS.depth) return { why: 'deep' }
   for (const part of parts) {
     const left = nameLeft(part) as NameLeft | null
     if (left !== null) return { why: left }
@@ -59,7 +63,8 @@ function whyUnwritable(path: string, held: Map<string, Held>): Omit<Unwritable, 
 /**
  * The files of a factory folder as they may be written to a disk, in their order, each with the mark of a
  * program only where one may stand; or every file that may not be, where there is one: then none is written.
- * It asks no disk and trusts no caller: each path is asked as a kept path once more, each part of it must be a
+ * It asks no disk and trusts no caller: each path is asked as a kept path once more, it may have no more
+ * folders than a look enters (the one bound of depth, `FACTORY_FOLDER_LIMITS.depth`), each part of it must be a
  * name that every disk can hold (the rule of the packs: not one that Windows keeps for a device, not one that
  * ends with a dot or a blank), and no two files and no two folders may be one on a disk that tells no capitals
  * apart.
@@ -71,6 +76,41 @@ export function filesForADisk(files: readonly OpenedFile[]): { files: OpenedFile
     return why === null ? [] : [{ path, ...why }]
   })
   return unwritable.length > 0 ? { unwritable } : { files: files.map(handedOut) }
+}
+
+/**
+ * Why a file under the key of a drawing is not kept, and so is in no folder that is written from it: its path
+ * is none of a factory folder; it is past the bound of files; it, or the files with it, are past the bound of
+ * bytes; it has the mark of a program where none may stand; its path stands already; its bytes are in no form.
+ */
+export type LeftOutWhy = 'notKept' | 'files' | 'bytes' | 'program' | 'twice' | 'noBytes'
+
+/** The reasons in the order in which they are said. */
+const LEFT_OUT_WHYS: readonly LeftOutWhy[] = ['notKept', 'files', 'bytes', 'program', 'twice', 'noBytes']
+
+/** A file that a drawing does not keep: why, and its path where it has one that is a text. */
+export interface LeftOut {
+  why: LeftOutWhy
+  path?: string
+}
+
+/** The most files that are named of those left out for one reason. */
+const MOST_LEFT_OUT = 3
+
+/** The files that a drawing does not keep for one reason: how many, and the first of their paths, each cut at the length of a kept path. */
+export interface LeftOutFor {
+  why: LeftOutWhy
+  files: number
+  first: string[]
+}
+
+/** The files that a drawing does not keep, counted reason by reason; no reason that has none. */
+export function leftOutByReason(left: readonly LeftOut[], limits: FactoryFolderLimits = FACTORY_FOLDER_LIMITS): LeftOutFor[] {
+  return LEFT_OUT_WHYS.flatMap((why) => {
+    const ofIt = left.filter((one) => one.why === why)
+    const paths = ofIt.flatMap(({ path }) => (path === undefined ? [] : [path]))
+    return ofIt.length === 0 ? [] : [{ why, files: ofIt.length, first: paths.slice(0, MOST_LEFT_OUT).map((path) => path.slice(0, limits.path)) }]
+  })
 }
 
 /** What stands where a file or a folder of a factory belongs and is neither written over nor stepped into. */

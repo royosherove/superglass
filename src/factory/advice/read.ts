@@ -1,10 +1,12 @@
 import { trailOf, subDiagramsOf } from '../../model/diagrams'
 import { outcomeTone, resolveEdgeFactory, resolveNodeFactory } from '../../model/factory'
 import type { ArchDocument, DiagramContent, EdgeRef, ID, LinkId, LinkRole, NodeItem, NodeRef, StationId } from '../../model/types'
+import { insideLeftOut } from '../engine/bound'
 import { saysNo } from '../engine/problems'
 import { inReadingOrder } from '../engine/readingOrder'
 import type { FactoryGraph, Link, Station } from '../engine/types'
 import { isStore } from '../lenses/rules'
+import { TOO_LARGE_TO_RUN } from '../words/tooLarge'
 import type { Finding, Way } from './types'
 
 /**
@@ -666,11 +668,15 @@ function countContent(content: DiagramContent): Counts {
  * Never empty. Other sentences: "No shape takes part in a run yet." (alone, also for an empty diagram);
  * "Nothing starts work yet." (also while a shape only stands in as the start, which the list says as a thing
  * to fix: `nothingStarts`); "Work starts at Chat message." (when no hand-off ends anywhere); inside a shape,
- * "No work comes in from outside." and "Inside Sandbox: no shape takes part in a run yet."
+ * "No work comes in from outside." and "Inside Sandbox: no shape takes part in a run yet." Of a drawing that is
+ * too large to run nothing is said of how it runs: the one line says that it is, and inside a shape it stands
+ * where the line of the work from outside would.
  */
 export function drawingLines(doc: ArchDocument, g: FactoryGraph): string[] {
+  const tooLarge = insideLeftOut(g) !== undefined
   const trail = trailOf(doc)
   if (!doc.openDiagramId || trail.length === 0) {
+    if (tooLarge) return [TOO_LARGE_TO_RUN]
     const counts = countGraph(g, '')
     if (counts.shapes === 0) return ['No shape takes part in a run yet.']
     const lines = [`This drawing runs as ${countWords(counts)}.`]
@@ -697,7 +703,7 @@ export function drawingLines(doc: ArchDocument, g: FactoryGraph): string[] {
   if (counts.shapes === 0) return [`Inside ${name}: no shape takes part in a run yet.`]
   const lines = [`Inside ${name}: ${countWords(counts)}.`]
   const starts = inGraph ? readingOrder(doc, startsOf(g, scope)) : []
-  lines.push(starts.length > 0 ? `Work from outside comes in at ${namedOrCounted(starts)}.` : 'No work comes in from outside.')
+  lines.push(tooLarge ? TOO_LARGE_TO_RUN : starts.length > 0 ? `Work from outside comes in at ${namedOrCounted(starts)}.` : 'No work comes in from outside.')
   return lines
 }
 

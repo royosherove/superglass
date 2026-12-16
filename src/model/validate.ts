@@ -59,7 +59,7 @@ import { pictureAllowance, readExplanation } from './explanationRead'
 import { DEFAULT_FACTORY_DOC, WORK_KINDS } from './factory'
 import { isMark, marksPattern, markWritten } from './formatMarks'
 import { dropLooseWords } from './group'
-import { HOME_LOOP_TRIPS, HOME_LOOP_WIDE, homeLoopsOf, isHomeLoopWide, tallyHomeLoops, trueHomeLoop } from './homeLoop'
+import { HOME_LOOP_BENDS, HOME_LOOP_TRIPS, HOME_LOOP_WIDE, homeLoopBendsKey, homeLoopsOf, isHomeLoopWide, tallyHomeLoops, trueHomeLoop, trueHomeLoopBends } from './homeLoop'
 import type { HomeLoopTrip, LostMember, NoHomeLoop } from './homeLoop'
 import { newId } from './ids'
 import { keepSheet } from './layerSheet'
@@ -76,7 +76,7 @@ import { isCopiedShapeId } from '../packs/id'
 import { keepFirstStartView, startViewOf } from './startView'
 import { STEP_SHAPE_LISTS, type StepShapeList } from './stepFields'
 import { asTextSizeField, TEXT_SIZE_BOUNDS, TEXT_SIZE_FIELD } from './textSize'
-import type { AnchorSide, ArchDocument, AutoColor, CameraPose, Color, DiagramContent, DocSettings, EdgeEnd, EdgeFactory, EdgeFlow, EdgeItem, EdgeRef, EdgeStyle, Explanation, FactoryDoc, FactoryRun, HomeLoop, ID, InsidePlace, KindChoice, LaterShape, Layer, NodeFactory, NodeItem, NodeRef, NodeSim, NodeStyle, Phase, RecordedFacts, RunItem, RunMark, RunSpan, RunSummary, RunTotals, SavedView, Scenario, ScenarioChange, ScenarioCheck, ScenarioClock, ScenarioStart, ScenarioStep, ShapeKind, SimSettings, Size3, StationTotals, StepHop, StepLook, SubDiagram, TimeSplit, Vec2, WhatIf, WorkKind, WorkMark } from './types'
+import type { AnchorSide, ArchDocument, AutoColor, CameraPose, Color, DiagramContent, DocSettings, EdgeEnd, EdgeFactory, EdgeFlow, EdgeItem, EdgeRef, EdgeStyle, Explanation, FactoryDoc, FactoryRun, HomeLoop, HomeLoopBendPoint, ID, InsidePlace, KindChoice, LaterShape, Layer, NodeFactory, NodeItem, NodeRef, NodeSim, NodeStyle, Phase, RecordedFacts, RunItem, RunMark, RunSpan, RunSummary, RunTotals, SavedView, Scenario, ScenarioChange, ScenarioCheck, ScenarioClock, ScenarioStart, ScenarioStep, ShapeKind, SimSettings, Size3, StationTotals, StepHop, StepLook, SubDiagram, TimeSplit, Vec2, WhatIf, WorkKind, WorkMark } from './types'
 import { laidOutByLetters, laidOutCounts, type WrittenCounts } from './writtenLength'
 
 /**
@@ -125,6 +125,8 @@ export const LIMITS = {
   loopsInAll: 20_000,
   /** Shapes that one loop passes between its home and its end, both trips together. Of too many, the first are kept. */
   loopMembers: 6,
+  /** Points that bend one side of a loop. Of too many, the first are kept. */
+  loopBends: 6,
   /** Explanations in the whole document: a tenth of the shapes it may hold. Of too many, the first are kept. */
   explanations: 2_000,
   /** Characters of the pictures of all explanations together, as embedded. A picture past it is left out: never a refusal. */
@@ -1920,6 +1922,52 @@ const loopWide: Coerce<number> = (value) => {
   return read.ok && !isHomeLoopWide(read.value) ? { ok: false, note: `was ${read.value}, not above ${HOME_LOOP_WIDE.above}` } : read
 }
 
+/** A number of a point as a file says it: any finite number, and one written as a text is read as the number. */
+const bendNumber = number(Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY)
+
+/** A bound of `at` as a sentence says it. */
+const atSaid = (bound: number): string => bound.toFixed(2)
+
+/**
+ * The points that bend one side of a loop, as a file says them (`outBends`, `backBends`), held to the one rule of
+ * the model (`trueHomeLoopBends`): new points with their two numbers alone, in the order of `at`. Never more of a
+ * list is read than a side may hold: a list may only claim to be huge. What is no list is ignored with one
+ * sentence, and each entry that is no point is left out with one sentence that names its list and its number.
+ * Undefined where the loop says no such list or no point of it stands: the loop then has no such key.
+ */
+function bendsOf(r: Reader, trip: HomeLoopTrip): HomeLoopBendPoint[] | undefined {
+  const key = homeLoopBendsKey(trip)
+  const value = r.peek(key)
+  if (value === undefined) return undefined
+  const list = `"${r.path(key)}"`
+  if (!Array.isArray(value)) {
+    r.warn(`${list} was ${describe(value)}, not a list of points; ignored.`)
+    return undefined
+  }
+  const most = LIMITS.loopBends
+  if (value.length > most) r.warn(`${list} had ${count(value.length)} points; kept the first ${count(most)}.`)
+  const gone = (index: number, why: string) => r.warn(`point ${index + 1} of ${list} was removed: ${why}.`)
+  // What is no pair of two numbers keeps its place as nothing, so that the rule counts the entries as the file wrote them.
+  const written = Array.from({ length: Math.min(value.length, most) }, (_, index) => {
+    const entry: unknown = value[index]
+    if (!isRecord(entry)) return gone(index, `it was ${describe(entry)}, not a point`)
+    const [at, by] = [bendNumber(own(entry, 'at')), bendNumber(own(entry, 'by'))]
+    // Of an entry with two faults the first is said: one sentence for each point that is left out.
+    if (!at.ok) return gone(index, `its "at" ${at.note}`)
+    if (!by.ok) return gone(index, `its "by" ${by.note}`)
+    for (const [name, read] of [['at', at], ['by', by]] as const) if (read.note) r.warn(`"${name}" of point ${index + 1} of ${list} ${read.note}.`)
+    return { at: at.value, by: by.value }
+  })
+  const points = trueHomeLoopBends(written, (index, lost) => {
+    const point = written[index]
+    if (lost.why === 'near') gone(index, `it stands too near point ${lost.near + 1} of the list`)
+    else if (lost.why === 'at' && point) gone(index, `its "at" was ${point.at}, not from ${atSaid(HOME_LOOP_BENDS.least)} to ${atSaid(HOME_LOOP_BENDS.last)}`)
+    else if (lost.why === 'by' && point) gone(index, `its "by" was ${point.by}, not above 0`)
+  })
+  // Each point is a new object either way: the rule hands back the list that was made here or one of its own making.
+  return points.length > 0 ? (points as HomeLoopBendPoint[]) : undefined
+}
+
 /**
  * The loops of one diagram, held to the rules of a loop (model/homeLoop.ts) against the shapes that were read and
  * the loops kept before it: one that breaks a rule is removed with one sentence. A colour that is none takes the
@@ -1948,7 +1996,9 @@ function buildHomeLoops(report: Report, value: unknown, nodes: Record<ID, NodeIt
     const outLabel = r.optional('outLabel', text(LIMITS.label, 'label'))
     const backLabel = r.optional('backLabel', text(LIMITS.label, 'label'))
     const wide = r.optional('wide', loopWide)
-    const written: HomeLoop = { id: item.id, home, end, color: shade, ...(wide === undefined ? {} : { wide }), ...(outLabel?.trim() ? { outLabel } : {}), ...(backLabel?.trim() ? { backLabel } : {}), ...(hidden === undefined ? {} : { hidden }) }
+    const outBends = bendsOf(r, 'out')
+    const backBends = bendsOf(r, 'back')
+    const written: HomeLoop = { id: item.id, home, end, color: shade, ...(wide === undefined ? {} : { wide }), ...(outBends ? { outBends } : {}), ...(backBends ? { backBends } : {}), ...(outLabel?.trim() ? { outLabel } : {}), ...(backLabel?.trim() ? { backLabel } : {}), ...(hidden === undefined ? {} : { hidden }) }
     const out = tripOf(r, 'out', resolveNode)
     const back = tripOf(r, 'back', resolveNode)
     // A loop that says no list is kept as it was read: nothing more is made for it.
@@ -4264,7 +4314,7 @@ const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 't
 const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
 const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'style', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until'])
-const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color', 'out', 'back', 'wide', 'outLabel', 'backLabel', 'hidden'])
+const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color', 'out', 'back', 'wide', 'outBends', 'backBends', 'outLabel', 'backLabel', 'hidden'])
 const EDGE_END_KEYS = keysOf<EdgeEnd>()(['nodeId', 'side', 'offset', 'inside', 'insideAt'])
 const INSIDE_PLACE_KEYS = keysOf<InsidePlace>()(['side', 'offset'])
 const EDGE_STYLE_KEYS = keysOf<EdgeStyle>()(['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity', 'fontSize', 'textColor', 'textBackground', 'colorDrawn'])

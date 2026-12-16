@@ -1,7 +1,7 @@
 import { isHexColor } from './colors'
 import { subDiagramsOf, trailOf } from './diagrams'
 import { liveDiagrams } from './insideEnds'
-import type { ArchDocument, Color, DiagramContent, HomeLoop, HomeLoopPatch, ID, NodeItem } from './types'
+import type { ArchDocument, Color, DiagramContent, HomeLoop, HomeLoopBendPoint, HomeLoopPatch, ID, NodeItem } from './types'
 import { LIMITS } from './validate'
 
 /**
@@ -41,6 +41,9 @@ function standsIn(content: Loops): (loop: HomeLoop | null) => loop is HomeLoop {
 export type HomeLoopTrip = 'out' | 'back'
 
 export const HOME_LOOP_TRIPS: readonly HomeLoopTrip[] = ['out', 'back']
+
+/** The trip of a loop that is not this one. */
+const otherTrip = (trip: HomeLoopTrip): HomeLoopTrip => (trip === 'out' ? 'back' : 'out')
 
 /**
  * Whether this trip of the loop is drawn. The one place that reads which trip a loop hides: whatever draws,
@@ -93,6 +96,96 @@ export function homeLoopWide(loop: HomeLoop): number | undefined {
   return isHomeLoopWide(loop.wide) ? loop.wide : undefined
 }
 
+/** The key of the points that bend each trip of a loop. */
+const BENDS_OF = { out: 'outBends', back: 'backBends' } as const satisfies Record<HomeLoopTrip, keyof HomeLoop>
+
+/** The name that the points of a trip go by in a file. */
+export const homeLoopBendsKey = (trip: HomeLoopTrip): (typeof BENDS_OF)[HomeLoopTrip] => BENDS_OF[trip]
+
+/**
+ * The bounds of the points that bend a side of a loop, of which a side holds `LIMITS.loopBends` at the most. A
+ * point stands no nearer to a tip than `ease`, in the angle that the line turns through from the tip where its
+ * trip begins (half a turn for the whole side), and no two points of a side stand nearer to each other than
+ * `apart`. So `at` goes from `least` to `last`, 1 less that: the first and the last seventh of the way take no point.
+ */
+export const HOME_LOOP_BENDS = (() => {
+  const ease = Math.PI / 4
+  const least = (1 - Math.cos(ease)) / 2
+  return { ease, apart: Math.PI / 12, least, last: 1 - least } as const
+})()
+
+/** The angle that the line of a loop has turned through, from the tip where a trip begins, where a point of that trip stands. */
+export const homeLoopBendAngle = (at: number): number => Math.acos(1 - 2 * at)
+
+/** Why what a list holds is no point of a loop: it is no pair of two numbers, its `at` is off the side, its `by` is not above 0, it stands too near an earlier point (`near`: that point's place in the list), or the side is full. */
+export type LostBend = { why: 'noPoint' | 'at' | 'by' | 'full' } | { why: 'near'; near: number }
+
+/** Whether this is a point that may bend a side of a loop, wherever the other points of its side stand: two finite numbers, `at` within its bounds and `by` above 0. */
+export function isHomeLoopBend(value: unknown): value is HomeLoopBendPoint {
+  return whyNoBend(value) === null
+}
+
+function whyNoBend(value: unknown): 'noPoint' | 'at' | 'by' | null {
+  if (typeof value !== 'object' || value === null || !Object.hasOwn(value, 'at') || !Object.hasOwn(value, 'by')) return 'noPoint'
+  const { at, by } = value as { at: unknown; by: unknown }
+  if (typeof at !== 'number' || typeof by !== 'number' || !Number.isFinite(at) || !Number.isFinite(by)) return 'noPoint'
+  if (!(at >= HOME_LOOP_BENDS.least && at <= HOME_LOOP_BENDS.last)) return 'at'
+  return by > 0 ? null : 'by'
+}
+
+const NO_BENDS: readonly HomeLoopBendPoint[] = Object.freeze([])
+
+/**
+ * The one rule of the points that bend a side of a loop: of what a list holds, its first `LIMITS.loopBends`
+ * entries; of those, each that is a point (`isHomeLoopBend`) and stands no nearer than `HOME_LOOP_BENDS.apart` to
+ * a point before it in the list; in the order of `at`. The very list where it stands so already, else a new one of
+ * new points with the two numbers alone. `left` is told of each entry that does not stand: its place in the list
+ * (from 0) and why; of a list that is longer, `full` once, at the first entry that is not read. What is no list
+ * gives no point, never more of a list is read than a side may hold, and nothing throws.
+ */
+export function trueHomeLoopBends(list: unknown, left?: (at: number, lost: LostBend) => void): readonly HomeLoopBendPoint[] {
+  if (!Array.isArray(list)) return NO_BENDS
+  const most = LIMITS.loopBends
+  const { apart } = HOME_LOOP_BENDS
+  const kept: { point: HomeLoopBendPoint; a: number; place: number }[] = []
+  let same = list.length <= most
+  for (let place = 0; place < Math.min(list.length, most); place++) {
+    const entry: unknown = list[place]
+    const why = whyNoBend(entry)
+    const point = entry as HomeLoopBendPoint
+    const a = why === null ? homeLoopBendAngle(point.at) : 0
+    const near = why === null ? kept.find((before) => Math.abs(before.a - a) < apart) : undefined
+    if (why === null && !near) {
+      // In its place as written only where it stands after every point before it and holds its two numbers alone, `at` first.
+      const keys = Object.keys(point)
+      if ((kept.length > 0 && kept[kept.length - 1].point.at > point.at) || keys.length !== 2 || keys[0] !== 'at') same = false
+      kept.push({ point, a, place })
+    } else {
+      same = false
+      left?.(place, near ? { why: 'near', near: near.place } : { why: why ?? 'noPoint' })
+    }
+  }
+  if (list.length > most) left?.(most, { why: 'full' })
+  if (same) return list as HomeLoopBendPoint[]
+  return kept.sort((one, other) => one.point.at - other.point.at).map(({ point }) => ({ at: point.at, by: point.by }))
+}
+
+/**
+ * The points that bend this trip of the loop, in the order of `at`; none where the side is plain or memory holds
+ * there what is no such list. The one place that reads the points of a loop: whoever lays, draws or changes a
+ * bent side asks here.
+ */
+export function homeLoopBends(loop: HomeLoop, trip: HomeLoopTrip): readonly HomeLoopBendPoint[] {
+  const key = BENDS_OF[trip]
+  return Object.hasOwn(loop, key) && loop[key] !== undefined ? trueHomeLoopBends(loop[key]) : NO_BENDS
+}
+
+/** The points of the two sides as a loop keeps them: each list held to the one rule, and a side of which no point stands has no key. */
+function bendsKept(out: unknown, back: unknown): Pick<HomeLoop, 'outBends' | 'backBends'> {
+  const [outBends, backBends] = [trueHomeLoopBends(out), trueHomeLoopBends(back)] as HomeLoopBendPoint[][]
+  return { ...(outBends.length > 0 ? { outBends } : {}), ...(backBends.length > 0 ? { backBends } : {}) }
+}
+
 /** Why a shape cannot be put among the shapes that a loop passes between its home and its end. */
 export type NoMember = { why: 'noShape' | 'zone' | 'isHome' | 'isEnd' | 'full' }
 
@@ -101,11 +194,12 @@ export type LostMember = NoMember['why'] | 'twice'
 
 /**
  * The loop with these shapes on its two trips. A trip that passes none has no list. The trip that it hides stays
- * hidden, it says what it said and is as wide as it was. The one place that carries what a loop holds beside its
- * own keys: a property that this build does not know stays on every loop that is made from a loop.
+ * hidden, it says what it said, is as wide as it was and keeps the points of its two sides, each held to their one
+ * rule (`trueHomeLoopBends`). The one place that carries what a loop holds beside its own keys: a property that
+ * this build does not know stays on every loop that is made from a loop.
  */
 function withMembers(loop: HomeLoop, out: ID[], back: ID[]): HomeLoop {
-  const { id, home, end, color, out: _out, back: _back, wide, outLabel, backLabel, hidden, ...unknown } = loop
+  const { id, home, end, color, out: _out, back: _back, wide, outBends, backBends, outLabel, backLabel, hidden, ...unknown } = loop
   return {
     id,
     home,
@@ -114,6 +208,7 @@ function withMembers(loop: HomeLoop, out: ID[], back: ID[]): HomeLoop {
     ...(out.length > 0 ? { out } : {}),
     ...(back.length > 0 ? { back } : {}),
     ...(wide === undefined ? {} : { wide }),
+    ...bendsKept(outBends, backBends),
     ...labelsKept(outLabel, backLabel),
     ...(hidden === undefined ? {} : { hidden }),
     ...unknown,
@@ -420,7 +515,9 @@ export function createHomeLoop(content: Loops, loop: Pick<HomeLoop, 'id' | 'home
  * and the half of the ring that was hidden stays hidden. A patch that says which trip is hidden names it as the
  * patched loop has it. The two texts change places with the lists, so that each stays on its stretch of the ring;
  * a text that the patch gives is laid on the trip of the patched loop. Its one width stays, but for a patch that
- * gives another or, with null, takes it away.
+ * gives another or, with null, takes it away. The points that bend its two sides stay, and change places with
+ * the lists where it is turned round, so that each stays on its side; they go where its home or its end becomes
+ * another shape, and where the patch takes them away, with null, from the trip as the patched loop has it.
  */
 export function patchedHomeLoop(content: Loops, id: ID, patch: HomeLoopPatch): HomeLoop | null {
   const was = homeLoopsOf(content).find((loop) => loop.id === id)
@@ -433,15 +530,19 @@ export function patchedHomeLoop(content: Loops, id: ID, patch: HomeLoopPatch): H
   const turned = home === was.end && end === was.home
   const hidden = hiddenAfter(was, patch.hidden, turned)
   const { outLabel, backLabel } = labelsKept(patch.outLabel === undefined ? (turned ? was.backLabel : was.outLabel) : patch.outLabel, patch.backLabel === undefined ? (turned ? was.outLabel : was.backLabel) : patch.backLabel)
-  if (home === was.home && end === was.end && color === was.color && wide === was.wide && hidden === was.hidden && outLabel === was.outLabel && backLabel === was.backLabel) return was
-  return trueHomeLoop(content.nodes, withMembers({ ...was, home, end, color, wide, outLabel, backLabel, hidden }, (turned ? was.back : was.out) ?? [], (turned ? was.out : was.back) ?? []))
+  // The points lie on the straight way between the two shapes of before: with another shape at an end they would bend a line that nobody drew.
+  const sameEnds = turned || (home === was.home && end === was.end)
+  const bendsOf = (trip: HomeLoopTrip) => (patch[BENDS_OF[trip]] === null || !sameEnds ? undefined : was[BENDS_OF[turned ? otherTrip(trip) : trip]])
+  const [outBends, backBends] = [bendsOf('out'), bendsOf('back')]
+  if (home === was.home && end === was.end && color === was.color && wide === was.wide && hidden === was.hidden && outLabel === was.outLabel && backLabel === was.backLabel && outBends === was.outBends && backBends === was.backBends) return was
+  return trueHomeLoop(content.nodes, withMembers({ ...was, home, end, color, wide, outBends, backBends, outLabel, backLabel, hidden }, (turned ? was.back : was.out) ?? [], (turned ? was.out : was.back) ?? []))
 }
 
 /** The trip that a patched loop hides: the one that the patch names, else the half of the ring that was hidden, which is the other trip of a loop turned round. */
 function hiddenAfter(was: HomeLoop, asked: HomeLoopPatch['hidden'], turned: boolean): HomeLoopTrip | undefined {
   if (asked !== undefined) return asked === 'none' ? undefined : asked
   const trip = hiddenHomeLoopTrip(was)
-  return trip && turned ? HOME_LOOP_TRIPS.find((other) => other !== trip) : trip
+  return trip && turned ? otherTrip(trip) : trip
 }
 
 /** The colour of a new loop at this home among the loops of this diagram. */

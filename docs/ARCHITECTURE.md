@@ -1190,6 +1190,27 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   know, to every loop that is made from a loop. An operation sets it with `wide` in `addLoop` and `updateLoop`,
   and the answer and the outline say it (`api/homeLoopSaid.ts`). Tests: `model/homeLoop.wide.test.ts`,
   `geometry/homeLoopLayout.wide.test.ts` and `persistence/validate.homeLoops.wide.test.ts`.
+- **A loop can say points that bend a side: `outBends` for its way out and `backBends` for its way back, each
+  a list of up to six points `{ at, by }`, read through `homeLoopBends` of `model/homeLoop.ts`.** `at` is how
+  far along the straight way between the two tips of the loop the point stands, on the trip of its list: 0 at
+  the tip where that trip begins and 1 at the other, from 0.1464 to 0.8536 (`HOME_LOOP_BENDS`). Its angle of
+  `ringPoint` is the angle of that tip plus the one whose cosine is 1 - 2 `at`. `by` is how many times as far
+  from that straight way the line lies there as the plain side does: any number above 0, and 1 leaves the line
+  where it is. No two points of a side stand nearer to each other than a twelfth of a half turn, and a list is
+  held in the order of `at`: `trueHomeLoopBends` is the one rule, asked by the reader of a file and by
+  `withMembers`. `knotsOfHalf` of `geometry/homeLoopLayout.ts` makes each point one knot more of its half,
+  with no knot of ease of its own, so the line moves most at the point and has no corner; its width is held
+  between the least width of a loop and `bendReach`. A point that stands nearer than that twelfth to a knot of
+  a passed shape is not laid. The laid entry names the points that are laid (`bend.points`: the trip, the
+  place in its list, the angle), and a loop is laid anew only when its points change by their numbers. A point
+  sizes no loop and moves no neighbour, and a ring round its pair reads none. The points stay through a change
+  of the loop; where it is turned round the two lists change places, so that each point stays on its side;
+  they go where the home or the end becomes another shape (`patchedHomeLoop`). The square of a side that
+  points bend stays on the line: the travel of the pointer is divided by how many times as far out the line
+  lies there as the plain side (`factor` in `scene/handles/loopWidth.ts`), and a side held under a quarter of
+  its plain side has no square. Tests: `model/homeLoop.bends.test.ts`,
+  `geometry/homeLoopLayout.bends.test.ts`, `persistence/validate.homeLoops.bends.test.ts` and
+  `api/ops.homeLoops.bends.test.ts`.
 - **A loop can pass more shapes than its two, and one place bends its line to them: `ringPoint` of
   `geometry/homeLoopLayout.ts`.** The loop is sized among its neighbours as the same ellipse. Its laid entry then
   keeps how wide the ring is at each angle (`bend`): each half goes through the middle of every shape that its
@@ -3265,9 +3286,8 @@ and connectors' labels are not names.
   selected and the lit while six or fewer are (`NAMES_IN_HAND`), the shapes of the step in hand, the one
   whose sign beats, and the shapes that wear a sign of what work waits for or that a shown tie runs through,
   while six or fewer do. An ordinary name takes its first free place or does not
-  show (`layOutNames`), and at most `NAMES_MOST` (240) show at once: `NAMES_MOST_LARGE` (60) where more than
-  `NAMES_LARGE` (400) names are asked for, since a layout holds every name against every name that shows. A
-  name is held against the shapes near it alone, which the layout sorts into cells once (`shapeCells`).
+  show (`layOutNames`), and at most `NAMES_MOST` (240) show at once. A name is held against the shapes
+  near it alone, which the layout sorts into cells once (`shapeCells`).
 - **What gives way** (the stage's texts know of each other through the book of `src/scene/factory/stageText.ts`).
   A line under a shape that is not kept gives way to a name in hand; the tags of a connector give way to the
   names; a name keeps off the words beside a sign and off the work that rests at a shape, and off every text and
@@ -4343,8 +4363,9 @@ puts the loop back to its plain shape, and Delete)
 back": the field in place opens on that trip of the picked loop; no key; "Rename" with a loop picked opens the
 way out)
 · `edit.homeLoop.plainShape` ("Put the loop back to its plain shape": the picked loop that says a width of its
-own is as wide again as it is by itself, in one undo step; greyed with its reason on a loop that says none; no
-key; the right-click menu of a loop has it as a row)
+own is as wide again as it is by itself, and one that says points on a side has that side plain again, both in
+one undo step; greyed with its reason on a loop that says neither; no key; the right-click menu of a loop has
+it as a row)
 · `edit.homeLoop.reverse` ("Reverse the loop": the picked loop runs from its other shape and lies where it
 lay, in one undo step; greyed with its reason where a loop already runs the other way between the two shapes;
 no key; the right-click menu of a loop has it as a row, under "Colour")

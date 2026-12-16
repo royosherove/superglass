@@ -1,4 +1,4 @@
-import { chmod, cp, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { chmod, cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,7 +17,8 @@ const FIXTURES = fileURLToPath(new URL('../src/openFactory/fixtures', import.met
 const folders: string[] = []
 
 async function emptyFolder(): Promise<string> {
-  const folder = await mkdtemp(path.join(tmpdir(), 'export-open-factory-'))
+  // The folder as the disk names it: a link in the machine's own temporary folder is no part of a row.
+  const folder = await realpath(await mkdtemp(path.join(tmpdir(), 'export-open-factory-')))
   folders.push(folder)
   return folder
 }
@@ -265,6 +266,60 @@ describe('superglass export <diagram> --what open-factory --out <folder>', () =>
     expect(await everyFile(row)).toEqual(['desk.superglass.json', ...holding(kept.map((at) => `out/folder/${at.path}`))].sort())
   })
 
+  it('says each kept file of a drawing written by hand that is not written, a line a reason with the first three names, and as leftOut in --json (exit 0); in the dry run too', async () => {
+    const row = await emptyFolder()
+    const file = path.join(row, 'desk.superglass.json')
+    await said(['new', '--from-open-factory', 'ticket-line', '--file', file])
+    const drawing = JSON.parse(await readFile(file, 'utf8'))
+    const kept: Array<{ path: string; text: string }> = drawing.factoryFolder.files
+    const up = String.fromCodePoint(46, 46)
+    const escape = `skills/reply/a${String.fromCodePoint(27)}[2J`
+    const strange = [`${up}/escaped.md`, escape, 'escaped.md', 'Makefile'].map((at) => ({ ...kept[0], path: at }))
+    drawing.factoryFolder.files = [...kept, ...strange, { ...kept[0] }, { ...kept[1], path: 'webhooks/run.yaml', program: true }, { path: 'skills/reply/none.md' }, { path: 'skills/reply/big.md', text: 'x'.repeat(262_145) }]
+    await writeFile(file, JSON.stringify(drawing))
+    const lines = [
+      `Left out: 4 files of the drawing with no path of a factory folder: ${up}/escaped.md, "skills/reply/a\\u001b[2J", escaped.md and 1 more.`,
+      'Left out: 1 file of the drawing past the bytes that a factory folder may have (262,144 in a file, 4,194,304 in all): skills/reply/big.md.',
+      'Left out: 1 file of the drawing marked as a program where none may stand: webhooks/run.yaml.',
+      `Left out: 1 file of the drawing under a path that stands already: ${kept[0].path}.`,
+      'Left out: 1 file of the drawing with bytes that are not written as "text" or "base64": skills/reply/none.md.',
+    ]
+    const leftOut = [
+      { why: 'notKept', files: 4, first: strange.slice(0, 3).map((one) => one.path) },
+      { why: 'bytes', files: 1, first: ['skills/reply/big.md'] },
+      { why: 'program', files: 1, first: ['webhooks/run.yaml'] },
+      { why: 'twice', files: 1, first: [kept[0].path] },
+      { why: 'noBytes', files: 1, first: ['skills/reply/none.md'] },
+    ]
+    const dry = await said(['export', file, '--what', 'open-factory', '--dry-run'], row)
+    expect([dry.exit, dry.out.split('\n').slice(1)]).toEqual([EXIT.ok, lines])
+    expect(JSON.parse((await said(['export', file, '--json', '--what', 'open-factory', '--dry-run'], row)).out).leftOut).toEqual(leftOut)
+    const wrote = await said(['export', file, ...OUT, 'out/folder'], row)
+    expect([wrote.exit, wrote.out.split('\n').slice(1, 6), wrote.out.split('\n')[6]]).toEqual([EXIT.ok, lines, expect.stringMatching(/^Wrote 11 files to out\/folder: /)])
+    expect(JSON.parse((await said(['export', file, '--json', ...OUT, 'out/folder'], row)).out)).toMatchObject({ written: true, leftOut, unchanged: kept.map((one) => one.path) })
+    expect(await everyFile(row)).toEqual(['desk.superglass.json', ...holding(kept.map((at) => `out/folder/${at.path}`))].sort())
+  })
+
+  it('writes nothing of a drawing whose factory.yaml is left out and says so in one sentence (exit 4); the dry run names it', async () => {
+    const row = await emptyFolder()
+    const file = path.join(row, 'desk.superglass.json')
+    await said(['new', '--from-open-factory', 'ticket-line', '--file', file])
+    const drawing = JSON.parse(await readFile(file, 'utf8'))
+    drawing.factoryFolder.files = drawing.factoryFolder.files.map((one: { path: string }) => (one.path === 'factory.yaml' ? { ...one, program: true } : one))
+    await writeFile(file, JSON.stringify(drawing))
+    for (const more of [[], ['--replace']]) {
+      expect(await said(['export', file, ...OUT, 'out/folder', ...more], row)).toEqual({
+        exit: EXIT.refused,
+        out: '',
+        err: 'superglass: Nothing was written: factory.yaml of the drawing is left out (marked as a program where none may stand), and a factory folder is not written without it.',
+      })
+    }
+    expect(JSON.parse((await said(['export', file, '--json', ...OUT, 'out/folder'], row)).err)).toMatchObject({ exit: EXIT.refused, leftOut: [{ why: 'program', files: 1, first: ['factory.yaml'] }] })
+    expect(await everyFile(row)).toEqual(['desk.superglass.json'])
+    const dry = await said(['export', file, '--what', 'open-factory', '--dry-run'], row)
+    expect([dry.exit, dry.out.split('\n').at(-1)]).toEqual([EXIT.ok, 'Left out: 1 file of the drawing marked as a program where none may stand: factory.yaml.'])
+  })
+
   it.skipIf(process.getuid?.() === 0)('stops at the first file that the disk refuses and says what was written before it and how many files were not (exit 1); the same command again writes the rest', async () => {
     const workspace = await changedDrawing()
     const row = await emptyFolder()
@@ -276,7 +331,7 @@ describe('superglass export <diagram> --what open-factory --out <folder>', () =>
     try {
       const stopped = await said(command, row)
       expect([stopped.exit, stopped.out]).toEqual([EXIT.failed, ''])
-      expect(stopped.err).toMatch(/^superglass: Stopped at workers\/checker\/worker\.md: EACCES: permission denied, open '\.worker\.md\.[0-9a-f]{12}\.tmp'\. Written before it: factory\.yaml, .+\. Not written: \d+ files?\. The same command again writes the rest\.$/)
+      expect(stopped.err).toMatch(/^superglass: Stopped at workers\/checker\/worker\.md: EACCES: permission denied, open '\.[0-9a-f]{12}\.tmp'\. Written before it: factory\.yaml, .+\. Not written: \d+ files?\. The same command again writes the rest\.$/)
       const answer = JSON.parse((await said([...command, '--json'], row)).err)
       expect(answer).toMatchObject({ exit: EXIT.failed, out: path.join(row, 'folder'), at: 'workers/checker/worker.md', written: [], left: files.length - files.indexOf('workers/checker/worker.md') })
       expect(await everyFile(row)).toEqual(holding(['folder/workers/checker', ...files.slice(0, files.indexOf('workers/checker/worker.md')).map((at) => `folder/${at}`)]))
@@ -302,6 +357,36 @@ describe('superglass export <diagram> --what open-factory --out <folder>', () =>
     // A megabyte is refused as every argument of that length is, before the command reads it.
     expect((await first([...OUT, 'x'.repeat(1024 * 1024)])).slice(0, 2)).toEqual([EXIT.usage, ''])
     expect(await everyFile(row)).toEqual([])
+  })
+
+  it('follows a link above the folder that is named, as every command does, and names the folder that the files stand in, in the line of the write and as realOut', async () => {
+    const workspace = await changedDrawing()
+    const row = await emptyFolder()
+    await mkdir(path.join(row, 'behind'))
+    await symlink(path.join(row, 'behind'), path.join(row, 'lnk'))
+    const real = path.join(row, 'behind', 'sub')
+    const through = `lnk/sub (a link on the way leads to ${real})`
+    const command = ['export', 'ticket-line', ...OUT, 'lnk/sub', '--dir', workspace]
+    expect(await said(command, row)).toEqual({ exit: EXIT.ok, out: WROTE.join('\n').replace('out/ticket-line', through), err: '' })
+    expect(await everyFile(path.join(row, 'behind'))).toEqual(holding((await listed(workspace)).map((file) => `sub/${file.path}`)))
+    expect((await said(command, row)).out).toContain(`Nothing needed writing: every file is already in ${through} with the same bytes.`)
+    expect(JSON.parse((await said([...command, '--json'], row)).out)).toMatchObject({ out: path.join(row, 'lnk', 'sub'), realOut: real })
+    await writeFile(path.join(real, 'factory.yaml'), 'other')
+    expect(JSON.parse((await said([...command, '--json'], row)).err)).toMatchObject({ exit: EXIT.refused, out: path.join(row, 'lnk', 'sub'), realOut: real, refused: 'differ' })
+  })
+
+  it('takes no empty --out (exit 2) and names --out . for the folder that the command runs in, which is written into as before', async () => {
+    const workspace = await changedDrawing()
+    const row = await emptyFolder()
+    await writeFile(path.join(row, 'mine.txt'), 'mine')
+    const first = async (out: string, more: string[] = []) => {
+      const answer = await said(['export', 'ticket-line', ...OUT, out, ...more, '--dir', workspace], row)
+      return [answer.exit, answer.out, answer.err.split('\n')[0]]
+    }
+    for (const more of [[], ['--replace']]) expect(await first('', more)).toEqual([EXIT.usage, '', 'superglass: --out needs a folder here, and an empty name is none: give --out . for the folder that the command runs in.'])
+    expect(await everyFile(row)).toEqual(['mine.txt'])
+    expect((await first('.', ['--replace']))[0]).toBe(EXIT.ok)
+    expect(await everyFile(row)).toEqual(['mine.txt', ...holding((await listed(workspace)).map((file) => file.path))].sort())
   })
 
   it('docs/open-factory.md shows what the command says when it writes the folder of that drawing, to the letter', async () => {

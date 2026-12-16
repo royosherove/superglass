@@ -173,6 +173,11 @@ the files are named, with exit code 4. Add `--replace` to write over them. A fol
 and no `factory.yaml` gets no file without `--replace` either. Nothing is deleted: the folder of a renamed
 worker stays under its old name beside the new one, and the answer names it.
 
+A diagram file that was changed by hand may hold a file that a factory folder cannot have: one with a path
+outside the folder, one past the bounds of a folder, or one marked as a program where none may stand. Such a
+file is not written. The answer says `Left out:` with the count, the reason and the first three names, and
+the other files are written. If `factory.yaml` is left out, nothing is written, with exit code 4.
+
 ## What is read
 
 - `factory.yaml` at the top of the folder

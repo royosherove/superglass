@@ -511,6 +511,7 @@ describe('what is said of a factory folder that was written', () => {
 
   it('says why nothing was written, and what to do', () => {
     const refused = (refusal: Parameters<typeof KEPT_FOLDER.refused>[1]): string => KEPT_FOLDER.refused('out/mill', refusal)
+    expect(refused({ refused: 'names', unwritable: [{ path: 'skills/x/d/d/d/d/d/d/d/a.md', why: 'deep' }] })).toBe('Nothing was written: skills/x/d/d/d/d/d/d/d/a.md (more than 8 folders deep: a factory folder is not read that deep) cannot be written to every disk. Give the shape another name in the drawing.')
     expect(refused({ refused: 'differ', differ: ['factory.yaml', 'workers/reviewer/worker.md'] })).toBe('Nothing was written: 2 files in out/mill differ from what would be written: factory.yaml, workers/reviewer/worker.md. Add --replace to write over them.')
     expect(refused({ refused: 'folder', why: 'link' })).toBe('Nothing was written: out/mill is a link, and a factory folder is not written through a link. Give the folder itself.')
     expect(refused({ refused: 'folder', why: 'notAFolder' })).toBe('Nothing was written: out/mill is not a folder. --out names the folder that the files are written into.')
@@ -554,5 +555,33 @@ describe('what is said of a factory folder that was written', () => {
     for (const said of [KEPT_FOLDER.wrote('mill', { ...nothing, made: [path], replaced: [path], programs: [path], stays: [path] }), KEPT_FOLDER.refused('mill', { refused: 'differ', differ: [path] }), KEPT_FOLDER.refused('mill', { refused: 'inTheWay', inTheWay: [{ path, is: 'link' }] }), KEPT_FOLDER.stopped('mill', { at: path, written: [path], left: 1, leftBehind: path }, 'no room')]) {
       expect(said).not.toContain(String.fromCodePoint(27))
     }
+  })
+})
+
+describe('what is said of the files of a drawing that are in no folder written from it', () => {
+  it('says a line for each reason, with its count and the names that it has, each as a name is said', () => {
+    const esc = String.fromCodePoint(27)
+    expect(
+      KEPT_FOLDER.leftOut([
+        { why: 'notKept', files: 5, first: ['../up.md', `a${esc}[2J`, '.bashrc'] },
+        { why: 'files', files: 1, first: ['skills/x/f400.md'] },
+        { why: 'bytes', files: 2, first: ['skills/x/big.md', 'skills/x/more.md'] },
+        { why: 'program', files: 1, first: ['factory.yaml'] },
+        { why: 'twice', files: 1, first: ['factory.yaml'] },
+        { why: 'noBytes', files: 1, first: [] },
+      ]),
+    ).toEqual([
+      'Left out: 5 files of the drawing with no path of a factory folder: ../up.md, "a\\u001b[2J", .bashrc and 2 more.',
+      'Left out: 1 file of the drawing past the 400 files that a factory folder may have: skills/x/f400.md.',
+      'Left out: 2 files of the drawing past the bytes that a factory folder may have (262,144 in a file, 4,194,304 in all): skills/x/big.md, skills/x/more.md.',
+      'Left out: 1 file of the drawing marked as a program where none may stand: factory.yaml.',
+      'Left out: 1 file of the drawing under a path that stands already: factory.yaml.',
+      'Left out: 1 file of the drawing with bytes that are not written as "text" or "base64".',
+    ])
+    expect(KEPT_FOLDER.leftOut([])).toEqual([])
+  })
+
+  it('says in one sentence that nothing is written of a drawing whose factory.yaml is left out', () => {
+    expect(KEPT_FOLDER.factoryFileLeftOut('program')).toBe('Nothing was written: factory.yaml of the drawing is left out (marked as a program where none may stand), and a factory folder is not written without it.')
   })
 })

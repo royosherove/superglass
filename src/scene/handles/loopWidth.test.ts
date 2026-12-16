@@ -6,14 +6,15 @@ import type { LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { homeLoopWidthByHand } from '../../geometry/homeLoopShape'
 import { drawingOf, passing } from '../../geometry/testing/homeLoops'
 import type { Placed } from '../../geometry/testing/homeLoops'
-import { homeLoopWide, homeLoopsOf, patchedHomeLoop, putHomeLoop } from '../../model/homeLoop'
+import { homeLoopBends, homeLoopWide, homeLoopsOf, patchedHomeLoop, putHomeLoop } from '../../model/homeLoop'
 import type { HomeLoopTrip } from '../../model/homeLoop'
 import type { ArchDocument, HomeLoop, HomeLoopPatch, Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { cancelHandleDrag } from './drag'
 import { IDLE, useHandleState } from './handleStore'
-import { loopWidthAtRest, loopWidthSquares, plainWidthByDoubleClick, startLoopWidthDrag, useLoopWidthInHand } from './loopWidth'
+import { loopPlateStand, plateBox } from './loopPlate'
+import { LEAST_SQUARE_FACTOR, loopLinesDrawn, loopWidthAtRest, loopWidthSquares, plainWidthByDoubleClick, startLoopWidthDrag, useLoopWidthInHand } from './loopWidth'
 import type { LoopWidthSquare } from './loopWidth'
 import { LOOP_SQUARE_OUT } from './metrics'
 import { loopWidthText } from './readoutText'
@@ -55,8 +56,8 @@ describe('where the squares of a loop stand', () => {
     const drawing = drawingOf([HOME, EAST], [['h', 'e']])
     const laid = laidIn(drawing)
     expect(loopWidthSquares(drawing, laid)).toEqual([
-      { trip: 'out', onLine: ringPoint(laid, OUT), outward: { x: -laid.across.x, z: -laid.across.z }, beyond: 0 },
-      { trip: 'back', onLine: ringPoint(laid, BACK), outward: laid.across, beyond: 0 },
+      { trip: 'out', onLine: ringPoint(laid, OUT), outward: { x: -laid.across.x, z: -laid.across.z }, beyond: 0, factor: 1 },
+      { trip: 'back', onLine: ringPoint(laid, BACK), outward: laid.across, beyond: 0, factor: 1 },
     ])
   })
 
@@ -486,5 +487,76 @@ describe('a square at rest under the pointer and a double click on it', () => {
     plainWidthByDoubleClick(click, 'h>e')
     expect(sameAs(held(), before)).toBe(true)
     expect(click.stopPropagation).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a square on a side that points bend', () => {
+  /** The drawing of the loop `h>e` with these points on its way out. */
+  function bent(points: { at: number; by: number }[]): ArchDocument {
+    const drawing = drawingOf([HOME, EAST], [['h', 'e']])
+    putHomeLoop(drawing, { ...(homeLoopsOf(drawing)[0] as HomeLoop), outBends: points })
+    return drawing
+  }
+  const across = (laid: LaidHomeLoop, a: number): number => Math.abs((ringPoint(laid, a).x - laid.centre.x) * laid.across.x + (ringPoint(laid, a).z - laid.centre.z) * laid.across.z)
+
+  it('stands on the line where it lies and says how many times as far out that is as the plain side; the square of the other side says 1', () => {
+    const drawing = bent([{ at: 0.5, by: 2 }])
+    const laid = laidIn(drawing)
+    const squares = loopWidthSquares(drawing, laid)
+    expect(squares.map((square) => [square.trip, square.factor])).toEqual([['out', 2], ['back', 1]])
+    expect(squares[0].onLine).toEqual(ringPoint(laid, OUT))
+    expect(across(laid, OUT)).toBeCloseTo(2 * laid.ry, 9)
+  })
+
+  it(`a side that its points hold under ${LEAST_SQUARE_FACTOR} of its plain side has no square, and one at ${LEAST_SQUARE_FACTOR} has`, () => {
+    const under = bent([{ at: 0.5, by: 0.2 }])
+    expect(loopWidthSquares(under, laidIn(under)).map((square) => square.trip)).toEqual(['back'])
+    const at = bent([{ at: 0.5, by: LEAST_SQUARE_FACTOR }])
+    expect(loopWidthSquares(at, laidIn(at)).map((square) => square.trip)).toEqual(['out', 'back'])
+  })
+
+  it('30 units out on the square of the bent side: the line there moves 30, under the hand, the loop is laid 15 wider and the points keep what they say', () => {
+    const points = [{ at: 0.5, by: 2 }]
+    open(bent(points))
+    const before = laidNow()
+    pull('out', 30)
+    const after = laidNow()
+    expect(across(after, OUT) - across(before, OUT)).toBeCloseTo(30, 9)
+    expect(after.ry).toBeCloseTo(before.ry + 15, 9)
+    expect(homeLoopBends(loopNow() as HomeLoop, 'out')).toEqual(points)
+  })
+
+  it('30 units out on the square of the other side lay the loop 30 wider: either square moves both sides', () => {
+    open(bent([{ at: 0.5, by: 2 }]))
+    const before = laidNow()
+    pull('back', 30)
+    expect(laidNow().ry).toBeCloseTo(before.ry + 30, 9)
+    expect(across(laidNow(), OUT)).toBeCloseTo(2 * (before.ry + 30), 9)
+  })
+
+  it('the plate of the square of a bent side says the width of the loop itself and lies on no piece of its own bent line', () => {
+    // Two points that bring the line up steeply on each side of the square: the line stands beside the square, not under it alone.
+    const drawing = bent([{ at: 0.38, by: 0.5 }, { at: 0.5, by: 2.6 }, { at: 0.62, by: 0.5 }])
+    const laid = laidIn(drawing)
+    const [square] = loopWidthSquares(drawing, laid)
+    // One unit of the plan is one pixel of this page: east is right and south is down.
+    const lines = loopLinesDrawn(drawing, new Map([[laid.id, laid]])).map((line) => line.map(({ x, z }) => ({ x, y: z })))
+    const at = { x: square.onLine.x + square.outward.x * LOOP_SQUARE_OUT, y: square.onLine.z + square.outward.z * LOOP_SQUARE_OUT }
+    const says = loopWidthText(2 * laid.ry, 'dragged')
+    expect(says).toBe(`Width ${Math.round(2 * laid.ry)}`)
+    const stand = loopPlateStand(at, square.outward, says, { lines, squares: [at], room: { left: -2000, top: -2000, right: 2000, bottom: 2000 } }, null, true)
+    const box = plateBox(at, square.outward, stand, says)
+    // Each piece of the bent side walked in steps of under a pixel.
+    const walked = lines.flatMap((line) => line.slice(1).flatMap((to, piece) => Array.from({ length: 40 }, (_, step) => ({ x: line[piece].x + ((to.x - line[piece].x) * step) / 40, y: line[piece].y + ((to.y - line[piece].y) * step) / 40 }))))
+    expect(walked.length).toBeGreaterThan(1000)
+    expect(walked.filter(({ x, y }) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom)).toEqual([])
+  })
+
+  it('a double click on a square gives the plain width alone: the points stay', () => {
+    const points = [{ at: 0.3, by: 1.5 }]
+    open(patched(bent(points), { wide: 0.9 }))
+    plainWidthByDoubleClick({ stopPropagation: vi.fn() } as unknown as ThreeEvent<MouseEvent>, 'h>e')
+    expect(homeLoopWide(loopNow() as HomeLoop)).toBeUndefined()
+    expect(homeLoopBends(loopNow() as HomeLoop, 'out')).toEqual(points)
   })
 })

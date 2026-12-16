@@ -1,16 +1,11 @@
 import type { FactoryGraph, Station } from '../factory/engine'
 import { insideShape } from '../model/insideEnds'
+import { IN_A_SENTENCE, shortLabel } from '../model/labelCut'
 import type { ArchDocument, DiagramContent, EdgeEnd, NodeItem } from '../model/types'
 import { insideCurlyMarks, showLines, showWhole } from './fields'
 
-/** The most of a label that a sentence says back, in UTF-16 units. */
-const IN_A_SENTENCE = 48
-
 /** Words that a drawing holds as a sentence says them back: on one line, cut after `most` units (48 where none is given). */
-export function oneLine(text: string, most = IN_A_SENTENCE): string {
-  const flat = text.replace(/\s+/g, ' ').trim()
-  return flat.length > most ? `${flat.slice(0, most)}…` : flat
-}
+export const oneLine = shortLabel
 
 /**
  * A label as an answer says it back: its one line, in quotes that it cannot close. A quote and a backslash in it

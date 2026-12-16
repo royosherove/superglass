@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { differsByHomeLoopAlone, homeLoopsOf, homeLoopWide } from '../../model/homeLoop'
+import { differsByHomeLoopAlone, homeLoopBends, homeLoopsOf, homeLoopWide, putHomeLoop } from '../../model/homeLoop'
 import type { HomeLoop } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -36,6 +36,16 @@ const withLoop = (): string => {
 const withShapedLoop = (): string => {
   const id = withLoop()
   useDoc.getState().updateHomeLoop(id, { wide: THIN, color: '#ff8fb1', outLabel: 'asks', backLabel: 'answers', hidden: 'back' })
+  return id
+}
+
+const OUT = [{ at: 0.3, by: 2 }]
+const BACK = [{ at: 0.5, by: 0.5 }, { at: 0.7, by: 1.5 }]
+const points = () => [homeLoopBends(theLoop(), 'out'), homeLoopBends(theLoop(), 'back')]
+/** The same loop as a file gives it with points on both sides and no width: no step of Undo is laid for it. */
+const withBentLoop = (): string => {
+  const id = withLoop()
+  useDoc.getState().apply((d) => putHomeLoop(d, { ...theLoop(), outBends: OUT, backBends: BACK }), { history: false })
   return id
 }
 
@@ -93,6 +103,28 @@ describe('"Put the loop back to its plain shape"', () => {
     expect(grey()).toBeNull()
     runCommand(PLAIN_SHAPE)
     expect(width()).toBeUndefined()
+  })
+
+  it('a loop that says points and no width is shaped: the command takes the points off in one step, and Undo gives the very lists back', () => {
+    const id = withBentLoop()
+    expect([grey(), width(), points()]).toEqual([null, undefined, [OUT, BACK]])
+    const before = steps()
+    runCommand(PLAIN_SHAPE)
+    expect([steps(), points(), ui().pickedHomeLoopId]).toEqual([before + 1, [[], []], id])
+    expect(Object.keys(theLoop())).toEqual(['id', 'home', 'end', 'color'])
+    expect(grey()).toBe(PLAIN_ALREADY)
+    useDoc.getState().undo()
+    expect(points()).toEqual([OUT, BACK])
+  })
+
+  it('a loop that says a width and points loses both in one step, and one Undo gives both back', () => {
+    const id = withBentLoop()
+    useDoc.getState().updateHomeLoop(id, { wide: THIN })
+    const before = steps()
+    runCommand(PLAIN_SHAPE)
+    expect([steps(), width(), points()]).toEqual([before + 1, undefined, [[], []]])
+    useDoc.getState().undo()
+    expect([steps(), width(), points()]).toEqual([before, THIN, [OUT, BACK]])
   })
 
   it('one function asks whether a loop is shaped and one puts it back, in one step', () => {

@@ -13,7 +13,7 @@ import type { LooksSecret } from './secrets'
 import { FACTORY_FILE, factoryHolds, notWhole, placeOf } from './tree'
 import type { Because, FactoryHolds, FactoryTree, LeftGroup, Missed, MissedWhy, NotListed, Place, TreeRefused } from './tree'
 import type { FolderNow, NotWritten } from './undraw'
-import type { FolderRefused, FolderWritten, InTheWay, Unwritable, WriteStopped } from './write'
+import type { FolderRefused, FolderWritten, InTheWay, LeftOutFor, LeftOutWhy, Unwritable, WriteStopped } from './write'
 
 /**
  * Every sentence about a factory folder (Open Factory Spec). A folder may be a stranger's and so may every name
@@ -434,6 +434,8 @@ function unwritableSaid(one: Unwritable): string {
       return 'its path stands twice'
     case 'notKept':
       return 'not a path of a factory folder'
+    case 'deep':
+      return `more than ${formatCount(FACTORY_FOLDER_LIMITS.depth)} folders deep: a factory folder is not read that deep`
   }
 }
 
@@ -483,6 +485,24 @@ function whyNothingWritten(folder: string, refusal: FolderRefused): string {
   }
 }
 
+/** Why files of a drawing are in no folder that is written from it, as the words after them. */
+function leftOutWhySaid(why: LeftOutWhy, limits: FactoryFolderLimits = FACTORY_FOLDER_LIMITS): string {
+  switch (why) {
+    case 'notKept':
+      return 'with no path of a factory folder'
+    case 'files':
+      return `past the ${formatCount(limits.files)} files that a factory folder may have`
+    case 'bytes':
+      return `past the bytes that a factory folder may have (${formatCount(limits.fileBytes)} in a file, ${formatCount(limits.bytes)} in all)`
+    case 'program':
+      return 'marked as a program where none may stand'
+    case 'twice':
+      return 'under a path that stands already'
+    case 'noBytes':
+      return 'with bytes that are not written as "text" or "base64"'
+  }
+}
+
 /** What a drawing keeps of the factory folder that it was made from: the dry run of writing the folder again, and the writing. */
 export const KEPT_FOLDER = {
   /** The option that asks for it. */
@@ -507,6 +527,10 @@ export const KEPT_FOLDER = {
       ...(notWritten.length > MOST_SAID ? [`Not written: ${formatCount(notWritten.length - MOST_SAID)} more. --json lists each.`] : []),
       ...differsSaid(differs),
     ].join('\n'),
+  /** A line for each reason for which files of the drawing as it was written are in no folder written from it: how many, and the first of them by name. */
+  leftOut: (left: readonly LeftOutFor[]): string[] => left.map(({ why, files, first }) => `Left out: ${counted(files, 'file')} of the drawing ${leftOutWhySaid(why)}${first.length === 0 ? '' : `: ${several(first, files)}`}.`),
+  /** Why nothing is written of a drawing whose factory.yaml is left out. */
+  factoryFileLeftOut: (why: LeftOutWhy): string => `Nothing was written: ${FACTORY_FILE} of the drawing is left out (${leftOutWhySaid(why)}), and a factory folder is not written without it.`,
   none: (command: string): string => `This drawing holds no factory folder. Draw one with: ${command} new --from-open-factory <folder>`,
   /**
    * The lines of a write, under what `now` says: the files that are new, those that were written over, how many
@@ -522,6 +546,8 @@ export const KEPT_FOLDER = {
       ...(stays.length === 0 ? [] : [`Still there under ${stays.length === 1 ? 'its old name' : 'their old names'}: ${pathsSaid(stays)}. Nothing is deleted: remove ${stays.length === 1 ? 'it' : 'them'} yourself if the factory should not have both.`]),
       ...(programs.length === 0 ? [] : [`Made so that it can be run: ${pathsSaid(programs)}.`]),
     ].join('\n'),
+  /** The folder of a write as its line names it where a link above it leads elsewhere. `folder`, `real`: the folder as it was typed and the folder that the files stand in, each as a sentence names it. */
+  through: (folder: string, real: string): string => `${folder} (a link on the way leads to ${real})`,
   /** Why nothing at all was written. `folder`: the folder as a sentence names it. */
   refused: (folder: string, refusal: FolderRefused): string => `Nothing was written: ${whyNothingWritten(folder, refusal)}`,
   /**
@@ -544,6 +570,7 @@ export const KEPT_FOLDER = {
   replaceAlone: '--replace goes with --what open-factory --out <folder>: it writes over the files there that differ.',
   noFormat: '--format does not go with --what open-factory: each file of the folder is written as the drawing keeps it.',
   outIsAFolder: '--out names a folder here: the files of the factory folder are written into it.',
+  outIsEmpty: '--out needs a folder here, and an empty name is none: give --out . for the folder that the command runs in.',
 } as const
 
 /** Why a listing is not looked at. `folder`: the folder as a sentence names it. */

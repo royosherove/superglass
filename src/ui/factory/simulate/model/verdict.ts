@@ -1,4 +1,4 @@
-import { MEASURES } from '../../../../factory/engine'
+import { insideLeftOut, MEASURES } from '../../../../factory/engine'
 import type { FactoryGraph, Link, RunReader, Station } from '../../../../factory/engine'
 import { servedBy, THRESHOLDS } from '../../../../factory/findings'
 import type { Try as Offered, Verdict as Said } from '../../../../factory/simulate/types'
@@ -10,6 +10,7 @@ import { changedBy, inForce, isSkipped, loadFactor, stationsOf } from './whatIf'
 import type { WhatIf } from './whatIf'
 import { timesWords } from './words'
 import { callAsksWords, TRY_FREE_ITS_PLACE } from '../../../../factory/words/callWaits'
+import { TOO_LARGE_TO_RUN } from '../../../../factory/words/tooLarge'
 
 /**
  * What the Simulate view says about a run in a sentence (docs/design/ai-factory-spec.md, 10.3 and 10.5): the
@@ -1004,8 +1005,8 @@ export function notes(run: FactoryRun, graph: FactoryGraph, _comparing: boolean,
   if (behind && totals.done > 0) out.push(`Lead time counts only the ${formatCount(totals.done)} that finished.`)
   if (totals.started > 1 && totals.started < FEW) out.push(FEW_NOTE)
   if (run.detail === 'light') out.push('Worked out without each call, so models and tools never run short here.')
-  // A run that stopped at a limit is not the run that was asked for.
-  if (run.stopped === 'tooBig') return [...out.slice(0, 1), limitWords(run)]
+  // A run that stopped at a limit is not the run that was asked for; of a drawing too large to run nothing was run.
+  if (run.stopped === 'tooBig') return insideLeftOut(graph) ? [TOO_LARGE_TO_RUN] : [...out.slice(0, 1), limitWords(run)]
   return out.slice(0, 2)
 }
 

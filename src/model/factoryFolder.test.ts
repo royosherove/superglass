@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { FACTORY_FOLDER_LIMITS } from '../openFactory/limits'
 import { asKept, asOpened, drawingKeeping, MIXED_FILES } from '../testing/keptFolders'
 import { createDocument } from './defaults'
-import { FACTORY_FOLDER_ABOUT, keepFolder, keptFile, keptFilesOf, readFactoryFolder, withoutKeptText, writtenWithKeptFiles } from './factoryFolder'
+import { FACTORY_FOLDER_ABOUT, keepFolder, keptFile, keptFilesOf, leftOutOfFolder, readFactoryFolder, withoutKeptText, writtenWithKeptFiles } from './factoryFolder'
 import { DOCUMENT_VERSION, parseDocument, serializeDocument } from './validate'
 
 const ABOUT_THE_KEY = 'each needs a path of a factory folder, once, and its bytes as "text" or "base64", within the bounds of a folder.'
@@ -159,5 +159,32 @@ describe('the key of a file from somebody else is held at opening', () => {
     const { doc, warnings } = parseDocument(raw)
     expect(keptFilesOf(doc)).toEqual([text('factory.yaml', 'name: kept')])
     expect(warnings).toEqual([`Diagram: Left out 1 of the 2 files of "factoryFolder": ${ABOUT_THE_KEY}`])
+  })
+})
+
+describe('the files of a drawing as it was written that the reading leaves out', () => {
+  const small = { ...FACTORY_FOLDER_LIMITS, fileBytes: 4, files: 3 }
+  const files = [text('factory.yaml'), text('../up.md'), { path: 7, text: 'x' }, 'no object', text('factory.yaml'), { ...text('webhooks/a.yaml'), program: true }, { path: 'skills/a/b.md' }, { path: 'skills/a/b.md', base64: '!' }, text('skills/a/c.md', 'x'.repeat(5)), text('skills/a/d.md'), text('skills/a/e.md'), text('skills/a/f.md')]
+
+  it('says of each why: no path of a folder, a path that stands already, a mark where no program stands, bytes in no form, too many bytes, and past the bound of files', () => {
+    expect(leftOutOfFolder({ factoryFolder: { files } }, small)).toEqual([
+      { why: 'notKept', path: '../up.md' },
+      { why: 'notKept' },
+      { why: 'notKept' },
+      { why: 'twice', path: 'factory.yaml' },
+      { why: 'program', path: 'webhooks/a.yaml' },
+      { why: 'noBytes', path: 'skills/a/b.md' },
+      { why: 'noBytes', path: 'skills/a/b.md' },
+      { why: 'bytes', path: 'skills/a/c.md' },
+      { why: 'files', path: 'skills/a/f.md' },
+    ])
+    expect(leftOutOfFolder({ factoryFolder: { files: [text('factory.yaml'), text('skills/a/d.md')] } }, { ...FACTORY_FOLDER_LIMITS, bytes: 1 })).toEqual([{ why: 'bytes', path: 'skills/a/d.md' }])
+  })
+
+  it('leaves out as many as the reading counts in its warning, and none of a drawing that is whole, has no key or is no drawing', () => {
+    const warnings: string[] = []
+    expect(readFactoryFolder({ files }, (note) => warnings.push(note), small)?.files.map((file) => file.path)).toEqual(['factory.yaml', 'skills/a/d.md', 'skills/a/e.md'])
+    expect(warnings).toEqual([`Left out 9 of the 12 files of "factoryFolder": ${ABOUT_THE_KEY}`])
+    for (const whole of [{ factoryFolder: { files: [text('factory.yaml')] } }, {}, { factoryFolder: 'none' }, null, 'text', []]) expect(leftOutOfFolder(whole)).toEqual([])
   })
 })

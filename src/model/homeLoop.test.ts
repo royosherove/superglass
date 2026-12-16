@@ -334,7 +334,8 @@ describe('a loop whose shape is gone', () => {
 
 describe('the key of the file', () => {
   it('is read as a property only in src/model and in the fixtures of tests: everything else asks model/homeLoop.ts', () => {
-    const reads = /\.loops\b|\[['"]loops['"]\]/
+    // So are the two keys of the points that bend a loop: whoever needs them asks `homeLoopBends`.
+    const reads = /\.loops\b|\[['"]loops['"]\]|\.(out|back)Bends\b/
     const outside = ['src', 'server', 'cli', 'mcp', 'e2e'].flatMap(sourcesOf).filter((file) => !file.startsWith('src/model/') && !file.includes('/testing/'))
     expect(outside.length).toBeGreaterThan(1000)
     expect(outside.filter((file) => reads.test(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8')))).toEqual([])

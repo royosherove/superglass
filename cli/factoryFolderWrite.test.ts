@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import type { OpenedFile } from '../src/openFactory'
-import { writeFactoryFolder } from './factoryFolder'
+import { listFactoryFolder, writeFactoryFolder } from './factoryFolder'
 
 /**
  * The files of a factory folder are written into the folder that is named and nowhere else: no link is followed
@@ -205,6 +205,25 @@ describe('the files of a factory folder written into a folder', () => {
     const moved = [{ from: 'workers/reviewer' }, { from: 'runners/old.yaml' }, { from: 'workers/never-there' }, { from: 'workers/checker' }]
     expect(writeFactoryFolder(folder, FILES, { moved })).toMatchObject({ unchanged: ['factory.yaml'], stays: ['workers/reviewer', 'runners/old.yaml'] })
     expect(everything(folder)).toEqual({ ...WHOLE, 'workers/reviewer': 'folder', 'workers/reviewer/worker.md': `${PLAIN} Checks the work.\n`, 'runners/old.yaml': `${PLAIN} size: small\n` })
+  })
+
+  it('writes a file whose name is as long as a name may be, in letters of three bytes each: the name of a file under way is short, whatever the file is called', async () => {
+    const folder = await place()
+    const long = `skills/reply/${String.fromCodePoint(0x4e2d).repeat(80)}`
+    expect(writeFactoryFolder(folder, [...FILES, file(long, 'long\n')])).toMatchObject({ made: [...PATHS, long] })
+    expect(disk.forWriting.filter((name) => !/^\.[0-9a-f]{12}\.tmp$/.test(name))).toEqual([])
+    expect(everything(folder)).toEqual({ ...WHOLE, [long]: `${PLAIN} long\n` })
+  })
+
+  it('writes no deeper than a look enters: a file eight folders down is written and listed again, and with one nine folders down nothing is written', async () => {
+    const deep = (folders: number): string => `skills/reply/${'d/'.repeat(folders - 2)}a.md`
+    const folder = await place()
+    expect(writeFactoryFolder(folder, [...FILES, file(deep(8), 'deep\n')])).toMatchObject({ made: [...PATHS, deep(8)] })
+    const listing = listFactoryFolder(folder)
+    expect(typeof listing === 'string' ? listing : [listing.files.map((one) => one.path).includes(deep(8)), listing.passed]).toEqual([true, []])
+    const other = path.join(await place(), 'mill')
+    expect(writeFactoryFolder(other, [...FILES, file(deep(9), 'deep\n')])).toEqual({ refused: 'names', unwritable: [{ path: deep(9), why: 'deep' }] })
+    expect(existsSync(other)).toBe(false)
   })
 
   it('takes the name of a new file by a rename where the disk gives a file no second name', async () => {

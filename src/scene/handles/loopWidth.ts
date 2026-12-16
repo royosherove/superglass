@@ -63,7 +63,12 @@ export interface LoopWidthSquare {
   outward: Vec2
   /** How far outward from the line the square starts, so that it stands beyond the text of its trip: 0 where no text lies across its place. */
   beyond: number
+  /** How many times as far from the straight way between the tips of the loop the line lies there as its plain side does: 1 on a side that no point bends. */
+  factor: number
 }
+
+/** A side that its points hold nearer to the straight way between the tips than this share of its plain side has no square: a small move of the hand would be a large change of the width. */
+export const LEAST_SQUARE_FACTOR = 0.25
 
 /** How far along `outward` from a point the plate of a text ends, where the plate lies across that way within `clear` of it; else 0. */
 function pastPlate(from: Vec2, outward: Vec2, { at, plate }: LoopTextPlate, clear: number): number {
@@ -79,7 +84,8 @@ function pastPlate(from: Vec2, outward: Vec2, { at, plate }: LoopTextPlate, clea
  * two shapes, one of which nothing shows and one that has no room as it stands. A side has none where its trip
  * passes a shape: that side lies through its shape whatever the width, so a square there would move the other arch
  * alone. And none where the middle of its arch is not drawn: the loop hides that trip, or the line lies under a
- * shape or a name there. `texts`: the plates of the texts of the loop as they are drawn; `clear`: the room that a
+ * shape or a name there. A side that points bend keeps its square, on the line where it lies, but for one that
+ * they hold too near the straight way between the tips (`LEAST_SQUARE_FACTOR`). `texts`: the plates of the texts of the loop as they are drawn; `clear`: the room that a
  * square needs beside a plate, in units of the plane.
  */
 export function loopWidthSquares(doc: ArchDocument, laid: LaidHomeLoop, texts: readonly LoopTextPlate[] = [], clear = 0): LoopWidthSquare[] {
@@ -94,8 +100,12 @@ export function loopWidthSquares(doc: ArchDocument, laid: LaidHomeLoop, texts: r
     if (bent || !homeLoopTripShown(loop, trip) || !spans.some((span) => span.from <= a && a <= span.to)) return []
     const onLine = ringPoint(laid, a)
     const outward = { x: out * laid.across.x, z: out * laid.across.z }
+    // Read off the line where a point bends this side; a side that none bends lies as its plain side does, to the number.
+    const pointsBend = laid.bend?.points?.some((point) => point.trip === trip) ?? false
+    const factor = pointsBend ? ((onLine.x - laid.centre.x) * outward.x + (onLine.z - laid.centre.z) * outward.z) / laid.ry : 1
+    if (!(factor >= LEAST_SQUARE_FACTOR)) return []
     const beyond = Math.max(0, ...texts.filter((text) => text.trip === trip).map((text) => pastPlate(onLine, outward, text, clear)))
-    return [{ trip, onLine, outward, beyond }]
+    return [{ trip, onLine, outward, beyond, factor }]
   })
 }
 
@@ -138,7 +148,8 @@ const SAME_WAIT = 0.5
 /**
  * Drags a square of a picked loop. At every move the travel of the pointer across the loop since the press, on the
  * plane of its layer, is added to the half width at which the loop lay at the press, so that the line stays under
- * the hand. What a hand may have is asked once a move (`homeLoopWidthByHand`), and the width that the answer says
+ * the hand: on a side that points bend, the travel divided by how many times as far out the line lies there as the
+ * plain side does (`factor`). What a hand may have is asked once a move (`homeLoopWidthByHand`), and the width that the answer says
  * is written; the plate says what the answer laid. Travel along the loop does nothing.
  *
  * Let go, it is one undo step with the loop still picked; a window that loses focus ends the drag as letting go
@@ -149,7 +160,7 @@ const SAME_WAIT = 0.5
  *
  * `pickedUpAt` is where the square stands: the pointer keeps its place on it. Returns true when it took the press.
  */
-export function startLoopWidthDrag(e: ThreeEvent<PointerEvent>, loopId: ID, { trip, outward }: LoopWidthSquare, pickedUpAt: Vec3): boolean {
+export function startLoopWidthDrag(e: ThreeEvent<PointerEvent>, loopId: ID, { trip, outward, factor }: LoopWidthSquare, pickedUpAt: Vec3): boolean {
   const shownIn = (doc: ArchDocument): ReadonlySet<ID> => shapesShownIn(doc, useUI.getState().shownNodeIds)
   const liesIn = (doc: ArchDocument): LaidHomeLoop | undefined => laidHomeLoops(doc, shownIn(doc)).get(loopId)
   const before = getDoc()
@@ -169,7 +180,7 @@ export function startLoopWidthDrag(e: ThreeEvent<PointerEvent>, loopId: ID, { tr
       const hit = planePoint(x, y, pickedUpAt.y)
       // Where the plane of the layer cannot be followed (seen edge-on), the loop stays as the last move left it.
       if (!hit) return
-      const travel = (hit.x - pickedUpAt.x) * outward.x + (hit.z - pickedUpAt.z) * outward.z
+      const travel = ((hit.x - pickedUpAt.x) * outward.x + (hit.z - pickedUpAt.z) * outward.z) / factor
       const doc = getDoc()
       const answer = homeLoopWidthByHand(doc, loopId, lay.ry + travel, shownIn(doc), reach, crowdedBefore)
       if (answer.why !== null) return useLoopWidthInHand.setState({ said: null })
