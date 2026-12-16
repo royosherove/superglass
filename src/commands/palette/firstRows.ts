@@ -31,7 +31,7 @@
  *   IN_WAY inside a diagram that has a way out: one made in the shape the connector “passed” leaves, with one shape in it that the connector says it leaves
  *          from (a way that is said is drawn at the edge in both interfaces); nothing selected                  IN_WAY_BASIC the same in Basic
  */
-export type ListState = 'SET' | 'SET_BASIC' | 'STOP' | 'STOP_SEEN' | 'PLAYS' | 'CLEARED' | 'IN_WAY' | 'IN_WAY_BASIC' | 'BOX' | 'MIC' | 'PHW_IN' | 'PHW_AWAY' | 'PH0' | 'PH1' | 'PH_SIM1' | 'TEXT115' | 'TEXT130' | 'B0' | 'MID' | 'TOP' | 'B1' | 'B2' | 'C1' | 'C1_BASIC' | 'L1' | 'ALL' | 'U' | 'SV' | 'SIM' | 'STORY' | 'OBSERVE' | 'BOTTLENECK' | 'BASIC' | 'IN' | 'IN_BASIC' | 'REDO' | 'REDO_BASIC' | 'TEXT150'
+export type ListState = 'SET' | 'SET_BASIC' | 'STOP' | 'STOP_SEEN' | 'PLAYS' | 'CLEARED' | 'IN_WAY' | 'IN_WAY_BASIC' | 'BOX' | 'MIC' | 'PHW_IN' | 'PHW_AWAY' | 'PH0' | 'PH1' | 'PH_SIM1' | 'TEXT115' | 'TEXT130' | 'B0' | 'MID' | 'TOP' | 'B1' | 'B2' | 'C1' | 'C1_BASIC' | 'L1' | 'ALL' | 'U' | 'SV' | 'SIM' | 'STORY' | 'OBSERVE' | 'BOTTLENECK' | 'BASIC' | 'IN' | 'IN_BASIC' | 'REDO' | 'REDO_BASIC' | 'TEXT150' | 'HL1'
 
 export interface FirstRows {
   typed: string
@@ -2445,6 +2445,19 @@ const A_LOOP_PUT_BACK_FROM_THE_LIST: FirstRows[] = [
   { typed: 'plain', state: 'B0', first: ['factory.interface.basic', 'style.cycleArrows', 'theme.classic'], greyed: ['style.cycleArrows'], listed: ['edit.homeLoop.plainShape'], rule: THE_PLAIN_SHAPE_STANDS_BEHIND },
 ]
 
+/*
+ * “REVERSE THE LOOP” can run where a loop is picked and none runs the other way between its two shapes. “reverse” is its word: typed whole on a picked loop it
+ * leads with it, above the command that turns a connector round, which rests there (a picked loop leaves no connector selected). The other words for a turn
+ * lead with what they led with, the command in the list. With no loop picked it stands greyed behind whatever is typed (`STANDS_BEHIND`): the rows of a
+ * connector turned round are what they were (their table above).
+ */
+const REVERSE_LEADS_ON_A_PICKED_LOOP = '“reverse” typed whole leads with the command that turns round the loop that runs from one shape out to another and back, where one is picked, above the command of a connector, which rests'
+const A_LOOP_TURNED_FROM_THE_LIST: FirstRows[] = [
+  { typed: 'reverse', state: 'HL1', first: ['edit.homeLoop.reverse', 'style.reverse'], greyed: ['style.reverse'], whole: true, rule: REVERSE_LEADS_ON_A_PICKED_LOOP },
+  { typed: 'flip', state: 'HL1', first: ['view.toggleMode', 'style.reverse'], greyed: ['style.reverse'], listed: ['edit.homeLoop.reverse'], rule: AS_IT_WAS },
+  { typed: 'turn round', state: 'HL1', first: ['style.shape.roundedBox', 'style.reverse'], greyed: ['style.shape.roundedBox', 'style.reverse'], listed: ['edit.homeLoop.reverse'], rule: AS_IT_WAS },
+]
+
 /**
  * The command that opens Settings at its part “Connections” (`settings.connections`, of both interfaces). Its title is the part's heading, a shorter one
  * than the connector tool's that begins with “conn”, and its second line says “what answers”: it STANDS BEHIND (a family of ./stepsAside.ts) until the
@@ -2719,6 +2732,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...A_HELD_FILE,
   ...A_LOOP_ADDED_FROM_THE_LIST,
   ...A_LOOP_PUT_BACK_FROM_THE_LIST,
+  ...A_LOOP_TURNED_FROM_THE_LIST,
   ...A_NEWCOMERS_WORDS,
   ...A_PERSONS_PACKS,
   ...A_PERSONS_SETTINGS,

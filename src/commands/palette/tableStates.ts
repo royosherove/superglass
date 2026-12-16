@@ -165,6 +165,12 @@ const ENTER: Record<ListState, () => void> = {
     const loop = useDoc.getState().addEdge({ source: first, target: first, sourceSide: 'e' })
     select([], loop ? [loop] : [])
   },
+  // A loop from the example's first shape out to its second and back, as “Add a loop” leaves it: picked, with nothing selected.
+  HL1: () => {
+    const [home, end] = Object.keys(useDoc.getState().doc.nodes)
+    const loop = useDoc.getState().addHomeLoop({ home, end })
+    if (loop) useUI.getState().pickHomeLoop(loop)
+  },
   ALL: () => void runCommand('select.all'),
   U: () => useDoc.getState().renameDocument('Another name'),
   SV: () => void runCommand('view.startView'),

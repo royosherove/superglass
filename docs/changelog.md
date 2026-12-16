@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Turn a loop round: right-click the loop and choose Reverse, which makes the loop run from its other shape.
+  It is in the list of commands too: click the loop, press Ctrl+K (Cmd+K on a Mac) and type reverse. One Undo
+  takes it back.
 - A large drawing that is zoomed out now shows the names of up to 240 shapes at once, wherever a name has
   room. It showed 60, so the other shapes had no name until you zoomed in on them. A drawing with more than 400
   named shapes in view still shows 60, so that it stays quick.

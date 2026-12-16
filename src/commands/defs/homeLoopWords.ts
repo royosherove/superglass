@@ -108,3 +108,12 @@ export const PLAIN_TITLE = 'Put the loop back to its plain shape'
 export const PLAIN_ROW = 'Put back to its plain shape'
 export const PLAIN_KEYWORDS = 'width wider rounder narrower circle reset'
 export const PLAIN_ALREADY = 'This loop has its plain shape already'
+
+/**
+ * Turning a picked loop round, so that it runs from its other shape: the command in the list of commands and the
+ * same as a row of the menu of a loop. Why either is greyed is said in the words that stand: those of the other
+ * commands of a loop, and those of a loop that the two shapes have already.
+ */
+export const REVERSE_TITLE = 'Reverse the loop'
+export const REVERSE_ROW = 'Reverse'
+export const REVERSE_KEYWORDS = 'turn round flip swap direction other way arrowheads'

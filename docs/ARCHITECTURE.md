@@ -3266,7 +3266,8 @@ and connectors' labels are not names.
   whose sign beats, and the shapes that wear a sign of what work waits for or that a shown tie runs through,
   while six or fewer do. An ordinary name takes its first free place or does not
   show (`layOutNames`), and at most `NAMES_MOST` (240) show at once: `NAMES_MOST_LARGE` (60) where more than
-  `NAMES_LARGE` (400) names are asked for, since a layout tries every name against every shape.
+  `NAMES_LARGE` (400) names are asked for, since a layout holds every name against every name that shows. A
+  name is held against the shapes near it alone, which the layout sorts into cells once (`shapeCells`).
 - **What gives way** (the stage's texts know of each other through the book of `src/scene/factory/stageText.ts`).
   A line under a shape that is not kept gives way to a name in hand; the tags of a connector give way to the
   names; a name keeps off the words beside a sign and off the work that rests at a shape, and off every text and
@@ -4336,13 +4337,17 @@ two shapes selected a loop from the first selected to the second, with one a loo
 a zone counts as a shape; the right-click menu of exactly two selected has it as a row)
 · `edit.homeLoop.hideArch` and `edit.homeLoop.hideShadow` ("Hide the arch of the loop", "Hide the shadow of the
 loop": the picked loop is drawn without that part until the command is chosen again; no key; the right-click
-menu of a loop has both as rows, then the row that puts the loop back to its plain shape, and Delete)
+menu of a loop has both as rows, under the row that turns the loop round and above the row that puts the loop
+back to its plain shape, and Delete)
 · `edit.homeLoop.textOut` and `edit.homeLoop.textBack` ("Loop: text on the way out", "Loop: text on the way
 back": the field in place opens on that trip of the picked loop; no key; "Rename" with a loop picked opens the
 way out)
 · `edit.homeLoop.plainShape` ("Put the loop back to its plain shape": the picked loop that says a width of its
 own is as wide again as it is by itself, in one undo step; greyed with its reason on a loop that says none; no
 key; the right-click menu of a loop has it as a row)
+· `edit.homeLoop.reverse` ("Reverse the loop": the picked loop runs from its other shape and lies where it
+lay, in one undo step; greyed with its reason where a loop already runs the other way between the two shapes;
+no key; the right-click menu of a loop has it as its first row)
 · `shape.putIn` Alt+I ("Put in…": a zone of a kind
 that fits is drawn round the selected shapes, which stay on the drawing; AI factory alone, `src/ui/putIn`)
 Insert a block… (`insert.block`, no chord; Insert, Connected shape, the last row): a part of a factory lands at the

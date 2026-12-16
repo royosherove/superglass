@@ -413,7 +413,9 @@ describe('a turn that names a folder', () => {
     // The chat read back and its kept file say nothing of it.
     expect(JSON.stringify((await call('GET', '/api/agent/chats/f6-word')).body)).not.toContain('began')
     const kept = path.join(root, 'diagrams', '.chats')
-    const files = await Promise.all((await readdir(kept)).map((name) => readFile(path.join(kept, name), 'utf8')))
+    // The server writes a kept file beside itself and renames it into place: such a name can be gone before it is read.
+    const names = (await readdir(kept)).filter((name) => !name.endsWith('.tmp'))
+    const files = await Promise.all(names.map((name) => readFile(path.join(kept, name), 'utf8')))
     expect(files.some((file) => file.includes('f6-word'))).toBe(true)
     expect(files.join('')).not.toContain('began')
   })

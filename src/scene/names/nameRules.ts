@@ -44,7 +44,7 @@ export const NAMES_BUSY = 5
 export const NAMES_MOST = 240
 /**
  * A drawing that asks for more names than this is a large one and shows `NAMES_MOST_LARGE` at the most: a
- * layout tries every name against every shape, and up to this many it adds little to a frame at rest.
+ * layout holds every name against every name that shows, and up to this many it adds little to a frame at rest.
  */
 export const NAMES_LARGE = 400
 /** Readable names at once on a large drawing, at the most. */
@@ -642,6 +642,8 @@ export interface NameOptions {
    * while that is free (section 5).
    */
   goHome?: boolean
+  /** A test asks for the walk over every shape: one cell holds them all (`shapeCells`). The app never gives it. */
+  everyShape?: boolean
 }
 
 /**
@@ -686,6 +688,87 @@ export function whoseLine(box: Box, today: ReadonlyArray<{ id: ID | null; box: B
   return null
 }
 
+/** A cell of the shapes is no smaller than this, in pixels: about two lines of a name. */
+const NAME_CELL = 24
+/** So many cells across and down at the most, whatever the frame. */
+const CELLS_MOST = 256
+/** A box that lies in more cells than this is held once, beside the cells, and read with every name: it is near every name. */
+const CELLS_WIDE = 64
+
+/** The square about the middle of a box that reaches as far as the middle of its own shape, and a pixel more. */
+function asFarAsItsShape(box: Box, own: Box): Box {
+  const middle = middleOf(box)
+  const home = middleOf(own)
+  const far = Math.hypot(middle.x - home.x, middle.y - home.y) + 1
+  return { x: middle.x - far, y: middle.y - far, width: far * 2, height: far * 2 }
+}
+
+/**
+ * The shapes of a stage sorted into cells by where their boxes lie, so that a name is held against the shapes
+ * near it and not against every shape of the drawing. `hold` takes the shapes one by one; `near` answers every
+ * shape that a box can meet, each once, as a list that is good until `near` is asked again: every shape whose
+ * box reaches a cell that the box reaches. The middle of a shape lies in its box, so the shapes whose middles
+ * lie in a box are among them too.
+ *
+ * The cells cover the frame, about as many as the stage has shapes, with one more at each end for what lies
+ * beyond the frame on that side: a box is never walked further than the cells go, however large or far away it
+ * is. A shape with a side that is no number meets no box and is held in no cell; a box asked about that is
+ * endless or no number is held against every shape. `everyShape`: one cell holds every shape.
+ */
+function shapeCells(shapes: NameStage['shapes'], frame: NameStage['frame'], everyShape: boolean): { hold: (at: number, box: Box) => void; near: (box: Box) => NameStage['shapes'] } {
+  if (everyShape) return { hold: () => {}, near: () => shapes }
+  const side = Math.max(NAME_CELL, Math.sqrt((frame.width * frame.height) / Math.max(1, shapes.length)) || 0)
+  const cellsIn = (length: number): number => Math.min(CELLS_MOST, Math.max(1, Math.ceil(length / side) || 1))
+  const across = cellsIn(frame.width)
+  const down = cellsIn(frame.height)
+  /** The cell of a position along one side: 0 before the frame, the last one beyond it. */
+  const cellOf = (position: number, cells: number): number => Math.max(0, Math.min(cells + 1, Math.floor(position / side) + 1))
+  const cells: Array<number[] | undefined> = []
+  const wide: number[] = []
+  const found: Array<NameStage['shapes'][number]> = []
+  /** The asking in which each shape was last found: a shape that lies in several cells is read once. */
+  const foundAt = new Uint32Array(shapes.length)
+  let asking = 0
+  return {
+    hold: (at, box) => {
+      const right = rightOf(box)
+      const bottom = bottomOf(box)
+      if (Number.isNaN(box.x) || Number.isNaN(right) || Number.isNaN(box.y) || Number.isNaN(bottom)) return
+      const west = cellOf(Math.min(box.x, right), across)
+      const east = cellOf(Math.max(box.x, right), across)
+      const north = cellOf(Math.min(box.y, bottom), down)
+      const south = cellOf(Math.max(box.y, bottom), down)
+      if ((east - west + 1) * (south - north + 1) > CELLS_WIDE) {
+        wide.push(at)
+        return
+      }
+      for (let y = north; y <= south; y++) for (let x = west; x <= east; x++) (cells[y * (across + 2) + x] ??= []).push(at)
+    },
+    near: (box) => {
+      const right = rightOf(box)
+      const bottom = bottomOf(box)
+      if (!Number.isFinite(box.x) || !Number.isFinite(right) || !Number.isFinite(box.y) || !Number.isFinite(bottom)) return shapes
+      asking += 1
+      found.length = 0
+      const east = cellOf(right, across)
+      const south = cellOf(bottom, down)
+      for (let y = cellOf(box.y, down); y <= south; y++) {
+        for (let x = cellOf(box.x, across); x <= east; x++) {
+          for (const at of cells[y * (across + 2) + x] ?? NO_SHAPES) {
+            if (foundAt[at] === asking) continue
+            foundAt[at] = asking
+            found.push(shapes[at])
+          }
+        }
+      }
+      for (const at of wide) found.push(shapes[at])
+      return found
+    },
+  }
+}
+/** A cell that holds no shape. */
+const NO_SHAPES: readonly number[] = []
+
 /**
  * Who shows and where. `asks`: every name that is small, in the order of `nameOrder`. A name in hand always
  * shows; an ordinary name takes its first free place or does not show. A name that shows on the stage (`was`)
@@ -709,7 +792,12 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
     if (own) own.box = put.line
   }
   const areas = new Map<ID, number>()
-  for (const shape of stage.shapes) areas.set(shape.id, Math.max(1, shape.box.width * shape.box.height))
+  /** The shapes by where they lie: a name is held against those near it alone. */
+  const cells = shapeCells(stage.shapes, frame, opts.everyShape === true)
+  stage.shapes.forEach(({ id, box }, at) => {
+    areas.set(id, Math.max(1, box.width * box.height))
+    cells.hold(at, box)
+  })
 
   const inside = (box: Box): boolean => box.x >= 0 && box.y >= 0 && rightOf(box) <= frame.width && bottomOf(box) <= frame.height
   /** The air a name keeps from what stands before it: more for a name that comes while the camera moves. */
@@ -754,10 +842,10 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
   }
   /** A floor hides the place: the name would lie on the sheet that hides what is under it. */
   const underFloor = (ask: NameAsk, box: Box): boolean => stage.covered !== undefined && stage.covered(ask.id, box)
-  const nearest = (ask: NameAsk, box: Box): boolean => ask.lies === 'corner' || nearestItsShape(box, { id: ask.id, box: ask.shape }, stage.shapes)
+  const nearest = (ask: NameAsk, box: Box): boolean => ask.lies === 'corner' || nearestItsShape(box, { id: ask.id, box: ask.shape }, cells.near(asFarAsItsShape(box, ask.shape)))
   /** No more than a third of another shape's picture, for this name and for all names together. */
   const coversLittle = (ask: NameAsk, box: Box): boolean => {
-    for (const shape of stage.shapes) {
+    for (const shape of cells.near(box)) {
       if (shape.id === ask.id) continue
       const on = overlapArea(box, shape.box)
       if (on === 0) continue
@@ -790,7 +878,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
     if (out > 0) stands.out = out
     if (asksOnTwoLines.has(ask)) stands.twoLines = true
     names.set(ask.id, stands)
-    for (const shape of stage.shapes) {
+    for (const shape of cells.near(box)) {
       if (shape.id === ask.id) continue
       const on = overlapArea(box, shape.box)
       if (on > 0) cover.set(shape.id, (cover.get(shape.id) ?? 0) + on)
@@ -804,7 +892,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
   /** Takes a name off again: what it covered is free. */
   const take = (was: NamePut): void => {
     names.delete(was.id)
-    for (const shape of stage.shapes) {
+    for (const shape of cells.near(was.box)) {
       if (shape.id === was.id) continue
       const on = overlapArea(was.box, shape.box)
       if (on > 0) cover.set(shape.id, Math.max(0, (cover.get(shape.id) ?? 0) - on))

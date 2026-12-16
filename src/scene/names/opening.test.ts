@@ -14,6 +14,7 @@ import { fontVariant } from '../nodes/textFit'
 import { FOV_DEG } from '../stage/constants'
 import { boxesMeet, isSmall, layOutNames, lensPixels, lineWidth, NAME_AIR, nameBlock, nameOrder, namesInHand, ownSize, readableSize, seenAcross, wordsOnTwoLines } from './nameRules'
 import type { NameAsk, NameLayout, NameRank, NameStage, Pt } from './nameRules'
+import { layoutSaid } from './testkit'
 
 /**
  * The reference drawing "Agent platform 2027" as it opens in 3D, by the pure rule alone: its saved view
@@ -298,6 +299,17 @@ describe('the reference as it opens in 3D, by the rule alone', () => {
       if (put?.hand) named++
     }
     expect(named).toBe(51)
+  })
+
+  it('is laid out by the shapes near each name as by the walk over every shape: in one go, with the stack, and in its two layouts', () => {
+    const bothLayouts = (everyShape: boolean): unknown[] => {
+      const first = layOutNames(open.asks, open.stage, { phase: 'first', stack: true, everyShape })
+      const begun = layoutSaid(first)
+      return [begun, layoutSaid(layOutNames(open.asks, open.stage, { phase: 'second', stack: true, from: first, everyShape }))]
+    }
+    expect(layoutSaid(layout)).toEqual(layoutSaid(layOutNames(open.asks, open.stage, { everyShape: true })))
+    expect(layoutSaid(layOutNames(open.asks, open.stage, { stack: true }))).toEqual(layoutSaid(layOutNames(open.asks, open.stage, { stack: true, everyShape: true })))
+    expect(bothLayouts(false)).toEqual(bothLayouts(true))
   })
 })
 

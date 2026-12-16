@@ -125,6 +125,8 @@ const WAYS: AgentWayTable['ways'] = {
   'edit.homeLoop.textBack': { op: 'updateLoop' },
   // The plain shape of a loop is a loop that says no width for an agent: "wide" as null.
   'edit.homeLoop.plainShape': { op: 'updateLoop' },
+  // A loop turned round is the same loop for an agent, sent with "reverse".
+  'edit.homeLoop.reverse': { op: 'updateLoop' },
   'insert.file': { op: 'addShape' },
   'insert.asPicture': { op: 'addShape' },
   // The shapes that a person keeps are kept by their browser alone.

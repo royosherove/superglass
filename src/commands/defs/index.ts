@@ -15,6 +15,7 @@ import { flowCommands } from './flow'
 import { focusCommands } from './focus'
 import { helpCommands } from './help'
 import { homeLoopCommands } from './homeLoop'
+import { homeLoopChangeCommands } from './homeLoopChange'
 import { homeLoopShapeCommands } from './homeLoopShape'
 import { customCommands } from './custom'
 import { insertCommands } from './insert'
@@ -123,6 +124,7 @@ export function commandDefs(): CommandDef[] {
     ...homeLoopCommands(),
     // "Put the loop back to its plain shape": the picked loop as wide again as it is by itself.
     ...homeLoopShapeCommands(),
+    ...homeLoopChangeCommands(),
     // "Add what goes with this shape…": a memory, a sandbox, a trigger, each added and connected the right way round.
     ...suggestCommands(),
     // "Put in…": a sandbox, a runtime or another zone drawn round the selected shapes, which stay on the drawing.

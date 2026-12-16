@@ -1315,6 +1315,12 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     why: 'The two commands that open the text on the way out or on the way back of the loop that runs from one shape out to another and back have titles of everyday words ("loop", "text", "out", "back") and rest unless such a one is picked. They stand behind until "way" is typed whole and, while they cannot run, behind whatever is typed: each word of their titles leads with what it led with before the two came, row for row.',
   },
   {
+    commands: ['edit.homeLoop.reverse'],
+    words: ['reverse'],
+    alsoWhileItCannotRun: true,
+    why: 'The command that turns round the loop that runs from one shape out to another and back has keywords of everyday words ("turn", "round", "flip", "swap", "direction", "other", "way") and rests unless such a one is picked. It stands behind until "reverse" is typed whole and, while it cannot run, behind whatever is typed: with a connector selected and with nothing picked, "reverse" and every other word for a connector turned round lead with what they led with before it came, row for row. A picked loop leaves no connector selected: there "reverse" typed whole leads with it.',
+  },
+  {
     commands: ['edit.homeLoop.plainShape'],
     words: ['plain'],
     alsoWhileItCannotRun: true,
