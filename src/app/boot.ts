@@ -19,6 +19,7 @@ import * as sim from '../sim/simStore'
 import { scenarioIdFromOutside, scenariosOf } from '../model/factory'
 import { useDoc } from '../store/docStore'
 import { openLeanInterface } from '../store/leanOpensIn'
+import { keepsNothingOfTheApp } from '../store/browserMemory'
 import { startShell } from '../store/shellChoice'
 import { startStoreSync } from '../store/sync'
 import { loadFactoryViews } from './factoryViews'
@@ -114,6 +115,8 @@ function onceViewIsOpen(then: () => void): void {
  * The AI factory ones override what this browser remembers for this load only: they are not remembered themselves.
  */
 export function boot(): void {
+  // Asked before the start keeps anything of the app in this browser: one that keeps nothing is at its first run.
+  const keptNothing = keepsNothingOfTheApp()
   initPersistence()
   // Automation (ARCHITECTURE §4.11): when the page is served by the local Superglass server, ?doc=<id> opens that
   // workspace diagram and keeps it in step with its file. Does nothing on plain static hosting.
@@ -153,7 +156,9 @@ export function boot(): void {
   if (params.get('ui') === '0') ui.setShowUI(false)
   const app = params.get('app')
   if (app === 'factory' || app === 'basic') useUI.setState({ appMode: app })
-  startShell(inPractice() ? null : params.get('shell'))
+  // A practice session answers for the browser's storage and keeps nothing: it is no first run, and in the classic UI.
+  const practice = inPractice()
+  startShell(practice ? null : params.get('shell'), keptNothing && !practice)
   openLeanInterface({ app, view: params.get('view') })
   layLeanRoom()
   fetchLeanInUse()

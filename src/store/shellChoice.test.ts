@@ -7,7 +7,7 @@ import { chooseShell, leanInUse, startShell, useLeanInUse } from './shellChoice'
 /*
  * Which of the window's two interfaces is in use, the classic UI or the simple one (UI-v2): the person's own
  * choice, kept in this browser under one key, laid for one load by the page's start, and read from the browser
- * at that start alone.
+ * at that start alone. A first run starts in the simple one and keeps that at once.
  */
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -26,7 +26,7 @@ afterEach(() => {
 })
 
 describe('the interface in use as the page starts', () => {
-  it('is the classic UI where this browser keeps nothing or a word that is neither, and UI-v2 where it keeps `lean`', () => {
+  it('is the classic UI where this browser keeps no choice or a word that is neither, and UI-v2 where it keeps `lean`', () => {
     expect(leanInUse()).toBe(false)
     for (const [word, lean] of [['lean', true], ['LEAN', false], ['on', false], ['full', false]] as const) {
       localStorage.setItem(KEY, word)
@@ -55,6 +55,32 @@ describe('the interface in use as the page starts', () => {
     fresh.startShell(null)
     expect(reads.mock.calls).toEqual([[KEY]])
     expect(fresh.leanInUse()).toBe(true)
+  })
+})
+
+describe('the interface a first run starts in', () => {
+  it('is UI-v2, kept at once: the next start finds the choice beside whatever the app has kept meanwhile', () => {
+    startShell(null, true)
+    expect([leanInUse(), kept()]).toEqual([true, 'lean'])
+    localStorage.setItem('superglass.theme', 'dark')
+    startShell(null)
+    expect([leanInUse(), kept()]).toEqual([true, 'lean'])
+  })
+
+  it('is what the address asks for, for this load: the address is not kept, UI-v2 is', () => {
+    startShell('full', true)
+    expect([leanInUse(), kept()]).toEqual([false, 'lean'])
+    localStorage.clear()
+    startShell('lean', true)
+    expect([leanInUse(), kept()]).toEqual([true, 'lean'])
+  })
+
+  it('is UI-v2 where the browser refuses to keep the choice, and nothing throws', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('refused')
+    })
+    startShell(null, true)
+    expect([leanInUse(), kept()]).toEqual([true, null])
   })
 })
 

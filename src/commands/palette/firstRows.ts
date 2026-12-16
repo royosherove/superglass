@@ -2446,6 +2446,16 @@ const A_LOOP_PUT_BACK_FROM_THE_LIST: FirstRows[] = [
 ]
 
 /*
+ * “ADD A POINT TO THE LOOP” can run where a loop is picked in the 2D view and a side of it takes one point more. “point” is its word: typed whole on a
+ * picked loop it leads with it. With no loop picked it stands greyed behind what the word led with (`STANDS_BEHIND`: the rows of “point” under the export,
+ * above, are what they were), and the other words of its title lead with what they led with.
+ */
+const POINT_LEADS_ON_A_PICKED_LOOP = '“point” typed whole leads with the command that adds a point to a side of the loop that runs from one shape out to another and back, where one is picked'
+const A_LOOP_BENT_FROM_THE_LIST: FirstRows[] = [
+  { typed: 'point', state: 'HL1', first: ['edit.homeLoop.addPoint'], rule: POINT_LEADS_ON_A_PICKED_LOOP },
+]
+
+/*
  * “REVERSE THE LOOP” can run where a loop is picked and none runs the other way between its two shapes. “reverse” is its word: typed whole on a picked loop it
  * leads with it, above the command that turns a connector round, which rests there (a picked loop leaves no connector selected). The other words for a turn
  * lead with what they led with, the command in the list. With no loop picked it stands greyed behind whatever is typed (`STANDS_BEHIND`): the rows of a
@@ -2752,6 +2762,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...A_HELD_FILE,
   ...A_LOOP_ADDED_FROM_THE_LIST,
   ...A_LOOP_PUT_BACK_FROM_THE_LIST,
+  ...A_LOOP_BENT_FROM_THE_LIST,
   ...A_LOOP_TURNED_FROM_THE_LIST,
   ...A_LOOP_COLOURED_FROM_THE_LIST,
   ...A_NEWCOMERS_WORDS,

@@ -667,6 +667,30 @@ function projectedBox(points: readonly THREE.Vector3[], camera: THREE.Camera): F
   return box
 }
 
+/**
+ * Takes out of a drawing the name of every layer that the frame of the camera would cut, and answers the names it
+ * took out. A name that is read in part reads wrong, and a picture cannot be panned to the rest of it. A fitted
+ * still of everything counts the names (`stillFit`), so none is cut there. With "show only" on the still is of
+ * the few shapes that are shown, however wide the sheets they lie on, and a name on the rim of a sheet may lie
+ * across the edge of the picture: there it is left out.
+ *
+ * Read from the drawing itself, for the camera as this drawing has it: a name is the group `sheet-tab`, which
+ * says how wide and how high its plate is before it grows (scene/stage/sheets/NameTab.tsx).
+ */
+export function hideCutNames(scene: THREE.Object3D, camera: THREE.Camera): THREE.Object3D[] {
+  const cut: THREE.Object3D[] = []
+  scene.traverseVisible((object) => {
+    if (object.name !== 'sheet-tab') return
+    const width = Number(object.userData.width)
+    const height = Number(object.userData.height)
+    const corners = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(width, 0, 0), new THREE.Vector3(width, height, 0), new THREE.Vector3(0, height, 0)]
+    const box = projectedBox(corners.map((corner) => corner.applyMatrix4(object.matrixWorld)), camera)
+    if (!box || box.minX < -1 || box.maxX > 1 || box.minY < -1 || box.maxY > 1) cut.push(object)
+  })
+  for (const name of cut) name.visible = false
+  return cut
+}
+
 /** Part of the frame a clip that turns keeps free around the diagram at its widest, unless its first frame keeps less. */
 export const TURN_MARGIN = 0.06
 
@@ -985,8 +1009,11 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
     const savedProjection = new THREE.Matrix4()
     const savedInverse = new THREE.Matrix4()
     let squeezed: THREE.Camera | null = null
+    let cutNames: THREE.Object3D[] = []
     const release = () => {
       if (!squeezed) return
+      for (const name of cutNames) name.visible = true
+      cutNames = []
       squeezed.projectionMatrix.copy(savedProjection)
       squeezed.projectionMatrixInverse.copy(savedInverse)
       squeezed = null
@@ -1008,6 +1035,8 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
       if (!frame(camera, now.size).changed) return
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
       squeezed = camera
+      // A fitted picture draws no name of a layer in part; they come back when the drawing is made.
+      if (fitted && !only) cutNames = hideCutNames(scene, camera)
     }
     scene.onAfterRender = (...args: SceneHookArgs) => {
       if (squeezed === args[2]) release()

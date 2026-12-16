@@ -16,17 +16,22 @@ function farJoined(count: number): ArchDocument {
   return doc
 }
 
-/** How many items the lists hold that are handed to a sort while `work` runs. */
-function itemsSortedBy(work: () => void): number {
-  const sort = Array.prototype.sort
+type Lists = Record<'sort' | 'fill', (this: ArrayLike<unknown>, ...given: never[]) => unknown>
+
+/** How many items the lists hold that are handed to a sort or to a fill while `work` runs. */
+function itemsHandedTo(lists: Lists, method: keyof Lists, work: () => void): number {
+  const real = lists[method]
   let items = 0
-  vi.spyOn(Array.prototype, 'sort').mockImplementation(function (this: unknown[], compare?: (p: unknown, q: unknown) => number) {
+  vi.spyOn(lists, method).mockImplementation(function (this: ArrayLike<unknown>, ...given: never[]) {
     items += this.length
-    return sort.call(this, compare)
+    return real.apply(this, given)
   })
   work()
   return items
 }
+
+/** What every kind of array of numbers takes its methods from. */
+const NUMBER_ARRAYS: Lists = Object.getPrototypeOf(Float64Array.prototype)
 
 describe('the shapes near a path, asked by the routes of a large drawing', () => {
   afterEach(() => vi.restoreAllMocks())
@@ -34,11 +39,25 @@ describe('the shapes near a path, asked by the routes of a large drawing', () =>
   it('are answered without sorting the layer again for each question', () => {
     const doc = farJoined(600)
     let routed = 0
-    const items = itemsSortedBy(() => {
+    const items = itemsHandedTo(Array.prototype, 'sort', () => {
       routed = getRoutes(doc).size
     })
     expect(routed).toBe(600)
     // A sort of the shapes of every square that a path's box reaches, for each question, hands over twice as many as the layer has.
     expect(items / routed).toBeLessThan(600)
+  })
+})
+
+describe('the search for a way round shapes, asked by the routes of a large drawing', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('writes at each pass only the states it comes to: no array as long as its grid is filled first', () => {
+    const doc = farJoined(600)
+    let routed = 0
+    const items = itemsHandedTo(NUMBER_ARRAYS, 'fill', () => {
+      routed = getRoutes(doc).size
+    })
+    expect(routed).toBe(600)
+    expect(items).toBe(0)
   })
 })

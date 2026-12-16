@@ -291,3 +291,69 @@ test('a pull on the line of a picked loop lays a point that follows the pointer;
   })
   expect(errors).toEqual([])
 })
+
+for (const [name, query] of Object.entries(INTERFACES)) {
+  test(`Add a point to the loop, from the list of commands, lays a point on the picked loop with its line where it lay, and the point is in hand: the arrow keys move it and Delete takes it off, not the loop; the row Add a point of the menu of the loop lays one too; in the 3D view the command says why it rests (the ${name} interface)`, async ({ page }) => {
+    const errors = await openTwoLoops(page, query, {})
+    const start = await drawing(page)
+    const before = await steps(page)
+    const title = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === 'edit.homeLoop.addPoint')!.title)
+    const inHand = page.getByText('Delete removes it')
+    await pick(page, BENT.id, 280)
+    expect(await dots(page)).toEqual([])
+    const lay = await placesAtRest(page)
+
+    await test.step('the command of the list lays a point at the middle of the way out, in hand, and the line lies where it lay', async () => {
+      await pressChord(page, 'Mod+K', 'windows')
+      await expect(page.locator('.palette__field input')).toBeFocused()
+      await page.keyboard.type(title)
+      await expect(page.getByRole('option', { selected: true })).toContainText(title)
+      await page.keyboard.press('Enter')
+      await expect.poll(() => dots(page)).toEqual(['loopPoint:out:0'])
+      await expect(inHand).toBeVisible()
+      const [dot, middle] = [(await handle(page, 'loopPoint:out:0')) as OnPage, (await onPage(page, [onSide(lay, BENT.id, true, 280)]))[0]]
+      expect(apart(dot, middle)).toBeLessThan(3)
+      const after = await placesAtRest(page)
+      for (const x of [100, 200, 280, 360, 460]) expect(Math.abs(onSide(after, BENT.id, true, x).z - onSide(lay, BENT.id, true, x).z)).toBeLessThan(2)
+      expect([await steps(page), await picked(page)]).toEqual([before + 1, BENT.id])
+    })
+
+    await test.step('the arrow keys move the point that the command laid, and Delete takes it off and leaves the loop', async () => {
+      const was = (await handle(page, 'loopPoint:out:0')) as OnPage
+      await page.keyboard.press('Shift+ArrowUp')
+      await expect.poll(async () => was.y - ((await handle(page, 'loopPoint:out:0')) as OnPage).y).toBeGreaterThan(1)
+      await page.keyboard.press('Delete')
+      await expect.poll(() => dots(page)).toEqual([])
+      expect([await picked(page), await homeLoopCount(page)]).toEqual([BENT.id, 2])
+    })
+
+    await test.step('the row Add a point of the menu of the loop lays one too', async () => {
+      const [line] = await onPage(page, [onSide(await placesAtRest(page), BENT.id, false, 280)])
+      await page.mouse.click(line.x, line.y, { button: 'right' })
+      const menu = page.getByRole('menu', { name: 'Loop menu' })
+      await expect(menu).toBeVisible()
+      await menu.getByRole('menuitem', { name: 'Add a point' }).click()
+      await expect.poll(() => dots(page)).toEqual(['loopPoint:out:0'])
+      expect(await picked(page)).toBe(BENT.id)
+    })
+
+    await test.step('in the 3D view the command is grey in the list and says why', async () => {
+      await page.evaluate(() => window.__app.useUI.getState().setViewMode('3d'))
+      await viewAtRest(page)
+      await pressChord(page, 'Mod+K', 'windows')
+      await expect(page.locator('.palette__field input')).toBeFocused()
+      await page.keyboard.type(title)
+      await expect(page.getByRole('option', { selected: true })).toContainText('Bend a loop in the 2D view')
+      await page.keyboard.press('Escape')
+      await page.evaluate(() => window.__app.useUI.getState().setViewMode('2d'))
+      await viewAtRest(page)
+    })
+
+    await test.step('Undo by Undo the drawing is the drawing of the start', async () => {
+      const laid = (await steps(page)) - before
+      for (let step = 0; step < laid; step++) await pressChord(page, 'Mod+Z', 'windows')
+      await expect.poll(() => drawing(page)).toBe(start)
+    })
+    expect(errors).toEqual([])
+  })
+}

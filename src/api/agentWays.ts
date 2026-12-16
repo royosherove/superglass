@@ -318,6 +318,7 @@ const OWED: AgentWayTable['owed'] = {
   'layer.letDown': 'raise',
   'layer.putAllBack': 'raise',
   // The point of a loop in hand is of the person's hand, and no operation writes a point of a loop.
+  'edit.homeLoop.addPoint': 'points',
   'edit.homeLoop.point.remove': 'points',
   'edit.homeLoop.point.nudge.left': 'points',
   'edit.homeLoop.point.nudge.right': 'points',

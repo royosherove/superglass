@@ -5,7 +5,7 @@ import { footprintBounds, footprintUnion, rectCenter, rectsIntersect, snap } fro
 import type { Rect2 } from './geometry'
 import { newId } from './ids'
 import { sheetKept } from './layerSheet'
-import { STEP_SHAPE_LISTS } from './stepFields'
+import { eachListedRef } from './stepFields'
 import { shapeThemeOf } from './themes'
 import type {
   AnchorSide,
@@ -487,7 +487,7 @@ export function followInScenarios(doc: ArchDocument, diagramId: ID | null, going
       // The work starts again only at a shape of the main diagram: a step whose connector went inside no longer says so.
       if (step.startsAgain && list(step.hops).some((hop) => hop.diagram !== undefined)) delete step.startsAgain
       shape(step.at)
-      for (const field of STEP_SHAPE_LISTS) for (const ref of list<NodeRef>(step[field])) shape(ref)
+      eachListedRef(step, { shape, link })
     }
     for (const entry of list(scenario.changes)) change(entry)
     for (const check of list(scenario.expects)) shape(check.at)

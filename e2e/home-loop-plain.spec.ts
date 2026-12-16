@@ -72,10 +72,10 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     await pressChord(page, 'Mod+Z', 'windows')
     await expect.poll(() => reachAtRest(page)).toBe(thin)
 
-    // The menu of the loop has six rows, this one between the two that hide a part and Delete; a press on it puts the loop back.
+    // The menu of the loop has eight rows, this one under the row that adds a point, between the two that hide a part and Delete; a press on it puts the loop back.
     await openMenu(page)
     await expect(menu(page).getByRole('menuitemcheckbox')).toHaveText(['Hide the arch', 'Hide the shadow'])
-    await expect(menu(page).getByRole('menuitem')).toHaveText([/^Colour/, /^Reverse/, new RegExp(`^${ROW}`), /^Delete/])
+    await expect(menu(page).getByRole('menuitem')).toHaveText([/^Text/, /^Colour/, /^Reverse/, /^Add a point/, new RegExp(`^${ROW}`), /^Delete/])
     await expect(row(page)).toBeEnabled()
     await row(page).click()
     await expect.poll(() => reachAtRest(page)).toBe(plain)

@@ -3,7 +3,7 @@ import { applyBurst } from '../../commands/burst'
 import { SIDE_FULL } from '../../commands/defs/homeLoopWords'
 import { ringPoint } from '../../geometry/homeLoopLayout'
 import type { LaidHomeLoop } from '../../geometry/homeLoopLayout'
-import { homeLoopPointByHand, homeLoopShapedByHand, homeLoopSideAsLaid, homeLoopSideByHand, nearestOnSide } from '../../geometry/homeLoopShape'
+import { homeLoopFreeMiddle, homeLoopPointByHand, homeLoopShapedByHand, homeLoopSideAsLaid, homeLoopSideByHand, nearestOnSide } from '../../geometry/homeLoopShape'
 import type { HomeLoopSideByHand } from '../../geometry/homeLoopShape'
 import { HOME_LOOP_TRIPS, differsByHomeLoopAlone, homeLoopBendAngle, homeLoopBends, homeLoopBendsKey, homeLoopTripShown, homeLoopsOf, patchedHomeLoop, putHomeLoop, sameBendPoints } from '../../model/homeLoop'
 import type { HomeLoopTrip } from '../../model/homeLoop'
@@ -215,11 +215,47 @@ export function startLoopLinePull(e: PointerEvent, loopId: ID, { side, at, why }
   return why === 'full' ? sayOnDrag(asHandlePress(e), SIDE_FULL) : startLoopPointDrag(asHandlePress(e), loopId, side.trip, at)
 }
 
+/** Lays a point where the line of a side lies at this place, in one undo step, and takes it in hand; false where no point may stand there. */
+function layOnLine(loopId: ID, side: HomeLoopSideByHand, at: Vec2): boolean {
+  const answer = homeLoopPointByHand(side, at)
+  const laid = answer.why === null && writePoints(loopId, side.trip, answer.bends)
+  if (answer.why === null && laid) takeInHand(loopId, side.trip, answer.place)
+  return laid
+}
+
 /** Two clicks on the line of a picked loop: a point is laid where the line lies there, in one undo step, and is in hand; a side that is full says so, and where no point may stand nothing is laid. */
 export function layLoopPoint(loopId: ID, { side, at, why }: LoopLinePull): void {
   if (why === 'full') return useUI.getState().toast(SIDE_FULL)
-  const answer = homeLoopPointByHand(side, at)
-  if (answer.why === null && writePoints(loopId, side.trip, answer.bends)) takeInHand(loopId, side.trip, answer.place)
+  layOnLine(loopId, side, at)
+}
+
+/**
+ * Where a point is added to a loop of the open diagram without a pointer: the middle of the widest free stretch
+ * of the first side that takes one, the way out before the way back; null where neither side takes one more.
+ * The loop is asked by its own laid entry: nothing is laid here.
+ */
+function freeOnLine(loopId: ID): { side: HomeLoopSideByHand; at: Vec2 } | null {
+  const doc = getDoc()
+  const laid = laidHomeLoops(doc, shownIn(doc)).get(loopId)
+  for (const trip of HOME_LOOP_TRIPS) {
+    const side = homeLoopSideAsLaid(doc, laid, loopId, trip)
+    const at = side.why === null ? homeLoopFreeMiddle(side) : null
+    if (side.why === null && at && homeLoopPointByHand(side, at).why === null) return { side, at }
+  }
+  return null
+}
+
+/** Whether a side of this loop takes one point more, laid without a pointer (`addLoopPoint`). */
+export const loopTakesPoint = (loopId: ID): boolean => freeOnLine(loopId) !== null
+
+/**
+ * Adds a point to a loop without a pointer: at the middle of the widest free stretch of the first side that takes
+ * one, with the line where it lay, in one undo step, and in hand, so that the arrow keys move it and Delete takes
+ * it off again. False, and nothing done, where no side takes one more.
+ */
+export function addLoopPoint(loopId: ID): boolean {
+  const free = freeOnLine(loopId)
+  return free !== null && layOnLine(loopId, free.side, free.at)
 }
 
 /**

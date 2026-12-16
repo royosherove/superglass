@@ -5,7 +5,7 @@ import { hopsInWords, shapeName } from '../factory/story/captions'
 import { insertSteps, removeSteps } from '../factory/story/path'
 import { nameNow } from '../factory/words/callWaits'
 import { lookWritten } from '../model/shapeDiffers'
-import { STEP_SHAPE_LISTS, type StepShapeList } from '../model/stepFields'
+import { STEP_REF_LISTS, type StepRefList } from '../model/stepFields'
 import type { ArchDocument, ID, Scenario, ScenarioStep, WhatIf } from '../model/types'
 import { FACTORY_LIMITS } from '../model/validate'
 import { describeScenario, leftBy } from './factoryText'
@@ -220,8 +220,8 @@ function indexAfter(steps: readonly ScenarioStep[], after: ID | null | undefined
 /** The fields of a step as an operation writes them, by the field of the stored step each one replaces. */
 const storedKey = (field: string): string => (field === 'hop' ? 'hops' : field)
 
-/** A step's lists of shapes, as a sentence names each. */
-const SHAPE_LIST_WORDS: Record<StepShapeList, string> = { shows: 'shown shapes', looks: 'looks of shapes' }
+/** A step's lists of shapes and connectors, as a sentence names each. */
+const REF_LIST_WORDS: Record<StepRefList, string> = { shows: 'shown shapes', looks: 'looks of shapes', lights: 'lights' }
 
 /** What a stored step keeps, as a sentence names it; "say" and "id" are said in words of their own. */
 const KEPT_WORDS: Array<[key: keyof ScenarioStep, words: string]> = [
@@ -230,12 +230,12 @@ const KEPT_WORDS: Array<[key: keyof ScenarioStep, words: string]> = [
   ['at', 'shape pointed at'],
   ['notes', 'notes'],
   ['shot', 'camera'],
-  ...STEP_SHAPE_LISTS.map((key): [key: keyof ScenarioStep, words: string] => [key, SHAPE_LIST_WORDS[key]]),
+  ...STEP_REF_LISTS.map((key): [key: keyof ScenarioStep, words: string] => [key, REF_LIST_WORDS[key]]),
   ['startsAgain', 'start of the work again'],
 ]
 
-/** That the work starts again, and the looks of shapes, are named only for a step that has them before or after: nothing is named that a step never had. */
-const keptWords = (was: ScenarioStep, now: ScenarioStep): typeof KEPT_WORDS => KEPT_WORDS.filter(([key]) => (key !== 'startsAgain' && key !== 'looks') || was[key] !== undefined || now[key] !== undefined)
+/** That the work starts again, the looks of shapes and the lights are named only for a step that has them before or after: nothing is named that a step never had. */
+const keptWords = (was: ScenarioStep, now: ScenarioStep): typeof KEPT_WORDS => KEPT_WORDS.filter(([key]) => (key !== 'startsAgain' && key !== 'looks' && key !== 'lights') || was[key] !== undefined || now[key] !== undefined)
 
 /**
  * Why a step may not say that the work starts again, or null: a caption travels nothing, the work starts again

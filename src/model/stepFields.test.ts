@@ -15,9 +15,9 @@ import { useUI } from '../store/uiStore'
 import { applyInsert, isRefusal, landedBy, planInsert } from './block'
 import { createDocument, createEdge, createNode } from './defaults'
 import { DEFAULT_FACTORY_DOC, withoutRefs } from './factory'
-import { STEP_NO_RUN_READS, STEP_SHAPE_LISTS } from './stepFields'
+import { STEP_EITHER_LISTS, STEP_NO_RUN_READS, STEP_SHAPE_LISTS } from './stepFields'
 import type { StepNoRunReads } from './stepFields'
-import type { ArchDocument, ID, NodeRef, ScenarioStep } from './types'
+import type { ArchDocument, EdgeRef, ID, NodeRef, ScenarioStep } from './types'
 import { applyUnwrap, planUnwrap } from './unwrap'
 import { applyWrap, planWrap, wrapShape } from './wrap'
 
@@ -50,6 +50,7 @@ const SAID: Required<Pick<ScenarioStep, StepNoRunReads>> = {
   shot: 'whole',
   shows: [{ node: 'b' }],
   looks: [{ node: 'b', label: 'Closed', style: { fill: '#8a8f98' } }],
+  lights: [{ node: 'c' }, { edge: 'cd' }],
 }
 
 /** Lays one of those values on a step. */
@@ -211,5 +212,68 @@ describe('the lists of shapes of a step', () => {
     expect(landedBy(plan)).not.toContain(gate)
     for (const key of STEP_SHAPE_LISTS) expect(laid?.[key], key).toEqual([{ node: landedBy(plan)[0], kept: 1 }])
     expect(laid && 'shot' in laid).toBe(false)
+  })
+
+  describe('a list in which an entry names a shape or a connector', () => {
+    type Either = NodeRef | EdgeRef
+
+    /** Every such list of a step, each with these entries. */
+    const naming = (refs: Either[]): Partial<ScenarioStep> => Object.fromEntries(STEP_EITHER_LISTS.map((key) => [key, structuredClone(refs)]))
+    const kept = <R extends Either>(ref: R): R => ({ ...ref, kept: 1 })
+
+    it('a shape or a connector that is gone leaves it, a list that loses its last entry goes with it, and a step that named none of the gone is the step it was', () => {
+      const doc = small([
+        { id: 's1', hops: [{ edge: 'e3' }], say: 'Four.', ...naming([{ node: 'middle' }, { edge: 'e1' }, kept({ node: 'after' }), kept({ edge: 'e3' })]) },
+        { id: 's2', hops: [], say: 'A shape.', ...naming([{ node: 'middle' }]) },
+        { id: 's3', hops: [], say: 'A connector.', ...naming([{ edge: 'e1' }]) },
+        { id: 's4', hops: [], say: 'Others.', ...naming([{ node: 'after' }, { edge: 'e3' }, { node: 'e1' }, { edge: 'middle' }, { node: 'middle', diagram: 'g1' }]) },
+      ])
+      const before = stepsOf(doc)
+      const [four, shape, link, others] = withoutRefs(doc.factory ?? DEFAULT_FACTORY_DOC, { nodes: new Set(['middle']), edges: new Set(['e1']), diagram: null }).scenarios[0].steps
+      for (const key of STEP_EITHER_LISTS) {
+        // The connector that the step travels is lit too: it stays in both places.
+        expect(four[key], key).toEqual([{ node: 'after', kept: 1 }, { edge: 'e3', kept: 1 }])
+        expect(four[key]?.[1], key).toBe(before[0][key]?.[3])
+        expect(key in shape, key).toBe(false)
+        expect(key in link, key).toBe(false)
+      }
+      expect(four.hops).toEqual([{ edge: 'e3' }])
+      expect(Object.keys(four)).toEqual(Object.keys(before[0]))
+      expect(others).toBe(before[3])
+    })
+
+    it('a shape that goes inside a new shape, and a connector that goes with it, is named in the diagram inside, and in this diagram again when the shape is taken apart', () => {
+      const doc = small([{ id: 's1', hops: [], say: 'Both.', ...naming([{ node: 'source' }, { edge: 'e3' }, kept({ node: 'middle' }), kept({ edge: 'e2' })]) }])
+      const wrap = planWrap(doc, ['middle', 'next'], wrapShape(doc, { concept: 'step', label: 'Step' }, 'w'))
+      if (!wrap) throw new Error('no plan to wrap')
+      applyWrap(doc, doc, null, wrap, { diagram: 'g1', layers: wrap.layers.map((_, i) => `gl${i + 1}`) })
+      for (const key of STEP_EITHER_LISTS) expect(stepsOf(doc)[0][key], key).toEqual([{ node: 'source' }, { edge: 'e3' }, { node: 'middle', diagram: 'g1', kept: 1 }, { edge: 'e2', diagram: 'g1', kept: 1 }])
+      const unwrap = planUnwrap(doc, doc, 'w', {})
+      if (!unwrap) throw new Error('no plan to unwrap')
+      applyUnwrap(doc, doc, null, unwrap)
+      for (const key of STEP_EITHER_LISTS) expect(stepsOf(doc)[0][key], key).toEqual([{ node: 'source' }, { edge: 'e3' }, { node: 'middle', kept: 1 }, { edge: 'e2', kept: 1 }])
+    })
+
+    it('a step that a block brings names by it the shapes and connectors of the block where they land', () => {
+      const block = blockDocument('review')
+      if ('refused' in block) throw new Error(block.refused)
+      const brought = block.doc.factory?.scenarios[0].steps.find((step) => step.hops.length === 1)
+      if (!brought) throw new Error('the block tells no step of one hop')
+      const travelled = block.doc.edges[brought.hops[0].edge]
+      Object.assign(brought, naming([kept({ node: travelled.source.nodeId }), kept({ edge: travelled.id })]))
+      const doc = small([
+        { id: 's1', hops: [{ edge: 'e1' }], say: 'It arrives.' },
+        { id: 's2', hops: [{ edge: 'e2' }], say: 'It goes on.' },
+        { id: 's3', hops: [{ edge: 'e3' }], say: 'It ends.' },
+      ])
+      const plan = planInsert(doc, doc, { name: block.doc.name, doc: block.doc, ways: block.ways }, { on: 'e3' })
+      if (isRefusal(plan)) throw new Error(plan)
+      applyInsert(doc, doc, null, plan)
+      const laid = stepsOf(doc).find((step) => STEP_EITHER_LISTS.some((key) => key in step))
+      if (!laid) throw new Error('no step with such a list was laid')
+      const landed = doc.edges[laid.hops[0].edge]
+      for (const key of STEP_EITHER_LISTS) expect(laid[key], key).toEqual([{ node: landed.source.nodeId, kept: 1 }, { edge: landed.id, kept: 1 }])
+      expect(landedBy(plan)).toContain(landed.source.nodeId)
+    })
   })
 })

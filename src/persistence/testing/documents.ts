@@ -59,7 +59,7 @@ type CompleteFactory = CompleteFields<Omit<FactoryDoc, 'today'>> & { today: Requ
  * A step that leaves nothing out but `startsAgain`: every hop of the fixture names the diagram inside the first
  * shape, and only a step of one hop in the main diagram says that the work starts again.
  * validate.startsAgain.test.ts holds that field. Its looks are of both forms: one that says a name and a colour,
- * and one that says the shape as drawn.
+ * and one that says the shape as drawn. Its lights are of both kinds: a shape and a connector.
  */
 type CompleteStep = CompleteFields<Omit<ScenarioStep, 'startsAgain' | 'looks'>> & {
   startsAgain?: never
@@ -233,6 +233,10 @@ const FACTORY_DOC = {
           looks: [
             { node: 'n_a', diagram: 'g_inside', label: 'A: closed', style: { fill: '#8a8f98' } },
             { node: 'n_a', diagram: 'g_inside', asDrawn: true },
+          ],
+          lights: [
+            { node: 'n_a', diagram: 'g_inside' },
+            { edge: 'e_ab', diagram: 'g_inside' },
           ],
           shot: { position: [120, 90, 160], target: [0, 0, 0], projection: 'orthographic', zoom: 1.5 },
         },
@@ -1101,7 +1105,7 @@ export function problems(doc: ArchDocument): string[] {
       const stepIds = new Set<unknown>()
       check(Array.isArray(scenario.steps) && scenario.steps.length <= 400, `${w} step count`)
       for (const step of Array.isArray(scenario.steps) ? scenario.steps : []) {
-        if (!plain(step, `${w} step`, ['id', 'hops', 'say'], ['title', 'at', 'notes', 'startsAgain', 'shows', 'looks', 'shot'])) continue
+        if (!plain(step, `${w} step`, ['id', 'hops', 'say'], ['title', 'at', 'notes', 'startsAgain', 'shows', 'looks', 'lights', 'shot'])) continue
         check(id(step.id) && !stepIds.has(step.id), `${w} step id ${String(step.id)}`)
         stepIds.add(step.id)
         check(words(step.say, 2000), `${w} step caption`)
@@ -1126,6 +1130,12 @@ export function problems(doc: ArchDocument): string[] {
             if ('label' in said) check(label(said.label), `${w} step look name`)
             if ('style' in said && plain(said.style, `${w} step look style`, ['fill'])) check(hex(said.style.fill), `${w} step look fill`)
           }
+        }
+        // What takes part in the step beside the work: a list of 1 to 200; each entry points at a shape or at a
+        // connector that is there and holds nothing else.
+        if ('lights' in step) {
+          check(Array.isArray(step.lights) && step.lights.length >= 1 && step.lights.length <= 200, `${w} step lights count`)
+          for (const light of Array.isArray(step.lights) ? step.lights : []) pointsAt(light, `${w} step light`, typeof light === 'object' && light !== null && 'edge' in light ? 'edge' : 'node')
         }
         // The camera of a step: the whole diagram, or a pose as a saved view has one.
         if ('shot' in step && step.shot !== 'whole' && plain(step.shot, `${w} step shot`, ['position', 'target', 'projection', 'zoom'])) {

@@ -198,7 +198,10 @@ To change the product's name, the technical word (`TECH` in `src/name.mjs`), or 
 - Comments explain *why* / contracts, not what the next line does.
 
 URL options: `?sample=<id>` (start from a built-in example), `?mode=2d|3d`, `?theme=dark|light`, `?ui=0` (stage only),
-`?kit=1` (UI kit gallery), `?shell=lean|full` (the simple UI, UI-v2, or the advanced one, for this load; a tutorial's
+`?kit=1` (UI kit gallery), `?shell=lean|full` (the simple UI, UI-v2, or the advanced one, for this load and never
+kept; with no such word the page starts in the interface that this browser chose last; a browser that keeps
+nothing of the app, a first run, starts in the simple UI and keeps that choice at once, and one that has used
+the app and chose neither stays in the classic one, `startShell` of `src/store/shellChoice.ts`; a tutorial's
 page is always in the classic one; a page that starts in the simple UI asks for its two lines as `boot()` learns the
 choice and is first drawn when they have come, `src/main.tsx`). The page opens in the interface that this browser
 chose last, AI factory where it has chosen none (§4.20); `?app=basic` or `?app=factory` chooses for one load
@@ -549,6 +552,8 @@ for no frame itself.
   ask that bound: it backs off as far as its names need (`stillFit` of `export/capture.ts`), by the width
   that `roughTabWidth` reckons for a name: a name of very wide letters can still end at the frame. It counts
   every shape by its own corners (`framedPoints`), so the drawing stands in the middle of the picture.
+  It draws no name of a layer in part: with "show only" on it is the picture of the shapes that are shown,
+  and a name whose plate does not lie whole inside it is left out of that picture (`hideCutNames`).
   The names of layers whose sheets lie on one plane, a stack with no space between its layers,
   stand as a column at one corner, each under the one before (`nameColumns`). The active layer's name is drawn in
   ink; its stronger tab, tint and border say which layer it is. The numbers are `ACTIVE` and `INACTIVE` in
@@ -614,7 +619,7 @@ for no frame itself.
 | Drag on empty space, Cmd/Ctrl + drag on empty space, right-drag | What the person chose under "Mouse and track pad" in Settings (`pointer/gestures.ts`; kept in the browser, never in a file): one of the three pans, one orbits the 3D view and one selects with a box (Shift adds), and the box is never on the right-drag. The default: a drag on empty space pans, a right-drag orbits, Cmd/Ctrl + drag on empty space selects with a box. In the flat view a gesture that orbits pans. |
 | Click a piece of work (AI factory, Select tool) | Follows that piece of work; the press starts no marquee, no move and no pan, and selects nothing. The tile that stands for the work inside a shape selects that shape. With another tool the press is the tool's (§4.20). |
 | Double-click a shape or a connector | Opens its options (a text and a note: their words in place). In the simple UI, in Build and on a plain diagram, a shape opens its options all the same, and the one pressed connector opens its label in place, as Enter does there (`edit.name`, §6). |
-| Double-click a loop | Picks it and opens the text of the trip under the pointer, to type in place: its arch or its dashed line in the 3D view, either half of its line in the 2D view. On the line of a loop that is already picked, in the 2D view, it lays a point that bends that side instead (see "Drag the line of a picked loop"); two clicks on a text of the loop still open that text. |
+| Double-click a loop | Picks it and opens the text of the trip under the pointer, to type in place: its arch or its dashed line in the 3D view, either half of its line in the 2D view. On the line of a loop that is already picked, in the 2D view, it lays a point that bends that side instead (see "Drag the line of a picked loop"), where both clicks went down on that line: a double click whose first click went down on another loop, on a shape or on empty ground opens the text. Two clicks on a text of the loop still open that text. |
 | Rest the pointer on a loop | With the Select tool, where a click would pick the loop, it is drawn in the hover colour, the cursor is the one over a connector, and the shape that the loop starts from wears a dashed ring in the loop's own colour (`scene/interaction/view/HomeRing.tsx`). The home of a picked loop wears the ring for as long as the loop is picked. Neither is drawn in a picture or while presenting. No loop lights under the small 3D model of a shape, and the light goes when the window loses focus or something comes over the stage at the pointer. |
 | Double-click empty space | Drop a rounded box there and start typing. |
 | Press while typing a label | Finishes the text and acts as the press it is (select, drag, marquee, double-click to add the next box). |
@@ -631,7 +636,7 @@ for no frame itself.
 | Drop or paste an image file | Adds it as an image shape. An SVG file becomes an artwork shape (Alt while dropping: a flat picture). A dropped file that no shape is drawn from, up to 32 MB (2 MB where no server is), becomes a file shape that holds it (§4.8). A dropped picture steps aside to the nearest free spot, so it never covers a shape that is already drawn or the name under one. |
 | Drag the handle on a selected connector's end | Moves that end: to the middle of a shape (attaches automatically) or to a point on its edge, on another shape or on the same one, and onto a zone in the same way; the zone that the shape at its other end stands in counts as empty space (§4.14). |
 | Drag the handle on an end of a picked loop | Moves that end of the loop to another shape or zone: the same loop, in one undo step. Let go anywhere else, the loop stays as it was and a message says why (`src/scene/handles/loopDrags.ts`). |
-| Drag the line of a picked loop, or a dot on it (2D view) | A press on the line that travels lays a point where the line was grabbed, and the point follows the pointer: that side bends softly through it. At rest over the line the cursor is the four-way arrow of a move wherever a pull would lay a point. Each point wears a solid round dot: drag it to move the point, which stops short of its neighbours and of the two ends of its side. Within 6 px of the line that the side takes without it the point is given back, and a hollow handle says "Let go to remove it"; with Cmd/Ctrl held nothing is given back. Two clicks on the line lay a point with the line where it lay; two clicks on a dot take its point off. A side holds six points, and says so where a seventh is asked for. Each is one undo step, and Esc during a drag puts all back (`scene/handles/loopPoints.ts`). The point that was last clicked, dragged or laid is in hand: its dot is larger, wears a ring and says "Delete removes it". Delete or Backspace then takes that point off and not the loop, and the nearest point that is left is in hand; the arrow keys move it one step of a nudge the way they point, with Shift five; Esc lets it go and leaves the loop picked. |
+| Drag the line of a picked loop, or a dot on it (2D view) | A press on the line that travels lays a point where the line was grabbed, and the point follows the pointer: that side bends softly through it. At rest over the line the cursor is the four-way arrow of a move wherever a pull would lay a point. Each point wears a solid round dot: drag it to move the point, which stops short of its neighbours and of the two ends of its side. Within 6 px of the line that the side takes without it the point is given back, and a hollow handle says "Let go to remove it"; with Cmd/Ctrl held nothing is given back. Two clicks on the line lay a point with the line where it lay; two clicks on a dot take its point off. A side holds six points, and says so where a seventh is asked for. Each is one undo step, and Esc during a drag puts all back (`scene/handles/loopPoints.ts`). The point that was last clicked, dragged or laid is in hand: its dot is larger, wears a ring and says "Delete removes it". Delete or Backspace then takes that point off and not the loop, and the nearest point that is left is in hand; the arrow keys move it one step of a nudge the way they point, with Shift five; Esc lets it go and leaves the loop picked. "Add a point to the loop", in the list of commands and as the row "Add a point" of the menu of a loop, lays a point without the pointer and leaves it in hand. |
 | Drag a square beside a picked loop (2D view) | Makes the loop thinner (towards its middle) or rounder (away from it), from two lines 24 apart to a full circle; a plate says the width and stands clear of the lines of the loops and of the bars where it has room (`src/scene/handles/loopPlate.ts`). Esc puts it back, a drag is one undo step, a double click gives the plain width again (`src/scene/handles/loopWidth.ts`). |
 | Click or drag, while presenting | Changes nothing in the drawing: the press moves nothing, selects nothing and draws no box (`src/commands/presentPointer.ts`). A right-click goes to the next slide, and the menu comes back when presenting ends. |
 
@@ -1234,6 +1239,8 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   (`commands/defs/homeLoopPointKeys.ts`), through the same two questions; `watchLoopPointInHand` lets it go
   when another hand changes the points of the loop, at a step back or forward, in the 3D view, at a press on
   another handle and when the handles of the loop go, and Escape lets it go before it lets the loop go.
+  `addLoopPoint` lays a point without a pointer, where `homeLoopFreeMiddle` finds the middle of the widest free
+  stretch of a side, through the same question of a place.
 - **A loop can pass more shapes than its two, and one place bends its line to them: `ringPoint` of
   `geometry/homeLoopLayout.ts`.** The loop is sized among its neighbours as the same ellipse. Its laid entry then
   keeps how wide the ring is at each angle (`bend`): each half goes through the middle of every shape that its
@@ -4393,15 +4400,20 @@ two shapes selected a loop from the first selected to the second, with one a loo
 a zone counts as a shape; the right-click menu of exactly two selected has it as a row)
 · `edit.homeLoop.hideArch` and `edit.homeLoop.hideShadow` ("Hide the arch of the loop", "Hide the shadow of the
 loop": the picked loop is drawn without that part until the command is chosen again; no key; the right-click
-menu of a loop has both as rows, under the rows that colour the loop and turn it round and above the row that
-puts the loop back to its plain shape, and Delete)
+menu of a loop has both as rows, under the rows that colour the loop and turn it round and above the rows that
+add a point and put the loop back to its plain shape, and Delete)
 · `edit.homeLoop.textOut` and `edit.homeLoop.textBack` ("Loop: text on the way out", "Loop: text on the way
 back": the field in place opens on that trip of the picked loop; no key; "Rename" with a loop picked opens the
-way out)
+way out, and the first row of the right-click menu of a loop, "Text", is that command)
 · `edit.homeLoop.plainShape` ("Put the loop back to its plain shape": the picked loop that says a width of its
 own is as wide again as it is by itself, and one that says points on a side has that side plain again, both in
 one undo step; greyed with its reason on a loop that says neither; no key; the right-click menu of a loop has
 it as a row)
+· `edit.homeLoop.addPoint` ("Add a point to the loop": the picked loop gets one point more, at the middle of
+the widest free stretch of the first side that takes one, the way out before the way back, with its line where
+it lay, in one undo step, and the point is in hand; greyed with its reason in the 3D view and on a loop of
+which no side takes one more; no key; the right-click menu of a loop has it as a row, "Add a point", above the
+row of the plain shape)
 · `edit.homeLoop.reverse` ("Reverse the loop": the picked loop runs from its other shape and lies where it
 lay, in one undo step; greyed with its reason where a loop already runs the other way between the two shapes;
 no key; the right-click menu of a loop has it as a row, under "Colour")

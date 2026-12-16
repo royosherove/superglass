@@ -56,6 +56,39 @@ const drawnInFittedPicture = (page: Page) =>
     return box
   }, PICTURE)
 
+/**
+ * Where a fitted picture draws the names of the layers: the four corners of each name, the frame of the picture
+ * running from −1 to 1 both ways. Read while the picture is drawn, with the camera of that drawing: a name that
+ * the picture does not draw has no entry.
+ */
+const layerNamesInFittedPicture = (page: Page) =>
+  page.evaluate(async (size) => {
+    const { bridge, exportApi } = window.__app
+    const names = new Map<string, { x: number; y: number }[]>()
+    const undo: Array<() => void> = []
+    // oxlint-disable-next-line typescript/no-explicit-any
+    bridge.root.scene.traverse((tab: any) => {
+      if (tab.name !== 'sheet-tab') return
+      // oxlint-disable-next-line typescript/no-explicit-any
+      const plate = tab.children.find((child: any) => child.isMesh)
+      const was = plate.onBeforeRender
+      undo.push(() => (plate.onBeforeRender = was))
+      // oxlint-disable-next-line typescript/no-explicit-any
+      plate.onBeforeRender = (renderer: any, _scene: unknown, camera: any) => {
+        if (renderer.domElement.width !== size.width || renderer.domElement.height !== size.height) return
+        const { width, height } = tab.userData
+        const corners = [[0, 0], [width, 0], [width, height], [0, height]].map(([x, y]) => tab.position.clone().set(x, y, 0).applyMatrix4(tab.matrixWorld).project(camera))
+        names.set(tab.userData.layerId, corners.map(({ x, y }: { x: number; y: number }) => ({ x, y })))
+      }
+    })
+    try {
+      await exportApi.exportDiagram('png', { ...size, scale: 1, framing: 'fit' })
+    } finally {
+      for (const back of undo) back()
+    }
+    return [...names.values()]
+  }, PICTURE) as Promise<{ x: number; y: number }[][]>
+
 /** The drawing stands in the middle of a fitted picture, and the side that it fills leaves the margin of a fit at both ends. */
 async function expectInTheMiddle(page: Page, camera: string): Promise<void> {
   await viewAtRest(page)
@@ -94,4 +127,35 @@ test('a picture fitted to a drawing in 3D with the layer sheets hidden and the l
   await pressChord(page, 'Shift+O', 'windows')
   await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().projection)).toBe('orthographic')
   await expectInTheMiddle(page, 'without perspective')
+})
+
+/** Every name of a layer that a fitted picture draws lies whole inside the picture: answers how many it draws. */
+async function expectNoNameCut(page: Page): Promise<number> {
+  const names = await layerNamesInFittedPicture(page)
+  for (const corner of names.flat()) {
+    expect(Math.abs(corner.x), 'a corner of a name, across').toBeLessThanOrEqual(1)
+    expect(Math.abs(corner.y), 'a corner of a name, down').toBeLessThanOrEqual(1)
+  }
+  return names.length
+}
+
+test('a fitted picture draws no name of a layer in part: every name as the drawing opens, and with "show only" on only those that lie whole inside it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await openApp(page, 'sample=layered-system&mode=3d')
+  await viewAtRest(page)
+  const layers = await page.evaluate(() => window.__app.useDoc.getState().doc.layers.length as number)
+  await expect(async () => expect(await expectNoNameCut(page), 'as the drawing opens every layer has its name in the picture').toBe(layers)).toPass({ timeout: 30_000 })
+
+  // Three shapes of two layers: the first two of the lowest layer and the last of the highest. The picture is of
+  // them, and the names hang on the rims of sheets far wider than they are.
+  await page.evaluate(() => {
+    const { useDoc, useUI } = window.__app
+    const doc = useDoc.getState().doc
+    const shapes = Object.values(doc.nodes) as { id: string; layerId: string }[]
+    const low = shapes.filter((shape) => shape.layerId === doc.layers[0].id).slice(0, 2)
+    const high = shapes.filter((shape) => shape.layerId === doc.layers[doc.layers.length - 1].id).slice(-1)
+    useUI.getState().showOnly([...low, ...high].map((shape) => shape.id))
+  })
+  await viewAtRest(page)
+  await expect(async () => void (await expectNoNameCut(page))).toPass({ timeout: 30_000 })
 })

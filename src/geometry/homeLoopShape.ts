@@ -231,6 +231,25 @@ export function homeLoopPointByHand({ laid, trip, others, held, from }: HomeLoop
   return { why: null, point, place: bends.indexOf(point), bends }
 }
 
+/**
+ * The place on the line of a side of a loop at the middle of its widest stretch that takes a new point: between
+ * the first and the last place of a side that takes one, `HOME_LOOP_BENDS.apart` clear of whatever holds the line
+ * already. Null where the side holds as many points as a side may, or has no such stretch. Where a hand that has
+ * no pointer lays a point: whoever asks puts the place to `homeLoopPointByHand`, as a place of the pointer.
+ */
+export function homeLoopFreeMiddle({ laid, trip, others, held }: HomeLoopSideByHand): Vec2 | null {
+  if (others.length >= LIMITS.loopBends) return null
+  const { least, last, apart } = HOME_LOOP_BENDS
+  const [first, end] = [homeLoopBendAngle(least), homeLoopBendAngle(last)]
+  const stops = [first - apart, ...[...held].sort((one, other) => one - other), end + apart]
+  let widest: { from: number; to: number } | null = null
+  for (let stop = 0; stop + 1 < stops.length; stop++) {
+    const [from, to] = [Math.max(first, stops[stop] + apart), Math.min(end, stops[stop + 1] - apart)]
+    if (to > from && (!widest || to - from > widest.to - widest.from)) widest = { from, to }
+  }
+  return widest && ringPoint(laid, SIDE[trip].tip + (widest.from + widest.to) / 2)
+}
+
 /** The place on the line of a side of a loop, as it lies without the point that a hand moves, that is nearest to a place of the plane. */
 export function nearestOnSide({ laid, trip }: HomeLoopSideByHand, place: Vec2): Vec2 {
   const { tip } = SIDE[trip]

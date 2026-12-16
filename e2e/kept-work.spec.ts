@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { PNG } from '../src/model/testing/pictures.ts'
 import { TECH } from '../src/name.mjs'
-import { viewAtRest } from './helpers.ts'
+import { appIsUp, viewAtRest } from './helpers.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
@@ -34,14 +34,8 @@ async function at(page: Page): Promise<string[]> {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/?mode=2d')
-  await up(page)
+  await appIsUp(page)
   return errors
-}
-
-async function up(page: Page): Promise<void> {
-  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
-  await page.evaluate(() => document.fonts.ready)
-  await page.waitForTimeout(500)
 }
 
 /** The drawing on the stage gets this name and one shape more: it has changes that were never saved. */
@@ -221,7 +215,7 @@ for (const [ui, shell] of [
       for (const visit of ['the first visit', 'a reload']) {
         if (visit === 'a reload') {
           await fresh.reload()
-          await up(fresh)
+          await appIsUp(fresh)
         }
         expect(await shown(fresh), visit).toEqual({ drawing: 'Second drawing', theme: 'light', simple: shell === 'lean' })
         expect(await firstRecent(fresh, 'First drawing'), visit).toContain('First drawing, not saved')
@@ -280,7 +274,7 @@ for (const [ui, shell] of [
       for (const visit of ['the first visit', 'a reload']) {
         if (visit === 'a reload') {
           await fresh.reload()
-          await up(fresh)
+          await appIsUp(fresh)
         }
         await expect.poll(() => seen(fresh, shot), { message: visit, timeout: 30_000 }).toEqual(back)
         expect(await onStage(fresh), visit).toBe('Drawing with a picture')

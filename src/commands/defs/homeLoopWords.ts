@@ -69,6 +69,8 @@ export const OTHER_IS_HIDDEN: Record<LoopPart, string> = {
 export const TEXT_TITLE: Record<HomeLoopTrip, string> = { out: 'Loop: text on the way out', back: 'Loop: text on the way back' }
 export const TEXT_KEYWORDS = 'label words write type say arch shadow'
 export const TEXT_FIELD: Record<HomeLoopTrip, string> = { out: 'Loop text, way out', back: 'Loop text, way back' }
+/** The row of the menu of a loop that opens its text as Enter does: the text on the way out. */
+export const TEXT_ROW = 'Text'
 
 /**
  * What is said once a drag has laid its loop among shapes that stepped aside for it: how many moved, and the
@@ -109,6 +111,16 @@ export const PLAIN_TITLE = 'Put the loop back to its plain shape'
 export const PLAIN_ROW = 'Put back to its plain shape'
 export const PLAIN_KEYWORDS = 'width wider rounder narrower circle reset'
 export const PLAIN_ALREADY = 'This loop has its plain shape already'
+
+/**
+ * Adding a point that bends a side of the picked loop, for the keyboard: the command in the list of commands, the
+ * same as a row of the menu of a loop, and why either is greyed.
+ */
+export const ADD_POINT_TITLE = 'Add a point to the loop'
+export const ADD_POINT_ROW = 'Add a point'
+export const ADD_POINT_KEYWORDS = 'bend dot curve soft side corner'
+export const BEND_IN_2D = 'Bend a loop in the 2D view'
+export const NO_ROOM_FOR_POINT = 'This loop has no room for another point'
 
 /** Said where one point more is asked of a side of a loop than a side holds. */
 export const SIDE_FULL = `A side of a loop holds ${LIMITS.loopBends} points at most.`

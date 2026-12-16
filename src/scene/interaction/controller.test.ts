@@ -4277,4 +4277,45 @@ describe('the line of the picked loop in the flat view under a hand that bends i
     doubleClick(300, 503)
     expect([vi.mocked(layLoopPoint).mock.calls.length, ui().editing]).toEqual([1, { type: 'loop', id: 'h1', trip: 'out' }])
   })
+
+  describe('two clicks of which the first went down elsewhere than on the line of the picked loop lay no point: they open the text of the loop', () => {
+    /** What the two clicks did: the points laid and the text that is open. */
+    const done = () => ({ laid: vi.mocked(layLoopPoint).mock.calls.length, editing: ui().editing })
+    const TEXT_OPEN = { laid: 0, editing: { type: 'loop', id: 'h1', trip: 'out' } }
+    const twoClicks = (x: number, y: number) => canvas.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y }))
+
+    beforeEach(() => {
+      vi.mocked(startLoopLinePull).mockReturnValue(false)
+      click(400, 503)
+      expect(ui().pickedHomeLoopId).toBe('h1')
+    })
+
+    it('on another loop, which the first click picks', () => {
+      // The loop h2 lies west of x = 300 and the loop h1 east of it, on one line: two presses four pixels apart find one each.
+      setHomeLoopProbe((x, y) => (x < 300 && Math.abs(y - 500) <= 7 ? { id: 'h2', piece: LINE, trip: 'out' } : probe(x, y)))
+      click(298, 503)
+      expect(ui().pickedHomeLoopId).toBe('h2')
+      click(302, 503)
+      twoClicks(302, 503)
+      expect(done()).toEqual(TEXT_OPEN)
+    })
+
+    it('on empty ground beside the line, which lets the loop go', () => {
+      click(400, 509)
+      expect(ui().pickedHomeLoopId).toBeNull()
+      click(400, 506)
+      twoClicks(400, 506)
+      expect(done()).toEqual(TEXT_OPEN)
+    })
+
+    it('on a shape, which is selected', () => {
+      scene = onShape('a')
+      click(400, 503)
+      scene = null
+      expect(ui().pickedHomeLoopId).toBeNull()
+      click(402, 503)
+      twoClicks(402, 503)
+      expect(done()).toEqual(TEXT_OPEN)
+    })
+  })
 })

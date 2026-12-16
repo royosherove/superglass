@@ -5,7 +5,7 @@ import type { ArchDocument, HomeLoop, HomeLoopBendPoint, HomeLoopPatch, Vec2 } f
 import { LIMITS } from '../model/validate'
 import { HOME_LOOP_RULES, crowdedHomeLoops, homeLoopPlainHalfWidth, layoutHomeLoops, ringPoint } from './homeLoopLayout'
 import type { LaidHomeLoop } from './homeLoopLayout'
-import { HOME_LOOP_SNAP_PIXELS, homeLoopPointByHand, homeLoopSideByHand, homeLoopWidthByHand, nearestOnSide } from './homeLoopShape'
+import { HOME_LOOP_SNAP_PIXELS, homeLoopFreeMiddle, homeLoopPointByHand, homeLoopSideByHand, homeLoopWidthByHand, nearestOnSide } from './homeLoopShape'
 import type { HomeLoopPointByHand, HomeLoopSideByHand, HomeLoopWidthByHand } from './homeLoopShape'
 import { drawingOf, passing, sameNumbers } from './testing/homeLoops'
 import type { Placed } from './testing/homeLoops'
@@ -434,6 +434,21 @@ describe('a point that a hand puts on a side of a loop', () => {
     expect(homeLoopPointByHand(out, lineAt(doc, 'out', 0.5)).why).toBe('near')
     const answered = homeLoopPointByHand(out, lineAt(doc, 'out', 0.3, 10))
     expect(answered.why === null && answered.bends).toHaveLength(1)
+  })
+
+  it('the middle of the widest free stretch of a side is the middle of a plain side and, beside a point, the middle between what holds the line and the further end; a side that is full has none; a point laid there leaves the line where it lay', () => {
+    const plain = loopOf(232)
+    const middle = homeLoopFreeMiddle(side(plain, 'out')) as Vec2
+    expect(apartOf(middle, lineAt(plain, 'out', 0.5))).toBeLessThan(1e-6)
+    const { point } = put(homeLoopPointByHand(side(plain, 'out'), middle))
+    expect([point.at, point.by]).toEqual([expect.closeTo(0.5, 6), expect.closeTo(1, 6)])
+    // A point at 0.3 leaves the longer stretch towards the end of the side: from a twelfth of a half turn past the point to the last place of a side.
+    const bent = changed(plain, { backBends: [{ at: 0.3, by: 1.5 }] })
+    const [from, to] = [homeLoopBendAngle(0.3) + HOME_LOOP_BENDS.apart, homeLoopBendAngle(HOME_LOOP_BENDS.last)]
+    const free = homeLoopFreeMiddle(side(bent, 'back')) as Vec2
+    expect(apartOf(free, ringPoint(laid(bent), TIP.back + (from + to) / 2))).toBeLessThan(1e-6)
+    expect(homeLoopPointByHand(side(bent, 'back'), free).why).toBeNull()
+    expect(homeLoopFreeMiddle(side(changed(plain, sixOn('out')), 'out'))).toBeNull()
   })
 
   it('lays the loops once for a side and never for a place, and the nearest place of the line is on the line', () => {

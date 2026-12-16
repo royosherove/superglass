@@ -3,7 +3,7 @@ import { conceptById, DEFAULT_EDGE_STYLE, runsLike, SHIPPED_PACKS } from './defa
 import type { ConceptGroup } from './defaults'
 import { pointInFootprint } from './geometry'
 import { newId } from './ids'
-import { shapeListsTurned, STEP_SHAPE_LISTS } from './stepFields'
+import { refListsTurned, STEP_REF_LISTS } from './stepFields'
 import type {
   ArchDocument,
   Color,
@@ -1483,14 +1483,14 @@ export function withoutRefs(factory: FactoryDoc, gone: { nodes: Set<ID>; edges: 
     const steps = scenario.steps.map((step) => {
       const hops = step.hops.filter((hop) => !edgeGone(hop))
       const at = nodeGone(step.at) ? undefined : step.at
-      // A shape that is gone leaves every list of shapes of a step; a list that loses its last shape goes with it.
-      const lists = shapeListsTurned(step, (ref) => (nodeGone(ref) ? null : ref))
+      // What is gone leaves every list of a step that names shapes or connectors; a list that loses its last entry goes with it.
+      const lists = refListsTurned(step, { shape: (ref) => (nodeGone(ref) ? null : ref), link: (ref) => (edgeGone(ref) ? null : ref) })
       if (hops.length === step.hops.length && at === step.at && Object.keys(lists).length === 0) return step
       const next = { ...step, ...lists, hops }
       // A step that loses its last hop leaves no shape: it no longer says that the work starts again there.
       if (hops.length === 0) delete next.startsAgain
       if (at === undefined) delete next.at
-      for (const field of STEP_SHAPE_LISTS) if (lists[field]?.length === 0) delete next[field]
+      for (const field of STEP_REF_LISTS) if (lists[field]?.length === 0) delete next[field]
       return next
     })
     const changes = scenario.changes.filter(stays)

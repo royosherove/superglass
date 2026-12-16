@@ -331,6 +331,23 @@ setScenario addStep.hops[].from: refused
 setScenario addStep.hops[].label: kept
 setScenario addStep.hops[].to: refused
 setScenario addStep.id: refused
+setScenario addStep.lights[] (a name): refused
+setScenario addStep.lights[].back: refused
+setScenario addStep.lights[].connector (a name): refused
+setScenario addStep.lights[].connector.back: refused
+setScenario addStep.lights[].connector.connector: refused
+setScenario addStep.lights[].connector.diagram: refused
+setScenario addStep.lights[].connector.edge: refused
+setScenario addStep.lights[].connector.from: refused
+setScenario addStep.lights[].connector.label: refused
+setScenario addStep.lights[].connector.to: refused
+setScenario addStep.lights[].connector: refused
+setScenario addStep.lights[].diagram: refused
+setScenario addStep.lights[].edge: refused
+setScenario addStep.lights[].from: refused
+setScenario addStep.lights[].label: refused
+setScenario addStep.lights[].node: refused
+setScenario addStep.lights[].to: refused
 setScenario addStep.looks[] (a name): refused
 setScenario addStep.looks[].asDrawn: refused
 setScenario addStep.looks[].diagram: refused
@@ -465,6 +482,23 @@ setScenario setStep.hops[].from: refused
 setScenario setStep.hops[].label: kept
 setScenario setStep.hops[].to: refused
 setScenario setStep.id: refused
+setScenario setStep.lights[] (a name): refused
+setScenario setStep.lights[].back: refused
+setScenario setStep.lights[].connector (a name): refused
+setScenario setStep.lights[].connector.back: refused
+setScenario setStep.lights[].connector.connector: refused
+setScenario setStep.lights[].connector.diagram: refused
+setScenario setStep.lights[].connector.edge: refused
+setScenario setStep.lights[].connector.from: refused
+setScenario setStep.lights[].connector.label: refused
+setScenario setStep.lights[].connector.to: refused
+setScenario setStep.lights[].connector: refused
+setScenario setStep.lights[].diagram: refused
+setScenario setStep.lights[].edge: refused
+setScenario setStep.lights[].from: refused
+setScenario setStep.lights[].label: refused
+setScenario setStep.lights[].node: refused
+setScenario setStep.lights[].to: refused
 setScenario setStep.looks[] (a name): refused
 setScenario setStep.looks[].asDrawn: refused
 setScenario setStep.looks[].diagram: refused
@@ -510,6 +544,24 @@ setScenario steps[].hops[].from: refused
 setScenario steps[].hops[].label: kept
 setScenario steps[].hops[].to: refused
 setScenario steps[].id: refused
+setScenario steps[].lights: refused
+setScenario steps[].lights[] (a name): refused
+setScenario steps[].lights[].back: refused
+setScenario steps[].lights[].connector (a name): refused
+setScenario steps[].lights[].connector.back: refused
+setScenario steps[].lights[].connector.connector: refused
+setScenario steps[].lights[].connector.diagram: refused
+setScenario steps[].lights[].connector.edge: refused
+setScenario steps[].lights[].connector.from: refused
+setScenario steps[].lights[].connector.label: refused
+setScenario steps[].lights[].connector.to: refused
+setScenario steps[].lights[].connector: refused
+setScenario steps[].lights[].diagram: refused
+setScenario steps[].lights[].edge: refused
+setScenario steps[].lights[].from: refused
+setScenario steps[].lights[].label: refused
+setScenario steps[].lights[].node: refused
+setScenario steps[].lights[].to: refused
 setScenario steps[].looks: refused
 setScenario steps[].looks[] (a name): refused
 setScenario steps[].looks[].asDrawn: refused

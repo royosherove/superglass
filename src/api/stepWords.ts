@@ -1,5 +1,5 @@
 /**
- * What an agent is told of three things a step of a story can say, each said once and read by the operation, the
+ * What an agent is told of four things a step of a story can say, each said once and read by the operation, the
  * text of a scenario, the command line and the MCP server.
  */
 
@@ -16,3 +16,7 @@ export const SHOWS_ADDS =
 /** What "looks" does: it changes how a shape is drawn while the story is told, and never the drawing. */
 export const LOOKS_WORN =
   'A shape that a step names under "looks" is drawn in Story with that name ("label") or fill colour ("style": { "fill": … }) from that step to the end, or until a later step gives it another or puts it back ("asDrawn": true); the drawing itself is not changed.'
+
+/** What "lights" says: which shapes and connectors take part in a step beside the work, and nothing of the work. */
+export const LIGHTS_BESIDE =
+  'A shape or a connector that a step names under "lights" takes part in that step beside the work, which stays where it is: the list is of that step alone, moves no work and changes no run.'

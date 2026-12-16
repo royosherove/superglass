@@ -17,7 +17,7 @@ describe('what an agent is told of a step that starts the work again, and of "sh
     const { signature } = OPS.find((doc) => doc.op === 'setScenario')!
     expect(signature).toContain(`startsAgain: true (${STARTS_AGAIN_MEANS})`)
     expect(signature).toContain(`shows [shapes that come onto the stage with the step] (${SHOWS_ADDS})`)
-    expect(signature).toContain('its id, notes, shot, shows, looks and startsAgain too')
+    expect(signature).toContain('its id, notes, shot, shows, looks, lights and startsAgain too')
   })
 
   it('the description of the steps of set_scenario and the signature of setScenario say what "looks" does, in one sentence', async () => {

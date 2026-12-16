@@ -723,7 +723,9 @@ test("a page of another address cannot show the app in a frame, and a page of th
   await refuseOtherHosts(page, baseURL)
   needsPolicy(await page.request.get('/'))
   const app = new URL(baseURL ?? '').origin
-  const holdsTheApp = `<!doctype html><title>A page that frames the app</title><iframe src="${app}/?${EXAMPLE}"></iframe>`
+  const holdsTheApp = `<!doctype html><title>A page that frames the app</title><iframe src="${app}/?${EXAMPLE}" width="1280" height="720"></iframe>`
+  // The frame has the size of a window: in a frame of the browser's own small size the simple UI, which a new
+  // browser opens in, has no room for the stage, and the stage is what says here that the app runs.
   // Another address on this machine: a server of the test's own on a port of its own, let through to the browser.
   const other = createServer((_request, answer) => answer.writeHead(200, { 'Content-Type': 'text/html' }).end(holdsTheApp))
   await new Promise<void>((listening) => other.listen(0, '127.0.0.1', listening))

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- A double click on a loop opens its text again when the first of the two clicks landed somewhere else: on
+  another loop, on a shape or on empty ground. It adds a point only when both clicks land on the line of the
+  picked loop.
+- A new install opens in the simple UI. "Change to advanced UI" in the status bar switches to the advanced
+  UI; if you used Superglass before, it stays in the interface you had.
+- Your agent can tell a story step which other shapes and connectors take part in it while the work stays where
+  it is: `lights` on a step of `setScenario`. The drawing keeps the list, and `get_factory` says it back. It is
+  a list on the step: a story still follows one piece of work.
+- A picture that is fitted to the diagram never shows a layer name cut off at its edge. With "Show only" on,
+  the picture stays the picture of the shapes that are shown, and a layer name that does not fit in it whole
+  is left out.
 - With a later phase shown, Align, Space evenly and the X and Y fields in the options of a shape move a shape
   from that phase on, as a drag does. Earlier phases keep it where it was, and Undo takes it back.
 - In Settings, Ctrl+Comma (Cmd+Comma on a Mac), under Mouse, the small picture now also shows what scrolling
@@ -15,9 +26,12 @@
   message box has more room.
 - A picture that is fitted to the diagram has the drawing in the middle of the picture, in the 3D view with the
   layer sheets hidden too.
-- A point that bends a loop can be worked from the keyboard, in the 2D view. Click its dot: the dot grows and
-  says "Delete removes it". Delete or Backspace then removes that point and not the loop, the arrow keys move
-  it one grid step (five with Shift), and Esc lets it go. Each change is one step of Undo.
+- Bend a loop from the keyboard, in the 2D view. With a loop picked, "Add a point to the loop" in the list of
+  commands (Ctrl+K, Cmd+K on a Mac) or "Add a point" in its right-click menu puts a point on its line. The
+  point that you added or clicked is in hand: its dot grows and says "Delete removes it". Delete or Backspace
+  then removes that point and not the loop, the arrow keys move it one grid step (five with Shift), and Esc
+  lets it go. Each change is one step of Undo. The right-click menu of a loop now begins with "Text", which
+  opens the loop's text as Enter does.
 - Your agent reads more of a drawing in its outline: the look that the drawing is in (Dark or Neon), the data
   flow of a shape where one was set, and the camera of each saved view.
 - In AI factory, each entry of What to export in the Export window keeps its own ticked formats. Tick PNG and SVG

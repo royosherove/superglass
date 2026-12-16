@@ -195,7 +195,7 @@ Also: "starts" (with "label", a name for the first piece of work), "addWhatIf" (
 to try without touching the drawing, added to the what-ifs the scenario has, or the one of that name changed;
 a change may be { "preset": "A second reviewer" }; a line that "${NAME.command} run --plays" gives for a thing to try is
 taken as it is), "whatIfs" ([{ "name", "changes" }]: the whole list anew), "changes", "expects", "clock", "name",
-"index", and on a step "title", "notes", "shows", "looks" and "shot" (docs/api.md, setScenario).
+"index", and on a step "title", "notes", "shows", "looks", "lights" and "shot" (docs/api.md, setScenario).
 
 One step at a time, without sending the story again: --add-step adds ONE step, --set-step changes or moves
 ONE, --remove-step takes steps away, and every other step stays as it is (its id, notes, camera and shown

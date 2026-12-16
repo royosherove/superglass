@@ -70,7 +70,7 @@ import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { reversedInPlace } from '../model/reverse'
 import { markStartView, startViewOf } from '../model/startView'
 import { emptyName, lookWritten } from '../model/shapeDiffers'
-import type { StepShapeList } from '../model/stepFields'
+import { namesShape, type StepRefList } from '../model/stepFields'
 import { readingOrder } from '../commands/navigate'
 import { changeMark } from '../workMark/marked'
 import type { MarkChange } from '../workMark/marked'
@@ -125,6 +125,7 @@ import type {
   Size3,
   StationRole,
   StepHop,
+  StepLight,
   StepLook,
   SubDiagram,
   Vec2,
@@ -802,6 +803,8 @@ export type StepInput =
       shows?: ScenarioShapeRef[]
       /** How shapes look from this step on while the story is told: each names its shape and says a name, a fill colour or both, or `asDrawn` alone, which puts the shape back as the drawing has it. */
       looks?: Array<{ node: string; diagram?: string; label?: string; style?: { fill?: string }; asDrawn?: true }>
+      /** The shapes and connectors that take part in this step beside the work, which stays where it is: each entry names ONE, a shape under "node" (its id or what is written on it), or a connector under "connector" (its id, its label, "A -> B" or its two ends) or under "edge" (its id). */
+      lights?: Array<{ node: string; diagram?: string } | { connector: string | { from: string; to: string }; diagram?: string } | { edge: string; diagram?: string }>
       /** The camera of the step, as a file keeps it: "whole", or a pose. Taken back as it was written. */
       shot?: ScenarioStep['shot']
       /** The sub-diagram this step is in (its id or name; "root" for the main one): where its hops, `at` and `shows` are looked for first. */
@@ -901,7 +904,7 @@ export interface SetScenarioOp extends Targeted {
   addStep?: StepInput | (Exclude<StepInput, string> & { after?: StepRef })
   /**
    * ONE step changed: ONLY the fields given are replaced (a field given as null is taken off); its id, notes,
-   * camera, shown shapes, looks and whatever else is not named stay, and so does every other step. `after` moves it
+   * camera, shown shapes, looks, lights and whatever else is not named stay, and so does every other step. `after` moves it
    * (as in "addStep"). Not with "steps" in one operation.
    */
   setStep?: Exclude<StepInput, string> & { step: StepRef; after?: StepRef }
@@ -1319,14 +1322,16 @@ const WHAT_IF_NAME_MAX = FACTORY_LIMITS.whatIfName
 const START_LABEL_MAX = FACTORY_LIMITS.startLabel
 const MAX_SHOWS = FACTORY_LIMITS.shows
 const MAX_LOOKS = FACTORY_LIMITS.looks
+const MAX_LIGHTS = FACTORY_LIMITS.lights
 /**
- * Hops, starts and looks of shapes in the whole document, over all its scenarios: a file that holds more of one
+ * Hops, starts, looks of shapes and lights in the whole document, over all its scenarios: a file that holds more of one
  * is refused as too large when it is read (`checkFactoryTotals` in model/validate.ts), so an operation that would
  * take a document past one of them is refused, with the count.
  */
 const MAX_HOPS_IN_ALL = FACTORY_LIMITS.hopsInAll
 const MAX_STARTS_IN_ALL = FACTORY_LIMITS.startsInAll
 const MAX_LOOKS_IN_ALL = FACTORY_LIMITS.looksInAll
+const MAX_LIGHTS_IN_ALL = FACTORY_LIMITS.lightsInAll
 /**
  * Letters in the names of all looks of the whole document, over all its scenarios: an operation that would take a
  * document past it is refused, with the count. A file writes one letter of a name with six characters at the most,
@@ -4839,6 +4844,36 @@ function readHop(c: Context, value: unknown, field: string, where: Places, found
   return hop
 }
 
+/** How an entry of the lights of a step is written, in the words of a refusal. */
+const LIGHT_FORM =
+  'an object that names ONE thing: a shape under "node" (its id or what is written on it), or a connector under "connector" (its id, its label, "A -> B" or { "from": …, "to": … }) or under "edge" (its id), like { "node": "Controller" } or { "connector": "Controller -> Account A" }'
+
+/**
+ * One entry of the lights of a step, as a file holds it: the one shape or the one connector that it names, in
+ * its diagram. The shape is found as the shape of a look is, the connector as the connector of a hop is: under
+ * "connector" by the text of a hop or by its two ends, under "edge" as a hop takes it.
+ */
+function readLight(c: Context, written: unknown, field: string, where: Places, inside: Inside): StepLight {
+  if (!isRecord(written)) return c.fail(`"${field}" must be ${LIGHT_FORM}, not ${show(written)}.`)
+  const f = new Fields(written, c.fail, `${field}.`)
+  const forms = ['node', 'connector', 'edge'].filter((key) => f.wrote(key))
+  if (forms.length !== 1) c.fail(`"${field}" names ${forms.length === 0 ? 'nothing' : `${forms.map((key) => `"${key}"`).join(' and ')} at once`}: it must be ${LIGHT_FORM}.`)
+  const [node, connector, edge, diagram] = [f.peek('node'), f.peek('connector'), f.peek('edge'), f.peek('diagram')]
+  const own = ownScope(c, f)
+  f.finish()
+  const inDiagram = diagram === undefined ? {} : { diagram }
+  if (node !== undefined) return readNodeRef(c, { node, ...inDiagram }, field, where, inside)
+  const told = (under: string, reference: unknown) => (place: Scope): void => inside.other(under, reference, place)
+  if (edge !== undefined) return readHop(c, { edge, ...inDiagram }, field, where, told(`${field}.edge`, edge))
+  const at = `${field}.connector`
+  if (typeof connector === 'string') return readHop(c, connector, at, placesOf(own, ...where), told(at, connector))
+  if (!isRecord(connector)) return c.fail(`"${at}" must be a connector's id, its label, "A -> B" or { "from": …, "to": … }, not ${show(connector)}.`)
+  const ends = new Fields(connector, c.fail, `${at}.`)
+  const [from, to] = [ends.peek('from'), ends.peek('to')]
+  ends.finish()
+  return readHop(c, { from, to, ...inDiagram }, at, where, told(at, `${String(from)} -> ${String(to)}`))
+}
+
 /** The camera of a step as a file keeps it: "whole", or a pose. Nothing writes one yet; a scenario that has one is taken back as it is. */
 function readShot(c: Context, f: Fields, field: string, key = 'shot'): ScenarioStep['shot'] | undefined {
   const written = f.peek(key)
@@ -4882,9 +4917,9 @@ function readSteps(c: Context, value: unknown, scope: Scope, inside: Inside, alo
     const notes = f.text('notes', { max: SAY_MAX, kept: 'label' })
     const again = f.peek('startsAgain')
     if (again !== undefined && typeof again !== 'boolean') c.fail(`"${field}.startsAgain" must be true (${STARTS_AGAIN_MEANS}), or false or null to take it off, not ${show(again)}.`)
-    // Of a step's lists of shapes an operation gives these. Any other is not asked for, so it is refused as a field that is not known.
-    const asked = ['shows', 'looks'] as const satisfies readonly StepShapeList[]
-    const lists = new Map<StepShapeList, unknown>(asked.map((key) => [key, f.peek(key)]))
+    // Of a step's lists of shapes and connectors an operation gives these. Any other is not asked for, so it is refused as a field that is not known.
+    const asked = ['shows', 'looks', 'lights'] as const satisfies readonly StepRefList[]
+    const lists = new Map<StepRefList, unknown>(asked.map((key) => [key, f.peek(key)]))
     const shot = readShot(c, f, field)
     const id = f.text('id')
     f.finish()
@@ -4902,7 +4937,7 @@ function readSteps(c: Context, value: unknown, scope: Scope, inside: Inside, alo
     // A step of a whole list is held here; one laid alone where it is laid, with the connectors it keeps (./steps.ts).
     const refused = alone ? null : startsAgainRefused(step, field)
     if (refused) c.fail(refused)
-    // What reads each list of shapes of a step: the list to lay, or nothing where it names no shape.
+    // What reads each list of shapes or connectors of a step: the list to lay, or nothing where it names none.
     const listReaders: { [K in (typeof asked)[number]]: (written: unknown) => ScenarioStep[K] | undefined } = {
       shows: (showing) => {
         if (!Array.isArray(showing)) return c.fail(`"${field}.shows" must be a list of the shapes that come onto the stage with this step (ids, or what is written on them), not ${show(showing)}.`)
@@ -4919,6 +4954,17 @@ function readSteps(c: Context, value: unknown, scope: Scope, inside: Inside, alo
         if (given.length > MAX_LOOKS) c.fail(`"${field}.looks" holds ${given.length} looks; a step takes ${MAX_LOOKS} at most.`)
         const looks = given.map((look, i) => readLook(c, look, `${field}.looks[${i}]`, where, inside))
         return looks.length > 0 ? looks : undefined
+      },
+      lights: (given) => {
+        if (!Array.isArray(given)) return c.fail(`"${field}.lights" must be a list of the shapes and connectors that take part in this step beside the work, like [{ "node": "Controller" }, { "connector": "Controller -> Account A" }], not ${show(given)}.`)
+        if (given.length > MAX_LIGHTS) c.fail(`"${field}.lights" holds ${given.length} entries; a step takes ${MAX_LIGHTS} at most.`)
+        const lights: StepLight[] = []
+        given.forEach((entry, i) => {
+          const light = readLight(c, entry, `${field}.lights[${i}]`, where, inside)
+          const same = (one: StepLight): boolean => one.diagram === light.diagram && (namesShape(one) ? namesShape(light) && one.node === light.node : !namesShape(light) && one.edge === light.edge)
+          if (!lights.some(same)) lights.push(light)
+        })
+        return lights.length > 0 ? lights : undefined
       },
     }
     const readList = <K extends (typeof asked)[number]>(key: K): void => {
@@ -5066,25 +5112,27 @@ function counted(amount: number): string {
 }
 
 /**
- * The hops and the looks of every step and the starts of every scenario, as the validator counts them before it
+ * The hops, the looks and the lights of every step and the starts of every scenario, as the validator counts them before it
  * reads a file (`checkFactoryTotals`), and the letters of the names that the looks say (`lookNames`).
  */
-function scenarioTotals(scenarios: readonly Scenario[]): { hops: number; starts: number; looks: number; lookNames: number } {
+function scenarioTotals(scenarios: readonly Scenario[]): { hops: number; starts: number; looks: number; lights: number; lookNames: number } {
   let hops = 0
   let starts = 0
   let looks = 0
+  let lights = 0
   let lookNames = 0
   for (const scenario of scenarios) {
     if (Array.isArray(scenario?.starts)) starts += scenario.starts.length
     if (!Array.isArray(scenario?.steps)) continue
     for (const step of scenario.steps) {
       if (Array.isArray(step?.hops)) hops += step.hops.length
+      if (Array.isArray(step?.lights)) lights += step.lights.length
       if (!Array.isArray(step?.looks)) continue
       looks += step.looks.length
       for (const look of step.looks) if (typeof look?.label === 'string') lookNames += look.label.length
     }
   }
-  return { hops, starts, looks, lookNames }
+  return { hops, starts, looks, lights, lookNames }
 }
 
 /**
@@ -5105,6 +5153,12 @@ function pastTotals(own: readonly Scenario[], scenario: Scenario, wrote: 'steps'
     return (
       `"${wrote}" would bring the scenarios of this document to ${counted(all.looks)} looks of shapes in all (${counted(mine.looks)} of them in ${nameScenario(scenario)}); a document holds ${counted(MAX_LOOKS_IN_ALL)} at most, ` +
       'or its file could not be opened again. Give fewer looks, or remove a scenario first ({ "op": "removeScenario", "scenario": … }).'
+    )
+  }
+  if (wrote !== null && all.lights > MAX_LIGHTS_IN_ALL) {
+    return (
+      `"${wrote}" would bring the scenarios of this document to ${counted(all.lights)} entries of "lights" in all (${counted(mine.lights)} of them in ${nameScenario(scenario)}); a document holds ${counted(MAX_LIGHTS_IN_ALL)} at most, ` +
+      'or its file could not be opened again. Name fewer under "lights", or remove a scenario first ({ "op": "removeScenario", "scenario": … }).'
     )
   }
   // Only this scenario is written here: the letters are held against an operation that brings more of them.

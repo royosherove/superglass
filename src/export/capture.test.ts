@@ -6,7 +6,7 @@ import { contentBounds, nodeStandingHeight, sheetRect } from '../model/geometry'
 import { layerElevation } from '../model/layers'
 import type { ArchDocument } from '../model/types'
 import { sameContent } from '../persistence/wholeDocument'
-import { loadSample } from '../samples'
+import { loadSample, SAMPLES } from '../samples'
 import { useDiagramTransition } from '../scene/diagramTransition'
 import { CAPTION_GAP, captionBlock, nameOnStage } from '../scene/nodes/labelLayout'
 import { wordsComingMark } from '../scene/nodes/wordsComing'
@@ -27,6 +27,7 @@ import {
   FIT_MARGIN,
   fitFrame,
   framedPoints,
+  hideCutNames,
   frameTurn,
   inkBackground,
   MAX_CAPTURE_PIXELS,
@@ -1067,6 +1068,164 @@ describe('stillFit', () => {
       const { min, max } = contentBounds(doc)
       expect(pivot).toEqual({ x: (min.x + max.x) / 2, z: (min.z + max.z) / 2 })
     })
+  })
+})
+
+describe('hideCutNames', () => {
+  afterEach(() => {
+    useDoc.getState().setDocument(createDocument())
+    useUI.setState({ shownNodeIds: null })
+  })
+
+  const stage = { width: 1600, height: 900 }
+
+  /** The name of a layer as the stage draws it: a group that says how wide and how high its plate is, its lower left corner at `x`, `y`. */
+  function nameAt(x: number, y: number, width: number, grown = 1): THREE.Group {
+    const name = new THREE.Group()
+    name.name = 'sheet-tab'
+    name.userData = { width, height: TAB.height }
+    name.position.set(x, y, 0)
+    name.scale.setScalar(grown)
+    return name
+  }
+
+  /** A camera with no perspective that looks at the plane of the names: its frame is 200 wide and 200 high about the origin. */
+  function square() {
+    const camera = new THREE.OrthographicCamera(-100, 100, 100, -100, 1, 1000)
+    camera.position.set(0, 0, 500)
+    camera.updateMatrixWorld()
+    return camera
+  }
+
+  it('takes out a name that lies across an edge of the frame or outside it, and leaves a name that is whole inside', () => {
+    const scene = new THREE.Scene()
+    const whole = nameAt(-20, -10, 40)
+    const across = nameAt(80, 0, 40)
+    const outside = nameAt(300, 0, 40)
+    const grownAcross = nameAt(40, 40, 40, 2)
+    const atTheEdge = nameAt(60, -80, 40)
+    scene.add(whole, across, outside, grownAcross, atTheEdge)
+    scene.updateMatrixWorld(true)
+    expect(hideCutNames(scene, square())).toEqual([across, outside, grownAcross])
+    expect([whole, across, outside, grownAcross, atTheEdge].map((name) => name.visible)).toEqual([true, false, false, false, true])
+  })
+
+  it('leaves alone a name that the drawing does not draw, and whatever is not the name of a layer', () => {
+    const scene = new THREE.Scene()
+    const notDrawn = new THREE.Group()
+    notDrawn.visible = false
+    const hiddenAcross = nameAt(80, 0, 40)
+    notDrawn.add(hiddenAcross)
+    const shape = new THREE.Group()
+    shape.position.set(90, 0, 0)
+    scene.add(notDrawn, shape)
+    scene.updateMatrixWorld(true)
+    expect(hideCutNames(scene, square())).toEqual([])
+    expect(hiddenAcross.visible).toBe(true)
+  })
+
+  it('takes out a name that lies level with the camera or behind it', () => {
+    const scene = new THREE.Scene()
+    const behind = nameAt(0, 0, 40)
+    scene.add(behind)
+    const camera = new THREE.PerspectiveCamera(35, 1, 1, 1000)
+    camera.position.set(0, 0, -200)
+    camera.lookAt(0, 0, -400)
+    camera.updateMatrixWorld()
+    scene.updateMatrixWorld(true)
+    expect(hideCutNames(scene, camera)).toEqual([behind])
+  })
+
+  /** The camera `side` degrees round from the south, looking down by so many degrees at `at` from `distance`, as the stage's lens has it. */
+  function cameraFrom(side: number, down: number, at: THREE.Vector3, distance: number) {
+    const camera = new THREE.PerspectiveCamera(35, stage.width / stage.height, 1, 1e6)
+    const turn = THREE.MathUtils.degToRad(side)
+    const tilt = THREE.MathUtils.degToRad(down)
+    camera.position.set(Math.sin(turn) * Math.cos(tilt), Math.sin(tilt), Math.cos(turn) * Math.cos(tilt)).multiplyScalar(distance).add(at)
+    camera.lookAt(at)
+    camera.updateMatrixWorld()
+    return camera
+  }
+
+  /** The drawing on the stage as a still draws its layers' names for a camera: every name where its plate hangs, as large as it has grown. */
+  function namesDrawn(doc: ArchDocument, camera: THREE.PerspectiveCamera): THREE.Scene {
+    const scene = new THREE.Scene()
+    const axes = { right: new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), up: new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion) }
+    const ahead = camera.getWorldDirection(new THREE.Vector3())
+    const named = doc.layers.filter((layer) => layer.visible).map((layer) => ({ rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)) }))
+    nameColumns(named).forEach(({ rect, widest, down }, index) => {
+      const { y, width } = named[index]
+      const pixels = ({ head }: { head: { x: number; z: number } }) => stage.height / (2 * new THREE.Vector3(head.x, y, head.z).sub(camera.position).dot(ahead) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))
+      const [from, to, above] = plateCorners(namePlate(axes, rect, width, pixels, widest), y, width, down).map((corner) => new THREE.Vector3(corner.x, corner.y, corner.z))
+      const name = new THREE.Group()
+      name.name = 'sheet-tab'
+      name.userData = { width, height: TAB.height }
+      const along = to.clone().sub(from).divideScalar(width)
+      const up = above.clone().sub(from).divideScalar(TAB.height)
+      name.matrixAutoUpdate = false
+      name.matrix.makeBasis(along, up, along.clone().cross(up)).setPosition(from)
+      scene.add(name)
+    })
+    scene.updateMatrixWorld(true)
+    return scene
+  }
+
+  /** The camera as a fitted picture draws with it: its picture zoomed and shifted as the fit says. */
+  function fittedBy(camera: THREE.PerspectiveCamera, fit: { zoom: number; x: number; y: number }): THREE.PerspectiveCamera {
+    camera.projectionMatrix.premultiply(new THREE.Matrix4().makeScale(fit.zoom, fit.zoom, 1)).premultiply(new THREE.Matrix4().makeTranslation(fit.x, fit.y, 0))
+    return camera
+  }
+
+  /** How far outside the frame of a camera the corner of a name that reaches furthest lies: nought or less for a name that is whole inside. */
+  function outsideTheFrame(name: THREE.Object3D, camera: THREE.Camera): number {
+    const { width, height } = name.userData as { width: number; height: number }
+    const corners = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(width, 0, 0), new THREE.Vector3(width, height, 0), new THREE.Vector3(0, height, 0)]
+    return Math.max(...corners.map((corner) => corner.applyMatrix4(name.matrixWorld).project(camera)).map((at) => Math.max(Math.abs(at.x), Math.abs(at.y)) - 1))
+  }
+
+  it.each([
+    ['from the south-east', 35, 35],
+    ['from the north-west', 215, 25],
+  ])('with "show only" on a fitted still stays the picture of the shapes that are shown, and no name of a layer is drawn cut by its frame: %s each is whole inside or taken out', (_, side, down) => {
+    const doc = createDocument('Stack')
+    doc.layers[0].name = 'What the agent uses'
+    const upper = createLayer('People and conversation', 1, 'l_upper')
+    doc.layers.push(upper)
+    for (const shape of [createNode({ id: 'n_a', layerId: doc.layers[0].id, x: -200, z: 0 }), createNode({ id: 'n_b', layerId: upper.id, x: 300, z: 100 })]) doc.nodes[shape.id] = shape
+    useDoc.getState().setDocument(doc)
+    useUI.setState({ viewMode: '3d', shownNodeIds: ['n_b'] })
+    const camera = cameraFrom(side, down, new THREE.Vector3(0, 120, 0), 5000)
+    const fit = stillFit(camera, stage)!
+    // The fit of the shown shape alone, to the number: no name of a layer moves it.
+    const { min, max } = contentBounds(useDoc.getState().doc, ['n_b'])
+    const corners = boxCorners({ min, max }).map((corner) => new THREE.Vector3(corner.x, corner.y, corner.z).project(camera))
+    const alone = fitFrame({ minX: Math.min(...corners.map((at) => at.x)), maxX: Math.max(...corners.map((at) => at.x)), minY: Math.min(...corners.map((at) => at.y)), maxY: Math.max(...corners.map((at) => at.y)) })!
+    expect(fit.zoom).toBeCloseTo(alone.zoom, 9)
+    expect(fit.x).toBeCloseTo(alone.x, 9)
+    expect(fit.y).toBeCloseTo(alone.y, 9)
+
+    const scene = namesDrawn(useDoc.getState().doc, camera)
+    const picture = fittedBy(camera, fit)
+    const names = [...scene.children]
+    const takenOut = hideCutNames(scene, picture)
+    // So close on one shape, the frame cuts a name of this stack or leaves it outside.
+    expect(takenOut.length).toBeGreaterThan(0)
+    for (const name of names) expect(name.visible ? outsideTheFrame(name, picture) : -1).toBeLessThanOrEqual(1e-9)
+  })
+
+  it('as a drawing opens a fitted still takes out no name of a layer: over every example each name is whole inside the frame', () => {
+    const kept: string[] = []
+    for (const { id } of SAMPLES) {
+      useDoc.getState().setDocument(loadSample(id)!)
+      useUI.setState({ viewMode: '3d', shownNodeIds: null })
+      const doc = useDoc.getState().doc
+      const { min, max } = contentBounds(doc)
+      const camera = cameraFrom(35, 35, new THREE.Vector3((min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2), 4 * Math.max(max.x - min.x, max.z - min.z, 400))
+      const fit = stillFit(camera, stage)!
+      const scene = namesDrawn(doc, camera)
+      if (hideCutNames(scene, fittedBy(camera, fit)).length === 0) kept.push(id)
+    }
+    expect(kept).toEqual(SAMPLES.map(({ id }) => id))
   })
 })
 

@@ -15,13 +15,16 @@ import { win } from './phasesWindow.ts'
  * simple UI was last in. By a real pointer, at 1280 x 720.
  *
  * Every page here is opened WITHOUT `openApp`: the person of that helper was in AI factory in the simple UI
- * before, and these cases are of a browser that never was.
+ * before, and these cases are of a browser that never was. Their person chose the classic UI before: a browser
+ * that keeps nothing of the app is at its first run, which starts in the simple UI (e2e/first-run.spec.ts).
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
 /** Where the browser keeps which of the app's two interfaces the simple UI was last in (src/store/leanOpensIn.ts). */
 const KEY = 'superglass.lean.interface'
+/** Where the browser keeps the choice between the classic UI and the simple one (src/store/shellChoice.ts). */
+const SHELL_KEY = 'superglass.shell'
 const DRAWING = 'sample=ai-software-factory&mode=2d'
 const TOP = '[data-testid="lean-top"]'
 const CLASSIC_TOP = '.chrome-top'
@@ -39,6 +42,14 @@ const where = (page: Page) =>
     const { appMode, factoryView } = window.__app.useUI.getState()
     return [appMode, factoryView, window.localStorage.getItem(key)] as [string, string, string | null]
   }, KEY)
+
+// The classic UI is kept as the choice before a page loads, and only where none is kept: a switch that a case
+// makes holds through a reload.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript((key) => {
+    if (window === window.top && window.localStorage.getItem(key) === null) window.localStorage.setItem(key, 'full')
+  }, SHELL_KEY)
+})
 
 /** The page at an address, in a browser that keeps what it keeps, once the app is up and at rest. */
 async function at(page: Page, query: string): Promise<void> {

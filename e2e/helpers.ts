@@ -12,6 +12,10 @@ export async function openApp(page: Page, query = 'sample=tiny&mode=2d'): Promis
   page.on('console', (m) => {
     if (m.type() === 'error') said.push(m.text().split('\n')[0])
   })
+  // The person of every test has used the app before: each choice laid here is a key of the app, kept before the page
+  // loads. So no test's page is a first run, which starts in the simple UI (src/store/shellChoice.ts): it opens in the
+  // advanced UI unless its address or a choice that the test kept names the simple one, and nothing is kept of that.
+  // A test of a first run opens its page without this helper (e2e/first-run.spec.ts, whose last case holds this).
   // The examples wear start and end flags by themselves (src/scene/startEnd): they are kept off, so that no test's stage
   // changes by them, unless the test kept a choice of its own under the key before it opened the app.
   await page.addInitScript(() => {
@@ -41,13 +45,23 @@ export async function openApp(page: Page, query = 'sample=tiny&mode=2d'): Promis
   await page.goto(`/?${query}`)
   // A test that only runs out of time names nothing to put right: when the scene never mounts, the failure says
   // what the page said (a source file that does not load while someone is saving it, most often).
-  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 }).catch((error: Error) => {
+  await appIsUp(page, (error) => {
     const seen = [...errors, ...said].slice(0, 4)
-    throw new Error(`The app did not come up at /?${query}: ${seen.length > 0 ? seen.join(' | ') : 'the page reported no error'} (${error.message.split('\n')[0]})`)
+    return new Error(`The app did not come up at /?${query}: ${seen.length > 0 ? seen.join(' | ') : 'the page reported no error'} (${error.message.split('\n')[0]})`)
+  })
+  return errors
+}
+
+/**
+ * A page that has loaded, once its scene can be driven: the app is up, its fonts are in and half a second has
+ * passed. A load may take 75 seconds on a busy machine. `whyNot` makes the failure of an app that never came up.
+ */
+export async function appIsUp(page: Page, whyNot: (error: Error) => Error = (error) => error): Promise<void> {
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 }).catch((error: Error) => {
+    throw whyNot(error)
   })
   await page.evaluate(() => document.fonts.ready)
   await page.waitForTimeout(500)
-  return errors
 }
 
 /** Before `openApp`: "The way back" kept as the arch of a loop in the 3D view (Settings, "Look"), for a case that holds the drawing with that choice. */

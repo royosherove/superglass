@@ -1,9 +1,10 @@
 import { ADD_HOME_LOOP, HIDE_LOOP_PART, twoShapesAlone } from '../../commands/defs/homeLoop'
 import { LOOP_COLOURS, REVERSE_LOOP } from '../../commands/defs/homeLoopChange'
-import { PLAIN_SHAPE } from '../../commands/defs/homeLoopShape'
-import { COLOUR_ROW, HIDE_ROW, LOOP_MENU, PLAIN_ROW, REVERSE_ROW } from '../../commands/defs/homeLoopWords'
+import { ADD_POINT, PLAIN_SHAPE } from '../../commands/defs/homeLoopShape'
+import { ADD_POINT_ROW, COLOUR_ROW, HIDE_ROW, LOOP_MENU, PLAIN_ROW, REVERSE_ROW, TEXT_ROW } from '../../commands/defs/homeLoopWords'
 import type { LoopPart } from '../../commands/defs/homeLoopWords'
 import { inputHeld } from '../../commands/registry'
+import { RENAME } from '../../commands/renameId'
 import { EDIT_LABEL } from '../../commands/renameWords'
 import { doerWords } from '../../factory/words'
 import { BASIC_KINDS, KINDS } from '../../model/defaults'
@@ -423,16 +424,17 @@ function stageMenu(at: Point): MenuItem[] {
 }
 
 /**
- * The menu of a picked loop: Colour, which opens the six colours of loops, each under its name with a sample of
+ * The menu of a picked loop: Text, which opens its text in place as Enter does, since two clicks on the line of a
+ * picked loop lay a point; Colour, which opens the six colours of loops, each under its name with a sample of
  * it, and Reverse, which turns the loop round; under a line its arch or its shadow hidden; under a line the row
- * that puts it back to its plain shape; under a line Delete. Each row is its command: ticked as it is, and greyed
+ * that adds a point to a side and the row that puts it back to its plain shape; under a line Delete. Each row is its command: ticked as it is, and greyed
  * with its reason. Nothing else.
  */
 function loopMenu(at: Point): MenuItem[] {
   const hide = (part: LoopPart) => ofRegistry(HIDE_LOOP_PART[part], at, { label: HIDE_ROW[part] })
   const colours = present(LOOP_COLOURS.map(({ id, name, color }) => withSample(ofRegistry(id, at, { label: name }), color)))
-  const change = present([colours.length > 0 ? submenu('loopColour', COLOUR_ROW, colours) : undefined, ofRegistry(REVERSE_LOOP, at, { label: REVERSE_ROW })])
-  return grouped([change, present([hide('arch'), hide('shadow')]), present([ofRegistry(PLAIN_SHAPE, at, { label: PLAIN_ROW })]), present([ofRegistry('edit.delete', at)])])
+  const change = present([ofRegistry(RENAME, at, { label: TEXT_ROW }), colours.length > 0 ? submenu('loopColour', COLOUR_ROW, colours) : undefined, ofRegistry(REVERSE_LOOP, at, { label: REVERSE_ROW })])
+  return grouped([change, present([hide('arch'), hide('shadow')]), present([ofRegistry(ADD_POINT, at, { label: ADD_POINT_ROW }), ofRegistry(PLAIN_SHAPE, at, { label: PLAIN_ROW })]), present([ofRegistry('edit.delete', at)])])
 }
 
 /** The menu for a target, built from the current document, selection and commands. Select the target first. */

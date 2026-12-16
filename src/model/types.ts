@@ -726,6 +726,9 @@ export interface ScenarioStart {
 export type StepLook = NodeRef &
   ((Pick<ShapeDiffers, 'label'> & { style?: Pick<NonNullable<ShapeDiffers['style']>, 'fill'>; asDrawn?: undefined }) | { asDrawn: true; label?: undefined; style?: undefined })
 
+/** A shape or a connector that takes part in a step of a story beside the work, of that step alone: the work is not moved and no run reads it. */
+export type StepLight = NodeRef | EdgeRef
+
 /** One connector travelled in a step. */
 export interface StepHop extends EdgeRef {
   /** Against the arrow. Never needed for a call: its answer comes back by itself. */
@@ -756,6 +759,8 @@ export interface ScenarioStep {
   shows?: NodeRef[]
   /** How shapes look from this step on, each look laid in its order. Absent where the step changes no look. */
   looks?: StepLook[]
+  /** The shapes and connectors that take part in this step beside the work, of this step alone. Absent where the step names none. */
+  lights?: StepLight[]
   /** The camera a person chose for the step: the whole diagram, or a pose as a saved view keeps one. Read and kept; nothing in the first wave writes it. */
   shot?: 'whole' | SavedView['pose']
 }

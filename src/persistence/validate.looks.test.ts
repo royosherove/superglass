@@ -216,7 +216,7 @@ describe('the looks of a story step as they are written', () => {
   it('writes each look by its keys in one order, between what the step shows and its camera, and nothing else that memory holds', () => {
     const step = written([{ more: 1, style: { stroke: '#000000', fill: '#112233' }, label: 'A: closed', diagram: 'g_inside', node: 'n_a' }, { asDrawn: true, node: 'n_a' }, { node: 'n_a' }, 7])
     expect(JSON.stringify(step.looks)).toBe('[{"node":"n_a","diagram":"g_inside","label":"A: closed","style":{"fill":"#112233"}},{"node":"n_a","asDrawn":true}]')
-    expect(Object.keys(step).slice(-3)).toEqual(['shows', 'looks', 'shot'])
+    expect(Object.keys(step).slice(-4)).toEqual(['shows', 'looks', 'lights', 'shot'])
   })
 
   it('writes as many looks as a file keeps, and no list that would be empty or that is no list', () => {

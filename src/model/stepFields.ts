@@ -1,11 +1,12 @@
-import type { NodeRef, ScenarioStep } from './types'
+import type { EdgeRef, NodeRef, ScenarioStep } from './types'
 
 /**
  * The fields of a step that no run reads: what a person tells the story with (the caption, the title, the notes),
- * the camera, which shapes come onto the stage and how shapes look. A run that was made before one of them changed still stands:
+ * the camera, which shapes come onto the stage, how shapes look and which shapes and connectors take part beside
+ * the work. A run that was made before one of them changed still stands:
  * a field named here is left out of what a run depends on, and the record of a run says it as the step says it now.
  */
-export const STEP_NO_RUN_READS = ['say', 'title', 'notes', 'shot', 'shows', 'looks'] as const satisfies readonly (keyof ScenarioStep)[]
+export const STEP_NO_RUN_READS = ['say', 'title', 'notes', 'shot', 'shows', 'looks', 'lights'] as const satisfies readonly (keyof ScenarioStep)[]
 
 export type StepNoRunReads = (typeof STEP_NO_RUN_READS)[number]
 
@@ -29,16 +30,58 @@ export const STEP_SHAPE_LISTS = ['shows', 'looks'] as const satisfies readonly S
 
 export type StepShapeList = (typeof STEP_SHAPE_LISTS)[number]
 
+/** An entry of a list of a step that names something of the drawing: a shape or a connector. */
+type ListedRef = NodeRef | EdgeRef
+
+/** The fields of a step whose value is a list in which an entry names a shape or a connector. */
+type EitherListField = Exclude<{ [K in keyof ScenarioStep]-?: NonNullable<ScenarioStep[K]> extends readonly ListedRef[] ? K : never }[keyof ScenarioStep], ShapeListField | 'hops'>
+
+/** The fields of a step that are lists in which each entry names one shape or one connector. */
+export const STEP_EITHER_LISTS = ['lights'] as const satisfies readonly EitherListField[]
+
 /**
- * The lists of shapes of a step that `turn` changes, by their fields. `turn` answers an entry itself, a copy of it
- * that keeps whatever else it holds, or null for an entry that leaves its list.
+ * Every field of a step that is a list of things of the drawing, shapes or connectors. Whatever follows the
+ * shapes and connectors of a drawing walks every list named here, as the lists of shapes are walked: what is
+ * removed leaves it, what goes inside a shape or comes out again is named where it stands, and a step that a
+ * block brings names its things where the block lands.
  */
-export function shapeListsTurned(step: ScenarioStep, turn: <R extends NodeRef>(ref: R) => R | null): Partial<Pick<ScenarioStep, StepShapeList>> {
-  const turned: Partial<Pick<ScenarioStep, StepShapeList>> = {}
-  for (const field of STEP_SHAPE_LISTS) {
-    const had: NodeRef[] | undefined = step[field]
+export const STEP_REF_LISTS = [...STEP_SHAPE_LISTS, ...STEP_EITHER_LISTS] as const
+
+export type StepRefList = (typeof STEP_REF_LISTS)[number]
+
+/** Whether an entry of one of those lists names a shape; one that does not names a connector. */
+export function namesShape(ref: ListedRef): ref is NodeRef {
+  return 'node' in ref
+}
+
+/** What is done with an entry of one of those lists, by what it names. */
+interface ByWhatItNames<Shape, Link> {
+  shape: Shape
+  link: Link
+}
+
+/** Every entry of those lists of a step, handed on by what it names. What is no list holds no entry. */
+export function eachListedRef(step: ScenarioStep, to: ByWhatItNames<(ref: NodeRef) => void, (ref: EdgeRef) => void>): void {
+  for (const field of STEP_REF_LISTS) {
+    const had: ListedRef[] | undefined = step[field]
     if (!Array.isArray(had)) continue
-    const now = had.flatMap((ref) => turn(ref) ?? [])
+    for (const ref of had) {
+      if (namesShape(ref)) to.shape(ref)
+      else to.link(ref)
+    }
+  }
+}
+
+/**
+ * The lists of a step that `turn` changes, by their fields. `turn` answers an entry itself, a copy of it that
+ * keeps whatever else it holds, or null for an entry that leaves its list.
+ */
+export function refListsTurned(step: ScenarioStep, turn: ByWhatItNames<<R extends NodeRef>(ref: R) => R | null, <R extends EdgeRef>(ref: R) => R | null>): Partial<Pick<ScenarioStep, StepRefList>> {
+  const turned: Partial<Pick<ScenarioStep, StepRefList>> = {}
+  for (const field of STEP_REF_LISTS) {
+    const had: ListedRef[] | undefined = step[field]
+    if (!Array.isArray(had)) continue
+    const now = had.flatMap((ref) => (namesShape(ref) ? turn.shape(ref) : turn.link(ref)) ?? [])
     // Each entry is what `turn` made of an entry of this same list, so the list is still a list of its field.
     if (now.length !== had.length || now.some((ref, index) => ref !== had[index])) Object.assign(turned, { [field]: now })
   }

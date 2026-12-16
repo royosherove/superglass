@@ -48,7 +48,7 @@ import { idSaid } from '../factory/advice/askedCall'
 import { MOST_IDS_SHOWN, showSome } from './fields'
 import { quoted as quotedCut, quotedWhole, saidBare, textSaid } from './labelSaid'
 import { logicNoted } from './loopSaid'
-import { SHOWS_ADDS, STARTS_AGAIN_FOR_AGENT } from './stepWords'
+import { LIGHTS_BESIDE, SHOWS_ADDS, STARTS_AGAIN_FOR_AGENT } from './stepWords'
 import { workToFollow } from './view'
 import { callWaitsWords } from '../factory/words/callWaits'
 
@@ -662,8 +662,28 @@ function broughtId(doc: ArchDocument, ref: NodeRef): string {
 }
 
 /**
+ * What takes part in a step beside the work, by ids alone: the shapes as `broughtId` says one, then each
+ * connector with the word before it and the same marks. What is no list or no reference is not said.
+ */
+function litIds(doc: ArchDocument, lights: unknown): string[] {
+  const refs = (Array.isArray(lights) ? lights : []).flatMap((ref: unknown) => {
+    if (typeof ref !== 'object' || ref === null) return []
+    const { node, edge, diagram }: { node?: unknown; edge?: unknown; diagram?: unknown } = ref
+    return diagram === undefined || typeof diagram === 'string' ? [{ node, edge, diagram }] : []
+  })
+  const shapes = refs.flatMap(({ node, diagram }) => (typeof node === 'string' ? [broughtId(doc, diagram === undefined ? { node } : { node, diagram })] : []))
+  const connectors = refs.flatMap(({ node, edge, diagram }) => {
+    if (typeof node === 'string' || typeof edge !== 'string') return []
+    const there = Object.hasOwn(contentOf(doc, diagram)?.edges ?? {}, edge)
+    return [`connector ${idSaid(edge)}${there ? '' : ' (not in the diagram)'}${diagram ? ` in ${idSaid(diagram)}` : ''}`]
+  })
+  return [...shapes, ...connectors]
+}
+
+/**
  * What a step holds beside its line, each part by the name of its field as an operation takes it: the shapes it
  * brings onto the stage, the shapes that it gives another look (each once, and no name or colour of a look),
+ * the shapes and connectors that take part in it beside the work,
  * the beginning of its notes and its camera in words. Empty for a step that has none. The whole of each stays
  * in the document.
  */
@@ -671,11 +691,13 @@ function besideStep(doc: ArchDocument, step: ScenarioStep): string {
   // A document made in memory may hold anything here: what is no list, no reference to a shape or no text is not said.
   const shows = Array.isArray(step.shows) ? step.shows.filter((ref) => typeof ref?.node === 'string') : []
   const looks = new Map((Array.isArray(step.looks) ? step.looks : []).flatMap((held) => lookWritten(held) ?? []).map((look) => [broughtId(doc, look), look]))
+  const lights = litIds(doc, step.lights)
   const notes = typeof step.notes === 'string' ? step.notes.trim() : ''
   const shot = step.shot === 'whole' ? 'whole' : step.shot && typeof step.shot === 'object' ? 'a camera of its own' : ''
   return [
     shows.length > 0 ? `shows: ${showSome(shows, (ref) => broughtId(doc, ref), MOST_IDS_SHOWN)}` : '',
     looks.size > 0 ? `looks: ${showSome([...looks.keys()], (id) => id, MOST_IDS_SHOWN)}` : '',
+    lights.length > 0 ? `lights: ${showSome(lights, (id) => id, MOST_IDS_SHOWN)}` : '',
     notes ? `notes: ${quotedCut(notes)}` : '',
     shot ? `shot: ${shot}` : '',
   ]
@@ -686,7 +708,7 @@ function besideStep(doc: ArchDocument, step: ScenarioStep): string {
 /**
  * The steps of a scenario, numbered, one line each: the hop and the caption. A step with a hop and no caption
  * is no stop of its own (4.6): it is told with the step before it, and stands indented under it. Under a step
- * that brings shapes, gives shapes a look, has notes or a camera, one line more says them (`besideStep`): further in than the line
+ * that brings shapes, gives shapes a look, names what takes part beside the work, has notes or a camera, one line more says them (`besideStep`): further in than the line
  * of its step and begun with the name of a field, so that nothing reads it as a step.
  */
 function stepLines(doc: ArchDocument, scenario: Scenario): string[] {
@@ -703,9 +725,10 @@ function stepLines(doc: ArchDocument, scenario: Scenario): string[] {
   })
 }
 
-/** Under the steps of a scenario that brings shapes onto the stage: what "shows" does, once. */
+/** Under the steps of a scenario: what "shows" does where a step brings shapes onto the stage, and what "lights" says where a step names any, each once. */
 function showsLines(scenario: Scenario): string[] {
-  return (scenario.steps ?? []).some((step) => (step.shows ?? []).length > 0) ? [SHOWS_ADDS] : []
+  const said = (key: 'shows' | 'lights'): boolean => (scenario.steps ?? []).some((step) => (step[key] ?? []).length > 0)
+  return [...(said('shows') ? [SHOWS_ADDS] : []), ...(said('lights') ? [LIGHTS_BESIDE] : [])]
 }
 
 /** What a scenario lists to send, one line each, with the name a start gives its first piece of work. */

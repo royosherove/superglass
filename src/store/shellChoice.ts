@@ -3,8 +3,10 @@ import { browserKey, savedChoice, saveText } from './browserMemory'
 
 /**
  * Which of the window's two interfaces is in use: the classic UI (`full`) or the simple one, UI-v2 (`lean`).
- * It is a person's own choice and not the drawing's: this browser keeps it under one key, and a browser that
- * keeps nothing gets the classic UI.
+ * It is a person's own choice and not the drawing's: this browser keeps it under one key. A browser that keeps
+ * nothing of the app, a first run, starts in the simple UI. One that keeps something of the app and no choice
+ * of an interface stays in the classic UI: it ran the app when that was the only start, and no update puts
+ * another interface on a person's screen.
  *
  * Nothing is read as this file loads. The page's start says when (`startShell`, from `boot()`): by then a
  * tutorial's practice session has begun, whose page keeps nothing of the browser's, so a tutorial is always in
@@ -48,10 +50,17 @@ export function chooseShell(shell: Shell): void {
 }
 
 /**
- * The interface the page starts in, and nothing is written: what the address asks for, for this load alone;
- * else what this browser keeps; else the classic UI.
+ * The interface the page starts in: what the address asks for, for this load alone; else what this browser
+ * keeps; else the classic UI. The address is never kept.
+ *
+ * A first run is in the simple UI and keeps that choice at once, the one write of the start. As a person works
+ * the app keeps other things in this browser, so without that write the second load would find keys of the app
+ * and no choice of an interface, and would fall back to the classic UI. Where the browser refuses the write,
+ * a first run is in the simple UI all the same.
  */
-export function startShell(asked: string | null): void {
+export function startShell(asked: string | null, firstRun = false): void {
+  const unchosen: Shell = firstRun ? 'lean' : 'full'
+  if (firstRun) saveText(KEY, unchosen)
   const named = SHELLS.find((shell) => shell === asked)
-  putInUse(named ?? savedChoice(KEY, SHELLS, 'full'))
+  putInUse(named ?? savedChoice(KEY, SHELLS, unchosen))
 }

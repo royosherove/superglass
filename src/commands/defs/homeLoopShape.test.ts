@@ -2,14 +2,15 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { differsByHomeLoopAlone, homeLoopBends, homeLoopsOf, homeLoopWide, putHomeLoop } from '../../model/homeLoop'
 import type { HomeLoop } from '../../model/types'
+import { IDLE, useHandleState } from '../../scene/handles/handleStore'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { commandUnavailable } from '../meta'
 import { paletteRows } from '../palette/model'
 import { allCommands, getCommand, isEnabled, runCommand } from '../registry'
 import { ADD_HOME_LOOP, addHomeLoopBetween } from './homeLoop'
-import { loopIsShaped, PLAIN_SHAPE, putLoopPlain } from './homeLoopShape'
-import { PICK_LOOP_FIRST, PLAIN_ALREADY, PLAIN_TITLE } from './homeLoopWords'
+import { ADD_POINT, loopIsShaped, PLAIN_SHAPE, putLoopPlain } from './homeLoopShape'
+import { ADD_POINT_KEYWORDS, ADD_POINT_TITLE, BEND_IN_2D, NO_ROOM_FOR_POINT, PICK_LOOP_FIRST, PLAIN_ALREADY, PLAIN_TITLE } from './homeLoopWords'
 import { registerAllCommands } from './index'
 import { doc, resetApp, select, ui } from './testkit'
 
@@ -18,6 +19,7 @@ import { doc, resetApp, select, ui } from './testkit'
 beforeAll(() => registerAllCommands())
 beforeEach(() => {
   resetApp()
+  useHandleState.setState({ ...IDLE })
 })
 
 const THIN = 0.2
@@ -135,5 +137,47 @@ describe('"Put the loop back to its plain shape"', () => {
     const before = steps()
     putLoopPlain(theLoop())
     expect([steps(), loopIsShaped(theLoop())]).toEqual([before + 1, false])
+  })
+})
+
+describe('"Add a point to the loop"', () => {
+  const greyed = () => (isEnabled(getCommand(ADD_POINT)!) ? null : commandUnavailable(ADD_POINT))
+  /** As many points as a side holds, 17 degrees apart. */
+  const SIX = [46, 63, 80, 97, 114, 131].map((degrees) => ({ at: (1 - Math.cos((degrees * Math.PI) / 180)) / 2, by: 1.2 }))
+
+  it('stands in the list of commands under its title, in Edit, with no key and no tick, and its title typed finds it on a picked loop', () => {
+    const command = getCommand(ADD_POINT)!
+    expect([command.title, command.group, command.keys ?? [], command.checked, command.hidden, command.keywords]).toEqual([ADD_POINT_TITLE, 'Edit', [], undefined, undefined, ADD_POINT_KEYWORDS])
+    withLoop()
+    expect(listed(ADD_POINT_TITLE.toLowerCase())[0]).toBe(ADD_POINT)
+    expect(listed('add a point')[0]).toBe(ADD_POINT)
+  })
+
+  it('is grey with its reason: with no loop picked, in the 3D view, on a loop of which no side takes one more, where running it lays no step, and while presenting', () => {
+    expect(greyed()).toBe(PICK_LOOP_FIRST)
+    const id = withLoop()
+    expect(greyed()).toBeNull()
+    ui().setViewMode('3d')
+    expect([greyed(), BEND_IN_2D]).toEqual(['Bend a loop in the 2D view', 'Bend a loop in the 2D view'])
+    ui().setViewMode('2d')
+    useDoc.getState().updateHomeLoop(id, { outBends: SIX, backBends: SIX })
+    expect([greyed(), NO_ROOM_FOR_POINT]).toEqual(['This loop has no room for another point', 'This loop has no room for another point'])
+    const before = steps()
+    runCommand(ADD_POINT)
+    expect([steps(), points().map((side) => side.length)]).toEqual([before, [6, 6]])
+    useUI.setState({ presenting: true })
+    expect(greyed()).toMatch(/^Stop presenting/)
+  })
+
+  it('lays a point at the middle of the way out of the picked loop in one step of Undo, leaves the loop picked and the point in hand, and changes nothing else of the loop; Undo takes the point off again', () => {
+    const id = withShapedLoop()
+    useDoc.getState().updateHomeLoop(id, { hidden: 'none' })
+    const [before, was] = [steps(), theLoop()]
+    runCommand(ADD_POINT)
+    expect(points()).toEqual([[{ at: expect.closeTo(0.5, 6), by: expect.closeTo(1, 6) }], []])
+    expect([steps() - before, ui().pickedHomeLoopId, useHandleState.getState().loopPointInHand]).toEqual([1, id, { loopId: id, trip: 'out', place: 0 }])
+    expect({ ...theLoop(), outBends: undefined }).toEqual({ ...was, outBends: undefined })
+    useDoc.getState().undo()
+    expect(points()).toEqual([[], []])
   })
 })

@@ -74,9 +74,9 @@ import { emptyName, LATER_KEYS, LATER_LETS_IN, laterEntry, laterWritten, LOOK_LE
 import type { DifferFields } from './shapeDiffers'
 import { isCopiedShapeId } from '../packs/id'
 import { keepFirstStartView, startViewOf } from './startView'
-import { STEP_SHAPE_LISTS, type StepShapeList } from './stepFields'
+import { STEP_REF_LISTS, type StepRefList } from './stepFields'
 import { asTextSizeField, TEXT_SIZE_BOUNDS, TEXT_SIZE_FIELD } from './textSize'
-import type { AnchorSide, ArchDocument, AutoColor, CameraPose, Color, DiagramContent, DocSettings, EdgeEnd, EdgeFactory, EdgeFlow, EdgeItem, EdgeRef, EdgeStyle, Explanation, FactoryDoc, FactoryRun, HomeLoop, HomeLoopBendPoint, ID, InsidePlace, KindChoice, LaterShape, Layer, NodeFactory, NodeItem, NodeRef, NodeSim, NodeStyle, Phase, RecordedFacts, RunItem, RunMark, RunSpan, RunSummary, RunTotals, SavedView, Scenario, ScenarioChange, ScenarioCheck, ScenarioClock, ScenarioStart, ScenarioStep, ShapeKind, SimSettings, Size3, StationTotals, StepHop, StepLook, SubDiagram, TimeSplit, Vec2, WhatIf, WorkKind, WorkMark } from './types'
+import type { AnchorSide, ArchDocument, AutoColor, CameraPose, Color, DiagramContent, DocSettings, EdgeEnd, EdgeFactory, EdgeFlow, EdgeItem, EdgeRef, EdgeStyle, Explanation, FactoryDoc, FactoryRun, HomeLoop, HomeLoopBendPoint, ID, InsidePlace, KindChoice, LaterShape, Layer, NodeFactory, NodeItem, NodeRef, NodeSim, NodeStyle, Phase, RecordedFacts, RunItem, RunMark, RunSpan, RunSummary, RunTotals, SavedView, Scenario, ScenarioChange, ScenarioCheck, ScenarioClock, ScenarioStart, ScenarioStep, ShapeKind, SimSettings, Size3, StationTotals, StepHop, StepLight, StepLook, SubDiagram, TimeSplit, Vec2, WhatIf, WorkKind, WorkMark } from './types'
 import { laidOutByLetters, laidOutCounts, type WrittenCounts } from './writtenLength'
 
 /**
@@ -191,8 +191,8 @@ const CAMERA = 10_000_000
  * The limits of the AI factory parts of a document (docs/design/ai-factory-core.md, 2.5, and the first revision,
  * docs/design/ai-factory-spec.md, 3.3). Exported, like `LIMITS`, so that an editor or an operation can refuse
  * what a file may not hold. Past a limit a number is clamped, a text is shortened and a list keeps its first
- * entries (the kept runs: the latest), each with a warning. Four of them refuse a document, as the totals of
- * shapes and connectors do: `hopsInAll`, `startsInAll`, `showsInAll` and `looksInAll`.
+ * entries (the kept runs: the latest), each with a warning. Five of them refuse a document, as the totals of
+ * shapes and connectors do: `hopsInAll`, `startsInAll`, `showsInAll`, `looksInAll` and `lightsInAll`.
  */
 export const FACTORY_LIMITS = {
   /**
@@ -248,6 +248,10 @@ export const FACTORY_LIMITS = {
   looks: 200,
   /** Looks of shapes that the steps of all scenarios hold, in the whole document: counted and refused as `showsInAll` is, and for the same reason. */
   looksInAll: 200_000,
+  /** Shapes and connectors that one step names as taking part beside the work (`ScenarioStep.lights`). */
+  lights: 200,
+  /** Those of the steps of all scenarios, in the whole document: counted and refused as `showsInAll` is, and for the same reason. */
+  lightsInAll: 200_000,
   /**
    * The most a hand-off's `share` may be. It is a weight among the hand-offs that leave a shape, as a connector's
    * weight is in Basic; only a call's `share` (the share of visits that make the call) is held to 0 to 1.
@@ -1030,9 +1034,10 @@ function firstWritten(value: unknown, limit: number): unknown[] {
 
 /**
  * Refuses a document whose scenarios hold too much in all: the hops of every step, the shapes every step brings
- * onto the stage, the looks of shapes of every step and the starts of every scenario, counted before any of the
+ * onto the stage, the looks of shapes of every step, the shapes and connectors that take part beside the work of
+ * every step and the starts of every scenario, counted before any of the
  * AI factory part is read, as shapes and connectors are (`checkTotals`). Counted is what would be read: the
- * scenarios, steps, hops, shapes brought, looks and starts within the limit of each list (what is past one of those is cut with a warning, as it always was).
+ * scenarios, steps, hops, shapes brought, looks, lights and starts within the limit of each list (what is past one of those is cut with a warning, as it always was).
  * Without this a document at every limit of a scenario would be too long to be written to a file and read back.
  */
 function checkFactoryTotals(factory: Raw): void {
@@ -1040,6 +1045,7 @@ function checkFactoryTotals(factory: Raw): void {
   let starts = 0
   let shows = 0
   let looks = 0
+  let lights = 0
   for (const scenario of firstWritten(own(factory, 'scenarios'), FACTORY_LIMITS.scenarios)) {
     if (!isRecord(scenario)) continue
     const listed = own(scenario, 'starts')
@@ -1052,6 +1058,8 @@ function checkFactoryTotals(factory: Raw): void {
       if (Array.isArray(brought)) shows += Math.min(brought.length, FACTORY_LIMITS.shows)
       const worn = own(step, 'looks')
       if (Array.isArray(worn)) looks += Math.min(worn.length, FACTORY_LIMITS.looks)
+      const beside = own(step, 'lights')
+      if (Array.isArray(beside)) lights += Math.min(beside.length, FACTORY_LIMITS.lights)
     }
   }
   const totals: ReadonlyArray<[found: number, limit: number, what: string]> = [
@@ -1059,6 +1067,7 @@ function checkFactoryTotals(factory: Raw): void {
     [starts, FACTORY_LIMITS.startsInAll, 'starts in its scenarios'],
     [shows, FACTORY_LIMITS.showsInAll, 'shapes to bring onto the stage in the steps of its scenarios'],
     [looks, FACTORY_LIMITS.looksInAll, 'looks of shapes in the steps of its scenarios'],
+    [lights, FACTORY_LIMITS.lightsInAll, 'shapes and connectors named under "lights" in the steps of its scenarios'],
   ]
   for (const [found, limit, what] of totals) {
     if (found > limit) throw new DocumentError(`This diagram has ${count(found)} ${what}, more than the ${count(limit)} ${NAME.display} can open.`, 'too-large')
@@ -2463,6 +2472,9 @@ function buildStart(report: Report, where: string, raw: Raw, to: Pointing): Scen
   return start
 }
 
+/** An entry of the lights of a step, in the words of a repair. */
+const LIGHT_NOUN = 'an entry of the lights of a step'
+
 /** A look of a step and the style inside one, in the words of a repair. */
 const LOOK_NOUN = 'a look of a step'
 const LOOK_STYLE_NOUN = 'the style of a look of a step'
@@ -2571,8 +2583,8 @@ function buildStep(report: Report, scenario: string, raw: Raw, id: ID, to: Point
   else if (again === true && hops.some((hop) => hop.diagram !== undefined)) r.warn('"startsAgain" was ignored: the step is inside the diagram of a shape, and the work starts again only at a shape of the main diagram.')
   else if (again === true) step.startsAgain = true
   else if (again !== undefined && again !== false) r.warn(`"startsAgain" was ${describe(again)}, not true; ignored.`)
-  // What reads each list of shapes of a step: the list to keep, or nothing where what is written is no list.
-  const listReaders: { [K in StepShapeList]: (written: unknown) => ScenarioStep[K] | undefined } = {
+  // What reads each list of shapes or connectors of a step: the list to keep, or nothing where what is written is no list.
+  const listReaders: { [K in StepRefList]: (written: unknown) => ScenarioStep[K] | undefined } = {
     // The shapes that come onto the stage with the step: one that is not there is dropped, the list stays (an
     // empty one too: it says "this step brings nothing", which is not the same as saying nothing).
     shows: (written) => {
@@ -2621,13 +2633,46 @@ function buildStep(report: Report, scenario: string, raw: Raw, id: ID, to: Point
       const looks = read.flatMap((one) => one.look ?? [])
       return looks.length > 0 ? looks : undefined
     },
+    // The shapes and connectors that take part in the step beside the work. An entry that names both, neither or
+    // nothing that is there is left out and said by its number, never with a value that the file wrote in it but
+    // the id that points nowhere; a list that keeps none is not kept.
+    lights: (written) => {
+      if (!Array.isArray(written)) {
+        r.warn('"lights" was not written as a list; ignored it.')
+        return undefined
+      }
+      const most = FACTORY_LIMITS.lights
+      if (written.length > most) r.warn(`had ${count(written.length)} entries of "lights"; read the first ${count(most)}.`)
+      const lights: StepLight[] = []
+      // Never more of it than is read: a list may only claim to be huge.
+      for (let index = 0; index < Math.min(written.length, most); index++) {
+        const entry: unknown = written[index]
+        const was = `entry ${index + 1} of "lights" was removed`
+        if (!isRecord(entry)) {
+          r.warn(`${was}: it was not written as an object.`)
+          continue
+        }
+        const names = (['node', 'edge'] as const).filter((key) => own(entry, key) !== undefined)
+        const ref = new Reader(report, where, LIGHT_NOUN, entry)
+        for (const key of ['node', 'edge', 'diagram']) ref.peek(key)
+        ref.finish()
+        if (names.length !== 1) {
+          r.warn(`${was}: it named ${names.length === 2 ? 'a shape ("node") and a connector ("edge") at once' : 'neither a shape ("node") nor a connector ("edge")'}, where an entry names one of the two.`)
+          continue
+        }
+        const found = pointed(ref, names[0], to)
+        if (found.ok) lights.push(found.ref)
+        else r.warn(`${was}: ${found.why}.`)
+      }
+      return lights.length > 0 ? lights : undefined
+    },
   }
-  const readList = <K extends StepShapeList>(key: K): void => {
+  const readList = <K extends StepRefList>(key: K): void => {
     const written = r.peek(key)
     const list = written === undefined ? undefined : listReaders[key](written)
     if (list !== undefined) step[key] = list
   }
-  STEP_SHAPE_LISTS.forEach((key) => readList(key))
+  STEP_REF_LISTS.forEach((key) => readList(key))
   // The camera of the step: the whole diagram, or a pose, read by the reader of a saved view's (`readPose`).
   const shot = r.peek('shot')
   if (shot === 'whole') step.shot = 'whole'
@@ -4333,7 +4378,7 @@ const WHAT_IF_KEYS = keysOf<WhatIf>()(['id', 'name', 'about', 'play', 'by', 'cha
 const CLOCK_KEYS = keysOf<ScenarioClock>()(['day', 'hour', 'lasts', 'seed'])
 const NODE_REF_KEYS = keysOf<NodeRef>()(['node', 'diagram'])
 const START_KEYS = keysOf<ScenarioStart>()(['at', 'when', 'count', 'kind', 'label'])
-const STEP_KEYS = keysOf<ScenarioStep>()(['id', 'title', 'say', 'notes', 'at', 'hops', 'startsAgain', 'shows', 'looks', 'shot'])
+const STEP_KEYS = keysOf<ScenarioStep>()(['id', 'title', 'say', 'notes', 'at', 'hops', 'startsAgain', 'shows', 'looks', 'lights', 'shot'])
 const HOP_KEYS = keysOf<StepHop>()(['edge', 'diagram', 'back', 'label'])
 export const MOVIE_KEYS = keysOf<Movie>()(['id', 'name', 'plays', 'mode', 'angle', 'shape', 'opening', 'ending', 'captions', 'marks'])
 export const PLAYS_STORY_KEYS = keysOf<PlaysStory>()(['story', 'steps'])
@@ -4482,6 +4527,24 @@ function writtenLooks(looks: unknown): StepLook[] | undefined {
   return written.length > 0 ? written : undefined
 }
 
+/**
+ * The lights of a step as a file holds them: as many as a file keeps, each by the keys of the one shape or the
+ * one connector that it names, in one order, each only as a value that a file can hold, and by nothing else that
+ * is held there. An entry that names neither or both, no list and an empty one are not written.
+ */
+function writtenLights(lights: unknown): StepLight[] | undefined {
+  if (!Array.isArray(lights)) return undefined
+  const written = lights.slice(0, FACTORY_LIMITS.lights).flatMap((light: unknown): StepLight[] => {
+    if (!isRecord(light)) return []
+    const [node, edge, diagram] = [own(light, 'node'), own(light, 'edge'), own(light, 'diagram')]
+    if ((node === undefined) === (edge === undefined) || (diagram !== undefined && typeof diagram !== 'string')) return []
+    const inDiagram = diagram === undefined ? {} : { diagram }
+    if (typeof node === 'string') return [{ node, ...inDiagram }]
+    return typeof edge === 'string' ? [{ edge, ...inDiagram }] : []
+  })
+  return written.length > 0 ? written : undefined
+}
+
 function orderedEnd(end: EdgeEnd): EdgeEnd {
   const out = ordered(end, EDGE_END_KEYS)
   if (typeof out !== 'object' || out === null) return out
@@ -4590,6 +4653,11 @@ function orderedStep(step: ScenarioStep): ScenarioStep {
     const looks = writtenLooks(out.looks)
     if (looks) out.looks = looks
     else delete out.looks
+  }
+  if (out.lights !== undefined) {
+    const lights = writtenLights(out.lights)
+    if (lights) out.lights = lights
+    else delete out.lights
   }
   if (isObject(out.shot)) out.shot = ordered(out.shot, POSE_KEYS)
   return out

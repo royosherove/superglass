@@ -1633,7 +1633,7 @@ read as `builtin:day` wherever a scenario is named. Result: `id` (`s1`, `s2`…)
 | `whatIfs` | changes to try, by name, without touching the drawing: `[{ "name", "about", "changes": [ … ] }]` (below). A list given replaces the whole list: use it only to give the list anew, with the ones it has |
 | `addWhatIf` | ONE what-if added, or the one of that name (or `id`) changed; the scenario's others are left alone: `{ "name", "about", "play", "changes": [ … ] }`. `play` is the id of the thing to try that made it, as the text of a run gives it; with no `name` it goes by that thing's name. One that is added is marked as made by an agent (`"by": "agent"` in the document) and stands under its thing to try in the Bottleneck tab; one that is changed keeps who made it. Also taken as ONE change with `"play"` beside it, which is the line a run's text gives for a thing to try: `{ "preset": "Works all hours", "at": "Reviewers", "play": "allHours" }`. A scenario holds 24 what-ifs: at 24 one more is refused (`"addWhatIf" would bring … to 25 what-ifs; a scenario takes 24 at most.`) and nothing is dropped. Not together with `whatIfs` |
 | `addStep` | ONE step added, the others left alone: a step as in `steps` (a text alone is a hop) with `"after"`: the step it follows, by its number or its id; `0` puts it first; left out, it goes after the last. It gets the next free id (`st7`), or the `id` given (refused when taken). Not together with `steps` |
-| `setStep` | ONE step changed: `{ "step": "st4", "say": "CI runs again." }`. ONLY the fields given are replaced (a field given as `null` is taken off); its `id`, `notes`, `shot`, `shows`, `looks` and whatever else is not named stay, and so does every other step. `"after"` moves it: `{ "step": 6, "after": 2 }`. Not together with `steps` |
+| `setStep` | ONE step changed: `{ "step": "st4", "say": "CI runs again." }`. ONLY the fields given are replaced (a field given as `null` is taken off); its `id`, `notes`, `shot`, `shows`, `looks`, `lights` and whatever else is not named stay, and so does every other step. `"after"` moves it: `{ "step": 6, "after": 2 }`. Not together with `steps` |
 | `removeSteps` | steps taken away, each by its number or its id (50 at most): `["st4"]`, `[2, 3]`. All are found or none is removed. Not together with `steps` |
 | `removeWhatIf` | ONE what-if taken away, by its name or its id, or a list of them: all found or none removed. The scenario's other what-ifs and every kept run stay. Not together with `whatIfs` |
 | `expects` | the expectations, what should hold at the end: `{ "measure", "at" (a shape), "is": "under" \| "over", "value", "say" }`. Measures: `done`, `failed`, `dropped`, `open`, `leadTime`, `leadTimeSlow`, `waiting`, `line`, `busy`, `cost`, `costPerDone`, `tokens`, `peopleTime`, `touches`, `laps` |
@@ -1656,7 +1656,9 @@ hop with no caption. A step also takes `title` (a short name for lists and slide
 presents, 2,000 characters at most), `shows` (shapes that come onto the stage with this step, by id or by
 what is written on them, 200 at most: a story can bring a drawing in part by part), `looks` (how shapes look
 from this step on: `[{ "node": "Account A", "label": "A: closed", "style": { "fill": "#8a8f98" } }]`, or
-`{ "node": "Account A", "asDrawn": true }`, 200 at most), `shot` (the camera a
+`{ "node": "Account A", "asDrawn": true }`, 200 at most), `lights` (the shapes and connectors that take part in
+this step while the work stays where it is: `[{ "node": "Controller" }, { "connector": "Controller -> Account A" }]`,
+200 at most), `shot` (the camera a
 person chose for the step, taken back as it is written: `"whole"` for the whole diagram, or
 `{ "position": [x, y, z], "target": [x, y, z] }` with `projection` and `zoom` where they differ) and `diagram`. To tell "CI
 goes red", take the connector that asks for `failed`.
@@ -1671,6 +1673,12 @@ a name, a colour or both, and a later step changes only what it says. A name has
 every other view, and in the file, the shape is as it was drawn. Given `steps` whole, or `looks` in `setStep`, a
 step holds the looks it is given and no others: a look that it held and is not given again goes, and the answer
 says how many went.
+
+A shape or a connector that a step names under `lights` takes part in that step beside the work, which stays
+where it is: the list is of that step alone, moves no work and changes no run. An entry names one thing: a shape
+under `node` (its id or what is written on it), or a connector under `connector` (its id, its label, `"A -> B"`
+or `{ "from", "to" }`) or under `edge` (its id), with `diagram` for one inside a shape. `lights` in `setStep`
+gives the list whole, and `null` takes it off.
 
 A story tells of one piece of work, so each step leaves the shape where that work is. To begin somewhere else, put
 `"startsAgain": true` on the step that leaves the new shape: the work starts again there and nothing travels
@@ -2814,7 +2822,8 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
   end a block `Scenarios:` with each of the document's scenarios, what it sends and its numbered steps. Under a
   step that has them, a line says the shapes the step brings onto the stage (`shows`: the ids of the first
   twelve, then how many more), the shapes that it gives another look (`looks`: their ids, counted the same
-  way), the first 48 letters of its notes in quotes (`notes`) and its camera (`shot`);
+  way), the shapes and connectors that take part beside the work (`lights`: their ids, a connector with the word
+  `connector` before it, counted the same way), the first 48 letters of its notes in quotes (`notes`) and its camera (`shot`);
   the whole of each is in the document (`GET /api/diagrams/:id`). The text of a scenario says the same. For the
   example of [Factories and scenarios](#factories-and-scenarios):
 

@@ -64,12 +64,12 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await expect(menu(page)).toBeVisible()
     }
 
-    await test.step('a right click on the arch picks the loop and opens a menu of Colour, Reverse, Hide the arch, Hide the shadow, Put back to its plain shape and Delete, neither of the two ticked', async () => {
+    await test.step('a right click on the arch picks the loop and opens a menu of Text, Colour, Reverse, Hide the arch, Hide the shadow, Add a point, Put back to its plain shape and Delete, neither of the two ticked', async () => {
       await picked(null)
       await openMenu(onArch)
       await picked(LOOP)
       await expect(menu(page).getByRole('menuitemcheckbox')).toHaveText(['Hide the arch', 'Hide the shadow'])
-      await expect(menu(page).getByRole('menuitem')).toHaveText([/^Colour/, /^Reverse/, /^Put back to its plain shape/, /^Delete/])
+      await expect(menu(page).getByRole('menuitem')).toHaveText([/^Text/, /^Colour/, /^Reverse/, /^Add a point/, /^Put back to its plain shape/, /^Delete/])
       for (const part of ['Hide the arch', 'Hide the shadow']) await expect(row(page, part)).toHaveAttribute('aria-checked', 'false')
     })
 

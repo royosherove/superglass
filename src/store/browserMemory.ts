@@ -72,6 +72,16 @@ function prefixInUse(): string {
 }
 
 /**
+ * Whether this browser keeps nothing of the app between visits: its local storage holds no key of the app,
+ * under today's word or an earlier one. So it is where the app never ran, where what it kept was cleared, and
+ * where the storage is blocked or cannot be listed. What one tab keeps is not asked: it ends with the tab. It
+ * reads the names of the keys alone, as the prefix in use does.
+ */
+export function keepsNothingOfTheApp(): boolean {
+  return newestPrefixIn(storage()) === null
+}
+
+/**
  * The key under which this browser holds a key of the app: the key's own part behind the prefix in use. A key
  * that is not the app's is handed back as it is.
  */

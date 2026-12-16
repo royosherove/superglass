@@ -4,6 +4,7 @@ import {
   browserKey,
   canStoreAnything,
   declaredKey,
+  keepsNothingOfTheApp,
   localMemory,
   readItem,
   readStoredItem,
@@ -201,6 +202,31 @@ describe('a key as it is stored', () => {
   it('tells a storage that is full from one that cannot be used', () => {
     local(refusing({ name: 'QuotaExceededError' }))
     expect(writeStoredItem(THEIRS, 'kept')).toBe('full')
+  })
+})
+
+describe('a browser that keeps nothing of the app between visits', () => {
+  it('holds no key of the app in its local storage, under today\'s word or an earlier one: another site\'s key and what one tab keeps do not count', () => {
+    local(memoryStorage({ [THEIRS]: 'theirs' }))
+    tab(memoryStorage({ [browserKey('theme')]: 'light' }))
+    expect(keepsNothingOfTheApp()).toBe(true)
+    for (const prefix of TECH.browserPrefix.read) {
+      local(memoryStorage({ [THEIRS]: 'theirs', [`${prefix}theme`]: 'light' }))
+      expect(keepsNothingOfTheApp(), prefix).toBe(false)
+    }
+  })
+
+  it('is told by the names of the keys alone: no value is read, written or removed for it', () => {
+    const storage = memoryStorage({ [THEIRS]: 'theirs', [browserKey('theme')]: 'light' })
+    const calls = [vi.spyOn(storage, 'getItem'), vi.spyOn(storage, 'setItem'), vi.spyOn(storage, 'removeItem')]
+    local(storage)
+    expect(keepsNothingOfTheApp()).toBe(false)
+    for (const call of calls) expect(call).not.toHaveBeenCalled()
+  })
+
+  it.each(CANNOT_BE_USED)('where %s the browser keeps nothing, and nothing throws', (_, arrange) => {
+    arrange()
+    expect(keepsNothingOfTheApp()).toBe(true)
   })
 })
 

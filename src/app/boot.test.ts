@@ -82,6 +82,9 @@ beforeEach(() => {
   sessionStorage.clear()
 })
 
+/** This browser keeps the classic UI as its choice: its page is no first run, which starts in the simple UI. */
+const keepsClassicUI = (): void => localStorage.setItem('superglass.shell', 'full')
+
 afterEach(async () => {
   stop?.()
   stop = null
@@ -91,7 +94,14 @@ afterEach(async () => {
 })
 
 describe('a browser that has never run the app (2.11)', () => {
-  it('opens the reference in AI factory, in Build, in 3D', async () => {
+  it('opens the reference in 3D, in the simple UI, which is on a plain diagram until AI factory is asked for', async () => {
+    const page = await load('/')
+    expect(page.where()).toEqual({ name: 'Agent platform 2027', mode: '3d', app: 'basic', view: 'build' })
+    expect((await import('../store/shellChoice')).leanInUse()).toBe(true)
+  })
+
+  it('where the browser keeps the classic UI and no drawing, opens the reference in AI factory, in Build, in 3D', async () => {
+    keepsClassicUI()
     const page = await load('/')
     expect(page.where()).toEqual({ name: 'Agent platform 2027', mode: '3d', app: 'factory', view: 'build' })
     expect(page.useKeeping.getState().firstRunSample).toBe('agent-platform-2027')
@@ -112,7 +122,7 @@ describe('a browser that has never run the app (2.11)', () => {
     expect(page.where()).toMatchObject({ name: 'Agent platform 2027', mode: '2d' })
     await vi.waitFor(() => expect(page.where().name).toBe('A workspace diagram'), { timeout: 20_000, interval: 20 })
     expect(asked.slice(0, 2)).toEqual(['GET /api/health', 'GET /api/diagrams/checker'])
-    expect(page.where()).toMatchObject({ mode: '2d', app: 'factory', view: 'build' })
+    expect(page.where()).toMatchObject({ mode: '2d', app: 'basic', view: 'build' })
     expect(page.modes).toEqual(['2d'])
   })
 
@@ -276,6 +286,9 @@ describe('the fifth view’s id in the address (ai-factory-toc.md, T3.1)', () =>
 })
 
 describe('a step, a moment or Play in the address, on an example that is marked as a picture, not a factory', () => {
+  // A run is AI factory's, where a page of the classic UI starts.
+  beforeEach(keepsClassicUI)
+
   /** Starts the page and says whether a run was on the stage at any moment until the view had opened and settled. */
   async function runsMade(address: string): Promise<{ made: boolean; view: string; step: number; said: string[] }> {
     const page = await load(address, { lifecycle: true })
@@ -405,7 +418,8 @@ describe('the room of the simple UI (UI-v2) as a page starts', () => {
     expect([open(), Object.keys(useUI.getState().dock).length, localStorage.getItem(DOCK_KEY)]).toEqual([[], 7, kept])
   })
 
-  it('where this browser keeps nothing, the side panel is as a page starts it and no message is up (a guard)', async () => {
+  it('where this browser keeps the classic UI, the side panel is as a page starts it and no message is up (a guard)', async () => {
+    keepsClassicUI()
     expect(await startedWith('/')).toEqual(FRESH)
   })
 
@@ -429,7 +443,24 @@ describe('the interface a page starts in: the classic UI, or the simple one (UI-
     return [leanInUse(), localStorage.getItem(KEY)]
   }
 
-  it('`?shell=lean` opens UI-v2 for this load, and nothing is kept', async () => {
+  /** A key of the app that is no choice of an interface: a browser that holds it has run the app before. */
+  const USED_BEFORE = 'superglass.theme'
+
+  it('a browser that keeps nothing of the app opens UI-v2, and `lean` is kept at once', async () => {
+    expect(await started('/')).toEqual([true, 'lean'])
+  })
+
+  it('a browser that keeps something of the app and no choice of an interface opens the classic UI, and nothing is kept', async () => {
+    localStorage.setItem(USED_BEFORE, 'dark')
+    expect(await started('/')).toEqual([false, null])
+  })
+
+  it('`?shell=full` in a browser that keeps nothing of the app opens the classic UI for this load, and `lean` is kept for the next', async () => {
+    expect(await started('/?shell=full')).toEqual([false, 'lean'])
+  })
+
+  it('`?shell=lean` in a browser that keeps no choice opens UI-v2 for this load, and nothing is kept', async () => {
+    localStorage.setItem(USED_BEFORE, 'dark')
     expect(await started('/?shell=lean')).toEqual([true, null])
   })
 
@@ -441,6 +472,17 @@ describe('the interface a page starts in: the classic UI, or the simple one (UI-
   it('`?shell=full` over a kept `lean` opens the classic UI for this load, and `lean` is still kept', async () => {
     localStorage.setItem(KEY, 'lean')
     expect(await started('/?shell=full')).toEqual([false, 'lean'])
+  })
+
+  it('a tutorial’s page in a browser that keeps nothing of the app is in the classic UI, and no choice is kept', async () => {
+    try {
+      const [lean] = await started('/?tutorial=firstSteps')
+      expect(lean).toBe(false)
+    } finally {
+      // A practice page answers its own keys of the browser's storage for the page's life: what the browser keeps is read after it.
+      ;(await import('../persistence/practice')).leavePracticePage()
+    }
+    expect(localStorage.getItem(KEY)).toBeNull()
   })
 
   it('a tutorial’s page is in the classic UI, whatever this browser keeps and whatever its address says', async () => {
@@ -474,11 +516,13 @@ describe('the two lines of the simple UI (UI-v2) as a page starts', () => {
     return asked
   }
 
-  it('where this browser keeps `lean`, the folder of the two lines is asked for when `boot()` returns, and before the views; where it keeps nothing, and on a tutorial’s page, it is not asked for', async () => {
+  it('where this browser keeps `lean` or nothing of the app, the folder of the two lines is asked for when `boot()` returns, and before the views; where it keeps the classic UI, and on a tutorial’s page, it is not asked for', async () => {
     localStorage.setItem(KEY, 'lean')
     expect(await askedAtStart('/'), 'where `lean` is kept').toEqual(['the two lines', 'the views'])
     localStorage.clear()
-    expect(await askedAtStart('/'), 'where nothing is kept').toEqual(['not the two lines', 'the views'])
+    expect(await askedAtStart('/'), 'where nothing of the app is kept').toEqual(['the two lines', 'the views'])
+    keepsClassicUI()
+    expect(await askedAtStart('/'), 'where the classic UI is kept').toEqual(['not the two lines', 'the views'])
     localStorage.setItem(KEY, 'lean')
     try {
       expect(await askedAtStart('/?tutorial=firstSteps'), 'on a tutorial’s page').toEqual(['not the two lines', 'the views'])
@@ -500,6 +544,7 @@ describe('the app’s interface a page of the simple UI (UI-v2) starts in: a pla
   it('`?shell=lean` in a browser that never was in the simple UI starts in Basic, and that is kept; the classic UI starts in AI factory as it did (a guard)', async () => {
     expect(await startedIn('/?shell=lean')).toEqual(['basic', 'build', 'basic'])
     localStorage.clear()
+    keepsClassicUI()
     expect(await startedIn('/')).toEqual(['factory', 'build', null])
   })
 

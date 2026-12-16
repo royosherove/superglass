@@ -103,8 +103,8 @@ let claimed: Event | null = null
 let claimedOutside: Event | null = null
 /** The DOM events of the last two presses of the main button, the latest last: a double-click is made of them. */
 let lastPresses: [Event | null, Event | null] = [null, null]
-/** The loop that was picked as each of those two presses went down: two clicks on the line of a loop bend it only where it was picked before the first. */
-let pickedAtPresses: [ID | null, ID | null] = [null, null]
+/** The picked loop on whose line each of those two presses went down, null for a press anywhere else: two clicks bend a loop only where the first went down on its line too, and it was picked before that. */
+let pickedLinePresses: [ID | null, ID | null] = [null, null]
 /** The presses that were taken for a piece of work of a run (`takePress`). */
 const takenPresses = new WeakSet<Event>()
 /** Tells whether a piece of work of a run is under a pointer position. Set by whoever draws the work. */
@@ -1188,6 +1188,7 @@ function onStagePointerDown(e: PointerEvent): void {
   const picking = (gesture: Gesture): Gesture => (loop === null ? gesture : withTap(gesture, () => useUI.getState().pickHomeLoop(loop.id)))
   emptyPresses[1] = loop === null
   loopPress = loop && { event: e, loop }
+  pickedLinePresses[1] = loop && ui.pickedHomeLoopId === loop.id ? loop.id : null
   emptyPressEvent = e
   // Option-drag belongs to the camera in the 3D view: it orbits.
   if (orbits(ui, e)) return
@@ -1217,8 +1218,8 @@ function onStageDoubleClick(e: MouseEvent): void {
   if (active || stageBusy(ui) || ui.editing || ui.tool !== 'select') return
   // The second press went down on the line of a loop: the loop is picked and the text of that trip opens in place.
   if (loopPress && loopPress.event === lastPresses[1]) {
-    // On the line of a loop that was picked before the two clicks, in the flat view, they lay a point there and open no text.
-    const pull = pickedAtPresses[0] === loopPress.loop.id ? loopPullUnder(ui, loopPress.loop, e) : null
+    // Both on the line of a loop that was picked before them, in the flat view, the two clicks lay a point there and open no text.
+    const pull = pickedLinePresses[0] === loopPress.loop.id ? loopPullUnder(ui, loopPress.loop, e) : null
     if (pull) return layLoopPoint(loopPress.loop.id, pull)
     ui.pickHomeLoop(loopPress.loop.id)
     ui.setEditing({ type: 'loop', ...loopPress.loop })
@@ -1287,7 +1288,7 @@ function onPointerDown(e: PointerEvent): void {
   endKeepingPress()
   keepingPress = pressKeepsArmed({ primary, onButton: pressBeganOnButton, shift: e.shiftKey })
   if (primary) lastPresses = [lastPresses[1], e]
-  if (primary) pickedAtPresses = [pickedAtPresses[1], useUI.getState().pickedHomeLoopId]
+  if (primary) pickedLinePresses = [pickedLinePresses[1], null]
   // Work moves while a run plays: where the pointer rests may have become a piece of work since it last moved.
   refreshOnWork()
   if (pressBeganOnStage && primary) {

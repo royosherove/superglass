@@ -739,7 +739,7 @@ const scenarioKeys = new WeakMap<Scenario, { staged: ID | null; key: ScenarioKey
 
 /**
  * What a scenario says, as text to compare. Words change no run and are left out of what a run depends on (4.8):
- * the scenario's name and description, a step's caption, title, notes, shot, what it shows and how its shapes look, what a hop and a
+ * the scenario's name and description, a step's caption, title, notes, shot, what it shows, how its shapes look and what takes part beside the work, what a hop and a
  * start call their work, why a change is made. So are the what-ifs, but for the changes of the one on the
  * stage: renaming a what-if, writing what it is about, or editing one that is not on the stage, leaves the run
  * as it is.
@@ -2731,7 +2731,7 @@ function sameWords(a: unknown, b: unknown): boolean {
 
 /**
  * A scenario as it was run, saying the words the scenario says now: nothing a run depends on is touched. A
- * step's caption, title, notes, shot, what it shows and how its shapes look, what a hop and a start call their work, why a change
+ * step's caption, title, notes, shot, what it shows, how its shapes look and what takes part beside the work, what a hop and a start call their work, why a change
  * is made (4.8). `named`: a hop or a start calls its work something else, which the engine wrote onto the work
  * itself, its copies and its calls.
  */

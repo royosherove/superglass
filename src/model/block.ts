@@ -6,7 +6,7 @@ import { newId } from './ids'
 import { docAsOf, layPhases, phasesOf, ranksOf, thereAsOf, thereIn } from './phases'
 import type { MarkWrite } from './phases'
 import { placesMoved } from './shapeDiffers'
-import { shapeListsTurned } from './stepFields'
+import { refListsTurned } from './stepFields'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, Layer, NodeItem, Scenario, ScenarioStep, SubDiagram, Vec2 } from './types'
 import { applyUnwrap, freePlace, idOf, nameOf, planUnwrap, sameLayer, STEP, unwrapRefusal } from './unwrap'
 import type { UnwrapPlan } from './unwrap'
@@ -306,7 +306,7 @@ function carried(step: ScenarioStep, diagram: ID): ScenarioStep {
   const inBlock = <T extends { diagram?: ID }>(ref: T): T => ({ ...ref, diagram })
   const next: ScenarioStep = { ...structuredClone(step), id: newId('st'), hops: step.hops.map(inBlock) }
   if (step.at) next.at = inBlock(step.at)
-  Object.assign(next, shapeListsTurned(step, inBlock))
+  Object.assign(next, refListsTurned(step, { shape: inBlock, link: inBlock }))
   // A camera chosen for the block's own document looks at nothing here.
   delete next.shot
   return next

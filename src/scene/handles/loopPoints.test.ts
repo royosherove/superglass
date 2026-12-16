@@ -16,7 +16,7 @@ import { endBurst } from '../../commands/burst'
 import { cancelHandleDrag } from './drag'
 import { IDLE, useHandleState } from './handleStore'
 import { loopEndPlaces } from './loopDrags'
-import { layLoopPoint, loopLinePullAt, loopPointDots, loopPointHandle, moveLoopPointInHand, removeLoopPoint, removeLoopPointInHand, startLoopLinePull, startLoopPointDrag, watchLoopPointInHand } from './loopPoints'
+import { addLoopPoint, layLoopPoint, loopLinePullAt, loopPointDots, loopPointHandle, loopTakesPoint, moveLoopPointInHand, removeLoopPoint, removeLoopPointInHand, startLoopLinePull, startLoopPointDrag, watchLoopPointInHand } from './loopPoints'
 import type { LoopLinePull } from './loopPoints'
 import { loopTextPlates } from './loopWidth'
 import { GIVE_BACK_PX } from './metrics'
@@ -26,9 +26,11 @@ import { GIVE_BACK_PX } from './metrics'
  * real stores and the layout of the loops. The scene is a stand-in camera that looks straight down with one pixel
  * per world unit: a pointer at client (x, y) is over the plan point (x, z = y).
  */
+/** The stand-in camera: looking straight down, or along the plane of the loop, which is then seen edge-on. */
+const camera = vi.hoisted(() => ({ edgeOn: false }))
 vi.mock('../bridge', () => ({
   bridge: { camera: null, root: null, store: null, pointer: { clientX: 0, clientY: 0, overStage: false } },
-  pointerRay: (x: number, y: number) => ({ origin: { x, y: 5000, z: y }, direction: { x: 0, y: -1, z: 0 } }),
+  pointerRay: (x: number, y: number) => ({ origin: { x, y: 5000, z: y }, direction: camera.edgeOn ? { x: 1, y: 0, z: 0 } : { x: 0, y: -1, z: 0 } }),
   screenToPlane: (x: number, y: number, planeY: number) => ({ x, y: planeY, z: y }),
   worldToScreen: (p: Vec3) => ({ x: p.x, y: p.z, behind: false }),
   invalidate: () => {},
@@ -42,6 +44,8 @@ vi.mock('../../geometry/homeLoopShape', async (original) => {
 const TIP: Record<HomeLoopTrip, number> = { out: Math.PI, back: 2 * Math.PI }
 const OUT: HomeLoopBendPoint[] = [{ at: 0.3, by: 1.6 }, { at: 0.6, by: 0.7 }]
 const BACK: HomeLoopBendPoint[] = [{ at: 0.5, by: 2 }]
+/** As many points as a side holds, 17 degrees apart. */
+const SIX: HomeLoopBendPoint[] = [46, 63, 80, 97, 114, 131].map((degrees) => ({ at: (1 - Math.cos((degrees * Math.PI) / 180)) / 2, by: 1.2 }))
 
 const doc = (): ArchDocument => useDoc.getState().doc
 const laidIn = (drawing: ArchDocument): LaidHomeLoop => layoutHomeLoops(drawing).get('h>e') as LaidHomeLoop
@@ -110,6 +114,7 @@ const pullAt = (trip: HomeLoopTrip, { x, z }: Vec2): LoopLinePull | null => loop
 const inHand = () => useHandleState.getState().loopPointInHand
 
 beforeEach(() => {
+  camera.edgeOn = false
   cancelHandleDrag()
   open(drawing())
   useHandleState.setState({ ...IDLE })
@@ -230,6 +235,44 @@ describe('a drag of a dot of a picked loop', () => {
     gone.letGo()
     expect(loopNow()).toBeUndefined()
   })
+
+  it.each([
+    ['let go there', (hand: ReturnType<typeof hold>) => hand.letGo()],
+    ['ended there by a window that loses focus', () => window.dispatchEvent(new Event('blur'))],
+  ])('what another hand wrote in the middle of a drag that comes back to where it began stays, and the drag lays no step over it: %s', (_ending, end) => {
+    const before = steps()
+    const hand = hold('back', 0)
+    const home = dotAt('back', 0)
+    hand.to(lineAt(doc(), 'back', 0.6, 70))
+    useDoc.getState().updateNode('h', { label: 'Renamed meanwhile' })
+    hand.to(home)
+    end(hand)
+    expect([doc().nodes.h.label, pointsNow('back'), steps() - before, useHandleState.getState().pressed]).toEqual(['Renamed meanwhile', BACK, 0, null])
+  })
+
+  it('a loop that goes in the middle of a drag takes its handles with it: a move onto the line that it had stands no hollow handle there', () => {
+    const bare = drawing({ outBends: [OUT[1]], backBends: BACK })
+    const hand = hold('out', 0)
+    hand.to(lineAt(doc(), 'out', 0.3, 40))
+    useDoc.getState().removeHomeLoop('h>e')
+    hand.to(lineAt(bare, 'out', 0.28, GIVE_BACK_PX - 1))
+    expect(useHandleState.getState().givenBack).toBeNull()
+    hand.letGo()
+  })
+
+  it('where the plane of the loop is seen edge-on the side stays as the last move left it, and the drag goes on when the plane is seen again', () => {
+    const hand = hold('out', 0)
+    hand.to(lineAt(doc(), 'out', 0.3, 40))
+    const stood = doc()
+    camera.edgeOn = true
+    hand.to(lineAt(doc(), 'out', 0.4, 90))
+    expect(doc()).toBe(stood)
+    camera.edgeOn = false
+    const on = lineAt(doc(), 'out', 0.35, 60)
+    hand.to(on)
+    expect(apartOf(dotAt('out', 0), on)).toBeLessThan(1e-6)
+    hand.letGo()
+  })
 })
 
 describe('a double click on a dot', () => {
@@ -244,7 +287,6 @@ describe('a double click on a dot', () => {
 })
 
 describe('the line of a picked loop under a hand', () => {
-  const SIX: HomeLoopBendPoint[] = [46, 63, 80, 97, 114, 131].map((degrees) => ({ at: (1 - Math.cos((degrees * Math.PI) / 180)) / 2, by: 1.2 }))
   const toasts = (): string[] => useUI.getState().toasts.map((toast) => toast.message)
   const laidHeight = (): number => (loopEndPlaces(doc(), laidIn(doc()), null) as { home: Vec3 }).home.y
 
@@ -291,6 +333,47 @@ describe('the line of a picked loop under a hand', () => {
     expect([toasts(), sameAs(held(), before), SIDE_FULL]).toEqual([[SIDE_FULL], true, 'A side of a loop holds 6 points at most.'])
     const nowhere = pullAt('back', { x: Number.NaN, z: Number.NaN }) as LoopLinePull
     expect([nowhere.why, startLoopLinePull(stagePress({ x: 0, z: 0 }), 'h>e', nowhere), sameAs(held(), before)]).toEqual(['none', false, true])
+  })
+
+  /** Pulls the line of the way out between its two points, where a point may stand. */
+  function pullBetween(): void {
+    const grabbed = lineAt(doc(), 'out', 0.45)
+    expect(startLoopLinePull(stagePress(grabbed), 'h>e', pullAt('out', grabbed) as LoopLinePull)).toBe(true)
+  }
+
+  it('a point that a pull has laid is a dragged point from there on: it stops short of its neighbour and keeps its place', () => {
+    pullBetween()
+    fire('pointermove', lineAt(doc(), 'out', 0.45, 40))
+    fire('pointermove', lineAt(doc(), 'out', 0.8, 80))
+    expect([pointsNow('out').length, pointsNow('out')[0], pointsNow('out')[2]]).toEqual([3, OUT[0], OUT[1]])
+    expect(homeLoopBendAngle(pointsNow('out')[1].at)).toBeCloseTo(homeLoopBendAngle(0.6) - Math.PI / 12, 6)
+    fire('pointerup', lineAt(doc(), 'out', 0.8, 80))
+  })
+
+  it('a pull whose first move goes to where no point may stand writes nothing, and let go there it lays no step', () => {
+    const before = held()
+    pullBetween()
+    const tooNear = lineAt(doc(), 'out', 0.6, 40)
+    fire('pointermove', tooNear)
+    expect(doc()).toBe(before[0])
+    fire('pointerup', tooNear)
+    expect(sameAs(held(), before)).toBe(true)
+  })
+
+  it('a window that is lost in the middle of a pull keeps the point that the pull laid, as one step of Undo: it is not all back, and Undo gives the drawing of before', () => {
+    open(drawing({}))
+    const before = held()
+    const grabbed = lineAt(doc(), 'out', 0.4)
+    expect(startLoopLinePull(stagePress(grabbed), 'h>e', pullAt('out', grabbed) as LoopLinePull)).toBe(true)
+    fire('pointermove', lineAt(doc(), 'out', 0.4, 50))
+    window.dispatchEvent(new Event('blur'))
+    expect([pointsNow('out').length, steps() - before[1].length, useHandleState.getState().pressed]).toEqual([1, 1, null])
+    // The pointer that moves after the window is lost writes nothing more.
+    const kept = doc()
+    fire('pointermove', lineAt(doc(), 'out', 0.6, 90))
+    expect(doc()).toBe(kept)
+    useDoc.getState().undo()
+    expect(doc()).toBe(before[0])
   })
 
   it('two clicks lay a point where the line lies, with the line where it lay, in one step of Undo; a full side says so, and a place that is no number lays nothing', () => {
@@ -396,5 +479,26 @@ describe('a point of a picked loop in hand', () => {
     take(HELD)
     stop()
     expect(inHand()).toBeNull()
+  })
+})
+
+describe('a point that is added without the pointer', () => {
+  it('stands at the middle of the widest free stretch of the way out, with the line where it lay, in one step of Undo, and is in hand; a way out that is full or hidden gives it to the way back; a loop of which no side takes one gets none', () => {
+    open(drawing({}))
+    const [before, was] = [steps(), laidIn(doc())]
+    expect([loopTakesPoint('h>e'), addLoopPoint('h>e')]).toEqual([true, true])
+    expect([pointsNow('out'), pointsNow('back'), steps() - before, inHand()]).toEqual([[{ at: expect.closeTo(0.5, 6), by: expect.closeTo(1, 6) }], [], 1, { loopId: 'h>e', trip: 'out', place: 0 }])
+    for (let step = 0; step <= 24; step++) expect(apartOf(ringPoint(laidIn(doc()), TIP.out + (step * Math.PI) / 24), ringPoint(was, TIP.out + (step * Math.PI) / 24))).toBeLessThan(0.05)
+    // Asked again, the next one stands in the wider of the two stretches that the first left, on the same side.
+    expect([addLoopPoint('h>e'), pointsNow('out').length, pointsNow('back').length, readAgain().says]).toEqual([true, 2, 0, []])
+    open(drawing({ outBends: SIX }))
+    expect([addLoopPoint('h>e'), pointsNow('out').length, pointsNow('back').length, inHand()]).toEqual([true, 6, 1, { loopId: 'h>e', trip: 'back', place: 0 }])
+    open(drawing({ hidden: 'out' }))
+    expect([addLoopPoint('h>e'), pointsNow('out').length, pointsNow('back').length]).toEqual([true, 0, 1])
+    open(drawing({ outBends: SIX, backBends: SIX }))
+    useHandleState.setState({ loopPointInHand: null })
+    const full = held()
+    expect([loopTakesPoint('h>e'), addLoopPoint('h>e'), sameAs(held(), full), inHand()]).toEqual([false, false, true, null])
+    expect([loopTakesPoint('none'), addLoopPoint('none')]).toEqual([false, false])
   })
 })

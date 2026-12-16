@@ -8,7 +8,7 @@ import { newId } from './ids'
 import { sheetKept } from './layerSheet'
 import { boundByHolder } from './phases'
 import { placesMoved } from './shapeDiffers'
-import { STEP_SHAPE_LISTS } from './stepFields'
+import { eachListedRef } from './stepFields'
 import type { ArchDocument, DiagramContent, EdgeEnd, EdgeItem, EdgeRef, ID, Layer, NodeItem, NodeRef, ScenarioChange, SubDiagram, Vec2 } from './types'
 import { LIMITS, WORLD } from './validate'
 import { sideToward, waysInto } from './wrap'
@@ -446,7 +446,7 @@ function followInScenarios(doc: ArchDocument, diagramId: ID | null, plan: Unwrap
     for (const step of list(scenario.steps)) {
       for (const hop of list(step.hops)) link(hop)
       shape(step.at)
-      for (const field of STEP_SHAPE_LISTS) for (const ref of list<NodeRef>(step[field])) shape(ref)
+      eachListedRef(step, { shape, link })
     }
     for (const entry of list(scenario.changes)) change(entry)
     for (const check of list(scenario.expects)) shape(check.at)

@@ -837,6 +837,38 @@ function shutSteps(
   }
 }
 
+/**
+ * What the walks of the searches write about their states, kept from one search to the next. A walk takes a
+ * new stamp, and what stands at a state counts only where the state carries that stamp: so a walk writes at
+ * the states it comes to and nowhere else, however large its grid.
+ */
+class SearchStates {
+  /** The cost of the best way that the walk has found to each state. */
+  cost = new Float64Array(0)
+  /** The state that each state was reached from on that way. */
+  cameFrom = new Int32Array(0)
+  /** The stamp of the walk that last wrote at each state. */
+  stampOf = new Uint32Array(0)
+  private stamp = 0
+
+  /** The stamp of a new walk over this many states: no state carries it yet. */
+  begin(count: number): number {
+    if (count > this.stampOf.length) {
+      const room = Math.max(count, this.stampOf.length * 2)
+      this.cost = new Float64Array(room)
+      this.cameFrom = new Int32Array(room)
+      this.stampOf = new Uint32Array(room)
+      this.stamp = 0
+    } else if (this.stamp === 0xffffffff) {
+      this.stampOf.fill(0)
+      this.stamp = 0
+    }
+    return ++this.stamp
+  }
+}
+
+const searchStates = new SearchStates()
+
 /** What a search answers when every path left to try has more bends than it was asked to look at. */
 const CUT_OFF: Vec2[] = []
 
@@ -933,17 +965,17 @@ function searchPath(
 
   // A state is (grid point, direction of travel, still on the first leg?).
   const stateCount = nx * nz * 8
-  const cost = new Float64Array(stateCount)
-  const cameFrom = new Int32Array(stateCount)
   const start = ((startX * nz + startZ) * 4 + startDir) * 2 + 1
 
   /** The goal state of the best path with no more than `most` bends; -1 when there is no path at all, -2 when there may be one with more bends. */
   const look = (most: number): number => {
     const bounded = most !== Infinity && goalDir >= 0
-    cost.fill(Infinity)
-    cameFrom.fill(-1)
+    const walk = searchStates.begin(stateCount)
+    const { cost, cameFrom, stampOf } = searchStates
     frontier.clear()
     cost[start] = 0
+    cameFrom[start] = -1
+    stampOf[start] = walk
     frontier.push(0, start)
     let left = false
     while (frontier.size > 0) {
@@ -951,6 +983,7 @@ function searchPath(
       stepsTaken++
       const soFar = frontier.cost
       const state = frontier.state
+      // Whatever is on the frontier was written by this walk.
       if (soFar > cost[state]) continue
       const firstLeg = state & 1
       const dir = (state >> 1) & 3
@@ -979,13 +1012,14 @@ function searchPath(
         }
         const to = ((jx * nz + jz) * 4 + next) * 2 + (firstLeg && !turning ? 1 : 0)
         const total = soFar + step
-        if (total < cost[to]) {
+        if (total < (stampOf[to] === walk ? cost[to] : Infinity)) {
           if (bounded && Math.floor(total / BEND_COST) + bendsToGo(jx, jz, next) > most) {
             left = true
             continue
           }
           cost[to] = total
           cameFrom[to] = state
+          stampOf[to] = walk
           frontier.push(total, to)
         }
       }
@@ -995,10 +1029,11 @@ function searchPath(
 
   /** True when the goal can be reached at all, with however many bends: the same steps, nothing counted. */
   const reachable = (): boolean => {
-    const seen = new Uint8Array(nx * nz * 4)
+    const walk = searchStates.begin(stateCount)
+    const seen = searchStates.stampOf
     const first = (startX * nz + startZ) * 4 + startDir
     const stack = [first]
-    seen[first] = 1
+    seen[first] = walk
     const order = [0, 0, 0, 0]
     while (stack.length > 0) {
       const state = stack.pop()!
@@ -1021,9 +1056,9 @@ function searchPath(
         if (jx < 0 || jx >= nx || jz < 0 || jz >= nz) continue
         if (shut && (next < 2 ? shut.east[Math.min(ix, jx) * nz + iz] : shut.south[ix * nz + Math.min(iz, jz)]) === 1) continue
         const to = (jx * nz + jz) * 4 + next
-        if (seen[to] === 1) continue
+        if (seen[to] === walk) continue
         if (jx * nz + jz === goalNode && next === goalDir) return true
-        seen[to] = 1
+        seen[to] = walk
         stack.push(to)
       }
     }
@@ -1045,7 +1080,7 @@ function searchPath(
   if (goal < 0) return goal === -2 ? CUT_OFF : null
 
   const reversed: Vec2[] = []
-  for (let state = goal; state >= 0; state = cameFrom[state]) {
+  for (let state = goal; state >= 0; state = searchStates.cameFrom[state]) {
     const node = state >> 3
     reversed.push({ x: xs[Math.floor(node / nz)], z: zs[node % nz] })
   }
