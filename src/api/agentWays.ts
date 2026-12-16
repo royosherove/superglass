@@ -317,6 +317,16 @@ const OWED: AgentWayTable['owed'] = {
   'layer.raise': 'raise',
   'layer.letDown': 'raise',
   'layer.putAllBack': 'raise',
+  // The point of a loop in hand is of the person's hand, and no operation writes a point of a loop.
+  'edit.homeLoop.point.remove': 'points',
+  'edit.homeLoop.point.nudge.left': 'points',
+  'edit.homeLoop.point.nudge.right': 'points',
+  'edit.homeLoop.point.nudge.up': 'points',
+  'edit.homeLoop.point.nudge.down': 'points',
+  'edit.homeLoop.point.nudgeBig.left': 'points',
+  'edit.homeLoop.point.nudgeBig.right': 'points',
+  'edit.homeLoop.point.nudgeBig.up': 'points',
+  'edit.homeLoop.point.nudgeBig.down': 'points',
 }
 
 const FAMILIES: AgentWayTable['families'] = ['insert.concept.', 'insert.concept.x-']

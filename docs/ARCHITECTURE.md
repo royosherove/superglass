@@ -630,7 +630,7 @@ for no frame itself.
 | Drop or paste an image file | Adds it as an image shape. An SVG file becomes an artwork shape (Alt while dropping: a flat picture). A dropped file that no shape is drawn from, up to 32 MB (2 MB where no server is), becomes a file shape that holds it (§4.8). A dropped picture steps aside to the nearest free spot, so it never covers a shape that is already drawn or the name under one. |
 | Drag the handle on a selected connector's end | Moves that end: to the middle of a shape (attaches automatically) or to a point on its edge, on another shape or on the same one, and onto a zone in the same way; the zone that the shape at its other end stands in counts as empty space (§4.14). |
 | Drag the handle on an end of a picked loop | Moves that end of the loop to another shape or zone: the same loop, in one undo step. Let go anywhere else, the loop stays as it was and a message says why (`src/scene/handles/loopDrags.ts`). |
-| Drag the line of a picked loop, or a dot on it (2D view) | A press on the line that travels lays a point where the line was grabbed, and the point follows the pointer: that side bends softly through it. At rest over the line the cursor is the four-way arrow of a move wherever a pull would lay a point. Each point wears a solid round dot: drag it to move the point, which stops short of its neighbours and of the two ends of its side. Within 6 px of the line that the side takes without it the point is given back, and a hollow handle says "Let go to remove it"; with Cmd/Ctrl held nothing is given back. Two clicks on the line lay a point with the line where it lay; two clicks on a dot take its point off. A side holds six points, and says so where a seventh is asked for. Each is one undo step, and Esc during a drag puts all back (`scene/handles/loopPoints.ts`). |
+| Drag the line of a picked loop, or a dot on it (2D view) | A press on the line that travels lays a point where the line was grabbed, and the point follows the pointer: that side bends softly through it. At rest over the line the cursor is the four-way arrow of a move wherever a pull would lay a point. Each point wears a solid round dot: drag it to move the point, which stops short of its neighbours and of the two ends of its side. Within 6 px of the line that the side takes without it the point is given back, and a hollow handle says "Let go to remove it"; with Cmd/Ctrl held nothing is given back. Two clicks on the line lay a point with the line where it lay; two clicks on a dot take its point off. A side holds six points, and says so where a seventh is asked for. Each is one undo step, and Esc during a drag puts all back (`scene/handles/loopPoints.ts`). The point that was last clicked, dragged or laid is in hand: its dot is larger, wears a ring and says "Delete removes it". Delete or Backspace then takes that point off and not the loop, and the nearest point that is left is in hand; the arrow keys move it one step of a nudge the way they point, with Shift five; Esc lets it go and leaves the loop picked. |
 | Drag a square beside a picked loop (2D view) | Makes the loop thinner (towards its middle) or rounder (away from it), from two lines 24 apart to a full circle; a plate says the width and stands clear of the lines of the loops and of the bars where it has room (`src/scene/handles/loopPlate.ts`). Esc puts it back, a drag is one undo step, a double click gives the plain width again (`src/scene/handles/loopWidth.ts`). |
 | Click or drag, while presenting | Changes nothing in the drawing: the press moves nothing, selects nothing and draws no box (`src/commands/presentPointer.ts`). A right-click goes to the next slide, and the menu comes back when presenting ends. |
 
@@ -864,7 +864,10 @@ Exports in the AI factory interface (§4.20):
   `src/export/dialog/settings.ts` answers which, in the order of the list with the clips last, and several
   are one run, one format at a time (`saveExports` in `src/export/index.ts`; one format is a run of one;
   `runEndSaid` in `src/export/runEnd.ts` makes everything that is said at the end of a run from what became
-  of each format, and the run, `useExportRun`, says which format of how many is being made).
+  of each format, and the run, `useExportRun`, says which format of how many is being made). While the
+  dialog stays open each entry of the switch keeps its own ticks (`lastTicked` in the same file): `ticksOnOpen`
+  answers the ticks an entry is come to with, the ones it was left with, else the format in hand alone. A
+  dialog that opens anew keeps none of them.
   A story's board and the texts are made from the engine with
   no stage (`storyBoard(steps?)` and `exportText(what, steps?)` in `src/export/index.ts`). A story as slides
   and as pages is a picture of the stage for each step (`captureStory` in `src/export/story/capture.ts`,
@@ -1224,7 +1227,12 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   of `LoopHandles.tsx`, the drag of a dot, and the pull on the line and the two clicks, which the stage hands
   over for the picked loop alone (`loopLinePullAt`). What it writes goes through `updateHomeLoop`, so
   `trueHomeLoopBends` bounds a point laid by hand as it bounds a point read from a file, and a file is written
-  with the points of that rule alone.
+  with the points of that rule alone. The point that a person last clicked, dragged or laid is in hand
+  (`loopPointInHand` of `scene/handles/handleStore.ts`: view state, as the bend point of a connector in hand
+  is). `removeLoopPointInHand` and `moveLoopPointInHand` are what its keys run
+  (`commands/defs/homeLoopPointKeys.ts`), through the same two questions; `watchLoopPointInHand` lets it go
+  when another hand changes the points of the loop, at a step back or forward, in the 3D view, at a press on
+  another handle and when the handles of the loop go, and Escape lets it go before it lets the loop go.
 - **A loop can pass more shapes than its two, and one place bends its line to them: `ringPoint` of
   `geometry/homeLoopLayout.ts`.** The loop is sized among its neighbours as the same ellipse. Its laid entry then
   keeps how wide the ring is at each angle (`bend`): each half goes through the middle of every shape that its
@@ -4461,7 +4469,11 @@ gives back the bend points that would make the line loop, as the bar's picker do
 `style.copy` Alt+Mod+C · `style.paste` Alt+Mod+V · `edge.endsAuto` (attach both ends of the selected
 connectors automatically again, §4.14) · `edge.clearBends` Alt+Shift+B (take every bend point off the selected
 connectors; their ends stay on their sides) · `edge.bend.remove` Backspace, Delete (remove the bend point in hand
-and not the connector; hidden, and heard before `edit.delete` while a bend point is in hand)
+and not the connector; hidden, and heard before `edit.delete` while a bend point is in hand) ·
+`edit.homeLoop.point.remove` Backspace, Delete (remove the point of a picked loop in hand and not the loop;
+hidden, and heard before `edit.delete` while a point is in hand) ·
+`edit.homeLoop.point.nudge.left|right|up|down` arrows · `edit.homeLoop.point.nudgeBig.*` Shift+arrows (move
+the point in hand one step of a nudge, or five; hidden, and heard before `edit.nudge.*` while a point is in hand)
 
 **Layers** `layer.addAbove` L · `layer.addBelow` Shift+L · `layer.up` ] · `layer.down` [ (make the layer above /
 below active) · `layer.sendUp` Shift+] · `layer.sendDown` Shift+[ (move the selection to the layer above / below) ·

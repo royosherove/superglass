@@ -110,8 +110,10 @@ export interface ExportSettings {
   format: ExportFormat
   /** The format last chosen for each entry, for as long as the app stays open. An entry with none opens on its first. */
   lastFormat: Partial<Record<ExportWhat, ExportFormat>>
-  /** The formats whose boxes are ticked in the list: what Export makes. The format in hand alone as an entry is opened. */
+  /** The formats whose boxes are ticked in the list of the entry in hand: what Export makes. */
   ticked: ExportFormat[]
+  /** The ticks each entry was left with by the switch, while the dialog stays open: a dialog that opens anew keeps none. An entry with none is come to with its format in hand ticked alone. */
+  lastTicked: Partial<Record<ExportWhat, ExportFormat[]>>
   /** A story as a clip: the stops to record, counted from 1, both included. Null: all of them. */
   steps: [number, number] | null
   /** One choice for every format; formats that cannot honour it fall back to "as shown". */
@@ -217,6 +219,7 @@ export const DEFAULT_SETTINGS: ExportSettings = {
   format: DEFAULT_FORMAT,
   lastFormat: {},
   ticked: [],
+  lastTicked: {},
   steps: null,
   background: 'shown',
   backgroundColor: '#ffffff',
@@ -349,11 +352,12 @@ export function ticksWithTurned(ticked: ExportFormat[], format: ExportFormat): E
 }
 
 /**
- * The ticks an entry is opened with: the ones that stand, while it is the entry they were made in and it has one
- * of them; else the format in hand alone.
+ * The ticks an entry is come to with: the ones that stand where it is the entry in hand, else the ones the switch
+ * left it with, while it has one of them; else the format in hand alone.
  */
-export function ticksOnOpen(settings: Pick<ExportSettings, 'what' | 'ticked'>, choice: Pick<ExportSettings, 'what' | 'format'>): ExportFormat[] {
-  return settings.what === choice.what && settings.ticked.some((format) => exportsAs(choice.what, format)) ? settings.ticked : [choice.format]
+export function ticksOnOpen(settings: Pick<ExportSettings, 'what' | 'ticked' | 'lastTicked'>, choice: Pick<ExportSettings, 'what' | 'format'>): ExportFormat[] {
+  const left = settings.what === choice.what ? settings.ticked : (settings.lastTicked[choice.what] ?? [])
+  return left.some((format) => exportsAs(choice.what, format)) ? left : [choice.format]
 }
 
 /** Which set of options the format in hand has, in the entry it is chosen in. */
@@ -367,6 +371,12 @@ export function entryChoice(settings: Pick<ExportSettings, 'what' | 'format' | '
   const lastFormat = exportsAs(settings.what, settings.format) ? { ...settings.lastFormat, [settings.what]: settings.format } : settings.lastFormat
   const remembered = lastFormat[what]
   return { what, format: remembered !== undefined && exportsAs(what, remembered) ? remembered : firstFormat(what), lastFormat }
+}
+
+/** Coming to an entry: its format and its ticks, by the ticks that are kept. A range of steps is not carried over. */
+function entryComeTo(settings: ExportSettings, what: ExportWhat): Pick<ExportSettings, 'what' | 'format' | 'lastFormat' | 'steps' | 'ticked' | 'lastTicked'> {
+  const choice = entryChoice(settings, what)
+  return { ...choice, steps: null, ticked: ticksOnOpen(settings, choice), lastTicked: settings.lastTicked }
 }
 
 /* ------------------------------------------------------------------ the story (AI factory, pure) */
@@ -1080,9 +1090,9 @@ export function entryListed(what: ExportWhat): boolean {
 /* ------------------------------------------------------------------ store */
 
 export interface ExportSettingsState extends ExportSettings {
-  /** Chooses an entry of the switch: its format is the one last chosen there, else its first. */
+  /** Chooses an entry of the switch: its format is the one last chosen there, else its first. The ticks of the entry that is left are kept for it. */
   setWhat: (what: ExportWhat) => void
-  /** The dialog opens: on that entry, with the format last chosen there. A range of steps is not carried over. */
+  /** The dialog opens: on that entry, with the format last chosen there. A range of steps and the ticks kept for the entries that were left are not carried over. */
   openOn: (what: ExportWhat) => void
   setSteps: (steps: [number, number] | null) => void
   /** Takes a format in hand: its options show. No box is turned. */
@@ -1103,8 +1113,8 @@ export interface ExportSettingsState extends ExportSettings {
 
 export const useExportSettings = create<ExportSettingsState>()((set) => ({
   ...DEFAULT_SETTINGS,
-  setWhat: (what) => set((s) => (s.what === what ? s : { ...entryChoice(s, what), steps: null, ticked: [entryChoice(s, what).format] })),
-  openOn: (what) => set((s) => ({ ...entryChoice(s, what), steps: null, ticked: ticksOnOpen(s, entryChoice(s, what)) })),
+  setWhat: (what) => set((s) => (s.what === what ? s : entryComeTo({ ...s, lastTicked: { ...s.lastTicked, [s.what]: s.ticked } }, what))),
+  openOn: (what) => set((s) => entryComeTo({ ...s, lastTicked: {} }, what)),
   setSteps: (steps) => set({ steps }),
   setFormat: (format) => set((s) => ({ format, lastFormat: { ...s.lastFormat, [s.what]: format } })),
   pickFormat: (format) => set((s) => ({ format, lastFormat: { ...s.lastFormat, [s.what]: format }, ticked: ticksAfterPick(s.ticked, format) })),

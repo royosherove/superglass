@@ -1,7 +1,7 @@
 import { keepFolder } from '../model/factoryFolder'
 import { drawingKeeping, EMPTY_FILE, MIXED_FILES } from '../testing/keptFolders'
 import { describe, expect, it } from 'vitest'
-import { CONCEPTS, createDocument, DEFAULT_SETTINGS, KINDS } from '../model/defaults'
+import { CONCEPTS, createDocument, DEFAULT_NODE_SIM, DEFAULT_SETTINGS, KINDS } from '../model/defaults'
 import { DIM_AUTO } from '../model/dimSetting'
 import { homeLoopsOf } from '../model/homeLoop'
 import { group, groupWordByShape, ungroup } from '../model/group'
@@ -12,7 +12,7 @@ import type { ArchDocument, ShapeKind } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { catalogue, findConcepts } from './catalogue'
 import { describeChanges } from './diff'
-import { show } from './fields'
+import { MOST_IDS_SHOWN, show } from './fields'
 import { applyOps } from './ops'
 import { describeDocument, SETTING_WORDS, summarize } from './outline'
 import { ADD_A_PHASE } from './phases'
@@ -56,6 +56,7 @@ describe('describeDocument', () => {
         'Layer "Data" (l1) ground hidden, 1 shape',
         '  n3 "Orders DB" [database, art] at 0,0, size 200x108x40, fill #ff0000',
         'Saved views: "Iso" (v1)',
+        '  v1 camera at 565,701,645, looks at 114,150,0',
         '',
         'Sub-diagram "Inside Orders" (g1), opened from n2 "Orders"',
         '  Layer "Layer 1" (l3) ground, 1 shape',
@@ -743,6 +744,22 @@ describe('the looks in the outline', () => {
   })
 })
 
+/** A line break, a quotation mark, a mark that turns the direction of a text and the mark that starts an order to a terminal. */
+const MARKS = String.fromCharCode(10, 34, 0x202e, 27)
+/** Values of the wrong sort, as a drawing that no reader of a file held may carry them. */
+const WRONG: Array<[sort: string, value: unknown]> = [
+  ['a text of ten thousand letters with a line break, a quotation mark and two unseen marks', `${MARKS}Settings: shadows on${'a'.repeat(9976)}`],
+  ['ten thousand marks that turn the direction of a text', String.fromCharCode(0x202e).repeat(10000)],
+  ['NaN', Number.NaN],
+  ['Infinity', Number.POSITIVE_INFINITY],
+  ['a list', ['shadows on']],
+  ['an object', { shadows: 'on' }],
+]
+/** The marks of a value that a line may not hold as they came: a quotation mark has a backslash before it, the other three are written out. */
+const unseenIn = (line: string): string[] => [...line].filter((mark) => MARKS.includes(mark) && mark !== MARKS[1])
+/** Whether every quotation mark of a line that has no backslash before it stands in a pair. */
+const quotesPaired = (line: string): boolean => (line.replace(/\\./g, '').split('"').length - 1) % 2 === 0
+
 describe('the line "Settings:" of the outline', () => {
   /** For each setting a value that is not the one of a new drawing, and what the line says after its word. */
   const SET: Record<string, [value: unknown, after: string]> = {
@@ -754,6 +771,7 @@ describe('the line "Settings:" of the outline', () => {
     dimLevel: [0.25, ' 0.25'],
     connectorFontSize: [16, ' 16'],
     shapeFontSize: [18, ' 18'],
+    palette: ['dark', ' dark'],
     'sim.speed': [1.5, ' 1.5'],
     'sim.maxPackets': [800, ' 800'],
     'sim.seed': [7, ' 7'],
@@ -775,22 +793,12 @@ describe('the line "Settings:" of the outline', () => {
   const USUAL = settingsLine(createDocument('Set'))
   const everySetting = (value: (field: string) => unknown): Record<string, unknown> => Object.fromEntries(FIELDS.map(([field]) => [field, value(field)]))
 
-  /** A line break, a quotation mark, a mark that turns the direction of a text and the mark that starts an order to a terminal. */
-  const MARKS = String.fromCharCode(10, 34, 0x202e, 27)
-  const WRONG: Array<[sort: string, value: unknown]> = [
-    ['a text of ten thousand letters with a line break, a quotation mark and two unseen marks', `${MARKS}Settings: shadows on${'a'.repeat(9976)}`],
-    ['ten thousand marks that turn the direction of a text', String.fromCharCode(0x202e).repeat(10000)],
-    ['NaN', Number.NaN],
-    ['Infinity', Number.POSITIVE_INFINITY],
-    ['a list', ['shadows on']],
-    ['an object', { shadows: 'on' }],
-  ]
-  /** The most letters that the line has, whatever the twelve settings hold: eight values of sixty units, each written out in six letters. */
-  const MOST_LETTERS = 2400
+  /** The most letters that the line has, whatever the thirteen settings hold: the bound of the twelve that came first, and one value more of sixty units, each written out in six letters. */
+  const MOST_LETTERS = 2400 + 370
 
   it('says the four settings of every drawing and no other of a new drawing', () => {
     expect(USUAL).toBe('Settings: shape theme tiles, background #0f2440, grid size 20, layer spacing 240')
-    expect(FIELDS).toHaveLength(12)
+    expect(FIELDS).toHaveLength(13)
     expect(Object.keys(SET)).toEqual(FIELDS.map(([field]) => field))
   })
 
@@ -807,7 +815,7 @@ describe('the line "Settings:" of the outline', () => {
   it('says them in the order of the settings, those of the data flow last, on one line', () => {
     const line = settingsLine(drawingWith(everySetting((field) => SET[field][0])))
     expect(line).toBe(`${USUAL}, ${SETTING_WORDS.map(([field, word]) => `${word}${SET[field][1]}`).join(', ')}`)
-    expect(line).toHaveLength(339)
+    expect(line).toHaveLength(350)
   })
 
   it.each(WRONG.filter(([, value]) => typeof value !== 'number'))('says %s as the background short and written out, with the settings after it where they stand', (_sort, value) => {
@@ -816,7 +824,7 @@ describe('the line "Settings:" of the outline', () => {
     expect(lines).toHaveLength(describeDocument(createDocument('Set')).split('\n').length)
     expect(lines.map((line, at) => (line.startsWith('Settings:') ? at : -1)).filter((at) => at >= 0)).toEqual([2])
     expect(lines[2]).toBe(USUAL.replace(DEFAULT_SETTINGS.background, () => show(value)))
-    expect([...lines[2]].filter((mark) => MARKS.includes(mark) && mark !== MARKS[1])).toEqual([])
+    expect(unseenIn(lines[2])).toEqual([])
     // The line of a new drawing, with sixty units in the place of its colour, each written out in six letters, then three dots and two quotation marks.
     expect(lines[2].length).toBeLessThanOrEqual(436)
   })
@@ -844,9 +852,9 @@ describe('the line "Settings:" of the outline', () => {
       expect(text.split('\n')).toHaveLength(honest)
       expect(line.startsWith(USUAL)).toBe(true)
       expect(line.length).toBeLessThanOrEqual(MOST_LETTERS)
-      expect([...line].filter((mark) => mark === MARKS[2] || mark === MARKS[3])).toEqual([])
+      expect(unseenIn(line)).toEqual([])
       // A quotation mark of the value has a backslash before it: what is left are the two round each value said.
-      expect((line.replace(/\\./g, '').split('"').length - 1) % 2).toBe(0)
+      expect(quotesPaired(line)).toBe(true)
     }
   })
 
@@ -899,5 +907,143 @@ describe('the outline of a drawing whose connector names, as an end, a word that
     doc.nodes[own] = { ...doc.nodes.api, id: own, label: 'Own' }
     doc.edges.e1.target.nodeId = own
     expect(describeDocument(doc)).toContain('    -> constructor "Own" (e1')
+  })
+})
+
+describe('the data flow of a shape in the outline', () => {
+  /** A value for each field of a flow that is not the usual one, as `flow` of addShape and updateShape takes it. */
+  const FLOW = { role: 'source', rate: 2, delay: 0.5, routing: 'all' } as const
+  const FIELDS = Object.keys(FLOW) as Array<keyof typeof FLOW>
+  const MADE = applyOps(createDocument('Flow'), [{ op: 'addShape', id: 'n1', label: 'Orders' }]).doc
+  /** A drawing made here, read from no file, whose one shape carries `sim` as its flow, as it comes. */
+  function drawingWith(sim: unknown): ArchDocument {
+    const doc = structuredClone(MADE)
+    ;(doc.nodes.n1 as unknown as Record<string, unknown>).sim = sim
+    return doc
+  }
+  const shapeLine = (doc: ArchDocument, id = 'n1'): string => describeDocument(doc).split('\n').find((line) => line.startsWith(`  ${id} `))!
+  const BARE = shapeLine(MADE)
+  /** The most letters that a flow adds to the line of its shape: four values of sixty units, each written out in six letters, and their words. */
+  const MOST_LETTERS = 1520
+
+  it('says the flow that addShape and updateShape take, each field under its name', () => {
+    const { doc } = applyOps(MADE, [{ op: 'updateShape', shape: 'n1', flow: FLOW }, { op: 'addShape', id: 'n2', label: 'Stock', flow: { role: 'sink' } }])
+    expect(shapeLine(doc)).toBe(`${BARE}, data flow (role source, rate 2, delay 0.5, routing all)`)
+    expect(shapeLine(doc, 'n2')).toMatch(/, data flow \(role sink\)$/)
+  })
+
+  it.each(FIELDS)('says %s alone where the other fields are the usual ones', (field) => {
+    expect(shapeLine(drawingWith({ ...DEFAULT_NODE_SIM, [field]: FLOW[field] }))).toBe(`${BARE}, data flow (${field} ${FLOW[field]})`)
+  })
+
+  it.each([
+    ['is the usual one', DEFAULT_NODE_SIM],
+    ['sets nothing', {}],
+    ['is absent', undefined],
+    ['is null', null],
+    ['is a text', 'fast'],
+    ['is a number', 7],
+  ])('says nothing of a flow that %s', (_how, sim) => {
+    expect(shapeLine(drawingWith(sim))).toBe(BARE)
+  })
+
+  it('says no key that a flow gains on a later day', () => {
+    expect(shapeLine(drawingWith({ role: FLOW.role, burst: 9 }))).toBe(`${BARE}, data flow (role source)`)
+  })
+
+  it('stands after the phases of the shape and before what it does in a run', () => {
+    const doc = applyOps(MADE, [{ op: 'updateShape', shape: 'n1', flow: { role: FLOW.role }, factory: { workers: 4 } }]).doc
+    doc.nodes.n1.phase = 'p2'
+    expect(shapeLine(doc)).toContain(', comes in with p2, data flow (role source), in a run: ')
+  })
+
+  it.each(WRONG)('keeps %s in any field of a flow on the line of its shape, short and written out', (_sort, value) => {
+    const honest = describeDocument(drawingWith(FLOW)).split('\n').length
+    for (const sim of [...FIELDS.map((field) => ({ ...FLOW, [field]: value })), Object.fromEntries(FIELDS.map((field) => [field, value]))]) {
+      const text = describeDocument(drawingWith(sim))
+      const line = shapeLine(drawingWith(sim))
+      expect(text.split('\n')).toHaveLength(honest)
+      expect(line.startsWith(`${BARE}, data flow (`)).toBe(true)
+      expect(line.length - BARE.length).toBeLessThanOrEqual(MOST_LETTERS)
+      expect(unseenIn(line)).toEqual([])
+      expect(quotesPaired(line)).toBe(true)
+    }
+  })
+})
+
+describe('the cameras of the saved views in the outline', () => {
+  const MADE = applyOps(createDocument('Views'), [
+    { op: 'saveView', name: 'Front', position: [600, 480, 600], target: [0, 0, 0] },
+    { op: 'saveView', name: 'Plan', position: [0, 900, 0], target: [0, 0, 0], projection: 'orthographic', zoom: 1.4 },
+  ]).doc
+  /** The lines of the outline from the line "Saved views:" of the main diagram to the end of its cameras. */
+  function viewLines(doc: ArchDocument): string[] {
+    const lines = describeDocument(doc).split('\n')
+    const from = lines.findIndex((line) => line.startsWith('Saved views:'))
+    const end = lines.findIndex((line, at) => at > from && !line.startsWith('  '))
+    return lines.slice(from, end)
+  }
+  /** A drawing made here, read from no file, whose second view carries `pose` as it comes. */
+  function drawingWith(pose: unknown): ArchDocument {
+    const doc = structuredClone(MADE)
+    ;(doc.views[1] as unknown as Record<string, unknown>).pose = pose
+    return doc
+  }
+  /** As many views as `count`, each a copy of the first under an id of its own. */
+  function drawingOf(count: number): ArchDocument {
+    const doc = structuredClone(MADE)
+    doc.views = Array.from({ length: count }, (_, at) => ({ ...MADE.views[0], id: `v${at + 1}`, name: `View ${at + 1}` }))
+    return doc
+  }
+  const PLAN = MADE.views[1].pose
+  const PARTS = Object.keys(PLAN) as Array<keyof typeof PLAN>
+  /** The most letters of the line of one camera: eight values of sixty units, each written out in six letters, and their words. */
+  const MOST_LETTERS = 3000
+
+  it('says under "Saved views:" where each camera stands and what it looks at, and the zoom of a view without perspective', () => {
+    expect(viewLines(MADE)).toEqual([
+      'Saved views: "Front" (v1), "Plan" (v2)',
+      '  v1 camera at 600,480,600, looks at 0,0,0',
+      '  v2 camera at 0,900,0, looks at 0,0,0, orthographic, zoom 1.4',
+    ])
+  })
+
+  it('says the views of a diagram inside under its own line, two blanks deeper', () => {
+    const { doc } = applyOps(MADE, [{ op: 'addShape', id: 'n1', label: 'Orders' }, { op: 'createSubDiagram', shape: 'n1' }, { op: 'saveView', diagram: 'g1', name: 'Close', position: [10.004, 20.5, 30], target: [1, 2, 3] }])
+    const lines = describeDocument(doc).split('\n')
+    expect(lines.slice(lines.findIndex((line) => line.startsWith('  Saved views:'))).slice(0, 2)).toEqual(['  Saved views: "Close" (v3)', '    v3 camera at 10,20.5,30, looks at 1,2,3'])
+  })
+
+  it('says the cameras of the first twelve views, then counts the rest in one line', () => {
+    expect(viewLines(drawingOf(MOST_IDS_SHOWN))).toHaveLength(1 + MOST_IDS_SHOWN)
+    const many = viewLines(drawingOf(200))
+    expect(many).toHaveLength(1 + MOST_IDS_SHOWN + 1)
+    expect(many.slice(-2)).toEqual([`  v${MOST_IDS_SHOWN} camera at 600,480,600, looks at 0,0,0`, `  and ${200 - MOST_IDS_SHOWN} more cameras, not shown here`])
+  })
+
+  it('says no zoom of a view in perspective and no key that a pose gains on a later day', () => {
+    expect(viewLines(drawingWith({ ...PLAN, projection: 'perspective', roll: 30 }))[2]).toBe('  v2 camera at 0,900,0, looks at 0,0,0')
+  })
+
+  it.each([
+    ['absent', undefined],
+    ['null', null],
+    ['a text', 'above'],
+  ])('says no camera of a view whose pose is %s', (_how, pose) => {
+    expect(viewLines(drawingWith(pose))).toEqual(viewLines(MADE).slice(0, 2))
+  })
+
+  it.each(WRONG)('keeps %s in any part of a camera on its line, short and written out', (_sort, value) => {
+    const honest = describeDocument(MADE).split('\n').length
+    const poses = [...PARTS.map((part) => ({ ...PLAN, [part]: value })), { ...PLAN, position: [value, 0, 0] }, { ...PLAN, position: [value, value, value], target: [value, value, value], zoom: value }, Object.fromEntries(PARTS.map((part) => [part, value]))]
+    for (const pose of poses) {
+      const text = describeDocument(drawingWith(pose))
+      const line = viewLines(drawingWith(pose))[2]
+      expect(text.split('\n')).toHaveLength(honest)
+      expect(line.startsWith('  v2 camera at ')).toBe(true)
+      expect(line.length).toBeLessThanOrEqual(MOST_LETTERS)
+      expect(unseenIn(line)).toEqual([])
+      expect(quotesPaired(line)).toBe(true)
+    }
   })
 })

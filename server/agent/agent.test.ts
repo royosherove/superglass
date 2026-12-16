@@ -602,9 +602,11 @@ describe('who is at work', () => {
         expect(await upToAChange(stream)).toEqual(['hello', 'change'])
         expect(await upToAChange(stream)).toEqual(['change'])
       }
-      // A program heard the start and the end in that time.
-      expect(await upToAChange(program)).toEqual(['hello', 'agents', 'change'])
-      expect(await upToAChange(program)).toEqual(['agents', 'change'])
+      // A program heard the start and the end in that time. The stand-in may end before the change that was made
+      // while it worked is told, so the order of that end and that change is not held: only what was heard.
+      const heard = [...(await upToAChange(program)), ...(await upToAChange(program))]
+      expect(heard.slice(0, 2)).toEqual(['hello', 'agents'])
+      expect(heard.slice(2).toSorted()).toEqual(['agents', 'change', 'change'])
       for (const stream of [...early, ...late, program, chat]) stream.close()
     })
   })

@@ -12,10 +12,11 @@ import type { ArchDocument, HomeLoop, HomeLoopBendPoint, HomeLoopPatch, Vec2, Ve
 import { parseDocument, serializeDocument } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { endBurst } from '../../commands/burst'
 import { cancelHandleDrag } from './drag'
 import { IDLE, useHandleState } from './handleStore'
 import { loopEndPlaces } from './loopDrags'
-import { layLoopPoint, loopLinePullAt, loopPointDots, loopPointHandle, removeLoopPoint, startLoopLinePull, startLoopPointDrag } from './loopPoints'
+import { layLoopPoint, loopLinePullAt, loopPointDots, loopPointHandle, moveLoopPointInHand, removeLoopPoint, removeLoopPointInHand, startLoopLinePull, startLoopPointDrag, watchLoopPointInHand } from './loopPoints'
 import type { LoopLinePull } from './loopPoints'
 import { loopTextPlates } from './loopWidth'
 import { GIVE_BACK_PX } from './metrics'
@@ -102,10 +103,17 @@ function readAgain(): { says: string[]; out: readonly HomeLoopBendPoint[]; back:
   return { says: warnings.filter((warning) => /point/i.test(warning)), out: homeLoopBends(loop, 'out'), back: homeLoopBends(loop, 'back') }
 }
 
+/** A press of the stage itself, which hears a press on the line of a loop, and what the line of the loop offers a hand there. */
+const stagePress = ({ x, z }: Vec2): PointerEvent => new PointerEvent('pointerdown', { button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse', clientX: x, clientY: z })
+const pullAt = (trip: HomeLoopTrip, { x, z }: Vec2): LoopLinePull | null => loopLinePullAt('h>e', trip, x, z)
+/** The point of the loop in hand. */
+const inHand = () => useHandleState.getState().loopPointInHand
+
 beforeEach(() => {
   cancelHandleDrag()
   open(drawing())
   useHandleState.setState({ ...IDLE })
+  endBurst()
   vi.mocked(homeLoopSideByHand).mockClear()
 })
 
@@ -237,8 +245,6 @@ describe('a double click on a dot', () => {
 
 describe('the line of a picked loop under a hand', () => {
   const SIX: HomeLoopBendPoint[] = [46, 63, 80, 97, 114, 131].map((degrees) => ({ at: (1 - Math.cos((degrees * Math.PI) / 180)) / 2, by: 1.2 }))
-  const stagePress = ({ x, z }: Vec2): PointerEvent => new PointerEvent('pointerdown', { button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse', clientX: x, clientY: z })
-  const pullAt = (trip: HomeLoopTrip, { x, z }: Vec2): LoopLinePull | null => loopLinePullAt('h>e', trip, x, z)
   const toasts = (): string[] => useUI.getState().toasts.map((toast) => toast.message)
   const laidHeight = (): number => (loopEndPlaces(doc(), laidIn(doc()), null) as { home: Vec3 }).home.y
 
@@ -297,5 +303,98 @@ describe('the line of a picked loop under a hand', () => {
     layLoopPoint('h>e', pullAt('out', lineAt(doc(), 'out', 0.21)) as LoopLinePull)
     layLoopPoint('h>e', pullAt('back', { x: Number.NaN, z: 0 }) as LoopLinePull)
     expect([toasts(), pointsNow('out'), pointsNow('back').length, steps() - before]).toEqual([[SIDE_FULL], SIX, 1, 1])
+  })
+})
+
+describe('a point of a picked loop in hand', () => {
+  const HELD = { loopId: 'h>e', trip: 'out', place: 1 } as const
+  const take = (point: typeof HELD | { loopId: string; trip: HomeLoopTrip; place: number }) => useHandleState.setState({ loopPointInHand: point })
+
+  it('a click on a dot takes its point in hand and writes nothing; a drag of a dot leaves the dragged point in hand; a point that is given back to the line leaves none in hand', () => {
+    const before = held()
+    hold('out', 1).letGo()
+    expect([inHand(), sameAs(held(), before)]).toEqual([HELD, true])
+    const hand = hold('back', 0)
+    hand.to(lineAt(doc(), 'back', 0.4, 60))
+    expect(inHand()).toBeNull()
+    hand.letGo()
+    expect(inHand()).toEqual({ loopId: 'h>e', trip: 'back', place: 0 })
+    const bare = drawing({ outBends: [OUT[1]], backBends: pointsNow('back') })
+    const back = hold('out', 0)
+    back.to(lineAt(bare, 'out', 0.28, GIVE_BACK_PX - 1))
+    back.letGo()
+    expect([pointsNow('out').length, inHand()]).toEqual([1, null])
+  })
+
+  it('a point that a pull lays is in hand at the release, and so is one that two clicks lay; a press on the line that does not travel leaves in hand what was', () => {
+    const grabbed = lineAt(doc(), 'back', 0.25)
+    take(HELD)
+    startLoopLinePull(stagePress(grabbed), 'h>e', pullAt('back', grabbed) as LoopLinePull)
+    fire('pointerup', grabbed)
+    expect(inHand()).toEqual(HELD)
+    startLoopLinePull(stagePress(grabbed), 'h>e', pullAt('back', grabbed) as LoopLinePull)
+    fire('pointermove', lineAt(doc(), 'back', 0.25, 30))
+    fire('pointerup', lineAt(doc(), 'back', 0.25, 30))
+    expect([pointsNow('back').length, inHand()]).toEqual([2, { loopId: 'h>e', trip: 'back', place: 0 }])
+    layLoopPoint('h>e', pullAt('out', lineAt(doc(), 'out', 0.8)) as LoopLinePull)
+    expect([pointsNow('out').length, inHand()]).toEqual([3, { loopId: 'h>e', trip: 'out', place: 2 }])
+  })
+
+  it('removed, the point in hand goes and never the loop, in one step of Undo, and the nearest dot of the loop that is left is in hand; with none left none is, and nothing more is taken', () => {
+    const before = steps()
+    take(HELD)
+    expect(removeLoopPointInHand()).toBe(true)
+    expect([pointsNow('out'), pointsNow('back'), steps() - before, inHand()]).toEqual([[OUT[0]], BACK, 1, { loopId: 'h>e', trip: 'out', place: 0 }])
+    expect(removeLoopPointInHand()).toBe(true)
+    expect([pointsNow('out'), inHand()]).toEqual([[], { loopId: 'h>e', trip: 'back', place: 0 }])
+    expect(removeLoopPointInHand()).toBe(true)
+    expect([pointsNow('back'), inHand(), loopNow() !== undefined, steps() - before]).toEqual([[], null, true, 3])
+    const bare = held()
+    expect([removeLoopPointInHand(), sameAs(held(), bare)]).toEqual([false, true])
+    useDoc.getState().undo()
+    expect(pointsNow('back')).toEqual(BACK)
+  })
+
+  it('moved, the point in hand stands that far from where it stood, stays in hand and stops short of its neighbour; steps in quick succession are one step of Undo, and what is written is read again from a file with nothing to say', () => {
+    const before = steps()
+    take({ loopId: 'h>e', trip: 'back', place: 0 })
+    const stood = dotAt('back', 0)
+    expect(moveLoopPointInHand({ x: 10, z: 0 })).toBe(true)
+    expect(moveLoopPointInHand({ x: 0, z: 20 })).toBe(true)
+    expect([apartOf(dotAt('back', 0), { x: stood.x + 10, z: stood.z + 20 }) < 1e-6, inHand(), steps() - before, readAgain().says]).toEqual([true, { loopId: 'h>e', trip: 'back', place: 0 }, 1, []])
+    endBurst()
+    take({ loopId: 'h>e', trip: 'out', place: 0 })
+    for (let step = 0; step < 40; step++) moveLoopPointInHand({ x: 20, z: 0 })
+    expect([pointsNow('out').length, pointsNow('out')[1], inHand()]).toEqual([2, OUT[1], { loopId: 'h>e', trip: 'out', place: 0 }])
+    expect(homeLoopBendAngle(pointsNow('out')[0].at)).toBeCloseTo(homeLoopBendAngle(0.6) - Math.PI / 12, 6)
+    expect([readAgain().says, readAgain().out]).toEqual([[], pointsNow('out')])
+    // Stopped at its bounds, a step more writes nothing; with no point in hand nothing is asked.
+    const stopped = held()
+    expect([moveLoopPointInHand({ x: 20, z: 0 }), sameAs(held(), stopped)]).toEqual([false, true])
+    useHandleState.setState({ loopPointInHand: null })
+    expect([moveLoopPointInHand({ x: 0, z: -20 }), sameAs(held(), stopped)]).toEqual([false, true])
+  })
+
+  it('is let go when another hand changes the points of the loop, at every step back, in the 3D view, at a press on another handle and when the handles of the loop go; a change of the loop that leaves its points keeps it', () => {
+    const stop = watchLoopPointInHand('h>e')
+    take(HELD)
+    useDoc.getState().updateHomeLoop('h>e', { outLabel: 'asks' })
+    expect(inHand()).toEqual(HELD)
+    useDoc.getState().updateHomeLoop('h>e', { backBends: null })
+    expect(inHand()).toBeNull()
+    take(HELD)
+    useDoc.getState().undo()
+    expect(inHand()).toBeNull()
+    take(HELD)
+    useUI.setState({ viewMode: '3d' })
+    expect(inHand()).toBeNull()
+    useUI.setState({ viewMode: '2d' })
+    take(HELD)
+    useHandleState.setState({ pressed: 'loopWidth:out' })
+    expect(inHand()).toBeNull()
+    useHandleState.setState({ pressed: null })
+    take(HELD)
+    stop()
+    expect(inHand()).toBeNull()
   })
 })

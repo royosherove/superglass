@@ -184,6 +184,8 @@ function useHintContext(): HintContext {
   const loopWidth = useHandleState((s) => handleFamily(s.pressed) === LOOP_WIDTH)
   // A point of a picked loop in hand: it reports a move, as the handles of a connector do.
   const loopPoint = useHandleState((s) => handleFamily(s.pressed) === LOOP_POINT)
+  // A point of the picked loop in hand: the keys are its own.
+  const loopPointInHand = useHandleState((s) => s.loopPointInHand !== null)
   const layerCarry = useLayerCarry(carryBarSentence)
   const dropInto = useDropInto(dropBarSentence)
   // A zone cannot be connected to itself: where a connection starts from one, the Connect tool's hint promises no such connector.
@@ -263,6 +265,7 @@ function useHintContext(): HintContext {
     frameCorner: corner,
     loopWidth,
     loopPoint,
+    loopPointInHand,
     loopBends,
     layerCarry,
     dropInto,

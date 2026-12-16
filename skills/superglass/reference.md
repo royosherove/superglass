@@ -661,10 +661,12 @@ brackets after it.
 | Line of | Word (field) | Sent in |
 | --- | --- | --- |
 | a shape | `fill`, `outline colour` (`stroke`), `outline width` (`strokeWidth`), `text colour` (`textColor`), `mark colour` (`markColor`), `text size` (`fontSize`), `bold`, `italic`, `font`, `opacity` | `style` of `addShape` and `updateShape` |
+| a shape, in the brackets after `data flow` | `role`, `rate`, `delay`, `routing` | `flow` of `addShape` and `updateShape` |
 | a connector | `colour` (`color`), `width`, `opacity`, `text size` (`fontSize`), `text colour` (`textColor`), `text background` (`textBackground`) | `style` of `connect` and `updateConnector` |
 | a connector | `2 bends` (`waypoints`), `label at 0.3 along` (`labelAlong`) | `connect` and `updateConnector` |
 | a layer | `colour` (`color`) | `addLayer` and `updateLayer` |
 | a loop | `colour` (`color`) | `addLoop` and `updateLoop` |
+| a saved view | `camera at` (`position`), `looks at` (`target`), `orthographic` (`projection`), `zoom` | `saveView` |
 
 The settings on the line `Settings:`, and what to send to `setSettings` for each:
 
@@ -682,6 +684,7 @@ The settings on the line `Settings:`, and what to send to `setSettings` for each
 | `while a step is lit the rest stays at 0.25` | `"dimLevel": 0.25` |
 | `text size on connectors 16` | `"connectorFontSize": 16` |
 | `text size on shapes 18` | `"shapeFontSize": 18` |
+| `look dark` | `"palette": "dark"` |
 | `data flow speed 1.5` | `"sim": { "speed": 1.5 }` |
 | `packets at most 800` | `"sim": { "maxPackets": 800 }` |
 | `seed 7` | `"sim": { "seed": 7 }` |

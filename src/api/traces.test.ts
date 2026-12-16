@@ -1054,7 +1054,7 @@ describe('the lines of the second sitting in the shared vocabulary', () => {
     }
     const shape = (lines: string[]): string => lines.find((line) => line.trimStart().startsWith('bedrock "Bedrock"')) ?? ''
     const plain = shape(outline())
-    expect(plain).toMatch(/^ {2}bedrock "Bedrock" \[bedrock, \w+\] at 240,0$/)
+    expect(plain).toMatch(/^ {2}bedrock "Bedrock" \[bedrock, \w+\] at 240,0, data flow \(delay 0\.6\)$/)
     expect(outline().join('\n')).not.toContain(TRACE_NAMES_FACT)
     // The names as the factory's text has them, among the shape's facts, where the outline says a fact.
     expect(shape(outline({ Owner: 'Platform team', [TRACE_NAMES_FACT]: ' example-model-1 ,, example-model-2 ' }))).toBe(`${plain}, in a run: said: Owner: Platform team; Trace names: "example-model-1", "example-model-2"`)

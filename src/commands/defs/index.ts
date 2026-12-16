@@ -16,6 +16,7 @@ import { focusCommands } from './focus'
 import { helpCommands } from './help'
 import { homeLoopCommands } from './homeLoop'
 import { homeLoopChangeCommands } from './homeLoopChange'
+import { homeLoopPointKeyCommands } from './homeLoopPointKeys'
 import { homeLoopShapeCommands } from './homeLoopShape'
 import { customCommands } from './custom'
 import { insertCommands } from './insert'
@@ -98,6 +99,8 @@ export function commandDefs(): CommandDef[] {
     ...insertCommands(),
     // Before the edit commands: Delete removes the bend point in hand while there is one, and not the selection.
     ...connectorKeyCommands(),
+    // And so with the point of a loop in hand: Delete removes it and the arrow keys move it, and not the selection.
+    ...homeLoopPointKeyCommands(),
     ...editCommands(),
     ...shapeOptionsCommands(),
     ...selectCommands(),

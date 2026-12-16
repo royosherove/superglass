@@ -5,7 +5,7 @@ import type { Handles, OnPage } from './helpers.ts'
 import { pressChord } from './keys.ts'
 
 /**
- * The points that bend a side of a picked loop, by the pointer, in the 2D view: a drawing of two loops of the same
+ * The points that bend a side of a picked loop, by the pointer and by the keys, in the 2D view: a drawing of two loops of the same
  * size side by side, opened as a file. The loop `h_bent` says two points on its way out and one on its way back;
  * the loop `h_plain` says none. What is read is where the handles of the picked loop are on the page, where the
  * stage draws the two lines once they stand still, and the words beside the pointer.
@@ -168,6 +168,65 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await page.mouse.click(plainAt.x, plainAt.y)
       await expect.poll(() => picked(page)).toBe(PLAIN.id)
       await expect.poll(() => dots(page)).toEqual([])
+    })
+    expect(errors).toEqual([])
+  })
+}
+
+for (const [name, query] of Object.entries(INTERFACES)) {
+  test(`a click on a dot takes its point in hand: the dot says Delete removes it and the status line says what the keys do; the arrow keys move the point; Delete and Backspace take the point in hand and not the loop; Escape lets the point go and leaves the loop picked, and only then Delete removes the loop; each is one step of Undo (the ${name} interface)`, async ({ page }) => {
+    const errors = await openTwoLoops(page, query, { outBends: OUT, backBends: BACK })
+    const start = await drawing(page)
+    const before = await steps(page)
+    const inHand = page.getByText('Delete removes it')
+    await pick(page, BENT.id, 280)
+    await expect.poll(() => dots(page)).toEqual(['loopPoint:back:0', 'loopPoint:out:0', 'loopPoint:out:1'])
+
+    await test.step('a click on a dot takes its point in hand and changes nothing', async () => {
+      const dot = (await handle(page, 'loopPoint:out:1')) as OnPage
+      await page.mouse.click(dot.x, dot.y)
+      await expect(inHand).toBeVisible()
+      await expect(page.getByText(/^The point is in hand\. Arrow keys move it, \S+ removes it, Esc lets it go\.$/)).toBeVisible()
+      expect([await steps(page), await drawing(page)]).toEqual([before, start])
+    })
+
+    await test.step('the arrow keys move the point in hand the way they point, with Shift five steps, and presses in quick succession are one step of Undo', async () => {
+      const unit = await page.evaluate(() => {
+        const { snapToGrid, gridSize } = window.__app.useDoc.getState().doc.settings
+        return snapToGrid ? Math.max(1, gridSize) : 1
+      })
+      const [origin, south] = await onPage(page, [{ x: 0, z: 0 }, { x: 0, z: unit }])
+      const was = (await handle(page, 'loopPoint:out:1')) as OnPage
+      for (const key of ['ArrowUp', 'ArrowUp', 'Shift+ArrowUp']) await page.keyboard.press(key)
+      await expect.poll(async () => Math.abs(was.y - ((await handle(page, 'loopPoint:out:1')) as OnPage).y - 7 * (south.y - origin.y))).toBeLessThan(1.5)
+      expect(Math.abs(((await handle(page, 'loopPoint:out:1')) as OnPage).x - was.x)).toBeLessThan(1.5)
+      await expect(inHand).toBeVisible()
+      expect([await steps(page), await picked(page), (await dots(page)).length]).toEqual([before + 1, BENT.id, 3])
+    })
+
+    await test.step('Delete takes the point in hand off and leaves the loop, and so does Backspace with the point that is then in hand', async () => {
+      await page.keyboard.press('Delete')
+      await expect.poll(() => dots(page)).toEqual(['loopPoint:back:0', 'loopPoint:out:0'])
+      await expect(inHand).toBeVisible()
+      await page.keyboard.press('Backspace')
+      await expect.poll(async () => (await dots(page)).length).toBe(1)
+      expect([await steps(page), await picked(page), await homeLoopCount(page)]).toEqual([before + 3, BENT.id, 2])
+    })
+
+    await test.step('Escape lets the point go and leaves the loop picked; with no point in hand Delete removes the loop', async () => {
+      await expect(inHand).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(inHand).toBeHidden()
+      await expect(page.getByText(/^Loop from "m1" to "m2"\./)).toBeVisible()
+      expect([await steps(page), await picked(page), (await dots(page)).length]).toEqual([before + 3, BENT.id, 1])
+      await page.keyboard.press('Delete')
+      await expect.poll(() => homeLoopCount(page)).toBe(1)
+      expect(await steps(page)).toBe(before + 4)
+    })
+
+    await test.step('four steps of Undo give the drawing of the start', async () => {
+      for (let step = 0; step < 4; step++) await pressChord(page, 'Mod+Z', 'windows')
+      await expect.poll(() => drawing(page)).toBe(start)
     })
     expect(errors).toEqual([])
   })

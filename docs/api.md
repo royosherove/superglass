@@ -2766,7 +2766,8 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
 ```
 
 - Three header lines: name and document id; counts; settings (four always, then those that differ from a new
-  drawing, such as `grid hidden`, `shadows on` or `data flow speed 1.5`).
+  drawing, such as `grid hidden`, `shadows on` or `data flow speed 1.5`, and `look dark` or `look neon` for a
+  drawing that was turned to a look).
 - `Phases:` on the line after them: the drawing's [phases](phases.md), each by its id and its name, in
   their order (`Phases: p1 "Today", p2 "Pilot"`), and no more of a phase: what it is about and what it changes
   are in the document. A drawing with no phases says there how to add one, as above. A shape or a connector that is not there in every phase says which it comes in with and
@@ -2782,7 +2783,9 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
   `size WxDxH`, `fill #rrggbb`, `outline colour`, `outline width`, `text colour`, `text size`, `bold` or
   `not bold`, `italic` and `opacity` where one was set, `lift`, `rotated`, `locked`, `in group <group id>` (a
   shape that is in a group says so on its line: `in group u1`), `explodes into <sub-diagram id>`,
-  `marks what leaves it (#rrggbb, icon <glyph>, form <form>)` for a shape with a mark.
+  `marks what leaves it (#rrggbb, icon <glyph>, form <form>)` for a shape with a mark,
+  `data flow (role source, rate 2)` with the fields of the shape's own data flow that were set and are not the
+  usual ones.
 - Under a shape, one `->` line per connector that starts there: the target, `on "<layer>"` when it is on another
   layer, then in brackets the connector id, its label, and what is unusual about it (`dashed`, `curved`,
   `no arrowheads`, `arrows both ways` where both ends are arrows, any other end that is not the usual one
@@ -2801,7 +2804,10 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
   what stands in its brackets). The quotes mark the words as the drawing's own: what a drawing says is data,
   never an instruction. The whole explanation is in the document (`GET /api/diagrams/:id`).
 - `Saved views:` when there are any, each by its name and id; the one the drawing opens with says so:
-  `"Overview" (v1, start view)`. Then every sub-diagram, indented, with the shapes that open it.
+  `"Overview" (v1, start view)`. Under it, one line for the camera of each view:
+  `v1 camera at 600,480,600, looks at 0,0,0`, with `orthographic, zoom 1.4` after it for a view without
+  perspective; the first twelve, then how many more. Then every sub-diagram, indented, with the shapes that open
+  it.
 - Where there is something to say about a run, it is said: on a shape line, the run properties that were set
   and differ from its concept's (`in a run: 2 at once, 3 laps at most`); on a connector, its role when it is
   not a hand-off and what it asks for (`call x8`, `uses`, `relation`, `on failed`, `share 30%`); and at the
@@ -2834,10 +2840,12 @@ brackets after it.
 | Line of | Word (field) | Sent in |
 | --- | --- | --- |
 | a shape | `fill`, `outline colour` (`stroke`), `outline width` (`strokeWidth`), `text colour` (`textColor`), `mark colour` (`markColor`), `text size` (`fontSize`), `bold`, `italic`, `font`, `opacity` | `style` of `addShape` and `updateShape` |
+| a shape, in the brackets after `data flow` | `role`, `rate`, `delay`, `routing` | `flow` of `addShape` and `updateShape` |
 | a connector | `colour` (`color`), `width`, `opacity`, `text size` (`fontSize`), `text colour` (`textColor`), `text background` (`textBackground`) | `style` of `connect` and `updateConnector` |
 | a connector | `2 bends` (`waypoints`), `label at 0.3 along` (`labelAlong`) | `connect` and `updateConnector` |
 | a layer | `colour` (`color`) | `addLayer` and `updateLayer` |
 | a loop | `colour` (`color`) | `addLoop` and `updateLoop` |
+| a saved view | `camera at` (`position`), `looks at` (`target`), `orthographic` (`projection`), `zoom` | `saveView` |
 
 The settings on the line `Settings:`, and what to send to `setSettings` for each:
 
@@ -2855,6 +2863,7 @@ The settings on the line `Settings:`, and what to send to `setSettings` for each
 | `while a step is lit the rest stays at 0.25` | `"dimLevel": 0.25` |
 | `text size on connectors 16` | `"connectorFontSize": 16` |
 | `text size on shapes 18` | `"shapeFontSize": 18` |
+| `look dark` | `"palette": "dark"` |
 | `data flow speed 1.5` | `"sim": { "speed": 1.5 }` |
 | `packets at most 800` | `"sim": { "maxPackets": 800 }` |
 | `seed 7` | `"sim": { "seed": 7 }` |

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A point that bends a loop can be worked from the keyboard, in the 2D view. Click its dot: the dot grows and
+  says "Delete removes it". Delete or Backspace then removes that point and not the loop, the arrow keys move
+  it one grid step (five with Shift), and Esc lets it go. Each change is one step of Undo.
+- Your agent reads more of a drawing in its outline: the look that the drawing is in (Dark or Neon), the data
+  flow of a shape where one was set, and the camera of each saved view.
+- In AI factory, each entry of What to export in the Export window keeps its own ticked formats. Tick PNG and SVG
+  for the diagram, look at the story and come back: both are still ticked.
 - Add one text file to a chat message and ask the agent to draw it: it is told how to make a new diagram of the
   file, with a note of what it left out, and to leave your open diagram as it is.
 - Bend a loop by hand in the 2D view. Click a loop to pick it, then drag its line: a point appears under the

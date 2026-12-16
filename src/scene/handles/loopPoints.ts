@@ -1,10 +1,11 @@
 import type { ThreeEvent } from '@react-three/fiber'
+import { applyBurst } from '../../commands/burst'
 import { SIDE_FULL } from '../../commands/defs/homeLoopWords'
 import { ringPoint } from '../../geometry/homeLoopLayout'
 import type { LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { homeLoopPointByHand, homeLoopShapedByHand, homeLoopSideAsLaid, homeLoopSideByHand, nearestOnSide } from '../../geometry/homeLoopShape'
 import type { HomeLoopSideByHand } from '../../geometry/homeLoopShape'
-import { differsByHomeLoopAlone, homeLoopBendAngle, homeLoopBends, homeLoopBendsKey, homeLoopTripShown, homeLoopsOf, sameBendPoints } from '../../model/homeLoop'
+import { HOME_LOOP_TRIPS, differsByHomeLoopAlone, homeLoopBendAngle, homeLoopBends, homeLoopBendsKey, homeLoopTripShown, homeLoopsOf, patchedHomeLoop, putHomeLoop, sameBendPoints } from '../../model/homeLoop'
 import type { HomeLoopTrip } from '../../model/homeLoop'
 import type { ArchDocument, HomeLoopBendPoint, ID, Vec2, Vec3 } from '../../model/types'
 import { laidHomeLoops } from '../../sim/loopsPlay'
@@ -13,7 +14,7 @@ import { shapesShownIn } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { beginHandleDrag } from './drag'
 import { sayOnDrag } from './edgeDrags'
-import { useHandleState } from './handleStore'
+import { handleFamily, letGoOfLoopPoint, useHandleState } from './handleStore'
 import { loopEndPlaces } from './loopDrags'
 import { loopTextPlates } from './loopWidth'
 import { GIVE_BACK_PX } from './metrics'
@@ -24,6 +25,9 @@ import { heldAt, pixelScale, planePoint } from './pointer'
  * and what dragging one does. A dot is dragged as a bend point of a connector is: it stays under the pointer,
  * and pulled back onto the line that its side takes without it, it is given back to the line. A pull on the
  * line lays a point and drags it, and so do two clicks on the line.
+ *
+ * The point that a person last clicked, dragged or laid is in hand (`loopPointInHand` of handleStore.ts), as a
+ * bend point of a connector is: the keys remove it and move it, and never the loop.
  */
 
 /** The family of the handles on the points of a loop (handleStore.ts). */
@@ -51,6 +55,16 @@ const shownIn = (doc: ArchDocument): ReadonlySet<ID> => shapesShownIn(doc, useUI
 /** Writes these as the points of a trip of a loop: one change of the loop, held to the one rule of its points by the model. */
 const writePoints = (loopId: ID, trip: HomeLoopTrip, points: readonly HomeLoopBendPoint[]): boolean => useDoc.getState().updateHomeLoop(loopId, { [homeLoopBendsKey(trip)]: points })
 
+/** The dots that a loop of the open diagram wears now. */
+const dotsNow = (loopId: ID): LoopPointDot[] => {
+  const doc = getDoc()
+  const laid = laidHomeLoops(doc, shownIn(doc)).get(loopId)
+  return laid ? loopPointDots(doc, laid) : []
+}
+
+/** Takes the point at this place of a trip of a loop in hand; with no place, none is in hand. */
+const takeInHand = (loopId: ID, trip: HomeLoopTrip, place: number | null): void => useHandleState.setState({ loopPointInHand: place === null ? null : { loopId, trip, place } })
+
 /**
  * Drags a point of a side of a picked loop: the one at `moved` among the points of that trip, or with none a new
  * one, which a pull on the line lays. The side is asked once, at the first move (`homeLoopSideByHand`); at every
@@ -65,6 +79,9 @@ const writePoints = (loopId: ID, trip: HomeLoopTrip, points: readonly HomeLoopBe
  * does. Ended where it began, the side has the points of the press and there is no step to undo. On Escape the document is the one
  * of before. A press that does not travel changes nothing, and a loop that is gone meanwhile is written no more.
  *
+ * The point that was dragged is in hand afterwards, where the side still has it, and so is the dot of a press
+ * that did not travel: a click on it.
+ *
  * `pickedUpAt` is where the point stands or the line was grabbed: the pointer keeps its place on it. Returns true
  * when it took the press.
  */
@@ -74,6 +91,9 @@ export function startLoopPointDrag(e: ThreeEvent<PointerEvent>, loopId: ID, trip
   const began = homeLoopBends(pressed, trip)
   /** The side without the point in the drag; false where it takes none. */
   let side: HomeLoopSideByHand | false | null = null
+  /** The place of the point among the points of its side as the last move wrote them; null where that move wrote the side without it. */
+  let stands: number | null = moved ?? null
+  let travelled = false
   const { put } = heldAt(e, pickedUpAt)
 
   return beginHandleDrag(e, {
@@ -83,6 +103,10 @@ export function startLoopPointDrag(e: ThreeEvent<PointerEvent>, loopId: ID, trip
     update: (input) => {
       const doc = getDoc()
       if (!homeLoopsOf(doc).some((one) => one.id === loopId)) return
+      if (!travelled) {
+        travelled = true
+        letGoOfLoopPoint()
+      }
       if (side === null) {
         const answer = homeLoopSideByHand(doc, loopId, trip, shownIn(doc), moved)
         side = answer.why === null ? answer : false
@@ -94,17 +118,20 @@ export function startLoopPointDrag(e: ThreeEvent<PointerEvent>, loopId: ID, trip
       // Back where it was picked up, the side has the points of the press, to the number: a point of a loop has no grid to come back to.
       if (back) {
         writePoints(loopId, trip, began)
+        stands = moved ?? null
         return useHandleState.setState({ givenBack: null })
       }
       const onLine = nearestOnSide(side, hit)
       if (!input.mod && Math.hypot(hit.x - onLine.x, hit.z - onLine.z) <= GIVE_BACK_PX * pixelScale(hit)) {
         writePoints(loopId, trip, side.others)
+        stands = null
         useHandleState.setState({ givenBack: { x: onLine.x, y: pickedUpAt.y, z: onLine.z } })
         return
       }
       const answer = homeLoopPointByHand(side, hit)
       if (answer.why !== null) return
       writePoints(loopId, trip, answer.bends)
+      stands = answer.place
       // A point that the pull has laid is a point that is moved from here on: it stops at its neighbours.
       if (side.from === null) side = { ...side, from: homeLoopBendAngle(answer.point.at) }
       const handle = loopPointHandle(trip, answer.place)
@@ -121,7 +148,16 @@ export function startLoopPointDrag(e: ThreeEvent<PointerEvent>, loopId: ID, trip
       return 'commit'
     },
     releasesAtLostWindow: true,
-    done: () => useHandleState.setState({ givenBack: null }),
+    done: () => {
+      useHandleState.setState({ givenBack: null })
+      if (!travelled) return
+      // Where the side has the points of the press again (Escape, or a drag that came back), the point stands where it stood.
+      const loop = homeLoopsOf(getDoc()).find((one) => one.id === loopId)
+      const now = loop ? homeLoopBends(loop, trip) : []
+      const place = sameBendPoints(now, began) ? (moved ?? null) : stands
+      takeInHand(loopId, trip, place !== null && place < now.length ? place : null)
+    },
+    tap: moved === undefined ? undefined : () => takeInHand(loopId, trip, moved),
   })
 }
 
@@ -179,9 +215,81 @@ export function startLoopLinePull(e: PointerEvent, loopId: ID, { side, at, why }
   return why === 'full' ? sayOnDrag(asHandlePress(e), SIDE_FULL) : startLoopPointDrag(asHandlePress(e), loopId, side.trip, at)
 }
 
-/** Two clicks on the line of a picked loop: a point is laid where the line lies there, in one undo step; a side that is full says so, and where no point may stand nothing is laid. */
+/** Two clicks on the line of a picked loop: a point is laid where the line lies there, in one undo step, and is in hand; a side that is full says so, and where no point may stand nothing is laid. */
 export function layLoopPoint(loopId: ID, { side, at, why }: LoopLinePull): void {
   if (why === 'full') return useUI.getState().toast(SIDE_FULL)
   const answer = homeLoopPointByHand(side, at)
-  if (answer.why === null) writePoints(loopId, side.trip, answer.bends)
+  if (answer.why === null && writePoints(loopId, side.trip, answer.bends)) takeInHand(loopId, side.trip, answer.place)
+}
+
+/**
+ * Removes the point in hand, and never the loop, in one undo step. The dot of the loop that is left nearest to
+ * where it stood is in hand afterwards; with none left none is, and only then does Delete take the loop. False
+ * when no point is in hand.
+ */
+export function removeLoopPointInHand(): boolean {
+  const inHand = useHandleState.getState().loopPointInHand
+  if (!inHand) return false
+  const { loopId, trip, place } = inHand
+  const doc = getDoc()
+  const stood = dotsNow(loopId).find((dot) => dot.trip === trip && dot.place === place)?.at
+  const side = homeLoopSideByHand(doc, loopId, trip, shownIn(doc), place)
+  const gone = stood !== undefined && side.why === null && writePoints(loopId, trip, side.others)
+  const away = (dot: LoopPointDot): number => (stood ? Math.hypot(dot.at.x - stood.x, dot.at.z - stood.z) : 0)
+  const [nearest] = gone ? dotsNow(loopId).sort((one, other) => away(one) - away(other)) : []
+  takeInHand(loopId, nearest?.trip ?? trip, nearest?.place ?? null)
+  return true
+}
+
+/**
+ * Moves the point in hand this far on the plane, as far as its side lets it: it stops at the ends of its side and
+ * short of its neighbours, and nothing is given back to the line. Steps in quick succession are one undo step, as
+ * the nudges of a shape are. The point stays in hand. False where nothing moved.
+ */
+export function moveLoopPointInHand(by: Vec2): boolean {
+  const inHand = useHandleState.getState().loopPointInHand
+  if (!inHand) return false
+  const { loopId, trip, place } = inHand
+  const doc = getDoc()
+  const stood = dotsNow(loopId).find((dot) => dot.trip === trip && dot.place === place)?.at
+  const side = homeLoopSideByHand(doc, loopId, trip, shownIn(doc), place)
+  const answer = stood !== undefined && side.why === null ? homeLoopPointByHand(side, { x: stood.x + by.x, z: stood.z + by.z }) : null
+  const loop = answer?.why === null ? patchedHomeLoop(doc, loopId, { [homeLoopBendsKey(trip)]: answer.bends }) : null
+  if (!answer || answer.why !== null || !loop || homeLoopsOf(doc).includes(loop)) return false
+  const moved = applyBurst(`${LOOP_POINT}:${loopId}:${trip}:${place}`, (draft) => putHomeLoop(draft, loop))
+  takeInHand(loopId, trip, answer.place)
+  return moved
+}
+
+/**
+ * Lets the point in hand of this loop go when it is no longer the one that a person took: another hand changes
+ * the points of the loop, a step back or forward, the 3D view, a press on another handle. A point that the hand
+ * itself writes is taken in hand again after the write. Returns what ends the watch and lets the point go: the
+ * handles of the loop call it when they go (the loop is picked no more, a text is typed).
+ */
+export function watchLoopPointInHand(loopId: ID): () => void {
+  const sides = (): ReadonlyArray<readonly HomeLoopBendPoint[]> => {
+    const loop = homeLoopsOf(getDoc()).find((one) => one.id === loopId)
+    return loop ? HOME_LOOP_TRIPS.map((trip) => homeLoopBends(loop, trip)) : []
+  }
+  let watched = sides()
+  const offHandles = useHandleState.subscribe((s, prev) => {
+    if (s.loopPointInHand !== prev.loopPointInHand) watched = sides()
+    else if (s.pressed !== null && s.pressed !== prev.pressed && handleFamily(s.pressed) !== LOOP_POINT) letGoOfLoopPoint()
+  })
+  const offDoc = useDoc.subscribe((s, prev) => {
+    if (!useHandleState.getState().loopPointInHand) return
+    const stepped = s.future.length > prev.future.length || (s.future.length < prev.future.length && s.past.length > prev.past.length)
+    const now = sides()
+    if (stepped || now.length !== watched.length || now.some((points, side) => !sameBendPoints(points, watched[side]))) letGoOfLoopPoint()
+  })
+  const offView = useUI.subscribe((s, prev) => {
+    if (s.viewMode !== prev.viewMode && s.viewMode !== '2d') letGoOfLoopPoint()
+  })
+  return () => {
+    offHandles()
+    offDoc()
+    offView()
+    letGoOfLoopPoint()
+  }
 }

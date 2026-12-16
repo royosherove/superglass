@@ -114,6 +114,15 @@ export const PLAIN_ALREADY = 'This loop has its plain shape already'
 export const SIDE_FULL = `A side of a loop holds ${LIMITS.loopBends} points at most.`
 
 /**
+ * The keys of the point of a picked loop in hand: what a list calls the hidden commands of Delete and of the arrow
+ * keys, what the first of them is for, and why they rest.
+ */
+export const POINT_REMOVE_TITLE = 'Remove the point in hand'
+export const pointMoveTitle = (direction: string, big: boolean): string => `Move the point in hand ${direction}${big ? ', big step' : ''}`
+export const POINT_IN_HAND_HINT = 'The point of a loop that you last clicked, dragged or added'
+export const CLICK_POINT_FIRST = 'Click a point of a loop first'
+
+/**
  * Turning a picked loop round, so that it runs from its other shape: the command in the list of commands and the
  * same as a row of the menu of a loop. Why either is greyed is said in the words that stand: those of the other
  * commands of a loop, and those of a loop that the two shapes have already.

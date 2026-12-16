@@ -53,13 +53,15 @@ const SENT = {
   connectorItself: '`connect` and `updateConnector`',
   layer: '`addLayer` and `updateLayer`',
   loop: '`addLoop` and `updateLoop`',
+  flow: '`flow` of `addShape` and `updateShape`',
+  view: '`saveView`',
 }
 
 /**
  * The lines of the outline of a drawing made by the operations that the pages name, with every look set: on an
  * icon tile, and on a text, which alone keeps a font, with the other of bold and italic.
  */
-function drawn(): Record<'shapes' | 'connector' | 'layer' | 'loop', string> {
+function drawn(): Record<'shapes' | 'connector' | 'layer' | 'loop' | 'flow' | 'view', string> {
   const { doc } = applyOps(createDocument('Looks'), [
     { op: 'addLayer', name: 'Painted', color: '#0a0b0c' },
     { op: 'addShape', concept: 'database', label: 'Painted tile', layer: 'Painted', style: SHAPE_LOOK },
@@ -67,10 +69,12 @@ function drawn(): Record<'shapes' | 'connector' | 'layer' | 'loop', string> {
     { op: 'addShape', label: 'Far end', layer: 'Painted', position: { x: 600, z: 0 } },
     { op: 'connect', from: 'Painted tile', to: 'Far end', label: 'carries', style: CONNECTOR_LOOK, waypoints: [{ x: 200, z: 120 }, { x: 400, z: 120 }], labelAlong: 0.3 },
     { op: 'addLoop', home: 'Painted tile', end: 'Far end', color: '#0d0e0f' },
+    { op: 'addShape', label: 'Flowing', layer: 'Painted', position: { x: 0, z: 600 }, flow: { role: 'source', rate: 2, delay: 0.5, routing: 'all' } },
+    { op: 'saveView', name: 'Plan', position: [0, 900, 0], target: [0, 0, 0], projection: 'orthographic', zoom: 1.4 },
   ])
   const lines = describeDocument(doc).split('\n').map((line) => line.trim())
   const line = (starts: string): string => lines.find((candidate) => candidate.startsWith(starts)) ?? ''
-  return { shapes: lines.filter((candidate) => /"Painted (?:tile|words)" \[/.test(candidate)).join(', '), connector: line('->'), layer: line('Layer "Painted"'), loop: line('loop ') }
+  return { shapes: lines.filter((candidate) => /"Painted (?:tile|words)" \[/.test(candidate)).join(', '), connector: line('->'), layer: line('Layer "Painted"'), loop: line('loop '), flow: line('n4 "Flowing"'), view: line('v1 camera') }
 }
 
 /** The pairs of a list whose word a line says: alone, after "not", or before its value. */
@@ -136,11 +140,13 @@ describe('the field of each look that the outline says', () => {
     expect(missing([...ofConnector, joined], named(file, heading, SENT.connector))).toEqual([joined])
   })
 
-  it.each(PAGES)('%s names the bend points and the place of the label of a connector, and the colour of a layer and of a loop, by words that their lines say', (file, heading) => {
+  it.each(PAGES)('%s names the bend points and the place of the label of a connector, the colour of a layer and of a loop, the data flow of a shape and the camera of a saved view, by words that their lines say', (file, heading) => {
     const rows: Array<[sent: string, line: string, fields: string[]]> = [
       [SENT.connectorItself, lines.connector, ['waypoints', 'labelAlong']],
       [SENT.layer, lines.layer, ['color']],
       [SENT.loop, lines.loop, ['color']],
+      [SENT.flow, lines.flow, ['role', 'rate', 'delay', 'routing']],
+      [SENT.view, lines.view, ['position', 'target', 'projection', 'zoom']],
     ]
     for (const [sent, line, fields] of rows) {
       const pairs = named(file, heading, sent)
@@ -159,13 +165,17 @@ describe('the field of each look that the outline says', () => {
     expect(rows).toHaveLength(usual.length + words.length)
     expect(missed(words)).toEqual([])
     expect(missed([...words, joined])).toEqual([joined])
-    // What every row sends is in code. Sent alone to a new drawing it brings the words of its row, and no other word of the line moves.
+    // What every row sends is in code. Sent alone to a new drawing it brings the words of its row, and no other word of the line moves:
+    // but a look, which lays its own canvas colour with it.
     const taken = rows.filter((row) => row.sent.startsWith('`'))
     const fields = (row: { sent: string }): string => row.sent.replace(/^`|`$/g, '')
+    const laysCanvas = (row: { sent: string }): boolean => fields(row).startsWith('"palette"')
+    const moved = (row: { sent: string }): string[] => settingsAfter([fields(row)]).filter((said) => !usual.includes(said) && !(laysCanvas(row) && said.startsWith('background ')))
     expect(taken).toEqual(rows)
-    for (const row of taken) expect([row.says, settingsAfter([fields(row)]).filter((said) => !usual.includes(said))]).toEqual([row.says, [row.says]])
-    // All of them sent bring the whole line as the rows say it, in their order.
-    expect(settingsAfter(taken.map(fields))).toEqual(taken.map((row) => row.says))
+    expect(taken.filter(laysCanvas)).toHaveLength(1)
+    for (const row of taken) expect([row.says, moved(row)]).toEqual([row.says, [row.says]])
+    // All of them sent, the look before the canvas colour of the table, bring the whole line as the rows say it, in their order.
+    expect(settingsAfter([...taken.filter(laysCanvas), ...taken.filter((row) => !laysCanvas(row))].map(fields))).toEqual(taken.map((row) => row.says))
   })
 
   it('the description of the tool that reads a diagram names the field of each word that is not its own field', () => {

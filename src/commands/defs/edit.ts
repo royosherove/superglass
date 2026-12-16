@@ -2,7 +2,7 @@ import { deletedSays, loopDeletedSays } from '../../factory/words/deleted'
 import { isNodeEditable } from '../../model/layers'
 import { leftEmptyTold } from '../../model/layersLeft'
 import { inSeveralPhases, phasesOf } from '../../model/phases'
-import type { ID } from '../../model/types'
+import type { ArchDocument, ID } from '../../model/types'
 import { canReopenPrevious } from '../../persistence'
 import { giveBackBesideMoved, movedShapeSays } from '../../scene/handles/bendRemoval'
 import { movedSettled, moveStartsIn, movesFromPhaseOn, placeRefused } from '../../scene/handles/laterShape'
@@ -28,7 +28,8 @@ import { settleSolo } from '../solo'
 import { takeOut } from '../takeOut'
 import { editLoopText } from './homeLoop'
 
-const DIRECTIONS: Array<{ id: ScreenDirection; key: string }> = [
+/** The four ways an arrow key points on the screen, each with its key. */
+export const DIRECTIONS: Array<{ id: ScreenDirection; key: string }> = [
   { id: 'left', key: 'ArrowLeft' },
   { id: 'right', key: 'ArrowRight' },
   { id: 'up', key: 'ArrowUp' },
@@ -36,7 +37,10 @@ const DIRECTIONS: Array<{ id: ScreenDirection; key: string }> = [
 ]
 
 /** A big nudge is this many small ones. */
-const BIG_NUDGE = 5
+export const BIG_NUDGE = 5
+
+/** One step of an arrow key on this drawing: a grid step while snapping is on, otherwise one unit. */
+export const nudgeStep = (doc: ArchDocument): number => (doc.settings.snapToGrid ? Math.max(1, doc.settings.gridSize) : 1)
 
 function hasSelectedShapes(): boolean {
   return useUI.getState().selection.nodeIds.length > 0
@@ -64,7 +68,7 @@ function nudge(direction: ScreenDirection, factor: number): void {
     return
   }
   if (!fromPhaseOn && placeRefused(selected, 'move')) return
-  const step = (doc.settings.snapToGrid ? Math.max(1, doc.settings.gridSize) : 1) * factor
+  const step = nudgeStep(doc) * factor
   const axis = directionVector(direction)
   const moves = planMoves(doc, shiftedPositions(movable, { x: axis.x * step, z: axis.z * step }))
   const key = `nudge:${movable.map((n) => n.id).join(',')}`

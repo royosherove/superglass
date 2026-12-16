@@ -1,6 +1,7 @@
 import { CLASSIC_THEME } from '../art/registry'
+import { DRAWING_LOOKS, NODE_ROLES, NODE_ROUTINGS, PROJECTIONS } from '../model/choices'
 import { isHexColor } from '../model/colors'
-import { conceptById, createLayer, createNode, DEFAULT_EDGE_STYLE, DEFAULT_SETTINGS } from '../model/defaults'
+import { conceptById, createLayer, createNode, DEFAULT_EDGE_STYLE, DEFAULT_NODE_SIM, DEFAULT_SETTINGS } from '../model/defaults'
 import { DIM_AUTO } from '../model/dimSetting'
 import { flattenToRoot } from '../model/diagrams'
 import { explanationOf, wordsOf } from '../model/explanation'
@@ -16,7 +17,7 @@ import type { Phased } from '../model/phases'
 import { startViewOf } from '../model/startView'
 import { newShapeTextSize } from '../model/textSize'
 import { shapeThemeOf } from '../model/themes'
-import type { ArchDocument, DiagramContent, DocSettings, EdgeItem, EdgeStyle, HomeLoop, ID, Layer, NodeItem, NodeStyle, SimSettings } from '../model/types'
+import type { ArchDocument, CameraPose, DiagramContent, DocSettings, EdgeItem, EdgeStyle, HomeLoop, ID, Layer, NodeItem, NodeSim, NodeStyle, Projection, SavedView, SimSettings } from '../model/types'
 import { namesModel } from '../solid/body'
 import { markSaid } from '../workMark/words'
 import { MARKED_LINE } from '../factory/picture'
@@ -24,7 +25,7 @@ import { notMeantToRun } from '../model/notMeantToRun'
 import { decisionOutline } from './decisions'
 import { CONNECTOR_STYLE_WORDS, SHAPE_STYLE_WORDS } from './diff'
 import { connectorRunNotes, scenarioOutline, shapeRunNotes } from './factoryText'
-import { show } from './fields'
+import { idToCopy, MOST_IDS_SHOWN, show } from './fields'
 import { colourSaid, homeLoopLine } from './homeLoopSaid'
 import { quotedWhole, sayShapeInside } from './labelSaid'
 import { farEndSaid, logicNoted } from './loopSaid'
@@ -89,8 +90,13 @@ import { ADD_A_PHASE } from './phases'
  *       leads outside by e15 to n9 "Unit tests" (through n7 "CI pipeline")
  *
  * The line "Settings:" says four settings always, then those that are not the ones of a new drawing, in the
- * words of `SETTING_WORDS`: `…, layer spacing 240, grid hidden, shadows on, data flow speed 1.5`. The look that a
- * whole drawing was turned to is not on it.
+ * words of `SETTING_WORDS`: `…, layer spacing 240, grid hidden, shadows on, data flow speed 1.5`. A drawing that
+ * was turned to a look says it there once: `look dark`.
+ *
+ * A shape whose own data flow was set says the fields that are not the usual ones, by their names:
+ * `data flow (role source, rate 2)`. Under the line "Saved views:" stands one line for the camera of each view,
+ * the first twelve of a diagram: `v1 camera at 600,480,600, looks at 0,0,0`, and `orthographic, zoom 1.4` after it
+ * for a view without perspective.
  *
  * Layers are listed top to bottom, the way the stack looks. Every id shown can be used in an operation; a
  * phase's is also what a run takes as its `phase`.
@@ -146,6 +152,11 @@ function colour(value: unknown): string {
 /** A number of a look as a line says it: rounded where it is a finite number, else as any value is shown. */
 function amount(value: unknown): string {
   return typeof value === 'number' && Number.isFinite(value) ? number(value) : show(value)
+}
+
+/** A word of a closed list as a line says it: bare where the list holds it, else as any value is shown. */
+function word(value: unknown, list: readonly string[]): string {
+  return typeof value === 'string' && list.includes(value) ? value : show(value)
 }
 
 /** A colour that was set, as a line says it: null where it is the usual one, in capitals or not. */
@@ -216,11 +227,11 @@ function connectorLooks(content: DiagramContent, edge: EdgeItem): string[] {
 }
 
 /** The settings that the line "Settings:" says after its first four: those of the drawing, and those of its data flow by `sim.` and their name. */
-type OtherSettings = Pick<DocSettings, 'showLayerPlanes' | 'showGrid' | 'showShadows' | 'snapToGrid' | 'labelMode' | 'dimLevel' | 'connectorFontSize' | 'shapeFontSize'> & {
+type OtherSettings = Pick<DocSettings, 'showLayerPlanes' | 'showGrid' | 'showShadows' | 'snapToGrid' | 'labelMode' | 'dimLevel' | 'connectorFontSize' | 'shapeFontSize' | 'palette'> & {
   [Key in keyof SimSettings as `sim.${Key}`]: SimSettings[Key]
 }
 
-/** The word of each of them, in the order of the settings: a switch and the way names stand say the word alone, a number follows its word. */
+/** The word of each of them, in the order of the settings: a switch and the way names stand say the word alone, a number or a look follows its word. */
 export const SETTING_WORDS: Array<[keyof OtherSettings, string]> = [
   ['showLayerPlanes', 'layer sheets hidden'],
   ['showGrid', 'grid hidden'],
@@ -230,6 +241,7 @@ export const SETTING_WORDS: Array<[keyof OtherSettings, string]> = [
   ['dimLevel', 'while a step is lit the rest stays at'],
   ['connectorFontSize', 'text size on connectors'],
   ['shapeFontSize', 'text size on shapes'],
+  ['palette', 'look'],
   ['sim.speed', 'data flow speed'],
   ['sim.maxPackets', 'packets at most'],
   ['sim.seed', 'seed'],
@@ -260,6 +272,8 @@ function otherSettings(settings: DocSettings): string[] {
     dimLevel: (settings.dimLevel as unknown) === DIM_AUTO ? null : numberSet(settings.dimLevel, usual.dimLevel),
     connectorFontSize: numberSet(settings.connectorFontSize, usual.connectorFontSize),
     shapeFontSize: numberSet(settings.shapeFontSize, usual.shapeFontSize),
+    // The canvas colour that the look replaced is kept for the way back alone: never said.
+    palette: settings.palette === undefined ? null : word(settings.palette, DRAWING_LOOKS),
     'sim.speed': ownDigits(sim.speed, usual.sim.speed),
     'sim.maxPackets': ownDigits(sim.maxPackets, usual.sim.maxPackets),
     'sim.seed': ownDigits(sim.seed, usual.sim.seed),
@@ -293,6 +307,22 @@ function explainedNote(doc: ArchDocument, item: NodeItem | EdgeItem): string | n
 /** What a line says of a shape or a connector that is not there in every phase: the phase it comes in with and the phase it is gone from, by their ids. */
 function phaseNotes(item: Phased): string[] {
   return [...(item.phase === undefined ? [] : [`comes in with ${item.phase}`]), ...(item.until === undefined ? [] : [`gone from ${item.until}`])]
+}
+
+/** How a line says each field of a shape's own data flow, by the name that `flow` of an operation takes it under, in the order of the line. */
+const FLOW_SAID: { [Field in keyof NodeSim]: (value: unknown) => string } = {
+  role: (value) => word(value, NODE_ROLES),
+  rate: amount,
+  delay: amount,
+  routing: (value) => word(value, NODE_ROUTINGS),
+}
+
+/** What a line says of a shape's own data flow: its fields that were set and are not the usual ones; null where there are none. */
+function flowNote(sim: unknown): string | null {
+  if (typeof sim !== 'object' || sim === null) return null
+  const flow: Partial<Record<keyof NodeSim, unknown>> = sim
+  const set = (Object.keys(FLOW_SAID) as Array<keyof NodeSim>).flatMap((field) => (flow[field] === undefined || flow[field] === DEFAULT_NODE_SIM[field] ? [] : [`${field} ${FLOW_SAID[field](flow[field])}`]))
+  return set.length > 0 ? `data flow (${set.join(', ')})` : null
 }
 
 function shapeName(node: NodeItem): string {
@@ -330,6 +360,8 @@ function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, i
   if (node.linkedDiagram) parts.push(`links to the diagram ${quotedWhole(node.linkedDiagram)}`)
   if (node.mark) parts.push(`marks what leaves it (${markSaid(node.mark)})`)
   parts.push(...phaseNotes(node))
+  const flow = flowNote(node.sim)
+  if (flow) parts.push(flow)
   const run = shapeRunNotes(doc, content, node)
   if (run) parts.push(`in a run: ${run}`)
   const explained = explainedNote(doc, node)
@@ -390,6 +422,25 @@ function connectorLine(doc: ArchDocument, content: DiagramContent, edge: EdgeIte
   return `${out ? `(comes out of ${out}) ` : ''}-> ${target}${elsewhere}${into ? ` (goes in at ${into})` : ''} (${notes.join(', ')})`
 }
 
+/** The three numbers of a place as a line says them; anything else as any value is shown. */
+function place(value: unknown): string {
+  return Array.isArray(value) && value.length === 3 ? value.map(amount).join(',') : show(value)
+}
+
+const IN_PERSPECTIVE: Projection = 'perspective'
+const ORTHOGRAPHIC: Projection = 'orthographic'
+
+/** The line of the camera of a saved view: where it stands and what it looks at; none for a view that says no camera. */
+function cameraLines(view: SavedView): string[] {
+  if (typeof view.pose !== 'object' || view.pose === null) return []
+  const pose: Partial<Record<keyof CameraPose, unknown>> = view.pose
+  const parts = [`${typeof view.id === 'string' ? idToCopy(view.id) : show(view.id)} camera at ${place(pose.position)}`, `looks at ${place(pose.target)}`]
+  if (pose.projection !== undefined && pose.projection !== IN_PERSPECTIVE) parts.push(word(pose.projection, PROJECTIONS))
+  // Nothing reads the zoom of a view in perspective.
+  if (pose.projection === ORTHOGRAPHIC) parts.push(`zoom ${amount(pose.zoom)}`)
+  return [parts.join(', ')]
+}
+
 function describeContent(doc: ArchDocument, content: DiagramContent, indent: string): string[] {
   const lines: string[] = []
   const outgoing = new Map<ID, EdgeItem[]>()
@@ -425,6 +476,9 @@ function describeContent(doc: ArchDocument, content: DiagramContent, indent: str
     // Each diagram's start view is said among its own views: the drawing opens with the main diagram's, a diagram inside with its own.
     const start = startViewOf(content.views)
     lines.push(`${indent}Saved views: ${content.views.map((v) => `${quotedWhole(v.name)} (${v.id}${v === start ? ', start view' : ''})`).join(', ')}`)
+    // The cameras of a diagram with hundreds of views would push what stands last out of what a reader keeps.
+    lines.push(...content.views.slice(0, MOST_IDS_SHOWN).flatMap(cameraLines).map((line) => `${indent}  ${line}`))
+    if (content.views.length > MOST_IDS_SHOWN) lines.push(`${indent}  and ${content.views.length - MOST_IDS_SHOWN} more cameras, not shown here`)
   }
   return lines
 }

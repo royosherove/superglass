@@ -798,19 +798,24 @@ describe('default keys', () => {
       Escape: ['factory.present.end', 'tool.cancel'],
       // Arrows move the selection; with nothing selected they move the view instead. While presenting with
       // nothing selected they are a clicker's keys first, and so are Enter and Backspace (2.8): the hidden
-      // commands that stand at the head of the list.
-      ArrowLeft: ['run.stepBack.present', 'edit.nudge.left', 'view.pan.left'],
-      ArrowRight: ['run.stepForward.present', 'edit.nudge.right', 'view.pan.right'],
-      ArrowUp: ['run.stepBack.present', 'edit.nudge.up', 'view.pan.up'],
-      ArrowDown: ['run.stepForward.present', 'edit.nudge.down', 'view.pan.down'],
+      // commands that stand at the head of the list. With a point of a picked loop in hand they move that point
+      // (hidden commands that can run only then), and with Shift five steps.
+      ArrowLeft: ['run.stepBack.present', 'edit.homeLoop.point.nudge.left', 'edit.nudge.left', 'view.pan.left'],
+      ArrowRight: ['run.stepForward.present', 'edit.homeLoop.point.nudge.right', 'edit.nudge.right', 'view.pan.right'],
+      ArrowUp: ['run.stepBack.present', 'edit.homeLoop.point.nudge.up', 'edit.nudge.up', 'view.pan.up'],
+      ArrowDown: ['run.stepForward.present', 'edit.homeLoop.point.nudge.down', 'edit.nudge.down', 'view.pan.down'],
+      'Shift+ArrowLeft': ['edit.homeLoop.point.nudgeBig.left', 'edit.nudgeBig.left'],
+      'Shift+ArrowRight': ['edit.homeLoop.point.nudgeBig.right', 'edit.nudgeBig.right'],
+      'Shift+ArrowUp': ['edit.homeLoop.point.nudgeBig.up', 'edit.nudgeBig.up'],
+      'Shift+ArrowDown': ['edit.homeLoop.point.nudgeBig.down', 'edit.nudgeBig.down'],
       // Enter drops the shape in the hand (a hidden command of its own); else, in the simple UI where a drawing is made, it
       // opens the name of the one selected thing in place (another); else it opens the options of what is selected.
       Enter: ['run.stepForward.present', 'edit.drop', 'edit.name', 'edit.options', 'edit.options.several'],
       // Delete and Backspace remove the bend point in hand while there is one (it is the first that can run),
-      // and the selection otherwise; with nothing selected, the layer that a click on its tab or its row has
-      // just put in hand (the hidden twin of `layer.delete`: ui/layers/keyTakes.ts).
-      Backspace: ['run.stepBack.present', 'edge.bend.remove', 'edit.delete', 'layer.delete.inHand'],
-      Delete: ['edge.bend.remove', 'edit.delete', 'layer.delete.inHand'],
+      // or the point of a picked loop in hand, and the selection otherwise; with nothing selected, the layer that
+      // a click on its tab or its row has just put in hand (the hidden twin of `layer.delete`: ui/layers/keyTakes.ts).
+      Backspace: ['run.stepBack.present', 'edge.bend.remove', 'edit.homeLoop.point.remove', 'edit.delete', 'layer.delete.inHand'],
+      Delete: ['edge.bend.remove', 'edit.homeLoop.point.remove', 'edit.delete', 'layer.delete.inHand'],
       // The palette's twin that also answers while typing in a field ("/" must stay typeable there).
       // Undo, and its stand-in for when there is nothing to undo right after New or Open.
       'Mod+Z': ['edit.undo', 'edit.undo.previousDiagram'],
@@ -865,7 +870,7 @@ describe('default keys', () => {
   })
 
   it('put the more specific command first where a chord is shared', () => {
-    expect(commandsForChord('ArrowLeft').map((c) => c.id)).toEqual(['run.stepBack.present', 'edit.nudge.left', 'view.pan.left'])
+    expect(commandsForChord('ArrowLeft').map((c) => c.id)).toEqual(['run.stepBack.present', 'edit.homeLoop.point.nudge.left', 'edit.nudge.left', 'view.pan.left'])
     expect(commandsForChord('Mod+K')[0].id).toBe('help.palette')
   })
 
@@ -907,6 +912,8 @@ describe('default keys', () => {
       .map((c) => c.id.replace(/\.(left|right|up|down)$/, ''))
     expect([...new Set(repeating)].sort()).toEqual(
       [
+        'edit.homeLoop.point.nudge',
+        'edit.homeLoop.point.nudgeBig',
         'edit.nudge',
         'edit.nudgeBig',
         'layer.letDown',

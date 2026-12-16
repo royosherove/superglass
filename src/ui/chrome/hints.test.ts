@@ -57,6 +57,16 @@ describe('a picked loop in the status line', () => {
     expect(contextHint(ctx({ homeLoop: long, commandKeys: { delete: 'Backspace' } }))).toBe('Loop from "A shape with a name of…" to "Another shape with a na…". Press Backspace to remove it.')
   })
 
+  it('says with a point of the picked loop in hand what the keys do to the point, and names no shape: the arrow keys, the key that removes it written out, and Esc', () => {
+    expect(contextHint(ctx({ homeLoop: loop, loopBends: true, loopPointInHand: true, commandKeys: keys }))).toBe('The point is in hand. Arrow keys move it, ⌫ removes it, Esc lets it go.')
+    const long = { home: 'A'.repeat(40), end: 'B'.repeat(40) }
+    const said = contextHint(ctx({ homeLoop: long, loopBends: true, loopPointInHand: true, commandKeys: { delete: 'Backspace' } }))
+    expect([said, said.length]).toEqual(['The point is in hand. Arrow keys move it, Backspace removes it, Esc lets it go.', 79])
+    // Where Delete has no key the line names none; while the point is dragged the drag speaks.
+    expect(contextHint(ctx({ homeLoop: loop, loopBends: true, loopPointInHand: true }))).toBe('The point is in hand. Arrow keys move it, Esc lets it go.')
+    expect(contextHint(ctx({ gesture: 'move', loopPoint: true, loopPointInHand: true, homeLoop: loop, selection: { nodes: 0, edges: 0 } }))).toContain('Drag the point')
+  })
+
   it('names the key of Delete as the registry prints it, and says no key where the command has none', () => {
     expect(contextHint(ctx({ homeLoop: loop, commandKeys: { delete: 'Backspace' } }))).toBe('Loop from "Home" to "East". Press Backspace to remove it.')
     expect(contextHint(ctx({ homeLoop: loop }))).toBe('Loop from "Home" to "East".')

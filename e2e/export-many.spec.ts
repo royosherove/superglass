@@ -70,3 +70,68 @@ test('two formats ticked by keys alone are exported by one press, each as its ow
   expect(downloads).toHaveLength(2)
   expect(errors).toEqual([])
 })
+
+test('in AI factory each entry of What to export keeps its own ticks while the window is open: the diagram and the story each show the ones they were left with', async ({ page }) => {
+  const errors = await openApp(page, 'sample=ai-software-factory&view=build&mode=2d')
+  let downloads = 0
+  page.on('download', () => downloads++)
+
+  await pressChord(page, 'Mod+E', 'windows')
+  const dialog = page.getByRole('dialog', { name: 'Export' })
+  const entry = (name: string) => dialog.getByRole('radiogroup', { name: 'What to export' }).getByRole('radio', { name, exact: true })
+  const row = (format: string) => dialog.locator(`[role="option"][data-format="${format}"]`)
+  const ticked = dialog.locator('[role="option"][aria-checked="true"]')
+  const button = dialog.getByRole('button', { name: /^Export/ })
+  const tickedAre = async (...formats: string[]) => {
+    await expect(ticked).toHaveCount(formats.length)
+    for (const format of formats) await expect(row(format)).toHaveAttribute('aria-checked', 'true')
+  }
+
+  // The diagram: PNG alone as the window opens, then SVG beside it by the keys.
+  await expect(entry('The diagram')).toHaveAttribute('aria-checked', 'true')
+  await tickedAre('png')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await expect(row('svg')).toBeFocused()
+  await page.keyboard.press('Space')
+  await tickedAre('png', 'svg')
+  await expect(button).toHaveText(/^Export 2 files/)
+
+  // The story has ticks of its own: the row in hand alone the first time, then a second box by the pointer.
+  await entry('The story').click()
+  await expect(entry('The story')).toHaveAttribute('aria-checked', 'true')
+  await expect(ticked).toHaveCount(1)
+  await expect(dialog.locator('[role="option"][aria-checked="true"][aria-selected="true"]')).toHaveCount(1)
+  const first = (await ticked.getAttribute('data-format')) ?? ''
+  expect(first).not.toBe('pptx')
+  await row('pptx').locator('.xd__format-tick').click()
+  await tickedAre(first, 'pptx')
+
+  // By the switch each entry shows the ticks it was left with.
+  await entry('The diagram').click()
+  await expect(entry('The diagram')).toHaveAttribute('aria-checked', 'true')
+  await tickedAre('png', 'svg')
+  await expect(button).toHaveText(/^Export 2 files/)
+  await entry('The story').click()
+  await expect(entry('The story')).toHaveAttribute('aria-checked', 'true')
+  await tickedAre(first, 'pptx')
+
+  // An entry of one format has no box.
+  await entry('The trace').click()
+  await expect(entry('The trace')).toHaveAttribute('aria-checked', 'true')
+  await expect(dialog.locator('[role="option"]')).toHaveCount(1)
+  await expect(dialog.locator('[role="option"][aria-checked]')).toHaveCount(0)
+
+  // Closed on the trace, the window opens again on the diagram (Build is the view that is open) as a window always opens
+  // on another entry: the row in hand alone is ticked.
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await pressChord(page, 'Mod+E', 'windows')
+  await expect(entry('The diagram')).toHaveAttribute('aria-checked', 'true')
+  await tickedAre('svg')
+  await expect(row('svg')).toHaveAttribute('aria-selected', 'true')
+  await expect(button).toHaveText(/^Export SVG/)
+
+  expect(downloads).toBe(0)
+  expect(errors).toEqual([])
+})

@@ -63,6 +63,7 @@ export const HANDLING_SAYS = {
   edgeOn: 'This layer is seen edge-on. Tilt the view to bend its connectors.',
   full: `A connector holds ${MAX_BEND_POINTS} bend points at most.`,
   givenBack: 'Let go to remove it',
+  inHand: 'Delete removes it',
 } as const
 
 /* -------------------------------------------------------------------- ends */

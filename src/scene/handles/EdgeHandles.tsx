@@ -220,7 +220,7 @@ export function EdgeHandles({ edgeId }: EdgeHandlesProps) {
         })}
 
       {idle && inHand !== null && waypoints[inHand] && (
-        <Readout at={waypointWorld(points, waypoints[inHand], fallbackY)} text="Delete removes it" />
+        <Readout at={waypointWorld(points, waypoints[inHand], fallbackY)} text={HANDLING_SAYS.inHand} />
       )}
 
       {dragging === 'waypoint' && givenBack && (

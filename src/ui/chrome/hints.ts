@@ -107,6 +107,8 @@ export interface HintContext {
   loopBends?: boolean
   /** True while a point that bends a side of a picked loop is dragged (scene/handles/loopPoints.ts). It reports a move, as the handles of a connector do. */
   loopPoint?: boolean
+  /** True while a point of the picked loop is in hand (scene/handles/handleStore.ts): the line says what the keys do to the point. */
+  loopPointInHand?: boolean
   /**
    * What letting go would do while a shape is carried to another layer in the 3D view (scene/layerCarry). A carry
    * reports its drag as a move too, and what Shift means in a move is not true of it. Null or absent at rest.
@@ -331,17 +333,25 @@ export function homeLoopRefusalSays(why: HomeLoopRefused | HomeLoopEndRefused, h
 /** Said while a point that bends a side of a picked loop is dragged. */
 const LOOP_POINT_DRAGGED = 'Drag the point to bend this side. Back on the line, it is removed. Esc cancels.'
 
+/**
+ * Said while a point of the picked loop is in hand: what the keys do to the point. `remove` is the key that takes
+ * it off, written out; empty where it has none. No shape is named, so the line is short whatever the names are.
+ */
+const loopPointInHandSays = (remove: string | undefined): string => `The point is in hand. Arrow keys move it${remove ? `, ${remove} removes it` : ''}, Esc lets it go.`
+
 /** So many shapes, as a sentence counts them. */
 export const shapesSay = (count: number): string => (count === 1 ? '1 shape' : `${count} shapes`)
 
 /**
  * The picked loop, said by its two shapes, with the key that removes it where Delete has one: `Loop from "Home"
  * to "East". Press ⌫ to remove it.` A shape without a name is "a shape". Where a hand can bend the loop, one
- * sentence between the two says how, and the names are cut a little shorter. Null while no loop is picked. For the
- * line a picked loop is a selection: what speaks only with nothing selected is silent under it.
+ * sentence between the two says how, and the names are cut a little shorter. With a point of the loop in hand the
+ * line says what the keys do to that point. Null while no loop is picked. For the line a picked loop is a
+ * selection: what speaks only with nothing selected is silent under it.
  */
 function pickedLoopHint(ctx: HintContext): string | null {
   if (!ctx.homeLoop) return null
+  if (ctx.loopPointInHand) return loopPointInHandSays(ctx.commandKeys?.delete)
   const limit = ctx.loopBends ? BENT_LOOP_NAME_LIMIT : LOOP_NAME_LIMIT
   const what = `Loop from ${loopShapeSays(ctx.homeLoop.home, limit)} to ${loopShapeSays(ctx.homeLoop.end, limit)}.${ctx.loopBends ? ` ${LOOP_BENDS_BY_ITS_LINE}` : ''}`
   return ctx.commandKeys?.delete ? `${what} Press ${ctx.commandKeys.delete} to remove it.` : what

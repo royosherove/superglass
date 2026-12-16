@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { CompassSide } from '../../geometry/outline'
+import type { HomeLoopTrip } from '../../model/homeLoop'
 import type { ID, Vec3 } from '../../model/types'
 
 /**
@@ -27,6 +28,13 @@ export interface HandleState {
    */
   inHand: BendInHand | null
   /**
+   * The point of a side of a picked loop in hand: the one a person last clicked, dragged or laid. Delete and
+   * Backspace remove it, and not the loop, and the arrow keys move it. View state, as the bend point of a
+   * connector in hand is: it is let go when the loop is picked no more, when another hand changes the points of
+   * the loop and when another handle is pressed (loopPoints.ts).
+   */
+  loopPointInHand: LoopPointInHand | null
+  /**
    * While what a drag is placing would lie on the line anyway and is not written: where the hollow handle
    * stands (under the pointer, on the line), with "Let go to remove it" beside it. A bend point of a connector
    * and a point of a side of a loop are given back alike.
@@ -43,6 +51,13 @@ export const FRAME = 'frame'
 export interface BendInHand {
   edgeId: ID
   index: number
+}
+
+/** A point that bends a side of a loop, by its trip and its place among the points of that trip. */
+export interface LoopPointInHand {
+  loopId: ID
+  trip: HomeLoopTrip
+  place: number
 }
 
 /**
@@ -76,9 +91,16 @@ export interface EndPreview {
   anchor: Vec3 | null
 }
 
-export const IDLE: HandleState = { hovered: null, pressed: null, dragging: false, endPreview: null, inHand: null, givenBack: null, atLeast: false }
+export const IDLE: HandleState = { hovered: null, pressed: null, dragging: false, endPreview: null, inHand: null, loopPointInHand: null, givenBack: null, atLeast: false }
 
 export const useHandleState = create<HandleState>()(() => ({ ...IDLE }))
+
+/** Lets the point of a loop in hand go; false where none was in hand. */
+export function letGoOfLoopPoint(): boolean {
+  const had = useHandleState.getState().loopPointInHand !== null
+  if (had) useHandleState.setState({ loopPointInHand: null })
+  return had
+}
 
 /** The first part of a handle id: which kind of control it is. */
 export function handleFamily(id: string | null): string | null {

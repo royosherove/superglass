@@ -19,11 +19,11 @@ import { Grip } from './Grip'
 import { HANDLING_SAYS } from './edgeDrags'
 import { HOME_LOOP_ENDS, loopEndHandle, loopEndPlaces, startLoopEndDrag } from './loopDrags'
 import { handleFamily, useHandleState } from './handleStore'
-import { LOOP_POINT, loopPointDots, loopPointHandle, removeLoopPoint, startLoopPointDrag } from './loopPoints'
+import { LOOP_POINT, loopPointDots, loopPointHandle, removeLoopPoint, startLoopPointDrag, watchLoopPointInHand } from './loopPoints'
 import { loopPlateStand } from './loopPlate'
 import type { AroundPlate, OnPage, PageBox, PlateStand } from './loopPlate'
 import { loopLinesDrawn, loopTextPlates, loopWidthAtRest, loopWidthHandle, loopWidthSquares, plainWidthByDoubleClick, startLoopWidthDrag, useLoopWidthInHand } from './loopWidth'
-import { END_REACH, END_SIZE, HIT_PAD, LOOP_SQUARE_OUT, MIN_SIDE_FOR_SIDE_HANDLE, PRIORITY, SIDE_SIZE, WAYPOINT_SIZE } from './metrics'
+import { END_REACH, END_SIZE, HIT_PAD, IN_HAND_RING, IN_HAND_SIZE, LOOP_SQUARE_OUT, MIN_SIDE_FOR_SIDE_HANDLE, PRIORITY, SIDE_SIZE, WAYPOINT_SIZE } from './metrics'
 import { offsetPoint, pixelScale } from './pointer'
 import { Readout } from './Readout'
 import { loopWidthText } from './readoutText'
@@ -76,7 +76,8 @@ export interface LoopHandlesProps {
  *
  * Where the squares stand, each point that bends a side wears a solid round dot on the line, the dot of a bend
  * point of a connector: drag it and the side bends through it; pulled back onto the line, a hollow handle says
- * that letting go removes it; a double click takes the point off (loopPoints.ts).
+ * that letting go removes it; a double click takes the point off (loopPoints.ts). The point in hand wears the
+ * larger dot and the ring of a bend point in hand, with the same words beside it.
  */
 export function LoopHandles({ loopId }: LoopHandlesProps) {
   const doc = useDoc((s) => s.doc)
@@ -91,6 +92,9 @@ export function LoopHandles({ loopId }: LoopHandlesProps) {
   const inHand = useLoopWidthInHand((s) => (s.said?.loopId === loopId ? s.said : null))
   /** Where the hollow handle stands while a dragged point of this loop would go back to the line. */
   const givenBack = useHandleState((s) => (s.dragging && handleFamily(s.pressed) === LOOP_POINT ? s.givenBack : null))
+  /** The point of this loop in hand, while nothing is dragged. */
+  const pointInHand = useHandleState((s) => (!s.dragging && s.loopPointInHand?.loopId === loopId ? s.loopPointInHand : null))
+  useEffect(() => watchLoopPointInHand(loopId), [loopId])
   /** The handle under a pointer that presses nothing. */
   const restsOn = useHandleState((s) => (s.pressed === null ? s.hovered : null))
 
@@ -160,20 +164,24 @@ export function LoopHandles({ loopId }: LoopHandlesProps) {
       })}
       {dots.map(({ trip: side, place, at: { x, z } }) => {
         const at = { x, y: floor, z }
+        const held = pointInHand?.trip === side && pointInHand.place === place
         return (
-          <Grip
-            key={loopPointHandle(side, place)}
-            id={loopPointHandle(side, place)}
-            at={at}
-            shape="circle"
-            size={WAYPOINT_SIZE}
-            tone="solid"
-            priority={PRIORITY.point}
-            cursor="move"
-            usable={(view) => !pointUnderFloor(view.camera, at.x, at.y, at.z, doc)}
-            onPress={(e) => startLoopPointDrag(e, loopId, side, at, place)}
-            onDoubleClick={(e) => removeLoopPoint(e, loopId, side, place)}
-          />
+          <Fragment key={loopPointHandle(side, place)}>
+            <Grip
+              id={loopPointHandle(side, place)}
+              at={at}
+              shape="circle"
+              size={held ? IN_HAND_SIZE : WAYPOINT_SIZE}
+              ring={held ? IN_HAND_RING : undefined}
+              tone="solid"
+              priority={PRIORITY.point}
+              cursor="move"
+              usable={(view) => !pointUnderFloor(view.camera, at.x, at.y, at.z, doc)}
+              onPress={(e) => startLoopPointDrag(e, loopId, side, at, place)}
+              onDoubleClick={(e) => removeLoopPoint(e, loopId, side, place)}
+            />
+            {held && <Readout at={at} text={HANDLING_SAYS.inHand} />}
+          </Fragment>
         )
       })}
       {givenBack && (

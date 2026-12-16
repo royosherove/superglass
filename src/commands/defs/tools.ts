@@ -1,6 +1,7 @@
 import { isInsideSubDiagram } from '../../model/diagrams'
 import type { ArchDocument, Selection } from '../../model/types'
 import { closeDiagram } from '../../scene/diagramTransition'
+import { letGoOfLoopPoint } from '../../scene/handles/handleStore'
 import { cancelActiveGesture } from '../../scene/interaction'
 import { clearCut } from '../../scene/stage/sheets/layerCut'
 import { hasSelection } from '../../store/selectors'
@@ -92,6 +93,8 @@ function cancel(): LetGo | undefined | Promise<LetGo | undefined> {
   // On the way out of nested diagrams each collapse selects the shape it came out of. That selection is the
   // app's doing, so the next press goes on up instead of spending itself on clearing it.
   if (inside && leftByCollapse !== null && ui.selection === leftByCollapse) return wayOut()
+  // The point of a picked loop in hand is let go before its loop is: the loop stays picked for the next press.
+  if (letGoOfLoopPoint()) return 'selection'
   // A picked loop is let go as a selection is: one stands only where nothing is selected.
   if (hasSelection() || ui.pickedHomeLoopId !== null) {
     leftByCollapse = null
