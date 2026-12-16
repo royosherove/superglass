@@ -39,6 +39,19 @@ export const ASCII_ADVANCES = {
 
 export type FontVariant = keyof typeof ASCII_ADVANCES
 
+/**
+ * The same at weight 600, in which the plate beside a handle says its words (`scene/handles/Readout.tsx`,
+ * reckoned by `plateDrawn` of `scene/handles/metrics.ts`). No label is drawn at that weight, so it stands beside
+ * the variants of a label and is none of them. A digit is as wide as every other digit.
+ */
+export const SEMIBOLD_ASCII_ADVANCES: readonly number[] = [
+  200, 302, 315, 642, 501, 802, 635, 153, 298, 298, 380, 465, 232, 364, 242, 417, 507, 507, 507,
+  507, 507, 507, 507, 507, 507, 507, 304, 266, 465, 465, 465, 456, 789, 552, 542, 533, 545, 513,
+  489, 537, 557, 243, 512, 549, 493, 627, 588, 544, 526, 521, 537, 513, 516, 557, 540, 771, 538,
+  528, 480, 366, 417, 366, 439, 457, 213, 478, 498, 477, 498, 484, 333, 490, 491, 235, 231, 478,
+  219, 747, 491, 490, 502, 502, 342, 446, 328, 489, 460, 677, 466, 446, 412, 334, 180, 334, 501,
+]
+
 /** Font units per em of the tables above and below. */
 export const UNITS_PER_EM = 1000
 

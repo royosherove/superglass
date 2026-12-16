@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { handle, homeLoopPlaces, homeLoopPoint, homeLoopReach, openApp, settled, ui, viewAtRest } from './helpers.ts'
 import type { OnPage } from './helpers.ts'
-import { plateDrawn } from '../src/scene/handles/metrics.ts'
+import { PLATE_FAR, plateDrawn } from '../src/scene/handles/metrics.ts'
+import { sizesOf } from '../src/ui/settings/textSizeChoice.ts'
 
 /**
  * The squares of a picked loop in the 2D view, on the example of a home with three loops, in both interfaces: the
@@ -222,6 +223,19 @@ for (const [name, shell] of Object.entries({ advanced: '', simple: '&shell=lean'
   })
 }
 
+/** Picks a loop of the drawing and waits for its handles. */
+async function pick(page: Page, loop: string): Promise<void> {
+  await page.evaluate((id) => window.__app.useUI.getState().pickHomeLoop(id), loop)
+  await expect.poll(() => handle(page, 'loopEnd:home')).not.toBeNull()
+}
+
+/** How much wider and taller the plate is reckoned for its words, `type` px large (the usual size where none is told), than the page draws it. */
+async function spare(page: Page, type?: number): Promise<number[]> {
+  const [box, reckoned] = [await plate(page).boundingBox(), plateDrawn((await plate(page).textContent()) ?? '', type)]
+  // To a tenth of a pixel: the page says a box that stands between two pixels a hair wider than it is.
+  return box ? [reckoned.wide - box.width, reckoned.tall - box.height].map((pixels) => Math.round(pixels * 10) / 10) : []
+}
+
 /**
  * Squares whose plate finds room when it is placed by the size it is drawn at: the drawing, the loop, its square,
  * and how far the square is dragged towards the other square of its loop, one move after another in one press
@@ -239,28 +253,19 @@ test('the plate of a square is no smaller on the page than it is reckoned, and l
   for (const query of ['sample=loops-nested&mode=2d', 'sample=loops-nested&mode=2d&shell=lean', 'sample=loops&mode=2d', 'sample=loops&mode=2d&shell=lean']) {
     const errors = await openApp(page, query)
     await viewAtRest(page)
-    const pick = async (loop: string): Promise<void> => {
-      await page.evaluate((id) => window.__app.useUI.getState().pickHomeLoop(id), loop)
-      await expect.poll(() => handle(page, 'loopEnd:home')).not.toBeNull()
-    }
     // Every square at rest: the page draws its plate no larger than it is reckoned for its words, and smaller by two pixels at the most.
     for (const loop of Object.keys(await homeLoopPlaces(page))) {
-      await pick(loop)
+      await pick(page, loop)
       for (const id of ['loopWidth:out', 'loopWidth:back']) {
         const square = await handle(page, id)
         if (!square) continue
         await page.mouse.move(square.x, square.y)
         await expect(plate(page)).toHaveText(/^Width \d+\. /)
-        const spare = async (): Promise<number[]> => {
-          const [box, reckoned] = [await plate(page).boundingBox(), plateDrawn((await plate(page).textContent()) ?? '')]
-          // To a tenth of a pixel: the page says a box that stands between two pixels a hair wider than it is.
-          return box ? [reckoned.wide - box.width, reckoned.tall - box.height].map((pixels) => Math.round(pixels * 10) / 10) : []
-        }
-        await expect.poll(async () => (await spare()).map((pixels) => pixels >= 0 && pixels <= 2), { message: `${query} ${loop} ${id}` }).toEqual([true, true])
+        await expect.poll(async () => (await spare(page)).map((pixels) => pixels >= 0 && pixels <= 2), { message: `${query} ${loop} ${id}` }).toEqual([true, true])
       }
     }
     for (const [, loop, id, dragged] of FINDS_ROOM.filter(([where]) => where === query)) {
-      await pick(loop)
+      await pick(page, loop)
       const [square, across] = [await at(page, id), await at(page, id === 'loopWidth:out' ? 'loopWidth:back' : 'loopWidth:out')]
       await page.mouse.move(square.x, square.y)
       await expect(plate(page)).toHaveText(/^Width \d+\. /)
@@ -279,3 +284,60 @@ test('the plate of a square is no smaller on the page than it is reckoned, and l
   }
   expect(found).toBe(FINDS_ROOM.length)
 })
+
+/** The squares of the drawing of loops inside each other whose plate has no room beside them: it stands beyond the loops around its own. */
+const STANDS_BEYOND: [loop: string, square: string][] = [
+  ['h_checks', 'loopWidth:out'],
+  ['h_checks', 'loopWidth:back'],
+  ['h_ci', 'loopWidth:out'],
+  ['h_ci', 'loopWidth:back'],
+]
+
+/** Rests the pointer on a square of a loop and waits for the sentence of its plate at rest. */
+async function restOn(page: Page, loop: string, id: string): Promise<OnPage> {
+  await pick(page, loop)
+  const square = await at(page, id)
+  await page.mouse.move(square.x, square.y)
+  await expect(plate(page)).toHaveText(/^Width \d+\. /)
+  return square
+}
+
+for (const [name, shell] of Object.entries({ advanced: '', simple: '&shell=lean' })) {
+  test(`${name}: with no room beside its square the plate stands just beyond the loops around its own, on no line and not far from the square`, async ({ page }) => {
+    test.slow()
+    const errors = await openApp(page, `sample=loops-nested&mode=2d${shell}`)
+    await viewAtRest(page)
+    for (const [loop, id] of STANDS_BEYOND) {
+      const square = await restOn(page, loop, id)
+      await expect.poll(() => plateLiesOn(page), { message: `${loop} ${id}` }).toEqual({ loops: [], onStage: true })
+      // The nearest edge of the plate from the middle of its square, along the page's two ways.
+      const box = (await plate(page).boundingBox()) as { x: number; y: number; width: number; height: number }
+      const away = Math.max(box.x - square.x, square.x - (box.x + box.width), box.y - square.y, square.y - (box.y + box.height))
+      expect(away, `${loop} ${id}`).toBeLessThanOrEqual(PLATE_FAR + 1)
+    }
+    expect(errors).toEqual([])
+  })
+}
+
+for (const step of ['115', '150'] as const) {
+  test(`at the text size ${step} the plate of a square is no smaller on the page than it is reckoned for words of that size`, async ({ page }) => {
+    test.slow()
+    await page.addInitScript((kept) => window.localStorage.setItem('superglass.textSize', kept), JSON.stringify({ step }))
+    for (const query of ['sample=loops-nested&mode=2d', 'sample=loops&mode=2d&shell=lean']) {
+      const errors = await openApp(page, query)
+      await viewAtRest(page)
+      for (const loop of Object.keys(await homeLoopPlaces(page))) {
+        await pick(page, loop)
+        for (const id of ['loopWidth:out', 'loopWidth:back']) {
+          const square = await handle(page, id)
+          if (!square) continue
+          await page.mouse.move(square.x, square.y)
+          await expect(plate(page)).toHaveText(/^Width \d+\. /)
+          // A line is reckoned in whole pixels: larger than drawn by under a pixel a line, and the sentence has five lines at the most.
+          await expect.poll(async () => (await spare(page, sizesOf(step).sm)).map((pixels) => pixels >= 0 && pixels <= 5), { message: `${query} ${loop} ${id}` }).toEqual([true, true])
+        }
+      }
+      expect(errors).toEqual([])
+    }
+  })
+}

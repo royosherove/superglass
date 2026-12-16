@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- An agent can now read which copies of linked diagrams the workspace keeps: superglass list --linked, or
+  the tool list_diagrams with linked: true. It shows the host, the time of the download and the size of
+  each copy. Only a person can forget a copy.
+- In the 2D view, the plate that says the width of a selected loop is placed by the size of its words at every
+  text size of Settings.
+- In the 2D view, the plate that says the width of a selected loop stands just beyond the loops around its own
+  where it has no room beside its square.
+- The Export window says the most that the film of a movie of a run will weigh, as "up to 34 MB".
+- When you stop superglass export while a running server is still making its film or picture, the server
+  stops making it and starts the next export right away.
 - At the end of a run, Jump to the next breakpoint (Alt+J, Option+J on a Mac) starts over and stops at the
   first breakpoint, and a message says that it started over. Where work never arrives at any breakpoint you
   set, the jump says which breakpoint will not stop the run.

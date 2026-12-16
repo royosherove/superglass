@@ -359,7 +359,10 @@ folder is yours alone.
   asks no host, and going inside the shape then asks you again before anything is downloaded. “Kept copies
   of linked diagrams…”, in the list of commands, lists the copies that the workspace keeps: for that the
   server asks no host and opens no copy, and tells the page of each copy only its host, when it was
-  downloaded, what its files weigh and the hash that names them, never an address.
+  downloaded, what its files weigh and the hash that names them, never an address. A program on this
+  computer can read that list too (`GET /api/linked`): the same of each copy, never an address. The command
+  line and the MCP server have no way to forget a copy: that removes files for good, so it stays with you in
+  the app, which asks you first.
 - **Packs from GitHub.** `superglass pack install` calls outside only when you run it with the address of a
   repository on GitHub, or of a folder in one. It then asks `codeload.github.com` once, for one zip file of that repository. It sends the
   address and that Superglass asks, and nothing else: no login, no token, no cookie. It follows no redirect,

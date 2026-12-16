@@ -12,7 +12,7 @@ import { maxTextureSize, stageSize } from '../capture'
 import type { PixelSize } from '../capture'
 import { exportText, handedRunName, isSlowFormat, storyBoard } from '../index'
 import type { ExportFormat, ExportWhat } from '../index'
-import { filmOf, filmRefusal, filmSize, filmTimesOf, filmWeight, sizeWords } from '../movie'
+import { filmOf, filmRefusal, filmSize, filmTimesOf, filmWeighsAtMost, filmWeight, sizeWords } from '../movie'
 import { canRecord, cannotRecordMessage, documentCanDive, documentHasFlow, playbackFactsOf } from '../video'
 import type { VideoFormat } from '../video'
 import { movieOnDialog, useMovieChosen, useMovieOnDialog } from './movieChosen'
@@ -238,8 +238,8 @@ export function useUnavailableFormats(): Partial<Record<ExportFormat, string>> {
 
 /**
  * What the dialog says of a movie's film before it is made ("16 steps, about 1 min 24 s, 1920 × 1080, about 28
- * MB"; "5 stops, …" of a run that nobody told), or why it cannot be made in this format (`filmRefusal`); null in
- * a document with no movie. Pure. (Exported for its tests.)
+ * MB"; "5 stops, …, up to 34 MB" of a run that nobody told: the most that its film weighs), or why it cannot be
+ * made in this format (`filmRefusal`); null in a document with no movie. Pure. (Exported for its tests.)
  */
 export function filmSaid(doc: ArchDocument, movieId: ID | null, format: VideoFormat, chosen: PixelSize | null): { made: string } | { refused: string } | null {
   const movie = movieOnDialog(doc, movieId)
@@ -251,7 +251,7 @@ export function filmSaid(doc: ArchDocument, movieId: ID | null, format: VideoFor
   if (refused !== null) return { refused }
   const { count, stop } = filmStops(times)
   const size = filmSize(movie.shape, format, chosen)
-  return { made: `${count} ${count === 1 ? stop.one : stop.many}, about ${clipLength(times.seconds)}, ${sizeWords(size)}, about ${filmWeight(times, size, format)} MB` }
+  return { made: `${count} ${count === 1 ? stop.one : stop.many}, about ${clipLength(times.seconds)}, ${sizeWords(size)}, ${film.run ? `up to ${filmWeighsAtMost(times, size, format)}` : `about ${filmWeight(times, size, format)}`} MB` }
 }
 
 /** `filmSaid` of the movie the dialog is on, in the size chosen for it; null for a format that is no film. */

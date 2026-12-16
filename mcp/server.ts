@@ -491,9 +491,13 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       title: 'List diagrams',
       description:
         `List the diagrams in the ${NAME.display} workspace, with the id, name and size of each. Use it first: to see what exists, and to find the id of a diagram the user mentions by name. Every other tool takes that id.`,
+      // Not strict, unlike the other tools: this one declared no argument before and so took any, and it refuses none now.
+      inputSchema: z.object({
+        linked: z.boolean().optional().catch(undefined).describe('true lists the copies of linked diagrams that the workspace keeps instead: the host, the time of the download and the size of each. Only a person can forget a copy, in the app.'),
+      }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async () => backend.call(async (client, connection) => say(diagramListText(await client.list(), connection.workspace, client.url))),
+    async ({ linked }) => backend.call(async (client, connection) => say(linked ? (await client.keptLinked()).text : diagramListText(await client.list(), connection.workspace, client.url))),
   )
 
   server.registerTool(

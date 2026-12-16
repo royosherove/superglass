@@ -2286,3 +2286,11 @@ describe('what the agent is told', () => {
     })
   })
 })
+
+describe('what the chat says of an agent that listed', () => {
+  it('says the kept copies of linked diagrams apart from the diagrams', () => {
+    expect(describeToolCall('mcp__superglass__list_diagrams', {})).toEqual({ line: 'Listed the diagrams', kind: 'read' })
+    expect(describeToolCall('mcp__superglass__list_diagrams', { linked: false })).toEqual({ line: 'Listed the diagrams', kind: 'read' })
+    expect(describeToolCall('mcp__superglass__list_diagrams', { linked: true })).toEqual({ line: 'Listed the kept copies of linked diagrams', kind: 'read' })
+  })
+})

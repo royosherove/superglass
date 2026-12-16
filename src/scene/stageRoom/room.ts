@@ -72,7 +72,7 @@ export interface RoomSources {
   /** Where the pointer is over the stage, in the stage's pixels; null where it is elsewhere. */
   pointer: () => RoomPoint | null
   askFrame: () => void
-  /** Starts the reading of the page, with a first reading now; answers how to stop it. Kept only while something is declared, by the page or by the drawing. */
+  /** Starts the reading of the page, with a first reading now; answers how to stop it. Kept only while something is declared, by the page or by the drawing, or a reader of the page holds it (`Room.readsPage`). */
   watch: () => () => void
 }
 
@@ -97,6 +97,12 @@ export interface Room {
   pressedAt: (point: RoomPoint) => void
   /** A hand went down on a thing of the page that is not the drawing (a window's top, a bar): the room moves until it is let go. */
   heldOffCanvas: () => void
+  /**
+   * A reader of the page outside the room says that it reads what was read of it last (`RoomSources.page`): the
+   * reading is kept until the reader takes that back, with nothing declared too. Nothing is placed for it and no
+   * frame is asked for.
+   */
+  readsPage: () => () => void
   /** The pointer moved to this place of the stage (null: no stage is read): a press that is old enough ends once the hand has left it. */
   pointerMoved: (to: RoomPoint | null) => void
   /** The hand is let go at this place of the stage: where it rests after a frame dragged, the things of the selection made on the way must not arrive. */
@@ -147,6 +153,8 @@ export function roomOf(sources: RoomSources): Room {
   /** The last pass where the drawing alone has something declared: its plates on the page as read, nothing placed. */
   let drawnAlone: RoomLast | null = null
   let stopWatching: (() => void) | null = null
+  /** How many readers of the page hold its reading (`readsPage`). */
+  let readers = 0
   /** The selection's voice; null while it is off the page: `sight` speaks then. */
   let says: (() => RoomScene) | null = null
   let sight: () => RoomScene = () => NOTHING_SELECTED
@@ -226,9 +234,9 @@ export function roomOf(sources: RoomSources): Room {
     askFrame()
   }
 
-  /** The reading of the page ends once neither the page nor the drawing has anything declared. */
+  /** The reading of the page ends once neither the page nor the drawing has anything declared and no reader of the page holds it. */
   const watchNoMore = (): void => {
-    if (declared.size > 0 || wishes.size > 0) return
+    if (declared.size > 0 || wishes.size > 0 || readers > 0) return
     stopWatching?.()
     stopWatching = null
   }
@@ -368,6 +376,17 @@ export function roomOf(sources: RoomSources): Room {
       }
     },
     onDrawing: (id, key) => drawn.get(placeKey({ id, key })) ?? null,
+    readsPage() {
+      readers += 1
+      stopWatching ??= sources.watch()
+      let reads = true
+      return () => {
+        if (!reads) return
+        reads = false
+        readers -= 1
+        watchNoMore()
+      }
+    },
     sceneSays(say) {
       says = say
       sources.askFrame()
@@ -429,5 +448,7 @@ export const room = roomOf({ place: placeRoom, page: pageNow, book: textBoxesOf,
 
 /** What the drawing draws of a read row says itself to the app's room (`Room.declareOnDrawing`). */
 export const declareOnDrawing = room.declareOnDrawing
+/** A reader of the page holds its reading in the app's room (`Room.readsPage`). */
+export const readsPage = room.readsPage
 /** Where the app's room stood such a thing in its last pass (`Room.onDrawing`). */
 export const placedOnDrawing = room.onDrawing

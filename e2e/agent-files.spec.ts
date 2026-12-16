@@ -489,6 +489,8 @@ for (const { step } of [TEXT_STEPS[0], TEXT_STEPS.at(-1)!]) {
     await page.keyboard.press('Enter')
     const message = page.locator('.agent__said').first()
     await expect(message.locator(SAID_FILE)).toHaveText(long)
+    // While the agent works the things to ask under the box are away, and they reach past the box: the list is read once Send stands again in place of Stop.
+    await expect(page.locator('[data-agent-send]')).toBeVisible()
     expect(await scrollingSideways(page)).toEqual(sideways)
     const plates = await message.locator(SAID_FILE).evaluateAll((all) => all.map((one) => one.getBoundingClientRect()).map(({ x, y, width, height }) => ({ x, y, width, height })))
     const words = (await message.locator('.agent__said-text').boundingBox())!

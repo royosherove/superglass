@@ -71,7 +71,7 @@ on standard error), `--server <url>`, `--dir <folder>` and `--help`.
 
 | Command | Does |
 | --- | --- |
-| `list` | list the diagrams of the workspace |
+| `list [--linked]` | list the diagrams of the workspace; `--linked`: the kept copies of linked diagrams instead (the host, the time of the download and the size of each; only a person can forget one) |
 | `new <name> [--from-ops <file\|->] [--id <id>] [--file <path>]` | create a diagram: empty, or built from operations; `--file` writes a file of its own. `new --from-open-factory <folder>` draws a factory folder written in the Open Factory Spec (the name is then the factory's unless you give one; nothing in the folder is run; `--dry-run` makes nothing: it says what the folder holds and what version 0.1 of the spec refuses in the keys of its files) |
 | `show <diagram>` | print the document as JSON |
 | `outline <diagram>` | print the diagram as text (the way to read one) |
@@ -111,7 +111,7 @@ A failure prints `{ "error": "…", "exit": 4, "opIndex": 1 }` on standard error
 
 | Tool | Arguments | Returns |
 | --- | --- | --- |
-| `list_diagrams` | | every diagram: id, name, counts, revision; the workspace folder; the app's address |
+| `list_diagrams` | `linked?` | every diagram: id, name, counts, revision; the workspace folder; the app's address. `linked: true`: the kept copies of linked diagrams instead (the host, the time of the download and the size of each; only a person can forget one) |
 | `create_diagram` | `name`, `layers?` (top first), `ops?`, `id?` | the id; that the open app adds the diagram as a tab, or, where the app is not open, that it is not opened yet, with the tool that opens it (`open_in_browser`); its address; what the ops did |
 | `get_diagram` | `id`, `format?` (`outline` default, `json`) | the outline as text, or the document |
 | `get_catalogue` | `search?`, `group?`, `details?`, `id?` (a diagram: sizes as its shape theme draws them), `operations?` (`true`), `operation?` (the name of one operation) | kinds, colours, concept ids and the shape themes; with a filter, what each concept is; with `operations`, the rules of `apply_ops` and each operation in one line; with `operation`, what that operation does, its fields (`!` marks a required one) and an example |

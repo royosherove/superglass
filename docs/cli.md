@@ -110,6 +110,7 @@ on standard error, with the folder: an agent whose shell moves between calls sho
 | Command | |
 | --- | --- |
 | `superglass list` | the diagrams of the workspace: id, name, layers, shapes, connectors, modified |
+| `superglass list --linked` | the copies of linked diagrams that the workspace keeps, one on a line: the host, the time of the download and the size. An agent can read this list and cannot forget a copy: forgetting removes files for good, so it stays with a person, who is asked first in the app. |
 | `superglass new <name> [--from-ops <file\|->] [--id <id>]` | create a diagram, empty or built from a batch of operations; the id is made from the name |
 | `superglass new <name> --file <path> [--force]` | create it as a file of its own. `superglass new flow.superglass.json` does the same, naming it after the file. A path that would give a diagram a second file in its folder is refused |
 | `superglass new [<name>] --from-open-factory <folder> [--dry-run] [--leave-out <path>]` | draw a factory folder written in the Open Factory Spec: its stages, workers, automations, runners and scorers become shapes on layers, joined by lines ([open-factory.md](open-factory.md)). Nothing in the folder is run and no link is followed. The drawing keeps the files that were read, so a folder in which a file looks like it holds a secret is not read. The diagram is named after the factory unless you give a name. With `--dry-run` nothing is made: the command says what the folder holds, what of it is not read, and what version 0.1 of the spec refuses in the keys of its files |
@@ -970,6 +971,7 @@ $ superglass apply checkout ops.json --json
 | `new --from-open-factory …` | `{ folder, files, bytes, factory, holds, notWhole, notRead, unreadable, made }`: what was read, what the files say of the factory, what the folder holds, what was not read and why; with `--dry-run` also `spec`: what version 0.1 of the spec refuses in the keys of the files; where a diagram was made, also what `new` answers, `stays`, `linesLeft`, `kept` and `notKept` ([open-factory.md](open-factory.md#the-answer-of---json)) |
 | `describe` | `{ id, name, folder, agent, file, url, summary, answer }`, and `out` with `--out`: the new diagram, the folder that was read, the agent's id, the diagram's file and address, its counts, the agent's answer and the file that `--out` wrote. A failure that leaves a diagram in the app has its `id` and `url` beside `error` and `exit` |
 | `list` | `{ server \| workspace, diagrams: [{ id, name, file, revision, modified, layers, shapes, connectors, subDiagrams }] }` |
+| `list --linked` | `{ server \| workspace, copies: [{ hash, host, fetched, bytes, fetchedHere }], more }`: the kept copies of linked diagrams, and `more` where the folder holds more than was looked at |
 | `outline` | `{ id \| file, revision, outline, summary, warnings, keptProperties, keptPropertiesCount }` |
 | `show` | `{ id \| file, revision, warnings, keptProperties, keptPropertiesCount, document }` (without `--json`: the document itself) |
 | `export`, `screenshot` | `{ id \| file, format, out, bytes, mime, renderer }` |

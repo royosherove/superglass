@@ -12,7 +12,7 @@ import { filmSaid } from './hooks'
 
 const told = toldStory(aiSoftwareFactory(), 'A chat message becomes a release')
 const launch = movieOfStory(told.scenario, told.beats, { id: 'mv_1', name: 'Launch film' })
-const SAID = /^(\d+) (steps|stops), about .+, 1920 × 1080, about \d+ MB$/
+const SAID = /^(\d+) (steps|stops), about .+, 1920 × 1080, (?:about|up to) \d+ MB$/
 
 /** A drawing with these movies in it. */
 function holding(doc: ArchDocument, movies: Movie[]): ArchDocument {
@@ -41,6 +41,12 @@ describe('what the export dialog says of a film before it is made', () => {
     expect(stops).toBeGreaterThan(1)
     expect(stopsSaid(untold, movieOfRun(scenario, { id: 'mv_2', name: 'A day' }))).toEqual([String(stops), 'stops'])
     expect(stopsSaid(told.doc, movieOfRun(told.scenario, { id: 'mv_2', name: 'A day' }))).toEqual([String(told.scenario.steps.length), 'steps'])
+  })
+
+  it('says the megabytes of a movie of a run as the most that its film weighs, and those of a movie of a story as about what it weighs', () => {
+    const run = movieOfRun(told.scenario, { id: 'mv_2', name: 'A day' })
+    expect(filmSaid(holding(told.doc, [run]), run.id, 'mp4', null)).toEqual({ made: expect.stringMatching(/, up to \d+ MB$/) })
+    expect(filmSaid(holding(told.doc, [launch]), launch.id, 'mp4', null)).toEqual({ made: expect.stringMatching(/, about \d+ MB$/) })
   })
 
   it('says of a movie of a run that is longer than a GIF may be the stops that fit and the formats that hold it, and of one whose scenario was removed that it is not played', () => {

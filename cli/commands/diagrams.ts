@@ -1,6 +1,8 @@
 import path from 'node:path'
 import { diagramFile, refuseSecondFile } from '../../server'
 import type { DiagramInfo } from '../../server'
+import { listCopies } from '../../server/linkedCopies'
+import { copiesSaid } from '../../server/linkedList'
 import { createFromOps, describeCheck, describeDocument, readCheckAsked, summarize } from '../../src/api'
 import type { DocumentSummary, FactoryProblemInfo, OpResult } from '../../src/api'
 import { idToCopy, show, showBare } from '../../src/api/fields'
@@ -33,13 +35,24 @@ import { openOnce } from '../openOnce'
 import { LONGEST_PATH, pathSaid } from '../pathSaid'
 import { toCopy } from '../toCopy'
 import { describeWhere, expandHome, fileStem, openDiagram, resolveWhere, shown } from '../where'
-import type { DiagramHandle } from '../where'
+import type { DiagramHandle, Where } from '../where'
 
 /** The commands that deal in whole diagrams: list, new, show, outline, delete, open, status. */
 
 function age(iso: string): string {
   const then = Date.parse(iso)
   return Number.isFinite(then) && then > 0 ? new Date(then).toISOString().replace('T', ' ').slice(0, 16) : ''
+}
+
+/** `list --linked`: the copies of linked diagrams that the workspace keeps, as the running server says them, or read from the folder where none runs. */
+async function keptLinked(where: Where): Promise<Outcome> {
+  const place = describeWhere(where)
+  if (where.kind === 'server') {
+    const { copies, more, text } = await where.client.keptLinked()
+    return { json: { server: place, workspace: where.health.workspace, copies, more }, text }
+  }
+  const listed = listCopies(where.workspace.dir)
+  return { json: { workspace: place, ...listed }, text: copiesSaid(listed) }
 }
 
 const listCommand: Command = {
@@ -49,15 +62,21 @@ const listCommand: Command = {
   usage: `${NAME.command} list [options]`,
   help: `Lists the diagrams of the workspace: the running server's, or the workspace folder when no server is running.
 
+Options
+  --linked               list the copies of linked diagrams that the workspace keeps instead: the host,
+                         the time of the download and the size of each. Only a person can forget a copy.
+
 ${GLOBAL_HELP}
 
 Examples
   ${NAME.command} list
-  ${NAME.command} list --dir ~/diagrams --json`,
-  options: {},
+  ${NAME.command} list --dir ~/diagrams --json
+  ${NAME.command} list --linked`,
+  options: { linked: { type: 'boolean' } },
   positionals: [0, 0],
-  run: async (ctx) => {
+  run: async (ctx, args) => {
     const where = await resolveWhere(ctx.globals, ctx.io)
+    if (flag(args, 'linked')) return keptLinked(where)
     const diagrams: DiagramInfo[] = where.kind === 'server' ? await where.client.list() : await where.workspace.list()
     const place = describeWhere(where)
     const json = where.kind === 'server' ? { server: place, workspace: where.health.workspace, diagrams } : { workspace: place, diagrams }

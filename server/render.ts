@@ -218,6 +218,45 @@ export class ExportError extends Error {
   }
 }
 
+/** The longest an export may take, in milliseconds: what a film has where its request names no bound, and the most that a request may name. */
+const EXPORT_TAKES_AT_MOST_MS = 15 * 60_000
+
+/**
+ * After how many milliseconds an export gives up: the bound that its request names, `EXPORT_TAKES_AT_MOST_MS` at
+ * the most; where it names none, that for what is `slow` to make (a film, the slides of a story) and two minutes
+ * for a picture. Pure. (Exported for its tests.)
+ */
+export function givesUpAfter(timeout: unknown, slow: boolean): number {
+  if (typeof timeout === 'number' && timeout > 0) return Math.min(timeout, EXPORT_TAKES_AT_MOST_MS)
+  return slow ? EXPORT_TAKES_AT_MOST_MS : 2 * 60_000
+}
+
+/** How often an export that is being made asks whether its asker has gone, in milliseconds. */
+const ASKER_ASKED_EVERY_MS = 250
+
+/** What an export ends with once nobody waits for it: said to a connection that is closed, so nobody reads it. */
+const askerGone = (): ExportError => new ExportError('The export was stopped: nobody is waiting for it any more.', 499)
+
+/**
+ * The work of an export for an asker who may go away: `gone` is asked every `ASKER_ASKED_EVERY_MS` while the work
+ * goes on, and once it answers yes the work is left where it stands and this ends with `askerGone`. Whoever calls
+ * then closes what the work holds, which ends it. With no `gone` the work is awaited and nothing is asked.
+ */
+async function unlessGone<Made>(gone: (() => boolean) | undefined, work: Promise<Made>): Promise<Made> {
+  if (gone === undefined) return work
+  let asking: ReturnType<typeof setInterval> | undefined
+  const left = new Promise<never>((_, reject) => {
+    asking = setInterval(() => {
+      if (gone()) reject(askerGone())
+    }, ASKER_ASKED_EVERY_MS)
+  })
+  try {
+    return await Promise.race([work, left])
+  } finally {
+    clearInterval(asking)
+  }
+}
+
 /**
  * The most that the server draws into one SVG file or one PowerPoint deck, in the count of
  * src/export/flat/drawn.ts: shapes, connectors with their bends and the stretches of loops, each once for every
@@ -875,7 +914,12 @@ export class Exporter {
     return true
   }
 
-  async export(source: ArchDocument, format: unknown, options: ExportRequestOptions = {}): Promise<ExportedFile> {
+  /**
+   * `gone` is for an asker who may go away while the browser makes the file (a client of the server that hangs
+   * up): once it answers yes, an export that waits its turn is not started and one that runs is stopped, so that
+   * the export asked next begins. Leave it out where the caller waits for the file whatever it takes.
+   */
+  async export(source: ArchDocument, format: unknown, options: ExportRequestOptions = {}, gone?: () => boolean): Promise<ExportedFile> {
     if (!isExportFormat(format)) {
       throw new ExportError(`"format" must be one of ${Object.keys(EXPORT_FORMATS).join(', ')}; got ${show(format)}.`)
     }
@@ -951,7 +995,7 @@ export class Exporter {
       const bytes = await this.inNode(doc, format, options)
       return { bytes, mime, filename, renderer: 'node', ...inHand.told }
     }
-    const rendered = await this.inBrowser(doc, format, options, focus.size > 0 ? [...focus] : null, run)
+    const rendered = await this.inBrowser(doc, format, options, focus.size > 0 ? [...focus] : null, run, gone)
     return { bytes: rendered, mime, filename, renderer: 'browser', ...inHand.told }
   }
 
@@ -1055,13 +1099,13 @@ export class Exporter {
     return this.browser
   }
 
-  private inBrowser(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run']): Promise<Uint8Array> {
-    const job = this.line.then(() => this.render(doc, format, options, focus, run))
+  private inBrowser(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run'], gone?: () => boolean): Promise<Uint8Array> {
+    const job = this.line.then(() => this.render(doc, format, options, focus, run, gone))
     this.line = job.catch(() => undefined)
     return job
   }
 
-  private async render(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run']): Promise<Uint8Array> {
+  private async render(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run'], gone?: () => boolean): Promise<Uint8Array> {
     const appUrl = this.appUrl()
     if (!appUrl) {
       throw new ExportError(`A ${format} export is rendered by the web app, which has not been built yet. Run "npm run build" and try again.`, 503)
@@ -1084,14 +1128,16 @@ export class Exporter {
     const slides = options.what !== undefined && options.what !== 'diagram' && (format === 'pptx' || format === 'pdf')
     // A picture of a movie's film is told to its second as the film is, frame by frame.
     const slow = format === 'mp4' || format === 'webm' || format === 'gif' || slides || options.what === 'movie'
-    const limit = typeof timeout === 'number' && timeout > 0 ? timeout : slow ? 15 * 60_000 : 2 * 60_000
+    const limit = givesUpAfter(timeout, slow)
     // A picture of the whole diagram is what someone asking over an API wants, wherever the camera happens to be;
     // one that closes in on a layer or on some shapes shows what the camera was pointed at.
     const exportOptions: Record<string, unknown> = { framing: focus ? 'view' : 'fit', ...passed, layerIds: layersAsked(doc, options) }
 
+    // Its asker went while it waited its turn: no browser, no context and no page for it.
+    if (gone?.()) throw askerGone()
     const browser = await this.launch()
     const context = await browser.newContext({ viewport: size, deviceScaleFactor: 1 })
-    try {
+    const made = async (): Promise<Uint8Array> => {
       const page = await context.newPage()
       const problems: string[] = []
       page.on('pageerror', (error) => problems.push(error.message))
@@ -1144,7 +1190,11 @@ export class Exporter {
       } finally {
         clearTimeout(timer)
       }
+    }
+    try {
+      return await unlessGone(gone, made())
     } finally {
+      // The one place that closes a context: a page that still loads or still records a film ends with it.
       await context.close().catch(() => undefined)
     }
   }

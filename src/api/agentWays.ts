@@ -80,8 +80,8 @@ const WAYS: AgentWayTable['ways'] = {
   'diagram.previousLinked': { person: 'sends' },
   'diagram.itselfLinked': { person: 'hand' },
   'diagram.forgetLinked': { person: 'destroys' },
-  // The list is paired with addresses by what this browser alone keeps, and it forgets only by a person's answer.
-  'diagram.keptLinked': { person: 'hand' },
+  // An agent reads which copies are kept (list_diagrams with "linked") and never forgets one: forgetting is the row above.
+  'diagram.keptLinked': { tool: 'list_diagrams', chat: true },
   'diagram.applySimilar.type': { op: 'linkSubDiagram' },
   'diagram.applySimilar.shape': { op: 'linkSubDiagram' },
   'diagram.applySimilar.text': { op: 'linkSubDiagram' },

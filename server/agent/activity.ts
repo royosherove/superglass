@@ -510,7 +510,7 @@ export function describeToolCall(name: string, input: unknown): Activity {
 
   switch (tool) {
     case 'list_diagrams':
-      return { line: 'Listed the diagrams', kind: 'read' }
+      return { line: args.linked === true ? 'Listed the kept copies of linked diagrams' : 'Listed the diagrams', kind: 'read' }
     case 'get_diagram':
       return { line: args.format === 'json' ? 'Read the whole document' : 'Read the diagram', kind: 'read' }
     case 'get_catalogue':

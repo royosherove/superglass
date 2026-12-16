@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import type { HomeLoopTrip } from '../../model/homeLoop'
 import { laidHomeLoops } from '../../sim/loopsPlay'
 import type { ID, Vec2 } from '../../model/types'
@@ -7,11 +7,14 @@ import { useDoc } from '../../store/docStore'
 import { useShapesShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { useLoopArch } from '../../ui/settings/loopArchChoices'
+import { sizesOf } from '../../ui/settings/textSizeChoice'
+import { useTextSize } from '../../ui/settings/textSizeChoices'
 import { stageOnPage, worldToScreen } from '../bridge'
 import { loopsStandArched } from '../homeLoops/arched'
 import { useVisuals } from '../interaction/visuals'
 import { pointUnderFloor } from '../stage/sheets/floorView'
 import { pageNow } from '../stageRoom/fixedOnPage'
+import { readsPage } from '../stageRoom/room'
 import { Grip } from './Grip'
 import { HOME_LOOP_ENDS, loopEndHandle, loopEndPlaces, startLoopEndDrag } from './loopDrags'
 import { useHandleState } from './handleStore'
@@ -43,6 +46,12 @@ function roomRoundThePlan(floor: number): Pick<AroundPlate, 'room' | 'bars'> {
   }
 }
 
+/** Keeps the page read for as long as it is drawn: the plate of a square is told the bars of the stage also where nothing else on the stage asks for them. */
+function PageRead() {
+  useEffect(() => readsPage(), [])
+  return null
+}
+
 export interface LoopHandlesProps {
   loopId: ID
 }
@@ -68,6 +77,8 @@ export function LoopHandles({ loopId }: LoopHandlesProps) {
   const shown = useShapesShown()
   const arched = useUI((s) => loopsStandArched(s.viewMode))
   const trip = useLoopArch()
+  /** How large the words of a plate are at the text size in use: a plate in sight is placed anew when the choice turns. */
+  const plateType = sizesOf(useTextSize().step).sm
   const carried = useVisuals((s) => (s.homeLoopDraft?.carried?.loopId === loopId ? s.homeLoopDraft.carried : null))
 
   const shownNodeIds = useUI((s) => s.shownNodeIds)
@@ -100,6 +111,7 @@ export function LoopHandles({ loopId }: LoopHandlesProps) {
     const line = onPage(onLine)
     return { x: line.x + outward.x * (beyond / unitsAPixel + LOOP_SQUARE_OUT), y: line.y + outward.z * (beyond / unitsAPixel + LOOP_SQUARE_OUT) }
   })
+  const linesOnPage = (these: typeof loopsLaid) => loopLinesDrawn(doc, these).map((line) => line.map(onPage))
   const speaks = squares.findIndex((square) => says[square.trip] !== undefined)
   const stand =
     speaks < 0
@@ -108,9 +120,10 @@ export function LoopHandles({ loopId }: LoopHandlesProps) {
           squaresOnPage[speaks],
           squares[speaks].outward,
           says[squares[speaks].trip] as string,
-          { lines: loopLinesDrawn(doc, loopsLaid).map((line) => line.map(onPage)), squares: squaresOnPage, ...roomRoundThePlan(floor) },
+          { lines: linesOnPage(loopsLaid), own: linesOnPage(new Map([[loopId, laid]])), squares: squaresOnPage, ...roomRoundThePlan(floor) },
           inHand ? stood : null,
           inHand !== null,
+          plateType,
         )
   const keeps = inHand ? stand : null
   if (keeps?.place !== stood?.place || keeps?.out !== stood?.out) setStood(keeps)
@@ -136,6 +149,7 @@ export function LoopHandles({ loopId }: LoopHandlesProps) {
           />
         )
       })}
+      {squares.length > 0 && <PageRead />}
       {squares.map((square) => {
         const { trip: side, onLine, outward, beyond } = square
         const at = { x: onLine.x + outward.x * beyond, y: floor, z: onLine.z + outward.z * beyond }

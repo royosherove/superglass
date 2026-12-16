@@ -480,6 +480,36 @@ describe('what is declared', () => {
     expect(watch.started).toBe(2)
   })
 
+  it('keeps the reading for a reader of the page with nothing declared: it starts once, places nothing, asks for no frame, and ends with the last reader', () => {
+    const { room, inputs, frames, watch } = aRoom()
+    frames.asked = 0
+    const first = room.readsPage()
+    const second = room.readsPage()
+    expect(watch).toEqual({ started: 1, stopped: 0 })
+    room.pass()
+    room.settle()
+    expect([inputs.length, frames.asked, room.last()]).toEqual([0, 0, null])
+    first()
+    first()
+    expect(watch.stopped).toBe(0)
+    second()
+    expect(watch).toEqual({ started: 1, stopped: 1 })
+  })
+
+  it('a reader of the page keeps the reading after the last declared thing is gone, and a declared thing keeps it after the last reader', () => {
+    const { room, watch } = aRoom()
+    const reads = room.readsPage()
+    const bar = room.declare(BAR, () => {})
+    expect(watch.started).toBe(1)
+    bar()
+    expect(watch.stopped).toBe(0)
+    const again = room.declare(BAR, () => {})
+    reads()
+    expect(watch.stopped).toBe(0)
+    again()
+    expect(watch).toEqual({ started: 1, stopped: 1 })
+  })
+
   it('tells each thing its own place, and null to a thing the function gave none', () => {
     const { room, told } = aRoom()
     const bar = vi.fn()

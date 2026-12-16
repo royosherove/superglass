@@ -206,6 +206,15 @@ const FORMAT_WEIGHT: Record<VideoFormat, number> = { mp4: 1, webm: 0.9, gif: 2.7
 /** A film of fewer pixels weighs a little more for each of them: 1280 × 720 weighed 0.48 of 1920 × 1080, not 0.44. */
 const PIXELS_POWER = 0.9
 
+/**
+ * The most megabytes that the film of a movie of a run weighs at `size`: every second at the rate of a turning
+ * camera, because the work of a run moves through the whole film wherever its camera stands. Four such films
+ * weighed between a half and four fifths of it on 16 December 2026 (14.1 s: 7.0 MB; 34.6 s: 26.3 MB; 67.9 s:
+ * 51.7 MB; 183.5 s: 139.7 MB, as MP4 at 1920 × 1080).
+ */
+export const filmWeighsAtMost = (times: Pick<FilmTimes, 'seconds'>, size: PixelSize, format: VideoFormat): number =>
+  filmWeight({ before: times.seconds, ending: 0, seconds: times.seconds }, size, format)
+
 /** About how many megabytes a film of this time line weighs at `size`, from the measured figures: one at the least. */
 export function filmWeight(times: Pick<FilmTimes, 'before' | 'ending' | 'seconds'>, size: PixelSize, format: VideoFormat): number {
   const turning = Math.min(times.seconds, times.before + times.ending)

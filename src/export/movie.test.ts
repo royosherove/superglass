@@ -11,7 +11,7 @@ import type { ArchDocument } from '../model/types'
 import { ticketToPullRequest } from '../samples/factory/ticketToPullRequest'
 import { aiSoftwareFactory } from '../samples/softwareFactory'
 import { EXPORT_WHAT, exportsAs, exportText } from './index'
-import { filmName, filmOf, filmParts, filmRefusal, filmSize, filmSizes, filmTimesOf, filmTooLong, filmWeight, moviesOf, stopsThatFit } from './movie'
+import { filmName, filmOf, filmParts, filmRefusal, filmSize, filmSizes, filmTimesOf, filmTooLong, filmWeighsAtMost, filmWeight, moviesOf, stopsThatFit } from './movie'
 import { STORY_LIMITS } from './video'
 
 const told = toldStory(aiSoftwareFactory(), 'A chat message becomes a release')
@@ -201,6 +201,18 @@ describe('the sizes a film is offered in', () => {
     expect(Math.abs(filmWeight(short, full, 'mp4') - 13.7)).toBeLessThan(13.7 / 3)
     expect(Math.abs(filmWeight(short, { width: 960, height: 540 }, 'gif') - 10.6)).toBeLessThan(10.6 / 3)
     expect(filmWeight({ before: 0, ending: 0, seconds: 0.1 }, { width: 16, height: 16 }, 'mp4')).toBe(1)
+  })
+
+  it('says of the film of a run a weight that no film that was weighed is over, and none is under half of', () => {
+    // Four films of a run as MP4 at 1920 x 1080, the camera turning all through each, weighed on 16 December 2026: their seconds and their megabytes.
+    const weighed = [[14.1, 7.02], [34.6, 26.3], [67.9, 51.7], [183.5, 139.7]]
+    for (const [seconds, megabytes] of weighed) {
+      const said = filmWeighsAtMost({ seconds }, { width: 1920, height: 1080 }, 'mp4')
+      expect(megabytes).toBeLessThanOrEqual(said)
+      expect(megabytes).toBeGreaterThanOrEqual(said / 2)
+    }
+    // A film in another format or of fewer pixels is weighed against the same film as `filmWeight` weighs it.
+    expect(filmWeighsAtMost({ seconds: 34.6 }, { width: 1280, height: 720 }, 'webm')).toBe(filmWeight({ before: 34.6, ending: 0, seconds: 34.6 }, { width: 1280, height: 720 }, 'webm'))
   })
 })
 

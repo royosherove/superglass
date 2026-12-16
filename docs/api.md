@@ -151,6 +151,7 @@ All bodies are JSON (`Content-Type: application/json` is welcome, not required).
 | `GET` | `/api/connect` | [how an agent of the person's own reaches this app](#an-agent-of-the-persons-own): its address, the command, the MCP entry, the diagrams that are open |
 | `GET` | `/api/skill`, `/api/skill/:file` | the files of the agent skill, and one of them as text |
 | | `/api/agent/…` | the agent chat of the app: see [agent.md](agent.md). A turn (`POST /api/agent/chats/:chatId/turns`) names its `harness` by id and, optionally, a `model` and an `effort` by the ids of that harness's own lists (`GET /api/agent/harnesses` gives them as `models` and `efforts`); left out, the harness answers as it is set up, and an id that is not on the list is refused with `400`. A turn about a diagram may also name a `folder`: the whole path of a folder on the server's computer, in which the agent is started and may read files; it is checked before anything is started, only a server that answers this computer alone takes one (`folders: true` in `GET /api/agent/harnesses`), and each refusal is one sentence with a `code` ([agent.md](agent.md), "The folder the agent works in"). A turn is about a diagram of the workspace (`diagram`, its id) or, sent from a tutorial of the app, about that tutorial: `tutorial: { "lines": [ … ] }` in the place of `diagram`, what the app says of the tutorial in hand (at most 60 lines of 240 characters are read; no diagram is read or written; with both, with neither, or with no line that says anything, `400`). `GET /api/agent/harnesses` says `"tutorials": true` where the server takes such a turn: see [In a tutorial](agent.md#in-a-tutorial). What was said in a chat about a diagram is kept in the workspace's folder `.chats`, one file a chat, so that `GET /api/agent/chats` lists the chats, `GET /api/agent/chats/:chatId` reads one also after the server was started again, and `DELETE /api/agent/chats/:chatId` or `DELETE /api/agent/chats` deletes one or all of them: see [The chats that are kept](agent.md#the-chats-that-are-kept). A message may come with pictures: `pictures`, at most 3 data addresses of at most 2 MB each (a PNG, JPEG, WebP or GIF by its first bytes), in the turn's own request; `GET /api/agent/chats/:chatId/pictures?turn=` gives a message's pictures back, and `GET /api/agent/harnesses` says `"pictures": true` where the server takes them: see [What the agent is given of a picture](agent.md#what-the-agent-is-given-of-a-picture) |
+| `GET` | `/api/linked` | [the kept copies of linked diagrams](#linked-diagrams): which copies the workspace's `.linked/` keeps, for a program on this computer: the host, the time of the download and the size of each, as fields and as lines of text; it downloads, checks and removes nothing |
 | `POST` | `/api/linked` | [a linked diagram](#linked-diagrams): the server downloads one diagram from an `https` address for the app's own page, after a person said yes there, keeps it in the workspace's `.linked/`, asks the address whether the file has changed when the page asks for a check, and removes the kept copy when a person forgets it there |
 | `POST` | `/api/pack-install` | [what an install from GitHub would do](#what-an-install-from-github-would-do): for the app's own page, the server downloads the zip file of one repository on GitHub once and answers what installing the packs of one folder would do; a second request installs the packs that it names, as that answer showed them |
 | | `/api/voice…` | [speech](#speech): what a person says to the agent, handed over by the app's own page and passed to a Whisper program; nothing sent is kept |
@@ -2976,7 +2977,7 @@ How it went: done in 1.2 h, $1.80, one person, once.
 | `viewport` | `{ "width": 1600, "height": 1000 }` | size of the stage in CSS pixels |
 | `theme` | `"dark"` | `"light"` |
 | `settle` | `700` | milliseconds to wait before rendering |
-| `timeout` | 2 minutes (15 for video) | milliseconds before giving up (`504`) |
+| `timeout` | 2 minutes (15 for video) | milliseconds before giving up (`504`), 15 minutes at the most |
 | `layerNames` | `true` | `false`: a 3D picture of a diagram whose layer sheets are hidden has no layer names and closes in on the shapes |
 | `projection` | as the camera has it | `"orthographic"`: a 3D picture or clip of the diagram without perspective, from any camera, with no view saved in the diagram. `"perspective"`: with perspective, also from a saved view that has none. Only a picture or a clip of the diagram takes it, or a PDF or a deck that does not leave out the picture of the view |
 
@@ -3380,8 +3381,11 @@ under each.
 
 A Diagram shape may link to a diagram at an `https` address. When a person goes inside such a shape, the
 app's page asks them first, and after their yes it has the server download that one file
-([SECURITY.md](../SECURITY.md), "Linked diagrams"). The route is for that page alone: it is no way for a
-program to fetch from the web, and the command line and the MCP server have no tool for it.
+([SECURITY.md](../SECURITY.md), "Linked diagrams"). `POST /api/linked` is for that page alone: it is no way
+for a program to fetch from the web, and the command line and the MCP server have no tool for it. A program
+on this computer can read which copies the workspace keeps, with `GET /api/linked`. The command line and the
+MCP server have no way to forget one: forgetting removes files for good, so it stays with a person, who is
+asked first in the app.
 
 - `POST /api/linked` with `{ "address": "https://…", "do": "<word>" }` and no other field, 8 KB at the most.
   The address is `https`, on its usual port, with no name or password, to a host that has a name of the
@@ -3438,6 +3442,16 @@ program to fetch from the web, and the command line and the MCP server have no t
   name of a diagram and no path. `more` is `true` where the folder holds more than was looked at. A list
   is no request to a host: it is counted in no limit below, waits for no download and writes no line of
   the log.
+- `GET /api/linked` answers `200 { copies, more, text }`: `copies` and `more` as `list` answers them, and
+  `text`, the same list as lines to read. The first line counts the copies. Then each copy has one line,
+  the newest download first: its host in quotation marks, the time of the download, what its files weigh,
+  and whether this running server downloaded it. Of a copy that this running server did not download, the
+  line says that the host and the time are what the folder says and that no address was checked; once the
+  server has started again, that is every copy. The last line says where a person forgets a copy. The
+  server keeps no address of a copy, so the answer has none. The route answers a program on this computer
+  and the app's own page, where the server answers this computer alone: a page of another site gets a
+  `403` before the folder is looked at. It reads no body and nothing after a `?`, asks no host, opens no
+  copy and writes nothing.
 - The copies are kept in the folder `.linked` of the workspace, for 200 addresses and 500 MB at the most
   ([running.md](running.md), "What is kept where"). No other route lists or reads them.
 - A refusal is `{ error, code }`: `403` `linked-needs-this-computer` (the server answers other computers

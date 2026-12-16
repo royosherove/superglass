@@ -9,11 +9,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { createDocument } from '../src/model/defaults'
 import type { LinkAddress } from '../src/model/linkAddress'
 import { parseDocument, serializeDocument } from '../src/model/validate'
-import { TECH } from '../src/name.mjs'
+import { NAME, TECH } from '../src/name.mjs'
 import { COPY_COMMANDS } from '../src/ui/linked/words'
 import { startServer } from './app'
 import type { RunningServer } from './app'
 import { linkedRoute } from './linked'
+import { copiesSaid } from './linkedList'
+import type { ListedCopy } from './linkedCopies'
 import { LINKED_FOLDER, sha256Of } from './linkedCopies'
 import { MOST_BYTES, MOST_PIECES } from './outside'
 import type { OutsideParts } from './outside'
@@ -40,8 +42,8 @@ vi.mock('./outside', async (importOriginal) => {
   }
 })
 
-/** Reading a kept copy fails in a way nobody foresaw, the copy and the previous one cannot change places, or an update cannot put its files back, where a case says so. */
-const copies = vi.hoisted(() => ({ fail: false, cannotSwap: false, notPutBack: false }))
+/** Reading a kept copy fails in a way nobody foresaw, the copy and the previous one cannot change places, or an update cannot put its files back, where a case says so; and how often the folder was listed. */
+const copies = vi.hoisted(() => ({ fail: false, cannotSwap: false, notPutBack: false, listed: 0 }))
 vi.mock('./linkedCopies', async (importOriginal) => {
   const real = await importOriginal<typeof import('./linkedCopies')>()
   return {
@@ -52,6 +54,10 @@ vi.mock('./linkedCopies', async (importOriginal) => {
     },
     swapPrevious: (dir: string, target: LinkAddress) => (copies.cannotSwap ? 'cannot-keep' : real.swapPrevious(dir, target)),
     takeNext: (dir: string, target: LinkAddress) => (copies.notPutBack ? 'not-put-back' : real.takeNext(dir, target)),
+    listCopies: (dir: string) => {
+      copies.listed += 1
+      return real.listCopies(dir)
+    },
   }
 })
 
@@ -99,6 +105,7 @@ beforeEach(async () => {
   copies.fail = false
   copies.cannotSwap = false
   copies.notPutBack = false
+  copies.listed = 0
   logged.length = 0
 })
 
@@ -113,7 +120,7 @@ afterAll(async () => {
 interface Answered {
   status: number
   allow: string | undefined
-  body: { address?: string; host?: string; card?: Record<string, unknown>; document?: unknown; found?: string; soon?: boolean; error?: string; code?: string; rule?: string; kind?: string; status?: number; to?: string }
+  body: { address?: string; host?: string; card?: Record<string, unknown>; document?: unknown; found?: string; soon?: boolean; copies?: ListedCopy[]; more?: boolean; text?: string; error?: string; code?: string; rule?: string; kind?: string; status?: number; to?: string }
   /** The answer as it was written, to look for a word in. */
   text: string
 }
@@ -146,6 +153,8 @@ function send(headers: Record<string, string>, body: string | Buffer = '', metho
 
 /** What the app's own page sends: the page was served from the very address the request goes to. */
 const ownPage = (): Record<string, string> => ({ Host: new URL(base).host, Origin: base, 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/json' })
+/** What a program sends: no page is named. */
+const program = (): Record<string, string> => ({ Host: new URL(base).host, 'Content-Type': 'application/json' })
 const fetchOf = (address: string): string => JSON.stringify({ address, do: 'fetch' })
 let addresses = 0
 /** An address that no case has asked for before: no copy of it is kept, so a fetch downloads it. */
@@ -1117,9 +1126,9 @@ describe('POST /api/linked asks nothing of any host', () => {
     nothingAsked()
   })
 
-  it.each([['GET'], ['PUT'], ['DELETE']])('for a %s', async (method) => {
-    const { status, allow } = await send(ownPage(), method === 'PUT' ? fetchOf(FLOW) : '', method).answered
-    expect([status, allow]).toEqual([405, 'POST'])
+  it.each([['PUT'], ['DELETE']])('for a %s', async (method) => {
+    const { status, allow, body } = await send(ownPage(), method === 'PUT' ? fetchOf(FLOW) : '', method).answered
+    expect([status, allow, body.error]).toEqual([405, 'GET, POST', `${method} is not supported here. Use GET or POST.`])
     nothingAsked()
   })
 
@@ -1208,7 +1217,9 @@ describe('POST /api/linked forgets what is kept of an address when the page asks
     ['with a third field', (): Promise<Answered> => send(ownPage(), JSON.stringify({ address: FLOW, do: 'forget', file: `${HASH}.json` })).answered, 400],
     ['with no address', (): Promise<Answered> => send(ownPage(), JSON.stringify({ do: 'forget' })).answered, 400],
     ['for the address in another spelling', (): Promise<Answered> => forget(FLOW.replace('https://diagrams.example', 'HTTPS://Diagrams.Example')), 422],
-    ['sent by a GET', (): Promise<Answered> => send(ownPage(), '', 'GET').answered, 405],
+    ['sent by a GET, which lists', (): Promise<Answered> => send(ownPage(), '', 'GET').answered, 200],
+    ['sent by a GET with the word after a question mark', (): Promise<Answered> => send(ownPage(), '', 'GET', `/api/linked?do=forget&address=${encodeURIComponent(FLOW)}`).answered, 200],
+    ['from a program', (): Promise<Answered> => send(program(), JSON.stringify({ address: FLOW, do: 'forget' })).answered, 403],
   ])('removes nothing %s', async (_what, asked, refused) => {
     await keepFlow()
     const before = await keptFiles()
@@ -1269,7 +1280,7 @@ describe('POST /api/linked lists the copies that the workspace keeps when the pa
   it.each([
     ['from a page of another site', (): Promise<Answered> => send({ ...ownPage(), Origin: 'https://example.com' }, LIST).answered, 403],
     ['under another host name', (): Promise<Answered> => send({ ...ownPage(), Host: 'elsewhere.example' }, LIST).answered, 403],
-    ['sent by a GET', (): Promise<Answered> => send(ownPage(), '', 'GET').answered, 405],
+    ['from a program', (): Promise<Answered> => send(program(), LIST).answered, 403],
     ['sent as plain text', (): Promise<Answered> => send({ ...ownPage(), 'Content-Type': 'text/plain' }, LIST).answered, 415],
     ['with an address beside the word', (): Promise<Answered> => send(ownPage(), JSON.stringify({ address: FLOW, do: 'list' })).answered, 400],
     ['with a third field', (): Promise<Answered> => send(ownPage(), JSON.stringify({ do: 'list', all: true })).answered, 400],
@@ -1279,5 +1290,91 @@ describe('POST /api/linked lists the copies that the workspace keeps when the pa
     expect(status).toBe(refused)
     expect(body).not.toHaveProperty('copies')
     expect(text).not.toContain('diagrams.example')
+  })
+})
+
+describe('GET /api/linked lists the copies that the workspace keeps for a program on this computer', () => {
+  const read = (headers: Record<string, string> = program(), address = '/api/linked'): Promise<Answered> => send(headers, '', 'GET', address).answered
+  /** Every name of the folder with what lies under it weighs. */
+  const asItLies = async (): Promise<Array<[string, number]>> => Promise.all((await readdir(folder)).sort().map(async (name) => [name, (await readFile(path.join(folder, name))).length] as [string, number]))
+
+  it('answers a program what the page is answered and the same as lines: no address, no name, nobody asked, no line logged and the folder as it lay', async () => {
+    await ask(FLOW)
+    standIn.reset()
+    logged.length = 0
+    const before = await asItLies()
+    const page = await send(ownPage(), JSON.stringify({ do: 'list' })).answered
+    const { status, body, text } = await read()
+    expect(status).toBe(200)
+    expect({ copies: body.copies, more: body.more }).toEqual(page.body)
+    expect(body.text).toBe(copiesSaid({ copies: body.copies ?? [], more: false }))
+    expect(body.text?.split('\n')[1]).toMatch(/^- "diagrams\.example", downloaded \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z, [\d.]+ (bytes|kB): this running server downloaded it\.$/)
+    expect(Object.keys(body).sort()).toEqual(['copies', 'more', 'text'])
+    expect(text).not.toMatch(/private-plans|token|Linked flow/)
+    expect(text).not.toContain(path.dirname(folder))
+    nothingAsked()
+    expect(logged).toEqual([])
+    expect(await asItLies()).toEqual(before)
+  })
+
+  it('answers the one line of an empty list where the workspace keeps none, and makes no folder', async () => {
+    const { status, body } = await read()
+    expect([status, body]).toEqual([200, { copies: [], more: false, text: copiesSaid({ copies: [], more: false }) }])
+    expect(await readdir(path.dirname(folder))).not.toContain(LINKED_FOLDER)
+  })
+
+  it("answers the app's own page too, and reads nothing after a question mark", async () => {
+    await ask(FLOW)
+    expect((await read(ownPage())).body.copies).toHaveLength(1)
+    expect((await read(program(), '/api/linked?linked=no&do=forget')).body.copies).toHaveLength(1)
+    expect(await keptFiles()).toHaveLength(2)
+  })
+
+  it.each([
+    ['a page of another site', { Origin: 'https://example.com' }],
+    ['a page of another port of this computer', { Origin: 'http://127.0.0.1:1' }],
+    ['a page that names no site of its own', { Origin: 'null' }],
+    ['a page of another site that names itself by no Origin', { 'Sec-Fetch-Site': 'cross-site' }],
+    ['a page of the same site and another origin', { 'Sec-Fetch-Site': 'same-site' }],
+    ['a request that is addressed to another name and names no page', { Host: 'elsewhere.example' }],
+  ])('lists nothing for %s, and does not look at the folder', async (_who, headers) => {
+    await ask(FLOW)
+    const { status, body, text } = await read({ ...program(), ...headers })
+    expect(status).toBe(403)
+    expect(body).not.toHaveProperty('copies')
+    expect(body).not.toHaveProperty('text')
+    expect(text).not.toContain('diagrams.example')
+    expect(copies.listed).toBe(0)
+  })
+
+  it('says to another page of this computer that the list is not for it', async () => {
+    const { body } = await read({ ...program(), Origin: 'http://127.0.0.1:1' })
+    expect([body.code, body.error]).toEqual(['linked-needs-the-app', `The kept copies of linked diagrams are listed for a program on this computer and for the ${NAME.display} app this server serves, and for no other page.`])
+  })
+
+  it.each([
+    ['a server that answers other computers too', false, '127.0.0.1'],
+    ['a request that came from another computer', true, '192.0.2.7'],
+  ])('lists nothing on %s, and does not look at the folder', async (_where, thisComputerOnly, remoteAddress) => {
+    const answered: Array<[number, unknown]> = []
+    const req = Object.assign(Readable.from([]), { method: 'GET', headers: { host: 'localhost:4317' }, socket: { remoteAddress } })
+    await linkedRoute({
+      req: req as unknown as IncomingMessage,
+      res: new EventEmitter() as unknown as ServerResponse,
+      parts: [],
+      thisComputerOnly,
+      dir: path.dirname(folder),
+      send: (_to, status, body) => void answered.push([status, body]),
+      fail: (status) => {
+        throw new Error(`The route failed with ${status}.`)
+      },
+    })
+    expect(answered).toEqual([[403, { code: 'linked-needs-this-computer', error: 'This server answers other computers too, or this request came from one: the kept copies of linked diagrams are listed only on the computer the server runs on.' }]])
+    expect(copies.listed).toBe(0)
+  })
+
+  it('is no address with anything after it', async () => {
+    expect((await read(program(), '/api/linked/list')).status).toBe(404)
+    expect(copies.listed).toBe(0)
   })
 })

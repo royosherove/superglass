@@ -725,7 +725,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       }
       const stored = await workspace.get(id)
       appBuilt = await hasApp(appDir)
-      const file = await exporter.export(stored.document, body.format, (body.options ?? {}) as ExportRequestOptions)
+      const file = await exporter.export(stored.document, body.format, (body.options ?? {}) as ExportRequestOptions, () => req.socket.destroyed)
       res.writeHead(200, {
         'Content-Type': file.mime,
         'Content-Length': file.bytes.byteLength,

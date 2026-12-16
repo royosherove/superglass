@@ -5,9 +5,10 @@ import type { DocumentErrorKind } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
 import { LINKED_FOLDER, MOST_ADDRESSES, MOST_FOLDER_BYTES, asDiagram, dropNext, forgetCopy, keepCopy, keepNext, keptCopy, listCopies, noRoomFor, sha256Of, swapPrevious, takeNext } from './linkedCopies'
 import type { CopyFacts, KeptCopy, NotBrought } from './linkedCopies'
+import { LIST_COMMAND, copiesSaid } from './linkedList'
 import { getOutside, validatorsOf } from './outside'
 import type { Asked, Going, OutsideAnswer, Validators } from './outside'
-import { pressRefusal } from './ownPage'
+import { fromOwnPage, pressRefusal } from './ownPage'
 
 /**
  * `POST /api/linked`: a linked diagram, downloaded from the web by the server once, kept in the workspace, and
@@ -34,9 +35,14 @@ import { pressRefusal } from './ownPage'
  * workspace keeps. It is answered from the names of the folder and its small files alone: nobody is asked, no
  * diagram is opened, nothing is written or made, no line is logged and it counts in no limit below.
  *
- * Who may ask: the app's own page, on a server that answers this computer alone (`pressRefusal`). The route
- * stands for a press that a person made after the page asked them. A request has no field that says yes, so a
- * diagram, the command line, the MCP server and an agent have no way to it. A program on this computer that
+ * `GET /api/linked` answers that list too, with its lines as `text` (./linkedList.ts), and it answers a
+ * program on this computer as well as the page: a program names no page. It reads no body and nothing after a
+ * question mark, and a page of another site is refused before the folder is looked at.
+ *
+ * Who may send a POST: the app's own page, on a server that answers this computer alone (`pressRefusal`). A
+ * POST stands for a press that a person made after the page asked them. A request has no field that says yes,
+ * so a diagram, the command line, the MCP server and an agent have no way to it: they read the list by a GET,
+ * and no request of a program downloads, checks or forgets a copy. A program on this computer that
  * writes a browser's headers itself is taken for the page, so the server also holds itself, whoever asks, to
  * one request to a host at a time, 6 a minute and 60 an hour, a download or a check alike. A name server that
  * never answers holds the next request up for 80 seconds at the most. Two of them hold it up until one of the
@@ -69,7 +75,7 @@ import { pressRefusal } from './ownPage'
  * A refusal is `{ error, code }`: a sentence of the server's own and a kind, and never a letter of what a host
  * sent or of what a kept file holds.
  * - 403 `linked-needs-this-computer`, `linked-needs-the-app`: who asked.
- * - 405 for anything but a POST; 415 `needs-json`, 413 `request-too-large`, 400 `bad-request`: the request itself.
+ * - 405 for anything but a GET or a POST; 415 `needs-json`, 413 `request-too-large`, 400 `bad-request`: the request itself.
  * - 422 `refused-address` with `rule`: a rule of `readLinkAddress`; `spelling` for an address that is not
  *   written as it is kept; `not-public` for a name that leads to this computer or to a private network.
  * - 404 `no-copy`: any word but `fetch` where no copy is kept; `no-next`: `update` where no changed file
@@ -117,6 +123,11 @@ const NEEDS = {
   'needs-this-computer': 'This server answers other computers too, or this request came from one: a linked diagram is downloaded only on the computer the server runs on, for the app it serves there.',
   'needs-the-app': `A linked diagram is downloaded for the ${NAME.display} app this server serves, and for nothing else: a request must say that it comes from that page.`,
 } as const
+/** The same two, as a GET is told them: a list is read by a program too, and by no page of another site. */
+const LIST_NEEDS = {
+  'needs-this-computer': 'This server answers other computers too, or this request came from one: the kept copies of linked diagrams are listed only on the computer the server runs on.',
+  'needs-the-app': `The kept copies of linked diagrams are listed for a program on this computer and for the ${NAME.display} app this server serves, and for no other page.`,
+} as const
 const NEEDS_JSON = 'A request for a linked diagram is sent as JSON, with Content-Type: application/json.'
 const REQUEST_TOO_LARGE = 'The request is larger than a request for a linked diagram can be (8 KB).'
 const WHAT_TO_SEND = `Send { "address": "https://…", "do": ${WORDS.map((word) => `"${word}"`).join(' or ')} } and nothing else, or { "do": "${LIST}" } alone for the list of the copies that are kept.`
@@ -127,8 +138,6 @@ const NOTHING_THERE = {
   previous: { code: 'no-previous', says: 'No earlier copy of this linked diagram is kept.' },
 } as const
 const NOT_WRITTEN = `The folder “${LINKED_FOLDER}” of the workspace could not be written`
-/** The app's command that lists the kept copies, by its title there (`COPY_COMMANDS.list` of src/ui/linked/words.ts, which the server may not read). */
-const LIST_COMMAND = 'Kept copies of linked diagrams…'
 const NO_ROOM = {
   full: `The folder “${LINKED_FOLDER}” of the workspace keeps ${MOST_ADDRESSES} linked diagrams and ${MOST_FOLDER_BYTES / (1024 * 1024)} MB at the most, and it is full. To make room, forget copies that you no longer need: in the app, choose “${LIST_COMMAND}” in the list of commands. Or delete files from that folder.`,
   'cannot-keep': `${NOT_WRITTEN}, so the linked diagram is not kept.`,
@@ -495,9 +504,16 @@ export async function linkedRoute({ req, res, parts, thisComputerOnly, dir, send
   const method = req.method ?? 'GET'
   if (parts.length > 0) return fail(404, `There is no ${method} /api/linked/${parts.join('/')}. See docs/api.md for the endpoints.`)
   const tell = ({ status, body }: Told): void => send(res, status, body)
+  const lists = method === 'GET'
   const notPressed = pressRefusal(req, thisComputerOnly)
-  if (notPressed) return tell(told(403, `linked-${notPressed}`, NEEDS[notPressed]))
-  if (method !== 'POST') return fail(405, `${method} is not supported here. Use POST.`, { allow: ['POST'] })
+  // A program names no page, and it may read the list: a GET is refused only where a page of another site sends it.
+  const refused = lists && notPressed === 'needs-the-app' && fromOwnPage(req) ? null : notPressed
+  if (refused) return tell(told(403, `linked-${refused}`, (lists ? LIST_NEEDS : NEEDS)[refused]))
+  if (lists) {
+    const listed = listCopies(dir)
+    return tell({ status: 200, body: { ...listed, text: copiesSaid(listed) } })
+  }
+  if (method !== 'POST') return fail(405, `${method} is not supported here. Use GET or POST.`, { allow: ['GET', 'POST'] })
   if (!saysJson(req)) return tell(told(415, 'needs-json', NEEDS_JSON))
 
   const body = await bodyOf(req)

@@ -1,3 +1,5 @@
+import { SEMIBOLD_ASCII_ADVANCES } from '../nodes/fontMetrics.ts'
+
 /**
  * Sizes of the handles, in CSS pixels on screen: handles keep a constant size whatever the zoom, so none of these
  * are world units. Kept in one place because they are tuned against each other (and against what other modules
@@ -71,47 +73,47 @@ export const PLATE_WRAP = 168
 /** How far over its point a plate is hung, and how far to the right of it where it is hung straight beside it (Readout.tsx). */
 export const PLATE_LIFT = 12
 export const PLATE_BESIDE = KNOB_SIZE / 2 + 8
+/** The farthest from the middle of a square of a loop that the near edge of its plate stands, where the plate finds room only beyond a line of a loop around its own: six lines of a plate. */
+export const PLATE_FAR = 6 * PLATE_LINE
 /** What the padding and the border of a plate add to its lines and to its words, and the fewest letters that a line of it holds. */
 export const PLATE_EDGES = 8
 export const PLATE_LETTERS = 20
 /** How tall and how wide a plate of so many letters is reckoned on the page: rather a line too many and too wide than too few. */
 export const plateTall = (letters: number): number => Math.ceil(letters / PLATE_LETTERS) * PLATE_LINE + PLATE_EDGES
 export const plateWide = (letters: number): number => Math.min(1, letters / PLATE_LETTERS) * PLATE_WRAP + 2 * PLATE_EDGES
+const PLATE_WIDEST = Math.max(...SEMIBOLD_ASCII_ADVANCES)
 /**
- * How wide the page draws each printable ASCII letter of a plate, in thousandths of the size of its type: index 0
- * is the space (code 32), the last entry is `~`, and a digit is as wide as every other digit. Read from the `hmtx`
- * table of the label font at weight 600, in which Readout.tsx draws a plate; read them anew if the font changes.
+ * The type of a plate as Readout.tsx sets it: the size of its words at the usual text size, how tall a line is and
+ * how much room follows each letter in their share of that size, and what its padding adds to its words and to
+ * its lines in pixels at every size.
  */
-const PLATE_ADVANCES = [
-  200, 302, 315, 642, 501, 802, 635, 153, 298, 298, 380, 465, 232, 364, 242, 417, 507, 507, 507,
-  507, 507, 507, 507, 507, 507, 507, 304, 266, 465, 465, 465, 456, 789, 552, 542, 533, 545, 513,
-  489, 537, 557, 243, 512, 549, 493, 627, 588, 544, 526, 521, 537, 513, 516, 557, 540, 771, 538,
-  528, 480, 366, 417, 366, 439, 457, 213, 478, 498, 477, 498, 484, 333, 490, 491, 235, 231, 478,
-  219, 747, 491, 490, 502, 502, 342, 446, 328, 489, 460, 677, 466, 446, 412, 334, 180, 334, 501,
-]
-const PLATE_WIDEST = Math.max(...PLATE_ADVANCES)
-/** The type of a plate as Readout.tsx sets it at the usual text size: its size, the room after each letter, and what its padding adds to its words and to its lines. */
 const PLATE_TYPE = 12
-const PLATE_SPACING = 0.01 * PLATE_TYPE
+const PLATE_LEADING = 1.3
+const PLATE_SPACING = 0.01
 const PLATE_PAD_WORDS = 14
 const PLATE_PAD_LINES = 6
-const wordsWide = (words: string): number =>
-  [...words].reduce((wide, letter) => wide + ((PLATE_ADVANCES[letter.charCodeAt(0) - 32] ?? PLATE_WIDEST) * PLATE_TYPE) / 1000 + PLATE_SPACING, 0)
+const wordsWide = (words: string, type: number): number =>
+  [...words].reduce((wide, letter) => wide + ((SEMIBOLD_ASCII_ADVANCES[letter.charCodeAt(0) - 32] ?? PLATE_WIDEST) * type) / 1000 + PLATE_SPACING * type, 0)
 /**
- * How wide and how tall the page draws a plate for its words at the usual text size, never smaller and larger by
- * two pixels at the most: a sentence breaks after a space or a hyphen where the next word has no room on its line.
- * `plateTall` and `plateWide` reckon by a count of letters and rather a line too many, which suits a card that
- * only has to be whole on the stage; a plate that looks for room between lines is reckoned by its words.
+ * How wide and how tall the page draws a plate for its words where they are `type` pixels large (the small words
+ * of the text size in use; the usual size where none is told), never smaller and larger by a few pixels at the
+ * most: a sentence breaks after a space or a hyphen where the next word has no room on its line, and a line is
+ * reckoned in whole pixels. `plateTall` and `plateWide` reckon by a count of letters and rather a line too many,
+ * which suits a card that only has to be whole on the stage; a plate that looks for room between lines is
+ * reckoned by its words.
  */
-export function plateDrawn(words: string): { wide: number; tall: number } {
+export function plateDrawn(words: string, type = PLATE_TYPE): { wide: number; tall: number } {
   const room = PLATE_WRAP - PLATE_PAD_WORDS
   let [lines, line] = [1, '']
   for (const piece of words.split(/(?<=[ -])/)) {
     // A space at the end of a line takes no room.
-    if (line !== '' && wordsWide((line + piece).trimEnd()) > room) [lines, line] = [lines + 1, '']
+    if (line !== '' && wordsWide((line + piece).trimEnd(), type) > room) [lines, line] = [lines + 1, '']
     line += piece
   }
-  return { wide: lines > 1 ? PLATE_WRAP : Math.min(PLATE_WRAP, Math.ceil(wordsWide(words) + PLATE_PAD_WORDS)), tall: lines * PLATE_LINE + PLATE_PAD_LINES }
+  return {
+    wide: lines > 1 ? PLATE_WRAP : Math.min(PLATE_WRAP, Math.ceil(wordsWide(words, type) + PLATE_PAD_WORDS)),
+    tall: lines * Math.ceil(type * PLATE_LEADING) + PLATE_PAD_LINES,
+  }
 }
 /**
  * The move controls of a shape (the gizmo's arrows and square, the lift arrow) stand this far

@@ -11,6 +11,7 @@ import type { ArchDocument } from '../src/model/types'
 import { NAME } from '../src/name.mjs'
 import { EXPORT_FORMATS, isExportFormat } from '../server'
 import type { DiagramInfo, ExportedFile, ExportRequestOptions } from '../server'
+import type { ListedCopy } from '../server/linkedCopies'
 import { commandName } from './host/installed'
 
 /**
@@ -442,6 +443,11 @@ export class ArchClient {
 
   async list(): Promise<DiagramInfo[]> {
     return (await this.json<{ diagrams: DiagramInfo[] }>('GET', '/api/diagrams')).diagrams
+  }
+
+  /** The copies of linked diagrams that the workspace keeps, as fields and as the lines that the server says of them. It reads: nothing is downloaded, checked or removed. */
+  async keptLinked(): Promise<{ copies: ListedCopy[]; more: boolean; text: string }> {
+    return this.json('GET', '/api/linked')
   }
 
   async create(input: { name?: string; id?: string; document?: unknown; ops?: readonly unknown[] }): Promise<CreatedDiagram> {
