@@ -41,6 +41,8 @@ export function stageFrame(): WindowFrame | null {
 
 /** How often the frame of a moved window, and of the chip in its corner, is looked at again, in ms (the rig looks at its free part the same way). */
 export const LOOKED_EVERY = 400
+/** For this many frames at the most a chip seated before its stage looks for it in every frame, two seconds: a page whose stage never comes (a window too small for one) is left to the watch above. */
+export const FRAMES_FOR_A_STAGE = 120
 
 /**
  * `stageFrame` for the kit's window, which asks its frame as it is placed: THE SAME FUNCTION UNTIL THE FRAME IS

@@ -411,7 +411,9 @@
 
 /* WHAT STAYS WHILE THE WINDOW IS PUT AWAY (./ChipSeat.tsx): the chip, framed as a card of the stage, in a corner
    of the stage. The seat says its distance from the two edges of its corner once the stage is measured; until
-   then it stands in the first corner. It is no band: nothing at the top of the stage starts lower for it. */
+   then it stands in the corner the seat names, at the distance written here (the first corner, and the two
+   rules under this one for a corner on the left or at the top): a page that has just loaded shows the chip
+   where this browser keeps it. It is no band: nothing at the top of the stage starts lower for it. */
 .ph-away {
   position: absolute;
   right: var(--sp-3);
@@ -430,6 +432,14 @@
   cursor: grab;
   touch-action: none;
   user-select: none;
+}
+.ph-away[data-corner$='Left'] {
+  right: auto;
+  left: var(--sp-3);
+}
+.ph-away[data-corner^='top'] {
+  bottom: auto;
+  top: var(--sp-3);
 }
 
 .ph-away[data-held],

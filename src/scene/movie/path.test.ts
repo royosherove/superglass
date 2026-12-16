@@ -417,7 +417,7 @@ describe('a film follows what a step lights beside the work', () => {
     const far = Object.values(story.doc.edges).find((edge) => ![edge.source.nodeId, edge.target.nodeId].some((id) => first.nodes.includes(id)))
     if (!far) throw new Error('the story has no connector away from its first step')
     const ends = [far.source.nodeId, far.target.nodeId]
-    const lit: Beat = { ...first, edges: [...first.edges, far.id], lights: { nodes: [], edges: [far.id], ends } }
+    const lit: Beat = { ...first, edges: [...first.edges, far.id], lights: { nodes: [], edges: [far.id], ends: [[far.source.nodeId, far.target.nodeId]] } }
     const marks: Movie['marks'] = [{ id: 'a', at: 'start', view: 'whole', then: 'follow' }]
     const made = { ...movieOfStory(story.scenario, story.beats, { id: 'mv_1', name: 'Launch film' }), marks }
     const plain = filmOf(story, made)

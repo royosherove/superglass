@@ -1,0 +1,10 @@
+{
+  "name": "Gauge",
+  "hint": "Shows one reading, such as load or how full something is",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#e879a8" },
+  "words": "meter",
+  "run": { "role": "none" },
+  "order": 2121
+}

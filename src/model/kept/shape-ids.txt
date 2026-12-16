@@ -232,6 +232,11 @@ queue
 storage
 model
 external
+gauge
+metric
+counter
+rate
+threshold
 boundary
 tenant
 c4-person

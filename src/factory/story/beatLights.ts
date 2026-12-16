@@ -15,12 +15,14 @@ export function workOf(beat: Beat): Pick<Beat, 'nodes' | 'edges'> {
 }
 
 /**
- * The shapes a camera keeps in the picture for a beat: those it lights and the two ends of each connector its
- * steps light, which are not lit by it. Of what the lights add, only what `drawn` says is on the stage; what
- * the work touches is held whatever it says. The list of the beat itself where its steps light nothing more.
+ * The shapes a camera keeps in the picture for a beat, each once: those it lights and the two ends of each
+ * connector its steps light, which are not lit by it. Of what the lights add, only what `drawn` says is on the
+ * stage, a connector with both its ends: one with an end that is not drawn is not drawn itself. What the work
+ * touches is held whatever it says. The list of the beat itself where its steps light nothing more.
  */
 export function shapesHeld(beat: Beat, drawn: (id: ID) => boolean = () => true): readonly ID[] {
   const { lights } = beat
   if (!lights) return beat.nodes
-  return [...workOf(beat).nodes, ...[...lights.nodes, ...lights.ends].filter(drawn)]
+  const ends = lights.ends.flatMap(([from, to]) => (drawn(from) && drawn(to) ? [from, to] : []))
+  return [...new Set([...workOf(beat).nodes, ...lights.nodes.filter(drawn), ...ends])]
 }

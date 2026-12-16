@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- After a reload the chip of the hidden phases window stands in its corner at once.
+- Architecture has five new shapes for measures and limits: Gauge, Metric, Counter, Rate and Threshold. Type
+  "/" and a name such as gauge, or open the Library and look under Architecture.
 - File, Browse examples has a new example under Architecture: "A bike share at night". It shows three things
   on one drawing: the drawing look Dark, icons in one colour and a title in the monospace font. To see it in
   its light colours, press Ctrl+K (Cmd+K on a Mac) and choose Drawing look: As drawn.

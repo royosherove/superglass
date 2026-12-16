@@ -1593,18 +1593,14 @@ class Reader implements RunReader {
     const nodes = named.nodes.filter((id) => !beat.nodes.includes(id) && this.graph.stations.has(stationIdOf(id, beat.scope)))
     const links = named.edges.flatMap((id) => (beat.edges.includes(id) ? [] : (this.graph.links.get(stationIdOf(id, beat.scope)) ?? [])))
     if (nodes.length === 0 && links.length === 0) return
-    const lit = new Set([...beat.nodes, ...nodes])
-    const ends = new Set<ID>()
-    for (const link of links) {
-      for (const end of [link.from, link.to]) {
-        const shape = this.graph.stations.get(end)
-        if (shape && (shape.parent ?? '') === beat.scope && !lit.has(shape.nodeId)) ends.add(shape.nodeId)
-      }
-    }
+    const ends = links.flatMap((link): [ID, ID][] => {
+      const [from, to] = [this.graph.stations.get(link.from), this.graph.stations.get(link.to)]
+      return from && to ? [[from.nodeId, to.nodeId]] : []
+    })
     const edges = links.map((link) => link.edgeId)
     beat.nodes = [...beat.nodes, ...nodes]
     beat.edges = [...beat.edges, ...edges]
-    beat.lights = { nodes, edges, ends: [...ends] }
+    beat.lights = { nodes, edges, ends }
   }
 
   /** The id of the diagram that a beat names by its scope: null the main one; undefined where that diagram holds no shape. */

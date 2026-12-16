@@ -8,7 +8,7 @@ model, see C4 model.
 **How the shapes go together.** A client app calls the API gateway, which passes requests on to a service or a function. Those read and write a database, a
 cache, a queue or storage. A boundary and a tenant are zones: each holds the parts that belong to it.
 
-- Pack `architecture`: 13 shapes, all in the category Architecture (`superglass catalogue --group Architecture`).
+- Pack `architecture`: 18 shapes, all in the category Architecture (`superglass catalogue --group Architecture`).
 - In the app: the Library, under Architecture.
 - From a terminal: `superglass catalogue --pack architecture` prints this page.
 - By id: `superglass add-shape <diagram> --concept client`, or [the operation](../../docs/api.md#operations) `{ "op": "addShape", "concept": "client" }`.
@@ -46,6 +46,16 @@ cache, a queue or storage. A boundary and a tenant are zones: each holds the par
   - Outline: cloud. Label: Model. Also found in the app by: llm ml inference.
 - **External system** (`external`): Something outside your control.
   - Outline: cloud. Also found in the app by: third party saas vendor partner.
+- **Gauge** (`gauge`): Shows one reading, such as load or how full something is.
+  - Outline: ellipse. Takes no part when a diagram runs. Also found in the app by: meter.
+- **Metric** (`metric`): One number that is measured over time, such as response time.
+  - Outline: rounded box. Takes no part when a diagram runs. Also found in the app by: kpi measure.
+- **Counter** (`counter`): A count of how often something happens.
+  - Outline: box. Takes no part when a diagram runs. Also found in the app by: tally.
+- **Rate** (`rate`): How often something happens in a given time, such as per second.
+  - Outline: rounded box. Takes no part when a diagram runs. Also found in the app by: frequency.
+- **Threshold** (`threshold`): A limit that a measure must be under or over.
+  - Outline: hexagon. Takes no part when a diagram runs.
 - **Boundary** (`boundary`): A network, account, team or bounded context.
   - Outline: zone, which holds other shapes. Also found in the app by: zone group vpc network account team context region.
 - **Tenant** (`tenant`): One customer's part of the platform.

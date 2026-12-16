@@ -87,16 +87,31 @@ export async function byCategory(page: Page): Promise<void> {
 
 /** How many frames in a row the view has stood as it stood before it is said to be at rest. */
 const FRAMES_AT_REST = 12
+/**
+ * How often the rig looks whether a card of the interface came or went, in ms: the app's own figure, read from
+ * its source (that file's own imports are written without their endings, so a browser file cannot import it).
+ */
+const FREE_WATCH = Number(/^export const FREE_WATCH = (\d+)$/m.exec(readFileSync(new URL('../src/scene/stage/constants.ts', import.meta.url), 'utf8'))![1])
+/**
+ * How many turns of that watch a view stands before it is at rest: a look that finds the stage between two sizes
+ * passes the card over, and the next one frames for it (`watchFree` of the rig); a change of view changes both.
+ */
+const WATCH_TURNS = 2
+/** A move that the rig's watch began shows in the camera's pose within this many frames of the watch's turn; a frame at sixty a second. */
+const FRAMES_AFTER_WATCH = 3
+const FRAME_MS = 1000 / 60
 
 /**
- * The view at rest: for twelve frames in a row the camera's pose and the stage's box are the same and no diagram is
- * on its way, looked at in every frame. A fit, a change of view or of interface and a going to a shape begin a
- * frame after they are asked for and glide for up to a second: a place read before that (`shapeOnPage`, a
- * `boundingBox` of something on the stage) is where the thing stood, and the pointer then lands beside it.
+ * The view at rest: for twelve frames in a row, and for two turns of the rig's watch, the camera's pose and the
+ * stage's box are the same and no diagram is on its way, looked at in every frame. A fit, a change of view or of
+ * interface and a going to a shape begin a frame after they are asked for and glide for up to a second: a place
+ * read before that (`shapeOnPage`, a `boundingBox` of something on the stage) is where the thing stood, and the
+ * pointer then lands beside it. A card that came or went is framed for later still: the rig looks for it once
+ * in every `FREE_WATCH` ms, so a view that has stood for less than `WATCH_TURNS` such turns may yet be owed that move.
  */
 export const viewAtRest = (page: Page): Promise<void> =>
   page.evaluate(
-    (frames) =>
+    ([frames, watch]) =>
       new Promise<void>((resolve) => {
         const seen = (): string | null => {
           const { bridge, useUI } = window.__app
@@ -107,16 +122,18 @@ export const viewAtRest = (page: Page): Promise<void> =>
         }
         let was = seen()
         let stood = 0
+        let since = performance.now()
         const look = () => {
           const now = seen()
+          if (now === null || now !== was) since = performance.now()
           stood = now !== null && now === was ? stood + 1 : 0
           was = now
-          if (stood >= frames) resolve()
+          if (stood >= frames && performance.now() - since > watch) resolve()
           else requestAnimationFrame(look)
         }
         requestAnimationFrame(look)
       }),
-    FRAMES_AT_REST,
+    [FRAMES_AT_REST, WATCH_TURNS * FREE_WATCH + FRAMES_AFTER_WATCH * FRAME_MS],
   )
 
 /** Two frames: the window is laid out again after a part went or came, before the browser paints. */

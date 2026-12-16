@@ -25,6 +25,10 @@ describe('glyphs', () => {
     for (const id of ['custom:modem', 'custom:load-balancer', 'custom:internet', 'custom:access-point']) expect(hasGlyph(id), id).toBe(true)
   })
 
+  it('draws a sign of its own for a threshold: a line of readings that climbs across a dashed level line', () => {
+    expect(hasGlyph('custom:threshold')).toBe(true)
+  })
+
   it('copies no drawing of its own from the installed glyph library: no path of an own glyph longer than a short stroke is a path of an icon there', () => {
     const icons = fileURLToPath(new URL('../../node_modules/lucide-react/dist/esm/icons', import.meta.url))
     const theirs = new Set(readdirSync(icons).flatMap((file) => [...readFileSync(`${icons}/${file}`, 'utf8').matchAll(/\bd: "([^"]+)"/g)].map(([, d]) => d)))

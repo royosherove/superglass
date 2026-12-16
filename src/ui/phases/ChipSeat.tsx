@@ -11,7 +11,7 @@ import { inCornersOnScreen } from '../whatIs/onStage'
 import { onBarPartsChanged, windowSeat } from './barParts'
 import { chipStands, chipStoodIn, nearestCorner } from './chipCorner'
 import { useChipDrag } from './useChipDrag'
-import { LOOKED_EVERY, stageFrame } from './windowFrame'
+import { FRAMES_FOR_A_STAGE, LOOKED_EVERY, stageFrame } from './windowFrame'
 import { seatChip, usePhasesWindow } from './windowKept'
 
 /** The corner the chip stands in and its distance from that corner's two edges of the stage, in px. */
@@ -58,7 +58,9 @@ function standsNow(chip: HTMLElement | null, asked: StageCorner): Stands | null 
  * the stage: a corner of the stage, the one this browser keeps (./windowKept.ts). The chip itself comes from the window's slot (./barParts.ts). It ends nothing
  * of the stage's top and takes no room from a fit; the stage's room reads it from the page where it stands
  * (src/stageRoom/ranks.ts). Its place is looked at again as a moved window's is, and when the browser's window
- * changes its size; until the stage is measured the sheet lays it in the first corner (./phases.css). It tells
+ * changes its size. A page that has just loaded draws the seat before there is a stage to measure: until there
+ * is one the sheet lays the chip in the corner the seat names (./phases.css) and every frame looks again, for
+ * `FRAMES_FOR_A_STAGE` frames at the most, so the chip never waits beside its corner for the next look. It tells
  * the corner in which the chip stands, for the command that takes it one corner on (./chipCorner.ts). A person
  * takes it anywhere but on the arrows of its picker and drags it (./useChipDrag.ts): let go, it rests in the
  * nearest corner that is free, at once, and that corner is kept.
@@ -69,15 +71,22 @@ export function ChipSeat({ phases }: { phases: readonly Phase[] }) {
   const asked = usePhasesWindow((s) => s.corner)
   const [stands, setStands] = useState<Stands | null>(null)
   useLayoutEffect(() => {
-    const look = (): void => {
+    const look = (): boolean => {
       const now = standsNow(chip.current, asked)
       chipStoodIn(now?.corner ?? asked)
       setStands((was) => (JSON.stringify(was) === JSON.stringify(now) ? was : now))
+      return now !== null
     }
-    look()
+    let nextFrame = 0
+    let frames = 0
+    const untilMeasured = (): void => {
+      if (!look() && seat && ++frames <= FRAMES_FOR_A_STAGE) nextFrame = requestAnimationFrame(untilMeasured)
+    }
+    untilMeasured()
     const looking = setInterval(look, LOOKED_EVERY)
     window.addEventListener('resize', look)
     return () => {
+      cancelAnimationFrame(nextFrame)
       clearInterval(looking)
       window.removeEventListener('resize', look)
       chipStoodIn(null)

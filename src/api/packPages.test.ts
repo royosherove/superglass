@@ -200,7 +200,7 @@ describe('what a page says of a pack, from the files that ship', () => {
     expect(['open-factory-configuration', 'open-factory-scorer', 'open-factory-benchmark', 'sandbox', 'budget'].map((id) => shape(id).takesNoPart)).toEqual([true, true, true, true, true])
     expect(['open-factory-stage', 'open-factory-runner', 'agent', 'queue'].map((id) => shape(id).takesNoPart)).toEqual([false, false, false, false])
     const saying = (one: PackFacts): string[] => packPage(one).split('\n').filter((line) => line.includes('Takes no part when a diagram runs.'))
-    expect(PACKS.filter((one) => saying(one).length > 0).map((one) => [one.id, saying(one).length])).toEqual([['access-and-safety', 3], ['open-factory', 3], ['tools', 2]])
+    expect(PACKS.filter((one) => saying(one).length > 0).map((one) => [one.id, saying(one).length])).toEqual([['access-and-safety', 3], ['architecture', 5], ['open-factory', 3], ['tools', 2]])
     expect(packPage(pack('open-factory'))).toContain('\n  - Outline: rounded box. Takes no part when a diagram runs. Also found in the app by: rubric.\n')
     const room: ShapeFacts = { ...shape('sandbox'), takesNoPart: true }
     expect(room.zone).toBe(true)

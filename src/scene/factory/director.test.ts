@@ -734,7 +734,7 @@ describe('the camera holds what a step lights beside the work', () => {
   /** A caption that points at a shape. */
   const work = beat(0, '', ['g0'])
   /** The same step with a lit shape and a lit connector away from it: the connector's two ends are not lit. */
-  const lit: Beat = { ...beat(0, '', ['g0', 'g1'], ['e6']), lights: { nodes: ['g1'], edges: ['e6'], ends: ['g2', 'g3'] } }
+  const lit: Beat = { ...beat(0, '', ['g0', 'g1'], ['e6']), lights: { nodes: ['g1'], edges: ['e6'], ends: [['g2', 'g3']] } }
   const withEnds = beat(0, '', ['g0', 'g1', 'g2', 'g3'], ['e6'])
   const withoutEnds = beat(0, '', ['g0', 'g1'], ['e6'])
   const next = beat(1, '', ['g0', 'g1'])
@@ -757,7 +757,13 @@ describe('the camera holds what a step lights beside the work', () => {
     const hidden = smallFactory()
     hidden.layers[1].visible = false
     const shot = (of: Beat): CameraPose => planShots(hidden, [of], ANGLE, LENS, { through: false })[0].pose
-    const far: Beat = { ...beat(0, '', ['g1', 'g2', 'm9'], ['e5', 'e8']), lights: { nodes: ['m9'], edges: ['e8'], ends: ['m2'] } }
+    const far: Beat = { ...beat(0, '', ['g1', 'g2', 'm9'], ['e5', 'e8']), lights: { nodes: ['m9'], edges: ['e8'], ends: [['m2', 'm9']] } }
     expect(shot(far)).toEqual(shot(beat(0, '', ['g1', 'g2'], ['e5'])))
+    // The lit connector from the hidden layer down to the ground is not drawn: its end on the ground is not held for it.
+    const down: Beat = { ...beat(0, '', ['g2', 'g3'], ['e6', 'e4']), lights: { nodes: [], edges: ['e4'], ends: [['m2', 'g1']] } }
+    expect(shot(down)).toEqual(shot(beat(0, '', ['g2', 'g3'], ['e6'])))
+    expect(shot(down)).not.toEqual(shot(beat(0, '', ['g2', 'g3', 'g1'], ['e6'])))
+    const route = (first: Beat): CameraPose | undefined => routeShot(hidden, [first], 0, '', ANGLE, LENS)?.pose
+    expect(route(down)).toEqual(route(beat(0, '', ['g2', 'g3'], ['e6'])))
   })
 })

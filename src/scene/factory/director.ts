@@ -267,6 +267,16 @@ interface Subject {
   top: number
 }
 
+/** Whether a shape of a diagram is drawn: it is there, on a layer that is shown. The layers are read when it is first asked. */
+export function drawnIn(doc: Pick<ArchDocument, 'nodes' | 'layers'>): (id: ID) => boolean {
+  let shown: Set<ID> | undefined
+  return (id) => {
+    shown ??= new Set(doc.layers.filter((layer) => layer.visible).map((layer) => layer.id))
+    const node = doc.nodes[id]
+    return node !== undefined && shown.has(node.layerId)
+  }
+}
+
 /**
  * What a set of shapes and connectors needs in the picture: the box of the shapes with the names under them and
  * the routes of the connectors. Only what is drawn counts: a shape on a hidden layer is not there to frame, and
@@ -277,10 +287,7 @@ function subjectOf(doc: ArchDocument, nodes: Iterable<ID>, edges: Iterable<ID>, 
   doc.layers.forEach((layer, index) => {
     if (layer.visible) stack.set(layer.id, index)
   })
-  const drawn = (id: ID): boolean => {
-    const node = doc.nodes[id]
-    return !!node && stack.has(node.layerId)
-  }
+  const drawn = drawnIn(doc)
   const ids = [...new Set(nodes)].filter(drawn)
   if (ids.length === 0) return null
   const box = shapesBox(doc, ids, spatial)
@@ -496,7 +503,7 @@ export function planShots(doc: ArchDocument, beats: readonly Beat[], angle: Shot
   for (const beat of beats) {
     const stage = stageFor(beat.scope)
     const before = last.get(beat.scope)
-    const subject = stage ? subjectOf(stage.doc, shapesHeld(beat), beat.edges, sight.spatial) : null
+    const subject = stage ? subjectOf(stage.doc, shapesHeld(beat, drawnIn(stage.doc)), beat.edges, sight.spatial) : null
     if (!stage || !subject) {
       if (before) {
         shots.push({ pose: before.pose, scope: beat.scope, held: true })
@@ -540,10 +547,11 @@ export function routeShot(
   const sight = sightOf(angle, lens, opts?.captionRoom)
   const nodes: ID[] = []
   const edges: ID[] = []
+  const drawn = drawnIn(diagram)
   for (const beat of beats) {
     if (beat.index > upTo) break
     if (beat.scope !== scope) continue
-    nodes.push(...shapesHeld(beat))
+    nodes.push(...shapesHeld(beat, drawn))
     edges.push(...beat.edges)
   }
   const subject = subjectOf(diagram, nodes, edges, sight.spatial)

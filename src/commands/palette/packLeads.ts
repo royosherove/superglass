@@ -21,8 +21,10 @@ import { listed } from './testkit'
  * it was before an older pack came has none of them either, so what an older walk says led is what led then.
  */
 const MAKERS_SHAPES: ReadonlySet<string> = new Set(MAKER_SHAPES.map((shape) => shape.id))
+/** The five shapes for measures and limits of the pack "Architecture" (builtin/architecture), which came after the pack "Network": a walk of an older pack reads none of them either. */
+const MEASURES: ReadonlySet<string> = new Set(['gauge', 'metric', 'counter', 'rate', 'threshold'])
 /** The pack that came last. A walk of an older pack reads no shape of it, in the list as it is now either: what that walk says is what its pack moved. */
-const ofThePackThatCameLast = (shape: string): boolean => shape.startsWith('net-')
+const ofThePackThatCameLast = (shape: string): boolean => shape.startsWith('net-') || MEASURES.has(shape)
 const shapeCameLater = (shape: string): boolean => MAKERS_SHAPES.has(shape) || ofThePackThatCameLast(shape)
 const shapeOf = (command: Command): string => command.id.replace('insert.concept.', '')
 const cameLater = (command: Command): boolean => shapeCameLater(shapeOf(command))

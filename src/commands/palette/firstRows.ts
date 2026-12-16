@@ -2751,6 +2751,19 @@ const THE_DRAWING_LOOKS: FirstRows[] = (['B0', 'BASIC'] as const).flatMap((state
   }),
 )
 
+const MEASURE_STEPS_ASIDE = 'steps aside for the command that led for its whole name before the shape came, and stands right under it'
+
+/**
+ * Metric, Counter and Rate of the pack Architecture: each whole name is a word that a command was found by and led for. The command keeps its row
+ * where the list is opened for anything, in Basic too, and the shape stands right under it. In AI factory no command led for “counter”.
+ */
+const MEASURES_UNDER_A_COMMAND: readonly FirstRows[] = [
+  ...inStates(['B0', 'BASIC'], 'metric', ['view.iso', c('metric')], MEASURE_STEPS_ASIDE),
+  ...inStates(['BASIC'], 'counter', ['flow.counters', c('counter')], MEASURE_STEPS_ASIDE),
+  ...inStates(['B0'], 'rate', ['run.slower', c('rate')], MEASURE_STEPS_ASIDE),
+  ...inStates(['BASIC'], 'rate', ['flow.slower', c('rate')], MEASURE_STEPS_ASIDE),
+]
+
 export const FIRST_ROWS: readonly FirstRows[] = [
   ...ALL_LAYERS_PUT_BACK,
   ...HIDING_A_LAYER_HERE,
@@ -2770,7 +2783,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...A_PERSONS_SETTINGS,
   ...A_QUESTIONS_OPENING_WORDS,
   ...A_SHAPE_CONNECTED_TO_ITSELF,
-  ...A_TABLE_AMONG_THE_SHAPES,
+  ...A_TABLE_AMONG_THE_SHAPES, ...MEASURES_UNDER_A_COMMAND,
   ...BASIC,
   ...EVERYDAY_WORDS,
   ...FILES_FOR_A_MESSAGE,

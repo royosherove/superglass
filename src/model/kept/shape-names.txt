@@ -695,3 +695,8 @@ Cloudflare Client-Side Security	cloudflare-client-side-security
 Cloudflare WARP	cloudflare-warp
 Cloudflare Browser Isolation	cloudflare-browser-isolation
 Cloudflare Email Security	cloudflare-email-security
+Gauge	gauge
+Metric	metric
+Counter	counter
+Rate	rate
+Threshold	threshold

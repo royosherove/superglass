@@ -1,0 +1,10 @@
+{
+  "name": "Counter",
+  "hint": "A count of how often something happens",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#e879a8" },
+  "words": "tally",
+  "run": { "role": "none" },
+  "order": 2123
+}

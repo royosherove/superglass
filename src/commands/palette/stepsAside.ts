@@ -1076,6 +1076,30 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     inBasicToo: true,
     why: 'The name "Table" begins with "ta" and is shorter than "Task item", which led for those two letters before the shape came, in Basic too. The shape steps aside for it and stands right under it. From the third letter on the typing is on its way to the shape or to the tabs: "tab" leads as it led, "tabl" and "table" lead to the shape.',
   },
+  {
+    aside: 'insert.concept.metric',
+    for: 'view.iso',
+    when: 'whether or not the other can run',
+    upTo: ['metric'],
+    inBasicToo: true,
+    why: '"metric" is the end of a word of the title of the command that turns the view to the isometric one, which led for it before the shape Metric came, in Basic too, and it is the whole name of the shape. The command keeps its row: the shape steps aside for it and stands right under it. After "/" the shape leads.',
+  },
+  {
+    aside: 'insert.concept.counter',
+    for: 'flow.counters',
+    when: 'while the other can run',
+    upTo: ['counter'],
+    inBasicToo: true,
+    why: '"counter" begins a word of the title of the command that shows the counters of the lines in Basic, which led for it there before the shape Counter came, and it is the whole name of the shape. The command keeps its row: the shape steps aside for it and stands right under it. After "/" the shape leads, and so it does in AI factory, where nothing led.',
+  },
+  {
+    aside: 'insert.concept.rate',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['rate'],
+    inBasicToo: true,
+    why: '"rate" is a word that the commands that slow a run down and speed it up are found by, and the one that slows it down led for it before the shape Rate came, in Basic too, where it slows the flow. It is also the whole name of the shape. The command keeps its row: the shape steps aside for it and stands right under it. After "/" the shape leads.',
+  },
 ]
 
 /**
@@ -1144,6 +1168,18 @@ const NETWORK_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: readonly 
   ['site', ['site']],
   ['rack', ['rack']],
   ['vlan', []],
+]
+
+/**
+ * The five shapes for measures and limits of the pack "Architecture" (builtin/architecture), each with the words that are its own: its name, and the
+ * everyday words that found nothing before the shapes came. IN THE PACK'S OWN ORDER, as the shapes of the pack "Network".
+ */
+const MEASURES: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
+  ['gauge', ['gauge', 'meter']],
+  ['metric', ['metric', 'kpi', 'measure']],
+  ['counter', ['counter', 'tally']],
+  ['rate', ['rate', 'frequency']],
+  ['threshold', ['threshold']],
 ]
 
 /**
@@ -1400,4 +1436,11 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     words: ['neon', 'look'],
     why: 'The three commands that turn a whole drawing dark, neon and back as it was drawn have titles that say "drawing", "dark" and "as drawn": they would lead "dark", where "Switch between dark and light" leads, "as drawn", where "Colours as drawn" leads, and typings of a drawing. A new command takes no leading row from a typing that led before it came: they stand behind until "neon" or "look" is typed whole, two words that led with no row that says them.',
   },
+  ...MEASURES.map(
+    ([shape, words]): StandsBehind => ({
+      commands: [`insert.concept.${shape}`],
+      words,
+      why: 'The names and the hints of the five shapes for measures and limits (Gauge, Metric, Counter, Rate, Threshold) begin with letters and hold words that led with other rows before the shapes came: "ga" with LLM gateway, "me" with a gate, "cou" with Chief of staff, "ra" with RAG database, "th" with commands, "value", "response" and "second" with services of a cloud. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads once its whole name or an everyday word of its own is typed.',
+    }),
+  ),
 ]

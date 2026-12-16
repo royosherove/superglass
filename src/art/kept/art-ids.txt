@@ -1210,6 +1210,7 @@ tiles/context-compaction
 tiles/context-graph
 tiles/contract-tests
 tiles/conversation
+tiles/counter
 tiles/credential-vault
 tiles/cursor
 tiles/custom-agent
@@ -1243,6 +1244,7 @@ tiles/filter
 tiles/folder
 tiles/function
 tiles/gateway
+tiles/gauge
 tiles/gemini-cli
 tiles/github
 tiles/github-actions
@@ -1283,6 +1285,7 @@ tiles/mcp-server
 tiles/memory-consolidation
 tiles/memory-index
 tiles/merge-queue
+tiles/metric
 tiles/model
 tiles/monitor
 tiles/monitoring
@@ -1325,6 +1328,7 @@ tiles/production-issue
 tiles/pull-request
 tiles/queue
 tiles/rag-db
+tiles/rate
 tiles/reflection
 tiles/regression-tests
 tiles/release
@@ -1372,6 +1376,7 @@ tiles/task-item
 tiles/teams
 tiles/telegram
 tiles/terminal-agent
+tiles/threshold
 tiles/tool-call
 tiles/tool-gateway
 tiles/traces

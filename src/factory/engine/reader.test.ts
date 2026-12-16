@@ -2794,8 +2794,9 @@ describe('readRun: a step lights shapes and connectors beside the work', () => {
     expect(plain[0].nodes.slice(0, 2)).toEqual(['ticket', 'agent'])
     expect(first.nodes).toEqual([...plain[0].nodes, 'merge'])
     expect(first.edges).toEqual([...plain[0].edges, 'e13'])
-    // Merge is an end of the lit connector and is lit by itself; the reviewer is its other end and is not lit.
-    expect(first.lights).toEqual({ nodes: ['merge'], edges: ['e13'], ends: ['reviewer'] })
+    // The two ends of the lit connector are said with it: Merge is lit by itself, the reviewer is not lit.
+    expect(first.nodes).not.toContain('reviewer')
+    expect(first.lights).toEqual({ nodes: ['merge'], edges: ['e13'], ends: [['reviewer', 'merge']] })
     // Of that step alone: the step after it is the one of the story without lights.
     expect(second).toEqual(plain[1])
     expect(first).toEqual({ ...plain[0], nodes: first.nodes, edges: first.edges, lights: first.lights })
@@ -2819,13 +2820,13 @@ describe('readRun: a step lights shapes and connectors beside the work', () => {
     expect(told[1].steps).toEqual(['s2', 's3'])
     expect(told[1].nodes).toEqual([...plain[1].nodes, 'merge'])
     expect(told[1].edges).toEqual([...plain[1].edges, 'e15'])
-    expect(told[1].lights).toEqual({ nodes: ['merge'], edges: ['e15'], ends: ['production'] })
+    expect(told[1].lights).toEqual({ nodes: ['merge'], edges: ['e15'], ends: [['merge', 'production']] })
   })
 
   it('a caption with nothing moving lights what it names: alone where it points at nothing, after the shape that it points at', () => {
     const told = beatsOf(steps({ s4: [{ edge: 'e13' }], s5: [{ node: 'reviewer' }, { node: 'ci' }] }))
     expect([told[2].nodes, told[2].edges, told[2].moves]).toEqual([[], ['e13'], []])
-    expect(told[2].lights).toEqual({ nodes: [], edges: ['e13'], ends: ['reviewer', 'merge'] })
+    expect(told[2].lights).toEqual({ nodes: [], edges: ['e13'], ends: [['reviewer', 'merge']] })
     expect([told[3].nodes, told[3].edges]).toEqual([['ci', 'reviewer'], []])
     expect(told[3].lights).toEqual({ nodes: ['reviewer'], edges: [], ends: [] })
   })
@@ -2862,8 +2863,8 @@ describe('readRun: a light is of the diagram that it names', () => {
     const [outside, inside] = beatsOf([{ node: 'test', diagram: 'in' }, { edge: 'i2', diagram: 'in' }, { node: 'ok' }])
     expect(outside.lights).toEqual({ nodes: ['ok'], edges: [], ends: [] })
     expect(outside.nodes).toEqual([...plain[0].nodes, 'ok'])
-    // Compile is an end of the lit connector and the work arrives there: it is lit already.
-    expect(inside.lights).toEqual({ nodes: ['test'], edges: ['i2'], ends: [] })
+    // The two ends of the lit connector are said with it, lit or not: Compile, where the work arrives, and Test.
+    expect(inside.lights).toEqual({ nodes: ['test'], edges: ['i2'], ends: [['build', 'test']] })
     expect(inside.nodes).toEqual([...plain[1].nodes, 'test'])
     expect(inside.edges).toEqual([...plain[1].edges, 'i2'])
   })

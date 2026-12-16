@@ -1,0 +1,10 @@
+{
+  "name": "Metric",
+  "hint": "One number that is measured over time, such as response time",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#e879a8" },
+  "words": "kpi measure",
+  "run": { "role": "none" },
+  "order": 2122
+}

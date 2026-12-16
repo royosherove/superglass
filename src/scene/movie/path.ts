@@ -8,7 +8,7 @@ import { nodeCenter } from '../../model/geometry'
 import { MOVIE_DEFAULTS } from '../../model/movie'
 import type { CameraMark, MarkFrame, Movie, MovieViewpoint } from '../../model/movie'
 import type { ArchDocument, CameraPose, ID, Projection, ScenarioStep, StationId } from '../../model/types'
-import { diagramOf, planShots, shapesHeld, SHOT, wholeShot } from '../factory/director'
+import { diagramOf, drawnIn, planShots, shapesHeld, SHOT, wholeShot } from '../factory/director'
 import type { Lens, ShotAngle, ShotOptions } from '../factory/director'
 import { FULL_TAN, ISO_AZIMUTH, ISO_POLAR, MAX_POLAR, MAX_SCALE, MIN_SCALE } from '../stage/constants'
 import { clamp, cloneView, nearestTurn, poseToView, viewProjector, viewToPose } from '../stage/math'
@@ -433,14 +433,14 @@ function followsFrom(at: Resolved, view: View, from: number, r: Resolver): Follo
 
 /**
  * The middles of the shapes a beat lights, in the beat's diagram, and of the two ends of each connector its steps
- * light beside the work, those on a layer that is shown. `like`: any view, for its kind of point.
+ * light beside the work, where what they light is drawn. `like`: any view, for its kind of point.
  */
 function litBy(beat: Beat, like: View, r: Resolver): Point[] {
   const diagram = diagramOf(r.doc, beat.scope)
-  const hidden = new Set(diagram?.layers.filter((layer) => !layer.visible).map((layer) => layer.id))
-  return shapesHeld(beat, (id) => !hidden.has(diagram?.nodes[id]?.layerId ?? '')).flatMap((id) => {
-    const node = diagram?.nodes[id]
-    if (!diagram || !node) return []
+  if (!diagram) return []
+  return shapesHeld(beat, drawnIn(diagram)).flatMap((id) => {
+    const node = diagram.nodes[id]
+    if (!node) return []
     const middle = nodeCenter(diagram, node)
     return [like.target.clone().set(middle.x, middle.y, middle.z)]
   })

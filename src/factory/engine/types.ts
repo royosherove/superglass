@@ -276,10 +276,10 @@ export interface Beat {
   edges: readonly ID[]
   /**
    * What its steps name under `lights` in that diagram and the work does not touch (`ScenarioStep.lights`): the
-   * last of `nodes` and of `edges`. `ends`: the shapes at the two ends of those connectors that nothing lights: a
-   * camera keeps them in the picture. Absent where the lights of its steps add nothing.
+   * last of `nodes` and of `edges`. `ends`: the shapes at the two ends of each of those connectors, which the
+   * connector does not light: a camera keeps them in the picture. Absent where the lights of its steps add nothing.
    */
-  lights?: { nodes: readonly ID[]; edges: readonly ID[]; ends: readonly ID[] }
+  lights?: { nodes: readonly ID[]; edges: readonly ID[]; ends: readonly (readonly [ID, ID])[] }
   /** The move spans that are seen moving in it. */
   moves: readonly number[]
 }

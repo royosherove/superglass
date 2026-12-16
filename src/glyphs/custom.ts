@@ -57,4 +57,12 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['path', { d: 'M8.5 10a4.5 4.5 0 0 1 7 0' }],
     ['path', { d: 'M5 7a9 9 0 0 1 14 0' }],
   ],
+  // A dashed level line and a line of readings that climbs from under it to over it: a measure that crosses its limit.
+  'custom:threshold': [
+    ['path', { d: 'M2 10h2' }],
+    ['path', { d: 'M7 10h2' }],
+    ['path', { d: 'M12 10h2' }],
+    ['path', { d: 'M21 10h1' }],
+    ['path', { d: 'M3 19l5-5 4 3 8-11' }],
+  ],
 }

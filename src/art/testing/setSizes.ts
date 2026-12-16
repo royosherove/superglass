@@ -29,13 +29,13 @@ export const MORE_IN_ICON_TILES: readonly string[] = [
   'abstract-definition', 'abstract-gate-binding-change', 'abstract-gate-deploy', 'abstract-gate-merge',
   'abstract-gate-production-action', 'abstract-gate-spec', 'abstract-slot', 'abstract-station-accept',
   'abstract-station-build', 'abstract-station-intake', 'abstract-station-learn', 'abstract-station-release',
-  'abstract-station-specify', 'abstract-station-verify', 'kiro-acp', 'kiro-crew', 'kiro-headless', 'kiro-mobile',
-  'kiro-vscode', 'net-access-point', 'net-firewall', 'net-internet', 'net-load-balancer',
+  'abstract-station-specify', 'abstract-station-verify', 'counter', 'gauge', 'kiro-acp', 'kiro-crew', 'kiro-headless', 'kiro-mobile',
+  'kiro-vscode', 'metric', 'net-access-point', 'net-firewall', 'net-internet', 'net-load-balancer',
   'net-modem', 'net-router', 'net-server', 'net-switch', 'open-factory-automation', 'open-factory-benchmark', 'open-factory-configuration',
   'open-factory-end', 'open-factory-foreman', 'open-factory-gate', 'open-factory-runner', 'open-factory-scorer',
-  'open-factory-stage', 'open-factory-start', 'open-factory-webhook', 'open-factory-worker', 'strands-decider',
+  'open-factory-stage', 'open-factory-start', 'open-factory-webhook', 'open-factory-worker', 'rate', 'strands-decider',
   'strands-evals', 'strands-factory', 'strands-harness', 'strands-harness-sdk', 'strands-labs', 'strands-shell',
-  'strands-stash',
+  'strands-stash', 'threshold',
 ]
 
 /** How many files the folder of a set holds: one for each concept of `builtInFolderConcepts()`, and in Icon tiles those it holds more. */

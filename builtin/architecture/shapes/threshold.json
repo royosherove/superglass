@@ -1,0 +1,9 @@
+{
+  "name": "Threshold",
+  "hint": "A limit that a measure must be under or over",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#e879a8" },
+  "run": { "role": "none" },
+  "order": 2125
+}

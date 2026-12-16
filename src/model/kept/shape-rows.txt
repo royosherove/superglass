@@ -232,6 +232,11 @@ queue 8cf6ceb1b289d675
 storage da552de4ef9e3520
 model c358344e76178662
 external dd3d22e7e216d993
+gauge 473472a296c8fd26
+metric 29ad1a319abcea2d
+counter 28e3f97c7d388698
+rate 8d9a33408374fd5c
+threshold 42b9262ee7e23902
 boundary 3d12f8a988bf595d
 tenant c9825733e7a8f457
 c4-person 26f7f0c76ee8ff43

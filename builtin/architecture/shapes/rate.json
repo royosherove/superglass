@@ -1,0 +1,10 @@
+{
+  "name": "Rate",
+  "hint": "How often something happens in a given time, such as per second",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#e879a8" },
+  "words": "frequency",
+  "run": { "role": "none" },
+  "order": 2124
+}
