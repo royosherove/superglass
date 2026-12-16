@@ -190,6 +190,36 @@ for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build'
   })
 }
 
+const NETWORK = 'Bike stations on the network'
+/** What the window says of each later phase, in the order the arrow brings them. */
+const JOINS = [
+  { phase: 'Fibre', place: '2 of 3', brings: 'Fibre: 6 new, 6 taken away' },
+  { phase: 'Spare link', place: '3 of 3', brings: 'Spare link: 1 new' },
+] as const
+
+for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build')) {
+  test(`in the ${ui} UI “Bike stations on the network”, opened by its card under “Network”, stands in the flat view, in the view “Phases” on “4G only”, 1 of 3: the window says what the phase brings, whole; two presses on the arrow bring “Spare link”, 3 of 3`, async ({ page }) => {
+    const errors = await openApp(page, query)
+    await viewAtRest(page)
+    await openExample(page, NETWORK, 'Network')
+    expect(await place(page)).toMatchObject({ drawing: NETWORK, appMode: 'factory', factoryView: 'phases', inHand: '4G only' })
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().viewMode)).toBe('2d')
+    const opened = says.replace(OPENED, `Opened ${NETWORK} on “4G only”, phase 1 of 3`)
+    await expect(onScreen(page, opened)).toBeVisible()
+    expect(await cut(page, opened), 'the message stands whole').toBe(0)
+    expect(await windowSays(page)).toEqual({ phase: '4G only', place: '1 of 3', brings: '4G only: 17 shapes and 12 connectors', cut: 0 })
+
+    const next = win(page).getByRole('button', { name: 'Next phase', exact: true })
+    for (const joined of JOINS) {
+      await next.click()
+      await expect(win(page).locator('[role="radio"][aria-checked="true"]')).toHaveText(joined.phase)
+      await viewAtRest(page)
+      expect(await windowSays(page)).toEqual({ ...joined, cut: 0 })
+    }
+    expect(errors).toEqual([])
+  })
+}
+
 const STATION = 'One station, filled two ways'
 /** What the one station shows on "Design", by name: a gate, two stations and three slots, and no product. */
 const DESIGN = ['Build', 'Code sandbox', 'Coding agent', 'Model service', 'Spec gate', 'Verify']

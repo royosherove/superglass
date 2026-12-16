@@ -20,6 +20,7 @@ import { pointerIsOverStage } from './pointerOver'
 import { stageContent, useDiagramTransition } from './diagramTransition'
 import { EdgesView } from './EdgesView'
 import { ChangeFlags } from './flags/ChangeFlags'
+import { HooksKeepTheirPlace } from './frameHooks'
 import { HomeLoopsView } from './homeLoops/HomeLoopsView'
 import { InsideLayer } from './inside/InsideLayer'
 import { cancelActiveGesture } from './interaction'
@@ -304,7 +305,7 @@ export function SceneCanvas() {
         onPointerLeave={(e) => trackPointer(e, false)}
       >
         <Canvas frameloop="demand" shadows dpr={pixelRatio} gl={GL_OPTIONS} camera={CAMERA}>
-          {scene}
+          <HooksKeepTheirPlace>{scene}</HooksKeepTheirPlace>
         </Canvas>
       </div>
       <p id="app-stage-keys" className="app__hidden-text">

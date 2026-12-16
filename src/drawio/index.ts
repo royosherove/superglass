@@ -10,11 +10,14 @@ import { documentOf } from './draw'
 import { leftOutOf } from './kinds'
 import type { LeftOut } from './kinds'
 import { DRAWIO_LIMITS } from './limits'
+import { soFar, stepOf, teller } from './progress'
+import type { DrawioListener } from './progress'
 import { Reading } from './read'
 import { shapesOf } from './shapes'
 import type { Refused } from './words'
 
 export type { LeftOut } from './kinds'
+export type { DrawioListener, DrawioProgress } from './progress'
 export { openedSays, refusedSays } from './words'
 export type { Refused } from './words'
 
@@ -36,22 +39,30 @@ export const tooLargeFor = (bytes: number): Refused | null => (bytes > DRAWIO_LI
 /**
  * Reads the bytes of a draw.io file into a diagram named as the file. It answers for any bytes: a file that it does
  * not read is refused with its reason, and no text of the whole file is ever made.
+ *
+ * `progress`: told how far the reading is and waited for (`teller` of progress.ts says when). With none the
+ * reading never waits.
  */
-export async function readDrawio(bytes: Uint8Array, fileName: string): Promise<DrawioRead> {
+export async function readDrawio(bytes: Uint8Array, fileName: string, { progress }: { progress?: DrawioListener } = {}): Promise<DrawioRead> {
   const tooLarge = tooLargeFor(bytes.length)
   if (tooLarge) return { refused: tooLarge }
   const reading = new Reading()
   const walk = new XmlWalk(reading)
+  const tell = progress ? teller(progress, bytes.length) : null
+  const step = tell ? stepOf(bytes.length) : DRAWIO_LIMITS.slice
+  if (tell) await tell(0, soFar(0, 0))
   let taken = true
-  for (let at = 0; taken && at < bytes.length; at += DRAWIO_LIMITS.slice) taken = walk.take(bytes.subarray(at, at + DRAWIO_LIMITS.slice))
+  for (let at = 0; taken && at < bytes.length; at += step) {
+    taken = walk.take(bytes.subarray(at, at + step))
+    if (tell && taken && at + step < bytes.length) await tell(at + step, soFar(reading.others, reading.connectors))
+  }
   const refused = refusedBy(reading, taken && walk.whole())
   if (refused) return { refused }
   const placed = shapesOf(reading)
   if (placed.shapes.length === 0) return { refused: { kind: 'nothingDrawn' } }
   const connectors = connectorsOf(reading, placed)
-  return {
-    doc: documentOf(fileName, placed.shapes, connectors),
-    counts: { pages: reading.pages, shapes: placed.shapes.length, connectors: connectors.length },
-    leftOut: leftOutOf(reading.tally),
-  }
+  const counts = { pages: reading.pages, shapes: placed.shapes.length, connectors: connectors.length }
+  const read = { doc: documentOf(fileName, placed.shapes, connectors), counts, leftOut: leftOutOf(reading.tally) }
+  if (tell) await tell(bytes.length, soFar(counts.shapes, counts.connectors), true)
+  return read
 }

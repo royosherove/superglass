@@ -936,7 +936,7 @@ Exports in the AI factory interface (§4.20):
   `workflow-3d`, `dev-workflow`, `factory-pack`, `ai-software-factory`, `abstract-one-station`,
   `abstract-factory`, `open-factory-ticket-line` and `open-factory-page-line` (the four examples of the tab "Factory specs"), `whiteboard-workflow`, `layered-system`, `event-pipeline`, `when-an-event-fails`,
   `release-in-steps`, `threats-and-fixes`, `threats-in-layers`, `c4-three-levels`, `c4-deployment`,
-  `c4-in-layers` and `one-server-to-two-regions`; `five-loops`, `inner-loop`, `failed-run`, `review-by-risk` and `from-production`, the five examples of the tab "Loop engineering";
+  `c4-in-layers`, `one-server-to-two-regions` and `stations-on-the-network`; `five-loops`, `inner-loop`, `failed-run`, `review-by-risk` and `from-production`, the five examples of the tab "Loop engineering";
   `line-to-finish` ("A line to finish", a drawing with three things left to fix on purpose, which ships with no
   scenario of its own); and for tests and screenshots `tiny`, `kitchen`, `art-test`, `loops`,
   `loops-nested`, `loops-play` and `loops-through` (the examples browser leaves those seven out). The examples browser shows its

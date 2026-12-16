@@ -33,6 +33,11 @@ describe('the categories of the examples', () => {
       else expect(ids, sample.id).toContain(sample.category)
     }
   })
+
+  it('each hold at least one example that has a card, so every kind has its tab', () => {
+    const named = new Set(SAMPLES.filter((sample) => !sample.unlisted).map((sample) => sample.category))
+    expect(CATEGORIES.filter((category) => !named.has(category.id)).map((category) => category.name)).toEqual([])
+  })
 })
 
 describe('the tabs of the examples, by their rule', () => {
@@ -82,7 +87,7 @@ describe('the tabs of the examples, by their rule', () => {
 describe('the tabs of the examples, as they are today', () => {
   const tabs = exampleTabs()
 
-  it('are “Start here” with the first example of each kind that is marked for it and the blank diagram, then AI factories, Factory specs, Loop engineering, Architecture, C4, Cloud, Data, Security, Process and Operations', () => {
+  it('are “Start here” with the first example of each kind that is marked for it and the blank diagram, then AI factories, Factory specs, Loop engineering, Architecture, C4, Cloud, Network, Data, Security, Process and Operations', () => {
     expect(tabs.map((tab) => [tab.name, tab.cards.map((card) => card.id)])).toEqual([
       ['Start here', ['agent-platform-2027', 'layered-system', 'event-pipeline', 'workflow-3d', 'release-in-steps', BLANK]],
       [
@@ -107,6 +112,7 @@ describe('the tabs of the examples, as they are today', () => {
       ['Architecture', ['layered-system']],
       ['C4', ['c4-three-levels', 'c4-deployment', 'c4-in-layers']],
       ['Cloud', ['one-server-to-two-regions']],
+      ['Network', ['stations-on-the-network']],
       ['Data', ['event-pipeline', 'when-an-event-fails']],
       ['Security', ['threats-and-fixes', 'threats-in-layers']],
       ['Process', ['workflow-3d', 'dev-workflow', 'whiteboard-workflow']],

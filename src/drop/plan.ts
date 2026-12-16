@@ -8,7 +8,7 @@ import type { Told } from './tell'
  * `artwork`: a shape drawn from an SVG; `image`: a picture shape; `figure`: a shape of parts that stands;
  * `model`: a 3D model that is read and stands as a shape (an STL, a 3MF, a PLY, a GLB, a glTF, an OBJ, an AMF):
  * every form of model that is told is read, so only its reader's refusal keeps a model as a file;
- * `document`: a diagram, which is opened;
+ * `document`: a diagram, which is opened, and a draw.io file, which is opened as a new diagram;
  * `other`: no shape is drawn from it: it is kept as a file shape where a store may hold it (a CAD file, a PDF, a
  * JSON that is no diagram: `withFileShapes` of src/scene/overlay/dropFiles.ts), and is nothing where it is empty.
  */
@@ -19,6 +19,7 @@ const BECOMES: Partial<Record<Told, Becomes>> = {
   picture: 'image',
   parts: 'figure',
   diagram: 'document',
+  drawio: 'document',
   glb: 'model',
   gltf: 'model',
   stl: 'model',

@@ -21,6 +21,18 @@ const cardNames = (page: Page) => page.locator(`${DIALOG} .ex-card__name`).allTe
 /** The name on the card that has the keyboard. */
 const underKeys = (page: Page) => page.evaluate(() => document.activeElement?.querySelector('.ex-card__name')?.textContent ?? null)
 const drawingName = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().doc.name as string)
+/** How many rows the strip of tabs stands on. */
+const stripRows = (page: Page) => tabs(page).evaluateAll((all) => new Set(all.map((tab) => Math.round(tab.getBoundingClientRect().top))).size)
+
+/** The app at the largest text size of the settings, with the examples open on “Start here”. */
+async function openAtLargestText(page: Page): Promise<void> {
+  await openApp(page, 'sample=tiny')
+  for (let n = 1; n < TEXT_STEPS.length; n++) await page.evaluate(() => window.__app.runCommand('settings.textLarger'))
+  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-text-size'))).toBe(TEXT_STEPS[TEXT_STEPS.length - 1].step)
+  await page.keyboard.press('ControlOrMeta+Alt+o')
+  await expect(tabInFront(page)).toHaveText('Start here')
+}
+
 /** Where the strip and the card under the keyboard stand, the box the cards scroll in, the cards that are cut, and where the lowest card ends. */
 const places = (page: Page) =>
   page.locator(DIALOG).evaluate((dialog) => {
@@ -97,11 +109,7 @@ test('the examples open on “Start here” with the keyboard on the reference; 
 
 test('at the largest text size in a window 800 wide, with a tab for every kind of example of the list, the strip goes on to a second row: no tab is cut or out of the dialog, Patterns ends the last row at the right, and nothing scrolls sideways', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 720 })
-  await openApp(page, 'sample=tiny')
-  for (let n = 1; n < TEXT_STEPS.length; n++) await page.evaluate(() => window.__app.runCommand('settings.textLarger'))
-  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-text-size'))).toBe(TEXT_STEPS[TEXT_STEPS.length - 1].step)
-  await page.keyboard.press('ControlOrMeta+Alt+o')
-  await expect(tabInFront(page)).toHaveText('Start here')
+  await openAtLargestText(page)
 
   // A kind that has no example yet has no tab: this test adds one of the strip's own form for each, where it will stand.
   const kinds = CATEGORIES.map((kind) => kind.name)
@@ -219,6 +227,50 @@ test('the card “A bike share in layers” on the tab C4 opens its drawing in 3
 })
 
 /** A page of each of the app's two interfaces. */
+test('at the largest text size at 1280 x 720 the strip stands on two rows and no card of “Start here” is cut: the dialog ends inside the window, the cards scroll in their box under a strip that stays, and at the end of the scroll the lowest card stands whole in the box', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await openAtLargestText(page)
+  // Once the dialog has come up: it grows into its place.
+  await page.locator(DIALOG).evaluate((dialog) => Promise.all(dialog.getAnimations().map((one) => one.finished)))
+  expect(await stripRows(page), 'the rows the strip stands on').toBeGreaterThan(1)
+  const dialog = await page.locator(DIALOG).boundingBox()
+  const dialogEnds = Math.round(dialog!.y + dialog!.height)
+  expect(dialogEnds, 'where the dialog ends').toBeLessThanOrEqual(720)
+
+  const first = await places(page)
+  expect(first.cut).toEqual([])
+  expect(first.cards!.bottom, 'where the box of the cards ends').toBeLessThanOrEqual(dialogEnds)
+  expect(first.toScroll, 'what the box of the cards has to scroll, px').toBeGreaterThan(0)
+  expect(first.lowest, 'where the lowest card ends before the scroll').toBeGreaterThan(first.cards!.bottom)
+
+  // The wheel over the cards, further than the box has to go.
+  await page.locator(`${DIALOG} .ex-grid`).hover()
+  await page.mouse.wheel(0, 2 * first.toScroll)
+  await expect.poll(async () => (await places(page)).scrolled, 'how far the box of the cards has scrolled').toBeGreaterThanOrEqual(first.toScroll - 1)
+  const last = await places(page)
+  expect(last.strip, 'the strip while the cards scroll').toEqual(first.strip)
+  expect(last.cut).toEqual([])
+  expect(last.lowest, 'where the lowest card ends after the scroll').toBeLessThanOrEqual(last.cards!.bottom)
+})
+
+// Chromium on Linux fits each letter to whole pixels, which makes the names of the tabs narrower than a Mac draws them:
+// this case starts a browser of its own that draws every letter at its own width.
+test('with every letter at its own width, as a Mac draws it, at 1280 wide at the text size the app starts with, the strip of the examples’ tabs stands in one row with room to spare before Patterns', async ({ playwright, launchOptions, baseURL }) => {
+  const browser = await playwright.chromium.launch({ ...launchOptions, args: [...(launchOptions.args ?? []), '--font-render-hinting=none'] })
+  try {
+    const page = await browser.newPage({ baseURL, viewport: { width: 1280, height: 720 } })
+    await openApp(page, 'sample=tiny')
+    await page.keyboard.press('ControlOrMeta+Alt+o')
+    await expect(tabInFront(page)).toHaveText('Start here')
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    expect(await stripRows(page), 'the rows the strip stands on').toBe(1)
+    const [beforeLast, last] = await tabs(page).evaluateAll((all) => all.slice(-2).map((tab) => ({ left: tab.getBoundingClientRect().left, right: tab.getBoundingClientRect().right })))
+    expect(last.left - beforeLast.right, 'the room between the last kind’s tab and Patterns, px').toBeGreaterThanOrEqual(8)
+  } finally {
+    await browser.close()
+  }
+})
+
 const INTERFACES = [
   { ui: 'classic', query: 'sample=tiny' },
   { ui: 'simple', query: 'sample=tiny&shell=lean' },

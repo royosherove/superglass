@@ -17,6 +17,14 @@ describe('the strip of tabs of the Examples dialog', () => {
     expect(declarations(STRIP, '.pt-tabs .k-tabs__tab').get('height')).toBe('35px')
   })
 
+  it('keeps two pixels less at each side of a tab’s name than the kit’s strip does, and the underline of the tab in front as wide as the name', () => {
+    const side = 'var(--pt-tab-side)'
+    expect(declarations(STRIP, '.pt-tabs').get('--pt-tab-side')).toBe('calc(var(--sp-2) - 2px)')
+    expect(declarations(STRIP, '.pt-tabs .k-tabs__tab').get('padding')).toBe(`0 ${side}`)
+    const underline = declarations(STRIP, ".pt-tabs .k-tabs__tab[aria-selected='true']::after")
+    expect([underline.get('left'), underline.get('right')]).toEqual([side, side])
+  })
+
   it('keeps Patterns, its last tab, at the right end of its row', () => {
     expect(declarations(STRIP, '.pt-tabs .k-tabs__tab:last-child').get('margin-left')).toBe('auto')
   })

@@ -191,7 +191,7 @@ export function fileCommands(): CommandDef[] {
       title: 'Open diagram',
       group: 'File',
       keys: ['Mod+O'],
-      keywords: 'load file import browse document json',
+      keywords: 'load file import browse document json drawio draw.io',
       // Works from inside a text field too, where the browser would otherwise open its own file dialog.
       allowInInputs: true,
       // In a tab of its own beside the diagram in front, which stays as it is (src/docTabs/landing.ts).

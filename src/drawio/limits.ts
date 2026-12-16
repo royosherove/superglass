@@ -10,6 +10,8 @@ export const DRAWIO_LIMITS = {
   megabyte: 1024 * 1024,
   /** Bytes handed to the walk at a time. */
   slice: 64 * 1024,
+  /** The parts of a file's bytes after each of which a listener is told how far the reading is. */
+  parts: 20,
   /**
    * Cells of each kind that are kept: the connectors, and the cells that are none and have a parent. A file with more of either is refused whole.
    * Why a thousand: the stage draws every shape and every connector of a diagram at once when it is opened, whichever

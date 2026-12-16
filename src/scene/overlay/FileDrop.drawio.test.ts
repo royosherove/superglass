@@ -1,0 +1,74 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { arrow, box, drawn } from '../../drawio/testing/file'
+import { openedSays } from '../../drawio/words'
+import { isNoDiagram } from '../../drop/noDiagram'
+import { createDocument } from '../../model/defaults'
+import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
+import { takeDropped } from '../../ui/factory/traces/drop'
+import { takeChosenFiles } from './FileDrop'
+
+/**
+ * A draw.io file goes the road of a diagram: it is opened as File, Open diagram opens it. Its whole text is not
+ * asked whether it is a diagram, and in AI factory it is not asked whether it is a recorded run.
+ */
+
+vi.mock('../../drop/noDiagram', async (original) => {
+  const real = await original<typeof import('../../drop/noDiagram')>()
+  return { ...real, isNoDiagram: vi.fn(real.isNoDiagram) }
+})
+vi.mock('../../ui/factory/traces/drop', async (original) => {
+  const real = await original<typeof import('../../ui/factory/traces/drop')>()
+  return { ...real, takeDropped: vi.fn(real.takeDropped) }
+})
+
+const PLAN = drawn(box('a', 'Orders', 40, 40), box('b', 'Billing', 300, 40), box('c', 'Ledger', 560, 40), arrow('d', 'a', 'b'), arrow('e', 'b', 'c'))
+const plan = (name = 'plan.drawio', type = ''): File => new File([PLAN], name, { type })
+
+const said = () => useUI.getState().toasts.map((toast) => toast.message)
+const labels = () => Object.values(useDoc.getState().doc.nodes).map((shape) => shape.label)
+
+let open: string
+
+beforeEach(() => {
+  vi.mocked(isNoDiagram).mockClear()
+  vi.mocked(takeDropped).mockClear()
+  const doc = createDocument('Test')
+  open = doc.id
+  useDoc.setState({ doc })
+  useUI.setState({ appMode: 'basic', activeLayerId: doc.layers[0].id, selection: { nodeIds: [], edgeIds: [] }, toasts: [], tool: 'select' })
+})
+
+describe('a draw.io file that is let go on the drawing', () => {
+  it.each(['basic', 'factory'] as const)('opens as a new diagram named as the file in %s, and says what File, Open diagram says', async (appMode) => {
+    useUI.setState({ appMode })
+    await takeChosenFiles([plan()])
+    const { doc } = useDoc.getState()
+    expect([doc.id === open, doc.name]).toEqual([false, 'plan'])
+    expect(labels()).toEqual(['Orders', 'Billing', 'Ledger'])
+    expect(Object.keys(doc.edges)).toHaveLength(2)
+    expect(said()).toEqual([openedSays('plan.drawio', 1, [])])
+    expect(vi.mocked(isNoDiagram)).toHaveBeenCalledTimes(0)
+    expect(vi.mocked(takeDropped)).toHaveBeenCalledTimes(0)
+  })
+
+  it('opens under a name that ends in .xml, and beside a picture says which file was left out', async () => {
+    await takeChosenFiles([plan('plan.xml', 'text/xml'), new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], 'photo.png', { type: 'image/png' })])
+    expect(useDoc.getState().doc.name).toBe('plan')
+    expect(said()).toEqual([openedSays('plan.xml', 1, []), expect.stringContaining('Only the diagram was opened.')])
+  })
+
+  it('an XML text that is no draw.io file is kept as a file, as before', async () => {
+    await takeChosenFiles([new File(['<?xml version="1.0"?><notes><note>Call back</note></notes>'], 'notes.xml', { type: 'text/xml' })])
+    expect(useDoc.getState().doc.id).toBe(open)
+    expect(Object.values(useDoc.getState().doc.nodes)).toMatchObject([{ kind: 'image', label: 'Notes' }])
+  })
+
+  it('a file that is only named plan.drawio is what its bytes are: a text is kept as a file', async () => {
+    await takeChosenFiles([new File(['Three boxes and two arrows.'], 'plan.drawio', { type: '' })])
+    expect(useDoc.getState().doc.id).toBe(open)
+    expect(Object.values(useDoc.getState().doc.nodes)).toMatchObject([{ kind: 'image' }])
+    expect(Object.values(useDoc.getState().doc.files ?? {})).toMatchObject([{ name: 'plan.drawio' }])
+  })
+})

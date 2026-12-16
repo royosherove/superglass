@@ -11,6 +11,7 @@ import { c4Deployment } from './bikeShare/c4Deployment'
 import { c4InLayers } from './bikeShare/c4InLayers'
 import { c4Model } from './bikeShare/c4Model'
 import { oneServerToTwoRegions } from './bikeShare/cloud'
+import { stationsOnTheNetwork } from './bikeShare/network'
 import { releaseInSteps } from './bikeShare/release'
 import { threatsAndFixes, threatsInLayers } from './bikeShare/threats'
 import { eventPipeline, whenAnEventFails } from './eventPipeline'
@@ -349,6 +350,15 @@ const REGISTRY: Sample[] = [
     // One sheet of zones inside zones, whose servers come by phase: every name can be read in the flat view, so it opens there.
     opens: { mode: '2d' },
     build: oneServerToTwoRegions,
+  },
+  {
+    id: 'stations-on-the-network',
+    name: 'Bike stations on the network',
+    description: "A bike share's stations, depot and office on one network, in three phases: 4G only, then fibre, then a spare link.",
+    category: 'network',
+    // One sheet of four sites round the internet, whose lines change by phase: every name can be read in the flat view, so it opens there.
+    opens: { mode: '2d' },
+    build: stationsOnTheNetwork,
   },
   {
     id: 'five-loops',

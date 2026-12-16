@@ -525,8 +525,9 @@ A factory folder written in the Open Factory Spec may come from somebody else. `
 
 ## What Superglass reads from a draw.io file
 
-A draw.io file that you open with File, Open diagram may come from somebody else. It is read in your browser
-and sent nowhere. Nothing in it is run, no address that it names is asked, and the file is never written.
+A draw.io file that you open with File, Open diagram or drop on the drawing may come from somebody else. It is
+read in your browser and sent nowhere. Nothing in it is run, no address that it names is asked, and the file is
+never written.
 
 - **What is read.** Of the first page: the shapes with their place, size and label, and the connectors between
   two shapes. Colours, pictures, icons and links are not read. The message that follows says what was left out.

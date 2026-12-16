@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { OPS } from '../cli/vocabulary'
-import { LOOKS_WORN, SHOWS_ADDS, STARTS_AGAIN_MEANS } from '../src/api/stepWords'
+import { LIGHTS_BESIDE, LOOKS_WORN, SHOWS_ADDS, STARTS_AGAIN_MEANS } from '../src/api/stepWords'
 import { closeThreeDoors, freshWorkspace, toolsOfMcp } from './threeDoors'
 
 afterAll(closeThreeDoors)
@@ -25,6 +25,13 @@ describe('what an agent is told of a step that starts the work again, and of "sh
     const steps: string = tools.find((tool) => tool.name === 'set_scenario')?.inputSchema.properties?.steps.description ?? ''
     expect(steps).toContain(`{ "node": "Account A", "asDrawn": true } to put one back. ${LOOKS_WORN})`)
     expect(OPS.find((doc) => doc.op === 'setScenario')!.signature).toContain(`looks [{node, label, style: {fill}} or {node, asDrawn: true}] (${LOOKS_WORN})`)
+  })
+
+  it('the description of the steps of set_scenario and the signature of setScenario say what "lights" does, in one sentence', async () => {
+    const tools = await toolsOfMcp(await freshWorkspace())
+    const steps: string = tools.find((tool) => tool.name === 'set_scenario')?.inputSchema.properties?.steps.description ?? ''
+    expect(steps).toContain(`"lights" (the other shapes and connectors that take part in this step: [{ "node": "Controller" }, { "connector": "Controller -> Account A" }]. ${LIGHTS_BESIDE})`)
+    expect(OPS.find((doc) => doc.op === 'setScenario')!.signature).toContain(`lights [{node} or {connector: "A -> B"}] (${LIGHTS_BESIDE})`)
   })
 
   it('both say that the field goes on a step of one hop', () => {

@@ -1,0 +1,123 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { openApp, viewAtRest } from './helpers.ts'
+
+test.use({ viewport: { width: 1280, height: 720 } })
+
+/*
+ * A draw.io file that is let go on the drawing opens as a new diagram, as File, Open diagram opens it. The files
+ * are made here, a few lines each, and handed to the element under a point of the stage, as a drag hands them.
+ */
+
+/** Where a person reads a message: a pop-up in the classic UI, the right of the line at the top in the simple UI. */
+const SAID = { full: '.chrome-toast', lean: '[data-testid="lean-place"] [data-testid="lean-said"] .lean-said__words' }
+
+const TAB = '.doc-tabs [role="tab"]'
+
+const cell = (attributes: string, geometry: string): string => `<mxCell ${attributes}><mxGeometry ${geometry} as="geometry"/></mxCell>`
+const box = (id: string, label: string, x: number): string => cell(`id="${id}" value="${label}" style="rounded=0;html=1;" vertex="1" parent="1"`, `x="${x}" y="40" width="120" height="60"`)
+const arrow = (id: string, source: string, target: string): string => cell(`id="${id}" style="html=1;" edge="1" parent="1" source="${source}" target="${target}"`, 'relative="1"')
+
+/** Three boxes and two arrows. */
+const PLAN = `<mxfile><diagram name="Page-1"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>${box('a', 'Orders', 40)}${box('b', 'Billing', 300)}${box('c', 'Ledger', 560)}${arrow('d', 'a', 'b')}${arrow('e', 'b', 'c')}</root></mxGraphModel></diagram></mxfile>`
+
+const opened = (file: string): string => `Opened “${file}” as a new diagram, in Superglass's own colours. The draw.io file stays as it is.`
+
+interface Carried {
+  name: string
+  text: string
+  type?: string
+}
+
+/** Lets files go on the stage, with Alt held where asked. */
+async function letGo(page: Page, files: Carried[], alt = false): Promise<void> {
+  await page.evaluate(
+    ([carriedFiles, altKey]) => {
+      const carried = new DataTransfer()
+      for (const file of carriedFiles) carried.items.add(new File([file.text], file.name, { type: file.type ?? '' }))
+      const under = document.elementFromPoint(600, 380)!
+      const event = (type: string) => new DragEvent(type, { bubbles: true, cancelable: true, clientX: 600, clientY: 380, dataTransfer: carried, altKey })
+      under.dispatchEvent(event('dragenter'))
+      under.dispatchEvent(event('dragover'))
+      under.dispatchEvent(event('drop'))
+    },
+    [files, alt] as const,
+  )
+}
+
+/** The tabs as a person reads them: each by its name, the one in front marked. */
+const tabs = (page: Page) => page.locator(TAB).evaluateAll((all) => all.map((tab) => `${tab.querySelector('.doc-tabs__label')?.textContent}${tab.getAttribute('aria-selected') === 'true' ? '*' : ''}`))
+
+/** What the stage holds, as the page tells it. */
+const onStage = (page: Page) =>
+  page.evaluate(() => {
+    const { doc, dirty } = window.__app.useDoc.getState()
+    const nodes = Object.values(doc.nodes as Record<string, { label: string; kind: string }>)
+    return { name: doc.name as string, labels: nodes.map((node) => node.label), kinds: [...new Set(nodes.map((node) => node.kind))], connectors: Object.keys(doc.edges).length, unsaved: dirty as boolean }
+  })
+
+/** The message of these words, where a person reads it. */
+const said = (page: Page, shell: keyof typeof SAID, words: string) => page.locator(SAID[shell]).filter({ hasText: words }).first()
+
+for (const [ui, shell] of [
+  ['the classic UI', 'full'],
+  ['the simple UI', 'lean'],
+] as const) {
+  test(`in ${ui} a draw.io file that is let go on the drawing opens as a new diagram in its own tab with nothing more to do, also with other files beside it, and an XML file of another kind is kept as a file`, async ({ page }) => {
+    const errors = await openApp(page, `sample=tiny&mode=2d&shell=${shell}`)
+    // A first drawing with one change that is not saved, made by keys: every shape moves one step.
+    await viewAtRest(page)
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => page.evaluate(() => window.__app.useDoc.getState().dirty as boolean)).toBe(true)
+    await page.keyboard.press('Escape')
+    const first = await onStage(page)
+
+    await letGo(page, [{ name: 'plan.drawio', text: PLAN }])
+    await expect(said(page, shell, 'plan.drawio')).toContainText(opened('plan.drawio'), { timeout: 60_000 })
+    // Counted once the count stands still.
+    const plan = { name: 'plan', labels: ['Orders', 'Billing', 'Ledger'], kinds: ['box'], connectors: 2, unsaved: true }
+    await expect.poll(() => onStage(page), { timeout: 60_000 }).toEqual(plan)
+    expect(await tabs(page)).toEqual([first.name, 'plan*'])
+    await expect(page.locator(`${TAB}[aria-selected="true"]`)).toHaveAttribute('aria-description', /^Changes are not saved to a file/)
+    // Nothing was asked on the way: no dialog stands.
+    await expect(page.locator('[role="dialog"], [role="alertdialog"]')).toHaveCount(0)
+
+    // The first drawing is as it was.
+    await page.locator(TAB).first().click()
+    await expect.poll(() => onStage(page), { timeout: 60_000 }).toEqual(first)
+
+    // With a picture beside it the diagram is opened, and the message says which file was left out.
+    await letGo(page, [
+      { name: 'second.xml', text: PLAN, type: 'text/xml' },
+      { name: 'photo.svg', text: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>', type: 'image/svg+xml' },
+    ])
+    await expect(said(page, shell, 'Only the diagram was opened.')).toContainText('Only the diagram was opened. “photo.svg” was left out.', { timeout: 60_000 })
+    // The simple UI shows the newest message on its line: the one before it stands in the list of what was said.
+    if (shell === 'lean') await page.evaluate(() => window.__app.runCommand('help.messages'))
+    await expect((shell === 'full' ? said(page, shell, 'second.xml') : page.locator('.lean-said-list').filter({ hasText: 'second.xml' })).first()).toContainText(opened('second.xml'), { timeout: 60_000 })
+    if (shell === 'lean') await page.keyboard.press('Escape')
+    // The new tab stands beside the tab that was in front.
+    await expect.poll(() => onStage(page), { timeout: 60_000 }).toEqual({ ...plan, name: 'second' })
+    expect(await tabs(page)).toEqual([first.name, 'second*', 'plan'])
+
+    // With Alt held the file is kept in the drawing in front as a file, and no tab is added.
+    await letGo(page, [{ name: 'kept.drawio', text: PLAN }], true)
+    await expect.poll(async () => (await onStage(page)).kinds, { timeout: 60_000 }).toEqual(['box', 'image'])
+    expect(await tabs(page)).toEqual([first.name, 'second*', 'plan'])
+
+    // An XML file that is no draw.io file is a file shape, as before.
+    await letGo(page, [{ name: 'notes.xml', text: '<?xml version="1.0"?><notes><note>Call back</note></notes>', type: 'text/xml' }])
+    await expect.poll(async () => (await onStage(page)).labels, { timeout: 60_000 }).toEqual(['Orders', 'Billing', 'Ledger', 'Kept.drawio', 'Notes'])
+    expect(await tabs(page)).toEqual([first.name, 'second*', 'plan'])
+
+    // The command that opens a diagram is found by typing drawio.
+    const title = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === 'file.open')!.title)
+    await viewAtRest(page)
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.keyboard.type('drawio')
+    await expect(page.locator('.palette__rows [role="option"][data-command="file.open"]')).toContainText(title, { timeout: 60_000 })
+    await page.keyboard.press('Escape')
+    expect(errors).toEqual([])
+  })
+}

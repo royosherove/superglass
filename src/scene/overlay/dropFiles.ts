@@ -79,12 +79,18 @@ export interface DropOptions<F extends FileLike = FileLike> {
   beside?: readonly F[]
 }
 
+/** What a file of a drop becomes. With Alt held a draw.io file is not opened: it is kept as the file it is, as a model is. */
+function kindIn<F extends FileLike>(file: F, options: DropOptions<F>): DropKind {
+  const told = options.told?.get(file)
+  return options.flat && told === 'drawio' ? 'other' : classifyFile(file, options.traces, told)
+}
+
 /**
  * Opening a diagram replaces the whole document, so when one is among the dropped files it wins and the rest are
  * skipped: adding pictures to a document that is about to be replaced would only lose them.
  */
 export function planDrop<F extends FileLike>(files: readonly F[], options: DropOptions<F> = {}): DropPlan<F> {
-  const kindOf = (file: F): DropKind => classifyFile(file, options.traces, options.told?.get(file))
+  const kindOf = (file: F): DropKind => kindIn(file, options)
   const document = files.find((f) => kindOf(f) === 'document') ?? null
   if (document) return { document, pictures: [], skipped: files.filter((f) => f !== document) }
   const pictures: Array<DroppedPicture<F>> = []
@@ -115,7 +121,7 @@ function storable(file: FileLike): boolean {
 /**
  * The files of a drop that only their type or their name call a diagram and that are none by their whole text
  * (`isNoDiagram`: src/drop/noDiagram.ts), asked before one of them is opened. They are asked in the order of the
- * drop, up to the file that is opened as before: a diagram by its bytes or by the ending of its name (`namedAsDiagram`), one whose
+ * drop, up to the file that is opened as before: a diagram or a draw.io file by its bytes, a diagram by the ending of its name (`namedAsDiagram`), one whose
  * text is not told to be none, or one past the bound of a kept file: no file past it could be kept, and a
  * diagram may be larger than a kept file is. Told `no-diagram`, such a file is kept as a file, and what came
  * with it is added.
@@ -124,8 +130,8 @@ export async function noDiagramsOf<F extends FileLike>(files: readonly F[], opti
   const none: F[] = []
   for (const file of files) {
     const told = options.told?.get(file)
-    if (classifyFile(file, options.traces, told) !== 'document') continue
-    if (told === 'diagram' || namedAsDiagram(file.name) || !storable(file) || !(await isNoDiagram(file))) break
+    if (kindIn(file, options) !== 'document') continue
+    if (told === 'diagram' || told === 'drawio' || namedAsDiagram(file.name) || !storable(file) || !(await isNoDiagram(file))) break
     none.push(file)
   }
   return none

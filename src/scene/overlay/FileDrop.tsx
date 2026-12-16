@@ -266,9 +266,10 @@ async function addPictures(
  * run file goes to Observe and nothing else of the drop is used. Answers what to do with the plan: 'done' when
  * the file was taken, else the plan to go on with (a diagram with another ending is opened as a diagram).
  */
-async function asRecordedRun(plan: DropPlan<File>): Promise<DropPlan<File> | 'done'> {
+async function asRecordedRun(plan: DropPlan<File>, told: ReadonlyMap<File, Told>): Promise<DropPlan<File> | 'done'> {
   const asked = plan.document ?? (plan.pictures.length === 0 ? plan.skipped[0] : undefined)
-  if (!asked) return plan
+  // A draw.io file is no recorded run: it is not asked.
+  if (!asked || told.get(asked) === 'drawio') return plan
   // Asked for only when such a file is let go in AI factory: the stage does not load the reader of traces, or the
   // runtime it shows a run with, for anything else.
   const { takeDropped } = await import('../../ui/factory/traces/drop')
@@ -304,7 +305,7 @@ async function receive(dropped: File[], client: { x: number; y: number } | undef
   const options: DropOptions<File> = { flat, traces: factory, told, beside: [...files, ...rest] }
   let plan = planDrop(files, options)
   if (factory) {
-    const next = await asRecordedRun(plan)
+    const next = await asRecordedRun(plan, told)
     if (next === 'done') return
     plan = next
   }

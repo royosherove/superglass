@@ -590,3 +590,48 @@ describe('a file that only its type or its name call a diagram, asked of its who
     expect(withFileShapes(planDrop([lines], { traces: true, told: told([lines, 'no-diagram']) }), [lines]).pictures).toEqual([{ file: lines, as: 'file' }])
   })
 })
+
+describe('a draw.io file that is let go, told by its first bytes', () => {
+  const told = (...pairs: Array<[FileLike, Told]>) => new Map(pairs)
+  const plan = { name: 'plan.drawio', type: '', size: 900 }
+  const saved = { name: `checkout${FILE_EXTENSION}`, type: 'application/json', size: 4_000 }
+  const picture = { name: 'photo.png', type: 'image/png', size: 2_000 }
+  const never = async (): Promise<boolean> => {
+    throw new Error('the whole text was asked')
+  }
+
+  it('is the diagram that is opened: alone, among pictures, and under a name that ends in .xml', () => {
+    const named = { name: 'plan.xml', type: 'text/xml', size: 900 }
+    expect(planDrop([plan], { told: told([plan, 'drawio']) })).toEqual({ document: plan, pictures: [], skipped: [] })
+    expect(planDrop([picture, plan], { told: told([plan, 'drawio'], [picture, 'picture']) })).toEqual({ document: plan, pictures: [], skipped: [picture] })
+    expect(planDrop([named], { told: told([named, 'drawio']) }).document).toBe(named)
+  })
+
+  it('is opened in AI factory as in Basic', () => {
+    expect(planDrop([plan], { told: told([plan, 'drawio']), traces: true }).document).toBe(plan)
+  })
+
+  it('with a saved diagram in the same drop, the first of the two is opened and the other is left out', () => {
+    const both = told([plan, 'drawio'], [saved, 'diagram'])
+    expect(planDrop([plan, saved], { told: both })).toEqual({ document: plan, pictures: [], skipped: [saved] })
+    expect(planDrop([saved, plan], { told: both })).toEqual({ document: saved, pictures: [], skipped: [plan] })
+  })
+
+  it('is never asked of its whole text, and no file after it is', async () => {
+    const pkg = { name: 'package.json', type: 'application/json', size: 412 }
+    expect(await noDiagramsOf([plan, pkg], { told: told([plan, 'drawio'], [pkg, 'unknown']) }, never)).toEqual([])
+  })
+
+  it('with Alt held is kept in the drawing as the file it is, as a 3D model is', async () => {
+    const options = { flat: true, told: told([plan, 'drawio'], [picture, 'picture']) }
+    expect(withFileShapes(planDrop([plan, picture], options), [plan, picture])).toEqual({ document: null, pictures: [{ file: plan, as: 'file' }, { file: picture, as: 'image' }], skipped: [] })
+    expect(await noDiagramsOf([plan], options, never)).toEqual([])
+  })
+
+  it('is told by its bytes alone: a name that ends in .drawio opens nothing by itself, and a picture or artwork named so stays what it is', () => {
+    const named = { name: 'plan.drawio', type: '', size: 900 }
+    expect(planDrop([named], { told: told([named, 'unknown']) }).document).toBeNull()
+    expect(classifyFile({ name: 'plan.drawio.svg', type: 'image/svg+xml' }, false, 'svg')).toBe('artwork')
+    expect(classifyFile({ name: 'plan.drawio.png', type: 'image/png' }, false, 'picture')).toBe('image')
+  })
+})

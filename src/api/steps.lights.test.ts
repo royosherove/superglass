@@ -109,10 +109,19 @@ describe('setScenario and the lights of a step', () => {
     expect(say).not.toContain('lights')
   })
 
-  it('setStep takes the lights of a step off for null and says that they are as given', () => {
-    const { doc, say } = said(withLights().doc, { setStep: { step: 'st3', lights: null } })
-    expect(Object.hasOwn(steps(doc)[2], 'lights')).toBe(false)
-    expect(say).toContain('Step 3 (st3) has its lights as given.')
+  it('setStep takes the lights of a step off for null and for an empty list, and says that the step names none now', () => {
+    for (const lights of [null, []]) {
+      const { doc, say } = said(withLights().doc, { setStep: { step: 'st3', lights } })
+      expect(Object.hasOwn(steps(doc)[2], 'lights')).toBe(false)
+      expect(say).toContain('Step 3 (st3) names no lights now. Its connectors, title, shape pointed at, notes, camera and shown shapes are unchanged.')
+    }
+    expect(said(withLights().doc, { setStep: { step: 'st3', title: 'CI', lights: null } }).say).toContain('Step 3 (st3) has its title as given and names no lights now.')
+  })
+
+  it('setStep that takes the lights off a step that held none says that nothing of it changed', () => {
+    const { say } = said(ticketLine(), { setStep: { step: 'st3', lights: null } })
+    expect(say).toContain('Step 3 (st3) is as it was: the fields given change nothing of it.')
+    expect(say).not.toContain('lights')
   })
 
   it('"steps" given whole lay the lights that they bring and no others', () => {
@@ -134,12 +143,19 @@ describe('setScenario and the lights of a step', () => {
 
   it('refuses a shape or a connector that is not there with what is there, and what a hop reads beside its connector as a field that is not known', () => {
     expect(refused([{ node: 'Auditor' }])).toMatch(/^.*"setStep\.lights\[0\]\.node" "Auditor" .*Ticket.*$/s)
-    expect(refused([{ connector: 'Ticket -> Merged' }])).toMatch(/no connector goes from .*Ticket.* to .*Merged/)
     expect(refused([{ connector: 'rejected' }])).toMatch(/"setStep\.lights\[0\]\.connector" "rejected" is not the id or the label of a connector/)
     expect(refused([{ edge: 'e9' }])).toMatch(/"setStep\.lights\[0\]\.edge" "e9" is not the id or the label of a connector/)
     expect(refused([{ node: 'n4', diagram: 'g9' }])).toContain('g9')
     for (const key of ['back', 'label', 'color']) expect(refused([{ connector: 'approved', [key]: true }]), key).toMatch(new RegExp(`"setStep\\.lights\\[0\\]\\.${key}"`))
     expect(refused([{ connector: { from: 'Reviewer', to: 'Merged', back: true } }])).toMatch(/"setStep\.lights\[0\]\.connector\.back"/)
+  })
+
+  it('names the field in the refusal of a connector written by two shapes that no connector joins, or that two join', () => {
+    const unjoined = '"setStep.lights[0].connector": no connector goes from "Ticket" (n1) to "Merged" (n5). Connectors that leave "Ticket" (n1): '
+    expect(refused([{ connector: 'Ticket -> Merged' }])).toContain(unjoined)
+    expect(refused([{ connector: { from: 'Ticket', to: 'Merged' } }])).toContain(unjoined)
+    const twice = applyOps(ticketLine(), [{ op: 'connect', from: 'Reviewer', to: 'Merged' }]).doc
+    expect(refusal(twice, { setStep: { step: 'st3', lights: [{ connector: 'Reviewer -> Merged' }] } })).toContain('"setStep.lights[0].connector": 2 connectors go from "Reviewer" (n4) to "Merged" (n5) (')
   })
 
   it('refuses more than 200 entries with the count, and writes nothing', () => {

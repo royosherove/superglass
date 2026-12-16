@@ -2,8 +2,9 @@
  * The kinds of example, in the order the examples browser shows their tabs: the app's own kind first, then a
  * factory as a specification, designed before any tool is chosen, then the loops that send work back, then what
  * is built, where it runs, what it holds, how it is kept safe, how work moves and how it is kept running.
- * An example has one home: its row of the registry names one of these (`SampleInfo.category`, index.ts). A kind
- * that no example names yet has no tab (browser/catalog.ts).
+ * An example has one home: its row of the registry names one of these (`SampleInfo.category`, index.ts). Every
+ * kind holds at least one example, and a test fails where one has none; a kind without a card would have no tab
+ * (browser/catalog.ts).
  * A kind that says `startHere` shows its first example on the tab "Start here" as well; any other has its tab alone.
  */
 export const CATEGORIES = [

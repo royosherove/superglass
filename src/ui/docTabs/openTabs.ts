@@ -85,17 +85,24 @@ export function landNext(word: Word): void {
   useDocTabs.setState({ next: word })
 }
 
+/** The openings by `inNewTab` that have not ended. */
+let underWay = 0
+
 /**
  * An opening of a diagram of the person's own (a file, a recent diagram, a pasted one): what `open` puts on the
  * stage lands in a tab of its own beside the one in front, or takes that one's tab where it is blank. The word
- * is for this opening alone: it is taken back where nothing was opened (a dialog closed with nothing picked).
+ * is for this opening alone: it is taken back where nothing was opened (a dialog closed with nothing picked),
+ * once no opening is under way.
  */
 export async function inNewTab(open: () => Promise<void> | void): Promise<void> {
   landNext(wordForOwnDiagram(isBlank(useDoc.getState())))
+  underWay += 1
   try {
     await open()
   } finally {
-    landNext(null)
+    underWay -= 1
+    // One that ends first leaves the word to the one that is still on its way: a file that is being converted.
+    if (underWay === 0) landNext(null)
   }
 }
 

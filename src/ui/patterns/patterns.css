@@ -16,8 +16,23 @@
   height: auto;
 }
 
+/*
+ * A tab keeps two pixels less at each side of its name than the kit's: a tab for every kind of example then
+ * stands in one row of the dialog at the usual text, also where a Mac draws the names a little wider than Linux
+ * does. The underline of the tab in front stays as wide as the name.
+ */
+.pt-tabs {
+  --pt-tab-side: calc(var(--sp-2) - 2px);
+}
+
 .pt-tabs .k-tabs__tab {
   height: 35px;
+  padding: 0 var(--pt-tab-side);
+}
+
+.pt-tabs .k-tabs__tab[aria-selected='true']::after {
+  right: var(--pt-tab-side);
+  left: var(--pt-tab-side);
 }
 
 .pt-tabs .k-tabs__tab:last-child {

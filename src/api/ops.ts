@@ -4849,6 +4849,15 @@ const LIGHT_FORM =
   'an object that names ONE thing: a shape under "node" (its id or what is written on it), or a connector under "connector" (its id, its label, "A -> B" or { "from": …, "to": … }) or under "edge" (its id), like { "node": "Controller" } or { "connector": "Controller -> Account A" }'
 
 /**
+ * The context that the connector of a light is read in: a refusal that does not name the field begins with it.
+ * A connector written by two shapes is refused as that of a hop is, and where no connector joins the two, or
+ * several do, that sentence names no field: an agent that sent a hop and lights could not tell which was meant.
+ */
+function namingField(c: Context, field: string): Context {
+  return { ...c, fail: (message) => c.fail(message.includes(`"${field}`) ? message : `"${field}": ${message}`) }
+}
+
+/**
  * One entry of the lights of a step, as a file holds it: the one shape or the one connector that it names, in
  * its diagram. The shape is found as the shape of a look is, the connector as the connector of a hop is: under
  * "connector" by the text of a hop or by its two ends, under "edge" as a hop takes it.
@@ -4866,12 +4875,13 @@ function readLight(c: Context, written: unknown, field: string, where: Places, i
   const told = (under: string, reference: unknown) => (place: Scope): void => inside.other(under, reference, place)
   if (edge !== undefined) return readHop(c, { edge, ...inDiagram }, field, where, told(`${field}.edge`, edge))
   const at = `${field}.connector`
-  if (typeof connector === 'string') return readHop(c, connector, at, placesOf(own, ...where), told(at, connector))
+  const naming = namingField(c, at)
+  if (typeof connector === 'string') return readHop(naming, connector, at, placesOf(own, ...where), told(at, connector))
   if (!isRecord(connector)) return c.fail(`"${at}" must be a connector's id, its label, "A -> B" or { "from": …, "to": … }, not ${show(connector)}.`)
   const ends = new Fields(connector, c.fail, `${at}.`)
   const [from, to] = [ends.peek('from'), ends.peek('to')]
   ends.finish()
-  return readHop(c, { from, to, ...inDiagram }, at, where, told(at, `${String(from)} -> ${String(to)}`))
+  return readHop(naming, { from, to, ...inDiagram }, at, where, told(at, `${String(from)} -> ${String(to)}`))
 }
 
 /** The camera of a step as a file keeps it: "whole", or a pose. Nothing writes one yet; a scenario that has one is taken back as it is. */

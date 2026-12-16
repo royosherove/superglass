@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- An agent that takes the lights of a story step off (`setStep` with `lights` null or an empty list) is told
+  that the step names no lights now. A light written by two shapes that no connector joins is refused with the
+  field it was read under.
+- Drop a draw.io file on the drawing and Superglass converts it at once into a new diagram in its own tab.
+  Open diagram is also found by typing drawio.
+- File, Browse examples has a new tab, "Network", with a first example: "Bike stations on the network" shows a
+  bike share's stations, depot and office with their modems, routers and switches, in three phases. Press Next
+  phase to go from 4G only to fibre at the office and the depot, and on to a spare link between them.
 - In the Library, a pack that you installed now says what it is: rest the pointer on its name under Your packs,
   or click its title to open its page with what each of its shapes means.
 - Convert a draw.io file from a terminal: `superglass new --from-drawio plan.drawio` makes a new diagram from

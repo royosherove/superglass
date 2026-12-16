@@ -362,8 +362,12 @@ function changedWords(was: ScenarioStep, now: ScenarioStep, fields: Record<strin
   const given = new Set(Object.keys(fields).map(storedKey))
   const parts: string[] = []
   if (given.has('say')) parts.push(now.say.trim() ? `now says: ${quoted(now.say)}` : 'has no caption now')
-  const replaced = keptWords(was, now).filter(([key]) => given.has(key)).map(([, words]) => words)
+  const named = keptWords(was, now).filter(([key]) => given.has(key))
+  // Lights that were given as null or as an empty list were taken off: "as given" would say that some stand.
+  const lightsOff = now.lights === undefined && named.some(([key]) => key === 'lights')
+  const replaced = named.filter(([key]) => !(lightsOff && key === 'lights')).map(([, words]) => words)
   if (replaced.length > 0) parts.push(`has its ${listed(replaced)} as given`)
+  if (lightsOff) parts.push('names no lights now')
   if (given.has('id') && was.id !== now.id) parts.push(`was ${was.id} before`)
   const kept = keptWords(was, now).filter(([key]) => !given.has(key)).map(([, words]) => words)
   const said = sentence(parts.length > 0 ? `${called(place)} ${listed(parts)}.` : `${called(place)} is as it was: the fields given change nothing of it.`)

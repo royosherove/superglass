@@ -85,7 +85,7 @@ const idsOf = (those: typeof examples): string[] => those.map(({ id }) => id)
 
 describe('the examples whose loops reach past everything else of their drawing', () => {
   it('of the examples, these hold a loop in the drawing that opens', () => {
-    expect(SAMPLES.length).toBe(42)
+    expect(SAMPLES.length).toBe(43)
     expect(idsOf(examples)).toEqual(['five-loops', 'inner-loop', 'failed-run', 'review-by-risk', 'from-production', 'loops', 'loops-nested', 'loops-play', 'loops-two-flows', 'loops-through'])
   })
 

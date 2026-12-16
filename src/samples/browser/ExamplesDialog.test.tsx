@@ -39,6 +39,7 @@ describe('ExamplesDialog', () => {
       ['Architecture', 'false'],
       ['C4', 'false'],
       ['Cloud', 'false'],
+      ['Network', 'false'],
       ['Data', 'false'],
       ['Security', 'false'],
       ['Process', 'false'],
@@ -112,6 +113,17 @@ describe('ExamplesDialog', () => {
     expect(site.querySelector('.ex-card__name')?.textContent).toBe('From one server to two regions')
     expect(site.querySelector('.ex-card__desc')?.textContent).toBe("A bike share's booking site in the cloud grows in three phases: one server, then a load balancer and two servers, then a second region.")
     expect(site.querySelector('.ex-card__meta')?.textContent).toBe('3 phases, 1 layer, 20 shapes')
+  })
+
+  it('shows the bike stations on the network under “Network” alone, and not on “Start here”, its three phases said first of its facts', () => {
+    open()
+    expect(shown()).not.toContain('stations-on-the-network')
+    show('Network')
+    expect(shown()).toEqual(['stations-on-the-network'])
+    const network = card('stations-on-the-network')
+    expect(network.querySelector('.ex-card__name')?.textContent).toBe('Bike stations on the network')
+    expect(network.querySelector('.ex-card__desc')?.textContent).toBe("A bike share's stations, depot and office on one network, in three phases: 4G only, then fibre, then a spare link.")
+    expect(network.querySelector('.ex-card__meta')?.textContent).toBe('3 phases, 1 layer, 19 shapes')
   })
 
   it('shows the threats to a rider’s app under “Security”, with the same drawing in layers after it, and not on “Start here”, its two phases said first of its facts', () => {

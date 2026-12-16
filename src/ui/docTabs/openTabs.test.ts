@@ -579,6 +579,19 @@ describe('an opening by a person’s word for a tab', () => {
     open(diagram('Example'))
     expect(tabNames()).toEqual(['Example*'])
   })
+
+  it('keeps its word for an opening that is still under way while a second one is asked and ends with nothing opened: the first lands in a tab of its own', async () => {
+    open(diagram('Plan'))
+    let converted: () => void = () => undefined
+    const first = inNewTab(() => new Promise<void>((resolve) => (converted = resolve)).then(() => void open(diagram('Converted'))))
+    await inNewTab(() => undefined)
+    converted()
+    await first
+    expect(tabNames()).toEqual(['Plan', 'Converted*'])
+    // The word was for those openings alone.
+    open(diagram('Example'))
+    expect(tabNames()).toEqual(['Plan', 'Example*'])
+  })
 })
 
 describe('an opening by a person’s word that finds every tab taken', () => {
