@@ -26,6 +26,8 @@ import type { ArchDocument, DiagramContent, Scenario } from '../../src/model/typ
 import { FACTORY_LIMITS, LIMITS } from '../../src/model/validate'
 import { NAME, TECH } from '../../src/name.mjs'
 import type { FilePlace } from './file'
+import { drawLines } from './fromFile/chat'
+import type { FileToDraw } from './fromFile/chat'
 import { givesWeb, NO_WEB } from './web'
 import type { WebGiven } from './web'
 
@@ -693,8 +695,8 @@ export interface TurnContext {
   folder?: string | null
   /** The pictures the message came with, when it came with some. */
   pictures?: TurnPictures | null
-  /** The files the message is about, in the order of the request, when it names some: each one's path under that folder and its size in bytes. */
-  messageFiles?: ReadonlyArray<Pick<FilePlace, 'under' | 'size'>>
+  /** The files the message is about, in the order of the request, when it names some: each one's path under that folder and its size in bytes, and, from the check of the message, its name and whether it is plain text. */
+  messageFiles?: ReadonlyArray<Pick<FilePlace, 'under' | 'size'> & FileToDraw>
   /** The person's style for drawing, as their file holds it at this message (./style.ts); empty or left out: none is told. */
   style?: string | null
 }
@@ -802,14 +804,15 @@ const LARGE_FILE_BYTES = 200 * 1024
  * its path under the folder the agent stands in, written as the folder's own is (in quotes, on one line and to
  * the letter), and its size. No whole path is told: the line on the folder names the folder. The lines do
  * not say which file is text: every file over the bound is told as large, and the sentence says the condition
- * itself.
+ * itself. Under one file that is plain text stands how to draw it as a new diagram, where those lines can say
+ * its name (./fromFile/chat.ts).
  */
 function filesLines(context: TurnContext): string[] {
   const files = context.messageFiles ?? []
   if (files.length === 0) return []
   const large = (size: number): string => (size > LARGE_FILE_BYTES ? '. It is large. If it is text, search it for what the message asks. Do not read it whole.' : '')
   const several = files.length > 1
-  return ['', `The message below is about ${several ? 'these files' : 'this file'} in the folder you were started in. ${writtenByAStranger(several)}`, ...files.map(({ under, size }) => `- ${quotedPath(under)} (${size} bytes)${large(size)}`)]
+  return ['', `The message below is about ${several ? 'these files' : 'this file'} in the folder you were started in. ${writtenByAStranger(several)}`, ...files.map(({ under, size }) => `- ${quotedPath(under)} (${size} bytes)${large(size)}`), ...drawLines(files)]
 }
 
 /**

@@ -902,7 +902,7 @@ export function createAgentService(context: AgentContext): AgentService {
       message: turn.message,
       folder,
       pictures,
-      messageFiles: turn.messageFiles.flatMap((file) => file.place ?? []),
+      messageFiles: turn.messageFiles.flatMap((file) => (file.place ? [{ ...file.place, name: file.name }] : [])),
       style: style.text,
     })
   }

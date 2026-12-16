@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { applyOps } from '../api/ops'
 import { createDocument } from '../model/defaults'
 import { NOT_KEPT, noteLines, noteOp, readNote, USUAL_FIGURES } from './note'
-import { question } from './question'
+import { CHAT_HEAD_BEGINS, chatQuestion, question } from './question'
 import { cutSays } from './words'
 
 const CUT = { read: 59_970, of: 212_340, line: 412 }
@@ -91,5 +91,28 @@ describe('the question of a file’s turn', () => {
   it('names no tool but the one it asks for, and stays short', () => {
     expect(asked.match(/\b(apply_ops|get_diagram|check_diagram|screenshot_diagram)\b/)).toBeNull()
     expect(asked.length).toBeLessThan(1700)
+  })
+})
+
+describe('the head of the chat for the one text file of a message', () => {
+  const tail = [noteOp(noteLines('ci.yml', null)), { op: 'layout' }]
+  const told = chatQuestion('ci.yml', tail, ['THE GUIDE'])
+
+  it('begins with a condition on the message and ends with its other side', () => {
+    expect(told[0]).toBe(`${CHAT_HEAD_BEGINS}"ci.yml", do this and nothing more:`)
+    expect(CHAT_HEAD_BEGINS).toBe('If the message below asks you to draw the file ')
+    expect(told.at(-1)).toBe('If the message asks anything else of the file, answer as you always do and make no new diagram.')
+  })
+
+  it('asks for the file to be read, one sentence, and one call that names a new diagram and no id', () => {
+    expect(told[1]).toBe('1. Read the file. Say first, in ONE sentence, what it is. If you cannot tell, say "I cannot tell what this file is." and stop: draw nothing.')
+    expect(told[2]).toContain('draw it as a NEW diagram in ONE call: create_diagram with "name": "ci.yml, as it is today" and "ops", and no "id". Change nothing of the diagram on the stage.')
+    expect(told.join('\n')).not.toContain('"id":')
+  })
+
+  it('hands the guide, the tail and the two last points as the question of a handed file does', () => {
+    const asked = question('ci-yml', 'ci.yml', tail, ['THE GUIDE']).split('\n')
+    expect(told.slice(3, -1)).toEqual(asked.slice(3))
+    expect(told[2].slice(told[2].indexOf('the layers,'))).toBe(asked[2].slice(asked[2].indexOf('the layers,')))
   })
 })

@@ -1,0 +1,116 @@
+import { expect, it } from 'vitest'
+import { saidAlone } from '../../drop/words'
+import { parseDocument } from '../../model/validate'
+import { readDrawio } from '../index'
+import type { DrawioRead } from '../index'
+import { LEFT_OUT_KINDS } from '../kinds'
+import type { LeftOutKind } from '../kinds'
+import { openedSays, refusedSays } from '../words'
+
+/** A cell with the elements inside it. */
+export const cell = (attributes: string, inside = ''): string => `<mxCell ${attributes}>${inside}</mxCell>`
+
+export const geometry = (x: number | string, y: number | string, width: number | string = 120, height: number | string = 60): string =>
+  `<mxGeometry x="${x}" y="${y}" width="${width}" height="${height}" as="geometry"/>`
+
+/** A shape of a style at a place, under the first layer unless a parent is named. */
+export const box = (id: string, label: string, x: number, y: number, style = '', parent = '1'): string =>
+  cell(`id="${id}" value="${label}" style="${style}" vertex="1" parent="${parent}"`, geometry(x, y))
+
+/** A connector between two cells. */
+export const arrow = (id: string, source: string, target: string, style = '', label = ''): string =>
+  cell(`id="${id}" value="${label}" style="${style}" edge="1" parent="1" source="${source}" target="${target}"`, '<mxGeometry relative="1" as="geometry"/>')
+
+/** One page: the first cell, the first layer and the cells of a row. */
+export const page = (...cells: string[]): string => `<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>${cells.join('')}</root></mxGraphModel>`
+
+/** A file of pages. */
+export const file = (...pages: string[]): string => `<mxfile>${pages.map((one) => `<diagram>${one}</diagram>`).join('')}</mxfile>`
+
+/** A file of one page with these cells. */
+export const drawn = (...cells: string[]): string => file(page(...cells))
+
+export const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text)
+
+interface Seen {
+  bytes: Uint8Array
+  name: string
+  read: DrawioRead
+}
+
+/** Every fixture that the rows of one file read. */
+const seen: Seen[] = []
+
+/** What the face says of a fixture, which the rows at the end of the file then hold too. */
+export async function read(fixture: string | Uint8Array, name = 'plan.drawio'): Promise<DrawioRead> {
+  const bytes = typeof fixture === 'string' ? bytesOf(fixture) : fixture
+  const answer = await readDrawio(bytes, name)
+  seen.push({ bytes, name, read: answer })
+  return answer
+}
+
+/** A fixture that is read into a diagram. */
+export async function opened(fixture: string | Uint8Array, name?: string) {
+  const answer = await read(fixture, name)
+  if ('refused' in answer) throw new Error(`refused: ${answer.refused.kind}`)
+  const nodes = Object.values(answer.doc.nodes)
+  const edges = Object.values(answer.doc.edges)
+  const count = (kind: LeftOutKind): number => answer.leftOut.find((one) => one.kind === kind)?.count ?? 0
+  return { ...answer, nodes, edges, labels: nodes.map((node) => node.label), count }
+}
+
+/** Why a fixture is refused. */
+export async function refused(fixture: string | Uint8Array, name?: string) {
+  const answer = await read(fixture, name)
+  if (!('refused' in answer)) throw new Error('read into a diagram')
+  return answer.refused
+}
+
+const said = ({ name, read: answer }: Seen): string => ('refused' in answer ? refusedSays(name, answer.refused, 'opened') : openedSays(name, answer.counts.pages, answer.leftOut))
+
+/** The words that a fixture writes as a label or an id, three letters or more. */
+function wordsOf(bytes: Uint8Array): string[] {
+  const text = new TextDecoder('latin1').decode(bytes.subarray(0, 100_000))
+  return [...text.matchAll(/\b(?:value|id)="([^"]*)"/g)].flatMap(([, written]) => written.match(/[A-Za-z_]{3,}/g) ?? [])
+}
+
+/** The rows that hold of every fixture of a file. They stand last in it. */
+export function holdsOfEveryFixture(): void {
+  it('makes of every fixture a refusal or a diagram that is read back as it is, with no repair and no warning', { timeout: 120_000 }, () => {
+    expect(seen.length).toBeGreaterThan(0)
+    for (const { read: answer } of seen) {
+      if ('refused' in answer) continue
+      const back = parseDocument(JSON.parse(JSON.stringify(answer.doc)))
+      expect({ repairs: back.repairs, warnings: back.warnings, kept: back.kept }).toEqual({ repairs: 0, warnings: [], kept: [] })
+      expect(back.doc).toEqual(JSON.parse(JSON.stringify(answer.doc)))
+    }
+  })
+
+  it('makes the same diagram of the same bytes twice, its own id aside', { timeout: 120_000 }, async () => {
+    for (const { bytes, name, read: answer } of seen) {
+      const again = await readDrawio(bytes, name)
+      if ('refused' in answer || 'refused' in again) expect(again).toEqual(answer)
+      else expect({ ...again, doc: { ...again.doc, id: answer.doc.id } }).toEqual(answer)
+    }
+  })
+
+  it('counts what is left out of every fixture under the eight kinds alone', () => {
+    for (const { read: answer } of seen) {
+      if ('refused' in answer) continue
+      for (const { kind, count } of answer.leftOut) {
+        expect(LEFT_OUT_KINDS).toContain(kind)
+        expect(count).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('says of every fixture one sentence that holds no word of the file but its name', () => {
+    for (const one of seen) {
+      const sentence = said(one).replace(saidAlone(one.name, ''), '')
+      const inName = one.name.toLowerCase()
+      for (const word of wordsOf(one.bytes)) {
+        if (!inName.includes(word.toLowerCase())) expect(sentence.toLowerCase()).not.toContain(word.toLowerCase())
+      }
+    }
+  })
+}

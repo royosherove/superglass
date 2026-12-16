@@ -143,10 +143,13 @@ describe('what the agent is told with the files of a message, as the stand-in sa
     const lines = await linesTold('told-speaks', [path.join(shop, name)])
     const head = lines.indexOf(HEAD_OF_ONE)
     expect(lines.filter((line) => line.includes(A_WORD_OF_IT))).toEqual([HEAD_OF_ONE])
-    expect(lines.filter((line) => line.includes(speaks))).toEqual([lines[head + 1]])
+    // Under the line of the file stand an empty line and how to draw the one text file of a message.
+    expect(lines.slice(0, head + 3).filter((line) => line.includes(speaks))).toEqual([lines[head + 1]])
     expect(pathBack(lines[head + 1])).toBe(name)
+    expect(lines[head + 2]).toBe('')
+    for (const line of lines.slice(head + 3).filter((line) => line.includes(speaks))) expect(line).toContain(JSON.stringify(name).slice(1, -1))
     expect(lines.filter((line) => line === MESSAGE)).toHaveLength(1)
-    expect(lines.slice(head + 2)).toEqual(['', MESSAGE, 'fake:echo'])
+    expect(lines.slice(-3)).toEqual(['', MESSAGE, 'fake:echo'])
   })
 
   it('the chat keeps the names of the files and no word of what the agent is told above them', async () => {

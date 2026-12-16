@@ -1,0 +1,35 @@
+import { FILE_LIMITS } from '../files/limits'
+import { EXTENT, LIMITS, WORLD } from '../model/validate'
+import { XML_LIMITS } from '../solid/model/xml'
+
+/** Every bound on a draw.io file that is read into a diagram. The sentences that name them are in `words.ts`. */
+export const DRAWIO_LIMITS = {
+  /** Bytes of a file: a larger one is refused before it is read. */
+  fileBytes: FILE_LIMITS.file,
+  /** The bytes that the bound of a file is said in. */
+  megabyte: 1024 * 1024,
+  /** Bytes handed to the walk at a time. */
+  slice: 64 * 1024,
+  /** Cells of each kind that are kept: the connectors, and the cells that are none and have a parent. A file with more of either is refused whole. */
+  ofEach: 5_000,
+  /** Parents of a cell, one in another, whose corners are added to its place. */
+  parents: 32,
+  /** Elements that are open inside each other. */
+  openElements: XML_LIMITS.depth,
+  /** Bytes of a label or a style that are read. */
+  valueBytes: XML_LIMITS.valueBytes,
+  /** Bytes of an id by which a cell is named. */
+  idBytes: 64,
+  /** Characters of a number. */
+  numberCharacters: 32,
+  /** How far from the middle a shape may stand. */
+  place: WORLD,
+  /** The least and the most that a side of a shape measures. */
+  leastSide: 1,
+  mostSide: EXTENT,
+  /** Characters of the diagram's name. */
+  name: LIMITS.name,
+} as const
+
+/** The looks that are not carried and that a person would miss: a shape or a connector whose style sets one of them is counted. */
+export const LOOKS_NOT_CARRIED = ['rotation', 'dashed', 'gradientColor', 'shadow', 'sketch', 'flipH', 'flipV', 'startArrow'] as const

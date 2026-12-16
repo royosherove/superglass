@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add one text file to a chat message and ask the agent to draw it: it is told how to make a new diagram of the
+  file, with a note of what it left out, and to leave your open diagram as it is.
 - Bend a loop by hand in the 2D view. Click a loop to pick it, then drag its line: a point appears under the
   pointer and that side bends softly through it. Drag a point's dot to move it, drag it back onto the line to
   remove it, or double-click the dot. A double-click on the line of a picked loop adds a point too; the text

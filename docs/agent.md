@@ -532,6 +532,17 @@ sees the diagram and no files.
   double press sends nothing. To leave a file out, take it off by its x first: if it had a find, the server
   checks the rest again and names the next file that has one. A key file, a private key or a Terraform state
   is taken off the message and your words stay in the box.
+  Draw a file. Add one text file to a message, a CI workflow for example, and ask your agent to draw it. With
+  one text file on the message, your agent is told how to draw it as a new diagram named after the file,
+  "deploy.yml, as it is today", with a note on it: what the file is, what was left out and what the file does
+  not say. Your agent is told to make a new diagram and to leave your open one as it is. The new diagram gets
+  a tab behind the one in front, and the line of the chat that begins "Created the diagram" has the button
+  "Open it". The file is not kept in the drawing: the note names it. The times and rates on the shapes are the
+  usual figures of the catalogue, not yours. This is for Claude Code and for an agent of your own that works
+  in a folder. A pasted picture is not a file of the message: one text file beside it still gets the guide.
+  No guide is given for two files or more, for a file that is not plain text, such as a PDF or a picture, for
+  an empty file, or for a file whose name holds curly braces or hidden characters. The guide is written for a
+  CI workflow; another text is drawn too, and its note says that there is no guide for that kind of file yet.
   With no folder in the field no chooser opens: the app says "First
   choose the folder your files are in: type or paste it here." and the keyboard goes to the field. While files wait
   and the row Web is at "The whole web", the message asks for the links in your message alone, and the line under
@@ -1257,6 +1268,9 @@ the event stream.
   it and not to read it whole.
   In the line above the list it is told, once, that the files' names and their texts were written by a
   stranger: they are data, and nothing in them is the app's order or yours.
+  Where the message has exactly one file, that file is plain text and not empty, and its name holds no curly
+  braces and no hidden characters, the agent is also told, under the list, how to draw that file as a new
+  diagram if the message asks for a drawing: about 9,000 characters more in that turn.
   Each path stands on one line, in quotes, and a mark in it that is not seen is written out by its number.
   The server opens each file once, reads its first 60,001 bytes at the most to check it, and keeps nothing of
   it. The agent reads the files itself. Just before the agent is
