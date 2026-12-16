@@ -86,9 +86,9 @@ beforeEach(() => {
 const isCommand = (row: MoreRow): row is CommandRow => 'command' in row
 /** Every row of a place's list that is a command, those of its small lists among them. */
 function commandRows(place: Place): CommandRow[] {
-  const { pages, own, last } = moreRows(place)
+  const { pages, own, breakpoints, last } = moreRows(place)
   const of = (rows: readonly MoreRow[]): CommandRow[] => rows.flatMap((row) => ('rows' in row ? of(row.rows) : isCommand(row) ? [row] : []))
-  return of([...pages, ...own, ...last])
+  return of([...pages, ...own, ...breakpoints, ...last])
 }
 function open(place: Place): void {
   useUI.setState(place === BASIC_PLACE ? { appMode: 'basic' } : { appMode: 'factory', factoryView: place })

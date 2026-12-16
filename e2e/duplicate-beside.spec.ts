@@ -1,17 +1,20 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { openApp, shapeOnPage, stageKnowsOfPointer, viewAtRest } from './helpers.ts'
 
 /**
  * Duplicate lays the copy next to its original: not on top of the shape, but at a reasonable distance beside
  * it, chosen by the room that is free around it: to its right, level with it, at
  * the spacing its row has, and pressed again and again it grows an even row; where that place is taken, under
  * it, over it or at its left, never past another shape, and across no zone's edge. The rule is
- * src/commands/copyBeside.ts, with its cases beside it. These hold what a person meets: a queue with an agent 40
+ * src/geometry/copyBeside.ts, asked through src/commands/copyBeside.ts, which has its cases beside it. These hold
+ * what a person meets: a queue with an agent 40
  * units to its right, by Cmd+D and by the bar's button, in both interfaces, in the flat view and in 3D, and in
  * Basic; and four shapes of “Agent platform 2027”. Where no side and no corner next to a shape is free its
  * copy stands just past the nearest shape in its way: “Filter” of that example. And the view: the shape a person
- * copied stays in the window, after the press and after one Cmd+Z.
+ * copied stays in the window, after the press and after one Cmd+Z. And Paste by its key: with the pointer still on
+ * the copied shape the copy stands where Cmd+D lays it and every paste after it on a free place; with the pointer
+ * on an empty place the copy lands under it.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -391,6 +394,58 @@ test.describe('the view after a copy', () => {
     expect(theCopy.whole, 'the copy is whole in the window').toBe(true)
     expect([after.whole, after.zoom], 'its original is whole in the window, at the zoom it had').toEqual([true, before.zoom])
     expect(undone, 'and after Cmd+Z it stands where the press left it').toEqual(after)
+    expect(errors).toEqual([])
+  })
+})
+
+test.describe('Copy and Paste by their keys', () => {
+  const paste = (page: Page) => () => page.keyboard.press('ControlOrMeta+v')
+
+  /** Of six places of the stage, the one that is furthest from the middle of every shape, on the page. */
+  async function emptyPlace(page: Page, all: readonly Standing[]): Promise<{ x: number; y: number }> {
+    const stage = (await page.getByTestId('stage').boundingBox())!
+    const middles = await Promise.all(all.map(async (shape) => (await drawn(page, shape.id)).at))
+    const nearest = (spot: { x: number; y: number }): number => Math.min(...middles.map(([x, y]) => Math.hypot(x - spot.x, y - spot.y)))
+    const spots = [0.3, 0.5, 0.7].flatMap((across) => [0.3, 0.7].map((down) => ({ x: stage.x + across * stage.width, y: stage.y + down * stage.height })))
+    return spots.reduce((furthest, spot) => (nearest(spot) > nearest(furthest) ? spot : furthest))
+  }
+
+  test('with the pointer still on the shape the copy stands where Cmd+D lays it; ten pastes more lay every copy on a free place; with the pointer on an empty place the copy lands under it; one Cmd+Z takes one copy', async ({ page }) => {
+    const errors = await openApp(page, 'sample=tiny&mode=2d')
+    const { queue } = await queueAndAgent(page)
+    await press(page, queue)
+    const [theQueue, theAgent] = await shapes(page)
+    await page.keyboard.press('ControlOrMeta+c')
+
+    const first = await copyMadeBy(page, paste(page))
+    standsUnder(first, theQueue)
+    expect(overlap(first, theAgent), 'on no shape').toBe(false)
+    await viewAtRest(page)
+    expect((await drawn(page, queue)).whole, 'the queue is still whole in the window').toBe(true)
+
+    // The pointer stays where it pressed. The view may move under it, so each paste is pressed once the view rests.
+    for (let more = 0; more < 10; more++) {
+      await copyMadeBy(page, paste(page))
+      await viewAtRest(page)
+    }
+    const thirteen = await shapes(page)
+    expect(thirteen).toHaveLength(13)
+    const lying = thirteen.flatMap((one, at) => thirteen.slice(at + 1).filter((other) => overlap(one, other)).map((other) => [one.id, other.id]))
+    expect(lying, 'no two of the thirteen lie on each other').toEqual([])
+
+    const empty = await emptyPlace(page, thirteen)
+    await page.mouse.move(empty.x, empty.y, { steps: 6 })
+    await stageKnowsOfPointer(page)
+    const under = await copyMadeBy(page, paste(page))
+    await viewAtRest(page)
+    const { at, zoom } = await drawn(page, under.id)
+    const step = ((await page.evaluate(() => window.__app.useDoc.getState().doc.settings.gridSize as number)) * zoom) / 100
+    expect(Math.abs(at[0] - empty.x), 'the middle of the copy stands under the pointer, to one step of the grid across').toBeLessThanOrEqual(step + 1)
+    expect(Math.abs(at[1] - empty.y), 'and down').toBeLessThanOrEqual(step + 1)
+    expect(thirteen.filter((shape) => overlap(under, shape)), 'on no shape').toEqual([])
+
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => shapes(page), { message: 'one Cmd+Z takes that copy alone: the thirteen stand where they stood' }).toEqual(thirteen)
     expect(errors).toEqual([])
   })
 })

@@ -131,13 +131,6 @@ async function press(page: Page, on: Locator): Promise<void> {
   await page.mouse.down()
   await page.mouse.up()
 }
-/** One press on "More": its list stands. The row of it that says these words, to the letter. */
-async function moreRow(page: Page, words: string): Promise<Locator> {
-  await expect(page.locator(LIST)).toHaveCount(0)
-  await press(page, page.locator(MORE_BUTTON))
-  await expect(page.locator(LIST).first()).toBeVisible()
-  return page.locator(LIST).first().locator('.k-menu__item').filter({ has: page.locator('.k-menu__label', { hasText: new RegExp(`^${words}$`) }) })
-}
 async function closeList(page: Page): Promise<void> {
   await page.keyboard.press('Escape')
   await expect(page.locator(LIST)).toHaveCount(0)
@@ -360,7 +353,7 @@ test('after two steps back from a breakpoint the list of commands goes back to i
   expect(errors).toEqual([])
 })
 
-test('after two steps back the row Back to the breakpoint of More puts the run back at the stop: the chip says what it said; from inside another shape it brings the diagram of the stop back; at the stop More has no such row', async ({ page }) => {
+test('after two steps back the row Back to the breakpoint, in the small list of breakpoints of More, puts the run back at the stop: the chip says what it said; from inside another shape it brings the diagram of the stop back; at the stop the small list has no such row', async ({ page }) => {
   const errors = await openApp(page, `${OBSERVE}&shell=lean`)
   await viewsHaveSaid(page)
   await viewAtRest(page)
@@ -368,7 +361,6 @@ test('after two steps back the row Back to the breakpoint of More puts the run b
   await runIsReady(page)
   await watchRegion(page)
   await breakpointOn(page, 'Review agent')
-  const { title } = await registered(page, BACK)
 
   // The run plays to the first stop and jumps to the second: the chip is read whole, and where the playhead stands.
   await toNextStop(page, () => play(page))
@@ -380,14 +372,14 @@ test('after two steps back the row Back to the breakpoint of More puts the run b
   const stood = await time(page)
   const diagram = await onStage(page)
 
-  // At the stop "More" has no such row.
-  await expect(await moreRow(page, title)).toHaveCount(0)
+  // At the stop the small list of breakpoints has no such row.
+  await expect(await breakpointRow(page, BACK)).toHaveCount(0)
   await closeList(page)
 
-  // Two steps back: the row is there, under the title of the command; a press, and the chip says to the letter what it said.
+  // Two steps back: the row is there, in the small list; a press, and the chip says to the letter what it said.
   await stepsBack(page, 2)
   await expect(page.locator(CHIP)).toHaveCount(0)
-  let row = await moreRow(page, title)
+  let row = await breakpointRow(page, BACK)
   await expect(row).toHaveCount(1)
   await press(page, row)
   await expect(page.locator(LIST)).toHaveCount(0)
@@ -395,7 +387,7 @@ test('after two steps back the row Back to the breakpoint of More puts the run b
   await viewAtRest(page)
   expect(await time(page)).toBe(stood)
   expect(await plays(page)).toBe(false)
-  await expect(await moreRow(page, title)).toHaveCount(0)
+  await expect(await breakpointRow(page, BACK)).toHaveCount(0)
   await closeList(page)
 
   // At that stop the stage goes into the diagram inside a shape that has one, by the key that opens it: the row is there, and a press brings the diagram of the stop back.
@@ -407,7 +399,7 @@ test('after two steps back the row Back to the breakpoint of More puts the run b
   await page.keyboard.press('ControlOrMeta+Enter')
   await expect.poll(() => onStage(page)).not.toBe(diagram)
   await viewAtRest(page)
-  row = await moreRow(page, title)
+  row = await breakpointRow(page, BACK)
   await expect(row).toHaveCount(1)
   await press(page, row)
   await expect(page.locator(LIST)).toHaveCount(0)
@@ -426,15 +418,28 @@ const WATCH = ['debug.watch', 'debug.watchAway']
 /** Whether the page's own registry says that the command can run now. */
 const canRun = (page: Page, id: string): Promise<boolean> =>
   page.evaluate((command) => (window.__app.allCommands() as Array<{ id: string; enabled?: () => boolean }>).find((one) => one.id === command)!.enabled?.() ?? true, id)
-/** The rows of the open list in their order: each by its words and by what its key cap says. */
-const rowsOpen = (page: Page): Promise<Array<{ words: string; key: string }>> =>
-  page
-    .locator(LIST)
-    .first()
-    .locator('.k-menu__item')
-    .evaluateAll((rows) => rows.map((row) => ({ words: row.querySelector('.k-menu__label')?.textContent ?? '', key: row.querySelector('.k-menu__kbd')?.textContent ?? '' })))
+/** The five commands of a breakpoint and of a stop, in the order of their small list. */
+const OF_A_BREAKPOINT = [TO_NEXT, CLEAR_ALL, ...WATCH, BACK]
+/** The row of "More" that opens the small list of breakpoints: it wears the commands of the rows inside it and is found by them, not by its word. */
+const opensSmallList = (page: Page) => page.locator(OF_A_BREAKPOINT.map((id) => `${LIST} .k-menu__item[aria-haspopup="menu"][data-menu-command~="${id}"]`).join(', '))
+/** The small list, once a press opened it: the second of the two lists that stand. */
+const smallList = (page: Page) => page.locator(LIST).nth(1)
+/** The rows of an open list in their order, of "More" itself unless another is named: each by its words and by what its key cap says. */
+const rowsOpen = (page: Page, list: Locator = page.locator(LIST).first()): Promise<Array<{ words: string; key: string }>> =>
+  list.locator('.k-menu__item').evaluateAll((rows) => rows.map((row) => ({ words: row.querySelector('.k-menu__label')?.textContent ?? '', key: row.querySelector('.k-menu__kbd')?.textContent ?? '' })))
+/** One press on "More" and, where it has the row of breakpoints, one on that row: its small list stands. The row of the open lists that runs this command, and none where neither list holds it. */
+async function breakpointRow(page: Page, id: string): Promise<Locator> {
+  await expect(page.locator(LIST)).toHaveCount(0)
+  await press(page, page.locator(MORE_BUTTON))
+  await expect(page.locator(LIST).first()).toBeVisible()
+  if ((await opensSmallList(page).count()) > 0) {
+    await press(page, opensSmallList(page))
+    await expect(smallList(page)).toBeVisible()
+  }
+  return page.locator(`${LIST} .k-menu__item[data-menu-command="${id}"]`)
+}
 
-test('in Observe More holds the jump and the clearing of all once a breakpoint is set, each under the title of its command with its key; a press on the jump stands the run at the next stop; after the clearing the one row puts the breakpoints back; with none set More has neither row', async ({ page }) => {
+test('in Observe the small list of breakpoints of More holds the jump and the clearing of all once a breakpoint is set, each under the title of its command with its key; a press on the jump stands the run at the next stop; after the clearing the one row puts the breakpoints back; with none set More has no such list', async ({ page }) => {
   const errors = await openApp(page, `${OBSERVE}&shell=lean`)
   await viewsHaveSaid(page)
   await viewAtRest(page)
@@ -444,22 +449,19 @@ test('in Observe More holds the jump and the clearing of all once a breakpoint i
   const title = async (id: string) => (await registered(page, id)).title
   const toJump = await title(TO_NEXT)
   const toClear = await title(CLEAR_ALL)
-  const ofTheWatch = await Promise.all(WATCH.map(title))
-  /** "More" holds the two rows, the clearing directly under the jump and both before any row of the watch window, each with a key that is no function key. */
+  /** The small list begins with the two rows, the clearing directly under the jump, each with a key that is no function key. */
   const holdsBoth = async () => {
-    const jump = await moreRow(page, toJump)
+    const jump = await breakpointRow(page, TO_NEXT)
     await expect(jump).toHaveCount(1)
-    const rows = await rowsOpen(page)
-    const words = rows.map((row) => row.words)
-    const at = words.indexOf(toJump)
-    expect(words[at + 1]).toBe(toClear)
-    for (const later of ofTheWatch.filter((one) => words.includes(one))) expect(words.indexOf(later), later).toBeGreaterThan(at + 1)
-    for (const { words: row, key } of rows.slice(at, at + 2)) expect(key, row).toMatch(/^(?!.*F\d).+$/)
+    const rows = (await rowsOpen(page, smallList(page))).slice(0, 2)
+    expect(rows.map((row) => row.words)).toEqual([toJump, toClear])
+    for (const { words: row, key } of rows) expect(key, row).toMatch(/^(?!.*F\d).+$/)
     return jump
   }
 
-  // No breakpoint: the list has neither row.
-  await expect(await moreRow(page, toJump)).toHaveCount(0)
+  // No breakpoint: "More" has no row that opens such a list, and no row of the two.
+  await expect(await breakpointRow(page, TO_NEXT)).toHaveCount(0)
+  await expect(opensSmallList(page)).toHaveCount(0)
   expect((await rowsOpen(page)).map((row) => row.words)).not.toContain(toClear)
   await closeList(page)
 
@@ -475,7 +477,7 @@ test('in Observe More holds the jump and the clearing of all once a breakpoint i
   expect(await plays(page)).toBe(false)
 
   // The clearing: no breakpoint stands, and the command says under another title what its next press does.
-  const clear = await moreRow(page, toClear)
+  const clear = await breakpointRow(page, CLEAR_ALL)
   await expect(clear).toHaveCount(1)
   await press(page, clear)
   await expect(page.locator(LIST)).toHaveCount(0)
@@ -484,10 +486,10 @@ test('in Observe More holds the jump and the clearing of all once a breakpoint i
   const toPutBack = await title(CLEAR_ALL)
 
   // The jump has nothing to go to and its row is gone; the one row puts the breakpoint back, and the two rows stand again.
-  const putBack = await moreRow(page, toPutBack)
+  const putBack = await breakpointRow(page, CLEAR_ALL)
   await expect(putBack).toHaveCount(1)
-  const words = (await rowsOpen(page)).map((row) => row.words)
-  expect([words.includes(toJump), words.includes(toClear)]).toEqual([false, false])
+  const words = (await rowsOpen(page, smallList(page))).map((row) => row.words)
+  expect([words.includes(toJump), words.includes(toClear), words.includes(toPutBack)]).toEqual([false, false, true])
   await press(page, putBack)
   await expect(page.locator(LIST)).toHaveCount(0)
   await expect.poll(() => canRun(page, TO_NEXT)).toBe(true)
@@ -607,6 +609,126 @@ test('at a breakpoint the page reports the stop that its line says, with the sam
   await page.waitForFunction(() => !window.__app.sim.useSim.getState().playing, null, { timeout: 75_000 })
   await expect(page.locator(STOP_WORDS)).toHaveText(/^Paused at Analytics: .+\.$/)
   expect(await reportedStop(page)).toEqual({ words: await page.locator(STOP_WORDS).innerText(), rows: [] })
+
+  expect(errors).toEqual([])
+})
+
+const BUILD = 'sample=ai-software-factory&view=build&mode=2d'
+/** A shape on the path of the scenario that Build and Story of that drawing play: work arrives at it in both. */
+const ON_THE_PATH = 'Orchestrator'
+const TO_STORY = 'factory.view.story'
+const WATCH_WINDOW = '.watch-window'
+/** The panel under the drawing of the open place, and the row that keeps it, which is there only while that panel stands. */
+const PANEL_UNDER = 'factory.dock'
+const KEEPS_PANEL = 'view.shell.keepUnder'
+const titleOf = async (page: Page, id: string) => (await registered(page, id)).title
+/** The words of the rows of the small list that stands, in their order. */
+const inSmallList = async (page: Page) => (await rowsOpen(page, smallList(page))).map((row) => row.words)
+
+test('in Build and in Story More holds one row that opens the small list of breakpoints, as in Observe: the jump and the clearing of all once a breakpoint is set, and at a stop Watch this stop, whose press brings the watch window; with none set and no stop More has no such row, and it has as many hairlines with the row as without', async ({ page }) => {
+  const errors = await openApp(page, `${BUILD}&shell=lean`)
+  await viewsHaveSaid(page)
+  await viewAtRest(page)
+  await expect(page.locator(PLACE)).toBeVisible()
+  await watchRegion(page)
+  const toJump = await titleOf(page, TO_NEXT)
+  const toClear = await titleOf(page, CLEAR_ALL)
+  /** The rows of "More" itself and its hairlines, counted. */
+  const counted = async () => ({ rows: (await rowsOpen(page)).length, hairlines: await page.locator(LIST).first().locator('.k-menu__sep').count() })
+
+  // No breakpoint and no stop: "More" of Build has no row of the five commands and none that opens their list.
+  await expect(await breakpointRow(page, TO_NEXT)).toHaveCount(0)
+  for (const id of OF_A_BREAKPOINT) await expect(page.locator(`${LIST} .k-menu__item[data-menu-command~="${id}"]`), id).toHaveCount(0)
+  const without = await counted()
+  await closeList(page)
+
+  // One set: one row more and no hairline more; its small list is the jump and the clearing, each with a key that is no function key.
+  await breakpointOn(page, ON_THE_PATH)
+  await expect(await breakpointRow(page, TO_NEXT)).toHaveCount(1)
+  expect(await counted()).toEqual({ rows: without.rows + 1, hairlines: without.hairlines })
+  const set = await rowsOpen(page, smallList(page))
+  expect(set.map((row) => row.words)).toEqual([toJump, toClear])
+  for (const { words, key } of set) expect(key, words).toMatch(/^(?!.*F\d).+$/)
+  await closeList(page)
+
+  // Play by its key: the run stands at the breakpoint and the chip says so. The small list now ends in the row of the watch window.
+  await toNextStop(page, () => play(page))
+  await expect(page.locator(CHIP)).toBeVisible()
+  const watch = await breakpointRow(page, WATCH[0])
+  await expect(watch).toHaveCount(1)
+  expect(await inSmallList(page)).toEqual([toJump, toClear, await titleOf(page, WATCH[0])])
+
+  // A press on it: the lists close and the watch window stands; the small list then holds the row that puts it away in that row's place.
+  await press(page, watch)
+  await expect(page.locator(LIST)).toHaveCount(0)
+  await expect(page.locator(WATCH_WINDOW)).toBeVisible()
+  await expect(await breakpointRow(page, WATCH[1])).toHaveCount(1)
+  expect(await inSmallList(page)).toEqual([toJump, toClear, await titleOf(page, WATCH[1])])
+  await closeList(page)
+
+  // Story, by its key, in the same page: the breakpoint stands. From the start of the run Play stands it at the breakpoint again.
+  await page.keyboard.press((await registered(page, TO_STORY)).key)
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().factoryView as string)).toBe('story')
+  await viewAtRest(page)
+  await page.keyboard.press((await registered(page, TO_START)).key)
+  await expect.poll(() => time(page)).toBe(0)
+  await toNextStop(page, () => play(page))
+  await expect(page.locator(CHIP)).toBeVisible()
+
+  // "More" of Story holds the same small list in the same order: the jump, the clearing, then the one row of the watch window that can run.
+  await expect(await breakpointRow(page, TO_NEXT)).toHaveCount(1)
+  const inOrder = await Promise.all(OF_A_BREAKPOINT.map((id) => titleOf(page, id)))
+  const inStory = await inSmallList(page)
+  expect(inStory).toEqual(inOrder.filter((words) => inStory.includes(words)))
+  expect(inStory.slice(0, 2)).toEqual([toJump, toClear])
+  expect(inStory.filter((words) => words === inOrder[2] || words === inOrder[3])).toHaveLength(1)
+  await closeList(page)
+
+  expect(errors).toEqual([])
+})
+
+test('at 1024 x 640, at a stop in Observe with the record standing, More and its small list of breakpoints stand inside the window as they open, with every row of the small list and the last row of More in sight', async ({ page }) => {
+  const WINDOW = { width: 1024, height: 640 }
+  await page.setViewportSize(WINDOW)
+  const errors = await openApp(page, `${OBSERVE}&shell=lean`)
+  await viewsHaveSaid(page)
+  await viewAtRest(page)
+  await expect(page.locator(PLACE)).toBeVisible()
+  await runIsReady(page)
+  await watchRegion(page)
+  type Box = { x: number; y: number; width: number; height: number }
+  const boxOf = async (on: Locator): Promise<Box> => (await on.boundingBox())!
+  /** Whether a box lies whole inside another. */
+  const within = (inner: Box, outer: Box): boolean => inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width + 0.5 && inner.y + inner.height <= outer.y + outer.height + 0.5
+  const WHOLE_WINDOW: Box = { x: 0, y: 0, ...WINDOW }
+
+  // The record under the drawing, by its row of "More": from then on the row that keeps it is in the list.
+  await press(page, page.locator(MORE_BUTTON))
+  await press(page, page.locator(`${LIST} .k-menu__item[data-menu-command="${PANEL_UNDER}"]`))
+  await expect(page.locator(LIST)).toHaveCount(0)
+  await viewAtRest(page)
+
+  await breakpointOn(page, 'Review agent')
+  await toNextStop(page, () => play(page))
+  await expect(page.locator(CHIP)).toBeVisible()
+
+  // "More" and, after the press on its row of breakpoints, the small list: no scroll is made.
+  await expect(await breakpointRow(page, TO_NEXT)).toHaveCount(1)
+  const more = page.locator(LIST).first()
+  await expect(more.locator(`.k-menu__item[data-menu-command="${KEEPS_PANEL}"]`)).toHaveCount(1)
+  const [moreBox, smallBox] = [await boxOf(more), await boxOf(smallList(page))]
+  expect([within(moreBox, WHOLE_WINDOW), within(smallBox, WHOLE_WINDOW)]).toEqual([true, true])
+
+  // Every row of the small list lies whole inside its list: the jump, the clearing of all, Watch this stop.
+  expect(await inSmallList(page)).toEqual([await titleOf(page, TO_NEXT), await titleOf(page, CLEAR_ALL), await titleOf(page, WATCH[0])])
+  for (const row of await smallList(page).locator('.k-menu__item').all()) expect(within(await boxOf(row), smallBox), await row.innerText()).toBe(true)
+
+  // The row of breakpoints is the last before the hairline of the last rows, in sight, and so is the last row of the list.
+  const beforeLast = more.locator('.k-menu__scroll .k-menu__item').last()
+  await expect(beforeLast).toHaveAttribute('aria-haspopup', 'menu')
+  expect(await beforeLast.getAttribute('data-menu-command')).toContain(TO_NEXT)
+  expect([within(await boxOf(beforeLast), moreBox), within(await boxOf(more.locator('.k-menu__item').last()), moreBox)]).toEqual([true, true])
+  await closeList(page)
 
   expect(errors).toEqual([])
 })

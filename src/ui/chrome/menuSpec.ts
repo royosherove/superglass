@@ -1,5 +1,6 @@
 import { CONNECT_TITLE, LIVE_EVENTS_TITLE } from '../../api/connect'
 import { ICON_SET, NEXT_ICON_SET } from '../../commands/defs/themeWords'
+import { BREAKPOINTS_MENU } from '../../runDebug/words'
 import type { AppMode, FactoryView } from '../../store/uiStore'
 import { CLEAR_TITLE, MARK_TITLE, SOURCES_TITLE } from '../../workMark/words'
 import { BREAKPOINT, CLEAR_ALL, TO_BREAKPOINT } from '../breakpoints/ids'
@@ -773,7 +774,7 @@ const FACTORY: MenuSpec = {
     // (src/ui/breakpoints). One row here, for the menu has room for no more inside a 720px-tall window; each
     // row under it by the registry's title, which says what a press will do ("Set a breakpoint", "Clear the
     // breakpoint"), and a greyed one says why.
-    subThatSaysWhy('Breakpoints', [
+    subThatSaysWhy(BREAKPOINTS_MENU, [
       { ...titled(BREAKPOINT), optional: true },
       { ...titled(CLEAR_ALL), optional: true },
       { ...titled(TO_BREAKPOINT), optional: true },

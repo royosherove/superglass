@@ -3657,8 +3657,9 @@ window" says which file holds what.
   distraction-free build, presenting) and while a dialog is open, a message is a pop-up as in the classic UI.
 - **In the simple UI the place line ends in "More": the list of what the open place holds deeper than
   the two lines.** THE ROWS ARE ONE TABLE, `src/ui/lean/moreRows.ts`: for each of the seven places and Basic
-  (and for a view that was added) three groups in one order: the pages that can stand at the right of the
-  drawing ("Layers, all of them", "Properties", the place's own page), the place's own rows, and the last rows
+  (and for a view that was added) four groups in one order: the pages that can stand at the right of the
+  drawing ("Layers, all of them", "Properties", the place's own page), the place's own rows, in AI factory
+  the row "Breakpoints" (a small list of the rows of a breakpoint, there only while one can run), and the last rows
   ("Shapes show" in AI factory, "Icon set", "Said earlier" once something was said, the place's lesson,
   "Advanced bars here"). A row is data: a command of the
   classic UI by its id (a view's own command is named, never imported), under the simple UI's words

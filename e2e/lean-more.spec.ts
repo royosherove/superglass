@@ -451,7 +451,7 @@ async function rowsWanted(page: Page, place: PlaceId): Promise<Wanted[]> {
   const keeps = place in PANEL_NAMES ? maybe(keepHere(PANEL_NAMES[place as keyof typeof PANEL_NAMES])) : []
   const own: Record<PlaceId, () => Promise<Wanted[]>> = {
     build: async () => [...always(scenarioIs(await page.evaluate(() => window.__app.factory.openScenario().name as string)), R.teams, R.notes, R.grid, R.check), ...keeps, ...always(R.basic)],
-    observe: async () => [...always(R.worthALook, THE_RECORD), ...keeps, ...always(R.openRun, R.keepRun, R.fromPath, R.live), ...maybe(...(await titles('debug.toBreakpoint', 'debug.breakpoints.clearAll', 'debug.watch', 'debug.watchAway')))],
+    observe: async () => [...always(R.worthALook, THE_RECORD), ...keeps, ...always(R.openRun, R.keepRun, R.fromPath, R.live)],
     story: async () => [...always(howItIsTold(HOW_IT_IS_TOLD), R.firstStep, R.anotherEnding, R.problems, R.storyboard), ...keeps],
     simulate: async () => [...always(R.load, R.compare, R.charts), ...keeps, ...always(R.fromPath, R.keepRun)],
     bottleneck: async () => [...always(R.beLed, ...(await titles('bottleneck.prove')), R.tried), ...keeps, ...always(R.asText, ...(await titles('bottleneck.play.new')))],
@@ -460,7 +460,11 @@ async function rowsWanted(page: Page, place: PlaceId): Promise<Wanted[]> {
     basic: async () => [...always(R.counters, R.savedViews, R.phases), ...maybe(R.phasesWindow)],
   }
   const shapesShow = place === 'basic' ? [] : always('Shapes show')
-  return [...always(R.layers, R.properties), ...(await own[place]()), ...shapesShow, ...always(R.iconSet), ...maybe(SAID_EARLIER), ...always(`Help for ${NAMES[place]}`), ...always(CLASSIC_BARS_HERE)]
+  // The one row that opens the small list of breakpoints, after the own rows of every place of AI factory: there only while a row of that list can run.
+  // It is found in the open list by the commands that it wears, and wanted under the words that it says there.
+  const opensBreakpoints = ['debug.toBreakpoint', 'debug.breakpoints.clearAll', 'debug.watch', 'debug.watchAway', 'debug.backToBreakpoint'].map((id) => `.k-menu__item[aria-haspopup="menu"][data-menu-command~="${id}"]`).join(', ')
+  const breakpoints = place === 'basic' ? [] : maybe(...(await page.locator(LIST).first().locator(opensBreakpoints).locator('.k-menu__label').allTextContents()))
+  return [...always(R.layers, R.properties), ...(await own[place]()), ...breakpoints, ...shapesShow, ...always(R.iconSet), ...maybe(SAID_EARLIER), ...always(`Help for ${NAMES[place]}`), ...always(CLASSIC_BARS_HERE)]
 }
 
 /**

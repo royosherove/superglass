@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- In the simple UI, More has one row, Breakpoints, in every place of AI factory once a breakpoint is set. It
+  opens a small list: Jump to the next breakpoint, Clear all breakpoints, Watch this stop and Back to the
+  breakpoint. Each is there only while it can run.
 - docs/api.md says how to get back an earlier state that an undo moved aside: save a copy of the file on one
   line and open the copy.
 - When an undo moves a too-long earlier state aside, only such states count toward the three that are kept

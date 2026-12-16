@@ -24,6 +24,7 @@ import { openScenario } from '../../factory'
 import { whyNoBreakToGoBackTo } from '../../factory/breakStop'
 import { PANEL_UNDER_DRAWING } from '../../factory/words/shellNames'
 import { opensItsLink } from '../../model/linkedDiagram'
+import { BREAKPOINTS_MENU } from '../../runDebug/words'
 import { useDoc } from '../../store/docStore'
 import { selectedEdges, selectedNodes } from '../../store/selectors'
 import { sideViewTab } from '../agent/sideTabs'
@@ -46,8 +47,9 @@ import { breakpointOnLine, goesWithInMore } from './pressed'
 
 /*
  * THE ONE TABLE OF THE ROWS OF "MORE", the list that ends the simple UI's (UI-v2's) place line: for each place
- * what it holds deeper than the two lines. Every list has three groups in one order: the pages that can stand
- * at the right of the drawing, the same everywhere; the place's own rows; the last rows, the same everywhere.
+ * what it holds deeper than the two lines. Every list has four groups in one order: the pages that can stand
+ * at the right of the drawing, the same everywhere; the place's own rows; in AI factory the one row that opens
+ * the small list of breakpoints; the last rows, the same everywhere.
  *
  * A row is data: a command of the classic UI by its id, under the simple UI's words or under its own title; a
  * small list of such rows; or one of the menus' own lists. A view's own command is named by its id and never
@@ -127,13 +129,23 @@ const phasesWindow: ListRow = {
 }
 
 /**
- * The jump to the next breakpoint, then the clearing of all: rows of the list itself, each under its command's own title and there only while it can run. So
- * neither stands before a breakpoint is set, and after a clearing the one row is the command that puts them back, under the title that it has then.
+ * The rows of a breakpoint and of a stop, as one small list under the word that the Run menu has for its own: the jump to the next breakpoint, the
+ * clearing of all, the watch window and its way away (a view's commands, by their ids), the way back for a run that left the stop of a breakpoint.
+ * Each stands under its command's own title and only while it can run, and a small list with no row is no row of "More": so the list of a place
+ * has none before a breakpoint is set, and after a clearing the one row is the command that puts them back, under the title that it has then.
+ * The way back stands in one state though it cannot run, grey under its reason: a story whose steps are other steps since the stop, where a
+ * person looks for it here and the reason says what to do. Made as the list is: the clock says which state it is.
  */
-const breakpointRows: readonly CommandRow[] = [
-  { command: TO_BREAKPOINT, whileItCanRun: true },
-  { command: CLEAR_ALL, whileItCanRun: true },
-]
+const breakpoints = (): ListRow => ({
+  words: BREAKPOINTS_MENU,
+  rows: [
+    { command: TO_BREAKPOINT, whileItCanRun: true },
+    { command: CLEAR_ALL, whileItCanRun: true },
+    { command: 'debug.watch', whileItCanRun: true },
+    { command: 'debug.watchAway', whileItCanRun: true },
+    whyNoBreakToGoBackTo() === 'otherSteps' ? { command: BACK_TO_BREAKPOINT } : { command: BACK_TO_BREAKPOINT, whileItCanRun: true },
+  ],
+})
 
 /**
  * The scenario in hand, by the name its picker lists it by, over the command that chooses one. Build's place
@@ -164,9 +176,6 @@ export const MORE_OF: Readonly<Partial<Record<Place, PlaceRows>>> = {
       keepThisRun,
       fromThisPath,
       { command: 'agent.liveEvents', words: MORE_ROWS.live },
-      ...breakpointRows,
-      { command: 'debug.watch', whileItCanRun: true },
-      { command: 'debug.watchAway', whileItCanRun: true },
     ],
   },
   story: {
@@ -211,23 +220,18 @@ export const MORE_OF: Readonly<Partial<Record<Place, PlaceRows>>> = {
   },
 }
 
-/**
- * The way back for a run that left the stop of a breakpoint: the last of the own rows of every place of AI factory, under its command's title, there
- * only while it can run. In one state it stands though it cannot, grey under its reason: a story whose steps are other steps since the stop, where a
- * person looks for it here and the reason says what to do. Made as the list is: the clock says which state it is.
- */
-const backToBreakpoint = (): CommandRow => (whyNoBreakToGoBackTo() === 'otherSteps' ? { command: BACK_TO_BREAKPOINT } : { command: BACK_TO_BREAKPOINT, whileItCanRun: true })
-
 /** The last row of both lists: the classic bars of the open place, on and off, and under the words what they bring back. */
 const classicBars: CommandRow = { command: 'view.shell.bars', words: CLASSIC_BARS_HERE, says: CLASSIC_BARS_SAYS }
 
 /** A place that a view added: its own page and its panel under the drawing, each under its classic title and where the view registered it. */
 const ADDED: PlaceRows = { page: { command: VIEW_PAGE }, own: [under()] }
 
-/** The three groups of a place's list, as data: the pages at the right, the place's own rows, the last rows. */
+/** The four groups of a place's list, as data: the pages at the right, the place's own rows, the small list of breakpoints, the last rows. */
 export interface MoreGroups {
   pages: readonly CommandRow[]
   own: readonly MoreRow[]
+  /** The one small list of the rows of a breakpoint and of a stop, in every place of AI factory; Basic has none. */
+  breakpoints: readonly ListRow[]
   last: readonly MoreRow[]
 }
 
@@ -257,8 +261,8 @@ const opensPanel = (row: MoreRow): boolean => !isList(row) && !isSource(row) && 
  * The rows of a place's list, in their order. First "Layers, all of them" and "Properties", and third the place's
  * own page; then the place's own rows, before them the one whose words are made as the list is (Build's
  * scenario), and directly under the one that opens its panel under the drawing the row
- * that keeps that panel, there while the panel stands: a person looks for it beside the panel's row, and after them
- * in every place of AI factory the way back to a breakpoint that a run left (`backToBreakpoint`); last "Shapes
+ * that keeps that panel, there while the panel stands: a person looks for it beside the panel's row; after them
+ * in every place of AI factory the small list of breakpoints (`breakpoints`); last "Shapes
  * show" in every place of AI factory, a row of the list itself (a person changes what the shapes show often),
  * then "Icon set" in every place (the icon set can be chosen in AI factory as well as in Basic),
  * "Said earlier", there once something was said, the place's lesson and "Classic bars here".
@@ -269,7 +273,8 @@ export function moreRows(place: Place): MoreGroups {
   const keep: CommandRow = { command: 'view.shell.keepUnder', words: keepHere(panelName(place)), whileItCanRun: true }
   return {
     pages: [{ command: 'view.panel.layers', words: MORE_ROWS.layers }, { command: 'view.panel.inspector', words: MORE_ROWS.properties, says: propertiesSays }, ...(page ? [page] : [])],
-    own: [...(first ? [first()] : []), ...own.flatMap((row) => (opensPanel(row) ? [row, keep] : [row])), ...(place === BASIC_PLACE ? [] : [backToBreakpoint()])],
+    own: [...(first ? [first()] : []), ...own.flatMap((row) => (opensPanel(row) ? [row, keep] : [row]))],
+    breakpoints: place === BASIC_PLACE ? [] : [breakpoints()],
     last: [
       ...(place === BASIC_PLACE ? [] : [shapesShow]),
       iconSet,
@@ -307,14 +312,14 @@ function group(id: string, rows: readonly MoreRow[]): MenuItem[] {
 
 /**
  * The list that "More" opens for a place: its name, the pages at the right under their heading, the place's own
- * rows and the last rows, parted by hairlines; the last rows stay in sight where the list is taller than its
- * room. The page of a view is a row only where that view has brought one: before, the command would show
- * another page.
+ * rows with the row of breakpoints as their last, and the last rows, parted by hairlines; the last rows stay in
+ * sight where the list is taller than its room. The page of a view is a row only where that view has brought
+ * one: before, the command would show another page.
  */
 export function moreList(place: Place = placeNow()): MenuItem[] {
-  const { pages, own, last } = moreRows(place)
+  const { pages, own, breakpoints, last } = moreRows(place)
   const hasPage = (row: CommandRow): boolean => row.command !== VIEW_PAGE || sideViewTab() !== null
-  const ownRows = group('own', own)
+  const ownRows = group('own', [...own, ...breakpoints])
   const hairline: MenuItem[] = ownRows.length > 0 ? [{ type: 'separator' }] : []
   return [{ type: 'label', label: moreOf(placeName(place)) }, { type: 'label', label: AT_THE_RIGHT }, ...group('pages', pages.filter(hasPage)), ...hairline, ...ownRows, { type: 'separator', pin: true }, ...group('last', last)]
 }

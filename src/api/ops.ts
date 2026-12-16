@@ -4114,8 +4114,8 @@ const copyShapes: Handler = (c, f, scope) => {
   const made = layCopies(c.doc, target.content, { nodes: shapes, edges: between }, { offset, layerId: onto?.id, fallbackLayerId: groundOf(target.content).id, inHand: null, id: (prefix) => c.ids.make(prefix) })
   const copyOf = new Map(originals.map((node, at) => [node, made.nodeIds[at]]))
   const ids = [...named].flatMap((node) => copyOf.get(node) ?? [])
-  // The copies that the position laid exactly on their originals, each original beside its copy: in their diagram, shifted by nothing, on the layer of the original.
-  const onOriginals = position && !elsewhere && offset.x === 0 && offset.z === 0 ? originals.flatMap((node, at): [ID, ID][] => (!onto || onto.id === node.layerId ? [[node.id, made.nodeIds[at]]] : [])) : []
+  // The copies that the position laid exactly on their originals, each original beside its copy: asked of the copy as laid, since a shift too small to move a place leaves a copy there too.
+  const onOriginals = position && !elsewhere ? originals.flatMap((node, at): [ID, ID][] => (liesOn(target.content.nodes[made.nodeIds[at]], node) ? [[node.id, made.nodeIds[at]]] : [])) : []
 
   const some = (count: number, one: string): string => `${count} ${one}${count === 1 ? '' : 's'}`
   const theirs = ids.length === 1 ? 'its original' : 'their originals'
@@ -5952,6 +5952,9 @@ function copiesThatStand(doc: ArchDocument, results: OpResult[]): OpResult[] {
   })
 }
 
+/** Whether a copy lies exactly on its original, both in one diagram: on its layer, at its x and its z. */
+const liesOn = (copy: NodeItem, original: NodeItem): boolean => copy.layerId === original.layerId && copy.position.x === original.position.x && copy.position.z === original.position.z
+
 /** What an answer of copyShapes says of copies that lie exactly on their originals, with the way on: the same operation without a position lays them beside. */
 const lieOnOriginals = (count: number): string => `Of these, ${count === 1 ? '1 copy lies exactly on its original' : `${count} copies lie exactly on their originals`}. Without "position" the copies stand beside their originals.`
 
@@ -5967,8 +5970,7 @@ function copiesOnOriginalsSaid(doc: ArchDocument, results: OpResult[], laid: Con
   const lies = ([original, copy]: [ID, ID]): boolean =>
     diagrams.some((nodes) => {
       if (!Object.hasOwn(nodes, original) || !Object.hasOwn(nodes, copy)) return false
-      const [on, laidOn] = [nodes[original], nodes[copy]]
-      return on.layerId === laidOn.layerId && on.position.x === laidOn.position.x && on.position.z === laidOn.position.z
+      return liesOn(nodes[copy], nodes[original])
     })
   return results.map((result, index) => {
     const note = laid.get(index)

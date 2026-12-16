@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument } from '../model/defaults'
-import { footprintBounds, rectsIntersect } from '../model/geometry'
+import { footprintBounds, footprintUnion, rectCenter, rectsIntersect } from '../model/geometry'
 import { homeLoopsOf } from '../model/homeLoop'
 import { shapeAsOf } from '../model/phases'
 import type { ArchDocument, NodeItem } from '../model/types'
@@ -45,6 +45,22 @@ const overlap = (a: NodeItem, b: NodeItem): boolean => rectsIntersect(footprintB
 /** What the answer adds where a "position" laid copies exactly on their originals: one copy, and two. */
 const ONE_ON_ITS_ORIGINAL = 'Of these, 1 copy lies exactly on its original. Without "position" the copies stand beside their originals.'
 const TWO_ON_THEIR_ORIGINALS = 'Of these, 2 copies lie exactly on their originals. Without "position" the copies stand beside their originals.'
+/** The count that an answer says so. */
+const COUNT_SAID = /Of these, (\d+) cop(?:y lies|ies lie) exactly on /
+/** How far from the middle of the originals a seeded position lies, in x or in z: within half a step of a grid of 40, just past it, and far. */
+const NEAR_AND_FAR = [0, 0, 19, -19, 21, -40, 400] as const
+
+/** A small generator of numbers that is the same every time (mulberry32). */
+function seeded(seed: number): () => number {
+  let state = seed >>> 0
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let t = state
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
 
 describe('copyShapes within one diagram', () => {
   it('copies one shape beside its original, on its layer, with everything the shape holds, and answers the new id', () => {
@@ -116,6 +132,46 @@ describe('copyShapes within one diagram', () => {
     const { doc, results } = applyOps(start(), [{ op: 'copyShapes', shapes: ['a', 'b'], position: { x: 150, z: 0 } }])
     expect(results[0].say).toBe(`Copied 2 shapes and 1 connector to x 150, z 0 in the diagram: the new shapes are n1, n2 and the new connector is e1. ${TWO_ON_THEIR_ORIGINALS}`)
     expect([doc.nodes.n1.position, doc.nodes.n2.position]).toEqual([doc.nodes.a.position, doc.nodes.b.position])
+  })
+
+  it('with places in tenths in a drawing that does not snap, two copies that a position lays exactly on their originals are both counted', () => {
+    const places = [
+      { x: 1923, z: 1685.4 },
+      { x: -1542.2, z: -117 },
+    ]
+    const { doc, results } = applyOps(start(), [
+      { op: 'updateShape', shape: 'a', position: places[0] },
+      { op: 'updateShape', shape: 'b', position: places[1] },
+      { op: 'copyShapes', shapes: ['a', 'b'], position: { x: 190.4, z: 784.2 } },
+    ])
+    expect([doc.nodes.a.position, doc.nodes.b.position, doc.nodes.n1.position, doc.nodes.n2.position]).toEqual([...places, ...places])
+    expect(results[2].say).toBe(`Copied 2 shapes and 1 connector to x 190.4, z 784.2 in the diagram: the new shapes are n1, n2 and the new connector is e1. ${TWO_ON_THEIR_ORIGINALS}`)
+  })
+
+  it('on the grid, in 600 batches made from a seed, the count is that of the copies that stand on their originals as the batch ends', () => {
+    const next = seeded(130)
+    const pick = <T>(of: readonly T[]): T => of[Math.floor(next() * of.length)]
+    const began = applyOps(start(), [{ op: 'setSettings', snapToGrid: true, gridSize: 40 }]).doc
+    const counts = new Map<number, number>()
+    for (let batch = 0; batch < 600; batch++) {
+      const shapes = pick([['a'], ['b'], ['d'], ['a', 'b'], ['b', 'd'], ['a', 'b', 'd']] as const)
+      const middle = rectCenter(footprintUnion(shapes.map((id) => began.nodes[id]))!)
+      const position = { x: middle.x + pick(NEAR_AND_FAR), z: middle.z + pick(NEAR_AND_FAR) }
+      const layer = pick([undefined, undefined, 'l1', 'l2'])
+      const copy = { op: 'copyShapes', shapes, position, ...(layer ? { layer } : {}) }
+      const moved = pick(shapes)
+      const later = pick([[], [], [{ op: 'updateShape', shape: moved, position: { x: 0, z: 800 } }], [{ op: 'removeShape', shape: moved }]])
+      const { doc, results } = applyOps(began, [copy, ...later])
+      const copies = (results[0] as { ids: string[] }).ids
+      const standing = shapes.filter((id, at) => {
+        const [original, laid] = [doc.nodes[id], doc.nodes[copies[at]]]
+        return original !== undefined && original.layerId === laid.layerId && original.position.x === laid.position.x && original.position.z === laid.position.z
+      }).length
+      expect(Number(COUNT_SAID.exec(results[0].say ?? '')?.[1] ?? 0), JSON.stringify([copy, ...later])).toBe(standing)
+      counts.set(standing, (counts.get(standing) ?? 0) + 1)
+    }
+    // The walk meets what it is for: answers with no word of it, with one copy and with several.
+    expect([0, 1, 2, 3].every((count) => (counts.get(count) ?? 0) > 5), JSON.stringify([...counts])).toBe(true)
   })
 
   it('one unit from the middle in a drawing that does not snap: no word of it', () => {

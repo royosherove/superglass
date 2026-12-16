@@ -5,6 +5,9 @@ import type { Does } from './arrivals'
  * sentence of a run that stopped at one. Pure: the names of the shape and of the work are handed in.
  */
 
+/** The word over the rows of a breakpoint where they are one small list: in the Run menu, and in "More" of the simple UI. */
+export const BREAKPOINTS_MENU = 'Breakpoints'
+
 /* -------------------------------------------------------------- the four commands */
 
 /**
