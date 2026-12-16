@@ -235,10 +235,11 @@ function readFactoryUi(ui: Record<string, unknown>): FactoryUi | null {
     waiting: staged ? line(ui.waiting, MOST_WAITING) : null,
   }
   // A recorded run is somebody's real system (docs/traces.md): the app's own tab says that one is on its stage and
-  // nothing of it. The server keeps that rule by itself: a view state that says one and carries a moment, a step,
-  // a followed name, something in hand, a bottleneck or what waits all the same is read without them, exactly as
-  // the tab leaves them out, so the agent is told nothing of a recorded run unasked whatever a tab sends.
-  return read.run.headline.replace(/[.…\s]+$/, '') === IMPORT_WORDS.headline ? { ...read, time: 0, beat: -1, following: null, inHand: null, bottleneck: null, waiting: null } : read
+  // nothing of it. The server keeps that rule by itself: a view state that says one and says that it plays, or
+  // carries a moment, a step, a followed name, something in hand, a bottleneck or what waits all the same, is read
+  // without them, exactly as the tab leaves them out, so the agent is told nothing of a recorded run unasked
+  // whatever a tab sends.
+  return read.run.headline.replace(/[.…\s]+$/, '') === IMPORT_WORDS.headline ? { ...read, playing: false, time: 0, beat: -1, following: null, inHand: null, bottleneck: null, waiting: null } : read
 }
 
 /** The `ui` of a request, with everything that is not what it should be left out. Never throws. */

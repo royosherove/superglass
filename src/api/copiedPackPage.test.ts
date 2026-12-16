@@ -4,7 +4,7 @@ import { customCommands } from '../commands/defs/custom'
 import { fileCommands } from '../commands/defs/file'
 import type { PackCard } from '../extend/packs/card'
 import { inMarks } from '../extend/format'
-import { NO_MANIFEST, PACK_LIMITS } from '../extend/packs/manifest'
+import { nameOf, NO_MANIFEST, PACK_LIMITS } from '../extend/packs/manifest'
 import { NAME } from '../name.mjs'
 import { copiedPackPage, PAGE_ICONS_MOST } from './copiedPackPage'
 import { showLines } from './fields'
@@ -247,5 +247,209 @@ This folder holds example.superglass.json. Open it in Superglass with File > Ope
     const open = fileCommands().find((command) => command.id === 'file.open')
     expect(open?.group).toBe('File')
     expect(copiedPackPage(card(), [], { example: 'example.superglass.json' })).toContain(`with File > ${open?.title}.`)
+  })
+})
+
+/** Made from their numbers: a dollar sign and a backtick. */
+const DOLLAR = String.fromCodePoint(0x24)
+const TICK = String.fromCodePoint(0x60)
+
+/**
+ * A line as a reader of Markdown opens its code spans: a span begins at a run of backticks and ends at the next
+ * run of the same length; one blank comes off each end of a span that has one at both. `spans` are the texts
+ * inside, `outside` is the rest of the line.
+ */
+function opened(line: string): { spans: string[]; outside: string } {
+  const spans: string[] = []
+  let outside = ''
+  let at = 0
+  while (at < line.length) {
+    const fence = /^`+/.exec(line.slice(at))?.[0]
+    if (fence === undefined || line[at - 1] === '\\') {
+      outside += line[at]
+      at += 1
+      continue
+    }
+    const rest = line.slice(at + fence.length)
+    const end = [...rest.matchAll(/`+/g)].find(([run]) => run.length === fence.length)
+    if (end === undefined) {
+      outside += fence
+      at += fence.length
+      continue
+    }
+    const inside = rest.slice(0, end.index)
+    spans.push(/^ .*\S.* $/.test(inside) ? inside.slice(1, -1) : inside)
+    at += fence.length + end.index + fence.length
+  }
+  return { spans, outside }
+}
+
+/** The one span that a line is, opened; the row fails where the line is more or less than one span. */
+function theSpan(line: string): string {
+  const { spans, outside } = opened(line)
+  expect({ spans: spans.length, outside }, line).toEqual({ spans: 1, outside: '' })
+  return spans[0]
+}
+
+/** A pack whose every text holds a dollar sign: a name, a sentence, an author, a license, a shape and five icons. */
+const DOLLARS = {
+  card: card({ name: `Cash ${DOLLAR} and ${DOLLAR} carry`, about: `Costs ${DOLLAR}5 to ${DOLLAR}10 a day, or ${DOLLAR}${DOLLAR}x${DOLLAR}${DOLLAR} in all.`, author: `Ada ${DOLLAR}`, license: `${DOLLAR}MIT`, shapes: 1, icons: 5 }),
+  shapes: [shape('till', { name: `Till ${DOLLAR}1 ${DOLLAR}2`, hint: `Takes ${DOLLAR} and gives ${DOLLAR}` })],
+  icons: [`two${DOLLAR}${DOLLAR}side`, `tick${TICK}${DOLLAR}`, `end${DOLLAR}`, `${DOLLAR}x${DOLLAR}`, `${DOLLAR}front`],
+}
+
+describe('a text of a pack that holds a dollar sign, on the page of the pack', () => {
+  it('stands whole as one code span, to the letter: one dollar sign, two apart, a run of two and of three, and a dollar sign alone', () => {
+    for (const name of [`a${DOLLAR}b`, `a${DOLLAR}b${DOLLAR}c`, `a${DOLLAR}${DOLLAR}b`, `a${DOLLAR}${DOLLAR}${DOLLAR}b`]) expect(asName(name), name).toBe(`${TICK}${name}${TICK}`)
+    expect(asName(DOLLAR)).toBe(`${TICK} ${DOLLAR} ${TICK}`)
+  })
+
+  it('has one blank inside each end of its span where it begins or ends with a dollar sign or a backtick, and none where it does not', () => {
+    expect(asName(`${DOLLAR}a`)).toBe(`${TICK} ${DOLLAR}a ${TICK}`)
+    expect(asName(`a${DOLLAR}`)).toBe(`${TICK} a${DOLLAR} ${TICK}`)
+    expect(asName(`${TICK}a${DOLLAR}b`)).toBe(`${TICK}${TICK} ${TICK}a${DOLLAR}b ${TICK}${TICK}`)
+    expect(asName(`a${DOLLAR}b${TICK}`)).toBe(`${TICK}${TICK} a${DOLLAR}b${TICK} ${TICK}${TICK}`)
+    expect(asName(`a ${DOLLAR} b`)).toBe(`${TICK}a ${DOLLAR} b${TICK}`)
+  })
+
+  it('stands between a run of backticks that is one longer than its own longest run, so that it cannot end its span', () => {
+    expect(asName(`a${TICK}${DOLLAR}b`)).toBe(`${TICK}${TICK}a${TICK}${DOLLAR}b${TICK}${TICK}`)
+    expect(asName(`a${TICK.repeat(3)}b${TICK}${DOLLAR}c`)).toBe(`${TICK.repeat(4)}a${TICK.repeat(3)}b${TICK}${DOLLAR}c${TICK.repeat(4)}`)
+    for (const name of [`${TICK}${DOLLAR}`, `${DOLLAR}${TICK.repeat(2)}`, `${TICK.repeat(3)}${DOLLAR}${TICK}`, `a${TICK} ${TICK.repeat(2)}${DOLLAR}`]) expect(theSpan(asName(name)), name).toBe(name)
+  })
+
+  it('stands as code up to a run of 79 backticks, between two runs of 80, the longest that GitHub takes as the fence of a span; with a run of 80 or of 81 it is written with a backslash before each sign, its dollar signs as they were typed', () => {
+    const sentence = (run: number): string => `Costs ${DOLLAR}5 [a](b) <b>c</b> ${TICK.repeat(run)} a day.`
+    const quotation = (run: number): string => copiedPackPage(card({ about: sentence(run) }), [], {}).split('\n')[2]
+    expect(quotation(79)).toBe(`> ${TICK.repeat(80)}${sentence(79)}${TICK.repeat(80)}`)
+    expect(theSpan(quotation(79).slice('> '.length))).toBe(sentence(79))
+    for (const run of [80, 81]) expect(quotation(run), String(run)).toBe(`> Costs ${DOLLAR}5 \\[a\\](b) \\<b\\>c\\</b\\> ${`\\${TICK}`.repeat(run)} a day.`)
+  })
+
+  it('is written as the same text with a letter for each dollar sign is, where it holds a run of 80 backticks or more: as a name, a sentence, a cell and the name of the example, no backtick of it stands without its backslash', () => {
+    const page = (text: string): string => copiedPackPage(card({ name: text, about: text, use: text, together: text, release: '', shapes: 1 }), [shape('till', { name: text, hint: text })], { example: text })
+    for (const run of [80, 81, 200]) {
+      for (const text of [`${DOLLAR}${TICK.repeat(run)}`, `${TICK.repeat(run)}${DOLLAR}`, `a${TICK.repeat(run)} [b](c) ${DOLLAR}d${DOLLAR} ${TICK.repeat(3)}`]) {
+        expect(page(text), text).toBe(page(text.replaceAll(DOLLAR, 'Q')).replaceAll('Q', DOLLAR))
+        expect(page(text).replace(INSTALL_LINE, '').replaceAll(`\\${TICK}`, ''), text).not.toContain(TICK)
+      }
+    }
+  })
+
+  it('keeps the span of an author, a version and a license with a dollar sign and a run of 80 backticks: between their straight marks a run of backticks is one apostrophe', () => {
+    const text = `${DOLLAR}${TICK.repeat(80)}`
+    expect(copiedPackPage(card({ author: text, release: text, license: text }), [], {}).split('\n')[4]).toBe(`Author: ${TICK}"${DOLLAR}'"${TICK}. Version: ${TICK}"${DOLLAR}'"${TICK}. License: ${TICK}"${DOLLAR}'"${TICK}.`)
+  })
+
+  it('makes a span of the longest name of an icon with a dollar sign that a page says, between two runs of 80 backticks; a name of 80 backticks has a backslash before each', () => {
+    const [longest, ticks, longer] = [`${DOLLAR}${TICK.repeat(PACK_LIMITS.fileName - 1)}`, TICK.repeat(PACK_LIMITS.fileName), `${DOLLAR}${TICK.repeat(PACK_LIMITS.fileName)}`]
+    const [says, line] = iconsSaid([longer, ticks, longest])
+    expect(says).toBe(PLACE)
+    expect(line).toBe(`> ${TICK.repeat(80)} ${longest} ${TICK.repeat(80)}, ${`\\${TICK}`.repeat(80)}`)
+    expect(theSpan(line.slice('> '.length, line.indexOf(', ')))).toBe(longest)
+  })
+
+  it('makes one span of a text of 300,000 backticks with a letter after each', () => {
+    const text = `${DOLLAR}${`${TICK}a`.repeat(300_000)}`
+    expect(asName(text) === `${TICK.repeat(2)} ${text} ${TICK.repeat(2)}`).toBe(true)
+  })
+
+  it('gets no backslash: a sign that Markdown or HTML reads as more than a letter, the head of a list and a web address stand in the span as they were typed', () => {
+    for (const sign of ['\\', '*', '_', '[', ']', '<', '>', '|', '&', '#', '~']) expect(asName(`a${sign}b${DOLLAR}c`), sign).toBe(`${TICK}a${sign}b${DOLLAR}c${TICK}`)
+    for (const name of [`- one ${DOLLAR}5`, `1. one ${DOLLAR}5`, `see https://example.com/${DOLLAR}x or www.example.com`, `<b>${DOLLAR}</b> [a](b) ![c](d)`]) expect(asName(name), name).toBe(`${TICK}${name}${TICK}`)
+  })
+
+  it('makes one span of a sentence of the pack, after the mark of its quotation', () => {
+    const sentence = `Costs ${DOLLAR}5 to ${DOLLAR}10 a day, or ${DOLLAR}${DOLLAR}x${DOLLAR}${DOLLAR} in all.`
+    const page = copiedPackPage(card({ about: sentence, use: sentence, together: sentence }), [], {})
+    expect(page.split('\n').filter((line) => line === `> ${TICK}${sentence}${TICK}`)).toHaveLength(3)
+  })
+
+  it('keeps the straight marks of the author, the version and the license inside their spans, and the words Author, Version and License outside every span', () => {
+    const page = copiedPackPage(card({ author: `Ada ${DOLLAR}`, license: `${DOLLAR}MIT` }), [], {})
+    expect(page).toContain(`\n\nAuthor: ${TICK}"Ada ${DOLLAR}"${TICK}. Version: "1.0.0". License: ${TICK}"${DOLLAR}MIT"${TICK}.\n\n`)
+    const version = copiedPackPage(card({ author: 'Ada', release: `1${DOLLAR}`, license: 'MIT' }), [], {})
+    expect(version).toContain(`\n\nAuthor: "Ada". Version: ${TICK}"1${DOLLAR}"${TICK}. License: "MIT".\n\n`)
+  })
+
+  it('makes a span of each name of an icon by itself, and writes a name with no dollar sign as it is', () => {
+    expect(iconsSaid([`end${DOLLAR}`, 'plain', `${DOLLAR}front`])).toEqual([PLACE, `> ${TICK} ${DOLLAR}front ${TICK}, ${TICK} end${DOLLAR} ${TICK}, plain`])
+  })
+
+  it('makes a span of the name of the example drawing', () => {
+    expect(copiedPackPage(card(), [], { example: `a${DOLLAR}b.superglass.json` })).toContain(`This folder holds ${TICK}a${DOLLAR}b.superglass.json${TICK}. Open it in`)
+  })
+
+  it('makes a span of a cell of the table, and keeps the backslashes of a cell that also holds a pipe or a backslash: a table is cut at every pipe, inside code too', () => {
+    const rows = (name: string, hint: string): string[] => copiedPackPage(card({ shapes: 1 }), [shape('till', { name, hint })], {}).split('\n').filter((line) => line.startsWith('| ')).slice(2)
+    expect(rows(`Till ${DOLLAR}1 ${DOLLAR}2`, `Takes ${DOLLAR} and gives ${DOLLAR}`)).toEqual([`| ${TICK}Till ${DOLLAR}1 ${DOLLAR}2${TICK} | till | ${TICK} Takes ${DOLLAR} and gives ${DOLLAR} ${TICK} | An outline |`])
+    expect(rows(`a${TICK}b${DOLLAR}`, '*plain*')).toEqual([`| ${TICK}${TICK} a${TICK}b${DOLLAR} ${TICK}${TICK} | till | \\*plain\\* | An outline |`])
+    expect(rows(`a|b${DOLLAR}c`, `d\\e${DOLLAR}*f*`)).toEqual([`| a\\|b${DOLLAR}c | till | d\\\\e${DOLLAR}\\*f\\* | An outline |`])
+  })
+
+  it('writes a mark that nobody sees by its number inside a span as outside one', () => {
+    const tag = String.fromCodePoint(0xe0041)
+    expect(asName(`a${tag}${DOLLAR}b`)).toBe(`${TICK}a${showLines(tag)}${DOLLAR}b${TICK}`)
+  })
+
+  it('leaves no dollar sign of a pack outside a span, and every span holds its text to the letter', () => {
+    const page = copiedPackPage(DOLLARS.card, DOLLARS.shapes, { icons: DOLLARS.icons })
+    expect(page).toBe([
+      `# ${TICK}Cash ${DOLLAR} and ${DOLLAR} carry${TICK}`,
+      `> ${TICK}Costs ${DOLLAR}5 to ${DOLLAR}10 a day, or ${DOLLAR}${DOLLAR}x${DOLLAR}${DOLLAR} in all.${TICK}`,
+      `Author: ${TICK}"Ada ${DOLLAR}"${TICK}. Version: "1.0.0". License: ${TICK}"${DOLLAR}MIT"${TICK}.`,
+      '1 shape and 5 icons.',
+      INSTALL,
+      '## Shapes',
+      `| Shape | Id | What it is for | Drawn as |\n| --- | --- | --- | --- |\n| ${TICK}Till ${DOLLAR}1 ${DOLLAR}2${TICK} | till | ${TICK} Takes ${DOLLAR} and gives ${DOLLAR} ${TICK} | An outline |`,
+      '## Icons',
+      PLACE,
+      `> ${TICK} ${DOLLAR}front ${TICK}, ${TICK} ${DOLLAR}x${DOLLAR} ${TICK}, ${TICK} end${DOLLAR} ${TICK}, ${TICK}${TICK} tick${TICK}${DOLLAR} ${TICK}${TICK}, ${TICK}two${DOLLAR}${DOLLAR}side${TICK}`,
+      '',
+    ].join('\n\n').replace(/\n\n$/, '\n'))
+    const { spans, outside } = opened(page.replace(INSTALL_LINE, ''))
+    expect(outside).not.toContain(DOLLAR)
+    expect(spans).toEqual([DOLLARS.card.name, DOLLARS.card.about, inMarks(`Ada ${DOLLAR}`), inMarks(`${DOLLAR}MIT`), DOLLARS.shapes[0].name, DOLLARS.shapes[0].hint, ...DOLLARS.icons.toSorted()])
+  })
+})
+
+/** The first line of the page of a folder of pictures with no pack file: such a pack goes by the name of its folder. */
+const headOfFolder = (folder: string): string => copiedPackPage(card({ id: folder, name: nameOf({ name: '' }, folder), about: NO_MANIFEST, release: '', icons: 1 }), [], {}).split('\n')[0]
+
+/** Names of folders, made from their numbers where a shell or Markdown would act on them: with a dollar sign and brackets, with a semicolon and a blank, with backticks, in Hebrew letters and with two dashes first. */
+const FOLDERS = ['my-pack', String.fromCodePoint(0x24, 0x28, 0x63, 0x29, 0x5b, 0x31, 0x5d), String.fromCodePoint(0x61, 0x3b, 0x20, 0x62), `${TICK}a`, `a${TICK}`, `a${TICK.repeat(3)}b`, TICK.repeat(2), String.fromCodePoint(0x5e9, 0x5dc, 0x5d5, 0x5dd), '--x']
+
+describe('the heading of the page of a pack', () => {
+  it('is the name of the folder as one code span where the pack has no name of its own: the name to the letter, and nowhere else on the page', () => {
+    expect(headOfFolder('my-pack')).toBe(`# ${TICK}my-pack${TICK}`)
+    expect(headOfFolder(FOLDERS[1])).toBe(`# ${TICK} ${FOLDERS[1]} ${TICK}`)
+    expect(headOfFolder(TICK.repeat(2))).toBe(`# ${TICK.repeat(3)} ${TICK.repeat(2)} ${TICK.repeat(3)}`)
+    for (const folder of FOLDERS) {
+      const [head, ...rest] = copiedPackPage(card({ id: folder, name: nameOf({ name: '' }, folder), about: NO_MANIFEST, release: '', icons: 1 }), [], {}).split('\n')
+      expect(head.startsWith('# '), folder).toBe(true)
+      expect(theSpan(head.slice('# '.length)), folder).toBe(folder)
+      expect(rest.join('\n'), folder).not.toContain(folder)
+    }
+  })
+
+  it('holds a name of a folder that is cut at 40 letters inside a run of backticks', () => {
+    const cut = `${'a'.repeat(PACK_LIMITS.name - 3)}${TICK.repeat(3)}`
+    expect(headOfFolder(`${cut}${TICK.repeat(2)}`)).toBe(`# ${TICK.repeat(4)} ${cut} ${TICK.repeat(4)}`)
+  })
+
+  it('stands between two runs of 41 backticks at the most: a folder of 79, of 80 and of 81 backticks goes by its first 40', () => {
+    for (const run of [79, 80, 81]) expect(headOfFolder(TICK.repeat(run)), String(run)).toBe(`# ${TICK.repeat(41)} ${TICK.repeat(PACK_LIMITS.name)} ${TICK.repeat(41)}`)
+    for (const run of [79, 80, 81]) expect(headOfFolder(`${DOLLAR}${TICK.repeat(run)}`), String(run)).toBe(`# ${TICK.repeat(40)} ${DOLLAR}${TICK.repeat(PACK_LIMITS.name - 1)} ${TICK.repeat(40)}`)
+  })
+
+  it('is the name that the pack gives itself, in whatever folder it lies: plain words, or a code span where the name holds a dollar sign', () => {
+    for (const folder of FOLDERS) {
+      expect(copiedPackPage(card({ id: folder }), [], {}).split('\n')[0], folder).toBe('# Band')
+      expect(copiedPackPage(card({ id: folder, name: `Cash ${DOLLAR}` }), [], {}).split('\n')[0], folder).toBe(`# ${TICK} Cash ${DOLLAR} ${TICK}`)
+    }
+  })
+
+  it('has no name where nothing of the name of the folder is seen', () => {
+    expect(headOfFolder(String.fromCodePoint(0x200b))).toBe('# ')
   })
 })

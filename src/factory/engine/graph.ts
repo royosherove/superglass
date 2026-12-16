@@ -4,11 +4,12 @@ import { AUTO_SOURCE, callKind, factoryOf, kindsOf, readyWhenUsed, resolveEdgeFa
 import { shapeIn } from '../../model/neighbours'
 import { diagramIn } from '../../model/ownEntry'
 import type { ArchDocument, DiagramContent, ID, LinkId, NodeItem, Scenario, ScenarioChange, ScenarioStep, StationId, WorkKind, WorkKindId } from '../../model/types'
-import { opensInside } from './placed'
-import { graphProblems, nameOf, outOf, problemList, saysNo, scenarioRef, stepName } from './problems'
+import { insideLeftOut, shapeOfDoor, tooMuchInside } from './bound'
+import { countPlaced, mayPlaceTooMuch, opensInside } from './placed'
+import { graphProblems, nameOf, nodeRefOf, outOf, problemList, saysNo, scenarioRef, stepName } from './problems'
 import type { InsideFault } from './problems'
 import { inReadingOrder } from './readingOrder'
-import { tellStory } from './simulate'
+import { ENGINE_LIMITS, tellStory } from './simulate'
 import { ENGINE_VERSION } from './types'
 import type { FactoryGraph, FactoryProblem, Link, Station } from './types'
 
@@ -23,6 +24,11 @@ type Building = { -readonly [K in keyof Station]: Station[K] } & { flows: LinkId
 
 function oneLine(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
+}
+
+/** What a shape is called in a run: its own words on one line, else what it is. */
+function labelOf(node: NodeItem): string {
+  return oneLine(node.label) || conceptById(node.concept)?.name || KINDS[node.kind]?.label || ''
 }
 
 const ROLES: readonly string[] = ['source', 'work', 'wait', 'none']
@@ -218,6 +224,9 @@ export function readFactory(doc: ArchDocument, opts?: { root?: ID | null }): Fac
   const diagrams = subDiagramsOf(flat)
   const rootId = opts?.root ?? null
   const main: DiagramContent | undefined = rootId === null ? flat : diagramIn(diagrams, rootId)
+  // Counted before anything is placed, where its diagrams inside can bring it there: a drawing that comes to more than a run takes is read as its page alone (bound.ts).
+  const count = mayPlaceTooMuch(flat, opts) ? countPlaced(flat, opts) : null
+  const tooMuch = count && count.placed > ENGINE_LIMITS.placed ? count.most : null
 
   const stations = new Map<StationId, Building>()
   const links = new Map<LinkId, Link>()
@@ -241,7 +250,7 @@ export function readFactory(doc: ArchDocument, opts?: { root?: ID | null }): Fac
         nodeId: node.id,
         diagram,
         parent,
-        label: oneLine(node.label) || concept?.name || KINDS[node.kind]?.label || '',
+        label: labelOf(node),
         flows: [],
         calls: [],
         uses: [],
@@ -403,7 +412,8 @@ export function readFactory(doc: ArchDocument, opts?: { root?: ID | null }): Fac
   let standIn: StationId | null = null
   let first: StationId | null = null
   if (main) {
-    const placed = place(main, rootId, null, [rootId])
+    // The page alone: every shape then reads as one that stands too deep to open its diagram.
+    const placed = place(main, rootId, null, tooMuch ? new Array<null>(ENGINE_LIMITS.depth + 1).fill(null) : [rootId])
     first = placed.first
     entries = placed.sources
     if (entries.length === 0 && placed.entries.length > 0) {
@@ -421,7 +431,18 @@ export function readFactory(doc: ArchDocument, opts?: { root?: ID | null }): Fac
   const kinds = new Map<WorkKindId, WorkKind>()
   for (const kind of kindsOf(flat)) if (!kinds.has(kind.id)) kinds.set(kind.id, kind)
   const office = factoryOf(flat).office
-  const problems = graphProblems({ stations, links, entries, standIn, first, noWayIn, deadCalls, nowhere, rank, unsaid })
+  const leftOut = (most: NonNullable<typeof tooMuch>, counted: NonNullable<typeof count>, page: DiagramContent): FactoryProblem => {
+    const door = shapeOfDoor(page, rootId, diagrams, most.door)
+    let opening = 0
+    for (const node of Object.values(page.nodes)) {
+      const target = node.explodesTo ? diagrams[node.explodesTo] : undefined
+      if (target?.id === most.diagram && opensInside((stations.get(node.id) as Building).role, target, [rootId])) opening++
+    }
+    const found = { at: nodeRefOf({ nodeId: door.id, diagram: door.diagram }), name: nameOf({ label: door.node ? labelOf(door.node) : '' }), copies: most.copies, fromThePage: opening === most.copies, placed: counted.placed, cut: !!counted.cut }
+    return tooMuchInside(found, ENGINE_LIMITS.placed)
+  }
+  // Of such a drawing nothing else is said: what the page alone would answer is not what was drawn.
+  const problems = tooMuch && count && main ? [leftOut(tooMuch, count, main)] : graphProblems({ stations, links, entries, standIn, first, noWayIn, deadCalls, nowhere, rank, unsaid })
   return { stations, links, zones, kinds, entries, office, problems, basis: fingerprint(stations, links, entries, office, standIn, deadCalls) }
 }
 
@@ -525,9 +546,11 @@ export { outOf }
 /**
  * What is wrong with a scenario on this graph: a start, a change (the scenario's own or a what-if's) or an
  * expectation that names a shape or a connector that is not there (`namesNothing`), a start at a shape that
- * takes no part, a step that cannot happen. Each at the level its code has (`PROBLEM_LEVELS`).
+ * takes no part, a step that cannot happen. Each at the level its code has (`PROBLEM_LEVELS`). Nothing is said on
+ * a graph whose diagrams inside were left out (`insideLeftOut`): a story may name what is inside them.
  */
 export function checkScenario(graph: FactoryGraph, scenario: Scenario): FactoryProblem[] {
+  if (insideLeftOut(graph)) return []
   const list = problemList()
   const at = scenarioRef(scenario.id)
   const stationAt = (node: ID, diagram: ID | undefined): Station | undefined => {

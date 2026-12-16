@@ -7,6 +7,7 @@ import { shapeWords } from '../../factory/observe/say'
 import { showDiagram } from '../../factory/runStore'
 import { allNodes } from '../../model/diagrams'
 import type { FactoryRun, ID } from '../../model/types'
+import { keepWindow } from '../../remote/viewReach'
 import { flowStopSentence, flowWillNotPause, shapeInSentence, stopCount, stopSentence, willNotStop, workInSentence } from '../../runDebug/words'
 import { flowEngine, useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
@@ -140,6 +141,8 @@ function atStop(stop: RunStop): void {
     useRunDebug.setState({ byStop: stop.case })
     useRun.getState().follow(stop.case, { camera: false })
   }
+  // The stage moves for the person whatever the run is; of a recorded run the reports of the tab do not say that move.
+  if (useRun.getState().run?.source === 'recorded') keepWindow()
   showDiagram(stop.scope)
   onceOnStage(stop, () => revealNodes([stop.shape]))
   say(stopMessage(stop))

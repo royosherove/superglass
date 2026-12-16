@@ -30,6 +30,7 @@ export const PROBLEM_TITLES: Record<ProblemCode, string> = {
   namesNothing: 'Names something that is gone',
   sourceGoesNowhere: 'Starts nothing',
   insideNamesNothing: 'Names no shape inside',
+  tooMuchInside: 'Too much inside',
 }
 
 type Level = FactoryProblem['level']
@@ -43,6 +44,7 @@ export const PROBLEM_LEVELS: Readonly<Record<ProblemCode, Level>> = {
   callIntoNothing: 'error',
   innerWithoutEntry: 'error',
   stepWithoutConnector: 'error',
+  tooMuchInside: 'error',
   noSource: 'warning',
   unreached: 'warning',
   badEndsHere: 'warning',

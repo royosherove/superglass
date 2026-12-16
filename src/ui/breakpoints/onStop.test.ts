@@ -17,6 +17,7 @@ import { flowEngine, useSim } from '../../sim/simStore'
 import { clearAllBreakpoints, putBackBreakpoints, setBreakpoints, useRunDebug } from '../../store/runDebug'
 import type { RunStop } from '../../store/runDebug'
 import { startShell } from '../../store/shellChoice'
+import { currentViewState } from '../../remote/uiActions'
 import { messageLife } from '../../store/uiStore'
 import { asWhereNoFolderCame, folderHasCome, placeLineStands } from '../chrome/leanStands'
 import { StageStatus } from '../chrome/StageStatus'
@@ -274,6 +275,44 @@ describe('a breakpoint that the telling will not stop at', () => {
     run().play()
     run().pause()
     expect(warning()).toEqual([])
+  })
+})
+
+describe('at a breakpoint’s stop of a recorded run', () => {
+  it('the shape comes into view as at any stop, and the report of the tab keeps the window that it said before; of a run that is not recorded it says the window as it is', () => {
+    open('simulate')
+    const record = run().run
+    if (!record) throw new Error('no run')
+    const source = record.source
+    // A camera that goes somewhere when it is asked to fit a shape.
+    let at = 0
+    const fit: FakeCamera['fit'] = (what, options) => {
+      camera.fit(what, options)
+      at += 100
+    }
+    bridge.camera = { ...camera, fit, getPose: () => ({ ...camera.getPose(), target: [at, 0, 0] }) }
+    const said = (): number | undefined => currentViewState().camera?.target[0]
+    const came = (): number => camera.calls.filter(([name, what, options]) => name === 'fit' && JSON.stringify([what, options]) === JSON.stringify([['b'], { least: true }])).length
+    try {
+      for (const recorded of [false, true, false]) {
+        useRunDebug.setState({ kept: [], stopped: null, byStop: null })
+        run().follow(null)
+        run().restart()
+        run().pause()
+        setBreakpoints(doc(), ['b'], true)
+        record.source = recorded ? 'recorded' : source
+        const before = said()
+        const fits = came()
+        expect(goToNextBreak()).toBe(true)
+        // The stage moved, whatever the run is: the stop is the person's to see.
+        expect([stopped().shape, came(), at]).toEqual(['b', fits + 1, (before ?? 0) + 100])
+        expect([recorded, said()]).toEqual([recorded, recorded ? before : at])
+        record.source = source
+        expect(said()).toBe(at)
+      }
+    } finally {
+      record.source = source
+    }
   })
 })
 

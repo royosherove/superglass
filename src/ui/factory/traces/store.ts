@@ -8,6 +8,7 @@ import type { FactoryGraph } from '../../../factory/engine'
 import { isRefusal, placeTrace, recordOf, sayElsewhere, sayGone, sayRecorded, sayStillPlaced, stillPlaced, TRACE_NAMES_FACT } from '../../../factory/traces'
 import type { Placing, PlacingRow, TraceFile, TraceListed, TraceReading, TraceReport } from '../../../factory/traces'
 import type { FactoryRun, Seconds, StationId } from '../../../model/types'
+import { recordedInHandBy } from '../../../remote/recordedInHand'
 import { useDoc } from '../../../store/docStore'
 import { isBuiltInView, useUI } from '../../../store/uiStore'
 import { FACTORY_VIEW_INFO, viewName } from '../views'
@@ -102,6 +103,9 @@ export interface TracesState {
 }
 
 export const useTraces = create<TracesState>(() => ({ inHand: null, asking: null, refused: null }))
+
+// What an agent may do to a breakpoint turns on whether a recorded run is in hand, shown or not: said where it is asked.
+recordedInHandBy(() => useTraces.getState().inHand !== null)
 
 let askings = 0
 

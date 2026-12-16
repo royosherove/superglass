@@ -2,7 +2,7 @@ import { byOrderThenId, CARD_SAYS, cardLines, packCard } from '../extend/packs/c
 import type { CardShape, PackCard } from '../extend/packs/card'
 import { inMarks } from '../extend/format'
 import { counted } from '../extend/packs/leftSays'
-import { NO_MANIFEST, PACK_LIMITS, PACK_ROWS_MOST, seenLine } from '../extend/packs/manifest'
+import { nameOf, NO_MANIFEST, PACK_LIMITS, PACK_ROWS_MOST, seenLine } from '../extend/packs/manifest'
 import type { PackRow } from '../extend/packs/manifest'
 import { boundedTo } from '../extend/packs/sentence'
 import { YOUR_PACKS } from '../extend/packs/yourPacks'
@@ -16,7 +16,9 @@ import { showLines } from './fields'
  *
  * Every text of the pack is a stranger's: each goes through `plain`, so none of it is read as Markdown or HTML
  * and no web address in it becomes a link (a mail address keeps a backslash before its sign, and GitHub still
- * links it to that same address). What the pack says about itself stands as a quotation, and what it says of
+ * links it to that same address). A text that holds a dollar sign stands whole as code, as it was typed, unless it
+ * holds a run of 80 backticks or more: such a text keeps its backslashes, and its dollar signs stand as they were
+ * typed. What the pack says about itself stands as a quotation, and what it says of
  * its author, version and license stands in quotation marks, so that none of it reads as the app's own words.
  * The names of its icons are file names that a stranger chose: they stand alone in a quotation of their own.
  * A mark that nobody sees or that a terminal obeys stands on the page by its number (`showLines`), so the page
@@ -55,10 +57,36 @@ const BECOMES_A_LINK = /:(?=\/\/)|(?<=www)\.|@/gi
 /** What makes a list or a rule of a line that begins with it: a dash or a plus, or a number with a dot or a bracket and then a blank or nothing. */
 const BEGINS_A_LIST = /^(?:(?=[-+])|\d+(?=[.)](?: |$)))/
 
-/** A text of the pack as one line of plain words: a backslash stands before each sign that would be read as more than a letter. */
-function plain(text: string): string {
-  return seenLine(text).replace(READ_AS_MORE, '\\$&').replace(BECOMES_A_LINK, '\\$&').replace(BEGINS_A_LIST, '$&\\')
+/** A line with a backslash before each sign that would be read as more than a letter. */
+function escaped(line: string): string {
+  return line.replace(READ_AS_MORE, '\\$&').replace(BECOMES_A_LINK, '\\$&').replace(BEGINS_A_LIST, '$&\\')
 }
+
+/** The longest run of backticks that GitHub takes as the fence of a code span: a longer run stands as letters. */
+const FENCE_MOST = 80
+
+/** Whether a line can stand as code: its fence, one longer than its longest run of backticks, is no longer than the longest fence. */
+const takesAFence = (line: string): boolean => !line.includes('`'.repeat(FENCE_MOST))
+
+/**
+ * A line as one code span that it cannot end: it stands to the letter between two runs of backticks, each one
+ * longer than its own longest run. Where it begins or ends with a backtick or a dollar sign, one blank stands
+ * inside each end: a reader of Markdown takes that pair of blanks off again.
+ */
+function asCode(line: string): string {
+  const fence = '`'.repeat(1 + Array.from(line.matchAll(/`+/g), ([run]) => run.length).reduce((most, length) => Math.max(most, length), 0))
+  const blank = /^[`$]|[`$]$/.test(line) ? ' ' : ''
+  return `${fence}${blank}${line}${blank}${fence}`
+}
+
+/** A text of the pack as one line that is read as plain words: whole as code where it holds a dollar sign and can stand as code, else with a backslash before each sign that would be read as more than a letter. */
+function plain(text: string): string {
+  const line = seenLine(text)
+  return line.includes('$') && takesAFence(line) ? asCode(line) : escaped(line)
+}
+
+/** A text of the pack in a cell of the table. A table is cut at every pipe, inside code too: a text with a pipe or a backslash keeps its backslashes. */
+const cell = (text: string): string => (/[|\\]/.test(text) ? escaped(seenLine(text)) : plain(text))
 
 const quoted = (words: string): string => `> ${plain(words)}`
 
@@ -105,14 +133,20 @@ function table(shapes: readonly PageShape[]): string {
   return [
     row(['Shape', 'Id', 'What it is for', 'Drawn as']),
     row(['---', '---', '---', '---']),
-    ...shapes.toSorted(byOrderThenId).map((shape) => row([plain(shape.name), plain(shape.id), plain(shape.hint), shape.picture ? 'Its own picture' : 'An outline'])),
+    ...shapes.toSorted(byOrderThenId).map((shape) => row([cell(shape.name), cell(shape.id), cell(shape.hint), shape.picture ? 'Its own picture' : 'An outline'])),
   ].join('\n')
+}
+
+/** The heading of the page: the name of the pack. Where the pack gives none, that is the name of its folder, which stands as code where it can. */
+function heading(card: PackCard): string {
+  const folder = seenLine(card.name)
+  return `# ${folder !== '' && takesAFence(folder) && card.name === nameOf({ name: '' }, card.id) ? asCode(folder) : plain(card.name)}`
 }
 
 /** The page of a pack: its card, its shapes that were taken, and what the caller saw in its folder. */
 export function copiedPackPage(card: PackCard, shapes: readonly PageShape[], extra: PageExtra): string {
   const parts = [
-    `# ${plain(card.name)}`,
+    heading(card),
     // Of a folder with no small file the card has the app's own words where a pack's would stand: the page says the pack's alone.
     ...(card.about === NO_MANIFEST || !card.about ? [] : [quoted(card.about)]),
     ...section('When to use it', card.use),

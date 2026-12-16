@@ -15,6 +15,7 @@ export { checkRun, compareTotals, measure, MEASURES, stationsOf, summarize, tota
 // a shape at a moment, and how many it gathers into one), and the engine's own readings of what work waits for.
 export { budgetAt, gathersAt, hoursAt, lenderOf, officeOpenAt, openCost, openSeconds, opensAt, shiftsOf, workersAt } from './measures'
 export type { Shift } from './measures'
+export { insideLeftOut } from './bound'
 export { spanName, TRACE_NAMES } from './names'
 export { countPlaced } from './placed'
 export { PROBLEM_TITLES } from './problems'

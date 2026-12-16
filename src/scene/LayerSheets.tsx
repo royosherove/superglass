@@ -12,6 +12,7 @@ import { flatStageSpeaksNow } from '../ui/layerSign/speaks'
 import { standAbout } from './layerMotion/field'
 import { followLayerMotion } from './layerMotion/follow'
 import { layerMotionFrame, onLayerMotion, sheetField, sheetSlide, sheetsOnTheirWay } from './layerMotion/motion'
+import { sheetGive } from './layerRaise/sheetGive'
 import { TravelMarks } from './layerMotion/TravelMarks'
 import { pageIsFilm } from './stage/cubeShown'
 import { followFloors } from './stage/sheets/floorSelection'
@@ -138,11 +139,12 @@ export function LayerSheets() {
     // It is told how long the frame took, as the camera is: a course that goes with the view keeps the camera's time.
     if (layerMotionFrame(undefined, delta * 1000)) again()
     // The grid goes with the layer in hand, by the share of 3D: it opens with that layer's field (nothing of it
-    // before the field shows) and rides its slide. In the flat view it is the whiteboard: whole, and where it is.
+    // before the field shows), rides its slide and gives with its sheet. In the flat view it is the whiteboard:
+    // whole, and where it is.
     if (!grid.current) return
     const spatial = 1 - stageView.flat
     const field = sheetField(activeLayerId)
-    standAbout(grid.current, field && { origin: field.origin, reach: field.reach * spatial + (1 - spatial) }, sheetSlide(activeLayerId) * spatial)
+    standAbout(grid.current, field && { origin: field.origin, reach: field.reach * spatial + (1 - spatial) }, (sheetSlide(activeLayerId) - sheetGive(activeLayerId)) * spatial)
     grid.current.visible = !field || field.strength > 0 || spatial < 1
   }, SHEETS_FRAME_PRIORITY)
 

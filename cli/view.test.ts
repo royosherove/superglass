@@ -168,6 +168,18 @@ describe('sentSaid: what the command says once the tabs have answered', () => {
   })
 })
 
+describe('viewActions: the verb of a breakpoint', () => {
+  it('turns breakpoint into the one action: a shape as it was typed for set and clear, and none for the other four', () => {
+    expect(viewActions('breakpoint', ['set', 'Review', 'agent'])).toEqual([{ type: 'breakpoint', do: 'set', shape: 'Review agent' }])
+    expect(viewActions('breakpoint', ['clear', 'n2'])).toEqual([{ type: 'breakpoint', do: 'clear', shape: 'n2' }])
+    expect(viewActions('breakpoint', ['clear-all'])).toEqual([{ type: 'breakpoint', do: 'clearAll' }])
+    expect(viewActions('breakpoint', ['put-back'])).toEqual([{ type: 'breakpoint', do: 'putBack' }])
+    expect(viewActions('breakpoint', ['next'])).toEqual([{ type: 'breakpoint', do: 'next' }])
+    expect(viewActions('breakpoint', ['back'])).toEqual([{ type: 'breakpoint', do: 'back' }])
+    expect(() => viewActions('breakpoint', ['constructor'])).toThrow(UsageError)
+  })
+})
+
 describe('superglass view', () => {
   it('plays the data flow and shows a source alone, says what the page says of its flow, and ends a refusal of the page as a refusal', async () => {
     const page = await answeringPage(running.url, 'checkout', { client: 'browser-cliflow1', shows: { appMode: 'basic', flow: { state: 'playing', only: ['Orders'] } } })
@@ -306,7 +318,7 @@ describe('superglass view', () => {
   it('is in the help, with every verb', async () => {
     const help = await arch3d(['view', '--help'])
     expect(help.code).toBe(EXIT.ok)
-    for (const verb of ['select', 'show-only', 'show-all', 'focus', 'frame', 'open', 'close', 'say', 'flow', 'present']) expect(help.out).toContain(`  ${verb}`)
+    for (const verb of ['select', 'show-only', 'show-all', 'focus', 'frame', 'open', 'close', 'say', 'flow', 'breakpoint', 'present']) expect(help.out).toContain(`  ${verb}`)
     expect(help.out).toContain('\n  show <layer>...            bring these layers back on the screen and leave the others hidden;\n                             show-all brings back every layer\n')
     expect(help.out).toContain('[select|show-only|show-all|focus|hide|show|2d|3d|')
     expect(help.out).toMatch(/\n {2}\S+ view checkout show "People and surfaces"\n/)

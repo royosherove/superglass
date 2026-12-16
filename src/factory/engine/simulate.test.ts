@@ -743,7 +743,7 @@ describe('R17 stopping', () => {
     }
     const long = simulate(graph, scenario({ load: 'stream', clock: { lasts: 3 * DAY } }), { limits: { seconds: DAY } })
     expect([long.stopped, long.ended]).toEqual(['tooBig', DAY])
-    expect(ENGINE_LIMITS).toEqual({ items: 400_000, spans: 1_500_000, events: 5_000_000, depth: 3, seconds: 366 * 86_400 })
+    expect(ENGINE_LIMITS).toEqual({ items: 400_000, spans: 1_500_000, events: 5_000_000, depth: 3, placed: 100_000, seconds: 366 * 86_400 })
   })
 
   it('R17: in a stream, a call into itself, and copies that go round in a circle, stop as tooBig instead of going on for ever', () => {

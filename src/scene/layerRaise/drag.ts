@@ -7,10 +7,12 @@ import type { ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { hideLayersAsPerson } from '../../remote/viewReach'
 import { useUI } from '../../store/uiStore'
-import { invalidate, screenToVertical } from '../bridge'
+import { invalidate, screenToVertical, worldToScreen } from '../bridge'
 import { CLICK_SLOP } from '../stage/sheets/tabHit'
 import { atTheTop, goesToTheTop } from './atTheTop'
 import { looksDownTheStack } from './fromAbove'
+import { givePx } from './give'
+import { sheetGives } from './sheetGive'
 
 /**
  * A drag of a layer's name in the 3D view raises that layer: it follows the pointer up the screen with every
@@ -22,6 +24,10 @@ import { looksDownTheStack } from './fromAbove'
  * (`openSpreadForRaise`). That is a change of the drawing: one step of Undo for the whole drag, and Undo of
  * that step puts the whole drag back. The opening itself lifts every layer that stands over the ground layer:
  * such a layer waits where the opening put it until the pointer has gone as far, and follows it from there.
+ *
+ * Pulled lower than it can go, the layer stops and its sheet gives a little under the pointer (give.ts): the
+ * drag says how far (sheetGive.ts), and the sheet stands at its place again once the pointer is back at the stop
+ * and at every end of the drag.
  *
  * Let go at the top of the stage (atTheTop.ts), the drag raises nothing: the layer and the layers above it that
  * are on the stage are hidden in this window, as "Hide layer here" hides, and no room is left under it.
@@ -44,6 +50,11 @@ interface Raise {
   room: number
   /** The Spread that the drag opened as it began; null where the layers stood apart. */
   opened: SpreadOpening | null
+  /**
+   * The height on the stage under which the pointer asks for less room than none: where the room at the press is
+   * used up and, where the drag opened the Spread, where the name was pressed. Under it the sheet gives.
+   */
+  stop: number
 }
 
 /** Where the pointer of the drag under way is on the page, in client pixels. */
@@ -84,7 +95,30 @@ function begin(down: NamePress, layerId: ID, at: { x: number; z: number }): Rais
   const room = useDoc.getState().layerGaps()[layerId] ?? 0
   const lay = layerElevation(currentDoc(), layerId)
   const opened = openSpreadForRaise(layerId)
-  return { from: from + layerElevation(currentDoc(), layerId) - lay, room, opened }
+  const stop = opened ? from : from - room / roomShownAs(1, currentDoc().settings.layerSpacing)
+  return { from: from + layerElevation(currentDoc(), layerId) - lay, room, opened, stop }
+}
+
+/**
+ * How far the sheet gives, in units of the stage, for a pointer at the height `now` on the upright line through
+ * `at`: as many units as that line shows as the px of the give under the stop, at every zoom, angle and Spread.
+ */
+function givesUnder(stop: number, now: number, at: { x: number; z: number }): number {
+  if (now >= stop) return 0
+  /** The px of the page that the line shows between the stop and that many units under it. */
+  const shows = (units: number): number => {
+    const from = worldToScreen({ x: at.x, y: stop, z: at.z })
+    const to = worldToScreen({ x: at.x, y: stop - units, z: at.z })
+    return from && to ? Math.hypot(to.x - from.x, to.y - from.y) : 0
+  }
+  const underPx = shows(stop - now)
+  const px = givePx(underPx)
+  if (px === 0) return 0
+  // A unit shows as more px near the camera than far from it: first by the share of the whole pull, then by
+  // the share of that stretch itself, which is as short as the give.
+  const about = (px * (stop - now)) / underPx
+  const aboutPx = shows(about)
+  return aboutPx > 0 ? (px * about) / aboutPx : 0
 }
 
 /**
@@ -120,6 +154,7 @@ export function followLayerDrag(down: NamePress, layerId: ID, at: { x: number; z
     invalidate()
     const now = screenToVertical(e.clientX, e.clientY, at.x, at.z)
     if (now === null) return
+    sheetGives(layerId, givesUnder(raise.stop, now, at))
     // Where the drag opened the Spread the layer goes no lower than the opening put it.
     const travel = raise.opened ? Math.max(0, now - raise.from) : now - raise.from
     // The store holds the room between none and its most, and writes nothing where it stands so already.
@@ -129,6 +164,9 @@ export function followLayerDrag(down: NamePress, layerId: ID, at: { x: number; z
     over = true
     stop()
     pointer = null
+    // The stage draws when it is asked to: a sheet that gave stands at its place in the next frame.
+    sheetGives(layerId, 0)
+    invalidate()
     if (raise) useUI.getState().setGesture(null)
   }
   const up = (e: PointerEvent) => {

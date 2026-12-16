@@ -52,7 +52,8 @@ the phases up to it change. An agent that reads the view is told which phase suc
 run that you keep in the app while a phase is in hand is named with it, as in Run 3 (Pilot). In Bottleneck and Movie, and with "All phases at once", a run, a story and the
 numbers are of every phase at once. While such a run is on the stage, the status bar says "This run is of all
 phases at once." on a drawing where a thing is gone from a phase, a phase changes a number, or a shape is
-another shape or stands in another place from a later phase on.
+another shape or stands in another place from a later phase on. While the phase in hand does not have every
+shape of a recorded run, the Observe panel says how many are missing and what to press to see the whole run.
 
 ## Say when a thing comes and goes
 

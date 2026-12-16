@@ -290,6 +290,17 @@ describe('superglass pack check', () => {
     expect(said.out).not.toContain(HELLO_CARD.split('\n')[0])
   })
 
+  it('heads the page of a folder of pictures that has no pack file by the name of the folder, written as code', async () => {
+    // Made from their numbers: a dollar sign, a bracket, the letter c and the bracket that closes.
+    const name = String.fromCodePoint(0x24, 0x28, 0x63, 0x29)
+    for (const [folder, heading] of [[name, `# \` ${name} \``], ['my-icons', '# `my-icons`']]) {
+      await layPicture(`${folder}/bell.svg`)
+      const said = await check(path.join(root, folder), '--page')
+      expect(said.code, folder).toBe(EXIT.ok)
+      expect(said.out.split('\n')[0], folder).toBe(heading)
+    }
+  })
+
   it('writes nothing with --page: the folder lies as it lay', async () => {
     const folder = await copyOfHello('page-looked-at')
     const before = await asItLies(folder)

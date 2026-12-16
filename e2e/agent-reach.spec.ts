@@ -294,3 +294,75 @@ test.describe('a tutorial’s practice drawing', () => {
     expect(await page.evaluate(() => window.__app.remote.useRemote.getState().documentId)).toBeNull()
   })
 })
+
+test.describe('an agent at a breakpoint', () => {
+  const OBSERVE = 'sample=ai-software-factory&view=observe&mode=2d&shell=lean'
+  const STATUS = '[data-testid="stage-status"]'
+  const CHIP = '[data-testid="lean-place"] [data-testid="lean-chip-stop"]'
+  /** Where the simple interface says a sentence of the app. */
+  const SAID = '[data-testid="lean-place"] [data-testid="lean-said"]'
+  /** The page's words for an action that was done and for one that it refused (`DID` of src/api/view.ts). */
+  const DONE = 'done'
+  const REFUSED = 'refused: '
+  /** What the screen says after the person's own press (src/runDebug/words.ts). */
+  const CLEARED = 'Cleared the breakpoint.'
+  const IS_BACK = 'The breakpoint is back.'
+  const TAKES_NONE = 'A zone, a text and a note take no breakpoint'
+  type Report = { breakpoints?: { count: number; shapes: string[] }; stop?: { words: string; shape?: string; which?: number; of?: number } }
+  const said = (page: Page): Promise<Report> => report(page) as Promise<Report>
+  /** Gives the page one action as the server relays it, and answers the page's word for it. */
+  const agentAsks = (page: Page, action: Record<string, unknown>): Promise<string> =>
+    page.evaluate(async (one) => ((await window.__app.remote.applyAndTell([one])) as Array<{ did: string }>)[0].did, action)
+  const breakpoint = (page: Page, action: Record<string, unknown>): Promise<string> => agentAsks(page, { type: 'breakpoint', ...action })
+
+  test('an agent sets a breakpoint on a shape, jumps to it and back, clears all and puts them back, and the page says each as after the person’s own press', async ({ page }) => {
+    const errors = await openApp(page, OBSERVE)
+    await page.waitForFunction(() => {
+      const run = window.__app?.factory?.useRun?.getState()
+      return run?.status === 'ready' && run.run !== null
+    }, null, { timeout: 100_000 })
+    const review = await idOf(page, 'Review agent')
+    expect((await said(page)).breakpoints).toBeUndefined()
+
+    // Set: the shape is selected with its mark, which the stage's status line says, and the report holds it.
+    expect(await breakpoint(page, { do: 'set', shape: review })).toBe(DONE)
+    await expect(page.locator(STATUS)).toContainText('breakpoint set')
+    expect((await said(page)).breakpoints).toEqual({ count: 1, shapes: [review] })
+
+    // Observe opens at the end of the record, so the run is put at its start first. The jump lands on the
+    // first arrival: the chip says the stop, and the report holds its shape and the two numbers of the chip.
+    await agentAsks(page, { type: 'playback', do: 'restart' })
+    expect(await breakpoint(page, { do: 'next' })).toBe(DONE)
+    const stop = (await said(page)).stop
+    expect(stop).toMatchObject({ shape: review, which: 1 })
+    await expect(page.locator(`${CHIP} .lean-chip__count`)).toHaveText(`Breakpoint ${stop?.which} of ${stop?.of}.`)
+    expect(stop?.words).toBe(`${await page.locator(`${CHIP} .lean-chip__words`).innerText()} ${await page.locator(`${CHIP} .lean-chip__count`).innerText()}`)
+
+    // The run leaves the stop, and the way back puts it there again.
+    const time = await page.evaluate(() => window.__app.factory.useRun.getState().time as number)
+    await agentAsks(page, { type: 'playback', do: 'pause', time: time + 1 })
+    await expect.poll(async () => (await said(page)).stop).toBeUndefined()
+    expect(await breakpoint(page, { do: 'back' })).toBe(DONE)
+    await expect.poll(async () => (await said(page)).stop).toEqual(stop)
+
+    // Clear all, then put back: the page says each sentence, and the report follows.
+    expect((await breakpoint(page, { do: 'clearAll' })).startsWith(`${DONE}; ${CLEARED}`)).toBe(true)
+    await expect(page.locator(SAID).filter({ hasText: CLEARED })).toBeVisible()
+    expect((await said(page)).breakpoints).toBeUndefined()
+    expect(await breakpoint(page, { do: 'putBack' })).toBe(`${DONE}; ${IS_BACK}`)
+    await expect(page.locator(SAID).filter({ hasText: IS_BACK })).toBeVisible()
+    expect((await said(page)).breakpoints).toEqual({ count: 1, shapes: [review] })
+
+    // A zone takes none: refused with the sentence of the command, and nothing is changed.
+    const zone = await page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; kind: string }>).find((node) => node.kind === 'zone')?.id)
+    expect(zone).toBeDefined()
+    expect(await breakpoint(page, { do: 'set', shape: zone })).toBe(`${REFUSED}${TAKES_NONE}`)
+    expect((await said(page)).breakpoints).toEqual({ count: 1, shapes: [review] })
+
+    // Then the person clears it by their own key: the report follows.
+    await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), review)
+    await page.keyboard.press('Alt+p')
+    await expect.poll(async () => (await said(page)).breakpoints).toBeUndefined()
+    expect(errors).toEqual([])
+  })
+})

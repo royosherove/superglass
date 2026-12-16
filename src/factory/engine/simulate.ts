@@ -21,6 +21,7 @@ import type {
 import { EventQueue } from '../../sim/eventQueue'
 import type { QueuedEvent } from '../../sim/eventQueue'
 import { Rng } from '../../sim/rng'
+import { insideLeftOut } from './bound'
 import { draw, hashText, normalAt } from './chance'
 import type { DrawFor } from './chance'
 import { checkRun, emptyTimeSplit, tallyRun } from './measures'
@@ -40,7 +41,7 @@ import { callWaitsWords } from '../words/callWaits'
  * in order of time. Pure and seeded: the same graph, scenario and seed give the same record, object for object.
  */
 
-export const ENGINE_LIMITS: EngineLimits = { items: 400_000, spans: 1_500_000, events: 5_000_000, depth: 3, seconds: 366 * 86_400 }
+export const ENGINE_LIMITS: EngineLimits = { items: 400_000, spans: 1_500_000, events: 5_000_000, depth: 3, placed: 100_000, seconds: 366 * 86_400 }
 
 const HOUR = 3600
 const DAY = 86_400
@@ -2282,6 +2283,9 @@ function build(graph: FactoryGraph, asked: Scenario, opts: SimulateOptions): Eng
 
   /* -------------------------------------------------------------------- run */
 
+  /** Set for a graph whose diagrams inside were left out: the one problem that says why. */
+  const tooLarge = insideLeftOut(graph)
+
   const finish = (stopped: FactoryRun['stopped'], at: Seconds, outgrown?: keyof EngineLimits, round = false): void => {
     try {
       flushLazy()
@@ -2291,7 +2295,9 @@ function build(graph: FactoryGraph, asked: Scenario, opts: SimulateOptions): Eng
     if (at > now) now = at
     for (const span of openSpans) span.end = now
     openSpans.clear()
-    if (stopped === 'tooBig') {
+    if (tooLarge) {
+      mark('problem', tooLarge.say)
+    } else if (stopped === 'tooBig') {
       const what =
         outgrown === 'seconds'
           ? `it may last ${lengthInWords(limits.seconds)} at most`
@@ -2378,6 +2384,10 @@ function build(graph: FactoryGraph, asked: Scenario, opts: SimulateOptions): Eng
     computedTo = reached
     run.ended = reached
   }
+
+  // A drawing too large to run (bound.ts) is not worked out at all: its graph is the page alone, and what that
+  // would come to is not a run of what was drawn. The run stops before anything starts and says the one problem.
+  if (tooLarge) finish('tooBig', 0)
 
   return {
     run,

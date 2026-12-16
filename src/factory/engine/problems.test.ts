@@ -23,6 +23,7 @@ describe('the levels (3.2)', () => {
       callIntoNothing: 'error',
       innerWithoutEntry: 'error',
       stepWithoutConnector: 'error',
+      tooMuchInside: 'error',
       noSource: 'warning',
       unreached: 'warning',
       badEndsHere: 'warning',
@@ -56,6 +57,7 @@ describe('the levels (3.2)', () => {
       stepWithoutConnector: 'A step with no connector',
       namesNothing: 'Names something that is gone',
       insideNamesNothing: 'Names no shape inside',
+      tooMuchInside: 'Too much inside',
     })
     // The same names advice puts on its rows (its `TITLES`, which also has the rules of its own).
     for (const code of Object.keys(PROBLEM_TITLES) as ProblemCode[]) expect(TITLES[code], code).toBe(PROBLEM_TITLES[code])
@@ -68,8 +70,8 @@ describe('the levels (3.2)', () => {
     list.add('unreached', { node: 'alone' }, 'A sentence.', { level: NOT_CONNECTED })
     list.add('badEndsHere', { node: 'ci' }, 'One.', { outcome: 'failed' })
     list.add('badEndsHere', { node: 'ci', diagram: 'in' }, 'One.', { outcome: 'failed', involves: { nodes: ['ci'], edges: [] } })
-    expect(list.all.slice(0, 14).map((problem) => problem.level)).toEqual(Object.values(PROBLEM_LEVELS))
-    expect(list.all.slice(14)).toEqual([
+    expect(list.all.slice(0, 15).map((problem) => problem.level)).toEqual(Object.values(PROBLEM_LEVELS))
+    expect(list.all.slice(15)).toEqual([
       { level: 'hint', code: 'unreached', at: { node: 'alone' }, say: 'A sentence.' },
       { level: 'warning', code: 'badEndsHere', at: { node: 'ci' }, say: 'One.', outcome: 'failed' },
       { level: 'warning', code: 'badEndsHere', at: { node: 'ci', diagram: 'in' }, say: 'One.', outcome: 'failed', involves: { nodes: ['ci'], edges: [] } },

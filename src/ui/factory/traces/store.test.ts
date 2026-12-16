@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { describeFactory } from '../../../api/factoryText'
-import { factoryGraph, openScenario, useRun } from '../../../factory'
+import { factoryGraph, graphOfRun, openScenario, useRun } from '../../../factory'
 import { madeUpTrace, readTraceFile, sayFigures, sayGone, TRACE_LIMITS, TRACE_NAMES_FACT } from '../../../factory/traces'
 import type { TraceFile } from '../../../factory/traces'
 import { drawing, fileOf, sample } from '../../../factory/traces/testkit'
@@ -14,11 +14,13 @@ import type { ArchDocument } from '../../../model/types'
 import { currentViewState } from '../../../remote/uiActions'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
+import { inHandSentence } from '../../agent/context'
 import { compareLines, recordedLines } from '../observe/panel/facts'
 import type { CompareLine } from '../observe/panel/facts'
 import { LEFT_OUT_KEY, leftOut, leftOutNow, rememberLeftOut, sayStillKept } from './keep'
 import { STRANGERS_NAME_ALONE, strangersName } from '../../../testing/strangersName'
 import { askAgain, asks, cancelAsking, closeRecordedRun, finish, onStage, openFile, openMadeUp, openText, SAY_READING_OVER, sayOpenedFile } from './open'
+import { phaseLacks, sayPhaseLacks } from './phaseLacks'
 import { drawingPrint, enterObserve, isBeside, leaveObserve, PLACE_AGAIN_AFTER, placeOn, resetTraces, showAgain, showBesideOnly, useTraces } from './store'
 
 /**
@@ -682,6 +684,35 @@ describe('a trace stays here', () => {
       const told = JSON.stringify(state)
       for (const word of ['agent-3-model-2-tool', 'example-model-1', 'search_orders', 'send_reply', 'Support agent', '14:02', '42.5', '7,040', '7040', '12.3']) expect(told, word).not.toContain(word)
     } finally {
+      useRun.setState({ run: before.run, status: before.status, time: before.time, followCase: before.followCase })
+    }
+  })
+
+  it('the guard for the chat under a phase: with a recorded run on the stage and a phase in hand that lacks its shapes, the tab and the chat are told what they are told with no phase in hand', () => {
+    const doc = drawing()
+    doc.phases = [
+      { id: 'first', name: 'First' },
+      { id: 'second', name: 'Second' },
+    ]
+    for (const shape of Object.values(doc.nodes)) shape.phase = 'second'
+    useDoc.getState().setDocument(doc)
+    const placed = placeOn(fileOf(sample(FIRST), FIRST), new Map())
+    const before = useRun.getState()
+    useRun.setState({ run: placed.run, status: 'ready', time: 12.3, followCase: placed.run!.items[0]?.case ?? null })
+    try {
+      const free = currentViewState()
+      expect(inHandSentence(null)).toBeNull()
+      useUI.getState().holdPhase({ phase: 'first', shapes: [], gone: [] })
+      const sentence = sayPhaseLacks(phaseLacks(placed.run!, useDoc.getState().doc, 'first', { whole: factoryGraph(), inHand: graphOfRun() })!)
+      expect(sentence).toBe('None of its shapes is there yet in “First”: press “Second” to see the run.')
+      const state = currentViewState()
+      expect(state.run).toEqual(free.run)
+      expect(state.run).toEqual({ status: 'ready', headline: 'A recorded run' })
+      expect(inHandSentence(null)).toBeNull()
+      const told = JSON.stringify(state)
+      for (const word of [sentence, 'None of its shapes', 'there yet', 'to see the run']) expect(told, word).not.toContain(word)
+    } finally {
+      useUI.getState().holdPhase(null)
       useRun.setState({ run: before.run, status: before.status, time: before.time, followCase: before.followCase })
     }
   })

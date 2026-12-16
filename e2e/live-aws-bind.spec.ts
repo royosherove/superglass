@@ -275,3 +275,31 @@ test('the recorded request plays on the drawing with no account: the failure is 
   await expect.poll(() => standsFor(page, 'Orders tool')).toBe('tool:orders')
   expect(errors).toEqual([])
 })
+
+test('while a phase is in hand that has none of the shapes of the recorded request, the Observe panel says so and names the phase to press', async ({ page }) => {
+  const errors = await openApp(page, `${EXAMPLE}&mode=2d`)
+  // Two phases, and every shape of the drawing comes in with the second.
+  await page.evaluate(() => {
+    const { useDoc } = window.__app
+    const doc = structuredClone(useDoc.getState().doc) as unknown as { phases: Array<{ id: string; name: string }>; nodes: Record<string, { phase?: string }> }
+    doc.phases = [
+      { id: 'p_first', name: 'First' },
+      { id: 'p_second', name: 'Second' },
+    ]
+    for (const shape of Object.values(doc.nodes)) shape.phase = 'p_second'
+    useDoc.getState().setDocument(doc as never)
+  })
+  await openRecorded(page)
+  const placed = '11 of 11 spans are placed on 5 shapes. 2 added by Superglass, not read from the file.'
+  await expect(page.getByTestId('traces-placed')).toHaveText(placed)
+  await expect(page.getByTestId('traces-phase')).toHaveCount(0)
+  const phase = (name: string) => page.getByTestId('phase-bar').getByRole('radio', { name, exact: true })
+  await phase('First').click()
+  await expect(page.getByTestId('traces-phase')).toHaveText('None of its shapes is there yet in “First”: press “Second” to see the run.')
+  await phase('Second').click()
+  await expect(page.getByTestId('traces-phase')).toHaveCount(0)
+  await expect(page.getByTestId('traces-placed')).toHaveText(placed)
+  // The recorded request is still the run on the stage.
+  await expect(page.getByTestId('traces-block')).toHaveAttribute('data-state', 'stage')
+  expect(errors).toEqual([])
+})

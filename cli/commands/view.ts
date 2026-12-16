@@ -1,8 +1,8 @@
 import { FACTORY_LENS_IDS, FACTORY_VIEW_IDS } from '../../src/api'
 import { LONGEST_FOUND_ID, show, showId, showSome } from '../../src/api/fields'
 import { noPhasesSaid } from '../../src/api/phasesSaid'
-import { droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, presentsAlone, readSlide, refusedSaid, SHAPE_IS_FIELDS, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
-import type { ShapeIsField, UiSlide, ViewReport } from '../../src/api/view'
+import { BREAKPOINT_VERBS, droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, presentsAlone, readSlide, refusedSaid, SHAPE_IS_FIELDS, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
+import type { ShapeIsField, UiBreakpointVerb, UiSlide, ViewReport } from '../../src/api/view'
 import { jsonOf } from '../../src/model/line'
 import { NAME } from '../../src/name.mjs'
 import { ServerError } from '../client'
@@ -22,7 +22,7 @@ import { forgivingId, resolveWhere } from '../where'
  * this touches the diagram; it is sent to the tabs that have it open, so it needs the server.
  */
 
-const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', 'show', '2d', '3d', 'frame', 'zoom', 'pan', 'open', 'close', 'say', 'scenario', 'flow', 'present'] as const
+const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', 'show', '2d', '3d', 'frame', 'zoom', 'pan', 'open', 'close', 'say', 'scenario', 'flow', 'breakpoint', 'present'] as const
 type Verb = (typeof VERBS)[number]
 
 const VIEWPOINTS = ['iso', 'top', 'front', 'side']
@@ -83,6 +83,8 @@ export interface ScenarioView {
   slide?: UiSlide
   /** The interface to take the tab to first. Default: AI factory where something of it is asked, else the one the tab is in. */
   interface?: (typeof INTERFACES)[number]
+  /** What to do with a breakpoint, after the tab is where the rest takes it: the fields of the `breakpoint` action. */
+  breakpoint?: { do: UiBreakpointVerb; shape?: string }
 }
 
 /** Why "interface": "basic" cannot go with what else is asked, in one sentence that names both; null where it can. */
@@ -95,9 +97,12 @@ export function interfaceRefused(wanted: ScenarioView): string | null {
  * The two view actions that take a tab somewhere in the AI factory (docs/api.md, "The view"): `factory`, and
  * `playback` when there is a step, a moment, a piece of work or a shape to go to. Pure; the server checks them.
  * The interface: the one that is asked; else none where nothing but presenting or a slide is asked, so that a
- * tab presents where it is; else AI factory.
+ * tab presents where it is; else AI factory. A breakpoint goes last, as the `breakpoint` action; asked alone it
+ * is the one action, and the tab is taken nowhere.
  */
 export function scenarioActions(wanted: ScenarioView): Array<Record<string, unknown>> {
+  const breakpoint = wanted.breakpoint === undefined ? [] : [{ type: 'breakpoint', ...wanted.breakpoint }]
+  if (breakpoint.length > 0 && wanted.interface === undefined && factoryAsked(wanted) === undefined && !presentsAlone(wanted)) return breakpoint
   const mode = wanted.interface ?? (presentsAlone(wanted) ? undefined : 'factory')
   const factory: Record<string, unknown> = { type: 'factory', ...(mode === undefined ? {} : { mode }) }
   if (wanted.view !== undefined) factory.view = wanted.view
@@ -118,7 +123,7 @@ export function scenarioActions(wanted: ScenarioView): Array<Record<string, unkn
     if (wanted.pick !== undefined) playback.pick = wanted.pick
     actions.push(playback)
   }
-  return actions
+  return [...actions, ...breakpoint]
 }
 
 /** The options of "view … scenario" by the field of the action each one becomes. */
@@ -134,6 +139,11 @@ export function scenarioRefusalInFlags(message: string): string {
     .replace(/^"(view|part|whatIf|lens|present|beat|time|follow|pick)"(:?) /, (_all, field: string, colon: string) => `${SCENARIO_FLAGS[field]}${colon} `)
     .replace(/; null for none\.$/, '; none takes the what-if off.')
 }
+
+/** A verb of the `breakpoint` action as the command line writes it: "clearAll" is clear-all. */
+const dashed = (verb: string): string => verb.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
+/** The verbs of "view … breakpoint", as a sentence lists them. */
+const BREAKPOINT_WORDS = BREAKPOINT_VERBS.map(dashed).join(', ')
 
 /**
  * A refusal of "view … flow" in the words of the command line: the server names the field of the action
@@ -343,6 +353,18 @@ export function viewActions(
       if (does === undefined && only.length === 0 && !options.all) usage(`"view flow" needs one of ${FLOW_VERBS.join(', ')}, or --only <shape>, or --all.`)
       return [{ type: 'flow', ...(does === undefined ? {} : { do: does }), ...(only.length > 0 ? { only: [...only] } : options.all ? { only: [] } : {}) }]
     }
+    case 'breakpoint': {
+      const [word, ...shape] = rest
+      if (word === undefined) usage(`"view breakpoint" needs one of ${BREAKPOINT_WORDS}.`)
+      const does = BREAKPOINT_VERBS.find((one) => one === word || dashed(one) === word)
+      if (does === undefined) return usage(`"view breakpoint" takes one of ${BREAKPOINT_WORDS} after it, not ${show(word)}.`)
+      if (does !== 'set' && does !== 'clear') {
+        if (shape.length > 0) usage(`"view breakpoint ${dashed(does)}" takes nothing after it; got ${showSome(shape)}.`)
+        return [{ type: 'breakpoint', do: does }]
+      }
+      if (shape.length === 0) usage(`"view breakpoint ${does}" needs a shape: what is written on it, or its id.`)
+      return [{ type: 'breakpoint', do: does, shape: shape.join(' ') }]
+    }
     default: {
       needs('the message')
       const message = rest.join(' ')
@@ -355,7 +377,7 @@ export const viewCommand: Command = {
   name: 'view',
   group: 'Drawing',
   summary: 'see what is on screen in the app, or change it: select, show only, focus, hide a layer, frame, zoom, 2D / 3D',
-  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|show|2d|3d|frame|zoom|pan|open|close|say|scenario|flow|present] [arguments] [options]`,
+  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|show|2d|3d|frame|zoom|pan|open|close|say|scenario|flow|breakpoint|present] [arguments] [options]`,
   help: `With nothing after the diagram: says what the person who has it open in the app is looking at (the view,
 the inner diagram that is open, what is selected, what is shown, the layers in focus, and while they
 present, which slide is up).
@@ -391,6 +413,12 @@ dropped whole and says so.
   flow [play|pause|stop]     play, pause or stop the data flow of the Basic interface; with --only, show
                              only the data that those shapes send, like a click on their rows in the
                              colour legend above the play bar; with --all, every colour again
+  breakpoint <set|clear> <shape>
+  breakpoint <clear-all|put-back|next|back>
+                             what the person does with a breakpoint, by their own commands: set one on
+                             a shape or clear it, clear all of them, put the cleared ones back, put the
+                             run at the next one, or back at the last stop; the page answers what its
+                             screen says
   present [next|back|first|<n>|end]
                              present where the tab is: the stage alone, which the person walks slide by
                              slide with their own keys (the steps of the story in AI factory, the saved
@@ -465,6 +493,8 @@ Examples
   ${NAME.command} view checkout say "Showing the order path" --tone success
   ${NAME.command} view bike-share flow play --only "Rider [Person]"
   ${NAME.command} view bike-share flow --all
+  ${NAME.command} view ticket-line breakpoint set "Review agent"
+  ${NAME.command} view ticket-line breakpoint next
   ${NAME.command} view bike-share present
   ${NAME.command} view bike-share present next
   ${NAME.command} view ticket-line scenario "Ticket to pull request" --view story --play

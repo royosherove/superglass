@@ -35,6 +35,7 @@ const WHILE_MARKED: Readonly<Record<ProblemCode | BuildCode, 'rests' | 'stays' |
   stepWithoutConnector: 'stays',
   namesNothing: 'stays',
   insideNamesNothing: 'restsWhereThere',
+  tooMuchInside: 'stays',
   releaseWithoutReview: 'rests',
   softOutcomeLost: 'rests',
   storeNeverRead: 'rests',

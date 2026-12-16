@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { RAISE_LAYER } from '../../commands/defs/layerRaise'
 import { ONE_LAYER } from '../../commands/defs/reasons'
@@ -12,16 +12,21 @@ import { CLICK_SLOP } from '../stage/sheets/tabHit'
 import { followLayerDrag, layerDragPointer } from './drag'
 import type { NamePress } from './drag'
 import { looksDownTheStack } from './fromAbove'
+import { GIVE_MOST_PX, givePx } from './give'
+import { sheetGive } from './sheetGive'
 
 /*
  * A drag of a layer's name on the real stores: three layers, bottom to top Base, Mid and Top, in the 3D view.
  * The stage is stood in for by one line: a pixel up the page is a unit up the stage, wherever the pointer is.
  */
 
+/** How many px up the page the stand-in stage shows a height: one a unit, but for a row that says otherwise. */
+const stage = vi.hoisted(() => ({ shows: (height: number) => height }))
+
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
 vi.mock('../interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
-vi.mock('../bridge', async (original) => ({ ...(await original<typeof import('../bridge')>()), screenToVertical: (_x: number, clientY: number) => 1000 - clientY, invalidate: vi.fn() }))
+vi.mock('../bridge', async (original) => ({ ...(await original<typeof import('../bridge')>()), screenToVertical: (_x: number, clientY: number) => 1000 - clientY, worldToScreen: (p: { y: number }) => ({ x: 50, y: 1000 - stage.shows(p.y), behind: false }), invalidate: vi.fn() }))
 vi.mock('./fromAbove', () => ({ looksDownTheStack: vi.fn(() => false) }))
 
 let uninstall = () => {}
@@ -294,5 +299,114 @@ describe('where nothing can be raised, nothing moves and one sentence says why',
     send('pointerup', 380)
     expect(toasts()).toEqual([says])
     expect(room()).toEqual({})
+  })
+})
+
+describe('a layer that is pulled lower than it can go', () => {
+  /** The pointer goes to that many px under the press. */
+  const pull = (px: number) => send('pointermove', 500 + px)
+  /** How far the sheet of each layer gives, bottom to top. */
+  const gives = () => doc().layers.map((layer) => sheetGive(layer.id))
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    stage.shows = (height) => height
+  })
+
+  it('gives by the px that the pointer is under the stop, its sheet alone, and nothing once the pointer is back at the stop or over it', () => {
+    pressName()
+    for (const under of [40, 10, 70]) {
+      pull(under)
+      expect(gives()[1], `${under} px under`).toBeCloseTo(givePx(under), 9)
+      expect([gives()[0], gives()[2], room()]).toEqual([0, 0, {}])
+    }
+    pull(0)
+    expect(gives()).toEqual([0, 0, 0])
+    dragUp(40)
+    expect(gives()).toEqual([0, 0, 0])
+    send('pointerup', 460)
+  })
+
+  it('gives no more than its most for a pull of any length', () => {
+    pressName()
+    pull(5000)
+    expect(gives()[1]).toBeCloseTo(GIVE_MOST_PX, 9)
+    send('pointerup', 5500)
+  })
+
+  it('gives a layer that was raised before only from where its room is used up', () => {
+    store().setLayerGap('mid', 240)
+    pressName()
+    pull(240)
+    expect([room(), gives()]).toEqual([{}, [0, 0, 0]])
+    pull(280)
+    expect(gives()[1]).toBeCloseTo(givePx(40), 9)
+    send('pointerup', 780)
+  })
+
+  it('gives a layer with no room of its own that rests on a raised layer, and leaves the raised layer', () => {
+    store().setLayerGap('mid', 240)
+    pressName('top')
+    pull(40)
+    expect([gives()[0], gives()[1], room()]).toEqual([0, 0, { mid: 240 }])
+    expect(gives()[2]).toBeCloseTo(givePx(40), 9)
+    send('pointerup', 540)
+  })
+
+  it('at a Spread that shows room in part gives the same for the same pull under the stop', () => {
+    setSpread(40)
+    store().setLayerGap('mid', 120)
+    pressName()
+    pull(60)
+    expect([room(), gives()]).toEqual([{}, [0, 0, 0]])
+    pull(100)
+    expect(gives()[1]).toBeCloseTo(givePx(40), 9)
+    send('pointerup', 600)
+  })
+
+  it('stands the sheet lower by the px of the curve where the stage shows a unit as more px near the stop than far under it', () => {
+    stage.shows = (height) => (height * height) / 500
+    pressName()
+    for (const under of [10, 100]) {
+      pull(under)
+      const pulled = stage.shows(500) - stage.shows(500 - under)
+      expect(stage.shows(500) - stage.shows(500 - gives()[1]), `${under} units under`).toBeCloseTo(givePx(pulled), 2)
+    }
+    send('pointerup', 600)
+  })
+
+  it.each<[string, () => void]>([
+    ['the letting go', () => send('pointerup', 540)],
+    ['Escape', () => press('Escape')],
+    ['a pointer that is lost', () => send('pointercancel', 540)],
+    ['a window that loses the focus', () => window.dispatchEvent(new window.Event('blur'))],
+    ['another drawing that comes onto the stage', () => store().newDocument('another')],
+  ])('stands at its place again at %s, and the stage is asked for that frame', (_end, end) => {
+    pressName()
+    pull(40)
+    expect(gives()[1]).toBeGreaterThan(0)
+    const frames = vi.mocked(invalidate).mock.calls.length
+    end()
+    expect(sheetGive('mid')).toBe(0)
+    expect(vi.mocked(invalidate).mock.calls.length).toBeGreaterThan(frames)
+  })
+
+  it('gives nothing while no name is dragged: before a press, at a press that stays a click, and on the lowest layer', () => {
+    expect(gives()).toEqual([0, 0, 0])
+    pressName()
+    send('pointermove', 500 + CLICK_SLOP)
+    expect(gives()).toEqual([0, 0, 0])
+    send('pointerup', 500 + CLICK_SLOP)
+    pressName('base')
+    pull(40)
+    expect(gives()).toEqual([0, 0, 0])
+  })
+
+  it('gives nothing where less motion is asked: the layer stops', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    pressName()
+    pull(40)
+    expect([room(), gives()]).toEqual([{}, [0, 0, 0]])
+    send('pointerup', 540)
   })
 })

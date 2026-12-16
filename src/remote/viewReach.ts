@@ -301,6 +301,35 @@ export function viewSeen(): Partial<ViewState> {
   }
 }
 
+/** What a report says of the window: what is on the stage and picked there, the diagram that is open, the camera and what it has in view. */
+const windowOf = ({ selection, shown, focusLayers, activeLayer, openDiagram, viewMode, zoom, viewpoint, camera, hiddenHere, inWindow }: ViewState): Partial<ViewState> => ({ selection, shown, focusLayers, activeLayer, openDiagram, viewMode, zoom, viewpoint, camera, hiddenHere, inWindow })
+
+/** The window as the last report said it, and the one that the reports keep to (`keepWindow`); null while they say the window as it is. */
+let windowSaid: Partial<ViewState> | null = null
+let windowKept: Partial<ViewState> | null = null
+
+/**
+ * A stop of a recorded run is about to bring its shape into view (src/ui/breakpoints/onStop.ts). The stage moves
+ * for the person; the reports keep the window that they said last, through stop after stop, so that a recorded
+ * run moves nothing in them.
+ */
+export function keepWindow(): void {
+  windowKept ??= windowSaid
+}
+
+/** The window changes by the person's hand or by an action that an agent asks: from here the reports say it as it is. */
+export function letWindowGo(): void {
+  windowKept = null
+}
+
+/** A report as it leaves the page: with the window that is kept, while a recorded run is on the stage; else as it is, the window noted. */
+export function withWindowKept(view: ViewState, recorded: boolean): ViewState {
+  if (recorded && windowKept) return { ...view, ...windowKept }
+  windowKept = null
+  windowSaid = windowOf(view)
+  return view
+}
+
 /**
  * Resolves when the camera has stood still for a few frames (true), or after `SETTLE_MS` while it still moves
  * (false): then a page says what it shows.
@@ -373,7 +402,10 @@ export function onViewRest(rested: () => void): () => void {
 // step sideways, a viewpoint), a button that comes up (a drag of the view, a press on the view cube or a
 // command's button) and the wheel. At an event, never at a frame.
 if (typeof window !== 'undefined') {
-  const moved = (): void => void viewMayMove()
+  const moved = (): void => {
+    letWindowGo()
+    void viewMayMove()
+  }
   window.addEventListener('keydown', moved, true)
   window.addEventListener('pointerup', moved, true)
   window.addEventListener('wheel', moved, { capture: true, passive: true })

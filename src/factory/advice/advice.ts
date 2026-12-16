@@ -1,4 +1,5 @@
 import type { ArchDocument, EdgeRef, ID, NodeRef, Scenario, StationId } from '../../model/types'
+import { insideLeftOut } from '../engine/bound'
 import { checkScenario } from '../engine/graph'
 import type { FactoryGraph, FactoryProblem, Link, Station } from '../engine/types'
 import { toldAt } from '../engine/ways'
@@ -476,16 +477,19 @@ function everyFinding(doc: ArchDocument, graph: FactoryGraph, scenario?: Scenari
     }
   }
   for (const problem of graph.problems) see(fromProblem(problem, graph, doc, scenario))
-  // "Starts nothing", for a shape the engine does not say it of: each shape once. One that is a way in (a shape
-  // somebody made a source) does start work, and its sentence says where that work ends.
-  for (const station of startsNothingAt(graph)) {
-    const at = refOf(station)
-    see([{ ...base('sourceGoesNowhere', at, startsNothingWords(doc, station, isEntry(graph, station)), at) }])
+  // Of a drawing too large to run the one finding stands alone: its page alone is no reading of what was drawn.
+  if (!insideLeftOut(graph)) {
+    // "Starts nothing", for a shape the engine does not say it of: each shape once. One that is a way in (a shape
+    // somebody made a source) does start work, and its sentence says where that work ends.
+    for (const station of startsNothingAt(graph)) {
+      const at = refOf(station)
+      see([{ ...base('sourceGoesNowhere', at, startsNothingWords(doc, station, isEntry(graph, station)), at) }])
+    }
+    if (scenario) {
+      for (const problem of checkScenario(graph, scenario)) see(fromProblem(problem, graph, doc, scenario))
+    }
+    for (const rule of rulesInForce()) see(sightingsOf(rule, doc, graph))
   }
-  if (scenario) {
-    for (const problem of checkScenario(graph, scenario)) see(fromProblem(problem, graph, doc, scenario))
-  }
-  for (const rule of rulesInForce()) see(sightingsOf(rule, doc, graph))
 
   // Where each stands in the reading of the drawing: the shape it is at (for a way, the shape the way starts
   // at); for a connector, the shape it leaves.

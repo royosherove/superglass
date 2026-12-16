@@ -47,7 +47,7 @@ import { LIVE_MOST_EVENTS, passedOn } from '../src/api/liveMessage'
 import { noPhasesSaid } from '../src/api/phasesSaid'
 import { LOOKS_WORN, SHOWS_ADDS, STARTS_AGAIN_MEANS } from '../src/api/stepWords'
 import { NAMES_SAID } from '../src/api/pictureNames'
-import { droppedSaid, FLOW_VERBS, innerDiagram, isAddedViewId, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, presentsAlone, refusedSaid, slideAsked, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../src/api/view'
+import { BREAKPOINT_VERBS, droppedSaid, FLOW_VERBS, innerDiagram, isAddedViewId, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, presentsAlone, refusedSaid, slideAsked, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../src/api/view'
 import type { ShapeIsField } from '../src/api/view'
 import { hasImportEnding, IMPORT_WORDS, importRun, readImportRequest, STANDARD_INPUT, traceFileName } from '../src/api/traces'
 import { partWhileMarked } from '../src/factory/picture'
@@ -1241,7 +1241,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Show a scenario in the app',
       description:
-        'The one view tool of the AI factory: take the user\'s tab to the AI factory interface and, as given, to a scenario, a view, the part of the scenario that plays, a what-if, a lens, a step or a moment, a piece of work to follow and a shape to point at; or start a presentation where the tab is, which the user walks slide by slide with their own keys ("present": true alone changes no interface), and turn its slide when they ask ("slide"). For "show me how a ticket becomes a pull request", "play the busy day", "go to the step where CI fails", "show me where memory is read and written" ("lens": "memory"), "why did pull request 27 take so long" ("view": "observe", "work": 27, "pick": the shape). It changes what they see, never the diagram. ' +
+        'The one view tool of the AI factory: take the user\'s tab to the AI factory interface and, as given, to a scenario, a view, the part of the scenario that plays, a what-if, a lens, a step or a moment, a piece of work to follow and a shape to point at; or start a presentation where the tab is, which the user walks slide by slide with their own keys ("present": true alone changes no interface), and turn its slide when they ask ("slide"); or do what the user does with a breakpoint ("breakpoint" alone changes no interface, no view and no scenario). For "show me how a ticket becomes a pull request", "play the busy day", "go to the step where CI fails", "show me where memory is read and written" ("lens": "memory"), "why did pull request 27 take so long" ("view": "observe", "work": 27, "pick": the shape). It changes what they see, never the diagram. ' +
         'Views: build (the drawing and its run properties), story (the lead, step by step, with captions), simulate (the load in time, with the scorecard), observe (the record of the run, as a trace), bottleneck (the load in time, with the one place that limits how much gets done and the things to try on it), movie (the lead filmed along its camera marks, to play and to export), phases (the drawing as of each phase, with the numbers of every phase side by side). The answer says whether anyone saw it.',
       inputSchema: z.strictObject({
         id: diagramId,
@@ -1263,12 +1263,16 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .optional()
           .describe('While the tab presents: turn the slide, as the user\'s own key does: "next", "back", "first" (in AI factory the start, before the first step) or the number of a slide (1 is the first). The answer says the slide in hand, or why nothing was turned. get_view says which slide is up.'),
         interface: z.enum(INTERFACES).optional().describe('Take the tab to this interface first: "factory" (AI factory) or "basic". Default: AI factory where a scenario, a view, a part, a what-if, a lens, a step, a moment, a piece of work or a shape is given; else the interface the tab is in.'),
+        breakpoint: z
+          .strictObject({ do: z.enum(BREAKPOINT_VERBS), shape: z.string().min(1).max(200).optional() })
+          .optional()
+          .describe('What the user does with a breakpoint, done by their own commands: { "do": "set" | "clear", "shape": what is written on a shape, or its id }, or { "do": "clearAll" | "putBack" | "next" | "back" }: clear every breakpoint, put the cleared ones back, put the run at the next arrival at a breakpoint, or back at the stop it left. A breakpoint pauses the run of AI factory, and also pauses the data flow of the Basic interface. The answer is what the page says after it; get_view lists the breakpoints and the stop. To go on from a stop: "play": true.'),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async ({ id, scenario, view, part, whatIf, lens, play, beat, time, work, pick, present, slide, interface: taken }) => {
+    async ({ id, scenario, view, part, whatIf, lens, play, beat, time, work, pick, present, slide, interface: taken, breakpoint }) => {
       if (beat !== undefined && time !== undefined) throw new Error('Give either "beat" (a step) or "time" (a moment), not both.')
-      const wanted = { scenario, view, part, whatIf, lens, play, beat: beat === undefined ? undefined : beat - 1, time, work, pick, present, slide, interface: taken }
+      const wanted = { scenario, view, part, whatIf, lens, play, beat: beat === undefined ? undefined : beat - 1, time, work, pick, present, slide, interface: taken, breakpoint }
       const twoInterfaces = interfaceRefused(wanted)
       if (twoInterfaces !== null) throw new Error(twoInterfaces)
       const actions = scenarioActions(wanted)
@@ -1316,6 +1320,8 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
                   : ` That is ${JSON.stringify(sent.following)}.`
         const page = afterPage(sent)
         if ('only' in page) return say(page.only)
+        // A breakpoint asked alone shows no scenario: whether a tab took it, then the page's own words.
+        if (actions.length === 1 && breakpoint !== undefined) return say(`${seenBy(sent, client.urlOf(name))}${page.ends}`)
         if (presentsAlone(wanted)) return say(`Asked the tab ${asked}.\n${seenBy(sent, client.urlOf(name))}${page.ends}`)
         const { document } = await client.get(name)
         const why = [...leadSaid(document, part), ...(view === 'phases' ? noPhasesSaid(document) : [])].map((line) => `\n${line}`).join('')

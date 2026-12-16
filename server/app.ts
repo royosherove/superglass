@@ -46,7 +46,7 @@ import { noAgents } from './agent/none'
 import { newerRelease } from './updateCheck'
 import type { UpdateCheck } from './updateCheck'
 import { createVoiceService } from './voice'
-import { NO_PAGE_SAID, createViewAnswers, keptOfSaid, keptReportStays, pagesSaid } from './viewReach'
+import { NO_PAGE_FOR_BREAKPOINT, NO_PAGE_SAID, createViewAnswers, keptOfSaid, keptReportStays, onePageSaid, pagesSaid } from './viewReach'
 import { connectRoutes } from './connect'
 import { extensionRoutes, openExtensionShelf } from './extensions'
 import type { ExtensionShelf } from './extensions'
@@ -404,7 +404,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
    * The view side of a diagram (docs/api.md, "The view"): who is following its event stream, and what the tab
    * that reported last says its person is looking at. Nothing here is saved: it describes open tabs.
    */
-  const followers = new Map<string, Set<{ tab: boolean; send: (event: string, data: unknown) => void; waiting: () => number }>>()
+  const followers = new Map<string, Set<{ tab: boolean; client: string | null; send: (event: string, data: unknown) => void; waiting: () => number }>>()
   const views = new Map<string, { view: ViewState; at: string; by: string }>()
   const tabsOn = (id: string): number => [...(followers.get(id) ?? [])].filter((follower) => follower.tab).length
   /**
@@ -413,13 +413,17 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
    * factory, the app's default, when no tab has it open.
    */
   const interfaceOf = (id: string): 'factory' | 'basic' => (views.get(id)?.view.appMode === 'basic' ? 'basic' : 'factory')
-  /** Sends view actions to everyone following a diagram; returns how many of them are tabs of the app. */
-  const relay = (id: string, actions: UiAction[], by: string, revision: number, diagram?: string | null, request?: number): number => {
+  /**
+   * Sends view actions to everyone following a diagram; returns how many of them are tabs of the app. `only`:
+   * the label of the one page that is told, and the answer is then how many streams of that page were told.
+   */
+  const relay = (id: string, actions: UiAction[], by: string, revision: number, diagram?: string | null, request?: number, only?: string): number => {
     // `diagram` (a sub-diagram id, or null for the main one) is the diagram the actions are about, when the
     // caller named it: a tab that shows another one goes there first. `request`: the number each tab answers (./viewReach.ts).
     const numbered = request === undefined ? {} : { request }
-    for (const follower of followers.get(id) ?? []) follower.send('ui', diagram === undefined ? { id, actions, by, revision, ...numbered } : { id, actions, by, revision, diagram, ...numbered })
-    return tabsOn(id)
+    const told = [...(followers.get(id) ?? [])].filter((follower) => only === undefined || follower.client === only)
+    for (const follower of told) follower.send('ui', diagram === undefined ? { id, actions, by, revision, ...numbered } : { id, actions, by, revision, diagram, ...numbered })
+    return only === undefined ? tabsOn(id) : told.length
   }
   const viewAnswers = createViewAnswers()
   const fail = (status: number, message: string): never => {
@@ -496,7 +500,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       if (madeByAgent(change)) write('made', { id: change.id, by: change.by })
     })
     // A tab of the app says who it is (`?client=browser-…`); it is sent the view actions meant for its diagram.
-    const follower = { tab: ofATab(client), send: write, waiting: () => res.writableLength }
+    const follower = { tab: ofATab(client), client, send: write, waiting: () => res.writableLength }
     // And it counts as a tab that hears of a new diagram where its browser says so too: under its label, which is the key.
     if (id !== null) followers.set(id, (followers.get(id) ?? new Set()).add(follower))
     // Proxies drop connections that stay silent.
@@ -797,18 +801,21 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       if (chat !== undefined && typeof chat !== 'string') throw new HttpError(400, '"chat" must be the id of the chat whose agent asks.')
       const held = chat !== undefined && actions.some((action) => action.type === 'factory' && action.present === true) ? agent.presentRefused(chat, id) : null
       if (held !== null) throw new HttpError(403, held)
+      // A breakpoint is kept by the page: a list that holds such an action goes to the one page whose view is held here, the one that the caller was shown.
+      const onePage = actions.some((action) => action.type === 'breakpoint') ? (views.get(id)?.by ?? null) : undefined
+      if (onePage !== undefined && (onePage === null || ![...(followers.get(id) ?? [])].some((follower) => follower.client === onePage))) throw new HttpError(409, NO_PAGE_FOR_BREAKPOINT)
       const following = followedAfter(stored.document, actions, views.get(id)?.view)
       // `"report": true`: the request is numbered, and answered when a page has said what it did (docs/api.md, "The view").
       // Only where a page that answers has reported: a page of a build before it never says what it did, and nobody waits for it.
       const request = isRecord(body) && body.report === true && views.get(id)?.view.hand !== undefined ? viewAnswers.number() : undefined
-      const tabs = relay(id, actions, clientOf(req), stored.revision, named === undefined ? undefined : diagram, request)
+      const tabs = relay(id, actions, clientOf(req), stored.revision, named === undefined ? undefined : diagram, request, onePage ?? undefined)
       const page = request === undefined ? undefined : await viewAnswers.answer(request, tabs)
       const toldBack =
         page === undefined || tabs === 0
           ? {}
           : page === null
             ? { did: null, note: NO_PAGE_SAID }
-            : { did: page.did, view: page.view, text: describeView(page.view, stored.document), sees: `${personNowSees(page.view, stored.document)}${pagesSaid(tabs)}` }
+            : { did: page.did, view: page.view, text: describeView(page.view, stored.document), sees: `${personNowSees(page.view, stored.document)}${onePage === undefined ? pagesSaid(tabs) : onePageSaid(tabsOn(id))}` }
       // `moved`: the tab that reported last was showing another diagram and has been taken to the one named.
       const moved = named !== undefined && tabs > 0 && diagram !== open
       // `following`: the piece of work the tab follows after a `follow`, as the run says it (null: none); `note`: when that is not the one asked for.

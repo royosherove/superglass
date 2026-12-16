@@ -63,6 +63,7 @@ export const LEVELS: Readonly<Record<FindingCode, Finding['level']>> = {
   stepWithoutConnector: 'error',
   namesNothing: 'warning',
   insideNamesNothing: 'warning',
+  tooMuchInside: 'error',
   sourceGoesNowhere: 'hint',
   releaseWithoutReview: 'hint',
   softOutcomeLost: 'hint',
@@ -90,6 +91,7 @@ export const TITLES: Readonly<Record<FindingCode, string>> = {
   stepWithoutConnector: 'A step with no connector',
   namesNothing: 'Names something that is gone',
   insideNamesNothing: 'Names no shape inside',
+  tooMuchInside: 'Too much inside',
   sourceGoesNowhere: 'Starts nothing',
   // Build's own six rules: their short names are said where the rules the app ships are listed.
   ...SHIPPED_RULE_TITLES,
@@ -114,6 +116,7 @@ export const CODE_ORDER: readonly FindingCode[] = [
   'stepWithoutConnector',
   'namesNothing',
   'insideNamesNothing',
+  'tooMuchInside',
   'releaseWithoutReview',
   'softOutcomeLost',
   'storeNeverRead',

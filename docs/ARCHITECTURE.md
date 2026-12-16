@@ -1270,6 +1270,10 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   first set the Spread to 80 by one function (`openSpreadForRaise` of `src/commands/defs/layerRaise.ts`)
   through the slider's own door, which is one step of Undo that puts the raise back, and Escape in a drag
   takes the room and the Spread back.
+  Pulled lower than it can go, the layer stops and its sheet gives a little under the pointer: `givePx`
+  (`src/scene/layerRaise/give.ts`) says how far, 6 px of the page at the most and nothing where less motion
+  is asked, the drag says it in `sheetGive.ts`, and the sheet with its name and the grid on it are drawn
+  that much lower (`src/scene/stage/sheets/LayerSheet.tsx`, `src/scene/LayerSheets.tsx`).
   While a name is dragged a small card stands beside the pointer (`src/scene/layerRaise/DragCard.tsx`);
   `dragCardSays` of `src/commands/defs/layerRaise.ts` words it: the layer and how far it is raised, or the
   raised layer it rests on.

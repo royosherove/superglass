@@ -259,14 +259,14 @@ describe('what the chat\'s agent is told while a recorded run is on a person\'s 
     expect(prompt).not.toMatch(/42\.5|7,040|otlp|example-model|563fa330|Recorded 21 Nov/)
   })
 
-  it('the server keeps the rule by itself: a view state that says "A recorded run" and still carries a moment, a followed name, a row, a bottleneck and what waits is read without them', async () => {
+  it('the server keeps the rule by itself: a view state that says "A recorded run" and still says that it plays, or carries a moment, a followed name, a row, a bottleneck and what waits, is read without them', async () => {
     expect((await call('POST', '/api/diagrams', { name: 'Rule desk', ops: OPS })).status).toBe(201)
     const document = await documentOf('rule-desk')
     const context = (ui: unknown): string => turnPrompt({ id: 'rule-desk', document, ui: readUi(ui), before: null, previousDiagram: null, editedMeanwhile: false, earlier: [], message: 'What happened last night?' })
     // What the app's own tab says while a recorded run is on its stage (`currentViewState`), and what no tab of the
-    // app says: the same with a moment, a step, a followed name, a picked row, a sentence in hand, a bottleneck and what waits.
+    // app says: the same playing, with a moment, a step, a followed name, a picked row, a sentence in hand, a bottleneck and what waits.
     const own = { appMode: 'factory', factoryView: 'observe', scenario: null, playing: false, time: 0, beat: -1, steps: 0, run: { status: 'ready', headline: IMPORT_WORDS.headline }, following: null, picked: null }
-    const more = { time: 12.5, beat: 3, steps: 6, following: 'Support agent 563fa330', picked: 'Bedrock: 3 visits, 38.4 s, 7,040 tokens', inHand: 'Recorded 21 Nov, 14:02 UTC: 42.5 s, 7,040 tokens', waiting: '1 waits for Bedrock', bottleneck: 'Bedrock holds up 3' }
+    const more = { playing: true, time: 12.5, beat: 3, steps: 6, following: 'Support agent 563fa330', picked: 'Bedrock: 3 visits, 38.4 s, 7,040 tokens', inHand: 'Recorded 21 Nov, 14:02 UTC: 42.5 s, 7,040 tokens', waiting: '1 waits for Bedrock', bottleneck: 'Bedrock holds up 3' }
     const LEAK = /563fa330|12\.5|13 s|7,040|38\.4|42\.5|holds up 3|waits for Bedrock|In hand:|Waiting |The bottleneck of|following /
     for (const factoryView of ['build', 'story', 'simulate', 'observe', 'bottleneck']) {
       // The headline as a tab may end it, and whatever the tab says of the run's state beside it.
@@ -275,7 +275,7 @@ describe('what the chat\'s agent is told while a recorded run is on a person\'s 
           const carrying = { ...own, ...more, factoryView, run: { status, headline } }
           const blank = { ...own, factoryView, run: { status, headline } }
           expect(readUi(carrying).factory, `${factoryView}, ${status}`).toEqual(readUi(blank).factory)
-          expect(readUi(carrying).factory).toMatchObject({ time: 0, beat: -1, following: null, inHand: null, bottleneck: null, waiting: null })
+          expect(readUi(carrying).factory).toMatchObject({ playing: false, time: 0, beat: -1, following: null, inHand: null, bottleneck: null, waiting: null })
           const told = context(carrying)
           expect(told).toBe(context(blank))
           expect(told).not.toMatch(LEAK)
@@ -286,9 +286,9 @@ describe('what the chat\'s agent is told while a recorded run is on a person\'s 
     }
     // With any other headline everything is read, and told, as it was.
     const simulated = { ...own, ...more, run: { status: 'ready', headline: '40 of 40 done in 4.4 days, $1.76 each' } }
-    expect(readUi(simulated).factory).toMatchObject({ time: 12.5, beat: 3, following: 'Support agent 563fa330', inHand: more.inHand, bottleneck: more.bottleneck, waiting: more.waiting })
+    expect(readUi(simulated).factory).toMatchObject({ playing: true, time: 12.5, beat: 3, following: 'Support agent 563fa330', inHand: more.inHand, bottleneck: more.bottleneck, waiting: more.waiting })
     const told = context(simulated).split('\n')
-    expect(told.find((line) => line.startsWith('The person is in'))).toMatch(/, following "Support agent 563fa330": paused at .*, 13 s in\.$/)
+    expect(told.find((line) => line.startsWith('The person is in'))).toMatch(/, following "Support agent 563fa330": playing, now at .*, 13 s in\.$/)
     expect(told).toContain(`In hand: "${more.inHand}" (the row they picked in the trace).`)
     expect(told).toContain('The bottleneck of the load on their stage: "Bedrock holds up 3" (as the card of the Bottleneck view says it).')
     expect(told).toContain('Waiting at their playhead (13 s in): "1 waits for Bedrock" (the legend\'s sentence).')

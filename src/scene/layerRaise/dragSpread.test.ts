@@ -6,6 +6,8 @@ import { ROOM_FULL_FROM } from '../../model/layerRoom'
 import { useDoc } from '../../store/docStore'
 import { raisedOf } from '../../ui/chrome/statusText'
 import { followLayerDrag } from './drag'
+import { givePx } from './give'
+import { sheetGive } from './sheetGive'
 
 /*
  * A drag of a layer's name where the layers lie together (a Spread of 0), on the real stores: three layers,
@@ -15,7 +17,7 @@ import { followLayerDrag } from './drag'
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
 vi.mock('../interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
-vi.mock('../bridge', async (original) => ({ ...(await original<typeof import('../bridge')>()), screenToVertical: (_x: number, clientY: number) => 1000 - clientY }))
+vi.mock('../bridge', async (original) => ({ ...(await original<typeof import('../bridge')>()), screenToVertical: (_x: number, clientY: number) => 1000 - clientY, worldToScreen: (p: { y: number }) => ({ x: 50, y: 1000 - p.y, behind: false }) }))
 vi.mock('./fromAbove', () => ({ looksDownTheStack: () => false }))
 
 const store = () => useDoc.getState()
@@ -71,6 +73,20 @@ describe('a drag of the name of a layer where the layers lie together', () => {
     expect([room(), heights()[1]]).toEqual([{}, storey])
     send('pointerup', 440)
     expect([spread(), room(), toasts()]).toEqual([ROOM_FULL_FROM, {}, [OPENED]])
+  })
+
+  it('does not give while it waits where the opening put it, and gives where the pointer is under where its name was pressed', () => {
+    const storey = lifted()
+    pressName()
+    for (const up of [10, storey - 1, storey + 40, 0]) {
+      send('pointermove', 500 - up)
+      expect(sheetGive('mid'), `${up} up`).toBe(0)
+    }
+    send('pointermove', 540)
+    expect([room(), heights()[1]]).toEqual([{}, storey])
+    expect(sheetGive('mid')).toBeCloseTo(givePx(40), 9)
+    send('pointerup', 540)
+    expect(sheetGive('mid')).toBe(0)
   })
 
   it('never lets a layer down under the room that was laid under it before, while the pointer has not come as far as the opening lifted it', () => {

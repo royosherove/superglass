@@ -507,7 +507,7 @@ for (const { name, query, platform, says } of INTERFACES) {
     await page.mouse.move(at.x, at.y + 80, { steps: 5 })
     await servicesUp(0)
     const down = (await risen(page, start))!
-    for (const layer of LAYERS) expect(Math.abs(down[layer].stage), `${layer} stands where the drawing has it`).toBeLessThan(0.01)
+    expect([Math.abs(down.Data.stage) < 0.01, Math.abs(down.Experience.stage) < 0.01, down.Services.page < 0 && down.Services.page >= -(GIVES_MOST + SHEET_SHOWS_MORE), await raisedIds(page)], 'Data and Experience stand where the drawing has them, the sheet of Services gives under the pointer and no further, and no layer has room').toEqual([true, true, true, []])
 
     // Up again and let go: raised as after the keys, with no step of Undo, no unsaved mark and the drawing to the letter.
     await page.mouse.move(at.x, at.y - 120, { steps: 5 })
@@ -956,3 +956,62 @@ for (const { name, query, platform } of INTERFACES) {
     expect(errors).toEqual([])
   })
 }
+
+/** How far the sheet of a layer gives under the pointer at the most, in px of the page, read at its name. */
+const GIVES_MOST = 6
+/** The middle of a sheet is nearer the camera than its name, so the same give shows there as up to a px more. */
+const SHEET_SHOWS_MORE = 1
+/** How finely a place on the page is read, in px. */
+const READ_TO = 0.25
+
+test('pulled lower than it can go a layer gives a little under the pointer and no more, at its place in the drawing and over a raised layer, and it is back where the pointer comes back and at the letting go; with less motion asked it does not give', async ({ page }) => {
+  const { query, platform } = INTERFACES[0]
+  await tellPlatform(page, platform)
+  const errors = await openApp(page, query)
+  const start = await sheetsAtRest(page)
+  /** How far the name of a layer stands under where it was pressed, in px of the page. */
+  const under = async (layer: LayerName, at: { y: number }) => (await names(page))[layer].y - at.y
+  /** Waits until the name gives, or until it does not, and answers how far it stands under where it was pressed once the view rests. */
+  const onceItGives = async (layer: LayerName, at: { y: number }, gives: boolean) => {
+    await expect.poll(async () => (await under(layer, at)) > READ_TO, { message: `the name of ${layer} ${gives ? 'gives' : 'is back where it was pressed'}` }).toBe(gives)
+    await viewAtRest(page)
+    return under(layer, at)
+  }
+  const pullDown = (at: { x: number; y: number }) => page.mouse.move(at.x, at.y + 100, { steps: 5 })
+
+  // At its place in the drawing: the name comes a little after the pointer, and nothing else moves.
+  const at = await pressAndDrag(page, 'Services', -100)
+  expect(await onceItGives('Services', at, true), 'no further than the most').toBeLessThanOrEqual(GIVES_MOST + READ_TO)
+  const pulled = (await risen(page, start))!
+  expect([Math.abs(pulled.Data.stage) < 0.01, Math.abs(pulled.Experience.stage) < 0.01, await raisedIds(page)], 'Data and Experience have not moved and no layer has room').toEqual([true, true, []])
+
+  // Back where the pointer comes back, and at the letting go.
+  await page.mouse.move(at.x, at.y, { steps: 5 })
+  expect(Math.abs(await onceItGives('Services', at, false)), 'back at the press').toBeLessThanOrEqual(READ_TO)
+  await pullDown(at)
+  await onceItGives('Services', at, true)
+  await page.mouse.up()
+  expect(Math.abs(await onceItGives('Services', at, false)), 'let go').toBeLessThanOrEqual(READ_TO)
+
+  // Over a raised layer: Experience has no room of its own and rests on Services.
+  await pressAndDrag(page, 'Services', 100)
+  await page.mouse.up()
+  await raisedAtRest(page, 1)
+  const raised = await sheetsAtRest(page)
+  const over = await pressAndDrag(page, 'Experience', -100)
+  expect(await onceItGives('Experience', over, true), 'no further than the most').toBeLessThanOrEqual(GIVES_MOST + READ_TO)
+  const held = await standing(page)
+  expect([Math.abs(held.Data.stage - raised.Data.stage) < 0.01, Math.abs(held.Services.stage - raised.Services.stage) < 0.01], 'Data and Services have not moved').toEqual([true, true])
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  expect(Math.abs(await onceItGives('Experience', over, false)), 'after Escape').toBeLessThanOrEqual(READ_TO)
+
+  // With less motion asked the layer stops and nothing gives.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const still = await pressAndDrag(page, 'Experience', -100)
+  await viewAtRest(page)
+  expect(Math.abs(await under('Experience', still)), 'the name has not moved').toBeLessThanOrEqual(READ_TO)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  expect(errors).toEqual([])
+})

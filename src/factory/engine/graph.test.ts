@@ -264,7 +264,7 @@ describe('the problems', () => {
   })
 
   it('every problem has a title, and its sentence says what to do', () => {
-    const all: ProblemCode[] = ['noSource', 'unreached', 'badEndsHere', 'outcomeNeverGiven', 'loopWithoutLimit', 'joinWithoutSplit', 'callIntoNothing', 'usesWithoutUnits', 'stepCannotHappen', 'stepWithoutConnector', 'innerWithoutEntry', 'namesNothing', 'sourceGoesNowhere', 'insideNamesNothing']
+    const all: ProblemCode[] = ['noSource', 'unreached', 'badEndsHere', 'outcomeNeverGiven', 'loopWithoutLimit', 'joinWithoutSplit', 'callIntoNothing', 'usesWithoutUnits', 'stepCannotHappen', 'stepWithoutConnector', 'innerWithoutEntry', 'namesNothing', 'sourceGoesNowhere', 'insideNamesNothing', 'tooMuchInside']
     expect(Object.keys(PROBLEM_TITLES).sort()).toEqual([...all].sort())
     for (const title of Object.values(PROBLEM_TITLES)) expect(title).not.toMatch(/station|link|queue/i)
   })

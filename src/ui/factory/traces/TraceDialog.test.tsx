@@ -7,11 +7,13 @@ import { factoryGraph, useRun } from '../../../factory'
 import { TRACE_NAMES_FACT, WORDS } from '../../../factory/traces'
 import { agentSays, otlpOf, toolSays } from '../../../factory/traces/fixtures'
 import { drawing, sample } from '../../../factory/traces/testkit'
+import { FIXTURE_PHASES, phasesFixture } from '../../../model/phasesFixture'
+import { serializeRun } from '../../../model/validate'
 import { loadSample } from '../../../samples'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { NOT_SHOWN, ON_THE_STAGE, RecordedRun, SET_BESIDE } from '../observe/panel/RecordedRun'
-import { askAgain, openText } from './open'
+import { askAgain, closeRecordedRun, openText } from './open'
 import { isOnStage, resetTraces, showBesideOnly, useTraces } from './store'
 import { sayStillKept } from './keep'
 import { KEEP_LABEL, LEFT_OUT_HERE, NOT_KEPT, TraceDialog } from './TraceDialog'
@@ -36,6 +38,11 @@ const rows = () => all('[data-testid="traces-row"]')
 const cells = (row: HTMLElement) => [...row.querySelectorAll('[role="cell"]')].map((cell) => cell.textContent?.trim() ?? '')
 const button = (label: string) => all('button').find((el) => el.textContent?.trim().startsWith(label))
 const kept = (id: string): string | undefined => factoryGraph().stations.get(id)?.facts?.[TRACE_NAMES_FACT]
+const PLACED = '[data-testid="traces-placed"]'
+const LACKS = '[data-testid="traces-phase"]'
+/** Made up: Build calls the reviewer agent, which comes in with Pilot, and the deploy pipeline, which comes in with Scale and has no connector from Build. */
+const LATER = otlpOf(['Build', 'Reviewer agent', 'Deploy pipeline'].map((name, at) => ({ name: `invoke_agent ${name}`, from: at * 10, to: 900 - at * 10, ...(at > 0 ? { parent: 0 } : {}), says: agentSays(name) })))
+const hold = (phase: string | null) => act(() => useUI.getState().holdPhase(phase === null ? null : { phase, shapes: [], gone: [] }))
 const key = (name: string, on: Element = document.body) => act(() => void on.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })))
 
 function open(sampleText: string, name: string): void {
@@ -285,6 +292,68 @@ describe('the tab’s block', () => {
     expect(document.querySelector('[data-testid="traces-made-up"]')).toBeNull()
     act(() => useUI.getState().holdPhase(null))
     expect(document.querySelector('[data-testid="traces-made-up"]')).not.toBeNull()
+  })
+
+  it('a trace file: under the line of what was placed the block says how many shapes of the run the phase in hand lacks and which phase to press, for as long as that is so', () => {
+    act(() => useDoc.getState().setDocument(phasesFixture()))
+    open(LATER, 'later.otlp.json')
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(text(PLACED)).toBe('3 of 3 spans are placed on 3 shapes.')
+    expect(document.querySelector(LACKS)).toBeNull()
+    const { doc } = useDoc.getState()
+    const { run } = useTraces.getState().inHand!
+    // A phase is pressed under a run that was opened with all phases at once.
+    hold(FIXTURE_PHASES.today)
+    // A list of the block names a shape of a later phase by its name.
+    expect(text('[data-testid="traces-no-connector"]')).toContain('The trace went from Build to Deploy pipeline once.')
+    expect(text(LACKS)).toBe('2 of its 3 shapes are not there yet in “Today”: press “Scale” to see the whole run.')
+    expect(document.querySelector(PLACED)?.nextElementSibling).toBe(document.querySelector(LACKS))
+    hold(FIXTURE_PHASES.pilot)
+    expect(text(LACKS)).toBe('1 of its 3 shapes is not there yet in “Pilot”: press “Scale” to see the whole run.')
+    // The named phase is pressed: the sentence goes, and the line above it stands.
+    hold(FIXTURE_PHASES.scale)
+    expect(document.querySelector(LACKS)).toBeNull()
+    expect(text(PLACED)).toBe('3 of 3 spans are placed on 3 shapes.')
+    hold(FIXTURE_PHASES.today)
+    hold(null)
+    expect(document.querySelector(LACKS)).toBeNull()
+    // Nothing but the phase in hand changed.
+    expect(useDoc.getState().doc).toBe(doc)
+    expect(useTraces.getState().inHand!.run).toBe(run)
+  })
+
+  it('a trace file opened while a phase is in hand says it at once, and one with none of its shapes there yet is opened and said, not refused', () => {
+    act(() => useDoc.getState().setDocument(phasesFixture()))
+    hold(FIXTURE_PHASES.today)
+    open(LATER, 'later.otlp.json')
+    expect(text(LACKS)).toBe('2 of its 3 shapes are not there yet in “Today”: press “Scale” to see the whole run.')
+    act(() => closeRecordedRun())
+    open(otlpOf([{ name: 'invoke_agent Reviewer agent', from: 0, to: 900, says: agentSays('Reviewer agent') }]), 'pilot.otlp.json')
+    expect(useTraces.getState().inHand?.run).not.toBeNull()
+    expect(document.querySelector('[data-testid="traces-refused"]')).toBeNull()
+    expect(text(PLACED)).toBe('1 of 1 span is placed on 1 shape.')
+    expect(text(LACKS)).toBe('None of its shapes is there yet in “Today”: press “Pilot” to see the run.')
+    hold(FIXTURE_PHASES.pilot)
+    expect(document.querySelector(LACKS)).toBeNull()
+  })
+
+  it('a run file under a phase: the block says what the phase lacks, and "no longer in the drawing" only of a shape that the whole drawing lacks', () => {
+    act(() => useDoc.getState().setDocument(phasesFixture()))
+    open(LATER, 'later.otlp.json')
+    const saved = serializeRun(useTraces.getState().inHand!.run!)
+    act(() => closeRecordedRun())
+    hold(FIXTURE_PHASES.today)
+    open(saved, 'later.superglass-run.json')
+    expect(useTraces.getState().inHand?.saved).toBe(true)
+    expect(text('[data-testid="traces-still"]')).toBe('')
+    expect(text('[data-testid="traces-no-connector"]')).toContain('The trace went from Build to Deploy pipeline once.')
+    expect(text(LACKS)).toBe('2 of its 3 shapes are not there yet in “Today”: press “Scale” to see the whole run.')
+    act(() => useDoc.getState().removeNodes(['n_deploy_pipeline']))
+    expect(text('[data-testid="traces-still"]')).toBe('1 of its shapes is no longer in the drawing.')
+    expect(text(LACKS)).toBe('1 of its 2 shapes is not there yet in “Today”: press “Pilot” to see the whole run.')
+    hold(FIXTURE_PHASES.pilot)
+    expect(document.querySelector(LACKS)).toBeNull()
+    expect(text('[data-testid="traces-still"]')).toBe('1 of its shapes is no longer in the drawing.')
   })
 
   it('with nothing in hand is the door: the button, where the made-up run fits, and that everything is read on this machine', () => {

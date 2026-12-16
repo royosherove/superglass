@@ -256,17 +256,21 @@ describe('the one sentence for what is in hand', () => {
     useRun.setState({ run: { ...run, source: 'recorded' }, caption: { title: 'Span 4', text: 'checkout-agent called gpt-internal.' }, beat: 3, beats: 9 })
     for (const factoryView of ['build', 'story', 'simulate', 'observe', 'bottleneck'] as const) {
       useUI.setState({ factoryView })
+      useRun.setState({ playing: true })
       expect(inHandSentence('checkout-agent worked for 2 s and ended as done.', 'The bottleneck is checkout-agent.'), factoryView).toBeNull()
       const sent = currentUiContext()
       expect(sent.run, factoryView).toEqual({ status: 'ready', headline: 'A recorded run' })
       for (const key of ['inHand', 'bottleneck', 'waiting']) expect(sent, `${factoryView}: ${key}`).not.toHaveProperty(key)
-      expect(sent, factoryView).toMatchObject({ picked: null, following: null, time: 0, beat: -1 })
+      // Nor whether it plays: where it pauses by itself is where its work arrives.
+      expect(sent, factoryView).toMatchObject({ picked: null, following: null, playing: false, time: 0, beat: -1 })
       expect(JSON.stringify(sent), factoryView).not.toMatch(/checkout-agent|gpt-internal|Span 4/)
     }
     // The simulated run of the same scenario is said as before.
     useUI.setState({ factoryView: 'simulate' })
-    useRun.setState({ run })
+    useRun.setState({ run, playing: true })
     expect(inHandSentence(null)).toBeTruthy()
+    expect(currentUiContext()).toMatchObject({ playing: true })
+    useRun.setState({ playing: false })
   })
 
   it('is one line of 400 characters at most', () => {

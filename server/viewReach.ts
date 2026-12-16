@@ -87,6 +87,17 @@ export function pagesSaid(pages: number): string {
   return pages > 1 ? ` ${pages} pages have it open and each obeys; this is the one that answered.` : ''
 }
 
+/**
+ * What a list that holds a breakpoint action is refused with where the server holds the view of no page that is
+ * there: a breakpoint is kept by one page, and an agent acts on the breakpoints that it read.
+ */
+export const NO_PAGE_FOR_BREAKPOINT = 'No page has said what it shows of this diagram, or that page has closed. A breakpoint is kept by one page: read the view first, then send the action again.'
+
+/** How the answer to a numbered request ends where its list went to one page of several: a list that holds a breakpoint action. */
+export function onePageSaid(pages: number): string {
+  return pages > 1 ? ` ${pages} pages have it open; a breakpoint is kept by each page, so this list went to this one alone.` : ''
+}
+
 /** The last line of what `GET …/ui` says of a diagram that more than one page has open: whose view the text is. Nothing for one page or none. */
 export function keptOfSaid(pages: number): string {
   return pages > 1 ? `\n${pages} pages have it open and each obeys a view command; this is the one that answered last.` : ''

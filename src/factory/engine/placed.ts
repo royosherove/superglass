@@ -1,6 +1,5 @@
 import { flattenToRoot, subDiagramsOf } from '../../model/diagrams'
 import { resolveNodeFactory } from '../../model/factory'
-import { shapeIn } from '../../model/neighbours'
 import { diagramIn } from '../../model/ownEntry'
 import type { ArchDocument, DiagramContent, ID, StationId, StationRole, SubDiagram } from '../../model/types'
 import { ENGINE_LIMITS } from './simulate'
@@ -32,6 +31,11 @@ export interface PlacedCount {
   most: { diagram: ID; door: StationId; copies: number; adds: number } | null
   /** How many ways down the count walked, the diagram it starts from among them: with the drawn shapes, its own work. */
   ways: number
+  /**
+   * Set where the count ended early: the drawing passed what a run takes (`ENGINE_LIMITS.placed`) with ways still
+   * to walk. `placed` and `most` are then of what was counted until there.
+   */
+  cut?: true
 }
 
 /** A diagram as it is drawn: what one copy of it places, and the diagrams that its shapes open. */
@@ -41,11 +45,17 @@ interface Drawn {
   doors: Array<{ target: SubDiagram; first: ID; shapes: number }>
 }
 
-function drawnOf(content: DiagramContent, diagrams: Readonly<Record<ID, SubDiagram>>): Drawn {
+/** How the connectors of a diagram are counted: those that are placed, each asked for its two ends; or every one by its key, with no walk of them. */
+type Connectors = 'placed' | 'atMost'
+
+function drawnOf(content: DiagramContent, diagrams: Readonly<Record<ID, SubDiagram>>, connectors: Connectors): Drawn {
   const { nodes, edges } = content
   let size = 0
   const doors = new Map<SubDiagram, Drawn['doors'][number]>()
-  for (const node of Object.values(nodes)) {
+  // The ids of the diagram's own shapes, from the one walk of them: a connector's two ends are asked there, not of the drawing again.
+  const here = connectors === 'placed' ? new Set<ID>() : null
+  for (const [id, node] of Object.entries(nodes)) {
+    here?.add(id)
     size++
     const target = diagramIn(diagrams, node.explodesTo)
     if (!target || !takesPart(resolveNodeFactory(content, node).role)) continue
@@ -53,16 +63,34 @@ function drawnOf(content: DiagramContent, diagrams: Readonly<Record<ID, SubDiagr
     if (door) door.shapes++
     else doors.set(target, { target, first: node.id, shapes: 1 })
   }
-  for (const edge of Object.values(edges)) if (shapeIn(nodes, edge.source.nodeId) && shapeIn(nodes, edge.target.nodeId)) size++
+  if (!here) size += Object.keys(edges).length
+  else for (const edge of Object.values(edges)) if (here.has(edge.source.nodeId) && here.has(edge.target.nodeId)) size++
   return { size, doors: [...doors.values()] }
 }
 
 /**
  * Counts what `readFactory` places for the same drawing and the same `root`, without placing it. Every diagram is
  * read once as it is drawn; then the ways down are walked, not the copies: a diagram that many shapes open is
- * one step, times the shapes that open it.
+ * one step, times the shapes that open it. A drawing that passes what a run takes is counted no further.
  */
 export function countPlaced(doc: ArchDocument, opts?: { root?: ID | null }): PlacedCount {
+  return counted(doc, opts, 'placed')
+}
+
+/**
+ * Asked before the count, so that a drawing far under what a run takes pays for no count: whether its diagrams
+ * inside can bring what `readFactory` places past what a run takes. A drawing that holds no diagram is not walked.
+ * Any other is counted with every connector of a diagram, its two ends not asked: no fewer than the count at
+ * every step of the same ways, with no walk of the connectors. False: the count would be within what a run takes.
+ */
+export function mayPlaceTooMuch(doc: ArchDocument, opts?: { root?: ID | null }): boolean {
+  if (Object.keys(subDiagramsOf(flattenToRoot(doc))).length === 0) return false
+  const atMost = counted(doc, opts, 'atMost')
+  return atMost.cut === true || atMost.placed > ENGINE_LIMITS.placed
+}
+
+/** The one walk of the ways down, for the count and for the question before it. */
+function counted(doc: ArchDocument, opts: { root?: ID | null } | undefined, connectors: Connectors): PlacedCount {
   const flat = flattenToRoot(doc)
   const diagrams = subDiagramsOf(flat)
   const rootId = opts?.root ?? null
@@ -72,19 +100,26 @@ export function countPlaced(doc: ArchDocument, opts?: { root?: ID | null }): Pla
   const drawn = new Map<DiagramContent, Drawn>()
   const read = (content: DiagramContent): Drawn => {
     let known = drawn.get(content)
-    if (!known) drawn.set(content, (known = drawnOf(content, diagrams)))
+    if (!known) drawn.set(content, (known = drawnOf(content, diagrams, connectors)))
     return known
   }
   /** Each diagram inside that is placed, in the order the placing first comes to it. */
   const inside = new Map<SubDiagram, { door: StationId; copies: number }>()
   let placed = 0
   let ways = 0
+  let cut = false
   const walk = (content: DiagramContent, copies: number, path: ReadonlyArray<ID | null>, prefix: string): void => {
     const { size, doors } = read(content)
     placed += copies * size
     ways++
+    // At the deepest level no shape opens its diagram: its doors are not asked one by one.
+    if (path.length > ENGINE_LIMITS.depth) return
     for (const { target, first, shapes } of doors) {
       if (!goesDeeper(path, target)) continue
+      if (placed > ENGINE_LIMITS.placed) {
+        cut = true
+        return
+      }
       const opened = copies * shapes
       const so = inside.get(target)
       if (so) so.copies += opened
@@ -99,5 +134,5 @@ export function countPlaced(doc: ArchDocument, opts?: { root?: ID | null }): Pla
     const adds = copies * read(target).size
     if (adds > (most?.adds ?? 0)) most = { diagram: target.id, door, copies, adds }
   }
-  return { placed, most, ways }
+  return cut ? { placed, most, ways, cut } : { placed, most, ways }
 }

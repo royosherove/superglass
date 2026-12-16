@@ -188,7 +188,10 @@ const OWN_C4 = `${NAME.display} comes with a pack "c4" of its own, so this one i
 const FOUR = [planned('new', 'New pack', 'install'), planned('old', 'Old pack', 'replace', { replaces: 'old' }), planned('here', 'Here pack', 'same'), planned('c4', 'C4 model', 'left-out', { why: OWN_C4 })]
 const inWorkspace = (id: string, name: string) => ({ ...HELLO, id, name })
 
-/** Settings at "Icon packs" with the install route stood in, and the dialog opened from the tab by keys: the keyboard is in its field. */
+/**
+ * Settings at "Icon packs" with the install route stood in, and the dialog opened from the tab by keys: the keyboard is in
+ * its field and the dialog has ended opening. While it opens it is scaled, and so is every box that a case reads inside it.
+ */
 async function openInstaller(page: Page, query: string, listed: Listed, installs: Installs): Promise<void> {
   await installsAnswered(page, installs)
   await openPacksOf(page, query, listed)
@@ -197,6 +200,7 @@ async function openInstaller(page: Page, query: string, listed: Listed, installs
   await expect(list(page).getByRole('button', { name: 'Install from an address…', exact: true })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(addressField(page)).toBeFocused()
+  await installer(page).evaluate((opening) => Promise.all(opening.getAnimations().map((one) => one.finished)))
 }
 
 /** Types an address into the field and looks by the key of a new line. */

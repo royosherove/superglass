@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- The page that `superglass pack check <folder> --page` prints writes a name or a sentence of the pack that holds a
+  dollar sign as code, and a cell of its table too where the cell holds no pipe and no backslash. A pack with no
+  name of its own is headed by the name of its folder, written as code too.
+- The chat says what your agent did with a breakpoint: Set a breakpoint on "Review agent", Cleared all
+  breakpoints, Jumped to the next breakpoint.
+- Your agent can now work with breakpoints as you do: ask it to break at a shape, clear one or all of them, put
+  them back, jump to the next one or go back to the last stop. While a recorded run is open on the page,
+  breakpoints stay yours alone.
+- A drawing that opens one diagram from very many shapes can be too large to run. AI factory now says so in one
+  row under Will not run: it names the diagram that adds most and tells you to open it from fewer shapes or to
+  make it smaller. Nothing of such a drawing is run until you do. You can still open, edit, save and export it.
+- In the 3D view, when you drag a layer by its name and pull it lower than it can go, its sheet dips a little
+  under the pointer and stops there. If your system is set to reduce motion, the layer stops without the dip.
+- When you open a recorded run in Observe while a phase is in hand that does not have all of its shapes, the
+  Observe panel says how many are missing and what to press to see the whole run.
 - Shapes that you copy while a drawing is in Dark or Neon paste as you drew them: into a drawing in no look
   they come as drawn, and into a drawing in the other look they come in that look. Shapes that you paste into
   a drawing in Dark or Neon come in its look.

@@ -1,7 +1,9 @@
 import { STYLE_CHANGED, STYLE_TOOL } from '../../src/api/agentStyle'
 import { kindWord } from '../../src/api/extensions'
 import { NULL_TAKES_OFF } from '../../src/api/ops'
-import { FACTORY_VIEW_NAMES, presentsAlone, readSlide, slideAsked } from '../../src/api/view'
+import { showWhole } from '../../src/api/fields'
+import { BREAKPOINT_VERBS, factoryAsked, FACTORY_VIEW_NAMES, presentsAlone, readSlide, slideAsked } from '../../src/api/view'
+import type { UiBreakpointVerb } from '../../src/api/view'
 import { EXTENSION_LIMITS } from '../../src/extend/format'
 import { knownById, takenOut } from '../../src/extend/known'
 import { PLAYS } from '../../src/factory/bottleneck'
@@ -416,8 +418,50 @@ function presentLine(args: Input): Activity | null {
   return slide === undefined ? null : { line: `Turned to ${slideAsked(slide)}`, kind: 'view' }
 }
 
-/** The line for a call of `show_scenario`: the scenario, the view, the step or the moment, the lens and what is followed. */
+/**
+ * What a call of `show_scenario` did with a breakpoint, one clause a verb, in the words of the command that the
+ * person has for it (src/runDebug/words.ts), said as done.
+ */
+const BREAKPOINT_DONE: Record<UiBreakpointVerb, string> = {
+  set: 'Set a breakpoint',
+  clear: 'Cleared the breakpoint',
+  clearAll: 'Cleared all breakpoints',
+  putBack: 'Put the cleared breakpoints back',
+  next: 'Jumped to the next breakpoint',
+  back: 'Went back to the last stop',
+}
+
+/** What stands for a breakpoint that names none of those verbs: one was asked, and the tool refuses it. */
+const BREAKPOINT_ASKED = 'Asked for a breakpoint action'
+
+/**
+ * The clause for the breakpoint of a call of `show_scenario`; null for a call with none. The shape of a set and
+ * of a clear is a word of a drawing or of the agent: cut to one line, in quotation marks that it cannot close,
+ * and each mark of it that no person sees written out by its number (`showWhole`).
+ */
+function breakpointClause(args: Input): string | null {
+  const asked = args.breakpoint
+  if (asked === undefined) return null
+  const verb = isRecord(asked) ? BREAKPOINT_VERBS.find((one) => one === asked.do) : undefined
+  if (!isRecord(asked) || verb === undefined) return BREAKPOINT_ASKED
+  const done = BREAKPOINT_DONE[verb]
+  return (verb === 'set' || verb === 'clear') && said(asked.shape) ? `${done} on ${showWhole(brief(asked.shape, 50))}` : done
+}
+
+/**
+ * The line for a call of `show_scenario`: every deed of the list that the call becomes (`scenarioActions` of
+ * cli/commands/view.ts), in its order. A breakpoint is done last, and is the one deed where the call asks
+ * nothing else: then no scenario is shown and the line names none.
+ */
 function showScenarioLine(args: Input): Activity {
+  const breakpoint = breakpointClause(args)
+  if (breakpoint === null) return shownLine(args)
+  if (args.interface === undefined && factoryAsked(args) === undefined && !presentsAlone(args)) return { line: breakpoint, kind: 'view' }
+  return { line: `${shownLine(args).line}, then ${breakpoint[0].toLowerCase()}${breakpoint.slice(1)}`, kind: 'view' }
+}
+
+/** The line for what a call of `show_scenario` shows: a presentation or a slide alone, else the scenario, the view, the step or the moment, the lens and what is followed. */
+function shownLine(args: Input): Activity {
   const presents = presentLine(args)
   if (presents !== null) return presents
   const view = typeof args.view === 'string' && Object.hasOwn(VIEW_NAMES, args.view) ? ` in ${VIEW_NAMES[args.view]}` : ''

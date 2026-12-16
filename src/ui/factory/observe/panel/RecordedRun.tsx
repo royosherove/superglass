@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { toast } from '../../../../commands/context'
-import { graphOfRun, useRun } from '../../../../factory'
+import { factoryGraph, graphOfRun, useRun } from '../../../../factory'
 import {
   CONFIRMED_BY_A_REAL_FILE,
   sayFigures,
@@ -24,6 +24,7 @@ import { TraceName } from '../../traces/NamesTable'
 import { takeDrops } from '../../traces/drop'
 import { SAID } from '../../traces/marks'
 import { askAgain, closeRecordedRun, MADE_UP_EXAMPLE, madeUpFits, onStage, openMadeUp, openRecordedRun } from '../../traces/open'
+import { phaseLacks, sayPhaseLacks } from '../../traces/phaseLacks'
 import { Said } from '../../traces/Said'
 import { isBeside, saidOfSaved, showAgain, showOnly, useTraces } from '../../traces/store'
 import { guessWords } from '../../traces/table'
@@ -149,6 +150,9 @@ function NotRead() {
  * A recorded run that was opened from a run file saved from Superglass has no trace behind it: the lists are the
  * record's own, as they were when it was made, with no "Place…" and no table of names, and the block says how
  * many of its shapes the drawing no longer has.
+ *
+ * The shapes of a record are read on the whole drawing, which the record is placed on. While a phase is in hand
+ * that does not have them all, one sentence under what was placed says how many it lacks and what to press.
  */
 export function RecordedRun({ door = true }: { door?: boolean }) {
   const hand = useTraces((s) => s.inHand)
@@ -159,7 +163,10 @@ export function RecordedRun({ door = true }: { door?: boolean }) {
   useRun((s) => s.followCase)
   useObserve((s) => s.revision)
   // The names of the shapes in "No connector" are the drawing's: said again when it changes.
-  useDoc((s) => s.doc)
+  const doc = useDoc((s) => s.doc)
+  const phase = useUI((s) => s.phaseHolds?.phase ?? null)
+  const record = hand?.run ?? null
+  const lacks = useMemo(() => (record === null ? null : phaseLacks(record, doc, phase, { whole: factoryGraph(), inHand: graphOfRun() })), [record, doc, phase])
   const root = useRef<HTMLDivElement>(null)
   // A trace file let go anywhere on Observe's tab is opened as a recorded run: the tab is where a person aims.
   const none = hand === null
@@ -182,7 +189,7 @@ export function RecordedRun({ door = true }: { door?: boolean }) {
 
   const { report, placing } = hand
   const facts = report.recorded
-  const graph = graphOfRun()
+  const graph = factoryGraph()
   const beside = isBeside(comparing)
   // The recorded run in hand is the run on the stage (docs/traces.md: it is Observe's, and on the stage while Observe is open).
   const staged = hand.run !== null && handed && onTheStage === hand.run
@@ -209,6 +216,7 @@ export function RecordedRun({ door = true }: { door?: boolean }) {
         {sayFigures(report)}
       </p>
       <p data-testid="traces-placed">{sayPlaced(facts, report.added)}</p>
+      {lacks !== null && <p data-testid="traces-phase">{sayPhaseLacks(lacks)}</p>}
       {lost !== '' && <p data-testid="traces-still">{lost}</p>}
       {!staged && (
         <p className="observe-panel__muted" data-testid="traces-where">

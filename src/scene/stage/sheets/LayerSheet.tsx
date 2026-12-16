@@ -10,6 +10,7 @@ import { useLayerOutOfFocus } from '../../../store/selectors'
 import { layerPresence, presenceOpacity } from '../../layerDive'
 import { FIELD, standAbout } from '../../layerMotion/field'
 import { sheetField, sheetSlide } from '../../layerMotion/motion'
+import { sheetGive } from '../../layerRaise/sheetGive'
 import { stageView } from '../viewState'
 import type { NameColumn } from './namePlate'
 import { NameTab } from './NameTab'
@@ -191,9 +192,10 @@ export function LayerSheet({ layerId, rect, elevation, name, tint, background, a
   useFrame(({ invalidate }) => {
     const sheet = group.current
     if (!sheet) return
-    // A sheet that forms or leaves is its field (null at rest), and a layer that slides is drawn on its way.
+    // A sheet that forms or leaves is its field (null at rest), a layer that slides is drawn on its way, and
+    // one that is pulled lower than it can go stands a little under its place.
     const field = sheetField(layerId)
-    standAbout(sheet, field, elevation - SHEET_DROP + sheetSlide(layerId))
+    standAbout(sheet, field, elevation - SHEET_DROP + sheetSlide(layerId) - sheetGive(layerId))
     const spatial = 1 - stageView.flat
     // A sheet that has left the document shows by its field alone: nothing of it once the keeper has let go.
     const strength = field ? field.strength : gone ? 0 : 1

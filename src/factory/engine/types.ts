@@ -50,6 +50,7 @@ export type ProblemCode =
   | 'namesNothing' // a start, a change or an expectation of a scenario names a shape or connector that is not there
   | 'sourceGoesNowhere' // a source by default that no hand-off leaves: it sends nothing
   | 'insideNamesNothing' // an end of a connector says a shape inside that is not there or takes no part: read as if nothing were said
+  | 'tooMuchInside' // the diagrams inside shapes come to more than a run takes (`EngineLimits.placed`): the page alone is read, and nothing is run
 
 /** The sizes a run may not outgrow (`ENGINE_LIMITS` in simulate.ts has the values). */
 export interface EngineLimits {
@@ -58,6 +59,8 @@ export interface EngineLimits {
   events: number
   /** How many diagrams deep work may go. */
   depth: number
+  /** How many shapes and connectors a drawing may come to as a factory, every copy of a diagram inside counted. */
+  placed: number
   /** The longest a run may last, in scenario seconds. */
   seconds: number
 }

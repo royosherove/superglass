@@ -9,6 +9,7 @@ import { reportOf, sayElsewhere, sayFigures, sayGone, TRACE_NAMES_FACT } from '.
 import { agentSays, otlpOf, toolSays } from '../../../factory/traces/fixtures'
 import { drawing, sample } from '../../../factory/traces/testkit'
 import type { ArchDocument, FactoryRun } from '../../../model/types'
+import { recordedInHand } from '../../../remote/recordedInHand'
 import { currentViewState } from '../../../remote/uiActions'
 import { useExportRun } from '../../../export/dialog/run'
 import { useDoc } from '../../../store/docStore'
@@ -143,6 +144,25 @@ describe('a recorded run is on the stage while Observe is open', () => {
     expect(useRun.getState()).toMatchObject({ handed: true, status: 'ready', time: 12, playing: false })
     // No second toast for the way back.
     expect(toasts()).toHaveLength(1)
+  })
+
+  it('says where the page asks that a recorded run is in hand: from when it is opened until it is closed, on the stage or waiting in Observe, shown or not', () => {
+    expect(recordedInHand()).toBe(false)
+    opened()
+    expect([isOnStage(), recordedInHand()]).toEqual([true, true])
+    for (const view of ['simulate', 'build', 'story', 'bottleneck'] as const) {
+      go(view)
+      expect([view, isOnStage(), recordedInHand()]).toEqual([view, false, true])
+    }
+    useUI.setState({ appMode: 'basic' })
+    expect(recordedInHand()).toBe(true)
+    useUI.setState({ appMode: 'factory' })
+    const hand = useTraces.getState().inHand
+    if (hand) useTraces.setState({ inHand: { ...hand, shown: false } })
+    expect(recordedInHand()).toBe(true)
+    go('observe')
+    closeRecordedRun()
+    expect(recordedInHand()).toBe(false)
   })
 
   it('in Build the toast is the short form; a capture, and the interface left for Basic, say nothing', () => {

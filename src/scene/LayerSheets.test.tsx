@@ -12,6 +12,7 @@ import { useUI } from '../store/uiStore'
 import { OUTLINE_POSITION, slideSheets } from '../ui/layers/sheetSolid'
 import { chooseLayerNames, resetLayerNames } from '../ui/settings/layerNameChoices'
 import { resetDive } from './layerDive'
+import { sheetGives } from './layerRaise/sheetGive'
 import { LayerSheets } from './LayerSheets'
 import { OUTLINE } from './stage/sheets/palette'
 import { goTo } from './stage/sheets/pulseTesting'
@@ -663,5 +664,46 @@ describe('with the sheets hidden the names of the layers stay on the stage, unle
     stageView.flat = 1
     frame()
     expect(layersHeld().filter((held) => held.drawn)).toEqual([])
+  })
+})
+
+describe('the sheet of a layer that is pulled lower than it can go', () => {
+  /** How high the group of each layer's sheet stands, by the layer's id. */
+  function sheetsStand(): Record<string, number> {
+    const found: Record<string, number> = {}
+    store.getState().scene.traverse((o: Object3D) => {
+      if (o.name === 'layer-sheet') found[String(o.userData.layerId)] = o.position.y
+    })
+    return found
+  }
+  /** How far the grid stands from the height of its layer. */
+  const gridStands = () => store.getState().scene.getObjectByName('layer-grid')!.position.y
+  const layerIds = () => useDoc.getState().doc.layers.map((layer) => layer.id)
+
+  beforeEach(() => {
+    stageView.flat = 0
+    frame()
+  })
+
+  afterEach(() => layerIds().forEach((layerId) => sheetGives(layerId, 0)))
+
+  it('stands lower by what the drag says, with the grid that lies on it, while every other sheet stands where it stood, and is back at its place in the frame after the drag says nothing', () => {
+    const [inHand] = layerIds()
+    const [sheets, grid] = [sheetsStand(), gridStands()]
+    expect(Object.keys(sheets).sort()).toEqual(layerIds().sort())
+    sheetGives(inHand, 4)
+    frame()
+    expect([sheetsStand(), gridStands()]).toEqual([{ ...sheets, [inHand]: sheets[inHand] - 4 }, grid - 4])
+    sheetGives(inHand, 0)
+    frame()
+    expect([sheetsStand(), gridStands()]).toEqual([sheets, grid])
+  })
+
+  it('leaves the grid on the sheet of the layer in hand where the sheet of another layer gives', () => {
+    const [, other] = layerIds()
+    const [sheets, grid] = [sheetsStand(), gridStands()]
+    sheetGives(other, 4)
+    frame()
+    expect([sheetsStand(), gridStands()]).toEqual([{ ...sheets, [other]: sheets[other] - 4 }, grid])
   })
 })

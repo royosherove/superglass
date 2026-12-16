@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { contentOf } from '../../model/diagrams'
+import { countingShapes } from '../../model/testing/countingShapes'
 import type { ArchDocument, ID, StationId } from '../../model/types'
 import { loadSample, SAMPLES } from '../../samples'
 import { readFactory } from './graph'
-import { countPlaced } from './placed'
+import { countPlaced, mayPlaceTooMuch } from './placed'
 import type { PlacedCount } from './placed'
 import { factoryDoc } from './testkit'
 import type { ConnectorSpec, ShapeSpec } from './testkit'
@@ -156,5 +157,33 @@ describe('what a drawing places, counted before it is placed', () => {
     expect({ ways: countPlaced(watched).ways, lookups }).toEqual({ ways: 3, lookups: 5 })
     const copies = new Set([...readFactory(doc).stations.values()].map((station) => station.parent))
     expect(copies.size).toBe(1 + 3 + 6)
+  })
+})
+
+describe('what the count costs a reading', () => {
+  /** The connectors of a diagram behind a counter: `read` is told each time one of them is read. */
+  const readsCounted = <T extends object>(connectors: T, read: () => void): T => new Proxy(connectors, { get: (all, id, self) => (read(), Reflect.get(all, id, self)) })
+
+  it('a reading reads each connector three times at the most, on the page and in a diagram inside a shape', () => {
+    const row = (prefix: string): ShapeSpec[] => Array.from({ length: 51 }, (_, at) => ({ id: `${prefix}${at}` }))
+    const line = (prefix: string): ConnectorSpec[] => Array.from({ length: 50 }, (_, at) => flow(`${prefix}e${at}`, `${prefix}${at}`, `${prefix}${at + 1}`))
+    const doc = drawing([{ id: 'door', inside: 'in' }, ...row('p')], line('p'), { in: { shapes: row('i'), connectors: line('i') } })
+    let reads = 0
+    const read = (): void => void reads++
+    const inside = Object.entries(doc.diagrams ?? {}).map(([id, diagram]) => [id, { ...diagram, edges: readsCounted(diagram.edges, read) }])
+
+    const graph = readFactory({ ...doc, edges: readsCounted(doc.edges, read), diagrams: Object.fromEntries(inside) })
+
+    expect(graph.links.size).toBe(100)
+    expect(reads).toBeLessThanOrEqual(3 * 100)
+  })
+
+  it('a drawing with no diagram inside cannot place too much: that is said without asking for one of its shapes or reading one of its connectors', () => {
+    const doc = drawing(shapes('a', 'b', 'c'), [flow('e1', 'a', 'b'), flow('e2', 'b', 'c')])
+    const cost = { shapes: 0, connectors: 0 }
+    const watched: ArchDocument = { ...doc, nodes: countingShapes(doc.nodes, (asked) => void (cost.shapes += asked)), edges: readsCounted(doc.edges, () => void cost.connectors++) }
+
+    expect(mayPlaceTooMuch(watched)).toBe(false)
+    expect(cost).toEqual({ shapes: 0, connectors: 0 })
   })
 })

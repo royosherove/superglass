@@ -104,6 +104,13 @@ export function addedViewPlays(id: AddedViewId): 'lead' | 'load' | 'keep' {
 }
 export const FACTORY_LENS_IDS: readonly UiFactoryLens[] = ['none', 'setup', 'by', 'memory', 'unattended', 'record', 'people', 'waiting', 'load', 'cost', 'time', 'outcomes', 'teams']
 export const PLAYBACK_VERBS: readonly UiPlayback[] = ['play', 'pause', 'restart', 'step', 'back', 'seek']
+/**
+ * What a `breakpoint` action does, each as the person's own command does it: sets a breakpoint on a shape or
+ * clears it, clears every breakpoint of the drawing, puts back what that cleared, puts the run at the next
+ * arrival at a breakpoint, and puts it back at the stop that it left.
+ */
+export const BREAKPOINT_VERBS = ['set', 'clear', 'clearAll', 'putBack', 'next', 'back'] as const
+export type UiBreakpointVerb = (typeof BREAKPOINT_VERBS)[number]
 
 /**
  * The piece of work a `playback` action follows (12.3): the scenario's lead; the first of the list of all work
@@ -163,6 +170,13 @@ export type UiAction =
   | { type: 'playback'; do: UiPlayback; beat?: number; time?: Seconds;
       follow?: UiFollow; pick?: string }
   /**
+   * A breakpoint, as the person's own commands: `set` and `clear` name one shape (`shape`, by id; from outside
+   * by what is written on it too), the other verbs none. A breakpoint is kept by the page, so the server sends
+   * the action to the one page whose view it holds, and that page runs the command and says what its screen
+   * then says. Held back while the person presents.
+   */
+  | { type: 'breakpoint'; do: UiBreakpointVerb; shape?: ID }
+  /**
    * The data flow of Basic, as the buttons of its play bar and the colour legend above it: plays, pauses or stops
    * it (`do`), then shows only the data that these shapes send (`only`: each by its label in that legend, or by
    * its id; an empty list shows every colour). The page matches the names: a name that matches no row of the
@@ -170,7 +184,7 @@ export type UiAction =
    */
   | { type: 'flow'; do?: UiFlowVerb; only?: string[] }
 
-export const UI_ACTION_TYPES = ['select', 'showOnly', 'showAll', 'focusLayers', 'view', 'openDiagram', 'closeDiagram', 'toast', 'factory', 'playback', 'flow'] as const
+export const UI_ACTION_TYPES = ['select', 'showOnly', 'showAll', 'focusLayers', 'view', 'openDiagram', 'closeDiagram', 'toast', 'factory', 'playback', 'breakpoint', 'flow'] as const
 
 /** The words that turn the slide of a presentation: to the next one, to the one before, and to the start. */
 export const SLIDE_WORDS = ['next', 'back', 'first'] as const
@@ -283,8 +297,8 @@ export function refusedBecause(sentence: string): string {
   return `${DID.refused}: ${sentence}`
 }
 
-/** The actions that are held back while a page presents, unless they carry `evenPresenting: true`: the ones that change the person's view. A scenario, the playback and a message are how an agent drives a talk, and are obeyed. */
-export const HELD_WHILE_PRESENTING: ReadonlyArray<UiAction['type']> = ['view', 'select', 'showOnly', 'focusLayers', 'openDiagram', 'closeDiagram']
+/** The actions that are held back while a page presents, unless they carry `evenPresenting: true`: the ones that change the person's view, and a breakpoint, which is no part of a talk and takes no `evenPresenting`. A scenario, the playback and a message are how an agent drives a talk, and are obeyed. */
+export const HELD_WHILE_PRESENTING: ReadonlyArray<UiAction['type']> = ['view', 'select', 'showOnly', 'focusLayers', 'openDiagram', 'closeDiagram', 'breakpoint']
 /** What an agent is told of an action that was held back because the person presents. */
 export const HELD_FOR_TALK_SAID = 'The person is presenting: their view was left alone. Use show_scenario to drive the talk.'
 /** `did` of an action held back while the person presents. */
@@ -407,7 +421,7 @@ export interface ViewState {
   factoryView: UiView
   /** The scenario in hand, by id; null before one is chosen. */
   scenario: ID | null
-  /** Whether the scenario is playing, and where the playhead is: seconds into the run, and the step (-1 before the first). */
+  /** Whether the scenario is playing, and where the playhead is: seconds into the run, and the step (-1 before the first). Of a recorded run a tab says false, 0 and -1 whatever the run does. */
   playing: boolean
   time: Seconds
   beat: number
@@ -678,6 +692,27 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
           (elsewhere ? ` There is one in ${elsewhere.id ? `sub-diagram ${elsewhere.id}: open it first (openDiagram), or name it with "diagram"` : 'the main diagram: close the inner diagram first (closeDiagram)'}.` : ''),
       )
     }
+    /**
+     * A shape that an action brings into view, by what is written on it or by its id, as its id: one of the
+     * stage, else the one shape of another diagram of the document that a shape leads to. The tab goes to that
+     * diagram, so the actions after this one are about it.
+     */
+    const shapeAnywhere = (reference: string, field: string): ID => {
+      const here = shapesNamed(content.nodes, reference)
+      if (here.length === 1) return here[0].id
+      if (here.length > 1) return fail(`"${field}" ${show(reference)} is ambiguous: ${here.length} shapes in ${where} have that label (${here.map((n) => n.id).join(', ')}). Use the id.`)
+      const elsewhere = everyDiagram.filter((other) => other.nodes !== content.nodes).flatMap((other) => shapesNamed(other.nodes, reference).map((node) => ({ other, node })))
+      const places = elsewhere.map(({ other, node }) => `${node.id} in ${other.where}`).join(', ')
+      // With nothing of that name anywhere, the usual sentence, and what is on the stage when nothing is close.
+      if (elsewhere.length === 0) return shape(reference, field, true).id
+      if (elsewhere.length > 1) return fail(`"${field}" ${show(reference)} is not on the stage (${where}), and ${elsewhere.length} shapes of other diagrams have that label: ${places}. Use the id of the one you mean.`)
+      const [{ other, node }] = elsewhere
+      if (wayToDiagram(doc, other.id) === null) return fail(`"${field}" ${show(reference)} is ${places}, and no shape opens that sub-diagram, so it cannot be brought into view.`)
+      // The tab finds the shape by its id, on its stage first: an id that names another shape there would be taken instead.
+      if (Object.hasOwn(content.nodes, node.id)) return fail(`"${field}" ${show(reference)} is ${places}, but ${where} has another shape with the id ${node.id}. Open its diagram first (openDiagram), then ${field === 'pick' ? 'pick' : 'name'} it.`)
+      current = other.id
+      return node.id
+    }
     const shapes = (value: unknown, field: string): ID[] => {
       const written = strings(value)
       if (!written) return fail(`"${field}" must be a list of shape ids or labels, not ${show(value)}.`)
@@ -930,28 +965,20 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         }
         if (raw.pick !== undefined) {
           if (typeof raw.pick !== 'string' || raw.pick.trim() === '') return fail(`"pick" must be what is written on a shape, or its id, not ${show(raw.pick)}.`)
-          const reference = raw.pick
-          const here = shapesNamed(content.nodes, reference)
-          if (here.length === 1) action.pick = here[0].id
-          else if (here.length > 1) return fail(`"pick" ${show(reference)} is ambiguous: ${here.length} shapes in ${where} have that label (${here.map((n) => n.id).join(', ')}). Use the id.`)
-          else {
-            // Not on the stage: the tab goes to the one diagram of the document that has it, when a shape leads there.
-            const elsewhere = everyDiagram.filter((other) => other.nodes !== content.nodes).flatMap((other) => shapesNamed(other.nodes, reference).map((node) => ({ other, node })))
-            const places = elsewhere.map(({ other, node }) => `${node.id} in ${other.where}`).join(', ')
-            // With nothing of that name anywhere, the usual sentence, and what is on the stage when nothing is close.
-            if (elsewhere.length === 0) action.pick = shape(reference, 'pick', true).id
-            else if (elsewhere.length > 1) return fail(`"pick" ${show(reference)} is not on the stage (${where}), and ${elsewhere.length} shapes of other diagrams have that label: ${places}. Use the id of the one you mean.`)
-            else {
-              const [{ other, node }] = elsewhere
-              if (wayToDiagram(doc, other.id) === null) return fail(`"pick" ${show(reference)} is ${places}, and no shape opens that sub-diagram, so it cannot be brought into view.`)
-              // The tab finds the shape by its id, on its stage first: an id that names another shape there would be picked instead.
-              if (Object.hasOwn(content.nodes, node.id)) return fail(`"pick" ${show(reference)} is ${places}, but ${where} has another shape with the id ${node.id}. Open its diagram first (openDiagram), then pick it.`)
-              action.pick = node.id
-              current = other.id
-            }
-          }
+          action.pick = shapeAnywhere(raw.pick, 'pick')
         }
         return action
+      }
+      case 'breakpoint': {
+        known(['do', 'shape'])
+        const verb = BREAKPOINT_VERBS.find((id) => id === raw.do)
+        if (!verb) return fail(`"do" must be one of ${BREAKPOINT_VERBS.map((id) => `"${id}"`).join(', ')}, not ${show(raw.do)}.`)
+        if (verb !== 'set' && verb !== 'clear') {
+          if (raw.shape !== undefined) return fail(`"shape" goes with "set" and "clear": "${verb}" names no shape.`)
+          return { type: 'breakpoint', do: verb }
+        }
+        if (typeof raw.shape !== 'string' || raw.shape.trim() === '') return fail(`"${verb}" needs "shape": what is written on a shape, or its id, not ${show(raw.shape)}.`)
+        return { type: 'breakpoint', do: verb, shape: shapeAnywhere(raw.shape, 'shape') }
       }
       case 'flow': {
         known(['do', 'only'])
@@ -1060,12 +1087,12 @@ function readStop(input: unknown, ofRun: boolean): StopSaid | undefined {
 
 /**
  * The shapes with a breakpoint that a tab names, cleaned: ids that a drawing may have, each once,
- * `MOST_BREAKPOINTS_SAID` at the most, and how many they are, counted here. Undefined with none.
+ * `MOST_BREAKPOINTS_SAID` at the most, and how many such ids the tab named, counted here. Undefined with none.
  */
 function readBreakpoints(input: unknown): BreakpointsSaid | undefined {
   const sent = isRecord(input) && Array.isArray(input.shapes) ? input.shapes.slice(0, MAX_IDS) : []
-  const shapes = [...new Set(sent.filter((id): id is ID => typeof id === 'string' && isUsableId(id)))].slice(0, MOST_BREAKPOINTS_SAID)
-  return shapes.length === 0 ? undefined : { count: shapes.length, shapes }
+  const shapes = [...new Set(sent.filter((id): id is ID => typeof id === 'string' && isUsableId(id)))]
+  return shapes.length === 0 ? undefined : { count: shapes.length, shapes: shapes.slice(0, MOST_BREAKPOINTS_SAID) }
 }
 
 /** The view state a tab sent, cleaned: anything that is not as expected becomes its empty value. Never throws. */
@@ -1264,9 +1291,9 @@ function reachLines(view: ViewState, shapeName: (id: ID) => string, layerName: (
   return lines
 }
 
-/** A list as a sentence says it: its first dozen, and how many more there are. */
-export function named(items: readonly string[], limit = 12): string {
-  return items.length > limit ? `${items.slice(0, limit).join(', ')} and ${items.length - limit} more` : items.join(', ')
+/** A list as a sentence says it: its first dozen, and how many more there are, of `of` where the list is the head of a longer one. */
+export function named(items: readonly string[], limit = 12, of = items.length): string {
+  return of > limit ? `${items.slice(0, limit).join(', ')} and ${of - limit} more` : items.join(', ')
 }
 
 /** What the rule of a `showOnly` matched, for whoever says it back: how many shapes, and their ids (the first twelve). */
@@ -1307,6 +1334,16 @@ function playheadSaid(view: ViewState, scenario: Scenario | undefined): string {
   return `${clock}${formatSpan(view.time)} in${seconds}, step ${view.beat + 1}${view.steps !== undefined && view.steps > view.beat ? ` of ${view.steps}` : ''}`
 }
 
+/** What a tab says in place of the headline of a recorded run on its stage (`RECORDED_RUN` of src/remote/uiActions.ts). */
+const RECORDED_RUN_SAID = 'A recorded run'
+
+/**
+ * The line of the playback while a recorded run is on the stage. A tab says of such a run that it is there and
+ * nothing of it; where it plays and where it pauses by itself is of the run too, so the line is this one
+ * whatever the run does.
+ */
+const PLAYBACK_OF_RECORDED = 'Playback: not told of a recorded run'
+
 /** How the summary's line of the interface ends while the tab presents, in either interface. */
 const PRESENTING_SAID = ', presenting (the interface is hidden: only the stage shows)'
 
@@ -1333,15 +1370,18 @@ function slidesClause(slides: SlidesSaid | undefined): string {
 
 /**
  * The line of the breakpoints: how many shapes have one, then each by its id and its label as an answer says a
- * name (`quoted`), in whichever diagram of the drawing it is; an id that the drawing has no shape for as `idSaid`.
+ * name (`quoted`), in whichever diagram of the drawing it is: where two diagrams have a shape of that id, the
+ * one of the stage (`onStage`), else the first diagram of the drawing that has it. An id that the drawing has no
+ * shape for as `idSaid`.
  */
-function breakpointsLine({ count, shapes }: BreakpointsSaid, document: ArchDocument | undefined): string {
-  const labels = new Map((document ? allNodes(document) : []).map(({ node }) => [node.id, node.label]))
+function breakpointsLine({ count, shapes }: BreakpointsSaid, document: ArchDocument | undefined, onStage: DiagramContent | undefined): string {
+  const labels = new Map<ID, string>()
+  for (const node of [...Object.values(onStage?.nodes ?? {}), ...(document ? allNodes(document).map((placed) => placed.node) : [])]) if (!labels.has(node.id)) labels.set(node.id, node.label)
   const shapeSaid = (id: ID): string => {
     const label = labels.get(id)
     return label === undefined ? idSaid(id) : `${id} ${quoted(label)}`
   }
-  return `Breakpoints: on ${count === 1 ? '1 shape' : `${count} shapes`}: ${named(shapes.map(shapeSaid))}`
+  return `Breakpoints: on ${count === 1 ? '1 shape' : `${count} shapes`}: ${named(shapes.map(shapeSaid), NAMED_IN_WINDOW, count)}`
 }
 
 /**
@@ -1394,7 +1434,7 @@ export function describeView(view: ViewState | null, document?: ArchDocument): s
   if (view.focusLayers.length > 0) lines.push(`Layers in focus: ${named(view.focusLayers.map(layerName))}`)
   if (view.activeLayer) lines.push(`Active layer (new shapes go here): ${layerName(view.activeLayer)}`)
   lines.push(...reachLines(view, shapeName, layerName))
-  if (view.breakpoints) lines.push(breakpointsLine(view.breakpoints, document))
+  if (view.breakpoints) lines.push(breakpointsLine(view.breakpoints, document, content))
   if (view.appMode === 'factory') {
     const inView = isAddedViewId(view.factoryView) ? `the view ${addedViewSaid(view.factoryView)}, which was added to the app` : `the ${FACTORY_VIEW_NAMES[view.factoryView]} view`
     lines.push(`Interface: AI factory, ${inView}${presentingSaid(view)}`)
@@ -1416,7 +1456,7 @@ export function describeView(view: ViewState | null, document?: ArchDocument): s
     else {
       const state = { working: 'being worked out', ready: 'on the stage', old: 'out of date (the factory or the scenario changed since)' }[view.run.status]
       lines.push(`Run: ${state}${view.run.headline ? `: ${view.run.headline}` : ''}`)
-      lines.push(`Playback: ${view.playing ? 'playing' : 'paused'} at ${playheadSaid(view, scenario)}`, ...stopLines(view.stop))
+      lines.push(view.run.headline === RECORDED_RUN_SAID ? PLAYBACK_OF_RECORDED : `Playback: ${view.playing ? 'playing' : 'paused'} at ${playheadSaid(view, scenario)}`, ...stopLines(view.stop))
     }
     if (view.following) lines.push(`Following: ${JSON.stringify(view.following)}`)
     // What is picked is a row in Observe, and in Build the finding that is open.

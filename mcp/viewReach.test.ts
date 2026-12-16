@@ -453,10 +453,10 @@ describe('the data flow for agents is said in the same words everywhere', () => 
 })
 
 describe('the surface stays what it was', () => {
-  it('thirty-four tools, eleven action types, and the new words are arguments of the tools that were there', async () => {
+  it('thirty-four tools, twelve action types, and the new words are arguments of the tools that were there', async () => {
     const { tools } = await client.listTools()
     expect(tools).toHaveLength(34)
-    expect(UI_ACTION_TYPES).toHaveLength(11)
+    expect(UI_ACTION_TYPES).toHaveLength(12)
     const args = (name: string): string[] => Object.keys(tools.find((tool) => tool.name === name)?.inputSchema.properties ?? {})
     expect(args('set_view')).toEqual(['id', 'mode', 'viewpoint', 'frame', 'layers', 'keepZoom', 'saved', 'zoom', 'pan', 'flow', 'flowOnly', 'diagram'])
     expect(args('focus_layers')).toEqual(['id', 'layers', 'hide', 'show', 'diagram'])
@@ -481,5 +481,62 @@ describe('the surface stays what it was', () => {
     const { tools } = await client.listTools()
     expect(tools.find((tool) => tool.name === 'focus_layers')?.description).toMatch(/NOTHING SAVED.*updateLayer visible: false/s)
     expect(tools.find((tool) => tool.name === 'show_all')?.description).toContain('focus_layers took off the screen with "hide"')
+  })
+})
+
+describe('a breakpoint by the three doors: one action, sent on as it was asked, and the page’s own words back', () => {
+  const rows: Array<{ name: string; api: Record<string, unknown>; cli: string[]; args: Record<string, unknown>; relayed: unknown[]; says: string }> = [
+    { name: 'sets one on a shape, by what is written on it', api: { type: 'breakpoint', do: 'set', shape: 'Coder' }, cli: ['breakpoint', 'set', 'Coder'], args: { breakpoint: { do: 'set', shape: 'Coder' } }, relayed: [{ type: 'breakpoint', do: 'set', shape: 'n2' }], says: 'done' },
+    { name: 'clears one', api: { type: 'breakpoint', do: 'clear', shape: 'n2' }, cli: ['breakpoint', 'clear', 'n2'], args: { breakpoint: { do: 'clear', shape: 'n2' } }, relayed: [{ type: 'breakpoint', do: 'clear', shape: 'n2' }], says: 'done; Cleared the breakpoint.' },
+    { name: 'clears all', api: { type: 'breakpoint', do: 'clearAll' }, cli: ['breakpoint', 'clear-all'], args: { breakpoint: { do: 'clearAll' } }, relayed: [{ type: 'breakpoint', do: 'clearAll' }], says: 'done; Cleared 2 breakpoints.' },
+    { name: 'puts them back', api: { type: 'breakpoint', do: 'putBack' }, cli: ['breakpoint', 'put-back'], args: { breakpoint: { do: 'putBack' } }, relayed: [{ type: 'breakpoint', do: 'putBack' }], says: 'done; 2 breakpoints are back.' },
+    { name: 'jumps to the next one', api: { type: 'breakpoint', do: 'next' }, cli: ['breakpoint', 'next'], args: { breakpoint: { do: 'next' } }, relayed: [{ type: 'breakpoint', do: 'next' }], says: 'nothing to do; No work arrives at a breakpoint after this moment.' },
+    { name: 'goes back to the stop', api: { type: 'breakpoint', do: 'back' }, cli: ['breakpoint', 'back'], args: { breakpoint: { do: 'back' } }, relayed: [{ type: 'breakpoint', do: 'back' }], says: 'done' },
+  ]
+
+  it.each(rows)('$name', async ({ api, cli, args, relayed, says }) => {
+    const [route, toRoute] = await Promise.all([apiWhole(api), page.takes(() => [says])])
+    const [command, toCommand] = await Promise.all([byCli(cli), page.takes(() => [says])])
+    const [tool, toTool] = await Promise.all([byMcp('show_scenario', args), page.takes(() => [says])])
+    // Alone it takes the tab to no interface, no view and no scenario: the one action and nothing beside it.
+    expect([toRoute.actions, toCommand.actions, toTool.actions]).toEqual([relayed, relayed, relayed])
+    expect(route.body.did).toEqual([says])
+    const told = says === 'done' ? 'Done in the tab that has' : `What became of it: ${says}`
+    expect(command).toContain(told)
+    expect(tool).toContain(told)
+    expect(tool).not.toContain('Showing the scenario')
+  })
+
+  it('goes after what else show_scenario asks, and the command line takes the verbs as the action writes them too', async () => {
+    const sent = await through(() => byMcp('show_scenario', { view: 'observe', breakpoint: { do: 'next' } }))
+    expect(sent.actions).toEqual([{ type: 'factory', mode: 'factory', view: 'observe' }, { type: 'breakpoint', do: 'next' }])
+    expect((await through(() => byCli(['breakpoint', 'clearAll']))).actions).toEqual([{ type: 'breakpoint', do: 'clearAll' }])
+  })
+
+  it('says what the page refused in the page’s sentence, by the tool as an error and by the command as a refusal', async () => {
+    const none = refusedBecause('A zone, a text and a note take no breakpoint')
+    const [command] = await Promise.all([cliWhole(['breakpoint', 'set', 'Planner']), page.takes(() => [none])])
+    expect([command.code === 0, `${command.out}${command.err}`]).toEqual([false, 'A zone, a text and a note take no breakpoint'])
+    const [tool] = await Promise.all([mcpWhole('show_scenario', { breakpoint: { do: 'set', shape: 'Planner' } }), page.takes(() => [none])])
+    expect([tool.isError, tool.text.includes('A zone, a text and a note take no breakpoint')]).toEqual([true, true])
+  })
+
+  it('refuses a verb that is none, a shape that the drawing does not hold and a shape where the verb takes none, before any page hears of it', async () => {
+    await expect(byMcp('show_scenario', { breakpoint: { do: 'toggle' } })).rejects.toThrow()
+    await expect(byMcp('show_scenario', { breakpoint: { do: 'set', shape: 'Nobody' } })).rejects.toThrow('is not the id or the label of a shape')
+    await expect(byMcp('show_scenario', { breakpoint: { do: 'next', shape: 'Coder' } })).rejects.toThrow('"shape" goes with "set" and "clear"')
+    expect((await cliWhole(['breakpoint', 'toggle'])).err).toContain('"view breakpoint" takes one of set, clear, clear-all, put-back, next, back after it, not "toggle".')
+    expect((await cliWhole(['breakpoint'])).err).toContain('"view breakpoint" needs one of set, clear, clear-all, put-back, next, back.')
+    expect((await cliWhole(['breakpoint', 'set'])).err).toContain('"view breakpoint set" needs a shape: what is written on it, or its id.')
+    expect((await cliWhole(['breakpoint', 'next', 'Coder'])).err).toContain('"view breakpoint next" takes nothing after it; got "Coder".')
+    // The list for every page is the next thing that the page hears: none of the refused ones reached it.
+    expect((await through(() => byCli(['show-all']))).actions).toEqual([{ type: 'showAll' }])
+  })
+
+  it('the tool says in its description what the argument does, that alone it changes nothing else, and that a breakpoint also pauses the data flow of Basic', async () => {
+    const { tools } = await client.listTools()
+    const tool = tools.find((one) => one.name === 'show_scenario')
+    expect(tool?.description).toContain('"breakpoint" alone changes no interface, no view and no scenario')
+    expect(JSON.stringify(tool?.inputSchema.properties?.breakpoint)).toContain('also pauses the data flow of the Basic interface')
   })
 })

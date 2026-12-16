@@ -3576,7 +3576,7 @@ A tab also says what is being watched in the AI factory interface. `view` has:
 | `part` | the part of it on the stage: `"lead"` or `"load"` |
 | `whatIf` | the name of the what-if on the stage, or `null`; also `null` where the run is of the phase in hand and the what-if changes nothing as of that phase |
 | `lens` | the lens of the open view (the thirteen ids of the `factory` action below) |
-| `playing`, `time`, `beat`, `steps` | whether it plays, the seconds into the run, the step (-1 before the first) and how many steps the run on the stage has |
+| `playing`, `time`, `beat`, `steps` | whether it plays, the seconds into the run, the step (-1 before the first) and how many steps the run on the stage has. With a recorded run on the stage they are `false`, 0, -1 and 0 whatever the run does, and `text` says `Playback: not told of a recorded run` |
 | `flow` | in the Basic interface, the data flow: `state` (`"playing"`, `"paused"` or `"stopped"`) and `only`, the labels of the shapes whose data is shown alone, with `Loops` where the row Loops is shown with them (empty: every colour is shown). Absent in AI factory |
 | `run` | `status` (`none`, `working`, `ready` or `old`) and `headline`, the sentence the strip shows ("Done in 1.2 h, $1.80"; for a tour "A tour in 8 steps: nothing travels"); where the run is of the phase in hand, the headline ends with the phase (", as of “Pilot”") |
 | `presenting` | whether the tab is presenting (the interface hidden, only the stage shown). The person walks a presentation slide by slide with their own keys: a slide is a step of the story in AI factory, a saved view in Basic, a phase in the Phases view |
@@ -3645,7 +3645,11 @@ sentence `The person now sees: …`, a name of the drawing is said on one line, 
 letters. The id beside a name in `text` is whole, and a list names twelve and says how many more. The camera is
 as of the tab's last report: a tab reports when something of its state changes, after every request that asked
 for a report, and when its camera has come to rest after a move of the person's (a key, a drag, the wheel) or
-of a request that asked for no report: about half a second after the move ends. With several tabs on one
+of a request that asked for no report: about half a second after the move ends. While a recorded run is on the
+stage, the move that brings a shape into view where the run stops at a breakpoint is not reported: `view` keeps
+the window as it was said last, until the person presses a key or a button or turns the wheel, or a request
+sends an action other than a message, the data flow, a breakpoint or a playback that names no shape and no
+piece of work. With several tabs on one
 diagram the server keeps one report, the last that came; one of a tab nobody looks at (`seen: false`) does not
 take the place of one that is looked at for ten seconds.
 
@@ -3666,6 +3670,7 @@ that has the diagram open:
 | `{ "type": "toast", "message": "…", "tone": "info" \| "success" \| "error" }` | shows a short message (300 characters at most) |
 | `{ "type": "factory", "mode": "factory" \| "basic", "view": "build" \| "story" \| "simulate" \| "observe" \| "bottleneck" \| "movie" \| "phases", "scenario": "…", "part": "lead" \| "load", "whatIf": "…" \| null, "lens": "none" \| "setup" \| "by" \| "memory" \| "unattended" \| "record" \| "people" \| "teams" \| "waiting" \| "load" \| "cost" \| "time" \| "outcomes", "present": true \| false, "slide": "next" \| "back" \| "first" \| n }` | the interface (AI factory or Basic), the AI factory view, the scenario in hand (its id or name), the part of it on the stage, the what-if on the stage (its name or id; `null` or `"none"` takes it off), the lens (what the shapes show and what is lit: nothing, the numbers, who does the work, memory and context, what runs by itself, what leaves a record, people, teams, and with a run where work waits, how busy, cost, time, outcomes), presenting and the slide of a presentation (any of the eight). `"present": true` with nothing else names no interface: it starts a presentation where the tab is, and `"mode"` beside it takes the tab to that interface first. `"slide"` turns the slide of a tab that presents: `"next"`, `"back"`, `"first"` (in AI factory the start, before the first step) or the number of a slide, from 1 to 1000. `"present": false` ends the presentation. With `"report": true` the word of `did` for `"present": true` names the keys by which the person walks it and the slide in hand; where no slide was turned it is `refused: …` with why, in one sentence that names what exists, and nothing moved (`No presentation runs on this tab, so no slide was turned. "present": true starts one.`) |
 | `{ "type": "playback", "do": "play" \| "pause" \| "restart" \| "step" \| "back" \| "seek", "beat": n, "time": seconds, "follow": "lead" \| "slowest" \| "costliest" \| "failed" \| n, "pick": "…" }` | plays, pauses or steps the scenario in hand; `beat` (a step, 0 the first) or `time` (seconds into the run) is where to go, alone with `seek` (which leaves it playing or paused as it was) or before the verb ("play from step 3", "pause at step 3"); `follow` a piece of work: the scenario's lead, the first of the list of all work by "Slowest first", "Costliest first" or "Failures first", or the one with that number in its name (1 is the first that entered; "Pull request 27" is 27); `pick` a shape by what is written on it or by its id: it is selected and brought into view (its diagram opened, its layer shown), and in Observe its first row is picked; in the other views what waits for it is lit, where work waits for it, and the camera frames it together with the shape; while the tab presents the shape is brought into view and nothing is left selected. In Basic there is nothing to play: send `factory` first |
+| `{ "type": "breakpoint", "do": "set" \| "clear" \| "clearAll" \| "putBack" \| "next" \| "back", "shape": "…" }` | a breakpoint, by the person's own commands. `set` and `clear` take `shape` (what is written on it, or its id): the shape comes into view, selected, and gets a breakpoint or loses its own. `clearAll` clears every breakpoint of the drawing, and `putBack` brings back what that cleared. `next` puts the run at the next arrival at a breakpoint and `back` puts it back at the stop that it left; both are of the AI factory interface. While a recorded run is open on the page none of the six is done, in whatever view the page stands: the page refuses each with the same sentence. The page says what its screen then says (`done; Cleared the breakpoint.`), that nothing was changed (`nothing to do; That shape has a breakpoint already.`) or why not (`refused: A zone, a text and a note take no breakpoint`). To go on from a stop, send `playback` with `"do": "play"`. It goes to one tab alone (see below), is held back while the person presents, and takes no `evenPresenting` |
 | `{ "type": "flow", "do": "play" \| "pause" \| "stop", "only": ["…"] }` | the data flow of the Basic interface, like the buttons of its play bar and a click on the colour legend above it: `do` plays, pauses or stops it, and `only` then shows only the data that these shapes send. Name each shape by its label in the legend (`"Rider [Person]"`; capitals and spacing do not matter) or by its id. A name is 200 characters at the most, and one action names up to 50. An empty list shows every colour again, and so does Stop. Give `do`, `only` or both. The browser tab matches the names. If a name matches no legend row, the tab does nothing and answers `refused: …`, listing the rows that exist. It also refuses names while the flow is stopped (send `"do": "play"` in the same action), and it always refuses in the AI factory interface. Nothing is written into the diagram |
 
 What was written against the first version still reads: `"overlay"` in the `factory` action means `lens`, and
@@ -3739,7 +3744,7 @@ presenting: their view was left alone. Use show_scenario to drive the talk.`; wi
 earlier request)` after it where it did. Each word is one line of 8,000 characters at the most (a longer one is
 cut and ends with `…`), and a control character or a character that cannot be seen is written out in it, as
 `\u001b`. WHILE A PERSON PRESENTS, `view`, `select`, `showOnly`, `focusLayers`,
-`openDiagram` and `closeDiagram` are held back so, and so is a whole list sent with a `diagram` the stage does
+`openDiagram`, `closeDiagram` and `breakpoint` are held back so, and so is a whole list sent with a `diagram` the stage does
 not show: the room's screen is the presenter's. `factory`, `playback`, `flow` and `toast` are obeyed, which is how a
 talk is driven (`factory` with `"slide"` turns the slide and with `"present": false` ends the presentation); an
 action that carries `"evenPresenting": true` is obeyed too (`{ "type": "view", "mode":
@@ -3749,7 +3754,10 @@ sentence, which is how the command line and the MCP server end their answers. So
 viewpoint, which ends in 3D, says so. With several tabs the word is that of a tab that did what was asked (where none
 did: of a tab that presents, else of the first tab a person is looking at), and `sees` ends "2 pages have it open and each obeys; this is the one that answered."; the `text` of
 `GET …/ui` then ends "2 pages have it open and each obeys a view command; this is the one that answered
-last." Where no tab
+last." A list that holds a `breakpoint` action goes to that one tab alone, because each tab keeps its own
+breakpoints: `sees` then ends "2 pages have it open; a breakpoint is kept by each page, so this list went to
+this one alone.", and where no tab has said its view, or that tab has closed, the request is refused with 409
+and says to read the view first. Where no tab
 answered in time: `"did": null` and a `note`. A tab of a build that does not answer is not waited for, and
 without `report` the answer is as above.
 

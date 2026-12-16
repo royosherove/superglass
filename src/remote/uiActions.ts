@@ -1,7 +1,8 @@
 import { show } from '../api/fields'
 import { quoted } from '../api/labelSaid'
-import { DID, FACTORY_VIEW_NAMES, FLOW_VERBS, HELD_PRESENTING, HELD_WHILE_PRESENTING, MAX_TOAST, named, PAN_WAYS, readFollow, readSlide, readSlides, refusedBecause, slideInHandSaid, wayToDiagram, workToFollow } from '../api/view'
+import { BREAKPOINT_VERBS, DID, FACTORY_VIEW_NAMES, FLOW_VERBS, HELD_PRESENTING, HELD_WHILE_PRESENTING, MAX_TOAST, named, PAN_WAYS, readFollow, readSlide, readSlides, refusedBecause, slideInHandSaid, wayToDiagram, workToFollow } from '../api/view'
 import type { SlidesSaid, UiFactoryLens, UiFactoryView, UiFollow, UiSlide, UiViewMode, UiViewpoint, ViewState } from '../api/view'
+import { commandUnavailable } from '../commands/meta'
 import { duringAScriptsPick } from '../commands/presentPointer'
 import { runCommand } from '../commands/registry'
 import { slidesNow } from '../commands/slides'
@@ -16,6 +17,7 @@ import { chipWords, nameNow, workName } from '../factory/words'
 import { flattenToRoot } from '../model/diagrams'
 import { hasLoad, scenarioIdFromOutside, scenariosOf } from '../model/factory'
 import { connectorIn, shapeIn } from '../model/neighbours'
+import { cleared, clearedAll, inBasicPlay, NONE_AHEAD, putBack, tooMany } from '../runDebug/words'
 import { bridge } from '../scene/bridge'
 import { closeDiagram, openDiagramOf } from '../scene/diagramTransition'
 import { stageShowsFrom } from '../scene/poseShows'
@@ -25,11 +27,14 @@ import { BASIC_ONLY, flowAtRest, linesWhileFlowing, sourcesToShow, useSim, whyNo
 import { programBegins } from './byProgram'
 import { FREE_HAND, handBusySaid, waitsForHand, whenHandFree } from './hand'
 import type { HandAnswer } from './hand'
-import { bringLayerBack, bringLayersBack, hiddenByPersonNamed, panView, setLayersAside, shapesNotAside, shapesOfArea, viewSeen, zoomView } from './viewReach'
+import { recordedInHand } from './recordedInHand'
+import { bringLayerBack, bringLayersBack, hiddenByPersonNamed, letWindowGo, panView, setLayersAside, shapesNotAside, shapesOfArea, viewSeen, withWindowKept, zoomView } from './viewReach'
 import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { useDoc } from '../store/docStore'
+import { breakpointsNow, breakpointsToPutBack, MOST_BREAKPOINTS, useRunDebug } from '../store/runDebug'
 import { FACTORY_LENSES, FACTORY_VIEWS, isAddedView, isBuiltInView, useUI } from '../store/uiStore'
 import type { AddedView, AppMode, FactoryLens, FactoryView, UIState, ViewMode, ViewPreset } from '../store/uiStore'
+import { BACK_TO_BREAKPOINT, BREAKPOINT, CLEAR_ALL, TO_BREAKPOINT } from '../ui/breakpoints/ids'
 import { breakpointsSaidNow } from '../ui/breakpoints/onStop'
 import { playStartsNoRunHere } from '../ui/factory/picture/actions'
 import { goToView } from '../ui/inspector/views'
@@ -177,6 +182,12 @@ const RECORDED_RUN = 'A recorded run'
 const recordedOnStage = (): boolean => useRun.getState().run?.source === 'recorded'
 
 /**
+ * True while a recorded run is open on this page: on the stage, or in hand while another view or Basic is open,
+ * from where Observe puts it on the stage again (./recordedInHand.ts).
+ */
+const recordedOpen = (): boolean => recordedOnStage() || recordedInHand()
+
+/**
  * What this tab says of its slides while it presents, by the slides' one rule (src/commands/slides.ts) and
  * cleaned as the server reads it. Of a recorded run: that its steps are the slides, with no count. The slide
  * that closes the walk of the phases stands one past the count there, and is said by its own word here.
@@ -208,7 +219,7 @@ export function currentViewState(): ViewState {
   const waiting = recorded ? null : waitingWords()
   const flow = flowWords()
   const slides = ui.presenting ? slidesWords() : undefined
-  return {
+  const view: ViewState = {
     selection: { shapes: [...ui.selection.nodeIds], connectors: [...ui.selection.edgeIds] },
     shown: ui.shownNodeIds ? [...ui.shownNodeIds] : null,
     focusLayers: [...ui.focusLayerIds],
@@ -219,7 +230,8 @@ export function currentViewState(): ViewState {
     // A view that was added is reported as itself, by its id: the API's list of views is open to it.
     factoryView: ui.factoryView,
     scenario: ui.scenarioId,
-    playing: run.playing,
+    // Of a recorded run not whether it plays either: where it pauses by itself is where its work arrives.
+    playing: recorded ? false : run.playing,
     // To the tenth of a second: finer than anyone asks, and coarse enough that a report says the same twice.
     time: recorded ? 0 : Math.round(run.time * 10) / 10,
     beat: recorded ? -1 : run.beat,
@@ -239,6 +251,8 @@ export function currentViewState(): ViewState {
     ...breakpointsSaidNow(recorded),
     ...viewSeen(),
   }
+  // Of a recorded run not where the stage went at a breakpoint's stop either: the window is said as it stood before (./viewReach.ts).
+  return withWindowKept(view, recorded)
 }
 
 /** Resolves after this many frames have been drawn (at once where there are no frames, as in a test). */
@@ -419,13 +433,17 @@ function shapeNamed(nodes: Record<ID, NodeItem>, reference: string): NodeItem | 
  *
  * Answers the name of the shape's layer where the person had hidden that layer on this page themselves and the
  * pick brought it back, and no name otherwise: whoever picked is told so (`backSaid`).
+ *
+ * `ofRun` false: the shape alone, selected and in the window at the zoom the person has. No row of Observe is
+ * picked and nothing is lit, so the run stays where it stands: for an action that is about the shape and not
+ * about its work.
  */
-async function pickShape(reference: string): Promise<string[]> {
+async function pickShape(reference: string, ofRun = true): Promise<string[]> {
   // Presenting holds the editor with nothing selected: the shape is this pick's own for as long as the pick lasts.
-  return duringAScriptsPick(() => selectAndFrame(reference))
+  return duringAScriptsPick(() => selectAndFrame(reference, ofRun))
 }
 
-async function selectAndFrame(reference: string): Promise<string[]> {
+async function selectAndFrame(reference: string, ofRun: boolean): Promise<string[]> {
   const open = useDoc.getState().doc
   const here = open.openDiagramId ?? null
   let where: { diagram: ID | null; id: ID } | null = null
@@ -470,11 +488,12 @@ async function selectAndFrame(reference: string): Promise<string[]> {
   // the stage lights first, as when a person points at it. Not in Observe, where the row that was picked lights
   // its own path; and nothing where no sign is there (no run, the signs off, a shape nothing waits for).
   const observing = useUI.getState().factoryView === 'observe'
-  const lights = !observing && useUI.getState().appMode === 'factory' && waitCard({ node: node.id }) !== null
+  const lights = ofRun && !observing && useUI.getState().appMode === 'factory' && waitCard({ node: node.id }) !== null
   // Lit before the camera moves: the camera frames the chain that is lit and not the one shape (the lead's ruling
   // 120 b 1), and the stage says the chain of the card that is wanted (`chainOfCard`).
   if (lights) lightWaitsFor(node.id)
-  bridge.camera?.fit(framedFor(node.id, lights), { animate: true })
+  // The shape alone comes into the window by the least move, at the zoom the person has: their view stays theirs.
+  bridge.camera?.fit(framedFor(node.id, lights), ofRun ? { animate: true } : { animate: true, least: true })
   if (kept && useUI.getState().presenting) {
     const { followCase, motion } = useRun.getState()
     // In a view that moves in time a held camera stays on the piece of work that is followed (`keepWorkInView` in
@@ -487,7 +506,7 @@ async function selectAndFrame(reference: string): Promise<string[]> {
       useRun.getState().holdCamera(true)
     }
   }
-  if (observing) runCommand('observe.pick.selected')
+  if (ofRun && observing) runCommand('observe.pick.selected')
   // While the tab is presenting nothing stays selected, as when presenting starts (2.8): with a shape selected
   // the keys that step the telling are the selection's, and Backspace would delete what the agent picked. The
   // shape is in view, and in Observe its row is picked and says so on the stage.
@@ -617,6 +636,13 @@ function alwaysDoes(action: unknown): boolean {
   return a.type === 'view' && ['preset', 'fit', 'layers', 'saved', 'zoom', 'pan'].some((field) => a[field] !== undefined)
 }
 
+/** True for an action that asks nothing of the window: a message, the data flow, a breakpoint, and a playback that names no shape and no piece of work to go to. */
+function leavesWindow(action: unknown): boolean {
+  if (typeof action !== 'object' || action === null) return true
+  const a = action as Record<string, unknown>
+  return a.type === 'toast' || a.type === 'flow' || a.type === 'breakpoint' || (a.type === 'playback' && a.pick === undefined && a.follow === undefined)
+}
+
 /** True for an action that turns a slide and names nothing of what is said as opened: no interface, no view and no scenario. */
 function turnsASlideAlone(action: unknown): boolean {
   if (typeof action !== 'object' || action === null) return false
@@ -630,7 +656,12 @@ function turnsASlideAlone(action: unknown): boolean {
  */
 export function heldForTalk(actions: readonly unknown[]): boolean {
   if (!useUI.getState().presenting) return false
-  return actions.some((action) => typeof action === 'object' && action !== null && (HELD_WHILE_PRESENTING as readonly unknown[]).includes((action as { type?: unknown }).type) && (action as { evenPresenting?: unknown }).evenPresenting !== true)
+  return actions.some((action) => {
+    if (typeof action !== 'object' || action === null) return false
+    const { type, evenPresenting } = action as { type?: unknown; evenPresenting?: unknown }
+    // A breakpoint is no part of a talk: it is held back whatever it says.
+    return (HELD_WHILE_PRESENTING as readonly unknown[]).includes(type) && (type === 'breakpoint' || evenPresenting !== true)
+  })
 }
 
 /**
@@ -650,6 +681,8 @@ export function stageHeldForTalk(diagram: ID | null, actions: readonly unknown[]
 export async function applyAndTell(actions: readonly unknown[], hand?: HandAnswer): Promise<Applied[]> {
   const held = hand ?? (waitsForHand(actions) ? await whenHandFree() : FREE_HAND)
   if (!held.free) return actions.map(() => ({ understood: true, did: `${DID.busy}. ${handBusySaid(held.was)}` }))
+  // An action that asks something of the window: whatever was kept of it, the reports say the window as it is from here.
+  if (!actions.every(leavesWindow)) letWindowGo()
   // What a program selects is not a person's doing: whoever tells the two apart asks ./byProgram.ts.
   const done = programBegins()
   let before = openedNow()
@@ -907,6 +940,88 @@ function applyFlow(a: Record<string, unknown>): boolean | string {
   return true
 }
 
+/**
+ * What a `breakpoint` action says of its own. Where the drawing stands as asked already, the person's command, which
+ * turns with what stands, would do the other thing: it is not run, and the answer says what stands. While a
+ * recorded run is open on the page none of the verbs is done, in whatever view the page stands, and one sentence
+ * says so whatever stands.
+ */
+export const BREAKPOINT_SAID = {
+  hasOne: 'That shape has a breakpoint already.',
+  hasNone: 'That shape has no breakpoint.',
+  gone: 'That shape is not in the drawing on this page.',
+  noneSet: 'No breakpoint is set. "putBack" brings back the ones that were cleared.',
+  someSet: 'Breakpoints are set, so none was put back.',
+  noneToPutBack: 'There is none to put back: "putBack" brings back what the last "clearAll" took, until a breakpoint is set or cleared.',
+  recorded: 'A recorded run is open on this page: while it is, only the person sets, clears or jumps to a breakpoint.',
+} as const
+
+/**
+ * Obeys a `breakpoint` action by the command that the person's own key runs (../ui/breakpoints/ids.ts) and by no
+ * other road, so that every bound and every refusal of the person holds here: the breakpoints are read, never
+ * written. The answer says what the screen then says, without the key that a sentence of the screen names. For
+ * `set` and `clear` the shape comes into view and is selected as a pick brings one (`pickShape`: its diagram on
+ * the stage, its layer back), with nothing of the run picked, and stays selected. False for a form that is none.
+ */
+async function applyBreakpoint(a: Record<string, unknown>): Promise<boolean | string> {
+  const verb = BREAKPOINT_VERBS.find((one) => one === a.do)
+  if (verb === undefined) return false
+  // Asked before anything of the drawing or of the run: where the work of a recorded run arrives must not be read
+  // from an answer, nor from a run that then pauses where the breakpoint was set, also one set from another view.
+  if (recordedOpen()) return refusedBecause(BREAKPOINT_SAID.recorded)
+  const nothing = (sentence: string): string => `${DID.nothing}; ${sentence}`
+  /** Runs a command; where it is greyed, the refusal with the reason that the command gives. */
+  const press = (id: string): boolean | string => {
+    if (runCommand(id)) return true
+    const why = commandUnavailable(id)
+    return why === undefined ? false : refusedBecause(why)
+  }
+  const standing = (): ReadonlySet<ID> => breakpointsNow(useDoc.getState().doc)
+  switch (verb) {
+    case 'set':
+    case 'clear': {
+      const { shape } = a
+      if (typeof shape !== 'string') return false
+      const back = backSaid(await pickShape(shape, false))
+      const selected = useUI.getState().selection.nodeIds
+      if (selected.length !== 1 || selected[0] !== shape) return refusedBecause(BREAKPOINT_SAID.gone)
+      const has = standing().has(shape)
+      if (has === (verb === 'set')) return nothing(has ? BREAKPOINT_SAID.hasOne : BREAKPOINT_SAID.hasNone)
+      const pressed = press(BREAKPOINT)
+      if (pressed !== true) return pressed
+      // The one past the most a drawing takes: the command said so on the page, and set none.
+      if (verb === 'set' && !standing().has(shape)) return refusedBecause(tooMany(MOST_BREAKPOINTS))
+      return [DID.done, ...(verb === 'clear' ? [cleared(1)] : []), ...back].join('; ')
+    }
+    case 'clearAll':
+    case 'putBack': {
+      const count = standing().size
+      const toPutBack = count === 0 ? breakpointsToPutBack(useDoc.getState().doc) : 0
+      if (verb === 'clearAll' && toPutBack > 0) return nothing(BREAKPOINT_SAID.noneSet)
+      if (verb === 'putBack' && count > 0) return nothing(BREAKPOINT_SAID.someSet)
+      if (verb === 'putBack' && toPutBack === 0) return refusedBecause(BREAKPOINT_SAID.noneToPutBack)
+      const pressed = press(CLEAR_ALL)
+      if (pressed !== true) return pressed
+      return `${DID.done}; ${verb === 'clearAll' ? clearedAll(count, undefined) : putBack(standing().size)}`
+    }
+    default: {
+      // Basic's data flow keeps no record to jump in: it is played to the next breakpoint.
+      if (useUI.getState().appMode !== 'factory') return refusedBecause(inBasicPlay(undefined))
+      if (verb === 'back') {
+        const went = press(BACK_TO_BREAKPOINT)
+        return went === true ? DID.done : went
+      }
+      // On a picture the command would make no run and jump nowhere: refused as a playback is.
+      if (commandUnavailable(TO_BREAKPOINT) === undefined && playStartsNoRunHere()) return refusedBecause(PLAYS_NO_RUN_WHILE_MARKED)
+      const stood = useRunDebug.getState().stopped
+      const pressed = press(TO_BREAKPOINT)
+      if (pressed !== true) return pressed
+      // The command writes the stop where work arrives at a breakpoint after this moment, and says that none does where it wrote none.
+      return useRunDebug.getState().stopped === stood ? nothing(NONE_AHEAD) : DID.done
+    }
+  }
+}
+
 /** True when it was done, false when it was not understood, and a sentence where the action has something of its own to say. */
 async function applyOne(action: unknown): Promise<boolean | string> {
   if (typeof action !== 'object' || action === null) return false
@@ -966,6 +1081,8 @@ async function applyOne(action: unknown): Promise<boolean | string> {
       return applyFactory(a, doc, ui)
     case 'playback':
       return applyPlayback(a)
+    case 'breakpoint':
+      return applyBreakpoint(a)
     case 'flow':
       return applyFlow(a)
     default:
