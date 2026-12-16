@@ -240,6 +240,23 @@ describe('many shapes moved by the 3D gizmo take the routes between them along',
       expect(toasts()).toEqual([])
     })
 
+    it(`${by}: shapes moved away and brought back to where the drag began, with no copy, add no step of Undo, and the steps to redo wait`, () => {
+      open(slidTiny(40))
+      useDoc.getState().updateNode('n_a', { label: 'Later' })
+      useDoc.getState().undo()
+      useUI.getState().select({ nodeIds: PAIR, edgeIds: [] })
+      const before = doc()
+      start(PAIR)
+      fire('pointermove', 40, 0)
+      expect(doc().nodes.n_a.position.x).toBe(before.nodes.n_a.position.x + 40)
+      fire('pointermove', 0, 0)
+      fire('pointerup', 0, 0)
+      expect(doc()).toBe(before)
+      expect([past(), useDoc.getState().future.length]).toEqual([0, 1])
+      expect(useUI.getState().selection).toEqual({ nodeIds: PAIR, edgeIds: [] })
+      expect(toasts()).toEqual([])
+    })
+
     it(`${by}: copies let go one step of the grid from where the drag began stay, as one step of Undo`, () => {
       const before = copied()
       const step = before.settings.gridSize

@@ -111,6 +111,17 @@ describe('shape edits', () => {
     expect(doc().nodes.a.style.opacity).toBe(1)
   })
 
+  it('a slider taken away and back in one drag leaves no undo step, and the steps to redo wait', () => {
+    patchNodes(['b'], { label: 'Later' })
+    undo()
+    const before = doc()
+    beginGesture()
+    for (const opacity of [0.9, 0.7, 0.9, 1]) patchNodes(['a'], { style: { opacity } })
+    endGesture()
+    expect(doc()).toBe(before)
+    expect([pastLength(), useDoc.getState().future.length]).toEqual([0, 1])
+  })
+
   it('tolerates an unbalanced end, and a drag that changed nothing leaves no undo step', () => {
     endGesture()
     beginGesture()

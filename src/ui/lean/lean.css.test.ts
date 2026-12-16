@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { usualPx } from '../chrome/testing/usualSize'
+import { TEXT_STEPS } from '../settings/textSizeChoice'
 import { FOOT_FORMS, PLACE_FORMS } from './lineFit'
 
 /*
@@ -34,8 +35,8 @@ describe('the sheet of the simple UI’s two lines', () => {
   it('begins every selector with a class of the folder’s own and names no class of the classic UI, no cell of the window and no root but to ask whether a larger text is in force; it writes no grid but the saying’s plate’s own and no height of a cell, and no step of it is in px (a guard)', () => {
     expect(selectors.length).toBeGreaterThan(10)
     for (const whole of selectors) {
-      // The one thing a rule may ask of the root: whether a larger text is in force (the mark that ../settings/textSizeChoices.ts lays there).
-      const selector = whole.replace(/^:root\[data-text-size\] /, '')
+      // The one thing a rule may ask of the root: whether a larger text is in force, or which (the mark that ../settings/textSizeChoices.ts lays there).
+      const selector = whole.replace(/^:root\[data-text-size(?:='(?:130|150)')?\] /, '')
       expect(selector, selector).toMatch(/^\.lean-/)
       const classes = [...selector.matchAll(/\.([\w-]+)/g)].map((found) => found[1])
       expect(classes.filter((name) => !name.startsWith('lean-')), selector).toEqual([])
@@ -284,5 +285,21 @@ describe('the sheet of the simple UI’s two lines', () => {
   it('keeps each line of the strip of the list of shapes on one line while a larger text is in force, cut where it has no room: the list is then narrower than its sentences, and a line more would be sliced at the strip’s foot; at the usual text the lines are as they were', () => {
     expect(declared(':root[data-text-size] .lean-shapes__strip > *')).toEqual({ flex: 'none', overflow: 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' })
     expect(declared('.lean-shapes__strip > *')).toEqual({})
+  })
+
+  it('keeps a saying on one line at the two largest sizes of the text: from the form in which it is held on its words are cut after one line there, since two lines of that text would reach past the line’s edge; at the other sizes they go onto a second line', () => {
+    const shell = sheetAt('../../styles/shell.css')
+    // The line's cell is the shell's strip less the strip's edge, and the drawing begins under that edge.
+    const edge = parseFloat(declared('.app__strip', shell)['border-bottom'])
+    const cell = parseFloat(declared('.app--factory', shell)['--strip-h']) - edge
+    const lineHeight = Number(declared(".lean-place[data-form='held'] .lean-said__words")['line-height'])
+    // Two lines stand in the middle of the cell: what they are taller by is out half above and half below.
+    const oneLine = TEXT_STEPS.filter(({ sizes }) => (2 * lineHeight * sizes.md - cell) / 2 > edge).map(({ step }) => step as string)
+    expect(oneLine).toEqual(TEXT_STEPS.slice(-2).map(({ step }) => step))
+    for (const { step } of TEXT_STEPS) {
+      for (const form of PLACE_FORMS.slice(PLACE_FORMS.indexOf('held'))) {
+        expect(declared(`:root[data-text-size='${step}'] .lean-place[data-form='${form}'] .lean-said__words`), `${step} ${form}`).toEqual(oneLine.includes(step) ? { '-webkit-line-clamp': '1' } : {})
+      }
+    }
   })
 })

@@ -31,6 +31,9 @@ import { runInternals, stageScope, useRun } from './runStore'
  * WHICH STOP THE RUN STANDS AT, and how many there are, is `breakNumber`'s: it asks the same breakpoints and
  * the same piece of work as the clock does, and stops nothing.
  *
+ * THE JUMP TO THE NEXT BREAKPOINT (`jumpToNextBreak`) plays nothing: it puts the run at the next stop ahead and,
+ * where the run stands at its end, at the first stop of the run, and it answers which it did (`JumpToBreak`).
+ *
  * THE STOP THAT A BREAKPOINT LAST MADE is remembered, in memory alone (`lastBreak`): a run that was stepped or
  * sought since, or whose stage shows another diagram, can be put back at it (`canGoBackToBreak`,
  * `goBackToBreak`), and the stop is then written again by the same one writer.
@@ -195,34 +198,88 @@ export function notePlayBegins(): void {
   asked = head.progress >= 1 ? head.beat : null
 }
 
+/** A stop for the jump to put the run at: the arrival and, in a telling, the step that shows it; null for the step in a run that goes in time. */
+interface StopAhead {
+  arrival: Arrival
+  beat: number | null
+}
+
 /**
- * Puts the playhead at the next arrival at a breakpoint and stops there, playing nothing: in steps on the next
- * step that shows one, at rest. False, with nothing moved, when no work arrives at one after this moment.
- * In time it asks what a frame of the clock asks, from the playhead to the run's end (`arrivalInFrame`): at
- * the run's first moment it makes the stop of work that is there, once, as Play does.
+ * The stop that the jump lands on. Ahead of the playhead: in time what a frame of the clock asks, from the
+ * playhead to the run's end (`arrivalInFrame`), so at the run's first moment the stop of work that is there,
+ * once, as Play makes it; in steps the next step that shows an arrival. `fromStart`: the first stop of the run
+ * as a play from its start makes it, work that is at a breakpoint in the run's first moment and the first step
+ * of a telling among them.
  */
-export function goToNextBreak(): boolean {
-  const run = useRun.getState()
-  run.ensure()
+function stopAhead(fromStart: boolean): StopAhead | undefined {
   const { head } = runInternals
   if (useRun.getState().motion === 'time') {
-    const arrival = arrivalInFrame(head.time, runInternals.limit())
-    if (!arrival) return false
-    run.pause()
-    run.seek(arrival.time)
-    stopFor(arrival)
-    return true
+    const arrival = fromStart ? arrivalAfter(Number.NEGATIVE_INFINITY, runInternals.limit()) : arrivalInFrame(head.time, runInternals.limit())
+    return arrival && { arrival, beat: null }
   }
   const beats = runInternals.beats()
-  for (let index = head.beat + 1; index < beats.length; index++) {
-    const arrival = arrivalOfBeat(index)
-    if (!arrival) continue
-    run.pause()
-    run.seekBeat(index)
-    stopFor(arrival)
-    return true
+  for (let beat = fromStart ? 0 : head.beat + 1; beat < beats.length; beat++) {
+    const arrival = arrivalOfBeat(beat)
+    if (arrival) return { arrival, beat }
   }
-  return false
+  return undefined
+}
+
+/**
+ * What the jump to the next breakpoint did. `landed`: the run stands at the next stop ahead. `startedOver`: the
+ * run stood at its end and stands at its first stop now. `noneAhead`: nothing moved, since no work arrives at a
+ * breakpoint after this moment. `never`: nothing moved, since work never arrives at any breakpoint that stops
+ * a run now (`workNeverArrives`). What is said for each is `JUMP_SAYS` of src/runDebug/words.ts; for `never`
+ * it is the sentence of each such breakpoint, which names its shape (src/ui/breakpoints/onStop.ts).
+ */
+export type JumpToBreak = 'landed' | 'startedOver' | 'noneAhead' | 'never'
+
+/**
+ * True where work never arrives at any breakpoint that stops a run now: each of them is one that no step of
+ * the telling in hand stops at (`breaksOutOfTelling`) or, in a run that goes in time, one that no work arrives
+ * at in the whole record (`breaksOutOfRun`, which names none while the record is still being worked out).
+ */
+function workNeverArrives(): boolean {
+  const shapes = breakpoints()
+  if (!shapes) return false
+  const out = useRun.getState().motion === 'beats' ? breaksOutOfTelling() : breaksOutOfRun()
+  return out.length === shapes.size
+}
+
+/**
+ * Puts the playhead at the next arrival at a breakpoint and stops there, playing nothing: in steps on the next
+ * step that shows one, at rest. The stop is written by the one writer of a stop, so what happens at a stop
+ * happens.
+ *
+ * WHERE THE RUN STANDS AT ITS END (`standsAtEnd` of the run store, which Play asks too) the jump starts over,
+ * as Play does there: it lands on the first stop of the run. A run that already stands at that stop, the one
+ * stop of a run that ends on it, is left as it is; a run that was brought to that moment by hand lands on it
+ * and has not started over. Everywhere else nothing moves when no work arrives at a breakpoint after this
+ * moment; where work never arrives at any breakpoint that is set, from the end too, it answers that.
+ */
+export function jumpToNextBreak(): JumpToBreak {
+  const run = useRun.getState()
+  run.ensure()
+  const over = runInternals.standsAtEnd()
+  const stop = stopAhead(over)
+  if (!stop) return workNeverArrives() ? 'never' : 'noneAhead'
+  const { head } = runInternals
+  const sameMoment = over && (stop.beat === null ? stop.arrival.time === head.time : stop.beat === head.beat)
+  if (sameMoment && useRunDebug.getState().stopped?.why === 'breakpoint' && runStandsAtStop()) return 'noneAhead'
+  run.pause()
+  if (stop.beat === null) {
+    run.seek(stop.arrival.time)
+    // A run taken from its start is left at its first stop as the clock leaves it there (`arrivalInFrame`).
+    if (over) stoodAtStart = stop.arrival.time === RUN_BEGINS ? useRun.getState().run : null
+  } else run.seekBeat(stop.beat)
+  stopFor(stop.arrival)
+  return over && !sameMoment ? 'startedOver' : 'landed'
+}
+
+/** The jump to the next breakpoint, for who asks only whether the run stands at a stop that it landed on (`jumpToNextBreak`). */
+export function goToNextBreak(): boolean {
+  const did = jumpToNextBreak()
+  return did === 'landed' || did === 'startedOver'
 }
 
 /**

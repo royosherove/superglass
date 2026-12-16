@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BACK_HINT, BACK_KEYWORDS, BACK_TITLE, breakpointHint, breakpointTitle, cleared, clearedAll, flowStopSentence, flowWillNotPause, inBasicPlay, NEXT_HINT, NEXT_KEYWORDS, NEXT_TITLE, NO_WAY_BACK, PUT_BACK_KEYWORDS, PUT_BACK_TITLE, putBack, setOn, shapeInSentence, stopCount, stopSentence, tooMany, willNotStop, workInSentence } from './words'
+import { BACK_HINT, BACK_KEYWORDS, BACK_TITLE, breakpointHint, breakpointTitle, cleared, clearedAll, flowStopSentence, flowWillNotPause, inBasicPlay, JUMP_SAYS, NEXT_HINT, NEXT_KEYWORDS, NEXT_TITLE, NO_WAY_BACK, PUT_BACK_KEYWORDS, PUT_BACK_TITLE, putBack, setOn, shapeInSentence, stopCount, stopSentence, tooMany, willNotStop, workInSentence } from './words'
 
 /** The words of a breakpoint (the brief's rules 7 and 8), each sentence as the owner will read it. */
 
@@ -139,6 +139,25 @@ describe('the commands’ words', () => {
   it('says in Basic how the data flow gets to the next breakpoint: by the key that plays it, and with no key by what to do', () => {
     expect(inBasicPlay('P')).toBe('In Basic press P: the data flow pauses at the next breakpoint')
     expect(inBasicPlay(undefined)).toBe('In Basic play the data flow: it pauses at the next breakpoint')
+  })
+})
+
+describe('what the jump to the next breakpoint says, by what the clock answers', () => {
+  it('nothing where it landed on a stop ahead; that it started over, where the run was at its end; that no work arrives after this moment', () => {
+    expect(JUMP_SAYS).toEqual({
+      landed: null,
+      startedOver: 'The run was at its end: the jump started over from the beginning.',
+      noneAhead: 'No work arrives at a breakpoint after this moment.',
+    })
+  })
+
+  it('each sentence is 120 letters at the most, ends as a sentence and names no key, no shape and no number', () => {
+    for (const said of Object.values(JUMP_SAYS)) {
+      if (said === null) continue
+      expect(said.length).toBeLessThanOrEqual(120)
+      expect(said).toMatch(/^[A-Z][^0-9]*\.$/)
+      expect(said).not.toMatch(/\bF\d|Alt|Option|Ctrl|Cmd|Enter|Return/)
+    }
   })
 })
 

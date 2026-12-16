@@ -682,3 +682,60 @@ test('another drawing opens while a handle is held or a shape is dragged out of 
     expect(errors).toHaveLength(0)
   })
 })
+
+test('a shape or a corner dragged away and brought back adds no step of Undo; let go one step away it adds one', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'mode=2d&sample=tiny')
+  await viewAtRest(page)
+  /** Every shape with its place and its size, as the drawing on the stage has them. */
+  const shapesNow = () =>
+    page.evaluate(() => JSON.stringify(Object.values(window.__app.useDoc.getState().doc.nodes as Record<string, { id: string; position: unknown; size: unknown }>).map((node) => [node.id, node.position, node.size])))
+  const shapesAsOpened = await shapesNow()
+  const pickedShapes = () => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds as string[])
+  const dragEnded = () => expect.poll(() => ui<string | null>(page, 'gesture')).toBeNull()
+
+  await test.step('a shape carried 130 px away and back to where it was pressed, then let go: no step of Undo, every shape where it stood, the shape selected', async () => {
+    const steps = await undoSteps(page)
+    const shape = await shapeOnPage(page, 'n_a')
+    await page.mouse.move(shape.x, shape.y, { steps: 4 })
+    await page.mouse.down()
+    await page.mouse.move(shape.x + 130, shape.y + 60, { steps: 8 })
+    await expect.poll(() => shapesNow()).not.toBe(shapesAsOpened)
+    await page.mouse.move(shape.x, shape.y, { steps: 8 })
+    await expect.poll(() => shapesNow()).toBe(shapesAsOpened)
+    await page.mouse.up()
+    await dragEnded()
+    expect([await undoSteps(page), await shapesNow()]).toEqual([steps, shapesAsOpened])
+    expect(await pickedShapes()).toEqual(['n_a'])
+  })
+
+  await test.step('the corner handle of the selected shape dragged away and back to where it was pressed: no step of Undo and the size as it was', async () => {
+    const steps = await undoSteps(page)
+    await expect.poll(() => handle(page, 'resize:se')).not.toBeNull()
+    const corner = (await handle(page, 'resize:se'))!
+    await page.mouse.move(corner.x, corner.y, { steps: 4 })
+    await page.mouse.down()
+    await page.mouse.move(corner.x + 60, corner.y + 30, { steps: 6 })
+    await expect.poll(() => shapesNow()).not.toBe(shapesAsOpened)
+    await page.mouse.move(corner.x, corner.y, { steps: 6 })
+    await expect.poll(() => shapesNow()).toBe(shapesAsOpened)
+    await page.mouse.up()
+    await dragEnded()
+    expect([await undoSteps(page), await shapesNow()]).toEqual([steps, shapesAsOpened])
+  })
+
+  await test.step('the shape carried away and let go there: one step of Undo more, and Undo by its key puts it back', async () => {
+    const steps = await undoSteps(page)
+    const shape = await shapeOnPage(page, 'n_a')
+    await page.mouse.move(shape.x, shape.y, { steps: 4 })
+    await page.mouse.down()
+    await page.mouse.move(shape.x + 130, shape.y + 60, { steps: 8 })
+    await expect.poll(() => shapesNow()).not.toBe(shapesAsOpened)
+    await page.mouse.up()
+    await expect.poll(() => undoSteps(page)).toBe(steps + 1)
+    await pressChord(page, 'Mod+Z', 'windows')
+    await expect.poll(() => shapesNow()).toBe(shapesAsOpened)
+    expect(await undoSteps(page)).toBe(steps)
+    expect(errors).toHaveLength(0)
+  })
+})

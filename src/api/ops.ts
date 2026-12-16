@@ -26,6 +26,7 @@ import { cutWarnings } from '../factory/story/captionFit'
 import { checkScenario, MEASURES, readFactory } from '../factory/engine'
 import type { FactoryGraph } from '../factory/engine'
 import { PLAYS } from '../factory/bottleneck'
+import { stepsThatCannot as stepsThatCannotAsRead, storiesWorse } from '../factory/storiesCannot'
 import { planTurn, shapeOfTurn, turnedSays, whileLaidSays, whileLays, whileLeft, whileLeftSays } from '../factory/build'
 import type { LoopStep } from '../factory/build'
 import { adoptPatches, expand, expandPreset, FACTORY_PRESETS, inForce, offerOf, offersFor } from '../factory/simulate'
@@ -160,7 +161,7 @@ import { batchTooLong } from './tooLongSaid'
 import { marksOnGoneSteps, moviesOfGoneScenario, removeMovie as removeMovieBy, setMovie as setMovieBy } from './movies'
 import type { MovieDoor } from './movies'
 import type { MovieMode, MovieShape } from '../model/movie'
-import { keptExtensionRefused } from './view'
+import { innerDiagram, keptExtensionRefused } from './view'
 import type { LayoutDirection, LayoutOptions, LayoutOutcome, LeftToFix } from './layout'
 import type { LayoutStrategy } from './layoutStrategies'
 import { DREW_A_ZONE, isDrawnAsZone } from './zoneConcepts'
@@ -1318,9 +1319,9 @@ const START_LABEL_MAX = FACTORY_LIMITS.startLabel
 const MAX_SHOWS = FACTORY_LIMITS.shows
 const MAX_LOOKS = FACTORY_LIMITS.looks
 /**
- * Hops and starts in the whole document, over all its scenarios: a file that holds more is refused as too large
- * when it is read (`checkFactoryTotals` in model/validate.ts), so an operation that would take a document past
- * either is refused, with the count.
+ * Hops, starts and looks of shapes in the whole document, over all its scenarios: a file that holds more of one
+ * is refused as too large when it is read (`checkFactoryTotals` in model/validate.ts), so an operation that would
+ * take a document past one of them is refused, with the count.
  */
 const MAX_HOPS_IN_ALL = FACTORY_LIMITS.hopsInAll
 const MAX_STARTS_IN_ALL = FACTORY_LIMITS.startsInAll
@@ -3892,23 +3893,10 @@ function unwrapWays(c: Context, scope: Scope, shape: NodeItem, inner: SubDiagram
 
 /**
  * How many steps of each scenario's story cannot happen on the drawing as it stands in the middle of a batch, by
- * the scenario's id (the engine's `stepCannotHappen`, as the toast of the app's Unwrap counts them). Empty where
- * the engine cannot read the drawing: nothing is said of its stories then. The drawing is read as a factory at
- * the first scenario that has a step: where none has one, it is not read.
+ * the scenario's id (the engine's `stepCannotHappen`, as the toast of the app's Unwrap counts them).
  */
 function stepsThatCannot(doc: ArchDocument): Map<ID, number> {
-  const out = new Map<ID, number>()
-  try {
-    let graph: FactoryGraph | undefined
-    for (const scenario of doc.factory?.scenarios ?? []) {
-      if (!scenario?.steps?.length) continue
-      graph ??= factoryAsItStands(doc)
-      out.set(scenario.id, checkScenario(graph, scenario).filter((problem) => problem.code === 'stepCannotHappen').length)
-    }
-  } catch {
-    out.clear()
-  }
-  return out
+  return stepsThatCannotAsRead(doc, factoryAsItStands)
 }
 
 /** What an Unwrap says of the saved views of the diagram inside, which go with it: the start view is named where one was marked. */
@@ -3929,7 +3917,7 @@ function viewsWentWith(views: readonly SavedView[]): string {
 const unwrapShape: Handler = (c, f, scope) => {
   const shape = resolveShape(c, scope, f.peek('shape'), 'shape')
   f.finish()
-  const inner = shape.explodesTo ? c.doc.diagrams?.[shape.explodesTo] : undefined
+  const inner = shape.explodesTo ? innerDiagram(c.doc, shape.explodesTo) : undefined
   if (!inner) return c.fail(`${nameShape(shape)} has no diagram inside, so there is nothing to unwrap. An unwrap takes a shape that has one, like ${UNWRAP_EXAMPLE}.`)
   const held = Object.keys(inner.nodes).length
   if (held === 0) {
@@ -3974,7 +3962,7 @@ const unwrapShape: Handler = (c, f, scope) => {
   if (views.length > 0) lines.push(viewsWentWith(views))
   // The stories that have more steps that cannot happen now than they had: a story that went through the shape
   // in one step has none for what came out. Last, as in the toast.
-  const stories = cannot ? [...stepsThatCannot(c.doc)].filter(([id, steps]) => steps > (cannot.get(id) ?? 0)).length : 0
+  const stories = cannot ? storiesWorse(cannot, stepsThatCannot(c.doc)) : 0
   if (stories > 0) lines.push(`${stories} ${stories === 1 ? 'story has' : 'stories have'} steps that cannot happen now.`)
   return { op: 'unwrapShape', ids: came, say: lines.join(' ') }
 }
@@ -5098,6 +5086,42 @@ function scenarioTotals(scenarios: readonly Scenario[]): { hops: number; starts:
   return { hops, starts, looks, lookNames }
 }
 
+/**
+ * The sentence that refuses what an operation wrote into `scenario` where the document would then hold more than
+ * its file may, or null. `wrote` is the field that brought its steps (null where none did), `starts` whether its
+ * starts were written, `lookNamesWere` the letters of the names of its looks before the operation.
+ */
+function pastTotals(own: readonly Scenario[], scenario: Scenario, wrote: 'steps' | 'addStep' | 'setStep' | null, starts: boolean, lookNamesWere: number): string | null {
+  const all = scenarioTotals(own)
+  const mine = scenarioTotals([scenario])
+  if (wrote !== null && all.hops > MAX_HOPS_IN_ALL) {
+    return (
+      `"${wrote}" would bring the scenarios of this document to ${counted(all.hops)} hops in all (${counted(mine.hops)} of them in ${nameScenario(scenario)}); a document holds ${counted(MAX_HOPS_IN_ALL)} at most, ` +
+      'or its file could not be opened again. Tell the story in fewer hops, or remove a scenario first ({ "op": "removeScenario", "scenario": … }).'
+    )
+  }
+  if (wrote !== null && all.looks > MAX_LOOKS_IN_ALL) {
+    return (
+      `"${wrote}" would bring the scenarios of this document to ${counted(all.looks)} looks of shapes in all (${counted(mine.looks)} of them in ${nameScenario(scenario)}); a document holds ${counted(MAX_LOOKS_IN_ALL)} at most, ` +
+      'or its file could not be opened again. Give fewer looks, or remove a scenario first ({ "op": "removeScenario", "scenario": … }).'
+    )
+  }
+  // Only this scenario is written here: the letters are held against an operation that brings more of them.
+  if (wrote !== null && all.lookNames > MAX_LOOK_NAMES_IN_ALL && mine.lookNames > lookNamesWere) {
+    return (
+      `"${wrote}" would bring the names of the looks of shapes in this document to ${counted(all.lookNames)} characters in all (${counted(mine.lookNames)} of them in ${nameScenario(scenario)}); ` +
+      `a document holds ${counted(MAX_LOOK_NAMES_IN_ALL)} at most. Give shorter names or fewer looks, or remove a scenario first ({ "op": "removeScenario", "scenario": … }).`
+    )
+  }
+  if (starts && all.starts > MAX_STARTS_IN_ALL) {
+    return (
+      `"starts" would bring the scenarios of this document to ${counted(all.starts)} starts in all (${counted(mine.starts)} of them in ${nameScenario(scenario)}); a document holds ${counted(MAX_STARTS_IN_ALL)} at most, ` +
+      'or its file could not be opened again. Send several pieces of work together with "count", or use "load": "stream"; or remove a scenario first.'
+    )
+  }
+  return null
+}
+
 /* ---- what-ifs */
 
 const WHAT_IF_EXAMPLE = '{ "name": "A second reviewer", "changes": [{ "shape": "Reviewer", "set": { "workers": 2 } }] }'
@@ -5482,33 +5506,9 @@ const setScenario: Handler = (c, f, scope) => {
   }
   // A document past these totals is refused when its file is read: an operation must not write one.
   if (steps || starts || told) {
-    const all = scenarioTotals(own)
-    const mine = scenarioTotals([scenario])
-    if ((steps || told) && all.hops > MAX_HOPS_IN_ALL) {
-      c.fail(
-        `"${steps ? 'steps' : oneAtATime?.addStep !== undefined ? 'addStep' : 'setStep'}" would bring the scenarios of this document to ${counted(all.hops)} hops in all (${counted(mine.hops)} of them in ${nameScenario(scenario)}); a document holds ${counted(MAX_HOPS_IN_ALL)} at most, ` +
-          'or its file could not be opened again. Tell the story in fewer hops, or remove a scenario first ({ "op": "removeScenario", "scenario": … }).',
-      )
-    }
-    if ((steps || told) && all.looks > MAX_LOOKS_IN_ALL) {
-      c.fail(
-        `"${steps ? 'steps' : oneAtATime?.addStep !== undefined ? 'addStep' : 'setStep'}" would bring the scenarios of this document to ${counted(all.looks)} looks of shapes in all (${counted(mine.looks)} of them in ${nameScenario(scenario)}); a document holds ${counted(MAX_LOOKS_IN_ALL)} at most, ` +
-          'or its file could not be opened again. Give fewer looks, or remove a scenario first ({ "op": "removeScenario", "scenario": … }).',
-      )
-    }
-    // Only this scenario is written here: the letters are held against an operation that brings more of them.
-    if ((steps || told) && all.lookNames > MAX_LOOK_NAMES_IN_ALL && mine.lookNames > lookNamesWere) {
-      c.fail(
-        `"${steps ? 'steps' : oneAtATime?.addStep !== undefined ? 'addStep' : 'setStep'}" would bring the names of the looks of shapes in this document to ${counted(all.lookNames)} characters in all (${counted(mine.lookNames)} of them in ${nameScenario(scenario)}); ` +
-          `a document holds ${counted(MAX_LOOK_NAMES_IN_ALL)} at most. Give shorter names or fewer looks, or remove a scenario first ({ "op": "removeScenario", "scenario": … }).`,
-      )
-    }
-    if (starts && all.starts > MAX_STARTS_IN_ALL) {
-      c.fail(
-        `"starts" would bring the scenarios of this document to ${counted(all.starts)} starts in all (${counted(mine.starts)} of them in ${nameScenario(scenario)}); a document holds ${counted(MAX_STARTS_IN_ALL)} at most, ` +
-          'or its file could not be opened again. Send several pieces of work together with "count", or use "load": "stream"; or remove a scenario first.',
-      )
-    }
+    const wrote = steps ? 'steps' : !told ? null : oneAtATime?.addStep !== undefined ? 'addStep' : 'setStep'
+    const past = pastTotals(own, scenario, wrote, starts !== undefined, lookNamesWere)
+    if (past !== null) c.fail(past)
   }
   // The caption's rule is the stage's (src/factory/story/captionFit.ts): of the story as it stands now, for each step this operation wrote.
   // The warning is the stage's own sentence, which quotes the last words that a picture shows as they are drawn: their marks are written out here.

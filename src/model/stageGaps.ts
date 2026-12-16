@@ -106,3 +106,27 @@ export function sameDrawing(a: ArchDocument, b: ArchDocument): boolean {
   const [one, other] = [a, b] as unknown as Record<string, unknown>[]
   return keys.every((key) => Object.hasOwn(other, key) && Object.is(one[key], other[key]))
 }
+
+/** Whether a value is a list or a plain object: what a document is made of beside numbers, words, yes and no. */
+function isListOrRecord(value: unknown): value is Record<string, unknown> {
+  return Array.isArray(value) || isPlainRecord(value)
+}
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (!isListOrRecord(a) || !isListOrRecord(b) || Array.isArray(a) !== Array.isArray(b)) return false
+  const keys = Object.keys(a)
+  const others = Object.keys(b)
+  return keys.length === others.length && keys.every((key, at) => key === others[at] && sameValue(a[key], b[key]))
+}
+
+/**
+ * Whether two documents say the same in every value, as a file would hold them: numbers, words, lists in their
+ * order and plain objects key by key, in the order of their keys. A key that one holds and the other does not
+ * is a difference, also where it holds no value. A part that is the very same object in both is not read: a
+ * document is never changed in place, so the question costs what was touched and not the size of the drawing.
+ * The room under the layers is not asked: its key is a Symbol.
+ */
+export function sameInEveryValue(a: ArchDocument, b: ArchDocument): boolean {
+  return sameValue(a, b)
+}

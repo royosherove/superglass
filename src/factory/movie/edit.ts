@@ -36,6 +36,20 @@ export function withMovie(movies: readonly Movie[], movie: Movie): Movie[] {
   return movies.length < MOVIE_LIMITS.movies ? [...movies, named] : [...movies]
 }
 
+/** The scenario a movie plays, as its story or as its run. */
+function played(movie: Movie): ID {
+  return 'story' in movie.plays ? movie.plays.story : movie.plays.run
+}
+
+/**
+ * The list with every movie of the scenario `was` playing `now` instead, its story or its run, and nothing else
+ * of a movie changed; the same list where no movie plays `was`.
+ */
+export function playingInstead(movies: Movie[], was: ID, now: ID): Movie[] {
+  if (!movies.some((movie) => played(movie) === was)) return movies
+  return movies.map((movie) => (played(movie) === was ? { ...movie, plays: 'story' in movie.plays ? { ...movie.plays, story: now } : { ...movie.plays, run: now } } : movie))
+}
+
 /** The list with the movie `id` called `name`; as it was where the name is blank. */
 export function renamed(movies: readonly Movie[], id: ID, name: string): Movie[] {
   if (name.trim() === '') return [...movies]
@@ -101,8 +115,7 @@ export interface Homeless {
 }
 
 export function homeless(movie: Movie, doc: ArchDocument): Homeless {
-  const plays = 'story' in movie.plays ? movie.plays.story : movie.plays.run
-  const scenario = scenariosOf(doc).find((one) => one.id === plays)
+  const scenario = scenariosOf(doc).find((one) => one.id === played(movie))
   if (!scenario) return { story: true, marks: [] }
   const steps = new Set(scenario.steps.map((step) => step.id))
   const lost = movie.marks.filter((mark) => typeof mark.at === 'object' && 'step' in mark.at && !steps.has(mark.at.step))

@@ -52,6 +52,49 @@ describe('document store: history', () => {
     expect(s().past.length).toBe(before)
   })
 
+  it('a gesture that writes and writes back adds no history: the document is the very one of before and the steps to redo wait', () => {
+    const id = s().addNode({ layerId: s().doc.layers[0].id })
+    s().updateNode(id, { label: 'Later' })
+    s().undo()
+    const { doc, past, future } = s()
+    s().begin()
+    s().updateNode(id, { position: { x: 40 } })
+    s().updateNode(id, { position: { x: 0 } })
+    expect(s().doc).not.toBe(doc)
+    s().commit()
+    expect(s().doc).toBe(doc)
+    expect(s().past).toBe(past)
+    expect(s().future).toBe(future)
+    expect(future).toHaveLength(1)
+    expect(s().inGesture()).toBe(false)
+  })
+
+  it('a gesture that ends one thousandth away is one step: undo gives the document of before, redo the one of after', () => {
+    const id = s().addNode({ layerId: s().doc.layers[0].id })
+    s().updateNode(id, { label: 'Later' })
+    s().undo()
+    const [before, steps] = [s().doc, s().past.length]
+    s().begin()
+    s().updateNode(id, { position: { x: 40 } })
+    s().updateNode(id, { position: { x: 0.001 } })
+    s().commit()
+    const after = s().doc
+    expect(s().past.length).toBe(steps + 1)
+    expect(s().future).toHaveLength(0)
+    s().undo()
+    expect(s().doc).toBe(before)
+    s().redo()
+    expect(s().doc).toBe(after)
+  })
+
+  it('a gesture that changes a setting of the drawing alone is one step', () => {
+    const steps = s().past.length
+    s().begin()
+    s().updateSettings({ gridSize: s().doc.settings.gridSize + 5 })
+    s().commit()
+    expect(s().past.length).toBe(steps + 1)
+  })
+
   it('a new edit clears the redo stack', () => {
     const layer = s().doc.layers[0].id
     s().addNode({ layerId: layer })
@@ -123,6 +166,48 @@ describe('document store: gestures, saving and the history', () => {
     s().markSaved()
     s().cancel()
     expect(s().dirty).toBe(true)
+  })
+
+  it('a gesture that writes and writes back leaves a saved diagram saved and an unsaved one unsaved', () => {
+    const id = s().addNode({ layerId: s().doc.layers[0].id })
+    for (const saved of [true, false]) {
+      if (saved) s().markSaved()
+      else s().updateNode(id, { label: 'Not saved' })
+      s().begin()
+      s().updateNode(id, { position: { x: 40 } })
+      expect(s().dirty).toBe(true)
+      s().updateNode(id, { position: { x: 0 } })
+      s().commit()
+      expect(s().dirty).toBe(!saved)
+    }
+  })
+
+  it('a gesture that writes and writes back after a save in its middle leaves unsaved changes: the file holds the middle', () => {
+    const id = s().addNode({ layerId: s().doc.layers[0].id })
+    s().markSaved()
+    s().begin()
+    s().updateNode(id, { position: { x: 40 } })
+    s().markSaved()
+    s().updateNode(id, { position: { x: 0 } })
+    s().commit()
+    expect(s().dirty).toBe(true)
+  })
+
+  it('a gesture that writes and writes back shows a listener what a cancelled one shows: the same changes in the same order', () => {
+    const id = s().addNode({ layerId: s().doc.layers[0].id })
+    s().markSaved()
+    const heard = (end: 'commit' | 'cancel'): string[] => {
+      s().begin()
+      s().updateNode(id, { position: { x: 40 } })
+      s().updateNode(id, { position: { x: 0 } })
+      const changes: string[] = []
+      const stop = useDoc.subscribe((state, before) => changes.push((['doc', 'past', 'future', 'dirty'] as const).filter((key) => state[key] !== before[key]).join(' ')))
+      s()[end]()
+      stop()
+      return changes
+    }
+    expect(heard('cancel')).toEqual(['doc', 'dirty'])
+    expect(heard('commit')).toEqual(['doc', 'dirty'])
   })
 
   it('undo and redo wait while a gesture is open, so the gesture stays one step', () => {

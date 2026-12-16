@@ -3,7 +3,8 @@ import { inFactory, onlyIn } from '../../commands/interface'
 import type { CommandDef } from '../../commands/meta'
 import { getCommand, registerCommands, shortcutLabel } from '../../commands/registry'
 import type { Command, CommandGroup } from '../../commands/registry'
-import { goBackToBreak, goToNextBreak, whyNoBreakToGoBackTo } from '../../factory/breakStop'
+import { goBackToBreak, jumpToNextBreak, whyNoBreakToGoBackTo } from '../../factory/breakStop'
+import type { JumpToBreak } from '../../factory/breakStop'
 import type { ID } from '../../model/types'
 import {
   BACK_HINT,
@@ -18,11 +19,11 @@ import {
   cleared,
   clearedAll,
   inBasicPlay,
+  JUMP_SAYS,
   NEXT_HINT,
   NEXT_KEYWORDS,
   NEXT_TITLE,
   NO_WAY_BACK,
-  NONE_AHEAD,
   NONE_SET,
   PUT_BACK_KEYWORDS,
   PUT_BACK_TITLE,
@@ -37,11 +38,12 @@ import { breakpointsNow, breakpointsToPutBack, clearAllBreakpoints, MOST_BREAKPO
 import { useUI } from '../../store/uiStore'
 import { unlessFirstRunOfPicture } from '../factory/picture/actions'
 import { BACK_TO_BREAKPOINT, BREAKPOINT, CLEAR_ALL, TO_BREAKPOINT } from './ids'
+import { sayAgainWhatWillNotStop } from './onStop'
 
 /**
  * The commands of a breakpoint (./ids.ts names them): one sets a breakpoint on the selected shapes or clears
  * theirs, one clears every breakpoint of the drawing and then puts back what it cleared, one puts the run at the
- * next arrival at a breakpoint without playing, one puts a run that left the stop of a breakpoint back at it. F9 is the breakpoint's key in the editors people debug code in; each has a second chord
+ * next arrival at a breakpoint without playing and says what the clock answers that it did (`JUMP_SAYS`), one puts a run that left the stop of a breakpoint back at it. F9 is the breakpoint's key in the editors people debug code in; each has a second chord
  * with no function key, for a keyboard whose top row is the media keys.
  *
  * IN BOTH INTERFACES: a breakpoint pauses AI factory's run and Basic's data flow. The first two are the same in
@@ -56,6 +58,13 @@ function inHand(): { selected: number; shapes: ID[]; everyOneSet: boolean } {
   const shapes = selected.filter((id) => takesBreakpoint(doc.nodes[id]))
   const set = breakpointsNow(doc)
   return { selected: selected.length, shapes, everyOneSet: shapes.length > 0 && shapes.every((id) => set.has(id)) }
+}
+
+/** Says what the jump to the next breakpoint did, where the stop does not say itself: by the answer of the clock. */
+function sayJump(did: JumpToBreak): void {
+  if (did === 'never') return sayAgainWhatWillNotStop()
+  const said = JUMP_SAYS[did]
+  if (said !== null) toast(said)
 }
 
 /** What the command is called right now: what a press will do for the selection. */
@@ -238,9 +247,7 @@ export function breakpointCommands(): CommandDef[] {
       group,
       keys: ['Shift+F9', 'Alt+J'],
       keywords: NEXT_KEYWORDS,
-      run: unlessFirstRunOfPicture(() => {
-        if (!goToNextBreak()) toast(NONE_AHEAD)
-      }),
+      run: unlessFirstRunOfPicture(() => sayJump(jumpToNextBreak())),
       enabled: () => whyNoNext() === undefined,
       // AI factory's alone: the sheet of keys leaves it out in Basic, and the list of commands says there what to do.
       meta: { hint: NEXT_HINT, only: 'factory', unavailable: whyNoNext },

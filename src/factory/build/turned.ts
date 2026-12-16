@@ -2,13 +2,13 @@ import { relookDefaults, resolveEdgeFactory } from '../../model/factory'
 import { readOtherwise } from '../../model/reverse'
 import type { ReadOtherwise, ReversedEdge } from '../../model/reverse'
 import { insideShape } from '../../model/insideEnds'
-import type { ArchDocument, DiagramContent, EdgeItem, ID, NodeItem, Scenario } from '../../model/types'
+import type { ArchDocument, DiagramContent, EdgeItem, ID, NodeItem } from '../../model/types'
 import { adviseFactory } from '../advice/advice'
 import { linkOf } from '../advice/read'
 import { waitsInVain } from '../advice/rules'
 import type { Finding } from '../advice/types'
-import { checkScenario } from '../engine/graph'
 import type { FactoryGraph } from '../engine/types'
+import { cannotHappen } from '../storiesCannot'
 import { KIND_IN_A_SENTENCE } from './words'
 
 /**
@@ -73,8 +73,6 @@ function withDiagram(doc: ArchDocument, content: DiagramContent, lists: DiagramC
     ...(doc.diagrams ? { diagrams: Object.fromEntries(Object.entries(doc.diagrams).map(([id, sub]) => [id, put(sub)])) } : {}),
   }
 }
-
-const cannotHappen = (graph: FactoryGraph, story: Scenario): number => checkScenario(graph, story).filter((problem) => problem.code === 'stepCannotHappen').length
 
 /**
  * What of a run the engine and the advice say of the turn: rules of theirs, asked of the document as it stands

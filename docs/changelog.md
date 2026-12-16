@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- At the end of a run, Jump to the next breakpoint (Alt+J, Option+J on a Mac) starts over and stops at the
+  first breakpoint, and a message says that it started over. Where work never arrives at any breakpoint you
+  set, the jump says which breakpoint will not stop the run.
+- In the simple UI at the two largest text sizes, a message stays on one line. When it is too long for its place
+  in the line, "Said earlier" appears beside it: press it to read the whole message.
+- When you drag a shape, a handle or a slider and bring it back to where it was before you let go, Undo gets
+  no step and Redo keeps its steps.
+- A movie of a run stays on the Movie card when you first edit the scenario that it plays, and plays the
+  scenario as you edited it.
 - When your agent adds shapes to a drawing that is in Dark or Neon, the answer says in one line how many came
   in that look and how to get them back as they were made.
 - When a tool of the MCP server refuses many arguments at once, such as a batch of operations that all carry a
@@ -31,10 +40,11 @@
   run paused, and which stop it is of how many as numbers.
 - At a breakpoint on a shape with a very long name, your agent still reads which stop it is of how many: the
   name is cut short with "…" and the count stays.
-- In the Movie view, when you are working on the drawing and an undo takes a movie away, the keys stay with
-  the drawing: Tab still selects the next shape and Space still plays. When you open Movie from the list of
-  commands, the keyboard is on the card: Enter makes or plays the movie, Tab goes to Add this view and
-  Export, and Shift+Tab goes back to the scrubber under the drawing.
+- In the Movie view, after you click the Movie tab, and when an undo takes a movie away while you are working
+  on the drawing, the keys stay with the drawing: Tab still selects the next shape and Space still plays. When
+  you open Movie from the list of commands, the keyboard is on the card and the card shows it: Enter makes or
+  plays the movie, Tab goes to Add this view and Export, and Shift+Tab goes back to the scrubber under the
+  drawing.
 - A message that the agent could not take because it is still working comes back to the message box with
   its files and pictures, in front of anything you typed or added meanwhile.
 - In the simple UI, when a message is too long for its place in the line, "Said earlier" appears beside it.

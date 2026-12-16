@@ -281,7 +281,8 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
 - `useDoc` (`store/docStore.ts`): the document + undo history (the last `HISTORY_LIMIT` steps, 200). All edits
   go through its actions or `apply(recipe)`. **Gestures** (drags, sliders, scrubbing) must be wrapped in
   `begin()` … `commit()` so they become one undo step (`cancel()` to abort; a cancelled gesture leaves the
-  unsaved mark as it was). Undo and redo do nothing while a gesture is open. A gesture that only shows what its
+  unsaved mark as it was; a gesture that ends with the document saying what it said at `begin()` ends as a
+  cancelled one). Undo and redo do nothing while a gesture is open. A gesture that only shows what its
   release would do says so (`previewHeld`): while it is open, what the browser keeps and what is sent to a file
   is the document of before it (`keptNow`), so nothing of a preview outlives a drag that is dropped. `rebaseGesture(doc)` makes the
   open gesture count as begun on `doc` (for remote changes gliding in, §4.15). `historyStep()` tells a store
@@ -3627,10 +3628,11 @@ window" says which file holds what.
   at most one button: "Undo", beside a sentence that names it and was said in the turn of a step of the history,
   for as long as that step is the history's last. The saying is read whole there: beside its own "Undo" it
   leaves off a last sentence that only names the way back (`withoutWayBack` of `lineSays.ts`), and where it is
-  longer than its cell it goes onto a second line of the cell, inside the line's own height (`lean.css`). Where
-  two lines do not hold it, "Said earlier" stands beside it (`LastSaid.tsx` measures the words).
+  longer than its cell it goes onto a second line of the cell, inside the line's own height (`lean.css`); at the
+  two largest text sizes it stays on one line, since two lines of that text are taller than the line. Where
+  its lines do not hold it, "Said earlier" stands beside it (`LastSaid.tsx` measures the words).
   `SaidEarlier.tsx` is the kit's panel under its button, which
-  wears the number of what was not read; the button is in the line only while something was not read, two lines do not hold the saying or its
+  wears the number of what was not read; the button is in the line only while something was not read, its lines do not hold the saying or its
   list is open, and at every other time the list is a row of "More". `Chips.tsx` says two standing conditions, each with the one press
   that ends it: a run at a breakpoint (the stop's own sentence, then which stop it is and how many there are,
   read from `stopSaysNow` and `stopCountNow` of `src/ui/breakpoints/onStop.ts`, which says no message where the

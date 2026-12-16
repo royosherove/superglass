@@ -1,4 +1,5 @@
 import { copyOffsetAmong, liesOn } from '../geometry/copyBeside'
+import { shapeIn } from '../model/neighbours'
 import type { ID, NodeItem, Vec2 } from '../model/types'
 import { currentDoc, shapesThere } from './context'
 
@@ -53,7 +54,7 @@ export function pasteOffset(nodes: readonly NodeItem[], pointed: Vec2 | null, la
   const copied = new Set(nodes.map((node) => node.id))
   const originals = there.filter((other) => copied.has(other.id))
   if (pointed && !liesOn(at(pointed), originals)) return { offset: from(pointed, (other) => laid.has(other.id)), beside: [] }
-  const still = nodes.find((node) => doc.nodes[node.id])
+  const still = nodes.find((node) => shapeIn(doc.nodes, node.id))
   const since = still ? { x: doc.nodes[still.id].position.x - still.position.x, z: doc.nodes[still.id].position.z - still.position.z } : { x: 0, z: 0 }
   return { offset: from(since), beside: originals.map((original) => original.id) }
 }

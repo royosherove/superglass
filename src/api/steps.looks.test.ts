@@ -326,6 +326,35 @@ describe('setScenario and the looks of a step', () => {
       expect(lettersOf(said(file.doc, { steps: JSON.parse(JSON.stringify(steps(file.doc))) }).doc)).toBe(2_000_000)
       expect(refusal(file.doc, { addStep: { say: 'One more.', looks: [{ node, label: 'A' }] } })).toContain(`to 2,000,001 characters in all (2,000,001 of them in "${NAME}" (s1)); a document holds ${MOST} at most. ${DO}`)
     })
+
+    it('names the total that comes first where one operation takes a document past several: hops, looks, the letters of their names, starts', { timeout: 120_000 }, () => {
+      const doc = ticketLine()
+      const [node] = Object.keys(doc.nodes)
+      const story = doc.factory!.scenarios[0]
+      const hop = story.steps.find((step) => step.hops.length > 0)!.hops[0]
+      const starts = Array.from({ length: FACTORY_LIMITS.startsInAll / 20 }, () => story.starts[0])
+      const hops = Array.from({ length: FACTORY_LIMITS.hopsInAll / 2000 }, () => hop)
+      const eight = named(node, FACTORY_LIMITS.looks, 'CI: red!')
+      const nine = named(node, FACTORY_LIMITS.looks, 'CI: green')
+      // Of a thousand steps with looks, one holds a look fewer: 199,999 looks, whose names have all the letters that a document holds.
+      const looksAt = (at: number): StepLook[] => (at < 738 ? nine : at === 738 ? [...nine.slice(0, 34), ...eight.slice(34)] : at === 739 ? eight.slice(1) : eight)
+      // Twenty stories with the most starts; five of them tell 400 steps of 100 hops, and half of those steps hold looks.
+      doc.factory!.scenarios = Array.from({ length: 20 }, (_, i): typeof story => ({
+        ...story,
+        id: `f${i}`,
+        name: `Full ${i}`,
+        starts,
+        steps: i < 5 ? Array.from({ length: 400 }, (_, at) => ({ id: `x${at}`, hops, say: 'x', ...(at < 200 ? { looks: looksAt(i * 200 + at) } : {}) })) : [],
+      }))
+      expect(lettersOf(doc)).toBe(Number(MOST.replaceAll(',', '')))
+
+      const look = { node, label: 'A' }
+      const past = (step: Record<string, unknown>): string => batchRefused(doc, [{ op: 'setScenario', scenario: 'One more', starts: [{ at: { node }, when: 0 }], steps: [{ say: 'One.', ...step }] }])
+      expect(past({ hops: [{ edge: hop.edge }], looks: [look, look] })).toContain('"steps" would bring the scenarios of this document to 200,001 hops in all')
+      expect(past({ looks: [look, look] })).toContain('"steps" would bring the scenarios of this document to 200,001 looks of shapes in all')
+      expect(past({ looks: [look] })).toContain('"steps" would bring the names of the looks of shapes in this document to 1,747,627 characters in all')
+      expect(past({})).toContain('"starts" would bring the scenarios of this document to 200,001 starts in all')
+    })
   })
 })
 

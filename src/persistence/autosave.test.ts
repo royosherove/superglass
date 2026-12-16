@@ -233,6 +233,23 @@ describe('autosave timing', () => {
     expect(autosaved()!.nodes[id].position.x).toBe(40)
   })
 
+  it('writes nothing for a drag that brought everything back before it ended', () => {
+    initPersistence()
+    const store = useDoc.getState()
+    const id = edit('Dragged')
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS)
+    const writes = watchWrites()
+
+    store.begin()
+    store.updateNode(id, { position: { x: 900 } })
+    vi.advanceTimersByTime(700)
+    store.updateNode(id, { position: { x: 40 } })
+    store.commit()
+    vi.advanceTimersByTime(10_000)
+    expect(writes(AUTOSAVE_KEY)).toBe(0)
+    expect(autosaved()!.nodes[id].position.x).toBe(40)
+  })
+
   it('holds off for as long as an export lasts, however long, and writes nothing of what the export put on (asked by export-3d)', () => {
     initPersistence()
     const store = useDoc.getState()

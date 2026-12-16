@@ -20,6 +20,7 @@ import type { Beat, Cursor, FactoryGraph, FactoryProblem, RunReader, SimulateOpt
 import { readLens } from './lenses'
 import type { LensReading } from './lenses/types'
 import { movieDrives } from './movie/driving'
+import { playingInstead } from './movie/edit'
 import { changedShape, groundOf, heldLongest, waitingAt } from './waits'
 import type { Constraint, Stop, TriedRun } from './waits'
 import { describeDifference } from './words/delta'
@@ -644,7 +645,9 @@ const copies = new Map<ID, ID>()
 
 /**
  * The id of a scenario that can be edited: for a scenario of the document, the id as it is; a built-in one is
- * copied into the document first (one undo step), the copy becomes the scenario in hand and its id is returned.
+ * copied into the document first, the copy becomes the scenario in hand and its id is returned. The movies of
+ * the built-in scenario play the copy from then on. The copy and its movies are one undo step: a part of the
+ * gesture of whoever asked while one is open, a gesture of their own otherwise.
  */
 export function editableScenario(id: ID): ID {
   const builtIn = BUILT_IN_SCENARIOS.find((scenario) => scenario.id === id)
@@ -654,12 +657,19 @@ export function editableScenario(id: ID): ID {
   // (`refresh`). Said here, by the one who makes it: a scenario that merely reads the same (a duplicate a person
   // made) is another scenario in hand (5.3).
   copying = id
+  const store = useDoc.getState()
+  const asked = store.inGesture()
+  if (!asked) store.begin()
   try {
-    const copy = useDoc.getState().addScenario(structuredClone(rest))
+    const copy = store.addScenario(structuredClone(rest))
+    const movies = useDoc.getState().doc.factory?.movies ?? []
+    const following = playingInstead(movies, id, copy)
+    if (following !== movies) store.setMovies(following)
     copies.set(copy, id)
     useUI.getState().setScenario(copy)
     return copy
   } finally {
+    if (!asked) store.commit()
     copying = null
   }
 }
@@ -1902,6 +1912,15 @@ function sayNotWorkedOut(): void {
 /** How long the run on the stage is, as far as it is known: the playhead goes no further. */
 function runLimit(): Seconds {
   return useRun.getState().run ? stageLimit : 0
+}
+
+/**
+ * True where the run stands at its end: its record is whole and, in time, the playhead is at the run's limit;
+ * in steps the last step is in hand and at rest. Play and the jump to the next breakpoint start over there.
+ */
+function standsAtEnd(): boolean {
+  if (working) return false
+  return useRun.getState().motion === 'time' ? head.time >= runLimit() : head.beat >= beatList.length - 1 && head.progress >= 1
 }
 
 /** Scenario seconds for each second of watching at speed 1: the whole run in about 45 seconds, never slower than life. */
@@ -3460,8 +3479,7 @@ export const useRun: UseBoundStore<StoreApi<RunState>> = create<RunState>()((set
       return
     }
     // Play at the end starts over, as a player does.
-    const atEnd = !working && (motion === 'time' ? head.time >= runLimit() : head.beat >= beatList.length - 1 && head.progress >= 1)
-    if (atEnd) {
+    if (standsAtEnd()) {
       head.time = 0
       head.beat = motion === 'beats' ? -1 : beatAt(0)
       head.progress = 1
@@ -4099,6 +4117,7 @@ export const runInternals = {
   beats: (): readonly Beat[] => beatList,
   beatAt,
   limit: runLimit,
+  standsAtEnd,
   pace,
   /** The scope to read the run's picture with: the stage's, or '' while the run is of the open diagram alone. */
   pictureScope: (scope: StationId): StationId => (stageRoot ? '' : scope),

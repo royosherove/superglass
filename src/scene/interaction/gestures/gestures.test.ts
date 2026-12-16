@@ -185,6 +185,33 @@ describe('dragging shapes', () => {
     expect(pos('b')).toEqual({ x: 300, z: 0 })
   })
 
+  it('a shape dragged two steps of the grid away and brought back before it is let go adds no undo step: the steps to redo wait and the shape is selected', () => {
+    useDoc.getState().updateNode('c', { label: 'Later' })
+    useDoc.getState().undo()
+    const before = doc()
+    const g = createMoveGesture(press(0, 0), 'a', null)
+    g.move(at(2 * doc().settings.gridSize, 0))
+    expect(pos('a')).toEqual({ x: 2 * before.settings.gridSize, z: 0 })
+    g.move(at(0, 0))
+    expect(g.release(at(0, 0))).toBe('done')
+    expect(doc()).toBe(before)
+    expect([history(), useDoc.getState().future.length]).toEqual([0, 1])
+    expect(selected()).toEqual(['a'])
+  })
+
+  it('a shape dragged two steps of the grid away and let go one step from where it stood adds one undo step', () => {
+    const before = doc()
+    const step = before.settings.gridSize
+    const g = createMoveGesture(press(0, 0), 'a', null)
+    g.move(at(2 * step, 0))
+    g.move(at(step, 0))
+    expect(g.release(at(step, 0))).toBe('done')
+    expect(pos('a')).toEqual({ x: step, z: 0 })
+    expect(history()).toBe(1)
+    useDoc.getState().undo()
+    expect(doc()).toBe(before)
+  })
+
   it('a drag of many shapes writes after each step the places and the bends that a plain sum gives, and one Undo takes all of it back', () => {
     const third = (value: number) => Math.round(value * 1000) / 1000
     // Two hundred boxes in a grid, places with decimals; a zone with two shapes in it; five locked boxes; two boxes that rest.

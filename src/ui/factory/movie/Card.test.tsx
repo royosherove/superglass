@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useMovieChosen } from '../../../export/dialog/movieChosen'
 import { openScenario } from '../../../factory'
 import { movieOfRun } from '../../../factory/movie/auto'
@@ -17,6 +17,22 @@ import { stageAway, stageWithRun, stageWithStory } from './testkit'
 import { ADD_VIEW, BACK_TO_PATH, EXPORT, GO_TO_STORY, MAKE_MOVIE, MAKE_RUN_MOVIE, NO_MOVIE, PLAY } from './words'
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+/**
+ * Runs a row as a browser answers after a press of the pointer: what takes the keyboard then shows no ring. This
+ * DOM shows a ring on whatever has the keyboard, so for that row alone it is made to say no.
+ */
+function afterThePointer(row: () => void): void {
+  const matches = HTMLElement.prototype.matches
+  const spy = vi.spyOn(HTMLElement.prototype, 'matches').mockImplementation(function (this: HTMLElement, selector: string) {
+    return selector === ':focus-visible' ? false : matches.call(this, selector)
+  })
+  try {
+    row()
+  } finally {
+    spy.mockRestore()
+  }
+}
 
 /** The card as the Movie view draws it, in each of its states. */
 describe('the Movie view\'s card', () => {
@@ -66,6 +82,14 @@ describe('the Movie view\'s card', () => {
       show()
       expect(document.activeElement).toBe(button(PLAY))
     })
+
+    it('leaves the keyboard with the page where the pointer opened the view: Play would show no ring, so it does not hold the keys', () => {
+      afterThePointer(() => {
+        show()
+        expect(button(PLAY)).toBeDefined()
+        expect(document.activeElement).toBe(document.body)
+      })
+    })
   })
 
   describe('on a drawing with a story', () => {
@@ -101,6 +125,14 @@ describe('the Movie view\'s card', () => {
       expect(line()).toMatch(/^A working day, run movie: \d+ stops, about .+, 2 camera marks$/)
       expect(buttons()).toEqual([PLAY, ADD_VIEW, EXPORT])
       expect(document.activeElement).toBe(button(PLAY))
+    })
+
+    it('leaves the keyboard with the page where the pointer opened the view: the button that makes the movie would show no ring, so it does not hold the keys', () => {
+      afterThePointer(() => {
+        show()
+        expect(button(MAKE_RUN_MOVIE)).toBeDefined()
+        expect(document.activeElement).toBe(document.body)
+      })
     })
 
     it('leaves the keys with the drawing where a movie comes or goes while no control has the keyboard, as after one Undo', () => {

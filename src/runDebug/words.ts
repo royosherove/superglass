@@ -143,6 +143,19 @@ export function willNotStop(shape: string, inside: string | null, plays: keyof t
 }
 
 /**
+ * What "Jump to the next breakpoint" says, by what the clock answers (`JumpToBreak` of
+ * src/factory/breakStop.ts): nothing where it landed on a stop ahead, since the stop says itself; that it
+ * started over, where the run stood at its end and it landed on the first stop; that nothing is ahead. Where
+ * work never arrives at any breakpoint that is set, the jump says of each that it will not stop what plays
+ * (`willNotStop`), as at the setting: one fact has one sentence.
+ */
+export const JUMP_SAYS = {
+  landed: null,
+  startedOver: 'The run was at its end: the jump started over from the beginning.',
+  noneAhead: NONE_AHEAD,
+} as const
+
+/**
  * What is said once as Basic's data flow starts to play with a breakpoint it never pauses at. `open`: true for
  * a shape of the diagram on the stage that no packet arrives at (the flow begins there, or no connector brings
  * one); false for a shape of a diagram that is not open, which this flow does not play.

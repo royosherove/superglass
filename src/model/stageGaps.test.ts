@@ -5,7 +5,7 @@ import { createLayer } from './defaults'
 import { subDiagramsOf } from './diagrams'
 import { layerHeights } from './layerRoom'
 import { layerElevation } from './layers'
-import { asDrawn, GAP_MAX, sameDrawing, STAGE_GAPS, stageGapsOf, withStageGaps } from './stageGaps'
+import { asDrawn, GAP_MAX, sameDrawing, sameInEveryValue, STAGE_GAPS, stageGapsOf, withStageGaps } from './stageGaps'
 import { storeys } from './testing/drawing'
 import type { ArchDocument } from './types'
 import { parseDocument, serializeDocument } from './validate'
@@ -245,5 +245,108 @@ describe('two documents that differ by the room under their layers alone', () =>
     expect(sameDrawing(doc, storeys(true))).toBe(false)
     expect(sameDrawing(doc, { ...doc, nodes: { ...doc.nodes } })).toBe(false)
     expect(sameDrawing(doc, structuredClone(doc))).toBe(false)
+  })
+})
+
+describe('two documents that say the same in every value', () => {
+  const same = (a: unknown, b: unknown): boolean => sameInEveryValue(a as ArchDocument, b as ArchDocument)
+
+  it('are the same where every number, word, list and object says the same, in a copy that shares no object', () => {
+    const doc = freeze(storeys(true), true)
+    expect(same(doc, structuredClone(doc))).toBe(true)
+    expect(same(structuredClone(doc), doc)).toBe(true)
+    expect(same({ at: 0, held: undefined, list: [1, 'two', null, { deep: [true] }] }, { at: -0, held: undefined, list: [1, 'two', null, { deep: [true] }] })).toBe(true)
+  })
+
+  it.each<[string, unknown, unknown]>([
+    ['a number', { x: 1 }, { x: 1.001 }],
+    ['a number in its last place', { x: 0.1 + 0.2 }, { x: 0.3 }],
+    ['a word', { name: 'Shop' }, { name: 'shop' }],
+    ['yes and no', { locked: true }, { locked: false }],
+    ['a number and its word', { x: 1 }, { x: '1' }],
+    ['a key that holds nothing and no key', { held: null }, {}],
+    ['a key that holds no value and no key', { held: undefined }, {}],
+    ['a key that holds no value and one that holds nothing', { held: undefined }, { held: null }],
+    ['the order of a list', { list: [1, 2] }, { list: [2, 1] }],
+    ['the length of a list', { list: [1, 2] }, { list: [1, 2, 3] }],
+    ['the order of the keys', { a: 1, b: 2 }, { b: 2, a: 1 }],
+    ['a list and an object', { part: [] }, { part: {} }],
+    ['an object and nothing', { part: {} }, { part: null }],
+    ['a value deep inside', { nodes: { a: { position: { x: 0, z: 0 } } } }, { nodes: { a: { position: { x: 0, z: 1 } } } }],
+  ])('differ by %s, both ways round', (_what, a, b) => {
+    expect(same(a, b)).toBe(false)
+    expect(same(b, a)).toBe(false)
+  })
+
+  it('differ after any edit of a drawing, and say the same again once the edit is taken back', () => {
+    const doc = freeze(storeys(), true)
+    const edited = produce(doc, (draft) => void (draft.nodes.a.position.x += 0.001))
+    const back = produce(edited, (draft) => void (draft.nodes.a.position.x = doc.nodes.a.position.x))
+    expect(same(doc, edited)).toBe(false)
+    expect(back).not.toBe(doc)
+    expect(same(doc, back)).toBe(true)
+  })
+
+  it('do not read a part that is the very same object in both', () => {
+    const unread = new Proxy({}, { ownKeys: () => { throw new Error('read') }, get: () => { throw new Error('read') }, getPrototypeOf: () => { throw new Error('read') } })
+    const drawing = (x: number) => ({ name: 'Shop', layers: unread, nodes: { a: { position: { x, z: 0 }, style: unread }, b: unread }, edges: unread })
+    expect(same(drawing(40), drawing(40))).toBe(true)
+    expect(same(drawing(40), drawing(60))).toBe(false)
+  })
+
+  it('do not ask for the room under the layers', () => {
+    const doc = freeze(storeys(), true)
+    expect(same(doc, withStageGaps(doc, { mid: 120 }))).toBe(true)
+    expect(same(withStageGaps(doc, { mid: 120 }), withStageGaps(doc, { top: 30 }))).toBe(true)
+  })
+
+  it('are never the same where the two written as text differ: a thousand pairs of drawings made from one seed', () => {
+    let seed = 20261216
+    /** A whole number from 0 up to, not with, `below`: the same row of numbers at every run. */
+    const next = (below: number): number => {
+      seed = (seed + 0x6d2b79f5) | 0
+      let mixed = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+      mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed
+      return Math.floor((((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296) * below)
+    }
+    /** Every object and list of a value, itself first. */
+    const holders = (value: unknown, found: Array<Record<string, unknown>> = []): Array<Record<string, unknown>> => {
+      if (typeof value !== 'object' || value === null) return found
+      found.push(value as Record<string, unknown>)
+      for (const part of Object.values(value)) holders(part, found)
+      return found
+    }
+    const turns: Array<(holder: Record<string, unknown>, key: string) => void> = [
+      () => {},
+      (holder, key) => void (holder[key] = typeof holder[key] === 'number' ? holder[key] + 0.001 : `${String(holder[key])}.`),
+      (holder, key) => void delete holder[key],
+      (holder, key) => void (holder[key] = undefined),
+      (holder, key) => void (holder[key] = null),
+      (holder) => void (holder.added = undefined),
+      (holder, key) => {
+        const value = holder[key]
+        delete holder[key]
+        holder[key] = value
+      },
+      (holder, key) => void (holder[key] = holder[key] === 0 ? -0 : holder[key]),
+      (holder, key) => void (holder[key] = structuredClone(holder[key])),
+    ]
+    const drawing = storeys(true)
+    const [saidSame, saidOther] = [{ pairs: 0, writtenSame: 0 }, { pairs: 0, writtenSame: 0 }]
+    for (let pair = 0; pair < 1000; pair++) {
+      const [a, b] = [structuredClone(drawing), structuredClone(drawing)]
+      const all = holders(b)
+      const holder = all[next(all.length)]
+      const keys = Object.keys(holder)
+      if (keys.length > 0) turns[next(turns.length)](holder, keys[next(keys.length)])
+      const said = same(a, b) ? saidSame : saidOther
+      said.pairs++
+      if (JSON.stringify(a) === JSON.stringify(b)) said.writtenSame++
+    }
+    // Every pair that it calls the same is written as the same text; it is stricter only where a key holds no value.
+    expect(saidSame.writtenSame).toBe(saidSame.pairs)
+    expect(saidSame.pairs).toBeGreaterThan(200)
+    expect(saidOther.pairs).toBeGreaterThan(200)
+    expect(saidOther.writtenSame).toBeLessThan(saidOther.pairs)
   })
 })

@@ -1803,6 +1803,53 @@ test('a saying that two lines of its cell do not hold has “Said earlier” bes
   expect(errors).toEqual([])
 })
 
+test('at the two largest sizes of the text a saying longer than its cell stays on one line with “Said earlier” beside it, at 1280 x 720 and at 1024 x 640: its plate stands inside the place line, the line and the stage stand where they stood, a short saying has no button, and at the usual text the same saying is on two lines again', async ({ page }) => {
+  const LONG = `${Array.from({ length: 10 }, (_, n) => `word ${n + 1} of ten`).join(', ')}.`
+  const SIZES = ['100', '115', '130', '150']
+  const textSize = () => page.evaluate(() => document.documentElement.getAttribute('data-text-size') ?? '100')
+  /** The pair of the foot line, pressed until the root wears the size. */
+  async function toSize(text: string): Promise<void> {
+    const pair = page.locator('.chrome-status__text-size button')
+    for (let now = await textSize(); now !== text; now = await textSize()) {
+      const next = SIZES[SIZES.indexOf(now) + (Number(text) > Number(now) ? 1 : -1)]
+      await press(page, Number(text) > Number(now) ? pair.last() : pair.first())
+      await expect.poll(textSize).toBe(next)
+    }
+    await settled(page)
+  }
+  const words = () => page.locator(WORDS).evaluate((cell) => ({ whole: cell.scrollWidth <= cell.clientWidth + 1 && cell.scrollHeight <= cell.clientHeight + 1, lines: Math.round(cell.clientHeight / parseFloat(getComputedStyle(cell).lineHeight)) }))
+  const errors = await opened(page, LEAN)
+  // Each state is one press of the pair or one change of the window from the one before.
+  for (const [width, height, text] of [[1280, 720, '130'], [1280, 720, '150'], [1024, 640, '150'], [1024, 640, '130']] as const) {
+    await page.setViewportSize({ width, height })
+    await settled(page)
+    await toSize(text)
+    // A press of the pair says its own sentence: the sayings are laid after it.
+    await say(page, 'Saved.')
+    await expect(page.locator(WORDS)).toHaveText('Saved.')
+    await expect(page.locator(EARLIER)).toBeHidden()
+    await settled(page)
+    const before = { line: await box(page.locator(PLACE)), stage: await box(page.locator(STAGE)) }
+    expect(await words(), `a short saying at ${text} per cent at ${width} x ${height}`).toEqual({ whole: true, lines: 1 })
+    await say(page, LONG)
+    await expect(page.locator(WORDS)).toHaveText(LONG)
+    await expect(page.locator(EARLIER)).toBeVisible()
+    await settled(page)
+    const [, top, , tall] = await box(page.locator(SAID))
+    const [, lineTop, , lineTall] = before.line
+    expect([await words(), await page.locator(EARLIER).innerText(), top >= lineTop && top + tall <= lineTop + lineTall, await box(page.locator(PLACE)), await box(page.locator(STAGE))], `at ${text} per cent at ${width} x ${height}`).toEqual([{ whole: false, lines: 1 }, SAID_EARLIER, true, before.line, before.stage])
+  }
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await settled(page)
+  await toSize(SIZES[0])
+  await say(page, LONG)
+  await expect(page.locator(WORDS)).toHaveText(LONG)
+  await expect(page.locator(EARLIER)).toBeHidden()
+  await settled(page)
+  expect(await words(), 'at the usual text').toEqual({ whole: true, lines: 2 })
+  expect(errors).toEqual([])
+})
+
 /**
  * The controls a person has in sight, as this census counts them: every button, tab, link, field and row
  * of a list that has more than 4 x 4 px inside the window, is not hidden, and is the page's top thing (itself, a

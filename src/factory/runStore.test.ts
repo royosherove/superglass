@@ -58,10 +58,12 @@ vi.mock('../scene/diagramTransition', async () => {
   }
 })
 
+import type { Movie } from '../model/movie'
 import type { ArchDocument, RunSummary, Scenario } from '../model/types'
 import { docOf } from '../sim/testkit'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
+import { movieOfRun } from './movie/auto'
 import { advancePlayback, playbackIsAnimating } from './playback'
 import {
   baselineReader,
@@ -1099,6 +1101,69 @@ describe('the scenario in hand', () => {
     vi.advanceTimersByTime(REDO_DELAY)
     expect(run().beat).toBe(1)
     expect(run().run?.scenario.id).toBe(copy)
+  })
+
+  describe('the copy takes the movies of the built-in scenario along', () => {
+    const film = (id: string, plays: Movie['plays']): Movie => ({ ...movieOfRun(openScenario(), { id, name: id }), plays })
+    const movies = () => useDoc.getState().doc.factory?.movies
+    const own = () => (useDoc.getState().doc.factory?.scenarios ?? []).map((scenario) => scenario.id)
+
+    it('a movie of the built-in scenario, of its run or of its story, plays the copy and is otherwise as it was; one undo takes the copy away and gives the movie the built-in scenario back, and a redo does both again', () => {
+      useDoc.getState().setMovies([film('of-run', { run: 'builtin:day' }), film('of-story', { story: 'builtin:day' })])
+      const made = movies()
+      const steps = useDoc.getState().past.length
+      const copy = editableScenario('builtin:day')
+      expect(movies()?.map((movie) => movie.plays)).toEqual([{ run: copy }, { story: copy }])
+      expect(movies()?.map((movie) => ({ ...movie, plays: null }))).toEqual(made?.map((movie) => ({ ...movie, plays: null })))
+      expect(useDoc.getState().past.length).toBe(steps + 1)
+      useDoc.getState().undo()
+      expect(own()).toEqual([])
+      expect(movies()).toEqual(made)
+      useDoc.getState().redo()
+      expect(own()).toEqual([copy])
+      expect(movies()?.map((movie) => movie.plays)).toEqual([{ run: copy }, { story: copy }])
+    })
+
+    it('a movie of another scenario is the same object after the copy', () => {
+      const mine = useDoc.getState().addScenario({ name: 'Mine' })
+      useDoc.getState().setMovies([film('of-day', { run: 'builtin:day' }), film('of-mine', { run: mine })])
+      const other = movies()?.[1]
+      const copy = editableScenario('builtin:day')
+      expect(movies()?.[0].plays).toEqual({ run: copy })
+      expect(movies()?.[1]).toBe(other)
+    })
+
+    it('a drawing with no movie gets none, and its copy is one step of undo', () => {
+      const steps = useDoc.getState().past.length
+      const copy = editableScenario('builtin:day')
+      expect(own()).toEqual([copy])
+      expect(useDoc.getState().past.length).toBe(steps + 1)
+      expect(Object.keys(useDoc.getState().doc.factory ?? {})).not.toContain('movies')
+      expect(useDoc.getState().inGesture()).toBe(false)
+    })
+
+    it('inside a gesture that the caller opened the gesture stays open, and one undo takes the caller’s edit, the copy and the turn of its movies together', () => {
+      useDoc.getState().setMovies([film('of-run', { run: 'builtin:day' })])
+      const before = useDoc.getState().doc
+      const steps = useDoc.getState().past.length
+      useDoc.getState().begin()
+      const copy = editableScenario('builtin:day')
+      expect(useDoc.getState().inGesture()).toBe(true)
+      useDoc.getState().updateScenario(copy, { name: 'A long day' })
+      useDoc.getState().commit()
+      expect(movies()?.[0].plays).toEqual({ run: copy })
+      expect(useDoc.getState().past.length).toBe(steps + 1)
+      useDoc.getState().undo()
+      expect(useDoc.getState().doc).toBe(before)
+    })
+
+    it('a copy that a person makes by duplicating the scenario takes no movie', () => {
+      useDoc.getState().setMovies([film('of-run', { run: 'builtin:day' })])
+      const made = movies()
+      expect(useDoc.getState().duplicateScenario('builtin:day')).not.toBeNull()
+      expect(own()).toHaveLength(1)
+      expect(movies()).toBe(made)
+    })
   })
 
   it('is remembered for each document in this browser, and put back when the document returns', () => {

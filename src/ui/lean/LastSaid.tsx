@@ -18,8 +18,9 @@ import { withoutWayBack } from './lineSays'
  * its reading time it is a small plate, then quiet words; an error keeps its plate. It stays until the next
  * thing is said. What stands is the model's (./lineSays.ts); the one timer of the plate is this component's
  * own. The saying is read whole there: beside the button it leaves off the sentence that only names the way
- * back, and where it is longer than its cell it goes onto a second line (./lean.css). Where two lines do not
- * hold it, the line is told that its words are cut, and "Said earlier" stands beside them (./SaidEarlier.tsx).
+ * back, and where it is longer than its cell it goes onto a second line, but for the two largest sizes of the
+ * text, where it stays on one (./lean.css). Where its lines do not hold it, the line is told that its words are
+ * cut, and "Said earlier" stands beside them (./SaidEarlier.tsx).
  */
 
 /** The undo's command: the one button a saying can carry. */

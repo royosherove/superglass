@@ -6,7 +6,7 @@ import { aiSoftwareFactory } from '../../samples/softwareFactory'
 import { useDoc } from '../../store/docStore'
 import { movieOfStory } from './auto'
 import { driveByMovie, movieDrives } from './driving'
-import { freeMarkId, homeless, markOnStep, movedMark, renamed, withMark, withMarkAlone, withMovie, withoutMarks, withoutMovie, withViewAt } from './edit'
+import { freeMarkId, homeless, markOnStep, movedMark, playingInstead, renamed, withMark, withMarkAlone, withMovie, withoutMarks, withoutMovie, withViewAt } from './edit'
 import { toldStory } from './testkit'
 import { filmTimes, MIN_LEG, secondsOf } from './times'
 import { homelessWords, MOVIE_FULL_WORDS } from './words'
@@ -29,6 +29,19 @@ describe('the movies of a document, changed by pure functions', () => {
     expect(renamed(two, 'mv_2', 'Teaser')[1].name).toBe('Teaser')
     expect(renamed(two, 'mv_2', '   ')).toEqual(two)
     expect(withoutMovie(two, 'mv_1').map((one) => one.id)).toEqual(['mv_2'])
+  })
+
+  it('turns every movie of one scenario, of its story or of its run, to another scenario and changes nothing else of it; a movie of another scenario is the same object', () => {
+    const ofRun: Movie = { ...movie, id: 'mv_2', name: 'A day', plays: { run: story.scenario.id } }
+    const other: Movie = { ...movie, id: 'mv_3', name: 'Elsewhere', plays: { story: 'sc_other' } }
+    const turned = playingInstead([movie, ofRun, other], story.scenario.id, 'sc_copy')
+    expect(turned).toEqual([{ ...movie, plays: { ...movie.plays, story: 'sc_copy' } }, { ...ofRun, plays: { run: 'sc_copy' } }, other])
+    expect(turned[2]).toBe(other)
+  })
+
+  it('is the same list where no movie plays the scenario', () => {
+    const movies = [movie]
+    expect(playingInstead(movies, 'sc_other', 'sc_copy')).toBe(movies)
   })
 
   it('takes no movie whose name is blank', () => {

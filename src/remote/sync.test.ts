@@ -784,6 +784,40 @@ describe('a preview that a drag only shows, in a linked tab', () => {
   })
 })
 
+describe('a drag that brings everything back before it ends, in a linked tab', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    useUI.setState({ toasts: [] })
+  })
+
+  afterEach(() => {
+    useDoc.getState().cancel()
+    disconnectFromWorkspace()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('sends the file as often as a drag that was cancelled', async () => {
+    const before = workspaceDiagram()
+    const server = fakeServer(before)
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    const store = useDoc.getState()
+    const sends: number[] = []
+    for (const end of ['cancel', 'commit'] as const) {
+      const sentBefore = server.saved.length
+      store.begin()
+      store.updateNode('n2', { position: { x: 900 } })
+      await vi.advanceTimersByTimeAsync(700)
+      store.updateNode('n2', { position: { x: before.nodes.n2.position.x } })
+      store[end]()
+      await vi.advanceTimersByTimeAsync(10_000)
+      sends.push(server.saved.length - sentBefore)
+      expect(useDoc.getState().doc.nodes.n2.position).toEqual(before.nodes.n2.position)
+    }
+    expect(sends[1]).toBe(sends[0])
+  })
+})
+
 describe('what a linked tab says it is looking at', () => {
   beforeEach(() => {
     vi.useFakeTimers()

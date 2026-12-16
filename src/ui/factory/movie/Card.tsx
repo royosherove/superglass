@@ -10,6 +10,7 @@ import type { Movie } from '../../../model/movie'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { Button, Select } from '../../kit'
+import { restoreFocus } from '../../kit/focus'
 import { openView } from '../shell'
 import { addThisView, makeMovie, makeRunMovie, somethingPlays } from './actions'
 import { answerMotion, backToPath, filmInHand, playFilm } from './driver'
@@ -27,9 +28,10 @@ const SMOOTH = 24
  * scenario in hand (its sentence, "Play", "Add this view", "Export" by the export's own door, and what the
  * camera is doing). Where the view has no stop to play, the button of the run is greyed and
  * the card's line says the state as the chip of the run does.
- * The card's main button takes the keyboard when the card comes and no control has it: Enter makes the movie,
- * Enter again plays it, and Tab walks the buttons in the order in which they are read. A state that comes later
- * takes the keyboard only from the card's own buttons.
+ * The card's main button takes the keyboard when a key opened the view and no control has it, and shows its
+ * ring: Enter makes the movie, Enter again plays it, and Tab walks the buttons in the order in which they are
+ * read. After a press of the pointer the keys stay with the drawing. A state that comes later takes the keyboard
+ * only from the card's own buttons.
  */
 export function Card() {
   const doc = useDoc((s) => s.doc)
@@ -45,10 +47,11 @@ export function Card() {
   // buttons of the state before it still stand.
   const [shown, setShown] = useState({ state, held: false })
   if (shown.state !== state) setShown({ state, held: document.activeElement?.closest('.movie-card') != null })
-  // As the card comes it takes the keyboard where no control has it: a field a person types in keeps it, and so
-  // does the strip of views.
+  // As the card comes its main button takes the keyboard where no control has it and keeps it only where it shows
+  // its ring: a field a person types in keeps the keyboard, so does the strip of views, and after a press of the
+  // pointer the keys stay with the drawing.
   useEffect(() => {
-    if (document.activeElement === document.body) main.current?.focus()
+    if (document.activeElement === document.body) restoreFocus(main.current)
   }, [])
   // A state that comes later takes it only from the card's own buttons: where the keys are the drawing's, a movie
   // that comes or goes leaves them there.

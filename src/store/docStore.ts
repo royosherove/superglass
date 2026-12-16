@@ -24,7 +24,7 @@ import { earliestOf, layPhases, layRemoval, phaseOfNew, planRemovePhase, planSet
 import type { MarksPlanned, MergeInto, PhaseInput, PhasesPlanned, RemovalPlanned } from '../model/phases'
 import { shapesBecome } from '../model/shapesBecome'
 import { shapesSettled } from '../model/shapesSettled'
-import { asDrawn, stageGapsOf, withStageGaps } from '../model/stageGaps'
+import { asDrawn, sameInEveryValue, stageGapsOf, withStageGaps } from '../model/stageGaps'
 import type { StageGaps } from '../model/stageGaps'
 import { markStartView } from '../model/startView'
 import { boundMetBy, withShapeTextSize } from '../model/textSize'
@@ -78,7 +78,8 @@ import type {
  * look's, and what the look keeps beside one stays (look/hand.ts).
  * For continuous gestures (dragging, sliders) wrap the changes in `begin()` … `commit()` so the
  * whole gesture becomes a single undo step; `cancel()` restores the state from before `begin()`, the
- * "unsaved changes" mark included. Undo and redo wait while a gesture is open.
+ * "unsaved changes" mark included. A gesture that ends with the document saying what it said at `begin()`
+ * ends as a cancelled one. Undo and redo wait while a gesture is open.
  *
  * A step through the history restores the diagram as it was, and the diagram that was open on the stage with
  * it; the way the data flow is watched (speed, counters) is not part of that. `historyStep()` tells a listener
@@ -766,6 +767,9 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
 
   commit: () => {
     const base = gestureBase
+    // A gesture that ends with the document saying what it said at `begin()` ends as a cancelled one: no undo
+    // step, the steps to redo wait, and the "unsaved changes" mark is what it was.
+    if (base && sameInEveryValue(base, get().doc)) return get().cancel()
     gestureBase = null
     previewOf = null
     const doc = get().doc
@@ -1344,7 +1348,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
 
   linkSubDiagram: (nodeIds, diagramId) =>
     get().apply((d) => {
-      if (diagramId !== null && !(d.diagrams && Object.hasOwn(d.diagrams, diagramId))) return
+      if (diagramId !== null && !(typeof diagramId === 'string' && d.diagrams && Object.hasOwn(d.diagrams, diagramId))) return
       for (const id of nodeIds) {
         const node = d.nodes[id]
         if (!node) continue

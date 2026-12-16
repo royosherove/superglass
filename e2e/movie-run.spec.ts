@@ -48,6 +48,8 @@ const second = (page: Page) => page.evaluate(() => (window.__app as unknown as {
 const playing = (page: Page) => page.evaluate(() => (window.__app as unknown as { movie: MovieHandle }).movie.playing())
 /** The tab of the view on the row of places of the simple UI. */
 const movieTab = (page: Page) => page.locator('.lean-top__places [role="tab"]', { hasText: /^Movie$/ })
+/** The tab of the view on the strip of views of the advanced UI. */
+const stripTab = (page: Page) => page.locator('.factory-tabs [role="tab"]', { hasText: /^Movie$/ })
 /** The time line of the film: the scrubber of the bar under the drawing. */
 const scrubber = (page: Page) => page.getByRole('slider', { name: /^(Step of|Time in) the scenario$/ })
 /** Whether a control has the keyboard. */
@@ -106,7 +108,7 @@ for (const shell of SHELLS) {
     if (shell.keys) await byTheList(page, 'Go to Movie')
     else await movieTab(page).click()
     await viewAtRest(page)
-    // Opened by a key, the view has the keyboard on the card's main button; in the simple UI, opened by the pointer, the keys are the drawing's.
+    // Opened by a key, the view has the keyboard on the card's main button; opened by the pointer, the keys are the drawing's.
     if (shell.keys) expect(await showsRing(button(page, MAKE_RUN_MOVIE))).toBe(true)
     else await expect.poll(() => keysWithDrawing(page)).toBe(true)
     await expect(line(page)).toHaveText(NO_MOVIE)
@@ -208,6 +210,19 @@ for (const shell of SHELLS) {
     await expect(buttons(page)).toHaveText([MAKE_RUN_MOVIE, GO_TO_STORY])
     // The card that the Undo turned took no key from the drawing.
     if (!shell.keys) expect(await keysWithDrawing(page)).toBe(true)
+    if (shell.keys) {
+      // Opened by the pointer in the advanced UI too, the view leaves the keys with the drawing: no button of the
+      // card has the keyboard, and Tab selects a shape of the drawing.
+      await page.keyboard.press('Shift+1')
+      await expect.poll(() => ui<string>(page, 'factoryView')).toBe('build')
+      await stripTab(page).click()
+      await viewAtRest(page)
+      await expect(buttons(page)).toHaveText([MAKE_RUN_MOVIE, GO_TO_STORY])
+      await expect.poll(() => keysWithDrawing(page)).toBe(true)
+      await page.keyboard.press('Tab')
+      await expect.poll(() => ui<{ nodeIds: string[] }>(page, 'selection').then((selection) => selection.nodeIds.length)).toBe(1)
+      expect(await keysWithDrawing(page)).toBe(true)
+    }
     expect(errors).toEqual([])
   })
 }

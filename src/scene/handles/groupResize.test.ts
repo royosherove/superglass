@@ -132,6 +132,20 @@ describe('a drag of a corner of the frame round several shapes', () => {
     },
   )
 
+  it('a corner dragged away and brought back to where it was pressed adds no step of Undo; let go anywhere else it adds one', () => {
+    const before = doc()
+    const handle = corner('se')
+    dragCorner(handle, 1.5)
+    expect(laid()).not.toEqual(GROUP.map((id) => ({ id, position: before.nodes[id].position, size: before.nodes[id].size })))
+    fire('pointermove', cornerOf(footprintUnion(GROUP.map((id) => before.nodes[id]))!, handle))
+    release()
+    expect(doc()).toBe(before)
+    expect(steps()).toBe(0)
+    dragCorner(handle, 1.5)
+    release()
+    expect(steps()).toBe(1)
+  })
+
   it('keeps the turn, the height, the lift and the text size of every shape', () => {
     const before = shapes().map(({ rotation, lift, size, style }) => ({ rotation, lift, height: size.height, style }))
     dragCorner(corner('se'), 1.5)

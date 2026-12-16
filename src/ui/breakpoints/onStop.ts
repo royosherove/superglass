@@ -292,6 +292,15 @@ function sayWhatWillNotStop(): void {
   }
 }
 
+/**
+ * Says it again, whatever was said before: for the jump to the next breakpoint, where work never arrives at
+ * any breakpoint that is set. What it says is remembered, so that Play directly after does not say it again.
+ */
+export function sayAgainWhatWillNotStop(): void {
+  warned = null
+  sayWhatWillNotStop()
+}
+
 /** As Basic's data flow starts to play: a breakpoint that no packet of it arrives at is said, with whether its shape is on the stage. */
 function sayWhatWillNotPause(): void {
   if (inFactory()) return

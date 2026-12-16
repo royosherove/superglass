@@ -733,6 +733,18 @@ describe('kinds of work, office hours, kept runs', () => {
     expect(s().past.length).toBe(before)
   })
 
+  it('a gesture in which a run was kept and nothing else differs is one step, and the run stays kept', () => {
+    const { a } = line()
+    const [steps, x] = [s().past.length, s().doc.nodes[a].position.x]
+    s().begin()
+    s().updateNode(a, { position: { x: x + 40 } })
+    s().keepRun(summary('in mid drag'))
+    s().updateNode(a, { position: { x } })
+    s().commit()
+    expect(s().past.length).toBe(steps + 1)
+    expect((s().doc.factory?.kept ?? []).map((run) => run.id)).toEqual(['in mid drag'])
+  })
+
   it('undo and redo do not take a kept run away or bring one back', () => {
     const { a } = line()
     s().updateNode(a, { factory: { workers: 2 } })

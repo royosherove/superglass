@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createDocument, createNode } from '../model/defaults'
 import { newSubDiagram } from '../model/diagrams'
-import type { ArchDocument } from '../model/types'
+import type { ArchDocument, ID } from '../model/types'
 import { ANSWERED_BY_EVERY_OBJECT } from '../testing/answeredByEveryObject'
 import { useDoc } from './docStore'
 
@@ -33,6 +33,12 @@ describe('linking shapes to a diagram', () => {
   it('leaves the drawing as it is for a name that nothing answers to', () => {
     const before = store().doc
     store().linkSubDiagram(['a', 'b'], 'gone')
+    expect(store().doc).toBe(before)
+  })
+
+  it('leaves the drawing as it is for a list of one id, which is no name of a diagram', () => {
+    const before = store().doc
+    store().linkSubDiagram(['a', 'b'], ['g1'] as unknown as ID)
     expect(store().doc).toBe(before)
   })
 

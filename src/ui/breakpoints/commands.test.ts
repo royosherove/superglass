@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { registerEveryCommand } from '../../commands/defs/everyCommand'
 import { doc, press, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
 import { FACTORY_ONLY } from '../../commands/interface'
@@ -10,12 +10,13 @@ import { listed } from '../../commands/palette/testkit'
 import { allCommands, chordConflicts, getCommand, installHotkeys, isEnabled, runCommand, shortcutLabel } from '../../commands/registry'
 import { useRun } from '../../factory'
 import { factoryDoc, scenario } from '../../factory/engine/testkit'
-import { BACK_HINT, BACK_TITLE, breakpointHint, breakpointTitle, CLEAR_ALL_TITLE, cleared, clearedAll, NEXT_TITLE, NO_WAY_BACK, NONE_AHEAD, NONE_SET, PUT_BACK_TITLE, putBack, SELECT_A_SHAPE, SET_ONE_FIRST, TAKES_NONE, tooMany } from '../../runDebug/words'
+import { BACK_HINT, BACK_TITLE, breakpointHint, breakpointTitle, CLEAR_ALL_TITLE, cleared, clearedAll, JUMP_SAYS, NEXT_TITLE, NO_WAY_BACK, NONE_AHEAD, NONE_SET, PUT_BACK_TITLE, putBack, shapeInSentence, SELECT_A_SHAPE, SET_ONE_FIRST, TAKES_NONE, tooMany, willNotStop } from '../../runDebug/words'
 import { useDoc } from '../../store/docStore'
 import { breakpointsNow, MOST_BREAKPOINTS, setBreakpoints, useRunDebug } from '../../store/runDebug'
 import { useUI } from '../../store/uiStore'
 import { StageStatus } from '../chrome/StageStatus'
 import { BACK_TO_BREAKPOINT, BREAKPOINT, CLEAR_ALL, TO_BREAKPOINT } from './ids'
+import { installBreakStops } from './onStop'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -400,6 +401,47 @@ describe('the jump to the next breakpoint', () => {
     expect(useRun.getState().playing).toBe(false)
     for (let presses = 0; presses < 400 && !toasts().includes(NONE_AHEAD); presses++) runCommand(TO_BREAKPOINT)
     expect(toasts()).toContain(NONE_AHEAD)
+  })
+
+  it('in a run that goes in time: says nothing where it landed on a stop ahead; from the end of the run it lands on that first stop again and says, once, that it started over', () => {
+    const saidByJump = (): string[] => toasts().filter((said) => (Object.values(JUMP_SAYS) as Array<string | null>).includes(said))
+    select(['b'])
+    runCommand(BREAKPOINT)
+    const { motion } = useRun.getState()
+    onTestFinished(() => useRun.getState().setMotion(motion))
+    useRun.getState().setMotion('time')
+    runCommand(TO_BREAKPOINT)
+    const first = useRunDebug.getState().stopped!
+    expect(first).toMatchObject({ shape: 'b', why: 'breakpoint' })
+    expect(saidByJump()).toEqual([])
+    useRun.getState().seek(first.run.ended)
+    expect(useRun.getState().time).toBeGreaterThan(first.time)
+    runCommand(TO_BREAKPOINT)
+    expect(useRunDebug.getState().stopped).toMatchObject({ shape: 'b', time: first.time, why: 'breakpoint' })
+    expect(useRun.getState().time).toBe(first.time)
+    expect(useRun.getState().playing).toBe(false)
+    expect(saidByJump()).toEqual([JUMP_SAYS.startedOver])
+  })
+
+  it('where no step of the story brings work to any breakpoint that is set: it moves nothing and says, once for the press, the sentence of the setting that names the shape; Play directly after does not say it again', () => {
+    installBreakStops()
+    const wont = willNotStop(shapeInSentence(doc().nodes.a.label), null)
+    const saidOfIt = (): string[] => toasts().filter((said) => said === wont)
+    select(['a'])
+    runCommand(BREAKPOINT)
+    useUI.setState({ toasts: [] })
+    const stood = useRun.getState().beat
+    runCommand(TO_BREAKPOINT)
+    expect(toasts()).toEqual([wont])
+    expect(useRunDebug.getState().stopped).toBeNull()
+    expect(useRun.getState().beat).toBe(stood)
+    useUI.setState({ toasts: [] })
+    useRun.getState().play()
+    expect(useRun.getState().playing).toBe(true)
+    expect(saidOfIt()).toEqual([])
+    useRun.getState().pause()
+    runCommand(TO_BREAKPOINT)
+    expect(saidOfIt()).toEqual([wont])
   })
 })
 

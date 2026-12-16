@@ -29,7 +29,7 @@ import { useDoc } from '../store/docStore'
 import { breakpointsNow, clearAllBreakpoints, setBreakpoints, useRunDebug } from '../store/runDebug'
 import { useUI } from '../store/uiStore'
 import { installBreakStops, sentenceOf } from '../ui/breakpoints/onStop'
-import { breakNumber, breaksOutOfFlow, breaksOutOfRun, breaksOutOfTelling, canGoBackToBreak, goBackToBreak, goToNextBreak, pauseFlowAtBreak, runStandsAtStop, whyNoBreakToGoBackTo } from './breakStop'
+import { breakNumber, breaksOutOfFlow, breaksOutOfRun, breaksOutOfTelling, canGoBackToBreak, goBackToBreak, goToNextBreak, jumpToNextBreak, pauseFlowAtBreak, runStandsAtStop, whyNoBreakToGoBackTo } from './breakStop'
 import { doorway } from './engine/testcases'
 import { factoryDoc, scenario } from './engine/testkit'
 import { advancePlayback } from './playback'
@@ -695,6 +695,204 @@ describe('the jump to the next breakpoint puts the run at the next arrival, play
   })
 })
 
+describe('from the end of a run the jump to the next breakpoint starts over: it lands on the first stop, playing nothing', () => {
+  /** Puts the run on the stage at its end by hand, as the scrubber does. */
+  function toEnd(): void {
+    if (run().motion === 'time') run().seek(runInternals.limit())
+    else run().seekBeat(runBeats().length - 1)
+    expect(runInternals.standsAtEnd()).toBe(true)
+  }
+
+  it('in time: one press lands on the first arrival and answers that it started over; Play from that stop moves the clock on to the second, and the next press lands on the third', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['ci'], true)
+    const [first, second, third] = arrivals()
+    toEnd()
+    expect(jumpToNextBreak()).toBe('startedOver')
+    expect(run().playing).toBe(false)
+    expect(playhead().time).toBe(first.time)
+    expect(stopped()).toMatchObject({ case: first.case, time: first.time, why: 'breakpoint' })
+    expect(breakNumber()).toEqual({ which: 1, of: arrivalsThatStop(arrivals()).length })
+    run().play()
+    playOn()
+    expect(playhead().time).toBe(second.time)
+    expect(jumpToNextBreak()).toBe('landed')
+    expect(playhead().time).toBe(third.time)
+  })
+
+  it('in time, with work at a breakpoint in the first moment: the jump from the end makes that first stop, and makes it again for a run that stood there and was brought to its end by hand; the next press lands on the second', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['tickets'], true)
+    const [first, second] = arrivals()
+    toEnd()
+    expect(jumpToNextBreak()).toBe('startedOver')
+    expect(playhead().time).toBe(0)
+    expect(stopped()).toMatchObject({ shape: 'tickets', case: first.case, time: 0, why: 'breakpoint' })
+    toEnd()
+    expect(jumpToNextBreak()).toBe('startedOver')
+    expect(playhead().time).toBe(0)
+    expect(breakNumber()).toEqual({ which: 1, of: 3 })
+    expect(jumpToNextBreak()).toBe('landed')
+    expect(playhead().time).toBe(second.time)
+  })
+
+  it('in steps, from the last step at rest: the first step that shows an arrival, the first step of the telling among them; after the last stop and before the end nothing moves; on the last step while it glides in the run is not at its end', () => {
+    open('story', 's_told')
+    setBreakpoints(doc(), ['agent', 'ci'], true)
+    toEnd()
+    expect(jumpToNextBreak()).toBe('startedOver')
+    expect(run().beat).toBe(0)
+    expect(run().playing).toBe(false)
+    expect(runInternals.head.progress).toBe(1)
+    expect(stopped()).toMatchObject({ beat: 0, shape: 'agent', why: 'breakpoint' })
+    expect(breakNumber()).toEqual({ which: 1, of: 2 })
+    expect(jumpToNextBreak()).toBe('landed')
+    expect(run().beat).toBe(1)
+    expect(jumpToNextBreak()).toBe('noneAhead')
+    expect(run().beat).toBe(1)
+    toEnd()
+    runInternals.head.progress = 0.5
+    expect(jumpToNextBreak()).toBe('noneAhead')
+    expect(run().beat).toBe(runBeats().length - 1)
+  })
+
+  it('the last of several stops stands on the last step of a telling: the next press starts over and lands on stop 1', () => {
+    open('story', 's_told')
+    setBreakpoints(doc(), ['ci', 'done'], true)
+    expect(jumpToNextBreak()).toBe('landed')
+    expect(jumpToNextBreak()).toBe('landed')
+    expect(stopped()).toMatchObject({ beat: runBeats().length - 1, shape: 'done' })
+    expect(breakNumber()).toEqual({ which: 2, of: 2 })
+    expect(jumpToNextBreak()).toBe('startedOver')
+    expect(stopped()).toMatchObject({ beat: 1, shape: 'ci' })
+    expect(breakNumber()).toEqual({ which: 1, of: 2 })
+  })
+
+  it('where the one stop of a run is at its end: a run brought there by hand lands on it and has not started over; a run that stands at that stop writes nothing anew and answers that nothing is ahead', () => {
+    open('story', 's_told')
+    setBreakpoints(doc(), ['done'], true)
+    toEnd()
+    expect(stopped()).toBeNull()
+    expect(jumpToNextBreak()).toBe('landed')
+    const stop = stopped()
+    expect(stop).toMatchObject({ beat: runBeats().length - 1, shape: 'done', why: 'breakpoint' })
+    expect(jumpToNextBreak()).toBe('noneAhead')
+    expect(stopped()).toBe(stop)
+    expect(run().beat).toBe(runBeats().length - 1)
+  })
+
+  it('after the jump started over the way back is to that first stop: none while the run stands at it, and after a seek away the run is put back there', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['ci'], true)
+    const all = arrivals()
+    for (const arrival of all) {
+      jumpToNextBreak()
+      expect(playhead().time).toBe(arrival.time)
+    }
+    toEnd()
+    expect(canGoBackToBreak()).toBe(true)
+    expect(jumpToNextBreak()).toBe('startedOver')
+    expect(whyNoBreakToGoBackTo()).toBe('atIt')
+    run().seek(all[0].time + 1)
+    expect(goBackToBreak()).toBe(true)
+    expect(playhead().time).toBe(all[0].time)
+    expect(breakNumber()).toEqual({ which: 1, of: arrivalsThatStop(all).length })
+  })
+
+  it('with less motion asked, where nothing plays by itself, the jump from the end lands as without', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['ci'], true)
+    toEnd()
+    expect(jumpToNextBreak()).toBe('startedOver')
+    expect(run().playing).toBe(false)
+    expect(playhead().time).toBe(arrivals()[0].time)
+  })
+
+  it('with a piece of work that the person follows, the first stop is the first of that piece', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['ci'], true)
+    const all = arrivals()
+    const later = all.find((arrival) => arrival.case !== all[0].case)!
+    run().follow(later.case)
+    toEnd()
+    expect(jumpToNextBreak()).toBe('startedOver')
+    expect(playhead().time).toBe(later.time)
+    expect(stopped()).toMatchObject({ case: later.case, why: 'breakpoint' })
+  })
+
+  it('while a picture or a film is made no breakpoint stops a run: the jump from the end moves nothing', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['ci'], true)
+    toEnd()
+    useUI.setState({ exporting: true })
+    expect(jumpToNextBreak()).toBe('noneAhead')
+    expect(playhead().time).toBe(runInternals.limit())
+    expect(stopped()).toBeNull()
+  })
+
+  it('asks the run store whether the run stands at its end: where it answers no, as for a run that is still being worked out, nothing starts over', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['ci'], true)
+    toEnd()
+    const answer = vi.spyOn(runInternals, 'standsAtEnd').mockReturnValue(false)
+    expect(jumpToNextBreak()).toBe('noneAhead')
+    answer.mockRestore()
+    expect(playhead().time).toBe(runInternals.limit())
+    expect(stopped()).toBeNull()
+  })
+})
+
+describe('where work never arrives at any breakpoint that is set, the jump to the next breakpoint moves nothing and answers never', () => {
+  it('in time, from the start and from the end of the run', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['notes'], true)
+    expect(jumpToNextBreak()).toBe('never')
+    expect(playhead().time).toBe(0)
+    run().seek(runInternals.limit())
+    expect(jumpToNextBreak()).toBe('never')
+    expect(playhead().time).toBe(runInternals.limit())
+    expect(stopped()).toBeNull()
+  })
+
+  it('in steps, from before the first step and from the last step at rest: the shape where the work begins, and a shape inside a diagram that the story does not go into', () => {
+    open('story', 's_told')
+    setBreakpoints(doc(), ['tickets', 'notes'], true)
+    expect(jumpToNextBreak()).toBe('never')
+    expect(run().beat).toBe(-1)
+    run().seekBeat(runBeats().length - 1)
+    expect(jumpToNextBreak()).toBe('never')
+    expect(run().beat).toBe(runBeats().length - 1)
+    expect(stopped()).toBeNull()
+  })
+
+  it('where one breakpoint of several gets no work and another does, the jump lands on the stops of the other, and past the last of them nothing is ahead', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['notes', 'ci'], true)
+    for (const arrival of arrivals()) {
+      expect(jumpToNextBreak()).toBe('landed')
+      expect(playhead().time).toBe(arrival.time)
+    }
+    expect(jumpToNextBreak()).toBe('noneAhead')
+  })
+
+  it('while the record is still being worked out work may yet arrive: nothing is ahead', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['notes'], true)
+    const working = vi.spyOn(runInternals, 'isWorking').mockReturnValue(true)
+    expect(jumpToNextBreak()).toBe('noneAhead')
+    working.mockRestore()
+    expect(jumpToNextBreak()).toBe('never')
+  })
+
+  it('while a picture or a film is made no breakpoint stops a run: nothing is ahead', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['notes'], true)
+    useUI.setState({ exporting: true })
+    expect(jumpToNextBreak()).toBe('noneAhead')
+  })
+})
+
 describe('showDiagram takes the stage to a diagram of the run', () => {
   function inside(): void {
     const spec = doorway()
@@ -861,8 +1059,8 @@ describe('which stop at a breakpoint the run stands at, and how many there are, 
     setBreakpoints(doc(), ['tickets', 'agent', 'ci', 'review', 'done'], true)
     expect(breaksOutOfTelling()).toEqual(['tickets'])
     const every = [1, 2, 3, 4].map((which) => ({ which, of: 4 }))
-    const said: Array<ReturnType<typeof breakNumber>> = []
-    while (goToNextBreak()) said.push(breakNumber())
+    // Four presses, counted: the fourth stop stands on the last step, where one more press would start over.
+    const said = every.map(() => (goToNextBreak() ? breakNumber() : null))
     expect(said).toEqual(every)
     // Played from before the first step, the telling stops on the same steps and says the same.
     while (run().beat > -1) run().stepBack()

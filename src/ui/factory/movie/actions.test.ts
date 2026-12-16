@@ -108,12 +108,19 @@ describe('the press that films the run on the stage', () => {
     expect(moviesOf(useDoc.getState().doc)).toEqual([])
   })
 
-  it('leaves a movie of the built-in scenario out of hand once an edit copies that scenario into the drawing: the copy is another scenario', () => {
+  it('keeps a movie of the built-in scenario in hand once an edit copies that scenario into the drawing: the movie plays the copy, and one undo gives it the built-in scenario back', () => {
     stageWithRun()
     makeRunMovie()
     const builtIn = openScenario().id
-    expect(editableScenario(builtIn)).not.toBe(builtIn)
-    expect(movieInHand()).toBeNull()
+    const made = movieInHand()
+    const copy = editableScenario(builtIn)
+    expect(copy).not.toBe(builtIn)
+    expect(openScenario().id).toBe(copy)
+    expect(movieInHand()).toEqual({ ...made, plays: { run: copy } })
     expect(moviesOf(useDoc.getState().doc)).toHaveLength(1)
+    useDoc.getState().undo()
+    expect(useDoc.getState().doc.factory?.scenarios ?? []).toEqual([])
+    expect(moviesOf(useDoc.getState().doc)).toEqual([made])
+    expect(movieInHand()).toEqual(made)
   })
 })

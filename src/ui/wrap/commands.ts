@@ -1,8 +1,8 @@
 import { currentDoc, goToLayer, keepShown, revealNodes, toast } from '../../commands/context'
 import type { CommandDef } from '../../commands/meta'
 import { shortcutLabel } from '../../commands/registry'
-import { checkScenario, readFactory } from '../../factory/engine'
-import type { FactoryGraph } from '../../factory/engine'
+import { readFactory } from '../../factory/engine'
+import { stepsThatCannot as stepsThatCannotAsRead, storiesWorse } from '../../factory/storiesCannot'
 import { subDiagramsOf, trailOf } from '../../model/diagrams'
 import { insideShape, liveDiagrams, lostInsides } from '../../model/insideEnds'
 import { resolveEdgeFactory, resolveNodeFactory } from '../../model/factory'
@@ -247,24 +247,9 @@ export function unwrapHints(doc: ArchDocument, shape: NodeItem, inner: SubDiagra
   return hints
 }
 
-/**
- * How many steps of each scenario's story cannot happen as the drawing stands, by the scenario's id. Empty where
- * the engine cannot read the drawing: nothing is said of its stories then. The drawing is read as a factory at the
- * first scenario that has a step: where none has one, it is not read.
- */
+/** How many steps of each scenario's story cannot happen as the drawing stands, by the scenario's id. */
 export function stepsThatCannot(doc: ArchDocument): Map<ID, number> {
-  const out = new Map<ID, number>()
-  try {
-    let graph: FactoryGraph | undefined
-    for (const scenario of doc.factory?.scenarios ?? []) {
-      if (!scenario?.steps?.length) continue
-      graph ??= readFactory(doc)
-      out.set(scenario.id, checkScenario(graph, scenario).filter((problem) => problem.code === 'stepCannotHappen').length)
-    }
-  } catch {
-    out.clear()
-  }
-  return out
+  return stepsThatCannotAsRead(doc, readFactory)
 }
 
 /** Whether every one of these shapes of the open diagram is on the stage, whole. True where there is no stage to ask. */
@@ -421,7 +406,7 @@ export function unwrapSelected(): ID[] | null {
   })
   const guessedAt = [...new Set(guessed.map((one) => `${one.diagram ?? ''}/${one.at}`))]
   // The stories that cannot tell every step now and could before (or more steps than before).
-  const stories = cannot ? [...stepsThatCannot(after)].filter(([id, steps]) => steps > (cannot.get(id) ?? 0)).length : 0
+  const stories = cannot ? storiesWorse(cannot, stepsThatCannot(after)) : 0
 
   wraps.push({ shape: shape.id, inside: came })
   if (wraps.length > REMEMBERED) wraps.shift()
