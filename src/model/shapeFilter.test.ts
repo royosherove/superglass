@@ -84,6 +84,29 @@ describe('a shape filter in one diagram', () => {
     expect(shapesOf(small(), filter)).toEqual(ids)
   })
 
+  it('matches by state: one word or any of a list, case and white space ignored; a shape with no state matches no word', () => {
+    const doc = small()
+    doc.nodes.planner.state = 'planned'
+    doc.nodes.coder.state = 'Planned'
+    doc.nodes.orders.state = 'in  Review'
+    doc.nodes.jobs.state = 'built'
+    expect(shapesOf(doc, { state: 'planned' })).toEqual(['planner', 'coder'])
+    expect(shapesOf(doc, { state: ' PLANNED ' })).toEqual(['planner', 'coder'])
+    expect(shapesOf(doc, { state: ['built', 'In review'] })).toEqual(['orders', 'jobs'])
+    expect(shapesOf(doc, { state: 'tested' })).toEqual([])
+    expect(shapesOf(doc, { not: { state: ['planned', 'built', 'in review'] } })).toEqual(['vault', 'users', 'lonely'])
+    expect(shapesOf(doc, { state: 'planned', family: ['Agents'], not: { label: 'coder' } })).toEqual(['planner'])
+  })
+
+  it('reads a star in a state as a star, and a name that every object has as a word like any other', () => {
+    const doc = small()
+    doc.nodes.planner.state = 'plan*'
+    doc.nodes.coder.state = 'planned'
+    doc.nodes.jobs.state = 'constructor'
+    expect(shapesOf(doc, { state: 'plan*' })).toEqual(['planner'])
+    expect(shapesOf(doc, { state: ['constructor', '__proto__', 'toString'] })).toEqual(['jobs'])
+  })
+
   it('matches a fill whatever the case the shape stores it in', () => {
     const doc = small()
     doc.nodes.loud = createNode({ id: 'loud', kind: 'box', label: 'Loud', layerId: 'l1', x: 3000, z: 0, style: { fill: swatch('teal').toUpperCase() } })

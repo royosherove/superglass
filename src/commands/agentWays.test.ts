@@ -12,9 +12,8 @@ import { allCommands } from './registry'
 
 /*
  * Every command of the app against the table of what an agent does in its place (src/api/agentWays.ts), over
- * the real registry: a command either has a row there, or its namespace is listed there as having none. The
- * commands that the page lays when it mounts are walked from a list here. The judgment is one pure function,
- * so each of its sentences is also seen on made-up ids.
+ * the real registry: every command has a row there. The commands that the page lays when it mounts are walked
+ * from a list here. The judgment is one pure function, so each of its sentences is also seen on made-up ids.
  */
 
 vi.mock('../export', async () => (await import('./defs/standIns')).exportStandIn())
@@ -42,9 +41,6 @@ const LAID_BY_THE_PAGE: Readonly<Record<string, string>> = {
   'view.shell.keepUnder': 'src/ui/lean/leanCommands.ts',
 }
 
-/** The letters of an id before its first dot. */
-const namespaceOf = (id: string): string => id.split('.')[0]
-
 const noWay = (id: string): string =>
   `The command "${id}" has no way for an agent. Add a row for it in ${TABLE} that says one of: op (the operation of apply_ops that does it), view (the action on the person's view that does it), tool (the tool of the MCP server that does it), person (why it stays with the person: one of the four reasons there).`
 const noCommand = (id: string): string => `The row "${id}" of ${TABLE} names no command. Remove the row, or name the command as it is now.`
@@ -53,18 +49,14 @@ const familyUnsaid = (start: string): string => `The family "${start}" of ${TABL
 const twice = (id: string): string => `"${id}" stands in two places of ${TABLE}: with a way, and with none. Keep one.`
 const notAnOperation = (id: string, op: string): string => `The row "${id}" of ${TABLE} names "${op}", which is no operation of apply_ops. Operations: ${OP_NAMES.join(', ')}.`
 const notAnAction = (id: string, view: string): string => `The row "${id}" of ${TABLE} names "${view}", which is no action on the person's view. Actions: ${UI_ACTION_TYPES.join(', ')}.`
-const rowOfUnclassed = (id: string): string =>
-  `The row "${id}" of ${TABLE} is of the namespace "${namespaceOf(id)}", which the same file lists as having no rows. Take the namespace off that list, or remove the row.`
 const notTyped = (id: string, file: string): string => `The file ${file} no longer types the command "${id}". Name the command and its file as they are now, in the list of the commands that the page lays.`
-const noSuchNamespace = (name: string): string => `No command is of the namespace "${name}". Take it off the list of namespaces with no rows in ${TABLE}.`
 
 /** Everything that is wrong between the ids of the commands and a table, one sentence each. */
 function faultsOf(ids: readonly string[], table: AgentWayTable): string[] {
   const commands = new Set(ids)
-  const unclassed = new Set(table.unclassed)
   const keys = [...Object.keys(table.ways), ...Object.keys(table.owed)]
   return [
-    ...ids.filter((id) => !unclassed.has(namespaceOf(id)) && agentWayOf(id, table) === undefined).map(noWay),
+    ...ids.filter((id) => agentWayOf(id, table) === undefined).map(noWay),
     ...keys.filter((key) => !table.families.includes(key) && !commands.has(key)).map(noCommand),
     ...table.families.filter((start) => !ids.some((id) => id.startsWith(start))).map(noCommandBegins),
     ...table.families.filter((start) => !keys.includes(start)).map(familyUnsaid),
@@ -73,8 +65,6 @@ function faultsOf(ids: readonly string[], table: AgentWayTable): string[] {
       ...('op' in way && !OP_NAMES.includes(way.op) ? [notAnOperation(key, way.op)] : []),
       ...('view' in way && !(UI_ACTION_TYPES as readonly string[]).includes(way.view) ? [notAnAction(key, way.view)] : []),
     ]),
-    ...keys.filter((key) => unclassed.has(namespaceOf(key))).map(rowOfUnclassed),
-    ...table.unclassed.filter((name) => !ids.some((id) => namespaceOf(id) === name)).map(noSuchNamespace),
   ]
 }
 
@@ -83,7 +73,7 @@ beforeAll(async () => {
 }, 240_000)
 
 describe('every command of the app', () => {
-  it('has a way for an agent or a reason why it stays with the person, or is of a namespace listed as having no rows', () => {
+  it('has a way for an agent or a reason why it stays with the person', () => {
     expect(faultsOf([...allCommands().map((command) => command.id), COPIED_SHAPE, ...Object.keys(LAID_BY_THE_PAGE)], AGENT_WAYS)).toEqual([])
   })
 
@@ -101,10 +91,9 @@ describe('every command of the app', () => {
 describe('the judgment, on made-up commands', () => {
   const IDS = ['edit.example', 'edit.other', 'insert.thing.one', 'insert.thing.own-two', 'view.top']
   const SOUND: AgentWayTable = {
-    ways: { 'edit.example': { op: 'updateShape' }, 'insert.thing.': { op: 'addShape' } },
+    ways: { 'edit.example': { op: 'updateShape' }, 'insert.thing.': { op: 'addShape' }, 'view.top': { view: 'view' } },
     owed: { 'edit.other': 'copy', 'insert.thing.own-': 'packShape' },
     families: ['insert.thing.', 'insert.thing.own-'],
-    unclassed: ['view'],
   }
   const withWays = (ways: AgentWayTable['ways']): AgentWayTable => ({ ...SOUND, ways: { ...SOUND.ways, ...ways } })
 
@@ -138,11 +127,6 @@ describe('the judgment, on made-up commands', () => {
 
   it('names an id that stands with a way and with none', () => {
     expect(faultsOf(IDS, withWays({ 'edit.other': { op: 'updateShape' } }))).toEqual([twice('edit.other')])
-  })
-
-  it('names a row of a namespace that is listed as having no rows, and a listed namespace that no command is of', () => {
-    expect(faultsOf(IDS, withWays({ 'view.top': { view: 'view' } }))).toEqual([rowOfUnclassed('view.top')])
-    expect(faultsOf(IDS, { ...SOUND, unclassed: ['view', 'gone'] })).toEqual([noSuchNamespace('gone')])
   })
 
   it('answers by the id itself before a family, and by the longest family', () => {

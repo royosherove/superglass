@@ -414,7 +414,7 @@ describe('"phase" and "until" on a shape and a connector', () => {
     expect(Object.values(doc.edges).every((edge) => edge.until === SCALE)).toBe(true)
     expect(Object.values(doc.diagrams!.g_reviewer_agent.edges).every((edge) => edge.until === undefined)).toBe(true)
     expect(results[0].matched).toBe(everyItem(doc).filter((item) => 'label' in item && 'kind' in item).length)
-    expect(refusal(start, [{ op: 'updateWhere', shapes: {}, set: {} }])).toContain('For shapes it takes: kind, concept, size, style, lift, rotation, flow, factory, mark, locked, layer, phase, until.')
+    expect(refusal(start, [{ op: 'updateWhere', shapes: {}, set: {} }])).toContain('For shapes it takes: kind, concept, size, style, lift, rotation, flow, factory, mark, locked, state, layer, phase, until.')
     expect(refusal(start, [{ op: 'updateWhere', connectors: {}, set: {} }])).toContain('For connectors it takes: label, routing, fromSide, toSide, fromOffset, toOffset, style, flow, factory, phase, until.')
   })
 

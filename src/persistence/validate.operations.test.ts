@@ -88,6 +88,7 @@ const KEPT: readonly string[] = [
   'addShape factory.facts.model',
   'addShape label',
   'addShape parts.name',
+  'addShape state',
   'connect explanation',
   'connect label',
   'createSubDiagram name',
@@ -142,7 +143,9 @@ const KEPT: readonly string[] = [
   'updateShape factory.facts.model',
   'updateShape label',
   'updateShape parts.name',
+  'updateShape state',
   'updateWhere set.factory.facts.model',
+  'updateWhere set.state',
   'wrapShapes label',
 ]
 

@@ -10,7 +10,7 @@ import type { ShapeFilter } from '../../model/shapeFilter'
  * of a caller's, a label that is bounded, and nothing that names the shapes of one drawing.
  */
 
-type Withheld = 'labelMatches' | 'fill' | 'locked' | 'among'
+type Withheld = 'labelMatches' | 'fill' | 'locked' | 'state' | 'among'
 
 export const EXTENSION_SHAPE_FIELDS: Readonly<Record<Exclude<keyof ShapeFilter, Withheld>, string>> = {
   concept: 'what the shape is, by the catalogue\'s id or name, one or a list: "production", ["deploy", "release"]',
@@ -30,6 +30,7 @@ export const WITHHELD_SHAPE_FIELDS: Readonly<Record<Withheld, string>> = {
   labelMatches: 'use "label" with * (it is read at every change of a drawing).',
   fill: 'what is added is not asked again when a colour changes.',
   locked: 'what is added is not asked again when a shape is locked.',
+  state: 'what is added is not asked again when a state changes.',
   among: 'it names shapes of one drawing, and what is added reads every drawing.',
 }
 

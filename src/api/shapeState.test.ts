@@ -1,0 +1,199 @@
+import { describe, expect, it } from 'vitest'
+import { createDocument } from '../model/defaults'
+import { READY_STATES, STATE_MAX_LENGTH } from '../model/shapeState'
+import type { ArchDocument } from '../model/types'
+import { parseDocument, serializeDocument } from '../model/validate'
+import { OpError } from './fields'
+import { applyOps } from './ops'
+
+const made = (...codes: number[]): string => String.fromCodePoint(...codes)
+
+/** Lint, Unit tests and Deploy in a zone "Pipeline", and a note beside them; none has a state. */
+function start(): ArchDocument {
+  const doc = createDocument('Test')
+  doc.layers[0].id = 'l1'
+  doc.groundLayerId = 'l1'
+  return applyOps(doc, [
+    { op: 'addShape', id: 'zone', kind: 'zone', label: 'Pipeline', position: { x: 300, z: 0 }, size: { width: 900, depth: 300 } },
+    { op: 'addShape', id: 'a', label: 'Lint', position: { x: 0, z: 0 } },
+    { op: 'addShape', id: 'b', label: 'Unit tests', position: { x: 300, z: 0 } },
+    { op: 'addShape', id: 'd', label: 'Deploy', position: { x: 600, z: 0 } },
+    { op: 'addShape', id: 'note', kind: 'note', label: 'Later', position: { x: 0, z: 600 } },
+    { op: 'connect', id: 'ab', from: 'a', to: 'b' },
+  ]).doc
+}
+
+const refusal = (doc: ArchDocument, ops: unknown[]): string => {
+  try {
+    applyOps(doc, ops)
+  } catch (error) {
+    if (error instanceof OpError) return error.message
+    throw error
+  }
+  return 'applied'
+}
+
+const states = (doc: ArchDocument): Record<string, string | undefined> => Object.fromEntries(Object.values(doc.nodes).map((node) => [node.id, node.state]))
+
+describe('the state of a shape, set by an operation', () => {
+  it('addShape lays the word, on a zone too, and a shape that is sent none has none', () => {
+    const { doc } = applyOps(start(), [
+      { op: 'addShape', id: 'x', label: 'Scan', state: 'planned' },
+      { op: 'addShape', id: 'y', kind: 'zone', label: 'Next', state: 'In review' },
+      { op: 'addShape', id: 'z', label: 'Ship' },
+      { op: 'addShape', id: 'n', label: 'Audit', state: null },
+    ])
+    expect(doc.nodes.x.state).toBe('planned')
+    expect(doc.nodes.y.state).toBe('In review')
+    expect('state' in doc.nodes.z).toBe(false)
+    expect('state' in doc.nodes.n).toBe(false)
+  })
+
+  it('any short word is taken, one of the ready ones or not', () => {
+    const words = [...READY_STATES, 'blocked', 'v2', '__proto__', 'x'.repeat(STATE_MAX_LENGTH)]
+    for (const word of words) expect(applyOps(start(), [{ op: 'updateShape', shape: 'a', state: word }]).doc.nodes.a.state).toBe(word)
+  })
+
+  it('the word is kept as the file keeps it: on one line, with no space around it', () => {
+    const { doc } = applyOps(start(), [
+      { op: 'updateShape', shape: 'a', state: '  planned ' },
+      { op: 'updateShape', shape: 'b', state: `in${made(0x09)}review` },
+      { op: 'updateShape', shape: 'd', state: `${made(0x1b)}[1mbuilt` },
+    ])
+    expect(states(doc)).toMatchObject({ a: 'planned', b: 'in review', d: '[1mbuilt' })
+    const again = parseDocument(JSON.parse(serializeDocument(doc)))
+    expect(again.warnings).toEqual([])
+    expect(states(again.doc)).toEqual(states(doc))
+  })
+
+  it('updateShape sets it on one shape or on many, and null takes it off', () => {
+    const one = applyOps(start(), [{ op: 'updateShape', shape: 'Lint', state: 'built' }]).doc
+    expect(states(one)).toEqual({ zone: undefined, a: 'built', b: undefined, d: undefined, note: undefined })
+    const many = applyOps(one, [{ op: 'updateShape', shapes: ['a', 'b', 'zone'], state: 'tested' }]).doc
+    expect(states(many)).toEqual({ zone: 'tested', a: 'tested', b: 'tested', d: undefined, note: undefined })
+    const off = applyOps(many, [{ op: 'updateShape', shapes: ['a', 'zone'], state: null }]).doc
+    expect(states(off)).toEqual({ zone: undefined, a: undefined, b: 'tested', d: undefined, note: undefined })
+    expect('state' in off.nodes.a).toBe(false)
+  })
+
+  it('the same word again, or null on a shape that has none, changes nothing and is no fault', () => {
+    const doc = applyOps(start(), [{ op: 'updateShape', shape: 'a', state: 'built' }]).doc
+    const again = applyOps(doc, [{ op: 'updateShape', shape: 'a', state: 'built' }, { op: 'updateShape', shape: 'b', state: null }])
+    expect(again.doc.nodes).toEqual(doc.nodes)
+  })
+
+  it('the "set" of updateWhere lays it on every shape that matches, and null takes it off', () => {
+    const laid = applyOps(start(), [{ op: 'updateWhere', shapes: { in: 'Pipeline' }, set: { state: 'planned' } }]).doc
+    expect(states(laid)).toEqual({ zone: undefined, a: 'planned', b: 'planned', d: 'planned', note: undefined })
+    const off = applyOps(laid, [{ op: 'updateWhere', shapes: { label: 'Lint' }, set: { state: null } }]).doc
+    expect(states(off)).toEqual({ zone: undefined, a: undefined, b: 'planned', d: 'planned', note: undefined })
+  })
+
+  it.each([
+    ['a text past the bound', 'x'.repeat(STATE_MAX_LENGTH + 1), 'is too long (25 characters; the limit is 24).'],
+    ['a text of a hundred thousand letters', 'x'.repeat(100_000), 'is too long (100000 characters; the limit is 24).'],
+    ['a number', 3, 'must be text, not 3.'],
+    ['true', true, 'must be text, not true.'],
+    ['a list', ['planned'], 'must be text, not a list.'],
+    ['an object', { word: 'planned' }, 'must be text, not an object.'],
+  ])('%s is refused by the three operations, each naming the field by its path', (_what, value, why) => {
+    expect(refusal(start(), [{ op: 'addShape', label: 'Scan', state: value }])).toBe(`ops[0] (addShape): "state" ${why}`)
+    expect(refusal(start(), [{ op: 'updateShape', shape: 'a', state: value }])).toBe(`ops[0] (updateShape): "state" ${why}`)
+    expect(refusal(start(), [{ op: 'updateWhere', shapes: {}, set: { state: value } }])).toBe(`ops[0] (updateWhere): "set.state" ${why}`)
+  })
+
+  it.each([
+    ['an empty text', ''],
+    ['a text of blanks', '   '],
+    ['a text that is only a line break', made(0x0a)],
+  ])('%s is refused in a sentence that says how to go on', (_what, value) => {
+    expect(refusal(start(), [{ op: 'addShape', label: 'Scan', state: value }])).toBe('ops[0] (addShape): "state" must not be empty: give a short word such as "planned", or leave "state" out.')
+    expect(refusal(start(), [{ op: 'updateShape', shape: 'a', state: value }])).toBe('ops[0] (updateShape): "state" must not be empty: give a short word such as "planned", or null to take the state off.')
+    expect(refusal(start(), [{ op: 'updateWhere', shapes: {}, set: { state: value } }])).toBe('ops[0] (updateWhere): "set.state" must not be empty: give a short word such as "planned", or null to take the state off.')
+  })
+
+  it('a refusal repeats nothing of a hostile text', () => {
+    const hostile = `${made(0x1b)}[31m${'x'.repeat(5_000)}${made(0x202e)}`
+    for (const value of [hostile, [hostile], { [hostile]: hostile }]) {
+      const said = refusal(start(), [{ op: 'updateWhere', shapes: {}, set: { state: value } }])
+      expect(said.length).toBeLessThan(120)
+      expect(said).not.toContain(made(0x1b))
+      expect(said).not.toContain(made(0x202e))
+    }
+  })
+
+  it('a batch that is refused after a state was laid writes nothing', () => {
+    const doc = start()
+    const before = JSON.stringify(doc)
+    expect(refusal(doc, [{ op: 'updateShape', shape: 'a', state: 'built' }, { op: 'updateShape', shape: 'b', state: '' }])).toContain('ops[1] (updateShape)')
+    expect(JSON.stringify(doc)).toBe(before)
+  })
+})
+
+describe('the state of a shape goes with the shape', () => {
+  const withStates = (): ArchDocument => applyOps(start(), [{ op: 'updateShape', shape: 'a', state: 'planned' }, { op: 'updateShape', shape: 'zone', state: 'open' }]).doc
+
+  it('a copy keeps the state of its original', () => {
+    const { doc, results } = applyOps(withStates(), [{ op: 'copyShapes', shapes: ['a', 'b'] }])
+    const [copyOfA, copyOfB] = results[0].ids!
+    expect(doc.nodes[copyOfA].state).toBe('planned')
+    expect('state' in doc.nodes[copyOfB]).toBe(false)
+    expect(doc.nodes.a.state).toBe('planned')
+  })
+
+  it('a shape that becomes another concept or another kind keeps its state', () => {
+    const { doc } = applyOps(withStates(), [{ op: 'updateShape', shape: 'a', concept: 'database' }, { op: 'updateShape', shape: 'zone', kind: 'box' }])
+    expect(doc.nodes.a.concept).toBe('database')
+    expect(doc.nodes.a.state).toBe('planned')
+    expect(doc.nodes.zone.state).toBe('open')
+  })
+
+  it('the drawing as JSON holds the field on the shape', () => {
+    const file = JSON.parse(serializeDocument(withStates()))
+    expect(file.nodes.a.state).toBe('planned')
+    expect('state' in file.nodes.b).toBe(false)
+  })
+})
+
+describe('the state of a shape, picked by a rule of updateWhere', () => {
+  const planned = (): ArchDocument => applyOps(start(), [{ op: 'updateShape', shapes: ['a', 'b'], state: 'planned' }, { op: 'updateShape', shape: 'd', state: 'Open' }]).doc
+
+  it('one operation turns every planned shape into built', () => {
+    const { doc, results } = applyOps(planned(), [{ op: 'updateWhere', shapes: { state: 'planned' }, set: { state: 'built' } }])
+    expect(results[0]).toMatchObject({ matched: 2, ids: ['a', 'b'] })
+    expect(states(doc)).toEqual({ zone: undefined, a: 'built', b: 'built', d: 'Open', note: undefined })
+  })
+
+  it('takes a list and ignores case and white space: one operation colours every shape that is open', () => {
+    const { doc, results } = applyOps(planned(), [{ op: 'updateWhere', shapes: { state: [' OPEN', 'closed'] }, set: { style: { fill: '#ff0000' } } }])
+    expect(results[0]).toMatchObject({ matched: 1, ids: ['d'] })
+    expect(doc.nodes.d.style.fill).toBe('#ff0000')
+  })
+
+  it('"not" gives the shapes of another state and the shapes with none', () => {
+    const { results } = applyOps(planned(), [{ op: 'updateWhere', shapes: { not: { state: ['PLANNED', 'OPEN'] } }, set: { lift: 10 } }])
+    expect(results[0]).toMatchObject({ matched: 2, ids: ['zone', 'note'] })
+  })
+
+  it('picks the connectors that end at a shape of a state', () => {
+    const { results } = applyOps(planned(), [{ op: 'updateWhere', connectors: { to: { state: 'planned' } }, set: { label: 'next' } }])
+    expect(results[0]).toMatchObject({ matched: 1, ids: ['ab'] })
+  })
+
+  it('picks in every diagram where the rule is sent with "everywhere"', () => {
+    const made = applyOps(planned(), [{ op: 'createSubDiagram', shape: 'd', name: 'Deploy steps' }]).doc
+    const [within] = Object.keys(made.diagrams!)
+    const inside = applyOps(made, [{ op: 'addShape', id: 'inner', label: 'Ship', diagram: within, state: 'planned' }]).doc
+    const { doc } = applyOps(inside, [{ op: 'updateWhere', shapes: { state: 'planned' }, everywhere: true, set: { state: 'built' } }])
+    expect(doc.diagrams![within].nodes.inner.state).toBe('built')
+    expect(doc.nodes.a.state).toBe('built')
+  })
+
+  it.each([
+    ['an empty list', [], '"shapes.state" must be a text or a list of texts (any of them matches), not'],
+    ['a word past the bound', 'x'.repeat(STATE_MAX_LENGTH + 1), '"shapes.state" is too long (25 characters; the limit is 24).'],
+    ['a number', 3, '"shapes.state" must be a text or a list of texts (any of them matches), not 3.'],
+  ])('a rule whose state is %s is refused by its path', (_what, value, why) => {
+    expect(refusal(planned(), [{ op: 'updateWhere', shapes: { state: value }, set: { lift: 10 } }])).toContain(`ops[0] (updateWhere): ${why}`)
+  })
+})

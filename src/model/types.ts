@@ -166,6 +166,8 @@ export interface NodeItem {
    */
   file?: ID
   locked?: boolean
+  /** A short word of a person or an agent on where the shape stands, such as planned, built or tested. Absent: it has none. Never stored empty. */
+  state?: string
   /** Id of the sub-diagram this shape "explodes" into (see `ArchDocument.diagrams`). Several shapes may share one. */
   explodesTo?: ID
   /**

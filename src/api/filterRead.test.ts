@@ -118,7 +118,7 @@ describe('the filter as read', () => {
     [
       'a field that a shape filter does not have, with the fields it has',
       { colour: 'red' },
-      'unknown field "shapes.colour". Fields here: "label", "labelMatches", "concept", "kind", "family", "does", "layer", "fill", "in", "connected", "hasSubDiagram", "locked", "among", "not".',
+      'unknown field "shapes.colour". Fields here: "label", "labelMatches", "concept", "kind", "family", "does", "layer", "fill", "in", "connected", "hasSubDiagram", "locked", "state", "among", "not".',
     ],
   ])('refuses in the sentence of the API: %s', (_what, written, sentence) => {
     expect(() => readShapes(written)).toThrow(sentence)
@@ -127,6 +127,27 @@ describe('the filter as read', () => {
   it('reads a filter three deep in "not", and a connector filter three deep through an end', () => {
     expect(readShapes({ not: { not: { not: { locked: true } } } })).toEqual({ not: { not: { not: { locked: true } } } })
     expect(readConnectors({ not: { to: { not: { locked: true } } } })).toEqual({ not: { to: { not: { locked: true } } } })
+  })
+
+  it('reads "state" as one word or a list, each word once and as it was written, at its place after "locked"', () => {
+    expect(readShapes({ state: 'planned' })).toEqual({ state: ['planned'] })
+    expect(readShapes({ state: ['open', 'Closed', 'open'] })).toEqual({ state: ['open', 'Closed'] })
+    expect(Object.keys(readShapes({ among: ['a'], state: 'x', locked: true }))).toEqual(['locked', 'state', 'among'])
+    expect(readShapes({ not: { not: { not: { state: 'built' } } } })).toEqual({ not: { not: { not: { state: ['built'] } } } })
+    expect(readConnectors({ to: { state: 'built' } })).toEqual({ to: { state: ['built'] } })
+  })
+
+  it.each([
+    ['a word past the bound', { state: 'x'.repeat(25) }, '"shapes.state" is too long (25 characters; the limit is 24).'],
+    ['a word past the bound in a list, by its place', { state: ['open', 'x'.repeat(100_000)] }, '"shapes.state[1]" is too long (100000 characters; the limit is 24).'],
+    ['201 words', { state: Array.from({ length: 201 }, (_, at) => `s${at}`) }, '"shapes.state" holds 201 texts; a filter takes 200 at most.'],
+    ['an empty list', { state: [] }, '"shapes.state" must be a text or a list of texts (any of them matches), not'],
+    ['an empty word', { state: '' }, '"shapes.state" must be a text or a list of texts (any of them matches), not'],
+    ['a number', { state: 3 }, '"shapes.state" must be a text or a list of texts (any of them matches), not 3.'],
+    ['a list inside a list', { state: [['planned']] }, '"shapes.state" must be a text or a list of texts (any of them matches), not'],
+    ['a word past the bound inside "not"', { not: { state: 'x'.repeat(25) } }, '"shapes.not.state" is too long (25 characters; the limit is 24).'],
+  ])('refuses the state of a rule: %s', (_what, written, sentence) => {
+    expect(() => readShapes(written)).toThrow(sentence)
   })
 
   it('refuses a filter nested thousands deep by a count, and reads nothing of what stands too deep', () => {

@@ -300,6 +300,20 @@ describe('describeDocument, of a shape that links to another diagram', () => {
     expect(line).toContain(`links to the diagram ${JSON.stringify(said)}`)
     expect(line).not.toContain('links to the diagram notes.json", locked')
   })
+
+  it('says the state of a shape on its line after "locked", only where the shape has one', () => {
+    const doc = applyOps(sample(), [{ op: 'updateShape', shape: 'Orders', state: 'planned' }]).doc
+    expect(describeDocument(doc).split('\n').find((line) => line.trim().startsWith('n2 "Orders"'))).toMatch(/, locked, state "planned", explodes into g1$/)
+    expect(describeDocument(doc).match(/state "/g)).toHaveLength(1)
+    expect(describeDocument(sample())).not.toContain('state "')
+  })
+
+  it('quotes the state as it quotes every text of a drawing: a word that looks like a part of the line stays inside the quotation marks', () => {
+    const said = 'a", locked, in group u1'
+    const doc = applyOps(sample(), [{ op: 'updateShape', shape: 'Orders', state: said }]).doc
+    const line = describeDocument(doc).split('\n').find((text) => text.trim().startsWith('n2 "Orders"'))!
+    expect(line).toContain(`, locked, state ${JSON.stringify(said)}, explodes into g1`)
+  })
 })
 
 describe('the outline and the list of changes say a name in one way: whole, on one line, in quotation marks that it cannot close', () => {
@@ -460,6 +474,11 @@ describe('the group of a shape in the outline', () => {
     expect(lineOf(doc, 'unit')).toMatch(/, locked, in group u1$/)
     expect(lineOf(doc, 'build')).toMatch(/, in group u1$/)
     expect(lineOf(doc, 'merge')).toMatch(/, in group people$/)
+  })
+
+  it('says the state of a shape between "locked" and its group', () => {
+    const doc = applyOps(grouped(), [{ op: 'updateShape', shape: 'unit', state: 'tested' }]).doc
+    expect(lineOf(doc, 'unit')).toMatch(/, locked, state "tested", in group u1$/)
   })
 
   it('says nothing of a group on the line of a shape that is in none', () => {

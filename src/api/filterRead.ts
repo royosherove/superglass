@@ -4,6 +4,7 @@ import { LABEL_PATTERN_LIMITS, readPattern } from '../model/labelPattern'
 import { PATTERN_HOLDS, PatternRefused } from '../model/labelPatternRead'
 import { sameName, SHAPE_KINDS } from '../model/shapeFilter'
 import type { ConnectorFilter, ShapeFilter, ShapeRef } from '../model/shapeFilter'
+import { STATE_MAX_LENGTH } from '../model/shapeState'
 import { findConcept } from './conceptNamed'
 import { didYouMean, Fields, isRecord, show } from './fields'
 import type { Fail } from './fields'
@@ -120,6 +121,8 @@ export function readShapeFilter(f: Fields, fail: Fail, path: string, depth = 0):
   put(filter, 'connected', f.boolean('connected'))
   put(filter, 'hasSubDiagram', f.boolean('hasSubDiagram'))
   put(filter, 'locked', f.boolean('locked'))
+  const states = readList(f, fail, 'state', path, STATE_MAX_LENGTH)
+  if (states) filter.state = once(states)
   put(filter, 'among', readList(f, fail, 'among', path, LONGEST_LABEL))
   const not = f.object('not')
   if (not) filter.not = readShapeFilter(not, fail, `${path}not.`, nested(fail, `${path}not`, depth))

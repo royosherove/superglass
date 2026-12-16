@@ -355,6 +355,7 @@ function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, i
   if (node.lift !== 0) parts.push(`lift ${number(node.lift)}`)
   if (node.rotation !== 0) parts.push(`rotated ${number(node.rotation)}`)
   if (node.locked) parts.push('locked')
+  if (node.state !== undefined) parts.push(`state ${quotedWhole(node.state)}`)
   if (inGroup !== undefined) parts.push(`in group ${inGroup}`)
   if (node.explodesTo) parts.push(`explodes into ${node.explodesTo}`)
   if (node.linkedDiagram) parts.push(`links to the diagram ${quotedWhole(node.linkedDiagram)}`)

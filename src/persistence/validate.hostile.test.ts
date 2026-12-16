@@ -257,7 +257,7 @@ describe('parseDocument survives a wrong value in any place', () => {
         // no mark, and that is said. And so may the colour of the mark on its picture: the picture is then drawn
         // in its own colours. And so may the font of its words: they are then set in the usual font. And so may
         // the way its icon is drawn: it is then drawn as its picture was made.
-        '(diagrams\\.\\w+\\.)?nodes\\.\\w+\\.(id|concept|sim(\\.\\w+)?|imageSrc|locked|art|style\\.(markColor|font|iconMode|fillDrawn|markColorDrawn|opacityDrawn|strokeDrawn|textColorDrawn)|mark(\\.(glyph|form))?|startPoint|endPoint)' +
+        '(diagrams\\.\\w+\\.)?nodes\\.\\w+\\.(id|concept|sim(\\.\\w+)?|imageSrc|locked|state|art|style\\.(markColor|font|iconMode|fillDrawn|markColorDrawn|opacityDrawn|strokeDrawn|textColorDrawn)|mark(\\.(glyph|form))?|startPoint|endPoint)' +
         // A link to a diagram may go where no connector says a shape of that diagram at this shape. Where one
         // does (the fixture's two "e_ab", at both their ends), the way it said goes with the link, and that is
         // said: one repair for each.

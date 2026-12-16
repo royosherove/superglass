@@ -34,7 +34,7 @@ const insideDeploy = (doc: ArchDocument): NodeItem => Object.values(doc.diagrams
 
 /** For each field of the list, a value that lays the thing its null takes off. */
 const laid = (doc: ArchDocument): Record<Update, Record<string, unknown>> => ({
-  updateShape: { concept: 'developer', factory: { workers: 2 }, mark: { color: '#cc79a7' }, in: 'Team', phase: 'Pilot', until: 'Scale' },
+  updateShape: { concept: 'developer', factory: { workers: 2 }, mark: { color: '#cc79a7' }, state: 'planned', in: 'Team', phase: 'Pilot', until: 'Scale' },
   updateConnector: { fromOffset: 0.5, toOffset: -0.5, factory: { share: 2 }, fromInside: 'Ready for review', toInside: insideDeploy(doc).id, labelAlong: 0.3, waypoints: [{ x: 40, z: 40 }], phase: 'Pilot', until: 'Scale' },
 })
 

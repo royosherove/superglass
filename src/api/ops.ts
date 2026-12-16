@@ -70,6 +70,7 @@ import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { reversedInPlace } from '../model/reverse'
 import { markStartView, startViewOf } from '../model/startView'
 import { emptyName, lookWritten } from '../model/shapeDiffers'
+import { isState, READY_STATES, STATE_MAX_LENGTH } from '../model/shapeState'
 import { namesShape, type StepRefList } from '../model/stepFields'
 import { readingOrder } from '../commands/navigate'
 import { changeMark } from '../workMark/marked'
@@ -355,6 +356,8 @@ export interface AddShapeOp extends Targeted {
   /** How what leaves it is drawn from there on, through every later shape. */
   mark?: MarkInput
   locked?: boolean
+  /** Where the shape stands, in a short word of your own: "planned", "built", "tested". */
+  state?: string
   /** For kind `image`: the picture as a base64 `data:image/…` URL. */
   image?: string
   /**
@@ -413,6 +416,8 @@ export interface UpdateShapeOp extends Targeted {
   /** How what leaves it is drawn from there on: the parts given are set and the rest of its mark stays; null takes the mark away. */
   mark?: MarkInput | null
   locked?: boolean
+  /** Where the shape stands, in a short word of your own; null takes the state off. */
+  state?: string | null
   /** Move it to this layer. */
   layer?: LayerRef
   /** Move it into this zone (its id or label); null moves it out of the zone it is in, to the next free spot. */
@@ -614,7 +619,7 @@ export interface SetSettingsOp {
  * Changes every shape, or every connector, that matches a rule, in one step: "make every database teal",
  * "turn the agents on the Workers layer into ephemeral agents", "dash every connector into a queue".
  * Give `shapes` or `connectors` (one of the two) and `set`: for shapes what `updateShape` takes for several
- * shapes (kind, concept, size, style, lift, rotation, flow, factory, mark, locked, layer), for connectors what
+ * shapes (kind, concept, size, style, lift, rotation, flow, factory, mark, locked, state, layer), for connectors what
  * `updateConnector` takes (label, routing, fromSide, toSide, fromOffset, toOffset, style, flow, factory).
  * The result says how many matched (`matched`) and which (`ids`); nothing matching is not an error.
  */
@@ -2559,6 +2564,7 @@ const addShape: Handler = (c, f, scope) => {
   const factory = readNodeFactory(c, f.object('factory'))
   const mark = readMark(c, f.object('mark'))
   const locked = f.boolean('locked')
+  const state = readState(c, f, 'leave "state" out')
   const explain = readExplained(c, f, scope)
   const image = f.text('image', { max: Number.MAX_SAFE_INTEGER })
   if (image !== undefined && !IMAGE_URL.test(image)) c.fail('"image" must be a picture as a base64 data URL ("data:image/png;base64,…").')
@@ -2590,6 +2596,7 @@ const addShape: Handler = (c, f, scope) => {
   sayColumns(c, node)
   if (file !== undefined) node.file = file
   if (locked) node.locked = true
+  if (state !== undefined) node.state = state
   if (factory) mergeFactory(node, factory)
   if (mark) layMark(c, node, mark)
   const grid = Math.max(1, c.doc.settings.gridSize)
@@ -2663,12 +2670,19 @@ function layMark(c: Context, node: NodeItem, change: MarkChange): void {
  * written. For whoever says in a line what an update did (server/agent/activity.ts).
  */
 export const NULL_TAKES_OFF: Readonly<Record<'updateShape' | 'updateConnector', readonly string[]>> = {
-  updateShape: ['concept', 'factory', 'mark', 'in', 'phase', 'until'],
+  updateShape: ['concept', 'factory', 'mark', 'state', 'in', 'phase', 'until'],
   updateConnector: ['fromOffset', 'toOffset', 'factory', 'fromInside', 'toInside', 'labelAlong', 'waypoints', 'phase', 'until'],
 }
 
 /** The fields that change the look or the place of any number of shapes at once (updateShape, updateWhere). */
-const SHAPE_CHANGE_FIELDS = 'kind, concept, size, style, lift, rotation, flow, factory, mark, locked, layer, phase, until'
+const SHAPE_CHANGE_FIELDS = 'kind, concept, size, style, lift, rotation, flow, factory, mark, locked, state, layer, phase, until'
+
+/** The state of a shape as it was sent, kept as a drawing's file keeps it: one line, with no space around it. `orElse` ends the refusal of an empty one. */
+function readState(c: Context, f: Fields, orElse: string): string | undefined {
+  const state = f.text('state', { max: STATE_MAX_LENGTH, asWritten: true, kept: 'name' })?.trim()
+  if (state !== undefined && !isState(state)) c.fail(`"${f.path('state')}" must not be empty: give a short word such as "${READY_STATES[0]}", or ${orElse}.`)
+  return state
+}
 
 /** Reads those fields and returns what they do to one shape, or null when none of them was given. `on` gives the shapes it is for. */
 function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly NodeItem[]): ((node: NodeItem) => void) | null {
@@ -2686,12 +2700,14 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
   const clearMark = f.isNull('mark')
   const mark = readMark(c, f.object('mark'))
   const locked = f.boolean('locked')
+  const clearState = f.isNull('state')
+  const state = readState(c, f, 'null to take the state off')
   const layerReference = f.peek('layer')
   const layer = layerReference === undefined ? undefined : resolveLayer(c, scope, layerReference, 'layer')
   if (kind === 'art') c.fail('a shape becomes artwork through its concept (the shape theme draws it), not through "kind": give "concept" instead.')
   // What of this change can make a zone of a shape, for the words of a refusal: the kind where it says so, else the concept.
   const zoneBy = kind === 'zone' ? `"${f.path('kind')}" "zone"` : `"${f.path('concept')}" ${show(conceptName)}`
-  const given = [kind, concept, size, style, lift, rotation, sim, factory, mark, locked, layer].some((value) => value !== undefined) || clearConcept || clearFactory || clearMark
+  const given = [kind, concept, size, style, lift, rotation, sim, factory, mark, locked, state, layer].some((value) => value !== undefined) || clearConcept || clearFactory || clearMark || clearState
   if (!given) return null
   return (node) => {
     const wasOfficial = hasOfficialArt(node)
@@ -2727,6 +2743,8 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
     else if (mark) layMark(c, node, mark)
     if (locked === true) node.locked = true
     else if (locked === false) delete node.locked
+    if (clearState) delete node.state
+    else if (state !== undefined) node.state = state
     if (layer) node.layerId = layer.id
   }
 }

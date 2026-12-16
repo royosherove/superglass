@@ -57,6 +57,16 @@ describe('describeChanges', () => {
     expect(changes([{ op: 'connect', from: 'Web app', to: 'Orders DB', label: 'reads' }])).toEqual(['added connector e3 "reads" from n1 "Web app" to n3 "Orders DB"'])
   })
 
+  it('says that the state of a shape was set or taken off, and counts the shapes where many changed', () => {
+    expect(changes([{ op: 'updateShape', shape: 'API', state: 'planned' }])).toEqual(['set the state of n2 "API" to "planned"'])
+    const planned = applyOps(base(), [{ op: 'updateShape', shapes: 'all', state: 'planned' }]).doc
+    expect(changes([{ op: 'updateShape', shape: 'API', state: 'built' }], planned)).toEqual(['set the state of n2 "API" to "built"'])
+    expect(changes([{ op: 'updateShape', shape: 'API', state: null }], planned)).toEqual(['took the state off n2 "API"'])
+    expect(changes([{ op: 'updateShape', shape: 'API', state: 'planned' }], planned)).toEqual([])
+    const many = applyOps(planned, Array.from({ length: 9 }, (_, at): Op => ({ op: 'addShape', label: `Step ${at}` }))).doc
+    expect(changes([{ op: 'updateWhere', shapes: {}, set: { state: 'built' } }], many)).toEqual(['changed the state of 12 shapes'])
+  })
+
   it('names what was removed, connectors that went with a shape included', () => {
     expect(changes([{ op: 'removeShape', shape: 'n3' }])).toEqual(['removed shape n3 "Orders DB"', 'removed connector e2 (n2 "API" to n3 "Orders DB")'])
     expect(changes([{ op: 'removeConnector', connector: 'e1' }])).toEqual(['removed connector e1 "calls" (n1 "Web app" to n2 "API")'])

@@ -53,6 +53,8 @@ export interface ShapeFilter {
   /** true: shapes that open a sub-diagram; false: shapes that do not. */
   hasSubDiagram?: boolean
   locked?: boolean
+  /** Whose state is this word, or one of a list, case and white space ignored: `"planned"`, `["open", "closed"]`. A shape with no state matches no word. */
+  state?: OneOrMore<string>
   /** Only among these shapes (ids or labels). */
   among?: ShapeRef[]
   /** Leaves out the shapes this filter matches. */
@@ -201,6 +203,10 @@ function shapeTestAt(content: DiagramContent, filter: ShapeFilter, strict: Stric
   }
   if (hasSubDiagram !== undefined) tests.push((node) => Boolean(node.explodesTo) === hasSubDiagram)
   if (locked !== undefined) tests.push((node) => Boolean(node.locked) === locked)
+  if (filter.state !== undefined) {
+    const states = new Set(listOf(filter.state).map(nameKey))
+    tests.push((node) => node.state !== undefined && states.has(nameKey(node.state)))
+  }
   if (filter.among) {
     const ids = new Set<ID>()
     filter.among.forEach((reference, i) => {

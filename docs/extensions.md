@@ -396,6 +396,7 @@ A label holds 3 of * and ? and 80 characters at the most, a list 20 values, and 
 - "labelMatches": use "label" with * (it is read at every change of a drawing).
 - "fill": what is added is not asked again when a colour changes.
 - "locked": what is added is not asked again when a shape is locked.
+- "state": what is added is not asked again when a state changes.
 - "among": it names shapes of one drawing, and what is added reads every drawing.
 
 ### "An agent"

@@ -765,7 +765,8 @@ behaviour: `role` `auto | source | process | sink`, `rate` packets per second, `
 unless it left a marked shape before, whose mark it keeps: `color`, which a mark always has; `glyph`, an icon on its tile in place of
 its kind's; `form`, `dot | diamond | triangle`, in place of the usual tile. In Basic the dot takes the
 colour; where data starts at two or more shapes, a starting shape with no `mark` colours its dots by itself and the
-file says nothing of it), `locked`, `explanation` (below), `image` (for kind `image`: a `data:image/…;base64,` URL), `artSvg`,
+file says nothing of it), `locked`, `state` (a short word of your own on where the shape stands, 24 characters
+at the most: `planned`, `built`, `tested`, `open`, `closed` or any other), `explanation` (below), `image` (for kind `image`: a `data:image/…;base64,` URL), `artSvg`,
 `phase`, `until` (below), `id`.
 
 `phase` and `until` say the [phases](phases.md) of the shape: the phase it comes in with and the phase it is gone
@@ -861,7 +862,8 @@ Leave the placing to `"auto"` and finish the batch with `layout`: that is the ea
 `shape` (or `shapes`: a list, or `"all"`), then any of `label`, `artSvg`, `kind`, `concept`, `position` (`x` and /
 or `z`), `size`, `style`, `lift`, `rotation`, `flow`, `mark` (as in [`addShape`](#addshape): the parts given are set and the
 rest of the mark stays; `null` for `glyph` or `form` takes that part off again, `null` for `mark` takes the mark
-away; a shape with no mark needs `color`), `locked`, `explanation` (as in [`addShape`](#addshape): the words
+away; a shape with no mark needs `color`), `locked`, `state` (as in [`addShape`](#addshape); `null` takes it
+off), `explanation` (as in [`addShape`](#addshape): the words
 its card shows; several shapes named here share the one, `null` takes it off), `layer` (moves it), `in` (a zone;
 `null` takes it out), `phase`, `until` (as in [`addShape`](#addshape); `null` takes one off).
 
@@ -924,6 +926,7 @@ A rule for **shapes**:
 | `connected` | `true`: with at least one connector; `false`: with none |
 | `hasSubDiagram` | `true`: that open a diagram of their own |
 | `locked` | that are locked (or not) |
+| `state` | whose state is this word, or one of a list (case ignored) |
 | `among` | only among these (ids or labels), such as the person's selection |
 | `not` | that this rule (same form) does **not** match |
 
@@ -943,7 +946,7 @@ A rule for **connectors**: `label`, `labelMatches` (`""` as a label matches conn
 
 A rule holds rules (a `not`, the shape rule at a connector's end) three deep and no deeper.
 
-`set` takes, for shapes: `style`, `size`, `concept`, `kind`, `layer`, `lift`, `rotation`, `flow`, `mark`, `locked`, `phase`, `until` (what
+`set` takes, for shapes: `style`, `size`, `concept`, `kind`, `layer`, `lift`, `rotation`, `flow`, `mark`, `locked`, `state`, `phase`, `until` (what
 [`updateShape`](#updateshape) takes for several shapes; `concept` and `kind` leave each shape consistent). For
 connectors: `label`, `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset`, `style`, `flow`, `phase`, `until`.
 
@@ -2789,7 +2792,7 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
   that a new layer gets at its place in the stack.
 - A shape line: `id "label" [concept, kind] at x,z`, then only what differs from a fresh shape of its sort:
   `size WxDxH`, `fill #rrggbb`, `outline colour`, `outline width`, `text colour`, `text size`, `bold` or
-  `not bold`, `italic` and `opacity` where one was set, `lift`, `rotated`, `locked`, `in group <group id>` (a
+  `not bold`, `italic` and `opacity` where one was set, `lift`, `rotated`, `locked`, `state "<word>"` for a shape that has a state, `in group <group id>` (a
   shape that is in a group says so on its line: `in group u1`), `explodes into <sub-diagram id>`,
   `marks what leaves it (#rrggbb, icon <glyph>, form <form>)` for a shape with a mark,
   `data flow (role source, rate 2)` with the fields of the shape's own data flow that were set and are not the

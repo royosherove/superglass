@@ -63,7 +63,7 @@ describe('the tools that stand as the way of a command', () => {
 })
 
 describe('the judgment, on made-up rows', () => {
-  const made = (ways: AgentWayTable['ways']): AgentWayTable => ({ ways, owed: {}, families: [], unclassed: [] })
+  const made = (ways: AgentWayTable['ways']): AgentWayTable => ({ ways, owed: {}, families: [] })
   const HAS = ['undo_change', 'export_diagram', 'list_diagrams']
 
   it('finds nothing wrong with a tool that is there, said as the chat has it, and reads no other kind of row', () => {

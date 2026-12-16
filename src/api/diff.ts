@@ -495,6 +495,11 @@ function shapeLines(before: DiagramContent, after: DiagramContent): string[] {
       (all) => `locked or unlocked ${all.length} shapes`,
     ),
     ...listed(
+      kept.filter((p) => p.old.state !== p.now.state),
+      (p) => (p.now.state === undefined ? `took the state off ${shapeName(p.now)}` : `set the state of ${shapeName(p.now)} to ${quotedWhole(p.now.state)}`),
+      (all) => `changed the state of ${all.length} shapes`,
+    ),
+    ...listed(
       kept.filter((p) => markOf(p.old) !== markOf(p.now)),
       (p) => (p.now.mark ? `${shapeName(p.now)} now marks what leaves it (${markSaid(p.now.mark)})` : `${shapeName(p.now)} no longer marks what leaves it`),
       (all) => `changed the mark of what leaves ${all.length} shapes`,

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A shape can have a state: a short word such as planned, built or tested. Your agent sets it with `state` on
+  `addShape`, `updateShape` or `updateWhere`, picks shapes by it in a rule of `updateWhere` (every shape whose
+  state is planned), and reads it on the line of the shape in the outline. Any short word is taken; the drawing
+  file keeps it.
 - After a reload the chip of the hidden phases window stands in its corner at once.
 - Architecture has five new shapes for measures and limits: Gauge, Metric, Counter, Rate and Threshold. Type
   "/" and a name such as gauge, or open the Library and look under Architecture.

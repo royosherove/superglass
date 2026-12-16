@@ -28,6 +28,7 @@ import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_
 import { PROJECTIONS } from '../src/model/choices'
 import { fileEndsRead } from '../src/model/fileEnds'
 import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
+import { READY_STATES, STATE_MAX_LENGTH } from '../src/model/shapeState'
 import { connectorIn, shapeIn } from '../src/model/neighbours'
 import { phasesOf } from '../src/model/phases'
 import type { LoopLogic } from '../src/model/loopLogic'
@@ -340,6 +341,10 @@ const shapeSchema = z.looseObject({
     .looseObject({})
     .optional()
     .describe('How what leaves the shape is drawn from there on, through every later shape, so that a run shows where each piece came from: color (a colour name or #rrggbb; a mark always has one), glyph (an icon on its tile in place of its kind\'s), form (dot, diamond, triangle).'),
+  state: z
+    .string()
+    .optional()
+    .describe(`Where the shape stands, in a short word of your own, ${STATE_MAX_LENGTH} characters at the most: ${READY_STATES.map((word) => `"${word}"`).join(', ')} or any other. get_diagram says it on the line of the shape.`),
   id: z.string().optional().describe('Choose the id instead of getting the next free one (n1, n2…). Rarely needed.'),
 })
 
@@ -730,6 +735,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
             connected: z.boolean().optional().describe('true: shapes with at least one connector. false: shapes with none.'),
             hasSubDiagram: z.boolean().optional().describe('true: shapes that open a diagram of their own.'),
             locked: z.boolean().optional(),
+            state: z.union([z.string(), z.array(z.string())]).optional().describe('Shapes whose state is this word, or one of a list (case ignored): "planned", ["open", "closed"].'),
             among: z.array(z.string()).optional().describe('Only among these shapes (ids or labels), for example the user\'s selection from get_view.'),
             not: z.looseObject({}).optional().describe('A rule of the same form: leaves out the shapes it matches.'),
           })
@@ -751,7 +757,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .describe('The rule for connectors.'),
         set: z
           .looseObject({})
-          .describe('What to change on everything that matches. Shapes: style {fill, stroke, strokeWidth, textColor, markColor, fontSize, bold, italic, opacity, font, iconMode}, size {width, depth, height}, concept (becomes that concept, as the shape theme draws it), kind, layer, lift, rotation, flow, locked, factory (run properties: { "workers": 6 }; null for a field goes back to the default), mark ({ color, glyph, form }: how what leaves the shape is drawn from there on; null takes the mark away). Connectors: style {color, width, dash, arrowStart, arrowEnd, opacity, fontSize, textColor, textBackground}, routing, label, fromSide, toSide, fromOffset, toOffset, flow, factory (what it is in a run: { "role": "call", "times": 8 }).'),
+          .describe('What to change on everything that matches. Shapes: style {fill, stroke, strokeWidth, textColor, markColor, fontSize, bold, italic, opacity, font, iconMode}, size {width, depth, height}, concept (becomes that concept, as the shape theme draws it), kind, layer, lift, rotation, flow, locked, state (a short word on where the shape stands; null takes it off), factory (run properties: { "workers": 6 }; null for a field goes back to the default), mark ({ color, glyph, form }: how what leaves the shape is drawn from there on; null takes the mark away). Connectors: style {color, width, dash, arrowStart, arrowEnd, opacity, fontSize, textColor, textBackground}, routing, label, fromSide, toSide, fromOffset, toOffset, flow, factory (what it is in a run: { "role": "call", "times": 8 }).'),
         everywhere: z.boolean().optional().describe('true: in the main diagram and every diagram inside a shape, not just one. Default false.'),
         dryRun: z.boolean().optional().describe('true: say what would match, without changing anything. Default false.'),
         diagram: insideOf,

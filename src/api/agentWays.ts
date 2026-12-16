@@ -22,7 +22,7 @@ export const PERSON_REASONS = {
 export type PersonReason = keyof typeof PERSON_REASONS
 
 /** What a command with no way for an agent waits for, in one word; `unplanned` where nothing is planned for it. */
-export type OwedWord = 'copy' | 'align' | 'tidy' | 'picture' | 'points' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'playback' | 'openDrawing' | 'camera' | 'unplanned'
+export type OwedWord = 'copy' | 'align' | 'tidy' | 'picture' | 'points' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'playback' | 'openDrawing' | 'camera' | 'phaseStage' | 'newFrom' | 'unplanned'
 
 /**
  * The way of one command: an operation of apply_ops, an action on the person's view, a tool of the MCP server
@@ -41,8 +41,6 @@ export interface AgentWayTable {
   readonly owed: Readonly<Record<string, OwedWord>>
   /** What the ids of a family begin with: commands that are made while the app runs, from a list no file types. */
   readonly families: readonly string[]
-  /** The namespaces (the letters of an id before its first dot) whose commands have no rows. */
-  readonly unclassed: readonly string[]
 }
 
 const WAYS: AgentWayTable['ways'] = {
@@ -478,6 +476,283 @@ const WAYS: AgentWayTable['ways'] = {
   'view.shell.keepUnder': { person: 'hand' },
   'view.gizmo': { person: 'hand' },
   'view.fullScreen': { person: 'browser' },
+  // The what-ifs of a scenario are written in the drawing: one operation tries, changes, joins and keeps them, and another writes one into the drawing.
+  'bottleneck.try': { op: 'setScenario' },
+  'bottleneck.play.edit': { op: 'setScenario' },
+  'bottleneck.prove': { op: 'setScenario' },
+  'bottleneck.keep': { op: 'setScenario' },
+  'bottleneck.back': { op: 'setScenario' },
+  'bottleneck.join': { op: 'setScenario' },
+  'bottleneck.load.stream': { op: 'setScenario' },
+  'bottleneck.adopt': { op: 'adoptWhatIf' },
+  // Which what-if is on the stage is a field of the action: null for none.
+  'bottleneck.none': { view: 'factory' },
+  // Goes to the shape that limits the factory, and to its worst moment: an agent reads which and when from a run, and goes there by the playback.
+  'bottleneck.go': { view: 'playback' },
+  'bottleneck.worst': { view: 'playback' },
+  // The thing to try in hand is of the person: an operation names its what-if. What is set aside is kept by this browser alone.
+  'bottleneck.play.new': { person: 'hand' },
+  'bottleneck.play.previous': { person: 'hand' },
+  'bottleneck.play.next': { person: 'hand' },
+  'bottleneck.aside': { person: 'hand' },
+  // The headings, the card and the table of what was tried are where the keyboard of the person is and what their page shows.
+  'bottleneck.find': { person: 'hand' },
+  'bottleneck.most': { person: 'hand' },
+  'bottleneck.pace': { person: 'hand' },
+  'bottleneck.add': { person: 'hand' },
+  'bottleneck.again': { person: 'hand' },
+  'bottleneck.tried': { person: 'hand' },
+  'bottleneck.card': { person: 'hand' },
+  // Puts a question in the chat of the person with their agent.
+  'bottleneck.ask': { person: 'hand' },
+  // The clipboard.
+  'bottleneck.copy': { person: 'browser' },
+  // What a shape or a connector does in a run is written on it: "factory". The first fix of a finding is such a change: an agent reads it and writes it.
+  'build.edit': { op: 'updateShape' },
+  'build.fix': { op: 'updateShape' },
+  'build.intended': { op: 'updateShape' },
+  'build.by.agent': { op: 'updateShape' },
+  'build.by.code': { op: 'updateShape' },
+  'build.by.person': { op: 'updateShape' },
+  'build.usual': { op: 'updateShape' },
+  'build.leaveOut': { op: 'updateShape' },
+  'build.status.built': { op: 'updateShape' },
+  'build.status.planned': { op: 'updateShape' },
+  'build.status.borrowed': { op: 'updateShape' },
+  'build.status.none': { op: 'updateShape' },
+  'build.role.next': { op: 'updateConnector' },
+  'build.role.flow': { op: 'updateConnector' },
+  'build.role.call': { op: 'updateConnector' },
+  'build.role.uses': { op: 'updateConnector' },
+  'build.role.link': { op: 'updateConnector' },
+  // The office hours and the kinds of work are written in the drawing, each by an operation of its own.
+  'build.hours': { op: 'setFactory' },
+  'build.kinds': { op: 'setWorkKind' },
+  // An agent reads what there is to fix from the factory, finding by finding.
+  'build.findings': { tool: 'get_factory', chat: true },
+  'build.finding.next': { tool: 'get_factory', chat: true },
+  'build.finding.previous': { tool: 'get_factory', chat: true },
+  // The clipboard.
+  'build.copy': { person: 'browser' },
+  // The playback follows a piece of work that an agent names, and picks a shape with its first row.
+  'observe.problem.next': { view: 'playback' },
+  'observe.problem.previous': { view: 'playback' },
+  'observe.work.previous': { view: 'playback' },
+  'observe.work.next': { view: 'playback' },
+  'observe.show': { view: 'playback' },
+  'observe.pick.selected': { view: 'playback' },
+  // The part of the scenario on the stage is a field of the action. Highlighting, and what the bars show, lay a lens on the shapes.
+  'observe.part.lead': { view: 'factory' },
+  'observe.part.load': { view: 'factory' },
+  'observe.look.next': { view: 'factory' },
+  'observe.look.all': { view: 'factory' },
+  'observe.look.memory': { view: 'factory' },
+  'observe.look.people': { view: 'factory' },
+  'observe.look.blind': { view: 'factory' },
+  'observe.look.between': { view: 'factory' },
+  'observe.bars.next': { view: 'factory' },
+  'observe.bars.time': { view: 'factory' },
+  'observe.bars.cost': { view: 'factory' },
+  'observe.fix': { op: 'updateShape' },
+  // The list of work is of the page of the person: where the keyboard is, its order, what it folds, its captions and the zoom of its bars.
+  'observe.trace': { person: 'hand' },
+  'observe.properties': { person: 'hand' },
+  'observe.order.failures': { person: 'hand' },
+  'observe.order.slowest': { person: 'hand' },
+  'observe.order.costliest': { person: 'hand' },
+  'observe.fold': { person: 'hand' },
+  'observe.captions': { person: 'hand' },
+  'observe.zoomRow': { person: 'hand' },
+  'observe.zoomFit': { person: 'hand' },
+  // The clipboard.
+  'observe.copy': { person: 'browser' },
+  // One operation makes, renames, copies, keeps and deletes a what-if, changes what a shape does in it, and sets the load and the length of a run.
+  'simulate.whatIf.new': { op: 'setScenario' },
+  'simulate.whatIf.rename': { op: 'setScenario' },
+  'simulate.whatIf.delete': { op: 'setScenario' },
+  'simulate.whatIf.duplicate': { op: 'setScenario' },
+  'simulate.whatIf.keep': { op: 'setScenario' },
+  'simulate.try': { op: 'setScenario' },
+  'simulate.push': { op: 'setScenario' },
+  'simulate.here': { op: 'setScenario' },
+  'simulate.here.reset': { op: 'setScenario' },
+  'simulate.here.more': { op: 'setScenario' },
+  'simulate.here.fewer': { op: 'setScenario' },
+  'simulate.here.slower': { op: 'setScenario' },
+  'simulate.here.faster': { op: 'setScenario' },
+  'simulate.here.skip': { op: 'setScenario' },
+  'simulate.load.stream': { op: 'setScenario' },
+  'simulate.load.listed': { op: 'setScenario' },
+  'simulate.length.day': { op: 'setScenario' },
+  'simulate.length.fullDay': { op: 'setScenario' },
+  'simulate.length.week': { op: 'setScenario' },
+  'simulate.length.fullWeek': { op: 'setScenario' },
+  'simulate.length.month': { op: 'setScenario' },
+  'simulate.length.untilDone': { op: 'setScenario' },
+  'simulate.whatIf.adopt': { op: 'adoptWhatIf' },
+  'simulate.whatIf.previous': { view: 'factory' },
+  'simulate.whatIf.next': { view: 'factory' },
+  'simulate.whatIf.none': { view: 'factory' },
+  // Goes to where work waits most: an agent reads which shape it is and picks it by the playback.
+  'simulate.bottleneck': { view: 'playback' },
+  // An agent runs a scenario beside another run by a tool and reads both ("compare").
+  'simulate.compare.with': { tool: 'run_scenario', chat: true },
+  'simulate.swap': { tool: 'run_scenario', chat: true },
+  // The table of shapes, the scorecard and the tabs of the results are what the page of the person shows.
+  'simulate.shapes': { person: 'hand' },
+  'simulate.card': { person: 'hand' },
+  'simulate.results.next': { person: 'hand' },
+  // The clipboard.
+  'simulate.copy': { person: 'browser' },
+  // A story is a scenario: one operation adds, words, moves and removes a step, says what a step shows and how a shape looks from it on, and makes or copies a story.
+  'story.caption': { op: 'setScenario' },
+  'story.addStep': { op: 'setScenario' },
+  'story.wayOn.first': { op: 'setScenario' },
+  'story.note': { op: 'setScenario' },
+  'story.shows': { op: 'setScenario' },
+  'story.fold': { op: 'setScenario' },
+  'story.deleteStep': { op: 'setScenario' },
+  'story.stepEarlier': { op: 'setScenario' },
+  'story.stepLater': { op: 'setScenario' },
+  'story.removeImpossible': { op: 'setScenario' },
+  'story.nameWork': { op: 'setScenario' },
+  'story.new': { op: 'setScenario' },
+  'story.branch': { op: 'setScenario' },
+  'story.retell': { op: 'setScenario' },
+  'story.look': { op: 'setScenario' },
+  // Recording turns the presses of the person into steps: an agent adds each step by the operation.
+  'story.record': { op: 'setScenario' },
+  // Goes to a step by the playback, and to another scenario by the action that sets the scenario in hand.
+  'story.problem.next': { view: 'playback' },
+  'story.end': { view: 'playback' },
+  'story.otherWay': { view: 'factory' },
+  // Where the keyboard is, and how a story is told on this page: this browser keeps it.
+  'story.steps': { person: 'hand' },
+  'story.dim': { person: 'hand' },
+  'story.nameTag': { person: 'hand' },
+  'story.camera': { person: 'hand' },
+  // The clipboard.
+  'story.copy': { person: 'browser' },
+  // One action sets and clears a breakpoint, clears them all or puts them back, and puts the run at the next arrival at one or back at the stop that it left.
+  'debug.breakpoint': { view: 'breakpoint' },
+  'debug.breakpoints.clearAll': { view: 'breakpoint' },
+  'debug.toBreakpoint': { view: 'breakpoint' },
+  'debug.backToBreakpoint': { view: 'breakpoint' },
+  // The playback steps the run on and back by one step: it does not choose between over, into and out. It follows a piece of work that an agent names.
+  'debug.over': { view: 'playback' },
+  'debug.into': { view: 'playback' },
+  'debug.out': { view: 'playback' },
+  'debug.back': { view: 'playback' },
+  'debug.pov': { view: 'playback' },
+  // The stepping card and the watch window are what the page of the person shows.
+  'debug.card': { person: 'hand' },
+  'debug.watch': { person: 'hand' },
+  'debug.watchAway': { person: 'hand' },
+  // One operation makes, names and moves a phase, and another removes one. When a shape comes in and when it is gone is written on the shape: "phase" and "until".
+  'phase.start': { op: 'setPhase' },
+  'phase.add': { op: 'setPhase' },
+  'phase.rename': { op: 'setPhase' },
+  'phase.earlier': { op: 'setPhase' },
+  'phase.later': { op: 'setPhase' },
+  'phase.remove': { op: 'removePhase' },
+  'phase.comesIn': { op: 'updateShape' },
+  'phase.leaves': { op: 'updateShape' },
+  'phase.always': { op: 'updateShape' },
+  // The window of the phases and its chip are what the page of the person shows, and where.
+  'phase.window': { person: 'hand' },
+  'phase.windowHide': { person: 'hand' },
+  'phase.windowMove': { person: 'hand' },
+  'phase.windowHome': { person: 'hand' },
+  'phase.chipCorner': { person: 'hand' },
+  // Back and forward go through the places that the person visited: their page alone knows them.
+  'visited.back': { person: 'hand' },
+  'visited.forward': { person: 'hand' },
+  // The team of a shape is a fact written on it: "factory".
+  'teams.set': { op: 'updateShape' },
+  // Opens the form of a new decision for the person; an agent writes the decision.
+  'decisions.add': { op: 'setDecision' },
+  // The clipboard.
+  'decisions.copy': { person: 'browser' },
+  // Downloads: the design document, the business case and the definition, each as a file.
+  'deliver.document.save': { person: 'browser' },
+  'deliver.case.save': { person: 'browser' },
+  'definition.save': { person: 'browser' },
+  // What a shape stands for in AWS is a fact written on it: "factory".
+  'aws.standsFor': { op: 'updateShape' },
+  // The explanation of a shape is a field of the shape; an agent names the shapes that are alike.
+  'explain.write': { op: 'updateShape' },
+  'explain.remove': { op: 'updateShape' },
+  'explain.applySimilar.type': { op: 'updateShape' },
+  'explain.applySimilar.shape': { op: 'updateShape' },
+  'explain.applySimilar.text': { op: 'updateShape' },
+  'explain.applySimilar.colour': { op: 'updateShape' },
+  // An agent reads the extensions by a tool. Adding one from a file is a file picker.
+  'extend.manage': { tool: 'get_extensions', chat: true },
+  'extend.addFile': { person: 'browser' },
+  // The font and the way of the icons are of the style of a shape: "font" and "iconMode". For the whole drawing an agent changes every shape that matches, in every diagram.
+  'look.font.mono': { op: 'updateShape' },
+  'look.font.usual': { op: 'updateShape' },
+  'look.icons.mono': { op: 'updateShape' },
+  'look.icons.made': { op: 'updateShape' },
+  'look.icons.mono.all': { op: 'updateWhere' },
+  'look.icons.made.all': { op: 'updateWhere' },
+  // The look of the whole drawing, and how far the rest steps back while a step is lit, are settings of the drawing: "palette" and "dimLevel".
+  'look.drawing.dark': { op: 'setSettings' },
+  'look.drawing.neon': { op: 'setSettings' },
+  'look.drawing.none': { op: 'setSettings' },
+  'look.stepBack.auto': { op: 'setSettings' },
+  'look.stepBack.more': { op: 'setSettings' },
+  'look.stepBack.less': { op: 'setSettings' },
+  // A connector from a shape back to itself says its logic in a field of the connector: "logic".
+  'loop.while': { op: 'updateConnector' },
+  'loop.recursive': { op: 'updateConnector' },
+  'loop.none': { op: 'updateConnector' },
+  // Open a chooser for the person; an agent writes what the chooser writes: the colours, the kind and the shape that another is put in.
+  'shape.colours': { op: 'updateShape' },
+  'shape.coloursAsDrawn': { op: 'updateShape' },
+  'shape.turnInto': { op: 'updateShape' },
+  'shape.putIn': { op: 'updateShape' },
+  // Offers the shapes that go with a shape; an agent adds a shape and connects it.
+  'suggest.open': { op: 'addShape' },
+  // The card of a shape is opened with the keyboard of the person in it.
+  'whatIs.open': { person: 'hand' },
+  // Where the keyboard is, and the right-click menu, are of the hand of the person.
+  'focus.next': { person: 'hand' },
+  'focus.previous': { person: 'hand' },
+  'focus.layers': { person: 'hand' },
+  'focus.properties': { person: 'hand' },
+  'focus.stage': { person: 'hand' },
+  'stage.menu': { person: 'hand' },
+  // The size of the text of the interface and what the wheel does are kept by this browser alone.
+  'settings.textLarger': { person: 'hand' },
+  'settings.textSmaller': { person: 'hand' },
+  'settings.textUsual': { person: 'hand' },
+  'settings.scrollZooms': { person: 'hand' },
+  'settings.scrollPans': { person: 'hand' },
+  'settings.scrollByDevice': { person: 'hand' },
+  // A tool makes a new drawing; it does not put the drawing on a tab of the person.
+  'tabs.new': { tool: 'create_diagram', chat: true },
+  // Which tabs stand, which are pinned and which is in front are of the page of the person.
+  'tabs.close': { person: 'hand' },
+  'tabs.closeOthers': { person: 'hand' },
+  'tabs.closeRight': { person: 'hand' },
+  'tabs.pin': { person: 'hand' },
+  'tabs.unpin': { person: 'hand' },
+  'tabs.next': { person: 'hand' },
+  'tabs.previous': { person: 'hand' },
+  'tabs.go.1': { person: 'hand' },
+  'tabs.go.2': { person: 'hand' },
+  'tabs.go.3': { person: 'hand' },
+  'tabs.go.4': { person: 'hand' },
+  'tabs.go.5': { person: 'hand' },
+  'tabs.go.6': { person: 'hand' },
+  'tabs.go.7': { person: 'hand' },
+  'tabs.go.8': { person: 'hand' },
+  'tabs.go.9': { person: 'hand' },
+  // The microphone.
+  'voice.listen': { person: 'browser' },
+  // Whether the answers of the agent are read aloud is kept by this browser alone.
+  'voice.aloud': { person: 'hand' },
 }
 
 const OWED: AgentWayTable['owed'] = {
@@ -559,42 +834,45 @@ const OWED: AgentWayTable['owed'] = {
   'view.reveal': 'camera',
   'view.names': 'camera',
   'view.theme': 'camera',
+  // The action of the playback follows a piece of work and never lets go of one.
+  'observe.allWork': 'playback',
+  // Opens the Export window.
+  'story.export': 'open',
+  // The route of a story so far is drawn by the page alone: no action shows it.
+  'story.route': 'unplanned',
+  // No action sets the phase that the stage of the person shows.
+  'phase.next': 'phaseStage',
+  'phase.back': 'phaseStage',
+  'phase.everything': 'phaseStage',
+  // The flags on what somebody else changed are kept by the page alone: no action goes to one or clears them.
+  'flags.next': 'unplanned',
+  'flags.clear': 'unplanned',
+  // No operation sets the start point or the end point of a shape.
+  'startEnd.start': 'points',
+  'startEnd.end': 'points',
+  // No action opens a window of the app on the page of the person: the decisions, the roadmap, the design document, the business case.
+  'decisions.open': 'open',
+  'roadmap.show': 'open',
+  'deliver.document': 'open',
+  'deliver.case': 'open',
+  // Plays a recorded request on the stage: no action plays one.
+  'aws.playRecorded': 'unplanned',
+  // Opens the picture of an explanation in a window of its own.
+  'explain.showPicture': 'open',
+  // No action opens Settings at one of its parts, or the window of how the app hears.
+  'settings.zoneWalls': 'open',
+  'settings.cardStay': 'open',
+  'settings.connections': 'open',
+  'settings.iconPacks': 'open',
+  'settings.textSize': 'open',
+  'voice.hearing': 'open',
+  // No tool makes a drawing as a copy of another.
+  'tabs.duplicate': 'newFrom',
 }
 
 const FAMILIES: AgentWayTable['families'] = ['insert.concept.', 'insert.concept.x-', 'theme.', 'help.tutorial.', 'factory.view.']
 
-const UNCLASSED: AgentWayTable['unclassed'] = [
-  'aws',
-  'bottleneck',
-  'build',
-  'debug',
-  'decisions',
-  'definition',
-  'deliver',
-  'explain',
-  'extend',
-  'flags',
-  'focus',
-  'look',
-  'loop',
-  'observe',
-  'phase',
-  'roadmap',
-  'settings',
-  'shape',
-  'simulate',
-  'stage',
-  'startEnd',
-  'story',
-  'suggest',
-  'tabs',
-  'teams',
-  'visited',
-  'voice',
-  'whatIs',
-]
-
-export const AGENT_WAYS: AgentWayTable = { ways: WAYS, owed: OWED, families: FAMILIES, unclassed: UNCLASSED }
+export const AGENT_WAYS: AgentWayTable = { ways: WAYS, owed: OWED, families: FAMILIES }
 
 /**
  * What the table says of a command: its way, or the word of what it waits for; undefined where it says nothing.

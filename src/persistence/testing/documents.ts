@@ -361,6 +361,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
       factory: RUN_SHAPE,
       imageSrc: 'data:image/png;base64,iVBORw0KGgo=',
       locked: true,
+      state: 'planned',
       explodesTo: 'g_inside',
       linkedDiagram: 'payments.superglass.json',
       explainedBy: 'x_shared',
@@ -397,6 +398,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
       factory: RUN_SHAPE,
       imageSrc: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
       locked: false,
+      state: 'built',
       explodesTo: 'g_shared',
       linkedDiagram: 'payments.superglass.json',
       explainedBy: 'x_rest',
@@ -434,6 +436,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
       factory: RUN_SHAPE,
       imageSrc: 'data:image/png;base64,iVBORw0KGgoAAAA=',
       locked: true,
+      state: 'tested',
       explodesTo: 'g_inside',
       linkedDiagram: 'payments.superglass.json',
       art: 'fixture-theme/always-on-agent',
@@ -548,6 +551,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
           factory: RUN_SHAPE,
           imageSrc: 'data:image/webp;base64,UklGRg==',
           locked: true,
+          state: 'open',
           explodesTo: 'g_shared',
           linkedDiagram: 'payments.superglass.json',
           explainedBy: 'x_rest',
@@ -585,6 +589,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
           factory: RUN_SHAPE,
           imageSrc: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
           locked: false,
+          state: 'closed',
           explodesTo: 'g_inside',
           linkedDiagram: 'payments.superglass.json',
           explainedBy: 'x_shared',
@@ -622,6 +627,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
           factory: RUN_SHAPE,
           imageSrc: 'data:image/png;base64,iVBORw0KGgoBBBB=',
           locked: false,
+          state: 'In review',
           explodesTo: 'g_shared',
           linkedDiagram: 'payments.superglass.json',
           art: 'fixture-theme/unit-tests',
@@ -691,6 +697,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
           factory: RUN_SHAPE,
           imageSrc: 'data:image/svg+xml;base64,PHN2Zy8+',
           locked: true,
+          state: 'planned',
           explodesTo: 'g_inside',
           linkedDiagram: 'payments.superglass.json',
           explainedBy: 'x_rest',
@@ -1339,7 +1346,7 @@ export function problems(doc: ArchDocument): string[] {
             node,
             w,
             ['id', 'layerId', 'kind', 'label', 'position', 'lift', 'size', 'rotation', 'style'],
-            ['groupId', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'locked', 'explodesTo', 'linkedDiagram', 'art', 'artSvg', 'parts', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'],
+            ['groupId', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'locked', 'state', 'explodesTo', 'linkedDiagram', 'art', 'artSvg', 'parts', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'],
           )
         ) {
           continue
@@ -1388,6 +1395,8 @@ export function problems(doc: ArchDocument): string[] {
         // A file is named by a picture shape or an artwork shape alone, and only one the document's table holds.
         if ('file' in node) check((node.kind === 'image' || node.kind === 'art') && id(node.file) && Object.hasOwn(doc.files ?? {}, node.file as string), `${w} file`)
         if ('locked' in node) check(bool(node.locked), `${w} locked`)
+        // A state is a text of 1 to 24 characters on one line, with no space at either end.
+        if ('state' in node) check(typeof node.state === 'string' && /^\S(?:[^\n\r\t]{0,22}\S)?$/.test(node.state), `${w} state`)
         if ('groupId' in node) check(id(node.groupId) && wearers.get(worn(node) ?? '') !== 1, `${w} group`)
         if ('startPoint' in node) check(bool(node.startPoint), `${w} start point`)
         if ('endPoint' in node) check(bool(node.endPoint), `${w} end point`)
