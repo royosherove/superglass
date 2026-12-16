@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { ADD_A_LAYER_ABOVE, HIDE, LAYER, LAYER_ALONE, layerListKeys, LOCK, notShown, PLACE_SAYS, SEE_ALL, SHEET_NAMES, SHOW, UNLOCK } from '../src/factory/words/leanLines.ts'
 import { ENTER_WORD, layerCount, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { pressOrRun } from './keys.ts'
 
 /*
  * The layers at the foot of the simple UI, UI-v2 (an interface made around what a person does, which a newcomer
@@ -63,10 +64,10 @@ const layersNow = (page: Page) =>
     return { layers, inHand, name: layers[inHand].name, id: layers[inHand].id }
   })
 
-/** A box dropped by the keys alone, as the classic rail teaches it; the id of the layer it landed on. */
+/** A box taken by its command and dropped by Enter, with no pointer; the id of the layer it landed on. */
 async function droppedByKeys(page: Page): Promise<string> {
   const before = await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes))
-  await page.keyboard.press('r')
+  await pressOrRun(page, 'insert.roundedBox')
   await expect.poll(() => ui<string>(page, 'tool')).toBe('place')
   await page.keyboard.press('Enter')
   await expect.poll(() => nodeCount(page)).toBe(before.length + 1)

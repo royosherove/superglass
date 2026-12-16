@@ -6,7 +6,7 @@ import { TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { shippedPacks } from '../src/testing/packFolders.ts'
 import { ALONE_KEY, byCategory, drag, edgeCount, ENTER_WORD, lastNodeIds, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 import { STEP_CARD } from '../src/ui/runDebug/ids.ts'
-import { PLAY_KEY, pressChord } from './keys.ts'
+import { PLAY_KEY, pressChord, pressOrRun } from './keys.ts'
 
 /*
  * THE TOOL LINE OF THE SIMPLE UI (UI-v2; the owner's request 122, step 6 of its design): one line of worded
@@ -841,7 +841,7 @@ test('an empty factory and an empty plain diagram: the card and the foot say “
   await expect(page.locator(SENTENCE)).toHaveText(byToolLine.plain)
   // The Hand has no button on the line: its sentence names it by its command's own title, and Esc puts it down.
   const hand = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === 'tool.hand')!.title)
-  await page.keyboard.press('h')
+  await pressOrRun(page, 'tool.hand')
   await expect(page.locator(SENTENCE)).toHaveText(new RegExp(`^${hand}: drag to pan\\. .+ to zoom\\. Esc goes back to selecting\\.$`))
   await page.keyboard.press('Escape')
   await expect(page.locator(SENTENCE)).toHaveText(byToolLine.plain)
@@ -1518,8 +1518,8 @@ test.describe('a text on a drawing that is seen whole', () => {
     const shapes = await nodeCount(page)
     const spot = await spotOf(page, 0.22, 0.3)
     await page.mouse.move(spot.x - 60, spot.y - 40, { steps: 3 })
-    await page.keyboard.press('t')
-    await expect.poll(() => lit(page), { message: 'T lights “Text”' }).toEqual([false, false, true])
+    await pressOrRun(page, 'insert.text')
+    await expect.poll(() => lit(page), { message: 'a text in the hand lights “Text”' }).toEqual([false, false, true])
     await page.keyboard.press('Escape')
     await expect.poll(() => handAndMenus(page), { message: 'Esc puts the text down' }).toEqual(['select', null, null, 0])
     expect(await lit(page)).toEqual([false, false, false])

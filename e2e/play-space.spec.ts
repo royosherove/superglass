@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { drag, nodePosition, openApp, settled, shapeOnPage, ui } from './helpers.ts'
-import { PLAY_KEY } from './keys.ts'
+import { PLAY_KEY, pressOrRun } from './keys.ts'
 
 /*
  * Space plays and pauses, by real keys and a real pointer: the data flow in Basic, the scenario in AI factory.
@@ -156,7 +156,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       expect(panned, 'a drag on empty space pans').not.toBe(stood)
 
       // With the Hand tool a drag on a shape pans, and the shape stays.
-      await page.keyboard.press('h')
+      await pressOrRun(page, 'tool.hand')
       const at = await shapeOnPage(page, shape)
       const before = await nodePosition(page, shape)
       await drag(page, at, { x: at.x + 90, y: at.y + 40 })

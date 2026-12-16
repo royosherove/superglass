@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 import type { Object3D } from 'three'
 import { TECH } from '../src/name.mjs'
 import { lastNodeIds, nodeCount, openApp, openSettingsHeading, stageCentre, toSettingsTab, viewAtRest } from './helpers.ts'
+import { pressOrRun } from './keys.ts'
 
 /**
  * The size of the text on the shapes of a drawing: a person sets one number in Settings, by real keys and a
@@ -225,9 +226,9 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await takeBox()
       const entered = await dropped(() => page.keyboard.press('Enter'))
       await page.keyboard.press('Escape')
-      // A free text taken by its key and dropped by a press.
+      // A free text taken by its command and dropped by a press.
       await page.evaluate(() => window.__app.useUI.getState().clearSelection())
-      await page.keyboard.press('t')
+      await pressOrRun(page, 'insert.text')
       await expect.poll(inHand).toBe('text')
       const text = await dropped(() => page.mouse.click(centre.x + 250, centre.y + 150))
       await expect.poll(() => sizeOf(text)).toBeGreaterThanOrEqual(FREE_TEXT_LARGER)

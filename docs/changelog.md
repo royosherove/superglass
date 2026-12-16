@@ -6,9 +6,9 @@
   fits the phase is taken when you close the recorded run or show the simulated run again.
 - Under a phase that does not have every shape of a recorded run, the card on the stage and Worth a look name
   such a shape and say that this phase does not have it.
-- superglass draw-from now stops on a private key on any line that it reads (the first 60,000 bytes of a
-  file) and on a Terraform state that it knows by its form, with or without --send-anyway. draw-from and
-  superglass files add end with a message on a pipe that nobody finished writing to within 30 seconds.
+- superglass draw-from now stops on a private key on any line of a file, up to the 32 MB that it takes, and
+  on a Terraform state that it knows by its form, with or without --send-anyway. draw-from and superglass
+  files add end with a message on a pipe that nobody finished writing to within 30 seconds.
 - In the simple UI, when you open the list of shapes with the keyboard while the pointer rests on the
   drawing, the line under its field says that Enter (Return on a Mac) puts the shape where the pointer is.
 - When you go on with a chat in another folder, after a reload or from History, the line above your message

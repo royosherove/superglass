@@ -35,7 +35,7 @@ import { HOW_IT_IS_TOLD } from '../src/ui/factory/story/storyWords.ts'
 import { TEXT_STEPS, USUAL } from '../src/ui/settings/textSizeChoice.ts'
 import { DRAWINGS_OWN_LOOK } from '../src/ui/settings/words.ts'
 import { drawnInSoftware, openApp, settled, shapeOnPage, toSettingsTab, viewAtRest } from './helpers.ts'
-import { PLAY_KEY } from './keys.ts'
+import { PLAY_KEY, pressOrRun } from './keys.ts'
 
 /*
  * More, and the ladder, of the simple UI, UI-v2 (an interface that lets a person go as deep as they need and
@@ -559,12 +559,12 @@ test('each row of “More” opens its thing: “Layers, all of them” and “P
     await byMore(page, words)
     await expect(page.locator(SIDE), `${words} is put away by its ticked row`).toBeHidden()
   }
-  // Build's panel under the drawing has no door: its row brings it, and its own key puts it away.
+  // Build's panel under the drawing has no door: its row brings it, and its own command puts it away.
   await byMore(page, MORE_ROWS.check)
   await expect(page.locator(UNDER)).toBeVisible()
-  // (The row puts the keyboard into the panel's list: from the drawing, the panel's own key puts it away.)
+  // (The row puts the keyboard into the panel's list: from the drawing, the panel's own command puts it away.)
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-  await page.keyboard.press('y')
+  await pressOrRun(page, 'factory.dock')
   await expect(page.locator(UNDER)).toHaveCount(0)
   // A small list opens with its rows: each of Build's three.
   for (const [words, least] of [[MORE_ROWS.teams, 2], [MORE_ROWS.notes, 4], [MORE_ROWS.grid, 3]] as const) {

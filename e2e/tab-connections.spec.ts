@@ -146,7 +146,7 @@ for (const { where, shell } of INTERFACES) {
       // c. The chat of page A is opened now: its first look asks twice, four seconds each, and gets no answer.
       await page.bringToFront()
       await watch(page)
-      await page.keyboard.press('j')
+      await page.keyboard.press(shell ? 'ControlOrMeta+j' : 'j')
       const panel = page.locator('[data-agent-panel]')
       const title = panel.locator('.k-empty__title')
       const again = panel.getByRole('button', { name: 'Check again' })

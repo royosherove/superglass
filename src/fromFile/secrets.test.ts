@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { FILE_LIMITS } from '../files/limits'
-import { HANDED_MOST } from './bounds'
+import { cutAtBound, HANDED_MOST, plainLines } from './bounds'
 import { fixtureText } from './fixtures/read'
-import { seemsSecret, stateFurtherOn } from './secrets'
+import { keyFurtherOn, seemsSecret, stateFurtherOn } from './secrets'
 import type { Seems } from './secrets'
 import { timesAsked, unitsAsked } from './testing/asked'
 import { HARMLESS, WITH_A_SECRET } from './testing/madeFiles'
@@ -118,6 +118,9 @@ describe('a file that seems to hold a secret', () => {
   // The first line of a PGP key's block and of a PuTTY key file, each put together from two halves as KEY_LINE is.
   const PGP_LINE = `${'-----BEGIN PGP PRIVATE'} ${'KEY BLOCK-----'}`
   const PUTTY_LINE = `${'PuTTY-User-Key'}-${'File-3: ssh-ed25519'}`
+  // The first line of a key as ssh.com and puttygen write it, and of one whose kind is named with a digit.
+  const SSH_COM_LINE = `${'---- BEGIN SSH2 ENCRYPTED PRIVATE'} ${'KEY ----'}`
+  const DIGIT_LINE = `${'-----BEGIN ED25519 PRIVATE'} ${'KEY-----'}`
   /** A private key on a line of the text: the line is said, and no way on is offered. */
   const keyOn = (line: number): Seems => ({ line, looks: 'a private key', mayBeSent: false })
 
@@ -134,12 +137,20 @@ describe('a file that seems to hold a secret', () => {
     ['the block of a PGP private key', 'backup.asc', `${PGP_LINE}\n\nTUFERS1VUA==`, 1],
     ['a PGP block under a remark', 'backup.txt', `kept since May\n\n${PGP_LINE}\n\nTUFERS1VUA==`, 3],
     ['a PuTTY key file', 'deploy.ppk', `${PUTTY_LINE}\nEncryption: none\nComment: made up\nPrivate-Lines: 1\nTUFERS1VUA==`, 1],
+    ['a key as ssh.com writes it', 'deploy', `${SSH_COM_LINE}\nComment: "made up"\nTUFERS1VUA==`, 1],
+    ['a key as ssh.com writes it, inside a YAML block', 'notes.yml', `key: |\n  ${SSH_COM_LINE}\n  TUFERS1VUA==`, 2],
+    ['a key whose kind is named with a digit', 'deploy', `# made up\n${DIGIT_LINE}\nTUFERS1VUA==`, 2],
   ])('offers no way on for a private key on any line that is read, and says the line of the key: %s', (_, name, text, line) => {
     expect(seemsSecret(name, text)).toEqual(keyOn(line))
   })
 
   it('offers no way on for a text that only names the first line of a key either: a workflow step that searches for it', () => {
     expect(seemsSecret('scan.yml', `steps:\n  - run: grep -rl -- "${KEY_LINE}" . && exit 1`)).toEqual(keyOn(2))
+  })
+
+  it('lets the first line of a public key through, in the form of ssh.com as in any other', () => {
+    expect(seemsSecret('deploy.pub', '---- BEGIN SSH2 PUBLIC KEY ----\nComment: "made up"\nTUFERS1VUA==')).toBeNull()
+    expect(seemsSecret('deploy.pub', '-----BEGIN PUBLIC KEY-----\nTUFERS1VUA==')).toBeNull()
   })
 
   it('keeps the way on for a text that names a PuTTY key file inside a line: the mark is the first words of a line', () => {
@@ -165,13 +176,113 @@ describe('a file that seems to hold a secret', () => {
     expect(seemsSecret('ci.yml', `name: check\njobs:\n  version:\n    runs-on: ubuntu-latest\n    steps:\n${step}\n`)).toBeNull()
   })
 
+  /** A file as a caller holds it whole: its bytes, what is read of them as it is screened, and how it was cut. */
+  function inHand(text: string) {
+    const bytes = Buffer.from(text)
+    const handed = cutAtBound(bytes, bytes.length)
+    return { bytes, read: plainLines(handed.text), cut: handed.cut }
+  }
+
+  /** A state that such a caller knows by what stands after what is read. */
+  function stateAfterRead(text: string): Seems | null {
+    const { bytes, read, cut } = inHand(text)
+    return stateFurtherOn(bytes, read, cut)
+  }
+
+  /** What such a caller is told of a file named layout.json: what stands after what is read, else what the rule says of what is read. */
+  function toldOfWhole(text: string): Seems | null {
+    const { bytes, read, cut } = inHand(text)
+    return keyFurtherOn(bytes, cut) ?? stateFurtherOn(bytes, read, cut) ?? seemsSecret('layout.json', read)
+  }
+
   it('knows a state by the bytes of the whole file where the word of its version stands after what is read, and only in a text that begins as a JSON object', () => {
     const far = `{\n${'  "a": 1,\n'.repeat(7000)}  "terraform_version": "1.9.0"\n}`
-    expect(stateFurtherOn(Buffer.from(far), far.slice(0, HANDED_MOST))).toEqual({ line: 7002, looks: STATE, mayBeSent: false })
-    expect(stateFurtherOn(Buffer.from(far.slice(1)), far.slice(1, HANDED_MOST))).toBeNull()
+    expect(stateAfterRead(far)).toEqual({ line: 7002, looks: STATE, mayBeSent: false })
+    expect(stateAfterRead(far.slice(1))).toBeNull()
     // Within what is read the word is the rule's own to find.
-    const near = '{\n  "terraform_version": "1.9.0"\n}'
-    expect(stateFurtherOn(Buffer.from(near), near)).toBeNull()
+    expect(stateAfterRead('{\n  "terraform_version": "1.9.0"\n}')).toBeNull()
+  })
+
+  const WORD_SET = '  "terraform_version": "'
+
+  /** A state with one key a line, longer than what is read: the line of the word begins at byte `at` and has `long` bytes with its end. */
+  function stateWithWordAt(at: number, long: number): string {
+    const tens = Math.floor((at - 2) / 10) - 1
+    const upTo = `  "b": ${'1'.repeat(at - 2 - 10 * tens - 9)},\n`
+    return `{\n${'  "a": 1,\n'.repeat(tens)}${upTo}${WORD_SET}${'1'.repeat(long - WORD_SET.length - 3)}",\n  "version": 4\n}\n`
+  }
+
+  it.each([
+    ['one key a line, as Terraform writes it', 32, 59_930],
+    ['a line of 300 bytes', 300, 59_660],
+  ])('knows a state wherever the line of its word begins around the end of what is read, at each byte: %s', (_, long, first) => {
+    const notKnown: number[] = []
+    for (let at = first; at <= HANDED_MOST + 20; at++) {
+      const state = stateWithWordAt(at, long)
+      expect(Buffer.from(state).indexOf(WORD_SET)).toBe(at)
+      const line = state.slice(0, at).split('\n').length
+      if (JSON.stringify(toldOfWhole(state)) !== JSON.stringify({ line, looks: STATE, mayBeSent: false })) notKnown.push(at)
+    }
+    expect(notKnown).toEqual([])
+  })
+
+  it('knows a state on one line wherever its word stands around the end of what is read, and one whose first line is two bytes long', () => {
+    const notKnown: number[] = []
+    for (let at = HANDED_MOST - 40; at <= HANDED_MOST + 5; at++) {
+      const state = `{"a":"${'1'.repeat(at - 8)}","terraform_version":"1.9.0","version":4}`
+      expect(Buffer.from(state).indexOf('"terraform_version"')).toBe(at)
+      if (JSON.stringify(toldOfWhole(state)) !== JSON.stringify({ line: 1, looks: STATE, mayBeSent: false })) notKnown.push(at)
+    }
+    expect(notKnown).toEqual([])
+    expect(toldOfWhole(`{\n"terraform_version":"1.9.0","a":"${'1'.repeat(70_000)}"}`)).toEqual({ line: 2, looks: STATE, mayBeSent: false })
+  })
+
+  /** A key that such a caller knows by what stands after what is read. */
+  function keyAfterRead(text: string): Seems | null {
+    const { bytes, cut } = inHand(text)
+    return keyFurtherOn(bytes, cut)
+  }
+
+  /** 8,000 lines of a workflow, 64,000 bytes: more than is read. */
+  const LONG_WORKFLOW = 'name: x\n'.repeat(8000)
+
+  it.each<[string, string, number]>([
+    ['a key under 8,000 lines', `${LONG_WORKFLOW}${KEY_LINE}\nTUFERS1VUA==\n`, 8001],
+    ['a key inside a YAML block, with Windows line ends', `${LONG_WORKFLOW}key: |\r\n  ${KEY_LINE}\r\n  TUFERS1VUA==\r\n`, 8002],
+    ['a key inside a JSON string on one line', `${LONG_WORKFLOW}{"private_key": "${KEY_LINE}\\nTUFERS1VUA==\\n"}`, 8001],
+    ['the block of a PGP private key', `${LONG_WORKFLOW}\n${PGP_LINE}\n\nTUFERS1VUA==`, 8002],
+    ['a PuTTY key file', `${LONG_WORKFLOW}${PUTTY_LINE}\nEncryption: none`, 8001],
+    ['a key as ssh.com writes it', `${LONG_WORKFLOW}${SSH_COM_LINE}\nTUFERS1VUA==`, 8001],
+    ['a key whose kind is named with a digit', `${LONG_WORKFLOW}${DIGIT_LINE}\nTUFERS1VUA==`, 8001],
+  ])('knows a private key by the bytes of the whole file where its first line stands after what is read, and says its line: %s', (_, text, line) => {
+    expect(keyAfterRead(text)).toEqual(keyOn(line))
+    expect(toldOfWhole(text)).toEqual(keyOn(line))
+  })
+
+  it('finds no key after what is read in a text that only speaks of one, names a PuTTY key file inside a line, or was read whole', () => {
+    expect(keyAfterRead(`${LONG_WORKFLOW}# change the PRIVATE KEY of the build machine every month\n`)).toBeNull()
+    expect(keyAfterRead(`${LONG_WORKFLOW}The file begins "${PUTTY_LINE}".\n`)).toBeNull()
+    expect(keyAfterRead(`name: x\n${KEY_LINE}\n`)).toBeNull()
+  })
+
+  it('knows a private key whose first line the end of what is read splits, wherever on one long line it begins, at each byte', () => {
+    const notKnown: number[] = []
+    for (let at = HANDED_MOST - 60; at <= HANDED_MOST + 5; at++) {
+      const text = `key: "${'x'.repeat(at - 6)}${KEY_LINE}\\nTUFERS1VUA==${'x'.repeat(10_000)}"`
+      expect(Buffer.from(text).indexOf(KEY_LINE)).toBe(at)
+      if (JSON.stringify(toldOfWhole(text)) !== JSON.stringify(keyOn(1))) notKnown.push(at)
+    }
+    expect(notKnown).toEqual([])
+  })
+
+  it('makes no text of a file that does not hold the words of a key after what is read, and of one that holds them a text of 128 bytes around each place', () => {
+    const none = inHand('a'.repeat(32 * 1024 * 1024))
+    expect([unitsAsked(() => keyFurtherOn(none.bytes, none.cut)), timesAsked(() => keyFurtherOn(none.bytes, none.cut))]).toEqual([0, 0])
+    // Each place: 64 bytes before it and 64 from it on are screened, and the line they make is asked for the mark of a key.
+    const places = 100_000
+    const words = inHand(`${'a'.repeat(HANDED_MOST + 64)}${'PRIVATE KEY'.repeat(places)}${'a'.repeat(64)}`)
+    expect(keyFurtherOn(words.bytes, words.cut)).toBeNull()
+    expect(unitsAsked(() => keyFurtherOn(words.bytes, words.cut))).toBe(places * 2 * 128)
   })
 
   it('says the line and what it looks like, never the value, and of the two kinds with no way on that there is none', () => {

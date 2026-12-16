@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { MORE_ROWS, SHEET_NAMES } from '../src/factory/words/leanLines.ts'
 import { openApp, viewAtRest } from './helpers.ts'
+import { pressOrRun } from './keys.ts'
 
 /*
  * The layer in hand in the simple UI, UI-v2 (an interface made around what a person does, which a newcomer
@@ -93,7 +94,7 @@ for (const [where, query] of [['the flat stage', BUILD], ['a plain diagram', BAS
 
     await page.evaluate(() => window.__app.runCommand('layer.toggleVisible'))
     await expect(page.locator(BUTTON)).toContainText(`${names[inHand]} (hidden)`)
-    await page.keyboard.press('r')
+    await pressOrRun(page, 'insert.roundedBox')
     // By the pointer: a press on the drawing with the box in the hand.
     await page.mouse.click(stage.x + stage.width / 2, stage.y + stage.height / 2)
     await expect(page.locator(SAID)).toHaveText(new RegExp(`^${names[inHand]} is hidden\\. Show it( \\(.+\\))? to add shapes to it\\.$`))

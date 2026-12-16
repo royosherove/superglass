@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test'
 import { MENU, SHEET_NAMES } from '../src/factory/words/leanLines.ts'
 import { NOW_CLASSIC, NOW_SIMPLE, nowSimple, observeSaysInSimple, USE_CLASSIC, USE_SIMPLE, WINDOW_IS_AS_SIMPLE_OPENS } from '../src/factory/words/shellSwitch.ts'
 import { openApp, settled, shapeOnPage, viewAtRest } from './helpers.ts'
+import { pressOrRun } from './keys.ts'
 
 /*
  * The room of the simple UI, UI-v2 (an interface that gets out of a person's way, does not overwhelm them
@@ -846,7 +847,7 @@ test('there and back, exactly, round the views: the classic UI’s side panel, e
   expect(errors).toEqual([])
 })
 
-test('the controls a person has in sight: Build and Observe as they open in the simple UI have no more than the classic UI has with its side panel hidden and its record closed by a person’s own keys; and what is asked for by its own key and put away by it leaves as many as before', async ({ page }) => {
+test('the controls a person has in sight: Build and Observe as they open in the simple UI have no more than the classic UI has with its side panel hidden and its record closed by a person’s own keys; and what is asked for and put away again leaves as many as before', async ({ page }) => {
   const errors = await opened(page, BUILD)
   /** The count with the pointer parked on the status bar's sentence and the view at rest. */
   const counted = async () => {
@@ -872,8 +873,8 @@ test('the controls a person has in sight: Build and Observe as they open in the 
   await inSimpleUI(page)
   const build = await counted()
   expect(build, 'Build as it opens in the simple UI').toBeLessThanOrEqual(classicBuild)
-  // The chat by its key and away by it; "Show properties panel" twice; the panel under the drawing by its key, twice.
-  await page.keyboard.press('j')
+  // The chat by its key and away by it; "Show properties panel" twice; the panel under the drawing by its command, twice.
+  await page.keyboard.press('ControlOrMeta+j')
   await pageNamed(page, SHEET_NAMES.agent)
   await keyboardInChat(page)
   await page.keyboard.press('ControlOrMeta+j')
@@ -884,11 +885,11 @@ test('the controls a person has in sight: Build and Observe as they open in the 
     await (what === 'shown' ? sideInSight(page) : sideAway(page))
   }
   expect(await counted(), 'after “Show properties panel” twice').toBe(build)
-  await page.keyboard.press('y')
+  await pressOrRun(page, 'factory.dock')
   await expect(page.locator(DOCK)).toBeVisible()
-  await page.keyboard.press('y')
+  await pressOrRun(page, 'factory.dock')
   await nothingUnder(page)
-  expect(await counted(), 'after the key of the panel under the drawing, twice').toBe(build)
+  expect(await counted(), 'after the panel under the drawing, twice').toBe(build)
 
   await openedAnew(page, `shell=lean&${OBSERVE}`)
   await inSimpleUI(page)

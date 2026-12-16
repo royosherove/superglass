@@ -5,7 +5,7 @@ import { cleanName } from '../../src/files/table'
 import { cutAtBound, HANDED_MOST, plainLines } from '../../src/fromFile/bounds'
 import { cardOf } from '../../src/fromFile/draft/tail'
 import { readable } from '../../src/fromFile/readable'
-import { seemsSecret, stateFurtherOn } from '../../src/fromFile/secrets'
+import { keyFurtherOn, seemsSecret, stateFurtherOn } from '../../src/fromFile/secrets'
 import type { Seems } from '../../src/fromFile/secrets'
 import { draftName, DRAW_MESSAGE, notPlainText, refusals, seemsSecretSays } from '../../src/fromFile/words'
 import { fileBlock } from '../../server/agent/fromFile/turn'
@@ -47,8 +47,8 @@ function handedOver(bytes: Buffer, name: string, sendAnyway: boolean): Pick<File
   if (can !== 'offer') throw new CliError(can === 'notText' ? notPlainText(name, ANY_AGENT) : told === 'empty' ? refusals.empty(name) : refusals.notHandedOver(name), EXIT.refused)
   const handed = cutAtBound(head, bytes.length)
   const read = plainLines(handed.text)
-  // The whole file is in hand: a state whose word stands after what is read is known by it.
-  const seems = stateFurtherOn(bytes, read) ?? seemsSecret(name, read)
+  // The whole file is in hand: a key whose first line, and a state whose word, stands after what is read is known by it.
+  const seems = keyFurtherOn(bytes, handed.cut) ?? stateFurtherOn(bytes, read, handed.cut) ?? seemsSecret(name, read)
   if (seems !== null && !(sendAnyway && seems.mayBeSent)) throw new CliError(`${seemsSecretSays(name, seems, ANY_AGENT)}${wayOn(seems, sendAnyway)}`, EXIT.refused)
   return { text: read, cut: handed.cut, sentAnyway: seems !== null }
 }

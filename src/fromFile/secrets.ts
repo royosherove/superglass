@@ -1,5 +1,6 @@
 import { FILE_LIMITS } from '../files/limits'
-import { HANDED_MOST, linesIn } from './bounds'
+import { HANDED_MOST, linesIn, plainLines } from './bounds'
+import type { Cut } from './bounds'
 
 /**
  * Whether a file seems to hold a secret, by its name and by marks in its text. A help and no promise. It stops
@@ -71,8 +72,15 @@ const NAMES: readonly { name: RegExp; looks: string }[] = [
 ]
 
 const PRIVATE_KEY = 'a private key'
-/** The first line of a private key, of the block of a PGP private key, or of a PuTTY key file, which begins a line. One pattern: its one open repeat holds no dash, the letter that begins it. */
-const KEY_MARK = /-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----|^PuTTY-User-Key-File-\d/
+/** The words that end the first line of a private key in every form but a PuTTY key file's, and the words that begin that one. */
+const KEY_ENDS = 'PRIVATE KEY'
+const PUTTY_BEGINS = 'PuTTY-User-Key-File-'
+/**
+ * The first line of a private key, whatever capitals and digits name its kind (RSA, ED25519), of the block of a
+ * PGP private key, of a key as ssh.com writes it, or of a PuTTY key file, which begins a line. One pattern: its
+ * one open repeat holds no dash, the letter that begins it.
+ */
+const KEY_MARK = new RegExp(`-----BEGIN [A-Z0-9 ]*${KEY_ENDS}( BLOCK)?-----|---- BEGIN SSH2 ENCRYPTED ${KEY_ENDS} ----|^${PUTTY_BEGINS}\\d`)
 
 const MARKS: readonly { mark: RegExp; looks: string }[] = [
   { mark: KEY_MARK, looks: PRIVATE_KEY },
@@ -238,12 +246,44 @@ type Whole = Uint8Array & { indexOf: (text: string, from?: number) => number }
 
 /**
  * A Terraform state by its form whose word stands further on than a text is read (a state with sorted keys):
- * `read` begins as a JSON object and the whole file holds the word after the bound. For a caller that has the
- * whole file in hand; the line is counted in its bytes.
+ * `read` begins as a JSON object and was cut as `cut` says, and the whole file holds the word where it is not
+ * whole in what was read. For a caller that has the whole file in hand; the line is counted in its bytes.
  */
-export function stateFurtherOn(whole: Whole, read: string): Seems | null {
-  const at = beginsAsObject(read) ? whole.indexOf(STATE_WORD, HANDED_MOST - STATE_WORD.length) : -1
+export function stateFurtherOn(whole: Whole, read: string, cut: Cut | null): Seems | null {
+  // A place under nought would be counted from the end of the bytes.
+  const at = cut !== null && beginsAsObject(read) ? whole.indexOf(STATE_WORD, Math.max(0, cut.read - STATE_WORD.length + 1)) : -1
   return at < 0 ? null : { line: linesIn(whole.subarray(0, at)) + 1, looks: STATE, mayBeSent: false }
+}
+
+/** The words that the first line of a key holds, in each form that `KEY_MARK` knows: the mark is made of them. */
+const KEY_WORDS: readonly string[] = [KEY_ENDS, PUTTY_BEGINS]
+
+/** How many bytes before such words, and how many from them on, are read as their line. The first line of a key that a tool writes has 42. */
+const KEY_LINE_SIDE = 64
+
+const BYTES_AS_TEXT = new TextDecoder()
+
+/** The line that holds byte `at` of a file, as a text is screened for a secret: `KEY_LINE_SIDE` bytes of it to each side at the most. */
+function lineAround(whole: Uint8Array, at: number): string {
+  const screened = (from: number, to: number): string => plainLines(BYTES_AS_TEXT.decode(whole.subarray(Math.max(0, from), to)))
+  const before = screened(at - KEY_LINE_SIDE, at)
+  return `${before.slice(before.lastIndexOf('\n') + 1)}${screened(at, at + KEY_LINE_SIDE).split('\n', 1)[0]}`
+}
+
+/**
+ * A private key whose first line is not whole in what was read of a file (`cut` says where that ends). For a
+ * caller that has the whole file in hand: its bytes are searched for the words as they stand, only the line
+ * around each place is made a text and asked for the mark of a key, and the line is counted in the bytes.
+ */
+export function keyFurtherOn(whole: Whole, cut: Cut | null): Seems | null {
+  if (cut === null) return null
+  for (const words of KEY_WORDS) {
+    // From one side before the end of what was read, so that a first line which that end splits is met.
+    for (let at = whole.indexOf(words, Math.max(0, cut.read - KEY_LINE_SIDE)); at >= 0; at = whole.indexOf(words, at + words.length)) {
+      if (KEY_MARK.test(lineAround(whole, at))) return { line: linesIn(whole.subarray(0, at)) + 1, looks: PRIVATE_KEY, mayBeSent: false }
+    }
+  }
+  return null
 }
 
 /**

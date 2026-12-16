@@ -177,6 +177,47 @@ describe('superglass draw-from', () => {
     expect(await readdir(dir)).toEqual([])
   })
 
+  it('never prints a key as ssh.com writes it or one whose kind is named with a digit, with the flag or without it, and nothing is stored', async () => {
+    const files = await folder('key-form-files')
+    const dir = await folder('key-form')
+    // The first lines of two keys, each put together from two halves: no file of the repository holds one whole.
+    await writeFile(path.join(files, 'ssh-com.txt'), `${'---- BEGIN SSH2 ENCRYPTED PRIVATE'} ${'KEY ----'}\nMADE-UP-NOT-A-KEY\n`)
+    await writeFile(path.join(files, 'digit.txt'), `${'-----BEGIN ED25519 PRIVATE'} ${'KEY-----'}\nMADE-UP-NOT-A-KEY\n`)
+    for (const name of ['ssh-com.txt', 'digit.txt']) {
+      const said = `"${name}" seems to hold a secret (line 1: a private key). Nothing was sent to any agent. A Terraform state and a private key's file are never handed to an agent: there is no way to send this one.`
+      const plain = await arch3d(['draw-from', path.join(files, name)], { cwd: dir })
+      expect(plain.err).toContain(said)
+      expect(plain.err).not.toContain('--send-anyway')
+      const anyway = await arch3d(['draw-from', path.join(files, name), '--send-anyway'], { cwd: dir })
+      expect(anyway.err).toContain(`${said} --send-anyway does not print it either.`)
+      for (const ran of [plain, anyway]) expect([name, ran.code, ran.out]).toEqual([name, EXIT.refused, ''])
+    }
+    expect(await readdir(dir)).toEqual([])
+  })
+
+  it('never prints a file with a private key after the 60,000 bytes that are read, with the flag or without it: the line of the key is said, and nothing is stored', async () => {
+    const files = await folder('late-key-files')
+    const dir = await folder('late-key')
+    const steps = '      - run: make\n'.repeat(4000)
+    // The first line of a key, put together from two halves: no file of the repository holds one whole.
+    const key = `${'-----BEGIN RSA PRIVATE'} ${'KEY-----'}`
+    await writeFile(path.join(files, 'late.yml'), `${steps}key: |\n  ${key}\n  MADE-UP-NOT-A-KEY\n`)
+    await writeFile(path.join(files, 'one-line.yml'), `key: "${'x'.repeat(59_980)}${key}\\nMADE-UP-NOT-A-KEY"`)
+    await writeFile(path.join(files, 'steps.yml'), steps)
+    for (const [name, line] of [['late.yml', '4,002'], ['one-line.yml', '1']] as const) {
+      const said = `"${name}" seems to hold a secret (line ${line}: a private key). Nothing was sent to any agent. A Terraform state and a private key's file are never handed to an agent: there is no way to send this one.`
+      const plain = await arch3d(['draw-from', path.join(files, name)], { cwd: dir })
+      expect(plain.err).toContain(said)
+      expect(plain.err).not.toContain('--send-anyway')
+      const anyway = await arch3d(['draw-from', path.join(files, name), '--send-anyway'], { cwd: dir })
+      expect(anyway.err).toContain(`${said} --send-anyway does not print it either.`)
+      for (const ran of [plain, anyway]) expect([name, ran.code, ran.out]).toEqual([name, EXIT.refused, ''])
+    }
+    expect(await readdir(dir)).toEqual([])
+    // The same steps without the key are a file like any other.
+    expect((await arch3d(['draw-from', path.join(files, 'steps.yml')], { cwd: dir })).code).toBe(EXIT.ok)
+  })
+
   it('never prints a Terraform state under another name whose keys are sorted, so that the word of its version stands after the 60,000 bytes that are read', async () => {
     const files = await folder('sorted-files')
     const dir = await folder('sorted')

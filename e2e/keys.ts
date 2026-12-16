@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { chordOf } from './helpers.ts'
 
 /*
  * A chord pressed as a person presses it on Windows (Linux is the same) and on a Mac. The app reads which of
@@ -51,4 +52,23 @@ export async function pressChord(page: Page, chord: string, platform: Platform):
   await browser.send('Input.dispatchKeyEvent', { type: 'keyUp', ...event })
   for (const name of [...held].reverse()) await page.keyboard.up(name)
   await browser.detach()
+}
+
+/**
+ * Runs a command that a case needs only on its way. In the advanced interface it presses the key that the app
+ * names for the command. In the simple interface it runs the command itself, so that such a case does not lean
+ * on a bare letter being a shortcut there. The page says which interface it is in and which computer it is on.
+ */
+export async function pressOrRun(page: Page, command: string): Promise<void> {
+  const { simple, platform } = await page.evaluate(() => ({
+    simple: document.querySelector('.app')?.classList.contains('app--lean') === true,
+    platform: navigator.platform,
+  }))
+  if (simple) {
+    if (!(await page.evaluate((id) => window.__app.runCommand(id) as boolean, command))) throw new Error(`The command ${command} did not run.`)
+    return
+  }
+  const chord: string | undefined = await chordOf(page, command).catch(() => undefined)
+  if (!chord) throw new Error(`The command ${command} has no key to press.`)
+  await pressChord(page, chord, platform === NAVIGATOR_PLATFORM.mac ? 'mac' : 'windows')
 }
