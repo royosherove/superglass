@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { mkdir, mkdtemp, open, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -51,7 +52,7 @@ async function folder(name: string): Promise<string> {
 }
 
 /** Runs one command line. Nothing listens on port 1, so a case finds no server it was not pointed at. */
-async function arch3d(args: string[], options: { cwd?: string; stdin?: string } = {}): Promise<{ code: number; out: string; err: string }> {
+async function arch3d(args: string[], options: { cwd?: string; stdin?: string; pipeWithin?: number } = {}): Promise<{ code: number; out: string; err: string }> {
   const out: string[] = []
   const err: string[] = []
   const io: Io = {
@@ -62,6 +63,7 @@ async function arch3d(args: string[], options: { cwd?: string; stdin?: string } 
     env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1' },
     cwd: options.cwd ?? root,
     home: path.join(root, 'home'),
+    pipeWithin: options.pipeWithin,
   }
   const code = await run(args, io)
   return { code, out: out.join('\n'), err: err.join('\n') }
@@ -156,6 +158,63 @@ describe('superglass draw-from', () => {
     expect(await readdir(dir)).toEqual([])
   })
 
+  it('never prints a file with a private key under its first line, with the flag or without it: the line of the key is said, and nothing is stored', async () => {
+    const files = await folder('key-files')
+    const dir = await folder('key')
+    // The first line of a key, put together from two halves: no file of the repository holds one whole.
+    const key = `${'-----BEGIN RSA PRIVATE'} ${'KEY-----'}\nMADE-UP-NOT-A-KEY\n`
+    await writeFile(path.join(files, 'deploy.txt'), `\n${key}`)
+    await writeFile(path.join(files, 'notes.yml'), `password: hunter2\nname: x\nkey: |\n${key}`)
+    for (const [name, line] of [['deploy.txt', 2], ['notes.yml', 4]] as const) {
+      const said = `"${name}" seems to hold a secret (line ${line}: a private key). Nothing was sent to any agent. A Terraform state and a private key's file are never handed to an agent: there is no way to send this one.`
+      const plain = await arch3d(['draw-from', path.join(files, name)], { cwd: dir })
+      expect(plain.err).toContain(said)
+      expect(plain.err).not.toContain('--send-anyway')
+      const anyway = await arch3d(['draw-from', path.join(files, name), '--send-anyway'], { cwd: dir })
+      expect(anyway.err).toContain(`${said} --send-anyway does not print it either.`)
+      for (const ran of [plain, anyway]) expect([name, ran.code, ran.out]).toEqual([name, EXIT.refused, ''])
+    }
+    expect(await readdir(dir)).toEqual([])
+  })
+
+  it('never prints a Terraform state under another name whose keys are sorted, so that the word of its version stands after the 60,000 bytes that are read', async () => {
+    const files = await folder('sorted-files')
+    const dir = await folder('sorted')
+    const built = Array.from({ length: 2000 }, (_, n) => `    {"mode": "managed", "name": "made-up-${n}", "type": "aws_instance"}`).join(',\n')
+    const lines = ['{', '  "lineage": "made-up",', '  "resources": [', built, '  ],', '  "serial": 1,', '  "terraform_version": "1.9.0",', '  "version": 4', '}']
+    const state = `${lines.join('\n')}\n`
+    expect(state.indexOf('"terraform_version"')).toBeGreaterThan(60_000)
+    expect(state.split('\n').findIndex((line) => line.includes('"terraform_version"')) + 1).toBe(2006)
+    await writeFile(path.join(files, 'layout.json'), state)
+    await writeFile(path.join(files, 'list.json'), state.replace('  "terraform_version": "1.9.0",\n', ''))
+    const said = `"layout.json" seems to hold a secret (line 2,006: a Terraform state, which holds every secret of what it built). Nothing was sent to any agent. A Terraform state and a private key's file are never handed to an agent: there is no way to send this one.`
+    const plain = await arch3d(['draw-from', path.join(files, 'layout.json')], { cwd: dir })
+    expect(plain.err).toContain(said)
+    const anyway = await arch3d(['draw-from', path.join(files, 'layout.json'), '--send-anyway'], { cwd: dir })
+    expect(anyway.err).toContain(`${said} --send-anyway does not print it either.`)
+    for (const ran of [plain, anyway]) expect([ran.code, ran.out]).toEqual([EXIT.refused, ''])
+    expect(await readdir(dir)).toEqual([])
+    // The same list without the word is a file like any other.
+    expect((await arch3d(['draw-from', path.join(files, 'list.json')], { cwd: dir })).code).toBe(EXIT.ok)
+  })
+
+  it('never prints a Terraform state that is written on one line under another name, with the flag too, and prints a workflow that names the word of a state in quotes', async () => {
+    const files = await folder('one-line-files')
+    const dir = await folder('one-line')
+    await writeFile(path.join(files, 'layout.json'), '{"version":4,"terraform_version":"1.9.0","resources":[{"instances":[{"attributes":{"login":"MADE-UP-NOT-A-KEY"}}]}]}\n')
+    const state = await arch3d(['draw-from', path.join(files, 'layout.json'), '--send-anyway'], { cwd: dir })
+    expect([state.code, state.out]).toEqual([EXIT.refused, ''])
+    expect(state.err).toContain('"layout.json" seems to hold a secret (line 1: a Terraform state, which holds every secret of what it built).')
+    expect(state.err).toContain('--send-anyway does not print it either.')
+    expect(state.err).not.toContain('MADE-UP-NOT-A-KEY')
+    expect(await readdir(dir)).toEqual([])
+    const step = `      - run: jq -r '."terraform_version"' version.json`
+    await writeFile(path.join(files, 'ci.yml'), `name: check\njobs:\n  version:\n    runs-on: ubuntu-latest\n    steps:\n${step}\n`)
+    const workflow = await arch3d(['draw-from', path.join(files, 'ci.yml')], { cwd: dir })
+    expect(workflow.code).toBe(EXIT.ok)
+    expect(fenced(workflow.out)).toContain(step)
+  })
+
   it('never prints a file that is named as a Terraform state under another spelling, with the flag too: a blank or a dot at its end, one more ending', async () => {
     const dir = await folder('state-spelled')
     for (const name of ['prod.tfstate ', 'prod.tfstate.', 'prod.tfstate.bak']) {
@@ -196,6 +255,25 @@ describe('superglass draw-from', () => {
     expect(onDevice.code).toBe(EXIT.notFound)
     expect(onDevice.err).toContain('/dev/null is a device, not a file.')
     expect(await readdir(dir)).toEqual([])
+  })
+
+  it.skipIf(process.platform === 'win32')('ends on a pipe that nobody writes to with one sentence, as on a device, and prints a pipe that is written to its end', async () => {
+    const dir = await folder('pipe')
+    const pipes = await folder('pipe-files')
+    const [silent, written] = ['silent.yml', 'ci.yml'].map((name) => path.join(pipes, name))
+    for (const pipe of [silent, written]) execFileSync('mkfifo', [pipe])
+    const refused = await arch3d(['draw-from', silent], { cwd: dir, pipeWithin: 50 })
+    expect([refused.code, refused.out]).toEqual([EXIT.notFound, ''])
+    expect(refused.err).toContain(`${silent} is a pipe that nobody finished writing to within 0.05 seconds, not a file.`)
+    expect(await readdir(dir)).toEqual([])
+    const writing = open(written, 'w').then(async (end) => {
+      await end.write('name: ci\n')
+      await end.close()
+    })
+    const ran = await arch3d(['draw-from', written], { cwd: dir, pipeWithin: 5000 })
+    await writing
+    expect(ran.code).toBe(EXIT.ok)
+    expect(fenced(ran.out)).toBe('name: ci')
   })
 
   it('prints an honest file with letters of other scripts and an emoji to the byte as it is', async () => {

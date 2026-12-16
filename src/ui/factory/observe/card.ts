@@ -76,10 +76,13 @@ function capitalized(text: string): string {
   return text.length > 0 ? text[0].toUpperCase() + text.slice(1) : text
 }
 
-/** A shape's name as it is written on it, with the shape it is inside when it is inside one: "Evaluator inside Coding agent". */
-export function shapeWords(graph: FactoryGraph, id: StationId): string {
+/**
+ * A shape's name as it is written on it, with the shape it is inside when it is inside one: "Evaluator inside
+ * Coding agent". `notThere`: what to call a shape that the graph lacks though the drawing has it under another phase.
+ */
+export function shapeWords(graph: FactoryGraph, id: StationId, notThere?: ReadonlyMap<StationId, string>): string {
   const station = graph.stations.get(id)
-  if (!station) return 'a shape that is no longer in the drawing'
+  if (!station) return notThere?.get(id) ?? 'a shape that is no longer in the drawing'
   const own = station.label.trim() || station.concept || 'a shape with no name'
   const door = station.parent === null ? undefined : graph.stations.get(station.parent)
   const outer = door?.label.trim()
@@ -272,10 +275,11 @@ export function whereWords(
   time: Seconds,
   aheadAt?: (station: StationId) => number | null,
   cause?: () => string | null,
+  notThere?: ReadonlyMap<StationId, string>,
 ): string {
   if (time < work.born) return `Enters ${formatClock(run, work.born)}`
   // The engine names no shape for work that left nothing anywhere.
-  const last = work.at === '' ? null : shapeWords(graph, work.at)
+  const last = work.at === '' ? null : shapeWords(graph, work.at, notThere)
   if (work.ended !== null && time >= work.ended) return last === null ? endedWord(work) : `${endedWord(work)} at ${last}`
   if (!trace) return last === null ? 'Under way' : `Under way, last at ${last}`
   const place = placeAt(trace, time)
@@ -353,6 +357,8 @@ export function cardForWork(input: {
    * empty for every run the engine worked out, and for a trace that says both.
    */
   notKnown?: string
+  /** What to call a shape of a recorded run that the phase in hand lacks though the drawing has it (the reading's `notThere`). */
+  notThere?: ReadonlyMap<StationId, string>
 }): OneWorkCard {
   const { work, segments, trace, spans, graph, run, time, count, aheadAt, cause, compared, notKnown } = input
   const over = work.ended !== null && time >= work.ended
@@ -407,7 +413,7 @@ export function cardForWork(input: {
     case: work.case,
     name: work.name,
     steps: count > 1,
-    where: whereWords(work, trace, graph, run, time, aheadAt, cause),
+    where: whereWords(work, trace, graph, run, time, aheadAt, cause, input.notThere),
     sums,
     strip,
     share,

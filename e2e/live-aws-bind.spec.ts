@@ -90,15 +90,39 @@ async function typeInRow(page: Page, text: string): Promise<void> {
   await page.keyboard.insertText(text)
 }
 
-/** "Open a recorded run…" with the file of the checkout, through the browser's own file chooser. */
-async function openRecorded(page: Page): Promise<void> {
+type TraceFile = string | { name: string; mimeType: string; buffer: Buffer }
+
+/** A made-up trace as a file that stands on no disk: one agent call for each named shape, the first as the caller of the others. */
+function madeUpTrace(...shapes: string[]): TraceFile {
+  const start = 1795269720000000000n
+  const id = (value: number, width: number): string => value.toString(16).padStart(width, '0')
+  const spans = shapes.map((name, at) => ({
+    traceId: id(0xa3c3d, 32),
+    spanId: id(at + 1, 16),
+    parentSpanId: at === 0 ? '' : id(1, 16),
+    name: `invoke_agent ${name}`,
+    kind: 1,
+    startTimeUnixNano: String(start + BigInt(at * 10) * 1000000n),
+    endTimeUnixNano: String(start + BigInt(900 - at * 10) * 1000000n),
+    attributes: [
+      { key: 'gen_ai.operation.name', value: { stringValue: 'invoke_agent' } },
+      { key: 'gen_ai.agent.name', value: { stringValue: name } },
+    ],
+    status: {},
+  }))
+  const file = { resourceSpans: [{ resource: { attributes: [{ key: 'service.name', value: { stringValue: 'made-up' } }] }, scopeSpans: [{ scope: { name: 'made.up' }, spans }] }] }
+  return { name: 'made-up.otlp.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) }
+}
+
+/** "Open a recorded run…" with a file, the one of the checkout unless another is given, through the browser's own file chooser. */
+async function openRecorded(page: Page, file: TraceFile = RECORDED): Promise<void> {
   const chooser = page.waitForEvent('filechooser')
   await page.evaluate(() => {
     // The plain file input is what a test can answer: the picker of the operating system is not.
     ;(window as { showOpenFilePicker?: unknown }).showOpenFilePicker = undefined
     void window.__app.runCommand('run.open')
   })
-  await (await chooser).setFiles(RECORDED)
+  await (await chooser).setFiles(file)
   await expect(page.getByTestId('traces-placed')).toBeVisible()
 }
 
@@ -301,5 +325,31 @@ test('while a phase is in hand that has none of the shapes of the recorded reque
   await expect(page.getByTestId('traces-placed')).toHaveText(placed)
   // The recorded request is still the run on the stage.
   await expect(page.getByTestId('traces-block')).toHaveAttribute('data-state', 'stage')
+  expect(errors).toEqual([])
+})
+
+test('on the example in three phases a press of a phase keeps a shown recorded run on the stage, and the card and “Worth a look” say which shape is not there yet', async ({ page }) => {
+  const errors = await openApp(page, 'sample=ticket-in-three-phases&view=observe&mode=2d')
+  await openRecorded(page, madeUpTrace('Reviewer agent', 'Build'))
+  const phase = (name: string) => page.getByTestId('phase-bar').getByRole('radio', { name, exact: true })
+  const recordedOnStage = (): Promise<boolean> =>
+    page.evaluate(() => {
+      const { run, handed } = window.__app.factory.useRun.getState()
+      return handed === true && run?.source === 'recorded'
+    })
+  const worth = page.getByTestId('observe-panel').getByText('took longest')
+  await phase('Today').click()
+  await expect(page.getByTestId('traces-phase')).toHaveText('1 of its 2 shapes is not there yet in “Today”: press “Pilot” to see the whole run.')
+  await expect(page.getByTestId('observe-card-where')).toHaveText('Done at Reviewer agent (not there yet in “Today”)')
+  await expect(worth).toContainText('Reviewer agent (not there yet in “Today”) took longest')
+  await expect(page.getByTestId('observe-panel')).not.toContainText('no longer in the drawing')
+  // The phase that the sentence names: the recorded run stays the run on the stage, whichever story fits the phase.
+  await phase('Pilot').click()
+  await expect(page.getByTestId('traces-phase')).toHaveCount(0)
+  await expect(page.getByTestId('traces-block')).toHaveAttribute('data-state', 'stage')
+  await expect(page.getByTestId('traces-show')).toHaveCount(0)
+  expect(await recordedOnStage()).toBe(true)
+  await expect(page.getByTestId('observe-card-where')).toHaveText('Done at Reviewer agent')
+  await expect(worth).toContainText('Reviewer agent took longest')
   expect(errors).toEqual([])
 })

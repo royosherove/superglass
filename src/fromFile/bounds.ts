@@ -31,7 +31,8 @@ export const plainLines = (text: string): string => text.replaceAll('\r\n', '\n'
 /** A byte that goes on a character begun before it: a text is never cut in front of one. */
 const goesOn = (byte: number | undefined): boolean => byte !== undefined && (byte & 0xc0) === 0x80
 
-function linesIn(bytes: Uint8Array): number {
+/** How many lines end in the bytes. */
+export function linesIn(bytes: Uint8Array): number {
   let lines = 0
   for (const byte of bytes) if (byte === LINE_FEED) lines += 1
   return lines

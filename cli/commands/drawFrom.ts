@@ -5,7 +5,7 @@ import { cleanName } from '../../src/files/table'
 import { cutAtBound, HANDED_MOST, plainLines } from '../../src/fromFile/bounds'
 import { cardOf } from '../../src/fromFile/draft/tail'
 import { readable } from '../../src/fromFile/readable'
-import { seemsSecret } from '../../src/fromFile/secrets'
+import { seemsSecret, stateFurtherOn } from '../../src/fromFile/secrets'
 import type { Seems } from '../../src/fromFile/secrets'
 import { draftName, DRAW_MESSAGE, notPlainText, refusals, seemsSecretSays } from '../../src/fromFile/words'
 import { fileBlock } from '../../server/agent/fromFile/turn'
@@ -40,14 +40,15 @@ function wayOn(seems: Seems, sendAnyway: boolean): string {
 }
 
 /** The file's text as an agent is handed it, judged, screened and cut by the piece's pure rules; a file that is no text, or seems to hold a secret, is refused in the piece's own words. */
-function handedOver(bytes: Uint8Array, name: string, sendAnyway: boolean): Pick<FileSubject, 'text' | 'cut' | 'sentAnyway'> {
+function handedOver(bytes: Buffer, name: string, sendAnyway: boolean): Pick<FileSubject, 'text' | 'cut' | 'sentAnyway'> {
   const head = bytes.subarray(0, HANDED_MOST + 1)
   const told = tell(head, bytes.length, name)
   const can = readable(typeOfBytes(head), told)
   if (can !== 'offer') throw new CliError(can === 'notText' ? notPlainText(name, ANY_AGENT) : told === 'empty' ? refusals.empty(name) : refusals.notHandedOver(name), EXIT.refused)
   const handed = cutAtBound(head, bytes.length)
   const read = plainLines(handed.text)
-  const seems = seemsSecret(name, read)
+  // The whole file is in hand: a state whose word stands after what is read is known by it.
+  const seems = stateFurtherOn(bytes, read) ?? seemsSecret(name, read)
   if (seems !== null && !(sendAnyway && seems.mayBeSent)) throw new CliError(`${seemsSecretSays(name, seems, ANY_AGENT)}${wayOn(seems, sendAnyway)}`, EXIT.refused)
   return { text: read, cut: handed.cut, sentAnyway: seems !== null }
 }
@@ -75,7 +76,7 @@ export const newFromOps = (name: string, id: string): string => `${commandName()
 async function drawFrom(ctx: Context, args: Parsed): Promise<Outcome> {
   const file = path.resolve(ctx.io.cwd, expandHome(args.positionals[0], ctx.io.home))
   const name = cleanName(text(args, 'name') ?? path.basename(file))
-  const bytes = await fileBytes(file, name)
+  const bytes = await fileBytes(file, name, ctx.io.pipeWithin)
   // Judged before anything is stored or printed: of a file that is refused nothing is kept.
   const handed = handedOver(bytes, name, flag(args, 'send-anyway') === true)
   const where = await resolveWhere(ctx.globals, ctx.io)
@@ -106,8 +107,9 @@ Options
   --send-anyway       print a file that seems to hold a secret (a password set to a plain value, a key, a token).
                       THE SECRET IS PRINTED WITH THE REST, to whoever reads this output. Without it nothing of
                       such a file is stored or printed: the line is named, never the value. A file printed this
-                      way is not kept in the new diagram. A Terraform state and a private key's file are never
-                      printed, with or without it
+                      way is not kept in the new diagram. A Terraform state and a file with a private key on
+                      any line are never printed, with or without it, nor is a text that only names the first
+                      line of a key
   --name <name>       the file's name on the drawing (default: the name it has on this disk)
 
 ${GLOBAL_HELP}

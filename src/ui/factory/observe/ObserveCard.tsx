@@ -65,6 +65,7 @@ function cardNow(
       compared,
       // A recorded run says what its trace does not carry, after its time and whatever figure it has: never "$0".
       notKnown: notKnownOf(read.run),
+      notThere: read.notThere,
     })
     return { model, color: workKind(read.doc, work.endedAs).color, says: null }
   }

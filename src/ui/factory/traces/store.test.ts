@@ -16,6 +16,7 @@ import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { inHandSentence } from '../../agent/context'
 import { compareLines, recordedLines } from '../observe/panel/facts'
+import { findings, reading } from '../observe/reading'
 import type { CompareLine } from '../observe/panel/facts'
 import { LEFT_OUT_KEY, leftOut, leftOutNow, rememberLeftOut, sayStillKept } from './keep'
 import { STRANGERS_NAME_ALONE, strangersName } from '../../../testing/strangersName'
@@ -714,6 +715,34 @@ describe('a trace stays here', () => {
     } finally {
       useUI.getState().holdPhase(null)
       useRun.setState({ run: before.run, status: before.status, time: before.time, followCase: before.followCase })
+    }
+  })
+
+  it('under a phase that lacks the shapes of a recorded run, "Worth a look" and the card are handed their names as not there yet, and no shape is said to be no longer in the drawing', () => {
+    const doc = drawing()
+    doc.phases = [
+      { id: 'first', name: 'First' },
+      { id: 'second', name: 'Second' },
+    ]
+    for (const shape of Object.values(doc.nodes)) shape.phase = 'second'
+    useDoc.getState().setDocument(doc)
+    const placed = placeOn(fileOf(sample(FIRST), FIRST), new Map())
+    const worth = (): string => findings().map((one) => one.say).join(' ')
+    try {
+      useUI.getState().holdPhase({ phase: 'first', shapes: [], gone: [] })
+      expect(useRun.getState().load(placed.run!, { keep: false })).toBe(true)
+      const lacked = phaseLacks(placed.run!, useDoc.getState().doc, 'first', { whole: factoryGraph(), inHand: graphOfRun() })!
+      const names = [...reading()!.notThere!.values()]
+      expect(names).toHaveLength(lacked.lacking)
+      expect(names).toContain('Support agent (not there yet in “First”)')
+      expect(worth()).toContain('Support agent (not there yet in “First”) took longest: ')
+      expect(worth()).not.toContain('no longer in the drawing')
+      useUI.getState().holdPhase(null)
+      expect(reading()!.notThere!.size).toBe(0)
+      expect(worth()).toContain('Support agent took longest: ')
+    } finally {
+      useUI.getState().holdPhase(null)
+      useRun.getState().unload()
     }
   })
 

@@ -108,6 +108,8 @@ interface Scope {
   longest: { station: StationId; took: number } | null
   /** How `longestVisit` says a length: the app's own way, or the one that was handed in. */
   length: (seconds: number) => string
+  /** What to call a shape that the graph lacks though the drawing has it under another phase (`labelOf`). */
+  notThere?: ReadonlyMap<StationId, string>
   /** The findings so far, in the order of the table. */
   list: Finding[]
 }
@@ -174,7 +176,7 @@ function longestVisit(scope: Scope): void {
     id: `longestVisit:${longest.station}`,
     rule: 'longestVisit',
     level: 'hint',
-    say: `${labelOf(graph, longest.station)} took longest: ${scope.length(length)}, ${formatShare(length / one.took)} of the ${scope.length(one.took)}.`,
+    say: `${labelOf(graph, longest.station, scope.notThere)} took longest: ${scope.length(length)}, ${formatShare(length / one.took)} of the ${scope.length(one.took)}.`,
     show: row === null ? null : { pick: { case: longest.case, row } },
   })
 }
@@ -209,7 +211,7 @@ function whoWorked(scope: Scope): void {
     more = named.length - keep.size
     named = named.filter((id) => keep.has(id))
   }
-  const names = named.map((id) => labelOf(graph, id))
+  const names = named.map((id) => labelOf(graph, id, scope.notThere))
   if (more > 0) names.push(`${countWords(more)} more shapes`)
   const share = `${upperFirst(doerWords(top))} did ${formatShare(tally.worked[top] / all)} of the work`
   const time = formatSpan(tally.worked[top])
@@ -254,7 +256,7 @@ function notRecorded(scope: Scope): void {
   })
   if (places.length === 0) return
   // The shapes of the main diagram first: they are the ones on the stage. Then the most visited.
-  const names = [...new Set(places.sort((a, b) => a.inside - b.inside || b.visits - a.visits).map((place) => labelOf(graph, place.id)))]
+  const names = [...new Set(places.sort((a, b) => a.inside - b.inside || b.visits - a.visits).map((place) => labelOf(graph, place.id, scope.notThere)))]
   const more = names.length > FINDING_LIMITS.named ? names.length - (FINDING_LIMITS.named - 1) : 0
   const said = more > 0 ? [...names.slice(0, FINDING_LIMITS.named - 1), `${countWords(more)} more shapes`] : names
   scope.list.push({ id: 'notRecorded', rule: 'notRecorded', level: 'hint', say: `Nothing records what happens at ${listWords(said)}.`, show: { look: 'blind' } })
@@ -272,7 +274,7 @@ export function findingsOf(
   run: FactoryRun,
   graph: FactoryGraph,
   reader: RunReader,
-  opts: { doc: ArchDocument; caseId?: number; work?: readonly WorkRow[]; trace?: Trace; length?: (seconds: number) => string },
+  opts: { doc: ArchDocument; caseId?: number; work?: readonly WorkRow[]; trace?: Trace; length?: (seconds: number) => string; notThere?: ReadonlyMap<StationId, string> },
 ): Finding[] {
   const record = recordOf(run, graph)
   const everything = opts.work ?? workOf(run, graph, opts.doc)
@@ -291,6 +293,7 @@ export function findingsOf(
     visits: caseId === null ? record.visits : (record.byCase.get(caseId) ?? []).map((place) => record.visits[place]),
     longest: null,
     length: opts.length ?? formatSpan,
+    notThere: opts.notThere,
     list: [],
   }
 

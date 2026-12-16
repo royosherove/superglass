@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto'
 import { constants, createReadStream, fstatSync } from 'node:fs'
 import type { Stats } from 'node:fs'
-import { lstat, mkdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, open, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { setTimeout as later } from 'node:timers/promises'
 import { isatty } from 'node:tty'
 import { DEFAULT_MAX_BODY } from '../server'
 import { DIAGRAM_FILE_BYTES } from '../server/workspace'
@@ -42,7 +43,12 @@ export interface Taken {
   tooLargeFor: string
   /** The sentence of a file that holds more, for a reader that has one of its own; `bytes`: its size where the look said one, null where only the count of what came did. */
   tooLarge?: (bytes: number | null) => string
+  /** How long a pipe with a name is read for, in thousandths of a second, where the reader bounds that. One that is not written to its end by then is refused. */
+  pipeWithin?: number
 }
+
+/** How long a command that stores a file reads a pipe for: 30 seconds. */
+export const PIPE_WITHIN = 30_000
 
 /** A diagram's file: of as many bytes as the workspace reads of one, and no more. */
 const DIAGRAM_FILE: Taken = { most: DIAGRAM_FILE_BYTES, what: 'a diagram file', tooLargeFor: `to be ${NAME.withArticle} diagram` }
@@ -75,12 +81,48 @@ function comesAsItIsWritten(found: Stats): boolean {
   return own.dev === found.dev && own.ino === found.ino
 }
 
+/** How often a pipe that is read for a time is asked for what came, in thousandths of a second, and for how many bytes at once. */
+const PIPE_ASKED_EVERY = 10
+const PIPE_CHUNK = 64 * 1024
+
+/**
+ * What comes through a pipe with a name within `most` thousandths of a second, for a reader that names a time.
+ * The pipe is opened and asked without waiting in the system, every few thousandths of a second: a read that
+ * waits there for a writer cannot be given up, and the command would not end while it waits. The pipe has
+ * ended once a writer was met and no more comes. One that nobody finished writing to in time is refused in the
+ * sentence that a device gets.
+ */
+async function* throughPipe(file: string, what: string, most: number): AsyncGenerator<Buffer> {
+  const until = Date.now() + most
+  const pipe = await open(file, constants.O_RDONLY | constants.O_NONBLOCK)
+  try {
+    for (let met = false; ; ) {
+      if (Date.now() >= until) throw new CliError(`${pathSaid(file)} is a pipe that nobody finished writing to within ${most / 1000} seconds, not ${what}.`, EXIT.notFound)
+      // While a writer holds the pipe and nothing has come, the system says "try again"; with no writer it hands no bytes.
+      const came = await pipe.read(Buffer.alloc(PIPE_CHUNK), 0, PIPE_CHUNK, null).then(
+        ({ bytesRead, buffer }) => buffer.subarray(0, bytesRead),
+        (error: NodeJS.ErrnoException) => {
+          if (error.code !== 'EAGAIN') throw error
+          return null
+        },
+      )
+      if (came !== null && came.length > 0) yield came
+      else if (came !== null && met) return
+      else await later(PIPE_ASKED_EVERY)
+      met ||= came === null || came.length > 0
+    }
+  } finally {
+    await pipe.close()
+  }
+}
+
 /**
  * What a file holds, which is looked at before a byte of it is read. Whoever runs a command names the file: a
  * folder and a device are refused in one sentence, and so is a file that holds more than its reader takes. The
  * look does not bound the read: a pipe has no size to look at, a file may grow after the look, and of some
  * files the system says no size. So whatever is read comes through the one reader that counts its bytes
- * (`upTo`: as text or as bytes), and no further than the bound.
+ * (`upTo`: as text or as bytes), and no further than the bound. A pipe with a name is read as it is written;
+ * where the reader names a time (`Taken.pipeWithin`), for no longer than that.
  */
 async function readOf<Read>(file: string, taken: Taken, upTo: (chunks: AsyncIterable<Buffer>, most: number) => Promise<Read>): Promise<Read> {
   try {
@@ -90,7 +132,8 @@ async function readOf<Read>(file: string, taken: Taken, upTo: (chunks: AsyncIter
       if (!found.isFile()) throw new CliError(`${pathSaid(file)} is a ${found.isSocket() ? 'socket' : 'device'}, not ${taken.what}.`, EXIT.notFound)
       if (found.size > taken.most) throw tooLarge(pathSaid(file), taken, found.size)
     }
-    return await within(upTo(createReadStream(file), taken.most), pathSaid(file), taken)
+    const chunks = found.isFIFO() && taken.pipeWithin !== undefined ? throughPipe(file, taken.what, taken.pipeWithin) : createReadStream(file)
+    return await within(upTo(chunks, taken.most), pathSaid(file), taken)
   } catch (error) {
     if (error instanceof CliError) throw error
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new CliError(`There is no file at ${pathSaid(file)}.`, EXIT.notFound)

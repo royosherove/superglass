@@ -79,7 +79,9 @@ one with a name, or the shell's `<(…)`. The look does not bound the read: ever
 that counts the bytes as they come, so a file that grows while it is read, or one of which the system says no
 size, is refused at the same bound, and no more than the bound and one chunk of it is read. While it is read, a
 file takes about three times its size in memory. `superglass files add` reads a file the same way, up to the 32 MB
-that a stored file may have, and `superglass pattern make --reference` up to 64 MB. A drawing that would be
+that a stored file may have, and `superglass pattern make --reference` up to 64 MB. `superglass files add` and
+`superglass draw-from` read a pipe for 30 seconds at the most: one that nobody finished writing to by then is
+refused in one sentence (exit 3). A drawing that would be
 written longer than a drawing file may be (104,857,600 characters) is not written to a file either (exit 4):
 the message says how long it would be and what to do.
 

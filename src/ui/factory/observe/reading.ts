@@ -1,4 +1,4 @@
-import { runNamesGraph, runReader, useRun } from '../../../factory'
+import { factoryGraph, runNamesGraph, runReader, useRun } from '../../../factory'
 import { recordEnd } from '../../../factory/engine/measures'
 import type { CaseSummary, FactoryGraph, RunReader } from '../../../factory/engine/types'
 import { findingsOf } from '../../../factory/findings'
@@ -22,6 +22,7 @@ import type { Constraint } from '../../../factory/waits'
 import type { ArchDocument, FactoryRun, ID, Seconds } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
+import { notThereNames } from '../traces/phaseLacks'
 import { failuresWorthALook, worthALookOf } from '../traces/told'
 import { useObserve } from './store'
 import type { ObserveState, WorkOrder } from './store'
@@ -60,6 +61,12 @@ export interface Reading {
   /** The same pieces of work, in the order they entered, as the looks ask of them and as their strips are drawn. */
   work: readonly WorkRow[]
   say: SayContext
+  /**
+   * What the card and "Worth a look" call each shape of a recorded run that the phase in hand lacks though the
+   * drawing has it, by the shape's id: the one answer that the panel's sentence counts. Empty for every other run,
+   * and absent in a reading that was not made here.
+   */
+  notThere?: ReadonlyMap<string, string>
 }
 
 export interface Listing {
@@ -137,6 +144,8 @@ interface Basis {
    * whole document: that one is read the same whichever of its diagrams is on the stage (the core's 4.3).
    */
   root: ID | null
+  /** The names of `Reading.notThere`, one after another: they change with the phase in hand and with the whole drawing. */
+  notThere: string
 }
 
 /** How far a record has come, by signs that are cheap to look at. */
@@ -223,7 +232,23 @@ function sameSize(a: Size, b: Size): boolean {
 }
 
 function sameBasis(a: Basis, b: Basis): boolean {
-  return a.run === b.run && a.basis === b.basis && a.names === b.names && a.teams === b.teams && a.factory === b.factory && a.root === b.root
+  return a.run === b.run && a.basis === b.basis && a.names === b.names && a.teams === b.teams && a.factory === b.factory && a.root === b.root && a.notThere === b.notThere
+}
+
+const NONE_LACKED: ReadonlyMap<string, string> = new Map()
+
+/** The last answer of `notThereNames` with what it was asked of: the reading is asked for many times a frame. */
+let lacked: { run: FactoryRun; doc: ArchDocument; phase: ID; whole: FactoryGraph; inHand: FactoryGraph; names: ReadonlyMap<string, string> } | null = null
+
+/** What a recorded run on the stage calls the shapes that the phase in hand lacks (`notThereNames`); none for every other run. */
+function notThereNow(run: FactoryRun, doc: ArchDocument, inHand: FactoryGraph): ReadonlyMap<string, string> {
+  const phase = useUI.getState().phaseHolds?.phase ?? null
+  if (run.source !== 'recorded' || phase === null) return NONE_LACKED
+  const whole = factoryGraph()
+  if (!lacked || lacked.run !== run || lacked.doc !== doc || lacked.phase !== phase || lacked.whole !== whole || lacked.inHand !== inHand) {
+    lacked = { run, doc, phase, whole, inHand, names: notThereNames(run, doc, phase, { whole, inHand }) }
+  }
+  return lacked.names
 }
 
 /** The remembered reading, read again when what it was made from has changed. */
@@ -237,7 +262,16 @@ function current(): Memo | null {
   const { doc } = useDoc.getState()
   const graph = runNamesGraph()
   // Nothing that is read here looks at the layers, or at which diagram is open unless the run is of that diagram alone.
-  const made: Basis = { run, basis: graph.basis, names: namesOf(graph), teams: teamsKey(graph), factory: doc.factory, root: alone ? (doc.openDiagramId ?? null) : null }
+  const notThere = notThereNow(run, doc, graph)
+  const made: Basis = {
+    run,
+    basis: graph.basis,
+    names: namesOf(graph),
+    teams: teamsKey(graph),
+    factory: doc.factory,
+    root: alone ? (doc.openDiagramId ?? null) : null,
+    notThere: [...notThere].join('\n'),
+  }
   const growing = status === 'working'
   const size = sizeOf(run)
   if (memo && sameBasis(memo.made, made)) {
@@ -265,7 +299,7 @@ function current(): Memo | null {
     size,
     growing,
     at: Date.now(),
-    reading: { doc, run, graph, reader, cases, work, say },
+    reading: { doc, run, graph, reader, cases, work, say, notThere },
     byCase,
     byNumber,
     rowOf,
@@ -377,14 +411,14 @@ export function findings(): readonly WorthALook[] {
   let found = read.findings.get(caseId)
   if (found && found.constraint !== constraint) found = undefined
   if (!found) {
-    const { doc, run, graph, reader, work } = read.reading
+    const { doc, run, graph, reader, work, notThere } = read.reading
     // The one call (T6.2): with no bottleneck to hand in it is asked exactly as it always was.
     const asked = { ...(caseId === null ? {} : { caseId }), ...(constraint ? { constraint } : {}) }
     const shared: readonly RunFinding[] = caseId === null && !constraint ? findingsOf(run, graph, reader) : findingsOf(run, graph, reader, asked)
     const said = new Set<string>(shared.map((finding) => finding.code))
     const trace = caseId === null ? null : traceIn(read, caseId)
     const own =
-      caseId === null || trace === null ? ownFindingsOf(run, graph, reader, { doc, work }) : ownFindingsOf(run, graph, reader, { doc, caseId, work, trace })
+      caseId === null || trace === null ? ownFindingsOf(run, graph, reader, { doc, work, notThere }) : ownFindingsOf(run, graph, reader, { doc, caseId, work, trace, notThere })
     const list: WorthALook[] = [...shared]
     // A row is known by its id (the tab keys its rows by it): one of the view's own never takes a shared one's.
     const ids = new Set(shared.map((finding) => finding.id))
@@ -840,6 +874,8 @@ function begin(): () => void {
   })
 
   const stopUI = useUI.subscribe((state, prev) => {
+    // The phase in hand moved: the run is said on the drawing as of another phase, as after an edit.
+    if (state.phaseHolds?.phase !== prev.phaseHolds?.phase) look()
     if (state.selection === prev.selection) return
     if (state.selection.nodeIds.length + state.selection.edgeIds.length === 0) return
     // Of a picked row and a selection, the tab shows the one touched last.

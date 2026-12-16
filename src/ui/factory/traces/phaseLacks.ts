@@ -25,15 +25,41 @@ export interface DrawingRead {
 
 type Recorded = Pick<FactoryRun, 'spans' | 'names'>
 
+/** The drawing as of each phase that was asked of it, read once for a drawing: null where the engine cannot read it. */
+const readAsOf = new WeakMap<ArchDocument, Map<ID, FactoryGraph | null>>()
+
+function graphAsOf(doc: ArchDocument, phase: ID): FactoryGraph | null {
+  let read = readAsOf.get(doc)
+  if (!read) readAsOf.set(doc, (read = new Map()))
+  let graph = read.get(phase)
+  if (graph === undefined) {
+    try {
+      graph = readFactory(docAsOf(doc, phase))
+    } catch {
+      graph = null
+    }
+    read.set(phase, graph)
+  }
+  return graph
+}
+
 /** Whether the drawing as of a phase has every one of the shapes, read as a run is read on it. */
 function hasAll(run: Recorded, doc: ArchDocument, phase: ID, shapes: readonly string[]): boolean {
-  try {
-    const here = new Set(stillPlaced(run, readFactory(docAsOf(doc, phase))).here)
-    return shapes.every((id) => here.has(id))
-  } catch {
-    // A drawing that the engine cannot read shows no run.
-    return false
-  }
+  const graph = graphAsOf(doc, phase)
+  // A drawing that the engine cannot read shows no run.
+  if (graph === null) return false
+  const here = new Set(stillPlaced(run, graph).here)
+  return shapes.every((id) => here.has(id))
+}
+
+/**
+ * The one reading of a record under a phase: the shapes of it that the drawing has, and those of them that the
+ * phase in hand lacks, each with the name the record has for it. A shape that the whole drawing lacks is in neither.
+ */
+function lackedOf(run: Recorded, read: DrawingRead): { drawn: string[]; lacked: { id: string; name: string }[] } {
+  const drawn = stillPlaced(run, read.whole).here
+  const whole = new Set(drawn)
+  return { drawn, lacked: stillPlaced(run, read.inHand).gone.filter((one) => whole.has(one.id)) }
 }
 
 /**
@@ -45,9 +71,8 @@ export function phaseLacks(run: Recorded, doc: ArchDocument, phase: ID | null, r
   const phases = phasesOf(doc)
   const at = phases.findIndex((one) => one.id === phase)
   if (at < 0) return null
-  const drawn = stillPlaced(run, read.whole).here
-  const here = new Set(stillPlaced(run, read.inHand).here)
-  const lacking = drawn.filter((id) => !here.has(id)).length
+  const { drawn, lacked } = lackedOf(run, read)
+  const lacking = lacked.length
   if (lacking === 0) return null
   const later = phases.slice(at + 1).find((one) => hasAll(run, doc, one.id, drawn))
   return { lacking, of: drawn.length, inHand: phases[at].name, press: later?.name ?? null }
@@ -67,4 +92,22 @@ export function sayPhaseLacks({ lacking, of, inHand, press }: PhaseLacks): strin
   const run = all ? 'the run' : 'the whole run'
   const way = press === null ? `“${TITLES.everything}” shows ${run}` : `press ${nameInRoom(press)} to see ${run}`
   return `${what} in ${nameInRoom(inHand)}: ${way}.`
+}
+
+/**
+ * What the card on the stage and "Worth a look" call each shape of a recorded run that the phase in hand lacks
+ * though the drawing has it, by the shape's id: "Reviewer agent (not there yet in “Today”)", and "(not there in
+ * “Scale”)" where no later phase has it. A shape that the whole drawing lacks is not among them: it is no longer
+ * in the drawing. Empty with no phase in hand.
+ */
+export function notThereNames(run: Recorded, doc: ArchDocument, phase: ID | null, read: DrawingRead): ReadonlyMap<string, string> {
+  const names = new Map<string, string>()
+  const phases = phasesOf(doc)
+  const at = phases.findIndex((one) => one.id === phase)
+  if (at < 0) return names
+  for (const { id, name } of lackedOf(run, read).lacked) {
+    const yet = phases.slice(at + 1).some((one) => hasAll(run, doc, one.id, [id])) ? ' yet' : ''
+    names.set(id, `${read.whole.stations.get(id)?.label.trim() || name} (not there${yet} in ${nameInRoom(phases[at].name)})`)
+  }
+  return names
 }

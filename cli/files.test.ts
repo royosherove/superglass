@@ -10,7 +10,8 @@ import { createDocument } from '../src/model/defaults'
 import { FILE_LIMITS } from '../src/files/limits'
 import { LIMITS, serializeDocument } from '../src/model/validate'
 import { EXIT } from './errors'
-import { bytesOf, readDiagramFile, readSource, textOf, writeDiagramFile } from './files'
+import { bytesOf, PIPE_WITHIN, readDiagramFile, readSource, textOf, writeDiagramFile } from './files'
+import type { Taken } from './files'
 import type { Io } from './io'
 import { textUpTo } from './io'
 import { run } from './run'
@@ -47,7 +48,7 @@ vi.mock('node:fs/promises', async (original) => {
 const TEN_BYTES = { most: 10, what: 'a file', tooLargeFor: 'to read' }
 
 /** What became of a reading: its refusal, or an error that says it was read. */
-const refusalOf = (reading: Promise<string>): Promise<Error> =>
+const refusalOf = (reading: Promise<unknown>): Promise<Error> =>
   reading.then(
     () => new Error('it was read'),
     (error: Error) => error,
@@ -187,6 +188,46 @@ describe.skipIf(process.platform === 'win32')('a list given through a pipe', () 
     })
     expect(await textOf(through, TEN_BYTES)).toBe('\ufffd'.repeat(8))
     await writing
+  })
+})
+
+describe.skipIf(process.platform === 'win32')('a pipe whose reader names a time', () => {
+  /** A file to store, read for a twentieth of a second where it is a pipe. */
+  const SOON: Taken = { most: 1024, what: 'a file', tooLargeFor: 'to store', pipeWithin: 50 }
+  const notWritten = (through: string, seconds: number) => ({ exit: EXIT.notFound, message: `${through} is a pipe that nobody finished writing to within ${seconds} seconds, not a file.` })
+
+  it('is refused in one sentence, as a device is, where nobody writes to it', async () => {
+    const through = pipe('nobody')
+    expect(await refusalOf(bytesOf(through, SOON))).toMatchObject(notWritten(through, 0.05))
+  })
+
+  it('is refused the same way where a writer sends a byte and does not end: the whole read is bound, not the wait for its first byte', async () => {
+    const through = pipe('held')
+    // The writer waits for the reader first, so that it meets it however late the reader comes.
+    const opening = open(through, 'w')
+    const reading = refusalOf(bytesOf(through, { ...SOON, pipeWithin: 200 }))
+    const end = await opening
+    try {
+      await end.write('a')
+      expect(await reading).toMatchObject(notWritten(through, 0.2))
+    } finally {
+      await end.close()
+    }
+  })
+
+  it('hands on what was written to its end within the time, to the byte', async () => {
+    const through = pipe('ended')
+    const writing = open(through, 'w').then(async (end) => {
+      await end.write('name: ci\n')
+      await end.close()
+    })
+    expect((await bytesOf(through, { ...SOON, pipeWithin: 5000 })).toString('utf8')).toBe('name: ci\n')
+    await writing
+  })
+
+  it('is the time that the page of the command line says for the commands that store a file', async () => {
+    const page = await readFile(path.join(import.meta.dirname, '../docs/cli.md'), 'utf8')
+    expect(page).toContain(`read a pipe for ${PIPE_WITHIN / 1000} seconds at the most`)
   })
 })
 

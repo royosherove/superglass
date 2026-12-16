@@ -534,6 +534,16 @@ describe('work inside a closed shape, on "A doorway"', () => {
     expect(shapeWords(wide.graph, 'nowhere')).toBe('a shape that is no longer in the drawing')
   })
 
+  it('names a shape that the phase in hand lacks as it is handed, and a shape that is there by the drawing', () => {
+    const notThere = new Map([
+      ['later', 'Deploy pipeline (not there yet in “Today”)'],
+      ['first', 'never said'],
+    ])
+    expect(shapeWords(wide.graph, 'later', notThere)).toBe('Deploy pipeline (not there yet in “Today”)')
+    expect(shapeWords(wide.graph, 'first', notThere)).toBe('Build')
+    expect(shapeWords(wide.graph, 'nowhere', notThere)).toBe('a shape that is no longer in the drawing')
+  })
+
   it('in line at the closed shape itself: said of that shape', () => {
     const waits = narrow.cases.map((work) => ({ work, wait: narrow.spansOf(work, 'wait', 'first')[0] })).filter((one) => one.wait !== undefined)
     expect(waits.length).toBeGreaterThan(5)

@@ -431,10 +431,13 @@ export function listWords(names: readonly string[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }
 
-/** A shape's name as it is written on it. */
-export function labelOf(graph: FactoryGraph, id: StationId): string {
+/**
+ * A shape's name as it is written on it. `notThere`: what to call a shape that the graph lacks though the drawing
+ * has it under another phase, by its id; one that is in neither is no longer in the drawing.
+ */
+export function labelOf(graph: FactoryGraph, id: StationId, notThere?: ReadonlyMap<StationId, string>): string {
   const station = graph.stations.get(id)
-  if (!station) return GONE
+  if (!station) return notThere?.get(id) ?? GONE
   return station.label.trim() || station.concept || station.nodeId
 }
 

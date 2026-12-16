@@ -1,5 +1,6 @@
 import { toast } from '../../commands/context'
-import { openScenario } from '../../factory/runStore'
+import { openScenario, useRun } from '../../factory/runStore'
+import type { RunState } from '../../factory/runStore'
 import { newsOf, phasesOf, thereIn } from '../../model/phases'
 import type { ArchDocument, EdgeItem, ID, Phase, Selection } from '../../model/types'
 import { sameIds } from '../../scene/interaction/marquee'
@@ -299,13 +300,20 @@ function keep(): void {
   if (useDoc.getState().phaseForNew !== forNew) useDoc.getState().setPhaseForNew(forNew)
 }
 
+/** True while the run on the stage is a recorded one that was handed in: it is of no story. */
+function recordedOnStage(state: Pick<RunState, 'run' | 'handed'>): boolean {
+  return state.handed && state.run?.source === 'recorded'
+}
+
 /**
  * The phase in hand moved: where the story in hand cannot be told as of the phase now on the stage and the
  * drawing has the one story that can (./story.ts), that story is taken in hand with the same press, so that
  * pressing through the phases never reads as a factory that will not run. A story a person chooses while the
- * phase stays is theirs: the bar says its line and offers the button.
+ * phase stays is theirs: the bar says its line and offers the button. While a recorded run is on the stage the
+ * press moves the phase alone and the recording stays; the story is asked for when the recording leaves the stage.
  */
 function takeStoryThatFits(): void {
+  if (recordedOnStage(useRun.getState())) return
   const phase = phaseOnStage()
   const misfit = phase && storyMisfit(useDoc.getState().doc, phase, openScenario().id)
   if (misfit?.meant && misfit.fits !== undefined) useUI.getState().setScenario(misfit.fits)
@@ -340,6 +348,10 @@ export function startHolding(): void {
     if (moved || state.shownNodeIds !== prev.shownNodeIds) keep()
     if (state.phaseAt !== prev.phaseAt) takeStoryThatFits()
     if (state.selection !== prev.selection) followPick()
+  })
+  useRun.subscribe((state, prev) => {
+    // Asked once the runtime's own turn is over: nothing is asked of a store from inside its own notification.
+    if (recordedOnStage(prev) && !recordedOnStage(state)) queueMicrotask(takeStoryThatFits)
   })
   keep()
 }

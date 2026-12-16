@@ -19,6 +19,8 @@ export interface Io {
   outBytes: (bytes: Uint8Array) => void
   /** Standard input, as text. With `most`, reading stops once more than that many bytes have come and fails with `PastBound`: whoever asks says the refusal. */
   readStdin: (most?: number) => Promise<string>
+  /** How long a command that stores a file reads a pipe with a name for, in thousandths of a second. Unset: `PIPE_WITHIN`; a test names a short time. */
+  pipeWithin?: number
   env: NodeJS.ProcessEnv
   cwd: string
   home: string

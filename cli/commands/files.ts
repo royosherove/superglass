@@ -17,7 +17,7 @@ import { DIAGRAM_ARGUMENT, GLOBAL_HELP, identity } from '../command'
 import type { Command, Context } from '../command'
 import { CliError, EXIT, toCliError, UsageError } from '../errors'
 import { plural, resultLine, sentence, table } from '../format'
-import { bytesOf } from '../files'
+import { bytesOf, PIPE_WITHIN } from '../files'
 import { commandName } from '../host/installed'
 import type { Io } from '../io'
 import { describeWhere, expandHome, openDiagram, resolveWhere } from '../where'
@@ -52,10 +52,10 @@ async function listed(where: Where): Promise<StoreList> {
 /**
  * The bytes of the file at a path, as the store takes one: looked at before a byte is read, and read through
  * the one reader that counts, no further than a stored file's bound. A file that holds more is refused in the
- * store's own sentence.
+ * store's own sentence, and a pipe that is not written to its end within `pipeWithin` in the reader's.
  */
-export function fileBytes(file: string, name: string): Promise<Buffer> {
-  return bytesOf(file, { most: FILE_LIMITS.file, what: 'a file', tooLargeFor: 'to store', tooLarge: (bytes) => fileWords.tooLarge(name, bytes) })
+export function fileBytes(file: string, name: string, pipeWithin = PIPE_WITHIN): Promise<Buffer> {
+  return bytesOf(file, { most: FILE_LIMITS.file, what: 'a file', tooLargeFor: 'to store', tooLarge: (bytes) => fileWords.tooLarge(name, bytes), pipeWithin })
 }
 
 export async function stored(where: Where, bytes: Buffer, name: string): Promise<FileCard> {
@@ -172,7 +172,7 @@ ${GLOBAL_HELP}`,
     if (!VERBS.includes(verb) || written === undefined) throw new UsageError(`Say "${commandName()} files" to list the stored files, or "${commandName()} files add <path>" to store one.`, 'files')
     const file = path.resolve(ctx.io.cwd, expandHome(written, ctx.io.home))
     const name = text(args, 'name') ?? path.basename(file)
-    const bytes = await fileBytes(file, name)
+    const bytes = await fileBytes(file, name, ctx.io.pipeWithin)
     const diagram = text(args, 'diagram')
     if (diagram !== undefined) return addToDiagram(ctx, bytes, name, diagram, text(args, 'label'))
     if (text(args, 'label') !== undefined) throw new UsageError('--label names the shape that --diagram adds: give --diagram <diagram> with it.', 'files')

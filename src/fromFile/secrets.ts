@@ -1,5 +1,5 @@
 import { FILE_LIMITS } from '../files/limits'
-import { HANDED_MOST } from './bounds'
+import { HANDED_MOST, linesIn } from './bounds'
 
 /**
  * Whether a file seems to hold a secret, by its name and by marks in its text. A help and no promise. It stops
@@ -19,7 +19,7 @@ export interface Seems {
   line: number | null
   /** What it looks like, as the end of a sentence: "an access key", "a password set to a plain value". */
   looks: string
-  /** Whether the way on ("Send it anyway") may be offered. Never for a Terraform state and for a private key's file: all that they hold is secret. */
+  /** Whether the way on ("Send it anyway") may be offered. Never for a Terraform state and for a text with a private key on a line that is read: all that they hold is secret. */
   mayBeSent: boolean
 }
 
@@ -71,9 +71,11 @@ const NAMES: readonly { name: RegExp; looks: string }[] = [
 ]
 
 const PRIVATE_KEY = 'a private key'
+/** The first line of a private key, of the block of a PGP private key, or of a PuTTY key file, which begins a line. One pattern: its one open repeat holds no dash, the letter that begins it. */
+const KEY_MARK = /-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----|^PuTTY-User-Key-File-\d/
 
 const MARKS: readonly { mark: RegExp; looks: string }[] = [
-  { mark: /-----BEGIN [A-Z ]*PRIVATE KEY-----/, looks: PRIVATE_KEY },
+  { mark: KEY_MARK, looks: PRIVATE_KEY },
   { mark: /\b(AKIA|ASIA)[0-9A-Z]{16}\b/, looks: 'an access key' },
   { mark: /\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/, looks: 'a GitHub token' },
   { mark: /\bxox[abprs]-[A-Za-z0-9-]{10,}/, looks: 'a Slack token' },
@@ -189,7 +191,7 @@ function handsPassword(line: string): boolean {
 }
 
 /** What in the lines seems a secret, by the first line that holds one. */
-function firstInText(lines: readonly string[], valueUnderName: boolean): Found | null {
+function firstInText(lines: readonly string[], valueUnderName: boolean): (Found & { line: number }) | null {
   let named: { at: number; looks: string } | null = null
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
@@ -206,26 +208,63 @@ function firstInText(lines: readonly string[], valueUnderName: boolean): Found |
   return null
 }
 
-/** A Terraform state by its form, whatever it is named: the line that says which Terraform wrote it. */
-const isStateLine = (line: string): boolean => line.trimStart().startsWith('"terraform_version"')
+/**
+ * A private key on a line under line `under`, where something else was found. The lines down to that one were
+ * asked for the key's mark already, as the first of the marks: no line is asked for it twice.
+ */
+function keyUnder(lines: readonly string[], under: number): Found | null {
+  const at = lines.findIndex((line, i) => i >= under && KEY_MARK.test(line))
+  return at < 0 ? null : { line: at + 1, looks: PRIVATE_KEY }
+}
+
+/** The word by which a Terraform state, and a plan written as JSON, says which Terraform wrote it. */
+const STATE_WORD = '"terraform_version"'
+
+/** Whether a text begins as a JSON object, behind blanks and a byte order mark. */
+const beginsAsObject = (text: string): boolean => text.trimStart().startsWith('{')
 
 /**
- * What in `text` seems a secret, by the first line that holds one; else that it is a Terraform state by its
- * form; else what the name says; else null. No more of the text is read than an agent is handed, and no more of
+ * The line of a Terraform state by its form, whatever it is named: the line that begins with the word, and in a
+ * text that begins as a JSON object the line that holds it anywhere (a state on one line). A workflow that
+ * names the word inside a line is none.
+ */
+function stateLine(read: string, lines: readonly string[]): number {
+  const anywhere = beginsAsObject(read)
+  return lines.findIndex((line) => (anywhere ? line.includes(STATE_WORD) : line.trimStart().startsWith(STATE_WORD)))
+}
+
+/** The bytes of a whole file as a caller holds them (a Buffer), which says where a text stands in them from a place on. */
+type Whole = Uint8Array & { indexOf: (text: string, from?: number) => number }
+
+/**
+ * A Terraform state by its form whose word stands further on than a text is read (a state with sorted keys):
+ * `read` begins as a JSON object and the whole file holds the word after the bound. For a caller that has the
+ * whole file in hand; the line is counted in its bytes.
+ */
+export function stateFurtherOn(whole: Whole, read: string): Seems | null {
+  const at = beginsAsObject(read) ? whole.indexOf(STATE_WORD, HANDED_MOST - STATE_WORD.length) : -1
+  return at < 0 ? null : { line: linesIn(whole.subarray(0, at)) + 1, looks: STATE, mayBeSent: false }
+}
+
+/**
+ * What in `text` seems a secret: a private key on any line; else the first line that holds one; else that it is
+ * a Terraform state by its form; else what the name says; else null. No more of the text is read than an agent is handed, and no more of
  * the name than its first and its last units. `valueUnderName`: whether a plain value under a secret's name on a
  * line above counts; a caller whose files list the names of secrets above other values asks without it.
  */
 export function seemsSecret(name: string, text: string, valueUnderName = true): Seems | null {
-  const lines = text.slice(0, HANDED_MOST).split('\n')
+  const read = text.slice(0, HANDED_MOST)
+  const lines = read.split('\n')
   const called = spellings(name)
-  const state = lines.findIndex(isStateLine)
+  const state = stateLine(read, lines)
   const byForm = state < 0 ? null : { line: state + 1, looks: STATE }
   const byName = (): Found | null => {
     const known = NAMES.find((one) => called.some((spelling) => one.name.test(spelling)))
     return known ? { line: null, looks: known.looks } : null
   }
-  const found = firstInText(lines, valueUnderName) ?? byForm ?? byName()
+  const first = firstInText(lines, valueUnderName)
+  const key = first === null || first.looks === PRIVATE_KEY ? first : keyUnder(lines, first.line)
+  const found = key ?? first ?? byForm ?? byName()
   if (found === null) return null
-  const keyFile = found.line === 1 && found.looks === PRIVATE_KEY
-  return { ...found, mayBeSent: !(keyFile || byForm !== null || called.some((spelling) => STATE_NAME.test(spelling))) }
+  return { ...found, mayBeSent: !(key !== null || byForm !== null || called.some((spelling) => STATE_NAME.test(spelling))) }
 }

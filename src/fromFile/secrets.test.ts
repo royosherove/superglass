@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { FILE_LIMITS } from '../files/limits'
 import { HANDED_MOST } from './bounds'
 import { fixtureText } from './fixtures/read'
-import { seemsSecret } from './secrets'
+import { seemsSecret, stateFurtherOn } from './secrets'
 import type { Seems } from './secrets'
 import { timesAsked, unitsAsked } from './testing/asked'
 import { HARMLESS, WITH_A_SECRET } from './testing/madeFiles'
@@ -31,7 +31,6 @@ const STATE = 'a Terraform state, which holds every secret of what it built'
 
 describe('a file that seems to hold a secret', () => {
   it.each([
-    [KEY_LINE, 'a private key'],
     [`aws_access_key_id = ${'AKIA'}${'ABCDEFGHIJKLMNOP'}`, 'an access key'],
     [`GH: ${'ghp_'}${'a1B2c3D4e5F6g7H8i9J0k1L2'}`, 'a GitHub token'],
     [`hook: ${'xoxb-'}${'1234567890-abcdefghij'}`, 'a Slack token'],
@@ -114,6 +113,65 @@ describe('a file that seems to hold a secret', () => {
     expect(seemsSecret('prod.tfstate', '{}')).toEqual({ line: null, looks: STATE, mayBeSent: false })
     expect(seemsSecret('state.json', '{\n  "version": 4,\n  "terraform_version": "1.9.0"\n}')).toEqual({ line: 3, looks: STATE, mayBeSent: false })
     expect(seemsSecret('deploy', `${KEY_LINE}\nTUFERS1VUA==`)).toEqual({ line: 1, looks: 'a private key', mayBeSent: false })
+  })
+
+  // The first line of a PGP key's block and of a PuTTY key file, each put together from two halves as KEY_LINE is.
+  const PGP_LINE = `${'-----BEGIN PGP PRIVATE'} ${'KEY BLOCK-----'}`
+  const PUTTY_LINE = `${'PuTTY-User-Key'}-${'File-3: ssh-ed25519'}`
+  /** A private key on a line of the text: the line is said, and no way on is offered. */
+  const keyOn = (line: number): Seems => ({ line, looks: 'a private key', mayBeSent: false })
+
+  it.each<[string, string, string, number]>([
+    ['an empty line before the key', 'deploy', `\n${KEY_LINE}\nTUFERS1VUA==`, 2],
+    ['a remark before it', 'deploy', `# the key of the build machine\n${KEY_LINE}\nTUFERS1VUA==`, 2],
+    ['a password above the key', 'notes.yml', `password: hunter2\nname: x\n\nkey: |\n  ${KEY_LINE}\n  TUFERS1VUA==`, 5],
+    [
+      'the JSON of a service account with its key on line 5',
+      'account.json',
+      ['{', '  "type": "service_account",', '  "project_id": "made-up",', '  "private_key_id": "0123abcd",', `  "private_key": "${KEY_LINE}\\nTUFERS1VUA==\\n",`, '  "client_id": "1"', '}'].join('\n'),
+      5,
+    ],
+    ['the block of a PGP private key', 'backup.asc', `${PGP_LINE}\n\nTUFERS1VUA==`, 1],
+    ['a PGP block under a remark', 'backup.txt', `kept since May\n\n${PGP_LINE}\n\nTUFERS1VUA==`, 3],
+    ['a PuTTY key file', 'deploy.ppk', `${PUTTY_LINE}\nEncryption: none\nComment: made up\nPrivate-Lines: 1\nTUFERS1VUA==`, 1],
+  ])('offers no way on for a private key on any line that is read, and says the line of the key: %s', (_, name, text, line) => {
+    expect(seemsSecret(name, text)).toEqual(keyOn(line))
+  })
+
+  it('offers no way on for a text that only names the first line of a key either: a workflow step that searches for it', () => {
+    expect(seemsSecret('scan.yml', `steps:\n  - run: grep -rl -- "${KEY_LINE}" . && exit 1`)).toEqual(keyOn(2))
+  })
+
+  it('keeps the way on for a text that names a PuTTY key file inside a line: the mark is the first words of a line', () => {
+    expect(seemsSecret('notes.md', `The file begins "${PUTTY_LINE}".`)).toBeNull()
+  })
+
+  const STATE_ON_ONE_LINE = '{"version":4,"terraform_version":"1.9.0","resources":[{"instances":[{"attributes":{"login":"MADE-UP"}}]}]}'
+
+  it.each<[string, string, Seems]>([
+    ['on one line with a name of the list', STATE_ON_ONE_LINE.replace('"login"', '"password"'), { line: 1, looks: 'a password set to a plain value', mayBeSent: false }],
+    ['on one line with none', STATE_ON_ONE_LINE, { line: 1, looks: STATE, mayBeSent: false }],
+    ['on one line behind blanks and a byte order mark, a blank before the colon', `\ufeff \n ${STATE_ON_ONE_LINE.replace('"terraform_version":', '"terraform_version" :')}`, { line: 2, looks: STATE, mayBeSent: false }],
+    ['one key a line, with Windows line ends', '{\r\n  "version": 4,\r\n  "terraform_version": "1.9.0"\r\n}', { line: 3, looks: STATE, mayBeSent: false }],
+    ['a plan written as JSON', '{"format_version":"1.2","terraform_version":"1.9.0","planned_values":{"root_module":{}}}', { line: 1, looks: STATE, mayBeSent: false }],
+  ])('offers no way on for a Terraform state by its form under another name, a text that begins as a JSON object and holds the word of its version: %s', (_, text, seems) => {
+    expect(seemsSecret('layout.json', text)).toEqual(seems)
+  })
+
+  it.each([
+    ['a step that reads the word from a file', `      - run: jq -r '."terraform_version"' version.json`],
+    ['a step that is handed it in braces', '      - uses: made-up/setup@v1\n        with: {"terraform_version": "1.5.0"}'],
+  ])('lets a workflow through that names the word of a state in quotes: %s', (_, step) => {
+    expect(seemsSecret('ci.yml', `name: check\njobs:\n  version:\n    runs-on: ubuntu-latest\n    steps:\n${step}\n`)).toBeNull()
+  })
+
+  it('knows a state by the bytes of the whole file where the word of its version stands after what is read, and only in a text that begins as a JSON object', () => {
+    const far = `{\n${'  "a": 1,\n'.repeat(7000)}  "terraform_version": "1.9.0"\n}`
+    expect(stateFurtherOn(Buffer.from(far), far.slice(0, HANDED_MOST))).toEqual({ line: 7002, looks: STATE, mayBeSent: false })
+    expect(stateFurtherOn(Buffer.from(far.slice(1)), far.slice(1, HANDED_MOST))).toBeNull()
+    // Within what is read the word is the rule's own to find.
+    const near = '{\n  "terraform_version": "1.9.0"\n}'
+    expect(stateFurtherOn(Buffer.from(near), near)).toBeNull()
   })
 
   it('says the line and what it looks like, never the value, and of the two kinds with no way on that there is none', () => {

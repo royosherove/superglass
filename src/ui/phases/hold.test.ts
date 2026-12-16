@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { keepShown } from '../../commands/context'
 import { resetApp, select, toasts, ui } from '../../commands/defs/testkit'
 import type { FakeCamera } from '../../commands/defs/testkit'
-import { graphOfRun } from '../../factory/runStore'
+import { graphOfRun, useRun } from '../../factory/runStore'
+import { agentSays, otlpOf } from '../../factory/traces/fixtures'
+import { recorded } from '../../factory/traces/testkit'
 import { phasesOf } from '../../model/phases'
 import { FIXTURE_INSIDE, FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import { bridge } from '../../scene/bridge'
@@ -433,6 +435,28 @@ describe('a pick of a thing that is not there', () => {
     useUI.setState({ factoryView: 'bottleneck' })
     ui().showPhase(SCALE)
     expect(ui().scenarioId).toBe('s_ticket')
+  })
+
+  it('keeps the story and the recorded run on the stage at a press of a phase, and takes the story that fits once when the recording leaves the stage', async () => {
+    ui().setScenario('s_ticket')
+    const record = recorded(otlpOf([{ name: 'invoke_agent Build', from: 0, to: 900, says: agentSays('Build') }]), 'made-up.otlp.json', doc()).reading.run
+    const before = useRun.getState()
+    const taken: string[] = []
+    const stop = useUI.subscribe((state, prev) => void (state.scenarioId !== prev.scenarioId && taken.push(String(state.scenarioId))))
+    useRun.setState({ run: record, handed: true, status: 'ready' })
+    try {
+      ui().showPhase(SCALE)
+      await Promise.resolve()
+      expect(ui().phaseAt).toBe(SCALE)
+      expect(useRun.getState().run).toBe(record)
+      expect(taken).toEqual([])
+      useRun.setState({ run: null, handed: false, status: 'none' })
+      await Promise.resolve()
+      expect(taken).toEqual(['s_ticket_scale'])
+    } finally {
+      stop()
+      useRun.setState({ run: before.run, handed: before.handed, status: before.status })
+    }
   })
 
   it('takes a connector the phase took away out of the selection', () => {

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, readdir, readFile, rm, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -39,6 +40,9 @@ function quiet(): Io {
   return { out: () => undefined, err: () => undefined, outBytes: () => undefined, readStdin: async () => '', env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1' }, cwd: root, home: root }
 }
 
+/** How long the commands of these cases read a pipe for: a twentieth of a second. */
+const PIPE_WITHIN = 50
+
 async function files(...args: string[]): Promise<{ code: number; out: string; err: string; json: () => any }> {
   const out: string[] = []
   const err: string[] = []
@@ -50,6 +54,7 @@ async function files(...args: string[]): Promise<{ code: number; out: string; er
     env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1' },
     cwd: root,
     home: root,
+    pipeWithin: PIPE_WITHIN,
   }
   const code = await run(['files', ...args], io)
   return { code, out: out.join('\n'), err: err.join('\n'), json: () => JSON.parse(out.join('\n')) }
@@ -192,6 +197,14 @@ describe('superglass files add: what is refused before anything is sent', () => 
     const ran = await files('add', './nothing.png', '--server', running.url)
     expect(ran.code).toBe(EXIT.notFound)
     expect(ran.err).toContain(`There is no file at ${path.join(root, 'nothing.png')}.`)
+  })
+
+  it.skipIf(process.platform === 'win32')('ends on a pipe that nobody writes to with one sentence, as on a device', async () => {
+    const pipe = path.join(root, 'nobody.png')
+    execFileSync('mkfifo', [pipe])
+    const ran = await files('add', pipe, '--server', running.url)
+    expect([ran.code, ran.out]).toEqual([EXIT.notFound, ''])
+    expect(ran.err).toContain(`${pipe} is a pipe that nobody finished writing to within 0.05 seconds, not a file.`)
   })
 
   it('says how the command is used when the word after it is not "add"', async () => {
