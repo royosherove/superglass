@@ -24,6 +24,12 @@ describe('whether a file can be handed to an agent', () => {
     expect(readable('application/pdf', 'unknown')).toBe('notText')
   })
 
+  it('says in one line that a draw.io file is no plain text, whatever type its bytes give it', () => {
+    const drawn = new TextEncoder().encode('<mxfile><diagram/></mxfile>')
+    expect(tell(drawn, drawn.length, 'plan.drawio')).toBe('drawio')
+    expect([readable(typeOfBytes(drawn), 'drawio'), readable('text/plain', 'drawio')]).toEqual(['notText', 'notText'])
+  })
+
   it('says nothing of a picture, an SVG and an empty file', () => {
     expect([readable('image/png', 'unknown'), readable('text/plain', 'svg'), readable('text/plain', 'empty')]).toEqual(['none', 'none', 'none'])
   })

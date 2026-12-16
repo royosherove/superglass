@@ -6,6 +6,7 @@ import { XML_LIMITS } from '../solid/model/xml'
 import { readDrawio } from './index'
 import { DRAWIO_LIMITS } from './limits'
 import { arrow, box, bytesOf, cell, drawn, geometry, holdsOfEveryFixture, opened, read, refused } from './testing/file'
+import { refusedSays } from './words'
 
 /** A text of so many bytes: letters of one byte, and at its end, where asked, one letter of three. */
 const ofBytes = (bytes: number, last = ''): string => 'L'.repeat(bytes - bytesOf(last).length) + last
@@ -17,7 +18,7 @@ const chain = (links: number): string[] => Array.from({ length: links }, (_, at)
 describe('the bounds of a draw.io file that is read', () => {
   it('reads each figure of another module from it', () => {
     expect(DRAWIO_LIMITS).toMatchObject({ fileBytes: FILE_LIMITS.file, openElements: XML_LIMITS.depth, valueBytes: XML_LIMITS.valueBytes, place: WORLD, mostSide: EXTENT, name: LIMITS.name })
-    expect(DRAWIO_LIMITS).toMatchObject({ ofEach: 5_000, parents: 32, idBytes: 64, numberCharacters: 32, leastSide: 1 })
+    expect(DRAWIO_LIMITS).toMatchObject({ ofEach: 1_000, parents: 32, idBytes: 64, numberCharacters: 32, leastSide: 1 })
   })
 
   it('refuses a file of more bytes than a file may have before the walk takes one', async () => {
@@ -27,24 +28,36 @@ describe('the bounds of a draw.io file that is read', () => {
     expect(taken).not.toHaveBeenCalled()
   })
 
-  it('opens 5,000 shapes and 5,000 connectors', { timeout: 60_000 }, async () => {
+  it('opens 1,000 shapes and 1,000 connectors', { timeout: 60_000 }, async () => {
     const shapes = Array.from({ length: DRAWIO_LIMITS.ofEach }, (_, at) => box(`s${at}`, '', at, 0))
     const connectors = Array.from({ length: DRAWIO_LIMITS.ofEach }, (_, at) => arrow(`e${at}`, 's0', `s${at}`))
     const { counts, leftOut } = await opened(drawn(...shapes, ...connectors))
-    expect(counts).toEqual({ pages: 1, shapes: 5_000, connectors: 5_000 })
+    expect(counts).toEqual({ pages: 1, shapes: DRAWIO_LIMITS.ofEach, connectors: DRAWIO_LIMITS.ofEach })
     expect(leftOut).toEqual([])
   })
 
-  it('refuses a file of 5,001 shapes, and one of 5,001 connectors, with the counts of the whole file', async () => {
+  it('refuses a file of 1,001 shapes, and one of 1,001 connectors, with the counts of the whole file', async () => {
     const shapes = Array.from({ length: DRAWIO_LIMITS.ofEach + 1 }, (_, at) => box(`s${at}`, '', at, 0))
-    expect(await refused(drawn(...shapes, arrow('e', 's0', 's1')))).toEqual({ kind: 'tooMany', shapes: 5_001, connectors: 1 })
+    expect(await refused(drawn(...shapes, arrow('e', 's0', 's1')))).toEqual({ kind: 'tooMany', shapes: DRAWIO_LIMITS.ofEach + 1, connectors: 1 })
     const connectors = Array.from({ length: DRAWIO_LIMITS.ofEach + 1 }, (_, at) => arrow(`e${at}`, 'a', 'a'))
-    expect(await refused(drawn(box('a', '', 0, 0), ...connectors))).toEqual({ kind: 'tooMany', shapes: 1, connectors: 5_001 })
+    expect(await refused(drawn(box('a', '', 0, 0), ...connectors))).toEqual({ kind: 'tooMany', shapes: 1, connectors: DRAWIO_LIMITS.ofEach + 1 })
   })
 
   it('counts a cell that makes no shape and that others may name with the shapes: 20,000 groups are refused', async () => {
     const groups = Array.from({ length: 20_000 }, (_, at) => cell(`id="g${at}" style="group" vertex="1" parent="1"`))
     expect(await refused(drawn(...groups))).toEqual({ kind: 'tooMany', shapes: 20_000, connectors: 0 })
+  })
+
+  it('counts the layers after the first with the shapes too, and says what it counted: as many shapes as are opened, on four layers, are refused', async () => {
+    const most = DRAWIO_LIMITS.ofEach
+    const layers = ['l2', 'l3', 'l4'].map((id) => cell(`id="${id}" parent="0"`))
+    const shapes = Array.from({ length: most }, (_, at) => box(`s${at}`, '', at, 0, '', ['1', 'l2', 'l3', 'l4'][at % 4]))
+    const why = await refused(drawn(...layers, ...shapes))
+    expect(why).toEqual({ kind: 'tooMany', shapes: most + 3, connectors: 0 })
+    expect(refusedSays('plan.drawio', why, 'opened')).toBe(
+      `“plan.drawio” holds ${(most + 3).toLocaleString('en-US')} shapes, groups and extra layers together, and ${most.toLocaleString('en-US')} is the most that is opened, so nothing was opened.`,
+    )
+    expect((await opened(drawn(...shapes.map((shape) => shape.replace(/parent="l\d"/, 'parent="1"'))))).counts.shapes).toBe(most)
   })
 
   it('adds the corners of 32 parents; a cell with 33 stands on the layer at its own numbers', async () => {

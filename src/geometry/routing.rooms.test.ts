@@ -1,0 +1,44 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createDocument, createEdge, createNode } from '../model/defaults'
+import type { ArchDocument } from '../model/types'
+import { getRoutes } from './routing'
+
+/** Boxes in rows of twelve on one layer, each joined to a box far from it: every connector has shapes to go round. */
+function farJoined(count: number): ArchDocument {
+  const doc = createDocument('Far joined')
+  const layerId = doc.layers[0].id
+  for (let i = 0; i < count; i++) {
+    doc.nodes[`n${i}`] = createNode({ id: `n${i}`, layerId, label: `Box ${i}`, x: (i % 12) * 260, z: Math.floor(i / 12) * 300 })
+  }
+  for (let i = 0; i < count; i++) {
+    doc.edges[`e${i}`] = createEdge({ id: `e${i}`, source: `n${i}`, target: `n${(i * 37 + 11) % count}` })
+  }
+  return doc
+}
+
+/** How many items the lists hold that are handed to a sort while `work` runs. */
+function itemsSortedBy(work: () => void): number {
+  const sort = Array.prototype.sort
+  let items = 0
+  vi.spyOn(Array.prototype, 'sort').mockImplementation(function (this: unknown[], compare?: (p: unknown, q: unknown) => number) {
+    items += this.length
+    return sort.call(this, compare)
+  })
+  work()
+  return items
+}
+
+describe('the shapes near a path, asked by the routes of a large drawing', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('are answered without sorting the layer again for each question', () => {
+    const doc = farJoined(600)
+    let routed = 0
+    const items = itemsSortedBy(() => {
+      routed = getRoutes(doc).size
+    })
+    expect(routed).toBe(600)
+    // A sort of the shapes of every square that a path's box reaches, for each question, hands over twice as many as the layer has.
+    expect(items / routed).toBeLessThan(600)
+  })
+})

@@ -4,7 +4,7 @@ import { hideRun, restorePlayback, snapshotPlayback, useRun } from '../factory'
 import { FIT_MARGIN } from '../geometry/fitMargin'
 import { exactRoutes } from '../geometry/routing'
 import { isDark, isHexColor, parseHex, toHex } from '../model/colors'
-import { contentBounds, nodeBaseY } from '../model/geometry'
+import { contentBounds, nodeBaseY, shapeBoxes } from '../model/geometry'
 import { layerElevation, visibleEdges, visibleNodes } from '../model/layers'
 import type { ArchDocument, ID } from '../model/types'
 import { bridge } from '../scene/bridge'
@@ -289,25 +289,23 @@ export function captionBand(caption: { text: string; size?: 'normal' | 'large' }
 }
 
 /**
- * The points a fitted frame must contain: the corners of everything on visible layers, the names that lie
- * under their shapes (outside the footprint, so the shapes' own bounds do not hold them), the bends of every
- * visible connector (a route can swing wide of the shapes it joins), the corners of the box of the drawn loops
- * (a loop can reach past its shapes: the one box that the fit of the view counts) and, where sheets are drawn,
- * their corners.
+ * The points a fitted frame must contain: the corners of every shape on visible layers, each shape by its own
+ * (one box around them all has corners where no shape stands, and seen at a slant a picture would keep room for
+ * them and stand off its middle), the names that lie under their shapes (outside the footprint, so the shapes'
+ * own bounds do not hold them), the bends of every visible connector (a route can swing wide of the shapes it
+ * joins), the corners of the box of the drawn loops (a loop can reach past its shapes: the one box that the fit
+ * of the view counts) and, where sheets are drawn, their corners.
  *
  * `absent` lists layers that are visible in the document but not in the picture: the ones the stage has not
  * revealed yet (docs/ARCHITECTURE.md §4.9). Nothing on them is drawn, so the frame is fitted to the rest.
  * `shown` is the set "show only" has left on the stage (§4.17; null: everything): shapes outside it, and the
- * connectors and the loops that lead to them, are not in the picture either. `eachAlone` counts every shape of
- * that set by its own corners: the one box of them all has corners where no shape stands (two shapes of two
- * layers, seen at a slant), and a picture of those shapes alone would keep room for them.
+ * connectors and the loops that lead to them, are not in the picture either.
  */
 export function framedPoints(
   doc: ArchDocument,
   withSheets: boolean,
   absent: ReadonlySet<ID> = new Set(),
   shown: ReadonlySet<ID> | null = null,
-  eachAlone = false,
 ): THREE.Vector3[] {
   // The same diagram with the absent layers switched off: everything below then goes by what is visible.
   const drawn: ArchDocument =
@@ -317,11 +315,13 @@ export function framedPoints(
   const points: THREE.Vector3[] = []
   // The bounds reach to the top of whatever stands tallest: for artwork that is its relief (`nodeStandingHeight`),
   // well above the base its `size.height` describes.
-  const shapes = shown ? visibleNodes(drawn).filter((node) => shown.has(node.id)) : []
+  const inSight = visibleNodes(drawn)
+  const chosen = shown ? inSight.filter((node) => shown.has(node.id)) : []
   // A set that names nothing in the picture is not believed: the stage never shows nothing at all.
-  const only = shapes.length > 0 ? shown : null
-  const ids = shapes.map((node) => node.id)
-  const boxes = !only ? [contentBounds(drawn)] : eachAlone ? ids.map((id) => contentBounds(drawn, [id])) : [contentBounds(drawn, ids)]
+  const only = chosen.length > 0 ? shown : null
+  const shapes = only ? chosen : inSight
+  // A drawing with no shape in sight is framed by its ground (`contentBounds`).
+  const boxes = shapes.length > 0 ? shapeBoxes(drawn, shapes) : [contentBounds(drawn)]
   for (const { min, max } of boxes) {
     for (const x of [min.x, max.x]) {
       for (const y of [min.y, max.y]) {
@@ -331,7 +331,7 @@ export function framedPoints(
   }
   // A name under its shape (an icon tile's, a picture's) lies on the sheet south of the footprint and may be
   // wider than it: the four corners of the room it takes, as the stage draws it.
-  for (const node of only ? shapes : visibleNodes(drawn)) {
+  for (const node of shapes) {
     const y = nodeBaseY(drawn, node)
     for (const corner of nameOnStage(node)?.corners ?? []) points.push(new THREE.Vector3(corner.x, y, corner.z))
   }
@@ -434,7 +434,7 @@ function namePoints(doc: ArchDocument, absent: ReadonlySet<ID>, seenBy: { camera
 
 /** The points of chosen shapes, of their names and of what runs between them, as `framedPoints` counts them: no sheet. */
 function pointsAlone(only: readonly ID[]): THREE.Vector3[] {
-  return framedPoints(useDoc.getState().doc, false, new Set(unrevealedLayerIds()), new Set(only), true)
+  return framedPoints(useDoc.getState().doc, false, new Set(unrevealedLayerIds()), new Set(only))
 }
 
 /**

@@ -3,6 +3,7 @@
  * TELLER: a file let go on the stage and a file an agent names by its path are both asked here, so that a file is
  * the same thing by every road. A name's ending only breaks a tie: it speaks where the bytes do not.
  */
+import { FIRST_ELEMENT } from '../drawio/firstElement'
 import { headKind } from '../factory/traces/tell'
 import { marksPattern } from '../model/formatMarks'
 import { svgIsFirst } from './svgFirst'
@@ -18,10 +19,10 @@ const CAD_FORMS = ['step', 'iges'] as const
 export type CadForm = (typeof CAD_FORMS)[number]
 
 /**
- * What a file is. `unknown`: neither its bytes nor its name tell. `no-diagram`: said of no first bytes: of the
+ * What a file is. `drawio`: a draw.io file in its plain form. `unknown`: neither its bytes nor its name tell. `no-diagram`: said of no first bytes: of the
  * whole text of a file that only its type or its name called a diagram (`noDiagram.ts`).
  */
-export type Told = 'svg' | 'picture' | 'parts' | 'diagram' | ModelForm | CadForm | 'empty' | 'unknown' | 'no-diagram'
+export type Told = 'svg' | 'picture' | 'parts' | 'diagram' | 'drawio' | ModelForm | CadForm | 'empty' | 'unknown' | 'no-diagram'
 
 /** Whether a told file is a CAD file. */
 export function isCad(told: Told | undefined): boolean {
@@ -110,14 +111,14 @@ function isObj(text: string, whole: boolean): boolean {
   return said.some((line) => OBJ_CORNER.test(line)) && said.every((line) => OBJ_LINE.test(line))
 }
 
-/** How an AMF's own element begins. */
-const AMF_ELEMENT = '<amf'
+/** The word of an AMF's own element. */
+const AMF_ELEMENT = 'amf'
 
 /**
- * Whether an AMF's own element is the first of a text: only XML's declaration, instructions and comments may stand
- * before it, with white space between them. One walk from the left, which never starts again.
+ * Whether the element of one of these words is the first of a text: only XML's declaration, instructions and
+ * comments may stand before it, with white space between them. One walk from the left, which never starts again.
  */
-function amfIsFirst(text: string): boolean {
+function isFirst(text: string, ...words: string[]): boolean {
   let at = 0
   for (;;) {
     while (at < text.length && text[at].trim() === '') at++
@@ -127,8 +128,17 @@ function amfIsFirst(text: string): boolean {
     if (closed === -1) return false
     at = closed + closes.length
   }
-  const next = text[at + AMF_ELEMENT.length]
-  return text.startsWith(AMF_ELEMENT, at) && (next === '>' || next === '/' || (next !== undefined && next.trim() === ''))
+  return words.some((word) => {
+    const next = text[at + 1 + word.length]
+    return text.startsWith(`<${word}`, at) && (next === '>' || next === '/' || (next !== undefined && next.trim() === ''))
+  })
+}
+
+/** What a text of XML is, by its first element. */
+function toldByElement(text: string): Told {
+  if (svgIsFirst(text)) return 'svg'
+  if (isFirst(text, AMF_ELEMENT)) return 'amf'
+  return isFirst(text, FIRST_ELEMENT.file, FIRST_ELEMENT.page) ? 'drawio' : 'unknown'
 }
 
 /** The first words of a STEP file: the name of its standard, and a semicolon. */
@@ -159,7 +169,7 @@ function toldByText(text: string, whole: boolean): Told {
     if (headKind(text) === 'diagram') return 'diagram'
     return /"asset"\s*:/.test(text) && /"version"\s*:/.test(text) ? 'gltf' : 'unknown'
   }
-  if (text.startsWith('<')) return svgIsFirst(text) ? 'svg' : amfIsFirst(text) ? 'amf' : 'unknown'
+  if (text.startsWith('<')) return toldByElement(text)
   if (text.startsWith(STEP_FIRST)) return 'step'
   if (/^solid\s/.test(text)) return 'stl'
   return isObj(text, whole) ? 'obj' : 'unknown'

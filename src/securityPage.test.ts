@@ -20,6 +20,7 @@ import { PAINT_BOUNDS, PHOTO_DRAWN_AGAIN } from './art/paintCount'
 import { ASK_MS, HEARS_BY, KEPT_CHARACTERS, STEPS, WALL_MS } from './art/room/client'
 import { TEXT_BOUNDS } from './art/textCount'
 import { MOST_PIXELS } from './commands/images'
+import { DRAWIO_LIMITS } from './drawio/limits'
 import { TABLE_HOLDS, TABLE_PIXELS } from './export/flat/pictures'
 import { PACK_LIMITS } from './extend/packs/manifest'
 import { readPackAddresses } from './extend/packs/source'
@@ -325,6 +326,28 @@ describe('what SECURITY.md says of the requests that a program can have the serv
   it('says of the requests for linked diagrams alone how many leave the server', () => {
     const part = (partUnder('\n## What it calls outside your computer\n') ?? '').replace(/\s+/g, ' ')
     expect(part).toContain(`never more than ${minute.most} requests a minute and ${hour.most} an hour leave the server for linked diagrams.`)
+  })
+})
+
+/** Each bound of the reading of a draw.io file as the page says it, in the page's order, with the figure read from the constant that holds it. */
+const DRAWIO_BOUNDS = [
+  `more than ${DRAWIO_LIMITS.fileBytes / DRAWIO_LIMITS.megabyte} MB`,
+  `more than ${counted(DRAWIO_LIMITS.ofEach)} shapes or ${counted(DRAWIO_LIMITS.ofEach)} connectors`,
+  `at most ${DRAWIO_LIMITS.openElements} deep`,
+  `read up to ${DRAWIO_LIMITS.valueBytes} bytes`,
+  `an id up to ${DRAWIO_LIMITS.idBytes} bytes`,
+  `a number up to ${DRAWIO_LIMITS.numberCharacters} characters`,
+  `within ${counted(DRAWIO_LIMITS.place)} units of the middle`,
+  `sides from ${DRAWIO_LIMITS.leastSide} to ${counted(DRAWIO_LIMITS.mostSide)}`,
+  `at most ${DRAWIO_LIMITS.parents} parents`,
+  `cut at ${DRAWIO_LIMITS.name} characters`,
+]
+
+describe('what SECURITY.md says of a draw.io file from somebody else', () => {
+  it('says each bound with the figure that the code holds, and names no figure but those bounds: a new figure comes with the constant that holds it', () => {
+    const part = (partUnder('\n## What Superglass reads from a draw.io file\n') ?? '').replace(/\s+/g, ' ')
+    for (const bound of DRAWIO_BOUNDS) expect(part).toContain(bound)
+    expect(figuresIn(part)).toEqual(DRAWIO_BOUNDS.flatMap(figuresIn))
   })
 })
 

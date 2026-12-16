@@ -1,12 +1,11 @@
 import { saidAlone } from '../drop/words'
 import { NAME } from '../name.mjs'
+import { FORMAT } from './firstElement'
 import type { LeftOut, LeftOutKind } from './kinds'
 import { DRAWIO_LIMITS } from './limits'
 
-/** Why a file is not read into a diagram. */
+/** Why a file is not read into a diagram. Of one that holds too many, `shapes` counts every cell that is no connector, the first layer aside. */
 export type Refused = { kind: 'tooLarge' | 'compressed' | 'nothingDrawn' | 'damaged' | 'notDrawio' } | { kind: 'tooMany'; shapes: number; connectors: number }
-
-const FORMAT = 'draw.io'
 
 const count = (n: number): string => n.toLocaleString('en-US')
 
@@ -37,14 +36,25 @@ export function openedSays(fileName: string, pages: number, leftOut: readonly Le
 /** How the one sentence of a refusal ends, by where it is said: where a file is opened, and where a diagram is made of one. */
 const NOTHING = { opened: 'so nothing was opened', made: 'so nothing was made' }
 
-const counted = (n: number, thing: string): string => `${count(n)} ${thing}${n === 1 ? '' : 's'}`
+/**
+ * What a file holds too many of: the count that is over the most, or both where both are. The cells that are no
+ * connectors are one count: the shapes, the groups and every layer after the first.
+ */
+function tooMany(others: number, connectors: number): string {
+  const most = DRAWIO_LIMITS.ofEach
+  const ofOthers = `${count(others)} shapes, groups and extra layers together`
+  const ofConnectors = `${count(connectors)} connectors`
+  const both = others > most && connectors > most
+  const held = both ? `${ofOthers} and ${ofConnectors}` : others > most ? ofOthers : ofConnectors
+  return `holds ${held}, and ${count(most)}${both ? ' of either' : ''} is the most that is opened`
+}
 
 function why(refused: Refused): string {
   switch (refused.kind) {
     case 'tooLarge':
       return `is too large to open as a diagram (over ${count(DRAWIO_LIMITS.fileBytes / DRAWIO_LIMITS.megabyte)} MB)`
     case 'tooMany':
-      return `holds ${counted(refused.shapes, 'shape')} and ${counted(refused.connectors, 'connector')}, and ${count(DRAWIO_LIMITS.ofEach)} of each is the most that is opened`
+      return tooMany(refused.shapes, refused.connectors)
     case 'compressed':
       return `is saved in ${FORMAT}'s compressed form, which ${NAME.display} does not open`
     case 'nothingDrawn':

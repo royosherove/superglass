@@ -319,7 +319,8 @@ chosen. The same three selects are reached from:
 - an empty chat while the agent in use cannot answer, which says so and that the agent is changed above.
 
 **Choosing moves nothing.** Whatever agent, model or effort is chosen, everything in the chat stands where it
-stood: only the text inside the select that was changed and the words under the selects change.
+stood: only the text inside the select that was changed and the words under the selects change. In a very low
+window, choosing an agent that cannot answer yet brings back the one line that says so.
 
 - The three selects stand there for every agent. Where the agent in use offers no models, or no efforts, that
   select is switched off and says "Its own". Why is the select's description (a screen reader says it with the
@@ -330,7 +331,8 @@ stood: only the text inside the select that was changed and the words under the 
 - A select is one line high whatever name it shows: a name that is too long for it (a model's full id) is cut
   with an ellipsis, the open list shows it whole (on a second line where it must), and a pointer that rests on
   the select is told the whole name. "As it is set up" is never cut.
-- The words under the selects are one line, cut the same way, whole for a resting pointer.
+- The words under the selects are one line, cut the same way, whole for a resting pointer. In a very low
+  window they are left out, with the line that names the drawing, so the message box has more room.
 - The line of an empty chat, there while the agent in use cannot answer, is the last thing of the empty chat.
   Where the things to ask are higher than the room there is (in Basic, in a low window), it keeps to the foot of
   the empty chat, whole in view, and they scroll under it.

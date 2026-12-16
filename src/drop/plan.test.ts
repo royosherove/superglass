@@ -27,6 +27,10 @@ describe('what a told file becomes when it is let go', () => {
     expect(becomes('empty')).toBe('other')
   })
 
+  it('makes nothing of its own of a draw.io file that is let go: it is kept as a file', () => {
+    expect(becomes('drawio')).toBeUndefined()
+  })
+
   it('draws no shape from a CAD file: it is kept as a file', () => {
     for (const form of ['step', 'iges'] as const) expect(becomes(form)).toBe('other')
   })

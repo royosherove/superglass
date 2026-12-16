@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerShapeTheme } from '../art/registry'
+import { DRAWIO_LIMITS } from '../drawio/limits'
+import { TELL_BYTES } from '../drop/tell'
+import { FILE_LIMITS } from '../files/limits'
 import { LIMITS, mostFileBytes, parseDocument, serializeDocument } from '../model/validate'
 import { TECH } from '../name.mjs'
 import { useDoc } from '../store/docStore'
@@ -13,6 +16,7 @@ import { openDocumentFromFile, pickFile, pickSaveLocation, saveDocumentToFile } 
 import type { FileSort } from './files'
 import { initPersistence, openFromFile, reopenPrevious, saveToFile, shutdownPersistence, startNewDocument, useKeeping } from './index'
 import { repairList } from './notify'
+import { fileOf } from './openFile'
 import { noteFile } from './opened'
 import {
   answerFileInput,
@@ -434,7 +438,152 @@ describe('opening a file', () => {
     ])
   })
 
-  const OPEN_INSTEAD = `Open a file saved from Superglass (its name ends in ${TECH.drawing.read.join(' or ')}).`
+  describe('a draw.io file', () => {
+    const cell = (attributes: string, geometry: string): string => `<mxCell ${attributes}><mxGeometry ${geometry} as="geometry"/></mxCell>`
+    const box = (id: string, label: string, x: number): string => cell(`id="${id}" value="${label}" style="rounded=1;html=1;" vertex="1" parent="1"`, `x="${x}" y="40" width="120" height="60"`)
+    const arrow = (id: string, ends: string): string => cell(`id="${id}" edge="1" parent="1" ${ends}`, 'relative="1"')
+    const drawn = (...cells: string[]): string => `<mxfile><diagram><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>${cells.join('')}</root></mxGraphModel></diagram></mxfile>`
+    const PLAN = drawn(box('a', 'Orders', 40), box('b', 'Billing', 240), arrow('c', 'source="a" target="b"'), arrow('d', 'source="a"'))
+    const drawioFile = (name: string, text: string): File => new File([text], name, { type: '' })
+    const OPENED = "Opened “plan.drawio” as a new diagram, in Superglass's own colours. Left out: 1 connector that ends on no shape. The draw.io file stays as it is."
+
+    it('opens as a new diagram named as the file, with unsaved changes and no file of its own, and says what was left out', async () => {
+      await openFromFile(drawioFile('plan.drawio', PLAN))
+      const doc = openDocument()
+      expect([doc.name, labels(doc), Object.keys(doc.edges).length]).toEqual(['plan', ['Orders', 'Billing'], 1])
+      expect(useDoc.getState().dirty).toBe(true)
+      expect(fileOf(doc.id)).toBeNull()
+      expect(toasts.all).toEqual([expect.objectContaining({ message: OPENED, tone: 'info' })])
+      // Nothing writes the draw.io file: the first Save asks where, and proposes the diagram's name with the ending of a diagram.
+      const saved = diskFile(`plan${WRITTEN}`)
+      const { save } = installPickers({ save: saved.handle })
+      expect(await saveDocumentToFile()).toBe('saved')
+      expect(save.mock.calls[0][0]).toMatchObject({ suggestedName: `plan${WRITTEN}` })
+    })
+
+    it('says that nothing was left out as good news, and where the diagram that had unsaved changes is kept as the opening of a diagram says it', async () => {
+      edit('Mine')
+      await openFromFile(jsonFile(`Payments${WRITTEN}`, serializeDocument(diagram('Payments'))))
+      const kept = toasts.messages()[0].replace(`Opened “Payments${WRITTEN}”.`, '')
+      expect(kept).toMatch(/^ The diagram you were working on is kept/)
+      toasts.clear()
+      edit('Mine too')
+      await openFromFile(drawioFile('plan.drawio', drawn(box('a', 'Orders', 40))))
+      expect(toasts.all).toEqual([expect.objectContaining({ message: `Opened “plan.drawio” as a new diagram, in Superglass's own colours. The draw.io file stays as it is.${kept}`, tone: 'success' })])
+    })
+
+    it('opens a file named as a diagram by its bytes, and does not keep the handle that came with it', async () => {
+      const disk = diskFile('plan.json', PLAN)
+      installPickers({ open: disk.handle })
+      expect(await openDocumentFromFile()).toBe(true)
+      expect(openDocument().name).toBe('plan')
+      expect(fileOf(openDocument().id)).toBeNull()
+      expect(toasts.messages()).toEqual([OPENED.replace('plan.drawio', 'plan.json')])
+      const { save } = installPickers({ save: diskFile(`plan${WRITTEN}`).handle })
+      expect(await saveDocumentToFile()).toBe('saved')
+      expect(save).toHaveBeenCalledTimes(1)
+      expect(disk.writes).toEqual([])
+    })
+
+    it.each<[what: string, text: string, message: string]>([
+      ['in the compressed form', '<mxfile><diagram>7VhNc5swEP01HN0BBMQ+Jk7aHtqZzOTQ9KjAGjQViJHl2M6vrwQSIMCJ</diagram></mxfile>', "“plan.drawio” is saved in draw.io's compressed form, which Superglass does not open, so nothing was opened."],
+      ['with nothing drawn on its first page', drawn(), '“plan.drawio” has nothing drawn on it that Superglass can open, so nothing was opened.'],
+      ['that ends early', PLAN.slice(0, -20), '“plan.drawio” is a draw.io diagram, but the file is damaged or incomplete, so nothing was opened.'],
+    ])('refuses one %s in one sentence, and leaves the open diagram untouched', async (_what, text, message) => {
+      edit('Mine')
+      const before = openDocument()
+      expect(await openDocumentFromFile(drawioFile('plan.drawio', text))).toBe(false)
+      expect(openDocument()).toBe(before)
+      expect(useDoc.getState().dirty).toBe(true)
+      expect(toasts.all).toEqual([expect.objectContaining({ message, tone: 'error' })])
+    })
+
+    it('opens a file of as many shapes and connectors as are opened, and refuses one with a shape more in one sentence that names the most', async () => {
+      const most = DRAWIO_LIMITS.ofEach
+      const figure = (n: number): string => n.toLocaleString('en-US')
+      const boxes = Array.from({ length: most + 1 }, (_, at) => box(`s${at}`, `S${at}`, at))
+      const arrows = Array.from({ length: most }, (_, at) => arrow(`e${at}`, `source="s${at}" target="s${(at + 1) % most}"`))
+      expect(await openDocumentFromFile(drawioFile('big.drawio', drawn(...boxes.slice(0, most), ...arrows)))).toBe(true)
+      const doc = openDocument()
+      expect([Object.keys(doc.nodes).length, Object.keys(doc.edges).length]).toEqual([most, most])
+      toasts.clear()
+      expect(await openDocumentFromFile(drawioFile('big.drawio', drawn(...boxes, ...arrows)))).toBe(false)
+      expect(openDocument()).toBe(doc)
+      expect(toasts.all).toEqual([
+        expect.objectContaining({ message: `“big.drawio” holds ${figure(most + 1)} shapes, groups and extra layers together, and ${figure(most)} is the most that is opened, so nothing was opened.`, tone: 'error' }),
+      ])
+    })
+
+    it('says one sentence of its own where the part that reads draw.io files cannot be loaded, leaves the open diagram untouched, and opens the same file once it loads', async () => {
+      const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const browsersReason = 'Failed to fetch dynamically imported module: http://127.0.0.1:4317/assets/drawio-D1at2I9w.js'
+      vi.doMock('../drawio', () => {
+        throw new TypeError(browsersReason)
+      })
+      edit('Mine')
+      const before = openDocument()
+      const file = drawioFile(strangersName('.drawio'), PLAN)
+      const [head, bytes] = [vi.spyOn(file, 'slice'), vi.spyOn(file, 'arrayBuffer')]
+      try {
+        expect(await openDocumentFromFile(file)).toBe(false)
+      } finally {
+        vi.doUnmock('../drawio')
+      }
+      expect(openDocument()).toBe(before)
+      expect(useDoc.getState().dirty).toBe(true)
+      expect(fileOf(before.id)).toBeNull()
+      expect(toasts.all).toEqual([expect.objectContaining({ message: `${STRANGERS_NAME_ALONE} was not opened, because the part of Superglass that reads draw.io files could not be loaded: try again, or reload the page.`, tone: 'error' })])
+      expect(toasts.messages().join(' ')).not.toMatch(/fetch|module|http|assets/i)
+      // Of the file the first bytes alone were read; the reason of the browser is kept for the console.
+      expect([head.mock.calls, bytes.mock.calls]).toEqual([[[0, TELL_BYTES]], []])
+      expect(warned).toHaveBeenCalledTimes(1)
+      toasts.clear()
+      expect(await openDocumentFromFile(drawioFile('plan.drawio', PLAN))).toBe(true)
+      expect(toasts.messages()).toEqual([expect.stringContaining('Opened “plan.drawio” as a new diagram')])
+    })
+
+    it('asks the size of a file once its first bytes have told it, and reads no byte more of one that is too large', async () => {
+      const large = drawioFile('big.drawio', PLAN)
+      Object.defineProperty(large, 'size', { value: FILE_LIMITS.file + 1 })
+      const [head, bytes, text] = [vi.spyOn(large, 'slice'), vi.spyOn(large, 'arrayBuffer'), vi.spyOn(large, 'text')]
+      expect(await openDocumentFromFile(large)).toBe(false)
+      expect(head.mock.calls).toEqual([[0, TELL_BYTES]])
+      expect([bytes.mock.calls, text.mock.calls]).toEqual([[], []])
+      expect(toasts.messages()).toEqual(['“big.drawio” is too large to open as a diagram (over 32 MB), so nothing was opened.'])
+    })
+
+    it('tells a file that its first bytes take for a draw.io file and that is none what it tells any file that is no diagram', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      expect(await openDocumentFromFile(drawioFile('notes.xml', `<mxfile${String.fromCodePoint(0xa0)}>`))).toBe(false)
+      expect(toasts.messages()).toEqual([`“notes.xml” is not a Superglass diagram. ${OPEN_INSTEAD}`])
+    })
+
+    it('opens a diagram of Superglass as before: the same diagram, the same message, the same file kept, its text read once after its first bytes', async () => {
+      const payments = diagram('Payments')
+      const disk = diskFile(`Payments${WRITTEN}`, serializeDocument(payments))
+      const file = await disk.handle.getFile()
+      const [head, bytes, text] = [vi.spyOn(file, 'slice'), vi.spyOn(file, 'arrayBuffer'), vi.spyOn(file, 'text')]
+      installPickers({ open: { ...disk.handle, getFile: async () => file } as FileSystemFileHandle })
+      expect(await openDocumentFromFile()).toBe(true)
+      expect(openDocument()).toEqual(payments)
+      expect(useDoc.getState().dirty).toBe(false)
+      expect(fileOf(payments.id)).not.toBeNull()
+      expect(toasts.all).toEqual([expect.objectContaining({ message: `Opened “Payments${WRITTEN}”.`, tone: 'success' })])
+      expect([head.mock.calls, bytes.mock.calls.length, text.mock.calls.length]).toEqual([[[0, TELL_BYTES]], 0, 1])
+      expect(head.mock.invocationCallOrder[0]).toBeLessThan(text.mock.invocationCallOrder[0])
+    })
+  })
+
+  it('asks Open for one kind of file, a diagram or a draw.io file, and Save for a diagram alone, under one ending', async () => {
+    const { save, open } = installPickers({ save: diskFile(`Welcome example${WRITTEN}`).handle, open: diskFile(`Payments${WRITTEN}`, serializeDocument(diagram('Payments'))).handle })
+    edit()
+    expect(await saveDocumentToFile()).toBe('saved')
+    expect(await openDocumentFromFile()).toBe(true)
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ types: [{ description: 'Superglass diagram', accept: { 'application/json': ['.json'] } }] }))
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ types: [{ description: 'Diagrams (Superglass, draw.io)', accept: { 'application/json': ['.json'], 'application/xml': ['.drawio', '.dio', '.xml'] } }] }))
+  })
+
+  const OPEN_INSTEAD = `Open a file saved from Superglass (its name ends in ${TECH.drawing.read.join(' or ')}), or a draw.io file.`
   const half = (): string => {
     const text = serializeDocument(diagram('Cut short'))
     return text.slice(0, Math.floor(text.length / 2))
@@ -555,7 +704,7 @@ describe('opening a file', () => {
     expect(await openDocumentFromFile()).toBe(true)
     expect(click).toHaveBeenCalledTimes(1)
     const input = click.mock.contexts[0] as HTMLInputElement
-    expect(input.accept).toBe(['.json', ...TECH.drawing.read, 'application/json'].join(','))
+    expect(input.accept).toBe(['.json', ...TECH.drawing.read, 'application/json', '.drawio', '.dio', '.xml'].join(','))
     expect(openDocument().name).toBe('Picked')
     // The input was only there for the dialog.
     expect(document.querySelectorAll('input[type=file]')).toHaveLength(0)

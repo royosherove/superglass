@@ -19,6 +19,18 @@ import type { RecentDiagram } from './status'
 
 /** Opening diagrams that do not come from a file: pasted or generated text, a blank one, a recent one. */
 
+/** Where the diagram that left the stage is kept, for the message of the one that took its place. The reassurance is only worth the extra sentence when there was something to lose. */
+const keptSaid = (outgoing: Outgoing): string => (outgoing.unsaved ? keptNote(outgoing.kept, 'The diagram you were working on') : '')
+
+/**
+ * Puts a diagram that was made of a file of another kind on the stage, and says so in the words that it is handed.
+ * Such a diagram lives in no file, so it starts out with unsaved changes.
+ */
+export function showMade(doc: ArchDocument, said: string, tone: 'success' | 'info'): void {
+  const kept = keptSaid(replaceDocument(doc, { unsaved: true }))
+  notify(`${said}${kept && ` ${kept}`}`, tone)
+}
+
 /**
  * Puts a freshly parsed diagram on the stage and says so.
  * A diagram that needed repairs no longer matches where it came from, so it starts out with unsaved changes.
@@ -28,8 +40,7 @@ import type { RecentDiagram } from './status'
 export function showParsed(parsed: ParsedDocument, label: string): Outgoing {
   const outgoing = replaceDocument(parsed.doc, { unsaved: parsed.repairs > 0 })
   reportRepairs(parsed, label)
-  // The reassurance is only worth the extra sentence when there was something to lose.
-  const kept = outgoing.unsaved ? keptNote(outgoing.kept, 'The diagram you were working on') : ''
+  const kept = keptSaid(outgoing)
   // An image shape that came without its picture is a blank slab on the stage: said here, where it is noticed.
   const bare = withoutPicture(parsed.doc)
   const pictures = bare === 0 ? '' : bare === 1 ? ' 1 image shape in it has no picture.' : ` ${bare.toLocaleString('en-US')} image shapes in it have no picture.`

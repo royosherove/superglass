@@ -18,7 +18,7 @@ import type { AgentHeaderProps } from './AgentHeader'
 import { FOLDER_KEY } from './folderMemory'
 import { recentFolders, rememberFolder } from './recentFolders'
 import { Suggestions } from './States'
-import { LOW_TAB_UNDER, tabIsLow } from './tabLow'
+import { LOW_TAB_UNDER, LOWEST_TAB_UNDER, tabIsLow, tabIsLowest } from './tabLow'
 import { CLAUDE_FOLDER_NOTE } from './testing/fakeAgent'
 import { countWhatIsInThePageAsOnScreen, nothingOnScreenYet, placeInPage, takeOutOfPage } from './testing/panelDom'
 import { ADD_FILES_ROW, folderNoteLine } from './words'
@@ -969,6 +969,75 @@ describe('the note about the folder in a low tab', () => {
     expect(words).toMatch(/white-space:\s*nowrap/)
     expect(words).toMatch(/text-overflow:\s*ellipsis/)
     expect(words).toMatch(/overflow:\s*hidden/)
+  })
+
+  describe('the two lines of words under the selects in the lowest tab', () => {
+    const CODEX: AgentHarness = { id: 'codex', name: 'Codex CLI', installed: false }
+    const answers = () => host.querySelector<HTMLElement>('.agent__head > [data-agent-answers]')
+    const workingOn = () => host.querySelector<HTMLElement>('.agent__head > .agent__diagram')
+    /** The classes of the two lines: a line with `agent__sr` is said to a screen reader and not drawn. */
+    const classes = () => [answers()?.className, workingOn()?.className]
+    const DRAWN = ['agent__answers', 'agent__diagram']
+    const LEFT_OUT = ['agent__answers agent__sr', 'agent__diagram agent__sr']
+
+    it('a tab is the lowest under a second height, typed once; one that is 0 px high is not the lowest, and the lowest tab is low', () => {
+      expect([0, 1, LOWEST_TAB_UNDER - 1, LOWEST_TAB_UNDER].map(tabIsLowest)).toEqual([false, true, true, false])
+      // A window of 1280 by 600 is the lowest in both interfaces, one of 1280 by 720 in neither.
+      expect([428, 391, 548, 511].map(tabIsLowest)).toEqual([true, true, false, false])
+      expect([428, 391, LOWEST_TAB_UNDER - 1].map(tabIsLow)).toEqual([true, true, true])
+      const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'tabLow.ts'), 'utf8')
+      expect(source.match(new RegExp(`\\b${LOWEST_TAB_UNDER}\\b`, 'g'))).toHaveLength(1)
+    })
+
+    it('in the lowest tab, where the agent can answer and the chat is about a drawing, neither line is drawn and a screen reader has the words of both', () => {
+      height = 548
+      show()
+      const words = [answers()?.textContent, workingOn()?.textContent]
+      expect(words).toEqual(['What will answer: My agent, as it is set up', 'Working on Untitled diagram'])
+      act(() => root.render(null))
+      height = 428
+      show()
+      expect(classes()).toEqual(LEFT_OUT)
+      expect([answers()?.textContent, workingOn()?.textContent]).toEqual(words)
+    })
+
+    it('in the lowest tab the line of an agent that cannot answer is drawn, and so are the sentences of a chat about a tutorial', () => {
+      agent.store.setState({ harnesses: [CODEX, MINE], harnessChoice: 'codex' })
+      height = 428
+      show()
+      expect(answers()?.textContent).toBe('Codex CLI cannot answer yet')
+      expect(classes()).toEqual(['agent__answers', 'agent__diagram agent__sr'])
+      act(() => root.render(null))
+      show({ tutorial: 'Build a story' })
+      expect(host.querySelector('[data-agent-tutorial]')?.className).toBe('agent__diagram')
+    })
+
+    it('in a tab that is not the lowest, and in one whose height is not known, both lines are drawn', () => {
+      for (const tab of [0, LOWEST_TAB_UNDER, 548, 628]) {
+        height = tab
+        show()
+        expect(classes()).toEqual(DRAWN)
+        expect(host.querySelectorAll('.agent__head > .agent__sr')).toHaveLength(0)
+        act(() => root.render(null))
+      }
+    })
+
+    it('a tab that is made lower and higher again turns both lines at once, with nothing loaded again', () => {
+      height = 548
+      show()
+      const lines = [answers(), workingOn()]
+      expect(classes()).toEqual(DRAWN)
+      resize(428)
+      expect(classes()).toEqual(LEFT_OUT)
+      expect(line()?.getAttribute('aria-expanded')).toBe('false')
+      resize(548)
+      expect(classes()).toEqual(DRAWN)
+      expect([answers(), workingOn()]).toEqual(lines)
+    })
+
+    it('the stylesheet gives the line of what answers no place and no size of its own: what is said to a screen reader alone takes it out of the head', () => {
+      expect(ruleOf(settingsCss(), '.agent__answers')).not.toMatch(/(?<![-\w])(position|width|height|display|clip-path)\s*:/)
+    })
   })
 })
 

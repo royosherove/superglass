@@ -310,6 +310,10 @@ function FolderRow({ folder, refused }: { folder: string | null; refused: boolea
  * conversation keeps room to be read under it (States.tsx, `HeadNote`), and the note can be put away. One note
  * hangs at a time: while a folder is set for the diagram, what leaves the computer with it (`FolderNote`), until
  * that is put away.
+ *
+ * The lowest tab (./tabLow.ts) gives the message box the room of two lines: the words of what answers, which the
+ * selects show, and the line of the diagram are said to a screen reader alone there. The words of an agent that
+ * cannot answer stay drawn, so choosing such an agent makes the header of the lowest tab one line higher.
  */
 export function AgentHeader({ diagram, started, tutorial = null }: AgentHeaderProps) {
   const harnesses = useAgent((s) => s.harnesses)
@@ -348,9 +352,11 @@ export function AgentHeader({ diagram, started, tutorial = null }: AgentHeaderPr
   const waits = useAgent((s) => refusalWaits(s, diagram))
   // The folder whose note is due, held as it was while a pointer is down: the header is as high at a release as at its press.
   const noteOf = useHeldWhilePressed(hasFolder && folder !== null && !folderNoted && !refused && !waits ? folder : null, hasFolder)
-  // In a low tab the note is one line that a press opens: the message box keeps its room.
+  // In a low tab the note is one line that a press opens: the message box keeps its room. In the lowest the two
+  // lines of words under the selects are for a screen reader alone, which takes them out of the header's flow.
   const head = useRef<HTMLElement>(null)
-  const low = useTabIsLow(head)
+  const { low, lowest } = useTabIsLow(head)
+  const leftOut = lowest ? ' agent__sr' : ''
   // What will answer, in words. An agent that is not on this computer, or that nobody is signed in to, answers
   // nothing, and the words say that; why is said once, where the way out is (the notice, or the note below).
   const words = inUse === null ? null : answers ? answeredBy(inUse.name, model?.name ?? null, effort?.name ?? null) : cannotAnswerWords(inUse.name)
@@ -413,7 +419,7 @@ export function AgentHeader({ diagram, started, tutorial = null }: AgentHeaderPr
       {!practice && harnesses.some((h) => h.web === true) && <WebRow harness={inUse} folderSet={hasFolder && folder !== null} withFiles={filesWait} />}
       {/* One line and one element for every agent, whether it can answer or not; a pointer that rests on it is told the whole of it. */}
       {words !== null && (
-        <p className="agent__answers" data-agent-answers="" title={words}>
+        <p className={`agent__answers${answers ? leftOut : ''}`} data-agent-answers="" title={words}>
           {answers && <span className="agent__sr">What will answer: </span>}
           {words}
         </p>
@@ -423,7 +429,7 @@ export function AgentHeader({ diagram, started, tutorial = null }: AgentHeaderPr
           {aboutTutorial(tutorial)}
         </p>
       ) : (
-        <p className="agent__diagram" title={`Workspace diagram "${diagram}"`}>
+        <p className={`agent__diagram${leftOut}`} title={`Workspace diagram "${diagram}"`}>
           Working on <strong>{name || diagram}</strong>
           {inner && <span>, inside {inner}</span>}
         </p>

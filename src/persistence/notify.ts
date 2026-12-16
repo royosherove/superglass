@@ -1,4 +1,5 @@
 import { shortcutLabel } from '../commands/registry'
+import { FORMAT } from '../drawio/firstElement'
 import { saidAlone } from '../drop/words'
 import { HEAD, headKind } from '../factory/traces'
 import { fileEndsRead } from '../model/fileEnds'
@@ -106,7 +107,7 @@ export function notOpened(file: { name: string; type?: string }, error: unknown,
   const kind = (error as DocumentError).kind
   if (kind === 'damaged') return `${name} is ${NAME.withArticle} diagram, but the file is damaged or incomplete. Try another copy of it.`
   // A file that carries a diagram's name, or a second copy's, is not told to go and find one with that name.
-  const instead = namedAsDiagram(file.name) ? 'Try another copy of it.' : `Open a file saved from ${NAME.display} (its name ends in ${fileEndsRead('drawing').join(' or ')}).`
+  const instead = namedAsDiagram(file.name) ? 'Try another copy of it.' : `Open a file saved from ${NAME.display} (its name ends in ${fileEndsRead('drawing').join(' or ')}), or a ${FORMAT} file.`
   if (kind === 'empty') return `${name} is empty, so there is no diagram in it. ${instead}`
   if (file.type?.startsWith('image/') || PICTURE_NAME.test(file.name)) {
     return (
@@ -124,6 +125,13 @@ export function notOpened(file: { name: string; type?: string }, error: unknown,
   const trace = (told === 'trace' || recordedRun || /\.(jsonl|ndjson)$/i.test(file.name)) && useUI.getState().appMode === 'factory'
   return `${name} is not ${NAME.withArticle} diagram. ${instead}${trace ? ' To open it as a recorded run: File, Open a recorded run.' : ''}`
 }
+
+/**
+ * The toast for a draw.io file where the part of the app that reads such files could not be loaded: what did not
+ * load and what to do. The browser's own reason names an address of the app, and is for the console (`logRefusal`).
+ */
+export const readerNotLoaded = (fileName: string): string =>
+  `${saidAlone(fileName, 'This file')} was not opened, because the part of ${NAME.display} that reads ${FORMAT} files could not be loaded: try again, or reload the page.`
 
 /**
  * Where a copy that was set aside can be had, as a message names it: the File menu's row (the commands module's

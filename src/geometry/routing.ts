@@ -629,6 +629,11 @@ function keepOut(shape: Shape): Rect2 {
 /** The side of a square of `Rooms`, in units: a few shapes wide. */
 const ROOM_SQUARE = 512
 
+/** Sorting the shapes that a box meets costs about this many looks at a mark for each of them. */
+const SORT_COSTS = 8
+
+const NO_NUMBERS: readonly number[] = []
+
 /**
  * The shapes of a layer by the squares of a grid that their rooms reach into: which shapes may stand near a
  * box, without a look at every shape of the layer.
@@ -636,9 +641,12 @@ const ROOM_SQUARE = 512
 class Rooms {
   private readonly shapes: readonly Shape[]
   private readonly squares = new Map<number, number[]>()
+  /** A mark for each shape of the layer: set only while one answer of `near` is gathered. */
+  private readonly met: Uint8Array
 
   constructor(shapes: readonly Shape[]) {
     this.shapes = shapes
+    this.met = new Uint8Array(shapes.length)
     shapes.forEach((shape, i) => {
       const room = keepOut(shape)
       this.eachSquare(room.minX, room.minZ, room.maxX, room.maxZ, (square) => {
@@ -651,14 +659,32 @@ class Rooms {
 
   /** Every shape whose room may reach into the box, in the order of the layer; some that do not may be among them. */
   near(minX: number, minZ: number, maxX: number, maxZ: number): readonly Shape[] {
+    const met = this.met
     const found: number[] = []
+    let first = Infinity
+    let last = -1
     const inSquares = this.eachSquare(minX, minZ, maxX, maxZ, (square) => {
-      const here = this.squares.get(square)
-      if (here) for (const i of here) found.push(i)
+      for (const i of this.squares.get(square) ?? NO_NUMBERS) {
+        if (met[i] === 1) continue
+        met[i] = 1
+        found.push(i)
+        if (i < first) first = i
+        if (i > last) last = i
+      }
     })
     if (!inSquares) return this.shapes
-    found.sort((i, j) => i - j)
-    return found.filter((i, at) => at === 0 || i !== found[at - 1]).map((i) => this.shapes[i])
+    // A far connector's box meets most of the layer: the marks are then read in the layer's order, and only a
+    // few shapes that lie far apart in that order are sorted.
+    if (found.length * SORT_COSTS > last - first) {
+      found.length = 0
+      for (let i = first; i <= last; i++) if (met[i] === 1) found.push(i)
+    } else {
+      found.sort((i, j) => i - j)
+    }
+    return found.map((i) => {
+      met[i] = 0
+      return this.shapes[i]
+    })
   }
 
   /**

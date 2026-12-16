@@ -45,6 +45,9 @@ const TOO_LARGE_TO_OPEN = `Could not open “${FILE}”. This is too large to be
 /** The bytes of a text as a file holds it. */
 const bytesOf = (text: string): number => new TextEncoder().encode(text).length
 
+/** The one look at the first bytes of a file, which tell what it is before its size is asked. */
+const HEAD = 1
+
 /** How often a file was read since, by any of its ways. */
 function readsOf(file: File): () => number {
   const ways = (['text', 'arrayBuffer', 'stream', 'slice', 'bytes'] as const).filter((way) => typeof (file as unknown as Record<string, unknown>)[way] === 'function')
@@ -137,12 +140,12 @@ describe('a drawing file in bytes', () => {
       const reads = readsOf(file)
       useDoc.getState().setDocument(shapesNamed(0))
       expect(await openDocumentFromFile(file)).toBe(true)
-      expect(reads()).toBe(1)
+      expect(reads()).toBe(HEAD + 1)
       expect(labels().sort()).toEqual([letter.repeat(40), letter.repeat(40), letter.repeat(40), 'One more'].sort())
     })
   }
 
-  it('refuses a file of more than three bytes a character of the bound before it is read', async () => {
+  it('refuses a file of more than three bytes a character of the bound before more than its first bytes are read', async () => {
     bound(2_000)
     const file = jsonFile(FILE, THREE.repeat(2_001))
     expect(file.size).toBe(mostFileBytes(LIMITS.text) + 3)
@@ -150,7 +153,7 @@ describe('a drawing file in bytes', () => {
 
     expect(await openDocumentFromFile(file)).toBe(false)
 
-    expect(reads()).toBe(0)
+    expect(reads()).toBe(HEAD)
     expect(toasts.messages()).toEqual([TOO_LARGE_TO_OPEN])
   })
 
@@ -164,7 +167,7 @@ describe('a drawing file in bytes', () => {
     // It is read, and is no drawing: it is not said to be too large.
     expect(await openDocumentFromFile(file)).toBe(false)
 
-    expect(reads()).toBe(1)
+    expect(reads()).toBe(HEAD + 1)
     expect(toasts.messages()).toHaveLength(1)
     expect(toasts.messages()[0]).not.toMatch(/too large/)
   })
@@ -179,7 +182,7 @@ describe('a drawing file in bytes', () => {
 
       expect(await openDocumentFromFile(file)).toBe(false)
 
-      expect(reads()).toBe(1)
+      expect(reads()).toBe(HEAD + 1)
       expect(toasts.messages()).toEqual([TOO_LARGE_TO_OPEN])
     }
   })

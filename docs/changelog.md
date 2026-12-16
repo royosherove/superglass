@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Open a draw.io file with File, Open diagram, Ctrl+O (Cmd+O on a Mac). It opens as a new diagram in its own
+  tab, with its shapes as boxes where they stood, the connectors between them and their labels. A message says
+  what was left out. Your draw.io file is not changed: when you save, Superglass asks where to put a new file.
+- In a very low window the Agent tab leaves out the two lines that name the agent and the drawing, so the
+  message box has more room.
+- A picture that is fitted to the diagram has the drawing in the middle of the picture, in the 3D view with the
+  layer sheets hidden too.
 - A point that bends a loop can be worked from the keyboard, in the 2D view. Click its dot: the dot grows and
   says "Delete removes it". Delete or Backspace then removes that point and not the loop, the arrow keys move
   it one grid step (five with Shift), and Esc lets it go. Each change is one step of Undo.

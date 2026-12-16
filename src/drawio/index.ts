@@ -30,12 +30,16 @@ function refusedBy(reading: Reading, whole: boolean): Refused | null {
   return null
 }
 
+/** The refusal of a file of so many bytes, where they are more than a file may have; else nothing. A door asks it before it reads a file. */
+export const tooLargeFor = (bytes: number): Refused | null => (bytes > DRAWIO_LIMITS.fileBytes ? { kind: 'tooLarge' } : null)
+
 /**
  * Reads the bytes of a draw.io file into a diagram named as the file. It answers for any bytes: a file that it does
  * not read is refused with its reason, and no text of the whole file is ever made.
  */
 export async function readDrawio(bytes: Uint8Array, fileName: string): Promise<DrawioRead> {
-  if (bytes.length > DRAWIO_LIMITS.fileBytes) return { refused: { kind: 'tooLarge' } }
+  const tooLarge = tooLargeFor(bytes.length)
+  if (tooLarge) return { refused: tooLarge }
   const reading = new Reading()
   const walk = new XmlWalk(reading)
   let taken = true

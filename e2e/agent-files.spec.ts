@@ -1048,6 +1048,15 @@ for (const shell of SHELLS) {
     const putAway = note.getByRole('button', { name: 'Put away' })
     const headHeight = () => page.locator('.agent__head').evaluate((head) => Math.round(head.getBoundingClientRect().height))
     const inside = ({ panel, box, hint, send }: Awaited<ReturnType<typeof footAtRest>>) => box[0] >= panel[0] && Math.max(box[1], hint[1], send[1]) <= panel[1]
+    // The two lines of words under the selects: what answers, and the drawing the chat is about.
+    const answers = page.locator('.agent__head > [data-agent-answers]')
+    const workingOn = page.locator('.agent__head > .agent__diagram')
+    /** How high the head and each of the two lines are, and the gap between the things of the head. */
+    const headRoom = () =>
+      page.locator('.agent__head').evaluate((head) => {
+        const high = (thing: Element) => thing.getBoundingClientRect().height
+        return { head: high(head), answers: high(head.querySelector(':scope > [data-agent-answers]')!), workingOn: high(head.querySelector(':scope > .agent__diagram')!), gap: Number.parseFloat(getComputedStyle(head).rowGap) }
+      })
 
     // In a window with room the note is whole with "Put away", and no part of it is a button that opens.
     await page.setViewportSize({ width: 1280, height: 1000 })
@@ -1072,6 +1081,10 @@ for (const shell of SHELLS) {
     expect(await line.evaluate((button) => button.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(button).lineHeight))).toBeLessThan(1.2)
     const plain = await footAtRest(page)
     expect(inside(plain), JSON.stringify(plain)).toBe(true)
+    // Both lines of words under the selects are in view.
+    await expect(answers).toBeInViewport({ ratio: 1 })
+    await expect(workingOn).toBeInViewport({ ratio: 1 })
+    const low = await headRoom()
 
     // With a reason of the server above the box.
     const place = 'reports-of-the-whole-year/quarterly-figures-of-the-shop/drafts-for-the-meeting/note.md'
@@ -1106,7 +1119,7 @@ for (const shell of SHELLS) {
     const typed = await footAtRest(page)
     expect(inside(typed), JSON.stringify(typed)).toBe(true)
 
-    // Everything taken off again. In a window of 1280 by 600 the classic interface holds the box and Send with nothing above the box.
+    // Everything taken off again. In a window of 1280 by 600 the two lines of words under the selects take no room: a screen reader has them, and the box and Send are inside the tab with nothing above the box.
     for (let chip = 0; chip < 4; chip += 1) {
       await page.locator(`${WAITS} button, ${CHIP} button`).first().focus()
       await page.keyboard.press('Enter')
@@ -1117,7 +1130,12 @@ for (const shell of SHELLS) {
     await page.keyboard.press('Backspace')
     await page.setViewportSize({ width: 1280, height: 600 })
     const lowest = await footAtRest(page)
-    if (shell === 'classic') expect(inside(lowest), JSON.stringify(lowest)).toBe(true)
+    expect(inside(lowest), JSON.stringify(lowest)).toBe(true)
+    const least = await headRoom()
+    expect([least.answers, least.workingOn]).toEqual([1, 1])
+    expect(least.head).toBeCloseTo(low.head - low.answers - low.workingOn - 2 * low.gap, 1)
+    await expect(answers).toHaveText(/^What will answer: \S/)
+    await expect(workingOn).toHaveText(/^Working on \S/)
 
     // By keys: Tab from the field of the folder reaches the line, and Enter opens the note in the head, whole, with "Put away"; the conversation begins under the head.
     await field(page).click()
@@ -1146,6 +1164,9 @@ for (const shell of SHELLS) {
     await page.setViewportSize({ width: 1280, height: 1000 })
     await footAtRest(page)
     await expect(note).toHaveCount(0)
+    await expect(answers).toBeInViewport({ ratio: 1 })
+    await expect(workingOn).toBeInViewport({ ratio: 1 })
+    expect(await headRoom()).toMatchObject({ answers: low.answers, workingOn: low.workingOn })
     expect(errors).toEqual([])
   })
 }

@@ -129,6 +129,36 @@ describe('what a file is, by its first bytes', () => {
     expect(told(bytes('PK\x03\x04', new Array(22).fill(0), [8, 0, 0, 0], 'part.txt'), 'archive.zip')).toBe('unknown')
   })
 
+  it('knows a draw.io file by its first element, the file with its pages or one page, also after a byte order mark, a declaration and a comment', () => {
+    expect(told(text('<mxfile host="app"><diagram>'))).toBe('drawio')
+    expect(told(text('<mxGraphModel><root>'))).toBe('drawio')
+    expect(told(bytes([0xef, 0xbb, 0xbf], '<?xml version="1.0" encoding="UTF-8"?>\n<!-- made by hand -->\n<mxfile>'))).toBe('drawio')
+    expect(told(text('<mxfile/>'), 'plan.json')).toBe('drawio')
+  })
+
+  it('takes no other XML for a draw.io file: an element that only begins so, one in other letters, one after a document type, one inside another and one past the first bytes', () => {
+    expect(told(text('<mxfilex>'))).toBe('unknown')
+    expect(told(text('<MXFILE>'))).toBe('unknown')
+    expect(told(text('<mxfile'))).toBe('unknown')
+    expect(told(text('<!DOCTYPE mxfile><mxfile>'))).toBe('unknown')
+    expect(told(text('<model><mxfile/></model>'))).toBe('unknown')
+    const late = text(`<!--${' '.repeat(TELL_BYTES)}--><mxfile>`)
+    expect(tell(late.subarray(0, TELL_BYTES), late.length)).toBe('unknown')
+    // The name learns no ending: where the bytes do not tell, such a file is what it was.
+    expect(told(text('boxes and arrows'), 'plan.drawio')).toBe('unknown')
+  })
+
+  it('still knows an SVG that holds the word of a draw.io file, and an AMF', () => {
+    expect(told(text('<svg xmlns="http://www.w3.org/2000/svg"><mxfile/></svg>'))).toBe('svg')
+    expect(told(text('<?xml version="1.0"?><amf unit="millimeter"><mxfile/></amf>'))).toBe('amf')
+  })
+
+  it('tells a head of declarations before a draw.io file in work that grows with its length alone', () => {
+    const { said, searches } = toldWithWork(text(`${'<?a?>'.repeat(200)}<mxfile>`))
+    expect(said).toBe('drawio')
+    expect(searches).toBeLessThan(4 * TELL_BYTES)
+  })
+
   it('knows a text STL by its first word', () => {
     expect(told(text('solid lego\n facet normal 0 0 1\n'))).toBe('stl')
     expect(told(text('solidarity is a word\n'))).toBe('unknown')

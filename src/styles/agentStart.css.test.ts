@@ -78,3 +78,13 @@ describe('what gives way where the foot has less room than it would take', () =>
     expect([words.get('max-height'), words.get('overflow-y')]).toEqual(['3lh', 'auto'])
   })
 })
+
+describe('what is said to a screen reader alone', () => {
+  it('stands out of the flow of the head, one px each way, so it takes no room and no gap there; the line that names the drawing sets no place or size against it', () => {
+    const alone = declarations(css, '.agent__sr')
+    expect([alone.get('position'), alone.get('width'), alone.get('height'), alone.get('overflow')]).toEqual(['absolute', '1px', '1px', 'hidden'])
+    expect(declarations(css, '.agent__head').get('position')).toBe('relative')
+    const line = declarations(css, '.agent__diagram')
+    expect(['position', 'width', 'height', 'display', 'clip-path'].filter((property) => line.has(property))).toEqual([])
+  })
+})

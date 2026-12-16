@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { afterEach, describe, expect, it } from 'vitest'
 import { drawingOf } from '../geometry/testing/homeLoops'
 import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
-import { nodeStandingHeight, sheetRect } from '../model/geometry'
+import { contentBounds, nodeStandingHeight, sheetRect } from '../model/geometry'
 import { layerElevation } from '../model/layers'
 import type { ArchDocument } from '../model/types'
 import { sameContent } from '../persistence/wholeDocument'
@@ -357,6 +357,13 @@ describe('framedPoints', () => {
     expect(box.maxY).toBe(240 + 60)
   })
 
+  it('counts every shape by its own corners: over a shape on the ground no point stands as high as a shape on the layer above', () => {
+    const { edges: _lines, ...rest } = twoLayers()
+    const doc = { ...rest, edges: {} }
+    const overTheLow = framedPoints(doc, false).filter((point) => point.x < 0)
+    expect(Math.max(...overTheLow.map((point) => point.y))).toBe(nodeStandingHeight(doc.nodes.n_a))
+  })
+
   it('takes in the sheets when they are drawn, which reach well past the shapes', () => {
     const without = extent(framedPoints(twoLayers(), false))
     const withSheets = extent(framedPoints(twoLayers(), true))
@@ -555,7 +562,8 @@ describe('framedPoints', () => {
         { id: 'b', x: 500, z: 300 },
       ]
       const bare = framedPoints(drawingOf(within(), []), true)
-      expect(bare).toHaveLength(8 + 4)
+      // The eight corners of each of the two shapes and the four of the sheet.
+      expect(bare).toHaveLength(2 * 8 + 4)
       const looped = framedPoints(drawingOf(within(), [['a', 'b']]), true)
       expect(extent(looped)).toEqual(extent(bare))
       expect([north(looped), south(looped)]).toEqual([north(bare), south(bare)])
@@ -963,6 +971,102 @@ describe('stillFit', () => {
     useDoc.getState().updateSettings({ showLayerPlanes: false })
     keepLayerNames(false)
     expect(stillFit(camera, stage)!.zoom).toBeGreaterThan(named.zoom)
+  })
+
+  describe('of a drawing whose shapes stand apart on two layers, with no line and no name under a shape', () => {
+    /** Three shapes: one on the ground to the south-west, two on the layer above to the north-east. Their own corners are all that is drawn. */
+    function apart(sheets: boolean): ArchDocument {
+      const doc = createDocument('Apart')
+      const upper = createLayer('Upper', 1, 'l_upper')
+      doc.layers.push(upper)
+      doc.settings.showLayerPlanes = sheets
+      const shapes = [createNode({ id: 'n_low', layerId: doc.layers[0].id, x: -300, z: 200 }), createNode({ id: 'n_high', layerId: upper.id, x: 300, z: -200 }), createNode({ id: 'n_far', layerId: upper.id, x: 700, z: 300 })]
+      for (const shape of shapes) doc.nodes[shape.id] = shape
+      useDoc.getState().setDocument(doc)
+      useUI.setState({ viewMode: '3d' })
+      return useDoc.getState().doc
+    }
+
+    /** The same look at the stack with no perspective. */
+    function parallelFrom(side: number, down: number) {
+      const from = cameraFrom(side, down)
+      const camera = new THREE.OrthographicCamera(-1600, 1600, 900, -900, 1, 100000)
+      camera.position.copy(from.position)
+      camera.quaternion.copy(from.quaternion)
+      camera.updateMatrixWorld()
+      return camera
+    }
+
+    /** Straight down on the stack, north at the top. */
+    function fromTheTop() {
+      const camera = new THREE.OrthographicCamera(-1600, 1600, 900, -900, 1, 100000)
+      camera.position.set(0, 5000, 0)
+      camera.up.set(0, 0, -1)
+      camera.lookAt(0, 0, 0)
+      camera.updateMatrixWorld()
+      return camera
+    }
+
+    /** The box of points as a camera sees them, the frame running from −1 to 1 both ways. */
+    function seen(points: Array<{ x: number; y: number; z: number }>, camera: THREE.Camera) {
+      const at = points.map((point) => new THREE.Vector3(point.x, point.y, point.z).project(camera))
+      return { minX: Math.min(...at.map((p) => p.x)), maxX: Math.max(...at.map((p) => p.x)), minY: Math.min(...at.map((p) => p.y)), maxY: Math.max(...at.map((p) => p.y)) }
+    }
+
+    const cornersOf = (doc: ArchDocument, ids: readonly string[]) => ids.flatMap((id) => boxCorners(contentBounds(doc, [id])))
+    const oneBoxOf = (doc: ArchDocument, ids: readonly string[]) => boxCorners(contentBounds(doc, ids))
+
+    /** Where a fit lays the middle of a box, across and down: nought and nought is the middle of the frame. */
+    function middle(box: { minX: number; maxX: number; minY: number; maxY: number }, fit: { zoom: number; x: number; y: number }) {
+      return { x: (fit.zoom * (box.minX + box.maxX)) / 2 + fit.x, y: (fit.zoom * (box.minY + box.maxY)) / 2 + fit.y }
+    }
+
+    const cameras = { 'with perspective': () => cameraFrom(35, 30), 'without perspective': () => parallelFrom(35, 30) }
+
+    it.each(Object.entries(cameras))('with the layer sheets hidden and the layer names off the shapes stand in the middle of the frame, %s', (_, camera) => {
+      const doc = apart(false)
+      keepLayerNames(false)
+      const fit = stillFit(camera(), stage)!
+      const at = middle(seen(cornersOf(doc, ['n_low', 'n_high', 'n_far']), camera()), fit)
+      expect(at.x).toBeCloseTo(0, 9)
+      expect(at.y).toBeCloseTo(0, 9)
+    })
+
+    it.each(Object.entries(cameras))('with "show only" on two of the three shapes those two stand in the middle of the frame, %s', (_, camera) => {
+      const doc = apart(true)
+      useUI.setState({ shownNodeIds: ['n_low', 'n_high'] })
+      const fit = stillFit(camera(), stage)!
+      const at = middle(seen(cornersOf(doc, ['n_low', 'n_high']), camera()), fit)
+      expect(at.x).toBeCloseTo(0, 9)
+      expect(at.y).toBeCloseTo(0, 9)
+    })
+
+    it.each(Object.entries(cameras))('the shapes are never smaller in the frame than one box around them all would leave them, %s', (_, camera) => {
+      const doc = apart(false)
+      keepLayerNames(false)
+      const around = fitFrame(seen(oneBoxOf(doc, ['n_low', 'n_high', 'n_far']), camera()))!
+      expect(stillFit(camera(), stage)!.zoom).toBeGreaterThanOrEqual(around.zoom)
+    })
+
+    it('seen straight down, the frame is the frame of one box around them all: a picture from the top stays as it is', () => {
+      const doc = apart(false)
+      keepLayerNames(false)
+      const around = fitFrame(seen(oneBoxOf(doc, ['n_low', 'n_high', 'n_far']), fromTheTop()))!
+      const fit = stillFit(fromTheTop(), stage)!
+      expect(fit.zoom).toBeCloseTo(around.zoom, 9)
+      expect(fit.x).toBeCloseTo(around.x, 9)
+      expect(fit.y).toBeCloseTo(around.y, 9)
+    })
+
+    it('a clip whose camera goes round the drawing turns about the middle of its ground plan', () => {
+      const doc = apart(false)
+      keepLayerNames(false)
+      const camera = cameraFrom(35, 30)
+      const turning = containScale(stage.width / stage.height, 16 / 9)
+      const { pivot } = frameTurn(stagePoints({ camera, stage, turning }), camera, turning, [0, 90, 180, 270])
+      const { min, max } = contentBounds(doc)
+      expect(pivot).toEqual({ x: (min.x + max.x) / 2, z: (min.z + max.z) / 2 })
+    })
   })
 })
 

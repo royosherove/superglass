@@ -3,7 +3,9 @@ import { stillPicture } from '../factory/stage'
 import { workStill } from '../factory/workShown'
 import { getRoutes } from '../geometry/routing'
 import { createDocument, createEdge, createNode } from '../model/defaults'
+import { contentBounds } from '../model/geometry'
 import { loopSignAt } from '../scene/edges/loopSignPlace'
+import { boxCorners } from '../scene/stage/bounds'
 import { useUI } from '../store/uiStore'
 import { beginCapture, framedPoints } from './capture'
 import { captureImage } from './image'
@@ -128,12 +130,12 @@ describe('the frame of a picture of chosen shapes alone', () => {
     doc.nodes.high = createNode({ id: 'high', layerId: 'above', label: 'High', x: 200, z: 0 })
     const chosen = new Set(['low', 'high'])
     const top = (points: Array<{ x: number; y: number }>, side: (x: number) => boolean) => Math.max(...points.filter((point) => side(point.x)).map((point) => point.y))
-    const together = framedPoints(doc, false, new Set(), chosen)
-    const alone = framedPoints(doc, false, new Set(), chosen, true)
-    // Over the low shape the one box reaches as high as the high shape; counted alone, the low shape ends at its own top.
-    expect(top(together, (x) => x < 0)).toBe(top(together, (x) => x > 0))
-    expect(top(alone, (x) => x < 0)).toBeLessThan(top(alone, (x) => x > 0))
-    expect(top(alone, (x) => x > 0)).toBe(top(together, (x) => x > 0))
+    const points = framedPoints(doc, false, new Set(), chosen)
+    // Over the low shape nothing reaches as high as the high shape: the low shape ends at its own top.
+    expect(top(points, (x) => x < 0)).toBeLessThan(top(points, (x) => x > 0))
+    // Point for point, the eight corners of each chosen shape's own box and nothing else.
+    const own = ['low', 'high'].flatMap((id) => boxCorners(contentBounds(doc, [id])))
+    expect(points.map((point) => point.toArray())).toEqual(own.map((corner) => [corner.x, corner.y, corner.z]))
   })
 })
 

@@ -10,8 +10,13 @@ export const DRAWIO_LIMITS = {
   megabyte: 1024 * 1024,
   /** Bytes handed to the walk at a time. */
   slice: 64 * 1024,
-  /** Cells of each kind that are kept: the connectors, and the cells that are none and have a parent. A file with more of either is refused whole. */
-  ofEach: 5_000,
+  /**
+   * Cells of each kind that are kept: the connectors, and the cells that are none and have a parent. A file with more of either is refused whole.
+   * Why a thousand: the stage draws every shape and every connector of a diagram at once when it is opened, whichever
+   * file it came from, and a diagram of more than about a thousand of each keeps the page from answering for many
+   * seconds. The reader itself takes a file of any size within the bound of bytes in about a second.
+   */
+  ofEach: 1_000,
   /** Parents of a cell, one in another, whose corners are added to its place. */
   parents: 32,
   /** Elements that are open inside each other. */

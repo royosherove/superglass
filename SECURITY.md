@@ -523,6 +523,18 @@ A factory folder written in the Open Factory Spec may come from somebody else. `
   could not be read and each key of a thing that the spec refuses are cut after 200 characters, and the keys
   of one such thing are no more than 200 characters together.
 
+## What Superglass reads from a draw.io file
+
+A draw.io file that you open with File, Open diagram may come from somebody else. It is read in your browser
+and sent nowhere. Nothing in it is run, no address that it names is asked, and the file is never written.
+
+- **What is read.** Of the first page: the shapes with their place, size and label, and the connectors between
+  two shapes. Colours, pictures, icons and links are not read. The message that follows says what was left out.
+- **The bounds.** A file of more than 32 MB, or with more than 1,000 shapes or 1,000 connectors, is not opened.
+  Elements lie at most 64 deep. A label or a style is read up to 512 bytes, an id up to 64 bytes, a number up
+  to 32 characters. A shape stands within 1,000,000 units of the middle, with sides from 1 to 100,000, under
+  at most 32 parents. The diagram's name is cut at 200 characters.
+
 ## What Superglass reads from a pack from somebody else
 
 A pack is data: nothing in it is run. Superglass takes three things from a pack's folder:

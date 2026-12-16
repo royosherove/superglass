@@ -168,7 +168,10 @@
   overflow-wrap: anywhere;
 }
 
-/* What will answer, in words: read at a glance, so it is the header's own text colour. One line, always. */
+/*
+ * What will answer, in words: read at a glance, so it is the header's own text colour. One line; the lowest tab
+ * says it to a screen reader alone (AgentHeader.tsx).
+ */
 .agent__answers {
   margin: 0;
   overflow: hidden;

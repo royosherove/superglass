@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DocumentError } from '../model/validate'
-import { notOpened } from './notify'
+import { notOpened, readerNotLoaded } from './notify'
 
 describe('the sentence of a file that could not be opened', () => {
   /** A name with a mark in it that closes a quotation and one that opens a quotation anew, and how a sentence says it. */
@@ -24,6 +24,11 @@ describe('the sentence of a file that could not be opened', () => {
     expect(notOpened({ name: '\u202e\u2028' }, refused('too-large'))).toBe('Could not open the file. This cannot be read.')
   })
 
+  it('says of a draw.io file whose reader could not be loaded one sentence: the name as any name is said, what did not load and what to do', () => {
+    expect(readerNotLoaded(NAME)).toBe(`${SAID} was not opened, because the part of Superglass that reads draw.io files could not be loaded: try again, or reload the page.`)
+    expect(readerNotLoaded('\u202e\u2028')).toBe('This file was not opened, because the part of Superglass that reads draw.io files could not be loaded: try again, or reload the page.')
+  })
+
   it('says 80 characters of a long name, the last of them an ellipsis: more than a sentence of a drop says of one', () => {
     expect(notOpened({ name: `${'x'.repeat(300)}.txt` }, refused('not-a-diagram'))).toMatch(new RegExp(`^“x{79}…” is not a Superglass diagram\\.`))
   })
@@ -43,7 +48,7 @@ describe('the advice for a file that is no diagram', () => {
       // The sentence and the refusal that it answers are of the same loading: the advice knows a refusal by its class.
       const [{ notOpened: said }, { DocumentError: Refused }] = await Promise.all([import('./notify'), import('../model/validate')])
       for (const kind of ['not-a-diagram', 'empty'] as const) {
-        expect(said({ name: 'package.json' }, new Refused('This cannot be read.', kind))).toContain(` Open a file saved from ${declared.NAME.display} (its name ends in .kit.json or .quib.json or .zed.json).`)
+        expect(said({ name: 'package.json' }, new Refused('This cannot be read.', kind))).toContain(` Open a file saved from ${declared.NAME.display} (its name ends in .kit.json or .quib.json or .zed.json), or a draw.io file.`)
       }
     }
   })

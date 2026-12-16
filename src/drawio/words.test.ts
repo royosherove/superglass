@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LEFT_OUT_KINDS, leftOutOf, emptyTally } from './kinds'
+import { DRAWIO_LIMITS } from './limits'
 import { openedSays, refusedSays } from './words'
 
 const said = (kind: (typeof LEFT_OUT_KINDS)[number], count: number): string => openedSays('plan.drawio', 1, [{ kind, count }]).replace(/^.*Left out: (.*)\. The draw\.io file stays as it is\.$/, '$1')
@@ -62,11 +63,20 @@ describe('the sentences of a draw.io file that is opened', () => {
   it('says in one sentence why a file was not opened', () => {
     const says = (name: string, refused: Parameters<typeof refusedSays>[1]): string => refusedSays(name, refused, 'opened')
     expect(says('big.drawio', { kind: 'tooLarge' })).toBe('“big.drawio” is too large to open as a diagram (over 32 MB), so nothing was opened.')
-    expect(says('big.drawio', { kind: 'tooMany', shapes: 7412, connectors: 9031 })).toBe('“big.drawio” holds 7,412 shapes and 9,031 connectors, and 5,000 of each is the most that is opened, so nothing was opened.')
-    expect(says('big.drawio', { kind: 'tooMany', shapes: 1, connectors: 5001 })).toBe('“big.drawio” holds 1 shape and 5,001 connectors, and 5,000 of each is the most that is opened, so nothing was opened.')
     expect(says('plan.drawio', { kind: 'compressed' })).toBe("“plan.drawio” is saved in draw.io's compressed form, which Superglass does not open, so nothing was opened.")
     expect(says('plan.drawio', { kind: 'nothingDrawn' })).toBe('“plan.drawio” has nothing drawn on it that Superglass can open, so nothing was opened.')
     expect(says('plan.drawio', { kind: 'damaged' })).toBe('“plan.drawio” is a draw.io diagram, but the file is damaged or incomplete, so nothing was opened.')
+  })
+
+  it('says of a file that holds too many which count is over the most, and what that count holds', () => {
+    const most = DRAWIO_LIMITS.ofEach
+    const figure = (n: number): string => n.toLocaleString('en-US')
+    const says = (shapes: number, connectors: number): string => refusedSays('big.drawio', { kind: 'tooMany', shapes, connectors }, 'opened')
+    expect(says(most + 3, most)).toBe(`“big.drawio” holds ${figure(most + 3)} shapes, groups and extra layers together, and ${figure(most)} is the most that is opened, so nothing was opened.`)
+    expect(says(1, most + 1)).toBe(`“big.drawio” holds ${figure(most + 1)} connectors, and ${figure(most)} is the most that is opened, so nothing was opened.`)
+    expect(says(most + 6412, most + 8031)).toBe(
+      `“big.drawio” holds ${figure(most + 6412)} shapes, groups and extra layers together and ${figure(most + 8031)} connectors, and ${figure(most)} of either is the most that is opened, so nothing was opened.`,
+    )
   })
 
   it('ends the sentence otherwise where a diagram is made of a file', () => {

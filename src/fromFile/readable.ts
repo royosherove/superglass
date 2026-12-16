@@ -17,6 +17,8 @@ export type Readable = 'offer' | 'notText' | 'none'
  * server of the bytes it read.
  */
 export function readable(type: FileType, told: Told): Readable {
+  // A draw.io file is XML, which no shape is drawn from here: it is said as any file that is no plain text.
+  if (told === 'drawio') return 'notText'
   if (told !== 'unknown') return 'none'
   if (type === 'text/plain') return 'offer'
   return isPicture(type) ? 'none' : 'notText'

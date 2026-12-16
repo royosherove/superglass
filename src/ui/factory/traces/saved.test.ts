@@ -213,7 +213,7 @@ describe('a recorded run saved from Superglass, opened again', () => {
 describe('Mod+O on a file that is no diagram', () => {
   const notADiagram = new DocumentError('not a diagram', 'not-a-diagram')
   const notJson = new DocumentError('not JSON', 'not-json')
-  const INSTEAD = `Open a file saved from Superglass (its name ends in ${TECH.drawing.read.join(' or ')}).`
+  const INSTEAD = `Open a file saved from Superglass (its name ends in ${TECH.drawing.read.join(' or ')}), or a draw.io file.`
   const DOOR = 'To open it as a recorded run: File, Open a recorded run.'
 
   it('in AI factory, a file of JSON lines is told the way to open it as a recorded run; Basic is told what it always was', () => {

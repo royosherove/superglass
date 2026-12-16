@@ -83,7 +83,7 @@ for (const [ui, shell] of [
   test(`in ${ui} a file that is no diagram is told every ending under which a diagram’s file is read, today’s first`, async ({ page }) => {
     const errors = await openApp(page, `sample=tiny&mode=2d&shell=${shell}`)
     await openByKeys(page, 'package.json', '{ "name": "checkout", "version": "1.0.0" }')
-    await expect(page.locator(SAID[shell]).filter({ hasText: 'package.json' })).toContainText(`(its name ends in ${ENDINGS.join(' or ')}).`, { timeout: 60_000 })
+    await expect(page.locator(SAID[shell]).filter({ hasText: 'package.json' })).toContainText(`(its name ends in ${ENDINGS.join(' or ')}), or a draw.io file.`, { timeout: 60_000 })
     expect(errors).toEqual([])
   })
 

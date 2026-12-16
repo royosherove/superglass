@@ -547,7 +547,8 @@ for no frame itself.
   brings every name whole into the picture where a tenth is enough, and by that tenth where it is not. A name
   that needs more ends at the edge of the stage, a pan away. A fitted picture cannot be panned, so it does not
   ask that bound: it backs off as far as its names need (`stillFit` of `export/capture.ts`), by the width
-  that `roughTabWidth` reckons for a name: a name of very wide letters can still end at the frame.
+  that `roughTabWidth` reckons for a name: a name of very wide letters can still end at the frame. It counts
+  every shape by its own corners (`framedPoints`), so the drawing stands in the middle of the picture.
   The names of layers whose sheets lie on one plane, a stack with no space between its layers,
   stand as a column at one corner, each under the one before (`nameColumns`). The active layer's name is drawn in
   ink; its stronger tab, tint and border say which layer it is. The numbers are `ACTIVE` and `INACTIVE` in

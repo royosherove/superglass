@@ -1,4 +1,6 @@
 import { fileTooLong } from '../api/tooLongSaid'
+import { FORMAT } from '../drawio/firstElement'
+import { tell, TELL_BYTES } from '../drop/tell'
 import { saidAlone } from '../drop/words'
 import { HEAD } from '../factory/traces'
 import { fileEndsRead } from '../model/fileEnds'
@@ -7,9 +9,9 @@ import { DocumentError, LIMITS, mostFileBytes, parseDocument, serializeDocument,
 import { NAME } from '../name.mjs'
 import { useDoc } from '../store/docStore'
 import { noteSetAsideDownloaded } from './aside'
-import { showParsed } from './documents'
+import { showMade, showParsed } from './documents'
 import { FILE_EXTENSION, fileNameFor } from './fileName'
-import { isNotADiagram, logRefusal, notify, notOpened, reason, repairList } from './notify'
+import { isNotADiagram, logRefusal, notify, notOpened, readerNotLoaded, reason, repairList } from './notify'
 import { fileOf, forgetFileHandle, rememberFile, rememberFileName } from './openFile'
 import { fileNoted } from './opened'
 import { fileNotedByOtherWords } from './otherWords'
@@ -53,6 +55,16 @@ const DIAGRAM_FILES: FileSort = {
   id: 'diagram',
   types: [{ description: `${NAME.display} diagram`, accept: { 'application/json': ['.json'] } }],
   accept: ['.json', ...fileEndsRead('drawing'), 'application/json'].join(','),
+}
+
+/** The endings that a draw.io file is saved under. The dialog of Open offers them; what a file is, its bytes tell. */
+const DRAWIO_ENDS = ['.drawio', '.dio', '.xml']
+
+/** What Open asks for: a diagram's file, or a draw.io file, which opens as a new diagram. Save asks for `DIAGRAM_FILES`: nothing writes a draw.io file. */
+const OPENED_FILES: FileSort = {
+  id: DIAGRAM_FILES.id,
+  types: [{ description: `Diagrams (${NAME.display}, ${FORMAT})`, accept: { ...DIAGRAM_FILES.types[0].accept, 'application/xml': DRAWIO_ENDS } }],
+  accept: [DIAGRAM_FILES.accept, ...DRAWIO_ENDS].join(','),
 }
 
 function pickers(): PickerHost | null {
@@ -250,7 +262,7 @@ function pickWithInput(accept: string): Promise<File | null> {
 }
 
 /** The file a person picks in the system's dialog (or through a file input where there is none); null when they pick none. */
-export async function pickFile(sort: FileSort = DIAGRAM_FILES): Promise<PickedFile | null> {
+export async function pickFile(sort: FileSort = OPENED_FILES): Promise<PickedFile | null> {
   const host = pickers()
   if (host?.showOpenFilePicker) {
     try {
@@ -282,8 +294,44 @@ export async function openDocumentFromFile(file?: File): Promise<boolean> {
   return picked ? showPicked(picked) : false
 }
 
+/** Whether the first bytes of a file tell a draw.io file, whatever its name ends in. */
+async function isDrawio(file: File): Promise<boolean> {
+  return tell(new Uint8Array(await file.slice(0, TELL_BYTES).arrayBuffer()), file.size) === 'drawio'
+}
+
 /**
- * Puts the diagram of a picked file on the stage, and makes that file the diagram's own.
+ * Opens a draw.io file as a new diagram with unsaved changes. Nothing of the file is remembered, so the diagram
+ * lives in no file and the first Save asks where. The reader is loaded when the first such file is opened: where
+ * it cannot be loaded, one sentence says so, and nothing more of the file is read.
+ *
+ * @returns whether a diagram was opened; null where the reader finds that the file is no draw.io file after all
+ */
+async function showDrawio(file: File): Promise<boolean | null> {
+  const reader = await import('../drawio').catch((error: unknown) => {
+    logRefusal(file.name, error)
+    return null
+  })
+  if (!reader) {
+    notify(readerNotLoaded(file.name), 'error')
+    return false
+  }
+  const { openedSays, readDrawio, refusedSays, tooLargeFor } = reader
+  // Asked before the file is read: of a larger one no byte more is read.
+  const tooLarge = tooLargeFor(file.size)
+  const read = tooLarge ? { refused: tooLarge } : await readDrawio(new Uint8Array(await file.arrayBuffer()), file.name)
+  if (!('refused' in read)) {
+    const whole = read.leftOut.length === 0 && read.counts.pages === 1
+    showMade(parseDocument(read.doc).doc, openedSays(file.name, read.counts.pages, read.leftOut), whole ? 'success' : 'info')
+    return true
+  }
+  if (read.refused.kind === 'notDrawio') return null
+  notify(refusedSays(file.name, read.refused, 'opened'), 'error')
+  return false
+}
+
+/**
+ * Puts the diagram of a picked file on the stage, and makes that file the diagram's own. A draw.io file, told by
+ * its first bytes, opens as a new diagram instead.
  * Never rejects. A file that cannot be opened is reported in a toast and the open diagram stays as it is.
  *
  * @returns true when a diagram was opened
@@ -293,6 +341,8 @@ export async function showPicked(picked: PickedFile): Promise<boolean> {
   // The first characters of the file's text: what tells the toast of a file that is no diagram that it is a trace.
   let head = ''
   try {
+    const drawn = (await isDrawio(picked.file)) ? await showDrawio(picked.file) : null
+    if (drawn !== null) return drawn
     // Asked before the file is read. A drawing is held to its characters, and Save writes three bytes a character at the
     // most: every file that Save wrote is read, and one of more bytes holds more characters than a drawing may.
     if (picked.file.size > mostFileBytes(LIMITS.text)) throw new DocumentError(`This is too large to be ${NAME.withArticle} diagram.`, 'too-large')
