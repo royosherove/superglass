@@ -6,8 +6,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { FIND_A_COMMAND, helpCommands } from '../../commands/defs/help'
 import { splitDefs } from '../../commands/meta'
 import { getCommand, registerCommands } from '../../commands/registry'
+import { AWS_TODAY } from '../../model/aws'
 import { CFN_TYPES_GROUP } from '../../model/cfnFind'
-import { CONCEPTS, createDocument } from '../../model/defaults'
+import { AWS_CONCEPTS, CONCEPTS, createDocument } from '../../model/defaults'
 import { useDoc } from '../../store/docStore'
 import { chooseShapeGrouping } from '../../store/shapeGrouping'
 import { useUI } from '../../store/uiStore'
@@ -17,6 +18,9 @@ import { AWS_SECTION, awsIndex, awsSearched, searchAws, TYPES_DRAWN } from './aw
 import { setAwsDoorOpen } from './awsDoorOpen'
 import { forgetLastUsed, lastUsed, rememberUse } from './lastUsed'
 import { forgetRecentConcepts, recentConcepts } from './recent'
+
+/** How many shapes the AWS set holds: AWS's own concepts and the three of the catalogue that are AWS's too. */
+const AWS_SET = AWS_CONCEPTS.length + AWS_TODAY.length
 
 /** How often the looks of AWS's concepts were asked for: by the Library's search, and by the door. */
 const asked = vi.hoisted(() => ({ forLibrary: 0, forDoor: 0 }))
@@ -147,7 +151,7 @@ describe('the door “AWS” in the rail', () => {
     const rows = index()
     expect(rows).toHaveLength(24)
     expect(rows[0]).toEqual({ name: 'Artificial Intelligence', count: 79, current: true })
-    expect(rows.reduce((sum, row) => sum + row.count, 0)).toBe(346)
+    expect(rows.reduce((sum, row) => sum + row.count, 0)).toBe(AWS_SET)
     expect(rows.filter((row) => row.current)).toHaveLength(1)
     // The search field is the one the flyout hands the keyboard to, and the first tile is the one Enter would pick.
     expect(field().hasAttribute('data-autofocus')).toBe(true)
@@ -346,7 +350,7 @@ describe('the Library beside the door', () => {
     expect([...(library()?.querySelectorAll('[data-pick]') ?? [])].filter((tile) => /^aws-(?!context$)/.test(tile.getAttribute('data-pick') ?? ''))).toHaveLength(0)
     const aws = rows()[rows().length - 1 - PACKS_OFF_THE_BAR.length]
     expect(aws.getAttribute('data-section-jump')).toBe(AWS_SECTION)
-    expect(aws.textContent).toBe('AWS346')
+    expect(aws.textContent).toBe(`AWS${AWS_SET}`)
     expect(rows().slice(-PACKS_OFF_THE_BAR.length).map((row) => row.getAttribute('data-section-jump'))).toEqual(PACKS_OFF_THE_BAR.map((pack) => pack.name))
     expect(rows()).toHaveLength(20 + PACKS_OFF_THE_BAR.length)
     // The Library made its own looks and not one of AWS's.

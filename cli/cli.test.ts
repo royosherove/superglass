@@ -304,6 +304,19 @@ describe('on a file, with no server', () => {
     expect((await arch3d(['apply', file, '-', '--if-revision', '3'], { cwd: dir, stdin: '[]' })).err).toContain('--if-revision needs a running server')
   })
 
+  it('refuses operations that come with a field beside "ops", and writes nothing', async () => {
+    const before = await readFile(path.join(dir, file), 'utf8')
+    const stdin = '{"ops":[{"op":"addShape","concept":"service"}],"dryRun":true}'
+    const tried = await arch3d(['apply', file, '-'], { cwd: dir, stdin })
+    expect(tried.code).toBe(EXIT.usage)
+    expect(tried.err).toContain('Standard input holds "dryRun" beside "ops"')
+    expect(tried.err).toContain('"apply" takes --dry-run.')
+    const made = await arch3d(['new', file, '--force', '--from-ops', '-'], { cwd: dir, stdin })
+    expect(made.code).toBe(EXIT.usage)
+    expect(made.err).toContain('Standard input holds "dryRun" beside "ops"')
+    expect(await readFile(path.join(dir, file), 'utf8')).toBe(before)
+  })
+
   it('reports warnings on standard error, and in the JSON', async () => {
     const twice = await arch3d(['connect', file, 'Dev', 'Planner'], { cwd: dir })
     expect(twice.code).toBe(EXIT.ok)

@@ -335,6 +335,8 @@ const lineInSight = (locator: Locator, which: 'first' | 'last'): Promise<boolean
   }, which)
 
 test('in an empty chat a pasted picture, then three, move neither the box, the hint nor Send: at every text size, on a page loaded again at that size, with the folder’s row in the header', async ({ page }) => {
+  // Five loads of the page in one test: the first, then one at every text size.
+  test.slow()
   const { errors } = await openOnAPersonsServer(page)
   for (const step of STEPS) {
     await loadAgain(page, step)
@@ -345,6 +347,8 @@ test('in an empty chat a pasted picture, then three, move neither the box, the h
 })
 
 test('after a message its answer is in sight with nothing over it, its last line at every text size and its first up to 130%, and pictures pasted then move neither the box, the hint nor Send: on a page loaded again at each size, with the folder’s row in the header', async ({ page }) => {
+  // Five loads of the page in one test: the first, then one at every text size.
+  test.slow()
   const { server, errors } = await openOnAPersonsServer(page)
   await send(page, server, 'Which shape is the busiest?')
   for (const step of STEPS) {

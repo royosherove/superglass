@@ -159,6 +159,25 @@ describe('readOps', () => {
     expect(() => readOps('{"op":"layout"}', 'ops.json')).toThrow(/ops\.json must hold a list of operations/)
     expect(() => readOps('"layout"', 'ops.json')).toThrow(UsageError)
   })
+
+  it('refuses a field beside "ops" and names it', () => {
+    expect(() => readOps('{"ops":[],"note":"x"}', 'ops.json')).toThrow(UsageError)
+    expect(() => readOps('{"ops":[],"note":"x"}', 'ops.json')).toThrow(/^ops\.json holds "note" beside "ops": it must hold the list of operations and nothing else\.$/)
+    expect(() => readOps('{"a":1,"b":2,"c":3,"ops":[],"d":4,"e":5,"f":6,"g":7}', 'Standard input')).toThrow(
+      'Standard input holds "a", "b", "c", "d", "e" and 2 more beside "ops"',
+    )
+    expect(readOps('{"ops":[]}', 'ops.json')).toEqual([])
+  })
+
+  it('names the option of apply for a field that the API reads beside the list', () => {
+    expect(() => readOps('{"ops":[{"op":"layout"}],"dryRun":true}', 'ops.json')).toThrow(/holds "dryRun" beside "ops": .* "apply" takes --dry-run\.$/)
+    expect(() => readOps('{"id":"x","ops":[],"ifRevision":3}', 'ops.json')).toThrow(/holds "id", "ifRevision" beside "ops": .* "apply" takes --if-revision\.$/)
+    expect(() => readOps('{"ops":[],"ifRevision":3,"dryRun":false}', 'ops.json')).toThrow(/"apply" takes --if-revision\. .* "apply" takes --dry-run\.$/)
+  })
+
+  it('names no option for a field called like a property of every object', () => {
+    expect(() => readOps('{"ops":[],"constructor":1}', 'ops.json')).toThrow(/holds "constructor" beside "ops": [^-]*nothing else\.$/)
+  })
 })
 
 describe('compact', () => {

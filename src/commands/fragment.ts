@@ -125,6 +125,10 @@ export interface LayerLook {
   color: string
 }
 
+/** A diagram of a table by its id. An id may be any word: the table's own entries alone are asked. */
+const diagramIn = (diagrams: Readonly<Record<ID, SubDiagram>> | undefined, id: ID): SubDiagram | undefined =>
+  diagrams && Object.hasOwn(diagrams, id) ? diagrams[id] : undefined
+
 /** The diagrams these shapes explode into and every diagram inside those, all the way down, as copies. */
 function diagramsInside(doc: ArchDocument, nodes: readonly NodeItem[]): Record<ID, SubDiagram> | undefined {
   const wanted = nodes.flatMap((node) => (node.explodesTo ? [node.explodesTo] : []))
@@ -134,8 +138,8 @@ function diagramsInside(doc: ArchDocument, nodes: readonly NodeItem[]): Record<I
   const found: Record<ID, SubDiagram> = {}
   while (wanted.length > 0) {
     const id = wanted.pop()!
-    const diagram = all[id]
-    if (!diagram || found[id]) continue
+    const diagram = diagramIn(all, id)
+    if (!diagram || diagramIn(found, id)) continue
     found[id] = structuredClone(diagram)
     for (const node of Object.values(diagram.nodes)) if (node.explodesTo) wanted.push(node.explodesTo)
   }
@@ -635,8 +639,8 @@ function parseCarried(
   const wanted = nodes.flatMap((node) => (node.explodesTo ? [node.explodesTo] : []))
   while (wanted.length > 0) {
     const id = wanted.pop()!
-    const diagram = all[id]
-    if (!diagram || kept[id]) continue
+    const diagram = diagramIn(all, id)
+    if (!diagram || diagramIn(kept, id)) continue
     kept[id] = diagram
     for (const node of Object.values(diagram.nodes)) if (node.explodesTo) wanted.push(node.explodesTo)
   }
@@ -732,8 +736,8 @@ export function planPaste(fragment: ClipboardFragment, doc: ArchDocument, active
   let withNewDiagram = 0
   let withoutDiagram = 0
   for (const node of fragment.nodes) {
-    if (!node.explodesTo || have[node.explodesTo]) continue
-    if (fragment.diagrams?.[node.explodesTo]) {
+    if (!node.explodesTo || diagramIn(have, node.explodesTo)) continue
+    if (diagramIn(fragment.diagrams, node.explodesTo)) {
       withNewDiagram += 1
       wanted.push(node.explodesTo)
     } else {
@@ -742,14 +746,14 @@ export function planPaste(fragment: ClipboardFragment, doc: ArchDocument, active
   }
   while (wanted.length > 0) {
     const id = wanted.pop()!
-    const diagram = fragment.diagrams?.[id]
-    if (!diagram || added.has(id) || have[id]) continue
+    const diagram = diagramIn(fragment.diagrams, id)
+    if (!diagram || added.has(id) || diagramIn(have, id)) continue
     // A document is drawn in one shape theme, the diagrams inside its shapes included.
     const nodes: Record<ID, NodeItem> = {}
     for (const node of Object.values(diagram.nodes)) {
       const copy = restyleNode(node, from, to)
       // A diagram further in that did not come along cannot be opened here.
-      if (copy.explodesTo && !have[copy.explodesTo] && !fragment.diagrams?.[copy.explodesTo]) {
+      if (copy.explodesTo && !diagramIn(have, copy.explodesTo) && !diagramIn(fragment.diagrams, copy.explodesTo)) {
         const { explodesTo: _lost, ...plain } = copy
         nodes[node.id] = plain
       } else {
@@ -817,7 +821,7 @@ export function retargetFragment(fragment: ClipboardFragment, doc: ArchDocument,
     const layer = wanted.visible && !wanted.locked ? wanted : doc.layers[active]
     const copy: NodeItem = { ...restyleNode(node, from, to), layerId: layer.id }
     delete copy.locked
-    if (copy.explodesTo && !diagrams[copy.explodesTo]) delete copy.explodesTo
+    if (copy.explodesTo && !diagramIn(diagrams, copy.explodesTo)) delete copy.explodesTo
     // A file is the same file by its bytes: the copy names the id they have in this document, or no file.
     const file = landedFile(copy, fragment.files, doc.files)
     if (file === undefined) delete copy.file

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- When your agent adds shapes to a drawing that is in Dark or Neon, the answer says in one line how many came
+  in that look and how to get them back as they were made.
+- When a tool of the MCP server refuses many arguments at once, such as a batch of operations that all carry a
+  misspelled name, the answer says the first five and counts the rest:
+  `And 45 more. Correct these and send again.`
+- `superglass apply` and `superglass new --from-ops` take a list of operations, or `{ "ops": [ … ] }` with no
+  other field. A file with another field is refused and the field is named; for `"dryRun"` and `"ifRevision"`
+  the answer names the option of `apply` to use: `--dry-run` or `--if-revision`.
+- After "Try again" has sent a message, the button leaves the earlier copy of it.
 - Your agent can set the colour of the text on a connector and of the plate under it: `style.textColor` and
   `style.textBackground` of `connect`, `updateConnector` and `updateWhere` take a colour like `#3d6dff`, and
   `null` goes back to the usual colour. The outline says both.

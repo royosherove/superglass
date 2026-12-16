@@ -1344,7 +1344,7 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
 
   linkSubDiagram: (nodeIds, diagramId) =>
     get().apply((d) => {
-      if (diagramId !== null && !d.diagrams?.[diagramId]) return
+      if (diagramId !== null && !(d.diagrams && Object.hasOwn(d.diagrams, diagramId))) return
       for (const id of nodeIds) {
         const node = d.nodes[id]
         if (!node) continue

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
+import { AWS_TODAY } from '../model/aws'
 import { cfnTypes } from '../model/cfn'
 import { namesCfnType, soughtCfnTypes } from '../model/cfnFind'
+import { AWS_CONCEPTS } from '../model/defaults'
 import { catalogue, cfnTypeCount, conceptAbout, findCfnTypes, findConcepts, isAwsConcept, TYPES_IN_AN_ANSWER } from './catalogue'
 import { findConcept } from './conceptNamed'
 import { closest, distance } from './fields'
@@ -78,7 +80,7 @@ describe('the resource types a search of the catalogue names', () => {
 
   it('leaves the catalogue what it was: no type in any of its lists, nor in a search by words', () => {
     const full = catalogue()
-    expect(full.aws.concepts).toHaveLength(346)
+    expect(full.aws.concepts).toHaveLength(AWS_CONCEPTS.length + AWS_TODAY.length)
     expect(JSON.stringify(full)).not.toContain('::')
     expect(findConcepts('AWS::S3').some((concept) => concept.id.includes('::'))).toBe(false)
     expect(cfnTypeCount()).toBe(cfnTypes().length)

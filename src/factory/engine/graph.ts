@@ -1,8 +1,9 @@
 import { conceptById, KINDS } from '../../model/defaults'
 import { flattenToRoot, subDiagramsOf } from '../../model/diagrams'
 import { AUTO_SOURCE, callKind, factoryOf, kindsOf, readyWhenUsed, resolveEdgeFactory, resolveNodeFactory, zoneOfNode } from '../../model/factory'
+import { shapeIn } from '../../model/neighbours'
 import type { ArchDocument, DiagramContent, ID, LinkId, NodeItem, Scenario, ScenarioChange, ScenarioStep, StationId, WorkKind, WorkKindId } from '../../model/types'
-import { opensInside } from './placed'
+import { diagramIn, opensInside } from './placed'
 import { graphProblems, nameOf, outOf, problemList, saysNo, scenarioRef, stepName } from './problems'
 import type { InsideFault } from './problems'
 import { inReadingOrder } from './readingOrder'
@@ -215,7 +216,7 @@ export function readFactory(doc: ArchDocument, opts?: { root?: ID | null }): Fac
   const flat = flattenToRoot(doc)
   const diagrams = subDiagramsOf(flat)
   const rootId = opts?.root ?? null
-  const main: DiagramContent | undefined = rootId === null ? flat : diagrams[rootId]
+  const main: DiagramContent | undefined = rootId === null ? flat : diagramIn(diagrams, rootId)
 
   const stations = new Map<StationId, Building>()
   const links = new Map<LinkId, Link>()
@@ -270,8 +271,8 @@ export function readFactory(doc: ArchDocument, opts?: { root?: ID | null }): Fac
     /** The shapes of this diagram whose diagram inside was placed. */
     const opened = new Set<StationId>()
     for (const edge of Object.values(content.edges)) {
-      const fromNode = content.nodes[edge.source.nodeId]
-      const toNode = content.nodes[edge.target.nodeId]
+      const fromNode = shapeIn(content.nodes, edge.source.nodeId)
+      const toNode = shapeIn(content.nodes, edge.target.nodeId)
       if (!fromNode || !toNode) continue
       const from = stations.get(prefix + fromNode.id) as Building
       const to = stations.get(prefix + toNode.id) as Building
@@ -312,7 +313,7 @@ export function readFactory(doc: ArchDocument, opts?: { root?: ID | null }): Fac
 
     // Diagrams inside: every doorway gets a copy of its own, at most `depth` levels down, never one it is already in.
     for (const node of nodes) {
-      const target = node.explodesTo ? diagrams[node.explodesTo] : undefined
+      const target = diagramIn(diagrams, node.explodesTo)
       const station = stations.get(prefix + node.id) as Building
       if (!opensInside(station.role, target, path)) continue
       const inside = place(target, target.id, station.id, [...path, target.id])
@@ -336,7 +337,7 @@ export function readFactory(doc: ArchDocument, opts?: { root?: ID | null }): Fac
           if (typeof wanted !== 'string') continue
           const door = stations.get(end === 'target' ? link.to : link.from) as Building
           const opens = content.nodes[door.nodeId]?.explodesTo
-          if (!opens || !diagrams[opens]) {
+          if (!diagramIn(diagrams, opens)) {
             unsaid.push({ link, end, door, why: 'noDiagram' })
             continue
           }

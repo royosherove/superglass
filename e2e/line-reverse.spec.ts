@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { openApp } from './helpers.ts'
+import { openApp, viewAtRest as cameraAtRest } from './helpers.ts'
 
 /**
  * The direction of the selected lines can be reversed. The command that turns connectors round was there and
@@ -107,6 +107,8 @@ async function middleOf(page: Page, id: string): Promise<Point> {
 
 /** A click on a connector; with `shift`, added to what is selected. */
 async function clickConnector(page: Page, id: string, shift = false): Promise<void> {
+  // A place read while the view still moves is where the connector stood, and the click lands beside it.
+  await cameraAtRest(page)
   const at = await middleOf(page, id)
   if (shift) await page.keyboard.down('Shift')
   await page.mouse.click(at.x, at.y)

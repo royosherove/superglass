@@ -1,5 +1,5 @@
 import type { ParseArgsOptionsConfig } from 'node:util'
-import { show, showBare, showLines } from '../src/api/fields'
+import { isRecord, show, showBare, showLines, showSome } from '../src/api/fields'
 import { UsageError } from './errors'
 
 /**
@@ -159,7 +159,21 @@ export function keyValues(pairs: readonly string[], option = '--option'): Record
   return out
 }
 
-/** A batch of operations from a file or standard input: a JSON list, or `{ "ops": [ … ] }`. */
+/** The fields that the API takes beside "ops", each with the sentence that names the option of `apply` for it. */
+const OPTION_FOR_FIELD: ReadonlyMap<string, string> = new Map([
+  ['dryRun', 'To try the operations without changing anything, "apply" takes --dry-run.'],
+  ['ifRevision', 'To change a diagram only while it is at a revision, "apply" takes --if-revision.'],
+])
+
+/** Refuses a field beside "ops": it would be left unread, and whoever wrote it would not be told. */
+function refuseBesideOps(holder: Record<string, unknown>, source: string): void {
+  const beside = Object.keys(holder).filter((key) => key !== 'ops')
+  if (beside.length === 0) return
+  const options = beside.flatMap((key) => OPTION_FOR_FIELD.get(key) ?? [])
+  throw new UsageError([`${source} holds ${showSome(beside)} beside "ops": it must hold the list of operations and nothing else.`, ...options].join(' '))
+}
+
+/** A batch of operations from a file or standard input: a JSON list, or `{ "ops": [ … ] }` with no other field. */
 export function readOps(json: string, source: string): unknown[] {
   let parsed: unknown
   try {
@@ -167,10 +181,11 @@ export function readOps(json: string, source: string): unknown[] {
   } catch (error) {
     throw new UsageError(`${source} is not valid JSON (${parserSaid(error)}). Expected a list of operations: [{ "op": "addShape", … }].`)
   }
-  const ops = Array.isArray(parsed) ? parsed : typeof parsed === 'object' && parsed !== null ? (parsed as { ops?: unknown }).ops : undefined
+  const ops = Array.isArray(parsed) ? parsed : isRecord(parsed) ? parsed.ops : undefined
   if (!Array.isArray(ops)) {
     throw new UsageError(`${source} must hold a list of operations, [{ "op": "addShape", … }], or { "ops": [ … ] }.`)
   }
+  if (isRecord(parsed)) refuseBesideOps(parsed, source)
   return ops
 }
 

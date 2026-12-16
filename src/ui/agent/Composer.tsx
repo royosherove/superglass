@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react'
+import type { RefObject } from 'react'
 import { ArrowUp, CircleStop } from 'lucide-react'
 import { Button, TextArea } from '../kit'
 import { runCommand } from '../../commands/registry'
@@ -27,6 +29,30 @@ export interface ComposerProps {
 }
 
 /**
+ * Words that are laid in front of what a person has in the box (a message that comes back there) leave the caret
+ * where they are typing. The page would write the box anew with the caret at its end: so the box is written here,
+ * the moment the store holds the new words, and the caret or the selection moves on by the length of what came
+ * in front.
+ */
+function useCaretStays(box: RefObject<HTMLTextAreaElement | null>, diagram: string): void {
+  useEffect(
+    () =>
+      agent.store.subscribe((state, before) => {
+        const area = box.current
+        const was = before.drafts[diagram] ?? ''
+        const now = state.drafts[diagram] ?? ''
+        // Only for words in front of the ones that the box still shows: what a person types is in the box before it is in the store.
+        if (!area || was === '' || area.value !== was || now.length <= was.length || !now.endsWith(was)) return
+        const front = now.length - was.length
+        const { selectionStart, selectionEnd, selectionDirection } = area
+        area.value = now
+        area.setSelectionRange(selectionStart + front, selectionEnd + front, selectionDirection ?? undefined)
+      }),
+    [box, diagram],
+  )
+}
+
+/**
  * The message box at the foot of the chat. Enter sends and Shift+Enter makes a new line; the box grows with
  * the text. While the agent works the button is Stop, and Esc in the box stops it too; while the server looks for
  * files that were added and no agent works, Esc in the box gives that search up. Under the box, in the AI
@@ -45,6 +71,8 @@ export interface ComposerProps {
  */
 export function Composer({ diagram, tutorial = false, working, blocked }: ComposerProps) {
   useKeyboardStays()
+  const box = useRef<HTMLTextAreaElement>(null)
+  useCaretStays(box, diagram)
   const draft = useAgent((s) => s.drafts[diagram] ?? '')
   const tutorialChat = useAgent((s) => (tutorial ? s.chats[TUTORIAL_CHAT] : undefined))
   const stopping = useAgent((s) => s.stopping !== null)
@@ -113,6 +141,7 @@ export function Composer({ diagram, tutorial = false, working, blocked }: Compos
         data-agent-message=""
         rows={1}
         maxRows={8}
+        ref={box}
         value={draft}
         // Heard before the text is handed on below: what the box's own undo, redo or yank put back, nobody typed.
         onInput={(input) => {

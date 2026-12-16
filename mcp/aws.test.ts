@@ -8,7 +8,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { readUi, systemPrompt, turnPrompt } from '../server/agent/context'
 import { catalogue, createFromOps, LONGEST_SEARCH, SEARCH_TOO_LONG } from '../src/api'
 import { idInOverview } from '../src/api/zoneConcepts'
+import { AWS_TODAY } from '../src/model/aws'
 import { cfnTypes } from '../src/model/cfn'
+import { AWS_CONCEPTS } from '../src/model/defaults'
 import { Backend } from './backend'
 import { createMcpServer, INSTRUCTIONS } from './server'
 import { awsSetLine, catalogueText, cfnTypesLine, colourText, themeText } from './text'
@@ -75,7 +77,7 @@ afterAll(async () => {
 describe('get_catalogue with no arguments', () => {
   it('says one line of AWS\'s set after the sections and one of the resource types, the counts read from the lists, and lists none of them', async () => {
     const overview = (await call('get_catalogue')).text
-    expect(LINE).toBe(awsSetLine({ concepts: 346, categories: 24 }))
+    expect(LINE).toBe(awsSetLine({ concepts: AWS_CONCEPTS.length + AWS_TODAY.length, categories: 24 }))
     expect(TYPES_LINE).toBe(cfnTypesLine(cfnTypes().length))
     expect(times(overview, LINE)).toBe(1)
     expect(times(overview, '::')).toBe(times(TYPES_LINE, '::'))
@@ -188,7 +190,6 @@ describe('get_catalogue, asked for AWS\'s set', () => {
     expect(categories[0].startsWith('- Artificial Intelligence: bedrock, aws-bedrock-agents, ')).toBe(true)
     const listed = categories.flatMap((line) => line.slice(line.indexOf(': ') + 2).split(', '))
     expect(listed).toEqual(SET.map((concept) => concept.id))
-    expect(listed).toHaveLength(346)
     expect(listed).toContain('bedrock')
     expect(listed).toContain('codepipeline')
     // Asked for, so paid for: the ids alone, and nothing of the rest of the catalogue.

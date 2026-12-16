@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LookCount } from './palette'
-import { fontNotSetSays, fontWrapsSays, iconModeNotSetSays, iconModeTakenOffSays, leftToTheme, lookLaidSays, SUITS_A_DARK_CANVAS } from './words'
+import { cameInLookSays, fontNotSetSays, fontWrapsSays, iconModeNotSetSays, iconModeTakenOffSays, leftToTheme, lookLaidSays, SUITS_A_DARK_CANVAS } from './words'
 
 describe('a font given to a shape that is no text and no note', () => {
   it('is counted in one sentence', () => {
@@ -66,5 +66,13 @@ describe('what setSettings answers of a look', () => {
   it('says that nothing turned where the drawing is in the look already, or in no look', () => {
     expect(lookLaidSays('neon', count({}), false, 0)).toBe('The drawing is in the neon look already: nothing turned.')
     expect(lookLaidSays('none', count({}), false, 0)).toBe('The drawing is in no look already: nothing came back.')
+  })
+})
+
+describe('new shapes that came in the look of their drawing', () => {
+  it('are counted in one sentence, with the way back only while the drawing is in that look', () => {
+    expect(cameInLookSays('neon', 1, true)).toBe('1 new shape came in the neon look. "palette": "none" gives it back as it was made.')
+    expect(cameInLookSays('dark', 3, true)).toBe('3 new shapes came in the dark look. "palette": "none" gives them back as they were made.')
+    expect(cameInLookSays('dark', 3, false)).toBe('3 new shapes came in the dark look.')
   })
 })

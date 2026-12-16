@@ -12,6 +12,7 @@ import { parseDocument, serializeDocument } from '../src/model/validate'
 import { TECH } from '../src/name.mjs'
 import { answeringAlways, startServer } from './app'
 import type { RunningServer } from './app'
+import { exportReady, EXPORT_READY_MS } from './testing/exportReady'
 
 /**
  * The server, end to end: started on a free port against a throwaway workspace folder and a stand-in for the
@@ -413,6 +414,8 @@ describe('GET /api/diagrams/:id/events', () => {
 })
 
 describe('POST /api/diagrams/:id/export', () => {
+  beforeAll(exportReady, EXPORT_READY_MS)
+
   async function exported(id: string, body: unknown) {
     const response = await fetch(`${base}/api/diagrams/${id}/export`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     return { status: response.status, headers: response.headers, bytes: new Uint8Array(await response.arrayBuffer()) }

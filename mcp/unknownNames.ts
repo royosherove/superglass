@@ -53,6 +53,27 @@ function unknownTool(name: unknown): CallToolResult {
   return { content: [{ type: 'text', text: `There is no tool called ${show(name)}.` }], isError: true }
 }
 
+/** How the library begins its refusal of a tool's arguments. */
+const ARGUMENTS_REFUSED = `MCP error ${ErrorCode.InvalidParams}: Input validation error: `
+/** The most lines of such a refusal that are said: the library says one for every argument it refuses. */
+const REFUSAL_LINES = 5
+
+/** A refusal of a tool's arguments in its first lines, the rest counted. Any other answer as it is. */
+function refusalInFewLines(answer: CallToolResult): CallToolResult {
+  const said = answer.isError === true ? answer.content[0] : undefined
+  if (said?.type !== 'text' || !said.text.startsWith(ARGUMENTS_REFUSED)) return answer
+  const lines = said.text.split('\n')
+  if (lines.length <= REFUSAL_LINES) return answer
+  const first = lines.slice(0, REFUSAL_LINES)
+  return { ...answer, content: [{ ...said, text: [...first, `And ${lines.length - first.length} more. Correct these and send again.`].join('\n') }] }
+}
+
+/** A handler of tool calls whose refusal of arguments comes in few lines. */
+const refusingInFewLines =
+  (handler: Handler): Handler =>
+  async (request, extra) =>
+    refusalInFewLines((await handler(request, extra)) as CallToolResult)
+
 /** An address under another scheme of the declaration, as the address under the scheme that is written; anything else as it is. */
 function underTheWrittenScheme(address: unknown): unknown {
   if (typeof address !== 'string') return address
@@ -80,8 +101,8 @@ export function readEveryScheme(server: McpServer): void {
 /**
  * Has a call of a tool, a prompt or a resource that was never registered answered here. The library sets its
  * handler of each kind when the first of the kind is registered, so this comes before any; from then on that
- * handler is asked by a name of ours alone, and answers as it always did: for one that was taken off the list
- * too. A tool, a prompt and a resource come by `registerTool`, `registerPrompt` and `registerResource` alone:
+ * handler is asked by a name of ours alone, and answers as it always did, but for a tool's refusal of arguments
+ * in many lines (`refusalInFewLines`): for one that was taken off the list too. A tool, a prompt and a resource come by `registerTool`, `registerPrompt` and `registerResource` alone:
  * one made the library's older way (`server.tool(...)`) is not known here and is answered as unknown.
  */
 export function sayUnknownNamesShort(server: McpServer): void {
@@ -136,6 +157,7 @@ export function sayUnknownNamesShort(server: McpServer): void {
   const set = server.server.setRequestHandler.bind(server.server) as (schema: unknown, handler: Handler) => void
   server.server.setRequestHandler = ((schema: unknown, handler: Handler) => {
     const kind = answered.find((one) => one.schema === schema)
-    set(schema, kind ? (request, extra) => (kind.ours(request) ? handler(request, extra) : kind.unknown(request)) : handler)
+    const known = schema === CallToolRequestSchema ? refusingInFewLines(handler) : handler
+    set(schema, kind ? (request, extra) => (kind.ours(request) ? known(request, extra) : kind.unknown(request)) : handler)
   }) as McpServer['server']['setRequestHandler']
 }

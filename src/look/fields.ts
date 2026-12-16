@@ -1,7 +1,7 @@
 import { artworkFor } from '../art/registry'
-import { SHAPE_FONTS } from '../model/choices'
-import type { ID, IconMode, NodeItem, NodeStyle, ShapeFont } from '../model/types'
-import { fontNotSetSays, fontWrapsSays, iconModeNotSetSays, iconModeTakenOffSays } from './words'
+import { DRAWING_LOOKS, SHAPE_FONTS } from '../model/choices'
+import type { DrawingLook, ID, IconMode, NodeItem, NodeStyle, ShapeFont } from '../model/types'
+import { cameInLookSays, fontNotSetSays, fontWrapsSays, iconModeNotSetSays, iconModeTakenOffSays } from './words'
 
 /**
  * The font of a style as an operation writes it: "mono", or "none" for the usual font; and the way its icon is
@@ -116,4 +116,20 @@ export function keepIconMode(to: Answer, node: NodeItem, written: Partial<NodeSt
 /** Says that a shape's words in the font are wider than the shape: `named` as the operation names it, `width` what holds them. */
 export function sayFontWraps(to: Answer, node: NodeItem, named: string, width: number): void {
   sayCounted(to, 'wraps', node.id, (shapes) => fontWrapsSays(named, width, shapes))
+}
+
+/** Which counted line of a batch counts the new shapes that came in a look: one line for each look. */
+const cameIn = (look: DrawingLook): string => `came in ${look}`
+
+/** Says that a new shape came in the look that its drawing is in; nothing where the drawing is in no look. */
+export function sayCameInLook(to: Answer, node: NodeItem, look: DrawingLook | undefined): void {
+  if (look !== undefined) sayCounted(to, cameIn(look), node.id, (shapes) => cameInLookSays(look, shapes, true))
+}
+
+/** When a batch ends: the line of a look that the drawing is no longer in keeps its count and names no way back. */
+export function lookLinesAtEnd(warnings: string[], stands: DrawingLook | undefined): void {
+  for (const look of DRAWING_LOOKS) {
+    const said = COUNTED.get(warnings)?.get(cameIn(look))
+    if (said && look !== stands) warnings[said.at] = said.head + cameInLookSays(look, said.shapes.size, false)
+  }
 }

@@ -345,11 +345,14 @@ export const serverSaid = (sentence: string): string => showLines(oneLine(senten
  * chat: the server's sentence, as `serverSaid` gives it. The server says a long path by its first letters and an ellipsis,
  * and the name of the file is then gone: where one file that was sent has a path that begins so, it is named
  * after the sentence. Where more than one begins so, which of them the server meant is not known here, and the
- * sentence stands alone.
+ * sentence stands alone. `came` is the sentence as the server sent it: the server says a path on one line, each
+ * run of blanks as one, so the paths that were sent are compared in that spelling, and with the sentence as it
+ * came, before a mark in it is written out.
  */
-export function outsideFolderSays(sentence: string, sent: readonly string[]): string {
-  const cut = /^"(.+)…" /u.exec(sentence)
-  const meant = cut === null ? [] : sent.filter((path) => path.startsWith(cut[1]))
+export function outsideFolderSays(came: string, sent: readonly string[]): string {
+  const sentence = serverSaid(came)
+  const cut = /^"(.+)…" /u.exec(came)
+  const meant = cut === null ? [] : sent.filter((path) => oneLine(path, Number.POSITIVE_INFINITY).startsWith(cut[1]))
   return meant.length !== 1 ? sentence : `${sentence} The file is ${fileNamed(fileNameOfPath(meant[0]))}.`
 }
 /** There: files that were not found in the part of the folder that the server looked through. */

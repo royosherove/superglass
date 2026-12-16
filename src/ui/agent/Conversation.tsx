@@ -140,8 +140,9 @@ function TurnEnd({ turn, last, resting }: { turn: ChatTurn; last: boolean; resti
   )
   // Under the last turn; and under every message that was not sent (it failed and holds no name of the server),
   // wherever it stands, while no agent works: a press sends it again as the newest message, and its row stays.
+  // Once the server took a message that a press under a row sent, that row has no button any more.
   const notSent = turn.status === 'failed' && turn.id === null
-  const again = (last || (resting && notSent)) && turn.message && (unheld ? <span className="agent__pictures-again">{pasteToAskAgain(turn.pictures?.length ?? 0)}</span> : askAgain)
+  const again = !turn.sentAgain && (last || (resting && notSent)) && turn.message && (unheld ? <span className="agent__pictures-again">{pasteToAskAgain(turn.pictures?.length ?? 0)}</span> : askAgain)
   // How the turn ended, in the words that are also what copying it gives (`endWords`).
   const words = endWords(turn)
   if (turn.status === 'stopped') {

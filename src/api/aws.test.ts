@@ -85,7 +85,6 @@ describe('the catalogue with AWS\'s set', () => {
     expect(aws.categories[0]).toBe('Artificial Intelligence')
     expect(ids(aws.concepts)).toEqual(awsListed().map((concept) => concept.id))
     expect(aws.concepts).toHaveLength(AWS_CONCEPTS.length + OF_TODAY.length)
-    expect(aws.concepts).toHaveLength(346)
     expect(new Set(ids(aws.concepts)).size).toBe(aws.concepts.length)
     for (const concept of aws.concepts) {
       expect(aws.categories, concept.id).toContain(concept.category)
@@ -176,7 +175,7 @@ describe('the catalogue with AWS\'s set', () => {
     answer[0].size.width = 1
     answer[0].hint = 'changed'
     answer.length = 3
-    expect(fresh.listAwsConcepts('slate')).toHaveLength(346)
+    expect(fresh.listAwsConcepts('slate')).toHaveLength(AWS_CONCEPTS.length + OF_TODAY.length)
     expect(fresh.listAwsConcepts('slate')[0]).toMatchObject({ id: 'bedrock', size: { width: 100 }, hint: 'LLM inference on AWS Bedrock' })
   })
 

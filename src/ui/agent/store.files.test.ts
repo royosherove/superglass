@@ -217,6 +217,37 @@ describe('a message that goes with files', () => {
     expect([outsideFolderSays(cut, [`${deep}/notes.md`, `${deep}/figures.md`]), outsideFolderSays(cut, [PAGE]), outsideFolderSays(OUTSIDE, [PAGE])]).toEqual([cut, cut, OUTSIDE])
   })
 
+  describe('a long path that the server says with every run of blanks as one', () => {
+    const BLANK = String.fromCodePoint(0x20)
+    const SOFT_HYPHEN = String.fromCodePoint(0xad)
+    /** A path of more letters than the server says, with these letters between two words of its second folder. */
+    const deep = (between: string): string => `${FOLDER}/reports${between}of-the-whole-year/quarterly-figures-of-the-shop/drafts-for-the-meeting/notes.md`
+    /** The sentence of the server for that path, as the server sends it: its first letters, a run of blanks as one, and an ellipsis. */
+    const refusedAs = (path: string): string => `"${path.replace(/\s+/g, BLANK).slice(0, 79)}…" is not in the folder of this chat. Choose the folder it is in, or take the file off the message.`
+
+    it('names the refused file where its path holds two blanks in a row', () => {
+      const path = deep(BLANK + BLANK)
+      expect(outsideFolderSays(refusedAs(path), [PAGE, path])).toBe(`${refusedAs(path)} The file is "notes.md".`)
+    })
+
+    it('names no file where two files of the message have paths that differ by a second blank alone', () => {
+      const [one, two] = [deep(BLANK), deep(BLANK + BLANK)]
+      expect(outsideFolderSays(refusedAs(two), [one, two])).toBe(refusedAs(two))
+    })
+
+    it('names the refused file where the letters that the server said hold a mark that the chat writes out by its number', async () => {
+      const path = deep(SOFT_HYPHEN)
+      const { agent, fake, state } = await taking()
+      fake.startAnswer = () => {
+        throw new AgentApiError('refused', refusedAs(path), 403, 'file-outside-folder')
+      }
+      agent.layFiles('checkout', [path], null)
+      await agent.send('Draw this')
+      const shown = refusedAs(path).replace(SOFT_HYPHEN, String.fromCodePoint(0x5c) + 'u00ad')
+      expect([state().fileTrouble.checkout, state().announcement.text]).toEqual([`${shown} The file is "notes.md".`, `${shown} The file is "notes.md".`])
+    })
+  })
+
   it('refused so for one of two files that lie deep under one folder, says the sentence of the server alone: the file beside the refused one, which the server took, is not named', async () => {
     const deep = `${FOLDER}/reports-of-the-whole-year/quarterly-figures-of-the-shop/drafts-for-the-meeting`
     const cut = `"${`${deep}/elsewhere/notes.md`.slice(0, 79)}…" is not in the folder of this chat. Choose the folder it is in, or take the file off the message.`

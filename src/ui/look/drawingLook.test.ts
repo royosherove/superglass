@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyOps } from '../../api'
+import { copySelection, pasteText } from '../../commands/clipboard'
 import { registerAllCommands } from '../../commands/defs'
-import { resetApp } from '../../commands/defs/testkit'
+import { resetApp, select } from '../../commands/defs/testkit'
 import { commandHint } from '../../commands/meta'
 import { getCommand, isEnabled, runCommand } from '../../commands/registry'
 import { lookGround } from '../../look/palette'
 import { FOUR_CHOSEN, fourOf, OWN_COLOURS } from '../../look/testing/ownColours'
 import { createDocument } from '../../model/defaults'
+import { SHAPE_DRAWN } from '../../model/drawn'
 import type { ArchDocument } from '../../model/types'
 import { parseDocument, serializeDocument } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
@@ -146,5 +148,69 @@ describe('the three rows of the look of a whole drawing', () => {
     useDoc.getState().setShapeTheme('slate')
     runCommand(DARK)
     expect(messages()[0]).not.toContain('icon set')
+  })
+})
+
+describe('a box that is copied and pasted by the clipboard', () => {
+  const style = (id: string) => doc().nodes[id].style
+  const NAMES: string[] = Object.values(SHAPE_DRAWN)
+  /** The names under which a look keeps a colour of the shape beside it. */
+  const kept = (id: string) => Object.keys(style(id)).filter((name) => NAMES.includes(name))
+  const copied = () => {
+    select(['white'])
+    return copySelection()!
+  }
+  /** Pastes the text of a copy: the id of the shape that it laid. */
+  const paste = (text: string) => {
+    const stood = Object.keys(doc().nodes)
+    pasteText(text)
+    return Object.keys(doc().nodes).find((id) => !stood.includes(id))!
+  }
+
+  it.each([DARK, NEON])('while the drawing is in one look (%s) has the style of its original to the letter, with what is kept beside it, and the drawing as drawn has both as drawn', (look) => {
+    const drawn = style('white')
+    runCommand(look)
+    const id = paste(copied())
+    expect([style(id), kept(id)]).toEqual([style('white'), kept('white')])
+    runCommand(AS_DRAWN)
+    expect([style(id), style('white')]).toEqual([drawn, drawn])
+  })
+
+  it('copied before the look and pasted in it arrives as it was copied, with nothing kept; the same look once more takes it in as one step, and the drawing as drawn has it as copied', () => {
+    const text = copied()
+    const drawn = style('white')
+    runCommand(DARK)
+    const id = paste(text)
+    expect([style(id), kept(id)]).toEqual([drawn, []])
+    const before = steps()
+    runCommand(DARK)
+    expect([steps() - before, style(id)]).toEqual([1, style('white')])
+    runCommand(AS_DRAWN)
+    expect(style(id)).toEqual(drawn)
+  })
+
+  it('copied in a look and pasted into the drawing as drawn stays in the colours of the look, with nothing kept: the look laid and taken off again leaves it in them', () => {
+    const drawn = style('white')
+    runCommand(DARK)
+    const text = copied()
+    const dark = style('white')
+    runCommand(AS_DRAWN)
+    const id = paste(text)
+    expect([style(id), kept(id)]).toEqual([dark, []])
+    runCommand(DARK)
+    runCommand(AS_DRAWN)
+    expect([style(id), style('white')]).toEqual([dark, drawn])
+  })
+
+  it('copied in one look and pasted in the other arrives in the colours of the first, with what that look kept; the drawing as drawn gives back what was kept and leaves the fill of the first look', () => {
+    const drawn = style('white')
+    runCommand(NEON)
+    const text = copied()
+    const neon = style('white')
+    runCommand(DARK)
+    const id = paste(text)
+    expect([style(id), kept(id)]).toEqual([neon, [SHAPE_DRAWN.stroke]])
+    runCommand(AS_DRAWN)
+    expect([style(id), style('white')]).toEqual([{ ...drawn, fill: neon.fill }, drawn])
   })
 })

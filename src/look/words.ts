@@ -1,5 +1,5 @@
 import { madeAutomatic } from './palette'
-import type { LookAsked, LookCount } from './palette'
+import type { Look, LookAsked, LookCount } from './palette'
 
 /** What an operation answers of the monospace font, of the way an icon is drawn and of the look of a whole drawing. Each sentence is ONE line of a batch, and counts its shapes. */
 
@@ -42,6 +42,15 @@ export const leftToTheme = (count: LookCount, shapeTheme: string): number => (sh
 type Figure = [count: number, one: string, many?: string]
 
 const counted = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`
+
+/**
+ * For new shapes that came in the look of their drawing. `stands`: the drawing is in that look when the batch
+ * ends, so the way back is true and is said.
+ */
+export function cameInLookSays(look: Look, shapes: number, stands: boolean): string {
+  const back = shapes === 1 ? 'it back as it was made' : 'them back as they were made'
+  return `${counted(shapes, 'new shape')} came in the ${look} look.${stands ? ` "palette": "none" gives ${back}.` : ''}`
+}
 
 /** The figures that are not nought, each with its noun. */
 const figured = (figures: Figure[]): string[] => figures.filter(([figure]) => figure > 0).map(([figure, one, many]) => counted(figure, one, many))

@@ -33,7 +33,7 @@ import { nameNow } from '../factory/words/callWaits'
 import { copyOffsetAmong } from '../geometry/copyBeside'
 import { getRoutes } from '../geometry/routing'
 import { glyphIds, hasGlyph } from '../glyphs'
-import { keepFont, keepIconMode, present, readFont, readIconMode, sayFontWraps } from '../look/fields'
+import { keepFont, keepIconMode, lookLinesAtEnd, present, readFont, readIconMode, sayCameInLook, sayFontWraps } from '../look/fields'
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
 import { batchHand, began, beginsAgain, handWins, laidIntoLook } from '../look/hand'
 import type { BatchHand } from '../look/hand'
@@ -2594,6 +2594,7 @@ const addShape: Handler = (c, f, scope) => {
   node.style = joinsLook(node, c.doc.settings).style
   scope.content.nodes[id] = node
   laidIntoLook(c.hand, scope.content, node, c.doc.settings)
+  sayCameInLook(c, node, c.doc.settings.palette)
   explain?.([id], [])
   phases?.([id], [])
   const built = builtParts(node)
@@ -3837,6 +3838,7 @@ const wrapShapes: Handler = (c, f, scope) => {
   const made = { diagram: c.ids.make('g'), layers: plan.layers.map(() => c.ids.make('l')) }
   applyWrap(c.doc, scope.content, scope.diagramId, plan, made)
   laidIntoLook(c.hand, scope.content, scope.content.nodes[plan.shape.id], c.doc.settings)
+  sayCameInLook(c, plan.shape, c.doc.settings.palette)
   const inner = c.doc.diagrams?.[made.diagram]
   const ends = plan.crossing.length
   return {
@@ -6070,6 +6072,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   // The net for what no operation counted (a diagram that was pruned): no end is left saying a shape that is not there. It says nothing.
   letGoOfWays(work)
   sayAsRead(work, results, connectorsNoted)
+  lookLinesAtEnd(warnings, work.settings.palette)
   warnings.push(...scenarioWarnings(work, scenariosSet))
   warnings.push(...scenariosLeftBroken(doc, work, scenariosSet))
   // A loop goes with its shape, as on the page: no shape that a later batch adds under that id wears it. A loop

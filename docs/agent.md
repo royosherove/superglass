@@ -2023,8 +2023,9 @@ that are not served from this machine. On top of that:
   chat says so under its steps: how many steps it took, how many did not work and whether anything was
   changed. Where nothing was changed, **Try again** sends your message once more.
 - **"Try again"** under a message that could not be sent stays there after you send another one, while the
-  agent is not working: it sends the message again as your newest message, with its files; a message that went
-  with pictures says to paste them again instead.
+  agent is not working: it sends the message again as your newest message, with its files, and once that copy
+  is sent the button is gone from the earlier one; a message that went with pictures says to paste them again
+  instead.
 - **"The agent is still working on an earlier message in this chat. …"**: the agent has not finished an
   earlier message of this chat, so the server did not take yours. Your message is back in the message box
   with its files and pictures, in front of anything you typed or added meanwhile; where a message has no room

@@ -347,6 +347,21 @@ describe('"Try again" under a message that was not sent', () => {
     ])
   })
 
+  it('once the server took the message that a press under the first of them sent, the first has no button and the second keeps its own', async () => {
+    show(twoNotSent())
+    await press(again(0))
+    await vi.waitFor(() => expect(rows()).toHaveLength(4))
+    // The agent ends its answer to the copy, and no agent works: the buttons of the rows that wait stand again.
+    act(() => agent.store.setState((state) => ({ chats: { checkout: applyEvent(state.chats.checkout, { type: 'done', turn: '1', ok: true, stopped: false }, 700) } })))
+    expect(rows()).toEqual([
+      ['First', 'failed', null],
+      ['Second', 'failed', 'Try again'],
+      ['Third', 'done', null],
+      ['First', 'done', null],
+    ])
+    expect(posted).toHaveBeenCalledTimes(1)
+  })
+
   it('while the agent works on a later message no such button stands, and asking again sends nothing', async () => {
     const chat = taken(notSent(emptyChat('c1', 'checkout'), 'First'), 'Second', '7')
     show(chat)

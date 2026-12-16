@@ -52,6 +52,8 @@ export interface ChatTurn {
    * again. Only a turn this page sent holds them: of one that came back from the server nobody knows them any more.
    */
   suggested?: readonly string[]
+  /** True once the server took a copy of this message that "Try again" under it sent: the message went, and its row offers it no more. */
+  sentAgain?: true
   items: TurnItem[]
   status: TurnStatus
   error: string | null
@@ -242,6 +244,11 @@ export function turnAccepted(chat: Chat, key: string, id: string): Chat {
 /** The message could not be sent, or the server refused it. */
 export function turnRefused(chat: Chat, key: string, error: string): Chat {
   return replaceTurn(chat, key, (turn) => ({ ...turn, status: 'failed', error }))
+}
+
+/** The server took a copy of this message, which "Try again" under it sent. */
+export function turnSentAgain(chat: Chat, key: string): Chat {
+  return replaceTurn(chat, key, (turn) => (turn.sentAgain ? turn : { ...turn, sentAgain: true }))
 }
 
 /** Takes a turn out of the chat: a message the server did not take because it is still on an earlier one. */

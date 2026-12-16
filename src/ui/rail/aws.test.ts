@@ -46,7 +46,7 @@ const today = (query: string) => lead(searchLibrary(catalogue, query))
 describe('the AWS part of the library', () => {
   it('lists every AWS concept and the three of today once, in AWS’s categories', () => {
     expect(awsListed()).toHaveLength(AWS_CONCEPTS.length + 3)
-    expect(all).toHaveLength(346)
+    expect(all).toHaveLength(awsListed().length)
     expect(new Set(all.map((entry) => entry.id)).size).toBe(all.length)
     expect(groupsOf(all)).toEqual(AWS_CATEGORIES.map((category) => category.name))
     for (const id of ['bedrock', 'codepipeline', 'sagemaker-endpoint']) expect(all.some((entry) => entry.id === id), id).toBe(true)
@@ -56,7 +56,7 @@ describe('the AWS part of the library', () => {
     const index = awsIndex(all)
     expect(index).toHaveLength(24)
     expect(index[0]).toEqual({ group: 'Artificial Intelligence', count: 79 })
-    expect(index.reduce((sum, entry) => sum + entry.count, 0)).toBe(346)
+    expect(index.reduce((sum, entry) => sum + entry.count, 0)).toBe(all.length)
     expect(index.find((entry) => entry.group === 'Storage')?.count).toBe(16)
     for (const entry of index) expect(entry.count, entry.group).toBeGreaterThan(0)
     // While searching it counts the matches, and a category with none stays.

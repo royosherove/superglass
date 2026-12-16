@@ -22,6 +22,7 @@ import { readVersion, writeVersion } from './version'
  *   packed is not read.
  * - Of the answer one version is taken, read strictly and written anew. No other text of the answer is handed
  *   on, kept, shown or logged.
+ * - An answer that came whole is taken, whatever the host sends after it and however those bytes are cut.
  * - The connection is destroyed with the answer, whatever came and whatever the host does next.
  * - It never throws: whatever goes wrong is the state `unknown`, with one word of `Why`.
  */
@@ -210,8 +211,15 @@ export function askLatest({ address, dial: begin, atMostMs, gone }: AskParts): P
     gone?.addEventListener('abort', callOff)
     try {
       going = begin(options)
-      going.on('error', () => end(unknown('not-reached')))
-      going.once('response', (response) => read(response, end))
+      let heard: IncomingMessage | undefined
+      // Bytes that follow a whole answer in its own piece are an error of the request, said before the answer ends.
+      going.on('error', () => {
+        if (!heard?.complete) end(unknown('not-reached'))
+      })
+      going.once('response', (response) => {
+        heard = response
+        read(response, end)
+      })
       // A request that closes before an answer was heard: the host said what Node hands on as no answer, a switch
       // to another protocol among it.
       going.once('close', () => end(unknown('not-reached')))

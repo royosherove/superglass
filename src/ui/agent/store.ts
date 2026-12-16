@@ -12,7 +12,7 @@ import type { Told } from '../../tutorials/running'
 import { PICTURE_TROUBLE } from '../explain/words'
 import { afterWriting, holdsNone, joined, namedBy, NONE_OF_THE_APPS } from './appsWords'
 import type { AppsWords } from './appsWords'
-import { appSaid, applyEvent, beginTurn, chatForgotten, chatFromRecord, emptyChat, isWorking, itemsOfParts, lastWaitsToBeTaken, lostTurn, newChatId, tookFolder, turnAbandoned, turnAccepted, turnDropped, turnRefused, turnRestarted, turnSize, turnStopAsked, turnText, workingTurn } from './chat'
+import { appSaid, applyEvent, beginTurn, chatForgotten, chatFromRecord, emptyChat, isWorking, itemsOfParts, lastWaitsToBeTaken, lostTurn, newChatId, tookFolder, turnAbandoned, turnAccepted, turnDropped, turnRefused, turnRestarted, turnSentAgain, turnSize, turnStopAsked, turnText, workingTurn } from './chat'
 import type { Chat, ChatTurn, TurnPicture } from './chat'
 import { changeHeld, FOLDER_KEY, keepingOwn, onFolderForgotten, readFolders, sameFolders, withFolder, withNoteAway } from './folderMemory'
 import type { Folders } from './folderMemory'
@@ -858,6 +858,7 @@ export function createAgent(deps: AgentDeps): Agent {
     set((s) => ({ drafts: { ...s.drafts, [box]: text }, suggested: withWords(s.suggested, box, words) }))
   }
 
+  /** Sends a message as the newest turn of the chat in hand. Resolves to whether the server took it. */
   const post = async (
     message: string,
     fromBox: boolean,
@@ -865,10 +866,10 @@ export function createAgent(deps: AgentDeps): Agent {
     backAbove: () => void = () => undefined,
     written: readonly string[] = [],
     files: readonly string[] = [],
-  ): Promise<void> => {
+  ): Promise<boolean> => {
     const diagram = chatKey()
     const said = message.trim()
-    if (!diagram || !said) return
+    if (!diagram || !said) return false
     // The words of the message that the app wrote (`written`: the box's, or an earlier turn's), as far as they stand in it.
     const suggested = suggestedIn(said, written)
     if (!get().chats[diagram]) {
@@ -876,7 +877,7 @@ export function createAgent(deps: AgentDeps): Agent {
       set((s) => ({ chats: { ...s.chats, [diagram]: emptyChat(fresh, diagram) } }))
     }
     const chat = get().chats[diagram]
-    if (!chat || workingTurn(chat)) return
+    if (!chat || workingTurn(chat)) return false
     rememberChatId(diagram, chat.chatId)
     // What the header shows is what runs: the agent in use, with the model and the effort chosen for it.
     const using = answering(get())
@@ -901,7 +902,6 @@ export function createAgent(deps: AgentDeps): Agent {
 
     // Listening before the turn starts: a quick agent can be done before the answer to this request is read.
     listen(diagram, chatId)
-    // Resolves to whether the server took the message as a turn of the chat.
     const start = (async (): Promise<boolean> => {
       try {
         // Read as the turn is sent: a turn about a tutorial says the task as it stands at this moment.
@@ -970,7 +970,7 @@ export function createAgent(deps: AgentDeps): Agent {
           // Only into a box that stands as the message left it: where words were typed or something came above it
           // meanwhile, nothing of the box is touched, and the message stays a failed one with "Try again" (below).
           backToBox()
-          const why = outsideFolderSays(sentence ?? '', named)
+          const why = outsideFolderSays(error.message, named)
           set((s) => ({ fileTrouble: { ...s.fileTrouble, [diagram]: why } }))
           // What a screen reader was told last is that the message was sent: it is told the sentence once.
           announce(why)
@@ -998,7 +998,7 @@ export function createAgent(deps: AgentDeps): Agent {
       }
     })()
     starting.set(key, start)
-    await start
+    return start
   }
 
   /**
@@ -1376,7 +1376,9 @@ export function createAgent(deps: AgentDeps): Agent {
       // The press that goes takes down what a press that could not go said above the box. A sentence about files that wait there is not of this press: it stays.
       if (key !== null && NOT_AGAIN.has(get().fileTrouble[key])) set((s) => ({ fileTrouble: without(s.fileTrouble, key) }))
       // Which words of a turn that came back from the server the app wrote, nobody knows any more: all of it is named so, which asks less of the agent and never more.
-      await post(turn.message, false, pictures, undefined, turn.suggested ?? [turn.message], files)
+      const taken = await post(turn.message, false, pictures, undefined, turn.suggested ?? [turn.message], files)
+      // The message went: the row that was pressed says so for as long as it stands. A copy that was not taken leaves the row as it was.
+      if (taken && key !== null && chat) update(key, chat.chatId, (c) => turnSentAgain(c, turnKey))
     },
 
     async stop() {

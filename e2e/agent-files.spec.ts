@@ -790,6 +790,13 @@ test('"Try again" stays under a message that could not be sent after the next me
   await expect(asked).toHaveText(['Draw the first', 'Draw the second', 'Draw the first'])
   await expect(turns.first()).toHaveAttribute('data-agent-turn', 'failed')
   await expect(messageBox(page)).toBeFocused()
+
+  // The server took the copy, and the agent is done with it: the first row has no button, and a press on its last line, where the button stood, sends nothing more.
+  await expect(turns.nth(2)).toHaveAttribute('data-agent-turn', 'done')
+  await expect(again).toHaveCount(0)
+  await turns.first().locator('.agent__end').click()
+  await expect(turns.first()).toHaveAttribute('data-agent-turn', 'failed')
+  expect(server.posted.length).toBe(3)
   expect(errors).toEqual([])
 })
 

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { AgentApiError } from '../../remote/agent'
 import { installFocusPolicy } from '../kit/focus'
 import { showLarge, useShownLarge } from '../explain/shownLarge'
 import { ExplainViewer } from '../explain/Viewer'
@@ -343,5 +344,25 @@ describe('a press of the pointer on a control of the chat\'s panel', () => {
       pressOn(button, byKey)
       expect(document.activeElement, button.outerHTML.slice(0, 80)).toBe(button)
     }
+  })
+})
+
+describe('a message that comes back to the box in front of what a person typed since', () => {
+  it.each([
+    ['at the end of their words', 12, 12],
+    ['in the middle of their words', 4, 4],
+    ['with several letters selected', 4, 7],
+  ])('leaves the caret %s, moved on by the length of what came in front', async (_where, start, end) => {
+    let refuse: (why: Error) => void = () => undefined
+    posted.mockImplementation(() => new Promise((_taken, refused) => (refuse = refused)))
+    showComposer()
+    type('Draw the shop')
+    await act(async () => void box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })))
+    type('and the plan')
+    box().setSelectionRange(start, end)
+    // The server did not take the message: the agent still works on an earlier one.
+    await act(async () => refuse(new AgentApiError('busy', 'The agent is still working on the last message in this chat.', 409)))
+    const front = 'Draw the shop\n'.length
+    expect([box().value, box().selectionStart, box().selectionEnd]).toEqual(['Draw the shop\nand the plan', start + front, end + front])
   })
 })

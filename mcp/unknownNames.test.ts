@@ -106,6 +106,34 @@ describe('an argument that a tool does not have', () => {
   })
 })
 
+/** The arguments of a batch of this many operations, each of a name that is no operation. */
+function unknownOperations(count: number): Record<string, unknown> {
+  return { id: 'checkout', ops: Array.from({ length: count }, () => ({ op: 'nope' })) }
+}
+
+describe('arguments that are refused in many lines', () => {
+  it('are said in the first five lines, and the rest are counted', async () => {
+    vi.mocked(sayUnknownNamesShort).mockImplementationOnce(() => {})
+    const plain = (await connected()).client
+    const text = await answer(client, 'apply_ops', unknownOperations(10_000))
+    const lines = text.split('\n')
+    expect(lines).toHaveLength(6)
+    expect(lines.slice(0, 5).join('\n')).toBe(await answer(plain, 'apply_ops', unknownOperations(5)))
+    expect(lines[5]).toBe('And 9995 more. Correct these and send again.')
+    expect(text.length).toBeLessThan(4000)
+  })
+
+  it('read as the library says them where they are five lines or fewer', async () => {
+    vi.mocked(sayUnknownNamesShort).mockImplementationOnce(() => {})
+    const plain = (await connected()).client
+    for (const count of [1, 3, 5]) {
+      const here = await answer(client, 'apply_ops', unknownOperations(count))
+      expect(here.split('\n'), `${count} operations`).toHaveLength(count)
+      expect(here, `${count} operations`).toBe(await answer(plain, 'apply_ops', unknownOperations(count)))
+    }
+  })
+})
+
 describe('a tool that is not on the list', () => {
   it('is refused in a sentence of the server, its name cut, on one line and in letters alone', async () => {
     expect(await answer(client, HOSTILE, {})).toBe(`There is no tool called ${show(HOSTILE)}.`)

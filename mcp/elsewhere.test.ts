@@ -7,6 +7,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { TECH } from '../src/name.mjs'
 import { ArchClient } from '../cli/client'
+import { exportReady, EXPORT_READY_MS } from '../server/testing/exportReady'
 import { Backend } from './backend'
 import type { Connection } from './backend'
 import { createMcpServer, EXPORT_FOLDER_NOT_YOURS, EXPORT_NEEDS_WHOLE_PATH, IMPORT_NEEDS_WHOLE_PATH, importPath, writeAnew } from './server'
@@ -71,6 +72,8 @@ const writtenUnder = (answer: { text: string }): string => /^Wrote (.+)[\\/]expo
 
 /** An owner that is never this user: what a disk that keeps no owners of its own names for every folder. */
 const anotherOwner = (): number => (process.getuid?.() ?? 0) + 1
+
+beforeAll(exportReady, EXPORT_READY_MS)
 
 beforeAll(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'mcp-elsewhere-'))

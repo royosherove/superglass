@@ -144,6 +144,33 @@ describe('a conversation', () => {
     expect(chat().turns).toHaveLength(2)
   })
 
+  it('"Try again" marks the message it was pressed under once the server took the copy; a copy that the server refused, or did not take because the agent still works, leaves it unmarked', async () => {
+    const { agent, fake, chat } = setup()
+    await agent.check()
+    const marks = () => chat().turns.map((turn) => [turn.message, turn.status, turn.sentAgain === true])
+    fake.startAnswer = () => {
+      throw new AgentApiError('refused', 'The stand-in takes no message now.', 403)
+    }
+    await agent.send('Draw the first')
+    const { key } = chat().turns[0]
+    const twoNotSent = [
+      ['Draw the first', 'failed', false],
+      ['Draw the first', 'failed', false],
+    ]
+    // Refused again: the copy is a row of its own, and the row that was pressed keeps its button.
+    await agent.retry(key)
+    expect(marks()).toEqual(twoNotSent)
+    // Not taken by a server that is busy: the copy leaves the conversation.
+    fake.startAnswer = () => {
+      throw new AgentApiError('busy', 'The agent is still working on the last message in this chat.', 409)
+    }
+    await agent.retry(key)
+    expect(marks()).toEqual(twoNotSent)
+    fake.startAnswer = null
+    await agent.retry(key)
+    expect(marks()).toEqual([['Draw the first', 'failed', true], twoNotSent[1], ['Draw the first', 'working', false]])
+  })
+
   it('says why a message was not taken: busy, no server, no agent chat, harness not installed', async () => {
     const refuse = async (error: AgentApiError) => {
       const world = setup()

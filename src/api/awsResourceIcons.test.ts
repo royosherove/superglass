@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { AWS_TODAY } from '../model/aws'
 import { AWS_RESOURCE_ROWS } from '../model/awsResources'
-import { AWS_RESOURCE_CONCEPTS } from '../model/defaults'
+import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { catalogue, conceptAbout, findAwsResources, findConcepts, LONGEST_SEARCH, moreAwsResources, searchedSays, TYPES_IN_AN_ANSWER } from './catalogue'
 import { Fields } from './fields'
@@ -159,7 +160,7 @@ describe('the catalogue is what it was', () => {
     const full = catalogue()
     const icons = new Set(AWS_RESOURCE_ROWS.map(([id]) => id))
     expect([...full.concepts, ...full.aws.concepts].filter((concept) => icons.has(concept.id))).toEqual([])
-    expect(full.aws.concepts).toHaveLength(346)
+    expect(full.aws.concepts).toHaveLength(AWS_CONCEPTS.length + AWS_TODAY.length)
     for (const search of ['s3 bucket', 'bucket', 'iam role', 'lambda function']) expect(findConcepts(search).filter((concept) => icons.has(concept.id)), search).toEqual([])
   })
 })

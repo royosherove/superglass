@@ -1,6 +1,7 @@
 import { getEventListeners } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { request } from 'node:http'
+import type { Socket } from 'node:net'
 import { Duplex } from 'node:stream'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SLOW_RUNNER } from '../../server/testing/slowRunner'
@@ -379,6 +380,23 @@ describe('askLatest: the first answer stands', () => {
       asked.socket.once('close', () => clearInterval(more))
     })
     expect(await ask()).toEqual({ state: 'known', version: '1.2.3' })
+    await registry.allClosed()
+    expect(registry.closed).toHaveLength(1)
+  })
+
+  it.each([
+    ['in the same piece of bytes', true],
+    ['in a later piece of bytes', false],
+  ])('takes a whole answer though the host sends more %s, and closes the connection', async (_cut, together) => {
+    const whole = 'HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 19\r\n\r\n{"version":"1.2.3"}'
+    let host: Socket | undefined
+    registry.answerWith((asked) => {
+      host = asked.socket
+      host.write(together ? `${whole}more` : whole)
+    })
+    // The later piece is written once the asker hears the answer begin: its first piece has left the connection by then.
+    const dial: Dial = (options) => registry.dial(options).once('response', () => (together ? undefined : host?.write('more')))
+    expect(await ask({ dial })).toEqual({ state: 'known', version: '1.2.3' })
     await registry.allClosed()
     expect(registry.closed).toHaveLength(1)
   })

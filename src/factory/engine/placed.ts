@@ -1,7 +1,12 @@
 import { flattenToRoot, subDiagramsOf } from '../../model/diagrams'
 import { resolveNodeFactory } from '../../model/factory'
+import { shapeIn } from '../../model/neighbours'
 import type { ArchDocument, DiagramContent, ID, StationId, StationRole, SubDiagram } from '../../model/types'
 import { ENGINE_LIMITS } from './simulate'
+
+/** A diagram of the drawing by its id. An id may be any word: the drawing's own entries alone are asked. */
+export const diagramIn = (diagrams: Readonly<Record<ID, SubDiagram>>, id: ID | null | undefined): SubDiagram | undefined =>
+  typeof id === 'string' && Object.hasOwn(diagrams, id) ? diagrams[id] : undefined
 
 /** A shape that takes no part opens nothing, whatever it names. */
 function takesPart(role: StationRole): boolean {
@@ -45,13 +50,13 @@ function drawnOf(content: DiagramContent, diagrams: Readonly<Record<ID, SubDiagr
   const doors = new Map<SubDiagram, Drawn['doors'][number]>()
   for (const node of Object.values(nodes)) {
     size++
-    const target = node.explodesTo ? diagrams[node.explodesTo] : undefined
+    const target = diagramIn(diagrams, node.explodesTo)
     if (!target || !takesPart(resolveNodeFactory(content, node).role)) continue
     const door = doors.get(target)
     if (door) door.shapes++
     else doors.set(target, { target, first: node.id, shapes: 1 })
   }
-  for (const edge of Object.values(edges)) if (nodes[edge.source.nodeId] && nodes[edge.target.nodeId]) size++
+  for (const edge of Object.values(edges)) if (shapeIn(nodes, edge.source.nodeId) && shapeIn(nodes, edge.target.nodeId)) size++
   return { size, doors: [...doors.values()] }
 }
 
@@ -64,7 +69,7 @@ export function countPlaced(doc: ArchDocument, opts?: { root?: ID | null }): Pla
   const flat = flattenToRoot(doc)
   const diagrams = subDiagramsOf(flat)
   const rootId = opts?.root ?? null
-  const main: DiagramContent | undefined = rootId === null ? flat : diagrams[rootId]
+  const main: DiagramContent | undefined = rootId === null ? flat : diagramIn(diagrams, rootId)
   if (!main) return { placed: 0, most: null, ways: 0 }
 
   const drawn = new Map<DiagramContent, Drawn>()
