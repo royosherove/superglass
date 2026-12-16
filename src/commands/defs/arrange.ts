@@ -5,7 +5,8 @@ import { blocksOf } from '../../model/group'
 import type { ArchDocument, ID, NodeItem, Vec2 } from '../../model/types'
 import { bridge } from '../../scene/bridge'
 import { looksDownTheUpright } from '../../scene/handles/heightStand'
-import { placeRefused } from '../../scene/handles/laterShape'
+import { giveBackBesideMoved, movedShapeSays } from '../../scene/handles/bendRemoval'
+import { movedSettled, moveStartsIn, movesFromPhaseOn, placeRefused } from '../../scene/handles/laterShape'
 import { layResizedTogether } from '../../scene/handles/layResized'
 import { resizeTogether } from '../../scene/handles/resizeMath'
 import { nodeReacts } from '../../scene/interaction/reach'
@@ -25,7 +26,7 @@ import {
 } from '../arrange'
 import type { AlignEdge, Axis, Positions } from '../arrange'
 import { applyBurst } from '../burst'
-import { currentDoc, editableSelection, keyHint, selectedNodes, toast, untoast } from '../context'
+import { currentDoc, editableSelection, keyHint, selectedNodes, toast, transact, untoast } from '../context'
 import { HANDLE_HINT, heightChangeSays, heightKeptSays, saysAHeightChange, TEXT_HAS_NO_HEIGHT } from '../heightSays'
 import type { HeightUnseen } from '../heightSays'
 import type { CommandDef } from '../meta'
@@ -84,10 +85,9 @@ function alignTarget(mode: AlignMode): { axis: Axis; edge: AlignEdge } {
 /**
  * The blocks that the selected shapes make, in the order they were selected: a group that is selected whole is
  * one block, and every other shape is a block of its own. A shape can be selected where a press on the stage
- * would reach it.
+ * would reach it. The shapes are read from `doc`: the file, unless another drawing of it is handed over.
  */
-function selectedBlocks(): NodeItem[][] {
-  const doc = currentDoc()
+function selectedBlocks(doc: ArchDocument = currentDoc()): NodeItem[][] {
   return blocksOf(doc, useUI.getState().selection.nodeIds, (id) => nodeReacts(doc, doc.nodes[id])).map((ids) => ids.map((id) => doc.nodes[id]))
 }
 
@@ -108,27 +108,69 @@ function asOne(moves: ReadonlyMap<ID, Vec2>, blocks: readonly NodeItem[][]): voi
   }
 }
 
+/** What Align and Space evenly line up: the selected blocks, in the drawing that their move takes its starts from. */
+interface LinedUp {
+  /** Whether the move counts from the phase in hand on: it does where no zone is among the shapes. */
+  fromPhaseOn: boolean
+  doc: ArchDocument
+  blocks: NodeItem[][]
+}
+
 /**
- * Sends the shapes of the blocks to their places, in one step. Where one of them, locked or not, is drawn at a
- * place that it says of a later phase, nothing is written and a message says where it is moved: the places are
- * worked out from where the file has every shape, and that one is not seen there.
+ * The selected blocks as the stage draws them where their move counts from the phase in hand on, so that what
+ * is lined up is what is seen; as the file has them where a zone is among them and the move is of every phase.
  */
-function move(positions: Positions, blocks: readonly NodeItem[][]): void {
-  if (placeRefused(blocks.flat().map((node) => node.id), 'arrange')) return
-  const doc = currentDoc()
+function linedUp(): LinedUp {
+  const fromPhaseOn = movesFromPhaseOn(selectedBlocks().flat().map((node) => node.id))
+  const doc = moveStartsIn(fromPhaseOn)
+  return { fromPhaseOn, doc, blocks: selectedBlocks(doc) }
+}
+
+/** Whether every block is one that may not be changed: the commands then move nothing and say so. */
+function allFixed({ doc, blocks }: LinedUp): boolean {
+  return blocks.every((block) => !canChange(doc, block))
+}
+
+/**
+ * Sends the shapes of the blocks to their places, in one step of Undo. With a later phase in hand the shapes
+ * stand there from that phase on and earlier phases keep them where they were; as after an arrow key, the bend
+ * points beside a shape that moved alone are asked of the drawing as it is then drawn, and the file is left as a
+ * file is read. A move that takes a zone along is of every phase: where it would write a shape that is drawn at
+ * a place of a later phase, nothing is written and a message says where it is moved.
+ */
+function move(positions: Positions, { fromPhaseOn, doc, blocks }: LinedUp): void {
+  if (!fromPhaseOn && placeRefused(blocks.flat().map((node) => node.id), 'arrange')) return
   const places = { ...positions }
   // A block that may not be changed stays, whole: each of its shapes is sent to the place it has.
   for (const block of blocks) if (!canChange(doc, block)) for (const node of block) places[node.id] = node.position
   const moves = planMoves(doc, places)
   if (moves.size === 0) return
   asOne(moves, blocks)
+  const says = fromPhaseOn ? writeFromPhaseOn(doc, moves) : writeInEveryPhase(doc, moves)
+  if (says) toast(says)
+}
+
+/** Writes the moves for every phase. Answers what to say of the bend points that went, null where none did. */
+function writeInEveryPhase(doc: ArchDocument, moves: ReadonlyMap<ID, Vec2>): string | null {
   // A bend point beside a shape that moves alone goes where the line would loop back on itself, in this step.
   const given = bendsGivenBack(doc, moves)
   useDoc.getState().apply((draft) => {
     applyMoves(draft, moves)
     given.write(draft)
   })
-  if (given.says) toast(given.says)
+  return given.says
+}
+
+/** Writes the moves from the phase in hand on. Answers what to say of the bend points that went, null where none did. */
+function writeFromPhaseOn(doc: ArchDocument, moves: ReadonlyMap<ID, Vec2>): string | null {
+  const starts = new Map([...moves.keys()].map((id) => [id, doc.nodes[id].position]))
+  const gone = transact(() => {
+    useDoc.getState().apply((draft) => applyMoves(draft, moves), { fromPhaseOn: true })
+    const given = giveBackBesideMoved(starts)
+    useDoc.getState().apply(movedSettled([...moves.keys()]))
+    return given
+  })
+  return gone > 0 ? movedShapeSays(gone) : null
 }
 
 function tellLocked(): void {
@@ -136,21 +178,19 @@ function tellLocked(): void {
 }
 
 function align(mode: AlignMode): void {
-  const doc = currentDoc()
-  const blocks = selectedBlocks()
-  const fixed = blocks.filter((block) => !canChange(doc, block))
-  if (fixed.length === blocks.length) return tellLocked()
+  const lined = linedUp()
+  if (allFixed(lined)) return tellLocked()
+  const fixed = lined.blocks.filter((block) => !canChange(lined.doc, block))
   const { axis, edge } = alignTarget(mode)
   // Blocks that cannot move become the reference: the others line up with them.
-  move(alignPositions(blocks, axis, edge, fixed.length > 0 ? fixed : blocks), blocks)
+  move(alignPositions(lined.blocks, axis, edge, fixed.length > 0 ? fixed : lined.blocks), lined)
 }
 
 function distribute(along: 'right' | 'up'): void {
-  const doc = currentDoc()
-  const blocks = selectedBlocks()
-  if (!blocks.some((block) => canChange(doc, block))) return tellLocked()
+  const lined = linedUp()
+  if (allFixed(lined)) return tellLocked()
   const axes = currentAxes()
-  move(distributePositions(blocks, axisOf(along === 'right' ? axes.right : axes.up)), blocks)
+  move(distributePositions(lined.blocks, axisOf(along === 'right' ? axes.right : axes.up)), lined)
 }
 
 /** The corner that a group is resized from where the middle of its box stays: any corner answers alike. */

@@ -2,11 +2,14 @@
 import { act } from 'react'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { selectionColor } from '../../model/colors'
 import { useUI } from '../../store/uiStore'
 import { memoryStorage } from '../../store/testkit'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { chooseGesture, resetGestures } from './choices'
+import { chooseScroll, resetScroll } from './scrollChoices'
 import { SettingsDialog } from './SettingsDialog'
+import { SKETCH_CANVAS } from './zoneWallSketch'
 
 /**
  * The small picture under the three rows of "Mouse and track pad": which row and which gesture it shows, when
@@ -269,5 +272,114 @@ describe('the picture of the gesture that a row of the mouse has', () => {
     expect(says()).toEqual(['box', 'modDrag', 'no'])
     expect(paintings).toEqual([])
     expect(framesAsked()).toBe(0)
+  })
+})
+
+describe('the picture of what scrolling does, for the row "Scrolling on the diagram"', () => {
+  const scrollRow = () => [...document.querySelectorAll<HTMLElement>('.k-field__label')].find((one) => one.textContent === 'Scrolling on the diagram')!.closest<HTMLElement>('.settings__flag-row')!
+  const scrollChoice = () => scrollRow().querySelector<HTMLElement>('.k-select')!
+  const pick = (name: string): void => {
+    press(scrollChoice())
+    press([...document.querySelectorAll<HTMLElement>('[role="option"]')].find((one) => one.textContent === name)!)
+  }
+  afterEach(() => act(() => resetScroll()))
+
+  it('is the same picture at the same place: one canvas under the three rows, and the row of scrolling after it', () => {
+    expect(document.querySelectorAll('canvas.settings__gesture')).toHaveLength(1)
+    expect(picture().parentElement!.nextElementSibling).toBe(scrollRow())
+    expect([picture().style.width, picture().style.height]).toEqual(['176px', '72px'])
+  })
+
+  it('while the pointer is on the row, on its name, its list or the line under it, it plays what a scroll does as chosen, again and again; when the pointer leaves, the play ends at the still moment and no frame is asked', () => {
+    pointer('pointerover', scrollRow().querySelector('.k-field__label')!)
+    expect(says()).toEqual(['scroll', 'zoom', 'yes'])
+    const began = paintings.length
+    secondsPass(1)
+    pointer('pointerout', scrollRow().querySelector('.k-field__label')!, scrollChoice())
+    pointer('pointerover', scrollChoice(), scrollRow().querySelector('.k-field__label')!)
+    pointer('pointerout', scrollChoice(), scrollRow().querySelector('.k-field__hint')!)
+    pointer('pointerover', scrollRow().querySelector('.k-field__hint')!, scrollChoice())
+    secondsPass(1)
+    expect(paintings.length - began).toBe(20)
+    secondsPass(9)
+    expect(says()).toEqual(['scroll', 'zoom', 'yes'])
+
+    pointer('pointerout', scrollRow().querySelector('.k-field__hint')!)
+    secondsPass(6)
+    expect(says()).toEqual(['scroll', 'zoom', 'no'])
+    expect(framesAsked()).toBe(0)
+    const stood = paintings.length
+    secondsPass(2)
+    expect(paintings).toHaveLength(stood)
+    // One of the three rows above shows that row again.
+    pointer('pointerover', choice(0))
+    expect(says()).toEqual(['pan', 'drag', 'yes'])
+  })
+
+  it('plays once when a person lets the key Tab go on its list, and then stands still', () => {
+    act(() => {
+      scrollChoice().focus()
+      scrollChoice().dispatchEvent(new KeyboardEvent('keyup', { key: 'Tab', bubbles: true }))
+    })
+    expect(says()).toEqual(['scroll', 'zoom', 'yes'])
+    secondsPass(5)
+    expect(says()).toEqual(['scroll', 'zoom', 'no'])
+    expect(framesAsked()).toBe(0)
+  })
+
+  it('plays the new choice once when the choice of the row changes while it shows that row: by a pick in its list and by "Reset to defaults"; a choice made while it shows another row moves nothing', () => {
+    act(() => chooseScroll('pan'))
+    expect(says()).toEqual(['pan', 'drag', 'no'])
+    act(() => resetScroll())
+
+    pointer('pointerover', scrollChoice())
+    pointer('pointerout', scrollChoice())
+    secondsPass(6)
+    pick('Pans, as on a track pad')
+    expect(says()).toEqual(['scroll', 'pan', 'yes'])
+    secondsPass(5)
+    expect(says()).toEqual(['scroll', 'pan', 'no'])
+    pick('Mouse zooms, track pad pans')
+    expect(says()).toEqual(['scroll', 'byDevice', 'yes'])
+    // Two halves: twice the time of one row.
+    secondsPass(5)
+    expect(says()).toEqual(['scroll', 'byDevice', 'yes'])
+    secondsPass(3)
+    expect(says()).toEqual(['scroll', 'byDevice', 'no'])
+    expect(framesAsked()).toBe(0)
+
+    press(button('Reset to defaults'))
+    expect(says()).toEqual(['scroll', 'zoom', 'yes'])
+  })
+
+  it('lights the wheel of the mouse at its still moment and holds no button and no key; a row of the three above keeps the wheel dark', () => {
+    /** The colour that the wheel was filled with, and how many rounded outlines the painting has: a button that is held and a key are one each. */
+    const wheelAndRounded = () => {
+      const wheel = lastPainting().findIndex((asked) => asked.startsWith('roundRect(146.5,'))
+      return [lastPainting().slice(0, wheel).findLast((asked) => asked.startsWith('fillStyle=')), lastPainting().filter((asked) => asked.startsWith('roundRect(')).length]
+    }
+    lessMotion = true
+    openSettings()
+    // The pan at its still moment: the left button lit, the body, the wheel.
+    expect(wheelAndRounded()).toEqual([`fillStyle=${SKETCH_CANVAS}`, 3])
+    pointer('pointerover', scrollChoice())
+    expect(says()).toEqual(['scroll', 'zoom', 'no'])
+    expect(wheelAndRounded()).toEqual([`fillStyle=${selectionColor(SKETCH_CANVAS)}`, 2])
+    expect(lastPainting().some((asked) => asked.startsWith('fillText('))).toBe(false)
+    act(() => chooseScroll('pan'))
+    expect(wheelAndRounded()).toEqual([`fillStyle=${selectionColor(SKETCH_CANVAS)}`, 2])
+  })
+
+  it('where the system asks for less motion it shows the still moment of the row and follows a choice at once', () => {
+    lessMotion = true
+    openSettings()
+    const opened = paintings.length
+    pointer('pointerover', scrollChoice())
+    expect(says()).toEqual(['scroll', 'zoom', 'no'])
+    act(() => chooseScroll('byDevice'))
+    expect(says()).toEqual(['scroll', 'byDevice', 'no'])
+    expect(framesAsked()).toBe(0)
+    secondsPass(2)
+    expect(paintings).toHaveLength(opened + 2)
   })
 })

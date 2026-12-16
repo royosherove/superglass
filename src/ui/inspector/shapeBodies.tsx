@@ -16,6 +16,7 @@ import { wordsAreAll } from '../../model/wordsAreAll'
 import { bodyParts, namesModel } from '../../solid/body'
 import { countedParts } from '../../solid/words'
 import { useDoc } from '../../store/docStore'
+import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { useSetsNews } from '../extend/icons/sets'
 import { Button, ColorField, Field, IconButton, NumberField, Row, Select, Switch, Tooltip } from '../kit'
 import type { SelectOption } from '../kit'
@@ -337,8 +338,10 @@ export function Geometry({ nodes, ids }: GroupProps) {
   const whyFrozen = useWhyFrozen(nodes)
   const frozen = whyFrozen !== null
 
-  const x = commonNumber(nodes, (n) => n.position.x, 1)
-  const z = commonNumber(nodes, (n) => n.position.z, 1)
+  // X and Y are the place at which the stage draws each shape: that of the phase shown.
+  const drawn = useDocWithShapesOnStage().nodes
+  const x = commonNumber(nodes, (n) => (drawn[n.id] ?? n).position.x, 1)
+  const z = commonNumber(nodes, (n) => (drawn[n.id] ?? n).position.z, 1)
   const width = commonNumber(nodes, (n) => n.size.width, 1)
   const depth = commonNumber(nodes, (n) => n.size.depth, 1)
   // Free text lies flat: the height is that of the shapes that have one, and a number typed is theirs alone.

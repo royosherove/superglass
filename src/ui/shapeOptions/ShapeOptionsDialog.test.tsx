@@ -3,7 +3,9 @@ import { act, StrictMode } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { editCommands } from '../../commands/defs/edit'
 import { splitDefs } from '../../commands/meta'
+import { pressPhase } from '../../commands/phaseShownTestkit'
 import { registerCommands } from '../../commands/registry'
+import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixtureMoved } from '../../model/phasesFixture'
 import type { EdgeItem, ID, NodeItem } from '../../model/types'
 import { loadSample } from '../../samples'
 import { useDoc } from '../../store/docStore'
@@ -211,6 +213,21 @@ describe('leaving the dialog', () => {
     await settle()
     expect(ui().dialog).toBeNull()
     expect(node(id).position.x).toBe(before)
+  })
+
+  it('shows in Y the place at which the phase shown draws the shape, and the place of the file with the first phase shown', async () => {
+    act(() => useDoc.getState().setDocument(phasesFixtureMoved()))
+    const [id] = open(['Review'])
+    click(tab('Place'))
+    const shown = () => Number(dialog()!.querySelector<HTMLInputElement>('input[aria-label="Y position"]')!.value)
+    act(() => pressPhase(FIXTURE_PHASES.pilot))
+    await settle()
+    expect(shown()).toBe(FIXTURE_MOVED.later[0].position.z)
+    act(() => pressPhase(FIXTURE_PHASES.today))
+    await settle()
+    expect(shown()).toBe(node(id).position.z)
+    expect(shown()).not.toBe(FIXTURE_MOVED.later[0].position.z)
+    act(() => pressPhase(null))
   })
 
   it('stands at the first Esc of "Stands for", which gives its address back, and closes at the second', async () => {

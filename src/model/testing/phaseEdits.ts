@@ -88,6 +88,14 @@ export const PHASE_EDITS: readonly PhaseEditRow[] = [
   { name: 'three shapes are dragged with the bends between them', drawing: phasesFixture, recipe: dragged(['n_ticket', 'n_build', 'n_review'], ['e_build_review'], { x: 24, z: 240 }) },
   { name: 'three shapes are pulled by the move handle, which lays the bends between them anew', drawing: phasesFixture, recipe: pulled(['n_ticket', 'n_build', 'n_review'], ['e_build_review'], { x: 24, z: 240 }) },
   { name: 'a shape that stands elsewhere from a later phase on is moved one step by an arrow key', drawing: phasesFixtureMoved, recipe: dragged(['n_review'], [], { x: 20, z: 0 }) },
+  {
+    name: 'three shapes are lined up on one edge, each by its own distance, one of which stands elsewhere from a later phase on',
+    drawing: phasesFixtureMoved,
+    recipe: (draft) => {
+      for (const id of ['n_ticket', 'n_build', 'n_review']) place(draft, id, { x: draft.nodes.n_ticket.position.x, z: draft.nodes[id].position.z })
+    },
+  },
+  { name: 'a shape that stands elsewhere from a later phase on is given one number of its place', drawing: phasesFixtureMoved, recipe: (draft) => void (draft.nodes.n_review.position.x = ELSEWHERE.x) },
   { name: 'a shape of the first phase becomes another ready-made shape', drawing: phasesFixture, recipe: becoming(['n_review'], { concept: 'database' }) },
   { name: 'a shape that is another shape from a later phase on becomes a third', drawing: phasesFixtureTurned, recipe: becoming(['n_review'], { concept: 'queue' }) },
   { name: 'a shape that the last phase says a place of becomes a plain outline', drawing: phasesFixtureScaleSays, recipe: becoming(['n_review'], { kind: 'cylinder' }) },

@@ -506,4 +506,98 @@ for (const [ui, shell] of INTERFACES) {
     expect((JSON.parse(await text(page)) as { edges: Record<string, { waypoints?: unknown }> }).edges[bent].waypoints).toBeUndefined()
     expect(errors).toEqual([])
   })
+
+  test(`in ${ui} with a later phase shown Align left and Space evenly move the shapes from that phase on, and X and Y in the options show and set the place of that phase; Today keeps every shape where it was; one Undo takes each back`, async ({ page }) => {
+    const { errors, review, home, south } = await openTheFile(page, `${EXAMPLE}${shell}`)
+    const shapes = await page.evaluate(() => Object.values(window.__app.useDoc.getState().doc.nodes as Record<string, { id: string; label: string; size: { width: number } }>).map(({ id, label, size }) => ({ id, label, half: size.width / 2 })))
+    const three = ['Review', 'Build', 'Ticket'].map((label) => shapes.find((shape) => shape.label === label)!)
+    const places = () => Promise.all(three.map(({ id }) => drawnAt(page, id)))
+    /** How far apart the left edges of the three stand on the page. */
+    const leftEdgesApart = async (): Promise<number> => {
+      const edges = await Promise.all(three.map(async ({ id, half }) => (await onPage(page, { x: (await drawnAt(page, id))!.x - half, z: 0 })).x))
+      return Math.max(...edges) - Math.min(...edges)
+    }
+    const undo = async (): Promise<void> => {
+      await page.keyboard.press('ControlOrMeta+z')
+      await viewAtRest(page)
+    }
+
+    await show(page, 'Today')
+    const today = await places()
+    await show(page, 'Pilot')
+    const pilot = await places()
+    expect(pilot[0]).toEqual(south)
+
+    // "Review" and two shapes of "Today" beside it, selected by the pointer; the keys of Align left line them up as they are seen.
+    for (const [nth, { id }] of three.entries()) {
+      const at = await onPage(page, (await drawnAt(page, id))!)
+      if (nth > 0) await page.keyboard.down('Shift')
+      await page.mouse.click(at.x, at.y)
+      if (nth > 0) await page.keyboard.up('Shift')
+    }
+    await expect.poll(async () => [...(await selected(page))].sort()).toEqual(three.map(({ id }) => id).sort())
+    await saidSince(page)
+    await pressChord(page, await chordOf(page, 'arrange.alignLeft'), 'windows')
+    await expect.poll(() => stepsOfUndo(page)).toBe(1)
+    await viewAtRest(page)
+    expect(await leftEdgesApart()).toBeLessThanOrEqual(2)
+    expect((await saidSince(page)).filter((sentence) => sentence.includes('earlier phase to'))).toEqual([])
+    // "Today" keeps each where it stood at the opening, and one Undo gives "Pilot" back.
+    await show(page, 'Today')
+    await expect.poll(places).toEqual(today)
+    await show(page, 'Pilot')
+    await undo()
+    await expect.poll(places).toEqual(pilot)
+    expect(await stepsOfUndo(page)).toBe(0)
+
+    // Space evenly top to bottom, from the list of commands: the one between the outer two moves, in "Pilot" alone.
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.keyboard.type(await titleOf(page, 'arrange.distributeZ'))
+    await page.keyboard.press('Enter')
+    await expect.poll(() => stepsOfUndo(page)).toBe(1)
+    await viewAtRest(page)
+    expect(await places()).not.toEqual(pilot)
+    await show(page, 'Today')
+    await expect.poll(places).toEqual(today)
+    await show(page, 'Pilot')
+    await undo()
+    await expect.poll(places).toEqual(pilot)
+
+    // "Review" alone, its options, the tab "Place": Y shows where the phase shown draws it, and a number typed moves it there alone.
+    const options = page.getByRole('dialog')
+    const y = options.getByLabel('Y position')
+    /** A press on "Review" where it is drawn, Enter for its options, and the tab "Place". */
+    const openPlace = async (at: Place): Promise<void> => {
+      const body = await onPage(page, at)
+      await page.mouse.click(body.x, body.y)
+      await expect.poll(() => selected(page)).toEqual([review])
+      await page.keyboard.press('Enter')
+      await options.getByRole('tab', { name: 'Place' }).click()
+    }
+    const close = async (): Promise<void> => {
+      await page.keyboard.press('Escape')
+      await expect(options).toHaveCount(0)
+    }
+    await openPlace(south)
+    await expect(y).toHaveValue(String(south.z))
+    await close()
+    await show(page, 'Today')
+    await openPlace(home)
+    await expect(y).toHaveValue(String(home.z))
+    await close()
+    await show(page, 'Pilot')
+    await openPlace(south)
+    await y.fill(String(south.z + 40))
+    await y.press('Tab')
+    await expect.poll(() => drawnAt(page, review)).toEqual({ x: south.x, z: south.z + 40 })
+    expect(await inFile(page, review)).toEqual(home)
+    await expect(y).toHaveValue(String(south.z + 40))
+    await close()
+    await show(page, 'Today')
+    await expect.poll(() => drawnAt(page, review)).toEqual(home)
+    await show(page, 'Pilot')
+    await undo()
+    await expect.poll(() => drawnAt(page, review)).toEqual(south)
+    expect(errors).toEqual([])
+  })
 }

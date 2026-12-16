@@ -20,9 +20,9 @@ import { zonePassengers } from './moveSet'
  * nothing and says where the shape is changed.
  *
  * A move made by hand (a drag, the arrow keys, the arrows and the square of the handle) starts from the drawing
- * as the stage draws it and counts from the phase in hand on (`movesFromPhaseOn`). What is of every phase is
- * still refused where it would write such a shape: a move that takes a zone along, and Align, Space evenly and
- * Arrange, which work their places out from the file.
+ * as the stage draws it and counts from the phase in hand on (`movesFromPhaseOn`), and so do Align and Space
+ * evenly. What is of every phase is refused where it would write such a shape: a move, Align or Space evenly
+ * that takes a zone along, and Arrange, which work their places out from the file.
  *
  * A connector of which an end stands elsewhere is drawn there on the route that is worked out, without the
  * bend points of the file: a pull on its line bends nothing and says where it is bent. Every command that would
@@ -35,7 +35,7 @@ export function anotherShapeSays(from: Pick<Phase, 'name'>): string {
   return `From ${nameInRoom(from.name)} on this shape is drawn as a different shape. Show an earlier phase to resize it.`
 }
 
-/** What would write the place of a shape for every phase: its handles, a move that takes a zone along, and Align, Space evenly and Arrange. */
+/** What would write the place of a shape for every phase: its handles, a move, Align or Space evenly that takes a zone along, and Arrange. */
 export type ShapeAct = 'resize' | 'turn' | 'move' | 'arrange'
 
 /** The acts that write what rides along in a zone too. */

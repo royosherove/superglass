@@ -244,8 +244,8 @@ export function fromTheFirstSays(count: number): string {
 
 /**
  * Said in the status line after shapes that were there in an earlier phase are moved in the file itself while a
- * later phase is in hand (a move that takes a zone along, Align, Space evenly, Arrange, the fields of a place):
- * the one shape's name (none: it is counted), or how many. Such a move is not the phase's.
+ * later phase is in hand (a move, Align or Space evenly that takes a zone along, Arrange, a zone set by the
+ * fields of a place): the one shape's name (none: it is counted), or how many. Such a move is not the phase's.
  */
 export function movedInEveryPhaseSays(name: string | undefined, shapes: number): string {
   return `${shapes === 1 && name ? `“${name}”` : thingsSaid(shapes, 0)} moved in every phase.`

@@ -244,7 +244,6 @@ describe('a move made with a later phase in hand, and how the app says it', () =
 
   it.each([
     ['a drag', () => [useDoc.getState().begin(), shift('n_review'), shift('n_review'), useDoc.getState().commit()]],
-    ['“Align left”', () => [select(['n_review', 'n_manual_deploy']), runCommand('arrange.alignLeft')]],
     ['“Arrange the shapes left to right”', () => runCommand('arrange.shapes.right')],
   ] as const)('%s sets a shape of an earlier phase at another place', (_road, move) => {
     takeInHand(PILOT)

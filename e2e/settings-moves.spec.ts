@@ -4,14 +4,15 @@ import { openApp, toSettingsTab } from './helpers.ts'
 
 /**
  * The small picture under the three rows of "Mouse and track pad" in Settings: it plays the gesture of the row
- * that a person points at or comes to with Tab, and stands still otherwise. A person opens Settings with its key
- * in a window of 1280 x 720, in the classic and in the simple interface, and uses a real pointer and real keys.
+ * that a person points at or comes to with Tab, and what scrolling does for the row "Scrolling on the diagram",
+ * and stands still otherwise. A person opens Settings with its key in a window of 1280 x 720, in the classic
+ * and in the simple interface, and uses a real pointer and real keys.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
 const INTERFACES = { classic: 'sample=tiny&mode=2d', simple: 'sample=tiny&mode=2d&shell=lean' }
-const ROWS = { pan: 'Pan the view', orbit: 'Rotate the 3D view', box: 'Select with a box' }
+const ROWS = { pan: 'Pan the view', orbit: 'Rotate the 3D view', box: 'Select with a box', scroll: 'Scrolling on the diagram' }
 
 const dialog = (page: Page): Locator => page.locator('.k-dialog.settings')
 const picture = (page: Page): Locator => dialog(page).locator('canvas.settings__gesture')
@@ -26,17 +27,17 @@ async function rests(page: Page): Promise<boolean> {
   return (await painted(page)) === was
 }
 
-/** What the picture says of itself: the row and the gesture that it shows, and whether a play runs. */
+/** What the picture says of itself: the row that it shows with its gesture, or with what a scroll does, and whether a play runs. */
 async function shows(page: Page, action: keyof typeof ROWS, gesture: string, plays: 'yes' | 'no'): Promise<void> {
   await expect(picture(page)).toHaveAttribute('data-action', action)
   await expect(picture(page)).toHaveAttribute('data-gesture', gesture)
   await expect(picture(page)).toHaveAttribute('data-plays', plays, { timeout: 10_000 })
 }
 
-const pointAt = (page: Page, row: string): Promise<void> => dialog(page).locator('.settings__row .k-field__label').getByText(row, { exact: true }).hover()
+const pointAt = (page: Page, row: string): Promise<void> => dialog(page).locator(':is(.settings__row, .settings__flag-row) .k-field__label').getByText(row, { exact: true }).hover()
 const pointAway = (page: Page): Promise<void> => dialog(page).locator('.k-dialog__title').hover()
 
-/** Gives a row a gesture: the Enter key opens the row's list and a real pointer presses the choice. */
+/** Gives a row a choice of its list: the Enter key opens the list and a real pointer presses the choice. */
 async function give(page: Page, row: string, offered: string): Promise<void> {
   await choice(page, row).press('Enter')
   await page.getByRole('option', { name: offered, exact: true }).click()
@@ -118,6 +119,74 @@ for (const [name, query] of Object.entries(INTERFACES)) {
 
     // Nothing more is kept in the browser than the table of gestures that the choices made.
     expect((await keptKeys(page)).filter((key) => !keptAsItOpens.includes(key))).toEqual(['superglass.pointer'])
+    expect(errors).toEqual([])
+  })
+  test(`in the ${name} interface, in Settings the picture of the mouse rows shows what scrolling does when Scrolling on the diagram is pointed at or Tab comes to it, follows the choice of that row, and stands still where less motion is asked`, async ({ page }) => {
+    const errors = await openApp(page, query)
+    await page.keyboard.press('ControlOrMeta+Comma')
+    await expect(choice(page, ROWS.pan)).toBeFocused()
+    const keptAsItOpens = await keptKeys(page)
+    const keptSince = async (): Promise<string[]> => (await keptKeys(page)).filter((key) => !keptAsItOpens.includes(key))
+
+    // As Settings opens the picture shows the pan and nothing moves; the rows of the tab are no higher than their panel.
+    await shows(page, 'pan', 'drag', 'no')
+    expect(await rests(page)).toBe(true)
+    expect(await dialog(page).locator('[role="tabpanel"]:not([hidden])').evaluate((panel) => panel.scrollHeight <= panel.clientHeight)).toBe(true)
+
+    // The pointer on the row of scrolling: the same picture plays what a scroll does, again and again, until the pointer leaves.
+    await expect(dialog(page).locator('canvas.settings__gesture')).toHaveCount(1)
+    await pointAt(page, ROWS.scroll)
+    await shows(page, 'scroll', 'zoom', 'yes')
+    // A scroll has moments at which nothing moves: the wheel turns soon.
+    await expect.poll(() => rests(page), { timeout: 10_000 }).toBe(false)
+    await pointAway(page)
+    await shows(page, 'scroll', 'zoom', 'no')
+    expect(await rests(page)).toBe(true)
+
+    // Tab comes to its list from the list of the row above: once.
+    await choice(page, ROWS.box).focus()
+    await page.keyboard.press('Tab')
+    await expect(choice(page, ROWS.scroll)).toBeFocused()
+    await shows(page, 'scroll', 'zoom', 'yes')
+    await shows(page, 'scroll', 'zoom', 'no')
+
+    // A choice: the picture shows what a scroll does now.
+    await give(page, ROWS.scroll, 'Pans, as on a track pad')
+    await pointAt(page, ROWS.scroll)
+    await shows(page, 'scroll', 'pan', 'yes')
+    // The choice is kept, and that a person who chose needs no word about the usual one any more.
+    expect(await keptSince()).toEqual(['superglass.scroll', 'superglass.scrollSaid'])
+    await give(page, ROWS.scroll, 'Mouse zooms, track pad pans')
+    await pointAt(page, ROWS.scroll)
+    await shows(page, 'scroll', 'byDevice', 'yes')
+
+    // A row of the three above shows that row again; back on the row of scrolling, "Reset to defaults" by its key shows the usual choice.
+    await pointAt(page, ROWS.pan)
+    await shows(page, 'pan', 'drag', 'yes')
+    await pointAt(page, ROWS.scroll)
+    await shows(page, 'scroll', 'byDevice', 'yes')
+    await dialog(page).getByRole('button', { name: 'Reset to defaults' }).press('Enter')
+    await shows(page, 'scroll', 'zoom', 'yes')
+
+    // Tab once round the tab never stops on the picture.
+    await choice(page, ROWS.pan).focus()
+    const stops: string[] = []
+    for (let stop = 0; stop < 24; stop++) {
+      await page.keyboard.press('Tab')
+      stops.push(await page.evaluate(() => document.activeElement?.tagName ?? ''))
+    }
+    expect(stops).not.toContain('CANVAS')
+    await pointAway(page)
+    await expect(picture(page)).toHaveAttribute('data-plays', 'no', { timeout: 10_000 })
+
+    // Where less motion is asked the row shows its still moment at once and never plays.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await pointAt(page, ROWS.scroll)
+    await shows(page, 'scroll', 'zoom', 'no')
+    expect(await rests(page)).toBe(true)
+
+    // Nothing is kept of the choice once it is the usual one again.
+    expect(await keptSince()).toEqual(['superglass.scrollSaid'])
     expect(errors).toEqual([])
   })
 }

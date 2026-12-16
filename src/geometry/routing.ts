@@ -641,6 +641,8 @@ const NO_NUMBERS: readonly number[] = []
 class Rooms {
   private readonly shapes: readonly Shape[]
   private readonly squares = new Map<number, number[]>()
+  /** The shapes that reach into too many squares to stand in each: they stand in none, and in every answer. */
+  private readonly everywhere: number[] = []
   /** A mark for each shape of the layer: set only while one answer of `near` is gathered. */
   private readonly met: Uint8Array
 
@@ -649,11 +651,12 @@ class Rooms {
     this.met = new Uint8Array(shapes.length)
     shapes.forEach((shape, i) => {
       const room = keepOut(shape)
-      this.eachSquare(room.minX, room.minZ, room.maxX, room.maxZ, (square) => {
+      const inSquares = this.eachSquare(room.minX, room.minZ, room.maxX, room.maxZ, (square) => {
         const here = this.squares.get(square)
         if (here) here.push(i)
         else this.squares.set(square, [i])
       })
+      if (!inSquares) this.everywhere.push(i)
     })
   }
 
@@ -663,16 +666,18 @@ class Rooms {
     const found: number[] = []
     let first = Infinity
     let last = -1
-    const inSquares = this.eachSquare(minX, minZ, maxX, maxZ, (square) => {
-      for (const i of this.squares.get(square) ?? NO_NUMBERS) {
+    const meet = (shapes: readonly number[]) => {
+      for (const i of shapes) {
         if (met[i] === 1) continue
         met[i] = 1
         found.push(i)
         if (i < first) first = i
         if (i > last) last = i
       }
-    })
+    }
+    const inSquares = this.eachSquare(minX, minZ, maxX, maxZ, (square) => meet(this.squares.get(square) ?? NO_NUMBERS))
     if (!inSquares) return this.shapes
+    meet(this.everywhere)
     // A far connector's box meets most of the layer: the marks are then read in the layer's order, and only a
     // few shapes that lie far apart in that order are sorted.
     if (found.length * SORT_COSTS > last - first) {
@@ -690,7 +695,7 @@ class Rooms {
   /**
    * Hands every square that a box reaches into to `each`: two squares may come as one number, which only adds
    * shapes to an answer. False, with nothing handed, for a box that reaches into more squares than the layer
-   * has shapes: every shape is then looked at, as if there were no squares.
+   * has shapes: for a question every shape is then looked at, as if there were no squares.
    */
   private eachSquare(minX: number, minZ: number, maxX: number, maxZ: number, each: (square: number) => void): boolean {
     const [x0, x1, z0, z1] = [minX, maxX, minZ, maxZ].map((at) => Math.floor(at / ROOM_SQUARE))

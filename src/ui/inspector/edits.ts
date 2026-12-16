@@ -1,6 +1,7 @@
 import { asideSaid } from '../../api/view'
 import { artworkFor } from '../../art'
 import { clampHeight } from '../../commands/arrange'
+import { transact } from '../../commands/context'
 import { getRoutes } from '../../geometry/routing'
 import { kindHasBody } from '../../geometry/shapes3d'
 import { KINDS } from '../../model/defaults'
@@ -18,6 +19,7 @@ import type {
   Size3,
   Vec2,
 } from '../../model/types'
+import { movedSettled } from '../../scene/handles/laterShape'
 import { isLayerCutAway, isLayerSetAside, unrevealedLayerIds } from '../../scene/layerDive'
 import { cleanLabel } from '../../scene/overlay/labelCommit'
 import { useDoc } from '../../store/docStore'
@@ -89,12 +91,21 @@ export function movableIds(ids: readonly ID[]): ID[] {
   })
 }
 
-/** Puts every movable shape at the same X (`x`) or Y (`z`: a 2D diagram's "down the page") on its layer. */
+/**
+ * Puts every movable shape at the same X (`x`) or Y (`z`: a 2D diagram's "down the page") on its layer, in one
+ * step of Undo. With a later phase in hand the shapes stand there from that phase on and earlier phases keep
+ * them where they were: that axis alone is set, of the place that the stage draws, and each shape is then held to
+ * what a file is held to. A zone is one in every phase and carries nothing along.
+ */
 export function setPosition(ids: readonly ID[], axis: 'x' | 'z', value: number): void {
-  if (!Number.isFinite(value)) return
-  const position: Partial<Vec2> = {}
-  position[axis] = clampTo(value, -POSITION_LIMIT, POSITION_LIMIT)
-  patchNodes(movableIds(ids), { position })
+  const targets = movableIds(ids)
+  if (!Number.isFinite(value) || targets.length === 0) return
+  const to = clampTo(value, -POSITION_LIMIT, POSITION_LIMIT)
+  transact(() => {
+    const store = useDoc.getState()
+    store.apply((draft) => void targets.forEach((id) => (draft.nodes[id].position[axis] = to)), { fromPhaseOn: true })
+    store.apply(movedSettled(targets))
+  })
 }
 
 /**

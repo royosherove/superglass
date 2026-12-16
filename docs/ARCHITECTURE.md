@@ -4062,7 +4062,7 @@ that one question (`bendsAsideAmong` there; `showsBends` of src/ui/connectors/ha
 document, and one test lists the folders of the stage that read it (src/store/shapeOnStage.sources.test.ts).
 The document of the store stays the file: showing a phase writes
 nothing, and every edit goes to the shape of the file. While a shape is drawn at a place that an entry of its
-`later` says, a handle that resizes or turns it, a move that takes a zone along, and Align, Space evenly and
+`later` says, a handle that resizes or turns it, a move, Align or Space evenly that takes a zone along, and
 Arrange write nothing and say that an earlier phase is the place for it (`otherPlaceAmong`,
 src/scene/handles/laterShape.ts).
 
@@ -4084,8 +4084,10 @@ from the phase on and which hold in every phase.
 
 The doors that say the word are those of a move made by hand that takes no zone along (`movesFromPhaseOn`,
 src/scene/handles/laterShape.ts): each step of a drag of shapes by their body and by the arrows and the square
-of the 3D handle (`shapesMoved.step`, src/scene/shapesMoved.ts) and the arrow keys (`nudge`,
-src/commands/defs/edit.ts, through `applyBurst`). Such a move takes its starts from the drawing as the stage
+of the 3D handle (`shapesMoved.step`, src/scene/shapesMoved.ts), the arrow keys (`nudge`,
+src/commands/defs/edit.ts, through `applyBurst`), Align and Space evenly (`move`,
+src/commands/defs/arrange.ts) and the fields X and Y of the options (`setPosition`,
+src/ui/inspector/edits.ts). Such a move takes its starts from the drawing as the stage
 draws it (`moveStartsIn`) and tells the router those drawings, and at its end each moved shape is held to what
 a file is held to (`movedSettled`), so the file reads back with no repair. The status line says once which
 shapes moved from the phase on (`movedFromPhaseOn`, src/ui/phases/statusVoice.ts).

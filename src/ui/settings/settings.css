@@ -173,6 +173,11 @@
   font-size: var(--text-lg);
 }
 
+/* The rows of the mouse that the picture plays, with the picture between them: they stand in the part as if nothing were round them. */
+.settings__played {
+  display: contents;
+}
+
 /* Under the three rows of the mouse: the picture of the row in hand, and at its right the line that names what a choice moved. */
 .settings__gesture-strip {
   display: flex;

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- With a later phase shown, Align, Space evenly and the X and Y fields in the options of a shape move a shape
+  from that phase on, as a drag does. Earlier phases keep it where it was, and Undo takes it back.
+- In Settings, Ctrl+Comma (Cmd+Comma on a Mac), under Mouse, the small picture now also shows what scrolling
+  does. Point at Scrolling on the diagram, or go to it with Tab: the picture zooms or pans as you chose.
+- A connector no longer runs straight through a very long shape on a layer that has only a few shapes. It goes
+  round the shape, as it does on a layer of many shapes.
 - Open a draw.io file with File, Open diagram, Ctrl+O (Cmd+O on a Mac). It opens as a new diagram in its own
   tab, with its shapes as boxes where they stood, the connectors between them and their labels. A message says
   what was left out. Your draw.io file is not changed: when you save, Superglass asks where to put a new file.

@@ -225,6 +225,19 @@ describe('a shape that stands in the way', () => {
     expect(getRoutes(unnamed).get('e')!.points).toHaveLength(2)
   })
 
+  it('is gone round however long it is, on a layer of few shapes too', () => {
+    // The long shape reaches into more squares than a layer of three shapes is looked up by.
+    const doc = makeDoc(
+      [
+        { id: 'a', x: 0, z: -300 },
+        { id: 'b', x: 0, z: 300 },
+        { id: 'long', x: 0, z: 0, size: { width: 3400, depth: 100 } },
+      ],
+      [{ id: 'e', source: 'a', target: 'b' }],
+    )
+    expect(lengthInside(getRoutes(doc).get('e')!, doc.nodes.long)).toBe(0)
+  })
+
   it('is given up on, quietly, when shapes are packed so close that there is no way round', () => {
     const nodes: NodeSpec[] = [
       { id: 'a', x: 0, z: 0 },

@@ -85,8 +85,9 @@ shape of a recorded run, the Observe panel says how many are missing and what to
 - **A move made with a later phase shown counts from that phase on.** Drag a shape, or move it with the arrow
   keys or with the move handle of the 3D view: it stands at the new place in that phase and in every phase after
   it until one gives it another place, and earlier phases keep it where it was. The status bar says so the first
-  time: '"Review" moved from "Pilot" on. Earlier phases keep it where it was.' Undo takes the move back. A move
-  that takes a zone along moves the zone and what stands in it in every phase.
+  time: '"Review" moved from "Pilot" on. Earlier phases keep it where it was.' Undo takes the move back. Align,
+  Space evenly and the X and Y fields in the options of a shape count from that phase on too. A move that takes
+  a zone along moves the zone and what stands in it in every phase.
 - **Change shape with a later phase shown counts from that phase on.** Choose "Change shape..." or "Change shape
   to": the shape is the new one in that phase and in every phase after it until one makes it another shape, and
   earlier phases keep it as it was. A message says so: 'Review changed to Database from "Pilot" on. Earlier
@@ -104,8 +105,7 @@ shape of a recorded run, the Observe panel says how many are missing and what to
   again in every phase in which the shape stands where it starts. While such a connector is drawn on the route
   of the app, Remove all bend points is not offered for it, and Tidy the connectors and Arrange the shapes ask
   for an earlier phase. "All phases at once" draws it where it
-  starts. To turn or resize such a shape with its handles, to align it, space it evenly or arrange it with
-  others, show an earlier phase.
+  starts. To turn or resize such a shape with its handles, or to arrange it with others, show an earlier phase.
 
 ## Rename, reorder and remove a phase
 

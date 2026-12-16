@@ -4,7 +4,7 @@ import type { ArchDocument, ID, Vec2 } from '../../../model/types'
 import { bendsBesideMoved, isBesideMoved, keepBends, movedShapeSays } from '../../../scene/handles/bendRemoval'
 
 /**
- * Rule D of the connectors' handling for shapes moved by a COMMAND (Align, Space evenly): a corner beside a shape stays behind when that shape moves alone, and the line may then loop back
+ * Rule D of the connectors' handling for shapes moved by a COMMAND (Align or Space evenly that takes a zone along): a corner beside a shape stays behind when that shape moves alone, and the line may then loop back
  * on itself, exactly as after a drag with the pointer. The bend points that would make it loop are given back
  * in the command's own undo step, and one toast says how many went.
  *
