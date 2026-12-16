@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { homeLoopCount, homeLoopSeenClear, openApp, settled, ui, viewAtRest } from './helpers.ts'
+import { homeLoopCount, homeLoopSeenClear, LOOP_MENU_ROWS, LOOP_MENU_TICKED, openApp, settled, ui, viewAtRest } from './helpers.ts'
 
 /**
  * One loop hides its arch or its shadow, on the example of loops in the 3D view: a right click on the loop opens
@@ -68,8 +68,8 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await picked(null)
       await openMenu(onArch)
       await picked(LOOP)
-      await expect(menu(page).getByRole('menuitemcheckbox')).toHaveText(['Hide the arch', 'Hide the shadow'])
-      await expect(menu(page).getByRole('menuitem')).toHaveText([/^Text/, /^Colour/, /^Reverse/, /^Add a point/, /^Put back to its plain shape/, /^Delete/])
+      await expect(menu(page).getByRole('menuitemcheckbox')).toHaveText(LOOP_MENU_TICKED)
+      await expect(menu(page).locator('[role^="menuitem"]')).toHaveText(LOOP_MENU_ROWS)
       for (const part of ['Hide the arch', 'Hide the shadow']) await expect(row(page, part)).toHaveAttribute('aria-checked', 'false')
     })
 

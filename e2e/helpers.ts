@@ -253,6 +253,14 @@ export const homeLoopHeights = (page: Page, id: string) =>
     const v = camera.position.clone().set(pieces[top - 1], pieces[top], pieces[top + 1]).project(camera)
     return { lowest: pieces[low], highest: pieces[top], highestOnPage: { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height } }
   }, id)
+/** The two rows of a loop's menu that are ticked rows; every other row of it is a plain one. */
+export const LOOP_MENU_TICKED = ['Hide the arch', 'Hide the shadow']
+/**
+ * The eight rows of a loop's menu from top to bottom, each by the words that lead it. Every browser file that
+ * opens that menu holds it to this list, so a row that is added or moved turns one line.
+ */
+export const LOOP_MENU_ROWS = ['Text', 'Colour', 'Reverse', ...LOOP_MENU_TICKED, 'Add a point', 'Put back to its plain shape', 'Delete'].map((words) => new RegExp(`^${words}`))
+
 /**
  * A point of the line that the stage draws of a loop, on the page: where the piece about the middle of its way
  * out begins. Null where the stage draws no line for the loop.

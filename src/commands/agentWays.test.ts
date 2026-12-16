@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { AGENT_WAYS, agentWayOf } from '../api/agentWays'
 import type { AgentWayTable } from '../api/agentWays'
@@ -12,7 +13,8 @@ import { allCommands } from './registry'
 /*
  * Every command of the app against the table of what an agent does in its place (src/api/agentWays.ts), over
  * the real registry: a command either has a row there, or its namespace is listed there as having none. The
- * judgment is one pure function, so each of its sentences is also seen on made-up ids.
+ * commands that the page lays when it mounts are walked from a list here. The judgment is one pure function,
+ * so each of its sentences is also seen on made-up ids.
  */
 
 vi.mock('../export', async () => (await import('./defs/standIns')).exportStandIn())
@@ -27,6 +29,19 @@ const TABLE = 'src/api/agentWays.ts'
  */
 const COPIED_SHAPE = 'insert.concept.x-garden.rose'
 
+/**
+ * The commands that the page lays when it mounts, so the registry of a test has none: each id with the file
+ * that types it, from the root of the repository.
+ */
+const LAID_BY_THE_PAGE: Readonly<Record<string, string>> = {
+  'help.messages': 'src/ui/Toasts.tsx',
+  'help.menuBar': 'src/ui/chrome/AppMenus.tsx',
+  'view.shell.more': 'src/ui/lean/leanCommands.ts',
+  'view.shell.bars': 'src/ui/lean/leanCommands.ts',
+  'view.shell.keepSide': 'src/ui/lean/leanCommands.ts',
+  'view.shell.keepUnder': 'src/ui/lean/leanCommands.ts',
+}
+
 /** The letters of an id before its first dot. */
 const namespaceOf = (id: string): string => id.split('.')[0]
 
@@ -40,6 +55,7 @@ const notAnOperation = (id: string, op: string): string => `The row "${id}" of $
 const notAnAction = (id: string, view: string): string => `The row "${id}" of ${TABLE} names "${view}", which is no action on the person's view. Actions: ${UI_ACTION_TYPES.join(', ')}.`
 const rowOfUnclassed = (id: string): string =>
   `The row "${id}" of ${TABLE} is of the namespace "${namespaceOf(id)}", which the same file lists as having no rows. Take the namespace off that list, or remove the row.`
+const notTyped = (id: string, file: string): string => `The file ${file} no longer types the command "${id}". Name the command and its file as they are now, in the list of the commands that the page lays.`
 const noSuchNamespace = (name: string): string => `No command is of the namespace "${name}". Take it off the list of namespaces with no rows in ${TABLE}.`
 
 /** Everything that is wrong between the ids of the commands and a table, one sentence each. */
@@ -68,7 +84,12 @@ beforeAll(async () => {
 
 describe('every command of the app', () => {
   it('has a way for an agent or a reason why it stays with the person, or is of a namespace listed as having no rows', () => {
-    expect(faultsOf([...allCommands().map((command) => command.id), COPIED_SHAPE], AGENT_WAYS)).toEqual([])
+    expect(faultsOf([...allCommands().map((command) => command.id), COPIED_SHAPE, ...Object.keys(LAID_BY_THE_PAGE)], AGENT_WAYS)).toEqual([])
+  })
+
+  it('that the page lays when it mounts is still typed in the file that lays it', () => {
+    const gone = Object.entries(LAID_BY_THE_PAGE).filter(([id, file]) => !readFileSync(file, 'utf8').includes(`id: '${id}'`))
+    expect(gone.map(([id, file]) => notTyped(id, file))).toEqual([])
   })
 
   it('that adds a shape of a copied pack has no way for an agent, by a family of its own', () => {

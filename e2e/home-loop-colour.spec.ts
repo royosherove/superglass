@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { homeLoopPoint, homeLoopReach, openApp, settled, ui, viewAtRest } from './helpers.ts'
+import { homeLoopPoint, homeLoopReach, LOOP_MENU_ROWS, openApp, settled, ui, viewAtRest } from './helpers.ts'
 import type { OnPage } from './helpers.ts'
 import { pressChord } from './keys.ts'
 
@@ -61,13 +61,13 @@ const row = (page: Page, at: number, words: string): Locator => rows(page, at).f
 const picked = (page: Page) => expect.poll(() => ui<string | null>(page, 'pickedHomeLoopId')).toBe(LOOP)
 const status = (page: Page): Locator => page.locator('.chrome-status__hint')
 
-/** A click of the other button on the line of the loop: its menu is open, with six rows. */
+/** A click of the other button on the line of the loop: its menu is open, with its eight rows. */
 async function openMenu(page: Page): Promise<void> {
   await loopAtRest(page)
   const line = (await homeLoopPoint(page, LOOP)) as OnPage
   await page.mouse.click(line.x, line.y, { button: 'right' })
   await expect(page.getByRole('menu', { name: 'Loop menu' })).toBeVisible()
-  await expect(rows(page, 0)).toHaveCount(6)
+  await expect(rows(page, 0)).toHaveText(LOOP_MENU_ROWS)
 }
 
 /** The list of commands by its key, a title typed, and Enter on the row that leads. */

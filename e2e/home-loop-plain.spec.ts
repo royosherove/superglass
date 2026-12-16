@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { homeLoopPoint, homeLoopReach, openApp, settled, ui, viewAtRest } from './helpers.ts'
+import { homeLoopPoint, homeLoopReach, LOOP_MENU_ROWS, LOOP_MENU_TICKED, openApp, settled, ui, viewAtRest } from './helpers.ts'
 import type { OnPage } from './helpers.ts'
 import { pressChord } from './keys.ts'
 
@@ -74,8 +74,8 @@ for (const [name, query] of Object.entries(INTERFACES)) {
 
     // The menu of the loop has eight rows, this one under the row that adds a point, between the two that hide a part and Delete; a press on it puts the loop back.
     await openMenu(page)
-    await expect(menu(page).getByRole('menuitemcheckbox')).toHaveText(['Hide the arch', 'Hide the shadow'])
-    await expect(menu(page).getByRole('menuitem')).toHaveText([/^Text/, /^Colour/, /^Reverse/, /^Add a point/, new RegExp(`^${ROW}`), /^Delete/])
+    await expect(menu(page).getByRole('menuitemcheckbox')).toHaveText(LOOP_MENU_TICKED)
+    await expect(menu(page).locator('[role^="menuitem"]')).toHaveText(LOOP_MENU_ROWS)
     await expect(row(page)).toBeEnabled()
     await row(page).click()
     await expect.poll(() => reachAtRest(page)).toBe(plain)
